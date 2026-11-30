@@ -363,7 +363,12 @@ PodWin long enough to prove startup and prerequisite handling do not exit the
 process. No self-hosted runner or runner-selection repository variable is used.
 The long ``NativeSmoke`` UI journeys are available only through manual
 ``workflow_dispatch`` runs on those hosted runners; normal push and pull-request
-runs use the bounded headless startup smoke.
+runs use the bounded headless startup smoke. Hosted VMs start at a 1024 x 768
+desktop, so the manual UIA job explicitly changes the virtual display to
+1920 x 1080 and fails closed if Windows cannot apply that mode. The job remains
+manual because the scenarios drive the exclusive desktop with SendInput,
+foreground activation, window placement, and UI Automation; their evidence is
+not a general-purpose headless PR gate.
 
 Pull-request jobs that restore packages use a job-specific
 ``NUGET_PACKAGES`` directory under ``runner.temp``. When present, the shared

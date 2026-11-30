@@ -341,6 +341,14 @@ public sealed class MaintenanceWorkflowContractTests
             .Groups["body"].Value;
         Assert.NotEmpty(scenarioList);
         Assert.Contains("if: github.event_name == 'workflow_dispatch'", smoke, StringComparison.Ordinal);
+        var displayIndex = smoke.IndexOf(
+            @"run: .\tools\Set-HostedDisplay.ps1 -Width 1920 -Height 1080",
+            StringComparison.Ordinal);
+        var smokeIndex = smoke.IndexOf(
+            "- name: Smoke native navigation themes consent prerequisites and failure",
+            StringComparison.Ordinal);
+        Assert.True(displayIndex > 0 && displayIndex < smokeIndex,
+            "NativeSmoke must configure and verify the required hosted display before any UIA scenario.");
         Assert.Contains("& powershell.exe @arguments", smoke, StringComparison.Ordinal);
         Assert.Contains("throw \"$scenario failed with exit code $LASTEXITCODE.\"", smoke, StringComparison.Ordinal);
         foreach (var scenario in new[]
