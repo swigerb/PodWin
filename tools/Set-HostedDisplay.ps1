@@ -18,10 +18,10 @@ namespace PodWinHostedDisplay
     {
         public const int SmCxScreen = 0;
         public const int SmCyScreen = 1;
-        public const int EnumCurrentSettings = -1;
         public const int DisplayChangeSuccessful = 0;
+        public const int CdsTest = 0x00000002;
 
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
         public struct DevMode
         {
             [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
@@ -61,12 +61,8 @@ namespace PodWinHostedDisplay
         [DllImport("user32.dll")]
         public static extern int GetSystemMetrics(int index);
 
-        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        public static extern bool EnumDisplaySettings(
-            string deviceName, int modeNumber, ref DevMode mode);
-
-        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        [DllImport("user32.dll", EntryPoint = "ChangeDisplaySettingsA",
+            CharSet = CharSet.Ansi, SetLastError = true)]
         public static extern int ChangeDisplaySettings(ref DevMode mode, int flags);
     }
 }
@@ -84,13 +80,13 @@ if ($currentWidth -ge $Width -and $currentHeight -ge $Height) {
 
 $mode = [PodWinHostedDisplay.NativeMethods+DevMode]::new()
 $mode.dmSize = [short][Runtime.InteropServices.Marshal]::SizeOf($mode)
-if (-not $native::EnumDisplaySettings(
-        $null, $native::EnumCurrentSettings, [ref]$mode)) {
-    throw 'Could not read the current hosted display mode.'
-}
 $mode.dmPelsWidth = $Width
 $mode.dmPelsHeight = $Height
 $mode.dmFields = 0x00080000 -bor 0x00100000
+$testResult = $native::ChangeDisplaySettings([ref]$mode, $native::CdsTest)
+if ($testResult -ne $native::DisplayChangeSuccessful) {
+    throw "Windows does not support the hosted display ${Width}x${Height}; DISP_CHANGE test code $testResult."
+}
 $result = $native::ChangeDisplaySettings([ref]$mode, 0)
 if ($result -ne $native::DisplayChangeSuccessful) {
     throw "Windows could not set the hosted display to ${Width}x${Height}; DISP_CHANGE code $result."
