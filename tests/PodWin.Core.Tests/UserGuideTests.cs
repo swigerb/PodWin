@@ -696,6 +696,11 @@ public sealed class UserGuideTests
         Assert.Contains("ReferenceEquals(focusedElement, SectionList)", dialog, StringComparison.Ordinal);
         Assert.Contains("SectionList.LayoutUpdated -=", dialog, StringComparison.Ordinal);
         Assert.Contains("selectedSectionFocusRetryPending = true", dialog, StringComparison.Ordinal);
+        var retry = Regex.Match(dialog,
+            @"(?ms)^    private void RetrySelectedSectionFocus\(.*?^    \}").Value;
+        Assert.NotEmpty(retry);
+        Assert.Contains("selectedSectionFocusRetryRunning", retry, StringComparison.Ordinal);
+        Assert.Contains("finally", retry, StringComparison.Ordinal);
         Assert.Contains("GetTemplateChild(\"CloseButton\")", opened, StringComparison.Ordinal);
         Assert.Contains("Dialog_Closed", dialog, StringComparison.Ordinal);
         Assert.Contains("lifetime.Cancel()", Regex.Match(dialog,

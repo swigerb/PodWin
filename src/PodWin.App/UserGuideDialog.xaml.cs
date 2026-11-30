@@ -20,6 +20,7 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
     private readonly double paragraphSpacing;
     private readonly FontFamily monospaceFont;
     private bool preserveSelectedSectionFocus;
+    private bool selectedSectionFocusRetryRunning;
     private bool selectedSectionFocusRetryPending;
     private int selectedSectionFocusIndex;
 
@@ -222,18 +223,24 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
 
     private void RetrySelectedSectionFocus()
     {
-        if (!selectedSectionFocusRetryPending)
+        if (!selectedSectionFocusRetryPending || selectedSectionFocusRetryRunning)
             return;
 
-        if (lifetime.IsCancellationRequested || !CanRetrySelectedSectionFocus())
+        selectedSectionFocusRetryRunning = true;
+        try
         {
-            CancelSelectedSectionFocusRetry();
-            return;
+            if (lifetime.IsCancellationRequested || !CanRetrySelectedSectionFocus())
+            {
+                CancelSelectedSectionFocusRetry();
+                return;
+            }
+            preserveSelectedSectionFocus = true;
+            if (TryFocusSelectedSectionItem())
+                CancelSelectedSectionFocusRetry();
         }
-        preserveSelectedSectionFocus = true;
-        if (TryFocusSelectedSectionItem())
+        finally
         {
-            CancelSelectedSectionFocusRetry();
+            selectedSectionFocusRetryRunning = false;
         }
     }
 
