@@ -1,0 +1,138 @@
+using PodWin.Core;
+
+namespace PodWin.Presentation;
+
+public interface IConnectionDialogs
+{
+    Task<bool> ConfirmConnectionAsync(RuntimeSession session, CancellationToken cancellationToken);
+}
+
+public sealed class ConnectionService(WslcClient client, IConnectionDialogs dialogs, IRuntimePrerequisites prerequisites)
+{
+    private RuntimeSession? connectedSession;
+    private long connectionGeneration;
+
+    public void Disconnect()
+    {
+        connectedSession = null;
+        connectionGeneration++;
+    }
+
+    public async Task<Inventory?> ConnectAsync(RuntimeSession session, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var accepted = await dialogs.ConfirmConnectionAsync(session, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!accepted)
+            return null;
+
+        Disconnect();
+        await ConfirmSessionAsync(session, RuntimeOperation.Inventory, cancellationToken);
+        var snapshot = await client.ReadInventoryAsync(session, cancellationToken);
+        connectedSession = session;
+        connectionGeneration++;
+        return snapshot;
+    }
+
+    public async Task<Inventory> RefreshAsync(RuntimeSession session, CancellationToken cancellationToken)
+    {
+        var currentGeneration = RequireConnection(session);
+        await ConfirmSessionAsync(session, RuntimeOperation.Inventory, cancellationToken, currentGeneration);
+        RequireConnection(session, currentGeneration);
+        return await client.ReadInventoryAsync(session, cancellationToken);
+    }
+
+    public async Task<ContainerLogs> ReadLogsAsync(
+        RuntimeSession session, ContainerSummary container, CancellationToken cancellationToken)
+    {
+        var currentGeneration = RequireConnection(session);
+        await ConfirmSessionAsync(session, RuntimeOperation.Logs, cancellationToken, currentGeneration);
+        RequireConnection(session, currentGeneration);
+        return await client.ReadLogsAsync(session, container, cancellationToken);
+    }
+
+    public async Task<IContainerLogSource> CreateLogSourceAsync(
+        RuntimeSession session,
+        ContainerSummary container,
+        Func<IContainerLogSource> createSource,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(createSource);
+        var currentGeneration = RequireConnection(session);
+        await ConfirmSessionAsync(session, RuntimeOperation.Logs, cancellationToken, currentGeneration);
+        RequireConnection(session, currentGeneration);
+        cancellationToken.ThrowIfCancellationRequested();
+        return createSource();
+    }
+
+    public async Task<string> ReadInspectJsonAsync(
+        RuntimeSession session, ContainerSummary container, CancellationToken cancellationToken)
+    {
+        var currentGeneration = RequireConnection(session);
+        await ConfirmSessionAsync(session, RuntimeOperation.Inspect, cancellationToken, currentGeneration);
+        RequireConnection(session, currentGeneration);
+        return await client.InspectContainerJsonAsync(session, container.Id, cancellationToken);
+    }
+
+    public async Task<ImageInspect> ReadImageInspectAsync(
+        RuntimeSession session, ImageSummary image, CancellationToken cancellationToken)
+    {
+        var currentGeneration = RequireConnection(session);
+        await ConfirmSessionAsync(session, RuntimeOperation.Inspect, cancellationToken, currentGeneration);
+        RequireConnection(session, currentGeneration);
+        var inspect = await client.InspectImageAsync(session, image.Id, cancellationToken);
+        if (!string.Equals(inspect.Id, image.Id, StringComparison.Ordinal))
+            throw new FormatException("WSLc returned a different image inspect target; no result was applied.");
+        return inspect;
+    }
+
+    public async Task<IReadOnlyList<VolumeSummary>> ReadVolumesAsync(
+        RuntimeSession session, CancellationToken cancellationToken)
+    {
+        var currentGeneration = RequireConnection(session);
+        await ConfirmSessionAsync(session, RuntimeOperation.Inventory, cancellationToken, currentGeneration);
+        RequireConnection(session, currentGeneration);
+        return await client.ReadVolumesAsync(session, cancellationToken);
+    }
+
+    public async Task<VolumeInspect> ReadVolumeInspectAsync(
+        RuntimeSession session, VolumeSummary volume, CancellationToken cancellationToken)
+    {
+        var currentGeneration = RequireConnection(session);
+        await ConfirmSessionAsync(session, RuntimeOperation.Inspect, cancellationToken, currentGeneration);
+        RequireConnection(session, currentGeneration);
+        return await client.InspectVolumeAsync(session, volume.Name, cancellationToken);
+    }
+
+    private long RequireConnection(RuntimeSession session)
+    {
+        if (connectedSession is null || connectedSession != session)
+            throw new InvalidOperationException("Connect to the exact session before reading its inventory, logs, or inspect data.");
+        return connectionGeneration;
+    }
+
+    private void RequireConnection(RuntimeSession session, long expectedGeneration)
+    {
+        if (connectionGeneration != expectedGeneration || connectedSession is null || connectedSession != session)
+            throw new InvalidOperationException("Connect to the exact session before reading its inventory, logs, or inspect data.");
+    }
+
+    private async Task ConfirmSessionAsync(
+        RuntimeSession session,
+        RuntimeOperation operation,
+        CancellationToken cancellationToken,
+        long? expectedGeneration = null)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        (await prerequisites.CheckAsync(operation, cancellationToken)).EnsureReady();
+        cancellationToken.ThrowIfCancellationRequested();
+        if (expectedGeneration is { } generation)
+            RequireConnection(session, generation);
+
+        var current = await client.DiscoverAsync(cancellationToken);
+        if (expectedGeneration is { } currentGeneration)
+            RequireConnection(session, currentGeneration);
+        if (!current.MeetsBaseline || !current.Sessions.Contains(session))
+            throw new IOException("The runtime or session identity changed. Choose Discover and connect again.");
+    }
+}

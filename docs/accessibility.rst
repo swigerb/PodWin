@@ -1,0 +1,241 @@
+Accessibility checklist
+========================
+
+PodWin treats accessibility as part of page implementation, not a final polish
+pass. Use this checklist when adding or changing WinUI controls. Source-contract
+tests are useful guardrails, but they do not prove native accessibility behavior.
+
+Automated source-contract coverage
+----------------------------------
+
+The Core test project inspects embedded production XAML and localization
+resources without starting WinUI or WSLc. The source contracts cover the shell
+and command palette and, for this slice, the Volumes, Compose, Environment,
+Settings, and About pages. They check:
+
+* Interactive controls have localized AutomationProperties names and stable,
+  unique AutomationIds. Names may come from ``x:Uid`` resources or localized
+  view-model strings, following the existing project pattern.
+* Across every app XAML file, including Images, Networks, and Containers, an
+  explicit accessible name contains each visible label of its control, including
+  label text inside a button, ignoring case and punctuation (WCAG 2.5.3 Label in
+  Name). Names bound to view-model strings are checked through their resource
+  formats.
+* The expected control sequence matches the order of the covered controls in
+  XAML. Controls remain keyboard reachable; if explicit tab indices are used,
+  each covered control must have a distinct nonnegative index in ascending
+  order. This does not establish native reading or tab order, including for
+  dynamically hosted content. Access keys are present and distinct from shell
+  shortcuts and the other covered controls on Settings.
+* Status messages include a visible title/message rather than
+  relying on severity color alone.
+* Inline color properties use theme resources rather than literal colors that
+  can fail in high contrast.
+* The command palette exposes the Ctrl+K shell shortcut, localized search and
+  result labels, stable AutomationIds, and keyboard event handlers for moving
+  through and activating results. These source checks do not prove actual
+  focus behavior, UI Automation exposure, or Narrator announcements.
+
+These are source assertions, not a UI Automation tree inspection or UIA smoke
+test. Across all app XAML, every interactive control (buttons, text inputs,
+selectors, toggles, sliders, list and tree views, tabs, expanders, navigation
+items, and menu items) must set a stable AutomationId, and every icon-only
+button must also have an accessible name and a tooltip. UIA name/ID smoke
+coverage remains an open acceptance criterion until an authorized native
+smoke test is run.
+
+The Images toolbar's icon-only qualifier control uses ``ImagesUsageInfo``.
+Network endpoint disclosures use ``NetworkEndpoints_<suffix>``, paired with the
+existing ``NetworkCopyId_<suffix>`` buttons; ``<suffix>`` is the 12-character ID
+plus a numeric suffix when visible prefixes collide. The text-only disclosures
+open a shared ``PodWinInfoFlyout`` presenter.
+
+Repeated Agent Sandboxes card buttons use ``AgentSandboxKill_<id>``,
+``AgentSandboxCopyId_<id>``, and ``AgentSandboxCopyContainerId_<id>``, where
+``<id>`` is the sandbox's full 32-hex compact GUID, not the 8-hex short ID shown
+on the card. Two sandboxes that share a visible prefix therefore still get
+distinct IDs.
+
+Container rows use the ``ContainerDetails_``, ``ContainerActions_``,
+``ContainerCopyIdAction_`` and ``ContainerLogsAction_`` prefixes followed by the
+full container ID, not the 12-character short ID shown in the row, so two
+containers whose IDs share a prefix still get distinct IDs. An ID that is not
+1-64 hexadecimal characters uses an ``id-`` suffix followed by 16 lowercase hex
+characters of the ID's SHA-256 hash, and a missing ID uses ``none``.
+
+The shell's PodWin-owned session actions use localized accessible names and
+stable IDs: **Create session** (M), **Reconnect** (F), **Check state** (H) and
+**Terminate** (Y). The flyout shows only the actions that apply to the current
+state. Create session and Reconnect are shown only when discovery shows a
+baseline-meeting environment, no session is connected, and no owned session is
+held; Check state and Terminate are shown only when an owned session is held.
+Each shown action is disabled while an operation is in progress. The session-state line
+is a polite live region and includes the exact session name and ID when
+available, as does the separate recovery hint after an unknown outcome. Each
+action opens a default-Cancel dialog naming that target and its effects before
+any runtime operation. Verify in the native app that the dialog, resulting
+state text, focus order, access keys, Narrator announcements, theme variants,
+and 200 percent text scaling remain usable.
+
+Contributor review checklist
+----------------------------
+
+For each changed page, review the following:
+
+* **Keyboard and tab order:** Complete every task using only the keyboard.
+  Confirm Tab and Shift+Tab follow the visual reading order, controls can be
+  reached and activated, and no focus trap or unexpected tab stop is present.
+  Prefer the natural XAML order; use ``TabIndex`` only when the layout requires
+  a deliberate change, and do not set ``IsTabStop="False"`` on an operable
+  control.
+* **Access keys:** Provide meaningful, localized access keys for applicable
+  controls. Check for collisions with shell shortcuts and other controls on the
+  page, then verify that each key focuses or activates the intended control.
+* **Visible focus:** Verify the native focus indicator remains visible on
+  every interactive control and is not obscured or removed by custom styling.
+* **AutomationProperties:** Give interactive controls a concise, localized
+  ``AutomationProperties.Name`` and a stable ``AutomationProperties.AutomationId``.
+  When a name adds context, start it with the visible label, or at least keep
+  every word of that label in order, so the name contains what users see.
+  Ensure dynamic row actions identify the affected item; keep status updates
+  understandable without relying on color.
+* **Theme and high contrast:** Use semantic theme brushes and native control
+  states. Check light, dark, and Windows high-contrast themes, including status,
+  disabled, selected, and focus states.
+* **Text scaling:** At 200 percent text scaling, confirm text wraps, controls
+  remain reachable, and no labels, status, or actions are clipped or lost.
+* **Narrator and FastPass:** Use Narrator to check names, roles, selection,
+  shortcut help, and status announcements. Run Accessibility Insights for
+  Windows FastPass, inspect findings, and fix applicable issues.
+
+Native/manual verification and ownership
+----------------------------------------
+
+Keyboard-only interaction, actual access-key handling, visible native focus,
+light/dark/high-contrast rendering, 200 percent scaling, Narrator, and
+Accessibility Insights FastPass all require native verification. They are
+owner-gated and must remain unchecked until an authorized owner runs them and
+records the evidence. No result for these checks is claimed by passing source
+contracts or automated tests.
+
+Dialog verification (owner-gated)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Source contracts pin that every dialog takes its theme from the window content
+(``DialogTheme``) and is shown only through ``ContentDialogPresenter``. They pin
+bounded, scrollable content only for the user guide, command palette, container
+details, and image details dialogs. They do not prove rendering. The user
+guide's section list and text are checked for keyboard navigation by the
+dialog-geometry journey (Down arrow moves to the next section; Tab moves into the
+text), which does not prove Narrator or theme rendering.
+An authorized owner records, for
+each dialog (user guide, command palette, connect confirmation, image pull
+confirmation, owned-session confirmation, update confirmation, container
+details, container logs, image details, network read confirmation, agent
+sandbox consent, launch-at-sign-in confirmation, startup confirmation):
+
+* no clipped title, body, or buttons at 100 percent and 200 percent text scale;
+* no clipped or unreachable controls at the 900 by 640 minimum window;
+* correct System, Light, and Dark Appearance and high-contrast rendering.
+
+These checks stay unchecked until that evidence exists.
+
+Settings verification (owner-gated)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Source contracts pin the Windows Settings card pattern: each setting is one
+card with a header, a description, and at most one control on its own row below
+the description, and binary choices use toggle switches. The update and
+start-at-sign-in cards keep their primary control in a right-hand column, with
+status and step actions below. Every section after **Appearance** is a
+collapsed expander: **Updates and startup**, **Agent sandbox defaults**,
+**Privacy and diagnostics**, and **About PodWin**. Direct update actions are
+bound to their applicable states, and the Store build shows a text-only
+**Microsoft Store updates** card with no update action. These contracts do not
+prove native behavior. An authorized owner records, for the Direct and Store
+builds:
+
+* [ ] Tab and Shift+Tab reach the **Appearance** list, each section expander,
+  and, with the sections expanded, each visible update action, the
+  start-at-sign-in toggle, the sandbox CPU and memory boxes, **Open logs
+  folder**, and the About actions in reading order, and each access key
+  reaches its control.
+* [ ] Narrator announces each control's role, state, and a name that includes
+  its card header or visible label, and announces update and start-at-sign-in
+  status changes.
+* [ ] Card borders, toggle on and off states, and focus visuals remain distinct
+  in light, dark, and high-contrast themes.
+* [ ] At 200 percent text scale and the 900 by 640 minimum window, headers and
+  descriptions wrap without clipping, and each control stays visible and
+  reachable.
+
+These checks stay unchecked until that evidence exists.
+
+Shell discovery source contract
+-------------------------------
+
+=================  ============================================================
+Control            Label-in-name and context
+=================  ============================================================
+DiscoverButton     Name follows the visible **Discover** or **Retry discovery**
+                   label; HelpText supplies existing WSLc session context.
+                   AutomationId remains ``DiscoverButton`` and access key ``D``.
+=================  ============================================================
+
+The initial notice describes discovery only; **Checking WSLc** replaces stale
+notice text when the view model starts discovery. Source contracts do not
+establish Narrator announcements or native UIA behavior.
+
+High-contrast and text-scale owner run book
+-------------------------------------------
+
+Owner-only NativeSmoke run. A pass proves only what each ``run.log`` marker line prints. Automation and
+Accessibility Insights FastPass find some failures; neither proves accessibility, speech, announcement
+timing, or usable high-contrast visuals, and a clean run is not an accessibility claim.
+
+Precheck; stop on any failure. From the repo root on an unlocked, exclusive desktop,
+``(Get-Command .\tools\Test-Startup.ps1).Parameters.Keys`` must include ``MinimumSize``, ``ContainerDetails``,
+``DialogGeometry``, ``ExpectHighContrast``, ``ExpectTextScale``, and ``EvidenceDirectory``, and the harness must
+print the marker names used below. Build and gate the payload as the "Native UI Automation" section of
+the development guide (``docs/development.rst``) describes; the harness refuses a wrong payload. Record Contrast themes, Text size, Narrator, and display scale
+(Settings > System > Display > Scale) before run A.
+
+Paste once into Windows PowerShell 5.1 at the repo root, with no input during runs. Each run gets a
+new evidence directory, tees output to ``run.log``, and throws on a nonzero exit code or when the marker is not
+logged. The helper checks the ``MEASURED: environment`` line that the harness prints: a line-anchored,
+case-sensitive match (``Select-String -CaseSensitive``), so a similar line or different casing cannot pass::
+
+    function Invoke-Q65fRun([string]$RunId, [string]$Marker, [string[]]$Flags) {
+        $ErrorActionPreference = 'Continue'
+        $exe = (Resolve-Path -LiteralPath 'artifacts\qualification\native-smoke\PodWin.exe' -ErrorAction Stop).Path
+        $ev = (New-Item -ItemType Directory -Path "artifacts\qualification\q65f\$RunId" -ErrorAction Stop).FullName
+        $log = Join-Path $ev 'run.log'
+        powershell.exe -NoProfile -NonInteractive -STA -ExecutionPolicy Bypass -File .\tools\Test-Startup.ps1 -Executable $exe $Flags -EvidenceDirectory $ev 2>&1 | Tee-Object -FilePath $log
+        $code = $LASTEXITCODE
+        if ($code -ne 0) { throw "${RunId} exited with code $code" }
+        if (-not (Get-Content -LiteralPath $log | Select-String -CaseSensitive -Pattern $Marker -Quiet)) { throw "${RunId}: marker $Marker not logged" }
+    }
+
+Before run A, set Contrast themes on and Text size 100 percent. Run A, B, C, and D in order, each only after
+the previous one returns without a throw. Before C, set Contrast themes off and Text size 200 percent; never change display scale::
+
+    Invoke-Q65fRun -RunId 'A-hc-minimum-size' -Marker '^MEASURED: environment HighContrast=True TextScale=1 RasterizationScale=' -Flags '-MinimumSize','-ExpectHighContrast'
+    Invoke-Q65fRun -RunId 'B-hc-container-details' -Marker '^MEASURED: environment HighContrast=True TextScale=1 RasterizationScale=' -Flags '-ContainerDetails','-ExpectHighContrast'
+    Invoke-Q65fRun -RunId 'C-text200-minimum-size' -Marker '^MEASURED: environment HighContrast=False TextScale=2 RasterizationScale=' -Flags '-MinimumSize','-ExpectTextScale','2'
+    Invoke-Q65fRun -RunId 'D-text200-dialog-geometry' -Marker '^MEASURED: environment HighContrast=False TextScale=2 RasterizationScale=' -Flags '-DialogGeometry','-ExpectTextScale','2'
+
+Read each ``run.log`` marker line yourself; flags alone are not evidence. Never reuse a RunId; a retry takes a new
+one, such as ``B-hc-container-details-r2``. Under high contrast, a skipped Light or Dark luminance check is SKIPPED,
+not visual proof. Record RunId, exit code, marker line, skipped checks, and sanitized residual failures (AutomationId,
+Name, ControlType, rectangle). Share no unredacted logs, absolute paths, account names, or connection identifiers.
+
+Hands-on, owner only, after run D and before restore (still 200 percent, Contrast themes off): start the
+NativeSmoke ``PodWin.exe`` with no arguments. For synthetic rows, confirm the connection consent that names the
+fake connection, not real WSLc, and cancel unrelated operations (create, terminate, pull, start, stop, remove).
+With Narrator on (Windows+Ctrl+Enter if off), check Containers, Images, Settings, container details, and image
+details: record announced names, dialog titles, focus, and Escape or Close return. Image details open with
+synthetic data. Run Accessibility Insights FastPass on the same surfaces. A dialog the fake cannot populate is
+never "passed."
+
+Restore when finished, including after a throw you do not retry: set Contrast themes, Text size, and
+Narrator back to the values recorded before run A. Display scale was never changed, so it needs no restore.

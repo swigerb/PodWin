@@ -1,0 +1,46 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using PodWin.Presentation;
+
+namespace PodWin.App.StoreStartup;
+
+public sealed partial class LaunchAtSignInSection : UserControl
+{
+    public LaunchAtSignInViewModel ViewModel { get; }
+
+    public LaunchAtSignInSection(IUiStrings strings)
+    {
+        ViewModel = new LaunchAtSignInViewModel(
+            strings, new StartupTaskService(new WindowsStartupTaskSource()), new LaunchAtSignInDialog(this, strings));
+        InitializeComponent();
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+    }
+
+    // The Settings page is cached, so the Windows setting is read again each time it is shown. The view model ties the
+    // read to this visit; Unloaded ends the visit, which cancels the read.
+    private async void OnLoaded(object sender, RoutedEventArgs e) =>
+        await ViewModel.RefreshAsync(CancellationToken.None);
+
+    private void OnUnloaded(object sender, RoutedEventArgs e) => ViewModel.Cancel();
+
+    // Toggled also fires when the binding moves the switch, so only a position the view model does not report is a request.
+    private async void OnToggled(object sender, RoutedEventArgs e)
+    {
+        if (StartupToggle.IsOn == ViewModel.IsOn)
+            return;
+        await ViewModel.SetOnAsync(StartupToggle.IsOn);
+        StartupToggle.IsOn = ViewModel.IsOn;
+    }
+}
+
+internal sealed class LaunchAtSignInDialog(FrameworkElement owner, IUiStrings strings) : ILaunchAtSignInConsent
+{
+    public async Task<bool> ConfirmEnableAsync(CancellationToken cancellationToken)
+    {
+        if (owner.XamlRoot is not { } root)
+            return false;
+        return await ContentDialogPresenter.ConfirmAsync(
+            root, DistributionConsentText.StoreStartup(strings), cancellationToken);
+    }
+}

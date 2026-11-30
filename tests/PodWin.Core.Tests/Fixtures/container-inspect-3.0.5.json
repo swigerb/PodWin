@@ -1,0 +1,47 @@
+[
+  {
+    "Id": "synthetic-container",
+    "Name": "/synthetic",
+    "Created": "2026-01-01T00:00:00Z",
+    "Image": "sha256:synthetic-image",
+    "State": {
+      "Status": "exited", "Running": false, "ExitCode": 41,
+      "StartedAt": "2026-01-01T00:00:01Z", "FinishedAt": "2026-01-01T00:00:02Z",
+      "Health": {
+        "Status": "unhealthy", "FailingStreak": 1,
+        "Log": [{"Start": "", "End": "", "ExitCode": 1, "Output": "REDACTED", "FutureResult": null}],
+        "FutureHealth": true
+      },
+      "FutureState": true
+    },
+    "HostConfig": {
+      "NetworkMode": "none", "Memory": 0, "NanoCpus": 0,
+      "Ulimits": [{"Name": "nofile", "Soft": -1, "Hard": -1, "FutureLimit": true}],
+      "RestartPolicy": {"Name": "no", "MaximumRetryCount": 0, "FuturePolicy": true},
+      "CapAdd": [], "CapDrop": [], "FutureHost": true
+    },
+    "Config": {
+      "Image": "example.invalid/podwin/synthetic:fixture",
+      "Env": ["FIXTURE=REDACTED"], "Cmd": ["fixture"], "Entrypoint": null,
+      "User": "", "WorkingDir": "", "StopTimeout": null,
+      "Healthcheck": {"Test": ["NONE"], "Interval": 0, "Timeout": null, "StartPeriod": null, "Retries": null, "FutureCheck": true},
+      "Labels": {"fixture": "synthetic"}, "FutureConfig": true
+    },
+    "Ports": {"8080/tcp": [{"HostIp": "192.0.2.1", "HostPort": "8080", "FuturePort": true}]},
+    "Mounts": [{"Type": "volume", "Name": "synthetic", "Source": "/synthetic", "Destination": "/fixture", "ReadWrite": false, "FutureMount": true}],
+    "Labels": {"fixture": "synthetic"},
+    "NetworkSettings": {
+      "Networks": {
+        "synthetic": {
+          "IPAddress": "192.0.2.2", "Gateway": "192.0.2.1", "MacAddress": "", "IPPrefixLen": 24,
+          "Aliases": [], "Links": [], "DriverOpts": {},
+          "IPAMConfig": {"IPv4Address": "", "IPv6Address": "", "LinkLocalIPs": [], "FutureIPAM": true},
+          "FutureEndpoint": true
+        }
+      },
+      "FutureNetwork": true
+    },
+    "SizeRw": 0, "SizeRootFs": 4096,
+    "FutureContainer": {"revision": 2}
+  }
+]

@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PodWin.App/PodWin.App.csproj" />
+    <Project Path="src/PodWin.Core/PodWin.Core.csproj" />
+    <Project Path="src/PodWin.Compose/PodWin.Compose.csproj" />
+    <Project Path="src/PodWin.McpServer/PodWin.McpServer.csproj" />
+    <Project Path="src/PodWin.Presentation/PodWin.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PodWin.Core.Tests/PodWin.Core.Tests.csproj" />
+  </Folder>
+</Solution>

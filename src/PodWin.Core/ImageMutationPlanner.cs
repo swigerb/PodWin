@@ -1,0 +1,152 @@
+using System.Buffers;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace PodWin.Core;
+
+public static class ImageMutationPlanner
+{
+    public static ImageMutationPlan CreateRemovePlan(
+        Inventory inventory,
+        IEnumerable<string> imageIds,
+        bool force = false)
+    {
+        ArgumentNullException.ThrowIfNull(imageIds);
+        var snapshot = ValidateAndFingerprint(inventory);
+        var requestedIds = imageIds.ToArray();
+        if (requestedIds.Length == 0)
+            throw new ArgumentException("Select at least one image.", nameof(imageIds));
+        if (requestedIds.Any(string.IsNullOrWhiteSpace) ||
+            requestedIds.Distinct(StringComparer.Ordinal).Count() != requestedIds.Length)
+            throw new ArgumentException("Image identities must be nonempty and unique.", nameof(imageIds));
+
+        var knownImageIds = inventory.Images.Select(image => image.Id).ToHashSet(StringComparer.Ordinal);
+        if (requestedIds.Any(id => !knownImageIds.Contains(id)))
+            throw new ArgumentException("Every target must be an exact image identity in the inventory.", nameof(imageIds));
+        var usage = ImageUsage.CountContainers(inventory.Images, inventory.Containers);
+        var targets = requestedIds.Select(id => new ImageMutationTarget(
+            id, usage is null ? null : usage[id])).ToArray();
+
+        return Create(ImageMutationKind.Remove, snapshot, targets, force, null);
+    }
+
+    public static ImageMutationPlan CreatePrunePreview(Inventory inventory)
+    {
+        var snapshot = ValidateAndFingerprint(inventory);
+        var usage = ImageUsage.CountContainers(inventory.Images, inventory.Containers)
+            ?? throw new InvalidOperationException("Image usage is unknown; an exact prune preview cannot be created.");
+        var targets = inventory.Images
+            .GroupBy(image => image.Id, StringComparer.Ordinal)
+            .Where(group => group.All(image => image.IsDangling) && usage[group.Key] == 0)
+            .OrderBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group => new ImageMutationTarget(group.Key, usage[group.Key]))
+            .ToArray();
+
+        return Create(ImageMutationKind.Prune, snapshot, targets, false, null);
+    }
+
+    public static ImageMutationPlan CreateTagPlan(
+        Inventory inventory,
+        string exactImageId,
+        string targetReference)
+    {
+        var snapshot = ValidateAndFingerprint(inventory);
+        if (string.IsNullOrWhiteSpace(exactImageId) ||
+            !inventory.Images.Any(image => string.Equals(image.Id, exactImageId, StringComparison.Ordinal)))
+            throw new ArgumentException("Select an exact image identity from the inventory.", nameof(exactImageId));
+        if (!ImageReferenceValidator.IsValid(targetReference))
+            throw new ArgumentException("Enter a valid image reference.", nameof(targetReference));
+        if (targetReference.Contains('@'))
+            throw new ArgumentException("Tag destinations cannot contain a digest.", nameof(targetReference));
+
+        if (inventory.Images.Any(image =>
+                image.Id != exactImageId &&
+                string.Equals($"{image.Repository}:{image.Tag}", targetReference, StringComparison.Ordinal)))
+            throw new ArgumentException("The target reference already identifies a different image.", nameof(targetReference));
+
+        return Create(ImageMutationKind.Tag, snapshot,
+            [new ImageMutationTarget(exactImageId, null)], false, targetReference);
+    }
+
+    internal static string ComputeInventoryFingerprint(Inventory inventory) =>
+        ValidateAndFingerprint(inventory);
+
+    internal static string ComputePlanFingerprint(ImageMutationPlan plan)
+    {
+        var builder = new StringBuilder();
+        Append(builder, plan.Kind.ToString());
+        Append(builder, plan.InventoryFingerprint);
+        Append(builder, plan.Force ? "force" : "no-force");
+        Append(builder, plan.TargetReference ?? "");
+        foreach (var target in plan.Targets)
+        {
+            Append(builder, target.ImageId);
+            Append(builder, target.ReferencingContainerCount?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "?");
+        }
+        return Hash(builder.ToString());
+    }
+
+    private static ImageMutationPlan Create(
+        ImageMutationKind kind,
+        string inventoryFingerprint,
+        ImageMutationTarget[] targets,
+        bool force,
+        string? targetReference) =>
+        new(Guid.NewGuid(), kind, inventoryFingerprint, Array.AsReadOnly(targets), force, targetReference);
+
+    private static string ValidateAndFingerprint(Inventory inventory)
+    {
+        ArgumentNullException.ThrowIfNull(inventory);
+        ArgumentNullException.ThrowIfNull(inventory.Images);
+        ArgumentNullException.ThrowIfNull(inventory.Containers);
+
+        if (inventory.Images.Any(image => image is null ||
+                !ImageIdentity.IsFullDigest(image.Id) ||
+                image.Repository is null ||
+                image.Tag is null))
+            throw new ArgumentException("Inventory contains an invalid image identity or reference.", nameof(inventory));
+        if (inventory.Images.Select(image => (image.Id, image.Repository, image.Tag)).Distinct().Count() != inventory.Images.Count)
+            throw new ArgumentException("Inventory contains duplicate image references.", nameof(inventory));
+        if (inventory.Containers.Any(container => container is null ||
+                string.IsNullOrWhiteSpace(container.Id) ||
+                string.IsNullOrWhiteSpace(container.Image)))
+            throw new ArgumentException("Inventory contains an invalid container identity or image reference.", nameof(inventory));
+        if (inventory.Containers.Select(container => container.Id).Distinct(StringComparer.Ordinal).Count() != inventory.Containers.Count)
+            throw new ArgumentException("Inventory contains duplicate container identities.", nameof(inventory));
+
+        var builder = new StringBuilder();
+        foreach (var image in inventory.Images
+                     .OrderBy(image => image.Id, StringComparer.Ordinal)
+                     .ThenBy(image => image.Repository, StringComparer.Ordinal)
+                     .ThenBy(image => image.Tag, StringComparer.Ordinal))
+        {
+            Append(builder, "image");
+            Append(builder, image.Id);
+            Append(builder, image.Repository);
+            Append(builder, image.Tag);
+        }
+        foreach (var container in inventory.Containers.OrderBy(container => container.Id, StringComparer.Ordinal))
+        {
+            Append(builder, "container");
+            Append(builder, container.Id);
+            Append(builder, container.Image);
+        }
+        return Hash(builder.ToString());
+    }
+
+    private static void Append(StringBuilder builder, string value) =>
+        builder.Append(value.Length).Append(':').Append(value);
+
+    private static string Hash(string value) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+}
+
+internal static class ImageIdentity
+{
+    private static readonly SearchValues<char> hexCharacters = SearchValues.Create("0123456789abcdef");
+
+    public static bool IsFullDigest(string? value) =>
+        value is { Length: 71 } &&
+        value.StartsWith("sha256:", StringComparison.Ordinal) &&
+        value.AsSpan(7).IndexOfAnyExcept(hexCharacters) < 0;
+}

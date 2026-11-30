@@ -1,0 +1,374 @@
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using PodWin.Core;
+
+namespace PodWin.Presentation;
+
+public sealed partial class ContainersViewModel : ObservableObject
+{
+    private readonly IUiStrings strings;
+    private IReadOnlyList<ContainerSummary>? containers;
+    private HashSet<ContainerSummary> visibleRows = new(ReferenceEqualityComparer.Instance);
+    private HashSet<string> uniqueContainerIds = new(StringComparer.Ordinal);
+
+    public ContainersViewModel(IUiStrings strings)
+    {
+        this.strings = strings;
+        InventoryStatus = strings.GetString("ContainersNotConnected");
+        UpdateEmptyState();
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStale))]
+    [NotifyPropertyChangedFor(nameof(IsStatusVisible))]
+    public partial ContainerInventoryState InventoryState { get; private set; }
+
+    [ObservableProperty]
+    public partial InventoryStaleReason? StaleReason { get; private set; }
+
+    [ObservableProperty]
+    public partial string InventoryStatus { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial DateTimeOffset? CapturedAt { get; private set; }
+
+    [ObservableProperty]
+    public partial string SearchText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool OnlyRunning { get; set; }
+
+    [ObservableProperty]
+    public partial int SortIndex { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<ContainerSummary> Items { get; private set; } = [];
+
+    public IReadOnlyList<ContainerSummary>? InventoryItems => containers;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedContainer))]
+    [NotifyPropertyChangedFor(nameof(CanReadLogs))]
+    [NotifyPropertyChangedFor(nameof(CanCopyIds))]
+    [NotifyPropertyChangedFor(nameof(SelectedDetails))]
+    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    [NotifyPropertyChangedFor(nameof(SelectionCountText))]
+    [NotifyPropertyChangedFor(nameof(SelectionPaneText))]
+    [NotifyPropertyChangedFor(nameof(SelectionTargetText))]
+    [NotifyPropertyChangedFor(nameof(HasSingleSelection))]
+    public partial IReadOnlyList<ContainerSummary> SelectedContainers { get; private set; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanReadLogs))]
+    [NotifyPropertyChangedFor(nameof(CanCopyIds))]
+    [NotifyPropertyChangedFor(nameof(CanUseRows))]
+    public partial bool CanRefresh { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EmptyStateAction))]
+    [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
+    [NotifyPropertyChangedFor(nameof(IsConnectActionVisible))]
+    [NotifyPropertyChangedFor(nameof(IsEmptyStateActionVisible))]
+    [NotifyPropertyChangedFor(nameof(EmptyStateTitle))]
+    [NotifyPropertyChangedFor(nameof(EmptyStateSubtitle))]
+    [NotifyPropertyChangedFor(nameof(EmptyStateLinkText))]
+    public partial RuntimeAvailability RuntimeAvailability { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsConnectActionVisible))]
+    [NotifyPropertyChangedFor(nameof(EmptyStateAction))]
+    [NotifyPropertyChangedFor(nameof(IsEmptyStateActionVisible))]
+    [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
+    [NotifyPropertyChangedFor(nameof(IsStatusVisible))]
+    public partial InventoryEmptyKind EmptyStateKind { get; private set; }
+
+    [ObservableProperty]
+    public partial string EmptyStateTitle { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string EmptyStateSubtitle { get; private set; } = "";
+
+    public EmptyStateActionKind EmptyStateAction =>
+        RuntimeAvailability != RuntimeAvailability.Available
+            ? EmptyStateActionKind.Unavailable
+            : EmptyStateKind == InventoryEmptyKind.NotConnected
+                ? EmptyStateActionKind.Connect
+                : EmptyStateActionKind.None;
+    public string EmptyStateActionText => EmptyStateAction switch
+    {
+        EmptyStateActionKind.Connect => strings.GetString("EmptyStateConnectActionText"),
+        _ => ""
+    };
+    public bool IsEmptyStateActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
+    public string EmptyStateLinkText => RuntimeAvailabilityText.GuideLink(strings, RuntimeAvailability);
+    public bool IsEmptyStateVisible => Items.Count == 0;
+    public bool IsListVisible => Items.Count > 0;
+    public bool IsStatusVisible => InventoryState is ContainerInventoryState.Failed or ContainerInventoryState.Stale ||
+        InventoryState == ContainerInventoryState.Loading && containers is not null;
+    public bool IsCountVisible => containers is not null;
+    public bool IsConnectActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
+    public bool IsStale => InventoryState == ContainerInventoryState.Stale;
+
+    public ContainerSummary? SelectedContainer
+    {
+        get => SelectedContainers.Count == 1 ? SelectedContainers[0] : null;
+        set => SetSelection(value is null ? [] : [value]);
+    }
+
+    public bool CanUseRows => CanRefresh && InventoryState == ContainerInventoryState.Ready;
+    public bool CanReadLogs => SelectedContainer is { } row && CanUseIdentity(row);
+    public bool CanCopyIds => HasSelection && SelectedContainers.All(CanUseIdentity);
+    public bool IsLoading => InventoryState == ContainerInventoryState.Loading;
+    public bool HasSelection => SelectedContainers.Count > 0;
+    public string SelectionCountText => Format("ContainersSelectionCount", SelectedContainers.Count);
+    public bool HasSingleSelection => SelectedContainers.Count == 1;
+    public string SelectionTargetText => SelectedContainer is not { } target ? "" :
+        Format("ContainersSelectionTarget",
+            Display(string.IsNullOrWhiteSpace(target.Name) ? target.Id : target.Name, strings));
+    public string SelectedDetails => SelectedContainer is not { } row ? "" :
+        SummaryDetails(row);
+    public string SelectionPaneText => SelectedContainers.Count switch
+    {
+        0 => strings.GetString("ContainersSelectionHint"),
+        1 => SelectedDetails,
+        _ => strings.GetString("ContainersSelectionMultiple"),
+    };
+    public bool IsEmpty => Items.Count == 0;
+    public bool HasRows => Items.Count > 0;
+    public int FilteredCount => Items.Count;
+    public int TotalCount => containers?.Count ?? 0;
+    public string ItemCountText => SnapshotCaption();
+
+    public static string Display(string? value, IUiStrings strings) =>
+        string.IsNullOrWhiteSpace(value) ? strings.GetString("ContainersNotReported") : value;
+    public static string RowActionName(string? name, string? id, IUiStrings strings) =>
+        string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainersRowActionName"),
+            Display(name, strings), Display(id, strings));
+    public static string RowAccessibleName(ContainerSummary item, IUiStrings strings) =>
+        string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainersRowAccessibleName"),
+            Display(item.Name, strings), StateLabel(item.State, strings), Display(item.Status, strings),
+            Display(item.Image, strings));
+    public static string RowDetailsName(string? name, string? id, IUiStrings strings) =>
+        string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainersRowDetailsName"),
+            Display(name, strings), Display(id, strings));
+    // Runtime Status text usually repeats the State word ("Exited (0) 2 hours ago" for "exited"); show it alone then.
+    public static string RowSummary(string? state, string? status, IUiStrings strings) =>
+        StatusRepeatsState(state, status) ? status!.Trim() :
+        string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainersRowSummary"),
+            StateLabel(state, strings), Display(status, strings));
+
+    public static string StateLabel(string? state, IUiStrings strings) =>
+        ContainerStateText.Display(state, strings);
+
+    public static bool StatusRepeatsState(string? state, string? status) =>
+        !string.IsNullOrWhiteSpace(state) && !string.IsNullOrWhiteSpace(status) &&
+        status.Contains(state.Trim(), StringComparison.OrdinalIgnoreCase);
+    public static string RowFacts(string? image, string? ports, IUiStrings strings) =>
+        string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainersRowFacts"),
+            Display(image, strings), Display(ports, strings));
+
+    public static ContainerStateTone StateTone(string? state) => state?.Trim().ToLowerInvariant() switch
+    {
+        "running" => ContainerStateTone.Running,
+        "paused" or "restarting" => ContainerStateTone.Attention,
+        _ => ContainerStateTone.Neutral
+    };
+
+    public bool CanUseRow(ContainerSummary row) => CanUseRows && visibleRows.Contains(row);
+
+    public bool CanUseIdentity(ContainerSummary row) => CanUseRow(row) &&
+        !string.IsNullOrWhiteSpace(row.Id) && !row.Id.StartsWith('-') &&
+        !row.Id.Any(character => char.IsWhiteSpace(character) || char.IsControl(character)) &&
+        uniqueContainerIds.Contains(row.Id);
+
+    public string GetSelectedIds() => CanCopyIds
+        ? string.Join(Environment.NewLine, SelectedContainers.Select(row => row.Id)) : "";
+
+    public void SetSelection(IEnumerable<ContainerSummary> rows)
+    {
+        var requested = rows.ToHashSet(ReferenceEqualityComparer.Instance);
+        var selected = Items.Where(requested.Contains).ToArray();
+        if (!SelectedContainers.SequenceEqual(selected, ReferenceEqualityComparer.Instance))
+            SelectedContainers = selected;
+    }
+
+    partial void OnSearchTextChanged(string value) => Filter();
+    partial void OnOnlyRunningChanged(bool value) => Filter();
+    partial void OnSortIndexChanged(int value) => Filter();
+    partial void OnRuntimeAvailabilityChanged(RuntimeAvailability value) => UpdateEmptyState();
+
+    public async Task<Inventory> ReadInventoryAsync(
+        Func<CancellationToken, Task<Inventory>> read, CancellationToken cancellationToken)
+    {
+        SetState(ContainerInventoryState.Loading);
+        try
+        {
+            var snapshot = await read(cancellationToken);
+            Apply(snapshot.Containers, snapshot.CapturedAt);
+            return snapshot;
+        }
+        catch
+        {
+            // Do not display exception content: runtime output is untrusted.
+            StaleReason = InventoryStaleReason.ReadFailed;
+            SetState(containers is null ? ContainerInventoryState.Failed : ContainerInventoryState.Stale);
+            throw;
+        }
+    }
+
+    public void Apply(IReadOnlyList<ContainerSummary>? rows, DateTimeOffset? capturedAt = null)
+    {
+        rows = ReuseUnchangedRows(rows);
+        containers = rows;
+        OnPropertyChanged(nameof(InventoryItems));
+        uniqueContainerIds = GetUniqueContainerIds(rows);
+        CapturedAt = rows is null ? null : capturedAt;
+        StaleReason = null;
+        SetState(rows is null ? ContainerInventoryState.Unknown : ContainerInventoryState.Ready);
+    }
+
+    private IReadOnlyList<ContainerSummary>? ReuseUnchangedRows(IReadOnlyList<ContainerSummary>? rows)
+    {
+        if (rows is null || containers is null || rows.Count == 0 || containers.Count == 0)
+            return rows;
+        Dictionary<string, ContainerSummary> previous = new(containers.Count, StringComparer.Ordinal);
+        foreach (var row in containers)
+            if (row.Id is { Length: > 0 })
+                previous[row.Id] = row;
+        HashSet<ContainerSummary> used = new(ReferenceEqualityComparer.Instance);
+        var reused = new ContainerSummary[rows.Count];
+        var identical = rows.Count == containers.Count;
+        for (var index = 0; index < reused.Length; index++)
+        {
+            var row = rows[index];
+            reused[index] = row.Id is { Length: > 0 } && previous.TryGetValue(row.Id, out var old) && old == row && used.Add(old)
+                ? old
+                : row;
+            identical = identical && ReferenceEquals(reused[index], containers[index]);
+        }
+        return identical ? containers : reused;
+    }
+
+    public void Invalidate(InventoryStaleReason reason = InventoryStaleReason.ReadFailed)
+    {
+        StaleReason = reason;
+        SetState(containers is null ? ContainerInventoryState.Failed : ContainerInventoryState.Stale);
+    }
+
+    private void SetState(ContainerInventoryState state)
+    {
+        // A new snapshot or session invalidates anything read for the previous one.
+        ClearInspectorDetails();
+        // Filter keeps only rows reused by reference, so a refresh retains unchanged selections.
+        if (state is not (ContainerInventoryState.Ready or ContainerInventoryState.Loading))
+            SetSelection([]);
+        InventoryState = state;
+        InventoryStatus = state switch
+        {
+            ContainerInventoryState.Loading => containers is null ? strings.GetString("ContainersLoadingInitial") :
+                strings.GetString("ContainersLoadingRefresh"),
+            ContainerInventoryState.Failed or ContainerInventoryState.Stale
+                when StaleReason == InventoryStaleReason.ImagePull => strings.GetString("ContainersStaleAfterPull"),
+            ContainerInventoryState.Failed => strings.GetString("ContainersReadFailed"),
+            ContainerInventoryState.Stale => strings.GetString("ContainersReadStale"),
+            ContainerInventoryState.Ready => "",
+            _ => strings.GetString("ContainersNotConnected")
+        };
+        Filter();
+        OnPropertyChanged(nameof(IsLoading));
+        OnPropertyChanged(nameof(CanReadLogs));
+        OnPropertyChanged(nameof(CanCopyIds));
+        OnPropertyChanged(nameof(CanUseRows));
+    }
+
+    private void Filter()
+    {
+        var query = SearchText.Trim();
+        var matches = (containers ?? []).Where(row =>
+            (!OnlyRunning || string.Equals(row.State, "running", StringComparison.OrdinalIgnoreCase)) &&
+            (query.Length == 0 || (row.Name?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
+             (row.Image?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
+             (row.Id?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)));
+        var ordered = SortIndex switch
+        {
+            1 => matches.OrderByDescending(row => row.Name, StringComparer.OrdinalIgnoreCase),
+            2 => matches.OrderBy(row => row.Image, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase),
+            3 => matches.OrderBy(row => row.State, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase),
+            _ => matches.OrderBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
+        };
+        var sortedItems = ordered.ThenBy(row => row.Id, StringComparer.Ordinal).ToArray();
+        if (!sortedItems.SequenceEqual(Items, ReferenceEqualityComparer.Instance))
+        {
+            visibleRows = new HashSet<ContainerSummary>(sortedItems, ReferenceEqualityComparer.Instance);
+            Items = sortedItems;
+        }
+        SetSelection(SelectedContainers);
+        UpdateEmptyState();
+        OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(IsEmptyStateVisible));
+        OnPropertyChanged(nameof(IsListVisible));
+        OnPropertyChanged(nameof(IsStatusVisible));
+        OnPropertyChanged(nameof(IsCountVisible));
+        OnPropertyChanged(nameof(HasRows));
+        OnPropertyChanged(nameof(FilteredCount));
+        OnPropertyChanged(nameof(TotalCount));
+        OnPropertyChanged(nameof(ItemCountText));
+        if (InventoryState == ContainerInventoryState.Ready)
+            InventoryStatus = ItemCountText;
+    }
+
+    private void UpdateEmptyState()
+    {
+        if (RuntimeAvailability != RuntimeAvailability.Available && Items.Count == 0)
+        {
+            EmptyStateTitle = RuntimeAvailabilityText.EmptyTitle(strings, RuntimeAvailability);
+            EmptyStateSubtitle = RuntimeAvailabilityText.EmptySubtitle(strings, RuntimeAvailability);
+            return;
+        }
+        var kind = InventoryEmptyKinds.Resolve(InventoryState, containers?.Count, Items.Count);
+        EmptyStateKind = kind;
+        EmptyStateTitle = kind == InventoryEmptyKind.None ? "" :
+            strings.GetString(InventoryEmptyKinds.TitleKey("Containers", kind));
+        EmptyStateSubtitle = kind == InventoryEmptyKind.None ? "" :
+            strings.GetString(InventoryEmptyKinds.SubtitleKey("Containers", kind, containers?.Count > 0));
+    }
+
+    private string SummaryDetails(ContainerSummary row) =>
+        Format("ContainersSummaryFormat", Display(row.Id, strings), Display(row.Name, strings),
+            Display(row.Image, strings), StateLabel(row.State, strings), Display(row.Status, strings),
+            Display(row.Ports, strings));
+
+    private string SnapshotCaption()
+    {
+        if (containers is null)
+            return strings.GetString("ContainersCountUnknown");
+        var count = Format(TotalCount == 1 ? "ContainersCountSingular" : "ContainersCount",
+            FilteredCount, TotalCount);
+        if (InventoryState is ContainerInventoryState.Stale or ContainerInventoryState.Loading)
+            count = Format("ContainersCountLastKnown", count);
+        var caption = Format("ContainersSnapshotCaption", count);
+        return CapturedAt is { } time
+            ? Format("ContainersSnapshotCaptionTimed",
+                caption, time.ToLocalTime().ToString("g", CultureInfo.CurrentCulture))
+            : caption;
+    }
+
+    private string Format(string key, params object?[] values) =>
+        string.Format(CultureInfo.CurrentCulture, strings.GetString(key), values);
+
+    private static HashSet<string> GetUniqueContainerIds(IReadOnlyList<ContainerSummary>? rows)
+    {
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var row in rows ?? [])
+        {
+            if (!string.IsNullOrEmpty(row.Id))
+                counts[row.Id] = counts.GetValueOrDefault(row.Id) + 1;
+        }
+
+        return counts.Where(entry => entry.Value == 1)
+            .Select(entry => entry.Key)
+            .ToHashSet(StringComparer.Ordinal);
+    }
+}

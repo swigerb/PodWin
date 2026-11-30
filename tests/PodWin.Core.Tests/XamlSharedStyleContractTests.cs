@@ -1,0 +1,390 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+
+namespace PodWin.Core.Tests;
+
+// Source contracts for shared design tokens and dialog conventions across src\PodWin.App XAML and C#.
+// Scans source files directly; does not load WinUI or verify native rendering.
+public sealed class XamlSharedStyleContractTests
+{
+    private const string designResourcesPath = "src/PodWin.App/Styles/DesignResources.xaml";
+    private const string englishResourcesPath = "src/PodWin.App/Strings/en-US/Resources.resw";
+    private static readonly XNamespace xamlNs = "http://schemas.microsoft.com/winfx/2006/xaml";
+    private static readonly string[] spacingAttributes = ["Spacing", "RowSpacing", "ColumnSpacing"];
+    private static readonly string[] brushAttributes = ["Foreground", "Background", "BorderBrush", "Fill", "Stroke"];
+    private static readonly double[] tokenSpacingValues = [4, 6, 8, 12, 16];
+    private const string secondaryBrush = "{ThemeResource TextFillColorSecondaryBrush}";
+
+    // Each entry is an exact, justified literal that is allowed to stay inline. Counts must match exactly.
+    private static readonly (string File, string Attribute, string Value, int Count, string Reason)[] spacingAllowlist =
+    [
+        ("src/PodWin.App/CommandPaletteDialog.xaml", "Spacing", "3", 1,
+            "Tight three-DIP gap between palette title and detail lines; no shared token fits."),
+        ("src/PodWin.App/ContainersPage.xaml", "RowSpacing", "0", 1,
+            "Zero row gap so the wide command toolbar stays a single flush row; the narrow state sets PodWinSpaceSmall."),
+    ];
+
+    [Fact]
+    public void SharedTokensExistWithExpectedValues()
+    {
+        var resources = XDocument.Load(Path.Combine(SourceTree.Root(), designResourcesPath)).Root!;
+        var doubles = resources.Elements()
+            .Where(e => e.Name.LocalName == "Double")
+            .ToDictionary(e => (string)e.Attribute(xamlNs + "Key")!, e => double.Parse(e.Value, CultureInfo.InvariantCulture));
+        var expectedDoubles = new Dictionary<string, double>
+        {
+            ["PodWinSpaceNone"] = 0,
+            ["PodWinSpaceXSmall"] = 4,
+            ["PodWinSpaceCompact"] = 6,
+            ["PodWinSpaceSmall"] = 8,
+            ["PodWinSpaceMedium"] = 12,
+            ["PodWinSpaceLarge"] = 16,
+            ["PodWinTitleBarSearchMinWidth"] = 240,
+            ["PodWinTitleBarSearchMaxWidth"] = 360,
+            ["PodWinTitleBarSearchCompactWidth"] = 40,
+        };
+        foreach (var (key, value) in expectedDoubles)
+            Assert.True(doubles.TryGetValue(key, out var actual) && actual == value, $"{key} must be {value}.");
+
+        var propertyLabelWidth = resources.Elements()
+            .Single(e => e.Name.LocalName == "Double" &&
+                (string?)e.Attribute(xamlNs + "Key") == "PodWinPropertyLabelMaxWidth");
+        Assert.Equal("160", propertyLabelWidth.Value.Trim());
+        var monospace = resources.Elements()
+            .Single(e => e.Name.LocalName == "FontFamily" &&
+                (string?)e.Attribute(xamlNs + "Key") == "PodWinMonospaceFont");
+        Assert.Equal("Cascadia Mono, Consolas", monospace.Value.Trim());
+
+        var thickness = resources.Elements()
+            .Single(e => e.Name.LocalName == "Thickness" && (string?)e.Attribute(xamlNs + "Key") == "PodWinListRowPadding");
+        Assert.Equal("4,10", thickness.Value.Trim());
+    }
+
+    [Fact]
+    public void CappedPageLayoutsFillAStarColumnInsteadOfUsingLeftDesiredWidthAlignment()
+    {
+        var resources = XDocument.Load(Path.Combine(SourceTree.Root(), designResourcesPath)).Root!;
+        foreach (var styleName in new[] { "PodWinPageLayoutStyle", "PodWinReadingLayoutStyle" })
+        {
+            var style = Assert.Single(resources.Elements(), element =>
+                (string?)element.Attribute(xamlNs + "Key") == styleName);
+            Assert.DoesNotContain(style.Elements(), setter =>
+                (string?)setter.Attribute("Property") == "HorizontalAlignment"
+                && (string?)setter.Attribute("Value") == "Left");
+        }
+
+        var mainWindow = XDocument.Load(Path.Combine(SourceTree.Root(), "src", "PodWin.App", "MainWindow.xaml"));
+        var shellContent = Assert.Single(mainWindow.Descendants(), element =>
+            (string?)element.Attribute("Style") == "{StaticResource PodWinPageLayoutStyle}");
+        AssertStarCappedFill(shellContent, "{StaticResource PodWinShellMaxWidth}");
+
+        foreach (var pageName in new[] { "Settings", "Environment", "AgentSandboxes" })
+        {
+            var page = XDocument.Load(Path.Combine(
+                SourceTree.Root(), "src", "PodWin.App", $"{pageName}Page.xaml"));
+            var readingContent = Assert.Single(page.Descendants(), element =>
+                (string?)element.Attribute("Style") == "{StaticResource PodWinReadingLayoutStyle}");
+            AssertStarCappedFill(readingContent, "{StaticResource PodWinReadingMaxWidth}");
+        }
+    }
+
+    [Fact]
+    public void MonospaceFontIsTheSharedTokenOnly()
+    {
+        var resources = XDocument.Load(Path.Combine(SourceTree.Root(), designResourcesPath)).Root!;
+        var font = Assert.Single(resources.Elements(), e =>
+            e.Name.LocalName == "FontFamily"
+            && (string?)e.Attribute(xamlNs + "Key") == "PodWinMonospaceFont");
+        Assert.Equal("Cascadia Mono, Consolas", font.Value.Trim());
+
+        var errors = new List<string>();
+        foreach (var (file, document) in AppXaml())
+        {
+            if (file == designResourcesPath) continue;
+            foreach (var (element, attribute, value) in Attributes(document, ["FontFamily"]))
+            {
+                if (IsForbiddenMonospaceLiteral(value))
+                    errors.Add($"{file}: {element.Name.LocalName}.{attribute}=\"{value}\" must use PodWinMonospaceFont.");
+            }
+            foreach (var setter in document.Descendants().Where(e => e.Name.LocalName == "Setter"))
+            {
+                var property = (string?)setter.Attribute("Property");
+                var value = (string?)setter.Attribute("Value");
+                if (property == "FontFamily" && value is not null && IsForbiddenMonospaceLiteral(value))
+                    errors.Add($"{file}: Setter FontFamily=\"{value}\" must use PodWinMonospaceFont.");
+            }
+        }
+
+        foreach (var (file, source) in AppSource())
+        {
+            foreach (Match match in Regex.Matches(source, @"new\s+FontFamily\s*\(\s*""(?<font>[^""]+)"""))
+            {
+                var value = match.Groups["font"].Value;
+                if (IsForbiddenMonospaceLiteral(value))
+                    errors.Add($"{file}: new FontFamily(\"{value}\") must use PodWinMonospaceFont.");
+            }
+        }
+        Assert.Empty(errors);
+    }
+
+    [Fact]
+    public void ReadOnlyDialogsDoNotAccentTheirOnlyButton()
+    {
+        var resourceNames = XDocument.Load(Path.Combine(SourceTree.Root(), englishResourcesPath))
+            .Descendants()
+            .Where(e => e.Name.LocalName == "data")
+            .Select(e => (string?)e.Attribute("name"))
+            .OfType<string>()
+            .ToHashSet(StringComparer.Ordinal);
+        var readOnlyDialogs = new List<string>();
+        var errors = new List<string>();
+
+        foreach (var (file, document) in AppXaml())
+        {
+            var root = document.Root;
+            var uid = (string?)root?.Attribute(xamlNs + "Uid");
+            if (root?.Name.LocalName != "ContentDialog"
+                || uid is null
+                || !resourceNames.Contains($"{uid}.CloseButtonText"))
+                continue;
+
+            var hasPrimaryButton = resourceNames.Contains($"{uid}.PrimaryButtonText")
+                || root.Attribute("PrimaryButtonText") is not null;
+            var hasSecondaryButton = resourceNames.Contains($"{uid}.SecondaryButtonText")
+                || root.Attribute("SecondaryButtonText") is not null;
+            if (hasPrimaryButton || hasSecondaryButton) continue;
+
+            readOnlyDialogs.Add(file);
+            if (root.Attribute("DefaultButton") is not null)
+                errors.Add($"{file}: a read-only, close-only dialog must not declare DefaultButton.");
+        }
+
+        foreach (var name in new[]
+                 {
+                     "ContainerDetailsDialog",
+                     "ImageDetailsDialog",
+                     "UserGuideDialog",
+                     "VolumeDetailsDialog",
+                 })
+            Assert.Contains($"src/PodWin.App/{name}.xaml", readOnlyDialogs);
+
+        var mainWindow = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var pullImageStart = mainWindow.IndexOf("private async Task PullImageAsync()", StringComparison.Ordinal);
+        Assert.True(pullImageStart >= 0, "PullImageAsync is missing.");
+        var pullImageEnd = mainWindow.IndexOf("\n    private ", pullImageStart + 1, StringComparison.Ordinal);
+        var pullImage = mainWindow[pullImageStart..(pullImageEnd < 0 ? mainWindow.Length : pullImageEnd)];
+        Assert.Contains("DefaultButton = ContentDialogButton.Close", pullImage);
+        Assert.Empty(errors);
+    }
+
+    [Fact]
+    public void SpacingLiteralsMatchingSharedTokensAreForbiddenOutsideDesignResources()
+    {
+        var errors = new List<string>();
+        foreach (var (file, document) in AppXaml())
+        {
+            if (file == designResourcesPath) continue;
+            foreach (var (element, attribute, value) in Attributes(document, spacingAttributes))
+            {
+                if (value.StartsWith('{')) continue;
+                if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
+                    errors.Add($"{file}: {element.Name.LocalName}.{attribute}=\"{value}\" is neither a token nor a number.");
+                else if (tokenSpacingValues.Contains(number))
+                    errors.Add($"{file}: {element.Name.LocalName}.{attribute}=\"{value}\" must use a PodWinSpace token.");
+            }
+        }
+        Assert.Empty(errors);
+    }
+
+    [Fact]
+    public void SpacingLiteralAllowlistIsExactAndStillMatches()
+    {
+        var errors = new List<string>();
+        foreach (var (file, attribute, value, count, reason) in spacingAllowlist)
+        {
+            if (string.IsNullOrWhiteSpace(reason)) errors.Add($"{file} {attribute}={value} needs a justification.");
+            var actual = AppXaml().Where(f => f.File == file)
+                .Sum(f => Attributes(f.Document, [attribute]).Count(a => a.Value == value));
+            if (actual != count)
+                errors.Add($"{file}: {attribute}=\"{value}\" expected {count} occurrence(s), found {actual}.");
+        }
+
+        var unlisted = new List<string>();
+        foreach (var (file, document) in AppXaml())
+        {
+            if (file == designResourcesPath) continue;
+            foreach (var (element, attribute, value) in Attributes(document, spacingAttributes))
+            {
+                if (IsBinding(value) || !double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _)) continue;
+                if (!spacingAllowlist.Any(a => a.File == file && a.Attribute == attribute && a.Value == value))
+                    unlisted.Add($"{file}: {element.Name.LocalName}.{attribute}=\"{value}\"");
+            }
+        }
+        errors.AddRange(unlisted.Select(u => $"Unlisted spacing literal: {u}"));
+        Assert.Empty(errors);
+    }
+
+    [Fact]
+    public void ListRowPaddingLiteralIsOnlyTokenDefinition()
+    {
+        var errors = new List<string>();
+        foreach (var (file, document) in AppXaml())
+        {
+            foreach (var (element, attribute, value) in Attributes(document, ["Padding"]))
+            {
+                if (value.Replace(" ", "") == "4,10")
+                    errors.Add($"{file}: {element.Name.LocalName}.{attribute}=\"{value}\" must use PodWinListRowPadding.");
+            }
+            foreach (var setter in document.Descendants().Where(e => e.Name.LocalName == "Setter"))
+            {
+                if ((string?)setter.Attribute("Property") == "Padding" && (string?)setter.Attribute("Value") == "4,10")
+                    errors.Add($"{file}: Setter Padding=\"4,10\" must use PodWinListRowPadding.");
+            }
+        }
+        Assert.Empty(errors);
+    }
+
+    [Fact]
+    public void BrushesAreThemeResourceStaticResourceOrBindingOnly()
+    {
+        var errors = new List<string>();
+        foreach (var (file, document) in AppXaml())
+        {
+            foreach (var (element, attribute, value) in Attributes(document, [.. brushAttributes]))
+            {
+                if (!IsThemeOrBinding(value))
+                    errors.Add($"{file}: {element.Name.LocalName}.{attribute}=\"{value}\" must be a theme or binding brush.");
+            }
+            foreach (var setter in document.Descendants().Where(e => e.Name.LocalName == "Setter"))
+            {
+                var property = (string?)setter.Attribute("Property");
+                var value = (string?)setter.Attribute("Value");
+                if (property is not null && brushAttributes.Contains(property) && value is not null && !IsThemeOrBinding(value))
+                    errors.Add($"{file}: Setter {property}=\"{value}\" must be a theme or binding brush.");
+            }
+            foreach (var element in document.Descendants().Where(e => e.Name.LocalName is "SolidColorBrush" or "Color"))
+            {
+                if (IsInsideThemeDictionary(element)) continue;
+                var color = element.Name.LocalName == "Color" ? element.Value : (string?)element.Attribute("Color");
+                if (color is not null && !IsThemeOrBinding(color.Trim()))
+                    errors.Add($"{file}: literal {element.Name.LocalName} \"{color}\" outside a theme dictionary.");
+            }
+        }
+        Assert.Empty(errors);
+    }
+
+    [Fact]
+    public void SecondaryForegroundStaysInDesignResourceStyles()
+    {
+        var errors = new List<string>();
+        foreach (var (file, document) in AppXaml())
+        {
+            if (file == designResourcesPath) continue;
+            foreach (var element in document.Descendants().Where(e => e.Name.LocalName == "TextBlock"))
+            {
+                if ((string?)element.Attribute("Foreground") == secondaryBrush)
+                    errors.Add($"{file}: TextBlock uses TextFillColorSecondaryBrush directly; use PodWinDescriptionStyle or PodWinCaptionStyle.");
+            }
+            foreach (var setter in document.Descendants().Where(e => e.Name.LocalName == "Setter"))
+            {
+                if ((string?)setter.Attribute("Property") == "Foreground" && (string?)setter.Attribute("Value") == secondaryBrush)
+                    errors.Add($"{file}: Setter applies TextFillColorSecondaryBrush outside DesignResources.xaml.");
+            }
+        }
+        Assert.Empty(errors);
+    }
+
+    [Fact]
+    public void TerminateUsesOneThemedCriticalForegroundResourceWithDefaultButtonChrome()
+    {
+        var shell = XDocument.Load(Path.Combine(SourceTree.Root(), "src", "PodWin.App", "MainWindow.xaml"));
+        var button = shell.Descendants()
+            .Single(element => (string?)element.Attribute("AutomationProperties.AutomationId") ==
+                "TerminateOwnedSessionButton");
+        Assert.Null(button.Attribute("Style"));
+        Assert.Null(button.Attribute("Foreground"));
+        Assert.Contains(
+            button.Descendants(),
+            element => element.Name.LocalName == "ResourceDictionary" &&
+                (string?)element.Attribute("Source") == "Styles/CriticalButtonResources.xaml");
+
+        var resources = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "Styles", "CriticalButtonResources.xaml"));
+        foreach (var theme in new[] { "Default", "Light" })
+        {
+            var dictionary = resources.Descendants()
+                .Single(element => element.Name.LocalName == "ResourceDictionary" &&
+                    (string?)element.Attribute(xamlNs + "Key") == theme);
+            Assert.Equal(
+                ["ButtonForeground", "ButtonForegroundPointerOver", "ButtonForegroundPressed"],
+                dictionary.Elements().Select(element => (string)element.Attribute(xamlNs + "Key")!).ToArray());
+            Assert.All(dictionary.Elements(), element =>
+                Assert.Equal("SystemFillColorCriticalBrush", (string?)element.Attribute("ResourceKey")));
+        }
+        var highContrast = resources.Descendants()
+            .Single(element => element.Name.LocalName == "ResourceDictionary" &&
+                (string?)element.Attribute(xamlNs + "Key") == "HighContrast");
+        Assert.Equal(
+            ["ButtonForeground", "ButtonForegroundPointerOver", "ButtonForegroundPressed"],
+            highContrast.Elements().Select(element => (string)element.Attribute(xamlNs + "Key")!).ToArray());
+        Assert.All(highContrast.Elements(), element =>
+            Assert.NotEqual("SystemFillColorCriticalBrush", (string?)element.Attribute("ResourceKey")));
+        Assert.DoesNotContain(resources.Descendants(),
+            element => (string?)element.Attribute(xamlNs + "Key") == "ButtonForegroundDisabled");
+    }
+
+    private static IEnumerable<(string File, XDocument Document)> AppXaml()
+    {
+        var root = Path.Combine(SourceTree.Root(), "src", "PodWin.App");
+        foreach (var path in Directory.EnumerateFiles(root, "*.xaml", SearchOption.AllDirectories))
+        {
+            var relative = Path.GetRelativePath(root, path);
+            if (relative.Split(Path.DirectorySeparatorChar).Any(p => p is "obj" or "bin")) continue;
+            var file = "src/PodWin.App/" + relative.Replace(Path.DirectorySeparatorChar, '/');
+            yield return (file, XDocument.Load(path));
+        }
+    }
+
+    private static IEnumerable<(string File, string Source)> AppSource()
+    {
+        var root = Path.Combine(SourceTree.Root(), "src", "PodWin.App");
+        foreach (var path in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+        {
+            var relative = Path.GetRelativePath(root, path);
+            if (relative.Split(Path.DirectorySeparatorChar).Any(p => p is "obj" or "bin")) continue;
+            var file = "src/PodWin.App/" + relative.Replace(Path.DirectorySeparatorChar, '/');
+            yield return (file, File.ReadAllText(path));
+        }
+    }
+
+    private static IEnumerable<(XElement Element, string Attribute, string Value)> Attributes(XDocument document, string[] names) =>
+        document.Descendants().SelectMany(e => e.Attributes()
+            .Where(a => a.Name.NamespaceName.Length == 0 && names.Contains(a.Name.LocalName))
+            .Select(a => (e, a.Name.LocalName, a.Value.Trim())));
+
+    private static bool IsBinding(string value) => value.StartsWith("{x:Bind", StringComparison.Ordinal)
+        || value.StartsWith("{Binding", StringComparison.Ordinal);
+
+    private static bool IsThemeOrBinding(string value) => value.StartsWith("{ThemeResource ", StringComparison.Ordinal)
+        || value.StartsWith("{StaticResource ", StringComparison.Ordinal) || IsBinding(value);
+
+    private static void AssertStarCappedFill(XElement content, string expectedMaxWidth)
+    {
+        var columnHost = Assert.IsType<XElement>(content.Parent);
+        Assert.NotEqual("Left", (string?)columnHost.Attribute("HorizontalAlignment"));
+        Assert.NotEqual("Left", (string?)content.Attribute("HorizontalAlignment"));
+        var column = Assert.Single(Assert.Single(columnHost.Elements(),
+            element => element.Name.LocalName == "Grid.ColumnDefinitions").Elements());
+        Assert.Equal("*", (string?)column.Attribute("Width"));
+        Assert.Equal(expectedMaxWidth, (string?)column.Attribute("MaxWidth"));
+    }
+
+    private static bool IsForbiddenMonospaceLiteral(string value) =>
+        value.Contains("Consolas", StringComparison.OrdinalIgnoreCase)
+        || value.Contains("Cascadia", StringComparison.OrdinalIgnoreCase)
+        || value.Contains("Courier New", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsInsideThemeDictionary(XElement element) =>
+        element.Ancestors().Any(a => a.Name.LocalName == "ResourceDictionary.ThemeDictionaries");
+}

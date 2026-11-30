@@ -1,0 +1,808 @@
+using System.Globalization;
+using PodWin.App;
+using PodWin.Core;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+public sealed class SessionLaunchFlowViewModelTests
+{
+    private static readonly string outcomeUnknownRecovery =
+        LocalizationTests.English.GetString("SessionLaunchOutcomeUnknownRecovery");
+
+    private static readonly SessionCreationRequest request = new("PodWin Exact & owned", 4, 4096);
+    private static readonly RuntimeSession target = new(29, request.Name);
+    private const string ownedAttentionSentence = "The PodWin-owned session needs attention; see the session panel.";
+
+    [Fact]
+    public void ExistingStoppedTargetIsProjectedDuringConstruction()
+    {
+        var actions = new FakeActions { Target = target, State = SessionState.Stopped };
+
+        var viewModel = CreateViewModel(actions);
+
+        Assert.Equal(SessionLaunchFlowState.Stopped, viewModel.FlowState);
+        Assert.Equal(SessionState.Stopped, viewModel.State);
+    }
+
+    [Fact]
+    public void ConstructionSubscribesBeforeReadingStateWithoutLosingARacingStop()
+    {
+        var actions = new FakeActions { Target = target };
+        actions.OnStateRead = () =>
+        {
+            actions.OnStateRead = null;
+            actions.SignalStateChanged(SessionState.Stopped);
+        };
+
+        var viewModel = CreateViewModel(actions);
+
+        Assert.Equal(SessionLaunchFlowState.Stopped, viewModel.FlowState);
+        Assert.Equal(SessionState.Stopped, viewModel.State);
+        var notifications = 0;
+        viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is nameof(viewModel.State) or nameof(viewModel.FlowState))
+                notifications++;
+        };
+
+        actions.SignalStateChanged(SessionState.Stopped);
+
+        Assert.Equal(0, notifications);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LaunchRequiresExactSettingsConsentAndDoesNotAssumeRunning(bool reconnect)
+    {
+        var actions = new FakeActions { LaunchOutcome = Success(target) };
+        var viewModel = CreateViewModel(actions);
+        SessionLaunchConfirmation? confirmation = null;
+
+        var confirm = new Func<SessionLaunchConfirmation, CancellationToken, Task<bool>>((value, _) =>
+        {
+            confirmation = value;
+            return Task.FromResult(true);
+        });
+        var result = reconnect
+            ? await viewModel.ReconnectAsync(request, confirm, default)
+            : await viewModel.CreateAsync(request, confirm, default);
+
+        Assert.Equal(reconnect ? SessionLaunchAction.Reconnect : SessionLaunchAction.Create, confirmation?.Action);
+        Assert.Same(request, confirmation?.Request);
+        Assert.Contains(confirmation!.Content.Fields, field => field.Value == request.Name);
+        Assert.Equal(SessionLaunchFlowState.ReadyForObservation, result);
+        Assert.Equal(SessionState.Unknown, viewModel.State);
+        Assert.Equal([new Call(reconnect ? "reconnect" : "create", request, request, null)], actions.Calls);
+    }
+
+    [Theory]
+    [InlineData(RuntimeChannel.Direct, @"%LOCALAPPDATA%\PodWin.Sessions.Direct")]
+    [InlineData(RuntimeChannel.Store, @"%USERPROFILE%\.podwin\PodWin.Sessions.Store")]
+    public async Task CreateConsentUsesTheConfiguredDistributionChannel(
+        RuntimeChannel channel, string expectedPath)
+    {
+        var viewModel = new SessionLaunchFlowViewModel(
+            new FakeActions(), LocalizationTests.English, new PodWinChannelCapabilities(channel));
+        SessionLaunchConfirmation? confirmation = null;
+
+        await viewModel.CreateAsync(request, (value, _) =>
+        {
+            confirmation = value;
+            return Task.FromResult(false);
+        }, default);
+
+        Assert.NotNull(confirmation);
+        Assert.Contains(expectedPath, confirmation.Content.Explanation, StringComparison.Ordinal);
+        Assert.DoesNotContain(channel == RuntimeChannel.Direct
+            ? @"%USERPROFILE%\.podwin\PodWin.Sessions.Store"
+            : @"%LOCALAPPDATA%\PodWin.Sessions.Direct",
+            confirmation.Content.Explanation,
+            StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(SessionLaunchAction.Create)]
+    [InlineData(SessionLaunchAction.Observe)]
+    [InlineData(SessionLaunchAction.Terminate)]
+    public async Task DecliningActionsPreservesCachedStateWithoutRuntimeWork(SessionLaunchAction action)
+    {
+        var actions = new FakeActions { Target = target, State = SessionState.Running };
+        var viewModel = CreateViewModel(actions);
+        var confirm = new Func<SessionLaunchConfirmation, CancellationToken, Task<bool>>((_, _) => Task.FromResult(false));
+
+        var result = action switch
+        {
+            SessionLaunchAction.Create => await viewModel.CreateAsync(request, confirm, default),
+            SessionLaunchAction.Observe => await viewModel.ObserveAsync(confirm, default),
+            _ => await viewModel.TerminateAsync(confirm, default)
+        };
+
+        Assert.Equal(SessionLaunchFlowState.ConsentDeclined, result);
+        Assert.Equal(SessionState.Running, viewModel.State);
+        Assert.Empty(actions.Calls);
+    }
+
+    [Theory]
+    [InlineData(SessionLaunchAction.Create)]
+    [InlineData(SessionLaunchAction.Observe)]
+    [InlineData(SessionLaunchAction.Terminate)]
+    public async Task CancellationAfterConsentDispatchesNothingAndKeepsCachedState(SessionLaunchAction action)
+    {
+        var actions = new FakeActions { Target = target, State = SessionState.Running };
+        var viewModel = CreateViewModel(actions);
+        using var cancellation = new CancellationTokenSource();
+        var confirm = new Func<SessionLaunchConfirmation, CancellationToken, Task<bool>>((_, _) =>
+        {
+            cancellation.Cancel();
+            return Task.FromResult(true);
+        });
+
+        var result = action switch
+        {
+            SessionLaunchAction.Create => await viewModel.CreateAsync(request, confirm, cancellation.Token),
+            SessionLaunchAction.Observe => await viewModel.ObserveAsync(confirm, cancellation.Token),
+            _ => await viewModel.TerminateAsync(confirm, cancellation.Token)
+        };
+
+        Assert.Equal(SessionLaunchFlowState.Canceled, result);
+        Assert.Equal(SessionState.Running, viewModel.State);
+        Assert.Equal(target, viewModel.Target);
+        Assert.Empty(actions.Calls);
+    }
+
+    [Fact]
+    public async Task ObserveConfirmsExactSessionAndPublishesOnlyItsObservation()
+    {
+        var actions = new FakeActions { Target = target, State = SessionState.Unknown, Observation = SessionState.Running };
+        var viewModel = CreateViewModel(actions);
+        SessionLaunchConfirmation? confirmation = null;
+
+        Assert.Equal(SessionLaunchFlowState.Running, await viewModel.ObserveAsync((value, _) =>
+        {
+            confirmation = value;
+            return Task.FromResult(true);
+        }, default));
+
+        Assert.Equal(target, confirmation?.Target);
+        Assert.Contains(target.Name, confirmation!.Title);
+        Assert.Contains($"ID {target.Id}", confirmation.Title);
+        Assert.Equal(SessionState.Running, viewModel.State);
+        Assert.Equal([new Call("observe", null, null, target)], actions.Calls);
+    }
+
+    [Fact]
+    public async Task ChangedTargetAfterConfirmationFailsClosed()
+    {
+        var actions = new FakeActions { Target = target, State = SessionState.Running };
+        var viewModel = CreateViewModel(actions);
+
+        Assert.Equal(SessionLaunchFlowState.OutcomeUnknown, await viewModel.ObserveAsync((_, _) =>
+        {
+            actions.Target = new(30, target.Name);
+            return Task.FromResult(true);
+        }, default));
+
+        Assert.Equal(SessionState.Unknown, viewModel.State);
+        Assert.Empty(actions.Calls);
+        Assert.NotNull(viewModel.RecoveryText);
+    }
+
+    [Theory]
+    [InlineData("refused")]
+    [InlineData("io")]
+    [InlineData("canceled")]
+    [InlineData("unknown")]
+    public async Task UnknownObservationAndCoreRefusalsHaveRecovery(string failure)
+    {
+        var actions = new FakeActions
+        {
+            Target = target,
+            State = SessionState.Running,
+            Failure = failure switch
+            {
+                "refused" => new InvalidOperationException(),
+                "io" => new IOException(),
+                "canceled" => new OperationCanceledException(),
+                _ => null
+            }
+        };
+        if (failure == "unknown")
+            actions.Observation = SessionState.Unknown;
+        var viewModel = CreateViewModel(actions);
+
+        Assert.Equal(SessionLaunchFlowState.OutcomeUnknown,
+            await viewModel.ObserveAsync((_, _) => Task.FromResult(true), default));
+
+        Assert.Equal(SessionState.Unknown, viewModel.State);
+        Assert.Equal(outcomeUnknownRecovery, viewModel.RecoveryText);
+        Assert.Equal([new Call("observe", null, null, target)], actions.Calls);
+    }
+
+    [Fact]
+    public async Task InFlightObservationCannotDisplayCachedRunning()
+    {
+        var completion = new TaskCompletionSource<SessionState>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var actions = new FakeActions { Target = target, State = SessionState.Running, ObservationTask = completion.Task };
+        var viewModel = CreateViewModel(actions);
+        var pending = viewModel.ObserveAsync((_, _) => Task.FromResult(true), default);
+
+        Assert.Equal(SessionState.Unknown, viewModel.State);
+        completion.SetResult(SessionState.Running);
+        Assert.Equal(SessionLaunchFlowState.Running, await pending);
+    }
+
+    [Fact]
+    public async Task TerminationRequiresExactConfirmationAndNeverPromotesRunning()
+    {
+        var actions = new FakeActions { Target = target, State = SessionState.Running, Termination = SessionState.Running };
+        var viewModel = CreateViewModel(actions);
+        SessionLaunchConfirmation? confirmation = null;
+
+        Assert.Equal(SessionLaunchFlowState.OutcomeUnknown, await viewModel.TerminateAsync((value, _) =>
+        {
+            confirmation = value;
+            return Task.FromResult(true);
+        }, default));
+
+        Assert.Equal(SessionLaunchAction.Terminate, confirmation?.Action);
+        Assert.Equal(target, confirmation?.Target);
+        Assert.Contains(target.Name, confirmation!.Title);
+        Assert.Contains($"ID {target.Id}", confirmation.Title);
+        Assert.Equal(SessionState.Unknown, viewModel.State);
+        Assert.Equal([new Call("terminate", null, null, target)], actions.Calls);
+    }
+
+    [Theory]
+    [InlineData(SessionLaunchFailureKind.OutcomeUnknown, SessionLaunchFlowState.OutcomeUnknown)]
+    [InlineData(SessionLaunchFailureKind.Failed, SessionLaunchFlowState.Failed)]
+    public async Task LaunchFailureIsNeverReportedAsSuccess(
+        SessionLaunchFailureKind failure, SessionLaunchFlowState expected)
+    {
+        var actions = new FakeActions
+        {
+            State = SessionState.Running,
+            LaunchOutcome = new(failure, null, "must not be displayed")
+        };
+        var viewModel = CreateViewModel(actions);
+
+        Assert.Equal(expected,
+            await viewModel.CreateAsync(request, (_, _) => Task.FromResult(true), default));
+
+        Assert.Equal(SessionState.Unknown, viewModel.State);
+        Assert.Equal(failure == SessionLaunchFailureKind.OutcomeUnknown
+            ? outcomeUnknownRecovery : null, viewModel.RecoveryText);
+        Assert.DoesNotContain("must not be displayed", viewModel.StatusText);
+    }
+
+    [Fact]
+    public async Task UnresolvedStorageFailureIsShownAsAnActionableMessage()
+    {
+        const string message =
+            "The Windows user profile path needed for retained Store session storage could not be resolved.";
+        var actions = new FakeActions
+        {
+            LaunchOutcome = new(SessionLaunchFailureKind.StorageUnavailable, null, message)
+        };
+        var viewModel = CreateViewModel(actions);
+
+        Assert.Equal(SessionLaunchFlowState.Failed,
+            await viewModel.CreateAsync(request, (_, _) => Task.FromResult(true), default));
+
+        Assert.Equal(message, viewModel.StatusText);
+        Assert.Null(viewModel.RecoveryText);
+
+        Assert.Equal(SessionLaunchFlowState.ConsentDeclined,
+            await viewModel.CreateAsync(request, (_, _) => Task.FromResult(false), default));
+        Assert.Equal(message, viewModel.StatusText);
+    }
+
+    [Fact]
+    public async Task RetainedCollisionMessageSurvivesPseudoLocalizationAndDeclinedRetry()
+    {
+        var pseudo = LocalizationTests.resources.ToDictionary(
+            pair => pair.Key, pair => LocalizationTests.PseudoLocalize(pair.Value));
+        var message = pseudo["SessionStorageRetainedSessionExists"];
+        var actions = new FakeActions
+        {
+            LaunchOutcome = new(SessionLaunchFailureKind.RetainedSessionExists, null, message)
+        };
+        var viewModel = new SessionLaunchFlowViewModel(
+            actions, new ResourceStrings(key => pseudo[key]), new PodWinChannelCapabilities(RuntimeChannel.Direct));
+
+        Assert.Equal(SessionLaunchFlowState.Failed,
+            await viewModel.CreateAsync(request, (_, _) => Task.FromResult(true), default));
+        Assert.Equal(message, viewModel.StatusText);
+
+        Assert.Equal(SessionLaunchFlowState.ConsentDeclined,
+            await viewModel.CreateAsync(request, (_, _) => Task.FromResult(false), default));
+        Assert.Equal(message, viewModel.StatusText);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UnusableRetainedStorageUsesLocalizedGuidanceForCreateAndReconnect(bool reconnect)
+    {
+        var pseudo = LocalizationTests.resources.ToDictionary(
+            pair => pair.Key, pair => LocalizationTests.PseudoLocalize(pair.Value));
+        var actions = new FakeActions
+        {
+            LaunchOutcome = new(SessionLaunchFailureKind.RetainedSessionUnusable, null, string.Empty)
+        };
+        var viewModel = new SessionLaunchFlowViewModel(
+            actions, new ResourceStrings(key => pseudo[key]), new PodWinChannelCapabilities(RuntimeChannel.Direct));
+        var confirm = new Func<SessionLaunchConfirmation, CancellationToken, Task<bool>>(
+            (_, _) => Task.FromResult(true));
+
+        var state = reconnect
+            ? await viewModel.ReconnectAsync(request, confirm, default)
+            : await viewModel.CreateAsync(request, confirm, default);
+
+        Assert.Equal(SessionLaunchFlowState.Failed, state);
+        Assert.Equal(pseudo["SessionStorageRetainedSessionUnusable"], viewModel.StatusText);
+    }
+
+    [Fact]
+    public async Task FreshCreateStorageFailureUsesNeutralLocalizedText()
+    {
+        var pseudo = LocalizationTests.resources.ToDictionary(
+            pair => pair.Key, pair => LocalizationTests.PseudoLocalize(pair.Value));
+        var actions = new FakeActions
+        {
+            LaunchOutcome = new(SessionLaunchFailureKind.StorageUnavailable, null, string.Empty)
+        };
+        var viewModel = new SessionLaunchFlowViewModel(
+            actions, new ResourceStrings(key => pseudo[key]), new PodWinChannelCapabilities(RuntimeChannel.Direct));
+
+        Assert.Equal(SessionLaunchFlowState.Failed,
+            await viewModel.CreateAsync(request, (_, _) => Task.FromResult(true), default));
+
+        Assert.Equal(pseudo["SessionStorageUnavailable"], viewModel.StatusText);
+        Assert.DoesNotContain("retained", viewModel.StatusText, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task SuccessfulLaunchWithoutTheExactOwnedTargetIsOutcomeUnknown(bool reconnect, bool otherTarget)
+    {
+        var actions = new FakeActions
+        {
+            Target = otherTarget ? target : null,
+            AdoptLaunchTarget = !otherTarget,
+            LaunchOutcome = new(SessionLaunchFailureKind.None,
+                otherTarget ? new RuntimeSession(30, request.Name) : null, "not displayed")
+        };
+        var viewModel = CreateViewModel(actions);
+        var confirm = new Func<SessionLaunchConfirmation, CancellationToken, Task<bool>>((_, _) => Task.FromResult(true));
+
+        var result = reconnect
+            ? await viewModel.ReconnectAsync(request, confirm, default)
+            : await viewModel.CreateAsync(request, confirm, default);
+
+        Assert.Equal(SessionLaunchFlowState.OutcomeUnknown, result);
+        Assert.Equal(SessionState.Unknown, viewModel.State);
+        Assert.Equal(outcomeUnknownRecovery, viewModel.RecoveryText);
+        Assert.Single(actions.Calls);
+    }
+
+    [Fact]
+    public async Task BusyFlowDoesNotStartASecondConfirmedAction()
+    {
+        var completion = new TaskCompletionSource<SessionState>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var actions = new FakeActions { Target = target, ObservationTask = completion.Task };
+        var viewModel = CreateViewModel(actions);
+        var pending = viewModel.ObserveAsync((_, _) => Task.FromResult(true), default);
+
+        Assert.Equal(SessionLaunchFlowState.Busy,
+            await viewModel.TerminateAsync((_, _) => Task.FromResult(true), default));
+        completion.SetResult(SessionState.Stopped);
+        await pending;
+        Assert.Single(actions.Calls);
+    }
+
+    [Theory]
+    [InlineData(false, SessionLaunchFlowState.ConsentDeclined)]
+    [InlineData(true, SessionLaunchFlowState.Canceled)]
+    public async Task DeclinedOrCanceledCheckAfterUnknownTerminationIsNotGreen(
+        bool cancelBeforeDispatch, SessionLaunchFlowState expected)
+    {
+        var actions = new FakeActions { Target = target, State = SessionState.Running, Termination = SessionState.Unknown };
+        var viewModel = await TerminateToUnknownAsync(actions);
+        using var cancellation = new CancellationTokenSource();
+        var confirm = new Func<SessionLaunchConfirmation, CancellationToken, Task<bool>>((_, _) =>
+        {
+            if (cancelBeforeDispatch)
+                cancellation.Cancel();
+            return Task.FromResult(cancelBeforeDispatch);
+        });
+
+        Assert.Equal(expected, await viewModel.ObserveAsync(confirm, cancellation.Token));
+
+        Assert.Equal(SessionState.Unknown, viewModel.State);
+        Assert.Equal([new Call("terminate", null, null, target)], actions.Calls);
+        var status = ProjectConnected(viewModel, target);
+        Assert.Equal(SessionStatusTone.Caution, status.Tone);
+        Assert.Equal(OwnedUnknownText, status.Text);
+    }
+
+    [Fact]
+    public async Task SameNameDifferentIdAfterUnknownTerminationIsNotProjectedAsOwned()
+    {
+        var actions = new FakeActions { Target = target, State = SessionState.Running, Termination = SessionState.Unknown };
+        var viewModel = await TerminateToUnknownAsync(actions);
+        Assert.Equal(SessionLaunchFlowState.ConsentDeclined,
+            await viewModel.ObserveAsync((_, _) => Task.FromResult(false), default));
+        var sameName = new RuntimeSession(30, target.Name);
+
+        var status = ProjectConnected(viewModel, sameName);
+
+        Assert.Equal(SessionStatusTone.Success, status.Tone);
+        Assert.Equal(string.Format(CultureInfo.CurrentCulture,
+            LocalizationTests.English.GetString("SessionStatusConnected"), sameName.Name), status.Text);
+        Assert.DoesNotContain(ownedAttentionSentence, status.AutomationName);
+    }
+
+    [Fact]
+    public async Task ConsentedObserveAfterUnknownTerminationRecoversRunningWithOneObserve()
+    {
+        var actions = new FakeActions
+        {
+            Target = target,
+            State = SessionState.Running,
+            Termination = SessionState.Unknown,
+            Observation = SessionState.Running
+        };
+        var viewModel = await TerminateToUnknownAsync(actions);
+
+        Assert.Equal(SessionLaunchFlowState.Running,
+            await viewModel.ObserveAsync((_, _) => Task.FromResult(true), default));
+
+        Assert.Equal(SessionState.Running, viewModel.State);
+        Assert.Null(viewModel.RecoveryText);
+        Assert.Equal(
+            [new Call("terminate", null, null, target), new Call("observe", null, null, target)],
+            actions.Calls);
+        var status = ProjectConnected(viewModel, target);
+        Assert.Equal(SessionStatusTone.Success, status.Tone);
+        Assert.Equal(string.Format(CultureInfo.CurrentCulture,
+            LocalizationTests.English.GetString("SessionStatusConnected"),
+            LocalizationTests.English.GetString("SessionStatusOwnedName")), status.Text);
+        Assert.DoesNotContain(ownedAttentionSentence, status.AutomationName);
+    }
+
+    [Fact]
+    public async Task DeclineThenConfirmCheckOnSameViewModelReadsOnceOnlyAfterConsent()
+    {
+        var actions = new FakeActions
+        {
+            Target = target,
+            State = SessionState.Running,
+            Termination = SessionState.Unknown,
+            Observation = SessionState.Running
+        };
+        var viewModel = await TerminateToUnknownAsync(actions);
+
+        Assert.Equal(SessionLaunchFlowState.ConsentDeclined,
+            await viewModel.ObserveAsync((_, _) => Task.FromResult(false), default));
+
+        Assert.Equal(SessionState.Unknown, viewModel.State);
+        Assert.Equal([new Call("terminate", null, null, target)], actions.Calls);
+        var declined = ProjectConnected(viewModel, target);
+        Assert.Equal(SessionStatusTone.Caution, declined.Tone);
+        Assert.Equal(OwnedUnknownText, declined.Text);
+
+        Assert.Equal(SessionLaunchFlowState.Running,
+            await viewModel.ObserveAsync((_, _) => Task.FromResult(true), default));
+
+        Assert.Equal(SessionState.Running, viewModel.State);
+        Assert.Equal(
+            [new Call("terminate", null, null, target), new Call("observe", null, null, target)],
+            actions.Calls);
+        var confirmed = ProjectConnected(viewModel, target);
+        Assert.Equal(SessionStatusTone.Success, confirmed.Tone);
+        Assert.DoesNotContain(ownedAttentionSentence, confirmed.AutomationName);
+    }
+
+    [Fact]
+    public async Task UnknownOutcomeStaysCautionWhileCheckConsentIsOpen()
+    {
+        var actions = new FakeActions { Target = target, State = SessionState.Running, Termination = SessionState.Unknown };
+        var viewModel = await TerminateToUnknownAsync(actions);
+        SessionStatusSummary? whileOpen = null;
+
+        Assert.Equal(SessionLaunchFlowState.ConsentDeclined, await viewModel.ObserveAsync((_, _) =>
+        {
+            whileOpen = ProjectConnected(viewModel, target);
+            return Task.FromResult(false);
+        }, default));
+
+        Assert.NotNull(whileOpen);
+        Assert.Equal(SessionStatusTone.Caution, whileOpen.Tone);
+        Assert.Equal(OwnedUnknownText, whileOpen.Text);
+        Assert.Equal([new Call("terminate", null, null, target)], actions.Calls);
+    }
+
+    [Fact]
+    public async Task BusyNoOpDuringOpenConsentKeepsUnknownOutcomeCaution()
+    {
+        var actions = new FakeActions
+        {
+            Target = target,
+            State = SessionState.Running,
+            Termination = SessionState.Unknown,
+            Observation = SessionState.Running
+        };
+        var viewModel = await TerminateToUnknownAsync(actions);
+        var dialog = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pending = viewModel.ObserveAsync((_, _) => dialog.Task, default);
+
+        Assert.Equal(SessionLaunchFlowState.Busy,
+            await viewModel.ObserveAsync((_, _) => Task.FromResult(true), default));
+
+        var whileBusy = ProjectConnected(viewModel, target);
+        Assert.Equal(SessionStatusTone.Caution, whileBusy.Tone);
+        Assert.Equal(OwnedUnknownText, whileBusy.Text);
+        Assert.Equal([new Call("terminate", null, null, target)], actions.Calls);
+
+        dialog.SetResult(false);
+
+        Assert.Equal(SessionLaunchFlowState.ConsentDeclined, await pending);
+        var afterDecline = ProjectConnected(viewModel, target);
+        Assert.Equal(SessionStatusTone.Caution, afterDecline.Tone);
+        Assert.Equal(OwnedUnknownText, afterDecline.Text);
+        Assert.Equal([new Call("terminate", null, null, target)], actions.Calls);
+    }
+
+    [Theory]
+    [InlineData(SessionState.Running, SessionLaunchFlowState.Running, SessionStatusTone.Success)]
+    [InlineData(SessionState.Unknown, SessionLaunchFlowState.OutcomeUnknown, SessionStatusTone.Caution)]
+    public async Task PendingOwnedReadProjectsNeutralUntilItResolves(
+        SessionState observed, SessionLaunchFlowState expectedFlow, SessionStatusTone expectedTone)
+    {
+        var read = new TaskCompletionSource<SessionState>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var actions = new FakeActions
+        {
+            Target = target,
+            State = SessionState.Running,
+            Termination = SessionState.Unknown,
+            ObservationTask = read.Task
+        };
+        var viewModel = await TerminateToUnknownAsync(actions);
+        Assert.Equal(SessionStatusTone.Caution, ProjectConnected(viewModel, target).Tone);
+        Assert.Equal([new Call("terminate", null, null, target)], actions.Calls);
+
+        Assert.Equal(SessionLaunchFlowState.ConsentDeclined,
+            await viewModel.ObserveAsync((_, _) => Task.FromResult(false), default));
+        Assert.Equal(SessionStatusTone.Caution, ProjectConnected(viewModel, target).Tone);
+        Assert.Equal([new Call("terminate", null, null, target)], actions.Calls);
+
+        var pending = viewModel.ObserveAsync((_, _) => Task.FromResult(true), default);
+        Assert.False(pending.IsCompleted);
+        Assert.Equal(SessionLaunchFlowState.Observing, viewModel.FlowState);
+        Assert.Equal(SessionStatusTone.Neutral, ProjectConnected(viewModel, target).Tone);
+        Assert.Equal(
+            [new Call("terminate", null, null, target), new Call("observe", null, null, target)],
+            actions.Calls);
+
+        read.SetResult(observed);
+
+        Assert.Equal(expectedFlow, await pending);
+        Assert.Equal(expectedTone, ProjectConnected(viewModel, target).Tone);
+        Assert.Equal(
+            [new Call("terminate", null, null, target), new Call("observe", null, null, target)],
+            actions.Calls);
+    }
+
+    [Fact]
+    public async Task CancelledPendingReadAfterUnknownOutcomeStaysCaution()
+    {
+        var actions = new FakeActions
+        {
+            Target = target,
+            State = SessionState.Running,
+            Termination = SessionState.Unknown,
+            ObservationFactory = async token =>
+            {
+                await Task.Delay(Timeout.Infinite, token);
+                return SessionState.Running;
+            }
+        };
+        var viewModel = await TerminateToUnknownAsync(actions);
+        using var cancellation = new CancellationTokenSource();
+
+        var pending = viewModel.ObserveAsync((_, _) => Task.FromResult(true), cancellation.Token);
+        Assert.False(pending.IsCompleted);
+        Assert.Equal(SessionStatusTone.Neutral, ProjectConnected(viewModel, target).Tone);
+
+        cancellation.Cancel();
+
+        Assert.Equal(SessionLaunchFlowState.OutcomeUnknown, await pending);
+        Assert.Equal(SessionStatusTone.Caution, ProjectConnected(viewModel, target).Tone);
+        Assert.Equal(
+            [new Call("terminate", null, null, target), new Call("observe", null, null, target)],
+            actions.Calls);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task CancelledLaunchAfterUnknownOutcomeStaysOutcomeUnknown(bool reconnect, bool throwCancellation)
+    {
+        var actions = new FakeActions { Target = target, State = SessionState.Running, Termination = SessionState.Unknown };
+        if (throwCancellation)
+            actions.LaunchFailure = new OperationCanceledException();
+        else
+            actions.LaunchOutcome = new(SessionLaunchFailureKind.Canceled, null, "not displayed");
+        var viewModel = await TerminateToUnknownAsync(actions);
+        var confirm = new Func<SessionLaunchConfirmation, CancellationToken, Task<bool>>((_, _) => Task.FromResult(true));
+
+        var result = reconnect
+            ? await viewModel.ReconnectAsync(request, confirm, default)
+            : await viewModel.CreateAsync(request, confirm, default);
+
+        Assert.Equal(SessionLaunchFlowState.Canceled, result);
+        Assert.Equal(SessionLaunchFlowState.OutcomeUnknown, viewModel.FlowState);
+        Assert.Equal(SessionState.Unknown, viewModel.State);
+        Assert.Equal(outcomeUnknownRecovery, viewModel.RecoveryText);
+        var status = ProjectConnected(viewModel, target);
+        Assert.Equal(SessionStatusTone.Caution, status.Tone);
+        Assert.Equal(OwnedUnknownText, status.Text);
+        Assert.Equal(
+            [new Call("terminate", null, null, target),
+             new Call(reconnect ? "reconnect" : "create", request, request, null)],
+            actions.Calls);
+    }
+
+    [Fact]
+    public async Task SameNameDifferentIdConnectionIsNotAffectedByPendingOwnerRead()
+    {
+        var read = new TaskCompletionSource<SessionState>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var actions = new FakeActions { Target = target, State = SessionState.Running, ObservationTask = read.Task };
+        var viewModel = CreateViewModel(actions);
+
+        var pending = viewModel.ObserveAsync((_, _) => Task.FromResult(true), default);
+        Assert.False(pending.IsCompleted);
+        Assert.Equal(SessionLaunchFlowState.Observing, viewModel.FlowState);
+
+        var unrelated = ProjectConnected(viewModel, new RuntimeSession(30, target.Name));
+        // A pending owned operation takes precedence in the state table, so the unrelated session reads as checking.
+        Assert.Equal(SessionStatusTone.Neutral, unrelated.Tone);
+        Assert.DoesNotContain(ownedAttentionSentence, unrelated.AutomationName);
+
+        read.SetResult(SessionState.Running);
+        Assert.Equal(SessionLaunchFlowState.Running, await pending);
+    }
+
+    private static async Task<SessionLaunchFlowViewModel> TerminateToUnknownAsync(FakeActions actions)
+    {
+        var viewModel = CreateViewModel(actions);
+        Assert.Equal(SessionLaunchFlowState.OutcomeUnknown,
+            await viewModel.TerminateAsync((_, _) => Task.FromResult(true), default));
+        Assert.Equal(SessionState.Unknown, viewModel.State);
+        return viewModel;
+    }
+
+    // Mirrors MainWindow.ApplySessionStatus so the projection tests exercise the production mapping.
+    private static SessionStatusSummary ProjectConnected(SessionLaunchFlowViewModel viewModel, RuntimeSession connected) =>
+        SessionStatusViewModel.Calculate(new SessionStatusInput(
+            ConnectedSessionName: connected.Name,
+            ConnectedIsOwned: viewModel.Target == connected,
+            Inventory: ContainerInventoryState.Ready,
+            SelectedSessionName: connected.Name,
+            HasOwnedTarget: viewModel.Target is not null,
+            OwnedState: viewModel.State,
+            OwnedOperation: viewModel.FlowState switch
+            {
+                SessionLaunchFlowState.Launching => SessionStatusOperation.Starting,
+                SessionLaunchFlowState.Observing => SessionStatusOperation.Checking,
+                SessionLaunchFlowState.Terminating => SessionStatusOperation.Terminating,
+                _ => SessionStatusOperation.None
+            },
+            OwnedOutcomeUnknown: viewModel.FlowState == SessionLaunchFlowState.OutcomeUnknown,
+            OwnedFlowFailed: viewModel.FlowState == SessionLaunchFlowState.Failed,
+            DiscoveryInProgress: false,
+            DiscoveryFailed: false,
+            RuntimeReady: true,
+            HasSuccessfulDiscovery: true,
+            OwnedSessionsSupported: true), LocalizationTests.English);
+
+    private static string OwnedUnknownText => string.Format(CultureInfo.CurrentCulture,
+        LocalizationTests.English.GetString("SessionStatusConnectedUnknown"),
+        LocalizationTests.English.GetString("SessionStatusOwnedName"));
+
+    private static SessionLaunchFlowViewModel CreateViewModel(FakeActions actions) =>
+        new(actions, LocalizationTests.English, PodWinChannelCapabilities.Direct);
+
+    private static SessionLaunchOutcome Success(RuntimeSession value) =>
+        new(SessionLaunchFailureKind.None, value, "not displayed");
+
+    private sealed record Call(
+        string Operation, SessionCreationRequest? Request, SessionCreationRequest? ConfirmedRequest, RuntimeSession? Target);
+
+    private sealed class FakeActions : ISessionLaunchFlowActions
+    {
+        private Action<SessionState>? stateChanged;
+        private SessionState state;
+        public event Action<SessionState>? StateChanged
+        {
+            add => stateChanged += value;
+            remove => stateChanged -= value;
+        }
+
+        public RuntimeSession? Target { get; set; }
+        public SessionState State
+        {
+            get
+            {
+                var observed = state;
+                OnStateRead?.Invoke();
+                return observed;
+            }
+            set => state = value;
+        }
+        public Action? OnStateRead { get; set; }
+        public SessionState Observation { get; set; }
+        public SessionState Termination { get; set; }
+        public Task<SessionState>? ObservationTask { get; set; }
+        public Func<CancellationToken, Task<SessionState>>? ObservationFactory { get; set; }
+        public Exception? Failure { get; set; }
+        public Exception? LaunchFailure { get; set; }
+        public bool AdoptLaunchTarget { get; set; } = true;
+        public SessionLaunchOutcome LaunchOutcome { get; set; } =
+            new(SessionLaunchFailureKind.Failed, null, "not displayed");
+        public List<Call> Calls { get; } = [];
+
+        public void SignalStateChanged(SessionState value)
+        {
+            state = value;
+            stateChanged?.Invoke(value);
+        }
+
+        public Task<SessionLaunchOutcome> CreateAsync(
+            SessionCreationRequest request, SessionCreationRequest? confirmedRequest, CancellationToken token)
+        {
+            Calls.Add(new("create", request, confirmedRequest, null));
+            if (LaunchFailure is not null)
+                return Task.FromException<SessionLaunchOutcome>(LaunchFailure);
+            if (LaunchOutcome.Succeeded && AdoptLaunchTarget)
+                Target = LaunchOutcome.Target;
+            return Task.FromResult(LaunchOutcome);
+        }
+
+        public Task<SessionLaunchOutcome> ReconnectAsync(
+            SessionCreationRequest request, SessionCreationRequest? confirmedRequest, CancellationToken token)
+        {
+            Calls.Add(new("reconnect", request, confirmedRequest, null));
+            if (LaunchFailure is not null)
+                return Task.FromException<SessionLaunchOutcome>(LaunchFailure);
+            if (LaunchOutcome.Succeeded && AdoptLaunchTarget)
+                Target = LaunchOutcome.Target;
+            return Task.FromResult(LaunchOutcome);
+        }
+
+        public Task<SessionState> ObserveAsync(RuntimeSession? confirmedTarget, CancellationToken token)
+        {
+            Calls.Add(new("observe", null, null, confirmedTarget));
+            if (Failure is not null)
+                return Task.FromException<SessionState>(Failure);
+            if (ObservationFactory is not null)
+                return ObservationFactory(token);
+            return ObservationTask ?? Task.FromResult(Observation);
+        }
+
+        public Task<SessionState> TerminateAsync(RuntimeSession? confirmedTarget, CancellationToken token)
+        {
+            Calls.Add(new("terminate", null, null, confirmedTarget));
+            if (Failure is not null)
+                return Task.FromException<SessionState>(Failure);
+            return Task.FromResult(Termination);
+        }
+    }
+}

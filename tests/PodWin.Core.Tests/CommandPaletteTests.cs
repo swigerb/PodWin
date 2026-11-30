@@ -1,0 +1,672 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using PodWin.App;
+using PodWin.Core;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+public sealed class CommandPaletteTests
+{
+    private static readonly XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+    private static readonly XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+    private static readonly Dictionary<string, string> resources =
+        XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Localization", "Resources.resw"))
+            .Root!.Elements("data")
+            .ToDictionary(element => (string)element.Attribute("name")!, element => (string)element.Element("value")!);
+
+    [Fact]
+    public void SearchIncludesUnfilteredContainerAndImageSnapshotsCaseInsensitively()
+    {
+        var containers = new ContainersViewModel(LocalizationTests.English);
+        var visible = new ContainerSummary("visible-id", "visible", "busybox:latest", "running", "Up", "");
+        var target = new ContainerSummary("target-id", "postgres-db", "postgres:16", "stopped", "Exited", "");
+        containers.Apply([visible, target]);
+        containers.SearchText = "visible";
+        Assert.Equal([visible], containers.Items);
+        Assert.Equal([visible, target], containers.InventoryItems);
+
+        var image = new ImageListItem(
+            new ImageSummary("sha256:" + new string('a', 64), "registry.example/postgres", "16", "24 MB"),
+            0, "Not reported", "Not in use");
+        var images = new ImagesViewModel(LocalizationTests.English);
+        images.Apply([image.Image], []);
+        images.SearchText = "visible";
+        Assert.Empty(images.Items);
+        Assert.Equal([image.Id], images.InventoryItems!.Select(item => item.Id));
+
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+        palette.Search("POSTGRES", ContainerInventoryState.Ready, containers.InventoryItems, images.InventoryItems);
+
+        Assert.Equal(
+            [CommandPaletteResultKind.Container, CommandPaletteResultKind.Image],
+            palette.Results.Select(result => result.Kind));
+        Assert.Contains("Container: postgres-db", palette.Results[0].Title);
+        Assert.Contains("registry.example/postgres:16", palette.Results[1].Title);
+        Assert.All(palette.Results, result => Assert.False(string.IsNullOrWhiteSpace(result.Detail)));
+    }
+
+    [Theory]
+    [InlineData("target-id", CommandPaletteResultKind.Container)]
+    [InlineData("sha256:bbbb", CommandPaletteResultKind.Image)]
+    public void SearchMatchesContainerAndImageIds(string query, CommandPaletteResultKind expectedKind)
+    {
+        var container = new ContainerSummary("target-id", "api", "busybox", "running", "Up", "");
+        var image = new ImageListItem(
+            new ImageSummary("sha256:bbbb", "example/api", "latest", "1 MB"), 0, "Not reported", "Not in use");
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+
+        palette.Search(query, ContainerInventoryState.Ready, [container], [image]);
+
+        Assert.Equal(expectedKind, Assert.Single(palette.Results).Kind);
+    }
+
+    [Fact]
+    public void SearchMatchesCanonicalImageReferenceAndKeepsPartialMatchesSpecific()
+    {
+        var smokeLatest = new ImageListItem(
+            new ImageSummary("smoke-id", "smoke", "latest", "1 MB"), 0, "Not reported", "Not in use");
+        var smokeStable = new ImageListItem(
+            new ImageSummary("stable-id", "smoke", "stable", "2 MB"), 0, "Not reported", "Not in use");
+        var otherLatest = new ImageListItem(
+            new ImageSummary("other-id", "other", "latest", "3 MB"), 0, "Not reported", "Not in use");
+        var images = new[] { smokeLatest, smokeStable, otherLatest };
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+
+        palette.Search("smoke:latest", ContainerInventoryState.Ready, [], images);
+        Assert.Equal(smokeLatest, Assert.Single(palette.Results).Image);
+
+        palette.Search("smoke:", ContainerInventoryState.Ready, [], images);
+        Assert.Equal([smokeLatest, smokeStable], palette.Results.Select(result => result.Image));
+
+        palette.Search("latest", ContainerInventoryState.Ready, [], images);
+        Assert.Equal([smokeLatest, otherLatest], palette.Results.Select(result => result.Image));
+
+        palette.Search("smoke:stable", ContainerInventoryState.Ready, [], images);
+        Assert.Equal(smokeStable, Assert.Single(palette.Results).Image);
+    }
+
+    [Fact]
+    public void ActivatingTaggedImageClearsDanglingFilterAndShowsTheImage()
+    {
+        var model = new ImagesViewModel(LocalizationTests.English);
+        var image = new ImageSummary("smoke-image", "smoke", "latest", "1 MB");
+        model.Apply([image], []);
+        model.DanglingOnly = true;
+        Assert.Empty(model.Items);
+
+        model.SearchForPaletteResult(Assert.Single(model.InventoryItems!));
+
+        Assert.False(model.DanglingOnly);
+        Assert.Equal(image.Id, model.SearchText);
+        Assert.Equal(image.Id, Assert.Single(model.Items).Id);
+    }
+
+    [Fact]
+    public void SearchDistinguishesUnavailableInventoryFromSuccessfulEmptyInventory()
+    {
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+        var row = new ContainerSummary("container-id", "api", "busybox", "running", "Up", "");
+
+        palette.Search("api", ContainerInventoryState.Unknown, null, null);
+        Assert.Equal(resources["CommandPaletteInventoryUnknown"], palette.InventoryNotice);
+        Assert.Equal(
+            "Not connected. Showing pages only. Connect to a WSLc session to search containers and images.",
+            palette.InventoryNotice);
+        Assert.DoesNotContain("unknown", palette.InventoryNotice, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(palette.Results, result => result.Kind == CommandPaletteResultKind.Container);
+
+        palette.Search("api", ContainerInventoryState.Failed, [row], []);
+        Assert.Contains("failed or was canceled", palette.InventoryNotice, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(palette.Results, result => result.Kind == CommandPaletteResultKind.Container);
+
+        palette.Search("api", ContainerInventoryState.Ready, [], []);
+        Assert.Contains("0 containers and 0 images", palette.InventoryNotice);
+        Assert.Contains("No actions or inventory results", palette.EmptyState);
+    }
+
+    [Fact]
+    public void ReadyInventoryUsesSingularAndPluralCountText()
+    {
+        var container = new ContainerSummary("container-id", "api", "busybox", "running", "Up", "");
+        var image = new ImageListItem(
+            new ImageSummary("image-id", "example/api", "latest", "1 MB"),
+            0, "Not reported", "Not in use");
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+
+        palette.Search("", ContainerInventoryState.Ready, [container], [image]);
+        Assert.Equal("Last successful inventory: 1 container and 1 image.", palette.InventoryNotice);
+
+        palette.Search("", ContainerInventoryState.Ready, [container, container with { Id = "container-2" }], []);
+        Assert.Equal("Last successful inventory: 2 containers and 0 images.", palette.InventoryNotice);
+    }
+
+    [Fact]
+    public void ReadyInventoryFormatsCountsWithTheCurrentCulture()
+    {
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+            var containers = Enumerable.Range(1, 1000)
+                .Select(number => new ContainerSummary(
+                    $"container-{number}", $"api-{number}", "busybox", "running", "Up", ""))
+                .ToArray();
+            var palette = new CommandPaletteViewModel(LocalizationTests.English);
+
+            palette.Search("", ContainerInventoryState.Ready, containers, []);
+
+            Assert.Equal(
+                "Last successful inventory: 1.000 containers and 0 images.",
+                palette.InventoryNotice);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
+    [Fact]
+    public void StaleResultsRemainSearchableButAreClearlyMarkedLastKnown()
+    {
+        var row = new ContainerSummary("container-id", "api", "busybox", "running", "Up", "");
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+
+        palette.Search("api", ContainerInventoryState.Stale, [row], []);
+
+        var result = Assert.Single(palette.Results, item => item.Kind == CommandPaletteResultKind.Container);
+        Assert.True(result.IsLastKnown);
+        Assert.Contains("Last known", result.Detail);
+        Assert.Contains("Current inventory is unknown", palette.InventoryNotice);
+    }
+
+    [Fact]
+    public void SelectedResultCanBeActivatedWithoutDispatchingRuntimeWork()
+    {
+        var row = new ContainerSummary("target-id", "api", "busybox", "running", "Up", "");
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+        palette.Search("target-id", ContainerInventoryState.Ready, [row], []);
+
+        Assert.True(palette.TryActivateSelected(out var result));
+        Assert.Equal(CommandPaletteResultKind.Container, result!.Kind);
+        Assert.Same(row, result.Container);
+
+        palette.SelectedResult = null;
+        Assert.False(palette.TryActivateSelected(out result));
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public void PaletteXamlLocalizesAndNamesKeyboardOperableControls()
+    {
+        var dialog = LoadDialog();
+        Assert.Equal("PodWin.App.CommandPaletteDialog", (string?)dialog.Root!.Attribute(xaml + "Class"));
+        Assert.Equal("CommandPaletteDialog", (string?)dialog.Root.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("Primary", (string?)dialog.Root.Attribute("DefaultButton"));
+        Assert.Equal("CommandPalette_Opened", (string?)dialog.Root.Attribute("Opened"));
+        Assert.Equal("PrimaryButton_Click", (string?)dialog.Root.Attribute("PrimaryButtonClick"));
+        var content = Assert.Single(dialog.Root.Descendants(presentation + "Grid"),
+            element => element.Attribute("MinWidth") is not null);
+        Assert.Equal("500", (string?)content.Attribute("MinWidth"));
+        Assert.Equal("620", (string?)content.Attribute("MaxWidth"));
+        Assert.Equal("560", (string?)content.Attribute("MaxHeight"));
+        Assert.True(resources.ContainsKey("CommandPaletteDialog.Title"));
+        Assert.True(resources.ContainsKey("CommandPaletteDialog.PrimaryButtonText"));
+        Assert.True(resources.ContainsKey("CommandPaletteDialog.CloseButtonText"));
+        Assert.True(resources.ContainsKey("CommandPaletteDialog.AutomationProperties.Name"));
+
+        foreach (var (uid, id, nameKey) in new[]
+        {
+            ("CommandPaletteSearch", "CommandPaletteSearch", "CommandPaletteSearch.AutomationProperties.Name"),
+            ("CommandPaletteResults", "CommandPaletteResults", "CommandPaletteResults.AutomationProperties.Name")
+        })
+        {
+            var control = Assert.Single(dialog.Descendants(), element => (string?)element.Attribute(xaml + "Uid") == uid);
+            Assert.Equal(id, (string?)control.Attribute("AutomationProperties.AutomationId"));
+            Assert.False(string.IsNullOrWhiteSpace(resources[nameKey]));
+        }
+
+        var search = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "CommandPaletteSearch");
+        Assert.True(resources.ContainsKey("CommandPaletteSearch.PlaceholderText"));
+        Assert.True(resources.ContainsKey("CommandPaletteSearch.AutomationProperties.HelpText"));
+        var resultsList = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "CommandPaletteResults");
+        Assert.Equal("{Binding Source={StaticResource GroupedResults}}", (string?)resultsList.Attribute("ItemsSource"));
+        Assert.Equal("400", (string?)resultsList.Attribute("MaxHeight"));
+        var groupStyle = Assert.Single(resultsList.Elements(presentation + "ListView.GroupStyle")
+            .Elements(presentation + "GroupStyle"));
+        Assert.Equal("{StaticResource PodWinCompactListHeaderItemStyle}",
+            (string?)groupStyle.Attribute("HeaderContainerStyle"));
+        var compactHeaderStyle = Assert.Single(dialog.Descendants(presentation + "Style"),
+            element => (string?)element.Attribute(xaml + "Key") == "PodWinCompactListHeaderItemStyle");
+        Assert.Equal("ListViewHeaderItem", (string?)compactHeaderStyle.Attribute("TargetType"));
+        Assert.Equal("32", (string?)Assert.Single(compactHeaderStyle.Descendants(presentation + "Setter"),
+            element => (string?)element.Attribute("Property") == "MinHeight").Attribute("Value"));
+        var keycapStyle = Assert.Single(dialog.Descendants(presentation + "Style"),
+            element => (string?)element.Attribute(xaml + "Key") == "PodWinKeycapStyle");
+        Assert.Equal("Border", (string?)keycapStyle.Attribute("TargetType"));
+        Assert.Equal("{StaticResource PodWinPillStyle}", (string?)keycapStyle.Attribute("BasedOn"));
+        var headerTemplate = Assert.Single(resultsList.Elements(presentation + "ListView.GroupStyle")
+            .Descendants(presentation + "DataTemplate"));
+        Assert.Equal("presentation:CommandPaletteResultGroup", (string?)headerTemplate.Attribute(xaml + "DataType"));
+        Assert.Equal("Level2", (string?)headerTemplate.Descendants().Single().Attribute("AutomationProperties.HeadingLevel"));
+        var itemTemplate = Assert.Single(resultsList.Elements(presentation + "ListView.ItemTemplate")
+            .Descendants(presentation + "DataTemplate"));
+        Assert.Equal("presentation:CommandPaletteResult", (string?)itemTemplate.Attribute(xaml + "DataType"));
+        var templateRoot = itemTemplate.Elements().Single();
+        Assert.Equal("{x:Bind AccessibleName}", (string?)templateRoot.Attribute("AutomationProperties.Name"));
+        var glyph = Assert.Single(templateRoot.Descendants(presentation + "FontIcon"));
+        Assert.Equal("{x:Bind Glyph}", (string?)glyph.Attribute("Glyph"));
+        Assert.Equal("Raw", (string?)glyph.Attribute("AutomationProperties.AccessibilityView"));
+        var detail = Assert.Single(templateRoot.Descendants(presentation + "TextBlock"),
+            element => (string?)element.Attribute("Text") == "{x:Bind Detail}");
+        Assert.Equal("{x:Bind HasDetail}", (string?)detail.Attribute("Visibility"));
+        var keycap = Assert.Single(templateRoot.Descendants(presentation + "Border"),
+            element => (string?)element.Attribute("Style") == "{StaticResource PodWinKeycapStyle}");
+        Assert.Equal("{x:Bind HasShortcut}", (string?)keycap.Attribute("Visibility"));
+        var notice = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "CommandPaletteInventoryNotice");
+        Assert.Equal("{x:Bind ViewModel.InventoryNotice, Mode=OneWay}", (string?)notice.Attribute("Text"));
+        var hint = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "CommandPaletteKeyboardHint");
+        Assert.Equal("Raw", (string?)hint.Attribute("AutomationProperties.AccessibilityView"));
+        Assert.Equal(
+            "Use the arrow keys to move, Enter to open, and Esc to close.",
+            resources["CommandPaletteKeyboardHint.Text"]);
+        Assert.DoesNotContain("CommandPaletteNavigateAction", resources.Keys);
+        var summary = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "CommandPaletteResultSummary");
+        Assert.Equal("Polite", (string?)summary.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Contains(dialog.Descendants().Attributes(), attribute =>
+            attribute.Name.LocalName == "Text" && attribute.Value == "{x:Bind ViewModel.EmptyState, Mode=OneWay}");
+        Assert.DoesNotContain(dialog.Descendants().Attributes(), attribute =>
+            attribute.Name.LocalName is "Text" or "Content" or "Title" or "PlaceholderText" &&
+            !attribute.Value.StartsWith('{'));
+        _ = search;
+    }
+
+    [Fact]
+    public void ShellOpensPaletteAndRestoresFocusWithoutReadingInventory()
+    {
+        var shell = XDocument.Load(SourcePath("MainWindow.xaml"));
+        var accelerator = Assert.Single(shell.Descendants(presentation + "KeyboardAccelerator"),
+            element => (string?)element.Attribute("Key") == "K");
+        Assert.Equal("Control", (string?)accelerator.Attribute("Modifiers"));
+        Assert.Equal("CommandPaletteAccelerator_Invoked", (string?)accelerator.Attribute("Invoked"));
+        var root = Assert.Single(shell.Descendants(presentation + "Grid"),
+            element => (string?)element.Attribute(xaml + "Name") == "Root");
+        Assert.Equal("Root_PreviewKeyDown", (string?)root.Attribute("PreviewKeyDown"));
+
+        var windowSource = File.ReadAllText(SourcePath("MainWindow.xaml.cs"));
+        Assert.Contains("await paletteHost.ShowAsync();", windowSource);
+        Assert.Contains("args.Handled = true;", windowSource);
+        Assert.Contains("NavigationShortcuts.IsCommandPalette(args.Key == VirtualKey.K", windowSource);
+        var hostSource = SourceTree.Read(@"src\PodWin.App\Shell\ShellCommandPaletteHost.cs");
+        var showMethod = Regex.Match(hostSource, @"(?ms)^    public async Task ShowAsync\(\)\s*\{.*?^    \}");
+        Assert.True(showMethod.Success, "ShowAsync must keep the palette lifecycle in one method.");
+        Assert.Contains("FocusManager.GetFocusedElement(xamlRoot())", showMethod.Value);
+        Assert.Contains("await ContentDialogPresenter.ShowAsync(dialog, lifetimeToken);", showMethod.Value);
+        Assert.Contains("if (dialog.ActivatedResult is { } result)", showMethod.Value);
+        Assert.Contains("await ActivatePaletteResultAsync(result, previousFocus);", showMethod.Value);
+        Assert.Contains("if (previousFocus?.XamlRoot == xamlRoot())", showMethod.Value);
+        Assert.Contains("previousFocus!.Focus(FocusState.Programmatic);", showMethod.Value);
+        Assert.DoesNotContain("ReadInventoryAsync", showMethod.Value);
+        Assert.DoesNotContain("DiscoverAsync", showMethod.Value);
+
+        var activationMethod = Regex.Match(hostSource,
+            @"(?ms)^    private async Task ActivatePaletteResultAsync\(" +
+            @"CommandPaletteResult result, Control\? previousFocus\)\s*\{.*?^    \}");
+        Assert.True(activationMethod.Success);
+        Assert.Contains("ShowContainer(container);", activationMethod.Value);
+        Assert.Contains("navigation.NavigateCommand.Execute(NavigationDestination.Images);", activationMethod.Value);
+        Assert.Contains(
+            "if (channelCapabilities.IsNavigationAvailable(destination))",
+            activationMethod.Value);
+        Assert.Contains("page.FocusPaletteResult(image);", activationMethod.Value);
+        Assert.Contains("result.Action == CommandPaletteAction.OpenSessionControls", activationMethod.Value);
+        Assert.Contains("openSessionControls();", activationMethod.Value);
+        Assert.Contains("result.Action == CommandPaletteAction.OpenUserGuide", activationMethod.Value);
+        Assert.Contains("await OpenUserGuideAsync(previousFocus);", activationMethod.Value);
+        Assert.DoesNotContain("ReadInventoryAsync", activationMethod.Value);
+        Assert.DoesNotContain("DiscoverAsync", activationMethod.Value);
+        var showContainer = Regex.Match(windowSource,
+            @"(?ms)^    private void ShowContainer\(ContainerSummary container\)\s*\{.*?^    \}");
+        Assert.True(showContainer.Success);
+        Assert.Contains("navigation.NavigateCommand.Execute(NavigationDestination.Containers);",
+            showContainer.Value);
+        Assert.Contains("page.FocusPaletteResult(container);", showContainer.Value);
+
+        var dialogSource = File.ReadAllText(SourcePath("CommandPaletteDialog.xaml.cs"));
+        Assert.Contains("SearchInventory();", dialogSource);
+        Assert.Contains("main.Containers.InventoryItems, main.Images.InventoryItems", dialogSource);
+        Assert.Contains("main.Containers.InventoryState", dialogSource);
+        Assert.Contains("VirtualKey.Up or VirtualKey.Down", dialogSource);
+        Assert.Contains("VirtualKey.Enter", dialogSource);
+        Assert.Contains("SearchBox.Focus(FocusState.Programmatic);", dialogSource);
+        Assert.Contains("SearchBox.SelectAll();", dialogSource);
+        Assert.Contains("ActivateSelection();", dialogSource);
+        Assert.DoesNotContain("ReadInventoryAsync", dialogSource);
+        Assert.DoesNotContain("WslcClient", dialogSource);
+
+        var containersSource = File.ReadAllText(SourcePath("ContainersPage.xaml.cs"));
+        Assert.Contains("ViewModel.SearchText = row.Id;", containersSource);
+        Assert.Contains("ContainerFilter.Focus(FocusState.Programmatic);", containersSource);
+        var imagesSource = File.ReadAllText(SourcePath("ImagesPage.xaml.cs"));
+        Assert.Contains("ViewModel.SearchForPaletteResult(image);", imagesSource);
+        Assert.Contains("ImagesSearch.Focus(FocusState.Programmatic);", imagesSource);
+    }
+
+    [Theory]
+    [InlineData(true, true, false, false, true)]
+    [InlineData(false, true, false, false, false)]
+    [InlineData(true, false, false, false, false)]
+    [InlineData(true, true, true, false, false)]
+    [InlineData(true, true, false, true, false)]
+    public void CommandPaletteCaptureAcceptsOnlyControlK(
+        bool isK, bool controlDown, bool menuDown, bool shiftDown, bool expected) =>
+        Assert.Equal(expected,
+            NavigationShortcuts.IsCommandPalette(isK, controlDown, menuDown, shiftDown));
+
+    [Fact]
+    public void NavigationResultsNavigateToTheirShortcutAndSpeakTheShortcut()
+    {
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+        palette.Search("", ContainerInventoryState.Unknown, null, null);
+        var navigationResults = palette.Results.Where(result => result.Kind == CommandPaletteResultKind.Navigation).ToArray();
+        var capabilities = PodWinChannelCapabilities.Direct;
+        Assert.Equal(ShortcutDestinations(capabilities),
+            navigationResults.Select(result => result.Destination).ToArray());
+        Assert.Equal(
+            ["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+6", "Ctrl+7", "Ctrl+8"],
+            navigationResults.Select(result => result.Shortcut));
+        Assert.DoesNotContain(navigationResults, result =>
+            result.Destination == NavigationDestination.Compose);
+
+        foreach (var result in navigationResults)
+        {
+            var number = int.Parse(result.Shortcut.AsSpan("Ctrl+".Length), CultureInfo.InvariantCulture);
+            using var navigation = new NavigationViewModel(new NavigationService(), capabilities);
+
+            Assert.True(NavigationShortcuts.TryNavigate(
+                navigation, number, capabilities.IsNavigationAvailable));
+            Assert.Equal(result.Destination, navigation.Current);
+            Assert.Empty(result.Detail);
+            Assert.False(string.IsNullOrWhiteSpace(result.Glyph));
+            Assert.StartsWith(result.Title, result.AccessibleName);
+            Assert.EndsWith($"Shortcut: Ctrl+{number}", result.AccessibleName);
+        }
+    }
+
+    [Fact]
+    public void NavigationGlyphsMatchTheShellNavigationDefinition()
+    {
+        var shell = XDocument.Load(SourcePath("MainWindow.xaml"));
+        var byTag = new Dictionary<string, NavigationDestination>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["containers"] = NavigationDestination.Containers,
+            ["images"] = NavigationDestination.Images,
+            ["volumes"] = NavigationDestination.Volumes,
+            ["networks"] = NavigationDestination.Networks,
+            ["compose"] = NavigationDestination.Compose,
+            ["environment"] = NavigationDestination.Environment,
+            ["agentsandboxes"] = NavigationDestination.AgentSandboxes,
+        };
+
+        foreach (var (tag, destination) in byTag)
+        {
+            var item = Assert.Single(shell.Descendants(presentation + "NavigationViewItem"),
+                element => (string?)element.Attribute("Tag") == tag);
+            var glyph = Assert.Single(item.Descendants(presentation + "FontIcon"));
+            Assert.Equal(NavigationGlyphs.For(destination), (string?)glyph.Attribute("Glyph"));
+        }
+
+        Assert.Equal("\uE713", NavigationGlyphs.For(NavigationDestination.Settings));
+    }
+
+    [Fact]
+    public void ActionResultsUseTheirGlyphsWithoutShortcutsOrDetails()
+    {
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+
+        palette.Search("", ContainerInventoryState.Unknown, null, null);
+
+        var actions = palette.Results.Where(result => result.Kind == CommandPaletteResultKind.Action).ToArray();
+        Assert.Equal(
+            [CommandPaletteAction.OpenSessionControls, CommandPaletteAction.OpenUserGuide],
+            actions.Select(result => result.Action!.Value));
+        Assert.All(actions, result =>
+        {
+            Assert.Empty(result.Detail);
+            Assert.Empty(result.Shortcut);
+            Assert.Empty(result.ShortcutAccessibleText);
+            Assert.Null(result.Destination);
+            Assert.Equal(ActionGlyphs.For(result.Action!.Value), result.Glyph);
+            Assert.Equal(result.Title, result.AccessibleName);
+        });
+    }
+
+    [Theory]
+    [InlineData("session controls", CommandPaletteAction.OpenSessionControls, "Open session controls")]
+    [InlineData("user guide", CommandPaletteAction.OpenUserGuide, "Open user guide")]
+    public void SearchMatchesQuickActions(
+        string query, CommandPaletteAction expectedAction, string expectedTitle)
+    {
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+
+        palette.Search(query, ContainerInventoryState.Unknown, null, null);
+
+        var action = Assert.Single(palette.Results, result => result.Kind == CommandPaletteResultKind.Action);
+        Assert.Equal(expectedAction, action.Action);
+        Assert.Equal(expectedTitle, action.Title);
+    }
+
+    [Theory]
+    [InlineData("Volumes")]
+    [InlineData("Images")]
+    [InlineData("Compose")]
+    [InlineData("container")]
+    public void ActionSearchTextDoesNotMatchInventoryOrPageFilters(string query)
+    {
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+
+        palette.Search(query, ContainerInventoryState.Unknown, null, null);
+
+        Assert.DoesNotContain(palette.Results, result => result.Kind == CommandPaletteResultKind.Action);
+    }
+
+    [Theory]
+    [InlineData(CommandPaletteAction.OpenSessionControls, "session controls")]
+    [InlineData(CommandPaletteAction.OpenUserGuide, "user guide")]
+    public void QuickActionsActivateWithoutDispatchingRuntimeWork(
+        CommandPaletteAction action, string query)
+    {
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+        palette.Search(query, ContainerInventoryState.Unknown, null, null);
+
+        Assert.True(palette.TryActivateSelected(out var result));
+        Assert.Equal(CommandPaletteResultKind.Action, result!.Kind);
+        Assert.Equal(action, result.Action);
+        Assert.Null(result.Destination);
+        Assert.Null(result.Container);
+        Assert.Null(result.Image);
+    }
+
+    [Fact]
+    public void MainWindowBindsCtrlDigitAcceleratorsToEveryNavigationShortcut()
+    {
+        var shell = XDocument.Load(SourcePath("MainWindow.xaml"));
+        var accelerators = shell.Descendants(presentation + "KeyboardAccelerator").ToArray();
+
+        for (var number = 1; number <= 8; number++)
+        {
+            var accelerator = Assert.Single(accelerators, element => (string?)element.Attribute("Key") == $"Number{number}");
+            Assert.Equal("Control", (string?)accelerator.Attribute("Modifiers"));
+            Assert.Equal("NavigationAccelerator_Invoked", (string?)accelerator.Attribute("Invoked"));
+        }
+    }
+
+    [Fact]
+    public void ReadyInventoryGroupsResultsAsPagesContainersAndImages()
+    {
+        var (container, image) = ContainerAndImageRows();
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+
+        palette.Search("container", ContainerInventoryState.Ready, [container], [image]);
+
+        Assert.Equal(["Pages", "Containers", "Images"], palette.ResultGroups.Select(group => group.Name));
+        Assert.Equal(["Pages", "Containers", "Images"], palette.ResultGroups.Select(group => group.ToString()));
+        Assert.Equal(palette.Results, palette.ResultGroups.SelectMany(group => group.Items));
+    }
+
+    [Fact]
+    public void EmptyQueryShowsPagesThenActionsWithEveryPageShortcut()
+    {
+        var (container, image) = ContainerAndImageRows();
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+
+        palette.Search("", ContainerInventoryState.Ready, [container], [image]);
+
+        Assert.Equal(["Pages", "Actions"], palette.ResultGroups.Select(group => group.Name));
+        var pages = palette.ResultGroups[0];
+        Assert.Equal(ShortcutDestinations(PodWinChannelCapabilities.Direct),
+            pages.Items.Select(item => item.Destination).ToArray());
+        Assert.DoesNotContain(pages.Items, item =>
+            item.Destination == NavigationDestination.Compose);
+        var actions = palette.ResultGroups[1];
+        Assert.Equal(
+            [CommandPaletteAction.OpenSessionControls, CommandPaletteAction.OpenUserGuide],
+            actions.Items.Select(item => item.Action!.Value));
+        Assert.All(actions.Items, action => Assert.Null(action.Destination));
+    }
+
+    [Theory]
+    [InlineData(ContainerInventoryState.Failed)]
+    [InlineData(ContainerInventoryState.Unknown)]
+    public void UnavailableInventoryLeavesOnlyThePageGroup(ContainerInventoryState inventoryState)
+    {
+        var (container, image) = ContainerAndImageRows();
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+
+        palette.Search("container", inventoryState, [container], [image]);
+
+        Assert.Equal(["Pages"], palette.ResultGroups.Select(group => group.Name));
+    }
+
+    [Fact]
+    public void MoveSelectionCrossesGroupsAndClampsAtBothEnds()
+    {
+        var (container, image) = ContainerAndImageRows();
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+        palette.Search("container", ContainerInventoryState.Ready, [container], [image]);
+        Assert.Equal(3, palette.Results.Count);
+        var page = palette.Results[0];
+        var containerResult = palette.Results[1];
+        var imageResult = palette.Results[2];
+
+        palette.SelectedResult = page;
+        palette.MoveSelection(1);
+        Assert.Equal(containerResult, palette.SelectedResult);
+
+        palette.MoveSelection(-1);
+        Assert.Equal(page, palette.SelectedResult);
+
+        palette.MoveSelection(-1);
+        Assert.Equal(page, palette.SelectedResult);
+
+        palette.MoveSelection(1);
+        palette.MoveSelection(1);
+        palette.MoveSelection(1);
+        Assert.Equal(imageResult, palette.SelectedResult);
+    }
+
+    [Fact]
+    public void MoveSelectionWithoutSelectionStartsAtTheFirstOrLastResult()
+    {
+        var (container, image) = ContainerAndImageRows();
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+        palette.Search("container", ContainerInventoryState.Ready, [container], [image]);
+
+        palette.SelectedResult = null;
+        palette.MoveSelection(1);
+        Assert.Equal(palette.Results[0], palette.SelectedResult);
+
+        palette.SelectedResult = null;
+        palette.MoveSelection(-1);
+        Assert.Equal(palette.Results[^1], palette.SelectedResult);
+    }
+
+    [Fact]
+    public void MoveSelectionIsANoOpWithoutResults()
+    {
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+        palette.Search("no-such-palette-result", ContainerInventoryState.Ready, [], []);
+        Assert.Empty(palette.Results);
+
+        palette.MoveSelection(1);
+        palette.MoveSelection(-1);
+
+        Assert.Null(palette.SelectedResult);
+    }
+
+    [Theory]
+    [InlineData("Volumes", "1 result")]
+    [InlineData("", "9 results")]
+    [InlineData("no-such-palette-result", "0 results")]
+    public void ResultSummaryAnnouncesSingularPluralAndEmptyCounts(string query, string expected)
+    {
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+
+        palette.Search(query, ContainerInventoryState.Unknown, null, null);
+
+        Assert.Equal(expected, palette.ResultSummary);
+    }
+
+    [Fact]
+    public void EmptyQueryResultSummaryUsesTheNavigablePageCount()
+    {
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+
+        palette.Search("", ContainerInventoryState.Unknown, null, null);
+
+        var expected = CountText.Format(
+            ShortcutDestinations(PodWinChannelCapabilities.Direct).Length +
+            Enum.GetValues<CommandPaletteAction>().Length,
+            "CommandPaletteResultCountOne",
+            "CommandPaletteResultCountMany",
+            LocalizationTests.English);
+        Assert.Equal(expected, palette.ResultSummary);
+    }
+
+    private static NavigationDestination?[] ShortcutDestinations(
+        PodWinChannelCapabilities? capabilities = null)
+    {
+        capabilities ??= PodWinChannelCapabilities.Direct;
+        var destinations = new List<NavigationDestination?>();
+        for (var number = 1;
+             NavigationShortcutMap.TryGetDestination(number, out var destination);
+             number++)
+        {
+            if (capabilities.IsNavigationAvailable(destination))
+                destinations.Add(destination);
+        }
+        return destinations.ToArray();
+    }
+
+    private static (ContainerSummary Container, ImageListItem Image) ContainerAndImageRows() =>
+        (new ContainerSummary("container-id", "container-api", "busybox", "running", "Up", ""),
+         new ImageListItem(new ImageSummary("sha256:bbbb", "example/container-api", "latest", "1 MB"),
+             0, "Not reported", "Not in use"));
+
+    private static XDocument LoadDialog()
+    {
+        using var stream = typeof(CommandPaletteTests).Assembly
+            .GetManifestResourceStream("PodWin.UiSource.CommandPaletteDialog.xaml")
+            ?? throw new InvalidOperationException("Missing embedded command palette XAML.");
+        return XDocument.Load(stream);
+    }
+
+    private static string SourcePath(string name) =>
+        Path.Combine(AppContext.BaseDirectory, "ShellSource", name);
+}

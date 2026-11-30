@@ -1,0 +1,45 @@
+name: Publish WinGet update
+on:
+  release:
+    types: [published]
+permissions: {}
+concurrency:
+  group: publish-winget-${{ github.event.release.tag_name || github.ref }}
+  cancel-in-progress: false
+jobs:
+  owner_switch:
+    if: ${{ vars.PODWIN_WINGET_AUTOPUBLISH == 'true' }}
+    runs-on: ubuntu-latest
+    env:
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+    outputs:
+      enabled: ${{ steps.owner_switch.outputs.enabled }}
+    steps:
+      - name: Require the owner switch and token
+        id: owner_switch
+        shell: pwsh
+        run: |
+          $enabled = -not [string]::IsNullOrWhiteSpace($env:WINGET_TOKEN)
+          "enabled=$($enabled.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          if (-not $enabled) {
+              Write-Output '::notice::WINGET_TOKEN is unset; the WinGet update is skipped.'
+          }
+  publish:
+    needs: owner_switch
+    if: ${{ needs.owner_switch.outputs.enabled == 'true' }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    env:
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Submit WinGet update
+        uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
+        with:
+          identifier: MightyB.PodWin
+          installers-regex: 'PodWin-win-(x64|arm64)-Setup[.]exe$'
+          token: ${{ secrets.WINGET_TOKEN }}

@@ -1,0 +1,117 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
+using Windows.UI.ViewManagement;
+using PodWin.Core;
+using PodWin.Presentation;
+
+namespace PodWin.App;
+
+public sealed partial class NetworksPage : Page, INetworkReadConsent
+{
+    internal const double WideToolbarWidth = 720;
+    private ShellPages pages = null!;
+    private readonly UISettings uiSettings = new();
+    private CancellationTokenSource? activeRead;
+    public NetworksViewModel ViewModel { get; private set; } = null!;
+    public NetworksPage()
+    {
+        InitializeComponent();
+        NavigationCacheMode = NavigationCacheMode.Required;
+        BoundedViewport.Attach(NetworksHeaderViewport, NetworksLayout);
+        NetworksToolbar.SizeChanged += (_, args) => UpdateToolbarLayout(args.NewSize.Width);
+    }
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        pages = (ShellPages)e.Parameter;
+        ViewModel = pages.Main.Networks;
+        ViewModel.UpdateAvailability();
+        uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
+        Bindings.Update();
+        UpdateToolbarLayout(NetworksToolbar.ActualWidth);
+    }
+
+    private void Networks_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args) =>
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(args.ItemContainer,
+            !args.InRecycleQueue && args.Item is NetworkListItem item ? NetworksViewModel.RowAccessibleName(item, pages.Strings) : "");
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        activeRead?.Cancel();
+        uiSettings.TextScaleFactorChanged -= TextScaleFactor_Changed;
+        base.OnNavigatedFrom(e);
+    }
+    private void Page_Unloaded(object sender, RoutedEventArgs e) => activeRead?.Cancel();
+
+    private void TextScaleFactor_Changed(UISettings sender, object args) =>
+        DispatcherQueue.TryEnqueue(() => UpdateToolbarLayout(NetworksToolbar.ActualWidth));
+
+    private void UpdateToolbarLayout(double width)
+    {
+        var wide = width >= WideToolbarWidth * Math.Max(1, uiSettings.TextScaleFactor);
+        VisualStateManager.GoToState(this, wide ? "WideNetworks" : "NarrowNetworks", false);
+    }
+
+    public static string EmptyStateActionAutomationId(EmptyStateActionKind action) => action switch
+    {
+        EmptyStateActionKind.Connect => "NetworksConnectSession",
+        EmptyStateActionKind.OpenSessionControls => "NetworksOpenSessionControls",
+        EmptyStateActionKind.Read => "NetworksEmptyStateRead",
+        EmptyStateActionKind.Unavailable or EmptyStateActionKind.None => "",
+        _ => ""
+    };
+
+    private void EmptyStateAction_Click(object sender, RoutedEventArgs e)
+    {
+        switch (ViewModel.EmptyStateAction)
+        {
+            case EmptyStateActionKind.Connect:
+                EmptyStateConnect_Click(sender, e);
+                break;
+            case EmptyStateActionKind.OpenSessionControls:
+                OpenSessionControls_Click(sender, e);
+                break;
+            case EmptyStateActionKind.Read:
+                Read_Click(sender, e);
+                break;
+        }
+    }
+
+    private void EmptyStateConnect_Click(object sender, RoutedEventArgs e) => pages.ConnectOrOpenSession();
+    private async void RuntimeUnavailableGuide_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Control opener)
+            await pages.OpenRuntimeUnavailableGuide(opener);
+    }
+    private void OpenSessionControls_Click(object sender, RoutedEventArgs e) => pages.OpenSessionControls();
+
+    private void CopyId_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: NetworkListItem row })
+            ViewModel.CopyId(row, WindowsClipboardWriter.Instance);
+    }
+
+    private async void Read_Click(object sender, RoutedEventArgs e)
+    {
+        if (activeRead is not null)
+            return;
+        using var cancellation = new CancellationTokenSource();
+        activeRead = cancellation;
+        try
+        {
+            var context = new RuntimeCapabilityContext(
+                pages.Main.Environment?.ClientVersion, null, null, Environment.OSVersion.Version.Build,
+                HostArchitecture.Current(), AppServices.DistributionChannel);
+            await ViewModel.RefreshAsync(context, this, cancellation.Token);
+        }
+        finally { activeRead = null; }
+    }
+
+    public async Task<bool> ConfirmAsync(RuntimeSession target, CancellationToken cancellationToken)
+    {
+        var accepted = await ContentDialogPresenter.ConfirmAsync(
+            XamlRoot, SessionConsentText.NetworkRead(pages.Strings, target), cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        return accepted;
+    }
+}

@@ -1,0 +1,10 @@
+[{
+  "Id":"1111111111111111111111111111111111111111111111111111111111111111","Name":"synthetic-network","Created":"2026-01-01T00:00:00Z",
+  "Driver":"bridge","Scope":"local","EnableIPv4":true,"EnableIPv6":false,"Internal":false,
+  "Attachable":false,"Ingress":false,"ConfigOnly":false,
+  "ConfigFrom":{"Network":"","FutureNetwork":true},
+  "IPAM":{"Driver":"default","Config":[{"Subnet":"192.0.2.0/24","Gateway":"192.0.2.1","FutureNetwork":true}],"Options":{},"FutureNetwork":true},
+  "Options":{},"Labels":{"fixture":"synthetic"},
+  "Containers":{"synthetic-container":{"Name":"fixture-container","EndpointID":"synthetic-endpoint","MacAddress":"02:00:00:00:00:01","IPv4Address":"192.0.2.2/24","IPv6Address":"","FutureNetwork":true}},
+  "Status":{"synthetic":true},"FutureNetwork":true
+}]

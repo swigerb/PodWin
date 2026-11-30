@@ -1,0 +1,437 @@
+<Window
+    x:Class="PodWin.App.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:presentation="using:PodWin.Presentation"
+    Title="PodWin">
+    <Grid x:Name="Root" Loaded="Root_Loaded" SizeChanged="Root_SizeChanged"
+          PreviewKeyDown="Root_PreviewKeyDown" KeyboardAcceleratorPlacementMode="Hidden">
+        <Grid.Resources>
+            <Style x:Key="FlyoutAccentButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}" />
+        </Grid.Resources>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid.KeyboardAccelerators>
+            <KeyboardAccelerator Key="Number1" Modifiers="Control" Invoked="NavigationAccelerator_Invoked" />
+            <KeyboardAccelerator Key="Number2" Modifiers="Control" Invoked="NavigationAccelerator_Invoked" />
+            <KeyboardAccelerator Key="Number3" Modifiers="Control" Invoked="NavigationAccelerator_Invoked" />
+            <KeyboardAccelerator Key="Number4" Modifiers="Control" Invoked="NavigationAccelerator_Invoked" />
+            <KeyboardAccelerator Key="Number5" Modifiers="Control" Invoked="NavigationAccelerator_Invoked" />
+            <KeyboardAccelerator Key="Number6" Modifiers="Control" Invoked="NavigationAccelerator_Invoked" />
+            <KeyboardAccelerator Key="Number7" Modifiers="Control" Invoked="NavigationAccelerator_Invoked" />
+            <KeyboardAccelerator Key="Number8" Modifiers="Control" Invoked="NavigationAccelerator_Invoked" />
+            <KeyboardAccelerator Key="K" Modifiers="Control" Invoked="CommandPaletteAccelerator_Invoked" />
+            <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="BackAccelerator_Invoked" />
+        </Grid.KeyboardAccelerators>
+        <TitleBar x:Name="ShellTitleBar" x:Uid="ShellTitleBar" Title="PodWin"
+                  IsBackButtonVisible="True" BackRequested="ShellTitleBar_BackRequested"
+                  IsPaneToggleButtonVisible="True" PaneToggleRequested="ShellTitleBar_PaneToggleRequested">
+            <TitleBar.IconSource>
+                <ImageIconSource ImageSource="ms-appx:///Assets/TitleBarIcon.png" />
+            </TitleBar.IconSource>
+            <TitleBar.Content>
+                <Button x:Name="CommandPaletteButton" x:Uid="ShellCommandPaletteButton"
+                        TitleBar.IsDragRegion="False" AccessKey="O" KeyTipPlacementMode="Bottom"
+                        HorizontalAlignment="Stretch"
+                        Click="CommandPaletteButton_Click"
+                        AutomationProperties.AutomationId="CommandPaletteButton"
+                        AutomationProperties.AcceleratorKey="Control+K">
+                    <Button.Resources>
+                        <StaticResource x:Key="CommandPaletteExpandedMinWidth"
+                                        ResourceKey="PodWinTitleBarSearchMinWidth" />
+                        <StaticResource x:Key="CommandPaletteExpandedMaxWidth"
+                                        ResourceKey="PodWinTitleBarSearchMaxWidth" />
+                        <StaticResource x:Key="CommandPaletteCompactWidth"
+                                        ResourceKey="PodWinTitleBarSearchCompactWidth" />
+                        <StaticResource x:Key="CommandPaletteExpandedSpacing"
+                                        ResourceKey="PodWinSpaceSmall" />
+                        <StaticResource x:Key="CommandPaletteCompactSpacing"
+                                        ResourceKey="PodWinSpaceNone" />
+                    </Button.Resources>
+                    <VisualStateManager.VisualStateGroups>
+                        <VisualStateGroup x:Name="CommandPaletteResponsiveStates">
+                            <VisualState x:Name="CommandPaletteExpanded">
+                                <VisualState.Setters>
+                                    <Setter Target="CommandPaletteButton.MinWidth"
+                                            Value="{StaticResource PodWinTitleBarSearchMinWidth}" />
+                                    <Setter Target="CommandPaletteButton.MaxWidth"
+                                            Value="{StaticResource PodWinTitleBarSearchMaxWidth}" />
+                                    <Setter Target="CommandPaletteButtonLabel.Visibility" Value="Visible" />
+                                    <Setter Target="CommandPaletteButtonShortcut.Visibility" Value="Visible" />
+                                    <Setter Target="CommandPaletteButtonContent.ColumnSpacing"
+                                            Value="{StaticResource PodWinSpaceSmall}" />
+                                </VisualState.Setters>
+                            </VisualState>
+                            <VisualState x:Name="CommandPaletteCompact">
+                                <VisualState.Setters>
+                                    <Setter Target="CommandPaletteButton.MinWidth"
+                                            Value="{StaticResource PodWinTitleBarSearchCompactWidth}" />
+                                    <Setter Target="CommandPaletteButton.MaxWidth"
+                                            Value="{StaticResource PodWinTitleBarSearchMaxWidth}" />
+                                    <Setter Target="CommandPaletteButton.Padding"
+                                            Value="{StaticResource PodWinSpaceNone}" />
+                                    <Setter Target="CommandPaletteButtonLabel.Visibility" Value="Collapsed" />
+                                    <Setter Target="CommandPaletteButtonShortcut.Visibility" Value="Collapsed" />
+                                    <Setter Target="CommandPaletteButtonContent.ColumnSpacing"
+                                            Value="{StaticResource PodWinSpaceNone}" />
+                                </VisualState.Setters>
+                            </VisualState>
+                        </VisualStateGroup>
+                    </VisualStateManager.VisualStateGroups>
+                    <Grid x:Name="CommandPaletteButtonContent"
+                          ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="&#xE721;" FontFamily="Segoe Fluent Icons" FontSize="16"
+                                  AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock x:Name="CommandPaletteButtonLabel" x:Uid="ShellCommandPaletteButtonLabel"
+                                   Grid.Column="1" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                                   Style="{StaticResource PodWinDescriptionStyle}"
+                                   AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock x:Name="CommandPaletteButtonShortcut" x:Uid="ShellCommandPaletteButtonShortcut"
+                                   Grid.Column="2" VerticalAlignment="Center"
+                                   Style="{StaticResource PodWinCaptionStyle}"
+                                   AutomationProperties.AccessibilityView="Raw" />
+                    </Grid>
+                </Button>
+            </TitleBar.Content>
+            <TitleBar.RightHeader>
+                <DropDownButton x:Name="SessionStatusButton" x:Uid="ShellSessionStatusButton"
+                                TitleBar.IsDragRegion="False" AccessKey="Q"
+                                MinWidth="180" MaxWidth="280" VerticalAlignment="Center"
+                                AutomationProperties.AutomationId="SessionStatusButton"
+                                AutomationProperties.LiveSetting="Polite">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
+                        <FontIcon x:Name="SessionStatusNeutralGlyph" Glyph="&#xE703;" FontFamily="Segoe Fluent Icons" FontSize="16"
+                                  AutomationProperties.AccessibilityView="Raw" />
+                        <FontIcon x:Name="SessionStatusSuccessGlyph" Glyph="&#xE73E;" FontFamily="Segoe Fluent Icons" FontSize="16"
+                                  Foreground="{ThemeResource SystemFillColorSuccessBrush}" Visibility="Collapsed"
+                                  AutomationProperties.AccessibilityView="Raw" />
+                        <FontIcon x:Name="SessionStatusCautionGlyph" Glyph="&#xE7BA;" FontFamily="Segoe Fluent Icons" FontSize="16"
+                                  Foreground="{ThemeResource SystemFillColorCautionBrush}" Visibility="Collapsed"
+                                  AutomationProperties.AccessibilityView="Raw" />
+                        <FontIcon x:Name="SessionStatusCriticalGlyph" Glyph="&#xE783;" FontFamily="Segoe Fluent Icons" FontSize="16"
+                                  Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="Collapsed"
+                                  AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock x:Name="SessionStatusText" MaxWidth="220" TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center"
+                                   Style="{StaticResource PodWinCaptionStyle}"
+                                   AutomationProperties.AccessibilityView="Raw" />
+                    </StackPanel>
+                    <DropDownButton.Flyout>
+                        <Flyout x:Name="SessionStatusFlyout" Placement="BottomEdgeAlignedRight">
+                            <Flyout.FlyoutPresenterStyle>
+                                <Style TargetType="FlyoutPresenter"
+                                       BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">
+                                    <Setter Property="AutomationProperties.AutomationId" Value="SessionFlyout" />
+                                </Style>
+                            </Flyout.FlyoutPresenterStyle>
+                            <ScrollViewer x:Name="SessionFlyoutScroll" MaxHeight="560" VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled" UseSystemFocusVisuals="True"
+                                          AutomationProperties.AutomationId="SessionFlyoutScroll">
+                                <Grid x:Name="SessionFlyout" MinWidth="320" MaxWidth="420">
+                                    <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+                                        <TextBlock x:Name="SessionFlyoutHeadingText" x:Uid="ShellSessionFlyoutHeading"
+                                                   Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                   AutomationProperties.AutomationId="SessionFlyoutHeading" />
+                                        <Border x:Name="SessionHeaderCard" Style="{StaticResource PodWinCardStyle}">
+                                            <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+                                                <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid VerticalAlignment="Center">
+                                                        <FontIcon x:Name="FlyoutBadgeNeutralGlyph" Glyph="&#xE703;" FontFamily="Segoe Fluent Icons" FontSize="16"
+                                                                  AutomationProperties.AccessibilityView="Raw" />
+                                                        <FontIcon x:Name="FlyoutBadgeSuccessGlyph" Glyph="&#xE73E;" FontFamily="Segoe Fluent Icons" FontSize="16"
+                                                                  Foreground="{ThemeResource SystemFillColorSuccessBrush}" Visibility="Collapsed"
+                                                                  AutomationProperties.AccessibilityView="Raw" />
+                                                        <FontIcon x:Name="FlyoutBadgeCautionGlyph" Glyph="&#xE7BA;" FontFamily="Segoe Fluent Icons" FontSize="16"
+                                                                  Foreground="{ThemeResource SystemFillColorCautionBrush}" Visibility="Collapsed"
+                                                                  AutomationProperties.AccessibilityView="Raw" />
+                                                        <FontIcon x:Name="FlyoutBadgeCriticalGlyph" Glyph="&#xE783;" FontFamily="Segoe Fluent Icons" FontSize="16"
+                                                                  Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="Collapsed"
+                                                                  AutomationProperties.AccessibilityView="Raw" />
+                                                    </Grid>
+                                                    <TextBlock x:Name="FlyoutBadgeText" Grid.Column="1" TextWrapping="Wrap"
+                                                               VerticalAlignment="Center"
+                                                               Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                               AutomationProperties.AutomationId="SessionFlyoutStatusBadge" />
+                                                </Grid>
+                                                <Border x:Name="SessionCapabilityPill" Style="{StaticResource PodWinPillStyle}"
+                                                        HorizontalAlignment="Left" Visibility="Collapsed">
+                                                    <TextBlock x:Name="SessionCapabilityText"
+                                                               Style="{StaticResource PodWinCaptionStyle}"
+                                                               AutomationProperties.AutomationId="SessionCapabilityText" />
+                                                </Border>
+                                                <ComboBox x:Name="SessionPicker" x:Uid="ShellSessionPicker"
+                                                          DisplayMemberPath="Name"
+                                                          HorizontalAlignment="Stretch"
+                                                          AccessKey="W"
+                                                          AutomationProperties.AutomationId="SessionPicker" />
+                                                <TextBlock x:Name="RuntimeText" Visibility="Collapsed"
+                                                           TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
+                                                           AutomationProperties.AutomationId="RuntimeText" />
+                                                <StackPanel x:Name="SessionFlyoutGuidancePanel" Visibility="Collapsed"
+                                                            Spacing="{StaticResource PodWinSpaceSmall}">
+                                                    <Rectangle Height="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                                               AutomationProperties.AccessibilityView="Raw" />
+                                                    <TextBlock x:Name="SessionFlyoutGuidance"
+                                                               TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
+                                                               AutomationProperties.AutomationId="SessionFlyoutGuidance" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+                                        <StackPanel x:Name="OwnedSessionStatusPanel" Spacing="{StaticResource PodWinSpaceSmall}">
+                                            <TextBlock x:Name="RetainedSessionStatusText" Visibility="Collapsed"
+                                                       TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
+                                                       AutomationProperties.AutomationId="RetainedSessionStatusText"
+                                                       AutomationProperties.LiveSetting="Polite" />
+                                            <TextBlock x:Name="OwnedSessionStatusText"
+                                                       Text="{x:Bind sessionFlow.StatusText, Mode=OneWay}"
+                                                       TextWrapping="Wrap"
+                                                       AutomationProperties.AutomationId="OwnedSessionStatusText"
+                                                       AutomationProperties.LiveSetting="Polite" />
+                                            <TextBlock x:Name="OwnedSessionRecoveryText" Visibility="Collapsed"
+                                                       TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
+                                                       AutomationProperties.AutomationId="OwnedSessionRecoveryText"
+                                                       AutomationProperties.LiveSetting="Polite" />
+                                        </StackPanel>
+                                        <!-- Visibility, order, and the two-column placement of these buttons come from SessionFlyoutActions
+                                             (ApplyFlyoutState). XAML order is the tab order and matches every display order. -->
+                                        <Grid x:Name="PrimaryActions" ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                                              RowSpacing="{StaticResource PodWinSpaceSmall}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <Button x:Name="ConnectButton" x:Uid="ShellConnectButton"
+                                                    HorizontalAlignment="Stretch" Visibility="Collapsed"
+                                                    IsEnabled="False"
+                                                    AccessKey="T"
+                                                    AutomationProperties.AutomationId="ConnectButton" />
+                                            <Button x:Name="SwitchSessionButton" x:Uid="ShellSwitchSessionButton"
+                                                    HorizontalAlignment="Stretch" Visibility="Collapsed"
+                                                    IsEnabled="False"
+                                                    AccessKey="J"
+                                                    AutomationProperties.AutomationId="SwitchSessionButton" />
+                                            <Button x:Name="ObserveOwnedSessionButton" x:Uid="OwnedSessionObserveButton"
+                                                    HorizontalAlignment="Stretch" Visibility="Collapsed"
+                                                    AccessKey="H"
+                                                    IsEnabled="False"
+                                                    AutomationProperties.AutomationId="ObserveOwnedSessionButton" />
+                                            <Button x:Name="DisconnectButton" x:Uid="ShellDisconnectButton"
+                                                    HorizontalAlignment="Stretch" Visibility="Collapsed"
+                                                    IsEnabled="False"
+                                                    AccessKey="Z"
+                                                    AutomationProperties.AutomationId="DisconnectButton" />
+                                            <Button x:Name="CreateOwnedSessionButton" x:Uid="SessionLaunchCreateButton"
+                                                    HorizontalAlignment="Stretch" Visibility="Collapsed"
+                                                    AccessKey="M"
+                                                    IsEnabled="False"
+                                                    AutomationProperties.AutomationId="CreateOwnedSessionButton" />
+                                            <Button x:Name="ReconnectOwnedSessionButton" x:Uid="SessionLaunchReconnectButton"
+                                                    HorizontalAlignment="Stretch" Visibility="Collapsed"
+                                                    AccessKey="F"
+                                                    IsEnabled="False"
+                                                    AutomationProperties.AutomationId="ReconnectOwnedSessionButton" />
+                                            <Button x:Name="DiscoverButton" x:Uid="ShellDiscoverButton"
+                                                    HorizontalAlignment="Stretch"
+                                                    Content="{x:Bind viewModel.Discovery.ActionLabel, Mode=OneWay}"
+                                                    AccessKey="D"
+                                                    AutomationProperties.Name="{x:Bind viewModel.Discovery.ActionLabel, Mode=OneWay}"
+                                                    AutomationProperties.AutomationId="DiscoverButton" />
+                                        </Grid>
+                                        <StackPanel x:Name="SecondaryActions" Visibility="Collapsed"
+                                                    Spacing="{StaticResource PodWinSpaceSmall}">
+                                            <Rectangle Height="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                                       AutomationProperties.AccessibilityView="Raw" />
+                                            <Button x:Name="TerminateOwnedSessionButton" x:Uid="SessionLaunchTerminateButton"
+                                                    HorizontalAlignment="Left"
+                                                    AccessKey="Y"
+                                                    IsEnabled="False"
+                                                    AutomationProperties.AutomationId="TerminateOwnedSessionButton">
+                                                <Button.Resources>
+                                                    <ResourceDictionary>
+                                                        <ResourceDictionary.MergedDictionaries>
+                                                            <ResourceDictionary Source="Styles/CriticalButtonResources.xaml" />
+                                                        </ResourceDictionary.MergedDictionaries>
+                                                    </ResourceDictionary>
+                                                </Button.Resources>
+                                            </Button>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Grid>
+                            </ScrollViewer>
+                        </Flyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+            </TitleBar.RightHeader>
+        </TitleBar>
+        <NavigationView x:Name="Navigation" Grid.Row="1"
+                        x:Uid="ShellNavigation" AutomationProperties.AutomationId="ShellNavigation"
+                        PaneDisplayMode="Auto" OpenPaneLength="220" ExpandedModeThresholdWidth="900"
+                        IsBackButtonVisible="Collapsed" IsPaneToggleButtonVisible="False" IsSettingsVisible="True"
+                        PaneOpened="Navigation_PaneChanged" PaneClosed="Navigation_PaneChanged"
+                        SelectionChanged="Navigation_SelectionChanged">
+            <NavigationView.MenuItems>
+                <NavigationViewItem x:Uid="ShellNavContainers" Tag="containers" AccessKey="C"
+                                    KeyTipPlacementMode="Right"
+                                    AutomationProperties.AutomationId="NavigateContainers">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE7B8;" FontFamily="Segoe Fluent Icons" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Uid="ShellNavImages" Tag="images" AccessKey="I"
+                                    KeyTipPlacementMode="Right"
+                                    AutomationProperties.AutomationId="NavigateImages">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE81E;" FontFamily="Segoe Fluent Icons" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Uid="ShellNavVolumes" Tag="volumes" AccessKey="V"
+                                    KeyTipPlacementMode="Right"
+                                    AutomationProperties.AutomationId="NavigateVolumes">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xEDA2;" FontFamily="Segoe Fluent Icons" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Uid="ShellNavNetworks" Tag="networks" AccessKey="N"
+                                    KeyTipPlacementMode="Right"
+                                    AutomationProperties.AutomationId="NavigateNetworks">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE968;" FontFamily="Segoe Fluent Icons" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="ComposeNavigationItem" x:Uid="ShellNavCompose" Tag="compose"
+                                    KeyTipPlacementMode="Right"
+                                    AutomationProperties.AutomationId="NavigateCompose">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE8A5;" FontFamily="Segoe Fluent Icons" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Uid="ShellNavEnvironment" Tag="environment" AccessKey="E"
+                                    KeyTipPlacementMode="Right"
+                                    AutomationProperties.AutomationId="NavigateEnvironment">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE770;" FontFamily="Segoe Fluent Icons" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Uid="AgentSandboxesNavigation" Tag="agentsandboxes" AccessKey="8"
+                                    KeyTipPlacementMode="Right"
+                                    AutomationProperties.AutomationId="NavigateAgentSandboxes">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xEA18;" FontFamily="Segoe Fluent Icons" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.MenuItems>
+            <NavigationView.PaneFooter>
+                <StackPanel x:Name="PaneFooterContent" Margin="16" Spacing="{StaticResource PodWinSpaceCompact}" Visibility="Collapsed">
+                    <TextBlock x:Uid="ShellPaneFooterRuntime" TextWrapping="Wrap"
+                               Style="{ThemeResource CaptionTextBlockStyle}" />
+                    <TextBlock x:Name="PaneFooterContext" x:Uid="ShellPaneFooterFree" TextWrapping="Wrap"
+                               Style="{StaticResource PodWinCaptionStyle}" />
+                </StackPanel>
+            </NavigationView.PaneFooter>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="{StaticResource PodWinShellMaxWidth}" />
+                </Grid.ColumnDefinitions>
+                <Grid Grid.Column="0" Style="{StaticResource PodWinPageLayoutStyle}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid x:Name="PageHeader" RowSpacing="{StaticResource PodWinSpaceSmall}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock x:Name="PageTitle" x:Uid="ShellPageTitle" Style="{StaticResource PodWinTitleStyle}"
+                               AutomationProperties.AutomationId="PageTitle" />
+                    <TextBlock x:Name="PageDescription" x:Uid="ShellPageDescription" Grid.Row="1"
+                               Style="{StaticResource PodWinDescriptionStyle}"
+                               TextWrapping="Wrap"
+                               AutomationProperties.AutomationId="PageDescription" />
+                </Grid>
+                <StackPanel x:Name="ShellActionNotices" Grid.Row="1" Spacing="{StaticResource PodWinSpaceSmall}">
+                            <InfoBar x:Uid="ShellSettingsNotice" Severity="Warning" IsClosable="False"
+                                     IsOpen="{x:Bind settings.HasNotice, Mode=OneWay}"
+                                     Message="{x:Bind settings.Notice, Mode=OneWay}" />
+                            <InfoBar x:Name="Notice" x:Uid="ShellDiscoveryNotice" IsOpen="False" IsClosable="False"
+                                     Severity="Informational">
+                                <InfoBar.Content>
+                                  <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto"
+                                                HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+                                        <ItemsControl x:Name="PrerequisiteChecklist" x:Uid="PrerequisiteChecklist"
+                                                      Visibility="Collapsed"
+                                                      AutomationProperties.AutomationId="PrerequisiteChecklist"
+                                                      IsTabStop="False"
+                                                      ItemsSource="{x:Bind viewModel.Discovery.Checklist, Mode=OneWay}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <StackPanel Spacing="{StaticResource PodWinSpaceSmall}" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="presentation:PrerequisiteChecklistItem">
+                                                    <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <FontIcon Glyph="{x:Bind Glyph}" FontFamily="Segoe Fluent Icons"
+                                                                  FontSize="16" VerticalAlignment="Top"
+                                                                  AutomationProperties.AccessibilityView="Raw" />
+                                                        <StackPanel Grid.Column="1">
+                                                            <TextBlock Text="{x:Bind Title}" TextWrapping="Wrap"
+                                                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                                            <TextBlock Text="{x:Bind Status}" TextWrapping="Wrap"
+                                                                       Style="{StaticResource PodWinCaptionStyle}" />
+                                                            <TextBlock Text="{x:Bind Detail}" TextWrapping="Wrap"
+                                                                       Style="{StaticResource CaptionTextBlockStyle}" />
+                                                            <HyperlinkButton Padding="0" Content="{x:Bind HelpLabel}"
+                                                                             NavigateUri="{x:Bind HelpUri}"
+                                                                             Visibility="{x:Bind HasHelpLink}"
+                                                                             AutomationProperties.Name="{x:Bind HelpLabel}"
+                                                                             AutomationProperties.AutomationId="{x:Bind HelpAutomationId}" />
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <HyperlinkButton x:Name="NoticeHelpLink"
+                                                         Content="{x:Bind viewModel.Discovery.HelpLabel, Mode=OneWay}"
+                                                         NavigateUri="{x:Bind viewModel.Discovery.HelpUri, Mode=OneWay}"
+                                                         Visibility="Collapsed"
+                                                         AutomationProperties.AutomationId="NoticeHelpLink"
+                                                         AutomationProperties.Name="{x:Bind viewModel.Discovery.HelpLabel, Mode=OneWay}" />
+                                        <StackPanel x:Name="PrerequisiteActions" Visibility="Collapsed"
+                                                    Spacing="{StaticResource PodWinSpaceSmall}">
+                                            <Button x:Name="PrerequisiteCheckAgain" x:Uid="PrerequisiteCheckAgain"
+                                                    Style="{ThemeResource AccentButtonStyle}"
+                                                    Click="PrerequisiteCheckAgain_Click"
+                                                    AutomationProperties.AutomationId="PrerequisiteCheckAgain" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                  </ScrollViewer>
+                                </InfoBar.Content>
+                            </InfoBar>
+                </StackPanel>
+                <Frame x:Name="ContentFrame" Grid.Row="2" IsNavigationStackEnabled="False"
+                       AutomationProperties.AutomationId="PageContent"
+                       HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                <Grid Grid.Row="3" Style="{StaticResource PodWinCommandLayoutStyle}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="SnapshotText" x:Uid="ShellSnapshotText"
+                               Style="{StaticResource PodWinCaptionStyle}" AutomationProperties.LiveSetting="Polite" />
+                    <ProgressRing x:Name="BusyRing" x:Uid="ShellBusyRing" Grid.Column="1" IsActive="False" Width="20" Height="20" />
+                </Grid>
+                </Grid>
+            </Grid>
+        </NavigationView>
+    </Grid>
+</Window>

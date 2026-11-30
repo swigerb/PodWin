@@ -1,0 +1,12 @@
+[
+  {
+    "Name": "synthetic-volume",
+    "Driver": "local",
+    "CreatedAt": "2026-01-01T00:00:00Z",
+    "Mountpoint": "/synthetic/volume",
+    "Scope": "local",
+    "Options": null,
+    "Labels": {"fixture": "synthetic"},
+    "FutureVolume": true
+  }
+]

@@ -1,0 +1,14 @@
+name: sample
+services:
+  web:
+    image: nginx:stable
+    container_name: sample-web
+    working_dir: /srv
+    ports: ["8080:80"]
+    environment:
+      PLACEHOLDER: "${VALUE:-example}"
+  db:
+    image: postgres:17
+    volumes: [data:/var/lib/postgresql/data]
+volumes:
+  data: {}

@@ -1,0 +1,103 @@
+using System.Collections.Immutable;
+using Microsoft.WSL.Containers;
+using PodWin.Core;
+using PodWin.Core.Contracts;
+using PodWin.Presentation;
+
+namespace PodWin.App.AgentSandboxes;
+
+// Creates SDK-backed sandbox owners for the AgentSandboxes scope. Capability is
+// checked before allocation; the owner pulls the requested image into the
+// private session and runs one network-disabled container. Non-empty allowlists,
+// token metering, and reclamation remain unavailable.
+internal sealed class SdkSandboxOwnerFactory : ISessionOwnerFactory
+{
+    private static readonly RuntimeOperation[] requiredOperations =
+    [
+        RuntimeOperation.CreateStartEnvironment,
+        RuntimeOperation.PullImage,
+        RuntimeOperation.ContainerCreateStartStopDelete,
+        RuntimeOperation.NonTtyProcess
+    ];
+
+    private readonly PodWinChannelCapabilities channelCapabilities;
+
+    public SdkSandboxOwnerFactory(PodWinChannelCapabilities channelCapabilities)
+    {
+        ArgumentNullException.ThrowIfNull(channelCapabilities);
+        this.channelCapabilities = channelCapabilities;
+    }
+
+    public ISessionOwner Create(SessionCreationRequest request, string storagePath)
+    {
+        Preflight();
+        return new NativeSandboxOwner(new SdkNativeSession(
+            new Session(new SessionSettings(request.Name, storagePath)
+            {
+                CpuCount = request.CpuCount,
+                MemorySizeInMB = request.MemorySizeInMB,
+                Timeout = TimeSpan.FromSeconds(90),
+                EnableGpu = false
+            }),
+            CapabilityContext));
+    }
+
+    public void Preflight()
+    {
+        if (!channelCapabilities.SupportsAgentSandboxes)
+            throw new NotSupportedException("Agent sandboxes are unavailable for this distribution channel.");
+        var context = CapabilityContext();
+        RequireCapabilities(context, RuntimeCapabilities.EvaluateSandboxBeforeRuntimeRead);
+        var version = WslcService.GetVersion();
+        var installedRuntimeVersion = $"{version.Major}.{version.Minor}.{version.Revision}";
+        RequireCapabilities(
+            context with { InstalledRuntimeVersion = installedRuntimeVersion },
+            RuntimeCapabilities.EvaluateSandbox);
+    }
+
+    private RuntimeCapabilityContext CapabilityContext() =>
+        new(
+            null, null, "3.0.3",
+            Environment.OSVersion.Version.Build,
+            HostArchitecture.Current(),
+            channelCapabilities.Channel);
+
+    private static void RequireCapabilities(
+        RuntimeCapabilityContext context,
+        Func<RuntimeCapabilityContext, RuntimeOperation, RuntimeCapability> evaluate)
+    {
+        foreach (var operation in requiredOperations)
+        {
+            var capability = evaluate(context, operation);
+            if (!capability.IsAvailable)
+                throw new InvalidOperationException(string.Join(" ", capability.UnavailableReasons));
+        }
+    }
+}
+
+// Creates a scoped OwnedSessionService for one agent-owned sandbox under the
+// separate channel sandbox root. The App implements this with the existing private
+// storage and the SDK sandbox owner factory; Core never touches the disk path.
+internal sealed class SandboxOwnerScopeFactory(
+    string sandboxDirectory,
+    string? privateStoreDirectory,
+    string? storageUnavailableMessage,
+    Func<string, string?>? privatePathUnavailableMessage,
+    SdkSandboxOwnerFactory ownerFactory,
+    WslcClient discovery)
+    : ISandboxOwnerScopeFactory
+{
+    public OwnedSessionService CreateScope(Guid sandboxId)
+    {
+        ownerFactory.Preflight();
+        var rootPath = Path.Combine(sandboxDirectory, sandboxId.ToString("N"));
+        var storage = new PrivateSessionStorage(
+            rootPath,
+            privateStoreDirectory is null
+                ? [sandboxDirectory]
+                : [privateStoreDirectory, sandboxDirectory],
+            storageUnavailableMessage,
+            privatePathUnavailableMessage);
+        return new OwnedSessionService(storage, ownerFactory, discovery, requireReviewedClient: true);
+    }
+}

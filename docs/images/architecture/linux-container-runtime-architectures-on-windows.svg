@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1080" viewBox="0 0 1680 1080" role="img" aria-labelledby="title description">
+  <title id="title">Linux container runtime architectures on Windows</title>
+  <desc id="description">Pre-1.0 design snapshot of four separate runtime lanes. The drawn PodWin lane shows an explicitly selected WSLc session inspected through the CLI, Windows COM control plane and guest channels; the dashed SDK owner is a design-time future concept rather than current wiring. Current SDK-owned session workflows are implemented outside that drawn connected CLI path. Docker Desktop uses its selected Linux backend, Podman uses a named Linux machine and remote API service with a daemonless engine, and Rancher Desktop selects Moby or containerd on WSL 2. Inventories and disks are runtime-specific. The linked runtime guide supplies citations and a complete text equivalent.</desc>
+  <defs>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #000000; text-anchor: middle; font-size: 17px; }
+      .title { font-size: 31px; font-weight: 700; } .heading { font-size: 23px; font-weight: 700; }
+      .strong { font-size: 19px; font-weight: 600; } .small { font-size: 15px; }
+      .lane { fill: none; stroke-width: 2; } .node { stroke-width: 1.5; rx: 12; }
+      .blue { fill: #cfe4fa; stroke: #0078d4; } .green { fill: #dff6dd; stroke: #107c10; }
+      .purple { fill: #e8daef; stroke: #5c2d91; } .orange { fill: #fff4ce; stroke: #b95a00; }
+      .arrow { fill: none; stroke: #495057; stroke-width: 2; marker-end: url(#arrow); }
+      .planned { fill: #f3f2f1; stroke: #495057; stroke-width: 2; stroke-dasharray: 8 5; }
+    </style>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#495057"/></marker>
+  </defs>
+  <rect width="1680" height="1080" fill="#ffffff"/>
+  <text x="840" y="52" class="title">Linux container runtime architectures on Windows</text>
+  <text x="840" y="85">Current PodWin foundation versus other Linux-container backends | Source context: November 3, 2026</text>
+  <rect x="30" y="124" width="390" height="826" rx="18" class="lane" stroke="#0078d4"/>
+  <rect x="440" y="124" width="390" height="826" rx="18" class="lane" stroke="#107c10"/>
+  <rect x="850" y="124" width="390" height="826" rx="18" class="lane" stroke="#5c2d91"/>
+  <rect x="1260" y="124" width="390" height="826" rx="18" class="lane" stroke="#b95a00"/>
+  <text x="225" y="164" class="heading">PodWin / WSLc</text>
+  <text x="635" y="164" class="heading">Docker Desktop</text>
+  <text x="1045" y="164" class="heading">Podman Machine</text>
+  <text x="1455" y="164" class="heading">Rancher Desktop</text>
+  <rect x="50" y="194" width="350" height="96" class="node blue"/>
+  <text x="225" y="224" class="strong"><tspan x="225">CURRENT: PodWin WinUI 3</tspan><tspan x="225" dy="27" class="small">Choose exact session / Connect</tspan><tspan x="225" dy="23" class="small">Connected inventory and log reads</tspan></text>
+  <path d="M225 292 V331" class="arrow"/>
+  <rect x="50" y="340" width="350" height="104" class="node blue"/>
+  <text x="225" y="371" class="strong"><tspan x="225">wslc.exe --session &lt;exact name&gt;</tspan><tspan x="225" dy="27">Windows COM session control [W2]</tspan><tspan x="225" dy="25" class="small">No implicit default-session fallback</tspan></text>
+  <path d="M225 446 V485" class="arrow"/>
+  <rect x="50" y="494" width="350" height="112" class="node blue"/>
+  <text x="225" y="524" class="strong"><tspan x="225">Windows control plane [W2]</tspan><tspan x="225" dy="27">Per-user wslcsession.exe</tspan><tspan x="225" dy="25" class="small">Privileged WSL service creates session VM</tspan><tspan x="225" dy="22" class="small">Not a shared cross-product security boundary</tspan></text>
+  <path d="M225 608 V647" class="arrow"/>
+  <rect x="50" y="656" width="350" height="130" class="node blue"/>
+  <text x="225" y="686" class="strong"><tspan x="225">Selected WSLc session VM [W1,W3]</tspan><tspan x="225" dy="27">Guest channels include Hyper-V sockets</tspan><tspan x="225" dy="25">dockerd &gt; containerd &gt; containers</tspan><tspan x="225" dy="25" class="small">Session-scoped disk; host mounts may overlap</tspan></text>
+  <rect x="50" y="820" width="350" height="104" rx="12" class="planned"/>
+  <text x="225" y="850" class="strong"><tspan x="225">PLANNED: SDK-held owner (#29)</tspan><tspan x="225" dy="27">PodWin-private storage and lifecycle</tspan><tspan x="225" dy="25" class="small">Not part of the current connected CLI path</tspan></text>
+  <rect x="460" y="194" width="350" height="96" class="node green"/>
+  <text x="635" y="229" class="strong"><tspan x="635">Docker client / Desktop</tspan><tspan x="635" dy="29">Linux-container mode [D1,D2]</tspan></text>
+  <path d="M635 292 V331" class="arrow"/>
+  <rect x="460" y="340" width="350" height="104" class="node green"/>
+  <text x="635" y="371" class="strong"><tspan x="635">Docker API</tspan><tspan x="635" dy="27">Named pipe / TCP / Unix socket</tspan><tspan x="635" dy="25" class="small">Endpoint depends on configuration [D1,D3]</tspan></text>
+  <path d="M635 446 V485" class="arrow"/>
+  <rect x="460" y="494" width="350" height="112" class="node green"/>
+  <text x="635" y="524" class="strong"><tspan x="635">Selected Linux backend [D2]</tspan><tspan x="635" dy="27">WSL 2 or Hyper-V</tspan><tspan x="635" dy="25">dockerd &gt; containerd &gt; containers</tspan></text>
+  <path d="M635 608 V647" class="arrow"/>
+  <rect x="460" y="656" width="350" height="130" class="node green"/>
+  <text x="635" y="691" class="strong"><tspan x="635">Engine-owned inventory and disk</tspan><tspan x="635" dy="29">Backend-managed virtual disk</tspan><tspan x="635" dy="27" class="small">Layout varies by version and installation</tspan></text>
+  <text x="635" y="854"><tspan x="635">Not a WSLc session inventory.</tspan><tspan x="635" dy="27">No automatic shared local state.</tspan></text>
+  <rect x="870" y="194" width="350" height="96" class="node purple"/>
+  <text x="1045" y="229" class="strong"><tspan x="1045">Windows Podman remote client</tspan><tspan x="1045" dy="29">Explicit machine / connection [P1,P2]</tspan></text>
+  <path d="M1045 292 V331" class="arrow"/>
+  <rect x="870" y="340" width="350" height="104" class="node purple"/>
+  <text x="1045" y="371" class="strong"><tspan x="1045">Machine connection / API service</tspan><tspan x="1045" dy="27">Active in this remote-client path [P2]</tspan><tspan x="1045" dy="25" class="small">Transport and provider are configuration-specific</tspan></text>
+  <path d="M1045 446 V485" class="arrow"/>
+  <rect x="870" y="494" width="350" height="112" class="node purple"/>
+  <text x="1045" y="524" class="strong"><tspan x="1045">Named Linux machine [P1]</tspan><tspan x="1045" dy="27">Rootless or rootful Podman engine</tspan><tspan x="1045" dy="25">Daemonless engine &gt; containers</tspan></text>
+  <path d="M1045 608 V647" class="arrow"/>
+  <rect x="870" y="656" width="350" height="130" class="node purple"/>
+  <text x="1045" y="691" class="strong"><tspan x="1045">Machine-specific inventory and disk</tspan><tspan x="1045" dy="29">Different machines have separate state</tspan><tspan x="1045" dy="27" class="small">API service does not imply a daemon engine</tspan></text>
+  <text x="1045" y="854"><tspan x="1045">Machine and rootless/rootful selection</tspan><tspan x="1045" dy="27">determine the visible inventory.</tspan></text>
+  <rect x="1280" y="194" width="350" height="96" class="node orange"/>
+  <text x="1455" y="229" class="strong"><tspan x="1455">Rancher Desktop on Windows</tspan><tspan x="1455" dy="29">WSL 2 backend [R1]</tspan></text>
+  <path d="M1455 292 V331" class="arrow"/>
+  <rect x="1280" y="340" width="350" height="104" class="node orange"/>
+  <text x="1455" y="371" class="strong"><tspan x="1455">Select one engine [R2]</tspan><tspan x="1455" dy="27">Docker CLI &gt; Moby / dockerd</tspan><tspan x="1455" dy="25">OR nerdctl &gt; containerd</tspan></text>
+  <path d="M1455 446 V485" class="arrow"/>
+  <rect x="1280" y="494" width="350" height="112" class="node orange"/>
+  <text x="1455" y="524" class="strong"><tspan x="1455">Selected WSL 2 Linux engine</tspan><tspan x="1455" dy="27">Moby: dockerd &gt; containerd</tspan><tspan x="1455" dy="25">containerd: nerdctl client path</tspan></text>
+  <path d="M1455 608 V647" class="arrow"/>
+  <rect x="1280" y="656" width="350" height="130" class="node orange"/>
+  <text x="1455" y="691" class="strong"><tspan x="1455">Engine-specific workloads and state</tspan><tspan x="1455" dy="29">Switching does not migrate inventories</tspan><tspan x="1455" dy="27" class="small">Arrows show control, not data migration</tspan></text>
+  <text x="1455" y="854"><tspan x="1455">One selected engine at a time.</tspan><tspan x="1455" dy="27">Not a combined shared inventory.</tspan></text>
+  <text x="840" y="990" class="strong">Common OCI images and registries do not imply shared local containers, volumes, networks or lifecycle.</text>
+  <text x="840" y="1020">Operational separation is not a security guarantee. Networking and mounts depend on backend, version and configuration.</text>
+  <text x="840" y="1050" class="small">Source keys, exact versions, limitations, editable-source instructions and an accessible text equivalent: docs/runtime-architecture.rst</text>
+</svg>

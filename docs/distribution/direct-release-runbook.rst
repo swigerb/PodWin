@@ -1,0 +1,232 @@
+Direct release 1.1.0
+====================
+
+This runbook prepares the first public Direct (Velopack) release. Every release,
+tag, visibility, signing, Store submission, and WinGet submission action is
+owner-only. No agent performs those actions.
+
+Choose the public host
+----------------------
+
+The owner chose option A: make ``swigerb/PodWin`` public. The build already
+bakes ``https://github.com/swigerb/PodWin`` as its update repository, so no
+source change is required. The owner must make that repository decision and
+then publish the GitHub release and assets at:
+
+``https://github.com/swigerb/PodWin/releases/download/v1.1.0/<asset>``
+
+Option B remains supported but was not selected. It would keep
+``swigerb/PodWin`` private and use a public binaries-only repository such as
+``swigerb/podwin-releases``. That would require rebuilding with:
+
+.. code-block:: powershell
+
+   "-p:PodWinUpdateRepositoryUrl=https://github.com/swigerb/podwin-releases"
+
+For ``release.yml``, set the optional repository variable
+``PODWIN_UPDATE_REPOSITORY_URL`` before a tag build. Its default is
+``https://github.com/swigerb/PodWin``. Option B assets cannot be attached to the
+private PodWin release feed. The owner must transfer the verified binaries and
+JSON files to the public binaries-only release instead.
+
+Both choices require the exact ``https://github.com/<owner>/<repo>`` form.
+Builds reject other schemes, hosts, query strings, trailing slashes, and nested
+paths. Store packages exclude Velopack and do not use this property.
+
+Signing and SmartScreen
+-----------------------
+
+Signing is optional and remains the owner's call. No signing configuration,
+certificate, key, or credential is stored in this repository. Before publishing,
+decide whether the final ``PodWin.exe``, ``Update.exe``, and both ``Setup.exe``
+files will be signed. An unsigned executable can show a Windows SmartScreen
+prompt. Signing is not an immediate SmartScreen-reputation guarantee, and an
+owner may need to rebuild only after signing has been approved and configured.
+Do not bypass SmartScreen or distribute a bypass instruction.
+
+Publish 1.1.0 by hand
+---------------------
+
+Use artifacts produced from the exact commit to be published. The filenames
+below are the Velopack 1.2.161 output names for ``win-x64`` and ``win-arm64``:
+
+* ``PodWin-1.1.0-win-x64-full.nupkg``
+* ``PodWin-1.1.0-win-arm64-full.nupkg``
+* ``PodWin-win-x64-Setup.exe``
+* ``PodWin-win-arm64-Setup.exe``
+* ``PodWin-win-x64-Portable.zip``
+* ``PodWin-win-arm64-Portable.zip``
+* ``releases.win-x64.json``
+* ``releases.win-arm64.json``
+* ``SHA256SUMS-win-x64.txt``
+* ``SHA256SUMS-win-arm64.txt``
+* ``release-notes-win-x64.md``
+* ``release-notes-win-arm64.md``
+
+For option A, run these owner-only commands from PowerShell after the source
+commit is on ``main``:
+
+.. code-block:: powershell
+
+   $root = 'C:\PodWinSmoke\release-1.1.0'
+   @(
+       Get-Content "$root\release-notes-win-x64.md"
+       ''
+       '## SHA-256'
+       '```text'
+       Get-Content "$root\SHA256SUMS"
+       '```'
+   ) | Set-Content "$root\release-notes-final.md" -Encoding utf8
+
+   gh release create v1.1.0 --repo swigerb/PodWin --verify-tag `
+       --title 'PodWin 1.1.0' --notes-file "$root\release-notes-final.md"
+
+   $assets = @(
+       'PodWin-1.1.0-win-x64-full.nupkg'
+       'PodWin-1.1.0-win-arm64-full.nupkg'
+       'PodWin-win-x64-Setup.exe'
+       'PodWin-win-arm64-Setup.exe'
+       'PodWin-win-x64-Portable.zip'
+       'PodWin-win-arm64-Portable.zip'
+       'releases.win-x64.json'
+       'releases.win-arm64.json'
+       'SHA256SUMS-win-x64.txt'
+       'SHA256SUMS-win-arm64.txt'
+       'release-notes-win-x64.md'
+       'release-notes-win-arm64.md'
+   )
+   $assets | ForEach-Object {
+       gh release upload v1.1.0 --repo swigerb/PodWin (Join-Path $root $_)
+   }
+
+The ``--verify-tag`` guard requires the owner-created ``v1.1.0`` tag to exist.
+Verify all asset names in the GitHub UI and confirm that the pasted
+``SHA256SUMS`` block contains the two ``Setup.exe`` and two full-package hashes.
+For option B, replace the repository in the commands and paste the same checksums
+in that repository's release. The binaries must come from a build that embeds
+that same public repository URL.
+
+Tag-driven alternative
+----------------------
+
+After the Actions artifact quota is restored, the owner can use
+``.github\workflows\release.yml``. Create and push ``v1.1.0`` on the reviewed
+``main`` commit. The workflow derives ``1.1.0`` from the tag, passes the optional
+``PODWIN_UPDATE_REPOSITORY_URL`` variable, builds both RIDs, runs vpk 1.2.161,
+checks ``PodWin.pri``, writes per-RID ``SHA256SUMS``, and creates one draft
+release. It never publishes.
+
+Review the draft, its checksums, notes, provenance state, and both architectures.
+Then publish it manually in the GitHub UI. Do not rerun or upload over an
+already-published release.
+
+Verify the download and updater
+-------------------------------
+
+Download the exact public assets into an empty directory and compare every
+hash:
+
+.. code-block:: powershell
+
+   $download = 'C:\PodWinSmoke\download-1.1.0'
+   New-Item -ItemType Directory -Force $download | Out-Null
+   gh release download v1.1.0 --repo swigerb/PodWin --dir $download
+   Set-Location $download
+   Get-Content SHA256SUMS-win-x64.txt, SHA256SUMS-win-arm64.txt |
+       ForEach-Object {
+           $expected, $name = $_ -split '  ', 2
+           if ((Get-FileHash $name -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) {
+               throw "Checksum mismatch: $name"
+           }
+       }
+
+Install the matching ``Setup.exe`` with ``--silent``. Start PodWin, open
+**Settings > Updates**, and select **Check for updates**. For this first release,
+the expected result is no newer version. Confirm that the check reaches the
+chosen public ``releases.<rid>.json`` feed and does not report an unavailable
+feed. For a later release, repeat after publishing a strictly newer version and
+confirm that PodWin offers that version for download before application restart.
+
+WinGet
+------
+
+Microsoft Store type is not valid in the community manifest schema. The requested
+``InstallerType: msstore`` and ``MSStoreProductIdentifier: 9P48Q1CXZ8KH``
+attempt was run with ``winget validate --manifest``. The exact result was:
+
+.. code-block:: text
+
+   Manifest validation failed.
+   Manifest Error: Schema Error. [Schema validation failed.
+   Error context: <root>[InstallerType] Description: Failed to match against any enum values.
+   Error context: <root> Description: Failed to validate against schema associated with property name 'InstallerType'.
+   Error context: <root>[Installers][0][InstallerType] Description: Failed to match against any enum values.
+   Error context: <root>[Installers][0] Description: Failed to validate against schema associated with property name 'InstallerType'.
+   Error context: <root>[Installers][0] Description: Missing required property 'InstallerSha256'.
+   Error context: <root>[Installers][0] Description: Missing required property 'InstallerUrl'.
+   Error context: <root>[Installers] Description: Failed to validate item #0 in array.
+   Error context: <root> Description: Failed to validate against schema associated with property name 'Installers'.
+   ] File: MightyB.PodWin.installer.yaml
+   Manifest Warning: Unknown field. [MSStoreProductIdentifier]
+   Manifest Error: Field value is not supported. [InstallerType] Value: msstore
+
+Use the owner-approved fallback: the public GitHub Release Velopack
+``Setup.exe`` files for x64 and ARM64. After the release is public, generate
+the three schema 1.28 manifests in
+``winget\manifests\m\MightyB\PodWin\1.1.0\`` from the exact local installers:
+
+.. code-block:: powershell
+
+   $base = 'https://github.com/swigerb/PodWin/releases/download/v1.1.0'
+   $manifest = "$PWD\winget\manifests\m\MightyB\PodWin\1.1.0"
+   & .\tools\New-WingetManifest.ps1 -Version 1.1.0 `
+       -X64InstallerUrl "$base/PodWin-win-x64-Setup.exe" `
+       -Arm64InstallerUrl "$base/PodWin-win-arm64-Setup.exe" `
+       -X64InstallerPath 'C:\PodWinSmoke\release-1.1.0\PodWin-win-x64-Setup.exe' `
+       -Arm64InstallerPath 'C:\PodWinSmoke\release-1.1.0\PodWin-win-arm64-Setup.exe'
+   winget validate --manifest $manifest
+   winget install --manifest $manifest --silent
+   winget uninstall --id MightyB.PodWin --silent
+
+The script defaults to the repository path shown above. Test on a clean user
+profile before submission. The manifest registers the Velopack
+``ProductCode`` and uninstall key as ``PodWin``; Windows reports display name
+``PodWin``, display version ``1.1.0``, and publisher ``Brian Swiger``.
+
+The first submission must be manual. ``publish-winget.yml`` uses
+``winget-releaser``, which runs ``komac update`` and refuses to run until the
+package already has one accepted MightyB.PodWin version. The owner therefore
+creates the first submission with ``wingetcreate new`` (using the two public
+installer URLs), reviews its generated three files, and either submits them:
+
+.. code-block:: powershell
+
+   wingetcreate new "$base/PodWin-win-x64-Setup.exe,$base/PodWin-win-arm64-Setup.exe" `
+       --out $manifest
+   winget validate --manifest $manifest
+   wingetcreate submit --prtitle 'New package: MightyB.PodWin 1.1.0' $manifest
+
+Or copy the three manifest files to
+``manifests\m\MightyB\PodWin\1.1.0\`` in a fork of
+``microsoft/winget-pkgs``, run its documented validation, and open a pull
+request. Wait for the community validation to pass. After this first version
+exists, the owner can allow ``publish-winget.yml`` to submit later released
+versions by setting the repository variable ``PODWIN_WINGET_AUTOPUBLISH`` to
+the exact value ``true`` and adding the ``WINGET_TOKEN`` secret. The workflow's
+owner-switch job writes only an enabled/disabled output; when either gate is
+missing, the publish job skips cleanly without exposing the token. Leave the
+variable unset or change it to any other value to disable automatic submission.
+Agents do not set the variable, add the secret, or submit.
+
+Microsoft Store 1.1.0
+---------------------
+
+The Store remains a separate channel and its 1.0.0 listing is already live
+under Store ID ``9P48Q1CXZ8KH``. The next submission uses ``1.1.0.0`` in
+``Package.appxmanifest`` and a product ``Version`` of ``1.1.0``. Build x64 and
+ARM64 Store packages, gate them, rerun WACK on the final package architectures,
+bundle and wrap them as ``PodWin.msixupload``, and follow
+``store-submission-runbook.rst``. In Partner Center, create the 1.1.0 submission,
+replace the package, review the listing and release notes, and submit manually.
+Microsoft signs the Store package after certification; this is not the Direct
+signing decision.

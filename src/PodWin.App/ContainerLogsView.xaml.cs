@@ -1,0 +1,372 @@
+using System.ComponentModel;
+using System.Globalization;
+using Microsoft.UI;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Documents;
+using Microsoft.Windows.Storage.Pickers;
+using PodWin.Core;
+using PodWin.Presentation;
+
+namespace PodWin.App;
+
+public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, INotifyPropertyChanged
+{
+    private IUiStrings? strings;
+    private readonly DispatcherTimer refreshTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private CancellationTokenSource? lifetime;
+    private IReadOnlyList<PresentedLogLine> renderedLines = [];
+    private string renderedSearch = "";
+    private WindowId ownerWindowId;
+    private bool refreshingOutput;
+    private Func<ContainerLogOptions, CancellationToken, Task<IContainerLogSource>>? sourceFactory;
+#if PODWIN_UI_SMOKE
+    private FrameworkElement? nativeSmokeTimerStatusTarget;
+    private bool nativeSmokeTimerRunning;
+    private int nativeSmokeTimerTicks;
+#endif
+
+    private IUiStrings Strings => strings ?? throw new InvalidOperationException("The logs view has not been initialized.");
+
+    public ContainerLogsView()
+    {
+        InitializeComponent();
+        ViewModel = new ContainerLogsViewModel((options, cancellationToken) =>
+            (sourceFactory ?? throw new InvalidOperationException("The logs view has not been initialized."))(options, cancellationToken));
+        ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+#if PODWIN_UI_SMOKE
+        refreshTimer.Tick += NativeSmokeRefreshTimer_Tick;
+        PublishNativeSmokeTimerStatus();
+#else
+        refreshTimer.Tick += (_, _) => RefreshOutput();
+#endif
+        ActualThemeChanged += (_, _) => RefreshOutputForTheme();
+    }
+
+    public ContainerLogsViewModel ViewModel { get; }
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public string StatusText => strings is null ? "" : strings.GetString(ViewModel.State switch
+    {
+        ContainerLogsState.Reading => "ContainerLogsStateReading",
+        ContainerLogsState.Completed => "ContainerLogsStateCompleted",
+        ContainerLogsState.Stopped => "ContainerLogsStateStopped",
+        ContainerLogsState.Failed when ViewModel.Failure == ContainerLogsFailure.StopTimedOut =>
+            "ContainerLogsStateStopTimedOut",
+        ContainerLogsState.Failed => "ContainerLogsStateFailed",
+        _ => "ContainerLogsStateIdle"
+    });
+    public string MatchCountText
+    {
+        get => strings is null
+            ? ""
+            : ContainerLogsViewModel.FormatMatchCount(ViewModel.Search, ViewModel.MatchCount, strings);
+    }
+    public Visibility MatchCountVisibility =>
+        ViewModel.Search.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    public string BufferText => strings is null ? "" : string.Format(CultureInfo.CurrentCulture,
+        strings.GetString("ContainerLogsBufferLimitText"), ViewModel.DroppedLines, ViewModel.TruncatedLines);
+    public Visibility BufferVisibility => ViewModel.IsBufferLimited ? Visibility.Visible : Visibility.Collapsed;
+
+    public void Initialize(
+        Func<ContainerLogOptions, CancellationToken, Task<IContainerLogSource>> factory,
+        WindowId windowId,
+        IUiStrings uiStrings,
+        CancellationToken appLifetime)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        ArgumentNullException.ThrowIfNull(uiStrings);
+        if (sourceFactory is not null)
+            throw new InvalidOperationException("The logs view is already initialized.");
+        sourceFactory = factory;
+        strings = uiStrings;
+        ownerWindowId = windowId;
+        lifetime = CancellationTokenSource.CreateLinkedTokenSource(appLifetime);
+        Bindings.Update();
+        OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(MatchCountText));
+        OnPropertyChanged(nameof(MatchCountVisibility));
+        OnPropertyChanged(nameof(BufferText));
+    }
+
+    private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(ViewModel.NeedsPolling))
+        {
+            if (ViewModel.NeedsPolling)
+                refreshTimer.Start();
+            else
+                refreshTimer.Stop();
+        }
+#if PODWIN_UI_SMOKE
+        if (args.PropertyName == nameof(ViewModel.NeedsPolling))
+        {
+            nativeSmokeTimerRunning = ViewModel.NeedsPolling;
+            PublishNativeSmokeTimerStatus();
+        }
+#endif
+        if (args.PropertyName is nameof(ViewModel.State) or nameof(ViewModel.Failure))
+            OnPropertyChanged(nameof(StatusText));
+        if (args.PropertyName is nameof(ViewModel.MatchCount) or nameof(ViewModel.Lines) or nameof(ViewModel.Search))
+        {
+            OnPropertyChanged(nameof(MatchCountText));
+            OnPropertyChanged(nameof(MatchCountVisibility));
+        }
+        if (args.PropertyName is nameof(ViewModel.DroppedLines) or nameof(ViewModel.TruncatedLines))
+        {
+            OnPropertyChanged(nameof(BufferText));
+            OnPropertyChanged(nameof(BufferVisibility));
+        }
+        if (args.PropertyName is nameof(ViewModel.Lines) or nameof(ViewModel.Search))
+            RefreshOutput();
+        if (args.PropertyName == nameof(ViewModel.Wrap))
+            Output.TextWrapping = ViewModel.Wrap ? TextWrapping.Wrap : TextWrapping.NoWrap;
+    }
+
+#if PODWIN_UI_SMOKE
+    internal void AttachNativeSmokeTimerProbe(FrameworkElement statusTarget)
+    {
+        ArgumentNullException.ThrowIfNull(statusTarget);
+        nativeSmokeTimerStatusTarget = statusTarget;
+        PublishNativeSmokeTimerStatus();
+    }
+
+    private void NativeSmokeRefreshTimer_Tick(object? sender, object? args)
+    {
+        nativeSmokeTimerRunning = true;
+        nativeSmokeTimerTicks++;
+        RefreshOutput();
+        PublishNativeSmokeTimerStatus();
+    }
+
+    private void PublishNativeSmokeTimerStatus()
+    {
+        string status = FormattableString.Invariant(
+            $"LogTimerTicks={nativeSmokeTimerTicks};LogTimerRunning={nativeSmokeTimerRunning}");
+        AutomationProperties.SetItemStatus(OutputScroll, status);
+        if (nativeSmokeTimerStatusTarget is not null)
+            AutomationProperties.SetItemStatus(nativeSmokeTimerStatusTarget, status);
+    }
+#endif
+
+    private void RefreshOutput()
+    {
+        if (refreshingOutput)
+            return;
+        refreshingOutput = true;
+        try
+        {
+            if (ViewModel.State == ContainerLogsState.Reading)
+                ViewModel.Refresh();
+            var lines = ViewModel.Lines;
+            var search = ViewModel.Search;
+            var plan = LogRenderPlan.Create(renderedLines, renderedSearch, lines, search);
+            if (plan.IsEmpty)
+                return;
+
+            Output.TextWrapping = ViewModel.Wrap ? TextWrapping.Wrap : TextWrapping.NoWrap;
+            plan.ApplyTo(Output.Blocks, lines, CreateParagraph);
+            renderedLines = lines;
+            renderedSearch = search;
+            if (!ViewModel.PauseAutoScroll)
+            {
+                OutputScroll.UpdateLayout();
+                OutputScroll.ChangeView(null, OutputScroll.ScrollableHeight, null, true);
+            }
+        }
+        finally { refreshingOutput = false; }
+    }
+
+    private void RefreshOutputForTheme()
+    {
+        if (strings is null)
+            return;
+        renderedSearch = ViewModel.Search + "\0";
+        RefreshOutput();
+    }
+
+    private Paragraph CreateParagraph(PresentedLogLine item)
+    {
+        var paragraph = new Paragraph();
+        foreach (var segment in LogLineSegments.Create(
+                     item,
+                     Strings.GetString("ContainerLogsStdoutLabel"),
+                     Strings.GetString("ContainerLogsStderrLabel")))
+        {
+            switch (segment.Kind)
+            {
+                case LogLineSegmentKind.StandardOutput:
+                    var stdout = new Bold();
+                    stdout.Inlines.Add(new Run
+                    {
+                        Text = segment.Text,
+                        Foreground = StdoutPrefixBrush.Foreground
+                    });
+                    paragraph.Inlines.Add(stdout);
+                    break;
+                case LogLineSegmentKind.StandardError:
+                    var stderr = new Bold();
+                    stderr.Inlines.Add(new Run
+                    {
+                        Text = segment.Text,
+                        Foreground = StderrPrefixBrush.Foreground
+                    });
+                    paragraph.Inlines.Add(stderr);
+                    break;
+                case LogLineSegmentKind.Match:
+                    var match = new Bold();
+                    match.Inlines.Add(new Run
+                    {
+                        Text = segment.Text,
+                        Foreground = SearchMatchBrush.Foreground
+                    });
+                    paragraph.Inlines.Add(match);
+                    break;
+                default:
+                    paragraph.Inlines.Add(new Run { Text = segment.Text });
+                    break;
+            }
+        }
+        return paragraph;
+    }
+
+    private async void Follow_Click(object sender, RoutedEventArgs args)
+    {
+        SetOptionsStatus("");
+        SetActionStatus("");
+        if (!double.IsFinite(TailInput.Value) || TailInput.Value is < 0 or > int.MaxValue ||
+            Math.Truncate(TailInput.Value) != TailInput.Value)
+        {
+            OptionsExpander.IsExpanded = true;
+            SetOptionsStatus(Strings.GetString("ContainerLogsInvalidTail"));
+            TailInput.Focus(FocusState.Programmatic);
+            return;
+        }
+        DateTimeOffset? since = null;
+        if (!string.IsNullOrWhiteSpace(SinceInput.Text))
+        {
+            if (!DateTimeOffset.TryParse(SinceInput.Text, CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed))
+            {
+                OptionsExpander.IsExpanded = true;
+                SetOptionsStatus(Strings.GetString("ContainerLogsInvalidSince"));
+                SinceInput.Focus(FocusState.Programmatic);
+                return;
+            }
+            since = parsed;
+        }
+        try
+        {
+            ViewModel.Options = new(true, (int)TailInput.Value, since, TimestampsInput.IsChecked == true);
+            await ViewModel.StartAsync(lifetime?.Token ?? CancellationToken.None);
+            RefreshOutput();
+        }
+        catch (OperationCanceledException) when (lifetime?.IsCancellationRequested == true) { }
+        catch (Exception)
+        {
+            OptionsExpander.IsExpanded = true;
+            SetOptionsStatus(Strings.GetString("ContainerLogsStartFailed"));
+        }
+    }
+
+    private async void Stop_Click(object sender, RoutedEventArgs args)
+    {
+        try { await ViewModel.StopAsync(); }
+        catch (TimeoutException) { }
+        RefreshOutput();
+    }
+
+    private void Copy_Click(object sender, RoutedEventArgs args)
+    {
+        if (!RequireSecretsAcknowledgment())
+            return;
+        if (ClipboardCopy.TryCopy(WindowsClipboardWriter.Instance,
+            () => ViewModel.BuildCopyText(true), ClipboardCopy.ForLogs()))
+            SetActionStatus(Strings.GetString("ContainerLogsCopied"));
+        else
+            SetActionStatus(Strings.GetString("ContainerLogsClipboardUnavailable"));
+    }
+
+    private async void Save_Click(object sender, RoutedEventArgs args)
+    {
+        if (!RequireSecretsAcknowledgment())
+            return;
+        try
+        {
+            var picker = new FileSavePicker(ownerWindowId);
+            picker.ShowOverwritePrompt = true;
+            picker.FileTypeChoices.Add(Strings.GetString("ContainerLogsTextFileType"), [".txt"]);
+            picker.SuggestedFileName = "container-logs";
+            PickFileResult? result = await picker.PickSaveFileAsync();
+            string? path = result?.Path;
+            if (string.IsNullOrEmpty(path))
+                return;
+            string text = ViewModel.BuildSaveText(true);
+            ContainerLogSaveOutcome outcome = await ContainerLogSave.TrySaveAsync(path, text);
+            SetActionStatus(Strings.GetString(ContainerLogSave.StatusResourceName(outcome)));
+        }
+        catch (Exception ex) when (ContainerLogSave.IsExpectedFailure(ex))
+        {
+            SetActionStatus(Strings.GetString("ContainerLogsSaveFailed"));
+        }
+    }
+
+    private bool RequireSecretsAcknowledgment()
+    {
+        if (SecretsAcknowledgment.IsChecked == true)
+            return true;
+        SetActionStatus(Strings.GetString("ContainerLogsAcknowledgeWarning"));
+        SecretsAcknowledgment.Focus(FocusState.Programmatic);
+        return false;
+    }
+
+    private void SetOptionsStatus(string text) =>
+        SetStatus(OptionsStatus, OptionsStatus, text);
+
+    private void SetActionStatus(string text) =>
+        SetStatus(ActionStatus, ExportGroup, text);
+    private void SecretsAcknowledgment_CheckedChanged(object sender, RoutedEventArgs args)
+    {
+        var tooltip = SecretsAcknowledgment.IsChecked == true
+            ? null
+            : Strings.GetString("ContainerLogsExportAcknowledgmentTooltip");
+        ToolTipService.SetToolTip(CopyLogsButton, tooltip);
+        ToolTipService.SetToolTip(SaveLogsButton, tooltip);
+    }
+
+    private void SetStatus(TextBlock status, FrameworkElement bringTarget, string text)
+    {
+        status.Text = text;
+        status.Visibility = string.IsNullOrEmpty(text) ?
+            Visibility.Collapsed : Visibility.Visible;
+        if (string.IsNullOrEmpty(text))
+            return;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!string.Equals(status.Text, text, StringComparison.Ordinal))
+                return;
+            bringTarget.UpdateLayout();
+            status.UpdateLayout();
+            if (status.Visibility != Visibility.Visible || status.ActualHeight <= 0)
+                return;
+            bringTarget.StartBringIntoView();
+            (FrameworkElementAutomationPeer.FromElement(status)
+                ?? FrameworkElementAutomationPeer.CreatePeerForElement(status))
+                ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        });
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        refreshTimer.Stop();
+        if (lifetime is not null)
+            await lifetime.CancelAsync();
+        await ViewModel.DisposeAsync();
+        lifetime?.Dispose();
+        lifetime = null;
+    }
+
+    private void OnPropertyChanged(string name) =>
+        PropertyChanged?.Invoke(this, new(name));
+}

@@ -1,0 +1,90 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using PodWin.Core;
+
+namespace PodWin.Presentation;
+
+public sealed partial class MainViewModel : ObservableObject
+{
+    private readonly WslcClient client;
+    private readonly ILogger<MainViewModel> logger;
+    private readonly IRuntimePrerequisites prerequisites;
+    private readonly IUiStrings strings;
+
+    public MainViewModel(WslcClient client, ILogger<MainViewModel> logger, IUiStrings strings,
+        IRuntimePrerequisites prerequisites, INetworkReader? networkReader = null)
+    {
+        this.client = client;
+        this.logger = logger;
+        this.prerequisites = prerequisites;
+        this.strings = strings;
+        Discovery = DiscoveryNotice.Initial(strings);
+        Containers = new ContainersViewModel(strings);
+        Images = new ImagesViewModel(strings, Containers);
+        Compose = new ComposeViewModel(strings);
+        Networks = new NetworksViewModel(strings, networkReader,
+            () => Containers.InventoryState != ContainerInventoryState.Unknown);
+        EnvironmentPage = new EnvironmentViewModel(strings);
+        Volumes = new VolumesViewModel(strings);
+    }
+
+    public ContainersViewModel Containers { get; }
+    public ImagesViewModel Images { get; }
+    public VolumesViewModel Volumes { get; }
+    public NetworksViewModel Networks { get; }
+    public ComposeViewModel Compose { get; }
+    public EnvironmentViewModel EnvironmentPage { get; }
+
+    [ObservableProperty]
+    public partial RuntimeAvailability RuntimeAvailability { get; set; }
+
+    partial void OnRuntimeAvailabilityChanged(RuntimeAvailability value)
+    {
+        Containers.RuntimeAvailability = value;
+        Images.RuntimeAvailability = value;
+        Volumes.RuntimeAvailability = value;
+        Networks.RuntimeAvailability = value;
+        Compose.RuntimeAvailability = value;
+    }
+
+    [ObservableProperty]
+    public partial RuntimeEnvironment? Environment { get; set; }
+
+    [ObservableProperty]
+    public partial DiscoveryNotice Discovery { get; private set; }
+
+    public void SetDiscoveryNotice(DiscoveryNotice notice) => Discovery = notice;
+
+    [RelayCommand(FlowExceptionsToTaskScheduler = true)]
+    private async Task DiscoverAsync(CancellationToken cancellationToken)
+    {
+        Environment = null;
+        Discovery = DiscoveryNotice.Checking(strings);
+        try
+        {
+            (await prerequisites.CheckAsync(RuntimeOperation.Discover, cancellationToken)).EnsureReady();
+            Environment = await client.DiscoverAsync(cancellationToken);
+            Discovery = DiscoveryNotice.FromEnvironment(strings, Environment);
+            DiscoveryCompleted(logger);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            Discovery = DiscoveryNotice.Canceled(strings);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Discovery = DiscoveryNotice.FromFailure(strings, ex);
+            // Runtime exceptions may contain arbitrary CLI output; never pass them to logging.
+            DiscoveryFailed(logger, ex.HResult);
+            throw;
+        }
+    }
+
+    [LoggerMessage(EventId = 1001, Level = LogLevel.Information, Message = "Runtime discovery completed.")]
+    private static partial void DiscoveryCompleted(ILogger logger);
+
+    [LoggerMessage(EventId = 1002, Level = LogLevel.Warning, Message = "Runtime discovery failed. HResult={HResult}.")]
+    private static partial void DiscoveryFailed(ILogger logger, int hresult);
+}

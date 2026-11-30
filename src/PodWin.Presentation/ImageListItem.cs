@@ -1,0 +1,34 @@
+using PodWin.Core;
+
+namespace PodWin.Presentation;
+
+public sealed record ImageListItem(
+    ImageSummary Image,
+    int? ContainerCount,
+    string CreatedText,
+    string Usage,
+    string RowKey = "",
+    string UsageHelp = "")
+{
+    public string Id => Image.Id;
+    public string ShortId => ImageIdText.Shorten(Id);
+    public string Repository => Image.Repository;
+    public string Tag => Image.Tag;
+    public string Size => Image.Size;
+    public DateTimeOffset? CreatedAt => Image.CreatedAt;
+    public bool IsDangling => Image.IsDangling;
+    public bool IsUsageUnknown => ContainerCount is null;
+    public string Reference => IsDangling ? "" : $"{Repository}:{Tag}";
+
+    // Unique, stable automation identifiers for the repeated row, actions button and menu item.
+    public string RowAutomationId => ImageRowKeys.Row(EffectiveKey);
+    public string ActionsAutomationId => ImageRowKeys.Actions(EffectiveKey);
+    public string DetailsAutomationId => ImageRowKeys.Details(EffectiveKey);
+    public string CopyIdAutomationId => ImageRowKeys.CopyId(EffectiveKey);
+    public string CopyReferenceAutomationId => ImageRowKeys.CopyReference(EffectiveKey);
+    public string UsedByAutomationId => ImageRowKeys.UsedBy(EffectiveKey);
+    public string UsageAutomationId => ImageRowKeys.Usage(EffectiveKey);
+    public string UsageCellAutomationId => ImageRowKeys.UsageCell(EffectiveKey);
+
+    private string EffectiveKey => RowKey is { Length: > 0 } ? RowKey : ImageRowKeys.Fallback(Image.Id);
+}

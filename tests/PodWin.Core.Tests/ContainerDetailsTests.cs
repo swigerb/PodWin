@@ -1,0 +1,533 @@
+using System.Xml.Linq;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+public sealed class ContainerDetailsTests
+{
+    private static string InspectJson =>
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "container-inspect.json"))
+            .Replace("FIXTURE=REDACTED", "FIXTURE=secret-value", StringComparison.Ordinal);
+
+    [Fact]
+    public void SectionContractContainsOnlyShippedDialogTabs()
+    {
+        Assert.Equal(["Overview", "Inspect", "Logs"], Enum.GetNames<ContainerDetailsSection>());
+    }
+
+    [Fact]
+    public async Task Wslc304InspectProducesTheNormalDetailsOverview()
+    {
+        var inspectJson = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Fixtures", "container-inspect-3.0.4.json"));
+        var viewModel = new ContainerDetailsViewModel(
+            LocalizationTests.English, _ => Task.FromResult(inspectJson));
+
+        await viewModel.LoadAsync(CancellationToken.None);
+
+        Assert.True(viewModel.HasInspect);
+        Assert.Equal(LocalizationTests.English.GetString("ContainerDetailsReady"), viewModel.Status);
+        Assert.Contains("Name: synthetic-304", viewModel.Overview);
+        Assert.Contains("State: Exited", viewModel.Overview);
+        Assert.Contains("Networks: synthetic-304", viewModel.Overview);
+    }
+
+    [Fact]
+    public async Task StructuredOverviewGroupsRuntimeAndNetworkingRows()
+    {
+        var viewModel = new ContainerDetailsViewModel(
+            LocalizationTests.English, _ => Task.FromResult(InspectJson));
+        await viewModel.LoadAsync(CancellationToken.None);
+
+        var runtime = viewModel.RuntimeImageRows;
+        var networking = viewModel.NetworkingMountRows;
+
+        Assert.Equal(
+            ["Name", "Id", "Image", "Created", "State", "ExitCode", "User", "WorkingDirectory"],
+            runtime.Select(row => row.Key));
+        Assert.Equal("synthetic", runtime.Single(row => row.Key == "Name").Value);
+        Assert.True(runtime.Single(row => row.Key == "Id").IsMonospace);
+        Assert.Equal("Copy container ID", runtime.Single(row => row.Key == "Id").CopyName);
+        Assert.Equal("Copy image", runtime.Single(row => row.Key == "Image").CopyName);
+        var created = runtime.Single(row => row.Key == "Created");
+        Assert.Equal(
+            InspectTimestampText.Format("2026-01-01T00:00:00Z", LocalizationTests.English),
+            created.Value);
+        Assert.Equal("2026-01-01T00:00:00Z", created.ValueTooltip);
+        Assert.Equal("Exited", runtime.Single(row => row.Key == "State").Value);
+
+        Assert.Equal(
+            ["NetworkMode", "Ports", "MountDestinations", "Networks"],
+            networking.Select(row => row.Key));
+        Assert.Equal("none", networking.Single(row => row.Key == "NetworkMode").Value);
+        Assert.Equal("8080/tcp", networking.Single(row => row.Key == "Ports").Value);
+        Assert.Equal("/fixture", networking.Single(row => row.Key == "MountDestinations").Value);
+        Assert.Equal("synthetic", networking.Single(row => row.Key == "Networks").Value);
+    }
+
+    [Fact]
+    public async Task InspectAndAllCopyPathsRedactUntilExplicitReveal()
+    {
+        var viewModel = CreateViewModel(_ => Task.FromResult(InspectJson));
+
+        await viewModel.LoadAsync(CancellationToken.None);
+
+        Assert.True(viewModel.HasInspect);
+        Assert.False(viewModel.EnvironmentValuesRevealed);
+        Assert.Equal("FIXTURE=<redacted>", GetEnvironmentValue(viewModel.Json));
+        Assert.DoesNotContain("secret-value", viewModel.Json);
+        Assert.DoesNotContain("secret-value", viewModel.CopyJson());
+        Assert.DoesNotContain("secret-value", viewModel.CopyEnvironmentVariable());
+        Assert.DoesNotContain("secret-value", viewModel.CopyAllEnvironmentVariables());
+        Assert.Contains("<redacted>", viewModel.CopyEnvironmentVariable());
+
+        viewModel.RevealEnvironmentValues();
+
+        Assert.True(viewModel.EnvironmentValuesRevealed);
+        Assert.Contains("secret-value", viewModel.Json);
+        Assert.Contains("secret-value", viewModel.CopyJson());
+        Assert.Contains("secret-value", viewModel.CopyEnvironmentVariable());
+        Assert.Contains("secret-value", viewModel.CopyAllEnvironmentVariables());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FailedAndInvalidInspectNeverLookLikeAnEmptySuccess(bool throws)
+    {
+        var viewModel = CreateViewModel(throws
+            ? _ => Task.FromException<string>(new IOException("secret-payload"))
+            : _ => Task.FromResult("{\"Config\":{\"Env\":[\"secret-payload\"]}"));
+
+        await viewModel.LoadAsync(CancellationToken.None);
+
+        Assert.False(viewModel.HasInspect);
+        Assert.False(viewModel.EnvironmentValuesRevealed);
+        Assert.Empty(viewModel.Json);
+        Assert.Empty(viewModel.Overview);
+        Assert.Equal("ContainerDetailsFailed", viewModel.Status);
+        Assert.DoesNotContain("secret-payload", viewModel.Status);
+    }
+
+    [Fact]
+    public async Task ThrowingInspectedCallbackKeepsASuccessfulInspectReady()
+    {
+        var viewModel = new ContainerDetailsViewModel(
+            new KeyStrings(),
+            _ => Task.FromResult(InspectJson),
+            _ => throw new InvalidOperationException("reporter failure"));
+
+        await viewModel.LoadAsync(CancellationToken.None);
+
+        Assert.True(viewModel.HasInspect);
+        Assert.Equal("ContainerDetailsReady", viewModel.Status);
+        Assert.Equal("FIXTURE=<redacted>", GetEnvironmentValue(viewModel.Json));
+    }
+
+    [Fact]
+    public async Task DiscardAndReloadStartWithAReRedactedInstance()
+    {
+        var viewModel = CreateViewModel(_ => Task.FromResult(InspectJson));
+        await viewModel.LoadAsync(CancellationToken.None);
+        viewModel.RevealEnvironmentValues();
+
+        viewModel.Discard();
+
+        Assert.False(viewModel.HasInspect);
+        Assert.False(viewModel.EnvironmentValuesRevealed);
+        Assert.Empty(viewModel.Json);
+        Assert.Empty(viewModel.Overview);
+        Assert.Empty(viewModel.EnvironmentVariables);
+
+        await viewModel.LoadAsync(CancellationToken.None);
+
+        Assert.True(viewModel.HasInspect);
+        Assert.False(viewModel.EnvironmentValuesRevealed);
+        Assert.Equal("FIXTURE=<redacted>", GetEnvironmentValue(viewModel.Json));
+        Assert.DoesNotContain("secret-value", viewModel.Json);
+    }
+
+    [Fact]
+    public async Task DiscardWhileLoadingDoesNotRestoreInspectData()
+    {
+        var pendingInspect = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var viewModel = CreateViewModel(_ => pendingInspect.Task);
+        var load = viewModel.LoadAsync(CancellationToken.None);
+
+        Assert.True(viewModel.IsLoading);
+        viewModel.Discard();
+        pendingInspect.SetResult(InspectJson);
+
+        await load;
+
+        Assert.False(viewModel.IsLoading);
+        Assert.False(viewModel.HasInspect);
+        Assert.False(viewModel.EnvironmentValuesRevealed);
+        Assert.Empty(viewModel.Json);
+        Assert.Empty(viewModel.Overview);
+        Assert.Empty(viewModel.EnvironmentVariables);
+        Assert.DoesNotContain("secret-value", viewModel.Json);
+    }
+
+    [Fact]
+    public async Task ClosingDiscardsPublishedPortsAndLateInspectCannotRestoreThem()
+    {
+        var pendingInspect = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int reads = 0;
+        var viewModel = CreateViewModel(_ => ++reads == 1 ? Task.FromResult(InspectJson) : pendingInspect.Task);
+        var portLinks = new PublishedPortLinksViewModel(new KeyStrings(), new NoBrowserLauncher());
+        await viewModel.LoadAsync(CancellationToken.None);
+        viewModel.LoadPublishedPortLinks(portLinks);
+        Assert.Single(portLinks.Candidates);
+        portLinks.SelectedScheme = PortLinkScheme.Http;
+
+        var pendingLoad = viewModel.LoadAsync(CancellationToken.None);
+        viewModel.Discard();
+        portLinks.Discard();
+        pendingInspect.SetResult(InspectJson);
+        await pendingLoad;
+        viewModel.LoadPublishedPortLinks(portLinks);
+
+        Assert.Empty(viewModel.Json);
+        Assert.False(viewModel.HasInspect);
+        Assert.Empty(portLinks.Candidates);
+        Assert.Null(portLinks.SelectedCandidate);
+        Assert.Null(portLinks.SelectedScheme);
+        Assert.Empty(portLinks.SelectedUrl);
+        Assert.Empty(portLinks.Status);
+        Assert.False(portLinks.CanOpenInBrowser);
+    }
+
+    [Fact]
+    public void DetailsDialogInheritsTheEffectivePageTheme()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "ShellSource", "ContainersPage.xaml.cs"));
+        Assert.Matches(@"ShowOwnedAsync\(XamlRoot,\s*\(\) => new ContainerDetailsDialog\([^{]+\)\s*\{\s*" +
+            @"RequestedTheme = ActualTheme\s*\}", source);
+    }
+
+    [Fact]
+    public void DialogOpenedContainsCloseCancellationAtTheAsyncVoidBoundary()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "ShellSource", "ContainerDetailsDialog.xaml.cs"));
+        Assert.Matches(
+            @"private async void Dialog_Opened\([^)]*\)\s*\{\s*" +
+            @"var cancellationToken = lifetime.Token;\s*try\s*\{\s*" +
+            @"await ViewModel.LoadAsync\(cancellationToken\);\s*" +
+            @"ViewModel\.LoadPublishedPortLinks\(PortLinks\);\s*\}\s*" +
+            @"catch \(OperationCanceledException\) when \(cancellationToken.IsCancellationRequested\)\s*" +
+            @"\{\s*(?://[^\r\n]*\s*)?\}\s*\}",
+            source);
+        Assert.DoesNotContain(
+            "if (ReferenceEquals(DetailsTabs.SelectedItem, LogsTab))",
+            source.Split("private async void Dialog_Opened", 2)[1]
+                .Split("public async ValueTask DisposeAsync()", 2)[0]);
+    }
+
+    [Fact]
+    public void DetailsDialogFeedsTheParsedInspectIntoThePortLinksViewModel()
+    {
+        var presentationSource = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "ShellSource", "ContainerDetailsViewModel.cs"));
+        var dialogSource = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "ShellSource", "ContainerDetailsDialog.xaml.cs"));
+        Assert.Contains("private ContainerInspect? inspect;", presentationSource);
+        Assert.Contains("inspect = parsedInspect;", presentationSource);
+        Assert.Contains("inspect = null;", presentationSource);
+        Assert.Contains("ViewModel.LoadPublishedPortLinks(PortLinks);", dialogSource);
+        Assert.Contains("public void LoadPublishedPortLinks(PublishedPortLinksViewModel portLinks)", presentationSource);
+        Assert.Contains("portLinks.Load(currentInspect);", presentationSource);
+    }
+
+    [Fact]
+    public void AppCompositionRegistersThePortLauncherAndDialogViewModel()
+    {
+        var source = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupSources", "AppServices.cs"));
+        var appSource = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupSources", "App.xaml.cs"));
+        Assert.Contains("services.AddSingleton<IPortLinkLauncher, PublishedPortLinkLauncher>();", source);
+        Assert.Contains("services.AddTransient<PublishedPortLinksViewModel>();", source);
+        Assert.Contains("services.AddSingleton<Func<PublishedPortLinksViewModel>>", source);
+        Assert.Contains("() => provider.GetRequiredService<PublishedPortLinksViewModel>()", source);
+        Assert.DoesNotContain("GetRequiredService<T>()", appSource);
+        var dialogSource = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "ShellSource", "ContainerDetailsDialog.xaml.cs"));
+        Assert.Contains("PublishedPortLinksViewModel portLinks,", dialogSource);
+        Assert.Contains("PortLinks = portLinks;", dialogSource);
+        Assert.DoesNotContain("Application.Current", dialogSource);
+        foreach (var caller in new[] { "MainWindow.xaml.cs", "ContainersPage.xaml.cs" })
+            Assert.Contains("pages.CreatePortLinks(),", File.ReadAllText(Path.Combine(
+                AppContext.BaseDirectory, "ShellSource", caller)));
+        Assert.Contains("CreatePortLinks = createPortLinks,", File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "ShellSource", "MainWindow.xaml.cs")));
+    }
+
+    [Fact]
+    public async Task ClosingWhileReadIsBlockedDiscardsDataWithoutPublishingFailure()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var viewModel = CreateViewModel(async token =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return InspectJson;
+        });
+        var load = viewModel.LoadAsync(cancellation.Token);
+        Assert.True(viewModel.IsLoading);
+
+        cancellation.Cancel();
+        viewModel.Discard();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => load);
+
+        Assert.False(viewModel.IsLoading);
+        Assert.False(viewModel.HasInspect);
+        Assert.Empty(viewModel.Json);
+        Assert.Empty(viewModel.Overview);
+        Assert.Empty(viewModel.EnvironmentVariables);
+        Assert.Equal("ContainerDetailsLoading", viewModel.Status);
+        Assert.Empty(viewModel.ActionStatus);
+    }
+
+    [Fact]
+    public async Task CancellationIsNotConvertedIntoAnInspectFailure()
+    {
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        var viewModel = CreateViewModel(token =>
+        {
+            token.ThrowIfCancellationRequested();
+            return Task.FromResult(InspectJson);
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => viewModel.LoadAsync(cancellation.Token));
+    }
+
+    [Fact]
+    public async Task CancellationAfterReadBeforeUiContinuationDoesNotPublishInspectData()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var pendingInspect = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var context = new QueuedContext();
+        var viewModel = CreateViewModel(_ => pendingInspect.Task);
+        var previousContext = SynchronizationContext.Current;
+        Task load;
+        try
+        {
+            SynchronizationContext.SetSynchronizationContext(context);
+            load = viewModel.LoadAsync(cancellation.Token);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previousContext);
+        }
+
+        pendingInspect.SetResult(InspectJson);
+        Assert.Single(context.Callbacks);
+        cancellation.Cancel();
+        context.Run();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => load);
+        Assert.False(viewModel.IsLoading);
+        Assert.False(viewModel.HasInspect);
+        Assert.Empty(viewModel.Json);
+        Assert.Empty(viewModel.Overview);
+        Assert.Empty(viewModel.EnvironmentVariables);
+        Assert.NotEqual("ContainerDetailsFailed", viewModel.Status);
+    }
+
+    [Fact]
+    public void PinnedHeaderShowsTheOpenedRowUntilInspectReplacesIt()
+    {
+        var row = new ContainerSummary("container-id", "/web", "example:latest", "running", "Up 2 minutes", "");
+
+        var viewModel = new ContainerDetailsViewModel(new KeyStrings(), _ => Task.FromResult(InspectJson), row: row);
+
+        Assert.Equal("web", viewModel.HeaderName);
+        Assert.Equal("ContainersStateRunning", viewModel.HeaderState);
+        Assert.Equal(ContainerStateTone.Running, viewModel.HeaderStateTone);
+    }
+
+    [Fact]
+    public async Task PinnedHeaderFallsBackToNotReportedWithoutRowAndKeepsRowOnFailedInspect()
+    {
+        var noRow = CreateViewModel(_ => Task.FromResult(InspectJson));
+        Assert.Equal("ContainerDetailsNotReported", noRow.HeaderName);
+        Assert.Equal("ContainersNotReported", noRow.HeaderState);
+
+        var row = new ContainerSummary("container-id", "/web", "example:latest", "running", "Up", "");
+        var failed = new ContainerDetailsViewModel(new KeyStrings(),
+            _ => Task.FromException<string>(new IOException("secret-payload")), row: row);
+
+        await failed.LoadAsync(CancellationToken.None);
+
+        Assert.Equal("web", failed.HeaderName);
+        Assert.Equal("ContainersStateRunning", failed.HeaderState);
+        Assert.Equal(ContainerStateTone.Running, failed.HeaderStateTone);
+    }
+
+    [Fact]
+    public async Task SuccessfulInspectUpdatesTheHeaderStateAndKeepsTheOpenedName()
+    {
+        var row = new ContainerSummary("container-id", "/web", "example:latest", "running", "Up", "");
+        var viewModel = new ContainerDetailsViewModel(new KeyStrings(), _ => Task.FromResult(InspectJson), row: row);
+
+        await viewModel.LoadAsync(CancellationToken.None);
+
+        Assert.Equal("web", viewModel.HeaderName);
+        Assert.Equal("ContainersStateExited", viewModel.HeaderState);
+        Assert.Equal(ContainerStateTone.Neutral, viewModel.HeaderStateTone);
+    }
+
+    [Fact]
+    public async Task SuccessfulInspectSuppliesTheHeaderNameWhenNoRowWasOpened()
+    {
+        var viewModel = CreateViewModel(_ => Task.FromResult(InspectJson));
+
+        await viewModel.LoadAsync(CancellationToken.None);
+
+        Assert.Equal("synthetic", viewModel.HeaderName);
+        Assert.Equal("ContainersStateExited", viewModel.HeaderState);
+        Assert.Equal(ContainerStateTone.Neutral, viewModel.HeaderStateTone);
+    }
+
+    [Fact]
+    public void DialogKeepsTheSchemeExplicitAndCollapsesEmptyPortOutput()
+    {
+        XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var dialog = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "ContainerDetailsDialog.xaml"));
+        var picker = Assert.Single(dialog.Descendants(presentation + "ComboBox"),
+            element => (string?)element.Attribute("AutomationProperties.AutomationId")
+                == "PublishedPortSchemePicker");
+        Assert.Equal("PublishedPortSchemePicker", (string?)picker.Attribute(xaml + "Uid"));
+        Assert.Contains("CanChooseScheme(", (string?)picker.Attribute("IsEnabled"));
+        Assert.Contains("ViewModel.HasInspect", (string?)picker.Attribute("IsEnabled"));
+        Assert.Contains("PortLinks.CanChooseScheme", (string?)picker.Attribute("IsEnabled"));
+
+        foreach (var uid in new[] { "PublishedPortSelectedUrl", "PublishedPortStatus" })
+        {
+            var element = Assert.Single(dialog.Descendants(presentation + "TextBlock"),
+                candidate => (string?)candidate.Attribute(xaml + "Uid") == uid);
+            Assert.NotNull(element.Attribute("Visibility"));
+        }
+
+        var pill = Assert.Single(dialog.Descendants(
+            XName.Get("{using:PodWin.App.Controls}ContainerStatePill")));
+        Assert.Equal("{x:Bind ViewModel.HeaderState, Mode=OneWay}", (string?)pill.Attribute("State"));
+        Assert.Equal("ContainerDetailsHeaderState", (string?)pill.Attribute("AutomationId"));
+    }
+
+    [Fact]
+    public void DialogPresentsStructuredOverviewCardsAndAPortCard()
+    {
+        var dialog = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "ContainerDetailsDialog.xaml"));
+        var controls = dialog.Descendants(
+            XName.Get("{using:PodWin.App.Controls}PropertyGridControl")).ToArray();
+        Assert.Equal(2, controls.Length);
+        Assert.Contains(controls, control =>
+            (string?)control.Attribute("AutomationIdPrefix") == "ContainerDetailsRuntimeImage");
+        Assert.Contains(controls, control =>
+            (string?)control.Attribute("AutomationIdPrefix") == "ContainerDetailsNetworkingMounts");
+        var runtimeControl = Assert.Single(controls, control =>
+            (string?)control.Attribute("AutomationIdPrefix") == "ContainerDetailsRuntimeImage");
+        Assert.Equal("ContainerDetailsCopy", (string?)runtimeControl.Attribute("CopyAutomationIdPrefix"));
+        Assert.Equal("Overview_CopyRequested", (string?)runtimeControl.Attribute("CopyRequested"));
+
+        var cards = dialog.Descendants().Where(element =>
+            (string?)element.Attribute("Style") == "{StaticResource PodWinCardStyle}").ToArray();
+        Assert.True(cards.Length >= 3);
+        Assert.Contains(cards, card =>
+            (string?)card.Attribute("AutomationProperties.AutomationId") == "ContainerDetailsPublishedPortsCard");
+        Assert.DoesNotContain(dialog.Descendants(), element =>
+            (string?)element.Attribute(
+                XName.Get("Uid", "http://schemas.microsoft.com/winfx/2006/xaml"))
+            == "ContainerDetailsOverview"
+            && element.Name.LocalName == "TextBlock");
+        Assert.Contains(
+            "Overview_CopyRequested(object? sender, PropertyRow row) => Copy(() => row.Value);",
+            File.ReadAllText(Path.Combine(
+                SourceTree.Root(), "src", "PodWin.App", "ContainerDetailsDialog.xaml.cs")));
+    }
+
+    [Fact]
+    public void InspectTabGroupsEnvironmentAndRawJsonActionsIntoCards()
+    {
+        XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var dialog = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "ContainerDetailsDialog.xaml"));
+        var environment = Assert.Single(dialog.Descendants(presentation + "Border"),
+            element => (string?)element.Attribute("AutomationProperties.AutomationId")
+                == "ContainerDetailsEnvironmentVariablesCard");
+        var rawJson = Assert.Single(dialog.Descendants(presentation + "Border"),
+            element => (string?)element.Attribute("AutomationProperties.AutomationId")
+                == "ContainerDetailsRawInspectJsonCard");
+        Assert.Equal("{StaticResource PodWinCardStyle}", (string?)environment.Attribute("Style"));
+        Assert.Equal("{StaticResource PodWinCardStyle}", (string?)rawJson.Attribute("Style"));
+        foreach (var id in new[]
+                 {
+                     "ContainerDetailsReveal",
+                     "ContainerDetailsCopyAll",
+                     "ContainerDetailsCopyVariable",
+                 })
+            Assert.Contains(environment.Descendants(), element =>
+                (string?)element.Attribute("AutomationProperties.AutomationId") == id);
+        Assert.Contains(rawJson.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId")
+                == "ContainerDetailsCopyJson");
+        var json = Assert.Single(rawJson.Descendants(presentation + "TextBox"), element =>
+            (string?)element.Attribute(xaml + "Uid") == "ContainerDetailsJson");
+        Assert.Equal("True", (string?)json.Attribute("IsReadOnly"));
+        Assert.Equal("True", (string?)json.Attribute("AcceptsReturn"));
+        Assert.Equal("Wrap", (string?)json.Attribute("TextWrapping"));
+        Assert.Equal("Disabled", (string?)json.Attribute("ScrollViewer.HorizontalScrollBarVisibility"));
+        Assert.DoesNotContain(environment.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId")
+                == "ContainerDetailsCopyJson");
+        Assert.Equal(
+            "Environment variables",
+            LocalizationTests.English.GetString("ContainerDetailsEnvironmentVariablesHeading.Text"));
+        Assert.Equal(
+            "Raw inspect JSON",
+            LocalizationTests.English.GetString("ContainerDetailsRawInspectJsonHeading.Text"));
+        var revealTooltip = LocalizationTests.English.GetString(
+            "ContainerDetailsReveal.ToolTipService.ToolTip");
+        Assert.Contains("variable list", revealTooltip, StringComparison.Ordinal);
+        Assert.Contains("raw inspect JSON", revealTooltip, StringComparison.Ordinal);
+    }
+
+    private static ContainerDetailsViewModel CreateViewModel(
+        Func<CancellationToken, Task<string>> readInspect) =>
+        new(new KeyStrings(), readInspect);
+
+    private static string? GetEnvironmentValue(string json) =>
+        System.Text.Json.JsonElement.Parse(json)[0]
+            .GetProperty("Config").GetProperty("Env")[0].GetString();
+
+    private sealed class KeyStrings : IUiStrings
+    {
+        public string GetString(string key) => key;
+    }
+
+    private sealed class NoBrowserLauncher : IPortLinkLauncher
+    {
+        public Task<PortLinkLaunchResult> LaunchAsync(Uri uri, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("Inspect loading and cleanup must not launch a browser.");
+    }
+
+    private sealed class QueuedContext : SynchronizationContext
+    {
+        public Queue<(SendOrPostCallback Callback, object? State)> Callbacks { get; } = [];
+
+        public override void Post(SendOrPostCallback callback, object? state) =>
+            Callbacks.Enqueue((callback, state));
+
+        public void Run()
+        {
+            while (Callbacks.TryDequeue(out var callback))
+                callback.Callback(callback.State);
+        }
+    }
+}

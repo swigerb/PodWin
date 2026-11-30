@@ -1,0 +1,31 @@
+<UserControl
+    x:Class="PodWin.App.Controls.EmptyStateView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer x:Name="EmptyStateViewport"
+                  HorizontalContentAlignment="Stretch"
+                  HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
+        <Grid x:Name="EmptyStateCanvas">
+            <StackPanel x:Name="EmptyStateRoot" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Spacing="{StaticResource PodWinSpaceMedium}" MaxWidth="420" Padding="{StaticResource PodWinCardPadding}">
+                <FontIcon x:Name="EmptyStateIcon" FontFamily="Segoe Fluent Icons" FontSize="36"
+                          HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                          AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock x:Name="EmptyStateTitle" Style="{ThemeResource SubtitleTextBlockStyle}"
+                           TextAlignment="Center" TextWrapping="Wrap" />
+                <TextBlock x:Name="EmptyStateSubtitle" Style="{StaticResource PodWinDescriptionStyle}"
+                           TextAlignment="Center" TextWrapping="Wrap" />
+                <Button x:Name="EmptyStateAction" Style="{ThemeResource AccentButtonStyle}"
+                        HorizontalAlignment="Center" Visibility="Collapsed" Click="Action_Click"
+                        AutomationProperties.Name="Empty state action" ToolTipService.ToolTip="Empty state action" />
+                <HyperlinkButton x:Name="EmptyStateLink" HorizontalAlignment="Center"
+                                 Visibility="Collapsed" Click="Link_Click"
+                                 Content="{x:Bind LinkText, Mode=OneWay}"
+                                 AutomationProperties.Name="{x:Bind LinkText, Mode=OneWay}"
+                                 AutomationProperties.AutomationId="{x:Bind LinkAutomationId, Mode=OneWay}"
+                                 ToolTipService.ToolTip="{x:Bind LinkText, Mode=OneWay}" />
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

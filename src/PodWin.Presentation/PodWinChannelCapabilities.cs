@@ -1,0 +1,33 @@
+using PodWin.Core;
+
+namespace PodWin.Presentation;
+
+public sealed class PodWinChannelCapabilities
+{
+    public PodWinChannelCapabilities(RuntimeChannel channel)
+    {
+        Channel = channel switch
+        {
+            RuntimeChannel.Direct or RuntimeChannel.Store => channel,
+            _ => throw new ArgumentOutOfRangeException(nameof(channel), channel,
+                "PodWin channel capabilities require the Direct or Store channel.")
+        };
+        ShowsComposePage = false; // Flip only if the owner reopens #9.
+    }
+
+    public static PodWinChannelCapabilities Direct { get; } = new(RuntimeChannel.Direct);
+    public static PodWinChannelCapabilities Store { get; } = new(RuntimeChannel.Store);
+
+    public RuntimeChannel Channel { get; }
+    public string OwnedSessionName => Channel == RuntimeChannel.Direct ? "PodWin" : "PodWinStore";
+    public bool SupportsOwnedSessions => Channel is RuntimeChannel.Direct or RuntimeChannel.Store;
+    public bool SupportsImagePull => SupportsOwnedSessions;
+    public bool SupportsAgentSandboxes => SupportsOwnedSessions;
+    public bool SupportsMcp => SupportsAgentSandboxes;
+    public bool ShowsAgentSandboxSettings => SupportsAgentSandboxes;
+    public bool ShowsImagePull => SupportsImagePull;
+    public bool ShowsComposePage { get; }
+
+    public bool IsNavigationAvailable(NavigationDestination destination) =>
+        destination != NavigationDestination.Compose || ShowsComposePage;
+}

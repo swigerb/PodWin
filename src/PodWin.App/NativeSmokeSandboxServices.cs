@@ -1,0 +1,157 @@
+using System.Collections.Immutable;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using PodWin.Core;
+using PodWin.Core.Contracts;
+using PodWin.Presentation;
+
+namespace PodWin.App;
+
+// Test-only registry and consent fake. No SDK, listener, or native owner backs the synthetic state.
+public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivitySource, IAgentMcpController,
+    IAgentSandboxDialogs, IAgentSandboxDispatcher, IRetainedSandboxStore
+{
+    private readonly DispatcherQueue dispatcher = DispatcherQueue.GetForCurrentThread();
+    private readonly NativeSmokeRuntime runtime = NativeSmokeRuntime.Instance;
+    private readonly AgentSandboxSession session;
+    private readonly IUiStrings strings;
+    private Func<XamlRoot?>? root;
+    private readonly Lock retainedGate = new();
+    private readonly HashSet<Guid> removedRetained = [];
+    private static readonly DateTimeOffset retainedCUsed = new(2026, 11, 22, 12, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset retainedAUsed = new(2026, 11, 20, 15, 30, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset retainedBUsed = new(2026, 11, 18, 9, 0, 0, TimeSpan.Zero);
+    private static readonly Guid retainedC = Guid.Parse("9a2b3c4d-1111-4222-8333-944455556666");
+    private static readonly Guid retainedD = Guid.Parse("b3d4e5f6-2222-4333-9444-a55566667777");
+    private static readonly Guid retainedE = Guid.Parse("c4d5e6f7-3333-4444-a555-b66677778888");
+    public NativeSmokeSandboxServices(AgentSandboxSession session, IUiStrings strings)
+    {
+        this.session = session;
+        this.strings = strings;
+        runtime.AgentSandboxChanged += RuntimeAgentSandboxChanged;
+    }
+    internal void Attach(Func<XamlRoot?> getRoot) => root = getRoot;
+    public event EventHandler? Changed;
+    public bool IsEnabled => runtime.AgentSandbox.IsEnabled;
+    public string Status => runtime.AgentSandbox.Status;
+    public string ClientConfiguration => runtime.AgentSandbox.ClientConfiguration;
+    public AgentMcpState State => runtime.AgentSandbox.State;
+    public bool TryEnqueue(Action action) => dispatcher.TryEnqueue(() => action());
+    public async Task<bool> ConfirmEnableAsync(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var xamlRoot = root?.Invoke();
+        if (xamlRoot is null)
+            return false;
+        var accepted = await ContentDialogPresenter.ConfirmAsync(
+            xamlRoot, AgentMcpText.Enable(strings), token);
+        token.ThrowIfCancellationRequested();
+        return accepted && ReferenceEquals(root?.Invoke(), xamlRoot);
+    }
+    public Task<bool> ConfirmOperationAsync(SandboxOperation operation, SandboxConfig config, Guid id,
+        ImmutableArray<string> argv, CancellationToken token) => Task.FromResult(false);
+    public async Task EnableAsync(Func<AgentSandboxSettings> defaults, CancellationToken token)
+    {
+        _ = defaults();
+        await runtime.EnableAgentMcpAsync(token);
+        session.SetEnabled(true);
+    }
+    public async Task DisableAsync(CancellationToken token)
+    {
+        await runtime.DisableAgentMcpAsync(token);
+        session.SetEnabled(false);
+    }
+    public Task<ImmutableArray<SandboxInstance>> ListAsync(CancellationToken token) =>
+        Task.FromResult(runtime.AgentSandbox.SandboxList);
+    // Cached fake activity: every seeded sandbox is idle; counts come from the fixed fake snapshot.
+    public bool IsExecuting(Guid id) => false;
+    public SandboxConfig? GetConfiguration(Guid id) =>
+        runtime.AgentSandbox.Configurations is { } configurations &&
+            configurations.TryGetValue(id, out var config) ? config : null;
+    public long? GetOutputBytesUsed(Guid id) =>
+        runtime.AgentSandbox.OutputBytesUsed is { } usage &&
+            usage.TryGetValue(id, out var bytes) ? bytes : null;
+    public Task<SandboxInstance> CreateAsync(SandboxConfig config, CancellationToken token) =>
+        Task.FromException<SandboxInstance>(Refused());
+    public Task<ExecResult> ExecuteAsync(Guid id, ImmutableArray<string> command, CancellationToken token) =>
+        Task.FromException<ExecResult>(Refused());
+    public Task KillAsync(Guid id, CancellationToken token) => runtime.StopAgentSandboxAsync(id, token);
+    public Task DestroyAsync(Guid id, CancellationToken token) => Task.FromException(Refused());
+    bool IRetainedSandboxStore.IsAvailable => true;
+    ImmutableArray<RetainedSandboxStorageEntry> IRetainedSandboxStore.Read(Guid? sandboxId, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!runtime.HasRetainedSandboxStorage) return [];
+        lock (retainedGate)
+        {
+            var entries = RetainedEntries().Where(entry => !removedRetained.Contains(entry.SandboxId));
+            return sandboxId is { } id ? entries.Where(entry => entry.SandboxId == id).ToImmutableArray() :
+                entries.ToImmutableArray();
+        }
+    }
+    IRetainedSandboxRemovalLock IRetainedSandboxStore.Acquire(RetainedSandboxStorageEntry confirmed)
+    {
+        lock (retainedGate)
+        {
+            if (!runtime.HasRetainedSandboxStorage ||
+                confirmed.SandboxId != NativeSmokeRuntime.RetainedSandboxStorageA &&
+                    confirmed.SandboxId != NativeSmokeRuntime.RetainedSandboxStorageB ||
+                removedRetained.Contains(confirmed.SandboxId) ||
+                RetainedEntries().All(entry => entry.SandboxId != confirmed.SandboxId))
+                throw new RetainedSandboxStorageRefusedException(RetainedSandboxRemovalRefusal.Changed);
+        }
+        runtime.RecordRetainedSandboxMutation("acquire", confirmed.SandboxId);
+        return new RetainedRemoval(this, confirmed.SandboxId);
+    }
+    public ValueTask DisposeAsync()
+    {
+        runtime.AgentSandboxChanged -= RuntimeAgentSandboxChanged;
+        session.SetEnabled(false);
+        return ValueTask.CompletedTask;
+    }
+    private void RuntimeAgentSandboxChanged() => Changed?.Invoke(this, EventArgs.Empty);
+    private static SandboxConsentRequiredException Refused() => new("NativeSmoke refuses sandbox mutations.");
+
+    private static ImmutableArray<RetainedSandboxStorageEntry> RetainedEntries() =>
+    [
+        RetainedEntry(retainedC, RetainedSandboxStorageState.Removable, retainedCUsed, 1073737728),
+        RetainedEntry(NativeSmokeRuntime.RetainedSandboxStorageA, RetainedSandboxStorageState.Removable,
+            retainedAUsed, 3221221376),
+        RetainedPartial(),
+        new(retainedD, RetainedSandboxStorageState.InUse, RetainedSandboxStorageIssue.None, [], null),
+        new(retainedE, RetainedSandboxStorageState.Unverifiable, RetainedSandboxStorageIssue.Link, [], null)
+    ];
+    private static RetainedSandboxStorageEntry RetainedEntry(
+        Guid id, RetainedSandboxStorageState state, DateTimeOffset lastUsed, long diskBytes) =>
+        new(id, state, RetainedSandboxStorageIssue.None,
+        [
+            new(@"storage\storage.vhdx", false, 1, 10, diskBytes, lastUsed),
+            new("storage", true, 1, 11, 0, lastUsed),
+            new("owner-v2.json", false, 1, 12, 4096, lastUsed)
+        ], null);
+    private static RetainedSandboxStorageEntry RetainedPartial() =>
+        new(NativeSmokeRuntime.RetainedSandboxStorageB, RetainedSandboxStorageState.PartiallyRemoved,
+            RetainedSandboxStorageIssue.None,
+            [
+                new(@"storage\swap.vhdx", false, 1, 20, 524288, retainedBUsed),
+                new("storage", true, 1, 21, 0, retainedBUsed),
+                new("owner-v2.json", false, 1, 22, 4096, retainedBUsed)
+            ], null);
+
+    private sealed class RetainedRemoval(NativeSmokeSandboxServices owner, Guid id) : IRetainedSandboxRemovalLock
+    {
+        public RetainedSandboxRemovalResult DeleteAndVerify()
+        {
+            owner.runtime.RecordRetainedSandboxMutation("delete", id);
+            if (id == NativeSmokeRuntime.RetainedSandboxStorageA)
+            {
+                lock (owner.retainedGate) owner.removedRetained.Add(id);
+                return new(id, RetainedSandboxRemovalOutcome.Removed, RetainedSandboxRemovalRefusal.None,
+                    3221225472, 0, null);
+            }
+            return new(id, RetainedSandboxRemovalOutcome.Incomplete, RetainedSandboxRemovalRefusal.None,
+                524288, 4096, unchecked((int)0x80070091));
+        }
+        public void Dispose() { }
+    }
+}

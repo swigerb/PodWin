@@ -1,0 +1,459 @@
+using System.Xml.Linq;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+public sealed class ContainerLogsUiContractTests
+{
+    private static readonly XNamespace xamlNamespace = "http://schemas.microsoft.com/winfx/2006/xaml";
+
+    [Fact]
+    public void TestStartupLogAccessibleNamesLinkToResourcesAndUtcSinceMutationTurnsRed()
+    {
+        string harness = File.ReadAllText(FindSourceFile("tools", "Test-Startup.ps1"));
+        var resources = XDocument.Load(FindSourceFile(
+                "src", "PodWin.App", "Strings", "en-US", "Resources.resw"))
+            .Root!.Elements("data")
+            .ToDictionary(
+                element => (string)element.Attribute("name")!,
+                element => (string)element.Element("value")!,
+                StringComparer.Ordinal);
+
+        Assert.Empty(CheckLogAccessibleNameContract(harness, resources));
+
+        var mutated = new Dictionary<string, string>(resources, StringComparer.Ordinal)
+        {
+            ["ContainerLogsSince.AutomationProperties.Name"] = "Since"
+        };
+        var failures = CheckLogAccessibleNameContract(harness, mutated);
+
+        Assert.Contains(failures,
+            failure => failure.Contains("ContainerLogsSince.AutomationProperties.Name",
+                StringComparison.Ordinal));
+        Assert.Contains(failures,
+            failure => failure.Contains("Since (UTC)",
+                StringComparison.Ordinal));
+    }
+
+    private static List<string> CheckLogAccessibleNameContract(
+        string harness,
+        Dictionary<string, string> resources)
+    {
+        (string AutomationId, string ResourceKey, string Literal, string HarnessFragment)[] controls =
+        [
+            ("ContainerLogsFollow", "ContainerLogsFollow.AutomationProperties.Name", "Follow container logs",
+                "$follow.Current.Name -ne 'Follow container logs'"),
+            ("ContainerLogsTail", "ContainerLogsTail.AutomationProperties.Name", "Tail",
+                "$tail.Current.Name -ne 'Tail'"),
+            ("ContainerLogsTimestamps", "ContainerLogsTimestamps.AutomationProperties.Name", "Timestamps",
+                "$timestamps.Current.Name -ne 'Timestamps'"),
+            ("ContainerLogsSince", "ContainerLogsSince.AutomationProperties.Name", "Since (UTC)",
+                "$since.Current.Name -ne 'Since (UTC)'"),
+        ];
+        var failures = new List<string>();
+        foreach (var control in controls)
+        {
+            if (!harness.Contains(control.HarnessFragment, StringComparison.Ordinal))
+            {
+                failures.Add($"{control.AutomationId}: Test-Startup.ps1 is missing exact accessible-name contract '{control.HarnessFragment}'.");
+                continue;
+            }
+
+            if (!resources.TryGetValue(control.ResourceKey, out var resourceLiteral))
+            {
+                failures.Add($"{control.ResourceKey}: missing Resources.resw accessible name.");
+                continue;
+            }
+
+            if (!string.Equals(resourceLiteral, control.Literal, StringComparison.Ordinal))
+                failures.Add($"{control.ResourceKey}: expected '{control.Literal}', found '{resourceLiteral}'.");
+        }
+        return failures;
+    }
+
+    [Fact]
+    public void DetailsDialogRetainsBothLogsAndPublishedPortsWithUniqueAccessKeys()
+    {
+        var dialog = XDocument.Load(FindSourceFile("src", "PodWin.App", "ContainerDetailsDialog.xaml"));
+        var logs = XDocument.Load(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml"));
+        var resources = XDocument.Load(FindSourceFile("src", "PodWin.App", "Strings", "en-US", "Resources.resw"))
+            .Root!.Elements("data").ToDictionary(
+                element => (string)element.Attribute("name")!, element => (string)element.Element("value")!);
+
+        Assert.Equal("using:PodWin.Core", dialog.Root!.GetNamespaceOfPrefix("core")?.NamespaceName);
+        Assert.Equal("using:PodWin.App", dialog.Root.GetNamespaceOfPrefix("local")?.NamespaceName);
+        Assert.Single(dialog.Descendants(XName.Get("ContainerLogsView", "using:PodWin.App")));
+        Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute(xamlNamespace + "Uid") == "PublishedPortOpen");
+
+        var keys = dialog.Descendants().Concat(logs.Descendants())
+            .Select(element =>
+            {
+                string? literal = (string?)element.Attribute("AccessKey");
+                string? localized = resources.GetValueOrDefault(
+                    (string?)element.Attribute(xamlNamespace + "Uid") + ".AccessKey");
+                if (literal is not null && localized is not null)
+                    Assert.Equal(literal, localized);
+                return localized ?? literal;
+            })
+            .OfType<string>().ToArray();
+        Assert.Contains("S", keys);
+        Assert.Contains("B", keys);
+        Assert.Equal(keys.Length, keys.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+    }
+
+    [Fact]
+    public void IdlePromptUsesTheOnlyFollowDispatchAndExportsGuideFocusToAcknowledgment()
+    {
+        var xaml = XDocument.Load(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml"));
+        var prompt = Assert.Single(xaml.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId")
+                == "ContainerLogsFollowPrompt");
+        Assert.Equal("Follow_Click", (string?)prompt.Attribute("Click"));
+        Assert.Equal("{StaticResource AccentButtonStyle}", (string?)prompt.Attribute("Style"));
+        Assert.Null(prompt.Attribute("AccessKey"));
+        var code = File.ReadAllText(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml.cs"));
+        Assert.DoesNotContain("Application.Current.Resources", code, StringComparison.Ordinal);
+        var acknowledgment = MethodBody(
+            code, "private bool RequireSecretsAcknowledgment()", "private void SetActionStatus");
+        Assert.Contains("SecretsAcknowledgment.Focus(FocusState.Programmatic);", acknowledgment);
+        Assert.Contains("SecretsAcknowledgment_CheckedChanged", code);
+        Assert.Contains("ToolTipService.SetToolTip(CopyLogsButton, tooltip);", code);
+        Assert.Contains("ToolTipService.SetToolTip(SaveLogsButton, tooltip);", code);
+
+        var resources = XDocument.Load(FindSourceFile(
+                "src", "PodWin.App", "Strings", "en-US", "Resources.resw"))
+            .Root!.Elements("data").ToDictionary(
+                element => (string)element.Attribute("name")!,
+                element => (string)element.Element("value")!);
+        Assert.Equal(
+            "Select the acknowledgment to export",
+            resources["ContainerLogsCopy.ToolTipService.ToolTip"]);
+        Assert.Equal(
+            resources["ContainerLogsCopy.ToolTipService.ToolTip"],
+            resources["ContainerLogsSave.ToolTipService.ToolTip"]);
+    }
+
+    [Fact]
+    public void MatchCountUsesSingularPluralAndDisappearsForAnEmptySearch()
+    {
+        Assert.Equal(
+            "",
+            ContainerLogsViewModel.FormatMatchCount("", 0, LocalizationTests.English));
+        Assert.Equal(
+            "1 match",
+            ContainerLogsViewModel.FormatMatchCount("needle", 1, LocalizationTests.English));
+        Assert.Equal(
+            "2 matches",
+            ContainerLogsViewModel.FormatMatchCount("needle", 2, LocalizationTests.English));
+
+        var xaml = XDocument.Load(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml"));
+        var count = Assert.Single(xaml.Descendants(), element =>
+            (string?)element.Attribute(xamlNamespace + "Uid") == "ContainerLogsMatchCountLabel");
+        Assert.Equal("{x:Bind MatchCountVisibility, Mode=OneWay}", (string?)count.Attribute("Visibility"));
+    }
+
+    [Fact]
+    public void LogRenderingUsesThemeBrushElementsMonospaceAndAThemeReset()
+    {
+        XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        var xaml = XDocument.Load(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml"));
+        Assert.Equal(
+            "{ThemeResource TextFillColorSecondaryBrush}",
+            FindNamed(xaml, "StdoutPrefixBrush").Attribute("Foreground")?.Value);
+        Assert.Equal(
+            "{ThemeResource SystemFillColorCriticalBrush}",
+            FindNamed(xaml, "StderrPrefixBrush").Attribute("Foreground")?.Value);
+        Assert.Equal(
+            "{ThemeResource AccentTextFillColorPrimaryBrush}",
+            FindNamed(xaml, "SearchMatchBrush").Attribute("Foreground")?.Value);
+        Assert.Equal(
+            "{StaticResource PodWinMonospaceFont}",
+            FindNamed(xaml, "Output").Attribute("FontFamily")?.Value);
+        Assert.NotNull(Assert.Single(xaml.Descendants(presentation + "Border"),
+            element => (string?)element.Attribute("AutomationProperties.AutomationId")
+                == "ContainerLogsSecretsCaution").Attribute("Background"));
+
+        var code = File.ReadAllText(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml.cs"));
+        Assert.Contains("LogLineSegments.Create(", code);
+        Assert.Contains("ActualThemeChanged += (_, _) => RefreshOutputForTheme();", code);
+        Assert.Contains("renderedSearch = ViewModel.Search + \"\\0\";", code);
+        Assert.Contains("Foreground = StdoutPrefixBrush.Foreground", code);
+        Assert.Contains("Foreground = StderrPrefixBrush.Foreground", code);
+        Assert.Contains("Foreground = SearchMatchBrush.Foreground", code);
+        Assert.DoesNotContain("new Underline", code);
+    }
+
+    [Fact]
+    public void DetailsDialogDiscardsInspectAndPortLinksEvenIfLogDisposalThrows()
+    {
+        string source = File.ReadAllText(FindSourceFile("src", "PodWin.App", "ContainerDetailsDialog.xaml.cs"));
+        string closed = MethodBody(source, "public async ValueTask DisposeAsync()", "private async void DetailsTabs_SelectionChanged");
+        Assert.Matches(@"try\s*\{\s*await LogsView\.DisposeAsync\(\);\s*\}\s*" +
+            @"finally\s*\{\s*Dispose\(\);\s*\}", closed);
+        string dispose = MethodBody(source, "private void Dispose()", "private void Reveal_Click");
+        AssertBefore(dispose, "lifetime.Cancel();", "ViewModel.Discard();");
+        AssertBefore(dispose, "ViewModel.Discard();", "PortLinks.Discard();");
+        AssertBefore(dispose, "PortLinks.Discard();", "lifetime.Dispose();");
+        string logs = File.ReadAllText(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml.cs"));
+        string logsDispose = MethodBody(logs, "public async ValueTask DisposeAsync()", "private void OnPropertyChanged");
+        AssertBefore(logsDispose, "refreshTimer.Stop();", "await ViewModel.DisposeAsync();");
+        Assert.Contains("lifetime?.Dispose();", logsDispose);
+        var dialog = XDocument.Load(FindSourceFile("src", "PodWin.App", "ContainerDetailsDialog.xaml"));
+        Assert.Null(dialog.Root!.Attribute("Closed"));
+    }
+
+    [Fact]
+    public void SelectingTheLogsSectionNeverStartsReadingUntilFollow()
+    {
+        string dialog = File.ReadAllText(FindSourceFile("src", "PodWin.App", "ContainerDetailsDialog.xaml.cs"));
+        Assert.DoesNotContain("StartAsync", dialog);
+        string logs = File.ReadAllText(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml.cs"));
+        int start = logs.IndexOf("ViewModel.StartAsync(", StringComparison.Ordinal);
+        Assert.True(start > 0);
+        int owner = logs.LastIndexOf("private async void Follow_Click", start, StringComparison.Ordinal);
+        Assert.True(owner >= 0, "The only StartAsync call must be inside Follow_Click.");
+        Assert.DoesNotContain("private ", logs.Substring(owner + 1, start - owner - 1));
+    }
+
+    [Fact]
+    public void LogsRefreshTimerRunsOnlyWhileTheViewModelNeedsPolling()
+    {
+        string logs = File.ReadAllText(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml.cs"));
+        string constructor = MethodBody(logs, "public ContainerLogsView()", "public ContainerLogsViewModel ViewModel");
+        string changed = MethodBody(logs, "private void ViewModel_PropertyChanged", "private void RefreshOutput");
+
+        Assert.DoesNotContain("refreshTimer.Start();", constructor);
+        Assert.Matches(
+            @"if \(args\.PropertyName == nameof\(ViewModel\.NeedsPolling\)\)\s*\{\s*" +
+            @"if \(ViewModel\.NeedsPolling\)\s*refreshTimer\.Start\(\);\s*" +
+            @"else\s*refreshTimer\.Stop\(\);\s*\}",
+            changed);
+    }
+
+    [Fact]
+    public void LogsControlExposesAccessibleLocalizedControlsAndRequiredActions()
+    {
+        var xamlPath = FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml");
+        var xaml = XDocument.Load(xamlPath);
+        string source = File.ReadAllText(FindSourceFile(
+            "src", "PodWin.App", "ContainerDetailsDialog.xaml.cs"));
+        string codeBehind = File.ReadAllText(FindSourceFile(
+            "src", "PodWin.App", "ContainerLogsView.xaml.cs"));
+        string mainWindow = File.ReadAllText(FindSourceFile(
+            "src", "PodWin.App", "MainWindow.xaml.cs"));
+        var resources = XDocument.Load(FindSourceFile(
+            "src", "PodWin.App", "Strings", "en-US", "Resources.resw"));
+        var resourceNames = resources.Root!.Elements("data")
+            .Select(element => (string?)element.Attribute("name"))
+            .Where(name => name is not null)
+            .ToHashSet(StringComparer.Ordinal);
+        var controls = xaml.Descendants().Where(element => element.Attribute(xamlNamespace + "Uid") is not null).ToArray();
+
+        Assert.Contains(xaml.Descendants().Select(element => (string?)element.Attribute("Click")),
+            value => value == "Follow_Click");
+        Assert.Contains(xaml.Descendants().Select(element => (string?)element.Attribute("Click")),
+            value => value == "Stop_Click");
+        Assert.Contains(xaml.Descendants().Select(element => (string?)element.Attribute("Click")),
+            value => value == "Copy_Click");
+        Assert.Contains(xaml.Descendants().Select(element => (string?)element.Attribute("Click")),
+            value => value == "Save_Click");
+        string copyHandler = MethodBody(codeBehind, "private void Copy_Click", "private async void Save_Click");
+        string saveHandler = MethodBody(codeBehind, "private async void Save_Click", "private bool RequireSecretsAcknowledgment");
+        AssertBefore(copyHandler, "if (!RequireSecretsAcknowledgment())", "ViewModel.BuildCopyText(true)");
+        AssertBefore(saveHandler, "if (!RequireSecretsAcknowledgment())", "ViewModel.BuildSaveText(true)");
+        Assert.Contains("ContainerLogsStdoutLabel", codeBehind);
+        Assert.Contains("ContainerLogsStderrLabel", codeBehind);
+        Assert.Contains("await LogsView.DisposeAsync();", source);
+        Assert.Contains("await LogsView.ViewModel.StopForLifecycleAsync();", source);
+        Assert.Contains("connection.CreateLogSourceAsync", mainWindow);
+        Assert.Contains("dialog => dialog.SelectLogsTab()", mainWindow);
+        Assert.Contains("lifetime.Cancel();", mainWindow);
+        Assert.Contains("AutomationProperties.AutomationId", xaml.ToString());
+        Assert.Contains("x:Uid", xaml.ToString());
+        Assert.Contains("x:Bind", xaml.ToString());
+        Assert.All(controls, element =>
+        {
+            string uid = (string)element.Attribute(xamlNamespace + "Uid")!;
+            Assert.Contains(resourceNames, name => name!.StartsWith(uid + ".", StringComparison.Ordinal));
+        });
+        Assert.True(controls.Length >= 10);
+    }
+
+    [Fact]
+    public void LogsControlKeepsOneConstructorOwnedViewModel()
+    {
+        string logs = File.ReadAllText(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml.cs"));
+        Assert.Contains("public ContainerLogsViewModel ViewModel { get; }", logs);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(logs, @"ViewModel\s*=\s*new"));
+        string initialize = MethodBody(logs, "public void Initialize(", "private void ViewModel_PropertyChanged");
+        Assert.DoesNotContain("ViewModel =", initialize);
+        Assert.DoesNotContain("PropertyChanged -=", initialize);
+        Assert.Contains("throw new InvalidOperationException(\"The logs view is already initialized.\")", initialize);
+    }
+
+    [Fact]
+    public void LogsOutputRendersOnlyChangedParagraphsUnlessThePlanResets()
+    {
+        string logs = File.ReadAllText(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml.cs"));
+        string refresh = MethodBody(logs, "private void RefreshOutput()", "private async void Follow_Click");
+        Assert.Contains("LogRenderPlan.Create(renderedLines, renderedSearch, lines, search)", refresh);
+        AssertBefore(refresh, "if (plan.IsEmpty)", "plan.ApplyTo(Output.Blocks, lines, CreateParagraph);");
+        AssertBefore(refresh, "plan.ApplyTo(Output.Blocks, lines, CreateParagraph);", "OutputScroll.UpdateLayout();");
+        Assert.Contains("plan.ApplyTo(Output.Blocks, lines, CreateParagraph);", refresh);
+        Assert.DoesNotContain("Output.Blocks.Clear()", refresh);
+        Assert.DoesNotContain("Output.Blocks.RemoveAt(", refresh);
+        Assert.DoesNotContain("foreach (var item in lines)", refresh);
+    }
+
+    [Fact]
+    public void OptionsExpanderIsCollapsedByDefaultWithAccessKeyOAndHoldsReadOptions()
+    {
+        var xaml = XDocument.Load(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml"));
+        var resources = XDocument.Load(FindSourceFile("src", "PodWin.App", "Strings", "en-US", "Resources.resw"))
+            .Root!.Elements("data").ToDictionary(
+                element => (string)element.Attribute("name")!, element => (string)element.Element("value")!);
+        XElement expander = FindNamed(xaml, "OptionsExpander");
+
+        Assert.Equal("Expander", expander.Name.LocalName);
+        Assert.Equal("ContainerLogsOptions", (string?)expander.Attribute(xamlNamespace + "Uid"));
+        Assert.Equal("ContainerLogsOptions", (string?)expander.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("False", (string?)expander.Attribute("IsExpanded") ?? "False");
+        Assert.Equal("O", resources["ContainerLogsOptions.AccessKey"]);
+
+        string[] expanderIds = expander.Descendants()
+            .Select(element => (string?)element.Attribute("AutomationProperties.AutomationId"))
+            .OfType<string>().ToArray();
+        Assert.Contains("ContainerLogsTail", expanderIds);
+        Assert.Contains("ContainerLogsTimestamps", expanderIds);
+        Assert.Contains("ContainerLogsSince", expanderIds);
+        Assert.Contains("ContainerLogsWrap", expanderIds);
+        Assert.Contains("ContainerLogsPauseAutoScroll", expanderIds);
+    }
+
+    [Fact]
+    public void StreamFindAndExportActionsStayOutsideOptionsExpander()
+    {
+        var xaml = XDocument.Load(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml"));
+        string[] expanderIds = FindNamed(xaml, "OptionsExpander").Descendants()
+            .Select(element => (string?)element.Attribute("AutomationProperties.AutomationId"))
+            .OfType<string>().ToArray();
+        string[] outsideIds =
+        [
+            "ContainerLogsFollow", "ContainerLogsStop", "ContainerLogsSearch", "ContainerLogsCopy", "ContainerLogsSave",
+        ];
+        Assert.Empty(outsideIds.Intersect(expanderIds));
+        foreach (string id in outsideIds)
+            Assert.Single(xaml.Descendants(), element =>
+                (string?)element.Attribute("AutomationProperties.AutomationId") == id);
+    }
+
+    [Fact]
+    public void ExportGroupReadsHeadingThenWarningThenAcknowledgmentThenCopyAndSave()
+    {
+        var xaml = XDocument.Load(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml"));
+        XElement exportGroup = FindNamed(xaml, "ExportGroup");
+        List<string> uids = exportGroup.Descendants()
+            .Select(element => (string?)element.Attribute(xamlNamespace + "Uid"))
+            .OfType<string>().ToList();
+
+        Assert.Equal("ContainerLogsExportHeading", uids[0]);
+        XElement heading = exportGroup.Descendants()
+            .Single(element => (string?)element.Attribute(xamlNamespace + "Uid") == "ContainerLogsExportHeading");
+        Assert.Equal("Level3", (string?)heading.Attribute("AutomationProperties.HeadingLevel"));
+
+        int warning = uids.IndexOf("ContainerLogsSecretsWarning");
+        int acknowledgment = uids.IndexOf("ContainerLogsSecretsAcknowledgment");
+        int status = uids.IndexOf("ContainerLogsActionStatus");
+        int copy = uids.IndexOf("ContainerLogsCopy");
+        int save = uids.IndexOf("ContainerLogsSave");
+        Assert.True(warning > 0 && acknowledgment > warning, "The warning must be read before the acknowledgment.");
+        Assert.True(status > acknowledgment && copy > status && save > copy,
+            "The action status and then Copy and Save must follow the acknowledgment.");
+        Assert.Contains(FindNamed(xaml, "ActionStatus").Ancestors(), element => element == exportGroup);
+    }
+
+    [Fact]
+    public void FollowExpandsOptionsBeforeReportingInvalidTailOrSince()
+    {
+        string codeBehind = File.ReadAllText(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml.cs"));
+        string follow = MethodBody(codeBehind, "private async void Follow_Click", "        try");
+
+        Assert.Matches(@"OptionsExpander\.IsExpanded = true;\s*SetOptionsStatus\(Strings\.GetString\(""ContainerLogsInvalidTail""\)\);\s*" +
+            @"TailInput\.Focus\(FocusState\.Programmatic\);", follow);
+        Assert.Matches(@"OptionsExpander\.IsExpanded = true;\s*SetOptionsStatus\(Strings\.GetString\(""ContainerLogsInvalidSince""\)\);\s*" +
+            @"SinceInput\.Focus\(FocusState\.Programmatic\);", follow);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(follow, @"OptionsExpander\.IsExpanded = true;"));
+    }
+
+    [Fact]
+    public void LogsStatusesStayWithOptionsAndExportAndAnnounceAfterLayout()
+    {
+        XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        var xaml = XDocument.Load(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml"));
+        var root = Assert.Single(xaml.Descendants(presentation + "Grid"),
+            element => element.Parent == xaml.Root);
+        var rows = root.Elements(presentation + "Grid.RowDefinitions")
+            .Elements(presentation + "RowDefinition")
+            .Select(row => (string?)row.Attribute("Height") ?? "*")
+            .ToArray();
+        Assert.Equal(["Auto", "Auto", "Auto", "*", "Auto"], rows);
+
+        var optionsStatus = FindNamed(xaml, "OptionsStatus");
+        Assert.Contains(optionsStatus.Ancestors(), element => element == FindNamed(xaml, "OptionsExpander"));
+        Assert.Equal("Collapsed", (string?)optionsStatus.Attribute("Visibility"));
+        var status = FindNamed(xaml, "ActionStatus");
+        Assert.Equal("Collapsed", (string?)status.Attribute("Visibility"));
+        var output = FindNamed(xaml, "OutputGroup");
+        Assert.Equal("3", (string?)output.Attribute("Grid.Row"));
+        var export = FindNamed(xaml, "ExportGroup");
+        Assert.Equal("4", (string?)export.Attribute("Grid.Row"));
+        Assert.Contains(status.Ancestors(), element => element == export);
+        Assert.DoesNotContain(status.Ancestors(), element => element == output);
+
+        var codeBehind = File.ReadAllText(FindSourceFile(
+            "src", "PodWin.App", "ContainerLogsView.xaml.cs"));
+        Assert.Contains("SetOptionsStatus(Strings.GetString(\"ContainerLogsInvalidSince\"));", codeBehind);
+        Assert.Contains("SetStatus(OptionsStatus, OptionsStatus, text);", codeBehind);
+        Assert.Contains("SetStatus(ActionStatus, ExportGroup, text);", codeBehind);
+        var setStatus = MethodBody(
+            codeBehind, "private void SetStatus", "public async ValueTask DisposeAsync");
+        Assert.Contains("status.Visibility", setStatus);
+        Assert.Contains("bringTarget.UpdateLayout();", setStatus);
+        Assert.Contains("status.UpdateLayout();", setStatus);
+        Assert.Contains("bringTarget.StartBringIntoView();", setStatus);
+        Assert.Contains("RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);", setStatus);
+        Assert.True(setStatus.IndexOf("UpdateLayout();", StringComparison.Ordinal) <
+            setStatus.IndexOf("StartBringIntoView();", StringComparison.Ordinal));
+    }
+
+    private static XElement FindNamed(XDocument xaml, string name) =>
+        xaml.Descendants().Single(element => (string?)element.Attribute(xamlNamespace + "Name") == name);
+
+    private static string MethodBody(string source, string start, string end)
+    {
+        int startIndex = source.IndexOf(start, StringComparison.Ordinal);
+        int endIndex = source.IndexOf(end, startIndex + start.Length, StringComparison.Ordinal);
+        Assert.True(startIndex >= 0 && endIndex > startIndex, $"Could not locate {start}.");
+        return source[startIndex..endIndex];
+    }
+
+    private static void AssertBefore(string source, string required, string later)
+    {
+        int requiredIndex = source.IndexOf(required, StringComparison.Ordinal);
+        int laterIndex = source.IndexOf(later, StringComparison.Ordinal);
+        Assert.True(requiredIndex >= 0 && laterIndex > requiredIndex,
+            $"Expected {required} before {later}.");
+    }
+
+    private static string FindSourceFile(params string[] parts)
+    {
+        for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            string path = Path.Combine([directory.FullName, .. parts]);
+            if (File.Exists(path))
+                return path;
+        }
+        throw new FileNotFoundException($"Could not locate source file {Path.Combine(parts)}.");
+    }
+}

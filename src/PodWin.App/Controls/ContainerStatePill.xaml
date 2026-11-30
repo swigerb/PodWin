@@ -1,0 +1,17 @@
+<UserControl
+    x:Class="PodWin.App.Controls.ContainerStatePill"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Border x:Name="RunningPill" Style="{StaticResource PodWinStateRunningPillStyle}"
+                Visibility="Collapsed" />
+        <Border x:Name="AttentionPill" Style="{StaticResource PodWinStateAttentionPillStyle}"
+                Visibility="Collapsed" />
+        <Border x:Name="NeutralPill" Style="{StaticResource PodWinStateNeutralPillStyle}" />
+        <TextBlock x:Name="StateLabel" Text="{x:Bind State, Mode=OneWay}"
+                   Style="{StaticResource PodWinSemanticPillTextStyle}"
+                   Margin="{StaticResource PodWinPillContentPadding}"
+                   AutomationProperties.Name="{x:Bind State, Mode=OneWay}"
+                   AutomationProperties.LiveSetting="Polite" />
+    </Grid>
+</UserControl>

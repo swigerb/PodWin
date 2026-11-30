@@ -1,0 +1,233 @@
+<Page x:Class="PodWin.App.EnvironmentPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:local="using:PodWin.App"
+      xmlns:presentation="using:PodWin.Presentation"
+      Style="{StaticResource PodWinPageStyle}">
+    <Page.Resources>
+        <StaticResource x:Key="EnvironmentMetricValueStyle" ResourceKey="PodWinMetricValueStyle" />
+        <StaticResource x:Key="EnvironmentUnknownValueStyle" ResourceKey="PodWinUnknownValueStyle" />
+    </Page.Resources>
+    <ScrollViewer HorizontalContentAlignment="Stretch"
+                  HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
+        <Grid HorizontalAlignment="Stretch">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="{StaticResource PodWinReadingMaxWidth}" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Style="{StaticResource PodWinReadingLayoutStyle}">
+                <InfoBar x:Name="StatusBar" VerticalAlignment="Top"
+                         IsOpen="{x:Bind ViewModel.IsStatusVisible, Mode=OneWay}" IsClosable="False"
+                         Severity="Warning" Visibility="{x:Bind ViewModel.IsStatusVisible, Mode=OneWay}"
+                         Title="{x:Bind ViewModel.StatusTitle}"
+                         Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
+                <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="CopyDiagnosticsStatus" Style="{StaticResource PodWinCaptionStyle}"
+                               Text="{x:Bind ViewModel.CopyDiagnosticsStatus, Mode=OneWay}"
+                               Visibility="{x:Bind local:EnvironmentPage.StatusVisibility(ViewModel.IsCopyDiagnosticsStatusVisible), Mode=OneWay}"
+                               AutomationProperties.AutomationId="EnvironmentCopyDiagnosticsStatus"
+                               AutomationProperties.LiveSetting="Polite" />
+                    <Button x:Name="CopyDiagnosticsButton" Grid.Column="1"
+                            x:Uid="EnvironmentCopyDiagnosticsButton"
+                            Click="CopyDiagnostics_Click"
+                            AutomationProperties.AutomationId="EnvironmentCopyDiagnosticsButton">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
+                            <FontIcon Glyph="&#xE8C8;" Style="{StaticResource PodWinCardHeaderIconStyle}"
+                                      AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Uid="EnvironmentCopyDiagnosticsButtonLabel"
+                                       Text="{x:Bind ViewModel.CopyDiagnosticsAction}" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+                <Grid x:Name="TileGrid" SizeChanged="TileGrid_SizeChanged"
+                      ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                      RowSpacing="{StaticResource PodWinSpaceMedium}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border x:Name="RuntimeTile" Style="{StaticResource PodWinCardStyle}"
+                            VerticalAlignment="Top"
+                            AutomationProperties.AutomationId="EnvironmentRuntimeCard">
+                        <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
+                                <FontIcon Glyph="&#xE770;" Style="{StaticResource PodWinCardHeaderIconStyle}"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock x:Uid="EnvironmentRuntimeHeading"
+                                           Style="{StaticResource PodWinSectionTitleStyle}" />
+                            </StackPanel>
+                            <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                                <TextBlock x:Uid="EnvironmentClientLabel"
+                                           Style="{StaticResource PodWinCaptionStyle}" />
+                                <TextBlock Text="{x:Bind ViewModel.ClientVersion, Mode=OneWay}"
+                                           Style="{x:Bind MetricStyle(ViewModel.IsClientVersionMeasured), Mode=OneWay}" />
+                            </StackPanel>
+                            <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                                <TextBlock x:Uid="EnvironmentManagerLabel"
+                                           Style="{StaticResource PodWinCaptionStyle}" />
+                                <TextBlock Text="{x:Bind ViewModel.ManagerVersion, Mode=OneWay}"
+                                           Style="{x:Bind MetricStyle(ViewModel.IsManagerVersionMeasured), Mode=OneWay}" />
+                            </StackPanel>
+                            <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                                <TextBlock x:Uid="EnvironmentWslLabel"
+                                           Style="{StaticResource PodWinCaptionStyle}" />
+                                <TextBlock Text="{x:Bind ViewModel.WslVersion, Mode=OneWay}"
+                                           Style="{StaticResource PodWinUnknownValueStyle}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="InventoryTile" Style="{StaticResource PodWinCardStyle}"
+                            VerticalAlignment="Top"
+                            AutomationProperties.AutomationId="EnvironmentInventoryCard">
+                        <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
+                                <FontIcon Glyph="&#xE7B8;" Style="{StaticResource PodWinCardHeaderIconStyle}"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock x:Uid="EnvironmentInventoryHeading"
+                                           Style="{StaticResource PodWinSectionTitleStyle}" />
+                            </StackPanel>
+                            <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                                <TextBlock x:Uid="EnvironmentSessionLabel"
+                                           Style="{StaticResource PodWinCaptionStyle}" />
+                                <TextBlock Text="{x:Bind ViewModel.SessionState, Mode=OneWay}"
+                                           Style="{x:Bind MetricStyle(ViewModel.IsSessionStateMeasured), Mode=OneWay}" />
+                            </StackPanel>
+                            <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                                <TextBlock x:Uid="EnvironmentContainersLabel"
+                                           Style="{StaticResource PodWinCaptionStyle}"
+                                           AutomationProperties.AutomationId="EnvironmentPageReady" />
+                                <TextBlock Text="{x:Bind ViewModel.ContainerCount, Mode=OneWay}"
+                                           Style="{x:Bind MetricStyle(ViewModel.IsInventoryMeasured), Mode=OneWay}" />
+                            </StackPanel>
+                            <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                                <TextBlock x:Uid="EnvironmentImagesLabel"
+                                           Style="{StaticResource PodWinCaptionStyle}" />
+                                <TextBlock Text="{x:Bind ViewModel.ImageCount, Mode=OneWay}"
+                                           Style="{x:Bind MetricStyle(ViewModel.IsInventoryMeasured), Mode=OneWay}" />
+                            </StackPanel>
+                            <TextBlock x:Uid="EnvironmentInventorySnapshotCaption"
+                                       Style="{StaticResource PodWinCaptionStyle}" />
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="DiscoveredTile" Style="{StaticResource PodWinCardStyle}"
+                            VerticalAlignment="Top"
+                            AutomationProperties.AutomationId="EnvironmentDiscoveredSessionsCard">
+                        <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+                            <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Orientation="Horizontal"
+                                            Spacing="{StaticResource PodWinSpaceSmall}">
+                                    <FontIcon Glyph="&#xE968;" Style="{StaticResource PodWinCardHeaderIconStyle}"
+                                              AutomationProperties.AccessibilityView="Raw" />
+                                    <TextBlock x:Uid="EnvironmentSessionsLabel"
+                                               Style="{StaticResource PodWinSectionTitleStyle}" />
+                                </StackPanel>
+                                <Button x:Name="EnvironmentDiscoverButton" Grid.Column="1"
+                                        Click="Discover_Click"
+                                        Style="{StaticResource SubtleButtonStyle}"
+                                        IsEnabled="{x:Bind ViewModel.IsDiscoverEnabled, Mode=OneWay}"
+                                        Visibility="{x:Bind local:EnvironmentPage.StatusVisibility(ViewModel.IsDiscoverVisible), Mode=OneWay}"
+                                        AutomationProperties.AutomationId="EnvironmentDiscoverButton"
+                                        AutomationProperties.Name="{x:Bind ViewModel.DiscoveryActionLabel, Mode=OneWay}"
+                                        AccessKey="{x:Bind ViewModel.DiscoveryAccessKey}">
+                                    <StackPanel Orientation="Horizontal"
+                                                Spacing="{StaticResource PodWinSpaceSmall}">
+                                        <FontIcon Glyph="&#xE72C;"
+                                                  Style="{StaticResource PodWinCardHeaderIconStyle}"
+                                                  AutomationProperties.AccessibilityView="Raw" />
+                                        <TextBlock Text="{x:Bind ViewModel.DiscoveryActionLabel, Mode=OneWay}" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                            <TextBlock Text="{x:Bind ViewModel.SessionsText, Mode=OneWay}"
+                                       Style="{x:Bind MetricStyle(ViewModel.IsSessionListMeasured), Mode=OneWay}"
+                                       Visibility="{x:Bind local:EnvironmentPage.Invert(ViewModel.HasSessions), Mode=OneWay}"
+                                       IsTextSelectionEnabled="True" />
+                            <ItemsControl x:Name="EnvironmentSessionsList"
+                                          x:Uid="EnvironmentSessionsList"
+                                          IsTabStop="False"
+                                          ItemsSource="{x:Bind ViewModel.Sessions, Mode=OneWay}"
+                                          AutomationProperties.AutomationId="EnvironmentSessionsList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="presentation:EnvironmentSessionRow">
+                                        <Grid Padding="{StaticResource PodWinListRowPadding}"
+                                              ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                                              RowSpacing="{StaticResource PodWinSpaceSmall}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
+                                                <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{x:Bind Session.Name}"
+                                                               Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                               IsTextSelectionEnabled="True"
+                                                               TextWrapping="Wrap" />
+                                                    <Border Grid.Column="1"
+                                                            VerticalAlignment="Top"
+                                                            Style="{StaticResource PodWinPillStyle}">
+                                                        <TextBlock Text="{x:Bind IdText}"
+                                                                   FontFamily="{StaticResource PodWinMonospaceFont}"
+                                                                   Style="{StaticResource PodWinCaptionStyle}" />
+                                                    </Border>
+                                                </Grid>
+                                                <StackPanel Orientation="Horizontal"
+                                                            Spacing="{StaticResource PodWinSpaceSmall}">
+                                                    <Border Style="{StaticResource PodWinPillStyle}"
+                                                            Visibility="{x:Bind local:EnvironmentPage.StatusVisibility(IsConnected)}">
+                                                        <StackPanel Orientation="Horizontal"
+                                                                    Spacing="{StaticResource PodWinSpaceXSmall}">
+                                                            <FontIcon Glyph="&#xE73E;"
+                                                                      Style="{StaticResource PodWinSuccessIconStyle}"
+                                                                      AutomationProperties.AccessibilityView="Raw" />
+                                                            <TextBlock Text="{x:Bind ConnectedText}"
+                                                                       Style="{StaticResource PodWinCaptionStyle}" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <TextBlock Text="{x:Bind OwnedText}"
+                                                               Style="{StaticResource PodWinCaptionStyle}"
+                                                               Visibility="{x:Bind local:EnvironmentPage.StatusVisibility(IsOwned)}" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <Button x:Name="EnvironmentSessionConnectButton"
+                                                    Grid.Column="1" VerticalAlignment="Center"
+                                                    Style="{StaticResource SubtleButtonStyle}"
+                                                    Content="{x:Bind ConnectText}"
+                                                    Tag="{x:Bind Session}"
+                                                    Click="Connect_Click"
+                                                    IsEnabled="{x:Bind IsConnectEnabled}"
+                                                    Visibility="{x:Bind local:EnvironmentPage.StatusVisibility(IsConnectVisible)}"
+                                                    AutomationProperties.AutomationId="{x:Bind local:EnvironmentPage.SessionConnectAutomationId(Session.Id)}"
+                                                    AutomationProperties.Name="{x:Bind ConnectAccessibleName}" />
+                                            <Button x:Name="EnvironmentSessionDisconnectButton"
+                                                    Grid.Column="1" VerticalAlignment="Center"
+                                                    Style="{StaticResource SubtleButtonStyle}"
+                                                    Content="{x:Bind DisconnectText}"
+                                                    Tag="{x:Bind Session}"
+                                                    Click="Disconnect_Click"
+                                                    IsEnabled="{x:Bind IsDisconnectEnabled}"
+                                                    Visibility="{x:Bind local:EnvironmentPage.StatusVisibility(IsDisconnectVisible)}"
+                                                    AutomationProperties.AutomationId="{x:Bind local:EnvironmentPage.SessionDisconnectAutomationId(Session.Id)}"
+                                                    AutomationProperties.Name="{x:Bind DisconnectAccessibleName}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</Page>

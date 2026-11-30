@@ -1,0 +1,833 @@
+PodWin user guide
+=================
+
+PodWin 1.0 is a native Windows 11 app for inspecting WSLc containers and images. It
+can also create or check a PodWin-owned WSLc session, but only with your consent.
+The supported scope is described on each page; unavailable workflows are not
+started.
+
+PodWin is not a Docker Engine client and does not provide Docker API, Kubernetes, or Compose
+compatibility. PodWin does not load or run Compose files.
+
+Screenshots
+-----------
+
+Every screenshot in this guide is synthetic. It shows fixture data from PodWin's fake
+test runtime, not real WSLc output. Each image has a dark-theme variant
+(``*-dark.png``) in docs/images/synthetic.
+
+Getting started
+---------------
+
+Direct installs require Windows 11 22H2 (build 22621) or later on x64. The
+Microsoft Store bundle contains native x64 and Arm64 packages and requires
+Windows 11 24H2 (build 26100) or later on both architectures. You
+also need the separately installed Microsoft WSLc client. Follow the
+`official WSLc setup guide
+<https://learn.microsoft.com/windows/wsl/wsl-container>`_ for prerequisites. PodWin
+does not bundle, install, or update WSL or WSLc, and it does not elevate permissions.
+
+This version supports WSLc clients 3.0.3 and 3.0.4. With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. Stats and events are Core-only and are not shown in the UI. Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route. Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running. On 3.0.5, volume removal and ordinary container actions stay unavailable. On Windows 11 24H2 and 25H2 (builds 26100 and 26200), owned-session, image-pull, and agent-sandbox SDK routes require the installed WSLc 3.0.5 runtime; installed runtimes 3.0.3 and 3.0.4 remain qualified for those SDK routes only on build 26300. CLI reads remain independent of the installed runtime. With another client version, PodWin explains the mismatch and does not create the owned session or pull images.
+
+Read-only discovery and inventory use the supported WSLc client. Owned-session
+operations (create, reconnect, check state, and terminate) also require the pinned
+SDK 3.0.3. Microsoft WSL 2.9.3 or later is a separate minimum. A supported environment
+is not proof that the runtime is healthy.
+
+Open PodWin to start discovery. Before it runs, **Discovery only** explains that no
+session has been opened and no inventory has been read. **Checking WSLc** replaces it
+while discovery runs, including retries. Each failure has a title and a next step.
+Checklist rows for fixable prerequisites normally link to Microsoft documentation.
+The architecture-specific row for Arm64 PCs has no help link and hides **Check again**.
+On Arm64, runtime pages replace session and MCP setup actions with an unavailable
+state; **Learn about Arm64 support** opens the offline **Limits** section.
+For the other prerequisite failures, **Retry discovery** (Alt+D) repeats the read-only
+checks. It does not install, repair, update, or elevate dependencies, create a session,
+or start a VM. While that checklist is shown, inventory pages wait for the listed
+prerequisites instead of offering **Connect WSLc session**. If discovery fails, see
+`Troubleshooting <troubleshooting.rst>`_.
+
+Open **Settings > About PodWin > User guide** to view this document inside PodWin in both
+Direct and Store builds. It uses no browser, network request, or external file association. Links
+and images are not interactive in this view. A missing or unreadable guide shows an error
+in the dialog and does not change discovery or inventory state.
+
+Install channels
+~~~~~~~~~~~~~~~~
+
+PodWin deliberately retains its one channel-owned session disk and ``owner-v2.json``
+ownership record outside the app. Before showing session actions, PodWin validates that
+record by reading only its own local storage root; this check does not read WSLc, start a
+VM, or require consent. A validated retained session is **Reusable**: PodWin promotes
+**Reconnect** and hides **Create session**, because a new session cannot occupy the same
+channel-specific storage. If the root exists but PodWin cannot validate it for reuse,
+the state is **Unusable**: both **Create session** and **Reconnect** are hidden and the
+flyout shows a caution with the removal steps below. A transient **Unknown** result
+keeps the last state rather than hiding or promoting an action from incomplete evidence.
+PodWin never deletes the owned session's retained ownership record or disk.
+
+* **Direct:** The default build is unpackaged and self-contained, with Velopack startup
+  and update integration. Keep the full published folder together and run ``PodWin.exe``.
+  Do not copy the executable alone, and do not bypass Windows security warnings. Installed
+  Direct builds can check for updates on request (see `Direct updates`_). Development and
+  folder builds cannot update. Settings live in ``%LOCALAPPDATA%\PodWin.Settings.Direct``
+  and survive uninstall. Logs live in ``%LOCALAPPDATA%\PodWin`` and are removed on
+  uninstall. See `Settings and local diagnostics
+  <troubleshooting.rst#settings-and-local-diagnostics>`_. Developers can follow
+  `Build and run <development.rst#build-and-run>`_.
+  The owned session's VHDX and ownership record are retained under
+  ``%LOCALAPPDATA%\PodWin.Sessions.Direct``. To remove retained Direct session data:
+
+  1. Close or uninstall PodWin.
+  2. Use a read-only WSLc session list to confirm that ``PodWin`` is not registered.
+     If it is still registered, do not remove any files; use the supported WSLc
+     process to remove only that registration, then repeat the read-only list.
+  3. After ``PodWin`` is absent, remove only the
+     ``%LOCALAPPDATA%\PodWin.Sessions.Direct`` folder.
+  For a stopped Agent Sandbox, use **Remove retained data** on **Agent
+  Sandboxes** first. The exact-folder procedure in that section is the
+  manual fallback for data PodWin cannot verify.
+
+* **Microsoft Store:** Install PodWin from Microsoft Store. The Store bundle
+  contains native x64 and Arm64 packages and requires Windows 11 24H2 (build 26100) or
+  later on both architectures; the lower Direct installation baseline does not
+  apply to Store installation. On an Arm64 PC, PodWin runs natively, but every
+  WSLc operation remains unavailable until Arm64 support is verified on Arm64
+  hardware with virtualization. The Store build
+  excludes Velopack. Its **Microsoft Store updates** card in
+  **Settings** states that Microsoft Store manages updates, and PodWin offers no update
+  action. It offers an optional **Settings > Updates and startup > Start at sign-in**
+  choice, which is off until you turn it on and confirm in PodWin's consent dialog.
+  Windows stores that choice. Store settings and diagnostics are package-local and
+  are removed by uninstall or Reset. The owned session's VHDX and ownership record
+  are retained under ``%USERPROFILE%\.podwin\PodWin.Sessions.Store`` and survive
+  uninstall or Reset; the WSLc session registration is released, and Reconnect
+  re-registers the retained disk. To remove retained Store session data:
+
+  1. Close or uninstall PodWin.
+  2. Use a read-only WSLc session list to confirm that ``PodWinStore`` is not
+     registered. If it is still registered, do not remove any files; use the
+     supported WSLc process to remove only that registration, then repeat the
+     read-only list.
+  3. After ``PodWinStore`` is absent, remove only the
+     ``%USERPROFILE%\.podwin\PodWin.Sessions.Store`` folder.
+
+  Consented agent sandboxes use separate per-sandbox directories under
+  ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store``. Their ownership records and
+  disks also survive application exit, uninstall, and Reset. There is no
+  next-start stale-sandbox cleanup and no VHDX compaction. For a stopped
+  sandbox, use **Remove retained data** on **Agent Sandboxes** first. The
+  action is consent-gated and removes one verified sandbox at a time. For data
+  PodWin cannot verify, use the manual fallback:
+
+  1. Close or uninstall PodWin.
+  2. Use a read-only WSLc session list to confirm that the sandbox's exact
+     ``<32-hex ID>`` registration is not present. If it is still registered,
+     do not remove any files; use the supported WSLc process to remove only
+     that exact registration, then repeat the read-only list.
+  3. After that exact registration is absent, remove only the exact
+     ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store\<32-hex ID>`` folder.
+     Never remove the whole ``.podwin`` directory.
+
+  Because ``.podwin`` is under the classic user profile, it roams
+  with classic roaming profiles unless an administrator excludes it with the
+  ``ExcludeProfileDirs`` policy. Install only one Store PodWin package per user;
+  Store and sideloaded packages share this root and the ``PodWinStore`` name. See
+  `Start at sign-in
+  <troubleshooting.rst#start-at-sign-in-store-build-only>`_ for Windows-controlled states.
+
+Retained session storage access repair
+--------------------------------------
+
+**The retained session path named by PodWin does not have the required private
+access policy.** PodWin refuses to open or create retained session data at that
+path. For Direct, the error can name
+``%LOCALAPPDATA%\PodWin.Sessions.Direct``, its ``storage`` directory,
+``storage\storage.vhdx``, or ``owner-v2.json``. For Store, it can also name
+``%USERPROFILE%\.podwin``,
+``%USERPROFILE%\.podwin\PodWin.Sessions.Store``, its ``storage`` directory,
+``storage\storage.vhdx``, ``owner-v2.json``, or a private sandbox root. To
+repair only the file or folder the message names:
+
+1. Close PodWin.
+2. In File Explorer, open **Properties > Security > Advanced** for
+   **the path named in the error message**. Confirm that the owner is the
+   signed-in Windows account.
+3. Disable inherited permissions by removing all inherited permissions. Leave
+   **Replace all child object permission entries with inheritable permission
+   entries from this object** cleared.
+4. For a VHDX file named in the error, keep the **Administrators** entry only if
+   it is an **Allow** entry, and remove every **Deny** entry. The validator rejects
+   any Deny entry. Remove every other entry, then give the signed-in Windows
+   account **Full control**. For a folder or ``owner-v2.json``, remove every
+   other access entry, including any Deny entry, and give the signed-in Windows
+   account **Full control**. On a directory, retain that permission for this
+   folder, subfolders, and files.
+5. Apply the change and reopen PodWin. Do not add **Everyone**, **Users**, or
+   broader access.
+
+Do not delete or replace a Direct or Store ownership record, a retained sandbox
+ownership record, or a VHDX as an access-repair step. If another account or
+process legitimately owns data at the named path, stop and have the profile
+administrator confirm the repair.
+
+Connect to an existing session
+------------------------------
+
+Opening PodWin runs the read-only prerequisite checks and, if they pass, WSLc discovery.
+**Discover** or **Retry discovery** repeats them. Discovery reports client and
+session-manager versions and existing session names. It does not connect to a session or
+read container or image inventory. A sign-in launch follows the same path.
+
+For the session selection steps, see `Choose the intended runtime and session
+<runtime-architecture.rst#choose-the-intended-runtime-and-session>`_. The **Connect to
+<name>?** dialog warns that reading containers and images can start that session's VM and
+consume resources. Choose **Cancel** to change nothing, or **Connect** to authorize the
+read. PodWin rechecks prerequisites after you confirm and before it reads inventory.
+Connecting does not create, start, stop, or remove containers.
+
+Inventory is a point-in-time read for the connected session only. VM state shows
+**Unknown** when discovery does not observe it.
+
+Choosing a different session keeps the current connection and snapshot until you choose
+**Switch session** (J) and accept the **Connect to <name>?** dialog. The dialog also says
+which session PodWin will disconnect first. **Cancel** restores the connected picker
+selection and changes nothing. Accepting clears the previous connection and inventory
+before PodWin rechecks prerequisites, confirms the exact identity, and reads the new
+session. Running discovery clears the connection and requires a new confirmed connect or
+switch. **Refresh** on Containers and **Refresh inventory** on Images read both
+inventories for the connected session. **Follow** in the Logs tab rechecks prerequisites
+and the exact session ID and name. A registered session is not proof that its VM is
+running. PodWin does no background polling.
+
+The title-bar session button (access key **Q**) shows the current state, such as
+**Connected · PodWin session**, **Session running (detached)**, **Session stopped**,
+**No active session**, or **WSLc unavailable**. Select it to open the **WSLc session**
+flyout. The flyout shows a status badge, the session picker, a runtime version line, and
+only the actions that apply to the current state. Each action that starts, reads, or
+stops a session asks first. A live connection also shows **External · Read-only** or
+**PodWin-owned**. The External pill includes the steps needed for network reads and image
+pull: disconnect and create or reconnect a PodWin-owned session when none is held, repair
+unusable retained data, or confirm a held owner and switch to it when appropriate. PodWin
+never presents these capabilities as full container, volume, or network control. The
+user guide and **Official Microsoft WSLc setup** links are in **Settings > About PodWin**.
+
+* **Disconnect** (Z) clears PodWin's connection only. Nothing is read, stopped, or changed
+  in the session. It asks no confirmation and appears only while a session is connected.
+* **Switch session** (J) appears when the picker names a different session from the live
+  connection. It uses the same read consent as **Connect**; only acceptance clears the
+  current connection and reads the selected session.
+* **Create session** (M) asks to create the PodWin-owned session ``PodWin`` in the
+  Direct build or ``PodWinStore`` in the Store build with 2 CPUs and 2048 MiB.
+  The dialog says PodWin will start a WSLc session VM, use that memory and disk
+  space, and identifies the retained channel storage location. The VHDX and
+  ownership record survive uninstall and, for Store, Reset. PodWin never deletes
+  them. These settings are fixed. The dialog points to the Install channels
+  section of this guide for exact-session removal steps.
+* **Reconnect** (F) asks to reopen the retained channel-owned disk with the same
+  settings and re-register it under the channel's session name. Only **Reusable**
+  retained ownership data is opened.
+* **Check state** (H) names the exact session and ID and warns that checking may start its
+  VM and consume system resources.
+* **Terminate** (Y) names the exact session and ID. While the owner is Running or its
+  state is Unknown, it stops that session and every container in it. The action is hidden
+  after an authoritative **Stopped** result. Disks are retained, and no other session is
+  affected. It acts only after you choose **Terminate session**.
+
+While a session is connected, Create session, Reconnect, and Discover are hidden.
+Discover returns only after a failed discovery, so you can recover. Check state and
+Terminate are shown only while a PodWin-owned session is held; Terminate is omitted when
+that session is confirmed Stopped. Declining a dialog changes nothing and runs nothing. Starting a
+session never shows **Running**. Only a successful, consented **Check state** of that exact
+target can show it. Failures and cancellation are reported without claiming success. An
+outcome PodWin cannot confirm shows as unknown, with a recovery hint. Only a confirmed stop
+shows **Stopped**. The flyout then explains that PodWin keeps the stopped session until
+you close it, retains its disks, and can use it again only after a later **Reconnect**.
+These actions never target a discovered external session or the default session.
+
+Create session and Reconnect are shown in both Direct and Store builds after
+**Discover** shows an environment that meets the baseline, only while no session
+is connected and no owned session is held. The local retained-state probe determines
+their final state:
+
+* **None** shows Create session and Reconnect, with Create session as the accent.
+* **Reusable** hides Create session, keeps Reconnect as the accent, and displays a
+  retained-session notice. Direct validates ``PodWin`` under its Direct root; Store
+  validates ``PodWinStore`` under its Store root. Store never adopts ``PodWin``.
+* **Unusable** hides both Create session and Reconnect, shows a caution with the
+  exact Install channels removal guidance, and does not offer an accent launch action.
+* **Unknown** preserves the last known state. A sharing violation or another transient
+  probe failure cannot turn an in-flight operation into a misleading launch state.
+
+Retained notices and shell status appear only after a successful, ready discovery.
+Discovery failure and runtime-not-ready status take precedence.
+
+The flyout guarantees the following. PodWin creates its own private session or reconnects
+to the one it retained. Nothing starts, and no session is read, until you confirm a
+specific action. PodWin never uses the default session. PodWin requires the separately
+installed Microsoft WSLc runtime. It does not install, update, or elevate that runtime.
+
+A confirmed Running owned session can remain detached from inventory. Connect to it
+separately before PodWin reads its containers or images.
+
+**Environment** groups runtime versions, session and inventory status, and discovered
+sessions into separate cards. Unknown, not-read, and last-known values appear in secondary
+italic text. The general inventory snapshot lists containers and images, not volumes,
+networks, or live machine usage. Navigation alone does not start a VM or read inventory.
+Closing PodWin while CLI work is running remembers the close and resumes it after
+the work finishes; it does not confirm that a VM or workload stopped. Release consent
+uses the current owned state. For a confirmed Stopped session it says only that closing
+releases PodWin's owner and retains the disks, without claiming that a running workload
+may be interrupted. Running and Unknown states keep the interruption warning.
+
+.. figure:: images/synthetic/environment-light.png
+   :alt: PodWin title bar reading "WSLc container manager"; Environment page in light theme with WSLc and session manager version 3.0.4 cards, UI smoke inventory status showing 1 container and 1 image row, and a discovered UI smoke session.
+   :width: 100%
+
+Containers
+----------
+
+After you connect, open **Containers** to see running and stopped containers. State, name,
+image, ports, and status come from the runtime summary. A missing field says **Not
+reported**, never zero or healthy. The state icon reflects the reported state only, not
+health.
+
+.. figure:: images/synthetic/containers-light.png
+   :alt: PodWin title bar reading "WSLc container manager"; Containers page in light theme with the Filter containers field, Running only check box, Sort: Name (A-Z) control, Refresh, and one running smoke-web row for smoke:latest with Not reported ports and Details and More actions.
+   :width: 100%
+
+* Type part of a name, image, or ID in **Filter containers…**. Search ignores case and
+  surrounding whitespace. Select **Running only** to include only rows whose reported
+  state is Running.
+* Use **Sort: Name (A-Z)**, **Sort: Name (Z-A)**, **Sort: Image (A-Z)**, or
+  **Sort: State (A-Z)**. The caption shows matches out of the full snapshot, for example
+  **Snapshot · 100 of 1,000 containers**, followed by the local read time when known.
+  Clear filters to tell **No matching containers** apart from **No containers**.
+* Each row separates the container and image, a labeled state pill and runtime status,
+  ports, and actions. The state dot is a secondary cue; the localized state text carries
+  the meaning. **Details** opens the **Overview**, **Inspect**, and **Logs** tabs.
+  Overview shows structured details, and Inspect shows a redacted inspect view.
+  Environment values stay hidden until you reveal them, and closing the dialog discards
+  the inspect data. The ellipsis (**More**) button offers **Copy full container ID** and
+  **View container logs**.
+* Select one row to open the selection inspector with **Logs**, **Inspect**, and structured
+  ID, Image, State, and Ports rows. Use the × button to clear the selection. Select multiple
+  rows to copy their full IDs. Copy writes to the Windows clipboard, so review IDs before
+  you share them. A successful refresh keeps unchanged rows selected and drops changed or
+  removed rows. A failed or stale read, or a connection change, clears the selection.
+
+Rows are point-in-time results. After a failed refresh, retained rows are labeled last known
+or **Stale**. Copy and log actions need a current successful snapshot.
+
+Images
+------
+
+Open **Images** for local image rows in the connected session. This is not a registry
+catalog. Filter by repository, tag, or ID. Sort by repository, tag, ID, created time, size,
+or usage. Created time is local time when reported; a missing timestamp says **Not
+reported**. Unknown values sort after known values. Each digest ID shows 12 characters
+on one line; its tooltip contains the full ID.
+
+.. figure:: images/synthetic/images-light.png
+   :alt: PodWin title bar reading "WSLc container manager"; Images page in light theme with Filter images…, Sort: Repository (A-Z), Dangling only (untagged), an About image usage counts button, Refresh, Pull image…, Snapshot · 1 image, and one smoke:latest row showing a short image ID, Not reported creation time, 1 MB size, and In use by 1 container.
+   :width: 100%
+
+The caption above the list reports the snapshot, for example **Snapshot · 3 images**. When
+PodWin knows when the inventory was read, the local time follows the count.
+Clear filters to tell **No matching images** apart from **No images**.
+
+**Dangling only (untagged)** means the repository and tag are both ``<none>``. It does not
+mean unused. **Usage unknown** is not zero. The **About image usage counts** button explains
+how usage is determined and keeps the qualifier available to keyboard and screen-reader
+users.
+
+Choose an image and then **Image details** to review its configuration, digests, layers,
+and the containers that use it. The **Overview** separates labels and values and shows the
+full ID with a copy action, localized creation time, and readable disk size. **Layers** are
+numbered in base-first order. **Used by** shows each container's name and short ID; **View
+in Containers** closes the dialog, selects that container, and does not read the runtime.
+Environment variable names stay visible while values are
+masked, and revealing a value is temporary. Cmd, Labels, and Metadata are shown verbatim
+and may contain secrets. The row menu also provides **Copy image ID**, **Copy reference**,
+and **Show containers using this image**. Copy actions exclude the value from clipboard
+history and device sync.
+
+**Pull image…** is visible while a session is connected and opens the pull dialog when no
+pull is running. It is hidden while the Connect action shows, and it is disabled while a
+pull runs. **Review pull…** in the dialog stays disabled, and the dialog shows a
+**Pull unavailable** warning until PodWin confirms that your PodWin-owned environment is Running:
+**Create session** or **Reconnect**, followed by a consented **Check state**. The Store build
+re-registers its retained ``PodWinStore`` disk in the same way; connecting to an external
+session does not grant ownership. **Open session controls** in the warning returns to the
+title-bar session controls. The launcher is accented only for a confirmed, running
+PodWin-owned target.
+Only public image references are supported.
+
+Select **Pull image…** to open the pull dialog, enter the image reference, and select
+**Review pull…**. A reference that is invalid, or an all-tags request, keeps the dialog open
+with an inline message and starts nothing. A valid reference opens a consent dialog that
+names the exact image and the PodWin-owned environment. Select **Pull image** there to
+start the pull, or **Cancel** to stop without changes. Edits or owner changes made while
+the consent dialog is open are refused and need a new confirmation.
+While a pull runs, the pull status area below the toolbar shows a progress bar and the
+layer progress. The area stays visible after a completed or canceled pull and offers
+**Refresh inventory**. Pull failures use the shell's single **Operation failed** notice.
+Inventory is marked as last known after every pull; refresh it explicitly to see what
+changed.
+
+**Cancel pull** (Alt+X) is disabled after one request. The pull continues until the native
+operation settles. Partial layers, or even a completed image, may remain, so refresh
+inventory before you retry. Image removal and registry sign-in are not available.
+
+Container logs
+--------------
+
+Select one container and choose **Logs** in the selection inspector, or use
+**More > View container logs** on a row. Both open **Container details** on the **Logs** tab.
+They need exactly one selected
+container from a current successful snapshot, with a valid ID, and the exact connected
+session.
+
+.. figure:: images/synthetic/container-logs-light.png
+   :alt: PodWin title bar reading "WSLc container manager"; Container details dialog for smoke-web in light theme with the Logs tab selected, an idle prompt to start following logs, Follow and Stop controls, a Search logs field, Idle status, collapsed Options, and no log lines.
+   :width: 100%
+
+Opening the tab leaves it **Idle** and reads no logs. The output area explains that
+PodWin reads logs only after an explicit **Follow**. Choose **Start following logs**
+or the standard **Follow** button to start a stream. Before it starts, PodWin rechecks
+prerequisites and the exact session ID and name. **Stop** ends the stream.
+
+**Options** is collapsed by default. It holds **Tail** (a whole number from zero
+through 2,147,483,647; default 200), **Timestamps** (on by default),
+**Since (UTC)** (optional date/time, for example ``2026-11-23T14:30:00Z``),
+**Wrap lines**, and **Pause automatic scrolling**.
+**Tail**, **Since (UTC)**, and **Timestamps** apply on the next Follow.
+If **Tail** or **Since (UTC)** is invalid, PodWin expands **Options**
+and moves focus to that field. **Search logs** shows case-insensitive matches in bold
+accent text and shows a singular or plural count; the count is hidden while the
+search is empty.
+
+Each line is shown in a monospace font and labeled ``[stdout]`` or ``[stderr]``.
+The stderr prefix uses a critical color and stdout uses secondary text color, while
+the label text still distinguishes the streams without color. Stderr alone does not
+mean failure. PodWin strips ANSI and other terminal control sequences. **Follow** uses
+``--tail N --follow`` and the selected **Since (UTC)** and timestamp settings. PodWin
+keeps at most 2,000 lines of 4,096 characters each and reports how many were
+dropped or truncated. There is no separate non-follow log snapshot read.
+
+PodWin never reconnects automatically. If the log process exits with a nonzero
+code or the stream fails, the status reads **Log following failed. No automatic
+reconnect was attempted.** and the lines already received stay on screen. A
+normal end reads **Log stream ended**. Choose **Stop** to release a finished
+stream, then **Follow** to start a new one. Switching tabs, closing the dialog,
+or exiting PodWin cancels a running stream and ends the log process PodWin
+started.
+
+PodWin does not save container logs automatically. The text stays in memory
+while the dialog is open. The **Export** group puts its warning and acknowledgment
+in a caution strip. Select **I understand logs may contain secrets and want to
+export them.** before using **Copy** or **Save**; unchecked export buttons explain
+that the acknowledgment is required and selecting either action moves focus to it.
+This acknowledgment is required for export, not for starting **Follow**. Each
+action exports only the lines currently displayed. **Copy** places that text on
+the Windows clipboard. **Save** opens a file picker and writes a text file only
+to the location you choose. Canceling the picker writes nothing.
+
+Volumes and networks
+--------------------
+
+**Volumes** is a read-only inventory for the connected WSLc session. Visiting the page does
+not read the runtime. Choose **Read volume inventory** from the empty state to list volumes
+after connecting; later reads use **Refresh**. PodWin shows the name, driver, scope,
+mountpoint, and reported size with filter, sort, and a single snapshot caption. Choose a
+row's **Details** action, double-click the row, or select it and choose **Volume details**
+to run one inspect read for that exact volume. The header identifies the driver and scope
+separately. The overview provides selectable metadata and a copy action for the mountpoint.
+Option, label, and status values are redacted by default. **Reveal values** exposes them
+only in that open dialog; the action then reads **Values revealed**. Closing the dialog
+discards the details.
+
+Refresh and inspect errors are shown as failures, never as successful empty inventories.
+If a refresh fails after a successful read, PodWin keeps the last snapshot visibly marked as
+stale and disables details until another successful refresh. PodWin still cannot create,
+remove, or reclaim a volume from this page. Stopping a sandbox does not delete its disk or
+prove that any volume is unused or safe to remove.
+
+**Networks** is read-only. **Read networks** needs an exact PodWin-owned session confirmed
+Running (after **Create session** or **Reconnect**, then a consented **Check state**) and a
+specific read confirmation. When an external session is selected, **Open session controls**
+opens the session flyout; disconnect, create or reconnect the PodWin session, and check its
+state before reading networks. Bridge
+creation, including an optional subnet, remove, and prune are not available. Host
+networking and other host modes are unsupported, and PodWin changes no host configuration.
+Filter an observed inventory by network name, driver, scope, or ID and sort by name, driver,
+or endpoint count; filtering and sorting never reread the session. The list keeps its Name,
+Driver / Scope, ID, Endpoints, and Actions columns aligned below the toolbar. Network IDs show
+their first 12 characters; **Copy ID** copies the full ID to the clipboard.
+The endpoint-count button opens the observed endpoint names and container IDs, or says that
+none were observed in this read. Attached endpoints are observations, not a complete
+reference inventory. Observed endpoints, including none, never prove that a network is unused
+or safe to delete. Visiting these pages performs no runtime operation.
+
+.. figure:: images/synthetic/networks-light.png
+   :alt: PodWin title bar reading "WSLc container manager"; Networks page in light theme showing the centered Open session controls action and the Owned session required state with guidance to disconnect, create or reconnect the PodWin session, and check its state.
+   :width: 100%
+
+Settings, navigation and keyboard
+---------------------------------
+
+**Settings** keeps **Appearance** visible and groups the other choices into collapsed,
+keyboard-accessible sections:
+
+* **Appearance**: **Use Windows setting**, **Light**, or **Dark**.
+* **Updates and startup**: `Direct updates`_ or the Store-managed update message, plus the
+  channel's **Start at sign-in** switch. Windows owns that choice.
+* **Agent sandbox defaults** (Direct and Store): **Sandbox CPUs**, **Sandbox memory (MiB)**,
+  and **Sandbox output budget (MiB)** for each new agent sandbox. The output budget is
+  a cumulative output allowance in MiB. It accepts whole-number values from 1 through
+  64 MiB. These defaults apply to new agent sandboxes only; changes do not resize or
+  alter running sandboxes or the PodWin-owned session. Saved preferences do not enable
+  an MCP server, start a sandbox runtime, or authorize agent actions.
+* **Privacy and diagnostics**: diagnostics logs and privacy. See `Settings and local
+  diagnostics <troubleshooting.rst#settings-and-local-diagnostics>`_ for storage warnings
+  and **Open logs folder**. PodWin sends no telemetry and uploads no diagnostic files.
+  Local diagnostics use fixed event names from a closed list and numeric HRESULTs
+  only. Event names cover discovery, crashes, startup and shutdown, sandboxes,
+  placement, settings migration, and retained-sandbox storage. They contain no
+  IDs, paths, file sizes, or event content.
+  WSLc and workloads have their own storage, networking, and data handling. The in-app
+  WSLc privacy note is under **Compatibility & Release Notes** in **About PodWin**.
+* **About PodWin**: the app version and the Apache License 2.0 label. **Open license**,
+  **Open attribution notice**, and **Open third-party notices** open bundled legal texts
+  through Windows, not remote copies. **User guide** opens the offline PodWin guide in
+  PodWin, and **Official Microsoft WSLc setup** opens Microsoft's setup instructions in
+  your browser. Runtime activation and compatibility notes are in
+  **Compatibility & Release Notes**, a collapsed expander at the end of this section
+  (**Settings > About PodWin > Compatibility & Release Notes**). Its **Compose files**
+  note says that PodWin does not load or run Compose files and is not a Docker Engine
+  client.
+
+.. figure:: images/synthetic/settings-light.png
+   :alt: PodWin title bar reading "WSLc container manager"; Settings page in light theme showing Light as the selected Appearance option and collapsed Updates and startup, Agent sandbox defaults, Privacy and diagnostics, and About PodWin sections.
+   :width: 100%
+
+PodWin saves the window size, position, and maximized state on exit and restores them at
+the next launch, within one display's work area. If that display is gone, the window moves
+to the primary display. The preferred minimum window size is 900 by 640 effective pixels.
+
+Keyboard shortcuts:
+
+* **Ctrl+1** through **Ctrl+4** select Containers, Images, Volumes, and Networks.
+  **Ctrl+5** is unassigned. **Ctrl+6** selects Environment, **Ctrl+7** opens Settings,
+  and **Ctrl+8** opens Agent Sandboxes.
+* **Ctrl+K** opens the command palette. The title-bar **Search or jump to** button opens
+  the same palette.
+* **Alt+Left** or the title bar's back button goes back. The navigation button expands or
+  collapses the pane.
+* Press Alt to reveal access keys: O for command palette search; C, I, V, N, E, 8, and S
+  for the visible destinations; W for the session picker; D for discovery; T for connection;
+  and J for switching after another session is picked. Navigation alone does not connect.
+
+Agent Sandboxes and opt-in MCP
+------------------------------
+
+Open **Agent Sandboxes** (Ctrl+8, access key 8). Only app-owned sandboxes appear here.
+Direct and Store builds expose the same page, controls, and local MCP workflow.
+Ctrl+8 selects the page in either channel without enabling the listener.
+**Refresh registry** reads the cached registry of PodWin-owned sandbox records held by
+the shared manager. It does not read the runtime or native WSLc inventory.
+Navigation never enables MCP, reads native inventory, or starts a VM. The panel and the MCP
+tools share one retained manager. A page-level caption says that Kill Switch stops the sandbox container and keeps its storage.
+Each sandbox card labels the short **Sandbox** ID (the first eight hex digits of the sandbox
+GUID), followed by its copy-sandbox-ID button, then labels the short **Container** ID and its copy-container-ID button.
+The state badge uses a dot and semantic success or attention colors. The TTL countdown uses
+attention styling at five minutes or less and updates every second. It is measured in minutes
+(or hours once at least 60 minutes remain). The caption starts with the local TTL deadline in visible text,
+using the short time for today and the general date for another day, then shows any available
+command activity, the allowlist, output, and tokens. A production card shows
+**Allowlist: none (deny all) (requested; enforcement not qualified)** and never shows raw JSON.
+Token usage appears only when a meter reports it; otherwise it is omitted. When present, it uses
+a culture-aware group separator. The caption also shows cumulative output usage and limit when both are known—
+for example, **Output 768 KB of 4 MB used**. When only usage is unknown, it says
+**Output usage unavailable; limit 4 MB**. When only the limit is unknown, it says
+**Output 768 KB used; limit unavailable**. When both are unknown, it says
+**Output usage and limit unavailable**. A failed refresh keeps the last snapshot with a
+stale or error notice.
+
+.. figure:: images/synthetic/agentsandboxes-light.png
+   :alt: PodWin title bar reading "WSLc container manager"; Agent Sandboxes page in light theme. The description is Local agents, sandboxes, and MCP. MCP is off. The warning says MCP is unavailable with NativeSmoke: listener unavailable (fake only). The Enable MCP for this launch action is visible. The Preview scope message says Kill Switch stops the sandbox container without deleting disk storage. This panel does not destroy sandboxes or reclaim storage. No agent sandboxes are active.
+   :width: 100%
+
+The MCP listener is off by default. **Enable MCP for this launch** requires a disclosure and
+your confirmation. A saved preference never opens the pipe at startup. While the listener is
+serving, the compact client configuration box shows the command and arguments; **Copy client config** copies the
+full JSON. In the Store install, the copied command is the absolute
+``%LOCALAPPDATA%\Microsoft\WindowsApps\MightyB.PodWin_d0y5j9g26c5nc\podwin-mcp.exe`` alias
+path. In the Direct build, use ``PodWin.McpServer.exe`` from the Direct distribution;
+its client command is unchanged. Use the exact ``--pipe`` and ``--app-executable`` arguments
+that PodWin shows while serving. Run the MCP client as the same Windows user and at the
+same elevation as PodWin. If PodWin runs as administrator, start the MCP client as
+administrator too. Otherwise, PodWin refuses the sidecar before any MCP bytes are sent.
+This identity requirement never replaces consent. An agent request is not user consent.
+When no WSLc session is connected, the **Connect WSLc session** action
+appears in the empty state of the owned sandbox list, not in the MCP panel. Closing
+PodWin makes the sidecar return ``AppUnavailable``. It never launches PodWin automatically.
+The **MCP setup guide** link below that empty-state action opens this section of the
+offline user guide without changing MCP or the runtime. **Disable MCP** cancels pending requests.
+
+If a tool call returns ``AppUnavailable``, read the sidecar's stderr:
+
+* ``AppUnavailable: PodWin refused this MCP sidecar (it must run as the same Windows user and at the same elevation as PodWin)``
+  means the client and PodWin do not have matching Windows users or elevations.
+  Restart the client as the same user and at the same elevation.
+* ``AppUnavailable: the PodWin app identity did not match this configuration. Copy the client configuration from PodWin again.``
+  means the configured PodWin process ID or exact executable path did not match
+  the connected App. Copy the configuration from PodWin again.
+* ``AppUnavailable: PodWin's MCP listener is not reachable (enable MCP for this launch and copy fresh client configuration)``
+  means the listener is unavailable or the endpoint is stale. Open PodWin,
+  enable MCP for this launch, and copy fresh client configuration.
+
+Create, execute, and destroy requests each need a fresh confirmation in the UI for their
+exact request. A canceled dialog, a missing window, a canceled request, or a changed listener
+refuses the operation. Creation discloses automatic TTL and budget stopping. The create-sandbox
+consent dialog lists the **Cumulative output budget** before you confirm. When
+the output budget is spent, later commands are refused; the sandbox keeps
+running until TTL, Kill Switch, or Destroy.
+**Kill Switch** is a one-click row action that stops that exact
+owned workload without a second dialog. It works during execution and while MCP
+is disabled or faulted, and it never deletes disks. A stopping row shows
+**Stopping** until PodWin observes the stop. The button stays available while
+stopping so you can retry and recheck; a request alone is not proof of
+completion. Destroy is a separate consent-gated MCP action. MCP exposes no
+reclaim or removal tool, and VHDX compaction is unavailable.
+
+After confirmation, **Create** pulls the requested image into a new private WSLc session and
+starts one container with networking disabled. Execute preserves the exact argv within the
+command timeout and output limit. In images with POSIX ``sh`` and the required private-tmp
+operations, a minimal lifecycle wrapper uses one of two modes:
+
+* **Process-group mode:** a foreground probe selects this mode only when
+  ``setsid`` can start an inner shell whose process group ID equals the tracked
+  PID. An outer ``sh`` runs a foreground ``setsid sh -c`` without ``-w`` or a
+  background job and passes the inner wrapper and argv positionally. The inner
+  shell records its own PID and start identity and owns its own process group;
+  it then uses ``exec "$@"``. The outer shell preserves stdin and the command's
+  default SIGINT and SIGQUIT dispositions, and returns the child's status,
+  including 128+signal for a signal death. This works with util-linux and
+  BusyBox ``setsid``.
+* **PID-only mode:** no usable ``setsid`` is available. The wrapper records the PID
+  and start identity and uses ``exec "$@"``. The kill addresses only the tracked process.
+
+A missing command exits with status 127, and PodWin reports that status unchanged.
+For a script file without a shebang, an ``exec "$@"`` result of ``ENOEXEC`` follows
+POSIX shell rules: the shell runs the file under the sandbox's ``/bin/sh``.
+
+The wrapper writes the relevant PID and start identity to a unique file under a
+mode-0700 private in-container temporary directory. The probe rejects a symlinked
+or differently owned directory, and the temporary PID write uses atomic rename
+and noclobber semantics.
+In every mode, user-supplied values remain positional arguments and are never
+interpolated into a shell program. PodWin does not use the wrapper when the executable
+begins with ``-``, because the POSIX ``exec`` builtin can interpret that value as an
+option.
+On request cancellation or timeout, PodWin starts a fresh in-container shell that validates
+that recorded identity and uses the shell's ``kill`` builtin for the process group, then the
+PID. In process-group mode, the kill script requires the current group ID to equal the
+tracked PID before sending SIGKILL to that group, then falls back to the tracked PID.
+PID-only mode addresses only the PID. PodWin reports cancellation or timeout only after the
+tracked process exits, and it removes the per-command file afterward. A confirmed stop means
+that the tracked process exited. It is a best-effort stop for well-behaved commands, not
+containment against a hostile workload, and it does not prove that every group member
+stopped. A child that leaves the group can remain; PID-only mode confirms nothing beyond the
+tracked process. For immediate containment, only Kill Switch or Destroy contain the sandbox
+workload on demand. TTL expiry also stops survivors when it stops the sandbox container. If the
+image lacks the wrapper prerequisites, PodWin runs the original argv directly. If the
+in-container kill cannot be issued or confirmed, PodWin reports an unconfirmed failure rather
+than claiming the tracked process stopped. It does not silently stop the whole container for
+this path.
+Only an empty allowlist (deny all) is accepted. Token metering and VHDX compaction are
+unavailable.
+Destroy deletes the container, then releases the retained sandbox owner; it does
+not delete the sandbox directory, ownership record, or VHDX. TTL expiry and Kill
+Switch stop the container without deleting storage. Closing PodWin releases the
+manager's retained owners and clears the in-memory registry, but it does not
+delete sandbox storage or prove that native cleanup happened. The next launch
+does not scan, reconnect, or remove those stale per-sandbox directories.
+
+Sandbox storage is channel-specific:
+``%LOCALAPPDATA%\PodWin.Sandboxes.Direct`` for Direct and
+``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store`` for Store. Directories and
+their ancestors are created only when a consented sandbox is created, with a
+private current-user ACL. In Store, uninstall and Reset remove package-local
+settings and diagnostics but leave this external sandbox root intact. To remove
+one retained sandbox directory manually:
+
+1. Close or uninstall PodWin.
+2. Use a read-only WSLc session list to confirm that the sandbox's exact
+   ``<32-hex ID>`` registration is not present. If it is still registered,
+   do not remove any files; use the supported WSLc process to remove only
+   that exact registration, then repeat the read-only list.
+3. After that exact registration is absent, remove only the exact
+   ``<32-hex ID>`` folder. In Direct, use
+   ``%LOCALAPPDATA%\PodWin.Sandboxes.Direct\<32-hex ID>``. In Store, use
+   ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store\<32-hex ID>``. Never remove
+   the whole ``.podwin`` directory or another session's directory.
+
+Retained sandbox data
+~~~~~~~~~~~~~~~~~~~~~
+
+The **Retained sandbox data** section is always shown on the Agent Sandboxes
+page. It shows an empty state when no retained data is available. If the storage
+folder is unavailable on this launch, it shows an unavailable notice. For
+example, a Store install may have no local user profile. If the folder exists
+but PodWin can't read it, it shows the read-failure error instead. Stopped
+sandboxes keep their disk and ownership record on this PC. This list reads only
+PodWin's sandbox storage folder for this channel:
+``%LOCALAPPDATA%\PodWin.Sandboxes.Direct`` for Direct or
+``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store`` for Store. Opening the page
+does not read WSLc, start a VM, or enable MCP.
+
+Each item shows a short sandbox ID, status, disk space, and last-used time.
+Disk space uses "Size on disk" semantics. **Last used** means the last time its
+storage files were written. The status is:
+
+* **Retained** means PodWin verified the ownership record and fixed storage
+  files. PodWin offers **Remove retained data** for this item.
+* **Partially removed** means an earlier removal did not finish. PodWin can
+  remove what remains.
+* **In use** means this launch or another window or program is using the data.
+  PodWin does not offer removal until it is no longer in use.
+* **Can't verify** means PodWin could not prove ownership or found a link,
+  permission, unexpected-content, or disk-identity problem. PodWin never
+  removes these items.
+* **Couldn't read** means PodWin could not read the folder. PodWin does not
+  offer removal.
+
+Choose **Remove retained data** for one item. PodWin first checks that the
+sandbox is not active in this launch, that nothing is using its files, and that
+WSLc no longer lists it. If a check refuses removal, PodWin shows a notice and
+does not open a confirmation.
+
+For a removable item, PodWin shows a confirmation dialog with the full sandbox ID, channel folder, existing files, exact disk space, and last-used time.
+**Cancel** is the default. Pressing Enter or Escape cancels. Choose **Remove permanently** to continue.
+
+After confirmation, PodWin deletes only the listed record and disk files, then
+the exact sandbox folder. The files don't go to the Recycle Bin, and this can't be undone. It does not change your PodWin-owned session, another sandbox, or
+the sandbox storage folder itself. Agents can't request this action, and no MCP tool removes retained data.
+
+While checking, the card shows **Checking…** and offers **Cancel**. Once deletion
+starts, the card shows **Removing… This can't be canceled.** PodWin reports only
+verified bytes removed. If removal stops partway, the notice identifies verified
+removed bytes and any measured bytes that remain. A partial item keeps **Partially
+removed** status when the remaining objects still pass verification, so you can
+try again. If unexpected content or another verification problem appears, the
+item changes to **Can't verify** instead and is not removed.
+
+The **Kill Switch** action stops a running sandbox container. It
+never deletes retained storage. Destroy is separate and also retains the
+sandbox disk and ownership record until you use **Remove retained data**.
+
+PodWin does not automatically remove retained data at startup, shutdown, update,
+uninstall, or Reset. If PodWin cannot verify an item, keep the existing manual
+steps above and never follow links or remove a folder without proving that the
+exact registration is absent.
+
+Command palette
+---------------
+
+Press **Ctrl+K** to open the command palette. Type to search the page-navigation commands,
+container names, images, IDs, and states, and image repositories, tags, and IDs. Results are
+grouped under **Pages**, **Actions**, **Containers**, and **Images**. **Open session controls** and
+**Open user guide** open those surfaces without starting a runtime operation. Use **Up** and
+**Down** to select a result, **Enter** or **Open** to activate it, and **Escape** or **Close** to
+cancel. Canceling returns focus to the control that opened the palette. Choosing a container or
+image opens its inventory page, filters it by full ID, and focuses that page's search field.
+Focusing the title-bar **Search or jump to** button and pressing Space opens the same palette.
+Below 1000 effective pixels, the button becomes icon-only but keeps its accessible name and
+shortcut.
+
+The palette searches only the current in-memory inventory snapshot. It never connects,
+discovers sessions, refreshes inventory, or starts a WSLc read. Before a successful
+connection, it says **Not connected. Showing pages only. Connect to a WSLc session to search
+containers and images.** A failed or canceled read is reported as
+unavailable, not empty. Stale results stay searchable only as labeled last-known data.
+
+Direct start at sign-in
+-----------------------
+
+**Settings > Updates and startup > Start at sign-in** reads the Windows startup setting
+without connecting to a container environment. Turning it on registers an installed Direct
+build's stable launcher in your per-user Run key, and only after you confirm the exact
+command. If you decline, the switch returns to off. Turning it off removes the registration
+without a second prompt.
+
+The consent dialog is titled **Register PodWin to start at sign-in?**. It shows a **Channel**
+label ("Direct version · Windows Run key") and a one-sentence **Impact** summary, then the
+exact command and the full disclosure. A stale command shows as on. Turn the switch off to
+remove it, then on to register this installation with consent. Portable, development, and
+folder builds report unavailable and cannot register.
+
+If Windows disabled PodWin, use **Windows Settings > Apps > Startup** or **Task Manager >
+Startup apps**, then reopen PodWin Settings. PodWin does not override Windows. If Windows
+startup approval is missing or unrecognized, enabling is blocked and the UI explains why. A
+canceled or failed operation stays unconfirmed until it can be read again. Session CPU and
+memory preferences are not part of this setting.
+
+Direct updates
+--------------
+
+An installed Direct build shows **Direct channel updates** in Settings. PodWin does not check
+at launch or in the background, and it never applies an update at startup. Each step needs
+your action:
+
+1. **Check for updates** (access key U) queries the public PodWin GitHub Releases feed. It
+   needs no account or token. Prereleases are not offered.
+2. If a newer version is reported, **Download update** asks **Download PodWin <version>?**
+   **Cancel** is the default. Downloading does not install or restart PodWin.
+3. When the status says the version is ready, **Restart and apply update** appears. It asks
+   **Restart and apply PodWin <version>?** Closing PodWin normally does not apply a
+   downloaded update.
+
+Each dialog starts with a **Channel** label (for example "Direct version · GitHub Releases")
+and an **Impact** summary, followed by the full disclosure. The restart dialog says whether a
+PodWin-owned session will be terminated before exit, with its disk and ownership record
+retained for Reconnect. No owned session is terminated unless you created
+or reconnected one in this run. External WSLc sessions are never stopped.
+
+While an update action runs, discovery, session selection, Connect, and Refresh are disabled.
+**Cancel check** appears while checking. **Cancel download** and a progress bar appear while
+downloading. Each cancel button stops its step, as does closing the window. A failure shows
+**Update failed (0x...)**, applies nothing, and offers a retry. Use the status text, not the
+progress bar, as the completion signal.
+
+Folder and development builds hide **Check for updates** and report that updates require an
+installed Direct build. Signing and native update verification remain release gates.
+
+Limits
+------
+
+* PodWin is not a Docker Engine client and provides no Docker API, Kubernetes, or Compose
+  compatibility. It does not load or run Compose files.
+* Volumes are read-only: list and inspect are available, but create, remove, and
+  reclamation are unavailable. Networks are read-only and separately gated.
+* WSLc client 3.0.5 CLI reads require Windows 11 24H2, 25H2 or 26H2 (builds
+  26100, 26200 or 26300), x64. On builds 26100 and 26200, owned-session,
+  image-pull, and agent-sandbox SDK routes require the installed WSLc 3.0.5
+  runtime; installed runtimes 3.0.3 and 3.0.4 remain qualified for those SDK
+  routes only on build 26300. On 3.0.5, volume removal and ordinary container
+  actions remain unavailable.
+* Registry sign-in and pulls from private registries are not available.
+* MCP is opt-in for each launch and uses only a local named pipe.
+* Network allowlisting is deny-all only: any listed host is refused.
+* Token metering and VHDX compaction are unavailable.
+* On Arm64 PCs, PodWin runs natively, but every WSLc runtime operation remains
+  unavailable until Arm64 support is verified on Arm64 hardware with virtualization.
+
+For planned features, see the README roadmap.
+
+Source and related guides
+-------------------------
+
+See `Runtime architecture and trade-offs <runtime-architecture.rst>`_ for
+separate-runtime inventories and VM boundaries, and
+`Troubleshooting <troubleshooting.rst>`_ for actual error messages and recovery.

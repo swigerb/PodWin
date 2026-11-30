@@ -1,0 +1,109 @@
+name: Store publish
+
+# Owner-only. Uploads an already-gated Build and test Store upload to Partner Center as a draft
+# for Store ID 9P48Q1CXZ8KH. The first submission must be made manually in Partner Center;
+# the submission API only updates a product that is already live.
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful Build and test push-to-main run whose store-msixbundle artifact to submit
+        required: true
+        type: string
+      confirm_product:
+        description: Type the Store ID (9P48Q1CXZ8KH) to confirm
+        required: true
+        type: string
+      confirm_no_staged_draft_edits:
+        description: Confirm no pending Partner Center listing or release-note edits will be discarded
+        required: true
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: store-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Create Store update draft
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    runs-on: windows-latest
+    timeout-minutes: 30
+    environment: microsoft-store
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Confirm product
+        env:
+          CONFIRM: ${{ inputs.confirm_product }}
+        run: if ($env:CONFIRM -cne '9P48Q1CXZ8KH') { throw 'Store ID confirmation does not match 9P48Q1CXZ8KH.' }
+      - name: Confirm no staged draft edits
+        env:
+          CONFIRM_NO_STAGED_DRAFT_EDITS: ${{ inputs.confirm_no_staged_draft_edits }}
+        run: if ($env:CONFIRM_NO_STAGED_DRAFT_EDITS -ne 'true') { throw 'Confirm that no staged Partner Center draft edits will be discarded.' }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Verify the source build run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.build_run_id }}
+        run: |
+          if ($env:RUN_ID -notmatch '^\d+$') { throw 'build_run_id must be numeric.' }
+          $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:RUN_ID" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read the build run.' }
+          if ($run.path -ne '.github/workflows/build-and-test.yml' -or $run.event -ne 'push' -or
+              $run.head_branch -ne 'main' -or $run.conclusion -ne 'success') {
+            throw 'The source run must be a successful Build and test push to main.'
+          }
+          Write-Output "Submitting artifact from build run $($run.id) at $($run.head_sha)."
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: store-msixbundle
+          run-id: ${{ inputs.build_run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}\store
+      - name: Re-gate the Store upload
+        run: |
+          $uploaded = Join-Path $env:RUNNER_TEMP 'store\PodWin.msixupload'
+          $bundle = Join-Path $env:RUNNER_TEMP 'regate\PodWin-unsigned.msixbundle'
+          $regated = Join-Path $env:RUNNER_TEMP 'regate\PodWin.msixupload'
+          New-Item -ItemType Directory -Path (Split-Path $bundle) | Out-Null
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [IO.Compression.ZipFile]::OpenRead($uploaded)
+          try {
+            $entries = @($archive.Entries)
+            if ($entries.Count -ne 1 -or $entries[0].FullName -cne 'PodWin-unsigned.msixbundle') {
+              throw 'The downloaded Store upload must contain exactly PodWin-unsigned.msixbundle.'
+            }
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($entries[0], $bundle)
+          }
+          finally { $archive.Dispose() }
+          # New-StoreUpload re-gates the reserved identity and the x64 and ARM64 bundle.
+          .\tools\New-StoreUpload.ps1 -Bundle $bundle -Destination $regated
+          if (-not (Test-Path -LiteralPath $regated)) { throw 'The re-gated PodWin.msixupload was not created.' }
+      - uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
+        with:
+          version: v0.4.4
+      - name: Configure Microsoft Store Developer CLI
+        env:
+          TENANT_ID: ${{ secrets.AZURE_AD_TENANT_ID }}
+          SELLER_ID: ${{ secrets.SELLER_ID }}
+          CLIENT_ID: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+        run: |
+          msstore reconfigure --tenantId $env:TENANT_ID --sellerId $env:SELLER_ID --clientId $env:CLIENT_ID --clientSecret $env:CLIENT_SECRET
+          if ($LASTEXITCODE -ne 0) { throw 'msstore reconfigure failed.' }
+      - name: Create Partner Center draft
+        run: |
+          $regated = Join-Path $env:RUNNER_TEMP 'regate\PodWin.msixupload'
+          $arguments = @('publish', $regated, '-id', '9P48Q1CXZ8KH', '--noCommit')
+          & msstore @arguments
+          if ($LASTEXITCODE -ne 0) { throw 'msstore publish failed.' }

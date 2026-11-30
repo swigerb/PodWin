@@ -1,0 +1,181 @@
+PodWin
+======
+
+.. image:: assets/branding/podwin-banner.png
+   :alt: PodWin blue and teal capsule logo with four container units
+   :width: 640
+
+.. image:: https://get.microsoft.com/images/en-us%20dark.svg
+   :target: https://apps.microsoft.com/detail/9P48Q1CXZ8KH
+   :alt: Get it from Microsoft
+
+`Open PodWin directly in the Microsoft Store
+<ms-windows-store://pdp/?productid=9P48Q1CXZ8KH>`_.
+
+What is PodWin
+--------------
+
+PodWin is an original, free-to-use, native Windows 11 desktop app (WinUI 3) for
+managing WSLc containers. It also offers opt-in, consent-gated sandboxes for
+local AI coding agents through a local MCP server.
+
+MightyB is the Microsoft Store publisher handle for Brian Swiger (mightybs.com).
+
+The official website is https://podwin.app.
+
+PodWin is not a Docker Engine client and does not provide Docker API, Kubernetes, or full Docker Compose compatibility. PodWin does not load or run Compose files.
+
+PodWin 1.1.0 focuses on the capabilities described below. Unsupported workflows
+are identified explicitly.
+
+Features
+--------
+
+* Check prerequisites and discover WSLc sessions, with setup guidance.
+* Connect to an existing session after you confirm.
+* Containers: filter, sort, select, view details, follow bounded container logs,
+  and open published loopback ports.
+* Images: browse the inventory, view details, and pull images into the
+  PodWin-owned session.
+* Volumes: filter and sort the connected session's read-only inventory and
+  inspect one volume with sensitive map values redacted by default.
+* Create, reconnect to, check, and terminate the PodWin-owned session.
+* Read networks for the PodWin-owned session.
+* View an environment overview.
+* Agent Sandboxes: an opt-in local MCP server with four tools. Direct and Store
+  builds expose the same sandbox and MCP features; the Store package launches
+  the packaged sidecar through ``podwin-mcp.exe``.
+  Each sandbox has a cumulative output budget counted in bytes of returned
+  output (not tokens); see `Agent sandboxes and MCP integration
+  <docs/mcp-integration.rst>`_.
+* Command palette (Ctrl+K) and keyboard navigation (Ctrl+1 through Ctrl+4 and
+  Ctrl+6 through Ctrl+8). Ctrl+5 is unassigned.
+* Settings for appearance, start at sign-in, Direct updates, and privacy and
+  local logs.
+* An in-app user guide, opened from Settings > About PodWin.
+
+Get started
+-----------
+
+1. Check the requirements:
+
+   * **Direct:** Windows 11 22H2 (build 22621) or later, on x64. The Microsoft
+     Store bundle contains native x64 and Arm64 packages and requires Windows 11
+     24H2 (build 26100) or later on both architectures.
+   * The Microsoft WSLc runtime, installed separately
+     (`setup guidance <https://learn.microsoft.com/windows/wsl/wsl-container>`_).
+     This version supports WSLc clients 3.0.3 and 3.0.4. With client 3.0.5 on a
+     qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200
+     or 26300), x64, PodWin can discover
+     sessions, read inventory, inspect container and image details, follow
+     bounded container logs, read network lists and inspect data, and read
+     volume lists and details in both Direct and Store builds. Stats and events
+     are Core-only and are not shown in the UI. Both builds can manage their
+     PodWin-owned session (create, reconnect, check state, terminate, and close),
+     pull images, and use the qualified agent-sandbox route. Network list and
+     inspect reads are supported in either build after that channel-owned
+     session is confirmed Running. On 3.0.5, volume removal and ordinary
+     container actions stay unavailable. On Windows 11 24H2 and 25H2 (builds
+     26100 and 26200), owned-session, image-pull, and agent-sandbox SDK routes
+     require the installed WSLc 3.0.5 runtime; installed runtimes 3.0.3 and
+     3.0.4 remain qualified for those SDK routes only on build 26300. CLI reads
+     remain independent of the installed runtime. With another client version,
+     PodWin explains the mismatch and does not create the owned session or pull
+     images.
+
+2. Choose an install channel:
+
+   * **Direct:** after the first winget-pkgs pull request is merged, install
+     with ``winget install MightyB.PodWin``. ``winget install PodWin`` is also
+     supported as the package-name command. A portable build can be kept as a
+     folder and launched with ``PodWin.exe``; release ``Setup.exe`` installers
+     are available for x64 and ARM64.
+   * **Store:** install PodWin from `Microsoft Store
+     <https://apps.microsoft.com/detail/9P48Q1CXZ8KH>`_. It requires Windows 11
+     24H2 (build 26100) or later. The Store bundle contains native x64 and Arm64
+     packages. On an Arm64 PC, PodWin runs natively, but every WSLc operation
+     stays unavailable until Arm64 support is verified.
+     The Store command that works today is
+     ``winget install --id 9P48Q1CXZ8KH --source msstore``.
+     Release maintainers generate the Direct channel's three-file manifest at
+     ``winget\manifests\m\MightyB\PodWin\<version>\`` with
+     ``tools\New-WingetManifest.ps1``. Pass the version, public x64 and ARM64
+     ``Setup.exe`` URLs, and both local installer paths; the script hashes the
+     installers and runs ``winget validate``.
+
+3. Open PodWin. It checks prerequisites and discovers sessions.
+4. Choose a session and select **Connect**. PodWin asks first, because reading
+   session state can start the session VM.
+5. Read the `user guide <docs/user-guide.rst>`_ for each page. If something
+   fails, see `troubleshooting <docs/troubleshooting.rst>`_.
+
+Safety and privacy
+------------------
+
+* Any action that can start a VM, change state, or use the network asks you
+  first. Cancel changes nothing.
+* PodWin does no background polling and sends no telemetry.
+* Application diagnostic logs stay on your machine. They are redacted and
+  bounded. Container log output stays in memory unless you explicitly export it.
+  To find application diagnostics, use ``Settings > Privacy and diagnostics >
+  Open logs folder``.
+* The MCP listener is off by default. State-changing agent requests (create,
+  exec, and destroy) need confirmation. The read-only list_sandboxes request
+  does not need confirmation.
+* Store sandbox ownership records and disks are retained under
+  ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store``. They survive application
+  exit, package uninstall, and Reset. Destroy removes the container but does
+  not delete that retained storage or reclaim its disk.
+* Start at sign-in is optional. Change it in
+  ``Settings > Updates and startup > Start at sign-in``.
+* To report a vulnerability, see `SECURITY.md <SECURITY.md>`_.
+
+Documentation
+-------------
+
+* `Documentation index <docs/README.rst>`_: every guide and reference page.
+* `User guide <docs/user-guide.rst>`_: how to use each page of PodWin.
+* `Troubleshooting <docs/troubleshooting.rst>`_: common problems and fixes.
+* `Agent sandboxes and MCP integration <docs/mcp-integration.rst>`_: the local
+  MCP server for users and integrators.
+* `Accessibility <docs/user-guide.rst#settings-navigation-and-keyboard>`_:
+  keyboard shortcuts, navigation, and display settings.
+* `Developing PodWin <docs/development.rst>`_: build, test, and release
+  guide for contributors.
+
+Roadmap
+-------
+
+Planned features, not yet available:
+
+* Network allowlisting beyond deny-all, token metering, and owned VHDX disk
+  reclamation for agent sandboxes.
+* Signed Direct releases.
+* Arm64 runtime support (WSLc features on Arm64).
+* Completed accessibility qualification.
+
+Docker API compatibility, Kubernetes, pods, extensions, and cloud services are
+not planned.
+
+Contributing
+------------
+
+See `CONTRIBUTING.rst <CONTRIBUTING.rst>`_ and the
+`development guide <docs/development.rst>`_. Development happens on the ``dev``
+branch. Changes reach ``main`` through a reviewed pull request from ``dev``.
+
+Acknowledgments
+---------------
+
+PodWin is inspired by `Podman Desktop
+<https://podman-desktop.io/docs/discover-podman-desktop>`_ and Zack Way's
+`WSLc Desktop Manager <https://github.com/seiggy/wslc-desktop>`_ (MIT License).
+PodWin does not copy code or assets from these projects.
+
+License
+-------
+
+PodWin is licensed under the `Apache License 2.0 <LICENSE>`_. See
+`NOTICE <NOTICE>`_ for attribution. Third-party components keep their own
+licenses. See the bundled `third-party notices
+<src/PodWin.App/Assets/THIRD_PARTY_NOTICES.txt>`_.

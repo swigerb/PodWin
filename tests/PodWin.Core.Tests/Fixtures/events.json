@@ -1,0 +1,5 @@
+{"Type":"container","Action":"start","Actor":{"ID":"synthetic-a","Attributes":{"image":"synthetic-image","name":"fixture-a"},"FutureActor":true},"scope":"local","time":1762214400,"timeNano":1762214400000000001,"status":"start","id":"synthetic-a","from":"synthetic-image","FutureEvent":true}
+{"Type":"image","Action":"pull","Actor":{"ID":"synthetic-image","Attributes":{}},"scope":"local","time":1762214400,"timeNano":1762214400000000002,"status":"pull","id":"synthetic-image"}
+{"Type":"network","Action":"connect","Actor":{"ID":"synthetic-network","Attributes":{}},"scope":"local","time":1762214400,"timeNano":1762214400000000003}
+{"Type":"volume","Action":"create","Actor":{"ID":"synthetic-volume","Attributes":{}},"scope":"local","time":1762214400,"timeNano":1762214400000000004}
+{"Type":"future-kind","Action":"future-action","Actor":{"ID":"","Attributes":{}},"scope":"local","time":1762214400,"timeNano":1762214400000000005}

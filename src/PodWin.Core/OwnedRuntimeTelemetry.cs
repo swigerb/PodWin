@@ -1,0 +1,55 @@
+using System.Runtime.CompilerServices;
+
+namespace PodWin.Core;
+
+/// <summary>Explicitly consented telemetry for one retained Running owner; construction never connects.</summary>
+public sealed class OwnedRuntimeTelemetry(
+    OwnedSessionService owner,
+    string executable,
+    IRuntimePrerequisites prerequisites,
+    IReadOnlyList<string>? executablePrefixArguments = null,
+    WslcJsonLineReaderOptions? readerOptions = null,
+    int maxStandardErrorBytes = 65_536)
+{
+    public RuntimeSession? Target =>
+        owner.Lifecycle is { State: SessionState.Running } lifecycle ? lifecycle.Target : null;
+
+    /// <summary>One finite snapshot of running containers, applied only after successful process exit.</summary>
+    public async Task<IReadOnlyList<ContainerStatsSample>> ReadStatsSnapshotAsync(
+        RuntimeSession? confirmedTarget, CancellationToken cancellationToken)
+    {
+        List<ContainerStatsSample> samples = [];
+        await foreach (var sample in ReadAsync(confirmedTarget, RuntimeOperation.JsonStats,
+            ["container", "stats", "--no-trunc"], WslcJson.ParseStatsLine, cancellationToken).ConfigureAwait(false))
+            samples.Add(sample);
+        cancellationToken.ThrowIfCancellationRequested();
+        return samples.AsReadOnly();
+    }
+
+    /// <summary>Bind specific event-read consent. Enumeration, not binding, acquires the helper and starts the process.</summary>
+    public IRuntimeEventSource CreateEventSource(RuntimeSession? confirmedTarget) =>
+        new EventSource(this, confirmedTarget);
+
+    private async IAsyncEnumerable<T> ReadAsync<T>(
+        RuntimeSession? confirmedTarget, RuntimeOperation operation, IReadOnlyList<string> arguments,
+        Func<string, T> parseLine, [EnumeratorCancellation] CancellationToken cancellationToken) where T : class
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (Target is not { } target || target != confirmedTarget)
+            throw new InvalidOperationException("Explicit consent for this exact Running owner is required.");
+        await using var helper = await owner.AcquireHelperLeaseAsync(confirmedTarget, cancellationToken).ConfigureAwait(false);
+        await foreach (var value in helper.ReadTelemetryAsync(
+            (started, token) => WslcProcessStreamReader.ReadCoreAsync(
+                executable, helper.Target, confirmedTarget, prerequisites, operation, arguments, parseLine,
+                executablePrefixArguments, maxStandardErrorBytes, readerOptions, started, token),
+            cancellationToken).ConfigureAwait(false))
+            yield return value;
+    }
+
+    private sealed class EventSource(OwnedRuntimeTelemetry telemetry, RuntimeSession? confirmedTarget) : IRuntimeEventSource
+    {
+        public IAsyncEnumerable<RuntimeEvent> SubscribeAsync(CancellationToken cancellationToken) =>
+            telemetry.ReadAsync(confirmedTarget, RuntimeOperation.JsonEvents,
+                ["system", "events"], WslcJson.ParseEvent, cancellationToken);
+    }
+}

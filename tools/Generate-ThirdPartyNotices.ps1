@@ -1,0 +1,242 @@
+#Requires -Version 7.0
+[CmdletBinding()]
+param([switch]$Check)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+$root = Split-Path $PSScriptRoot -Parent
+$project = Join-Path $root 'src\PodWin.App\PodWin.App.csproj'
+$destination = Join-Path $root 'src\PodWin.App\Assets\THIRD_PARTY_NOTICES.txt'
+$work = Join-Path $root 'artifacts\notices'
+New-Item -ItemType Directory -Force $work | Out-Null
+$assets = Get-Content (Join-Path $root 'src\PodWin.App\obj\project.assets.json') -Raw | ConvertFrom-Json -AsHashtable
+$sources = Get-Content (Join-Path $PSScriptRoot 'licenses\sources.json') -Raw | ConvertFrom-Json -AsHashtable
+$sections = [Collections.Generic.List[string]]::new()
+$sdk = @($assets.libraries.Keys | Where-Object { $_ -like 'Microsoft.WSL.Containers/*' })
+if ($sdk.Count -ne 1 -or $sdk[0] -ne 'Microsoft.WSL.Containers/3.0.3') {
+    throw 'Review Microsoft.WSL.Containers integration and notices for the pinned SDK version.'
+}
+
+function Remove-MachineSpecificData([string]$Text) {
+    $email = '(?i)(?<![A-Z0-9._%+\-])[A-Z0-9._%+\-]+@(?:[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?\.)+[A-Z]{2,}\b'
+    $windowsPath = '(?i)(?<![A-Z0-9])(?:[A-Z]:[\\/]|\\\\)[^\s"''<>|]+'
+    $unixPath = '(?i)(?<![A-Z0-9:/._\-<])/(?!/)(?:[A-Z0-9._-]+/)*[A-Z0-9._-]*[A-Z0-9_-]'
+    $homePath = '(?<![A-Z0-9])~[\\/][^\s"''<>]+'
+    return ([regex]::Replace($Text, $email, '[email omitted]') |
+        ForEach-Object { [regex]::Replace($_, $windowsPath, '[local path omitted]') } |
+        ForEach-Object { [regex]::Replace($_, $unixPath, '[local path omitted]') } |
+        ForEach-Object { [regex]::Replace($_, $homePath, '[local path omitted]') })
+}
+
+function Assert-MachineIndependentText([string]$Text) {
+    $email = '(?i)(?<![A-Z0-9._%+\-])[A-Z0-9._%+\-]+@(?:[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?\.)+[A-Z]{2,}\b'
+    $windowsPath = '(?i)(?<![A-Z0-9])(?:[A-Z]:[\\/]|\\\\)[^\s"''<>|]+'
+    $unixPath = '(?i)(?<![A-Z0-9:/._\-<])/(?!/)(?:[A-Z0-9._-]+/)*[A-Z0-9._-]*[A-Z0-9_-]'
+    $homePath = '(?<![A-Z0-9])~[\\/][^\s"''<>]+'
+    if ([regex]::IsMatch($Text, $email) -or [regex]::IsMatch($Text, $windowsPath) -or
+        [regex]::IsMatch($Text, $unixPath) -or [regex]::IsMatch($Text, $homePath)) {
+        throw 'Generated notices contain machine-specific paths or email addresses.'
+    }
+}
+
+function Read-LegalText([string]$Path) {
+    $text = [IO.File]::ReadAllText($Path).Replace("`r`n", "`n").Replace("`r", "`n")
+    if ([string]::IsNullOrWhiteSpace($text) -or $text -match '(?i)<html|<!doctype html') {
+        throw "Missing or non-text license: $Path"
+    }
+    $lines = $text -split "`n" | ForEach-Object { $_.TrimEnd() }
+    return (Remove-MachineSpecificData (($lines -join "`n").TrimEnd())) + "`n"
+}
+
+function Add-LegalText([string]$Label, [string]$Path) {
+    $sections.Add("===== $Label =====`n`n" + (Read-LegalText $Path))
+}
+
+function Add-Source([string]$Name) {
+    $path = Join-Path $PSScriptRoot "licenses\$Name"
+    if ((Get-FileHash $path -Algorithm SHA256).Hash -ne $sources[$Name].sha256) {
+        throw "Legal source digest mismatch: $Name"
+    }
+    Add-LegalText "Source: $($sources[$Name].url)" $path
+}
+
+function Find-Package([string]$Id, [string]$Version) {
+    foreach ($folder in $assets.packageFolders.Keys) {
+        $path = Join-Path $folder "$($Id.ToLowerInvariant())\$($Version.ToLowerInvariant())"
+        if (Test-Path -LiteralPath $path -PathType Container) { return $path }
+    }
+    throw "Package not restored: $Id $Version"
+}
+
+function Get-PackageRelativePath([string]$PackageDirectory, [string]$Path) {
+    $directory = [IO.Path]::GetFullPath($PackageDirectory).TrimEnd([IO.Path]::DirectorySeparatorChar)
+    $fullPath = [IO.Path]::GetFullPath($Path)
+    $prefix = $directory + [IO.Path]::DirectorySeparatorChar
+    if (-not $fullPath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "File path escapes package: $Path"
+    }
+    $relative = [IO.Path]::GetRelativePath($directory, $fullPath).Replace(
+        [IO.Path]::DirectorySeparatorChar, '/')
+    if ([IO.Path]::IsPathRooted($relative) -or $relative -like '..*') {
+        throw "Package path is not relative: $Path"
+    }
+    return $relative
+}
+
+Push-Location $root
+try {
+    & dotnet tool run nuget-license -- -i $project -t -o Json -fo (Join-Path $work 'packages.json')
+    if ($LASTEXITCODE -ne 0) { throw "nuget-license failed: $LASTEXITCODE" }
+    $packages = @(Get-Content (Join-Path $work 'packages.json') -Raw | ConvertFrom-Json -AsHashtable)
+    if ($packages.Count -eq 0) { throw 'License inventory is empty.' }
+    # Compare against the restored graph so a tool omission cannot silently drop a package.
+    $expected = @($assets.libraries.Keys | Where-Object { $assets.libraries[$_].type -eq 'package' })
+    $actual = @($packages | ForEach-Object { "$($_.PackageId)/$($_.PackageVersion)" })
+    if (Compare-Object $expected $actual) { throw 'License tool inventory differs from restored package graph.' }
+
+    $sections.Add(@'
+PodWin third-party licenses and notices
+Generated by tools\Generate-ThirdPartyNotices.ps1; do not edit.
+
+This conservative inventory includes all restored App NuGet dependencies,
+including build-only inputs; inclusion does not imply every package ships.
+It additionally includes the self-contained .NET runtime and Windows SDK
+projection pack, which the package-level tool does not enumerate.
+Windows App SDK runtime NOTICE.txt and component notices are included below.
+Original upstream legal terms follow; email addresses and machine-local paths
+are deterministically omitted.
+'@)
+    foreach ($package in ($packages | Sort-Object -Property PackageId, PackageVersion -Culture 'en-US')) {
+        if (($package.ContainsKey('ValidationErrors') -and $package.ValidationErrors.Count -gt 0) -or $package.LicenseInformationOrigin -in 2, 3, 4 -or
+            [string]::IsNullOrWhiteSpace($package.License)) {
+            throw "Missing, unknown, ignored, or overridden license: $($package.PackageId)"
+        }
+        $id = $package.PackageId
+        $version = $package.PackageVersion
+        $directory = Find-Package $id $version
+        $nuspec = @(Get-ChildItem -LiteralPath $directory -Filter '*.nuspec')
+        if ($nuspec.Count -ne 1) { throw "Expected one nuspec: $id" }
+        [xml]$xml = Get-Content $nuspec[0].FullName -Raw
+        $license = $xml.SelectSingleNode("/*[local-name()='package']/*[local-name()='metadata']/*[local-name()='license']")
+        $sections.Add("===== Package: $id $version =====`nCopyright: $($package.Copyright)`nLicense: $($package.License)`n")
+        if ($null -ne $license -and $license.GetAttribute('type') -eq 'file') {
+            $licensePath = [IO.Path]::GetFullPath((Join-Path $directory $license.InnerText))
+            if (-not $licensePath.StartsWith($directory + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+                throw "License path escapes package: $id"
+            }
+            $relative = Get-PackageRelativePath $directory $licensePath
+            Add-LegalText "$id $version / $relative" $licensePath
+        } elseif ($id -eq 'Velopack' -and $version -eq '1.2.161' -and $package.License -eq 'MIT') {
+            Add-Source 'Velopack.txt'
+        } elseif ($id -eq 'Microsoft.WSL.Containers' -and $version -eq '3.0.3' -and $package.License -eq 'MIT') {
+            Add-Source 'WSL.Containers-MIT.txt'
+        } elseif ($id -like 'Microsoft.Extensions.*' -and $version -in '10.0.14', '10.0.15', '11.0.0' -and $package.License -eq 'MIT') {
+            Add-Source 'DotNet.txt'
+        } elseif ($id -eq 'Microsoft.Extensions.AI.Abstractions' -and $version -eq '10.11.0' -and $package.License -eq 'MIT') {
+            Add-Source 'DotNet.Extensions.txt'
+        } elseif ($id -in 'ModelContextProtocol', 'ModelContextProtocol.Core' -and $version -eq '2.4.0' -and
+                  $package.License -eq 'Apache-2.0') {
+            # Preserve the complete pinned upstream transition text, including
+            # retained MIT contributions, rather than substituting generic Apache.
+            Add-Source 'ModelContextProtocol.txt'
+        } elseif ($id -eq 'Microsoft.Windows.SDK.BuildTools' -and $version -eq '10.0.28000.2957' -and
+                  $package.License -eq 'https://aka.ms/WinSDKLicenseURL') {
+            Add-Source 'WindowsSDK.txt'
+        } elseif ($null -ne $license -and $license.GetAttribute('type') -eq 'expression' -and
+                  $license.InnerText -eq 'MIT') {
+            $files = @(Get-ChildItem -LiteralPath $directory -File | Where-Object Name -Match '^license\.(txt|md)$')
+            if ($files.Count -ne 1) { throw "No full embedded MIT license: $id $version" }
+            $relative = Get-PackageRelativePath $directory $files[0].FullName
+            Add-LegalText "$id $version / $relative" $files[0].FullName
+        } else {
+            throw "Unreviewed full-license source: $id $version"
+        }
+        foreach ($notice in (Get-ChildItem -LiteralPath $directory -File |
+                Where-Object Name -Match '^(notice|third[-_]?party[-_]?notices?)\.(txt|md)$' |
+                Sort-Object Name -Culture 'en-US')) {
+            $relative = Get-PackageRelativePath $directory $notice.FullName
+            Add-LegalText "$id $version / $relative" $notice.FullName
+        }
+    }
+    $wslcPackage = @($packages | Where-Object PackageId -EQ 'Microsoft.WSL.Containers')
+    if ($wslcPackage.Count -ne 1 -or $wslcPackage[0].PackageVersion -ne '3.0.3') {
+        throw 'Review Microsoft.WSL.Containers notice coverage for the pinned SDK version.'
+    }
+    $wslcDirectory = Find-Package $wslcPackage[0].PackageId $wslcPackage[0].PackageVersion
+    $wslcNotice = Join-Path $wslcDirectory 'NOTICE.txt'
+    $wslcArchives = @(Get-ChildItem -LiteralPath $wslcDirectory -Filter '*.nupkg')
+    $wslcSource = $sources['WSL.Containers-MIT.txt']
+    if ($wslcArchives.Count -ne 1 -or
+        (Get-FileHash $wslcArchives[0].FullName -Algorithm SHA256).Hash -ne $wslcSource.packageSha256) {
+        throw 'Microsoft.WSL.Containers package archive differs from the reviewed source.'
+    }
+    if (-not (Test-Path -LiteralPath $wslcNotice -PathType Leaf)) {
+        throw 'Microsoft.WSL.Containers package NOTICE.txt is missing.'
+    }
+    if ((Get-FileHash $wslcNotice -Algorithm SHA256).Hash -ne $wslcSource.noticeSha256) {
+        throw 'Microsoft.WSL.Containers package NOTICE.txt differs from the reviewed source.'
+    }
+    $frameworks = @($assets.project.frameworks.Values)
+    if ($frameworks.Count -ne 1) { throw 'Review notices coverage before adding target frameworks.' }
+    $downloads = @($frameworks[0].downloadDependencies)
+    $runtime = @($downloads | Where-Object name -Match '^Microsoft\.NETCore\.App\.Runtime\.' |
+        Sort-Object name -Culture 'en-US')
+    $projection = @($downloads | Where-Object name -EQ 'Microsoft.Windows.SDK.NET.Ref')
+    if ($runtime.Count -lt 1 -or $projection.Count -ne 1) { throw 'Required runtime/projection restore pins missing.' }
+    $runtimeLegal = $null
+    foreach ($pin in $runtime) {
+        if ($pin.name -notmatch '^Microsoft\.NETCore\.App\.Runtime\.win-(x64|arm64)$') {
+            throw "Review unsupported runtime notices coverage: $($pin.name)"
+        }
+        if ($pin.version -notmatch '^\[([^,]+), \1\]$') { throw "Unpinned runtime: $($pin.name)" }
+        $version = $Matches[1]
+        $directory = Find-Package $pin.name $version
+        $legal = @{
+            Version = $version
+            License = Read-LegalText (Join-Path $directory 'LICENSE.TXT')
+            Notices = Read-LegalText (Join-Path $directory 'THIRD-PARTY-NOTICES.TXT')
+        }
+        if ($null -eq $runtimeLegal) {
+            $runtimeLegal = $legal
+        } elseif ($legal.Version -cne $runtimeLegal.Version -or
+                  -not [string]::Equals($legal.License, $runtimeLegal.License, [StringComparison]::Ordinal) -or
+                  -not [string]::Equals($legal.Notices, $runtimeLegal.Notices, [StringComparison]::Ordinal)) {
+            throw "Review differing runtime versions or full legal texts before combining coverage: $($pin.name)"
+        }
+    }
+    foreach ($pin in @($runtime[0], $projection[0])) {
+        if ($pin.version -notmatch '^\[([^,]+), \1\]$') { throw "Unpinned runtime: $($pin.name)" }
+        $version = $Matches[1]
+        $directory = Find-Package $pin.name $version
+        if ($pin.name -eq 'Microsoft.Windows.SDK.NET.Ref') {
+            if ($version -ne '10.0.26100.80') { throw 'Review updated Windows projection license.' }
+            $sections.Add("===== Windows SDK .NET projection pack $version =====`n")
+            Add-Source 'WindowsSDK.txt'
+        } else {
+            # Every restored architecture was checked for equivalent full legal text above.
+            $sections.Add("===== .NET self-contained runtime $version / LICENSE.TXT =====`n`n" + $runtimeLegal.License)
+            $sections.Add("===== .NET self-contained runtime $version / THIRD-PARTY-NOTICES.TXT =====`n`n" + $runtimeLegal.Notices)
+        }
+    }
+    foreach ($required in 'Microsoft.WindowsAppSDK.Runtime', 'Microsoft.WindowsAppSDK.WinUI') {
+        $package = @($packages | Where-Object PackageId -EQ $required)
+        if ($package.Count -ne 1) { throw "Required runtime notices package missing: $required" }
+        $directory = Find-Package $package[0].PackageId $package[0].PackageVersion
+        if (-not (Test-Path -LiteralPath (Join-Path $directory 'NOTICE.txt'))) { throw "Runtime NOTICE.txt missing: $required" }
+    }
+    $text = Remove-MachineSpecificData ((($sections -join "`n") + "`n").Replace("`r`n", "`n").Replace("`r", "`n"))
+    Assert-MachineIndependentText $text
+    $bytes = [Text.UTF8Encoding]::new($false).GetBytes($text)
+    if ($Check) {
+        if (-not (Test-Path -LiteralPath $destination) -or
+            [Convert]::ToBase64String([IO.File]::ReadAllBytes($destination)) -cne [Convert]::ToBase64String($bytes)) {
+            throw 'THIRD_PARTY_NOTICES.txt is stale. Run tools\Generate-ThirdPartyNotices.ps1 and commit the result.'
+        }
+        Write-Host 'Third-party notices are current.'
+    } else {
+        [IO.File]::WriteAllBytes($destination, $bytes)
+        Write-Host 'Generated src\PodWin.App\Assets\THIRD_PARTY_NOTICES.txt'
+    }
+} finally {
+    Pop-Location
+}

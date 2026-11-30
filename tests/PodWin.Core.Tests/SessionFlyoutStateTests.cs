@@ -1,0 +1,675 @@
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using PodWin.Core;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+public sealed class SessionFlyoutStateTests
+{
+    private static readonly XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+    private const string externalName = "External QA";
+    private const string ownedName = "podwin-owned";
+
+    public static IEnumerable<object[]> ActionTable()
+    {
+        yield return [
+            "connected owned session offers CheckState, Disconnect and Terminate only",
+            Input(connectedName: ownedName, connectedIsOwned: true, inventory: ContainerInventoryState.Ready,
+                hasOwnedTarget: true, ownedState: SessionState.Running),
+            new[] { SessionFlyoutAction.CheckState, SessionFlyoutAction.Disconnect },
+            new[] { SessionFlyoutAction.Terminate },
+        ];
+        yield return [
+            "connected external session offers only Disconnect and no Terminate",
+            Input(connectedName: externalName, inventory: ContainerInventoryState.Ready),
+            new[] { SessionFlyoutAction.Disconnect },
+            Array.Empty<SessionFlyoutAction>(),
+        ];
+        yield return [
+            "connected external session with a pending pick offers Switch before Disconnect",
+            Input(connectedName: externalName, inventory: ContainerInventoryState.Ready,
+                hasPendingSessionSwitch: true),
+            new[] { SessionFlyoutAction.Switch, SessionFlyoutAction.Disconnect },
+            Array.Empty<SessionFlyoutAction>(),
+        ];
+        yield return [
+            "connected owned session with a pending pick offers Switch before its owner actions",
+            Input(connectedName: ownedName, connectedIsOwned: true, inventory: ContainerInventoryState.Ready,
+                hasOwnedTarget: true, ownedState: SessionState.Running, hasPendingSessionSwitch: true),
+            new[] { SessionFlyoutAction.Switch, SessionFlyoutAction.CheckState, SessionFlyoutAction.Disconnect },
+            new[] { SessionFlyoutAction.Terminate },
+        ];
+        yield return [
+            "a pending pick is not switchable when the runtime is not ready",
+            Input(connectedName: externalName, runtimeReady: false, hasPendingSessionSwitch: true),
+            new[] { SessionFlyoutAction.Disconnect },
+            Array.Empty<SessionFlyoutAction>(),
+        ];
+        yield return [
+            "a pending pick is not switchable after discovery fails",
+            Input(connectedName: externalName, discoveryFailed: true, hasSuccessfulDiscovery: false,
+                hasPendingSessionSwitch: true),
+            new[] { SessionFlyoutAction.Disconnect, SessionFlyoutAction.Discover },
+            Array.Empty<SessionFlyoutAction>(),
+        ];
+        yield return [
+            "connected external session with failed discovery adds Discover for recovery",
+            Input(connectedName: externalName, discoveryFailed: true, hasSuccessfulDiscovery: false),
+            new[] { SessionFlyoutAction.Disconnect, SessionFlyoutAction.Discover },
+            Array.Empty<SessionFlyoutAction>(),
+        ];
+        yield return [
+            "not connected with a picked session offers Connect, Create, Reconnect and Discover",
+            Input(selectedSessionName: "dev"),
+            new[] { SessionFlyoutAction.Connect, SessionFlyoutAction.Create, SessionFlyoutAction.Reconnect, SessionFlyoutAction.Discover },
+            Array.Empty<SessionFlyoutAction>(),
+        ];
+        yield return [
+            "not connected with a proven-Running owner and no pick offers Connect, CheckState and Terminate",
+            Input(hasOwnedTarget: true, ownedState: SessionState.Running),
+            new[] { SessionFlyoutAction.Connect, SessionFlyoutAction.CheckState, SessionFlyoutAction.Discover },
+            new[] { SessionFlyoutAction.Terminate },
+        ];
+        yield return [
+            "owner Running but its outcome is unknown withholds Connect and offers CheckState",
+            Input(hasOwnedTarget: true, ownedState: SessionState.Running, ownedOutcomeUnknown: true),
+            new[] { SessionFlyoutAction.CheckState, SessionFlyoutAction.Discover },
+            new[] { SessionFlyoutAction.Terminate },
+        ];
+        yield return [
+            "owner Running with a failed flow withholds Connect and offers CheckState",
+            Input(hasOwnedTarget: true, ownedState: SessionState.Running, ownedFlowFailed: true),
+            new[] { SessionFlyoutAction.CheckState, SessionFlyoutAction.Discover },
+            new[] { SessionFlyoutAction.Terminate },
+        ];
+        yield return [
+            "owner Stopped with no pick withholds Connect and offers CheckState",
+            Input(hasOwnedTarget: true, ownedState: SessionState.Stopped),
+            new[] { SessionFlyoutAction.CheckState, SessionFlyoutAction.Discover },
+            Array.Empty<SessionFlyoutAction>(),
+        ];
+        yield return [
+            "owner never checked with no pick withholds Connect and offers CheckState",
+            Input(hasOwnedTarget: true, ownedState: SessionState.Unknown),
+            new[] { SessionFlyoutAction.CheckState, SessionFlyoutAction.Discover },
+            new[] { SessionFlyoutAction.Terminate },
+        ];
+        yield return [
+            "nothing picked and no owner offers Create, Reconnect and Discover",
+            Input(),
+            new[] { SessionFlyoutAction.Create, SessionFlyoutAction.Reconnect, SessionFlyoutAction.Discover },
+            Array.Empty<SessionFlyoutAction>(),
+        ];
+        yield return [
+            "a validated retained owner hides Create and promotes Reconnect",
+            Input(retainedSession: RetainedSessionProbeResult.Reusable),
+            new[] { SessionFlyoutAction.Reconnect, SessionFlyoutAction.Discover },
+            Array.Empty<SessionFlyoutAction>(),
+        ];
+        yield return [
+            "unusable retained data hides both lifecycle launch actions",
+            Input(retainedSession: RetainedSessionProbeResult.Unusable),
+            new[] { SessionFlyoutAction.Discover },
+            Array.Empty<SessionFlyoutAction>(),
+        ];
+        yield return [
+            "not ready with a picked session offers only Discover",
+            Input(selectedSessionName: "dev", runtimeReady: false),
+            new[] { SessionFlyoutAction.Discover },
+            Array.Empty<SessionFlyoutAction>(),
+        ];
+        yield return [
+            "not ready with an owner offers CheckState and Terminate but no Connect",
+            Input(hasOwnedTarget: true, ownedState: SessionState.Running, runtimeReady: false),
+            new[] { SessionFlyoutAction.CheckState, SessionFlyoutAction.Discover },
+            new[] { SessionFlyoutAction.Terminate },
+        ];
+        yield return [
+            "discovery not successful with a picked session offers only Discover",
+            Input(selectedSessionName: "dev", discoveryFailed: true, hasSuccessfulDiscovery: false),
+            new[] { SessionFlyoutAction.Discover },
+            Array.Empty<SessionFlyoutAction>(),
+        ];
+    }
+
+    [Theory]
+    [MemberData(nameof(ActionTable))]
+    public void ActionsShowExactlyTheApplicableActions(
+        string label, SessionStatusInput input, SessionFlyoutAction[] primary, SessionFlyoutAction[] secondary)
+    {
+        var actions = SessionFlyoutActions.For(input);
+
+        Assert.True(actions.Primary.SequenceEqual(primary), label);
+        Assert.True(actions.Secondary.SequenceEqual(secondary), label);
+        Assert.Equal(secondary.Contains(SessionFlyoutAction.Terminate), actions.IsVisible(SessionFlyoutAction.Terminate));
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("dev", true)]
+    public void UnsupportedOwnedSessionsHideCreateAndReconnectButPreserveReadActions(
+        string? selectedSessionName, bool connectVisible)
+    {
+        var actions = SessionFlyoutActions.For(
+            Input(selectedSessionName: selectedSessionName, ownedSessionsSupported: false));
+
+        Assert.Equal(connectVisible, actions.IsVisible(SessionFlyoutAction.Connect));
+        Assert.False(actions.IsVisible(SessionFlyoutAction.Create));
+        Assert.False(actions.IsVisible(SessionFlyoutAction.Reconnect));
+        Assert.True(actions.IsVisible(SessionFlyoutAction.Discover));
+    }
+
+    [Theory]
+    [InlineData(RetainedSessionProbeResult.None, true, true, SessionStatusPrimaryAction.Create,
+        "SessionStatusNone", null)]
+    [InlineData(RetainedSessionProbeResult.Unknown, true, true, SessionStatusPrimaryAction.Create,
+        "SessionStatusNone", null)]
+    [InlineData(RetainedSessionProbeResult.Reusable, false, true, SessionStatusPrimaryAction.Reconnect,
+        "SessionStatusRetained", "SessionFlyoutRetainedSession")]
+    [InlineData(RetainedSessionProbeResult.Unusable, false, false, SessionStatusPrimaryAction.None,
+        "SessionStatusRetainedUnusable", "SessionStorageRetainedSessionUnusable")]
+    public void RetainedProbeStateControlsActionsNoticeAndStatus(
+        RetainedSessionProbeResult retainedSession, bool createVisible, bool reconnectVisible,
+        SessionStatusPrimaryAction primaryAction, string statusKey, string? noticeKey)
+    {
+        var input = Input(retainedSession: retainedSession);
+
+        var state = SessionFlyoutState.Calculate(input, LocalizationTests.English);
+        var summary = SessionStatusViewModel.Calculate(input, LocalizationTests.English);
+
+        Assert.Equal(primaryAction, summary.PrimaryAction);
+        Assert.Equal(createVisible, state.Actions.IsVisible(SessionFlyoutAction.Create));
+        Assert.Equal(reconnectVisible, state.Actions.IsVisible(SessionFlyoutAction.Reconnect));
+        Assert.Equal(noticeKey is null ? null : LocalizationTests.English.GetString(noticeKey),
+            state.StatusText);
+        Assert.Equal(LocalizationTests.English.GetString(statusKey), summary.Text);
+        if (retainedSession is RetainedSessionProbeResult.Reusable or RetainedSessionProbeResult.Unusable)
+            Assert.Equal(summary.Text, state.Badge.Text);
+    }
+
+    [Theory]
+    [InlineData(RetainedSessionProbeResult.Reusable)]
+    [InlineData(RetainedSessionProbeResult.Unusable)]
+    public void RetainedStateDoesNotOverrideDiscoveryOrRuntimePrecedence(
+        RetainedSessionProbeResult retainedSession)
+    {
+        var discoveryFailed = SessionStatusViewModel.Calculate(
+            Input(retainedSession: retainedSession, discoveryFailed: true),
+            LocalizationTests.English);
+        var unavailable = SessionStatusViewModel.Calculate(
+            Input(retainedSession: retainedSession, runtimeReady: false),
+            LocalizationTests.English);
+        var unknown = SessionStatusViewModel.Calculate(
+            Input(retainedSession: retainedSession, hasSuccessfulDiscovery: false, runtimeReady: false),
+            LocalizationTests.English);
+
+        Assert.Equal(LocalizationTests.English.GetString("SessionStatusUnavailable"), discoveryFailed.Text);
+        Assert.Equal(LocalizationTests.English.GetString("SessionStatusUnavailable"), unavailable.Text);
+        Assert.Equal(LocalizationTests.English.GetString("SessionStatusWslcUnknown"), unknown.Text);
+        Assert.Null(SessionFlyoutState.Calculate(
+            Input(retainedSession: retainedSession, discoveryFailed: true),
+            LocalizationTests.English).StatusText);
+        Assert.Null(SessionFlyoutState.Calculate(
+            Input(retainedSession: retainedSession, runtimeReady: false),
+            LocalizationTests.English).StatusText);
+        Assert.Null(SessionFlyoutState.Calculate(
+            Input(retainedSession: retainedSession, hasSuccessfulDiscovery: false, runtimeReady: false),
+            LocalizationTests.English).StatusText);
+    }
+
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    public void RetainedProbeSkipsInFlightOperationsAndOwnedTargets(
+        bool busy, bool hasOwnedTarget, bool expected)
+    {
+        Assert.Equal(expected, RetainedSessionProbePolicy.ShouldProbe(busy, hasOwnedTarget));
+    }
+
+    [Fact]
+    public void RetainedProbeUnknownKeepsTheLastApplicableState()
+    {
+        foreach (var state in Enum.GetValues<RetainedSessionProbeResult>()
+                     .Where(value => value != RetainedSessionProbeResult.Unknown))
+            Assert.Equal(state, RetainedSessionProbePolicy.KeepLastOnUnknown(
+                state, RetainedSessionProbeResult.Unknown));
+    }
+
+    [Fact]
+    public void RetainedProbeRunsOffThreadWithBusyGuardAndDispatcherApply()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+        var method = MethodBody(
+            source, "public async Task RefreshRetainedSessionAsync(CancellationToken cancellationToken)");
+
+        Assert.Contains(
+            "RetainedSessionProbePolicy.ShouldProbe(sessionFlow.IsBusy, sessionFlow.Target is not null)",
+            method, StringComparison.Ordinal);
+        Assert.Contains("await Task.Run(", method, StringComparison.Ordinal);
+        Assert.Contains("parts.Root.DispatcherQueue.TryEnqueue", method, StringComparison.Ordinal);
+        Assert.Contains("KeepLastOnUnknown", method, StringComparison.Ordinal);
+        Assert.True(method.IndexOf("await Task.Run(", StringComparison.Ordinal) <
+            method.IndexOf("sessionStorage.ProbeRetainedSession", StringComparison.Ordinal));
+
+        var compact = CompactSource(method);
+        var recheck =
+            "RetainedSessionProbePolicy.ShouldProbe(sessionFlow.IsBusy,sessionFlow.Targetisnotnull)";
+        Assert.Equal(2, Regex.Count(compact, Regex.Escape(recheck)));
+        Assert.True(compact.LastIndexOf(recheck, StringComparison.Ordinal) >
+            compact.IndexOf("parts.Root.DispatcherQueue.TryEnqueue", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void RetainedProbeLocksStorageAccess()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\PrivateSessionStorage.cs");
+        var method = CompactSource(MethodBody(
+            source, "public RetainedSessionProbeResult ProbeRetainedSession("));
+
+        Assert.StartsWith(
+            "lock(storageAccessGate){",
+            method,
+            StringComparison.Ordinal);
+    }
+
+    public static IEnumerable<object[]> BadgeTable()
+    {
+        yield return [
+            "connected owned Running and ready reads as PodWin session",
+            Input(connectedName: ownedName, connectedIsOwned: true, inventory: ContainerInventoryState.Ready,
+                hasOwnedTarget: true, ownedState: SessionState.Running),
+            "Connected · PodWin session", SessionStatusTone.Success,
+        ];
+        yield return [
+            "connected external session reads with its own name",
+            Input(connectedName: externalName, inventory: ContainerInventoryState.Ready),
+            "Connected · External QA", SessionStatusTone.Success,
+        ];
+        yield return [
+            "connected owned session with unknown state is flagged, not Connected",
+            Input(connectedName: ownedName, connectedIsOwned: true, inventory: ContainerInventoryState.Ready,
+                hasOwnedTarget: true, ownedState: SessionState.Unknown),
+            "Connected · PodWin session (state unknown)", SessionStatusTone.Caution,
+        ];
+        yield return [
+            "connected owned session that is Stopped is reported as stopped",
+            Input(connectedName: ownedName, connectedIsOwned: true, inventory: ContainerInventoryState.Ready,
+                hasOwnedTarget: true, ownedState: SessionState.Stopped),
+            "Session stopped (connection stale)", SessionStatusTone.Caution,
+        ];
+        yield return [
+            "detached owner proven Running by a consented check reads as Detached · Running",
+            Input(hasOwnedTarget: true, ownedState: SessionState.Running),
+            "Detached · Running", SessionStatusTone.Caution,
+        ];
+        yield return [
+            "detached owner never checked is not claimed Running",
+            Input(hasOwnedTarget: true, ownedState: SessionState.Unknown),
+            "Detached · State not checked", SessionStatusTone.Caution,
+        ];
+        yield return [
+            "detached owner with an unconfirmed outcome reads as state unknown",
+            Input(hasOwnedTarget: true, ownedState: SessionState.Unknown, ownedOutcomeUnknown: true),
+            "Detached · State unknown", SessionStatusTone.Caution,
+        ];
+        yield return [
+            "detached owner Stopped reads as Detached · Stopped",
+            Input(hasOwnedTarget: true, ownedState: SessionState.Stopped),
+            "Detached · Stopped", SessionStatusTone.Neutral,
+        ];
+        yield return [
+            "validated retained storage reads as available without claiming runtime state",
+            Input(retainedSession: RetainedSessionProbeResult.Reusable),
+            "Retained PodWin session available", SessionStatusTone.Caution,
+        ];
+        yield return [
+            "unusable retained storage reads as requiring attention",
+            Input(retainedSession: RetainedSessionProbeResult.Unusable),
+            "Retained PodWin session data cannot be reused", SessionStatusTone.Caution,
+        ];
+        yield return [
+            "no successful discovery yet reads as WSLc state unknown",
+            Input(hasSuccessfulDiscovery: false, runtimeReady: false),
+            "WSLc state unknown", SessionStatusTone.Neutral,
+        ];
+        yield return [
+            "failed discovery reads as unavailable",
+            Input(discoveryFailed: true, hasSuccessfulDiscovery: false),
+            "WSLc unavailable", SessionStatusTone.Critical,
+        ];
+        yield return [
+            "nothing connected or retained reads as Disconnected",
+            Input(),
+            "Disconnected", SessionStatusTone.Neutral,
+        ];
+    }
+
+    [Theory]
+    [MemberData(nameof(BadgeTable))]
+    public void BadgeStatesOnlyWhatIsProven(string label, SessionStatusInput input, string text, SessionStatusTone tone)
+    {
+        var badge = SessionFlyoutState.CalculateBadge(input, LocalizationTests.English);
+
+        Assert.True(badge.Text == text, $"{label}: got '{badge.Text}'");
+        Assert.True(badge.Tone == tone, $"{label}: got {badge.Tone}");
+    }
+
+    [Fact]
+    public void DisconnectButtonHasAutomationIdAndNameContainingItsVisibleLabel()
+    {
+        var shell = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\MainWindow.xaml"));
+        var button = shell.Descendants().Single(e => (string?)e.Attribute(xaml + "Name") == "DisconnectButton");
+
+        Assert.Equal("DisconnectButton", (string?)button.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("ShellDisconnectButton", (string?)button.Attribute(xaml + "Uid"));
+
+        var visible = LocalizationTests.English.GetString("ShellDisconnectButton.Content");
+        var name = LocalizationTests.English.GetString("ShellDisconnectButton.AutomationProperties.Name");
+        Assert.Contains(visible, name);
+    }
+
+    [Fact]
+    public void RetainedSessionNoticeHasStableAutomationIdAndProgrammaticName()
+    {
+        var shell = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\MainWindow.xaml"));
+        var notice = shell.Descendants().Single(e =>
+            (string?)e.Attribute(xaml + "Name") == "RetainedSessionStatusText");
+        var source = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+        var apply = MethodBody(source, "public void ApplyState(");
+
+        Assert.Equal("RetainedSessionStatusText",
+            (string?)notice.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("Polite", (string?)notice.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Contains(
+            "AutomationProperties.SetName(parts.RetainedStatusText, state.StatusText ?? string.Empty);",
+            apply, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DisconnectClickOnlyClearsTheLocalConnection()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var presenterSource = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+        var click = MethodBody(presenterSource, "private void Disconnect_Click(");
+        var body = MethodBody(source, "private void DisconnectSession()");
+        var presenter = MethodBody(presenterSource, "public void DisconnectFromFlyout()");
+
+        Assert.Contains("DisconnectFromFlyout();", click);
+        Assert.Contains("Disconnect();", presenter);
+        Assert.Contains("ClearConnection();", body);
+        Assert.DoesNotMatch(
+            @"\b(RunOperationAsync|Stop|Terminate|Consent|Create|Discover|Destroy|Start|Reconnect|Confirm|Dialog)\w*\s*\(",
+            body);
+    }
+
+    [Fact]
+    public void PickerKeepsTheCurrentConnectionUntilASeparateAcceptedSwitch()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var selection = MethodBody(
+            SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs"),
+            "private void Picker_SelectionChanged(");
+        var confirmation = MethodBody(source,
+            "async Task<bool> IConnectionDialogs.ConfirmConnectionAsync(");
+
+        Assert.Contains("if (callbacks.ConnectedSession() is null)", selection);
+        Assert.Equal(1, Regex.Count(selection, @"callbacks\.ClearConnection\(\);"));
+        Assert.Contains("SessionConsentText.Switch", confirmation);
+        Assert.Contains("SessionPicker.SelectedItem = connectedSession;", confirmation);
+        Assert.Contains("ClearConnection();", confirmation);
+    }
+
+    [Fact]
+    public void FlyoutEventWiringAndLifecycleStayOutOfWindowCodeBehind()
+    {
+        var shell = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\MainWindow.xaml"));
+        foreach (var name in new[]
+        {
+            "SessionPicker", "ConnectButton", "SwitchSessionButton", "ObserveOwnedSessionButton",
+            "DisconnectButton", "CreateOwnedSessionButton", "ReconnectOwnedSessionButton",
+            "DiscoverButton", "TerminateOwnedSessionButton"
+        })
+        {
+            var control = shell.Descendants().Single(element =>
+                (string?)element.Attribute(xaml + "Name") == name);
+            Assert.Null(control.Attribute("Click"));
+            Assert.Null(control.Attribute("SelectionChanged"));
+        }
+
+        var window = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var presenter = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+        Assert.DoesNotMatch(
+            @"\b(?:SessionPicker_SelectionChanged|CreateOwnedSession_Click|ReconnectOwnedSession_Click|" +
+            @"ObserveOwnedSession_Click|TerminateOwnedSession_Click)\b", window);
+        Assert.Contains("parts.Picker.SelectionChanged += Picker_SelectionChanged;", presenter,
+            StringComparison.Ordinal);
+        Assert.Contains("sessionFlow.PropertyChanged += SessionFlow_PropertyChanged;", presenter,
+            StringComparison.Ordinal);
+        Assert.Contains("parts.Picker.SelectionChanged -= Picker_SelectionChanged;", presenter,
+            StringComparison.Ordinal);
+        Assert.Contains("sessionFlow.PropertyChanged -= SessionFlow_PropertyChanged;", presenter,
+            StringComparison.Ordinal);
+        Assert.Contains("sessionFlyout.Dispose();", window, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PendingSwitchKeepsConnectedStatusButPromotesSwitchAsThePrimaryAction()
+    {
+        var input = Input(
+            connectedName: externalName,
+            inventory: ContainerInventoryState.Ready,
+            selectedSessionName: ownedName,
+            hasPendingSessionSwitch: true);
+
+        var summary = SessionStatusViewModel.Calculate(input, LocalizationTests.English);
+        var state = SessionFlyoutState.Calculate(input, LocalizationTests.English);
+
+        Assert.Equal("Connected · External QA", summary.Text);
+        Assert.Equal(SessionStatusPrimaryAction.Switch, summary.PrimaryAction);
+        Assert.Equal(
+            [SessionFlyoutAction.Switch, SessionFlyoutAction.Disconnect],
+            state.Actions.Primary);
+    }
+
+    [Theory]
+    [InlineData(null, false, SessionCapability.None)]
+    [InlineData(externalName, false, SessionCapability.External)]
+    [InlineData(ownedName, true, SessionCapability.Owned)]
+    public void CapabilityLabelsOnlyProvenConnectedSessions(
+        string? connectedName, bool connectedIsOwned, SessionCapability expected)
+    {
+        var state = SessionFlyoutState.Calculate(
+            Input(connectedName: connectedName, connectedIsOwned: connectedIsOwned),
+            LocalizationTests.English);
+
+        Assert.Equal(expected, state.Capability);
+        Assert.Equal(expected switch
+        {
+            SessionCapability.External => "External · Read-only",
+            SessionCapability.Owned => "PodWin-owned",
+            _ => null
+        }, state.CapabilityText);
+    }
+
+    [Theory]
+    [InlineData(RetainedSessionProbeResult.None, false, "SessionFlyoutGuidanceExternalCreate")]
+    [InlineData(RetainedSessionProbeResult.Unknown, false, "SessionFlyoutGuidanceExternalCreate")]
+    [InlineData(RetainedSessionProbeResult.Reusable, false, "SessionFlyoutGuidanceExternalReconnect")]
+    [InlineData(RetainedSessionProbeResult.Unusable, false, "SessionFlyoutGuidanceExternalUnusable")]
+    [InlineData(RetainedSessionProbeResult.None, true, "SessionFlyoutGuidanceOwned")]
+    public void ExternalConnectionGuidanceCoversEveryOwnedSessionPath(
+        RetainedSessionProbeResult retained, bool hasOwnedTarget, string resourceKey)
+    {
+        var input = Input(
+            connectedName: externalName,
+            retainedSession: retained,
+            hasOwnedTarget: hasOwnedTarget);
+
+        Assert.Equal(
+            LocalizationTests.English.GetString(resourceKey),
+            SessionFlyoutState.CalculateGuidance(input, LocalizationTests.English));
+    }
+
+    [Theory]
+    [InlineData(true, "Confirmation declined. PodWin did not start, read, or stop anything.", false)]
+    [InlineData(false, "Running", false)]
+    [InlineData(false, "Stopped", false)]
+    [InlineData(false, "Confirmation declined. PodWin did not start, read, or stop anything.", true)]
+    [InlineData(false, "The session request finished, but PodWin has not read its state. Choose Check state to confirm whether it is running.", true)]
+    public void OwnedStatusLineHidesOnlyIdleAndBareStateMessages(
+        bool flowIdle, string status, bool visible)
+    {
+        Assert.Equal(
+            visible,
+            SessionFlyoutState.ShowsOwnedStatusLine(
+                flowIdle, status, LocalizationTests.English));
+    }
+
+    [Fact]
+    public void StoppedOwnedSessionUsesRetentionGuidanceInsteadOfTheBareStateLine()
+    {
+        var guidance = LocalizationTests.English.GetString("OwnedSessionStoppedGuidance");
+        Assert.Equal(
+            "PodWin keeps this stopped session until you close PodWin, and its disks are retained. Reopen PodWin and choose Reconnect to use it again.",
+            guidance);
+
+        Assert.Equal(
+            guidance,
+            SessionFlyoutState.OwnedStatusLine(
+                flowIdle: false,
+                SessionState.Stopped,
+                LocalizationTests.English.GetString("OwnedSessionStateStopped"),
+                LocalizationTests.English));
+        Assert.Null(SessionFlyoutState.OwnedStatusLine(
+            flowIdle: false,
+            SessionState.Running,
+            LocalizationTests.English.GetString("OwnedSessionStateRunning"),
+            LocalizationTests.English));
+        const string declined = "Confirmation declined. PodWin did not start, read, or stop anything.";
+        Assert.Equal(
+            declined,
+            SessionFlyoutState.OwnedStatusLine(
+                flowIdle: false,
+                SessionState.Stopped,
+                declined,
+                LocalizationTests.English));
+    }
+
+    [Fact]
+    public void GuidanceAndCapabilityAreLimitedToTheirApplicableConnections()
+    {
+        var disconnected = Input(retainedSession: RetainedSessionProbeResult.Reusable);
+        var owned = Input(
+            connectedName: ownedName,
+            connectedIsOwned: true,
+            hasOwnedTarget: true);
+
+        Assert.Null(SessionFlyoutState.CalculateGuidance(disconnected, LocalizationTests.English));
+        Assert.Null(SessionFlyoutState.CalculateGuidance(owned, LocalizationTests.English));
+        var external = SessionFlyoutState.Calculate(
+            Input(connectedName: externalName), LocalizationTests.English);
+        Assert.Equal(
+            "Connected · External QA. External · Read-only",
+            external.BadgeAutomationName);
+        var ownedState = SessionFlyoutState.Calculate(
+            Input(
+                connectedName: ownedName,
+                connectedIsOwned: true,
+                inventory: ContainerInventoryState.Ready),
+            LocalizationTests.English);
+        Assert.Equal(
+            "Connected · PodWin session. PodWin-owned",
+            ownedState.BadgeAutomationName);
+    }
+
+    [Fact]
+    public void FlyoutDeclaresLocalizedCapabilityAndGuidanceRegions()
+    {
+        var shell = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\MainWindow.xaml"));
+
+        var capability = shell.Descendants().Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "SessionCapabilityText");
+        var guidance = shell.Descendants().Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "SessionFlyoutGuidance");
+        Assert.Contains(
+            capability.Ancestors(), element =>
+                (string?)element.Attribute("Style") == "{StaticResource PodWinPillStyle}");
+        Assert.Equal("{StaticResource PodWinCaptionStyle}", (string?)capability.Attribute("Style"));
+        Assert.Equal("{StaticResource PodWinCaptionStyle}", (string?)guidance.Attribute("Style"));
+        Assert.Equal("Wrap", (string?)guidance.Attribute("TextWrapping"));
+        Assert.Contains(
+            guidance.AncestorsAndSelf(), element =>
+                element.Elements().Any(child =>
+                    child.Name.LocalName == "Rectangle" &&
+                    (string?)child.Attribute("Fill") == "{ThemeResource DividerStrokeColorDefaultBrush}"));
+    }
+
+    [Fact]
+    public void FlyoutNoLongerHostsGuideOrSetupLinks()
+    {
+        var shell = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml");
+
+        Assert.DoesNotMatch(@"\bUserGuideLink\b|\bSetupLink\b", shell);
+    }
+
+    private static string MethodBody(string source, string signature)
+    {
+        var start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"Signature not found: {signature}");
+        var open = source.IndexOf('{', start);
+        var depth = 0;
+        for (var i = open; i < source.Length; i++)
+        {
+            if (source[i] == '{') depth++;
+            else if (source[i] == '}' && --depth == 0)
+                return source[(open + 1)..i];
+        }
+        throw new InvalidOperationException($"Unterminated method body: {signature}");
+    }
+
+    private static string StripComments(string source) => Regex.Replace(
+        Regex.Replace(source, @"//.*?$", string.Empty, RegexOptions.Multiline),
+        @"/\*.*?\*/",
+        string.Empty,
+        RegexOptions.Singleline);
+
+    private static string CompactSource(string source) =>
+        Regex.Replace(StripComments(source), @"\s+", string.Empty);
+
+    private static SessionStatusInput Input(
+        string? connectedName = null,
+        bool connectedIsOwned = false,
+        ContainerInventoryState inventory = ContainerInventoryState.Unknown,
+        string? selectedSessionName = null,
+        bool hasOwnedTarget = false,
+        SessionState ownedState = SessionState.Unknown,
+        SessionStatusOperation operation = SessionStatusOperation.None,
+        bool ownedOutcomeUnknown = false,
+        bool ownedFlowFailed = false,
+        bool discoveryInProgress = false,
+        bool discoveryFailed = false,
+        bool runtimeReady = true,
+        bool hasSuccessfulDiscovery = true,
+        bool ownedSessionsSupported = true,
+        RetainedSessionProbeResult retainedSession = RetainedSessionProbeResult.None,
+        bool hasPendingSessionSwitch = false) =>
+        new(
+            connectedName,
+            connectedIsOwned,
+            inventory,
+            selectedSessionName,
+            hasOwnedTarget,
+            ownedState,
+            operation,
+            ownedOutcomeUnknown,
+            ownedFlowFailed,
+            discoveryInProgress,
+            discoveryFailed,
+            runtimeReady,
+            hasSuccessfulDiscovery,
+            ownedSessionsSupported,
+            retainedSession,
+            hasPendingSessionSwitch);
+}

@@ -1,0 +1,120 @@
+namespace PodWin.Core;
+
+public enum ImageMutationKind
+{
+    Remove,
+    Prune,
+    Tag
+}
+
+public enum ImageMutationItemStatus
+{
+    Succeeded,
+    Failed,
+    Unknown,
+    NotAttempted
+}
+
+public enum ImageMutationOverallStatus
+{
+    Succeeded,
+    Failed,
+    PartialFailure,
+    Canceled
+}
+
+public sealed record ImageMutationTarget(string ImageId, int? ReferencingContainerCount)
+{
+    public bool IsInUse => ReferencingContainerCount is > 0;
+    public bool IsUsageUnknown => ReferencingContainerCount is null;
+}
+
+public sealed class ImageMutationPlan
+{
+    internal ImageMutationPlan(
+        Guid id,
+        ImageMutationKind kind,
+        string inventoryFingerprint,
+        IReadOnlyList<ImageMutationTarget> targets,
+        bool force,
+        string? targetReference)
+    {
+        Id = id;
+        Kind = kind;
+        InventoryFingerprint = inventoryFingerprint;
+        Targets = targets;
+        Force = force;
+        TargetReference = targetReference;
+        Fingerprint = ImageMutationPlanner.ComputePlanFingerprint(this);
+    }
+
+    public Guid Id { get; }
+    public ImageMutationKind Kind { get; }
+    public string InventoryFingerprint { get; }
+    public IReadOnlyList<ImageMutationTarget> Targets { get; }
+    public bool Force { get; }
+    public string? TargetReference { get; }
+    public string Fingerprint { get; }
+}
+
+public sealed class ImageMutationConfirmationToken
+{
+    internal ImageMutationConfirmationToken(Guid id) => Id = id;
+    internal Guid Id { get; }
+}
+
+public sealed record ImageMutationPortResult(ImageMutationItemStatus Status, string? ErrorCode = null);
+
+public sealed record ImageMutationItemResult(
+    string ImageId,
+    ImageMutationItemStatus Status,
+    string? ErrorCode = null,
+    Exception? Error = null);
+
+public sealed class ImageMutationExecutionResult(
+    IReadOnlyList<ImageMutationItemResult> items,
+    bool wasCanceled)
+{
+    public IReadOnlyList<ImageMutationItemResult> Items { get; } = items;
+    public bool WasCanceled { get; } = wasCanceled;
+
+    public ImageMutationOverallStatus Status
+    {
+        get
+        {
+            if (WasCanceled)
+                return ImageMutationOverallStatus.Canceled;
+            if (Items.All(item => item.Status == ImageMutationItemStatus.Succeeded))
+                return ImageMutationOverallStatus.Succeeded;
+            if (Items.All(item => item.Status is ImageMutationItemStatus.Failed or ImageMutationItemStatus.Unknown))
+                return ImageMutationOverallStatus.Failed;
+            return ImageMutationOverallStatus.PartialFailure;
+        }
+    }
+
+    public bool IsSuccess => Status == ImageMutationOverallStatus.Succeeded;
+}
+
+public interface IImageMutationPort
+{
+    Task<Inventory> ReadInventoryAsync(CancellationToken cancellationToken);
+
+    Task<ImageMutationPortResult> RemoveImageAsync(
+        string exactImageId,
+        bool force,
+        CancellationToken cancellationToken);
+
+    Task<ImageMutationPortResult> TagImageAsync(
+        string exactImageId,
+        string targetReference,
+        CancellationToken cancellationToken);
+}
+
+public sealed class ImageMutationConfirmationRequiredException(string message)
+    : InvalidOperationException(message);
+
+public sealed class ImageMutationPlanStaleException()
+    : InvalidOperationException("The image inventory changed after this plan was created. Preview the operation again.");
+
+public sealed class ImageMutationInUseException()
+    : InvalidOperationException("Image usage is unknown or one or more images are in use. Review usage and explicitly confirm force to continue.");

@@ -1,0 +1,1 @@
+{"ID":"1111111111111111111111111111111111111111111111111111111111111111","Name":"synthetic-network","CreatedAt":"2026-01-01 00:00:00 +0000 UTC","Driver":"bridge","Scope":"local","IPv4":"true","IPv6":"false","Internal":"false","Labels":"fixture=synthetic","FutureNetwork":true}

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title description">
+  <title id="title">PodWin</title>
+  <desc id="description">A blue and teal ribbed capsule holding four glowing container units. Vector adaptation of the owner-supplied PodWin artwork.</desc>
+  <defs>
+    <linearGradient id="shell" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#98eaff"/><stop offset=".35" stop-color="#2979cf"/><stop offset=".7" stop-color="#233d85"/><stop offset="1" stop-color="#122344"/>
+    </linearGradient>
+    <linearGradient id="roof" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#619ee9"/><stop offset=".55" stop-color="#438bd1"/><stop offset="1" stop-color="#62efe0"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#b6f3ff"/><stop offset=".45" stop-color="#6ce8ed"/><stop offset="1" stop-color="#327cd2"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#123354"/><stop offset=".55" stop-color="#152a4d"/><stop offset="1" stop-color="#101c37"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#96f4ff"/><stop offset=".4" stop-color="#1bc3e8"/><stop offset="1" stop-color="#2765d4"/>
+    </linearGradient>
+    <linearGradient id="teal" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#a1ffe5"/><stop offset=".45" stop-color="#27dfc6"/><stop offset="1" stop-color="#147ba2"/>
+    </linearGradient>
+    <linearGradient id="indigo" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#9ab4ee"/><stop offset=".55" stop-color="#4f72c1"/><stop offset="1" stop-color="#27436e"/>
+    </linearGradient>
+  </defs>
+  <path d="M111 153 280 66C352 29 448 88 448 174V334C448 374 429 397 395 412L264 470 110 423C79 414 64 392 64 357V253C64 209 77 176 111 153Z" fill="url(#shell)" stroke="#246496" stroke-width="5"/>
+  <path d="m111 153 169-87c72-37 168 22 168 108v110l-173 86-24-122Z" fill="url(#roof)"/>
+  <path d="m170 124c69-25 164 30 164 117v174m-110-318c68-25 164 31 164 118v174m-111-319c67-25 159 32 159 118v178" fill="none" stroke="#15447a" stroke-opacity=".5" stroke-width="13"/>
+  <path d="m168 119c69-25 164 30 164 117v174m-110-318c68-25 164 31 164 118v174m-111-319c67-25 159 32 159 118v178" fill="none" stroke="#9feaf6" stroke-opacity=".65" stroke-width="5"/>
+  <path d="m326 273 44-21v57l-44 21Zm53-25 45-22v57l-45 21Zm-53 93 44-21v56l-44 20Zm53-25 45-22v55l-45 21Z" fill="url(#blue)" opacity=".8"/>
+  <path d="M64 253c0-71 42-110 96-90 65 24 118 79 118 150v106c0 41-23 62-59 49l-109-40c-31-11-46-35-46-71Z" fill="url(#shell)" stroke="#234a79" stroke-width="6"/>
+  <path d="M78 256c0-61 34-93 78-77 60 22 106 73 106 136v103c0 31-15 45-39 36l-109-40c-24-9-36-26-36-57Z" fill="url(#face)" stroke="url(#rim)" stroke-width="9"/>
+  <path d="m111 251 39-19 57 21-40 20Zm71 38 32-16 34 14-31 16Z" fill="url(#blue)" opacity=".65"/>
+  <g stroke-width="4" stroke-linejoin="round">
+    <path d="m113 250 42 15c12 5 18 14 18 27v45c0 12-6 18-17 14l-42-15c-10-4-16-13-16-25v-44c0-13 5-21 15-17Z" fill="#16548b" stroke="#77ddf3"/>
+    <path d="m116 261 36 13c7 3 10 8 10 16v43c0 6-2 9-8 7l-37-14c-6-2-9-7-9-14v-40c0-9 2-13 8-11Z" fill="url(#blue)" stroke="#7ed9f3" stroke-width="2"/>
+    <path d="m201 287 34 13c12 4 17 13 17 25v38c0 12-5 18-15 14l-35-13c-10-3-15-12-15-23v-38c0-12 4-20 14-16Z" fill="#126c84" stroke="#7eecd6"/>
+    <path d="m204 298 28 11c7 3 10 8 10 15v37c0 6-2 8-7 6l-30-11c-5-2-8-6-8-13v-34c0-9 2-13 7-11Z" fill="url(#teal)" stroke="#8befd6" stroke-width="2"/>
+    <path d="m113 346 42 16c12 4 18 13 18 26v28c0 12-6 18-17 14l-42-15c-10-4-16-13-16-25v-27c0-13 5-21 15-17Z" fill="#16548b" stroke="#65d5ef"/>
+    <path d="m116 357 36 13c7 3 10 8 10 16v26c0 6-2 9-8 7l-37-14c-6-2-9-7-9-14v-23c0-9 2-13 8-11Z" fill="url(#blue)" stroke="#7ed9f3" stroke-width="2"/>
+    <path d="m201 385 34 13c12 4 17 13 17 25v12c0 12-5 18-15 14l-35-13c-10-3-15-12-15-23v-12c0-12 4-20 14-16Z" fill="#20375e" stroke="#5279b2"/>
+    <path d="m204 396 28 11c7 3 10 8 10 15v12c0 6-2 8-7 6l-30-11c-5-2-8-6-8-13v-9c0-9 2-13 7-11Z" fill="url(#indigo)" stroke="#728fcb" stroke-width="2"/>
+  </g>
+  <path d="m282 428 158-73v19c-6 17-22 28-45 38l-116 51Z" fill="#14284c" opacity=".8"/>
+  <path d="m297 432 30-14v19l-30 14Zm42-19 51-24v19l-51 24Zm63-29 28-13v18l-28 14Z" fill="#3576b5" stroke="#78b7df" stroke-width="2"/>
+  <ellipse cx="288" cy="452" rx="5" ry="7" fill="#49f2c5"/>
+</svg>

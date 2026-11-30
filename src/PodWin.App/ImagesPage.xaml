@@ -1,0 +1,332 @@
+<Page
+    x:Class="PodWin.App.ImagesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:PodWin.App.Controls"
+    xmlns:local="using:PodWin.App"
+    xmlns:presentation="using:PodWin.Presentation"
+    Style="{StaticResource PodWinPageStyle}">
+    <Page.Resources>
+        <Style x:Key="ImagesPullOpenAccentStyle" TargetType="Button"
+               BasedOn="{StaticResource AccentButtonStyle}" />
+        <Style x:Key="ImagesPullOpenDefaultStyle" TargetType="Button"
+               BasedOn="{StaticResource DefaultButtonStyle}" />
+        <GridLength x:Key="PodWinImageRepositoryColumnWidth">1.5*</GridLength>
+        <GridLength x:Key="PodWinImageTagColumnWidth">*</GridLength>
+        <GridLength x:Key="PodWinImageIdColumnWidth">1.8*</GridLength>
+        <GridLength x:Key="PodWinImageCreatedColumnWidth">1.2*</GridLength>
+        <GridLength x:Key="PodWinImageSizeColumnWidth">*</GridLength>
+        <GridLength x:Key="PodWinImageUsageColumnWidth">1.8*</GridLength>
+        <GridLength x:Key="PodWinImageActionsColumnWidth">Auto</GridLength>
+    </Page.Resources>
+    <Grid x:Name="ImagesLayout" Style="{StaticResource PodWinInventoryLayoutStyle}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <ScrollViewer x:Name="ImagesControlsViewport" Grid.Row="0"
+                      HorizontalContentAlignment="Stretch" HorizontalScrollMode="Disabled"
+                      HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+                <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <AutoSuggestBox x:Name="ImagesSearch" x:Uid="ImagesSearch" VerticalAlignment="Center"
+                                    AutomationProperties.AutomationId="ImagesSearch"
+                                    IsEnabled="{x:Bind ViewModel.IsCountVisible, Mode=OneWay}"
+                                    Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                        <AutoSuggestBox.QueryIcon>
+                            <SymbolIcon Symbol="Find" />
+                        </AutoSuggestBox.QueryIcon>
+                    </AutoSuggestBox>
+                    <Button Grid.Column="1" x:Name="RefreshButton" x:Uid="ImagesRefresh" VerticalAlignment="Center"
+                            AutomationProperties.AutomationId="ImagesPageReady"
+                            AccessKey="R"
+                            IsEnabled="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
+                            Click="Refresh_Click" />
+                    <Button Grid.Column="2" x:Name="ImagesPullOpenButton" x:Uid="ImagesPullOpen"
+                            Style="{StaticResource ImagesPullOpenDefaultStyle}" VerticalAlignment="Center"
+                            IsEnabled="{x:Bind local:ImagesPage.Both(ViewModel.CanRefresh, ViewModel.Pull.IsIdle), Mode=OneWay}"
+                            Visibility="{x:Bind local:ImagesPage.ImagePullOpenVisibility(ShowsImagePull, ViewModel.EmptyStateAction), Mode=OneWay}"
+                            ToolTipService.ToolTip="{x:Bind local:ImageRowText.PullOpenTooltip(ViewModel.Pull.IsOwnerRunning), Mode=OneWay}"
+                            AutomationProperties.AutomationId="ImagesPullOpenButton"
+                            Click="Pull_Click" />
+                </Grid>
+                <TextBlock x:Name="ImagesActionStatus"
+                           AutomationProperties.AutomationId="ImagesActionStatus"
+                           AutomationProperties.LiveSetting="Polite"
+                           Style="{StaticResource PodWinCaptionStyle}"
+                           TextWrapping="Wrap" />
+                <Border x:Name="ImagesPullPanel" x:Uid="ImagesPullSection"
+                        Style="{StaticResource PodWinCardStyle}"
+                        AutomationProperties.AutomationId="ImagesPullSection"
+                        HorizontalAlignment="Stretch"
+                        Visibility="{x:Bind local:ImagesPage.ImagePullVisibility(ShowsImagePull, ViewModel.Pull.IsActivityVisible), Mode=OneWay}">
+                    <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
+                        <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                              Visibility="{x:Bind ViewModel.Pull.IsPulling, Mode=OneWay}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{x:Bind ViewModel.Pull.Status, Mode=OneWay}" TextWrapping="Wrap"
+                                       VerticalAlignment="Center"
+                                       AutomationProperties.AutomationId="ImagePullStatus"
+                                       AutomationProperties.LiveSetting="Polite" />
+                            <Button Grid.Column="1" x:Uid="ImagePullCancel"
+                                    Command="{x:Bind ViewModel.Pull.CancelCommand}"
+                                    AutomationProperties.AutomationId="ImagePullCancel"
+                                    IsEnabled="{x:Bind ViewModel.Pull.CanCancel, Mode=OneWay}" />
+                        </Grid>
+                        <ProgressBar x:Uid="ImagePullBusy"
+                                     AutomationProperties.AutomationId="ImagePullProgress"
+                                     IsIndeterminate="True"
+                                     Visibility="{x:Bind ViewModel.Pull.IsPulling, Mode=OneWay}" />
+                        <InfoBar x:Uid="ImagePullOutcome"
+                                 AutomationProperties.AutomationId="ImagePullOutcome"
+                                 IsClosable="False"
+                                 IsOpen="{x:Bind ViewModel.Pull.IsOutcomeBannerVisible, Mode=OneWay}"
+                                 Title="{x:Bind ViewModel.Pull.OutcomeTitle, Mode=OneWay}"
+                                 Message="{x:Bind ViewModel.Pull.Status, Mode=OneWay}"
+                                 Severity="{x:Bind local:ImagesPage.OutcomeSeverity(ViewModel.Pull.Outcome), Mode=OneWay}">
+                            <InfoBar.ActionButton>
+                                <Button x:Name="ImagePullRefresh" x:Uid="ImagePullRefresh"
+                                        AutomationProperties.AutomationId="ImagePullRefresh"
+                                        IsEnabled="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
+                                        Click="Refresh_Click" />
+                            </InfoBar.ActionButton>
+                        </InfoBar>
+                    </StackPanel>
+                </Border>
+                <Grid ColumnSpacing="{StaticResource PodWinSpaceLarge}"
+                      Visibility="{x:Bind local:ImagesPage.Invert(ViewModel.IsConnectActionVisible), Mode=OneWay}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ComboBox x:Uid="ImagesSort"
+                              AutomationProperties.AutomationId="ImagesSort"
+                              IsEnabled="{x:Bind ViewModel.IsCountVisible, Mode=OneWay}"
+                              SelectedIndex="{x:Bind ViewModel.SortIndex, Mode=TwoWay}">
+                        <ComboBoxItem x:Uid="ImagesSortRepositoryAscending" />
+                        <ComboBoxItem x:Uid="ImagesSortRepositoryDescending" />
+                        <ComboBoxItem x:Uid="ImagesSortTagAscending" />
+                        <ComboBoxItem x:Uid="ImagesSortTagDescending" />
+                        <ComboBoxItem x:Uid="ImagesSortIdAscending" />
+                        <ComboBoxItem x:Uid="ImagesSortIdDescending" />
+                        <ComboBoxItem x:Uid="ImagesSortCreatedNewest" />
+                        <ComboBoxItem x:Uid="ImagesSortCreatedOldest" />
+                        <ComboBoxItem x:Uid="ImagesSortSizeSmallest" />
+                        <ComboBoxItem x:Uid="ImagesSortSizeLargest" />
+                        <ComboBoxItem x:Uid="ImagesSortUsageLeast" />
+                        <ComboBoxItem x:Uid="ImagesSortUsageMost" />
+                    </ComboBox>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                Spacing="{StaticResource PodWinSpaceXSmall}">
+                        <CheckBox x:Uid="ImagesDangling"
+                                  AutomationProperties.AutomationId="ImagesDangling"
+                                  IsEnabled="{x:Bind ViewModel.IsCountVisible, Mode=OneWay}"
+                                  IsChecked="{x:Bind ViewModel.DanglingOnly, Mode=TwoWay}" />
+                        <Button x:Uid="ImagesUsageInfo"
+                                AutomationProperties.AutomationId="ImagesUsageInfo"
+                                IsEnabled="{x:Bind ViewModel.IsCountVisible, Mode=OneWay}"
+                                Style="{ThemeResource SubtleButtonStyle}" MinWidth="32" MinHeight="32">
+                            <FontIcon Glyph="&#xE946;" FontFamily="Segoe Fluent Icons"
+                                      AutomationProperties.AccessibilityView="Raw" />
+                            <Button.Flyout>
+                                <Flyout FlyoutPresenterStyle="{StaticResource PodWinInfoFlyoutPresenterStyle}">
+                                    <TextBlock Text="{x:Bind ViewModel.UsageNote}" TextWrapping="Wrap"
+                                               IsTextSelectionEnabled="True" />
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"
+                               Visibility="{x:Bind ViewModel.IsStatusVisible, Mode=OneWay}"
+                               AutomationProperties.AutomationId="ImagesInventoryStatus"
+                               Style="{StaticResource PodWinCaptionStyle}" VerticalAlignment="Center"
+                               AutomationProperties.LiveSetting="Polite" />
+                    <Button Grid.Column="3" x:Uid="ImagesDetails" Click="SelectedDetails_Click"
+                            IsEnabled="{x:Bind ViewModel.CanInspectSelected, Mode=OneWay}"
+                            AutomationProperties.AutomationId="ImagesDetails" />
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+        <Grid x:Name="ImagesInventoryResults" Grid.Row="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid x:Name="ImageInventoryHeader" x:Uid="ImageInventoryHeader" Grid.Row="0"
+                  AutomationProperties.AutomationId="ImageInventoryHeader"
+                  AutomationProperties.AccessibilityView="Content"
+                  Padding="{StaticResource PodWinListRowPadding}"
+                  ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                  Visibility="{x:Bind ViewModel.IsListVisible, Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{StaticResource PodWinImageRepositoryColumnWidth}" />
+                    <ColumnDefinition Width="{StaticResource PodWinImageTagColumnWidth}" />
+                    <ColumnDefinition Width="{StaticResource PodWinImageIdColumnWidth}" />
+                    <ColumnDefinition Width="{StaticResource PodWinImageCreatedColumnWidth}" />
+                    <ColumnDefinition Width="{StaticResource PodWinImageSizeColumnWidth}" />
+                    <ColumnDefinition Width="{StaticResource PodWinImageUsageColumnWidth}" />
+                    <ColumnDefinition Width="{StaticResource PodWinImageActionsColumnWidth}" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Uid="ImagesColumnRepository"
+                           AutomationProperties.AutomationId="ImagesColumnRepository"
+                           TextWrapping="Wrap" />
+                <TextBlock x:Uid="ImagesColumnTag" Grid.Column="1"
+                           AutomationProperties.AutomationId="ImagesColumnTag"
+                           TextWrapping="Wrap" />
+                <TextBlock x:Uid="ImagesColumnId" Grid.Column="2"
+                           AutomationProperties.AutomationId="ImagesColumnId"
+                           TextWrapping="Wrap" />
+                <TextBlock x:Uid="ImagesColumnCreated" Grid.Column="3"
+                           AutomationProperties.AutomationId="ImagesColumnCreated"
+                           TextWrapping="Wrap" />
+                <TextBlock x:Uid="ImagesColumnSize" Grid.Column="4"
+                           AutomationProperties.AutomationId="ImagesColumnSize"
+                           TextWrapping="Wrap" />
+                <TextBlock x:Uid="ImagesColumnUsage" Grid.Column="5"
+                           AutomationProperties.AutomationId="ImagesColumnUsage"
+                           TextWrapping="Wrap" ToolTipService.ToolTip="{x:Bind ViewModel.UsageNote}" />
+                <TextBlock x:Uid="ImagesColumnActions" Grid.Column="6"
+                           AutomationProperties.AutomationId="ImagesColumnActions"
+                           TextWrapping="Wrap" />
+            </Grid>
+            <ListView x:Name="ImageList" Grid.Row="1" SelectionMode="Single"
+                      Visibility="{x:Bind ViewModel.IsListVisible, Mode=OneWay}"
+                      SelectionChanged="ImageList_SelectionChanged" ContainerContentChanging="ImageList_ContainerContentChanging"
+                      DoubleTapped="ImageList_DoubleTapped"
+                      AutomationProperties.AutomationId="ImageInventory"
+                      x:Uid="ImagesList">
+                <ListView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <ItemsStackPanel />
+                    </ItemsPanelTemplate>
+                </ListView.ItemsPanel>
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Padding" Value="{StaticResource PodWinNoPadding}" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="presentation:ImageListItem">
+                    <Grid Padding="{StaticResource PodWinListRowPadding}" ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{StaticResource PodWinImageRepositoryColumnWidth}" />
+                            <ColumnDefinition Width="{StaticResource PodWinImageTagColumnWidth}" />
+                            <ColumnDefinition Width="{StaticResource PodWinImageIdColumnWidth}" />
+                            <ColumnDefinition Width="{StaticResource PodWinImageCreatedColumnWidth}" />
+                            <ColumnDefinition Width="{StaticResource PodWinImageSizeColumnWidth}" />
+                            <ColumnDefinition Width="{StaticResource PodWinImageUsageColumnWidth}" />
+                            <ColumnDefinition Width="{StaticResource PodWinImageActionsColumnWidth}" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{x:Bind Repository}" TextWrapping="Wrap" MaxLines="1"
+                                   TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Repository}"
+                                   VerticalAlignment="Center"
+                                   Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind Tag}" TextWrapping="Wrap" MaxLines="1"
+                                   TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Tag}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Text="{x:Bind ShortId}" TextWrapping="Wrap" MaxLines="1"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                   ToolTipService.ToolTip="{x:Bind Id}"
+                                   FontFamily="{StaticResource PodWinMonospaceFont}"
+                                   Style="{ThemeResource CaptionTextBlockStyle}" />
+                        <TextBlock Grid.Column="3" Text="{x:Bind CreatedText}" TextWrapping="Wrap" MaxLines="1"
+                                   TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind CreatedText}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="4" Text="{x:Bind Size}" TextWrapping="Wrap" MaxLines="1"
+                                   TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Size}"
+                                   VerticalAlignment="Center" />
+                        <Border Grid.Column="5" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                                AutomationProperties.AutomationId="{x:Bind UsageCellAutomationId}"
+                                AutomationProperties.Name="{x:Bind Usage}"
+                                AutomationProperties.AccessibilityView="Content">
+                            <Grid>
+                            <TextBlock Text="{x:Bind Usage}" TextWrapping="Wrap"
+                                       Visibility="{x:Bind local:ImagesPage.KnownUsageVisibility(IsUsageUnknown)}"
+                                       ToolTipService.ToolTip="{x:Bind Usage}" VerticalAlignment="Center" />
+                            <StackPanel Orientation="Horizontal"
+                                        Visibility="{x:Bind local:ImagesPage.UnknownUsageVisibility(IsUsageUnknown)}">
+                                <Border Style="{StaticResource PodWinPillStyle}"
+                                        AutomationProperties.HelpText="{x:Bind UsageHelp}"
+                                        ToolTipService.ToolTip="{x:Bind UsageHelp}">
+                                    <TextBlock Text="{x:Bind Usage}" MaxLines="1" TextTrimming="CharacterEllipsis"
+                                               Style="{StaticResource PodWinSemanticPillTextStyle}"
+                                               AutomationProperties.AutomationId="{x:Bind UsageAutomationId}"
+                                               AutomationProperties.HelpText="{x:Bind UsageHelp}" />
+                                </Border>
+                            </StackPanel>
+                            </Grid>
+                        </Border>
+                        <Button Grid.Column="6" VerticalAlignment="Center"
+                                AutomationProperties.Name="{x:Bind local:ImageRowText.ActionName(Repository, Tag, Id)}"
+                                ToolTipService.ToolTip="{x:Bind local:ImageRowText.ActionName(Repository, Tag, Id)}"
+                                AutomationProperties.AutomationId="{x:Bind ActionsAutomationId}">
+                            <FontIcon Glyph="&#xE712;" FontFamily="Segoe Fluent Icons" />
+                            <Button.Flyout>
+                                <MenuFlyout Opening="RowActions_Opening">
+                                    <MenuFlyoutItem x:Uid="ImageDetailsAction" Tag="{x:Bind}"
+                                                    AutomationProperties.AutomationId="{x:Bind DetailsAutomationId}"
+                                                    Click="Details_Click">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE946;" FontFamily="Segoe Fluent Icons"
+                                                      AutomationProperties.AccessibilityView="Raw" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem x:Uid="ImageCopyIdAction" Tag="{x:Bind}"
+                                                    AutomationProperties.AutomationId="{x:Bind CopyIdAutomationId}"
+                                                    Click="CopyId_Click">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE8C8;" FontFamily="Segoe Fluent Icons"
+                                                      AutomationProperties.AccessibilityView="Raw" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem x:Uid="ImageCopyReferenceAction" Tag="{x:Bind}"
+                                                    AutomationProperties.AutomationId="{x:Bind CopyReferenceAutomationId}"
+                                                    Click="CopyReference_Click">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE8C8;" FontFamily="Segoe Fluent Icons"
+                                                      AutomationProperties.AccessibilityView="Raw" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem x:Uid="ImageUsedByAction" Tag="{x:Bind}"
+                                                    AutomationProperties.AutomationId="{x:Bind UsedByAutomationId}"
+                                                    Click="UsedBy_Click">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE7C3;" FontFamily="Segoe Fluent Icons"
+                                                      AutomationProperties.AccessibilityView="Raw" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+            </ListView>
+        </Grid>
+        <controls:EmptyStateView Grid.Row="1" AutomationProperties.AutomationId="ImagesEmptyState"
+                                     TitleAutomationId="ImagesEmptyStateTitle"
+                                 Visibility="{x:Bind ViewModel.IsEmptyStateVisible, Mode=OneWay}"
+                                 Glyph="&#xE81E;"
+                                 Title="{x:Bind ViewModel.EmptyStateTitle, Mode=OneWay}"
+                                 Subtitle="{x:Bind ViewModel.EmptyStateSubtitle, Mode=OneWay}"
+                                 IsActionVisible="{x:Bind ViewModel.IsEmptyStateActionVisible, Mode=OneWay}"
+                                 ActionText="{x:Bind ViewModel.EmptyStateActionText, Mode=OneWay}"
+                                 ActionAutomationId="{x:Bind local:ImagesPage.EmptyStateActionAutomationId(ViewModel.EmptyStateAction), Mode=OneWay}"
+                                 ActionClick="EmptyStateAction_Click"
+                                 LinkText="{x:Bind ViewModel.EmptyStateLinkText, Mode=OneWay}"
+                                 LinkAutomationId="ImagesRuntimeUnavailableGuideLink"
+                                 LinkClick="RuntimeUnavailableGuide_Click" />
+    </Grid>
+</Page>

@@ -1,0 +1,32 @@
+name: Feature request
+description: Propose one focused improvement without assuming runtime compatibility.
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [overview](https://github.com/swigerb/PodWin/blob/main/README.rst) and existing issues first.
+        PodWin does not promise Docker API, Kubernetes, or full Docker Compose compatibility.
+        No secrets, credentials, environment files/values, raw runtime output, inspect payloads, logs, or personal data.
+        Use synthetic examples. Vulnerabilities follow the [Security policy](https://github.com/swigerb/PodWin/blob/main/SECURITY.md), not this form.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: Describe the user need, without private workload or organization details.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior and alternatives
+      description: Describe the smallest useful change, how success could be observed, and any alternatives. Note consent or VM/resource impacts if known; no real-runtime experiments are required.
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Before submitting
+      options:
+        - label: This is not a vulnerability report and contains no sensitive information, raw output, inspect payloads, environment values/files, or logs.
+          required: true

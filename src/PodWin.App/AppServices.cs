@@ -1,0 +1,165 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Windows.ApplicationModel.Resources;
+using PodWin.Core;
+using PodWin.Presentation;
+
+namespace PodWin.App;
+
+internal static partial class AppServices
+{
+    internal static string WslcExecutable { get; } =
+#if PODWIN_UI_SMOKE
+        "Test-only in-memory runtime";
+#else
+        Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WSL", "wslc.exe");
+#endif
+
+    internal static RuntimeChannel DistributionChannel =>
+#if PODWIN_DIRECT
+        RuntimeChannel.Direct;
+#else
+        RuntimeChannel.Store;
+#endif
+
+    internal static ChannelStoragePaths ResolveStoragePaths()
+    {
+#if PODWIN_UI_SMOKE
+        return new("", "", "", "", "");
+#else
+        var channel = DistributionChannel;
+        var hasPackageIdentity = HasPackageIdentity();
+        if ((channel == RuntimeChannel.Store) != hasPackageIdentity)
+            throw new InvalidOperationException("The build channel does not match the process package identity.");
+        var packageLocalFolderPath = channel == RuntimeChannel.Store
+            ? Windows.Storage.ApplicationData.Current.LocalFolder.Path
+            : null;
+        return ChannelStoragePaths.Create(channel, hasPackageIdentity,
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            packageLocalFolderPath,
+            channel == RuntimeChannel.Store
+                ? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
+                : null);
+#endif
+    }
+
+    internal static ServiceProvider Create(LocalDiagnostics diagnostics, ChannelStoragePaths storagePaths)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging(logging => logging.AddProvider(diagnostics));
+        services.AddSingleton(diagnostics);
+        services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel));
+#if PODWIN_UI_SMOKE
+        services.AddSingleton<ICommandRunner>(NativeSmokeRuntime.Instance);
+        services.AddSingleton<ISessionStorage>(NativeSmokeRuntime.Instance);
+        services.AddSingleton<ISessionOwnerFactory>(NativeSmokeRuntime.Instance);
+        services.AddSingleton<ISettingsStore>(NativeSmokeRuntime.Instance);
+        services.AddSingleton<IRuntimePrerequisites>(NativeSmokeRuntime.Instance);
+#else
+        services.AddSingleton<ICommandRunner>(_ => new CommandRunner(WslcExecutable, TimeSpan.FromSeconds(30)));
+        services.AddSingleton<ISdkPrerequisiteProbe, SdkPrerequisiteProbe>();
+        services.AddSingleton<IRuntimePrerequisites>(provider => new RuntimePrerequisites(ReadRuntimeContext,
+            new CommandRunner(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "wsl.exe"),
+                TimeSpan.FromSeconds(30), outputEncoding: new UnicodeEncoding(false, true, true)),
+            provider.GetRequiredService<ISdkPrerequisiteProbe>(), HostArchitecture.Current));
+        services.AddSingleton<ISessionStorage>(provider =>
+        {
+            var strings = provider.GetRequiredService<IUiStrings>();
+            return new PrivateSessionStorage(
+                storagePaths.SessionDirectory,
+                storagePaths.PrivateStoreDirectory is { } privateStoreDirectory
+                    ? [privateStoreDirectory]
+                    : [],
+                storagePaths.GetStorageUnavailableMessage(strings),
+                path => storagePaths.GetPrivateStorageUnavailableMessage(strings, path),
+                strings.GetString("SessionStorageRetainedSessionExists"));
+        });
+        services.AddSingleton<ISessionOwnerFactory>(provider =>
+            new SdkSessionOwnerFactory(provider.GetRequiredService<PodWinChannelCapabilities>()));
+        services.AddSingleton<ISettingsStore>(_ =>
+        {
+            var store = new JsonSettingsStore(storagePaths.SettingsDirectory);
+            return storagePaths.LegacySettingsDirectory is { } legacy
+                ? new MigratingSettingsStore(store,
+                    ct => LegacySettingsMigration.RunAsync(legacy, storagePaths.SettingsDirectory, ct),
+                    result => diagnostics.Record(result.Outcome == SettingsMigrationOutcome.Failed
+                        ? DiagnosticEvent.SettingsMigrationFailed : DiagnosticEvent.SettingsMigrationSkipped,
+                        result.HResult))
+                : store;
+        });
+#endif
+        services.AddSessionServices();
+#if !PODWIN_UI_SMOKE
+        services.AddSandboxServices(storagePaths);
+#else
+        services.AddSingleton<NativeSmokeSandboxServices>();
+        services.AddSingleton<Core.Contracts.ISandboxManager>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
+        services.AddSingleton<IAgentMcpController>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
+        services.AddSingleton<IAgentSandboxDialogs>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
+        services.AddSingleton<IAgentSandboxDispatcher>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
+        services.AddSingleton<IRetainedSandboxStore>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
+        services.AddSingleton<AgentSandboxSession>();
+        services.AddSingleton<AgentSandboxConsent>();
+        services.AddSingleton<RetainedSandboxStorageService>();
+        services.AddSingleton<RetainedSandboxStorageViewModel>();
+        services.AddSingleton<AgentSandboxesViewModel>();
+#endif
+        services.AddSingleton<INetworkReader, OwnedNetworkReader>();
+        services.AddSingleton<ConnectionDialogsHost>();
+        services.AddSingleton(provider => new ConnectionService(provider.GetRequiredService<WslcClient>(),
+            provider.GetRequiredService<ConnectionDialogsHost>(), provider.GetRequiredService<IRuntimePrerequisites>()));
+        services.AddSingleton<IUiStrings>(_ => new ResourceStrings(new ResourceLoader().GetString));
+#if PODWIN_DIRECT
+#if PODWIN_UI_SMOKE
+        services.AddSingleton<DirectStartup.IDirectStartupCommandProvider, DirectStartup.NativeSmokeStartup>();
+        services.AddSingleton<DirectStartup.IDirectStartupStore, DirectStartup.NativeSmokeStartup>();
+        services.AddSingleton<DirectStartup.IWindowsStartupApprovalReader, DirectStartup.NativeSmokeStartup>();
+#else
+        services.AddSingleton<DirectStartup.IDirectStartupCommandProvider, DirectStartup.DirectStartupCommandLocator>();
+        services.AddSingleton<DirectStartup.IDirectStartupStore, DirectStartup.WindowsDirectStartupStore>();
+        services.AddSingleton<DirectStartup.IWindowsStartupApprovalReader, DirectStartup.WindowsStartupApprovalReader>();
+#endif
+        services.AddSingleton<DirectStartup.DirectStartupRegistration>();
+        services.AddSingleton<DirectStartup.DirectStartupRegistrationFacade>();
+#endif
+        services.AddSingleton<IPortLinkLauncher, PublishedPortLinkLauncher>();
+        services.AddTransient<PublishedPortLinksViewModel>();
+        services.AddSingleton<Func<PublishedPortLinksViewModel>>(provider =>
+            () => provider.GetRequiredService<PublishedPortLinksViewModel>());
+        services.AddSingleton<CommandPaletteViewModel>();
+        services.AddSingleton<SettingsViewModel>();
+        services.AddSingleton<MainViewModel>();
+        services.AddSingleton<INavigationService, NavigationService>();
+        services.AddSingleton<NavigationViewModel>();
+        services.AddSingleton<PodWin.App.Shell.SessionFlyoutPresenterFactory>();
+        services.AddSingleton<MainWindow>();
+        return services.BuildServiceProvider(new ServiceProviderOptions
+        {
+            ValidateOnBuild = true,
+            ValidateScopes = true
+        });
+    }
+
+#if !PODWIN_UI_SMOKE
+    private static RuntimeCapabilityContext ReadRuntimeContext() => new(
+        FileVersionInfo.GetVersionInfo(WslcExecutable).FileVersion, null, "3.0.3",
+        Environment.OSVersion.Version.Build,
+        HostArchitecture.Current(),
+        DistributionChannel);
+#endif
+
+    private static bool HasPackageIdentity()
+    {
+        uint length = 0;
+        var result = GetCurrentPackageFullName(ref length, IntPtr.Zero);
+        return PackageIdentityResult.HasPackageIdentity(result, length);
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern int GetCurrentPackageFullName(ref uint packageFullNameLength, IntPtr packageFullName);
+}

@@ -1,0 +1,106 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using PodWin.Presentation;
+using System.Runtime.InteropServices;
+using System.Reflection;
+using Windows.Foundation;
+
+namespace PodWin.App;
+
+public sealed partial class AboutSection : UserControl
+{
+    private readonly IUiStrings strings;
+    private readonly CancellationToken appLifetime;
+    private bool? legalLinksVertical;
+    private double legalSeparatorWidth;
+
+    public AboutViewModel ViewModel { get; }
+
+    public AboutSection(IUiStrings strings, CancellationToken appLifetime)
+    {
+        this.strings = strings;
+        this.appLifetime = appLifetime;
+        InitializeComponent();
+        ViewModel = AboutViewModelFactory.Create(strings, new WindowsLegalDocumentLauncher());
+        Bindings.Update();
+    }
+
+    private void LegalLinksRow_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is not StackPanel links || e.NewSize.Width <= 0)
+            return;
+
+        static double MeasureWidth(FrameworkElement element)
+        {
+            element.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            return element.DesiredSize.Width;
+        }
+
+        var measuredSeparatorWidth = MeasureWidth(FirstLegalSeparator) + MeasureWidth(SecondLegalSeparator);
+        if (measuredSeparatorWidth > 0)
+            legalSeparatorWidth = measuredSeparatorWidth;
+        var horizontalWidth = MeasureWidth(LicenseButton) + MeasureWidth(NoticeButton) +
+            MeasureWidth(ThirdPartyNoticesButton) + legalSeparatorWidth +
+            links.Spacing * (links.Children.Count - 1);
+        var shouldStack = horizontalWidth > e.NewSize.Width;
+        if (legalLinksVertical == shouldStack)
+            return;
+
+        legalLinksVertical = shouldStack;
+        links.Orientation = shouldStack ? Orientation.Vertical : Orientation.Horizontal;
+        FirstLegalSeparator.Visibility = shouldStack ? Visibility.Collapsed : Visibility.Visible;
+        SecondLegalSeparator.Visibility = shouldStack ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    // Same dialog and presenter as the shell's guide link: the presenter's per-root gate means this can
+    // never stack a second modal dialog on top of one that is already open.
+    private async void UserGuide_Click(object sender, RoutedEventArgs e)
+    {
+        if (XamlRoot is not { } xamlRoot || appLifetime.IsCancellationRequested)
+            return;
+
+        try
+        {
+            using var dialog = new UserGuideDialog(strings)
+            {
+                XamlRoot = xamlRoot,
+                RequestedTheme = DialogTheme.Of(xamlRoot)
+            };
+            await ContentDialogPresenter.ShowAsync(dialog, appLifetime);
+        }
+        catch (OperationCanceledException) when (appLifetime.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (!appLifetime.IsCancellationRequested)
+            UserGuideButton.Focus(FocusState.Programmatic);
+    }
+}
+
+internal static class AboutViewModelFactory
+{
+    internal static AboutViewModel Create(IUiStrings strings, ILegalDocumentLauncher launcher)
+    {
+#if PODWIN_STORE
+        string? packageVersion;
+        try
+        {
+            packageVersion = Windows.ApplicationModel.Package.Current.Id.Version.ToString();
+        }
+        catch (InvalidOperationException)
+        {
+            packageVersion = null;
+        }
+        catch (COMException)
+        {
+            packageVersion = null;
+        }
+        return new AboutViewModel(strings, launcher, AboutVersionChannel.Store, null, packageVersion);
+#else
+        var informationalVersion = typeof(AboutSection).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        return new AboutViewModel(strings, launcher, AboutVersionChannel.Direct, informationalVersion, null);
+#endif
+    }
+}

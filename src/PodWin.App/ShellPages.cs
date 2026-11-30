@@ -1,0 +1,48 @@
+using Microsoft.UI;
+using Microsoft.UI.Xaml.Controls;
+using PodWin.Core;
+using PodWin.Presentation;
+
+namespace PodWin.App;
+
+internal sealed record ShellPages(MainViewModel Main, SettingsViewModel Settings,
+    Func<Task> RefreshAsync, Func<Task> LogsAsync, Func<Task> OpenLogsFolderAsync, Func<Task> PullImageAsync,
+    Func<ContainerSummary, CancellationToken, Task<string>> InspectAsync)
+{
+    internal AgentSandboxesViewModel AgentSandboxes { get; init; } = null!;
+    internal PodWinChannelCapabilities ChannelCapabilities { get; init; } = null!;
+    internal string PodWinVersion { get; init; } = "";
+    internal RuntimeChannel DiagnosticsChannel { get; init; } = RuntimeChannel.Unknown;
+    internal Func<Task> DiscoverAsync { get; init; } = null!;
+    internal Func<Control, Task> OpenRuntimeUnavailableGuide { get; init; } = null!;
+    internal Func<RuntimeSession, Task> ConnectToSession { get; init; } = null!;
+    internal Action DisconnectSession { get; init; } = null!;
+    internal Action ConnectOrOpenSession { get; init; } = null!;
+    internal Action OpenSessionControls { get; init; } = null!;
+    internal Action<ContainerSummary> ShowContainer { get; init; } = null!;
+    internal Func<ImageSummary, CancellationToken, Task<ImageInspect>> InspectImageAsync { get; init; } = null!;
+    internal Func<Task> RefreshVolumesAsync { get; init; } = null!;
+    internal Func<VolumeSummary, CancellationToken, Task<VolumeInspect>> InspectVolumeAsync { get; init; } = null!;
+#if PODWIN_DIRECT
+    internal DirectUpdates.UpdateViewModel Updates { get; init; } = null!;
+    internal Func<DirectStartup.IDirectStartupConfirmation, DirectStartup.StartupViewModel> CreateStartupViewModel { get; init; } = null!;
+#endif
+    internal static Type PageType(NavigationDestination destination) => destination switch
+    {
+        NavigationDestination.Containers => typeof(ContainersPage),
+        NavigationDestination.Images => typeof(ImagesPage),
+        NavigationDestination.Volumes => typeof(VolumesPage),
+        NavigationDestination.Networks => typeof(NetworksPage),
+        NavigationDestination.Compose => typeof(ComposePage),
+        NavigationDestination.Environment => typeof(EnvironmentPage),
+        NavigationDestination.Settings => typeof(SettingsPage),
+        NavigationDestination.AgentSandboxes => typeof(AgentSandboxesPage),
+        _ => throw new ArgumentOutOfRangeException(nameof(destination))
+    };
+    internal Func<ContainerSummary, ContainerLogOptions, CancellationToken, Task<IContainerLogSource>>
+        CreateLogSourceAsync { get; init; } = null!;
+    internal Func<PublishedPortLinksViewModel> CreatePortLinks { get; init; } = null!;
+    internal CancellationToken AppLifetimeToken { get; init; }
+    internal IUiStrings Strings { get; init; } = null!;
+    internal Func<WindowId> GetWindowId { get; init; } = null!;
+}

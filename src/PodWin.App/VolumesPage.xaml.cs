@@ -1,0 +1,203 @@
+using System.ComponentModel;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Navigation;
+using PodWin.Presentation;
+using Windows.Foundation;
+using Windows.UI.ViewManagement;
+
+namespace PodWin.App;
+
+public sealed partial class VolumesPage : Page
+{
+    internal const double WideContentWidth = 880;
+    private readonly UISettings uiSettings = new();
+    private readonly FocusRestoration emptyStateReadFocus = new();
+    private ShellPages pages = null!;
+    private bool focusEmptyStateReadResult;
+    private bool synchronizingRows;
+    public VolumesViewModel ViewModel { get; private set; } = null!;
+
+    public VolumesPage()
+    {
+        InitializeComponent();
+        NavigationCacheMode = NavigationCacheMode.Required;
+        RefreshFocusReturn.Attach(RefreshButton);
+        BoundedViewport.Attach(VolumesControlsViewport, VolumesLayout);
+        InventoryColumnHeaders.Attach(VolumeInventoryHeader, VolumeList);
+        VolumesLayout.SizeChanged += (_, args) => UpdateContentLayout(args.NewSize);
+    }
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        pages = (ShellPages)e.Parameter;
+        ViewModel = pages.Main.Volumes;
+        ViewModel.PropertyChanged += Volumes_PropertyChanged;
+        uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
+        Bindings.Update();
+        SynchronizeRows();
+        UpdateContentLayout(new Size(VolumesLayout.ActualWidth, VolumesLayout.ActualHeight));
+    }
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        emptyStateReadFocus.Cancel();
+        ViewModel.PropertyChanged -= Volumes_PropertyChanged;
+        uiSettings.TextScaleFactorChanged -= TextScaleFactor_Changed;
+        base.OnNavigatedFrom(e);
+    }
+
+    private void TextScaleFactor_Changed(UISettings sender, object args) =>
+        DispatcherQueue.TryEnqueue(() => UpdateContentLayout(
+            new Size(VolumesLayout.ActualWidth, VolumesLayout.ActualHeight)));
+
+    private void UpdateContentLayout(Size size)
+    {
+        var wide = size.Width >= WideContentWidth * Math.Max(1, uiSettings.TextScaleFactor);
+        VisualStateManager.GoToState(this, wide ? "WideVolumes" : "NarrowVolumes", false);
+    }
+
+    private void Volumes_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(VolumesViewModel.Items))
+            SynchronizeRows();
+        else if (e.PropertyName == nameof(VolumesViewModel.SelectedVolume))
+            SynchronizeSelection();
+    }
+
+    private void SynchronizeRows()
+    {
+        synchronizingRows = true;
+        try { VolumeList.ItemsSource = ViewModel.Items; }
+        finally { synchronizingRows = false; }
+        SynchronizeSelection();
+    }
+
+    private void SynchronizeSelection()
+    {
+        if (!ReferenceEquals(VolumeList.SelectedItem, ViewModel.SelectedVolume))
+        {
+            synchronizingRows = true;
+            try { VolumeList.SelectedItem = ViewModel.SelectedVolume; }
+            finally { synchronizingRows = false; }
+        }
+    }
+
+    private void VolumeList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!synchronizingRows)
+            ViewModel.SetSelection(VolumeList.SelectedItems.Cast<VolumeListItem>());
+    }
+
+    private void VolumeList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(args.ItemContainer,
+            !args.InRecycleQueue && args.Item is VolumeListItem item
+                ? VolumesViewModel.RowAccessibleName(item, pages.Strings)
+                : "");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(args.ItemContainer,
+            !args.InRecycleQueue && args.Item is VolumeListItem identified
+                ? identified.RowAutomationId
+                : "");
+    }
+
+    private void EmptyStateConnect_Click(object sender, RoutedEventArgs e) =>
+        pages.ConnectOrOpenSession();
+
+    private async void RuntimeUnavailableGuide_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Control opener)
+            await pages.OpenRuntimeUnavailableGuide(opener);
+    }
+
+    private void EmptyStateAction_Click(object sender, RoutedEventArgs e)
+    {
+        switch (ViewModel.EmptyStateAction)
+        {
+            case EmptyStateActionKind.Connect:
+                EmptyStateConnect_Click(sender, e);
+                break;
+            case EmptyStateActionKind.Read:
+                focusEmptyStateReadResult = true;
+                Refresh_Click(sender, e);
+                break;
+        }
+    }
+
+    private async void Refresh_Click(object sender, RoutedEventArgs e)
+    {
+        var focusResult = focusEmptyStateReadResult;
+        focusEmptyStateReadResult = false;
+        await pages.RefreshVolumesAsync();
+        if (focusResult)
+        {
+            var target = ViewModel.Items.Count > 0
+                ? (Control)VolumeList
+                : VolumesEmptyStateControl;
+            target.UpdateLayout();
+            FocusRestorer.Restore(emptyStateReadFocus, target);
+        }
+    }
+
+    private async void Details_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.SelectedVolume is { } row)
+            await OpenDetailsAsync(row);
+    }
+
+    private async void RowDetails_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: VolumeListItem row })
+            return;
+        ViewModel.SetSelection([row]);
+        await OpenDetailsAsync(row);
+    }
+
+    private async void VolumeList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        if (FindAncestor<Button>(e.OriginalSource as DependencyObject) is not null)
+            return;
+        if (FindAncestor<ListViewItem>(e.OriginalSource as DependencyObject)?.Content is not VolumeListItem row)
+            return;
+        ViewModel.SetSelection([row]);
+        await OpenDetailsAsync(row);
+    }
+
+    private async Task OpenDetailsAsync(VolumeListItem row)
+    {
+        if (!ViewModel.CanUseIdentity(row))
+            return;
+        await ContentDialogPresenter.ShowOwnedAsync(
+            XamlRoot,
+            () => new VolumeDetailsDialog(new(
+                pages.Strings,
+                token => pages.InspectVolumeAsync(row.Volume, token),
+                row))
+            {
+                RequestedTheme = ActualTheme
+            },
+            prepare: null,
+            pages.AppLifetimeToken);
+    }
+
+    public static string EmptyStateActionAutomationId(EmptyStateActionKind action) =>
+        action switch
+        {
+            EmptyStateActionKind.Connect => "VolumesConnectSession",
+            EmptyStateActionKind.Read => "VolumesReadInventory",
+            EmptyStateActionKind.Unavailable or EmptyStateActionKind.None => "",
+            _ => ""
+        };
+
+    private static T? FindAncestor<T>(DependencyObject? element) where T : DependencyObject
+    {
+        for (var current = element; current is not null; current = VisualTreeHelper.GetParent(current))
+        {
+            if (current is T match)
+                return match;
+        }
+        return null;
+    }
+}

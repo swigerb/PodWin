@@ -1,0 +1,1418 @@
+using System.ComponentModel;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using Microsoft.UI.Input;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using PodWin.App.Shell;
+using PodWin.Core;
+using PodWin.Presentation;
+using Windows.System;
+using Windows.UI.Core;
+
+namespace PodWin.App;
+
+public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs, IWindowCloseHost
+#if PODWIN_DIRECT
+    , DirectUpdates.IUpdateConsent
+#endif
+{
+    private readonly CancellationTokenSource lifetime = new();
+    private readonly WslcClient client;
+    private readonly MainViewModel viewModel;
+    private readonly SettingsViewModel settings;
+    private readonly LocalDiagnostics diagnostics;
+    private readonly WindowPlacementCoordinator windowPlacement;
+    private readonly IUiStrings strings;
+    private readonly PodWinChannelCapabilities channelCapabilities;
+    private SessionFlyoutPresenter sessionFlyout = null!;
+    private ShellCommandPaletteHost paletteHost = null!;
+    private TitleBarInsetCorrection titleBarInsets = null!;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer titleBarPassthroughRefresh = null!;
+    private readonly ShellPages pages;
+    private bool settingsReady;
+    private XamlRoot? minimumSizeRoot;
+    private long rootFlowDirectionChangedToken;
+    private readonly NavigationViewModel navigation;
+    private readonly ConnectionService connection;
+    private readonly SessionLaunchFlowViewModel sessionFlow;
+    // Create and reconnect confirm and dispatch this exact request; reconnect must match the retained settings.
+    private RuntimeSession? connectedSession;
+    private Inventory? inventory;
+    private bool busy;
+    private bool closing;
+    private bool discoveryInProgress;
+    private bool discoveryFailed;
+    private readonly SessionStatusViewModel sessionStatus;
+    private readonly WindowCloseCoordinator close;
+    private bool closePending => close.IsActive;
+    private bool noticeIsClose;
+    private bool disposed;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer titleBarActivationRefresh = null!;
+    private readonly AppServiceLifetime serviceLifetime;
+    private readonly OwnedSessionService ownedSession;
+#if PODWIN_DIRECT
+    private RuntimeSession? updateConfirmedTarget;
+    private readonly SessionShutdownCoordinator shutdown;
+#endif
+
+    public MainWindow(WslcClient client, MainViewModel viewModel, SettingsViewModel settings,
+        NavigationViewModel navigation, LocalDiagnostics diagnostics,
+        CommandPaletteViewModel commandPalette, SessionLaunchFlowViewModel sessionFlow,
+        SessionStatusViewModel sessionStatus, SessionFlyoutPresenterFactory sessionFlyoutFactory,
+        IUiStrings strings,
+        PodWinChannelCapabilities channelCapabilities,
+        Func<PublishedPortLinksViewModel> createPortLinks, OwnedSessionService ownedSession,
+        AppServiceLifetime serviceLifetime, ConnectionService connection, ConnectionDialogsHost connectionDialogs, AgentSandboxesViewModel agentSandboxes
+#if PODWIN_UI_SMOKE
+        , NativeSmokeSandboxServices sandboxDialogs
+#else
+        , AgentSandboxes.WinUiSandboxConsent sandboxDialogs
+#endif
+#if PODWIN_DIRECT
+        , SessionShutdownCoordinator shutdown
+        , DirectStartup.DirectStartupRegistrationFacade startupRegistration
+        , DirectStartup.IDirectStartupCommandProvider startupCommands
+#endif
+        )
+    {
+        this.client = client;
+        this.viewModel = viewModel;
+        this.settings = settings;
+        this.navigation = navigation;
+        this.diagnostics = diagnostics;
+        this.sessionFlow = sessionFlow;
+        this.sessionStatus = sessionStatus;
+        this.strings = strings;
+        this.channelCapabilities = channelCapabilities;
+        this.ownedSession = ownedSession;
+        this.serviceLifetime = serviceLifetime;
+        close = new(this, ownedSession, serviceLifetime, diagnostics);
+        this.connection = connection;
+        connectionDialogs.Attach(this);
+        pages = new(viewModel, settings, RefreshAsync, LogsAsync, OpenLogsFolderAsync, PullImageAsync,
+            InspectContainerAsync);
+        pages = pages with
+        {
+            AgentSandboxes = agentSandboxes,
+            ConnectOrOpenSession = ConnectOrOpenSession,
+            OpenSessionControls = () => sessionFlyout.Open(),
+            ShowContainer = ShowContainer,
+            CreatePortLinks = createPortLinks,
+            ChannelCapabilities = channelCapabilities,
+            CreateLogSourceAsync = CreateLogSourceAsync,
+            Strings = strings,
+            AppLifetimeToken = lifetime.Token,
+            GetWindowId = () => AppWindow.Id,
+            RefreshVolumesAsync = RefreshVolumesAsync,
+            InspectVolumeAsync = InspectVolumeAsync,
+            PodWinVersion = CurrentPodWinVersion(channelCapabilities.Channel),
+            DiagnosticsChannel = channelCapabilities.Channel,
+            DiscoverAsync = DiscoverAsync,
+            OpenRuntimeUnavailableGuide = OpenRuntimeUnavailableGuideAsync,
+            ConnectToSession = target => sessionFlyout.ConnectAsync(target),
+            DisconnectSession = () => sessionFlyout.DisconnectFromPage()
+        };
+#if PODWIN_DIRECT
+        this.shutdown = shutdown;
+        pages = pages with
+        {
+            Updates = new(strings,
+#if PODWIN_UI_SMOKE
+                NativeSmokeRuntime.Instance,
+#else
+                new DirectUpdates.VelopackUpdateBackend(),
+#endif
+                this, PrepareUpdateRestartAsync, Close),
+            CreateStartupViewModel = confirmation => new(strings, startupRegistration, startupCommands, confirmation)
+        };
+        pages.Updates.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(DirectUpdates.UpdateViewModel.IsBusy) && !closing)
+            {
+                UpdateControls();
+                close.NotifyIdle();
+            }
+        };
+#endif
+        pages = pages with { InspectImageAsync = InspectImageAsync };
+        InitializeComponent();
+#if PODWIN_UI_SMOKE
+        var accessKeyToggle = new Button
+        {
+            Width = 1,
+            Height = 1,
+            Opacity = 0,
+            IsTabStop = false
+        };
+        AutomationProperties.SetAutomationId(accessKeyToggle, "NativeSmokeAccessKeyToggle");
+        AutomationProperties.SetAccessibilityView(accessKeyToggle, AccessibilityView.Content);
+        accessKeyToggle.Click += (_, _) =>
+        {
+            if (AccessKeyManager.IsDisplayModeEnabled)
+                AccessKeyManager.ExitDisplayMode();
+            else if (Root.XamlRoot is { } xamlRoot)
+                AccessKeyManager.EnterDisplayMode(xamlRoot);
+        };
+        Root.Children.Add(accessKeyToggle);
+#endif
+        if (!channelCapabilities.ShowsComposePage)
+            ComposeNavigationItem.Visibility = Visibility.Collapsed;
+        titleBarInsets = new(
+            ShellTitleBar,
+            AppWindow.TitleBar,
+            AppWindow.Id,
+            WinRT.Interop.WindowNative.GetWindowHandle(this));
+        titleBarActivationRefresh = DispatcherQueue.CreateTimer();
+        titleBarActivationRefresh.Interval = TimeSpan.FromMilliseconds(100);
+        titleBarActivationRefresh.IsRepeating = true;
+        titleBarActivationRefresh.Tick += (_, _) => titleBarInsets.RefreshActivationState();
+        titleBarActivationRefresh.Start();
+        titleBarPassthroughRefresh = DispatcherQueue.CreateTimer();
+        titleBarPassthroughRefresh.Interval = TimeSpan.FromMilliseconds(100);
+        titleBarPassthroughRefresh.Tick += (_, _) =>
+        {
+            titleBarPassthroughRefresh.Stop();
+            if (!closing)
+                titleBarInsets.RefreshPassthroughRegions();
+        };
+        Activated += Window_Activated;
+        sessionFlyout = sessionFlyoutFactory.Create(
+            new SessionFlyoutParts(
+                Root,
+                SessionStatusFlyout,
+                SessionStatusButton,
+                SessionFlyoutHeadingText,
+                SessionFlyoutScroll,
+                SessionPicker,
+                FlyoutBadgeText,
+                FlyoutBadgeNeutralGlyph,
+                FlyoutBadgeSuccessGlyph,
+                FlyoutBadgeCautionGlyph,
+                FlyoutBadgeCriticalGlyph,
+                SessionCapabilityPill,
+                SessionCapabilityText,
+                SessionFlyoutGuidancePanel,
+                SessionFlyoutGuidance,
+                RetainedSessionStatusText,
+                OwnedSessionStatusText,
+                OwnedSessionStatusPanel,
+                OwnedSessionRecoveryText,
+                PrimaryActions,
+                SecondaryActions,
+                ConnectButton,
+                SwitchSessionButton,
+                ObserveOwnedSessionButton,
+                DisconnectButton,
+                CreateOwnedSessionButton,
+                ReconnectOwnedSessionButton,
+                DiscoverButton,
+                TerminateOwnedSessionButton),
+            new SessionFlyoutCallbacks(
+                () => closing,
+                () => busy,
+                () => connectedSession,
+                CanUseRuntime,
+                () => viewModel.Environment?.Sessions,
+                ConnectSessionAsync,
+                DisconnectSession,
+                () => ShowOperationFailureNotice(new InvalidOperationException()),
+                ClearConnection,
+                () => SetNotice(InfoBarSeverity.Informational, strings.GetString("ShellNotConnectedTitle"),
+                    strings.GetString("ShellNotConnectedMessage")),
+                DiscoverAsync,
+                operation => RunOperationAsync(operation),
+                ReportSessionFlow,
+                ApplySessionStatus,
+                UpdateControls,
+                close.NotifyIdle,
+                lifetime.Token));
+        paletteHost = new(
+            commandPalette,
+            viewModel,
+            navigation,
+            channelCapabilities,
+            strings,
+            () => sessionFlyout.Open(),
+            () => Root.XamlRoot,
+            ContentFrame,
+            DispatcherQueue,
+            () => closing,
+            ShowContainer,
+            lifetime.Token);
+        SetRuntimeVersion(null);
+        sandboxDialogs.Attach(() => closing ? null : Root.XamlRoot);
+#if PODWIN_UI_SMOKE
+        // Mirrors the whole window content as a right-to-left app would.
+        if (Environment.GetCommandLineArgs().Contains(NativeSmokeRuntime.RightToLeftArgument, StringComparer.Ordinal))
+            Root.FlowDirection = FlowDirection.RightToLeft;
+
+        static IEnumerable<ScrollViewer> FindScrolls(DependencyObject parent)
+        {
+            for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, index);
+                if (child is ScrollViewer scroll)
+                    yield return scroll;
+                foreach (var descendant in FindScrolls(child))
+                    yield return descendant;
+            }
+        }
+
+        static string ScrollId(ScrollViewer scroll)
+        {
+            for (DependencyObject? current = scroll; current is not null; current = VisualTreeHelper.GetParent(current))
+            {
+                if (current is ListView list &&
+                    !string.IsNullOrEmpty(AutomationProperties.GetAutomationId(list)))
+                    return $"{AutomationProperties.GetAutomationId(list)}/{scroll.Name}";
+            }
+            return scroll.Name;
+        }
+
+        static string RegionRects(IEnumerable<Windows.Graphics.RectInt32> rectangles) =>
+            string.Join('|', rectangles.Select(rectangle =>
+                FormattableString.Invariant(
+                    $"{rectangle.X},{rectangle.Y},{rectangle.Width},{rectangle.Height}")));
+
+        var passthroughRegions = string.Empty;
+        var captionRegions = string.Empty;
+        var titleBarRegionRefresh = DispatcherQueue.CreateTimer();
+        titleBarRegionRefresh.Interval = TimeSpan.FromMilliseconds(250);
+        void ScheduleTitleBarRegionRefresh()
+        {
+            titleBarRegionRefresh.Stop();
+            passthroughRegions = string.Empty;
+            captionRegions = string.Empty;
+            ReportSmokeState();
+            titleBarRegionRefresh.Start();
+        }
+        titleBarRegionRefresh.Tick += (_, _) =>
+        {
+            titleBarRegionRefresh.Stop();
+            if (closing || !ShellTitleBar.IsLoaded || ShellTitleBar.XamlRoot is null)
+                return;
+            var pointerSource = InputNonClientPointerSource.GetForWindowId(AppWindow.Id);
+            passthroughRegions =
+                RegionRects(pointerSource.GetRegionRects(NonClientRegionKind.Passthrough));
+            captionRegions =
+                RegionRects(pointerSource.GetRegionRects(NonClientRegionKind.Caption));
+            ReportSmokeState();
+        };
+
+        // Expose actual native theme, frame/list viewports, and dispatched fake reads.
+        void ReportSmokeState() => DispatcherQueue.TryEnqueue(() =>
+        {
+            if (closing)
+                return;
+            var scrolls = string.Join("|", FindScrolls(ContentFrame).Select(scroll =>
+                FormattableString.Invariant(
+                    $"{ScrollId(scroll)}:Viewport={scroll.ViewportWidth}x{scroll.ViewportHeight},Extent={scroll.ExtentWidth}x{scroll.ExtentHeight},Offset={scroll.HorizontalOffset}x{scroll.VerticalOffset},Scrollable={scroll.ScrollableWidth}x{scroll.ScrollableHeight}")));
+            var xamlRoot = Root.XamlRoot;
+            var focusedId = xamlRoot is not null &&
+                FocusManager.GetFocusedElement(xamlRoot) is DependencyObject focused
+                ? AutomationProperties.GetAutomationId(focused)
+                : "";
+            var status = FormattableString.Invariant(
+                $"NativeSmoke;Reads={NativeSmokeRuntime.Instance.InventoryReads};Trace={NativeSmokeRuntime.Instance.Trace};Theme={Root.ActualTheme};CaptionTheme={AppWindow.TitleBar.PreferredTheme};Viewport={Root.ActualWidth}x{Root.ActualHeight};RasterizationScale={Root.XamlRoot?.RasterizationScale};TextScale={new Windows.UI.ViewManagement.UISettings().TextScaleFactor};HighContrast={new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast};Frame={ContentFrame.ActualWidth}x{ContentFrame.ActualHeight};Scrolls={scrolls};Close={close.NativeSmokeState};PassthroughRegions={passthroughRegions};CaptionRegions={captionRegions};Focus={focusedId}");
+            if (!string.Equals(AutomationProperties.GetItemStatus(PageTitle), status, StringComparison.Ordinal))
+                AutomationProperties.SetItemStatus(PageTitle, status);
+        });
+        NativeSmokeRuntime.Instance.Changed += ReportSmokeState;
+        close.NativeSmokeStateChanged += ReportSmokeState;
+        Root.GotFocus += (_, _) => ReportSmokeState();
+        Root.LostFocus += (_, _) => ReportSmokeState();
+        Root.ActualThemeChanged += (_, _) => ReportSmokeState();
+        Root.SizeChanged += (_, _) =>
+        {
+            ReportSmokeState();
+            ScheduleTitleBarRegionRefresh();
+        };
+        ShellTitleBar.Loaded += (_, _) => ScheduleTitleBarRegionRefresh();
+        ShellTitleBar.LayoutUpdated += (_, _) => ScheduleTitleBarRegionRefresh();
+        ContentFrame.LayoutUpdated += (_, _) => ReportSmokeState();
+        ReportSmokeState();
+#endif
+        ApplyNavigationKeyTipPlacement();
+        rootFlowDirectionChangedToken = Root.RegisterPropertyChangedCallback(
+            FrameworkElement.FlowDirectionProperty,
+            (_, _) =>
+            {
+                ApplyNavigationKeyTipPlacement();
+                titleBarInsets.Apply();
+                ScheduleTitleBarPassthroughRefresh();
+            });
+        settings.PropertyChanged += Settings_PropertyChanged;
+        viewModel.PropertyChanged += Discovery_PropertyChanged;
+        viewModel.Containers.PropertyChanged += Containers_PropertyChanged;
+        navigation.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(NavigationViewModel.Current))
+                ApplyNavigation();
+        };
+        ApplyNavigation();
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(ShellTitleBar);
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "PodWin.ico"));
+        SystemBackdrop = new MicaBackdrop { Kind = Microsoft.UI.Composition.SystemBackdrops.MicaKind.BaseAlt };
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(1200, 800));
+        windowPlacement = new WindowPlacementCoordinator(settings, new AppWindowFrame(AppWindow,
+            WinRT.Interop.WindowNative.GetWindowHandle(this)), new Win32MonitorProvider());
+        AppWindow.Closing += Window_Closing;
+        Closed += (_, _) =>
+        {
+            closing = true;
+            titleBarActivationRefresh.Stop();
+            titleBarPassthroughRefresh.Stop();
+#if PODWIN_UI_SMOKE
+            titleBarRegionRefresh.Stop();
+#endif
+            if (minimumSizeRoot is not null)
+                minimumSizeRoot.Changed -= XamlRoot_Changed;
+            if (rootFlowDirectionChangedToken != 0)
+                Root.UnregisterPropertyChangedCallback(
+                    FrameworkElement.FlowDirectionProperty, rootFlowDirectionChangedToken);
+#if PODWIN_DIRECT
+            pages.Updates.Cancel();
+#endif
+            sessionFlyout.Dispose();
+            settings.PropertyChanged -= Settings_PropertyChanged;
+            viewModel.PropertyChanged -= Discovery_PropertyChanged;
+            viewModel.Containers.PropertyChanged -= Containers_PropertyChanged;
+            if (!disposed && !lifetime.IsCancellationRequested)
+                lifetime.Cancel();
+        };
+    }
+
+    public void Dispose()
+    {
+        if (disposed)
+            return;
+        disposed = true;
+        lifetime.Dispose();
+        GC.SuppressFinalize(this);
+    }
+
+    // App awaits this before the first activation so a saved placement never makes the window jump.
+    public async Task RestorePlacementAsync()
+    {
+        try { await settings.LoadAsync(lifetime.Token); }
+        catch (OperationCanceledException) when (closing) { return; }
+        windowPlacement.Restore();
+    }
+
+    private async Task CapturePlacementAsync()
+    {
+        // Best effort and bounded: saving placement must never block or fail closing.
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        try
+        {
+            await windowPlacement.CaptureAsync(timeout.Token);
+        }
+        catch (Exception ex)
+        {
+            diagnostics.Record(DiagnosticEvent.PlacementSaveFailed, ex.HResult);
+        }
+    }
+
+    bool IWindowCloseHost.IsBusy => busy || sessionFlow.IsBusy
+#if PODWIN_DIRECT
+        || pages.Updates.IsBusy
+#endif
+        ;
+
+    Task<bool?> IWindowCloseHost.ConfirmExitAsync(RuntimeSession target) =>
+        ConfirmCloseAsync(SessionConsentText.Exit(strings, target, sessionFlow.State));
+
+    Task<bool?> IWindowCloseHost.ConfirmUnknownExitAsync(SessionCreationRequest request) =>
+        ConfirmCloseAsync(SessionConsentText.UnknownExit(strings, request));
+
+    private async Task<bool?> ConfirmCloseAsync(ConsentContent content)
+    {
+        var root = Root.XamlRoot;
+        if (root is null || ContentDialogPresenter.IsShowing(root))
+            return null;
+        return await ContentDialogPresenter.ConfirmAsync(root, content, CancellationToken.None,
+            dialog => dialog.Closing += (_, _) => close.NotifyCloseConsentClosing());
+    }
+
+    async Task IWindowCloseHost.BeginTeardownAsync()
+    {
+        closing = true;
+        UpdateControls();
+        await CapturePlacementAsync();
+        if (!disposed)
+            lifetime.Cancel();
+    }
+
+    void IWindowCloseHost.ShowNotice(WindowCloseNotice notice)
+    {
+        if (notice is WindowCloseNotice.Cleared)
+        {
+            if (noticeIsClose)
+                Notice.IsOpen = false;
+            return;
+        }
+
+        var (severity, title, message) = notice switch
+        {
+            WindowCloseNotice.Deferred => (InfoBarSeverity.Warning,
+                strings.GetString("OwnedSessionExitBusyTitle"),
+                strings.GetString("OwnedSessionExitBusyMessage")),
+            WindowCloseNotice.Closing => (InfoBarSeverity.Warning,
+                strings.GetString("ShutdownClosingTitle"),
+                strings.GetString("ShutdownClosingMessage")),
+            WindowCloseNotice.ConsentUnavailable => (InfoBarSeverity.Error,
+                strings.GetString("OwnedSessionExitFailedTitle"),
+                strings.GetString("OwnedSessionExitConsentFailed")),
+            WindowCloseNotice.Failed => (InfoBarSeverity.Error,
+                strings.GetString("OwnedSessionExitFailedTitle"),
+                strings.GetString("OwnedSessionExitFailedMessage")),
+            _ => throw new ArgumentOutOfRangeException(nameof(notice), notice, null)
+        };
+        SetNotice(severity, title, message);
+        noticeIsClose = true;
+    }
+
+    void IWindowCloseHost.CloseStateChanged()
+    {
+        if (!closing)
+            UpdateControls();
+    }
+
+    void IWindowCloseHost.CloseWindow() => Close();
+
+    bool IWindowCloseHost.Post(Action action) =>
+        DispatcherQueue.TryEnqueue(() => action());
+
+    private void Window_Closing(Microsoft.UI.Windowing.AppWindow sender,
+        Microsoft.UI.Windowing.AppWindowClosingEventArgs args) =>
+        args.Cancel = close.RequestCloseFromWindow();
+
+    private void Window_Activated(object sender, Microsoft.UI.Xaml.WindowActivatedEventArgs args)
+    {
+        titleBarInsets.ApplyActivationState(
+            args.WindowActivationState != WindowActivationState.Deactivated);
+        if (args.WindowActivationState != WindowActivationState.Deactivated)
+            ScheduleTitleBarPassthroughRefresh();
+    }
+
+    private async void Root_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (Root.XamlRoot is { } root)
+            ContentDialogPresenter.RegisterBeforeShow(root, sessionFlyout.DismissAsync);
+        _ = sessionFlyout.RefreshRetainedSessionAsync(lifetime.Token);
+        ApplyTitleBarLayout();
+        titleBarInsets.Apply();
+        // Replaces the XAML placeholder so the footer never shows text of its own before the first projection.
+        ApplySessionStatus();
+        if (Navigation.SettingsItem is NavigationViewItem settingsItem)
+        {
+            AutomationProperties.SetAutomationId(settingsItem, "NavigateSettings");
+            AutomationProperties.SetName(settingsItem, strings.GetString("ShellNavSettingsName"));
+            AutomationProperties.SetHelpText(settingsItem, strings.GetString("ShellNavSettingsHelpText"));
+            settingsItem.AccessKey = "S";
+            settingsItem.KeyTipPlacementMode = NavigationKeyTipPlacementMode();
+        }
+        if (!settingsReady)
+        {
+            minimumSizeRoot ??= Root.XamlRoot;
+            minimumSizeRoot.Changed -= XamlRoot_Changed;
+            minimumSizeRoot.Changed += XamlRoot_Changed;
+            ApplyMinimumSize();
+            try { await settings.LoadAsync(lifetime.Token); }
+            catch (OperationCanceledException) when (closing) { return; }
+            if (closing)
+                return;
+            ApplyAppearance();
+            settingsReady = true;
+        }
+        Navigation_PaneChanged(Navigation, EventArgs.Empty);
+        await DiscoverAsync();
+    }
+
+    private const int minimumWidth = 900;
+    private const int minimumHeight = 640;
+
+    private KeyTipPlacementMode NavigationKeyTipPlacementMode() =>
+        Root.FlowDirection == FlowDirection.RightToLeft
+            ? KeyTipPlacementMode.Top
+            : KeyTipPlacementMode.Right;
+
+    private void ApplyNavigationKeyTipPlacement()
+    {
+        var placement = NavigationKeyTipPlacementMode();
+        foreach (var item in Navigation.MenuItems.OfType<NavigationViewItem>())
+            item.KeyTipPlacementMode = placement;
+        if (Navigation.SettingsItem is NavigationViewItem settingsItem)
+            settingsItem.KeyTipPlacementMode = placement;
+    }
+
+    private void Root_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyTitleBarLayout();
+
+    private void ApplyTitleBarLayout()
+    {
+        var compact = !TitleBarLayout.ShowsSearchLabel(Root.ActualWidth);
+        var state = compact
+            ? "CommandPaletteCompact"
+            : "CommandPaletteExpanded";
+        VisualStateManager.GoToState(CommandPaletteButton, state, false);
+        CommandPaletteButton.MinWidth = compact
+            ? TitleBarLayout.SearchCompactWidth
+            : TitleBarLayout.SearchExpandedMinimumWidth;
+        CommandPaletteButton.MaxWidth = TitleBarLayout.SearchExpandedMaximumWidth;
+        CommandPaletteButton.Width = double.NaN;
+        if (compact)
+            CommandPaletteButton.Padding = new Thickness(0);
+        else
+            CommandPaletteButton.ClearValue(Control.PaddingProperty);
+        var resources = CommandPaletteButton.Resources;
+        var visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        CommandPaletteButtonLabel.Visibility = visibility;
+        CommandPaletteButtonShortcut.Visibility = visibility;
+        CommandPaletteButtonContent.ColumnSpacing = compact
+            ? (double)resources["CommandPaletteCompactSpacing"]
+            : (double)resources["CommandPaletteExpandedSpacing"];
+        ShellTitleBar.InvalidateMeasure();
+        ScheduleTitleBarPassthroughRefresh();
+    }
+
+    private void ScheduleTitleBarPassthroughRefresh()
+    {
+        titleBarPassthroughRefresh.Stop();
+        titleBarPassthroughRefresh.Start();
+    }
+
+    private void ApplyMinimumSize()
+    {
+        if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
+        {
+            var scale = Root.XamlRoot.RasterizationScale;
+            presenter.PreferredMinimumWidth = (int)Math.Ceiling(minimumWidth * scale);
+            presenter.PreferredMinimumHeight = (int)Math.Ceiling(minimumHeight * scale);
+        }
+    }
+
+    private void XamlRoot_Changed(XamlRoot sender, XamlRootChangedEventArgs args)
+    {
+        ApplyMinimumSize();
+        ApplyTitleBarLayout();
+    }
+
+    private async void PrerequisiteCheckAgain_Click(object sender, RoutedEventArgs e) => await DiscoverAsync();
+
+    private void Discovery_PropertyChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (closing || args.PropertyName != nameof(MainViewModel.Discovery))
+            return;
+
+        ApplyNoticeChrome();
+        if (viewModel.Discovery == DiscoveryNotice.Checking(strings))
+            SetNotice(InfoBarSeverity.Informational, viewModel.Discovery.Title, viewModel.Discovery.Message, discoveryNotice: true);
+    }
+
+    private void ApplyNoticeChrome()
+    {
+        var chrome = PrerequisiteNoticeVisibility.For(
+            noticeIsDiscovery, viewModel.Discovery.HasChecklist, viewModel.Discovery.HasHelpLink,
+            viewModel.Discovery.CanRetryPrerequisites);
+        var availability = chrome.ShowChecklist
+            ? viewModel.Discovery.RuntimeAvailability
+            : viewModel.Discovery.RuntimeAvailability == RuntimeAvailability.UnavailableOnThisPc
+                ? RuntimeAvailability.UnavailableOnThisPc
+            : viewModel.Discovery == DiscoveryNotice.Checking(strings)
+                ? viewModel.RuntimeAvailability
+                : RuntimeAvailability.Available;
+        viewModel.RuntimeAvailability = availability;
+        pages.AgentSandboxes.RuntimeAvailability = availability;
+        PrerequisiteChecklist.Visibility = chrome.ShowChecklist ? Visibility.Visible : Visibility.Collapsed;
+        PrerequisiteActions.Visibility = chrome.ShowActions ? Visibility.Visible : Visibility.Collapsed;
+        NoticeHelpLink.Visibility = chrome.ShowHelpLink ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async Task DiscoverAsync()
+    {
+        await RunOperationAsync(async token =>
+        {
+            ClearConnection();
+            viewModel.Environment = null;
+            viewModel.EnvironmentPage.ApplyDiscovery(null);
+            SessionPicker.ItemsSource = null;
+            SetRuntimeVersion(null);
+            discoveryFailed = false;
+            discoveryInProgress = true;
+            ApplySessionStatus();
+            try
+            {
+                using var cancellation = token.Register(viewModel.DiscoverCommand.Cancel);
+                await viewModel.DiscoverCommand.ExecuteAsync(null);
+            }
+            finally
+            {
+                discoveryInProgress = false;
+            }
+            var environment = viewModel.Environment
+                ?? throw new IOException("Runtime discovery did not return an environment.");
+            viewModel.EnvironmentPage.ApplyDiscovery(environment);
+            SessionPicker.ItemsSource = environment.Sessions;
+            SessionPicker.PlaceholderText = environment.Sessions.Count == 0 ? strings.GetString("ShellSessionsNone") : strings.GetString("ShellSessionsChoose");
+            SetRuntimeVersion(environment.ClientVersion);
+            SetNotice(environment.MeetsBaseline ? InfoBarSeverity.Informational : InfoBarSeverity.Warning,
+                viewModel.Discovery.Title, viewModel.Discovery.Message, discoveryNotice: true);
+        }, discovery: true);
+    }
+
+    // Disconnect only clears PodWin's own connection state: no runtime call, no termination, no consent dialog, because
+    // nothing in any session is read or changed. A retained PodWin-owned session stays retained and is reported as
+    // detached; the pages fall back to their existing not-connected state through the same path as a picker change.
+    private void DisconnectSession()
+    {
+        ClearConnection();
+        viewModel.Networks.UpdateAvailability();
+        SetNotice(InfoBarSeverity.Informational, strings.GetString("ShellNotConnectedTitle"),
+            strings.GetString("ShellDisconnectedMessage"));
+        UpdateControls();
+    }
+
+    // Shell entry point for every explicit inventory Connect, including an Environment row. Nothing calls it on
+    // navigation, discovery, picker change, or flyout open.
+    private async Task ConnectSessionAsync()
+    {
+        sessionFlyout.Dismiss();
+        // An explicit picker selection always wins, so an external target is never swapped for the owner.
+        if (client is not null && SessionPicker.SelectedItem is null && RunningOwnerTarget() is { } owner)
+        {
+            await RunConnectAsync(owner);
+            return;
+        }
+        if (SessionPicker.SelectedItem is not RuntimeSession selected || client is null)
+        {
+            ShowOperationFailureNotice(new InvalidOperationException());
+            return;
+        }
+
+        await RunConnectAsync(selected);
+    }
+
+    private Task RunConnectAsync(RuntimeSession selected) =>
+        RunOperationAsync(async token =>
+        {
+            Inventory? snapshot;
+            try
+            {
+                snapshot = await connection.ConnectAsync(selected, token);
+            }
+            catch
+            {
+                viewModel.Containers.Invalidate();
+                throw;
+            }
+            if (snapshot is null)
+                return;
+            connectedSession = selected;
+            ApplyInventory(snapshot);
+            viewModel.Networks.UpdateAvailability();
+        });
+
+    // Only the retained owner that a consented observation proved Running qualifies, never an implicit default, an
+    // unknown, stopped, failed, or busy owner, or a stale discovery. ConnectionService still confirms the exact name and
+    // ID, re-runs the prerequisites, and re-validates the identity against fresh discovery before any inventory read.
+    private RuntimeSession? RunningOwnerTarget() =>
+        sessionFlow is { Target: { } target, State: SessionState.Running, IsBusy: false } &&
+        sessionFlow.FlowState is not (SessionLaunchFlowState.Failed or SessionLaunchFlowState.OutcomeUnknown) &&
+        viewModel.Environment?.MeetsBaseline == true && !discoveryFailed && connectedSession is null
+            ? target
+            : null;
+
+    private bool HasConnectTarget =>
+        SessionPicker.SelectedItem is RuntimeSession || (SessionPicker.SelectedItem is null && RunningOwnerTarget() is not null);
+
+    private bool HasPendingSessionSwitch =>
+        connectedSession is not null &&
+        SessionPicker.SelectedItem is RuntimeSession selected &&
+        selected != connectedSession;
+
+    async Task<bool> IConnectionDialogs.ConfirmConnectionAsync(RuntimeSession selected, CancellationToken cancellationToken)
+    {
+        sessionFlyout.Dismiss();
+        var current = connectedSession;
+        var accepted = await ContentDialogPresenter.ConfirmAsync(
+            Root.XamlRoot,
+            current is not null && current != selected
+                ? SessionConsentText.Switch(strings, selected, current)
+                : SessionConsentText.Connect(strings, selected),
+            cancellationToken);
+        if (accepted)
+        {
+            ClearConnection();
+            viewModel.Networks.UpdateAvailability();
+            ApplySessionStatus();
+        }
+        else if (current is not null && current != selected)
+        {
+            SessionPicker.SelectedItem = connectedSession;
+        }
+        sessionFlyout.RestoreFocus();
+        return accepted;
+    }
+
+    // An explicit picker target wins, else the exact observed Running owner, both through the existing confirmation
+    // dialog and fresh identity check in ConnectionService; with no target it only opens the flyout.
+    private async void ConnectOrOpenSession()
+    {
+        if (!closing && HasConnectTarget)
+            await ConnectSessionAsync();
+        else
+            sessionFlyout.Open();
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (connectedSession is not { } session || client is null)
+        {
+            ShowOperationFailureNotice(new InvalidOperationException());
+            return;
+        }
+        await RunOperationAsync(async token =>
+        {
+            var read = viewModel.Containers.ReadInventoryAsync(
+                readToken => connection.RefreshAsync(session, readToken), token);
+            viewModel.EnvironmentPage.ApplyInventory(connectedSession, inventory, viewModel.Containers.InventoryState);
+            ApplyInventory(await read);
+        });
+    }
+
+    private async Task RefreshVolumesAsync()
+    {
+        if (connectedSession is not { } session || !viewModel.Volumes.IsSessionConnected)
+        {
+            ShowOperationFailureNotice(new InvalidOperationException());
+            return;
+        }
+        await RunOperationAsync(async token =>
+        {
+            await viewModel.Volumes.ReadInventoryAsync(
+                readToken => connection.ReadVolumesAsync(session, readToken), token);
+        });
+    }
+
+    private async Task PullImageAsync()
+    {
+        await RunOperationAsync(async token =>
+        {
+            var model = viewModel.Images.Pull;
+            var request = new ImagePullRequest(model.Reference, model.AllTags);
+            request.Validate();
+            if (!channelCapabilities.SupportsImagePull)
+                throw new ImagePullRefusedException(model.UnavailableMessage);
+            var lifecycle = ownedSession.Lifecycle;
+            if (lifecycle?.State != SessionState.Running || lifecycle.Target != connectedSession)
+                throw new ImagePullRefusedException(model.UnavailableMessage);
+            var target = lifecycle.Target;
+            var dialog = new ContentDialog
+            {
+                XamlRoot = Root.XamlRoot,
+                RequestedTheme = DialogTheme.Of(Root.XamlRoot),
+                Title = model.ConfirmationTitle,
+                Content = model.ConfirmationMessage(request, target),
+                PrimaryButtonText = model.ConfirmButton,
+                CloseButtonText = model.CancelButton,
+                DefaultButton = ContentDialogButton.Close
+            };
+            using var registration = token.Register(() => Root.DispatcherQueue.TryEnqueue(() => dialog.Hide()));
+            if (await ContentDialogPresenter.ShowAsync(dialog, token) != ContentDialogResult.Primary)
+                return;
+            token.ThrowIfCancellationRequested();
+            // Consent covers only the request and owner shown in the dialog. Re-read both so a
+            // change while it was open is refused instead of pulling into a different state.
+            var current = new ImagePullRequest(model.Reference, model.AllTags);
+            if (ownedSession.Lifecycle is not { State: SessionState.Running } confirmed ||
+                confirmed.Target != target || target != connectedSession)
+                throw new ImagePullRefusedException(model.UnavailableMessage);
+            CloseStalePullFailureNotice();
+            viewModel.Containers.Invalidate(InventoryStaleReason.ImagePull);
+            viewModel.EnvironmentPage.ApplyInventory(
+                connectedSession, inventory, viewModel.Containers.InventoryState);
+            await model.RunAsync((progress, cancellation) =>
+                ownedSession.PullImageAsync(current, request, target, progress, cancellation), token);
+        }, validation: true);
+    }
+
+    private async Task LogsAsync()
+    {
+        if (!viewModel.Containers.CanReadLogs || connectedSession is null ||
+            viewModel.Containers.SelectedContainer is not { } container)
+            return;
+        await ContentDialogPresenter.ShowOwnedAsync(Root.XamlRoot, () => new ContainerDetailsDialog(
+            strings,
+            new(strings, token => InspectContainerAsync(container, token),
+                viewModel.Containers.CreateInspectReporter(container), container),
+            pages.CreatePortLinks(),
+            (options, token) => CreateLogSourceAsync(container, options, token),
+            AppWindow.Id, lifetime.Token)
+        {
+            RequestedTheme = DialogTheme.Of(Root.XamlRoot)
+        }, dialog => dialog.SelectLogsTab(), lifetime.Token);
+    }
+
+    private Task<IContainerLogSource> CreateLogSourceAsync(
+        ContainerSummary container, ContainerLogOptions options, CancellationToken cancellationToken)
+    {
+        if (connectedSession is not { } session || !viewModel.Containers.CanUseIdentity(container))
+            throw new InvalidOperationException("Connect to the exact session and select a current container before following logs.");
+        return connection.CreateLogSourceAsync(session, container,
+#if PODWIN_UI_SMOKE
+            () => NativeSmokeRuntime.Instance.CreateLogSource(options),
+#else
+            () => new WslcContainerLogSource(AppServices.WslcExecutable, session, container.Id, options),
+#endif
+            cancellationToken);
+    }
+
+    private Task<string> InspectContainerAsync(ContainerSummary container, CancellationToken cancellationToken)
+    {
+        if (connectedSession is not { } session || !viewModel.Containers.CanUseIdentity(container))
+            throw new InvalidOperationException("Connect to the exact session and select a current container before inspecting it.");
+        return connection.ReadInspectJsonAsync(session, container, cancellationToken);
+    }
+
+    private Task<ImageInspect> InspectImageAsync(ImageSummary image, CancellationToken cancellationToken)
+    {
+        if (connectedSession is not { } session || !viewModel.Images.CanUseIdentity(image))
+            throw new InvalidOperationException("Connect to the exact session and select a current image before inspecting it.");
+        return connection.ReadImageInspectAsync(session, image, cancellationToken);
+    }
+
+    private Task<VolumeInspect> InspectVolumeAsync(
+        VolumeSummary volume, CancellationToken cancellationToken)
+    {
+        var row = viewModel.Volumes.SelectedVolume;
+        if (connectedSession is not { } session || row is null ||
+            !ReferenceEquals(row.Volume, volume) || !viewModel.Volumes.CanUseIdentity(row))
+            throw new InvalidOperationException("Connect to the exact session and select a current volume before inspecting it.");
+        return connection.ReadVolumeInspectAsync(session, volume, cancellationToken);
+    }
+
+    private async Task RunOperationAsync(Func<CancellationToken, Task> operation, bool discovery = false,
+        bool validation = false)
+    {
+#if PODWIN_DIRECT
+        if (pages.Updates.IsBusy)
+        {
+            SetNotice(InfoBarSeverity.Warning, strings.GetString("ShellUpdateBusyTitle"), strings.GetString("ShellUpdateBusyMessage"));
+            return;
+        }
+#endif
+        if (closing || closePending)
+            return;
+        if (busy)
+        {
+            ShowOperationFailureNotice(new InvalidOperationException());
+            return;
+        }
+        busy = true;
+        UpdateControls();
+        try
+        {
+            await OperationErrorBoundary.RunAsync(() => operation(lifetime.Token), ex =>
+            {
+                var notice = ex is RuntimePrerequisiteException prerequisite
+                    ? DiscoveryNotice.FromPrerequisites(strings, prerequisite.Report)
+                    : discovery ? OperationErrorBoundary.DiscoveryFailureNotice(viewModel.Discovery, ex, strings) : null;
+                if (notice is not null)
+                    viewModel.SetDiscoveryNotice(notice);
+                var failureNotice = OperationErrorBoundary.OperationFailureNotice(ex, strings, imagePullValidation: validation);
+                SetNotice(notice is { IsError: false } ? InfoBarSeverity.Informational : InfoBarSeverity.Error,
+                    notice?.Title ?? failureNotice.Title,
+                    notice?.Message ?? failureNotice.Message, discoveryNotice: notice is not null);
+                noticeIsPullFailure = validation && notice is null;
+                if (discovery || ex is RuntimePrerequisiteException)
+                    discoveryFailed = true;
+                if (discovery)
+                {
+                    SetRuntimeVersion(null);
+                    viewModel.EnvironmentPage.ApplyDiscovery(null, failed: true,
+                        ex is RuntimePrerequisiteException prerequisiteFailure
+                            ? prerequisiteFailure.Report.Issues.Select(issue => issue.Failure).ToArray()
+                            : null);
+                }
+                viewModel.EnvironmentPage.ApplyInventory(
+                    connectedSession, inventory, viewModel.Containers.InventoryState);
+            });
+        }
+        catch (OperationCanceledException) when (closing)
+        {
+            // Window closure cancels only this window's in-flight CLI operations.
+        }
+        finally
+        {
+            busy = false;
+            if (!closing)
+                UpdateControls();
+            close.NotifyIdle();
+        }
+    }
+
+    private void ApplyInventory(Inventory snapshot)
+    {
+        var previousSnapshotText = SnapshotText.Text;
+        inventory = snapshot;
+        viewModel.Containers.Apply(snapshot.Containers, snapshot.CapturedAt);
+        viewModel.Images.Apply(snapshot.Images, snapshot.Containers, snapshot.CapturedAt);
+        viewModel.Volumes.SetSessionConnected(true);
+        viewModel.EnvironmentPage.ApplyInventory(
+            connectedSession, snapshot, viewModel.Containers.InventoryState);
+        ApplySessionStatus();
+        SetNotice(InfoBarSeverity.Success, string.Format(System.Globalization.CultureInfo.CurrentCulture, strings.GetString("ShellConnectedTitle"), connectedSession!.Name),
+            snapshot.Containers.Count == 0
+                ? strings.GetString("ShellConnectedEmpty")
+                : strings.GetString("ShellConnectedMessage"));
+        var snapshotText = SnapshotText.Text;
+        if (viewModel.Containers.InventoryState == ContainerInventoryState.Ready &&
+            !string.Equals(previousSnapshotText, snapshotText, StringComparison.Ordinal))
+            ScheduleSnapshotAnnouncement(snapshotText);
+    }
+
+    private static string CurrentPodWinVersion(RuntimeChannel channel)
+    {
+#if PODWIN_STORE
+        string? packageVersion;
+        try
+        {
+            packageVersion = Windows.ApplicationModel.Package.Current.Id.Version.ToString();
+        }
+        catch (InvalidOperationException)
+        {
+            packageVersion = null;
+        }
+        catch (COMException)
+        {
+            packageVersion = null;
+        }
+        return AboutVersionFormatter.Format(AboutVersionChannel.Store, null, packageVersion) ?? string.Empty;
+#else
+        var informationalVersion = typeof(MainWindow).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        return AboutVersionFormatter.Format(AboutVersionChannel.Direct, informationalVersion, null) ?? string.Empty;
+#endif
+    }
+
+    private void ClearConnection()
+    {
+        connection.Disconnect();
+        connectedSession = null;
+        inventory = null;
+        viewModel.Containers.Apply(null);
+        viewModel.Images.Apply(null);
+        viewModel.Volumes.SetSessionConnected(false);
+        viewModel.EnvironmentPage.ApplyInventory(null, null, viewModel.Containers.InventoryState);
+    }
+
+    private void ReportSessionFlow(SessionLaunchFlowState state)
+    {
+        var severity = state switch
+        {
+            SessionLaunchFlowState.Running => InfoBarSeverity.Success,
+            SessionLaunchFlowState.OutcomeUnknown => InfoBarSeverity.Warning,
+            SessionLaunchFlowState.Failed => InfoBarSeverity.Error,
+            _ => InfoBarSeverity.Informational
+        };
+        var title = state == SessionLaunchFlowState.Failed
+            ? strings.GetString("OwnedSessionUnavailable")
+            : strings.GetString("OwnedSessionStateNotice");
+        SetNotice(severity, title, sessionFlow.StatusText);
+    }
+
+    private void UpdateControls()
+    {
+        var canUseRuntime = CanUseRuntime();
+        DiscoverButton.IsEnabled = canUseRuntime;
+        PrerequisiteCheckAgain.IsEnabled = DiscoverButton.IsEnabled;
+        DisconnectButton.IsEnabled = canUseRuntime && connectedSession is not null;
+        SessionPicker.IsEnabled = canUseRuntime;
+        ConnectButton.IsEnabled = canUseRuntime && viewModel.Environment?.MeetsBaseline == true && HasConnectTarget;
+        SwitchSessionButton.IsEnabled = canUseRuntime &&
+            viewModel.Environment?.MeetsBaseline == true && HasPendingSessionSwitch;
+        var flowIdle = canUseRuntime && !sessionFlow.IsBusy;
+        var launchable = channelCapabilities.SupportsOwnedSessions && flowIdle &&
+            sessionFlow.Target is null && viewModel.Environment?.MeetsBaseline == true;
+        CreateOwnedSessionButton.IsEnabled = launchable;
+        ReconnectOwnedSessionButton.IsEnabled = launchable;
+        var hasTarget = flowIdle && sessionFlow.Target is not null;
+        ObserveOwnedSessionButton.IsEnabled = hasTarget;
+        TerminateOwnedSessionButton.IsEnabled = hasTarget && sessionFlow.State != SessionState.Stopped;
+        var canRefresh = canUseRuntime && connectedSession is not null;
+        viewModel.Containers.CanRefresh = viewModel.Images.CanRefresh = canRefresh;
+        viewModel.Volumes.CanRefresh = canRefresh;
+        viewModel.Images.Pull.IsOwnerRunning = channelCapabilities.SupportsImagePull &&
+            ownedSession.Lifecycle is { State: SessionState.Running } owner &&
+            owner.Target == connectedSession;
+        viewModel.Images.Pull.HasRunningOwner = canUseRuntime && viewModel.Images.Pull.IsOwnerRunning;
+        BusyRing.IsActive = busy;
+        ApplySessionStatus();
+        sessionFlyout.ApplyAccent();
+        // Enabled state and visibility are final here; make sure focus still lives inside an open flyout.
+        sessionFlyout.KeepFocus();
+    }
+
+    private bool CanUseRuntime()
+    {
+        var canUseRuntime = !busy && !closing && !closePending;
+#if PODWIN_DIRECT
+        canUseRuntime &= !pages.Updates.IsBusy;
+#endif
+        return canUseRuntime;
+    }
+
+    private void ApplySessionStatus()
+    {
+        var owner = sessionFlow.Target;
+        var flow = sessionFlow.FlowState;
+        var input = new SessionStatusInput(
+            connectedSession?.Name,
+            connectedSession is not null && owner == connectedSession,
+            viewModel.Containers.InventoryState,
+            (SessionPicker.SelectedItem as RuntimeSession)?.Name,
+            owner is not null,
+            sessionFlow.State,
+            flow switch
+            {
+                SessionLaunchFlowState.Launching => SessionStatusOperation.Starting,
+                SessionLaunchFlowState.Observing => SessionStatusOperation.Checking,
+                SessionLaunchFlowState.Terminating => SessionStatusOperation.Terminating,
+                _ => SessionStatusOperation.None
+            },
+            flow == SessionLaunchFlowState.OutcomeUnknown,
+            flow == SessionLaunchFlowState.Failed,
+            discoveryInProgress,
+            discoveryFailed,
+            viewModel.Environment?.MeetsBaseline == true,
+            viewModel.Environment is not null,
+            channelCapabilities.SupportsOwnedSessions,
+            sessionFlyout.RetainedSessionState,
+            HasPendingSessionSwitch);
+        sessionStatus.Update(input);
+        sessionFlyout.ApplyState(input);
+        viewModel.EnvironmentPage.ApplySessionActions(
+            input, viewModel.Discovery.ActionLabel, CanUseRuntime(), owner);
+        var status = sessionStatus.Summary;
+        var changed = !string.Equals(AutomationProperties.GetName(SessionStatusButton), status.AutomationName, StringComparison.Ordinal);
+        SessionStatusText.Text = status.Text;
+        SnapshotText.Text = ShellFooterText.Compose(
+            status, inventory, viewModel.Containers.InventoryState, strings,
+            viewModel.Containers.StaleReason);
+        ToolTipService.SetToolTip(SessionStatusButton, status.AutomationName);
+        AutomationProperties.SetName(SessionStatusButton, status.AutomationName);
+        SessionStatusNeutralGlyph.Visibility = status.Tone == SessionStatusTone.Neutral ? Visibility.Visible : Visibility.Collapsed;
+        SessionStatusSuccessGlyph.Visibility = status.Tone == SessionStatusTone.Success ? Visibility.Visible : Visibility.Collapsed;
+        SessionStatusCautionGlyph.Visibility = status.Tone == SessionStatusTone.Caution ? Visibility.Visible : Visibility.Collapsed;
+        SessionStatusCriticalGlyph.Visibility = status.Tone == SessionStatusTone.Critical ? Visibility.Visible : Visibility.Collapsed;
+        if (status.Tone == SessionStatusTone.Neutral)
+            SessionStatusNeutralGlyph.Glyph = status.Glyph;
+        if (changed)
+            (FrameworkElementAutomationPeer.FromElement(SessionStatusButton)
+                ?? FrameworkElementAutomationPeer.CreatePeerForElement(SessionStatusButton))
+                ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
+    // The caption appears only for a version a successful discovery actually read; otherwise it stays collapsed.
+    private void SetRuntimeVersion(string? version)
+    {
+        var known = !string.IsNullOrWhiteSpace(version);
+        RuntimeText.Text = known
+            ? string.Format(System.Globalization.CultureInfo.CurrentCulture, strings.GetString("ShellRuntimeVersion"), version)
+            : "";
+        RuntimeText.Visibility = known ? Visibility.Visible : Visibility.Collapsed;
+        PaneFooterContext.Text = PaneFooterText.Compose(version, channelCapabilities.Channel, strings);
+    }
+
+    private void ScheduleSnapshotAnnouncement(string expectedText)
+    {
+        _ = DispatcherQueue.TryEnqueue(() =>
+        {
+            if (closing || inventory is null ||
+                viewModel.Containers.InventoryState != ContainerInventoryState.Ready ||
+                !string.Equals(SnapshotText.Text, expectedText, StringComparison.Ordinal))
+                return;
+            SnapshotText.UpdateLayout();
+            if (SnapshotText.ActualHeight <= 0)
+                return;
+            (FrameworkElementAutomationPeer.FromElement(SnapshotText)
+                ?? FrameworkElementAutomationPeer.CreatePeerForElement(SnapshotText))
+                ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        });
+    }
+
+    private void Containers_PropertyChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (closing || args.PropertyName is not (nameof(ContainersViewModel.InventoryState) or
+            nameof(ContainersViewModel.StaleReason)))
+            return;
+        pages.AgentSandboxes.IsSessionConnected = viewModel.Containers.InventoryState != ContainerInventoryState.Unknown;
+        ApplySessionStatus();
+    }
+
+#if PODWIN_DIRECT
+    Task<bool> DirectUpdates.IUpdateConsent.ConfirmDownloadAsync(string version, CancellationToken cancellationToken) =>
+        busy || closing || closePending
+            ? Task.FromResult(false)
+            : ContentDialogPresenter.ConfirmAsync(
+                Root.XamlRoot, DistributionConsentText.DirectDownload(strings, version), cancellationToken);
+
+    async Task<bool> DirectUpdates.IUpdateConsent.ConfirmRestartAsync(string version, CancellationToken cancellationToken)
+    {
+        if (busy || closing || closePending)
+            return false;
+        var target = ownedSession.Lifecycle?.Target;
+        var confirmed = await ContentDialogPresenter.ConfirmAsync(
+            Root.XamlRoot, DistributionConsentText.DirectRestart(strings, version, target), cancellationToken);
+        if (confirmed)
+            updateConfirmedTarget = target;
+        return confirmed;
+    }
+
+    async Task<DirectUpdates.ConsentOutcome> DirectUpdates.IUpdateConsent.RequestDownloadAsync(
+        string version, CancellationToken cancellationToken)
+    {
+        if (busy || closing || closePending || Root.XamlRoot is null)
+            return DirectUpdates.ConsentOutcome.Refused;
+        return await ((DirectUpdates.IUpdateConsent)this).ConfirmDownloadAsync(version, cancellationToken)
+            ? DirectUpdates.ConsentOutcome.Accepted : DirectUpdates.ConsentOutcome.Declined;
+    }
+
+    async Task<DirectUpdates.ConsentOutcome> DirectUpdates.IUpdateConsent.RequestRestartAsync(
+        string version, CancellationToken cancellationToken)
+    {
+        if (busy || closing || closePending || Root.XamlRoot is null)
+            return DirectUpdates.ConsentOutcome.Refused;
+        return await ((DirectUpdates.IUpdateConsent)this).ConfirmRestartAsync(version, cancellationToken)
+            ? DirectUpdates.ConsentOutcome.Accepted : DirectUpdates.ConsentOutcome.Declined;
+    }
+
+    private async Task PrepareUpdateRestartAsync(CancellationToken token)
+    {
+        if (busy || closing || closePending || ownedSession.Lifecycle?.Target != updateConfirmedTarget)
+            throw new InvalidOperationException("The owned session or active operation changed. Confirm restart again.");
+        await DirectUpdates.UpdateRestartPreparation.PrepareAsync(ownedSession.Lifecycle, updateConfirmedTarget,
+            async cancellation =>
+            {
+                await serviceLifetime.CloseSandboxesAsync(cancellation);
+                await shutdown.ShutdownAsync(updateConfirmedTarget, cancellation);
+            }, token);
+        ClearConnection();
+        closing = true;
+        UpdateControls();
+        await CapturePlacementAsync();
+        lifetime.Cancel();
+        await serviceLifetime.ShutdownAsync(updateConfirmedTarget, CancellationToken.None);
+        close.MarkClosed();
+    }
+#endif
+
+    private bool noticeIsDiscovery;
+    private bool noticeIsPullFailure;
+
+    // A confirmed new pull supersedes only a still-current pull-failure notice; any later notice owns the bar.
+    private void CloseStalePullFailureNotice()
+    {
+        if (!noticeIsPullFailure)
+            return;
+        noticeIsPullFailure = false;
+        Notice.IsOpen = false;
+    }
+
+    private void SetNotice(InfoBarSeverity severity, string title, string message, bool discoveryNotice = false)
+    {
+        noticeIsDiscovery = discoveryNotice;
+        noticeIsPullFailure = false;
+        noticeIsClose = false;
+        ApplyNoticeChrome();
+        Notice.Severity = severity;
+        Notice.Title = title;
+        Notice.Message = message;
+        Notice.IsOpen = severity is InfoBarSeverity.Warning or InfoBarSeverity.Error ||
+            discoveryNotice && viewModel.Discovery.RuntimeAvailability == RuntimeAvailability.UnavailableOnThisPc;
+        if (severity == InfoBarSeverity.Error)
+            DispatcherQueue.TryEnqueue(() => Notice.StartBringIntoView(new BringIntoViewOptions
+            {
+                VerticalAlignmentRatio = 0
+            }));
+    }
+
+    private void ShowOperationFailureNotice(Exception failure)
+    {
+        var notice = OperationErrorBoundary.OperationFailureNotice(failure, strings);
+        SetNotice(InfoBarSeverity.Error, notice.Title, notice.Message);
+    }
+
+    private async Task OpenRuntimeUnavailableGuideAsync(Control opener)
+    {
+        var token = lifetime.Token;
+        if (opener.XamlRoot is not { } xamlRoot || token.IsCancellationRequested)
+            return;
+        try
+        {
+            using var dialog = new UserGuideDialog(
+                strings, UserGuideViewModel.LimitsSectionTitle)
+            {
+                XamlRoot = xamlRoot,
+                RequestedTheme = DialogTheme.Of(xamlRoot)
+            };
+            await ContentDialogPresenter.ShowAsync(dialog, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (!token.IsCancellationRequested && opener.XamlRoot is not null)
+            opener.Focus(FocusState.Programmatic);
+    }
+
+    private void Navigation_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    {
+        if (PageTitle is null)
+            return;
+        if (args.IsSettingsSelected)
+            navigation.NavigateCommand.Execute(NavigationDestination.Settings);
+        else if (Enum.TryParse<NavigationDestination>(args.SelectedItemContainer?.Tag as string, true, out var destination))
+            navigation.NavigateCommand.Execute(destination);
+    }
+
+    private void ApplyNavigation()
+    {
+        var page = navigation.Current;
+        Navigation.SelectedItem = page == NavigationDestination.Settings
+            ? Navigation.SettingsItem
+            : Navigation.MenuItems.OfType<NavigationViewItem>().Single(item =>
+                string.Equals(item.Tag as string, page.ToString(), StringComparison.OrdinalIgnoreCase));
+        ShellTitleBar.IsBackButtonEnabled = navigation.CanGoBack;
+        // NavigationService is the sole history authority, including keyboard Back.
+        ContentFrame.Navigate(ShellPages.PageType(page), pages);
+        PageTitle.Text = strings.GetString($"CommandPalette{page}");
+        PageDescription.Text = page switch
+        {
+            NavigationDestination.Images => strings.GetString("ShellDescriptionImages"),
+            NavigationDestination.Compose => strings.GetString("ShellDescriptionCompose"),
+            NavigationDestination.Settings => strings.GetString("ShellDescriptionSettings"),
+            NavigationDestination.AgentSandboxes => strings.GetString("AgentSandboxesDescription"),
+            NavigationDestination.Volumes => strings.GetString("ShellDescriptionVolumes"),
+            NavigationDestination.Networks => strings.GetString("ShellDescriptionNetworks"),
+            NavigationDestination.Environment => strings.GetString("ShellDescriptionEnvironment"),
+            _ => strings.GetString("ShellDescriptionContainers")
+        };
+        if (Navigation.DisplayMode == NavigationViewDisplayMode.Minimal)
+            Navigation.IsPaneOpen = false;
+    }
+
+    private void ShellTitleBar_BackRequested(TitleBar sender, object args) =>
+        navigation.GoBackCommand.Execute(null);
+
+    private void ShellTitleBar_PaneToggleRequested(TitleBar sender, object args)
+    {
+        Navigation.IsPaneOpen = !Navigation.IsPaneOpen;
+        // The title bar names its pane toggle once and never reports the pane's state, so announce it.
+        var announcement = Navigation.IsPaneOpen
+            ? strings.GetString("ShellNavigationPaneOpened")
+            : strings.GetString("ShellNavigationPaneClosed");
+        var peer = FrameworkElementAutomationPeer.FromElement(sender)
+            ?? FrameworkElementAutomationPeer.CreatePeerForElement(sender);
+        peer?.RaiseNotificationEvent(AutomationNotificationKind.ActionCompleted,
+            AutomationNotificationProcessing.MostRecent, announcement, "PodWin.NavigationPane");
+    }
+
+    private void NavigationAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = paletteHost.TryNavigateShortcut(
+            (int)sender.Key - (int)Windows.System.VirtualKey.Number0);
+    }
+
+    private async void Root_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
+    {
+        var control = IsKeyDown(VirtualKey.Control);
+        var menu = IsKeyDown(VirtualKey.Menu);
+        var shift = IsKeyDown(VirtualKey.Shift);
+        if (!NavigationShortcuts.IsCommandPalette(args.Key == VirtualKey.K, control, menu, shift))
+            return;
+
+        args.Handled = true;
+        await paletteHost.ShowAsync();
+    }
+
+    private static bool IsKeyDown(VirtualKey key) =>
+        (InputKeyboardSource.GetKeyStateForCurrentThread(key) & CoreVirtualKeyStates.Down) != 0;
+
+    private async void CommandPaletteAccelerator_Invoked(
+        KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        await paletteHost.ShowAsync();
+    }
+
+    private void ShowContainer(ContainerSummary container)
+    {
+        navigation.NavigateCommand.Execute(NavigationDestination.Containers);
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (ContentFrame.Content is ContainersPage page)
+                page.FocusPaletteResult(container);
+        });
+    }
+
+    private async void CommandPaletteButton_Click(object sender, RoutedEventArgs e) =>
+        await paletteHost.ShowAsync();
+
+    private void BackAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        navigation.GoBackCommand.Execute(null);
+        args.Handled = true;
+    }
+
+    private void Navigation_PaneChanged(NavigationView sender, object args)
+    {
+        if (PaneFooterContent is not null)
+            PaneFooterContent.Visibility = sender.IsPaneOpen ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void Settings_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SettingsViewModel.Appearance))
+            ApplyAppearance();
+    }
+
+    private async Task OpenLogsFolderAsync()
+    {
+        try
+        {
+            Directory.CreateDirectory(diagnostics.DirectoryPath);
+            var folder = await Windows.Storage.StorageFolder.GetFolderFromPathAsync(diagnostics.DirectoryPath);
+            if (!await Windows.System.Launcher.LaunchFolderAsync(folder))
+                throw new IOException();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        {
+            SetNotice(InfoBarSeverity.Error, strings.GetString("ShellLogsFolderTitle"),
+                strings.GetString("ShellLogsFolderMessage"));
+        }
+    }
+
+    private void ApplyAppearance()
+    {
+        Root.RequestedTheme = settings.Appearance switch
+        {
+            Appearance.Light => ElementTheme.Light,
+            Appearance.Dark => ElementTheme.Dark,
+            _ => ElementTheme.Default
+        };
+        AppWindow.TitleBar.PreferredTheme = Root.RequestedTheme switch
+        {
+            ElementTheme.Light => Microsoft.UI.Windowing.TitleBarTheme.Light,
+            ElementTheme.Dark => Microsoft.UI.Windowing.TitleBarTheme.Dark,
+            _ => Microsoft.UI.Windowing.TitleBarTheme.UseDefaultAppMode
+        };
+    }
+}

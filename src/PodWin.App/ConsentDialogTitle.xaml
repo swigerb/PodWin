@@ -1,0 +1,16 @@
+<UserControl
+    x:Class="PodWin.App.ConsentDialogTitle"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <FontIcon Glyph="&#xE7BA;" FontSize="16" VerticalAlignment="Top"
+                  Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                  AutomationProperties.AccessibilityView="Raw" />
+        <TextBlock x:Name="TitleText" Grid.Column="1" TextWrapping="Wrap"
+                   AutomationProperties.AutomationId="ConsentCautionTitle" />
+    </Grid>
+</UserControl>

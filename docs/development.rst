@@ -1,0 +1,1010 @@
+=================
+Developing PodWin
+=================
+
+This document covers building, testing, packaging, and validating PodWin. For
+the product overview and user documentation, see `README.rst <../README.rst>`_.
+
+Requirements
+--------------
+
+Windows 11 22H2 or later; .NET SDK 11.0.100 for development. The .NET 11
+runtime and Microsoft.Extensions 11 dependencies do not widen native WSLc,
+Store, or ARM64 qualification. See the `official .NET 11.0 release notes
+<https://github.com/dotnet/core/blob/main/release-notes/11.0/11.0.0/11.0.0.md>`_.
+Owned-session, image-pull, and agent-sandbox SDK routes use installed WSLc 3.0.3
+or 3.0.4 on build 26300, or installed WSLc 3.0.5 on builds 26100, 26200 or
+26300, at the standard Microsoft WSL location. With client 3.0.5 on a qualified
+host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300),
+x64, PodWin can discover sessions, read inventory,
+inspect container and image details, follow bounded container logs, read
+network lists and inspect data, and read volume lists and details in both
+Direct and Store builds. Stats and events are Core-only and are not shown in
+the UI. Both builds can manage their PodWin-owned session (create, reconnect,
+check state, terminate, and close), pull images, and use the qualified
+agent-sandbox route. Network list and inspect reads are supported in either
+build after that channel-owned session is confirmed Running. On 3.0.5, volume
+removal and ordinary container actions stay unavailable. This baseline reflects
+reviewed output contracts, not a claim that every feature requires that runtime
+version. On builds 26100 and 26200, owned-session, image-pull, and agent-sandbox
+SDK routes require the installed WSLc 3.0.5 runtime. Installed runtimes 3.0.3
+and 3.0.4 remain qualified for SDK routes only on build 26300; CLI reads remain
+independent of the installed runtime.
+An installed CLI alone does not guarantee healthy WSL components.
+
+Core's ``RuntimeCapabilities.Evaluate`` returns operation routes (CLI or SDK owner)
+and all unavailable reasons for view models, without probing or changing runtime
+state. CLI client 3.0.3/3.0.4, installed runtime 3.0.3/3.0.4, and SDK package
+3.0.3 are independently allowlisted
+(including zero-revision forms); malformed, older, and unreviewed newer versions
+fail closed. CLI client 3.0.5 is allowlisted for the reviewed read operations
+on Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64 and a
+known Direct or Store channel. Installed runtime 3.0.5 is allowlisted for Direct-
+and Store-owned environment management and image pull on those hosts. On
+builds 26100 and 26200, SDK-owner operations that require an installed runtime
+accept only 3.0.5; installed 3.0.3 and 3.0.4 remain SDK-qualified only on build
+26300. Other operations, including volume removal, keep the
+3.0.3/3.0.4 gate. SDK routes require both the installed-runtime and package gates,
+not CLI presence; CLI routes require the client gate, not SDK/runtime knowledge.
+Callers supply ``InstalledRuntimeVersion`` from independently established installed
+service/runtime version evidence (for example, previously obtained session-manager
+version metadata), never by copying the client or package version. Pass ``null``
+when unknown; the evaluator performs no probes or SDK compatibility negotiation.
+This allowlist does not replace the SDK's runtime negotiation or prove runtime health.
+JSON stats/events use CLI; GPU, VHD volumes, environment creation,
+pull, container create/start/stop/delete, and non-TTY process APIs use the SDK owner.
+Restart policies, HostLoopback, SDK network inventory, SDK TTY, and the unimplemented
+external Terminal integration are unavailable; there is no route substitution.
+Windows build 22621 is the Direct app and code-policy floor, not a verified SDK
+minimum. The Store manifest requires Windows 11 24H2 (build 26100). Store
+packaged SDK activation and PodWin-owned sessions are qualified on Windows 11
+24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64 with WSLc 3.0.5. CLI
+read capabilities are independently available on those reviewed hosts.
+Other SDK OS builds remain unverified. Native ARM64 runtime operations remain
+unqualified for WSLc 3.0.5. The native ARM64
+Store package can install and launch, but every WSLc runtime operation remains
+gated until ARM64 hardware with virtualization is qualified.
+This models reviewed API coverage, not completed SDK integration, runtime health,
+GPU hardware qualification, or consent to start a VM or mutate resources.
+Owner-only qualification is still required before widening support to other
+Windows builds or ARM64. Fake-backed tests do not prove native qualification.
+
+Feature evidence: WSL 3.0.3 commit ``15ea3b3846c5f18318722d1381186b2ff6ed72eb``
+(``src/windows/wslc/tasks/ContainerTasks.cpp``, ``services/SessionService.cpp``,
+``commands/ContainerCreateCommand.cpp``, and ``src/windows/WslcSDK/winrt/wslcsdk.idl``);
+CLI contracts also checked at 3.0.4 commit ``ce886386d3093e339593e2729a0721972546fa69``.
+
+The app remains usable for dependency diagnosis without a WSLc session.
+Discovery does not create sessions. Connecting can activate an existing
+session's VM. Docker Desktop containers are not WSLc containers and will not
+appear in PodWin. PodWin does not connect to Docker Desktop's Docker Engine
+endpoint; WSLc itself still uses guest engines and internal sockets.
+
+Build and run
+-------------
+
+From a Windows PowerShell terminal in this repository::
+
+    dotnet test tests\PodWin.Core.Tests\PodWin.Core.Tests.csproj
+    dotnet build src\PodWin.App\PodWin.App.csproj
+    & .\src\PodWin.App\bin\Debug\net11.0-windows10.0.26100.0\win-x64\PodWin.exe
+
+The NuGet configuration intentionally uses only public nuget.org, never an
+internal organizational package source. No Visual Studio extension is needed.
+Package versions for every project are centralized in Directory.Packages.props.
+The pinned .NET 11 SDK supplies C# 14 and the latest recommended analyzers;
+.editorconfig defines naming, file-scoped namespaces, and using placement.
+Nullable analysis and build-time code style are enabled. Release and CI builds
+treat warnings as errors, including NuGet auditing of direct and transitive
+dependencies at all advisory severity levels. Validate these gates with::
+
+    dotnet build src\PodWin.App\PodWin.App.csproj -c Release
+    dotnet test tests\PodWin.Core.Tests\PodWin.Core.Tests.csproj -c Release
+
+The standard test command above includes production presentation-assembly tests,
+not linked source copies, without building or loading WinUI. The existing test
+project hosts both Core and presentation coverage; fake command runners and
+settings stores exercise discovery, cancellation, observability, and save failure.
+
+The test project explicitly declares ``IsTestProject`` so ``--no-restore`` fails
+with the missing-assets error in an unrestored checkout instead of silently
+skipping execution. Restore first when assets are missing. Exit 0 alone is not
+test-execution evidence: require a fresh TRX with positive executed counts.
+The CI step invalidates only its previous ``core-x64.trx`` before running tests,
+preserves a nonzero test exit as failure, and validates the new report before
+proceeding. The gate checks successful summary/counters and matching result
+entries; explicit skips are allowed only alongside executed, passing tests.
+Run its synthetic artifact and production-caller regressions without restore,
+packages, or runtime operations::
+
+    .\tools\Test-CoreTestResultsGate.ps1
+
+UI smoke source contracts
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``UiSourceContractTests`` embeds the production App, shell, and seven page XAML
+files at test build time. It uses XML, not WinUI activation, and works independently
+of the test process's working directory or a checkout beside the test binaries.
+The existing x64 CI test step includes these tests without an app launch job.
+Run just this slice with::
+
+    dotnet test tests\PodWin.Core.Tests\PodWin.Core.Tests.csproj -c Release --filter FullyQualifiedName~UiSourceContractTests
+
+Contracts cover page class declarations aligned with navigation destinations,
+menu tags/order/labels, Settings visibility, keyboard accelerator declarations,
+disabled Frame history, selected automation IDs/names, WinUI resource dictionary
+inclusion, a shell theme brush, and system/light/dark choices. Negative cases
+mutate freshly loaded production XAML in memory and require the specific broken
+contract's diagnostic. No production source is changed by the tests.
+
+These are source prerequisites, not native UI Automation or startup validation.
+They do not resolve compiled resources, instantiate pages, execute event handlers,
+verify actual page routing, or prove runtime isolation/accessibility/theme behavior.
+They complement, and must not replace, the seven-page startup smoke described
+below. No startup or runtime composition changes are made by these source tests.
+
+Native UI Automation uses a separate ``NativeSmoke`` configuration, not the Release
+executable. Production startup automatically discovers WSLc, so merely avoiding
+the Connect button is not runtime isolation. Do not automate a production launch
+on a shared host without separate runtime authorization.
+
+``NativeSmoke`` compiles an in-memory command/settings/owner/storage/updater and
+runtime-prerequisite fake. The production ``SdkPrerequisiteProbe``,
+``RuntimePrerequisites``, and their ``wsl.exe`` ``CommandRunner`` are compiled
+out, so the startup and inventory prerequisite gates never probe the host.
+Only exact discovery and scoped synthetic inventory arguments are accepted; no
+WSLc process, SDK owner, settings/diagnostic file, or update request is created.
+The smoke has its own process-specific instance key and skips Velopack startup
+hooks. The fake source is excluded from all other configurations, with no command
+line or environment opt-in. ``NativeSmoke`` with ``PodWinChannel=Store`` is rejected.
+Compiled payload gates reject fake types in Direct/Store production artifacts and
+production adapters or Velopack startup references in the smoke assembly.
+The Direct/smoke gate reads metadata type definitions and references without
+loading the app; it does not rely on raw string boundaries, which can miss shared
+metadata string-heap suffixes.
+
+By default, the fake refuses every owned-session request. Inside ``NativeSmoke``
+only, ``--native-smoke-owned-session`` lets the shipped ``PodWin`` request (two
+CPUs, 2048 MB) create, check, and stop one in-memory owner, and
+``--native-smoke-owned-start-failure`` makes that start fail so the
+unknown-outcome recovery text appears. ``--native-smoke-late-termination``
+creates and checks that same owner but raises ``Terminated`` on a background
+thread only after the default 10-second termination confirmation timeout plus a
+margin. The native harness requires the transient unknown-outcome notice and
+Check state recovery hint, then requires that warning notice to close, the
+owned-session flyout state and session status to show Stopped, and the hint to
+disappear. Its final Check state confirmation must return Stopped without a new
+runtime dispatch or read. The release consent at normal close also requires the
+session flyout to be absent when the dialog's primary button first appears.
+Each step still needs its confirmation.
+While that owner is confirmed Running, a separately confirmed network read
+returns one synthetic network with no endpoints. The scenario also declines, then
+confirms, the owned network read and checks the synthetic ``podwin-smoke`` network.
+Its endpoint button is checked in the row's keyboard order, opens the
+``PodWinInfoFlyout`` with the endpoint title, no-endpoints text, and help text,
+and Escape returns focus to the button.
+The decline runs under the Light appearance and the confirmation under Dark; each
+network read dialog's background luminance is measured to prove it follows the
+in-app Appearance.
+The fake rejects any other request, storage path, or read, cannot reconnect, and
+refuses the owned-session scenario arguments together. Core tests drive all
+three scenarios and the network read through the production view models; the
+native harness drives all three through their consent dialogs, including the
+declined and confirmed network read in ``-OwnedSession``.
+``--native-smoke-large-inventory`` serves the same 1,000 synthetic containers and
+images on every read, never fails a read, and must run alone.
+``tools\Test-Startup.ps1 -LargeInventory`` times three filters (a UIA-observed
+upper bound) and checks that an unchanged refresh keeps the list scroll offset,
+keyboard focus, and selection on Containers and Images.
+After the failing start, closing PodWin asks for explicit consent because the
+session outcome is unknown. Declining keeps PodWin open and releases nothing.
+Confirming releases only PodWin's retained owner handle for that exact request;
+the WSLc registration is released, the disk and ownership record are retained,
+external sessions are not terminated, and the session is not confirmed stopped.
+The default scenario (default 1200 x 800 effective-pixel window) also asserts, on every destination, that the wrapped page description matches its resource text and is fully visible. On Images it opens the image-usage text flyout by keyboard, checks the exact usage note, and requires Escape to restore focus. The separate ``-ContainerDetails`` journey checks the exact visible text and accessible names of the published-port rows, not only their bounds. The default scenario then opens the **WSLc session** flyout from the title-bar **SessionStatusButton**, checks that the flyout lies inside the window with its session picker and every visible flyout action button fitting inside it, and closes the flyout. After connecting to the external fake session, it also verifies the **External · Read-only** capability pill and the create-session guidance; ``-OwnedSession`` verifies the owned pill after an explicit connect and ``-ImagePull`` verifies the held-owner guidance and then the **PodWin-owned** state after switching. With ``-EvidenceDirectory`` the default run saves ``shell-status-<disconnected|connected|owned|unknown>-<light|dark>.png`` for each session state it reaches, ``environment-disconnected-<theme>.png``, and ``prerequisite-checklist-<theme>.png``. Networks also checks its subtitle and saves ``networks-subtitle-<default|minimum>.png``.
+The Default, ``-Maximize``, ``-LargeInventory``, and ``-ContainerDetails`` scenarios require an effective display work area of at least 1920 x 1080, measured from the monitor owning PodWin at its native rasterization scale. The harness fails before scenario checks with ``DisplayTooSmall`` when that minimum is unavailable; qualification covers a clean 1920 x 1080 display at 100% and the 2560 x 1440 effective-pixel runner.
+The scenario switches are ``-OwnedSession``, ``-AltF4Close``, ``-OwnedStartFailure``,
+``-LateTermination``, ``-MinimumSize``, ``-LargeInventory``, ``-ImagePull``, ``-Volumes``,
+``-AgentSandboxes``, ``-AgentSandboxKill``, ``-AgentSandboxMcpEnable``,
+``-RetainedStorage``,
+``-RetainedReusablePlainClose``, ``-RetainedReusableClose``,
+``-RetainedReusableSettingsClose``, ``-RetainedReusableCancelRaceClose``,
+``-CommandPalette``, ``-DialogGeometry``, ``-PseudoLocale``,
+``-OffscreenPlacement``, ``-TitleBar``, ``-ConsentPreview``, ``-UpdateRestart``, ``-MissingGuide``,
+``-CrashPreview``, ``-Maximize``, ``-ExpectDisplayScale``, ``-ExpectTextScale``,
+and ``-ExpectHighContrast``.
+
+``-AltF4Close`` first starts the default fake runtime, restores focus by
+dismissing the session flyout with Escape, and sends Alt+F4 to require a clean
+exit with no remaining windows. It then relaunches with
+``--native-smoke-owned-session``, creates, observes, and terminates that owner.
+The first Alt+F4 opens **Close PodWin and release its session?**; Cancel must
+leave PodWin running. A second Alt+F4 and **Release and close** must exit cleanly.
+
+``-RetainedReusablePlainClose`` launches the retained-reusable fixture and closes
+from the normal shell without opening the session flyout.
+``-RetainedReusableClose`` checks the retained flyout, cancels the reconnect
+operation, and closes immediately without confirming a release dialog.
+``-RetainedReusableSettingsClose`` uses the minimum-size Settings page with Light
+appearance, then runs the retained reconnect/cancel and close sequence.
+``-RetainedReusableCancelRaceClose`` cancels reconnect and requests close
+immediately before the operation settles, exercising close deferral and resume.
+Each retained-reusable close requires launch-handle integrity and exit with code
+zero within 10 seconds, and no release dialog is shown.
+
+``-UpdateRestart`` launches with ``--native-smoke-update-restart`` (NativeSmoke build only).
+It accepts the synthetic Direct download and **Restart and apply** confirmations, then
+requires the production restart shutdown path to exit within the harness timeout with
+code zero, no crash dialog, and no remaining top-level windows. The fake update
+backend records exactly one ``update:apply`` call and writes one fixed stderr marker.
+Compiled payload preflight excludes ``VelopackUpdateBackend`` and the real
+network/runtime adapters, so this scenario performs zero real Velopack or network
+activity. It is its own parameter set and rejects ``-Maximize``.
+
+``-MinimumSize`` resizes the window to the app's 900 x 640 effective minimum and visits every destination. On each one it measures the page region from the bottom of the page header (the wrapped page description, or an open shell notice block) to the top of the status row. The **WSLc session** flyout is closed for this measurement, and the page region must exceed half the window height. The script then opens the flyout, requires its bounds to lie inside the window, and requires the session picker and every visible flyout action button to fit inside it. Hidden actions are skipped, and at least one action button must be visible. With the flyout closed, every enabled interactive control (buttons, combo boxes, edit boxes, check boxes, links, tabs, list and data items, radio buttons, toggles) must have nonzero bounds fully inside the window and its scroll viewport, scrolling into view where possible. ``-PseudoLocale`` runs the same check.
+It is its own parameter set, so it cannot be combined with the other scenario switches, and it rejects ``-Maximize``.
+``-ImagePull`` reuses ``--native-smoke-owned-session``: after create and observe it rediscovers and connects to ``UI smoke``, proves picking ``PodWin`` keeps that connection and inventory with no dispatch, declines **Switch session**, and then confirms the switch to ``PodWin``. The selected switch target is restored after Cancel, and both switch dialogs require the session flyout to be absent. It opens **Pull image…** on Images and cancels that dialog with no dispatch. It then reopens the dialog, enters one synthetic reference, and continues. The consent dialog that follows is declined with no dispatch, then confirmed. It requires the completion status, the exact ``owned:image-pull`` dispatch, and, after the Refresh the status asks for, the synthetic image on screen inside the list. The fake stands in for the SDK pull owner; it accepts only that reference. It then pulls a synthetic failing reference and requires the Operation failed notice, the exact failure status, the exact ``owned:image-pull-fail`` dispatch and no completion text, and pulls a synthetic cancelable reference, invokes Cancel pull and requires the exact cancellation status and the ``owned:image-pull-cancel`` dispatch; after a final Refresh neither image is listed. It is its own parameter set.
+``-Volumes`` launches ``--native-smoke-volumes``; the fixture never fails an
+inventory read and must run alone. It connects to the fake session, verifies
+that opening Volumes dispatches nothing, then uses the explicit Refresh to read
+the fixed volume row.
+It checks the stable row name, opens details with one exact inspect dispatch,
+verifies option, label, and status values are redacted, then proves the explicit
+Reveal action changes only the open dialog by reopening details and requiring
+the values to be redacted again. It then disconnects and requires the list and
+details action to clear, reconnects, and requires the page to remain not read
+without stale rows until the next Refresh. It is its own parameter set and never
+dispatches a volume mutation.
+``-AgentSandboxes`` launches ``--native-smoke-agent-sandboxes-populated`` and visits the three fixed fake cards in Light and Dark. It requires all deadline captions, the exact 64-character container-ID copy names, adjacency between each visible container ID and its copy button at the native rasterization scale without overlapping the TTL pill or Kill Switch, and the focus-only Tab order from sandbox copy to container copy to Kill Switch. It never invokes Copy or Kill Switch and requires zero runtime dispatch. It is its own parameter set and rejects ``-Maximize``.
+``-AgentSandboxKill`` launches ``--native-smoke-agent-sandboxes-kill`` with two fixed fake cards. In Light it leaves the focused Kill Switch action uninvoked or cancels it and verifies that no dispatch occurs. In Dark it confirms exactly that row by keyboard, requires the row to disappear with the shipped stop-only status, and requires the exact ``agent:sandbox:stop:<id>`` trace. It then confirms the second row, whose synthetic stop fails; that card and its honest failure status must remain, and the trace must end in the exact ``agent:sandbox:stop-fail:<id>`` attempt with no Destroy dispatch. It is its own parameter set and rejects ``-Maximize``.
+``-AgentSandboxMcpEnable`` launches ``--native-smoke-agent-sandboxes-mcp-enable`` with the listener Disabled and no sandboxes. In Light the harness declines **Enable MCP for this launch** and requires no fake dispatch and the Disabled badge to remain. In Dark it confirms the same dialog, requires the synthetic client configuration on screen, and records exactly ``agent:mcp:enable``. It then disables the listener and requires the Disabled badge, no client configuration, and exactly ``agent:mcp:disable`` as the final dispatch. The fake listener has process-only state: a fresh launch starts Disabled even if an earlier in-memory settings snapshot was Enabled, so saved preferences and prior consent never start it. It is its own parameter set and rejects ``-Maximize``.
+``-RetainedStorage`` launches ``--native-smoke-retained-sandbox-storage`` with five fixed retained-data cards at the app's minimum size. In Light and Dark it verifies C, A, B, D, E ordering; exact sizes, paths, actions, and focus order; D (**In use**) and E (**Can't verify**) offer no Remove action and E shows its link detail; and the section screenshots. It verifies that Enter cancels the A consent by default with no removal, then that Dark confirmation removes only A with the exact ``retained:acquire``/``retained:delete`` trace and a verified 3.00 GB result. It also verifies the registered refusal for C, B's honest partial result, and the exact fake dispatch with no additional calls. The dialog and page are captured as ``retained-storage-consent-<theme>.png`` and ``retained-storage-<theme>.png`` when an evidence directory is supplied. The scenario runs alone and rejects ``-Maximize``.
+``-CommandPalette`` drives the default fake runtime by keyboard only, with no launch argument. It sends ``SendInput`` only to the launched PodWin window after verifying it is foreground, and fails if Windows declines the foreground request. Ctrl+K opens the palette, and it checks the Pages group header and the Ctrl+1 shortcut name on the first result. Filtering "Volumes" narrows it to one result with its Ctrl+3 shortcut name, and Enter navigates to Volumes. Focusing the title-bar search button and pressing Space reopens the palette; Down moves keyboard focus to the Images result, and Esc restores focus to that button. It asserts zero runtime dispatch. It is its own parameter set, so it cannot be combined with other scenarios. Narrator is not covered.
+``-AccessKeyTips`` presses Alt only after the launched window is confirmed foreground. It enumerates the process's visible top-level Win32 windows with ``EnumWindows``, excludes tooltips and the main window, and requires each access-key popup for C, I, V, N, E, 8, and S to lie inside the main window. It checks every visible destination in Light and Dark at 1280 x 800 effective pixels, 900 x 640, and maximized, sends Esc to dismiss every set, then proves that those Alt+letter routes still select their destinations. It is also called after the right-to-left launch in ``-TitleBar``. It requires zero runtime dispatch, and high-contrast runs can combine it with ``-ExpectHighContrast``. It is its own parameter set and rejects ``-Maximize``.
+``-DialogGeometry`` sizes the window to the app minimum and, in Light and again in Dark (switched through Settings), opens every dialog the default fake runtime reaches without mutation consent: the command palette (Ctrl+K, foreground-gated Esc), the user guide three times per theme, the read-only connection consent, container details on the **Overview**, **Inspect**, and **Logs** tabs, image details on all five tabs, the pull-unavailable warning, and View logs. The connection consent requires the session flyout to be absent when its primary button first appears. In the Dark pass, once connected, it filters the palette for "smoke-web", requires the Containers group header, and captures ``command-palette-groups-Dark.png``. The guide gates selected-item initial focus for 500 ms, Tab to the text, Shift+Tab back, and Down to Screenshots. Image details are exercised on all five tabs rather than skipped, and the image-pull check opens the unavailable warning, verifies its visible title and message, requires a disabled Pull button, cancels with focus restoration, and records no dispatch. By UI Automation bounding rectangles it asserts that each dialog lies inside the window client, that its text boxes, tab strip, lists and buttons are on screen and horizontally contained in the dialog content, and that the primary and close buttons are visible. Container and image headers and SelectorBars are checked at minimum size, after resizing to a 1280 x 1000 effective-pixel target scaled by the rasterization scale and clamped to the monitor work area, and after restoring the exact original bounds and position. If no larger size fits, the harness skips the cycle and writes a ``DialogResizeSkipped`` line instead of passing; the scroll check runs only when the dialog host has a vertical range, and either pinned region may move at most 1 px. It then closes each dialog and confirms focus returns to the opener. It also captures the launched window with ``PrintWindow(PW_RENDERFULLCONTENT)`` and requires the dialog background to have mean luminance of at least 0.80 in Light and at most 0.30 in Dark. Session create, terminate, network read, and exit consent are skipped because they need mutation consent or a PodWin-owned session. It asserts the expected reads at every step and no other runtime dispatch. It is its own parameter set and rejects ``-Maximize``.
+``-PseudoLocale`` launches with ``--native-smoke-pseudo-locale``, which sets ``ApplicationLanguages.PrimaryLanguageOverride`` to ``qps-ploc`` before any UI, only in the NativeSmoke build. NativeSmoke generates ``Strings\qps-ploc\Resources.resw`` from the canonical en-US file with ``tools\New-PseudoLocale.ps1`` (accented letters, about 40 percent longer, ``[...~~~]`` markers, format placeholders such as ``{0}`` kept, ``.AccessKey`` values untouched). The generated file is ignored by git and never enters the Direct or Store PRI. At the minimum window size it visits every destination and asserts that the navigation item and page title carry the markers, that key controls are on screen and inside the window, and that no runtime dispatch occurs beyond the expected reads. The flyout's session picker and every visible action button must fit inside the flyout even under pseudo text, and the wrapped page description must stay fully visible. It is its own parameter set and rejects ``-Maximize``.
+``-OffscreenPlacement`` launches with ``--native-smoke-offscreen-placement``, which seeds the in-memory settings (NativeSmoke build only) with a saved window placement at (20000, 15000) on a nonexistent monitor. It simulates a monitor change without touching display settings, and asserts through Win32 (``GetWindowRect`` and ``GetMonitorInfo``, in physical pixels) that the window opens fully inside one monitor's work area at no less than the 900 x 640 effective minimum for its DPI. It is its own parameter set and then requires the normal clean close.
+``-TitleBar`` proves the custom title bar natively. With PodWin foreground it captures the title text region with ``PrintWindow`` and records its contrast, then activates a small harness-owned window (closed afterward), requires PodWin to lose the foreground, and requires the title contrast to drop (inactive dimming) and to return on reactivation. After a clean close it launches a second run with ``--native-smoke-rtl`` (NativeSmoke build only; sets the window content ``FlowDirection`` to ``RightToLeft``) and requires, through UI Automation, that the back button, pane toggle, icon and title mirror in order, the session button moves left of search, and neither overlaps the other or the system caption buttons. The RTL pass also runs the access-key-tip bounds check on every visible destination. Both runs require the normal clean close. It is its own parameter set and rejects ``-Maximize``. The title bar alignment gate also runs in the ``-MinimumSize``, ``-PseudoLocale`` and ``-Maximize`` layouts and after each ``-TitleBar`` pass. It requires the search pill to use its 240–360 DIP label state at 1000 DIP and wider and its 40 DIP icon-only state below 1000; the search and session centers must be within 3 px of the bar center; the session trailing edge must remain 16 ± 2 DIP before the caption buttons; the native non-client report must place both controls in Passthrough while retaining a Caption region at least 48 DIP wide; and the session flyout right edge must stay at that same caption-relative offset inside the minimum window. The existing bar, caption, back, toggle, icon and title geometry gates still apply (a hidden back button is logged, not silently passed). The default run's theme loop also gates caption glyph contrast: it captures the Minimize caption button through ``PrintWindow`` into ``caption-<theme>.png`` and requires at least four stroke pixels at least 0.25 luminance away from the button background (darker in Light, lighter in Dark), sampled inside a 6 px inset so one window-edge pixel cannot pass. If PrintWindow yields no usable capture, the run fails and reports that native pixel evidence is unsupported on the host. ``-ExpectDisplayScale <s>`` works with every scenario except ``-CrashPreview`` (which ignores it) and, right after launch, fails before the scenario checks unless the native RasterizationScale is within 0.01 of ``<s>``. Owners record title bar evidence at 1.0, 1.25, 1.5, 1.75 and 2.0, for example ``tools\Test-Startup.ps1 -TitleBar -ExpectDisplayScale 1.5 -EvidenceDirectory <dir>``. ``-ExpectTextScale <s>`` (within 0.01) and ``-ExpectHighContrast`` likewise fail right after launch when the native TextScale differs or HighContrast is not True (a missing field fails); the harness never changes either setting, so set them in Windows Settings first. Every run prints a ``MEASURED: environment HighContrast=... TextScale=... RasterizationScale=...`` line, and under high contrast the dialog background luminance and caption glyph contrast checks print ``SKIPPED (high contrast)`` because system colors invalidate them.
+``-ConsentPreview`` launches with ``--native-smoke-consent-preview`` (NativeSmoke build only), which uses fake update and startup services. It checks the update check, then opens the download, restart, and "Start at sign-in" confirmation dialogs in Light and Dark and checks their labels, values, and geometry. Only the download is confirmed, and only in the fake service. The restart and startup dialogs are always declined, so the harness never applies an update, registers startup, touches the Windows Run key, runs Velopack, or uses the network. It is its own parameter set and rejects ``-Maximize``.
+``-MissingGuide`` proves the user guide's read-failure state without a special build or launch argument. It copies the compiled NativeSmoke payload into a fresh ``PodWinMissingGuide-<id>`` directory under the user's temporary folder (acquired by an atomic move; any link or reparse point in the payload is refused), deletes only the copy's ``docs\user-guide.rst``, checks that ``PodWin.dll`` and the executable match the source by SHA-256, reruns the payload gate on the copy, and launches it. In Light and Dark it opens the guide and requires the read-failure status inside the dialog, initial keyboard focus on the footer Close button, and Tab and Shift+Tab stops that stay inside the dialog and never land on the empty section list or guide text. It captures ``user-guide-missing-focus-<theme>.png`` and dialog backgrounds, closes with Esc, requires focus back on the guide link, and asserts no runtime dispatch. The source payload is never modified, and only the owned copy is removed afterward. It is its own parameter set and rejects ``-Maximize``.
+``-CrashPreview Saved|Unavailable`` runs the NativeSmoke-only crash dialog before any WinUI startup. ``Saved`` writes a redacted fixture entry, verifies the displayed payload path, the **Open diagnostics folder** and **Close** buttons, and the default-safe copy, captures the dialog, then chooses Close so Explorer never opens. ``Unavailable`` verifies the exact storage remediation and a single Close button, then sends Esc while the dialog is foreground. Both require exit code 1. ``Saved`` acquires a fresh fixture directory by an atomic move and fails closed if ``NativeSmokeCrashPreview`` already exists; ``Unavailable`` never touches it. The compiled payload gate rejects ``NativeSmokeCrashPreview`` from production assemblies.
+
+After restoring the app for ``win-x64``, use built-in Windows PowerShell UIA on an
+unlocked interactive Windows desktop. PowerShell 7 (``pwsh`` on PATH) is also
+required for the metadata-only preflight; no additional NuGet packages are needed::
+
+    dotnet publish src\PodWin.App\PodWin.App.csproj -c Release -r win-x64 --no-restore -o artifacts\qualification\quality-direct
+    dotnet publish src\PodWin.App\PodWin.App.csproj -c NativeSmoke -r win-x64 --no-restore -o artifacts\qualification\native-smoke
+    .\tools\Test-UiSmokePayloadGate.ps1 -SmokeAssembly artifacts\qualification\native-smoke\PodWin.dll -ProductionAssembly artifacts\qualification\quality-direct\PodWin.dll
+    powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\qualification\native-smoke\PodWin.exe
+
+The bounded check verifies native window survival, all seven page titles and
+visible content, navigation names/selection, actual light/dark theme changes,
+canceling connection consent with zero dispatched inventory calls, confirmed
+synthetic inventory, and visible failed-refresh/stale-row behavior. It selects a
+successful row and verifies logs become enabled before checking that failure
+disables them; it never invokes logs. The native oracle requires positive,
+inventory-specific ``ContainerInventory`` and ``ImageInventory`` scroll viewport
+widths and heights, with list and synthetic row bounds fully contained inside the
+window/list respectively. It rechecks the container row after selection and after
+a failed refresh, and checks the failure notice is visible inside the window.
+Each inventory check prints its keyed viewport and full native status telemetry,
+including the frame, rasterization scale, and text scale, alongside the window
+bounds reported at startup. Environment content checks name the actual status,
+WSL version/unknown state, WSLc version, and synthetic discovery message rather
+than a removed placeholder.
+Settings stay in memory. The script refuses a production assembly before process
+creation and closes only its own process.
+The fake publishes an ordered call trace through UIA: startup must record only
+``gate:Discover,info`` with zero inventory reads; canceling consent must leave it
+unchanged; confirmation must add ``gate:Inventory,info,containers,images`` (two
+reads); and the failed refresh must add ``gate:Inventory,info,containers-fail``.
+
+The default window is 1200 by 800 effective pixels, scaled for DPI. Its preferred
+minimum is 900 by 640 effective pixels, updated with DPI. The session controls
+live in the title-bar **WSLc session** flyout, not in a collapsible page panel.
+The settings and discovery notice bar opens only for warnings and errors.
+
+``-Maximize`` remains a diagnostic option, not default-size acceptance. Omit it
+to exercise the normal window. Failure returns nonzero with its phase and safe UIA bounds/scale
+evidence. A locked/noninteractive desktop fails rather
+than silently skipping. These checks do not prove keyboard/focus behavior,
+Narrator announcements, high contrast, 200% text scaling, Accessibility Insights
+FastPass, native ARM64, clean-machine installation, or real runtime lifecycle.
+
+If process creation throws, the smoke emits read-only launch diagnostics before
+reporting a path-redacted failure summary and returning the same nonzero exit. The
+original exception remains internal; its prose is not emitted. Diagnostics include
+the native Win32 error code (when present), executable SHA256, PE architecture,
+signature status, attributes, redacted resolved executable/CWD markers and their
+directory relationship, ACL inheritance/allow/deny rule counts, and administrator
+token membership. ACL counts are not an effective-access or security-policy verdict.
+Each unavailable probe reports a numeric diagnostic HRESULT without exception prose.
+No retry, policy/ACL change, identity, arbitrary path, environment, file-content,
+credential, or alternate-stream dump is performed. This is diagnostic evidence,
+not a root-cause determination or native launch acceptance.
+
+Validate the diagnostic path without launching an executable or native UI::
+
+    powershell.exe -NoProfile -NonInteractive -File .\tools\Test-StartupDiagnostics.ps1
+
+If nuget.org's v3 host is unreachable from a development machine, restore with
+--source https://www.nuget.org/api/v2/ (nuget.org's v2 endpoint) and build with
+--no-restore; packaging accepts the same URL through -NuGetSource. Microsoft's
+dotnet-public mirror lacks many current packages. Never disable TLS verification.
+The v2 fallback does not supply vulnerability metadata; a successful fallback
+restore is not evidence of a completed audit. CI uses the v3 source for auditing.
+
+Squad metadata
+--------------
+
+The repository coordinator and state MCP declare Squad 1.1.0. Run
+``squad health --json`` from the repository root before isolated dispatch;
+casting and routing must pass, including in a fresh checkout. The casting
+registry, history, and checksum manifest in ``.squad\casting`` are one
+transactional unit. Keep all three committed, use the Squad SDK casting writer
+for updates, and preserve the LF line endings enforced by ``.gitattributes``;
+Windows CRLF conversion otherwise invalidates the manifest's byte hashes.
+Do not downgrade the coordinator or overwrite customized workflows to repair
+casting metadata.
+Cast IDs match their existing charter-directory names, and historical membership
+uses the same IDs rather than role labels.
+
+Continuous integration
+----------------------
+
+The ``Build and test`` workflow runs on every push and pull request. It uses
+GitHub-hosted Windows runners for both architectures: x64 uses
+``windows-latest`` and ARM64 uses the native Windows 11 Arm image
+``windows-11-vs2026-arm``. Every matrix leg restores, builds with warnings as
+errors, runs the Core and presentation tests, publishes the production payload,
+checks its WinUI resources, verifies the executable PE machine, and launches
+PodWin long enough to prove startup and prerequisite handling do not exit the
+process. No self-hosted runner or runner-selection repository variable is used.
+The long ``NativeSmoke`` UI journeys are available only through manual
+``workflow_dispatch`` runs on those hosted runners; normal push and pull-request
+runs use the bounded headless startup smoke.
+
+Pull-request jobs that restore packages use a job-specific
+``NUGET_PACKAGES`` directory under ``runner.temp``. When present, the shared
+``%USERPROFILE%\.nuget\packages`` directory is exposed only through
+``NUGET_FALLBACK_PACKAGES``: NuGet reads those packages as a fallback and never
+writes package changes there. Pull-request jobs restore nothing from the Actions
+cache because their per-run primary directory cannot match a saved entry. All
+build-workflow jobs also disable MSBuild node reuse. Every job runs on a fresh
+GitHub-hosted VM and no self-hosted desktop is used by CI.
+
+The four Squad maintenance workflows (``squad-heartbeat.yml``, ``squad-triage.yml``,
+``squad-issue-assign.yml``, and ``sync-squad-labels.yml``) run on
+GitHub-hosted ``ubuntu-latest``. Heartbeat provisions
+Node.js 24 on its job's ``PATH`` with a full-commit-pinned ``actions/setup-node``
+step before triage, with ``package-manager-cache: false`` and no package install.
+Node.js need not be installed on the runner's global ``PATH``. The workflows
+declare least-privilege permissions and check out only trusted refs. Validate locally with
+``actionlint .github/workflows/squad-heartbeat.yml .github/workflows/squad-triage.yml .github/workflows/squad-issue-assign.yml .github/workflows/sync-squad-labels.yml``
+and ``pwsh -NoProfile -File .\tools\Test-MaintenanceWorkflows.ps1``. The latter uses
+temporary fixtures and a mocked Node command, never GitHub mutations or dispatches.
+The same guard runs in the Core test suite as ``MaintenanceWorkflowContractTests``,
+including setup order, full action SHA pinning, Node 24, and disabled package-manager
+caching. A local contract pass is not proof of a successful live heartbeat run.
+
+Each Release publish explicitly targets its runtime (``win-x64`` or
+``win-arm64``), and checks for ``PodWin.pri`` in its architecture-specific
+``artifacts\ci`` output. A missing resource fails the check.
+``tools\Test-PriResources.ps1`` then dumps the index with ``makepri`` and
+fails unless every ``Resources.resw`` key is present with its exact en-US
+value; on x64, ``tools\Test-PriResourcesGate.ps1`` proves it rejects changed,
+extra, removed, and corrupt input. This does not replace native ARM64 or
+clean-machine release acceptance.
+Manual runs separately publish ``NativeSmoke`` for x64 and ARM64 and run the
+fake-only native functional checks, including ``-Maximize``, ``-AltF4Close``,
+``-PrerequisiteRetry``, ``-Arm64``,
+``-RetainedReusableCancelRaceClose``, ``-RetainedReusableClose``,
+``-RetainedStorage``, ``-UpdateRestart``, ``-AgentSandboxKill``,
+``-OwnedSession``, ``-OwnedStartFailure``, and ``-ImagePull``. Direct Release
+and Store payloads must exclude the fake type. Thirteen compiled-boundary rejection cases (nine production
+adapters, including the prerequisite probe, plus baseline and shared-suffix cases)
+and 16 Store payload mutations exercise rejection paths. Successful compilation/resources alone are not native
+XAML proof, and the maximized pass does not close the default-size layout gate.
+An online interactive runner is required; a queued or skipped job is not evidence.
+
+Configure these exact required status checks in branch protection:
+
+* ``Native validation (x64)``
+* ``Native validation (arm64)``
+
+Require both checks, not just one matrix result. Repository settings are managed
+separately; changing the workflow does not enable branch protection. Keep these
+job names stable. Do not add path filters that could leave required checks pending.
+
+The architecture-specific ``core-test-results-*`` artifacts contain TRX results
+retained for 14 days, including on test failure; missing results fail that
+architecture's job. Tests use only
+fakes and harmless child processes, never live WSL/WSLc or Docker Desktop.
+NuGet packages are cached by Windows, target architecture, SDK, and dependency
+inputs; restore still runs on cache hits, using nuget.org and its audit metadata.
+The validation workflow has read-only repository permissions, cancels superseded runs of
+the same ref, and lets both matrix legs report independently on failure.
+Validation produces folder publishes and unsigned Store packages, never releases
+or Store submissions.
+
+Create unsigned local preview packages::
+
+    .\tools\Package-Direct.ps1 -AllowUnsignedPreview
+
+The script defaults to product version ``1.1.0`` and accepts ``-Version`` for a
+different reviewed preview. The release workflow instead derives its version
+from the owner-created tag. The script refuses to reuse an existing publish
+folder. Generated outputs live under artifacts and are excluded from Git. Do
+not instruct users to bypass SmartScreen for a production release.
+
+Architecture
+------------
+
+.. figure:: images/architecture/linux-container-runtime-architectures-on-windows.png
+   :alt: Pre-1.0 four-lane conceptual comparison of the WSLc CLI path, Docker Desktop, Podman Machine and Rancher Desktop on Windows; the linked guide provides a text equivalent and scope notes.
+   :width: 1000
+
+   Conceptual comparison of Linux container execution models on Windows 11.
+   This is a pre-1.0 design snapshot of the PodWin CLI path. Current SDK-owned
+   session workflows are implemented outside the diagram's drawn CLI path.
+
+See `Runtime architecture and trade-offs <runtime-architecture.rst>`_
+for the accessible text comparison, source references and backend-specific
+limits. The diagram shows conceptual pre-1.0 runtime relationships, not current
+SDK-owner implementation, comparative
+benchmarks or security guarantees.
+The `editable SVG source <images/architecture/linux-container-runtime-architectures-on-windows.svg>`_
+retains selectable text and vector shapes; the PNG above is its rendered export.
+The `owner-supplied conceptual JPG <images/architecture/linux-container-runtime-architectures-on-windows.jpg>`_
+is preserved unchanged. The guide includes the current session-selection steps.
+
+src\PodWin.Core is UI-independent: runtime models, strict framing/parsing,
+the process boundary and explicit-session command adapter.
+
+src\PodWin.Presentation owns UI-independent view models and settings services.
+It references Core, never App or WinUI; Core has no presentation dependency.
+App's existing DI registrations resolve these production types unchanged.
+Roadmap: extract consent/dialog and navigation orchestration from MainWindow,
+then supply fake dialog/navigation services for those view-model paths. Until
+then, those paths are not claimed as unit-tested.
+
+src\PodWin.App owns native presentation and user consent. It uses standard
+WinUI controls rather than a web view. The initial shell uses small UI event
+handlers; runtime operations stay outside the window. Future lifecycle and
+Compose workflows should add independently testable orchestration, not more
+runtime logic in the window.
+
+EnableMsixTooling remains enabled even in the unpackaged direct build: its
+SDK targets include the compiled WinUI resources in folder publishing.
+Publishing fails explicitly if PodWin.pri is missing. This tooling flag
+does not create a Store package or confer package identity.
+
+tests\PodWin.Core.Tests exercises contract failures, command argument scope,
+stopped-container inclusion, stderr semantics, cancellation, timeout, and caps.
+Process tests run harmless Windows PowerShell child processes, not WSLc.
+
+Core also exposes single-target typed container and image inspect with strict JSON-array
+validation and retained unknown fields; synthetic fixture provenance is in
+tests\PodWin.Core.Tests\Fixtures\README.rst. Container details use inspect only
+through an explicitly connected session and consented read because it can start
+the session VM. Environment values are redacted by default; inspect data stays
+in memory and is discarded when the details dialog closes.
+
+No background polling, telemetry, stored registry credentials, automatically
+saved container logs (the Logs tab's Save is an explicit export to a file the
+user chooses), automatic runtime installation, or global WSL configuration
+changes.
+
+Distribution contract
+---------------------
+
+Distribution and release documents are listed in the `documentation index <README.rst>`_.
+
+Direct: unpackaged, .NET and Windows App SDK self-contained, per-user
+Velopack installer. SDK and vpk tool versions match. Settings offers an explicit
+check against stable GitHub Releases at ``https://github.com/swigerb/PodWin``,
+without an account or token. An installed build is required; folder/development
+builds cannot update. There is no background check. Download confirmation discloses
+the network request, download progress is shown, and a separate **Restart and
+apply** confirmation explains workload interruption. Closing normally does not
+schedule installation; automatic apply-on-startup remains disabled, including for
+a previously downloaded package.
+
+Download progress is scoped to the active transfer. Completion, cancellation, and
+failure close that scope before publishing terminal state, so delayed callbacks
+cannot overwrite completed progress or affect a later download.
+
+Restart waits until shell CLI reads have finished (otherwise the action fails
+visibly), terminates only the exact retained PodWin-owned session after specific
+consent and requires an authoritative stopped result, then releases it through
+``SessionShutdownCoordinator`` before scheduling the updater and exiting. No
+session-name/PID scan, external-session termination, disk deletion, or global WSL
+shutdown is used. Failure or cancellation prevents apply/exit; unknown owner state
+fails closed. Release gates: the private repository, anonymous endpoint
+availability, signed release assets, and real clean-machine update verification.
+A failed/inaccessible feed is not displayed as "no update."
+
+The updater model and shutdown-preparation tests use only fakes and linked
+Direct-only sources, without loading Velopack or WinUI, accessing a real feed,
+installing an update, or mutating WSLc. Native screenshots, keyboard/Narrator,
+light/dark/high-contrast, text scaling, and real installed-update behavior remain
+unverified. Code signing remains a gate.
+
+Installed Direct builds also show **Settings > Updates and startup > Start at sign-in**, using the
+existing serialized Run-key registration backend and stable Velopack launcher.
+Enabling requires specific confirmation of the command; declining never writes.
+Stale registrations show as on; turning the switch off removes them, and turning it
+back on registers this installation with consent. Portable,
+development, and folder layouts are unavailable. Windows-disabled registration
+cannot be overridden; missing/unrecognized startup approval also prevents
+enabling, even on a new install. Reopening Settings rereads Windows without WSLc
+activity. See `Direct start at sign-in <user-guide.rst#direct-start-at-sign-in>`_
+for Windows controls. Native acceptance of that path is a release gate. No resource preferences,
+tray behavior, reconnect, or update automation are implied.
+
+Store: an unsigned, build-only MSIX slice from the same source, selected with
+``-p:PodWinChannel=Store`` on both restore and build. Direct remains the default,
+with unchanged unpackaged/self-contained publishing, early Velopack hooks and
+``EnableMsixTooling``. Store defines ``PODWIN_STORE`` instead of ``PODWIN_DIRECT``,
+omits the Velopack package reference, startup code, and the entire
+``DirectUpdates`` and ``DirectStartup`` code/XAML directories, and uses application-local settings.
+Store-managed updates are the only intended update mechanism. The Store payload
+gate rejects Direct updater types and the GitHub update endpoint as well as
+Velopack references; mutation tests prove those checks reject contaminated payloads.
+
+Store builds also declare one opt-in ``windows.startupTask`` manifest extension
+(``TaskId="PodWinStartup"``, ``Enabled="false"``) and show **Settings > Updates and
+startup > Start at sign-in**; Direct builds exclude this Store implementation. PodWin shows its own consent dialog first
+(Windows shows none for packaged desktop apps), then calls
+``StartupTask.RequestEnableAsync``. Windows stores and enforces the choice. PodWin
+re-reads it each time Settings opens, reports ``DisabledByUser`` and policy states
+without trying to override them, and keeps no copy in ``settings.json``. A sign-in
+launch takes the same startup path as any other launch, so it runs that version's
+usual checks and nothing extra; a contract test fails if the launch path gains a
+sign-in-specific branch. The Store build adds no registry Run key, Startup folder entry,
+scheduled task, or separate launcher process. Microsoft's `StartupTask
+<https://learn.microsoft.com/uwp/api/windows.applicationmodel.startuptask>`__
+documentation says the user must launch the app at least once, or turn it on in
+**Settings > Apps > Startup**, before startup can be enabled. Native registration
+and enable/disable behavior are release gates (see below) and have no recorded
+native verification.
+
+``src\PodWin.App\Package.appxmanifest`` carries the reserved Partner Center
+identity (``MightyB.PodWin``, Store ID ``9P48Q1CXZ8KH``) and a four-part package
+version whose Revision is ``0``. Its ``MinVersion`` and ``MaxVersionTested`` are
+Windows builds 26100 and 26300, respectively; see the `Store submission runbook
+<distribution/store-submission-runbook.rst>`_. Microsoft signs Store packages
+after certification, so signing is disabled and the build rejects enabling it.
+Original package logos, tiles, and the splash screen are linked from
+``assets\branding\msix``.
+Store App outputs and NuGet assets use separate ``bin\Store`` / ``obj\Store``
+directories so restoring/building one channel does not reuse the other's
+dependency graph or updater payload.
+
+Build an unsigned package without installing or launching it::
+
+    dotnet restore src\PodWin.App\PodWin.App.csproj -r win-x64 -p:PodWinChannel=Store
+    dotnet build src\PodWin.App\PodWin.App.csproj -c Release -r win-x64 -p:PodWinChannel=Store --no-restore
+
+The package is written under ``artifacts\store\win-x64``. Repeat with
+``win-arm64`` for cross-compilation. Cross-compilation alone does not qualify
+ARM64 runtime behavior, although native install and launch evidence is recorded
+in issue 75. Keep generated output directories fresh for payload inspection. The tooling's
+``SideloadOnly`` build mode selects standalone package output, not permission
+to sideload; temporary certificate generation and test/install scripts are
+disabled. Validate each generated package without installing it::
+
+    .\tools\Test-StorePayload.ps1 -Package <path-to-generated-msix> -Architecture x64
+
+The gate requires the placeholder manifest identity, matching architecture,
+exactly one opt-in ``PodWinStartup`` startup task on the packaged executable with
+the start-at-sign-in view model compiled in, ``resources.pri`` and native
+app/WinUI/.NET runtime PE architectures. It rejects
+signatures, updater filenames and updater references in compiled binaries and
+dependency JSON; package filenames alone do not prove compiled-code exclusion.
+Restore/build/publish Direct again using the default commands above to check
+channel switching and its unchanged payload. CI also runs
+``tools\Test-PriResources.ps1 -Package`` against the package's
+``resources.pri``.
+
+CI preserves native x64/ARM64 Direct validation and separately restores/builds
+unsigned Store packages for both architectures. Both payloads are
+gated and combined with MakeAppx into ``PodWin-unsigned.msixbundle`` on both PRs and
+main. The bundle is wrapped once as ``PodWin.msixupload``. Only main pushes
+upload the ``store-msixbundle`` artifact, which contains only that upload and
+does not retain a second copy of the bundle. Nothing installs or launches the
+Store app.
+Store package output, artifact staging, and bundle output use fresh runner-temp
+directories keyed by run, attempt, architecture/job, and a nonce. Bundle downloads
+select exactly ``store-package-x64`` and ``store-package-arm64`` from the current
+run; each must contain one package that passes its architecture payload gate again.
+Extra files, missing/duplicate packages, and nonempty bundle staging fail closed.
+``.\tools\Test-StoreStaging.ps1`` exercises repeat execution and stale-runner-file
+isolation using synthetic packages; it does not prove native or Store acceptance.
+
+Architecture artifacts are transport between jobs, with one-day fallback retention.
+The separate ``CI artifact retention`` workflow removes them after successful runs
+and retains only the newest successful main bundle, for up to 14 days. Failed and
+canceled run transports remain available for one day for diagnosis/retry; queued
+and running jobs are never cleanup candidates. Retry all jobs if transport expired.
+If no successful main bundle is available, cleanup warns and preserves all bundles.
+Cleanup runs after validation, nightly, or manually, using trusted maintenance
+code on ``windows-latest``, with a separate Actions-write token and without
+checking out pull-request code. The workflow supplies ``GH_TOKEN`` from that
+token. Hosted execution does not bypass artifact storage quotas or their delayed
+usage recalculation.
+Test results, releases,
+other artifact names/workflows, and caches are outside its scope. Preview with
+``.\tools\Remove-CiArtifacts.ps1 -Repository owner/repo``; deletion requires ``-Apply``.
+Active runs and retained failure evidence can temporarily exceed the included
+storage allowance; this policy is not a spending cap or a billing-history reset.
+``.\tools\Test-CiArtifactRetention.ps1`` guards the selection and workflow contract.
+Validate workflow syntax with ``actionlint .github/workflows/artifact-retention.yml``.
+
+Release gates: broker packaging/activation topology must be coordinated with the
+broker work, including single-project MSIX limitations. Owner reservation must
+supply the real identity later; signing,
+certificates, installation/sideloading, packaged activation/settings, startup-task
+registration and Windows enable/disable behavior, Store symbol packages (local
+builds warn that ``mspdbcmf.exe`` is missing and produce none), ARM64 WSLc
+runtime operations, clean-machine acceptance, WACK, Store policy and certification
+are separate, owner-authorized release gates. Native ARM64 install and launch
+evidence is recorded in issue 75. An unsigned build is not runtime or Store acceptance.
+
+Microsoft Store also supports externally hosted EXE/MSI listings, but that
+is a different signing and update contract. MSIX is the proposed PodWin
+Store route. WSLc dependencies must be disclosed, installation changes
+must require consent, and Store acceptance cannot be guaranteed.
+
+Owner-run Windows App Certification Kit validation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+This is the documented procedure for owner-run WACK validation, not evidence of a
+WACK run. Native validation acceptance requires actual owner-run reports that have
+been reviewed. Passing WACK never guarantees Microsoft
+Store certification: security, content, policy, and submission review are
+separate parts of Microsoft's `MSIX app certification process
+<https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-certification-process>`_.
+Command syntax and report review follow Microsoft's `Windows App Certification Kit
+<https://learn.microsoft.com/en-us/windows/uwp/debug-test-perf/windows-app-certification-kit>`_
+guidance.
+
+Before any execution, the owner must verify all prerequisites:
+
+* Native Windows 11 24H2 (build 26100) or later for the Store package, with a separate
+  native run for each of x64 and ARM64 using a matching package. Cross-compilation or
+  x64 emulation on ARM64 is not native ARM64 validation.
+* Windows SDK WACK already installed, with an existing ``appcert.exe``.
+  Microsoft's default directory is
+  ``C:\Program Files (x86)\Windows Kits\10\App Certification Kit``;
+  verify the actual installed location and version on each machine.
+* An active interactive user session and owner-approved administrator elevation;
+  do not run in Session 0 or assume CI has a suitable session.
+* An owner-provided, signed test package with the intended package identity,
+  architecture, and dependencies. Required certificate trust, deployment
+  permissions, and any machine preparation must already be arranged by the owner.
+  The unsigned CI MSIX/MSIX bundle is not a suitable signed test package.
+
+Stop and record the blocker if WACK, the signed package, certificate trust,
+dependencies, or any other prerequisite is missing or cannot be verified.
+This procedure does not install software, sign packages, create/import/trust
+certificates, change machine settings, or bypass trust/security warnings.
+Those are separate owner-controlled prerequisites, not fallback steps.
+
+WACK may deploy and launch the selected package, and ``reset`` clears prior WACK
+state. Before running either command, obtain explicit owner approval naming the
+exact signed package (path, identity, and SHA-256), target machine, elevation,
+reset of prior WACK state, deployment, and launch. Preserve any previous reports
+first. Approval to build or inspect an unsigned artifact is not approval to run
+WACK. Do not authorize WSL/WSLc mutations, Docker operations, or Partner Center
+submission as part of this procedure.
+
+After prerequisites and approval are recorded, use an elevated command window
+in the verified WACK directory, within that active user session. Replace the
+placeholders below with the approved signed package's absolute path and a fresh,
+absolute XML report path in an existing writable evidence directory; retain the
+quotes around paths. Run in this order, stopping if reset fails::
+
+    appcert.exe reset
+    appcert.exe test -appxpackagepath "<absolute signed package path>" -reportoutputpath "<fresh absolute report.xml path>"
+
+If execution fails, is interrupted, produces no report, or cannot complete the
+intended tests, record it as incomplete/blocked, never as a pass. Manually open
+and inspect the XML and accompanying HTML report, including which tests actually
+completed. Do not infer success or certification from the process exit code
+alone; record every failure, warning, skipped/not-applicable test, and missing
+test coverage with its reason. Preserve XML/HTML evidence for each architecture
+and rerun separately rather than overwriting a previous run.
+
+Record the run date, approval scope, machine identifier, Windows edition/build,
+native OS and package architectures, source commit SHA, package SHA-256,
+package identity/version/publisher, Windows SDK and WACK versions, exact commands,
+exit results, report locations, completed tests, and all findings/blockers.
+Keep generated packages and reports outside source control; attach sanitized
+evidence to the WACK tracking issue without certificates, keys, credentials, or runtime payloads.
+Fix findings in follow-up PRs, then repeat approved native validation against
+the new signed package and record its new hash/source SHA. Fake tests or CI
+payload checks cannot fulfill this native-only acceptance gate.
+
+Owner-run Store sideload validation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+This procedure documents the local validation scope for Store sideloading.
+It is **not authorization** to create or trust a certificate, sign a package,
+install or launch the app. Each of those actions requires separate, specific
+owner approval. Use an owner-designated disposable Windows 11 test machine
+(build 26100 or later for the Store package), not a shared development machine. Record its OS build,
+native architecture, exact source commit, package SHA-256, tool versions, and
+the owner's approvals. Cross-building ARM64 alone does not qualify ARM64 WSLc
+runtime operations. Native install and launch evidence is recorded in issue 75.
+
+1. Build the unsigned Store package with the commands above. Run
+   ``tools\Test-StorePayload.ps1`` before signing and preserve the original
+   unsigned artifact. Copy only the selected test package or bundle into a
+   private directory outside the repository. Do not change the project's
+   unsigned-build guard or the reserved identity to enable signing.
+2. After approval to create a local test certificate, follow Microsoft's
+   `Create a certificate for package signing
+   <https://learn.microsoft.com/windows/msix/package/create-certificate-package-signing>`_.
+   Read the **resolved package manifest**: the certificate subject must exactly
+   match its ``Identity Publisher`` (currently
+   ``CN=6B570D4D-EF69-4FE4-A790-CF092F7A9166``). Use a short-lived, end-entity code-signing
+   certificate in the test user's Personal store, with digital-signature usage
+   and code-signing EKU. Record only its thumbprint, not its private key.
+   Never commit certificates, PFX files, passwords, or signed packages.
+3. After separate approval to sign, use the installed Windows SDK SignTool
+   against the copied package with SHA-256 and the exact test certificate
+   thumbprint. Follow `Sign an app package using SignTool
+   <https://learn.microsoft.com/windows/msix/package/sign-app-package-using-signtool>`_.
+   Sign the outer bundle when testing a bundle; do not modify it afterward.
+   Keep keys in the certificate store where possible; any necessary PFX export
+   must be password-protected outside the repository with an interactive secret
+   prompt, never a password in source, shell history, or logs.
+4. After separate approval to change machine trust, export only the public
+   certificate and import it into the disposable machine's **Trusted People**
+   store, using the exact thumbprint to verify the intended certificate.
+   Do not add a test certificate to Trusted Root Certification Authorities.
+   Machine-level trust affects all users; stop if elevation or organizational
+   policy prevents the operation. Do not bypass security warnings.
+5. After separate approval to install the specific signed test artifact, use
+   Windows package deployment (for example ``Add-AppxPackage -Path <signed-path>``).
+   Verify deployment reports the expected identity, version, architecture, and
+   publisher. Stop on any signing, trust, dependency, or deployment error.
+   Do not install the unsigned CI artifact or treat CI success as sideload proof.
+6. Only after explicit launch approval, verify packaged activation, visible
+   branding and scale resolution, SDK loading, application-local settings, and
+   absence of Direct updater behavior. Do not create, terminate, or mutate
+   WSL/WSLc sessions or touch Docker Desktop. Record native observations and
+   errors; test install/upgrade/uninstall separately with owner approval.
+   Exercise **Settings > Updates and startup > Start at sign-in** only with separate
+   approval to change the test user's Windows startup preference: check the consent
+   dialog, the ``Enabled`` and ``DisabledByUser`` states, and the Task Manager
+   Startup apps entry, then restore the original preference.
+7. After approval for cleanup, remove only the test package, exact test
+   certificate/thumbprint from Personal and Trusted People, and the private
+   scratch files created for this run, or discard the disposable test machine.
+   Do not remove unrelated certificates, packages, or user data.
+
+Until that evidence exists, local sideload validation is **owner-gated and
+native-only**, not passed. A self-signed test certificate is not a reserved Store
+identity, production signing, WACK evidence, or Microsoft Store acceptance.
+
+Local diagnostics
+-----------------
+
+Settings > Privacy and diagnostics > Open logs folder opens ``%LOCALAPPDATA%\PodWin\logs`` in the Direct build;
+the Store composition uses ``logs`` under the package's local application data folder.
+Three log files of at most 256 KiB each retain UTC timestamps, fixed event names
+from a closed list, and numeric HRESULTs only. Event names cover discovery,
+crash, startup and shutdown, sandbox, placement, settings migration, and
+retained-sandbox storage. Messages, exception prose, stack traces, paths,
+command lines, environment values, credentials, runtime output, container logs,
+IDs, file sizes, and event content are excluded by construction.
+No telemetry or uploads are configured. Logging is best effort when storage is
+unavailable or another process holds the local writer lock. Fatal UI, process, and startup
+exceptions attempt a crash entry, show a friendly native dialog, and exit;
+this is not recovery or a crash dump, and cannot capture fail-fast or OS termination.
+When a saved entry has a known, existing folder, the dialog shows the path;
+**OK** opens that folder, **Cancel** or **Esc** closes without opening it, and
+**Ctrl+C** copies the message including the path. PodWin exits either way. If
+the entry cannot be saved, the dialog explains that local storage permissions
+and available space should be checked before reopening PodWin.
+
+Third-party notices and legal files
+-----------------------------------
+
+PodWin is licensed under the `Apache License 2.0 <../LICENSE>`_.
+See `NOTICE <../NOTICE>`_ for attribution. Third-party components retain their own
+licenses; PodWin's license does not relicense those components.
+
+Generate or check the committed full-text dependency notices from a restored
+App project, using PowerShell 7 from the repository root::
+
+    dotnet tool restore
+    dotnet restore src\PodWin.App\PodWin.App.csproj -r win-x64
+    .\tools\Generate-ThirdPartyNotices.ps1
+    .\tools\Generate-ThirdPartyNotices.ps1 -Check
+
+The pinned ``nuget-license`` tool inventories the complete transitive App
+package graph, including conservative build-only entries. The generator rejects
+unknown/missing licenses, tool errors, inventory omissions, and missing full
+texts. It reads embedded licenses/notices from the exact restored packages,
+including Windows App SDK Runtime and WinUI ``NOTICE.txt``. It separately reads
+the self-contained .NET runtime's full ``LICENSE.TXT`` and
+``THIRD-PARTY-NOTICES.TXT`` from the runtime pack version in
+``project.assets.json``, plus the Windows SDK .NET projection pack license.
+Unused ASP.NET/WindowsDesktop download packs are not application frameworks.
+Versioned package provenance is https://www.nuget.org/packages/ (package ID and
+version are recorded in each generated section).
+
+Packages lacking embedded license texts use reviewed, vendored upstream legal
+texts in ``tools\licenses``. ``sources.json`` records immutable commit/download
+URLs, SHA-256 digests, and the Windows SDK RTF-to-text conversion. The .NET and
+Velopack commits match their pinned package nuspec repository commits. Version
+changes requiring these fallbacks fail until their provenance is reviewed.
+Generation requires no legal-text network fetches, emits UTF-8 without BOM and
+LF newlines, normalizes trailing whitespace, and excludes email addresses,
+host paths, and timestamps. Package legal-file labels are package-scoped
+relative paths rather than restored cache paths. Both CI architectures
+regenerate and byte-compare the committed file; stale notices fail the job.
+
+For an independent determinism and stale-negative check (without building)::
+
+    $path = Join-Path $PWD 'src\PodWin.App\Assets\THIRD_PARTY_NOTICES.txt'
+    $before = [IO.File]::ReadAllBytes($path)
+    .\tools\Generate-ThirdPartyNotices.ps1
+    if ([Convert]::ToBase64String($before) -cne [Convert]::ToBase64String([IO.File]::ReadAllBytes($path))) {
+        throw 'Regeneration changed committed notices'
+    }
+    try {
+        [IO.File]::AppendAllText($path, 'stale-negative probe')
+        $rejected = $false
+        try { .\tools\Generate-ThirdPartyNotices.ps1 -Check }
+        catch {
+            if ($_.Exception.Message -notlike '*THIRD_PARTY_NOTICES.txt is stale*') { throw }
+            $rejected = $true
+        }
+        if (-not $rejected) { throw 'Stale notices were accepted' }
+    } finally { [IO.File]::WriteAllBytes($path, $before) }
+    .\tools\Generate-ThirdPartyNotices.ps1 -Check
+
+``src\PodWin.App\Assets\THIRD_PARTY_NOTICES.txt`` is carried by the existing
+``Assets\**\*`` publish contract. Root repository ``LICENSE`` and ``NOTICE`` stay
+extensionless for GitHub and Apache 2.0 conventions. The payloads retain those
+original names and add byte-identical ``LICENSE.txt`` and ``NOTICE.txt`` aliases.
+The shared content entries carry all five legal files into the Direct publish and
+Store package layouts. The Settings > About PodWin section opens the ``.txt`` files
+so Windows has an associated application for them.
+Direct publish CI checks the files against their source bytes.
+Launching a legal document from a packaged (Store) build has not been natively
+verified. Store payload verification is a release gate.
+To validate the existing contracts and the direct publish asset layout::
+
+    dotnet test tests\PodWin.Core.Tests\PodWin.Core.Tests.csproj -c Release
+    dotnet build src\PodWin.App\PodWin.App.csproj -c Release -r win-x64 --no-restore
+    dotnet publish src\PodWin.App\PodWin.App.csproj -c Release -r win-x64 --no-build --no-restore -o artifacts\verify
+    foreach ($file in 'LICENSE', 'LICENSE.txt', 'NOTICE', 'NOTICE.txt', 'Assets\THIRD_PARTY_NOTICES.txt') {
+        $source = if ($file -eq 'LICENSE.txt') {
+            'LICENSE'
+        } elseif ($file -eq 'NOTICE.txt') {
+            'NOTICE'
+        } elseif ($file -like 'Assets\*') {
+            Join-Path 'src\PodWin.App' $file
+        } else {
+            $file
+        }
+        if ((Get-FileHash $source).Hash -ne (Get-FileHash (Join-Path 'artifacts\verify' $file)).Hash) {
+            throw "Published legal text differs: $file"
+        }
+    }
+
+Microsoft.WSL.Containers 3.0.3 is an App dependency. Its full MIT license text
+and package ``NOTICE.txt`` are included from the restored package. The pinned
+version is checked by the generator; a version change requires a new legal-text
+review and notice update before publishing.
+WSL itself and an embedded terminal emulator are not bundled.
+
+The About PodWin section reports the app name and channel-appropriate version, and
+provides access to the PodWin license and attribution plus the full third-party
+notices. An unavailable version is reported as ``Not reported``.
+
+Implementation notes
+--------------------
+
+Runtime and owned sessions
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``SessionLifecycle`` starts in the Unknown state. Each Start or Terminate requires
+exact name-and-ID confirmation, and overlapping operations are rejected.
+
+``OwnedSessionService`` takes a private channel root after matching creation
+consent. A successful Start is not proof that the VM is running.
+
+Owned-session storage is under ``%LOCALAPPDATA%\PodWin.Sessions.Direct``. The Store
+build uses ``%USERPROFILE%\.podwin\PodWin.Sessions.Store``, outside AppData, so
+uninstall and Reset cannot remove session ownership records or VHDX storage.
+Store settings, cache, exports and diagnostics remain in the package LocalFolder
+and are removed with package data. Both channels use a protected current-user ACL
+and versioned ownership records. The Store ``.podwin`` ancestor is created only
+when retained storage is first used, and an existing ancestor must pass the same
+owner and ACL validation. Reparse-point ancestry is rejected. Agent sandbox
+storage uses a separate sibling root:
+``%LOCALAPPDATA%\PodWin.Sandboxes.Direct`` or
+``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store``. Session and sandbox roots never
+overlap.
+
+Reconnect requires matching settings and an unchanged VHD. Otherwise it fails
+closed. The retained ownership record and VHD are the persistent resources;
+releasing an owner on exit or package lifecycle releases the WSLc registration.
+Reconnect re-registers that retained disk. WSLc 3.0.3 has no nonconnecting
+running-state query.
+``ExternalSessionDiscovery`` is nonconnecting.
+
+``OwnedSessionHelperLease`` scopes reads with ``--session <exact name>``. Reads
+require a confirmed Running state.
+
+``SessionShutdownCoordinator`` terminates only the exact retained, PodWin-owned
+session, after consent.
+
+Containers, details, and logs
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Environment values are redacted by default.
+
+Container logs keep at most 2,000 lines of 4,096 characters each. ANSI escape
+sequences are stripped, and each line is labeled ``[stdout]`` or ``[stderr]``.
+
+Copy and Save are available only after the user acknowledges that the output may
+contain secrets. Open in browser is limited to exact loopback URLs. Multi-select
+supports copying full container IDs.
+
+Images and pull
+~~~~~~~~~~~~~~~
+
+Public-image pull is gated behind confirmation. All-tags pull and private-registry
+credentials are unavailable.
+
+The SDK cancellation source evidence is microsoft/WSL commit
+``42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0``, in ``src/windows/WslcSDK/winrt/Session.cpp``
+and ``Helpers.h``: `commit 42efa52 <https://github.com/microsoft/WSL/commit/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0>`_.
+SDK 3.0.3 does not establish prompt remote cancellation.
+
+Networks
+~~~~~~~~
+
+The Networks page is read-only for the owned session after a consented Check state
+read. Create, remove, and prune are disabled.
+
+Navigation, keyboard, and localization
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Pages are hosted in a Frame. Ctrl+1 through Ctrl+4 open Containers, Images, Volumes,
+and Networks. Ctrl+5 is unassigned. Ctrl+6 opens Environment, Ctrl+7 opens Settings,
+and Ctrl+8 opens Agent Sandboxes. Alt+Left and the title-bar back button go back. The
+command palette opens with Ctrl+K.
+
+Access keys are C, I, V, N, E, S, W, D, T, 8, 3, 4, and 5.
+
+Localization uses the MRT Core ``ResourceLoader``, which is wired only in the App
+project. Strings are exposed through ``IUiStrings``, the English resources are in
+``Strings\en-US\Resources.resw``, and XAML binds them with ``x:Uid``. The crash
+dialog in ``CrashReporter.cs`` stays English-only.
+
+Compose library
+~~~~~~~~~~~~~~~
+
+The Compose library in ``src\PodWin.Compose`` is a UI-independent Core-only foundation
+that uses YamlDotNet. It is not wired into PodWin, and the app does not load or run
+Compose files. See `compose-supported-subset.rst <compose-supported-subset.rst>`_ for
+the parser, interpolation, and environment-file rules.
+
+Container run configuration
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+See `run-configuration.rst <run-configuration.rst>`_.
+
+Presentation architecture
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+See `fluent-presentation.rst <fluent-presentation.rst>`_.

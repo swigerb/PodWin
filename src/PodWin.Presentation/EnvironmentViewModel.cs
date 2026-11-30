@@ -1,0 +1,312 @@
+using System.Globalization;
+using System.Runtime.InteropServices;
+using CommunityToolkit.Mvvm.ComponentModel;
+using PodWin.Core;
+
+namespace PodWin.Presentation;
+
+public sealed partial class EnvironmentViewModel : ObservableObject
+{
+    private readonly IUiStrings strings;
+    private bool discoveryFailed;
+    private bool discoveryCompleted;
+    private string? inventoryProblemKey;
+    private string? podWinVersion;
+    private RuntimeChannel channel = RuntimeChannel.Unknown;
+    private PodWin.Core.RuntimeEnvironment? environment;
+    private PrerequisiteFailure[] prerequisiteFailures = [];
+    private RuntimeSession? connectedSession;
+    private Inventory? inventory;
+    private ContainerInventoryState inventoryState = ContainerInventoryState.Unknown;
+    private SessionStatusInput? sessionStatusInput;
+    private RuntimeSession? ownedSession;
+    private bool canUseRuntime;
+    private bool runtimeUnavailableOnThisPc;
+
+    public EnvironmentViewModel(IUiStrings strings)
+    {
+        this.strings = strings;
+        ApplyDiscovery(null);
+        ApplyInventory(null, null, ContainerInventoryState.Unknown);
+    }
+
+    [ObservableProperty]
+    public partial string WslVersion { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string ClientVersion { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string ManagerVersion { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string SessionsText { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string SessionState { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string ContainerCount { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string ImageCount { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string StatusMessage { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsStatusVisible { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsClientVersionMeasured { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsManagerVersionMeasured { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsSessionListMeasured { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsSessionStateMeasured { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsInventoryMeasured { get; private set; }
+
+    [ObservableProperty]
+    public partial string CopyDiagnosticsStatus { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsCopyDiagnosticsStatusVisible { get; private set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<EnvironmentSessionRow> Sessions { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial bool HasSessions { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsDiscoverVisible { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsDiscoverEnabled { get; private set; }
+
+    [ObservableProperty]
+    public partial string DiscoveryActionLabel { get; private set; } = "";
+
+    public string DiscoveryAccessKey => strings.GetString("EnvironmentDiscoverAccessKey");
+
+    public string StatusTitle => strings.GetString("EnvironmentStatusTitle");
+    public string VolumeStatus => runtimeUnavailableOnThisPc
+        ? strings.GetString("EnvironmentRuntimeUnavailableValue")
+        : strings.GetString("EnvironmentNotInInventory");
+    public string NetworkStatus => runtimeUnavailableOnThisPc
+        ? strings.GetString("EnvironmentRuntimeUnavailableValue")
+        : strings.GetString("EnvironmentNotInInventory");
+    public string UsageStatus => runtimeUnavailableOnThisPc
+        ? strings.GetString("EnvironmentRuntimeUnavailableValue")
+        : strings.GetString("EnvironmentUsageUnknown");
+    public string CopyDiagnosticsAction => strings.GetString("EnvironmentCopyDiagnosticsAction");
+
+    public void ConfigureDiagnostics(string? version, RuntimeChannel distributionChannel)
+    {
+        podWinVersion = version;
+        channel = distributionChannel;
+    }
+
+    public void ApplyDiscovery(
+        PodWin.Core.RuntimeEnvironment? environment,
+        bool failed = false,
+        IReadOnlyList<PrerequisiteFailure>? failures = null)
+    {
+        this.environment = environment;
+        discoveryCompleted = environment is not null;
+        discoveryFailed = failed;
+        prerequisiteFailures = failed ? failures?.ToArray() ?? [] : [];
+        runtimeUnavailableOnThisPc = failed && prerequisiteFailures.Length > 0 &&
+            prerequisiteFailures.All(failure => failure == PrerequisiteFailure.UnsupportedArchitecture);
+        var unavailable = strings.GetString(runtimeUnavailableOnThisPc
+            ? "EnvironmentRuntimeUnavailableValue"
+            : failed ? "EnvironmentDiscoveryFailedValue" : "EnvironmentNotReadYet");
+        WslVersion = runtimeUnavailableOnThisPc
+            ? unavailable
+            : strings.GetString("EnvironmentWslVersionUnknown");
+        ClientVersion = environment is null ? unavailable : DisplayVersion(environment.ClientVersion);
+        ManagerVersion = environment is null ? unavailable : DisplayVersion(environment.ManagerVersion);
+        IsClientVersionMeasured = environment is not null && !string.IsNullOrWhiteSpace(environment.ClientVersion);
+        IsManagerVersionMeasured = environment is not null && !string.IsNullOrWhiteSpace(environment.ManagerVersion);
+        IsSessionListMeasured = environment is not null;
+        SessionsText = environment is null ? unavailable
+            : environment.Sessions.Count == 0 ? strings.GetString("EnvironmentNoSessions")
+            : string.Join(Environment.NewLine, environment.Sessions.Select(session =>
+                string.Format(CultureInfo.CurrentCulture, strings.GetString("EnvironmentSessionRow"), session.Name, session.Id)));
+        ProjectSessions();
+        StatusMessage = strings.GetString(runtimeUnavailableOnThisPc
+            ? "EnvironmentRuntimeUnavailableMessage"
+            : environment is not null
+                ? "EnvironmentDiscoverySucceeded"
+                : failed ? "EnvironmentDiscoveryFailed" : "EnvironmentNotReadYet");
+        if (!failed && inventoryProblemKey is not null)
+            StatusMessage = strings.GetString(inventoryProblemKey);
+        IsStatusVisible = !runtimeUnavailableOnThisPc && (failed || inventoryProblemKey is not null);
+        OnPropertyChanged(nameof(VolumeStatus));
+        OnPropertyChanged(nameof(NetworkStatus));
+        OnPropertyChanged(nameof(UsageStatus));
+    }
+
+    public void ApplyInventory(
+        RuntimeSession? session,
+        Inventory? inventory,
+        ContainerInventoryState state)
+    {
+        connectedSession = session;
+        this.inventory = inventory;
+        inventoryState = state;
+        SessionState = runtimeUnavailableOnThisPc
+            ? strings.GetString("EnvironmentRuntimeUnavailableValue")
+            : session is null
+                ? strings.GetString("EnvironmentNotConnected")
+                : string.Format(CultureInfo.CurrentCulture, strings.GetString("EnvironmentConnectedTo"), session.Name);
+
+        IsSessionStateMeasured = session is not null;
+        IsInventoryMeasured = inventory is not null && state == ContainerInventoryState.Ready;
+        ContainerCount = FormatCount(inventory?.Containers.Count,
+            "EnvironmentContainerCount", "EnvironmentContainerCountOne", state);
+        ImageCount = FormatCount(inventory?.Images.Count,
+            "EnvironmentImageCount", "EnvironmentImageCountOne", state);
+        if (runtimeUnavailableOnThisPc)
+        {
+            ContainerCount = ImageCount = strings.GetString("EnvironmentRuntimeUnavailableValue");
+            inventoryProblemKey = null;
+            StatusMessage = strings.GetString("EnvironmentRuntimeUnavailableMessage");
+            IsStatusVisible = false;
+            ProjectSessions();
+            return;
+        }
+        inventoryProblemKey = state switch
+        {
+            ContainerInventoryState.Failed => "EnvironmentInventoryFailed",
+            ContainerInventoryState.Stale => "EnvironmentInventoryStale",
+            _ => null,
+        };
+        if (inventoryProblemKey is not null)
+            StatusMessage = strings.GetString(inventoryProblemKey);
+        else if (state == ContainerInventoryState.Loading)
+            StatusMessage = strings.GetString("EnvironmentInventoryReading");
+        else if (state == ContainerInventoryState.Ready)
+            StatusMessage = strings.GetString("EnvironmentInventoryRead");
+        else if (session is null)
+            StatusMessage = strings.GetString(discoveryCompleted
+                ? "EnvironmentDiscoverySucceeded"
+                : discoveryFailed ? "EnvironmentDiscoveryFailed" : "EnvironmentNotReadYet");
+        IsStatusVisible = !runtimeUnavailableOnThisPc && (discoveryFailed || inventoryProblemKey is not null);
+        ProjectSessions();
+    }
+
+    public string BuildDiagnosticsText() =>
+        EnvironmentDiagnosticsText.Build(strings, new EnvironmentDiagnosticsInput(
+            podWinVersion,
+            channel,
+            System.Environment.OSVersion.Version,
+            RuntimeInformation.OSArchitecture,
+            RuntimeInformation.ProcessArchitecture,
+            environment,
+            prerequisiteFailures,
+            discoveryFailed,
+            connectedSession,
+            inventory,
+            inventoryState));
+
+    public void ReportDiagnosticsCopy(bool copied)
+    {
+        CopyDiagnosticsStatus = strings.GetString(copied
+            ? "EnvironmentCopyDiagnosticsCopied"
+            : "EnvironmentCopyDiagnosticsFailed");
+        IsCopyDiagnosticsStatusVisible = true;
+    }
+
+    public void ApplySessionActions(
+        SessionStatusInput input,
+        string discoveryActionLabel,
+        bool runtimeAvailable,
+        RuntimeSession? ownedTarget)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        sessionStatusInput = input;
+        canUseRuntime = runtimeAvailable;
+        ownedSession = ownedTarget;
+        var actions = EnvironmentActions.For(input, runtimeAvailable);
+        DiscoveryActionLabel = discoveryActionLabel;
+        IsDiscoverVisible = actions.IsDiscoverVisible;
+        IsDiscoverEnabled = actions.IsDiscoverEnabled;
+        ProjectSessions();
+    }
+
+    private void ProjectSessions()
+    {
+        HasSessions = environment?.Sessions.Count > 0;
+        if (environment is null)
+        {
+            Sessions = [];
+            return;
+        }
+
+        var actions = sessionStatusInput is null
+            ? new EnvironmentActionState(false, false, false, false, false)
+            : EnvironmentActions.For(sessionStatusInput, canUseRuntime);
+        Sessions = environment.Sessions.Select(session =>
+        {
+            var isConnected = connectedSession == session;
+            return new EnvironmentSessionRow(
+                session,
+                string.Format(CultureInfo.CurrentCulture,
+                    strings.GetString("EnvironmentSessionId"), session.Id),
+                strings.GetString("EnvironmentSessionConnected"),
+                strings.GetString("EnvironmentSessionOwned"),
+                isConnected,
+                ownedSession == session,
+                actions.IsConnectVisible && !isConnected,
+                actions.IsConnectEnabled && !isConnected,
+                isConnected,
+                actions.IsDisconnectEnabled && isConnected,
+                strings.GetString("EnvironmentSessionConnectAction"),
+                string.Format(CultureInfo.CurrentCulture,
+                    strings.GetString("EnvironmentSessionConnectAccessibleName"), session.Name),
+                strings.GetString("EnvironmentSessionDisconnectAction"),
+                string.Format(CultureInfo.CurrentCulture,
+                    strings.GetString("EnvironmentSessionDisconnectAccessibleName"), session.Name));
+        }).ToArray();
+    }
+
+    private string DisplayVersion(string? version) =>
+        string.IsNullOrWhiteSpace(version)
+            ? strings.GetString("EnvironmentNotReported")
+            : version;
+
+    private string FormatCount(int? count, string pluralKey, string singularKey, ContainerInventoryState state)
+    {
+        if (count is null)
+            return strings.GetString(state is ContainerInventoryState.Failed or ContainerInventoryState.Stale
+                ? "EnvironmentInventoryUnknown"
+                : "EnvironmentNotReadYet");
+        var knownCount = CountText.Format(count.Value, singularKey, pluralKey, strings);
+        return state is ContainerInventoryState.Stale or ContainerInventoryState.Loading
+            ? string.Format(CultureInfo.CurrentCulture, strings.GetString("EnvironmentCountStale"), knownCount)
+            : knownCount;
+    }
+}
+
+public sealed record EnvironmentSessionRow(
+    RuntimeSession Session,
+    string IdText,
+    string ConnectedText,
+    string OwnedText,
+    bool IsConnected,
+    bool IsOwned,
+    bool IsConnectVisible,
+    bool IsConnectEnabled,
+    bool IsDisconnectVisible,
+    bool IsDisconnectEnabled,
+    string ConnectText,
+    string ConnectAccessibleName,
+    string DisconnectText,
+    string DisconnectAccessibleName);

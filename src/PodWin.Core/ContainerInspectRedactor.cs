@@ -1,0 +1,209 @@
+using System.Text;
+using System.Text.Json;
+
+namespace PodWin.Core;
+
+// Inspect data is sensitive, in-memory-only data. Reveal state is never persisted or logged.
+public sealed class ContainerInspectRedactor
+{
+    private const string redactedValue = "<redacted>";
+    private const string invalidJsonMessage = "Container inspect JSON is invalid; no data was projected.";
+    private static readonly JsonWriterOptions indentedWriterOptions = new() { Indented = true };
+
+    private readonly string rawJson;
+    private readonly string redactedJson;
+    private readonly EnvironmentEntry[] environment;
+    private readonly bool environmentValuesRevealed;
+
+    public ContainerInspectRedactor(string rawInspectJson)
+    {
+        ArgumentNullException.ThrowIfNull(rawInspectJson);
+        var projection = CreateProjection(rawInspectJson);
+        rawJson = projection.RawJson;
+        redactedJson = projection.RedactedJson;
+        environment = projection.Environment;
+    }
+
+    private ContainerInspectRedactor(
+        string rawJson,
+        string redactedJson,
+        EnvironmentEntry[] environment,
+        bool environmentValuesRevealed)
+    {
+        this.rawJson = rawJson;
+        this.redactedJson = redactedJson;
+        this.environment = environment;
+        this.environmentValuesRevealed = environmentValuesRevealed;
+    }
+
+    public bool EnvironmentValuesRevealed => environmentValuesRevealed;
+
+    public string Json => environmentValuesRevealed ? rawJson : redactedJson;
+
+    public string CopyJson() => Json;
+
+    public string CopyEnvironmentVariable(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return string.Join(
+            Environment.NewLine,
+            environment
+                .Where(entry => string.Equals(entry.Name, name, StringComparison.Ordinal))
+                .Select(ProjectEnvironmentEntry));
+    }
+
+    public string CopyAllEnvironmentVariables() =>
+        string.Join(Environment.NewLine, environment.Select(ProjectEnvironmentEntry));
+
+    public ContainerInspectRedactor RevealEnvironmentValues() =>
+        environmentValuesRevealed
+            ? this
+            : new ContainerInspectRedactor(rawJson, redactedJson, environment, environmentValuesRevealed: true);
+
+    public override string ToString() => nameof(ContainerInspectRedactor);
+
+    private string ProjectEnvironmentEntry(EnvironmentEntry entry) =>
+        environmentValuesRevealed ? entry.RevealedValue : entry.RedactedValue;
+
+    private static Projection CreateProjection(string rawInspectJson)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(rawInspectJson);
+            var environment = new List<EnvironmentEntry>();
+            using var rawStream = new MemoryStream();
+            using (var rawWriter = new Utf8JsonWriter(rawStream, indentedWriterOptions))
+            {
+                document.RootElement.WriteTo(rawWriter);
+            }
+            using var redactedStream = new MemoryStream();
+            using (var redactedWriter = new Utf8JsonWriter(redactedStream, indentedWriterOptions))
+            {
+                WriteRoot(document.RootElement, redactedWriter, environment);
+            }
+
+            return new Projection(
+                Encoding.UTF8.GetString(rawStream.ToArray()),
+                Encoding.UTF8.GetString(redactedStream.ToArray()),
+                environment.ToArray());
+        }
+        catch (JsonException)
+        {
+            // JsonException may include untrusted fragments of the inspect payload.
+            throw new FormatException(invalidJsonMessage);
+        }
+    }
+
+    private static void WriteRoot(
+        JsonElement element,
+        Utf8JsonWriter redactedWriter,
+        List<EnvironmentEntry> environment)
+    {
+        if (element.ValueKind == JsonValueKind.Array)
+        {
+            redactedWriter.WriteStartArray();
+            foreach (var item in element.EnumerateArray())
+                WriteContainer(item, redactedWriter, environment);
+            redactedWriter.WriteEndArray();
+            return;
+        }
+
+        WriteContainer(element, redactedWriter, environment);
+    }
+
+    private static void WriteContainer(
+        JsonElement element,
+        Utf8JsonWriter redactedWriter,
+        List<EnvironmentEntry> environment)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            element.WriteTo(redactedWriter);
+            return;
+        }
+
+        redactedWriter.WriteStartObject();
+        foreach (var property in element.EnumerateObject())
+        {
+            redactedWriter.WritePropertyName(property.Name);
+            if (property.NameEquals("Config"))
+                WriteConfig(property.Value, redactedWriter, environment);
+            else
+                property.Value.WriteTo(redactedWriter);
+        }
+        redactedWriter.WriteEndObject();
+    }
+
+    private static void WriteConfig(
+        JsonElement element,
+        Utf8JsonWriter redactedWriter,
+        List<EnvironmentEntry> environment)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            redactedWriter.WriteStringValue(redactedValue);
+            return;
+        }
+
+        redactedWriter.WriteStartObject();
+        foreach (var property in element.EnumerateObject())
+        {
+            redactedWriter.WritePropertyName(property.Name);
+            if (property.NameEquals("Env"))
+                WriteEnvironment(property.Value, redactedWriter, environment);
+            else
+                property.Value.WriteTo(redactedWriter);
+        }
+        redactedWriter.WriteEndObject();
+    }
+
+    private static void WriteEnvironment(
+        JsonElement element,
+        Utf8JsonWriter redactedWriter,
+        List<EnvironmentEntry> environment)
+    {
+        if (element.ValueKind == JsonValueKind.Null)
+        {
+            element.WriteTo(redactedWriter);
+            return;
+        }
+
+        if (element.ValueKind != JsonValueKind.Array)
+        {
+            var entry = CreateEnvironmentEntry(element);
+            environment.Add(entry);
+            redactedWriter.WriteStringValue(entry.RedactedValue);
+            return;
+        }
+
+        redactedWriter.WriteStartArray();
+        foreach (var item in element.EnumerateArray())
+        {
+            var entry = CreateEnvironmentEntry(item);
+            environment.Add(entry);
+            redactedWriter.WriteStringValue(entry.RedactedValue);
+        }
+        redactedWriter.WriteEndArray();
+    }
+
+    private static EnvironmentEntry CreateEnvironmentEntry(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.String)
+            return new EnvironmentEntry(null, redactedValue, element.GetRawText());
+
+        var value = element.GetString()!;
+        var separator = value.IndexOf('=');
+        if (separator < 0)
+            return new EnvironmentEntry(value, value, value);
+
+        var name = value[..separator];
+        return new EnvironmentEntry(name, $"{name}={redactedValue}", value);
+    }
+
+    private sealed record Projection(
+        string RawJson,
+        string RedactedJson,
+        EnvironmentEntry[] Environment);
+
+    private sealed record EnvironmentEntry(string? Name, string RedactedValue, string RevealedValue);
+}

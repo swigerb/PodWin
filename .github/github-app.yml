@@ -1,0 +1,9 @@
+instructions: |
+  PodWin keeps only dev and main. All development happens on the existing dev
+  branch, with one writer at a time. Use an existing-branch session on dev;
+  do not create per-issue or per-agent branches or additional worktree sessions.
+  Push completed work to origin/dev. Changes reach main only through a reviewed
+  pull request from dev, following .github/copilot-instructions.md.
+
+automation:
+  auto_issue_session: false

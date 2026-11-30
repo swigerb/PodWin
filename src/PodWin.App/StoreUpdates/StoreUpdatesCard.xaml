@@ -1,0 +1,10 @@
+<UserControl x:Class="PodWin.App.StoreUpdates.StoreUpdatesCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Style="{StaticResource PodWinCardStyle}">
+        <StackPanel>
+            <TextBlock x:Uid="StoreUpdatesHeader" Style="{StaticResource PodWinSettingsHeaderStyle}" />
+            <TextBlock x:Uid="StoreUpdatesDescription" Style="{StaticResource PodWinCaptionStyle}" />
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -1,0 +1,46 @@
+using System.Collections.Immutable;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using PodWin.Core;
+using PodWin.Core.Contracts;
+using PodWin.Presentation;
+
+namespace PodWin.App.AgentSandboxes;
+
+internal sealed class WinUiSandboxDispatcher : IAgentSandboxDispatcher
+{
+    private readonly DispatcherQueue? queue = DispatcherQueue.GetForCurrentThread();
+    public bool TryEnqueue(Action action) => queue?.TryEnqueue(() => action()) == true;
+}
+
+public sealed class WinUiSandboxConsent(
+    Func<ISandboxManager> getManager, IUiStrings strings, PodWinChannelCapabilities channelCapabilities)
+    : IAgentSandboxDialogs
+{
+    private Func<XamlRoot?>? root;
+    internal void Attach(Func<XamlRoot?> getRoot) => root = getRoot;
+
+    public Task<bool> ConfirmEnableAsync(CancellationToken token) => ConfirmAsync(AgentMcpText.Enable(strings), token);
+
+    public async Task<bool> ConfirmOperationAsync(SandboxOperation operation, SandboxConfig config, Guid id,
+        ImmutableArray<string> argv, CancellationToken token)
+    {
+        var existing = (await getManager().ListAsync(token)).SingleOrDefault(item => item.Id == id);
+        if (operation != SandboxOperation.Create && existing is null)
+            return false;
+        return await ConfirmAsync(
+            AgentMcpText.Operation(
+                strings, operation, config, id, existing?.ContainerId, argv, channelCapabilities.Channel),
+            token);
+    }
+
+    private async Task<bool> ConfirmAsync(ConsentContent content, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (root?.Invoke() is not { } xamlRoot)
+            return false;
+        var accepted = await ContentDialogPresenter.ConfirmAsync(xamlRoot, content, token);
+        token.ThrowIfCancellationRequested();
+        return accepted && ReferenceEquals(root?.Invoke(), xamlRoot);
+    }
+}

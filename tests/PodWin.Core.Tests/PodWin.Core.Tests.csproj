@@ -1,0 +1,107 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\tools\qualification\EgressProbe\Pure\*.cs"
+             Link="EgressProbe\%(Filename)%(Extension)" />
+    <Using Include="Xunit" />
+    <None Update="Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures\*.yaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures\*.hex" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="NativeSmoke\FocusedElementAudit.ps1" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\tools\StartupDiagnostics.ps1;..\..\tools\Test-StartupDiagnostics.ps1;..\..\tools\Test-Startup.ps1;..\..\tools\Test-UiSmokePayload.ps1;..\..\tools\New-PseudoLocale.ps1"
+          Link="StartupDiagnostics\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\PodWin.App\Strings\en-US\Resources.resw" Link="Localization\Resources.resw" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\PodWin.App\ComposePage.xaml" Link="Localization\ComposePage.xaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\PodWin.App\EnvironmentPage.xaml" Link="Localization\EnvironmentPage.xaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\PodWin.App\AgentSandboxesPage.xaml" Link="Localization\AgentSandboxesPage.xaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\PodWin.App\AboutSection.xaml" Link="Localization\AboutSection.xaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\PodWin.App\PodWin.App.csproj" Link="Contracts\PodWin.App.csproj" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\.github\workflows\build-and-test.yml" Link="Contracts\build-and-test.yml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\.github\workflows\*.yml" Link="Workflows\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\assets\branding\msix\*.png"
+          Link="BrandingMsix\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\tools\Test-MaintenanceWorkflows.ps1"
+          Link="MaintenanceContracts\tools\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\.github\workflows\squad-heartbeat.yml;..\..\.github\workflows\squad-triage.yml;..\..\.github\workflows\squad-issue-assign.yml;..\..\.github\workflows\sync-squad-labels.yml"
+          Link="MaintenanceContracts\.github\workflows\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\PodWin.App\ImagesPage.xaml" Link="Localization\ImagesPage.xaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\PodWin.App\ImagePullDialog.xaml" Link="Localization\ImagePullDialog.xaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\PodWin.App\ImagePullDialog.xaml.cs" Link="ShellSource\ImagePullDialog.xaml.cs" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="..\..\src\PodWin.App\App.xaml;..\..\src\PodWin.App\MainWindow.xaml;..\..\src\PodWin.App\*Page.xaml;..\..\src\PodWin.App\AboutSection.xaml;..\..\src\PodWin.App\CommandPaletteDialog.xaml;..\..\src\PodWin.App\ContainerDetailsDialog.xaml;..\..\src\PodWin.App\ImageDetailsDialog.xaml;..\..\src\PodWin.App\Styles\DesignResources.xaml">
+      <LogicalName>PodWin.UiSource.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <None Include="..\..\src\PodWin.App\**\*.xaml"
+          Exclude="..\..\src\PodWin.App\**\bin\**;..\..\src\PodWin.App\**\obj\**"
+          Link="AppSource\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\PodWin.Core\PodWin.Core.csproj" />
+    <ProjectReference Include="..\..\src\PodWin.McpServer\PodWin.McpServer.csproj" />
+    <Compile Include="..\..\src\PodWin.App\AgentSandboxes\AgentMcpHost.cs" Link="AgentMcpHost.cs" />
+    <Compile Include="..\..\src\PodWin.App\AgentSandboxes\AgentMcpController.cs" Link="AgentMcpController.cs" />
+    <Compile Include="..\..\src\PodWin.App\AgentSandboxes\NetworkPolicyEnforcer.cs" Link="NetworkPolicyEnforcer.cs" />
+    <ProjectReference Include="..\..\src\PodWin.Compose\PodWin.Compose.csproj" />
+    <ProjectReference Include="..\..\src\PodWin.Presentation\PodWin.Presentation.csproj" />
+    <Compile Include="..\..\src\PodWin.App\WindowActivation.cs" Link="WindowActivation.cs" />
+    <Compile Include="..\..\src\PodWin.App\NativeSmokeRuntime.cs" Link="NativeSmokeRuntime.cs" />
+    <None Include="..\..\src\PodWin.App\Program.cs;..\..\src\PodWin.App\App.xaml.cs"
+          Link="StartupSources\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\..\src\PodWin.App\NavigationShortcuts.cs" Link="NavigationShortcuts.cs" />
+    <Compile Include="..\..\src\PodWin.App\ContainerRowText.cs" Link="ContainerRowText.cs" />
+    <Compile Include="..\..\src\PodWin.App\FocusRestoration.cs" Link="FocusRestoration.cs" />
+    <Compile Include="..\..\src\PodWin.App\OperationErrorBoundary.cs" Link="OperationErrorBoundary.cs" />
+    <None Include="..\..\src\PodWin.App\MainWindow.xaml" Link="ShellSource\MainWindow.xaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\PodWin.App\MainWindow.xaml.cs" Link="ShellSource\MainWindow.xaml.cs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\PodWin.App\OperationErrorBoundary.cs;..\..\src\PodWin.App\ContentDialogPresenter.cs"
+          Link="ShellSource\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\PodWin.App\UserGuideDialog.xaml.cs" Link="ShellSource\UserGuideDialog.xaml.cs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\PodWin.Presentation\UserGuideDocument.cs" Link="ShellSource\UserGuideDocument.cs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\docs\user-guide.rst" Link="docs\user-guide.rst" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\PodWin.App\AppServices.cs" Link="StartupSources\AppServices.cs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\PodWin.App\App.xaml.cs" Link="StartupSources\App.xaml.cs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\PodWin.App\CommandPaletteDialog.xaml.cs" Link="ShellSource\CommandPaletteDialog.xaml.cs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\PodWin.App\ContainerDetailsDialog.xaml.cs;..\..\src\PodWin.App\ContainerLogsView.xaml.cs;..\..\src\PodWin.Presentation\ContainerDetailsViewModel.cs;..\..\src\PodWin.App\ImageDetailsDialog.xaml.cs;..\..\src\PodWin.Presentation\ImageDetailsViewModel.cs"
+          Link="ShellSource\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\PodWin.App\ContainersPage.xaml.cs;..\..\src\PodWin.App\ImagesPage.xaml.cs;..\..\src\PodWin.App\VolumesPage.xaml.cs;..\..\src\PodWin.App\ComposePage.xaml.cs;..\..\src\PodWin.App\AgentSandboxesPage.xaml.cs" Link="ShellSource\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\PodWin.App\NetworksPage.xaml.cs;..\..\src\PodWin.App\StoreStartup\LaunchAtSignInSection.xaml.cs;..\..\src\PodWin.App\DirectStartup\Views\StartupSection.xaml.cs"
+          Link="ShellSource\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\..\src\PodWin.App\PrivateSessionStorage.cs" Link="PrivateSessionStorage.cs" />
+    <Compile Include="..\..\src\PodWin.App\AgentSandboxes\PrivateSessionStorage.RetainedSandboxes.cs" Link="PrivateSessionStorage.RetainedSandboxes.cs" />
+    <Compile Include="..\..\src\PodWin.App\SessionLifecycleViewModel.cs" Link="SessionLifecycleViewModel.cs" />
+    <Compile Include="..\..\src\PodWin.App\SessionLaunchFlowViewModel.cs" Link="SessionLaunchFlowViewModel.cs" />
+    <Compile Include="..\..\src\PodWin.App\AppServices.Sessions.cs" Link="AppServices.Sessions.cs" />
+    <Compile Include="..\..\src\PodWin.App\AppServiceLifetime.cs" Link="AppServiceLifetime.cs" />
+    <Compile Include="..\..\src\PodWin.App\WindowCloseCoordinator.cs" Link="WindowCloseCoordinator.cs" />
+    <Compile Include="..\..\src\PodWin.App\DirectUpdates\UpdateViewModel.cs;..\..\src\PodWin.App\DirectUpdates\UpdateRestartPreparation.cs"
+             Link="DirectUpdates\%(Filename)%(Extension)" />
+    <None Include="..\..\src\PodWin.App\DirectUpdates\VelopackUpdateBackend.cs"
+          Link="Contracts\VelopackUpdateBackend.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\..\src\PodWin.App\DirectStartup\*.cs"
+             Link="DirectStartup\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\PodWin.App\StoreStartup\LaunchAtSignInViewModel.cs;..\..\src\PodWin.App\StoreStartup\StartupTaskService.cs"
+             Link="StoreStartup\%(Filename)%(Extension)" />
+    <None Include="..\..\src\PodWin.App\StoreStartup\*.cs;..\..\src\PodWin.App\StoreStartup\*.xaml"
+          Link="StoreStartup\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\PodWin.App\Package.appxmanifest;..\..\src\PodWin.App\SettingsPage.xaml.cs;..\..\Directory.Build.props"
+          Link="Contracts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

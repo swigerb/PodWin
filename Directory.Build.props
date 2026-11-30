@@ -1,0 +1,28 @@
+<Project>
+  <PropertyGroup>
+    <PodWinChannel Condition="'$(PodWinChannel)' == ''">Direct</PodWinChannel>
+    <PodWinUpdateRepositoryUrl Condition="'$(PodWinUpdateRepositoryUrl)' == ''">https://github.com/swigerb/PodWin</PodWinUpdateRepositoryUrl>
+  </PropertyGroup>
+  <!-- NuGet assets and compiler outputs must not cross distribution channels. -->
+  <PropertyGroup Condition="('$(MSBuildProjectName)' == 'PodWin.App' or '$(MSBuildProjectName)' == 'PodWin.McpServer') and '$(PodWinChannel)' == 'Store'">
+    <BaseIntermediateOutputPath>obj\Store\</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin\Store\</BaseOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**</DefaultItemExcludes>
+  </PropertyGroup>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+    <TreatWarningsAsErrors Condition="'$(Configuration)' == 'Release' or '$(ContinuousIntegrationBuild)' == 'true' or '$(CI)' == 'true'">true</TreatWarningsAsErrors>
+    <Version>1.1.0</Version>
+    <Company>PodWin</Company>
+    <Product>PodWin</Product>
+    <Copyright>Copyright (c) 2026 PodWin contributors</Copyright>
+  </PropertyGroup>
+</Project>

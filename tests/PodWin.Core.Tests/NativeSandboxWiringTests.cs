@@ -1,0 +1,177 @@
+using PodWin.App.AgentSandboxes;
+using PodWin.Core;
+using PodWin.Core.Contracts;
+
+namespace PodWin.Core.Tests;
+
+public class NativeSandboxWiringTests
+{
+    [Fact]
+    public void SdkRelayProcessNeverUsesPartialOrAsStreamForRead()
+    {
+        string text = ReadRepoFile(
+            "src", "PodWin.App", "AgentSandboxes", "SdkRelayProcess.cs");
+
+        Assert.Contains("InputStreamOptions.None", text);
+        Assert.DoesNotContain("InputStreamOptions.Partial", text);
+        Assert.DoesNotContain("ReadAhead", text);
+        Assert.DoesNotContain("AsStreamForRead", text);
+        Assert.Contains(".WriteAsync(", text);
+        Assert.Contains(".FlushAsync(", text);
+    }
+
+    [Fact]
+    public void SdkAdapterRelayProcessUsesStreamModeAndStdin()
+    {
+        string text = ReadRepoFile(
+            "src", "PodWin.App", "AgentSandboxes", "SdkNativeSandbox.cs")
+            .ReplaceLineEndings("\n");
+        string compact = text.Replace(" ", "", StringComparison.Ordinal);
+
+        Assert.Equal(
+            1, text.Split("ProcessOutputMode.Stream", StringSplitOptions.None).Length - 1);
+        Assert.Equal(
+            1, compact.Split(
+                "EnableStandardInput=true", StringSplitOptions.None).Length - 1);
+        Assert.Contains("CreateRelayProcess(", text);
+        Assert.DoesNotContain("process.Signal(", text);
+        Assert.DoesNotContain("new List<string> { \"kill\" }", text);
+        Assert.DoesNotContain("[\"pkill\"", text);
+    }
+
+    [Fact]
+    public void NetworkDisabledIsAlwaysTrue()
+    {
+        foreach (string file in Directory.EnumerateFiles(
+                     RepoDirectory("src"), "*.cs", SearchOption.AllDirectories))
+        {
+            string text = File.ReadAllText(file);
+            Assert.DoesNotContain(
+                "networkDisabled: false", text, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void EgressAdaptersAreDeniedByTheNativeSmokePayloadGate()
+    {
+        string direct = ReadRepoFile(
+            "tools", "Test-UiSmokePayload.ps1");
+        string mutation = ReadRepoFile(
+            "tools", "Test-UiSmokePayloadGate.ps1");
+        foreach (string name in new[]
+                 {
+                     "SdkRelayProcess", "SystemEgressResolver",
+                     "SocketEgressConnector", "SystemLocalAddressSource"
+                 })
+        {
+            Assert.Contains($"'{name}'", direct);
+            Assert.Contains($"'{name}'", mutation);
+        }
+    }
+
+    [Fact]
+    public async Task DenyAllPolicyIsAdmittedWithADisposableLease()
+    {
+        var lease = await new NetworkPolicyEnforcer().EnforceAsync(new NetworkPolicy([]), default);
+        Assert.NotNull(lease);
+        await lease.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task NonEmptyAllowlistIsRefused()
+    {
+        await Assert.ThrowsAsync<SandboxCapabilityUnavailableException>(
+            () => new NetworkPolicyEnforcer().EnforceAsync(new NetworkPolicy(["example.com"]), default));
+    }
+
+    [Fact]
+    public async Task CanceledEnforcementIsRefused()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            () => new NetworkPolicyEnforcer().EnforceAsync(new NetworkPolicy([]), cts.Token));
+    }
+
+    [Fact]
+    public void SdkAdapterCreatesOnlyNetworkDisabledContainersWithoutAShell()
+    {
+        var text = ReadRepoFile("src", "PodWin.App", "AgentSandboxes", "SdkNativeSandbox.cs");
+        var runner = ReadRepoFile("src", "PodWin.Core", "SandboxCommandRunner.cs");
+        Assert.Contains("ContainerNetworkingMode.None", text);
+        Assert.Contains("ProcessOutputMode.Event", text);
+        Assert.Contains("Signal.SIGKILL", text);
+        Assert.DoesNotContain("process.Signal", text);
+        Assert.DoesNotContain("process.Kill()", runner);
+        Assert.Contains("TryRunKillAsync", runner);
+        Assert.DoesNotContain("ContainerNetworkingMode.Bridged", text);
+        Assert.DoesNotContain("\"/bin/sh\"", text);
+        Assert.DoesNotContain("\"sh\"", text);
+        Assert.DoesNotContain("\"-c\"", text);
+        Assert.DoesNotContain("string.Join", text);
+    }
+
+    [Fact]
+    public void SdkAdapterPullsCancelablyAndWaitsForTheNativePullToSettle()
+    {
+        var text = ReadRepoFile("src", "PodWin.App", "AgentSandboxes", "SdkNativeSandbox.cs");
+        Assert.Contains("session.PullImageAsync(", text);
+        Assert.Contains("ImagePullCompletion.WaitAsync(operation.AsTask(), operation.Cancel, token)", text);
+        Assert.Contains("operation.Close()", text);
+        Assert.DoesNotContain("session.PullImage(", text);
+    }
+
+    [Fact]
+    public void SandboxFactoryChecksEveryNativeCapabilityBeforeAllocation()
+    {
+        var text = ReadRepoFile("src", "PodWin.App", "AgentSandboxes", "SdkSandboxOwner.cs");
+        Assert.Contains("RuntimeCapabilities.EvaluateSandboxBeforeRuntimeRead", text);
+        Assert.Contains("RuntimeCapabilities.EvaluateSandbox", text);
+        Assert.DoesNotContain("RuntimeCapabilities.Evaluate(", text);
+        var sessionIndex = text.IndexOf("new Session(", StringComparison.Ordinal);
+        Assert.True(sessionIndex >= 0, "The factory must allocate a Session.");
+        foreach (var operation in new[]
+        {
+            "RuntimeOperation.CreateStartEnvironment",
+            "RuntimeOperation.PullImage",
+            "RuntimeOperation.ContainerCreateStartStopDelete",
+            "RuntimeOperation.NonTtyProcess",
+        })
+        {
+            var index = text.IndexOf(operation, StringComparison.Ordinal);
+            Assert.True(index >= 0, $"Missing {operation}.");
+            Assert.True(index < sessionIndex, $"{operation} must be checked before Session allocation.");
+        }
+        var gateIndex = text.IndexOf("Preflight();", StringComparison.Ordinal);
+        Assert.True(gateIndex >= 0 && gateIndex < sessionIndex,
+            "Capability and channel preflight must precede Session allocation.");
+        Assert.DoesNotContain("class SdkSandboxOwner ", text);
+    }
+
+    private static string ReadRepoFile(params string[] segments)
+    {
+        var relative = string.Join(Path.DirectorySeparatorChar, segments);
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            var candidate = Path.Combine(directory.FullName, relative);
+            if (File.Exists(candidate))
+                return File.ReadAllText(candidate);
+            directory = directory.Parent;
+        }
+        throw new FileNotFoundException($"Could not locate {relative} under {AppContext.BaseDirectory}.");
+    }
+
+    private static string RepoDirectory(params string[] segments)
+    {
+        string relative = Path.Combine(segments);
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
+             directory is not null; directory = directory.Parent)
+        {
+            string candidate = Path.Combine(directory.FullName, relative);
+            if (Directory.Exists(candidate))
+                return candidate;
+        }
+        throw new DirectoryNotFoundException(relative);
+    }
+}

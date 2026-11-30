@@ -1,0 +1,50 @@
+<UserControl
+    x:Class="PodWin.App.Controls.PropertyGridControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:presentation="using:PodWin.Presentation">
+    <UserControl.Resources>
+        <Style x:Key="PropertyGridValueStyle" TargetType="TextBlock"
+               BasedOn="{StaticResource BodyTextBlockStyle}">
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="PropertyGridMonospaceValueStyle" TargetType="TextBlock"
+               BasedOn="{StaticResource PropertyGridValueStyle}">
+            <Setter Property="FontFamily" Value="{StaticResource PodWinMonospaceFont}" />
+        </Style>
+    </UserControl.Resources>
+    <ItemsRepeater x:Name="PropertyRows" ElementPrepared="PropertyRows_ElementPrepared">
+        <ItemsRepeater.Layout>
+            <StackLayout Spacing="{StaticResource PodWinSpaceSmall}" />
+        </ItemsRepeater.Layout>
+        <ItemsRepeater.ItemTemplate>
+            <DataTemplate x:DataType="presentation:PropertyRow">
+                <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="PropertyLabel" MaxWidth="{StaticResource PodWinPropertyLabelMaxWidth}"
+                               Style="{StaticResource PodWinCaptionStyle}" Text="{x:Bind Label}"
+                               TextWrapping="Wrap" VerticalAlignment="Top" />
+                    <Grid Grid.Column="1" ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="PropertyValue" Style="{StaticResource PropertyGridValueStyle}"
+                                   Text="{x:Bind Value}" AutomationProperties.Name="{x:Bind Value}"
+                                   IsTextSelectionEnabled="True" TextWrapping="Wrap"
+                                   VerticalAlignment="Top" />
+                        <Button x:Name="PropertyCopy" Grid.Column="1" Style="{ThemeResource SubtleButtonStyle}"
+                                Click="Copy_Click" Visibility="Collapsed" VerticalAlignment="Top"
+                                AutomationProperties.Name="{x:Bind CopyName}"
+                                ToolTipService.ToolTip="{x:Bind CopyName}">
+                            <FontIcon Glyph="&#xE8C8;" FontFamily="Segoe Fluent Icons" FontSize="16" />
+                        </Button>
+                    </Grid>
+                </Grid>
+            </DataTemplate>
+        </ItemsRepeater.ItemTemplate>
+    </ItemsRepeater>
+</UserControl>

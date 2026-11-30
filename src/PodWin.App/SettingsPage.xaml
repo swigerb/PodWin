@@ -1,0 +1,219 @@
+<Page x:Class="PodWin.App.SettingsPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:local="using:PodWin.App"
+      Style="{StaticResource PodWinPageStyle}">
+    <ScrollViewer HorizontalContentAlignment="Stretch"
+                  HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup x:Name="SettingsCardStates">
+                <VisualState x:Name="WideSettingsCards">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="1008" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="ThemePicker.(Grid.Row)" Value="0" />
+                        <Setter Target="ThemePicker.(Grid.Column)" Value="1" />
+                        <Setter Target="ThemePicker.HorizontalAlignment" Value="Right" />
+                        <Setter Target="SandboxCpuBox.(Grid.Row)" Value="0" />
+                        <Setter Target="SandboxCpuBox.(Grid.Column)" Value="1" />
+                        <Setter Target="SandboxCpuBox.HorizontalAlignment" Value="Right" />
+                        <Setter Target="SandboxMemoryBox.(Grid.Row)" Value="0" />
+                        <Setter Target="SandboxMemoryBox.(Grid.Column)" Value="1" />
+                        <Setter Target="SandboxMemoryBox.HorizontalAlignment" Value="Right" />
+                        <Setter Target="SandboxOutputBudgetBox.(Grid.Row)" Value="0" />
+                        <Setter Target="SandboxOutputBudgetBox.(Grid.Column)" Value="1" />
+                        <Setter Target="SandboxOutputBudgetBox.HorizontalAlignment" Value="Right" />
+                        <Setter Target="OpenLogsFolderButton.(Grid.Row)" Value="0" />
+                        <Setter Target="OpenLogsFolderButton.(Grid.Column)" Value="1" />
+                        <Setter Target="OpenLogsFolderButton.HorizontalAlignment" Value="Right" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+        <Grid HorizontalAlignment="Stretch">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="{StaticResource PodWinReadingMaxWidth}" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Style="{StaticResource PodWinReadingLayoutStyle}">
+                <Border Style="{StaticResource PodWinCardStyle}">
+                    <Grid Style="{StaticResource PodWinSettingsCardLayoutStyle}"
+                          ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto"
+                          RowSpacing="{StaticResource PodWinSpaceSmall}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                              VerticalAlignment="Center">
+                            <FontIcon Glyph="&#xE790;" Style="{StaticResource PodWinSettingsIconStyle}"
+                                      AutomationProperties.AccessibilityView="Raw" />
+                            <StackPanel Grid.Column="1">
+                                <TextBlock x:Uid="SettingsAppearanceHeader" Style="{StaticResource PodWinSettingsHeaderStyle}" />
+                                <TextBlock x:Uid="SettingsAppearanceDescription" Style="{StaticResource PodWinCaptionStyle}" />
+                            </StackPanel>
+                        </Grid>
+                        <ComboBox x:Name="ThemePicker" x:Uid="SettingsAppearancePicker" Grid.Row="1" Grid.Column="0"
+                                  AutomationProperties.AutomationId="SettingsAppearancePicker"
+                                  IsEnabled="{x:Bind ViewModel.CanEditAppearance, Mode=OneWay}"
+                                  SelectedIndex="{x:Bind ViewModel.AppearanceIndex, Mode=OneWay}"
+                                  SelectionChanged="Theme_SelectionChanged" HorizontalAlignment="Left"
+                                  VerticalAlignment="Center">
+                            <ComboBoxItem x:Uid="SettingsAppearanceWindows"
+                                          AutomationProperties.AutomationId="SettingsAppearanceWindows" />
+                            <ComboBoxItem x:Uid="SettingsAppearanceLight"
+                                          AutomationProperties.AutomationId="SettingsAppearanceLight" />
+                            <ComboBoxItem x:Uid="SettingsAppearanceDark"
+                                          AutomationProperties.AutomationId="SettingsAppearanceDark" />
+                        </ComboBox>
+                    </Grid>
+                </Border>
+                <Expander x:Uid="SettingsDistributionDetails" IsExpanded="False"
+                          Expanding="SettingsSection_Expanding"
+                          AutomationProperties.AutomationId="SettingsDistributionDetails"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <Expander.Header>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                            <FontIcon Glyph="&#xE895;" Style="{StaticResource PodWinSettingsIconStyle}"
+                                      AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Uid="SettingsDistributionDetailsTitle" Grid.Column="1"
+                                       Style="{StaticResource PodWinSettingsHeaderStyle}" />
+                        </Grid>
+                    </Expander.Header>
+                    <StackPanel Style="{StaticResource PodWinSettingsGroupStyle}">
+                        <ContentControl x:Name="DistributionContent" HorizontalContentAlignment="Stretch" />
+                        <ContentControl x:Name="StartupContent" HorizontalContentAlignment="Stretch" />
+                    </StackPanel>
+                </Expander>
+                <Expander x:Name="SettingsSandboxDetails" x:Uid="SettingsSandboxDetails" IsExpanded="False"
+                          Expanding="SettingsSection_Expanding"
+                          AutomationProperties.AutomationId="SettingsSandboxDetails"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <Expander.Header>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                            <FontIcon Glyph="&#xEA18;" Style="{StaticResource PodWinSettingsIconStyle}"
+                                      AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Uid="SettingsSandboxDetailsTitle" Grid.Column="1"
+                                       Style="{StaticResource PodWinSettingsHeaderStyle}" />
+                        </Grid>
+                    </Expander.Header>
+                    <StackPanel Style="{StaticResource PodWinSettingsGroupStyle}">
+                        <Border Style="{StaticResource PodWinCardStyle}">
+                            <StackPanel>
+                                <TextBlock x:Uid="AgentSandboxSettingsScopeHeader" Style="{StaticResource PodWinSettingsHeaderStyle}" />
+                                <TextBlock x:Uid="AgentSandboxSettingsDisclosure" Style="{StaticResource PodWinCaptionStyle}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource PodWinCardStyle}">
+                            <Grid Style="{StaticResource PodWinSettingsCardLayoutStyle}"
+                                  ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto"
+                                  RowSpacing="{StaticResource PodWinSpaceSmall}">
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Uid="AgentSandboxSettingsCpuHeader" Style="{StaticResource PodWinSettingsHeaderStyle}" />
+                                    <TextBlock x:Uid="AgentSandboxSettingsCpuDescription" Style="{StaticResource PodWinCaptionStyle}" />
+                                </StackPanel>
+                                <NumberBox x:Name="SandboxCpuBox" x:Uid="AgentSandboxSettingsCpu"
+                                           Grid.Row="1" Grid.Column="0"
+                                           AutomationProperties.AutomationId="SettingsSandboxCpuBox"
+                                           Minimum="1" Maximum="64" SmallChange="1" SpinButtonPlacementMode="Inline"
+                                           Value="{x:Bind ViewModel.AgentSandboxCpuValue, Mode=OneWay}"
+                                           IsEnabled="{x:Bind ViewModel.CanEditAppearance, Mode=OneWay}"
+                                           ValueChanged="SandboxResources_ValueChanged" HorizontalAlignment="Left"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource PodWinCardStyle}">
+                            <Grid Style="{StaticResource PodWinSettingsCardLayoutStyle}"
+                                  ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto"
+                                  RowSpacing="{StaticResource PodWinSpaceSmall}">
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Uid="AgentSandboxSettingsMemoryHeader" Style="{StaticResource PodWinSettingsHeaderStyle}" />
+                                    <TextBlock x:Uid="AgentSandboxSettingsMemoryDescription" Style="{StaticResource PodWinCaptionStyle}" />
+                                </StackPanel>
+                                <NumberBox x:Name="SandboxMemoryBox" x:Uid="AgentSandboxSettingsMemory"
+                                           Grid.Row="1" Grid.Column="0"
+                                           AutomationProperties.AutomationId="SettingsSandboxMemoryBox"
+                                           Minimum="256" Maximum="65536" SmallChange="256" SpinButtonPlacementMode="Inline"
+                                           Value="{x:Bind ViewModel.AgentSandboxMemoryValue, Mode=OneWay}"
+                                           IsEnabled="{x:Bind ViewModel.CanEditAppearance, Mode=OneWay}"
+                                           ValueChanged="SandboxResources_ValueChanged" HorizontalAlignment="Left"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource PodWinCardStyle}">
+                            <Grid Style="{StaticResource PodWinSettingsCardLayoutStyle}"
+                                  ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto"
+                                  RowSpacing="{StaticResource PodWinSpaceSmall}">
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Uid="AgentSandboxSettingsOutputBudgetHeader"
+                                               Style="{StaticResource PodWinSettingsHeaderStyle}" />
+                                    <TextBlock x:Uid="AgentSandboxSettingsOutputBudgetDescription"
+                                               Style="{StaticResource PodWinCaptionStyle}" />
+                                </StackPanel>
+                                <NumberBox x:Name="SandboxOutputBudgetBox" x:Uid="AgentSandboxSettingsOutputBudget"
+                                           Grid.Row="1" Grid.Column="0"
+                                           AutomationProperties.AutomationId="SettingsSandboxOutputBudgetBox"
+                                           Minimum="1" Maximum="64" SmallChange="1" SpinButtonPlacementMode="Inline"
+                                           ValidationMode="Disabled"
+                                           Value="{x:Bind ViewModel.AgentSandboxOutputBudgetMiBValue, Mode=OneWay}"
+                                           IsEnabled="{x:Bind ViewModel.CanEditAppearance, Mode=OneWay}"
+                                           ValueChanged="SandboxOutputBudget_ValueChanged" HorizontalAlignment="Left"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                        <TextBlock x:Uid="AgentSandboxSettingsDefaultsNote"
+                                   Style="{StaticResource PodWinCaptionStyle}" />
+                    </StackPanel>
+                </Expander>
+                <Expander x:Uid="SettingsPrivacyDetails" IsExpanded="False"
+                          Expanding="SettingsSection_Expanding"
+                          AutomationProperties.AutomationId="SettingsPrivacyDetails"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <Expander.Header>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                            <FontIcon Glyph="&#xE72E;" Style="{StaticResource PodWinSettingsIconStyle}"
+                                      AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Uid="SettingsPrivacyDetailsTitle" Grid.Column="1"
+                                       Style="{StaticResource PodWinSettingsHeaderStyle}" />
+                        </Grid>
+                    </Expander.Header>
+                    <StackPanel Style="{StaticResource PodWinSettingsGroupStyle}">
+                        <Border Style="{StaticResource PodWinCardStyle}">
+                            <Grid Style="{StaticResource PodWinSettingsCardLayoutStyle}"
+                                  ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto"
+                                  RowSpacing="{StaticResource PodWinSpaceSmall}">
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Uid="SettingsDiagnosticsHeader" Style="{StaticResource PodWinSettingsHeaderStyle}" />
+                                    <TextBlock x:Uid="SettingsDiagnosticsNote" Style="{StaticResource PodWinCaptionStyle}" />
+                                </StackPanel>
+                                <Button x:Name="OpenLogsFolderButton" x:Uid="SettingsOpenLogsFolder"
+                                        Grid.Row="1" Grid.Column="0"
+                                        Click="OpenLogsFolder_Click" HorizontalAlignment="Left"
+                                        VerticalAlignment="Center"
+                                        ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                        AutomationProperties.AutomationId="SettingsOpenLogsFolderButton" />
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource PodWinCardStyle}">
+                            <StackPanel>
+                                <TextBlock x:Uid="SettingsPrivacyHeader" Style="{StaticResource PodWinSettingsHeaderStyle}" />
+                                <TextBlock x:Uid="SettingsPrivacyNote" Style="{StaticResource PodWinCaptionStyle}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Expander>
+                <Expander x:Uid="SettingsAboutDetails" IsExpanded="False"
+                          Expanding="SettingsSection_Expanding"
+                          AutomationProperties.AutomationId="SettingsAboutDetails"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <Expander.Header>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                            <FontIcon Glyph="&#xE946;" Style="{StaticResource PodWinSettingsIconStyle}"
+                                      AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Uid="SettingsAboutDetailsTitle" Grid.Column="1"
+                                       Style="{StaticResource PodWinSettingsHeaderStyle}" />
+                        </Grid>
+                    </Expander.Header>
+                    <ContentControl x:Name="AboutContent" HorizontalContentAlignment="Stretch" />
+                </Expander>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</Page>

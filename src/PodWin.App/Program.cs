@@ -1,0 +1,165 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using Microsoft.Windows.AppLifecycle;
+using PodWin.Presentation;
+
+#if PODWIN_DIRECT && PODWIN_STORE
+#error PodWin distribution channels must be mutually exclusive.
+#elif !PODWIN_DIRECT && !PODWIN_STORE
+#error A PodWin distribution channel must be selected.
+#endif
+
+namespace PodWin.App;
+
+internal static class Program
+{
+    [STAThread]
+    private static void Main()
+    {
+#if PODWIN_DIRECT && !PODWIN_UI_SMOKE
+        Velopack.VelopackApp.Build()
+            .SetAutoApplyOnStartup(false)
+            .OnBeforeUninstallFastCallback(static _ => RemoveOwnedStartupValue())
+            .Run();
+#endif
+        StartApplication();
+    }
+
+#if PODWIN_DIRECT && !PODWIN_UI_SMOKE
+    // Velopack runs this in a short-lived, windowless uninstall process and exits right after it.
+    private static void RemoveOwnedStartupValue() =>
+        _ = new DirectStartup.DirectStartupUninstallCleanup(
+            new DirectStartup.WindowsDirectStartupStore(), new DirectStartup.DirectStartupCommandLocator()).Run();
+#endif
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void StartApplication()
+    {
+        ChannelStoragePaths storagePaths;
+        try
+        {
+            WinRT.ComWrappersSupport.InitializeComWrappers();
+#if PODWIN_UI_SMOKE
+            NativeSmokePseudoLocale.ApplyFromArguments(Environment.GetCommandLineArgs());
+#endif
+            storagePaths = AppServices.ResolveStoragePaths();
+        }
+        catch (Exception ex)
+        {
+            using var unavailableDiagnostics = new LocalDiagnostics(null);
+            CrashReporter.Report(unavailableDiagnostics, DiagnosticEvent.StartupCrash, ex);
+            return;
+        }
+#if PODWIN_UI_SMOKE
+        NativeSmokeCrashPreview.ReportIfRequested(Environment.GetCommandLineArgs());
+#endif
+        using var diagnostics = new LocalDiagnostics(storagePaths.DiagnosticsDirectory);
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+            CrashReporter.Report(diagnostics, DiagnosticEvent.ProcessCrash, args.ExceptionObject as Exception);
+        var activation = new WindowActivation();
+        AppInstance? current = null;
+        AppInstance? instance = null;
+        AppServiceLifetime? serviceLifetime = null;
+        try
+        {
+            current = AppInstance.GetCurrent();
+            // Subscribe before claiming the key: a second launch can arrive immediately.
+            current.Activated += OnActivated;
+            instance = AppInstance.FindOrRegisterForKey(
+#if PODWIN_UI_SMOKE
+                Environment.GetCommandLineArgs().Contains(NativeSmokeRuntime.SingleInstanceArgument, StringComparer.Ordinal)
+                    ? "PodWin.NativeSmoke.SingleInstance"
+                    : $"PodWin.NativeSmoke.{Environment.ProcessId}"
+#elif PODWIN_DIRECT
+                "PodWin.Direct"
+#else
+                "PodWin.Store"
+#endif
+            );
+            if (!instance.IsCurrent)
+            {
+                RedirectActivation(instance, current.GetActivatedEventArgs());
+                return;
+            }
+            var services = AppServices.Create(diagnostics, storagePaths);
+            serviceLifetime = services.GetRequiredService<AppServiceLifetime>();
+            Application.Start(initialization =>
+            {
+                SynchronizationContext.SetSynchronizationContext(
+                    new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
+                _ = new App(services, diagnostics, activation);
+            });
+        }
+        catch (Exception ex)
+        {
+            CrashReporter.Report(diagnostics, DiagnosticEvent.StartupCrash, ex);
+        }
+        finally
+        {
+            activation.Close();
+            if (current is not null)
+                current.Activated -= OnActivated;
+            if (instance?.IsCurrent == true)
+                instance.UnregisterKey();
+            if (serviceLifetime is not null)
+            {
+                // The dispatcher has stopped. A foreground MTA keeps abnormal-exit cleanup alive.
+                // Provider disposal after a completed owner phase is bounded; abnormal-exit owner release isn't.
+                var cleanup = new Thread(() =>
+                {
+                    try
+                    {
+                        if (!serviceLifetime.DisposeAfterExitAsync().GetAwaiter().GetResult())
+                            Environment.ExitCode = 1;
+                        diagnostics.Record(DiagnosticEvent.ShutdownExitCompleted);
+                    }
+                    catch (Exception ex)
+                    {
+                        diagnostics.Record(DiagnosticEvent.ShutdownFailed, ex.HResult);
+                        Console.Error.WriteLine($"PodWin shutdown failed (0x{ex.HResult:X8}).");
+                        Environment.ExitCode = 1;
+                    }
+                }) { IsBackground = false };
+                cleanup.SetApartmentState(ApartmentState.MTA);
+                cleanup.Start();
+            }
+        }
+
+        void OnActivated(object? sender, AppActivationArguments args)
+        {
+            if (!activation.Request())
+                Console.Error.WriteLine("PodWin could not queue activation; the window is closing or its dispatcher is unavailable.");
+        }
+    }
+
+    private static void RedirectActivation(AppInstance instance, AppActivationArguments arguments)
+    {
+        // The secondary STA returns without a UI or a wait. This foreground MTA owns
+        // redirection until completion (or timeout), keeping only the secondary alive.
+        var redirect = new Thread(() =>
+        {
+            try
+            {
+                if (!AllowSetForegroundWindow(instance.ProcessId))
+                    Console.Error.WriteLine("Windows declined foreground permission transfer to the existing PodWin instance.");
+                instance.RedirectActivationToAsync(arguments).AsTask()
+                    .WaitAsync(TimeSpan.FromSeconds(15)).GetAwaiter().GetResult();
+            }
+            catch (Exception exception) when (exception is COMException or TimeoutException)
+            {
+                Console.Error.WriteLine($"PodWin activation redirection failed (0x{exception.HResult:X8}); the existing instance may still be running.");
+                Environment.ExitCode = 1;
+            }
+        }) { IsBackground = false };
+        redirect.SetApartmentState(ApartmentState.MTA);
+        redirect.Start();
+    }
+
+    [DllImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AllowSetForegroundWindow(uint processId);
+}

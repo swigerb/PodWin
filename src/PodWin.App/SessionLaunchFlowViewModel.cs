@@ -1,0 +1,384 @@
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using PodWin.Core;
+using PodWin.Presentation;
+
+namespace PodWin.App;
+
+public enum SessionLaunchAction { Create, Reconnect, Observe, Terminate }
+
+public enum SessionLaunchFlowState
+{
+    Ready, AwaitingConsent, ConsentDeclined, Launching, ReadyForObservation,
+    Observing, Terminating, Running, Stopped, OutcomeUnknown, Failed, Canceled, Busy
+}
+
+public sealed record SessionLaunchConfirmation(
+    SessionLaunchAction Action, ConsentContent Content,
+    SessionCreationRequest? Request, RuntimeSession? Target)
+{
+    public string Title => Content.Title;
+}
+
+public interface ISessionLaunchFlowActions
+{
+    event Action<SessionState>? StateChanged;
+    RuntimeSession? Target { get; }
+    SessionState State { get; }
+    Task<SessionLaunchOutcome> CreateAsync(
+        SessionCreationRequest request, SessionCreationRequest? confirmedRequest, CancellationToken cancellationToken);
+    Task<SessionLaunchOutcome> ReconnectAsync(
+        SessionCreationRequest request, SessionCreationRequest? confirmedRequest, CancellationToken cancellationToken);
+    Task<SessionState> ObserveAsync(RuntimeSession? confirmedTarget, CancellationToken cancellationToken);
+    Task<SessionState> TerminateAsync(RuntimeSession? confirmedTarget, CancellationToken cancellationToken);
+}
+
+public sealed class OwnedSessionLaunchFlowActions(
+    OwnedSessionService ownedSession, SessionLaunchCoordinator launch) : ISessionLaunchFlowActions
+{
+    public event Action<SessionState>? StateChanged
+    {
+        add => ownedSession.StateChanged += value;
+        remove => ownedSession.StateChanged -= value;
+    }
+
+    public RuntimeSession? Target => ownedSession.Lifecycle?.Target;
+    public SessionState State => ownedSession.Lifecycle?.State ?? SessionState.Unknown;
+
+    public Task<SessionLaunchOutcome> CreateAsync(
+        SessionCreationRequest request, SessionCreationRequest? confirmedRequest, CancellationToken cancellationToken) =>
+        launch.CreateAsync(request, confirmedRequest, cancellationToken);
+
+    public Task<SessionLaunchOutcome> ReconnectAsync(
+        SessionCreationRequest request, SessionCreationRequest? confirmedRequest, CancellationToken cancellationToken) =>
+        launch.ReconnectAsync(request, confirmedRequest, cancellationToken);
+
+    public Task<SessionState> ObserveAsync(RuntimeSession? confirmedTarget, CancellationToken cancellationToken) =>
+        launch.ObserveAsync(confirmedTarget, cancellationToken);
+
+    public Task<SessionState> TerminateAsync(RuntimeSession? confirmedTarget, CancellationToken cancellationToken)
+    {
+        var lifecycle = ownedSession.Lifecycle;
+        if (lifecycle is null || confirmedTarget != lifecycle.Target)
+            throw new InvalidOperationException("The exact owned session is no longer available.");
+        return lifecycle.TerminateAsync(confirmedTarget, cancellationToken);
+    }
+}
+
+public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisposable
+{
+    private readonly ISessionLaunchFlowActions actions;
+    private readonly IUiStrings strings;
+    private readonly PodWinChannelCapabilities channelCapabilities;
+    private readonly SynchronizationContext? synchronizationContext;
+    private SessionState state;
+    private bool stateUncertain;
+    private SessionLaunchFlowState? unresolvedFlow;
+    private string? storageFailureMessage;
+    private int disposed;
+
+    public SessionLaunchFlowViewModel(
+        ISessionLaunchFlowActions actions, IUiStrings strings, PodWinChannelCapabilities channelCapabilities)
+    {
+        ArgumentNullException.ThrowIfNull(actions);
+        ArgumentNullException.ThrowIfNull(strings);
+        ArgumentNullException.ThrowIfNull(channelCapabilities);
+        this.actions = actions;
+        this.strings = strings;
+        this.channelCapabilities = channelCapabilities;
+        synchronizationContext = SynchronizationContext.Current;
+        actions.StateChanged += OnActionsStateChanged;
+        var initialState = actions.State;
+        if (initialState == SessionState.Stopped)
+            ApplyAuthoritativeStopped();
+        else if (state != SessionState.Stopped)
+        {
+            state = initialState;
+            FlowState = SessionLaunchFlowState.Ready;
+        }
+    }
+
+    public RuntimeSession? Target => actions.Target;
+    public SessionState State => stateUncertain ? SessionState.Unknown : state;
+    public string? RecoveryText => FlowState == SessionLaunchFlowState.OutcomeUnknown
+        ? strings.GetString("SessionLaunchOutcomeUnknownRecovery") : null;
+    public string StatusText => FlowState == SessionLaunchFlowState.Failed && storageFailureMessage is not null
+        ? storageFailureMessage
+        : strings.GetString(FlowState switch
+    {
+        SessionLaunchFlowState.Ready => "SessionLaunchFlowReady",
+        SessionLaunchFlowState.AwaitingConsent => "SessionLaunchAwaitingConsent",
+        SessionLaunchFlowState.ConsentDeclined => "SessionLaunchConsentDeclined",
+        SessionLaunchFlowState.Launching => "SessionLaunchWorking",
+        SessionLaunchFlowState.ReadyForObservation => "SessionLaunchReadyForObservation",
+        SessionLaunchFlowState.Observing => "SessionLaunchObserving",
+        SessionLaunchFlowState.Terminating => "SessionLaunchTerminating",
+        SessionLaunchFlowState.Running => "OwnedSessionStateRunning",
+        SessionLaunchFlowState.Stopped => "OwnedSessionStateStopped",
+        SessionLaunchFlowState.OutcomeUnknown => "SessionLaunchOutcomeUnknown",
+        SessionLaunchFlowState.Failed => "OwnedSessionUnavailable",
+        SessionLaunchFlowState.Canceled => "SessionLaunchCanceled",
+        SessionLaunchFlowState.Busy => "SessionLaunchBusy",
+        _ => throw new InvalidOperationException("Unknown launch flow state.")
+    });
+
+    [ObservableProperty]
+    public partial bool IsBusy { get; private set; }
+
+    [ObservableProperty]
+    public partial SessionLaunchFlowState FlowState { get; private set; }
+
+    public Task<SessionLaunchFlowState> CreateAsync(
+        SessionCreationRequest request, Func<SessionLaunchConfirmation, CancellationToken, Task<bool>> confirm,
+        CancellationToken cancellationToken) => LaunchAsync(request, false, confirm, cancellationToken);
+
+    public Task<SessionLaunchFlowState> ReconnectAsync(
+        SessionCreationRequest request, Func<SessionLaunchConfirmation, CancellationToken, Task<bool>> confirm,
+        CancellationToken cancellationToken) => LaunchAsync(request, true, confirm, cancellationToken);
+
+    public Task<SessionLaunchFlowState> ObserveAsync(
+        Func<SessionLaunchConfirmation, CancellationToken, Task<bool>> confirm, CancellationToken cancellationToken) =>
+        RunConfirmedAsync(SessionLaunchAction.Observe, confirm, cancellationToken);
+
+    public Task<SessionLaunchFlowState> TerminateAsync(
+        Func<SessionLaunchConfirmation, CancellationToken, Task<bool>> confirm, CancellationToken cancellationToken) =>
+        RunConfirmedAsync(SessionLaunchAction.Terminate, confirm, cancellationToken);
+
+    private async Task<SessionLaunchFlowState> LaunchAsync(
+        SessionCreationRequest request, bool reconnect,
+        Func<SessionLaunchConfirmation, CancellationToken, Task<bool>> confirm, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(confirm);
+        if (!TryBegin())
+            return SetFlowState(SessionLaunchFlowState.Busy);
+
+        try
+        {
+            if (cancellationToken.IsCancellationRequested)
+                return SetFlowState(SessionLaunchFlowState.Canceled);
+            SetFlowState(SessionLaunchFlowState.AwaitingConsent);
+            if (!await confirm(CreateConfirmation(request, reconnect), cancellationToken))
+                return SetFlowState(SessionLaunchFlowState.ConsentDeclined);
+            if (cancellationToken.IsCancellationRequested)
+                return SetFlowState(SessionLaunchFlowState.Canceled);
+
+            stateUncertain = true;
+            NotifyState();
+            SetFlowState(SessionLaunchFlowState.Launching);
+            var outcome = reconnect
+                ? await actions.ReconnectAsync(request, request, cancellationToken)
+                : await actions.CreateAsync(request, request, cancellationToken);
+
+            if (actions.State == SessionState.Stopped)
+                return SetStopped();
+
+            if (outcome.FailureKind == SessionLaunchFailureKind.OutcomeUnknown ||
+                outcome.Succeeded && (outcome.Target is null || outcome.Target != Target))
+            {
+                state = SessionState.Unknown;
+                stateUncertain = true;
+                return SetFlowState(SessionLaunchFlowState.OutcomeUnknown);
+            }
+
+            if (outcome.Succeeded)
+            {
+                state = SessionState.Unknown;
+                stateUncertain = false;
+                NotifyState();
+                return SetFlowState(SessionLaunchFlowState.ReadyForObservation);
+            }
+
+            state = SessionState.Unknown;
+            stateUncertain = false;
+            if (outcome.FailureKind is SessionLaunchFailureKind.StorageUnavailable or
+                SessionLaunchFailureKind.RetainedSessionExists or
+                SessionLaunchFailureKind.RetainedSessionUnusable)
+                storageFailureMessage = outcome.FailureKind switch
+                {
+                    SessionLaunchFailureKind.StorageUnavailable when string.IsNullOrEmpty(outcome.Message) =>
+                        strings.GetString("SessionStorageUnavailable"),
+                    SessionLaunchFailureKind.RetainedSessionUnusable =>
+                        strings.GetString("SessionStorageRetainedSessionUnusable"),
+                    _ => outcome.Message
+                };
+            else if (outcome.FailureKind != SessionLaunchFailureKind.Canceled)
+                storageFailureMessage = null;
+            return SetFlowState(outcome.FailureKind == SessionLaunchFailureKind.Canceled
+                ? SessionLaunchFlowState.Canceled : SessionLaunchFlowState.Failed);
+        }
+        catch (OperationCanceledException)
+        {
+            return SetFlowState(SessionLaunchFlowState.Canceled);
+        }
+        finally { End(); }
+    }
+
+    private async Task<SessionLaunchFlowState> RunConfirmedAsync(
+        SessionLaunchAction action,
+        Func<SessionLaunchConfirmation, CancellationToken, Task<bool>> confirm,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(confirm);
+        var target = Target;
+        if (target is null)
+            return SetFlowState(SessionLaunchFlowState.Failed);
+        if (!TryBegin())
+            return SetFlowState(SessionLaunchFlowState.Busy);
+
+        try
+        {
+            if (cancellationToken.IsCancellationRequested)
+                return SetFlowState(SessionLaunchFlowState.Canceled);
+            SetFlowState(SessionLaunchFlowState.AwaitingConsent);
+            bool accepted;
+            try { accepted = await confirm(CreateConfirmation(action, target), cancellationToken); }
+            catch (OperationCanceledException) { return SetFlowState(SessionLaunchFlowState.Canceled); }
+            if (!accepted)
+                return SetFlowState(SessionLaunchFlowState.ConsentDeclined);
+            if (cancellationToken.IsCancellationRequested)
+                return SetFlowState(SessionLaunchFlowState.Canceled);
+            if (Target != target)
+            {
+                state = SessionState.Unknown;
+                stateUncertain = true;
+                NotifyState();
+                return SetFlowState(SessionLaunchFlowState.OutcomeUnknown);
+            }
+
+            stateUncertain = true;
+            NotifyState();
+            SetFlowState(action == SessionLaunchAction.Observe
+                ? SessionLaunchFlowState.Observing : SessionLaunchFlowState.Terminating);
+            var result = action == SessionLaunchAction.Observe
+                ? await actions.ObserveAsync(target, cancellationToken)
+                : await actions.TerminateAsync(target, cancellationToken);
+
+            state = actions.State == SessionState.Stopped
+                ? SessionState.Stopped
+                : action == SessionLaunchAction.Observe
+                    ? Enum.IsDefined(result) ? result : SessionState.Unknown
+                    : result == SessionState.Stopped ? SessionState.Stopped : SessionState.Unknown;
+            stateUncertain = false;
+            NotifyState();
+            return SetFlowState(state switch
+            {
+                SessionState.Running => SessionLaunchFlowState.Running,
+                SessionState.Stopped => SessionLaunchFlowState.Stopped,
+                _ => SessionLaunchFlowState.OutcomeUnknown
+            });
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or OperationCanceledException)
+        {
+            if (actions.State == SessionState.Stopped)
+                return SetStopped();
+            state = SessionState.Unknown;
+            stateUncertain = true;
+            NotifyState();
+            return SetFlowState(SessionLaunchFlowState.OutcomeUnknown);
+        }
+        finally { End(); }
+    }
+
+    private SessionLaunchConfirmation CreateConfirmation(SessionCreationRequest request, bool reconnect) =>
+        reconnect
+            ? new(SessionLaunchAction.Reconnect, SessionConsentText.Reconnect(strings, request), request, null)
+            : new(SessionLaunchAction.Create,
+                SessionConsentText.Create(strings, request, channelCapabilities.Channel), request, null);
+
+    private SessionLaunchConfirmation CreateConfirmation(SessionLaunchAction action, RuntimeSession target) =>
+        new(action, action switch
+        {
+            SessionLaunchAction.Observe => SessionConsentText.Observe(strings, target),
+            SessionLaunchAction.Terminate => SessionConsentText.Terminate(strings, target),
+            _ => throw new ArgumentOutOfRangeException(nameof(action))
+        }, null, target);
+
+    private void OnActionsStateChanged(SessionState changedState)
+    {
+        if (changedState != SessionState.Stopped)
+            return;
+        if (synchronizationContext is not null &&
+            !ReferenceEquals(SynchronizationContext.Current, synchronizationContext))
+        {
+            synchronizationContext.Post(_ => ApplyAuthoritativeStopped(), null);
+            return;
+        }
+        ApplyAuthoritativeStopped();
+    }
+
+    private void ApplyAuthoritativeStopped()
+    {
+        if (Volatile.Read(ref disposed) != 0 || Target is null)
+            return;
+        SetStopped();
+    }
+
+    private SessionLaunchFlowState SetStopped()
+    {
+        if (state == SessionState.Stopped &&
+            !stateUncertain &&
+            FlowState == SessionLaunchFlowState.Stopped)
+            return SessionLaunchFlowState.Stopped;
+        state = SessionState.Stopped;
+        stateUncertain = false;
+        var flowState = SetFlowState(SessionLaunchFlowState.Stopped);
+        OnPropertyChanged(nameof(State));
+        return flowState;
+    }
+
+    private bool TryBegin()
+    {
+        if (IsBusy)
+            return false;
+        IsBusy = true;
+        OnPropertyChanged(nameof(StatusText));
+        return true;
+    }
+
+    private SessionLaunchFlowState SetFlowState(SessionLaunchFlowState value)
+    {
+        switch (value)
+        {
+            case SessionLaunchFlowState.OutcomeUnknown or SessionLaunchFlowState.Failed:
+                unresolvedFlow = value;
+                break;
+            // Only a definitive result clears it; a pending operation must not erase it.
+            case SessionLaunchFlowState.Running or SessionLaunchFlowState.Stopped
+                or SessionLaunchFlowState.ReadyForObservation:
+                storageFailureMessage = null;
+                unresolvedFlow = null;
+                break;
+        }
+
+        // Awaiting consent, declined consent, cancellation, and busy no-ops learn nothing new,
+        // so an unresolved outcome or authoritative stop stays visible.
+        FlowState = value is SessionLaunchFlowState.AwaitingConsent or SessionLaunchFlowState.ConsentDeclined
+            or SessionLaunchFlowState.Canceled or SessionLaunchFlowState.Busy
+            ? unresolvedFlow ??
+                (FlowState == SessionLaunchFlowState.Stopped ? SessionLaunchFlowState.Stopped : value)
+            : value;
+        OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(RecoveryText));
+        return value;
+    }
+
+    private void NotifyState()
+    {
+        OnPropertyChanged(nameof(State));
+        OnPropertyChanged(nameof(StatusText));
+    }
+
+    private void End()
+    {
+        IsBusy = false;
+        OnPropertyChanged(nameof(StatusText));
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref disposed, 1) != 0)
+            return;
+        actions.StateChanged -= OnActionsStateChanged;
+    }
+}

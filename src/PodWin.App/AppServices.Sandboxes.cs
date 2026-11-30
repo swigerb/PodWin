@@ -1,0 +1,91 @@
+using Microsoft.Extensions.DependencyInjection;
+using PodWin.Core;
+using PodWin.Core.Contracts;
+using PodWin.Presentation;
+#if !PODWIN_UI_SMOKE
+using PodWin.App.AgentSandboxes;
+#endif
+
+namespace PodWin.App;
+
+internal static partial class AppServices
+{
+#if !PODWIN_UI_SMOKE
+    // Registers the sandbox lifecycle graph with fresh UI consent. The graph
+    // uses the SDK owner for deny-all sandboxes and still requires fresh UI consent.
+    // Nothing here starts, discovers,
+    // or touches a WSLc session.
+    internal static IServiceCollection AddSandboxServices(this IServiceCollection services, ChannelStoragePaths storagePaths)
+    {
+        // The sandbox scope must use the SDK sandbox owner factory, not the regular session
+        // owner factory, so AcquireSandboxOwnerLease succeeds after a normal native session
+        // starts. The sandbox factory checks capability before allocation.
+        services.AddSingleton(provider => new SdkSandboxOwnerFactory(
+            provider.GetRequiredService<PodWinChannelCapabilities>()));
+        services.AddSingleton<ISandboxOwnerScopeFactory>(provider => new SandboxOwnerScopeFactory(
+            storagePaths.SandboxDirectory,
+            storagePaths.PrivateStoreDirectory,
+            storagePaths.GetStorageUnavailableMessage(provider.GetRequiredService<IUiStrings>()),
+            path => storagePaths.GetPrivateStorageUnavailableMessage(
+                provider.GetRequiredService<IUiStrings>(), path),
+            provider.GetRequiredService<SdkSandboxOwnerFactory>(),
+            provider.GetRequiredService<WslcClient>()));
+        services.AddSingleton<AgentSandboxSession>();
+        services.AddSingleton<IAgentSandboxDispatcher, WinUiSandboxDispatcher>();
+        services.AddSingleton(provider => new WinUiSandboxConsent(() => provider.GetRequiredService<ISandboxManager>(),
+            provider.GetRequiredService<IUiStrings>(),
+            provider.GetRequiredService<PodWinChannelCapabilities>()));
+        services.AddSingleton<IAgentSandboxDialogs>(provider => provider.GetRequiredService<WinUiSandboxConsent>());
+        services.AddSingleton<AgentSandboxConsent>();
+        services.AddSingleton<ISandboxAuthorizer>(provider => provider.GetRequiredService<AgentSandboxConsent>());
+        services.AddSingleton<ISandboxNetworkEnforcer, NetworkPolicyEnforcer>();
+        services.AddSingleton<ISandboxTokenMeter, AbsentSandboxTokenMeter>();
+        services.AddSingleton<ISandboxReclaimer, VhdxReclaimer>();
+        services.AddSingleton<SandboxRuntimeServices>();
+        services.AddSingleton<ISandboxManager>(provider => new WslcSandboxManager(
+            provider.GetRequiredService<ISandboxOwnerScopeFactory>(),
+            provider.GetRequiredService<SandboxRuntimeServices>(),
+            TimeProvider.System, new SandboxFailureReporter(provider.GetRequiredService<LocalDiagnostics>())));
+        services.AddSingleton(provider => new AgentMcpHost(
+            provider.GetRequiredService<ISandboxManager>(),
+            provider.GetRequiredService<PodWinChannelCapabilities>()));
+        services.AddSingleton<IAgentMcpController>(provider => new AgentMcpController(
+            provider.GetRequiredService<AgentMcpHost>(),
+            provider.GetRequiredService<AgentSandboxSession>(),
+            provider.GetRequiredService<IUiStrings>(),
+            provider.GetRequiredService<PodWinChannelCapabilities>()));
+        services.AddSingleton<IRetainedSandboxStore>(_ => new PrivateSessionStorage.RetainedSandboxStore(
+            storagePaths.SandboxDirectory, storagePaths.SessionDirectory,
+            storagePaths.PrivateStoreDirectory is { } privateStore
+                ? [privateStore, storagePaths.SandboxDirectory]
+                : [storagePaths.SandboxDirectory]));
+        services.AddSingleton<IRetainedSandboxStorageReporter, RetainedSandboxStorageDiagnostics>();
+        services.AddSingleton<RetainedSandboxStorageService>();
+        services.AddSingleton<RetainedSandboxStorageViewModel>();
+        services.AddSingleton<AgentSandboxesViewModel>();
+        services.AddSingleton(provider => new AppServiceLifetime(
+            (IAsyncDisposable)provider, provider.GetRequiredService<SessionShutdownCoordinator>(), async token =>
+            {
+                token.ThrowIfCancellationRequested();
+                await provider.GetRequiredService<AgentMcpHost>().DisposeAsync().ConfigureAwait(false);
+                await provider.GetRequiredService<ISandboxManager>().DisposeAsync().ConfigureAwait(false);
+            }, diagnostics: provider.GetService<LocalDiagnostics>()));
+        return services;
+    }
+
+    private sealed class SandboxFailureReporter(LocalDiagnostics diagnostics) : ISandboxFailureReporter
+    {
+        public void Report(SandboxFailureOperation operation, int errorCode)
+        {
+            var diagnostic = operation switch
+            {
+                SandboxFailureOperation.Notification => DiagnosticEvent.SandboxNotificationFailed,
+                SandboxFailureOperation.Expiry => DiagnosticEvent.SandboxExpiryFailed,
+                SandboxFailureOperation.Execution => DiagnosticEvent.SandboxExecutionFailed,
+                _ => throw new ArgumentOutOfRangeException(nameof(operation))
+            };
+            diagnostics.Record(diagnostic, errorCode);
+        }
+    }
+#endif
+}

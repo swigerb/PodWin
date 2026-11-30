@@ -1,0 +1,1643 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="UserGuideDialog.Title" xml:space="preserve"><value>PodWin user guide (offline)</value></data>
+  <data name="UserGuideDialog.CloseButtonText" xml:space="preserve"><value>Close</value></data>
+  <data name="UserGuideDialog.AutomationProperties.Name" xml:space="preserve"><value>Local PodWin user guide</value></data>
+  <data name="UserGuideText.AutomationProperties.Name" xml:space="preserve"><value>Selected user guide section, read-only text</value></data>
+  <data name="UserGuideSections.AutomationProperties.Name" xml:space="preserve"><value>User guide sections</value></data>
+  <data name="UserGuideFilter.PlaceholderText" xml:space="preserve"><value>Filter topics</value></data>
+  <data name="UserGuideFilter.AutomationProperties.Name" xml:space="preserve"><value>Filter user guide topics</value></data>
+  <data name="UserGuideWarningLabel" xml:space="preserve"><value>Warning</value></data>
+  <data name="UserGuideDefaultSectionTitle" xml:space="preserve"><value>PodWin user guide</value></data>
+  <data name="UserGuideLoading" xml:space="preserve"><value>Loading the packaged user guide...</value></data>
+  <data name="UserGuideReady" xml:space="preserve"><value>Choose a section to read. Images are omitted, and links are shown as plain text.</value></data>
+  <data name="UserGuideNoTopicsMatch" xml:space="preserve"><value>No topics match "{0}".</value></data>
+  <data name="UserGuideFailed" xml:space="preserve"><value>The packaged user guide could not be read. Keep the full PodWin installation together or reinstall it from your trusted source. Official Microsoft setup links remain available in the main window.</value></data>
+  <data name="EnvironmentStatusTitle" xml:space="preserve"><value>Environment status</value></data>
+  <data name="EnvironmentNotReadYet" xml:space="preserve"><value>Not read yet</value></data>
+  <data name="EnvironmentDiscoveryFailedValue" xml:space="preserve"><value>Unknown; runtime discovery failed or was canceled.</value></data>
+  <data name="EnvironmentWslVersionUnknown" xml:space="preserve"><value>Not reported in this snapshot.</value></data>
+  <data name="EnvironmentNotReported" xml:space="preserve"><value>Not reported</value></data>
+  <data name="EnvironmentNoSessions" xml:space="preserve"><value>No existing sessions were discovered.</value></data>
+  <data name="EnvironmentSessionRow" xml:space="preserve"><value>{0} (ID {1})</value></data>
+  <data name="EnvironmentDiscoverySucceeded" xml:space="preserve"><value>Runtime discovery succeeded. Only existing session names are listed; no session is connected.</value></data>
+  <data name="EnvironmentDiscoveryFailed" xml:space="preserve"><value>Runtime discovery failed or was canceled. Runtime versions and session inventory are unknown.</value></data>
+  <data name="EnvironmentNotConnected" xml:space="preserve"><value>Not connected</value></data>
+  <data name="EnvironmentConnectedTo" xml:space="preserve"><value>Connected to {0}</value></data>
+  <data name="EnvironmentContainerCount" xml:space="preserve"><value>{0:N0} containers</value></data>
+  <data name="EnvironmentContainerCountOne" xml:space="preserve"><value>{0:N0} container</value></data>
+  <data name="EnvironmentImageCount" xml:space="preserve"><value>{0:N0} images</value></data>
+  <data name="EnvironmentImageCountOne" xml:space="preserve"><value>{0:N0} image</value></data>
+  <data name="EnvironmentCountStale" xml:space="preserve"><value>Last known: {0}. The current count is unknown.</value></data>
+  <data name="EnvironmentInventoryUnknown" xml:space="preserve"><value>Unknown; inventory read failed or was canceled.</value></data>
+  <data name="EnvironmentInventoryStale" xml:space="preserve"><value>Inventory may be stale; current counts are unknown.</value></data>
+  <data name="EnvironmentInventoryFailed" xml:space="preserve"><value>Inventory read failed or was canceled. Current resource counts are not known.</value></data>
+  <data name="EnvironmentInventoryReading" xml:space="preserve"><value>Reading inventory. Current counts are not yet known.</value></data>
+  <data name="EnvironmentInventoryRead" xml:space="preserve"><value>Inventory read succeeded. Counts are point-in-time values, not live status.</value></data>
+  <data name="EnvironmentNotInInventory" xml:space="preserve"><value>Not read by the current inventory.</value></data>
+  <data name="EnvironmentUsageUnknown" xml:space="preserve"><value>Unknown; live CPU, memory, network, and disk statistics are not available.</value></data>
+  <data name="EnvironmentWslLabel.Text" xml:space="preserve"><value>WSL version</value></data>
+  <data name="EnvironmentClientLabel.Text" xml:space="preserve"><value>WSLc version</value></data>
+  <data name="EnvironmentManagerLabel.Text" xml:space="preserve"><value>Session manager version</value></data>
+  <data name="EnvironmentSessionLabel.Text" xml:space="preserve"><value>Inventory connection</value></data>
+  <data name="OwnedSessionNoTarget" xml:space="preserve"><value>No PodWin-owned session is held. Session state is unknown.</value></data>
+  <data name="OwnedSessionStatus" xml:space="preserve"><value>PodWin-owned session: {0} (ID {1}); state: {2}.</value></data>
+  <data name="OwnedSessionStateUnknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="OwnedSessionStateRunning" xml:space="preserve"><value>Running</value></data>
+  <data name="OwnedSessionStateStopped" xml:space="preserve"><value>Stopped</value></data>
+  <data name="OwnedSessionStoppedGuidance" xml:space="preserve"><value>PodWin keeps this stopped session until you close PodWin, and its disks are retained. Reopen PodWin and choose Reconnect to use it again.</value></data>
+  <data name="OwnedSessionObserveTitle" xml:space="preserve"><value>Check state of {0} (ID {1})?</value></data>
+  <data name="OwnedSessionObserveMessage" xml:space="preserve"><value>PodWin will check the state of this exact owned session. Reading it may start its VM and consume system resources.</value></data>
+  <data name="OwnedSessionObserveButton.Content" xml:space="preserve"><value>Check state</value></data>
+  <data name="OwnedSessionObserveButton.AutomationProperties.Name" xml:space="preserve"><value>Check state of the PodWin-owned session</value></data>
+  <data name="OwnedSessionObserveButton.AccessKey" xml:space="preserve"><value>H</value></data>
+  <data name="OwnedSessionObserveConfirm" xml:space="preserve"><value>Check state</value></data>
+  <data name="OwnedSessionObserveCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="OwnedSessionUnavailable" xml:space="preserve"><value>Session unavailable</value></data>
+  <data name="OwnedSessionStateNotice" xml:space="preserve"><value>PodWin-owned session state</value></data>
+  <data name="SessionLaunchFlowReady" xml:space="preserve"><value>Each action asks first.</value></data>
+  <data name="SessionLaunchAwaitingConsent" xml:space="preserve"><value>Waiting for your confirmation. Nothing has started.</value></data>
+  <data name="SessionLaunchConsentDeclined" xml:space="preserve"><value>Confirmation declined. PodWin did not start, read, or stop anything.</value></data>
+  <data name="SessionLaunchWorking" xml:space="preserve"><value>Setting up the confirmed session. Its state is unknown until you check it.</value></data>
+  <data name="SessionLaunchReadyForObservation" xml:space="preserve"><value>The session request finished, but PodWin has not read its state. Choose Check state to confirm whether it is running.</value></data>
+  <data name="SessionLaunchObserving" xml:space="preserve"><value>Reading the state of the confirmed session. This can start its VM.</value></data>
+  <data name="SessionLaunchTerminating" xml:space="preserve"><value>Terminating the confirmed session. Its state is unknown until the request finishes.</value></data>
+  <data name="SessionLaunchOutcomeUnknown" xml:space="preserve"><value>PodWin could not confirm the outcome. The session state is unknown.</value></data>
+  <data name="SessionLaunchOutcomeUnknownRecovery" xml:space="preserve"><value>PodWin does not assume the session is running or stopped. If a session is held, choose Check state to read it again with your confirmation. Otherwise restart PodWin and choose Reconnect to inspect the retained session before trying again.</value></data>
+  <data name="SessionLaunchCanceled" xml:space="preserve"><value>The action was canceled before it started. PodWin did not change the session.</value></data>
+  <data name="SessionLaunchBusy" xml:space="preserve"><value>Another session action is already running.</value></data>
+  <data name="SessionStorageProfileUnavailable" xml:space="preserve"><value>The Windows user profile path needed for retained Store session storage could not be resolved. PodWin cannot create or reconnect its Store-owned session on this launch.</value></data>
+  <data name="SessionStoragePrivateRootUnavailable" xml:space="preserve"><value>The existing {0} path does not have the required private access policy. Close PodWin and follow the Retained session storage access repair section of the user guide.</value></data>
+  <data name="SessionStorageRetainedSessionExists" xml:space="preserve"><value>A retained PodWin session already exists on this PC. Choose Reconnect to use it. To start a new session instead, first remove the retained session; see the Install channels section of the user guide.</value></data>
+  <data name="SessionStorageUnavailable" xml:space="preserve"><value>PodWin could not create or open its private session storage. The session action did not start a session.</value></data>
+  <data name="SessionStorageRetainedSessionUnusable" xml:space="preserve"><value>PodWin found retained session data or an incomplete session folder on this PC that it can't reuse. PodWin never deletes it. To start over, close PodWin and follow the Install channels section of the user guide for removal steps.</value></data>
+  <data name="SessionStatusRetained" xml:space="preserve"><value>Retained PodWin session available</value></data>
+  <data name="SessionStatusRetainedUnusable" xml:space="preserve"><value>Retained PodWin session data cannot be reused</value></data>
+  <data name="SessionFlyoutRetainedSession" xml:space="preserve"><value>A retained PodWin session exists on this PC. Choose Reconnect to use it, or follow the Install channels section of the user guide to remove it before creating a new session.</value></data>
+  <data name="SessionLaunchCreateTitle" xml:space="preserve"><value>Create PodWin session '{0}'?</value></data>
+  <data name="SessionLaunchCreateExplanation" xml:space="preserve"><value>PodWin will create a new private WSLc session with these settings and start its VM. This uses CPU, memory, and disk space on this PC. The VHDX disk and ownership record are kept at %LOCALAPPDATA%\PodWin.Sessions.Direct after PodWin is uninstalled. PodWin never deletes the retained disk or ownership record. See the Install channels section of the user guide for removal steps. Creating does not prove the session is running. The default and external sessions are not used.</value></data>
+  <data name="SessionLaunchCreateExplanationStore" xml:space="preserve"><value>PodWin will create a new private WSLc session with these settings and start its VM. This uses CPU, memory, and disk space on this PC. The VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sessions.Store after PodWin is uninstalled or Reset. PodWin never deletes the retained disk or ownership record. See the Install channels section of the user guide for removal steps. Creating does not prove the session is running. The default and external sessions are not used.</value></data>
+  <data name="SessionLaunchCreateConfirm" xml:space="preserve"><value>Create session</value></data>
+  <data name="SessionLaunchReconnectTitle" xml:space="preserve"><value>Reconnect to PodWin session '{0}'?</value></data>
+  <data name="SessionLaunchReconnectExplanation" xml:space="preserve"><value>PodWin will reopen its retained private session with the same settings. This can start its VM and use those resources. The state stays unknown until you check it. The default and external sessions are not touched.</value></data>
+  <data name="SessionLaunchReconnectConfirm" xml:space="preserve"><value>Reconnect</value></data>
+  <data name="SessionLaunchTerminateTitle" xml:space="preserve"><value>Terminate {0} (ID {1})?</value></data>
+  <data name="SessionLaunchTerminateExplanation" xml:space="preserve"><value>This stops this PodWin-owned session and every container running in it; in-memory data is lost. Disks are retained. No other session is affected, including the default and external sessions.</value></data>
+  <data name="SessionLaunchTerminateConfirm" xml:space="preserve"><value>Terminate session</value></data>
+  <data name="SessionLaunchCreateButton.Content" xml:space="preserve"><value>Create session</value></data>
+  <data name="SessionLaunchCreateButton.AutomationProperties.Name" xml:space="preserve"><value>Create session owned by PodWin</value></data>
+  <data name="SessionLaunchCreateButton.AccessKey" xml:space="preserve"><value>M</value></data>
+  <data name="SessionLaunchReconnectButton.Content" xml:space="preserve"><value>Reconnect</value></data>
+  <data name="SessionLaunchReconnectButton.AutomationProperties.Name" xml:space="preserve"><value>Reconnect to the retained PodWin-owned session</value></data>
+  <data name="SessionLaunchReconnectButton.AccessKey" xml:space="preserve"><value>F</value></data>
+  <data name="SessionLaunchTerminateButton.Content" xml:space="preserve"><value>Terminate</value></data>
+  <data name="SessionLaunchTerminateButton.AutomationProperties.Name" xml:space="preserve"><value>Terminate the PodWin-owned session</value></data>
+  <data name="SessionLaunchTerminateButton.AccessKey" xml:space="preserve"><value>Y</value></data>
+  <data name="EnvironmentContainersLabel.Text" xml:space="preserve"><value>Containers</value></data>
+  <data name="EnvironmentImagesLabel.Text" xml:space="preserve"><value>Images</value></data>
+  <data name="EnvironmentVolumesLabel.Text" xml:space="preserve"><value>Volumes</value></data>
+  <data name="EnvironmentNetworksLabel.Text" xml:space="preserve"><value>Networks</value></data>
+  <data name="EnvironmentUsageLabel.Text" xml:space="preserve"><value>Usage</value></data>
+  <data name="EnvironmentSessionsLabel.Text" xml:space="preserve"><value>Discovered sessions</value></data>
+  <data name="EnvironmentSessionsList.AutomationProperties.Name" xml:space="preserve"><value>Discovered WSLc sessions</value></data>
+  <data name="EnvironmentDiscoverAccessKey" xml:space="preserve"><value>D</value></data>
+  <data name="EnvironmentSessionId" xml:space="preserve"><value>ID {0}</value></data>
+  <data name="EnvironmentSessionConnected" xml:space="preserve"><value>Connected</value></data>
+  <data name="EnvironmentSessionOwned" xml:space="preserve"><value>PodWin-owned</value></data>
+  <data name="EnvironmentSessionConnectAction" xml:space="preserve"><value>Connect</value></data>
+  <data name="EnvironmentSessionConnectAccessibleName" xml:space="preserve"><value>Connect to {0}</value></data>
+  <data name="EnvironmentSessionDisconnectAction" xml:space="preserve"><value>Disconnect</value></data>
+  <data name="EnvironmentSessionDisconnectAccessibleName" xml:space="preserve"><value>Disconnect from {0}</value></data>
+  <data name="EnvironmentInventorySnapshotCaption.Text" xml:space="preserve"><value>Point-in-time counts from the last successful inventory.</value></data>
+  <data name="EnvironmentCopyDiagnosticsAction" xml:space="preserve"><value>Copy diagnostics</value></data>
+  <data name="EnvironmentCopyDiagnosticsButton.AutomationProperties.Name" xml:space="preserve"><value>Copy diagnostics privately</value></data>
+  <data name="EnvironmentCopyDiagnosticsButton.AccessKey" xml:space="preserve"><value>K</value></data>
+  <data name="EnvironmentCopyDiagnosticsButtonLabel.Text" xml:space="preserve"><value>Copy diagnostics</value></data>
+  <data name="EnvironmentCopyDiagnosticsCopied" xml:space="preserve"><value>Diagnostics copied. They are excluded from clipboard history and not synced to other devices.</value></data>
+  <data name="EnvironmentCopyDiagnosticsFailed" xml:space="preserve"><value>Diagnostics could not be copied.</value></data>
+  <data name="EnvironmentDiagnosticsPodWinVersion" xml:space="preserve"><value>PodWin version</value></data>
+  <data name="EnvironmentDiagnosticsChannel" xml:space="preserve"><value>Channel</value></data>
+  <data name="EnvironmentDiagnosticsChannelDirect" xml:space="preserve"><value>Direct</value></data>
+  <data name="EnvironmentDiagnosticsChannelStore" xml:space="preserve"><value>Microsoft Store</value></data>
+  <data name="EnvironmentDiagnosticsWindowsVersion" xml:space="preserve"><value>Windows version and build</value></data>
+  <data name="EnvironmentDiagnosticsOsArchitecture" xml:space="preserve"><value>OS architecture</value></data>
+  <data name="EnvironmentDiagnosticsProcessArchitecture" xml:space="preserve"><value>Process architecture</value></data>
+  <data name="EnvironmentDiagnosticsClientVersion" xml:space="preserve"><value>WSLc client version</value></data>
+  <data name="EnvironmentDiagnosticsManagerVersion" xml:space="preserve"><value>Session manager version</value></data>
+  <data name="EnvironmentDiagnosticsWslVersionState" xml:space="preserve"><value>WSL version state</value></data>
+  <data name="EnvironmentDiagnosticsDiscovery" xml:space="preserve"><value>Discovery outcome</value></data>
+  <data name="EnvironmentDiagnosticsDiscoveryNotRun" xml:space="preserve"><value>Not run</value></data>
+  <data name="EnvironmentDiagnosticsDiscoverySucceeded" xml:space="preserve"><value>Succeeded</value></data>
+  <data name="EnvironmentDiagnosticsDiscoveryFailed" xml:space="preserve"><value>Failed</value></data>
+  <data name="EnvironmentDiagnosticsPrerequisiteFailures" xml:space="preserve"><value>Prerequisite failures</value></data>
+  <data name="EnvironmentDiagnosticsConnected" xml:space="preserve"><value>Connected</value></data>
+  <data name="EnvironmentDiagnosticsInventoryState" xml:space="preserve"><value>Inventory state</value></data>
+  <data name="EnvironmentDiagnosticsContainerCount" xml:space="preserve"><value>Container count</value></data>
+  <data name="EnvironmentDiagnosticsImageCount" xml:space="preserve"><value>Image count</value></data>
+  <data name="EnvironmentDiagnosticsNotReported" xml:space="preserve"><value>Not reported</value></data>
+  <data name="EnvironmentDiagnosticsNotRead" xml:space="preserve"><value>Not read yet</value></data>
+  <data name="EnvironmentDiagnosticsUnknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="EnvironmentDiagnosticsYes" xml:space="preserve"><value>Yes</value></data>
+  <data name="EnvironmentDiagnosticsNo" xml:space="preserve"><value>No</value></data>
+  <data name="ComposeUnavailableTitle" xml:space="preserve">
+    <value>Compose execution unavailable</value>
+    <comment>Informational notice title; do not imply execution is available.</comment>
+  </data>
+  <data name="ComposeUnavailableMessage" xml:space="preserve">
+    <value>PodWin does not load or run Compose files.</value>
+    <comment>Informational notice message; navigating here performs no runtime operation.</comment>
+  </data>
+  <data name="VolumesSearch.PlaceholderText" xml:space="preserve"><value>Filter volumes…</value></data>
+  <data name="VolumesSearch.ToolTipService.ToolTip" xml:space="preserve"><value>Matches name, driver, scope, mountpoint, or size</value></data>
+  <data name="VolumesSearch.AutomationProperties.HelpText" xml:space="preserve"><value>Matches name, driver, scope, mountpoint, or size</value></data>
+  <data name="VolumesSearch.AutomationProperties.Name" xml:space="preserve"><value>Filter volumes</value></data>
+  <data name="VolumesSort.AutomationProperties.Name" xml:space="preserve"><value>Sort volumes</value></data>
+  <data name="VolumesSort.PlaceholderText" xml:space="preserve"><value>Sort: Name (A-Z)</value></data>
+  <data name="VolumesSortNameAscending.Content" xml:space="preserve"><value>Sort: Name (A-Z)</value></data>
+  <data name="VolumesSortNameDescending.Content" xml:space="preserve"><value>Sort: Name (Z-A)</value></data>
+  <data name="VolumesSortDriver.Content" xml:space="preserve"><value>Sort: Driver (A-Z)</value></data>
+  <data name="VolumesSortScope.Content" xml:space="preserve"><value>Sort: Scope (A-Z)</value></data>
+  <data name="VolumesSortMountpoint.Content" xml:space="preserve"><value>Sort: Mountpoint (A-Z)</value></data>
+  <data name="VolumesRefresh.Content" xml:space="preserve"><value>Refresh</value></data>
+  <data name="VolumesRefresh.AutomationProperties.Name" xml:space="preserve"><value>Refresh volumes</value></data>
+  <data name="VolumesRefresh.AccessKey" xml:space="preserve"><value>R</value></data>
+  <data name="VolumesDetails.Content" xml:space="preserve"><value>Volume details</value></data>
+  <data name="VolumesDetails.AutomationProperties.Name" xml:space="preserve"><value>Volume details for the selected current volume</value></data>
+  <data name="VolumesDetails.AccessKey" xml:space="preserve"><value>K</value></data>
+  <data name="VolumesProgress.AutomationProperties.Name" xml:space="preserve"><value>Volume inventory read in progress</value></data>
+  <data name="VolumesList.AutomationProperties.Name" xml:space="preserve"><value>WSLc volumes</value></data>
+  <data name="VolumesColumnName.Text" xml:space="preserve"><value>Name</value></data>
+  <data name="VolumesColumnDriver.Text" xml:space="preserve"><value>Driver</value></data>
+  <data name="VolumesColumnScope.Text" xml:space="preserve"><value>Scope</value></data>
+  <data name="VolumesColumnMountpoint.Text" xml:space="preserve"><value>Mountpoint</value></data>
+  <data name="VolumesColumnSize.Text" xml:space="preserve"><value>Size</value></data>
+  <data name="VolumesColumnActions.Text" xml:space="preserve"><value>Actions</value></data>
+  <data name="VolumesRowDetails.Content" xml:space="preserve"><value>Details</value></data>
+  <data name="VolumesRowDetails.AutomationProperties.Name" xml:space="preserve"><value>Details</value></data>
+  <data name="VolumesRowDetailsName" xml:space="preserve"><value>Details for volume {0}</value></data>
+  <data name="VolumesNotConnected" xml:space="preserve"><value>Not connected. Volume inventory is unknown.</value></data>
+  <data name="VolumesNotRead" xml:space="preserve"><value>Connected. Volume inventory hasn't been read.</value></data>
+  <data name="VolumesLoadingInitial" xml:space="preserve"><value>Reading volume inventory...</value></data>
+  <data name="VolumesLoadingRefresh" xml:space="preserve"><value>Refreshing volume inventory. Displayed results are last known, not current.</value></data>
+  <data name="VolumesReadFailed" xml:space="preserve"><value>Volume inventory read failed or was canceled. Inventory is unknown.</value></data>
+  <data name="VolumesReadStale" xml:space="preserve"><value>Stale: Volume inventory read failed or was canceled. Displayed results are last known, not current.</value></data>
+  <data name="VolumesSnapshot" xml:space="preserve"><value>Snapshot</value></data>
+  <data name="VolumesSnapshotSeparator.Text" xml:space="preserve"><value>·</value></data>
+  <data name="VolumesCountUnknown" xml:space="preserve"><value>Volume count unknown</value></data>
+  <data name="VolumesCount" xml:space="preserve"><value>{0:N0} of {1:N0} volumes</value></data>
+  <data name="VolumesCountSingular" xml:space="preserve"><value>{0:N0} of {1:N0} volume</value></data>
+  <data name="VolumesCountLastKnown" xml:space="preserve"><value>{0:N0} of {1:N0} volumes (last known)</value></data>
+  <data name="VolumesCountSingularLastKnown" xml:space="preserve"><value>{0:N0} of {1:N0} volume (last known)</value></data>
+  <data name="VolumesReadInventoryAction" xml:space="preserve"><value>Read volume inventory</value></data>
+  <data name="VolumesNotReported" xml:space="preserve"><value>Not reported</value></data>
+  <data name="VolumesRowAccessibleName" xml:space="preserve"><value>{0}, driver {1}, scope {2}, mountpoint {3}, size {4}</value></data>
+  <data name="VolumesEmptyTitleNotConnected" xml:space="preserve"><value>Connect a WSLc session</value></data>
+  <data name="VolumesEmptySubtitleNotConnected" xml:space="preserve"><value>Volumes appear here after you connect and refresh the inventory.</value></data>
+  <data name="VolumesEmptyTitleNotRead" xml:space="preserve"><value>Volume inventory not read</value></data>
+  <data name="VolumesEmptySubtitleNotRead" xml:space="preserve"><value>PodWin reads volumes only when you choose Read volume inventory.</value></data>
+  <data name="VolumesEmptyTitleLoading" xml:space="preserve"><value>Reading volumes</value></data>
+  <data name="VolumesEmptySubtitleLoading" xml:space="preserve"><value>The current inventory is not yet known.</value></data>
+  <data name="VolumesEmptyTitleUnavailable" xml:space="preserve"><value>Volume inventory unavailable</value></data>
+  <data name="VolumesEmptySubtitleUnavailable" xml:space="preserve"><value>The read failed or was canceled; this is not an empty result.</value></data>
+  <data name="VolumesEmptyTitleStale" xml:space="preserve"><value>Last-known inventory unavailable</value></data>
+  <data name="VolumesEmptySubtitleStale" xml:space="preserve"><value>The last successful inventory was empty; current state is unknown.</value></data>
+  <data name="VolumesEmptyTitleStaleFiltered" xml:space="preserve"><value>Last-known inventory unavailable</value></data>
+  <data name="VolumesEmptySubtitleStaleFiltered" xml:space="preserve"><value>No last-known volumes match your filters.</value></data>
+  <data name="VolumesEmptyTitleNoItems" xml:space="preserve"><value>No volumes</value></data>
+  <data name="VolumesEmptySubtitleNoItems" xml:space="preserve"><value>This session has no volumes.</value></data>
+  <data name="VolumesEmptyTitleNoMatches" xml:space="preserve"><value>No matching volumes</value></data>
+  <data name="VolumesEmptySubtitleNoMatches" xml:space="preserve"><value>Change or clear the filters.</value></data>
+  <data name="VolumeDetailsDialog.CloseButtonText" xml:space="preserve"><value>Close</value></data>
+  <data name="VolumeDetailsHeaderClose.AutomationProperties.Name" xml:space="preserve"><value>Close volume details</value></data>
+  <data name="VolumeDetailsSensitiveNotice.Text" xml:space="preserve"><value>Option, label, and status values can contain sensitive data. They stay hidden until you choose to reveal them for this dialog only.</value></data>
+  <data name="VolumeDetailsHeaderClose.ToolTipService.ToolTip" xml:space="preserve"><value>Close volume details</value></data>
+  <data name="VolumeDetailsReveal.AccessKey" xml:space="preserve"><value>M</value></data>
+  <data name="VolumeDetailsRevealLabel.Text" xml:space="preserve"><value>Reveal values</value></data>
+  <data name="VolumeDetailsRevealActionLabel" xml:space="preserve"><value>Reveal values</value></data>
+  <data name="VolumeDetailsRevealAccessibleName" xml:space="preserve"><value>Reveal values for this volume</value></data>
+  <data name="VolumeDetailsValuesRevealedLabel" xml:space="preserve"><value>Values revealed</value></data>
+  <data name="VolumeDetailsValuesRevealedAccessibleName" xml:space="preserve"><value>Values revealed for this volume</value></data>
+  <data name="VolumeDetailsOverviewLabel.Text" xml:space="preserve"><value>Overview</value></data>
+  <data name="VolumeDetailsPropertyName" xml:space="preserve"><value>Name</value></data>
+  <data name="VolumeDetailsPropertyDriver" xml:space="preserve"><value>Driver</value></data>
+  <data name="VolumeDetailsPropertyScope" xml:space="preserve"><value>Scope</value></data>
+  <data name="VolumeDetailsPropertyMountpoint" xml:space="preserve"><value>Mountpoint</value></data>
+  <data name="VolumeDetailsPropertyCreated" xml:space="preserve"><value>Created</value></data>
+  <data name="VolumeDetailsCopyMountpoint" xml:space="preserve"><value>Copy mountpoint</value></data>
+  <data name="VolumeDetailsMountpointCopied" xml:space="preserve"><value>Mountpoint copied. It is excluded from clipboard history and not synced to other devices.</value></data>
+  <data name="VolumeDetailsClipboardUnavailable" xml:space="preserve"><value>Clipboard unavailable. The mountpoint was not copied.</value></data>
+  <data name="VolumeDetailsOptionsLabel.Text" xml:space="preserve"><value>Options</value></data>
+  <data name="VolumeDetailsLabelsLabel.Text" xml:space="preserve"><value>Labels</value></data>
+  <data name="VolumeDetailsStatusLabel.Text" xml:space="preserve"><value>Status data</value></data>
+  <data name="VolumeDetailsHeaderBadge" xml:space="preserve"><value>Driver: {0} · Scope: {1}</value></data>
+  <data name="VolumeDetailsLoading" xml:space="preserve"><value>Reading volume inspect data...</value></data>
+  <data name="VolumeDetailsReady" xml:space="preserve"><value>Volume inspect read complete. Sensitive values are hidden.</value></data>
+  <data name="VolumeDetailsFailed" xml:space="preserve"><value>Volume inspect failed or was canceled. No details were applied.</value></data>
+  <data name="VolumeDetailsRevealed" xml:space="preserve"><value>Sensitive values are revealed for this dialog only.</value></data>
+  <data name="VolumeDetailsNotReported" xml:space="preserve"><value>Not reported</value></data>
+  <data name="VolumeDetailsRedactedValue" xml:space="preserve"><value>&lt;redacted&gt;</value></data>
+  <data name="EnvironmentRuntimeHeading.Text" xml:space="preserve"><value>Runtime versions</value></data>
+  <data name="EnvironmentInventoryHeading.Text" xml:space="preserve"><value>Session and inventory</value></data>
+  <data name="EnvironmentInventoryLimits.Header" xml:space="preserve"><value>What this inventory does not include</value></data>
+  <data name="EnvironmentInventoryLimits.AutomationProperties.Name" xml:space="preserve"><value>What this inventory does not include</value></data>
+  <data name="AgentSandboxesConnectionHeading.Text" xml:space="preserve"><value>Agent connection</value></data>
+  <data name="AgentSandboxesRegistryHeading.Text" xml:space="preserve"><value>Owned sandboxes</value></data>
+  <data name="SettingsDistributionDetailsTitle.Text" xml:space="preserve"><value>Updates and startup</value></data>
+  <data name="SettingsDistributionDetails.AutomationProperties.Name" xml:space="preserve"><value>Updates and startup</value></data>
+  <data name="SettingsSandboxDetailsTitle.Text" xml:space="preserve"><value>Agent sandbox defaults</value></data>
+  <data name="SettingsSandboxDetails.AutomationProperties.Name" xml:space="preserve"><value>Agent sandbox defaults</value></data>
+  <data name="SettingsPrivacyDetailsTitle.Text" xml:space="preserve"><value>Privacy and diagnostics</value></data>
+  <data name="SettingsPrivacyDetails.AutomationProperties.Name" xml:space="preserve"><value>Privacy and diagnostics</value></data>
+  <data name="SettingsAboutDetailsTitle.Text" xml:space="preserve"><value>About PodWin</value></data>
+  <data name="SettingsAboutDetails.AutomationProperties.Name" xml:space="preserve"><value>About PodWin</value></data>
+  <data name="SettingsAppearanceNotSaved" xml:space="preserve">
+    <value>Appearance changed for this launch only. Settings could not be saved; the existing file was preserved.</value>
+    <comment>Shown when saving the appearance fails; the theme still applies until PodWin closes.</comment>
+  </data>
+  <data name="SettingsAgentSandboxesNotSaved" xml:space="preserve">
+    <value>Agent sandbox settings could not be saved; the existing file was preserved.</value>
+    <comment>Shown when saving agent sandbox preferences fails.</comment>
+  </data>
+  <data name="SettingsLoadUnsupportedSchema" xml:space="preserve">
+    <value>Settings use an unsupported schema version. Defaults are in use; the file will not be overwritten.</value>
+    <comment>Shown when settings.json was written by a newer PodWin; the file is preserved.</comment>
+  </data>
+  <data name="SettingsLoadInvalid" xml:space="preserve">
+    <value>Settings are invalid. Defaults are in use; choose an appearance to replace the damaged file.</value>
+    <comment>Shown when settings.json cannot be parsed; choosing an appearance saves repaired defaults.</comment>
+  </data>
+  <data name="SettingsLoadUnreadable" xml:space="preserve">
+    <value>Settings could not be read. Defaults are in use; changes cannot be saved.</value>
+    <comment>Shown when settings.json cannot be read because of a file or permission error.</comment>
+  </data>
+  <data name="SettingsLoadPlacementIgnored" xml:space="preserve">
+    <value>Saved window placement is invalid and was ignored.</value>
+    <comment>One sentence; may be followed by SettingsLoadAgentSandboxesIgnored, separated by a space.</comment>
+  </data>
+  <data name="SettingsLoadAgentSandboxesIgnored" xml:space="preserve">
+    <value>Saved agent sandbox settings are invalid and were ignored.</value>
+    <comment>One sentence; may follow SettingsLoadPlacementIgnored, separated by a space.</comment>
+  </data>
+  <data name="CommandPaletteDialog.Title" xml:space="preserve"><value>Command palette</value></data>
+  <data name="CommandPaletteDialog.PrimaryButtonText" xml:space="preserve"><value>Open</value></data>
+  <data name="CommandPaletteDialog.CloseButtonText" xml:space="preserve"><value>Close</value></data>
+  <data name="CommandPaletteDialog.AutomationProperties.Name" xml:space="preserve"><value>Command palette</value></data>
+  <data name="CommandPaletteKeyboardHint.Text" xml:space="preserve"><value>Use the arrow keys to move, Enter to open, and Esc to close.</value></data>
+  <data name="ShellNavigation.AutomationProperties.Name" xml:space="preserve"><value>Main navigation</value></data>
+  <data name="ShellNavigation.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+K opens the command palette. Ctrl+1 through Ctrl+4 and Ctrl+6 select menu pages. Ctrl+5 is unassigned. Ctrl+7 opens Settings. Ctrl+8 opens Agent Sandboxes. Alt+Left goes back.</value></data>
+  <data name="ShellTitleBar.Subtitle" xml:space="preserve"><value>WSLc container manager</value></data>
+  <data name="ShellCommandPaletteButton.AutomationProperties.Name" xml:space="preserve"><value>Search or jump to</value></data>
+  <data name="ShellCommandPaletteButton.AutomationProperties.AcceleratorKey" xml:space="preserve"><value>Control+K</value></data>
+  <data name="ShellCommandPaletteButton.ToolTipService.ToolTip" xml:space="preserve"><value>Search or jump to (Ctrl+K)</value></data>
+  <data name="ShellCommandPaletteButton.AccessKey" xml:space="preserve"><value>O</value></data>
+  <data name="ShellCommandPaletteButtonLabel.Text" xml:space="preserve"><value>Search or jump to…</value></data>
+  <data name="ShellCommandPaletteButtonShortcut.Text" xml:space="preserve"><value>Ctrl+K</value></data>
+  <data name="ShellNavContainers.Content" xml:space="preserve"><value>Containers</value></data>
+  <data name="ShellNavContainers.AutomationProperties.Name" xml:space="preserve"><value>Containers</value></data>
+  <data name="ShellNavContainers.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+1</value></data>
+  <data name="ShellNavImages.Content" xml:space="preserve"><value>Images</value></data>
+  <data name="ShellNavImages.AutomationProperties.Name" xml:space="preserve"><value>Images</value></data>
+  <data name="ShellNavImages.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+2</value></data>
+  <data name="ShellNavVolumes.Content" xml:space="preserve"><value>Volumes</value></data>
+  <data name="ShellNavVolumes.AutomationProperties.Name" xml:space="preserve"><value>Volumes</value></data>
+  <data name="ShellNavVolumes.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+3</value></data>
+  <data name="ShellNavNetworks.Content" xml:space="preserve"><value>Networks</value></data>
+  <data name="ShellNavNetworks.AutomationProperties.Name" xml:space="preserve"><value>Networks</value></data>
+  <data name="ShellNavNetworks.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+4</value></data>
+  <data name="ShellNavCompose.Content" xml:space="preserve"><value>Compose</value></data>
+  <data name="ShellNavCompose.AutomationProperties.Name" xml:space="preserve"><value>Compose</value></data>
+  <data name="ShellNavCompose.AutomationProperties.HelpText" xml:space="preserve"><value>Not available in PodWin 1.0</value></data>
+  <data name="ShellNavEnvironment.Content" xml:space="preserve"><value>Environment</value></data>
+  <data name="ShellNavEnvironment.AutomationProperties.Name" xml:space="preserve"><value>Environment</value></data>
+  <data name="ShellNavEnvironment.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+6</value></data>
+  <data name="AgentSandboxesNavigation.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+8</value></data>
+  <data name="ShellPaneFooterRuntime.Text" xml:space="preserve"><value>Not a Docker Engine client</value></data>
+  <data name="ShellPaneFooterFree.Text" xml:space="preserve"><value>Direct</value></data>
+  <data name="ShellPaneFooterChannelDirect" xml:space="preserve"><value>Direct</value></data>
+  <data name="ShellPaneFooterChannelStore" xml:space="preserve"><value>Microsoft Store</value></data>
+  <data name="ShellPageTitle.Text" xml:space="preserve"><value>Containers</value></data>
+  <data name="ShellPageDescription.Text" xml:space="preserve"><value>Your WSLc environment.</value></data>
+  <data name="ShellSessionPicker.Header" xml:space="preserve"><value>Existing WSLc session</value></data>
+  <data name="ShellSessionPicker.PlaceholderText" xml:space="preserve"><value>Discover sessions first</value></data>
+  <data name="ShellSessionPicker.AutomationProperties.Name" xml:space="preserve"><value>Existing WSLc session</value></data>
+  <data name="ShellDiscoverButton.AutomationProperties.HelpText" xml:space="preserve"><value>Discover existing WSLc sessions without opening a session.</value></data>
+  <data name="ShellConnectButton.Content" xml:space="preserve"><value>Connect</value></data>
+  <data name="ShellConnectButton.AutomationProperties.Name" xml:space="preserve"><value>Connect to selected session</value></data>
+  <data name="ShellSwitchSessionButton.Content" xml:space="preserve"><value>Switch session</value></data>
+  <data name="ShellSwitchSessionButton.AutomationProperties.Name" xml:space="preserve"><value>Switch session: connect to the selected session</value></data>
+  <data name="ShellSwitchSessionButton.AccessKey" xml:space="preserve"><value>J</value></data>
+  <data name="ShellSettingsNotice.Title" xml:space="preserve"><value>Settings</value></data>
+  <data name="ShellDiscoveryNotice.Title" xml:space="preserve"><value>Discovery only</value></data>
+  <data name="ShellDiscoveryNotice.Message" xml:space="preserve"><value>Discover checks WSLc without opening a session. No inventory has been read.</value></data>
+  <data name="DiscoveryNoticeDiscover" xml:space="preserve"><value>Discover</value></data>
+  <data name="DiscoveryNoticeRetry" xml:space="preserve"><value>Retry discovery</value></data>
+  <data name="DiscoveryNoticeInitialTitle" xml:space="preserve"><value>Discovery only</value></data>
+  <data name="DiscoveryNoticeInitialMessage" xml:space="preserve"><value>Discover checks WSLc without opening a session. No inventory has been read.</value></data>
+  <data name="DiscoveryNoticeCheckingTitle" xml:space="preserve"><value>Checking WSLc</value></data>
+  <data name="DiscoveryNoticeCheckingMessage" xml:space="preserve"><value>Discovery is in progress. No session is being opened.</value></data>
+  <data name="DiscoveryNoticeCanceledTitle" xml:space="preserve"><value>Discovery canceled</value></data>
+  <data name="DiscoveryNoticeCanceledMessage" xml:space="preserve"><value>Runtime readiness is unknown. Retry discovery when you are ready.</value></data>
+  <data name="DiscoveryNoticeUnreviewedTitle" xml:space="preserve"><value>WSLc version is not reviewed</value></data>
+  <data name="DiscoveryNoticeUnreviewedMessage" xml:space="preserve"><value>PodWin supports reviewed WSLc clients 3.0.3, 3.0.4, and 3.0.5 only. Consult official setup guidance before changing versions, then retry discovery. No session will be opened.</value></data>
+  <data name="DiscoveryNoticeNoSessionsTitle" xml:space="preserve"><value>No existing WSLc sessions</value></data>
+  <data name="DiscoveryNoticeNoSessionsMessage" xml:space="preserve"><value>Discovery succeeded, but no sessions were found. Discovery never creates a session. Review the intended runtime and session details; Docker Desktop, Podman, and Rancher Desktop inventories are separate.</value></data>
+  <data name="DiscoveryNoticeChooseSessionTitle" xml:space="preserve"><value>Choose an existing session</value></data>
+  <data name="DiscoveryNoticeChooseSessionMessage" xml:space="preserve"><value>Select the exact existing WSLc session and choose Connect. Connecting can start its VM; discovery has not read its inventory.</value></data>
+  <data name="DiscoveryNoticeNotFoundTitle" xml:space="preserve"><value>WSLc executable not found</value></data>
+  <data name="DiscoveryNoticeNotFoundMessage" xml:space="preserve"><value>WSLc is unavailable at the configured Microsoft WSL installation location. Review official WSLc setup instructions, then retry discovery.</value></data>
+  <data name="DiscoveryNoticeAccessDeniedTitle" xml:space="preserve"><value>WSLc access denied</value></data>
+  <data name="DiscoveryNoticeAccessDeniedMessage" xml:space="preserve"><value>Windows denied access to WSLc. Review installation permissions with your administrator, then retry discovery. PodWin will not elevate.</value></data>
+  <data name="DiscoveryNoticeTimeoutTitle" xml:space="preserve"><value>WSLc discovery timed out</value></data>
+  <data name="DiscoveryNoticeTimeoutMessage" xml:space="preserve"><value>WSLc did not finish discovery in time. Review official setup guidance and retry discovery. Runtime readiness is unknown.</value></data>
+  <data name="DiscoveryNoticeUnreadableTitle" xml:space="preserve"><value>WSLc response could not be read</value></data>
+  <data name="DiscoveryNoticeUnreadableMessage" xml:space="preserve"><value>WSLc returned an unreadable or unsupported discovery response. Review official setup guidance and retry discovery. No inventory result was applied.</value></data>
+  <data name="DiscoveryNoticeRuntimeFailedTitle" xml:space="preserve"><value>WSLc discovery failed</value></data>
+  <data name="DiscoveryNoticeRuntimeFailedMessage" xml:space="preserve"><value>WSLc reported a discovery failure. Review official setup guidance and retry discovery. This does not mean there are no sessions.</value></data>
+  <data name="DiscoveryNoticeUnknownTitle" xml:space="preserve"><value>WSLc readiness is unknown</value></data>
+  <data name="DiscoveryNoticeUnknownMessage" xml:space="preserve"><value>PodWin could not verify WSLc. Review official setup guidance and retry discovery. No inventory result was applied.</value></data>
+  <data name="DiscoveryNoticeConfigurationDetail" xml:space="preserve"><value>{0} Review Microsoft WSLc setup guidance and choose Check again; make any environment changes outside PodWin.</value></data>
+  <data name="DiscoveryPrerequisiteChecklistTitle" xml:space="preserve"><value>Prerequisites need attention</value></data>
+  <data name="DiscoveryRuntimeUnavailableTitle" xml:space="preserve"><value>Container features aren't available on this PC</value></data>
+  <data name="DiscoveryPrerequisiteChecklistSummaryOne" xml:space="preserve"><value>The prerequisite check reported 1 item that blocks discovery. PodWin has not changed Windows, WSL, or WSLc.</value></data>
+  <data name="DiscoveryPrerequisiteChecklistSummaryMany" xml:space="preserve"><value>The prerequisite check reported {0} items that block discovery. PodWin has not changed Windows, WSL, or WSLc.</value></data>
+  <data name="PrerequisiteStatusNeedsAttention" xml:space="preserve"><value>Needs attention</value></data>
+  <data name="PrerequisiteStatusNotVerified" xml:space="preserve"><value>Could not be verified</value></data>
+  <data name="PrerequisiteStatusUnavailable" xml:space="preserve"><value>Unavailable in this version</value></data>
+  <data name="PrerequisiteChecklist.AutomationProperties.Name" xml:space="preserve"><value>Prerequisite check results</value></data>
+  <data name="PrerequisiteCheckAgain.Content" xml:space="preserve"><value>Check again</value></data>
+  <data name="PrerequisiteCheckAgain.AutomationProperties.Name" xml:space="preserve"><value>Check again for prerequisites</value></data>
+  <data name="PrerequisiteBlockedEmptyTitle" xml:space="preserve"><value>Can't look for sessions yet</value></data>
+  <data name="PrerequisiteBlockedEmptySubtitle" xml:space="preserve"><value>PodWin can't look for WSLc sessions until the prerequisites above are met.</value></data>
+  <data name="RuntimeUnavailableEmptyTitle" xml:space="preserve"><value>Container features aren't available on this PC</value></data>
+  <data name="RuntimeUnavailableEmptySubtitle" xml:space="preserve"><value>PodWin runs natively on Arm64, but WSLc runtime features are unavailable on Arm64 in this version.</value></data>
+  <data name="RuntimeUnavailableGuideLink" xml:space="preserve"><value>Learn about Arm64 support</value></data>
+  <data name="EnvironmentRuntimeUnavailableValue" xml:space="preserve"><value>Unavailable on Arm64 PCs in this version</value></data>
+  <data name="EnvironmentRuntimeUnavailableMessage" xml:space="preserve"><value>Container features are unavailable on this Arm64 PC in this version.</value></data>
+  <data name="AgentSandboxesRuntimeUnavailableTitle" xml:space="preserve"><value>Agent sandboxes are unavailable</value></data>
+  <data name="AgentSandboxesRuntimeUnavailableMessage" xml:space="preserve"><value>Agent sandboxes are unavailable on Arm64 PCs in this version.</value></data>
+  <data name="DiscoveryNoticeWithHResult" xml:space="preserve"><value>{0} HResult={1} (0x{1:X8}).</value></data>
+  <data name="DiscoveryHelpWslcSetup" xml:space="preserve"><value>Microsoft WSLc setup</value></data>
+  <data name="DiscoveryHelpWslSetup" xml:space="preserve"><value>Microsoft WSL setup</value></data>
+  <data name="DiscoveryHelpWslTroubleshooting" xml:space="preserve"><value>Microsoft WSL troubleshooting</value></data>
+  <data name="DiscoveryHelpWslCommands" xml:space="preserve"><value>Microsoft WSL commands</value></data>
+  <data name="DiscoveryPrerequisiteConfigurationTitle" xml:space="preserve"><value>Runtime configuration is not qualified</value></data>
+  <data name="DiscoveryPrerequisiteConfigurationMessage" xml:space="preserve"><value>The Windows, WSLc, or SDK configuration does not meet PodWin's reviewed requirements. Review Microsoft WSLc setup guidance and choose Check again; make any environment changes outside PodWin.</value></data>
+  <data name="DiscoveryPrerequisiteUnsupportedArchitectureTitle" xml:space="preserve"><value>Container features are unavailable on Arm64 PCs in this version</value></data>
+  <data name="DiscoveryPrerequisiteUnsupportedArchitectureMessage" xml:space="preserve"><value>PodWin is running on this Arm64 PC, but container features that use the WSLc runtime are unavailable on Arm64 in this version. PodWin has not changed anything on this PC. You can still review PodWin settings and local diagnostics, and read the offline user guide.</value></data>
+  <data name="DiscoveryPrerequisiteWslcMissingTitle" xml:space="preserve"><value>WSLc was not found</value></data>
+  <data name="DiscoveryPrerequisiteWslcMissingMessage" xml:space="preserve"><value>The WSLc executable was not found at the configured Microsoft WSL location. Review Microsoft WSLc setup guidance and choose Check again; make any environment changes outside PodWin.</value></data>
+  <data name="DiscoveryPrerequisiteWslMissingTitle" xml:space="preserve"><value>Windows WSL was not found</value></data>
+  <data name="DiscoveryPrerequisiteWslMissingMessage" xml:space="preserve"><value>The Windows WSL executable was not found. Review Microsoft's WSL setup guidance and choose Check again; make any environment changes outside PodWin.</value></data>
+  <data name="DiscoveryPrerequisiteWslVersionUnknownTitle" xml:space="preserve"><value>WSL version could not be read</value></data>
+  <data name="DiscoveryPrerequisiteWslVersionUnknownMessage" xml:space="preserve"><value>The WSL package version could not be read, so its readiness is unknown. Review Microsoft's troubleshooting guidance and choose Check again.</value></data>
+  <data name="DiscoveryPrerequisiteWslTooOldTitle" xml:space="preserve"><value>WSL is below the required version</value></data>
+  <data name="DiscoveryPrerequisiteWslTooOldMessage" xml:space="preserve"><value>The WSL package does not meet Microsoft's 2.9.3 minimum for WSLc. Review Microsoft's WSL commands and decide whether to change WSL outside PodWin; then choose Check again.</value></data>
+  <data name="DiscoveryPrerequisitePlatformMissingTitle" xml:space="preserve"><value>Virtual Machine Platform is missing</value></data>
+  <data name="DiscoveryPrerequisitePlatformMissingMessage" xml:space="preserve"><value>The prerequisite check reports that the Windows Virtual Machine Platform feature is missing. Review Microsoft WSL setup guidance, then choose Check again; make any Windows changes outside PodWin.</value></data>
+  <data name="DiscoveryPrerequisiteWslPackageMissingTitle" xml:space="preserve"><value>Microsoft WSL package is missing</value></data>
+  <data name="DiscoveryPrerequisiteWslPackageMissingMessage" xml:space="preserve"><value>The prerequisite check reports that the Microsoft WSL package is missing. Review Microsoft's WSL setup guidance and choose Check again; make any environment changes outside PodWin.</value></data>
+  <data name="DiscoveryPrerequisiteSdkNeedsUpdateTitle" xml:space="preserve"><value>WSLc SDK needs attention</value></data>
+  <data name="DiscoveryPrerequisiteSdkNeedsUpdateMessage" xml:space="preserve"><value>The WSLc SDK reports that a supported version change is required. Review Microsoft WSLc guidance and the supported PodWin/runtime combination before changing anything outside PodWin; then choose Check again.</value></data>
+  <data name="DiscoveryPrerequisiteUnknownComponentTitle" xml:space="preserve"><value>WSLc reported an unknown missing component</value></data>
+  <data name="DiscoveryPrerequisiteUnknownComponentMessage" xml:space="preserve"><value>The WSLc SDK reported a missing component PodWin does not recognize, so readiness is unknown. Review Microsoft WSLc guidance or ask your administrator, then choose Check again.</value></data>
+  <data name="DiscoveryPrerequisiteHostProbeTitle" xml:space="preserve"><value>Windows or WSLc details could not be checked</value></data>
+  <data name="DiscoveryPrerequisiteHostProbeMessage" xml:space="preserve"><value>The prerequisite check could not read Windows or WSLc system details. Review Microsoft's WSL troubleshooting guidance and choose Check again.</value></data>
+  <data name="DiscoveryPrerequisiteWslProbeTitle" xml:space="preserve"><value>WSL version check failed</value></data>
+  <data name="DiscoveryPrerequisiteWslProbeMessage" xml:space="preserve"><value>The WSL version query failed or timed out, so readiness is unknown. Review Microsoft's troubleshooting guidance and choose Check again.</value></data>
+  <data name="DiscoveryPrerequisiteSdkProbeTitle" xml:space="preserve"><value>WSLc component check failed</value></data>
+  <data name="DiscoveryPrerequisiteSdkProbeMessage" xml:space="preserve"><value>The WSLc SDK component check could not complete, so readiness is unknown. Review Microsoft WSLc guidance or ask your administrator, then choose Check again.</value></data>
+  <data name="DiscoveryPrerequisiteFallbackTitle" xml:space="preserve"><value>Runtime readiness is unknown</value></data>
+  <data name="DiscoveryPrerequisiteFallbackMessage" xml:space="preserve"><value>PodWin could not determine runtime readiness. Review Microsoft's WSL troubleshooting guidance and choose Check again.</value></data>
+  <data name="ShellSnapshotText.Text" xml:space="preserve"><value>Not connected. No inventory has been read.</value></data>
+  <data name="ShellBusyRing.AutomationProperties.Name" xml:space="preserve"><value>WSLc operation in progress</value></data>
+  <data name="ShellNavSettingsName" xml:space="preserve"><value>Settings</value></data>
+  <data name="ShellNavSettingsHelpText" xml:space="preserve"><value>Ctrl+7</value></data>
+  <data name="ShellNavigationPaneOpened" xml:space="preserve"><value>Navigation pane opened</value></data>
+  <data name="ShellNavigationPaneClosed" xml:space="preserve"><value>Navigation pane closed</value></data>
+  <data name="ShellSessionsNone" xml:space="preserve"><value>No existing sessions</value></data>
+  <data name="ShellSessionsChoose" xml:space="preserve"><value>Choose a session</value></data>
+  <data name="ShellConnectTitle" xml:space="preserve"><value>Connect to {0}?</value></data>
+  <data name="ShellConnectMessage" xml:space="preserve"><value>PodWin will read containers, images, and volumes in this existing WSLc session. WSLc may start its VM and consume system resources. No containers will be created, started, stopped, or removed.</value></data>
+  <data name="ShellSwitchConnectMessage" xml:space="preserve"><value>PodWin disconnects from {0} first.</value></data>
+  <data name="ShellConnectConfirm" xml:space="preserve"><value>Connect</value></data>
+  <data name="ShellDialogCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="ShellUpdateBusyTitle" xml:space="preserve"><value>Update in progress</value></data>
+  <data name="ShellUpdateBusyMessage" xml:space="preserve"><value>Finish or cancel the update action before using WSLc.</value></data>
+  <data name="ShellSnapshotNone" xml:space="preserve"><value>No inventory result was applied.</value></data>
+  <data name="ShellSnapshotStale" xml:space="preserve"><value>Stale - last successful snapshot: {0:g}. The failed operation did not replace it.</value></data>
+  <data name="ShellSnapshotContainersOne" xml:space="preserve"><value>1 container</value></data>
+  <data name="ShellSnapshotContainersMany" xml:space="preserve"><value>{0:N0} containers</value></data>
+  <data name="ShellSnapshotImagesOne" xml:space="preserve"><value>1 image</value></data>
+  <data name="ShellSnapshotImagesMany" xml:space="preserve"><value>{0:N0} images</value></data>
+  <data name="ShellSnapshotRead" xml:space="preserve"><value>Read {0:g}</value></data>
+  <data name="ShellStatusSeparator" xml:space="preserve"><value> · </value></data>
+  <data name="ShellSnapshotStaleAfterPull" xml:space="preserve"><value>Last known snapshot: {0:g}. Refresh to include changes from the image pull.</value></data>
+  <data name="ShellConnectedTitle" xml:space="preserve"><value>Connected to {0}</value></data>
+  <data name="ShellConnectedEmpty" xml:space="preserve"><value>The selected session contains no containers. This is a successful empty inventory, not an error.</value></data>
+  <data name="ShellConnectedMessage" xml:space="preserve"><value>Inventory is a point-in-time read. Select a container to view its logs.</value></data>
+  <data name="ShellSnapshotDisconnected" xml:space="preserve"><value>Not connected. No inventory has been read.</value></data>
+  <data name="ShellNotConnectedTitle" xml:space="preserve"><value>Not connected</value></data>
+  <data name="ShellSessionStatusUnknown" xml:space="preserve"><value>Session state unknown</value></data>
+  <data name="ShellSessionStatusAttention" xml:space="preserve"><value>Session needs attention</value></data>
+  <data name="ShellSessionStatusName" xml:space="preserve"><value>WSLc session details: {0}</value></data>
+  <data name="ShellSessionStatusButton.AutomationProperties.Name" xml:space="preserve"><value>WSLc session status</value></data>
+  <data name="ShellSessionStatusButton.AccessKey" xml:space="preserve"><value>Q</value></data>
+  <data name="ShellSessionFlyoutHeading.Text" xml:space="preserve"><value>WSLc session</value></data>
+  <data name="ShellRuntimeVersion" xml:space="preserve"><value>WSLc {0}</value></data>
+  <data name="SessionFlyoutBadgeDisconnected" xml:space="preserve"><value>Disconnected</value></data>
+  <data name="SessionFlyoutBadgeDetachedRunning" xml:space="preserve"><value>Detached · Running</value></data>
+  <data name="SessionFlyoutBadgeDetachedStopped" xml:space="preserve"><value>Detached · Stopped</value></data>
+  <data name="SessionFlyoutBadgeDetachedNotChecked" xml:space="preserve"><value>Detached · State not checked</value></data>
+  <data name="SessionFlyoutBadgeDetachedUnknown" xml:space="preserve"><value>Detached · State unknown</value></data>
+  <data name="SessionCapabilityExternal" xml:space="preserve"><value>External · Read-only</value></data>
+  <data name="SessionCapabilityOwned" xml:space="preserve"><value>PodWin-owned</value></data>
+  <data name="SessionCapabilityBadgeName" xml:space="preserve"><value>{0}. {1}</value></data>
+  <data name="SessionFlyoutGuidanceExternalCreate" xml:space="preserve"><value>Networks and image pull need a PodWin-owned session. Disconnect, then choose Create session.</value></data>
+  <data name="SessionFlyoutGuidanceExternalReconnect" xml:space="preserve"><value>Networks and image pull need a PodWin-owned session. Disconnect, then choose Reconnect.</value></data>
+  <data name="SessionFlyoutGuidanceExternalUnusable" xml:space="preserve"><value>Networks and image pull need a PodWin-owned session. PodWin can't reuse its retained session. Disconnect to see how to fix it.</value></data>
+  <data name="SessionFlyoutGuidanceOwned" xml:space="preserve"><value>Networks need Check state to confirm the PodWin session is running. Image pull also needs a connection to it: pick it in the list, then choose Switch session.</value></data>
+  <data name="ShellDisconnectButton.Content" xml:space="preserve"><value>Disconnect</value></data>
+  <data name="ShellDisconnectButton.AutomationProperties.Name" xml:space="preserve"><value>Disconnect from the session</value></data>
+  <data name="ShellDisconnectButton.AutomationProperties.HelpText" xml:space="preserve"><value>Clears PodWin's connection only. Nothing is read, stopped, or changed in the session.</value></data>
+  <data name="ShellDisconnectHelp" xml:space="preserve"><value>Clears PodWin's connection only. Nothing is read, stopped, or changed in the session.</value></data>
+  <data name="ShellDisconnectButton.AccessKey" xml:space="preserve"><value>Z</value></data>
+  <data name="ShellDisconnectedMessage" xml:space="preserve"><value>PodWin cleared its connection. Nothing was read, stopped, or changed in the session. Choose Connect to read a session again.</value></data>
+  <data name="SessionStatusOwnedName" xml:space="preserve"><value>PodWin session</value></data>
+  <data name="SessionStatusConnected" xml:space="preserve"><value>Connected · {0}</value></data>
+  <data name="SessionStatusConnectedStale" xml:space="preserve"><value>Connected · {0} (stale)</value></data>
+  <data name="SessionStatusConnectedUnknown" xml:space="preserve"><value>Connected · {0} (state unknown)</value></data>
+  <data name="SessionStatusInventoryUnknown" xml:space="preserve"><value>{0}. Inventory state is unknown.</value></data>
+  <data name="SessionStatusStoppedStale" xml:space="preserve"><value>Session stopped (connection stale)</value></data>
+  <data name="SessionStatusStopped" xml:space="preserve"><value>Session stopped</value></data>
+  <data name="SessionStatusRunningDetached" xml:space="preserve"><value>Session running (detached)</value></data>
+  <data name="SessionStatusNone" xml:space="preserve"><value>No active session</value></data>
+  <data name="SessionStatusWslcUnknown" xml:space="preserve"><value>WSLc state unknown</value></data>
+  <data name="SessionStatusCheckingWslc" xml:space="preserve"><value>Checking WSLc…</value></data>
+  <data name="SessionStatusUnavailable" xml:space="preserve"><value>WSLc unavailable</value></data>
+  <data name="SessionStatusStarting" xml:space="preserve"><value>Starting…</value></data>
+  <data name="SessionStatusChecking" xml:space="preserve"><value>Checking…</value></data>
+  <data name="SessionStatusTerminating" xml:space="preserve"><value>Terminating…</value></data>
+  <data name="ShellSessionStatusOwnedAttention" xml:space="preserve"><value>{0}. The PodWin-owned session needs attention; see the session panel.</value></data>
+  <data name="ShellNotConnectedMessage" xml:space="preserve"><value>Choose Connect to read the selected session. Connecting can activate its VM.</value></data>
+  <data name="ShellUpdateDownloadTitle" xml:space="preserve"><value>Download PodWin {0}?</value></data>
+  <data name="ShellUpdateDownloadMessage" xml:space="preserve"><value>Download this stable release from GitHub Releases? GitHub receives the request and your network address. No account or token is sent. Downloading does not install or restart PodWin.</value></data>
+  <data name="ShellUpdateDownloadConfirm" xml:space="preserve"><value>Download</value></data>
+  <data name="ShellUpdateDownloadBadge" xml:space="preserve"><value>Direct version · GitHub Releases</value></data>
+  <data name="ShellUpdateDownloadSummary" xml:space="preserve"><value>Downloads the update from GitHub Releases without installing it or restarting PodWin.</value></data>
+  <data name="ShellUpdateRestartBadge" xml:space="preserve"><value>Direct version · Closes PodWin</value></data>
+  <data name="ShellUpdateRestartSummary" xml:space="preserve"><value>Closes PodWin now, applies the downloaded update, and restarts PodWin.</value></data>
+  <data name="ShellUpdateRestartSummaryOwned" xml:space="preserve"><value>Closes PodWin, terminates its owned session '{0}', applies the update, and restarts PodWin.</value></data>
+  <data name="DistributionConsentChannelLabel" xml:space="preserve"><value>Channel</value></data>
+  <data name="DistributionConsentImpactLabel" xml:space="preserve"><value>Impact</value></data>
+  <data name="ShellUpdateRestartNoOwned" xml:space="preserve"><value>No PodWin-owned session is held. External WSLc sessions will not be stopped.</value></data>
+  <data name="ShellUpdateRestartOwned" xml:space="preserve"><value>The PodWin-owned session '{0}' (ID {1}) and its workloads will be terminated before exit. Disks are retained. External sessions will not be stopped.</value></data>
+  <data name="ShellUpdateRestartTitle" xml:space="preserve"><value>Restart and apply PodWin {0}?</value></data>
+  <data name="ShellUpdateRestartMessage" xml:space="preserve"><value>PodWin will close, apply the downloaded update, and restart. This is not a container-by-container graceful shutdown.</value></data>
+  <data name="ShellUpdateRestartConfirm" xml:space="preserve"><value>Restart and apply</value></data>
+  <data name="ShellDescriptionContainers" xml:space="preserve"><value>Inspect containers and logs.</value></data>
+  <data name="ShellDescriptionImages" xml:space="preserve"><value>Inspect images in the connected session.</value></data>
+  <data name="ShellDescriptionVolumes" xml:space="preserve"><value>Browse read-only volume inventory and details in the connected session.</value></data>
+  <data name="ShellDescriptionNetworks" xml:space="preserve"><value>Inspect networks in an owned session.</value></data>
+  <data name="ShellDescriptionCompose" xml:space="preserve"><value>Review PodWin's Compose file support.</value></data>
+  <data name="ShellDescriptionEnvironment" xml:space="preserve"><value>Discovered runtime versions, sessions, and last-known inventory.</value></data>
+  <data name="ShellDescriptionSettings" xml:space="preserve"><value>Appearance, sandbox defaults, updates, and privacy.</value></data>
+  <data name="ShellLogsFolderTitle" xml:space="preserve"><value>Logs folder unavailable</value></data>
+  <data name="ShellLogsFolderMessage" xml:space="preserve"><value>PodWin could not open its local logs folder. Check local storage permissions and File Explorer.</value></data>
+  <data name="CommandPaletteSearch.PlaceholderText" xml:space="preserve"><value>Search containers, images, and pages</value></data>
+  <data name="CommandPaletteSearch.AutomationProperties.Name" xml:space="preserve"><value>Search containers, images, and pages</value></data>
+  <data name="CommandPaletteSearch.AutomationProperties.HelpText" xml:space="preserve"><value>Type to search. Use Up and Down to move through results, Enter to open, or Escape to close.</value></data>
+  <data name="CommandPaletteResults.AutomationProperties.Name" xml:space="preserve"><value>Command palette results</value></data>
+  <data name="CommandPaletteContainers" xml:space="preserve"><value>Containers</value></data>
+  <data name="CommandPaletteImages" xml:space="preserve"><value>Images</value></data>
+  <data name="CommandPaletteVolumes" xml:space="preserve"><value>Volumes</value></data>
+  <data name="CommandPaletteNetworks" xml:space="preserve"><value>Networks</value></data>
+  <data name="CommandPaletteCompose" xml:space="preserve"><value>Compose</value></data>
+  <data name="CommandPaletteEnvironment" xml:space="preserve"><value>Environment</value></data>
+  <data name="CommandPaletteSettings" xml:space="preserve"><value>Settings</value></data>
+  <data name="CommandPaletteAgentSandboxes" xml:space="preserve"><value>Agent Sandboxes</value></data>
+  <data name="AgentSandboxesNavigation.Content" xml:space="preserve"><value>Agent Sandboxes</value></data>
+  <data name="AgentSandboxesNavigation.AutomationProperties.Name" xml:space="preserve"><value>Agent Sandboxes</value></data>
+  <data name="AgentSandboxesDescription" xml:space="preserve"><value>Local agents, sandboxes, and MCP.</value></data>
+  <data name="AgentSandboxesEnable.Content" xml:space="preserve"><value>Enable MCP for this launch</value></data>
+  <data name="AgentSandboxesEnable.AutomationProperties.Name" xml:space="preserve"><value>Enable MCP for this launch for local agents, with confirmation</value></data>
+  <data name="AgentSandboxesEnable.AccessKey" xml:space="preserve"><value>3</value></data>
+  <data name="AgentSandboxesDisable.Content" xml:space="preserve"><value>Disable MCP</value></data>
+  <data name="AgentSandboxesDisable.AutomationProperties.Name" xml:space="preserve"><value>Disable MCP for agents and cancel pending requests</value></data>
+  <data name="AgentSandboxesDisable.AccessKey" xml:space="preserve"><value>4</value></data>
+  <data name="AgentSandboxesRefresh.Content" xml:space="preserve"><value>Refresh registry</value></data>
+  <data name="AgentSandboxesRefresh.AutomationProperties.Name" xml:space="preserve"><value>Refresh registry</value></data>
+  <data name="AgentSandboxesRefresh.AccessKey" xml:space="preserve"><value>5</value></data>
+  <data name="AgentSandboxKill.AutomationProperties.HelpText" xml:space="preserve"><value>Stops this sandbox's container now, with no second dialog. Storage is kept.</value></data>
+  <data name="AgentSandboxesScopeInfo.Text" xml:space="preserve"><value>Supported scope</value></data>
+  <data name="AgentSandboxesScopeInfo.AutomationProperties.Name" xml:space="preserve"><value>Supported scope</value></data>
+  <data name="AgentSandboxesScopeInfoMessage.Text" xml:space="preserve"><value>Kill Switch stops the sandbox container without deleting disk storage. This panel doesn't destroy sandboxes. Remove retained data permanently deletes one stopped sandbox's storage only after you confirm.</value></data>
+  <data name="AgentSandboxesScopeCaption" xml:space="preserve"><value>Kill Switch stops a sandbox's container and keeps its storage. Network policy is requested only; enforcement isn't qualified.</value></data>
+  <data name="AgentSandboxesScopeHelp.AutomationProperties.Name" xml:space="preserve"><value>About sandbox scope</value></data>
+  <data name="AgentSandboxesScopeHelp.ToolTipService.ToolTip" xml:space="preserve"><value>About sandbox scope</value></data>
+  <data name="AgentSandboxesStaleNotice.Title" xml:space="preserve"><value>Registry snapshot needs attention</value></data>
+  <data name="AgentSandboxesClientConfiguration.AutomationProperties.Name" xml:space="preserve"><value>MCP endpoint</value></data>
+  <data name="AgentMcpStateInfo.AutomationProperties.HelpText" xml:space="preserve"><value>Agent MCP listener state</value></data>
+  <data name="AgentSandboxesClientConfigurationHeading.Text" xml:space="preserve"><value>Client configuration for this launch</value></data>
+  <data name="AgentSandboxesCopyConfig.Content" xml:space="preserve"><value>Copy client config</value></data>
+  <data name="AgentSandboxesCopyConfig.AutomationProperties.Name" xml:space="preserve"><value>Copy client config to the clipboard</value></data>
+  <data name="AgentSandboxesCopyConfigCopied" xml:space="preserve"><value>Client configuration copied.</value></data>
+  <data name="AgentSandboxesCopyConfigFailed" xml:space="preserve"><value>The clipboard is unavailable. Nothing was copied.</value></data>
+  <data name="AgentSandboxesMcpStateServing" xml:space="preserve"><value>MCP is on for this launch</value></data>
+  <data name="AgentSandboxesMcpStateDisabled" xml:space="preserve"><value>MCP is off</value></data>
+  <data name="AgentSandboxesMcpStateUnavailable" xml:space="preserve"><value>MCP is unavailable</value></data>
+  <data name="AgentSandboxesList.AutomationProperties.Name" xml:space="preserve"><value>App-owned agent sandboxes</value></data>
+  <data name="AgentSandboxesRetainedHeading.Text" xml:space="preserve"><value>Retained sandbox data</value></data>
+  <data name="AgentSandboxesRetainedDescription.Text" xml:space="preserve"><value>Stopped sandboxes keep their disk and ownership record on this PC. This list reads only PodWin's sandbox storage folder. Removing an item permanently deletes it after you confirm.</value></data>
+  <data name="AgentSandboxesRetainedRefresh.Content" xml:space="preserve"><value>Refresh retained data</value></data>
+  <data name="AgentSandboxesRetainedRefresh.AutomationProperties.Name" xml:space="preserve"><value>Refresh retained sandbox data</value></data>
+  <data name="AgentSandboxesRetainedRefresh.AccessKey" xml:space="preserve"><value>6</value></data>
+  <data name="AgentSandboxesRetainedList.AutomationProperties.Name" xml:space="preserve"><value>Retained sandbox data</value></data>
+  <data name="RetainedSandboxRemoveLabel.Text" xml:space="preserve"><value>Remove retained data</value></data>
+  <data name="RetainedSandboxRemove.AutomationProperties.HelpText" xml:space="preserve"><value>Permanently deletes this sandbox's retained disk and ownership record after you confirm. Agents can't request this.</value></data>
+  <data name="RetainedSandboxCancelLabel.Text" xml:space="preserve"><value>Cancel</value></data>
+  <data name="AgentSandboxesRetainedUnavailable" xml:space="preserve"><value>PodWin's sandbox storage folder is unavailable on this launch, so retained sandbox data can't be listed or removed.</value></data>
+  <data name="AgentSandboxesRetainedReadFailed" xml:space="preserve"><value>PodWin couldn't read its sandbox storage folder (0x{0:X8}). Nothing was changed.</value><comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment></data>
+  <data name="AgentSandboxesRetainedSummary" xml:space="preserve"><value>Verified retained data uses {0} on this PC.</value><comment>{0} is the formatted total disk space.</comment></data>
+  <data name="AgentSandboxesRetainedEmptyTitle" xml:space="preserve"><value>No retained sandbox data</value></data>
+  <data name="AgentSandboxesRetainedEmptySubtitle" xml:space="preserve"><value>Data that stopped sandboxes keep on this PC appears here.</value></data>
+  <data name="RetainedSandboxStatusRemovable" xml:space="preserve"><value>Retained</value></data>
+  <data name="RetainedSandboxStatusPartiallyRemoved" xml:space="preserve"><value>Partially removed</value></data>
+  <data name="RetainedSandboxStatusInUse" xml:space="preserve"><value>In use</value></data>
+  <data name="RetainedSandboxStatusUnverifiable" xml:space="preserve"><value>Can't verify</value></data>
+  <data name="RetainedSandboxStatusUnreadable" xml:space="preserve"><value>Couldn't read</value></data>
+  <data name="RetainedSandboxStatusName" xml:space="preserve"><value>Retained data status: {0}</value><comment>{0} is the localized retained-data status.</comment></data>
+  <data name="RetainedSandboxCaptionSize" xml:space="preserve"><value>Disk space {0}</value><comment>{0} is the formatted disk space.</comment></data>
+  <data name="RetainedSandboxCaptionSizeUnknown" xml:space="preserve"><value>Disk space not measured</value></data>
+  <data name="RetainedSandboxCaptionLastUsed" xml:space="preserve"><value>Last used {0}</value><comment>{0} is the localized local date and time.</comment></data>
+  <data name="RetainedSandboxFolderName" xml:space="preserve"><value>Folder {0}</value><comment>{0} is the channel display folder path.</comment></data>
+  <data name="RetainedSandboxDetailPartiallyRemoved" xml:space="preserve"><value>A previous removal didn't finish. You can remove what remains.</value></data>
+  <data name="RetainedSandboxDetailInUse" xml:space="preserve"><value>A running PodWin sandbox, another PodWin window, or another program is using this data, so PodWin won't remove it now.</value></data>
+  <data name="RetainedSandboxDetailLink" xml:space="preserve"><value>This folder contains a link or junction. PodWin never follows links, so it won't remove it.</value></data>
+  <data name="RetainedSandboxDetailPermissions" xml:space="preserve"><value>This folder's permissions differ from the ones PodWin set, so PodWin won't remove it.</value></data>
+  <data name="RetainedSandboxDetailUnexpectedContent" xml:space="preserve"><value>This folder contains something PodWin didn't create, so PodWin won't remove it.</value></data>
+  <data name="RetainedSandboxDetailOwnershipRecord" xml:space="preserve"><value>This folder has no valid PodWin ownership record, so PodWin won't remove it.</value></data>
+  <data name="RetainedSandboxDetailDiskIdentity" xml:space="preserve"><value>This folder's disk doesn't match its ownership record, so PodWin won't remove it.</value></data>
+  <data name="RetainedSandboxDetailUnreadable" xml:space="preserve"><value>PodWin couldn't read this folder (0x{0:X8}).</value><comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment></data>
+  <data name="RetainedSandboxDetailManual" xml:space="preserve"><value>To remove it yourself, see Agent Sandboxes and opt-in MCP in the user guide.</value></data>
+  <data name="RetainedSandboxRemoveName" xml:space="preserve"><value>Remove retained data for sandbox {0}</value><comment>{0} is the full sandbox GUID in D format.</comment></data>
+  <data name="RetainedSandboxCancelName" xml:space="preserve"><value>Cancel removing retained data for sandbox {0}</value><comment>{0} is the full sandbox GUID in D format.</comment></data>
+  <data name="RetainedSandboxPhaseChecking" xml:space="preserve"><value>Checking…</value></data>
+  <data name="RetainedSandboxPhaseRemoving" xml:space="preserve"><value>Removing… This can't be canceled.</value></data>
+  <data name="RetainedSandboxRemoveTitle" xml:space="preserve"><value>Permanently remove retained data for sandbox {0}?</value><comment>{0} is the first eight hexadecimal characters of the compact sandbox ID.</comment></data>
+  <data name="RetainedSandboxFieldFolder" xml:space="preserve"><value>Folder</value></data>
+  <data name="RetainedSandboxFieldFiles" xml:space="preserve"><value>Files</value></data>
+  <data name="RetainedSandboxFieldSize" xml:space="preserve"><value>Disk space</value></data>
+  <data name="RetainedSandboxFieldLastUsed" xml:space="preserve"><value>Last used</value></data>
+  <data name="RetainedSandboxValueSize" xml:space="preserve"><value>{0} ({1:N0} bytes)</value><comment>{0} is formatted disk space; {1} is the exact byte count.</comment></data>
+  <data name="RetainedSandboxValueNotRecorded" xml:space="preserve"><value>Not recorded</value></data>
+  <data name="RetainedSandboxRemoveExplanation" xml:space="preserve"><value>PodWin will permanently delete only the files listed above, then this sandbox's folder. They don't go to the Recycle Bin, and this can't be undone. Just before deleting, PodWin checks again that it created this data, that nothing is using it, and that WSLc no longer lists this sandbox. Your PodWin session, other sandboxes, and the sandbox storage folder itself aren't changed. Agents can't request this action.</value></data>
+  <data name="RetainedSandboxRemovePrimary" xml:space="preserve"><value>Remove permanently</value></data>
+  <data name="RetainedSandboxSizeBytes" xml:space="preserve"><value>{0:N0} bytes</value><comment>{0} is the exact byte count.</comment></data>
+  <data name="RetainedSandboxSizeKilobytes" xml:space="preserve"><value>{0} KB</value><comment>{0} is the truncated kilobyte value with culture-aware decimals.</comment></data>
+  <data name="RetainedSandboxSizeMegabytes" xml:space="preserve"><value>{0} MB</value><comment>{0} is the truncated megabyte value with culture-aware decimals.</comment></data>
+  <data name="RetainedSandboxSizeGigabytes" xml:space="preserve"><value>{0} GB</value><comment>{0} is the truncated gigabyte value with culture-aware decimals.</comment></data>
+  <data name="RetainedSandboxSizeTerabytes" xml:space="preserve"><value>{0} TB</value><comment>{0} is the truncated terabyte value with culture-aware decimals.</comment></data>
+  <data name="RetainedSandboxResultRemoved" xml:space="preserve"><value>Removed {1} of retained data for sandbox {0}. PodWin verified that its folder no longer exists.</value><comment>{0} is the short sandbox ID; {1} is the verified bytes removed.</comment></data>
+  <data name="RetainedSandboxResultIncomplete" xml:space="preserve"><value>Removal of retained data for sandbox {0} didn't finish (0x{3:X8}). Verified removed: {1}. Still in its folder: {2}. Try again, or see Troubleshooting.</value><comment>{0} is the short sandbox ID; {1} and {2} are sizes; {3} is the HRESULT as hexadecimal.</comment></data>
+  <data name="RetainedSandboxResultIncompleteUnmeasured" xml:space="preserve"><value>Removal of retained data for sandbox {0} didn't finish (0x{2:X8}). Verified removed: {1}. PodWin couldn't measure what remains. Refresh and try again, or see Troubleshooting.</value><comment>{0} is the short sandbox ID; {1} is the verified size; {2} is the HRESULT as hexadecimal.</comment></data>
+  <data name="RetainedSandboxResultFailed" xml:space="preserve"><value>PodWin couldn't remove retained data for sandbox {0} (0x{1:X8}). Nothing was removed.</value><comment>{0} is the short sandbox ID; {1} is the HRESULT as hexadecimal.</comment></data>
+  <data name="RetainedSandboxResultCanceled" xml:space="preserve"><value>Removal canceled. Nothing was removed.</value></data>
+  <data name="RetainedSandboxRefusedLive" xml:space="preserve"><value>Sandbox {0} is still active in this launch, so nothing was removed. Its data can be removed after it's destroyed or after PodWin restarts.</value><comment>{0} is the short sandbox ID.</comment></data>
+  <data name="RetainedSandboxRefusedInUse" xml:space="preserve"><value>Something is using retained data for sandbox {0}, so nothing was removed. Close other PodWin windows, wait a moment, and try again.</value><comment>{0} is the short sandbox ID.</comment></data>
+  <data name="RetainedSandboxRefusedRegistered" xml:space="preserve"><value>WSLc still lists sandbox {0}, so nothing was removed. Wait a moment and try again. If it stays listed, see Troubleshooting.</value><comment>{0} is the short sandbox ID.</comment></data>
+  <data name="RetainedSandboxRefusedRegistrationUnknown" xml:space="preserve"><value>PodWin couldn't confirm with WSLc that sandbox {0} is gone, so nothing was removed. Check that WSLc is installed and working, then try again.</value><comment>{0} is the short sandbox ID.</comment></data>
+  <data name="RetainedSandboxRefusedUnverifiable" xml:space="preserve"><value>PodWin can't verify everything in the folder for sandbox {0}, so nothing was removed. The item explains why.</value><comment>{0} is the short sandbox ID.</comment></data>
+  <data name="RetainedSandboxRefusedChanged" xml:space="preserve"><value>Retained data for sandbox {0} changed after PodWin measured it, so nothing was removed. Review it and try again.</value><comment>{0} is the short sandbox ID.</comment></data>
+  <data name="RetainedSandboxRefusedNotFound" xml:space="preserve"><value>Retained data for sandbox {0} is no longer on this PC. Nothing was removed.</value><comment>{0} is the short sandbox ID.</comment></data>
+  <data name="RetainedSandboxRefusedStorageUnavailable" xml:space="preserve"><value>PodWin's sandbox storage folder is unavailable on this launch, so nothing was removed.</value></data>
+  <data name="RetainedSandboxCheckFailed" xml:space="preserve"><value>PodWin couldn't check retained data for sandbox {0} (0x{1:X8}). Nothing was removed.</value><comment>{0} is the short sandbox ID; {1} is the HRESULT as hexadecimal.</comment></data>
+  <data name="AgentSandboxIdName" xml:space="preserve"><value>Sandbox ID {0}</value></data>
+  <data name="AgentSandboxContainerIdName" xml:space="preserve"><value>Container ID {0}</value></data>
+  <data name="AgentSandboxIdLabel.Text" xml:space="preserve"><value>Sandbox</value></data>
+  <data name="AgentSandboxContainerIdLabel.Text" xml:space="preserve"><value>Container</value></data>
+  <data name="AgentSandboxStateName" xml:space="preserve"><value>Observed sandbox state: {0}</value></data>
+  <data name="AgentSandboxCopyContainerIdName" xml:space="preserve"><value>Copy container ID {0}</value><comment>Accessible name and tooltip of the icon-only button that copies a full container ID. {0} is the full container ID. Keep "Copy container ID" at the start.</comment></data>
+  <data name="AgentSandboxStateRunning" xml:space="preserve"><value>Running</value></data>
+  <data name="AgentSandboxStateStopping" xml:space="preserve"><value>Stopping</value></data>
+  <data name="AgentSandboxStateStopped" xml:space="preserve"><value>Stopped</value></data>
+  <data name="AgentSandboxStateDestroyed" xml:space="preserve"><value>Destroyed</value></data>
+  <data name="AgentSandboxStateUnknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="AgentSandboxCopyIdName" xml:space="preserve"><value>Copy sandbox ID {0}</value></data>
+  <data name="AgentSandboxesIdCopied" xml:space="preserve"><value>Sandbox ID copied.</value></data>
+  <data name="AgentSandboxesContainerIdCopied" xml:space="preserve"><value>Container ID copied.</value><comment>Polite status announced after copying the full container ID.</comment></data>
+  <data name="AgentSandboxesIdCopyFailed" xml:space="preserve"><value>The clipboard is unavailable. Nothing was copied.</value></data>
+  <data name="AgentSandboxQualifier" xml:space="preserve"><value>Network policy is requested only. Enforcement is not qualified, and PodWin makes no secure-network claim.</value></data>
+  <data name="AgentSandboxCaptionAllowlist" xml:space="preserve"><value>Allowlist: {0}</value></data>
+  <data name="AgentSandboxCaptionAllowlistEmpty" xml:space="preserve"><value>Allowlist: none (deny all)</value></data>
+  <data name="AgentSandboxCaptionAllowlistSeparator" xml:space="preserve"><value>, </value></data>
+  <data name="AgentSandboxCaptionAllowlistMore" xml:space="preserve"><value>, +{0} more</value></data>
+  <data name="AgentSandboxCaptionPolicy" xml:space="preserve"><value>{0} (requested; enforcement not qualified)</value></data>
+  <data name="AgentSandboxCaptionTokens" xml:space="preserve"><value>{0} tokens used</value></data>
+  <data name="AgentSandboxCaptionOutput" xml:space="preserve"><value>Output {0} of {1} used</value><comment>{0} is the formatted cumulative UTF-8 output usage and {1} is the formatted per-sandbox limit.</comment></data>
+  <data name="AgentSandboxCaptionOutputUsageUnavailable" xml:space="preserve"><value>Output usage unavailable; limit {0}</value><comment>{0} is the formatted per-sandbox output limit when cumulative usage is unavailable.</comment></data>
+  <data name="AgentSandboxCaptionOutputLimitUnavailable" xml:space="preserve"><value>Output {0} used; limit unavailable</value><comment>{0} is the formatted cumulative UTF-8 output usage when the configured limit is unavailable.</comment></data>
+  <data name="AgentSandboxCaptionOutputUnavailable" xml:space="preserve"><value>Output usage and limit unavailable</value></data>
+  <data name="AgentSandboxCaptionDeadline" xml:space="preserve"><value>TTL ends {0}</value><comment>First line of every sandbox caption. {0} is the local short time for a same-day deadline or general date for another day.</comment></data>
+  <data name="AgentSandboxCaptionSeparator" xml:space="preserve"><value> · </value></data>
+  <data name="AgentSandboxTtlMinutes" xml:space="preserve"><value>{0} min left</value><comment>Minutes remaining before the sandbox TTL expires, under one hour.</comment></data>
+  <data name="AgentSandboxTtlHoursMinutes" xml:space="preserve"><value>{0} h {1:00} min left</value><comment>Hours and zero-padded minutes remaining before the sandbox TTL expires.</comment></data>
+  <data name="AgentSandboxTtlExpired" xml:space="preserve"><value>Expired</value></data>
+  <data name="AgentSandboxKillLabel.Text" xml:space="preserve"><value>Kill Switch</value></data>
+  <data name="AgentSandboxKillHelp" xml:space="preserve"><value>Stops this sandbox's container now, with no second dialog. Storage is kept.</value></data>
+  <data name="AgentSandboxKillRetryHelp" xml:space="preserve"><value>Stop requested. Select to retry and recheck.</value></data>
+  <data name="AgentSandboxKillProgressName" xml:space="preserve"><value>Stopping sandbox</value></data>
+  <data name="AgentSandboxesCapability" xml:space="preserve"><value>Commands run in a private WSLc session container with networking disabled. Network allowlisting beyond deny-all, token metering, and disk reclamation are unavailable in the pinned SDK. Isolation has not been independently qualified; no secure isolation or reclaimed bytes are claimed.</value></data>
+  <data name="AgentSandboxesNoSnapshot" xml:space="preserve"><value>Registry not read yet.</value></data>
+  <data name="AgentSandboxesListenerDisabled" xml:space="preserve"><value>Listener disabled for this launch.</value></data>
+  <data name="AgentSandboxesListenerUnavailable" xml:space="preserve"><value>Agent MCP and sandbox creation are unavailable for this distribution channel.</value></data>
+  <data name="AgentSandboxesDispatchFailed" xml:space="preserve"><value>Registry UI dispatch failed (0x{0:X8}). Showing the last known snapshot.</value></data>
+  <data name="AgentSandboxesEmpty" xml:space="preserve"><value>No active app-owned sandboxes.</value></data>
+  <data name="AgentSandboxesCached" xml:space="preserve"><value>Showing the cached app-owned registry.</value></data>
+  <data name="AgentSandboxesRefreshFailed" xml:space="preserve"><value>Registry refresh failed (0x{0:X8}). Showing the last known snapshot.</value></data>
+  <data name="AgentSandboxesStopRequested" xml:space="preserve"><value>Stop requested for the exact owned workload. No disk deletion was requested.</value></data>
+  <data name="AgentSandboxesStopCanceled" xml:space="preserve"><value>Stop canceled; outcome may be uncertain. Refresh the observed registry.</value></data>
+  <data name="AgentSandboxesStopFailed" xml:space="preserve"><value>Stop refused or failed (0x{0:X8}). No disk deletion was requested.</value></data>
+  <data name="AgentSandboxesListenerNotAuthorized" xml:space="preserve"><value>Listener enablement was not authorized.</value></data>
+  <data name="AgentSandboxesPreferenceSaved" xml:space="preserve"><value>Preference saved. Only this launch's UI action controls the listener.</value></data>
+  <data name="AgentSandboxesListenerCanceled" xml:space="preserve"><value>Listener change canceled; check its current status.</value></data>
+  <data name="AgentSandboxesListenerFailed" xml:space="preserve"><value>Listener change failed (0x{0:X8}); preference is not consent.</value></data>
+  <data name="AgentSandboxesListenerServing" xml:space="preserve"><value>Listener serving for this launch.</value></data>
+  <data name="AgentSandboxesEnableDialogTitle" xml:space="preserve"><value>Enable agent MCP for this launch?</value></data>
+  <data name="AgentSandboxesEnableDialogContent" xml:space="preserve"><value>This opens a current-user local pipe for the App-issued stdio sidecar. Each create, execute, and destroy request still requires fresh, specific confirmation. A saved preference never starts this listener. Disabling cancels pending requests. Closing PodWin makes the sidecar unavailable; it never auto-launches PodWin.&#10;&#10;{0}</value></data>
+  <data name="AgentSandboxesEnableDialogPrimary" xml:space="preserve"><value>Enable for this launch</value></data>
+  <data name="AgentSandboxAuthorizeCreateTitle" xml:space="preserve"><value>Create a sandbox for a local agent?</value></data>
+  <data name="AgentSandboxAuthorizeExecuteTitle" xml:space="preserve"><value>Run a command for a local agent?</value></data>
+  <data name="AgentSandboxAuthorizeKillTitle" xml:space="preserve"><value>Stop this sandbox?</value></data>
+  <data name="AgentSandboxAuthorizeDestroyTitle" xml:space="preserve"><value>Destroy a sandbox for a local agent?</value></data>
+  <data name="AgentSandboxAuthorizeReclaimTitle" xml:space="preserve"><value>Attempt disk reclaim?</value></data>
+  <data name="AgentSandboxAuthorizeExplanation" xml:space="preserve"><value>TTL or an observed token-budget limit automatically stops the owned workload. When the output budget is spent, later commands are refused; the sandbox keeps running until TTL, Kill Switch, or Destroy. Cancellation may leave an uncertain outcome. {0}</value></data>
+  <data name="AgentSandboxContainerNotCreated" xml:space="preserve"><value>not created</value></data>
+  <data name="AgentSandboxTokenBudgetDisabled" xml:space="preserve"><value>disabled (usage unavailable)</value></data>
+  <data name="AgentSandboxAuthorizeCreateNote" xml:space="preserve"><value>Create pulls this image from its registry into a new private WSLc session and starts one container with networking disabled. {0}</value></data>
+  <data name="AgentSandboxAuthorizeDestroyNote" xml:space="preserve"><value>Destroy deletes the exact owned container; it is not the row Kill action. Its VHDX disk and ownership record are kept at %LOCALAPPDATA%\PodWin.Sandboxes.Direct\&lt;id&gt;, where &lt;id&gt; is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}</value><comment>{0} is the operation-specific safety qualifier.</comment></data>
+  <data name="AgentSandboxAuthorizeDestroyNoteStore" xml:space="preserve"><value>Destroy deletes the exact owned container; it is not the row Kill action. Its VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\&lt;id&gt;, where &lt;id&gt; is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}</value><comment>{0} is the operation-specific safety qualifier.</comment></data>
+  <data name="AgentSandboxAuthorizeCreatePrimary" xml:space="preserve"><value>Create sandbox</value></data>
+  <data name="AgentSandboxAuthorizeExecutePrimary" xml:space="preserve"><value>Run command</value></data>
+  <data name="AgentSandboxAuthorizeKillPrimary" xml:space="preserve"><value>Stop sandbox</value></data>
+  <data name="AgentSandboxAuthorizeDestroyPrimary" xml:space="preserve"><value>Destroy sandbox</value></data>
+  <data name="AgentSandboxAuthorizeReclaimPrimary" xml:space="preserve"><value>Attempt reclaim</value></data>
+  <data name="AgentSandboxConsentCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="AgentSandboxTokensUnavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="AgentSandboxActivityUnavailable" xml:space="preserve"><value>Command activity unavailable</value></data>
+  <data name="AgentSandboxExecuting" xml:space="preserve"><value>Command executing</value></data>
+  <data name="AgentSandboxIdle" xml:space="preserve"><value>No command executing</value></data>
+  <data name="AgentSandboxPolicyUnavailable" xml:space="preserve"><value>Requested policy unavailable; enforcement not qualified.</value></data>
+  <data name="AgentSandboxPolicy" xml:space="preserve"><value>Requested allowlist: {0}. Production enforcement is not qualified; no secure-network claim.</value></data>
+  <data name="AgentSandboxKillName" xml:space="preserve"><value>Kill Switch - stop only, sandbox {0}; no disk deletion.</value></data>
+  <data name="AgentSandboxSettingsTitle.Text" xml:space="preserve"><value>Agent sandboxes</value></data>
+  <data name="AgentSandboxSettingsDisclosure.Text" xml:space="preserve"><value>Enable MCP for each launch in Agent Sandboxes (Ctrl+8). Saved preferences never start a listener or grant consent, and sandboxes run with networking disabled.</value></data>
+  <data name="CommandPaletteContainerTitle" xml:space="preserve"><value>Container: {0}</value></data>
+  <data name="CommandPaletteContainerDetails" xml:space="preserve"><value>{0} | Image: {1} | ID: {2}</value></data>
+  <data name="CommandPaletteImageTitle" xml:space="preserve"><value>Image: {0}</value></data>
+  <data name="CommandPaletteImageDetails" xml:space="preserve"><value>ID: {0} | Size: {1}</value></data>
+  <data name="CommandPaletteLastKnown" xml:space="preserve"><value>Last known - {0}</value></data>
+  <data name="CommandPaletteNoResults" xml:space="preserve"><value>No actions or inventory results match "{0}".</value></data>
+  <data name="CommandPaletteInventoryUnknown" xml:space="preserve"><value>Not connected. Showing pages only. Connect to a WSLc session to search containers and images.</value></data>
+  <data name="CommandPaletteInventoryLoading" xml:space="preserve"><value>Inventory is refreshing. Displayed inventory results are last known; the palette does not start reads.</value></data>
+  <data name="CommandPaletteInventoryFailed" xml:space="preserve"><value>Inventory is unavailable because its read failed or was canceled. This is not an empty result.</value></data>
+  <data name="CommandPaletteInventoryStale" xml:space="preserve"><value>Showing last-known inventory only. Current inventory is unknown.</value></data>
+  <data name="CommandPaletteInventoryReady" xml:space="preserve"><value>Last successful inventory: {0} and {1}.</value></data>
+  <data name="CommandPaletteContainerCountOne" xml:space="preserve"><value>1 container</value></data>
+  <data name="CommandPaletteContainerCountMany" xml:space="preserve"><value>{0:N0} containers</value></data>
+  <data name="CommandPaletteImageCountOne" xml:space="preserve"><value>1 image</value></data>
+  <data name="CommandPaletteImageCountMany" xml:space="preserve"><value>{0:N0} images</value></data>
+  <data name="LaunchAtSignInHeading" xml:space="preserve"><value>Start at sign-in</value></data>
+  <data name="LaunchAtSignInDescription" xml:space="preserve"><value>Start PodWin when you sign in; it is off until you turn it on. Windows stores this choice, not PodWin.</value></data>
+  <data name="LaunchAtSignInStatusTitle" xml:space="preserve"><value>Startup setting</value></data>
+  <data name="LaunchAtSignInStatusUnknown" xml:space="preserve"><value>PodWin has not confirmed this Windows setting. Leave Settings and return to check again. Settings &gt; Apps &gt; Startup also shows it.</value></data>
+  <data name="LaunchAtSignInStatusDisabled" xml:space="preserve"><value>Off. PodWin does not start when you sign in.</value></data>
+  <data name="LaunchAtSignInStatusDisabledByUser" xml:space="preserve"><value>Off in Windows. PodWin was turned off in Settings &gt; Apps &gt; Startup or in Task Manager. Turn it back on there; PodWin cannot override that choice.</value></data>
+  <data name="LaunchAtSignInStatusDisabledByPolicy" xml:space="preserve"><value>Off by policy. Windows reports that an administrator policy, or this device, does not allow PodWin to start at sign-in.</value></data>
+  <data name="LaunchAtSignInStatusEnabled" xml:space="preserve"><value>On. PodWin starts when you sign in to Windows.</value></data>
+  <data name="LaunchAtSignInStatusEnabledByPolicy" xml:space="preserve"><value>On by policy. An administrator policy can start PodWin when you sign in. You can ask Windows to turn it off; if the policy requires it, Windows keeps it on and PodWin shows what Windows reports.</value></data>
+  <data name="LaunchAtSignInFailed" xml:space="preserve"><value>The Windows startup request did not complete (error 0x{0}). The status above shows what Windows reports now.</value></data>
+  <data name="LaunchAtSignInNotApplied" xml:space="preserve"><value>Windows did not apply the change. The status above shows what Windows reports now.</value></data>
+  <data name="LaunchAtSignInConsentTitle" xml:space="preserve"><value>Start PodWin when you sign in to Windows?</value></data>
+  <data name="LaunchAtSignInConsentMessage" xml:space="preserve"><value>If Windows allows it, PodWin will start each time you sign in, just as if you had opened it yourself. You can turn this off here, in Settings &gt; Apps &gt; Startup, or on the Startup apps tab in Task Manager.</value></data>
+  <data name="LaunchAtSignInConsentBadge" xml:space="preserve"><value>Microsoft Store version · Windows startup task</value></data>
+  <data name="LaunchAtSignInConsentSummary" xml:space="preserve"><value>Asks Windows to start PodWin when you sign in.</value></data>
+  <data name="LaunchAtSignInConsentPrimary" xml:space="preserve"><value>Start at sign-in</value></data>
+  <data name="LaunchAtSignInConsentClose" xml:space="preserve"><value>Cancel</value></data>
+  <data name="DirectStartupDescription" xml:space="preserve"><value>Start PodWin when you sign in. Windows stores this choice; portable, development, and folder builds cannot register startup.</value></data>
+  <data name="DirectStartupToggleAccessKey" xml:space="preserve"><value>B</value></data>
+  <data name="DirectStartupLoading" xml:space="preserve"><value>Checking or changing the Windows startup setting...</value></data>
+  <data name="DirectStartupUnknown" xml:space="preserve"><value>The startup setting has not been confirmed. Leave Settings and return to check again.</value></data>
+  <data name="DirectStartupStatusEnabled" xml:space="preserve"><value>On. Windows reports that PodWin can start when you sign in.</value></data>
+  <data name="DirectStartupStatusDisabled" xml:space="preserve"><value>Off. No startup command is registered for this installation.</value></data>
+  <data name="DirectStartupStatusStale" xml:space="preserve"><value>The registered startup command does not match this installation. Turn this off to remove it, then turn it on to register this installation.</value></data>
+  <data name="DirectStartupStatusDisabledInWindowsSettings" xml:space="preserve"><value>Off in Windows. Turn PodWin back on in Windows Settings &gt; Apps &gt; Startup or Task Manager &gt; Startup apps, then reopen these Settings. PodWin cannot override that choice.</value></data>
+  <data name="DirectStartupStatusUnavailable" xml:space="preserve"><value>Startup registration is unavailable or could not be confirmed. No enabled or disabled state is assumed.</value></data>
+  <data name="DirectStartupFailureConsentRequired" xml:space="preserve"><value>Starting at sign-in requires explicit confirmation. No startup change was requested.</value></data>
+  <data name="DirectStartupFailureConsentMismatch" xml:space="preserve"><value>The startup command changed after confirmation. No startup change was requested. Reopen Settings and confirm again.</value></data>
+  <data name="DirectStartupFailureInvalidCommand" xml:space="preserve"><value>The installed startup command is not valid. Startup registration is unavailable.</value></data>
+  <data name="DirectStartupFailureCommandUnavailable" xml:space="preserve"><value>An installed Direct version with its stable launcher is required. Portable, development, and folder builds cannot change startup registration.</value></data>
+  <data name="DirectStartupFailureStartupApprovalUnavailable" xml:space="preserve"><value>Windows startup approval is missing or unrecognized. PodWin will not bypass it, even on a new installation. Check Windows Settings &gt; Apps &gt; Startup or Task Manager &gt; Startup apps if PodWin is listed.</value></data>
+  <data name="DirectStartupFailureRegistryAccess" xml:space="preserve"><value>The Windows startup setting could not be read or changed. Its current state is unconfirmed. Reopen Settings to check again.</value></data>
+  <data name="DirectStartupConsentFailed" xml:space="preserve"><value>The startup confirmation could not be shown. No startup change was requested. Try again after closing any other dialog.</value></data>
+  <data name="DirectStartupConsentTitle" xml:space="preserve"><value>Register PodWin to start at sign-in?</value></data>
+  <data name="DirectStartupConsentBadge" xml:space="preserve"><value>Direct version · Windows Run key</value></data>
+  <data name="DirectStartupConsentSummary" xml:space="preserve"><value>Registers the displayed command in your Windows Run key if Windows allows startup.</value></data>
+  <data name="DirectStartupConsentMessage" xml:space="preserve"><value>Allow PodWin to register this command in your Windows Run key: {0}
+
+If Windows allows it, PodWin will start each time you sign in, just as if you opened it yourself. This does not connect to a container environment. You can turn it off here or in Windows Settings &gt; Apps &gt; Startup or Task Manager &gt; Startup apps. Existing Windows restrictions will not be overridden.</value></data>
+  <data name="AboutAppName" xml:space="preserve">
+    <value>PodWin</value>
+    <comment>Product name; do not translate.</comment>
+  </data>
+  <data name="AboutVersionLine" xml:space="preserve">
+    <value>Version {0} · {1}</value>
+  </data>
+  <data name="AboutVersionNotReported" xml:space="preserve">
+    <value>Not reported</value>
+  </data>
+  <data name="PodWinChannelDirect" xml:space="preserve">
+    <value>Direct</value>
+  </data>
+  <data name="PodWinChannelStore" xml:space="preserve">
+    <value>Microsoft Store</value>
+  </data>
+  <data name="AboutLicenseName" xml:space="preserve">
+    <value>Apache License 2.0</value>
+  </data>
+  <data name="AboutLicenseAction" xml:space="preserve">
+    <value>Open license</value>
+  </data>
+  <data name="AboutNoticeAction" xml:space="preserve">
+    <value>Open attribution notice</value>
+  </data>
+  <data name="AboutThirdPartyNoticesAction" xml:space="preserve">
+    <value>Open third-party notices</value>
+  </data>
+  <data name="AboutLicenseAccessKey" xml:space="preserve">
+    <value>L</value>
+  </data>
+  <data name="AboutNoticeAccessKey" xml:space="preserve">
+    <value>R</value>
+  </data>
+  <data name="AboutThirdPartyNoticesAccessKey" xml:space="preserve">
+    <value>P</value>
+  </data>
+  <data name="AboutLegalSeparator.Text" xml:space="preserve">
+    <value>·</value>
+  </data>
+  <data name="AboutStatusTitle" xml:space="preserve">
+    <value>Legal document could not be opened</value>
+  </data>
+  <data name="AboutDocumentMissing" xml:space="preserve">
+    <value>This legal document is not available in the app installation.</value>
+  </data>
+  <data name="AboutDocumentLaunchFailed" xml:space="preserve">
+    <value>Windows could not open this legal document. Check the app installation and try again.</value>
+  </data>
+  <data name="AboutUserGuideLabel.Text" xml:space="preserve">
+    <value>User guide</value>
+  </data>
+  <data name="AboutUserGuideLink.AutomationProperties.Name" xml:space="preserve">
+    <value>Open the offline PodWin user guide</value>
+  </data>
+  <data name="AboutWslcSetupLink.Content" xml:space="preserve">
+    <value>Official Microsoft WSLc setup</value>
+  </data>
+  <data name="AboutWslcSetupLink.AutomationProperties.Name" xml:space="preserve">
+    <value>Official Microsoft WSLc setup instructions, opens in your browser</value>
+  </data>
+  <data name="AboutReleaseNotes.Header" xml:space="preserve">
+    <value>Compatibility &amp; Release Notes</value>
+  </data>
+  <data name="AboutReleaseNotes.AutomationProperties.Name" xml:space="preserve">
+    <value>Compatibility &amp; Release Notes</value>
+  </data>
+  <data name="AboutNotesSupportedHeader.Text" xml:space="preserve">
+    <value>WSLc 3.0.3 and 3.0.4</value>
+    <comment>Release notes group title; version numbers must stay unchanged.</comment>
+  </data>
+  <data name="AboutNotesSupportedBody.Text" xml:space="preserve">
+    <value>These WSLc client versions have been reviewed for compatibility.</value>
+  </data>
+  <data name="AboutNotesQualifiedHeader.Text" xml:space="preserve">
+    <value>WSLc 3.0.5 on the qualified x64 host</value>
+    <comment>Release notes group title; version numbers must stay unchanged.</comment>
+  </data>
+  <data name="AboutNotesQualifiedBody.Text" xml:space="preserve">
+    <value>With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. Stats and events are Core-only and are not shown in the UI. Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route. Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running. On 3.0.5, volume removal and ordinary container actions stay unavailable. On Windows 11 24H2 and 25H2 (builds 26100 and 26200), owned-session, image-pull, and agent-sandbox SDK routes require the installed WSLc 3.0.5 runtime; installed runtimes 3.0.3 and 3.0.4 remain qualified for those SDK routes only on build 26300. CLI reads remain independent of the installed runtime.</value>
+  </data>
+  <data name="AboutNotesUnsupportedHeader.Text" xml:space="preserve">
+    <value>Other WSLc versions</value>
+  </data>
+  <data name="AboutNotesUnsupportedBody.Text" xml:space="preserve">
+    <value>Unsupported. They cannot open sessions.</value>
+  </data>
+  <data name="AboutNotesArchitectureHeader.Text" xml:space="preserve">
+    <value>System requirements</value>
+  </data>
+  <data name="AboutNotesArchitectureBody.Text" xml:space="preserve">
+    <value>Direct requires Windows 11 22H2 or later. The Store package requires Windows 11 24H2 (build 26100) or later on x64 or ARM64 PCs. On ARM64 PCs, PodWin runs natively, but every WSLc runtime operation remains unavailable. Runtime capabilities are qualified only on x64.</value>
+  </data>
+  <data name="AboutNotesActivationHeader.Text" xml:space="preserve">
+    <value>Runtime activation</value>
+  </data>
+  <data name="AboutNotesActivationBody.Text" xml:space="preserve">
+    <value>Session connections can activate a VM. No Docker Engine connection, background inventory polling, or installation is performed.</value>
+  </data>
+  <data name="AboutNotesAgentHeader.Text" xml:space="preserve">
+    <value>Agent MCP and sandboxes</value>
+  </data>
+  <data name="AboutNotesAgentBody.Text" xml:space="preserve">
+    <value>Agent MCP is available in Direct and Store builds, is opt-in for each launch, and requires separate operation consent. Sandbox containers run with networking disabled; network allowlisting beyond deny-all, token metering, and disk reclamation are unavailable. Destroy removes the container but retains its session storage. To delete a stopped sandbox's retained storage, use Remove retained data on the Agent Sandboxes page.</value>
+  </data>
+  <data name="AboutNotesComposeHeader.Text" xml:space="preserve">
+    <value>Compose files</value>
+  </data>
+  <data name="AboutNotesComposeBody.Text" xml:space="preserve">
+    <value>PodWin does not load or run Compose files. It is not a Docker Engine client.</value>
+  </data>
+  <data name="AboutNotesPrivacyHeader.Text" xml:space="preserve">
+    <value>Privacy</value>
+  </data>
+  <data name="AboutNotesPrivacyBody.Text" xml:space="preserve">
+    <value>WSLc is a separate Microsoft runtime with its own data handling.</value>
+  </data>
+  <data name="AboutNotesUpdatesHeader.Text" xml:space="preserve">
+    <value>Direct updates and release feed</value>
+  </data>
+  <data name="AboutNotesUpdatesBody.Text" xml:space="preserve">
+    <value>Stable releases come from github.com/swigerb/PodWin and require a Velopack installation. The private repository and unpublished feed remain release gates.</value>
+  </data>
+  <data name="SettingsAppearanceHeader.Text" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="SettingsAppearanceDescription.Text" xml:space="preserve">
+    <value>Follow the Windows app mode, or always use light or dark.</value>
+  </data>
+  <data name="SettingsAppearancePicker.AutomationProperties.Name" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="SettingsAppearancePicker.AccessKey" xml:space="preserve">
+    <value>A</value>
+  </data>
+  <data name="SettingsAppearanceWindows.Content" xml:space="preserve">
+    <value>Use Windows setting</value>
+  </data>
+  <data name="SettingsAppearanceWindows.AutomationProperties.Name" xml:space="preserve">
+    <value>Use Windows setting</value>
+  </data>
+  <data name="SettingsAppearanceLight.Content" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="SettingsAppearanceLight.AutomationProperties.Name" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="SettingsAppearanceDark.Content" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="SettingsAppearanceDark.AutomationProperties.Name" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="SettingsOpenLogsFolder.Content" xml:space="preserve">
+    <value>Open logs folder</value>
+  </data>
+  <data name="SettingsOpenLogsFolder.AutomationProperties.Name" xml:space="preserve">
+    <value>Open logs folder for local diagnostics</value>
+  </data>
+  <data name="SettingsOpenLogsFolder.AccessKey" xml:space="preserve">
+    <value>G</value>
+  </data>
+  <data name="SettingsDistributionTitle.Text" xml:space="preserve">
+    <value>Distribution</value>
+  </data>
+  <data name="StoreUpdatesHeader.Text" xml:space="preserve">
+    <value>Microsoft Store updates</value>
+  </data>
+  <data name="StoreUpdatesDescription.Text" xml:space="preserve">
+    <value>Microsoft Store manages updates for this channel. PodWin does not check for, download, or install updates itself.</value>
+  </data>
+  <data name="SettingsPrivacyTitle.Text" xml:space="preserve">
+    <value>Privacy and environment</value>
+  </data>
+  <data name="SettingsDiagnosticsHeader.Text" xml:space="preserve">
+    <value>Diagnostics logs</value>
+  </data>
+  <data name="SettingsPrivacyHeader.Text" xml:space="preserve">
+    <value>Privacy</value>
+  </data>
+  <data name="SettingsDiagnosticsNote.Text" xml:space="preserve">
+    <value>Local diagnostics contain only fixed operation names, timestamps, and numeric error codes. Up to three 256 KiB files are retained; nothing is uploaded.</value>
+  </data>
+  <data name="SettingsPrivacyNote.Text" xml:space="preserve">
+    <value>PodWin does not send telemetry or retain container logs. Container output may contain secrets; review it before sharing.</value>
+  </data>
+  <data name="UpdatesTitle.Text" xml:space="preserve">
+    <value>Direct channel updates</value>
+  </data>
+  <data name="UpdatesDescription.Text" xml:space="preserve">
+    <value>Stable releases from github.com/swigerb/PodWin. Needs a Velopack installation; unpackaged development builds cannot update.</value>
+  </data>
+  <data name="UpdatesCheck.Content" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="UpdatesCheck.AutomationProperties.Name" xml:space="preserve">
+    <value>Check for updates on GitHub Releases</value>
+  </data>
+  <data name="UpdatesCheck.AccessKey" xml:space="preserve">
+    <value>U</value>
+  </data>
+  <data name="UpdatesDownload.Content" xml:space="preserve">
+    <value>Download update</value>
+  </data>
+  <data name="UpdatesDownload.AutomationProperties.Name" xml:space="preserve">
+    <value>Download update after confirmation</value>
+  </data>
+  <data name="UpdatesDownloadProgress.AutomationProperties.Name" xml:space="preserve">
+    <value>Update download percent</value>
+  </data>
+  <data name="UpdatesApply.Content" xml:space="preserve">
+    <value>Restart and apply update</value>
+  </data>
+  <data name="UpdatesApply.AutomationProperties.Name" xml:space="preserve">
+    <value>Restart and apply update after confirmation</value>
+  </data>
+  <data name="UpdatesCancelCheck.Content" xml:space="preserve">
+    <value>Cancel check</value>
+  </data>
+  <data name="UpdatesCancelCheck.AutomationProperties.Name" xml:space="preserve">
+    <value>Cancel check for updates</value>
+  </data>
+  <data name="UpdatesCancelDownload.Content" xml:space="preserve">
+    <value>Cancel download</value>
+  </data>
+  <data name="UpdatesCancelDownload.AutomationProperties.Name" xml:space="preserve">
+    <value>Cancel download of the update</value>
+  </data>
+  <data name="UpdatesStatus.AutomationProperties.Name" xml:space="preserve">
+    <value>Update status</value>
+  </data>
+  <data name="UpdatesIdle" xml:space="preserve">
+    <value>Updates are checked only when requested. GitHub Releases is contacted without an account or token.</value>
+  </data>
+  <data name="UpdatesNotInstalled" xml:space="preserve">
+    <value>Updates require an installed Direct build. This development or folder build cannot update.</value>
+  </data>
+  <data name="UpdatesChecking" xml:space="preserve">
+    <value>Checking GitHub Releases...</value>
+  </data>
+  <data name="UpdatesNoNewerRelease" xml:space="preserve">
+    <value>No newer stable release is available.</value>
+  </data>
+  <data name="UpdatesAvailable" xml:space="preserve">
+    <value>Version {0} is available. Download requires your approval.</value>
+    <comment>{0} is the release version.</comment>
+  </data>
+  <data name="UpdatesDownloading" xml:space="preserve">
+    <value>Downloading {0}...</value>
+    <comment>{0} is the release version.</comment>
+  </data>
+  <data name="UpdatesReady" xml:space="preserve">
+    <value>Version {0} is ready. Restart requires separate approval; closing normally will not apply it.</value>
+    <comment>{0} is the release version.</comment>
+  </data>
+  <data name="UpdatesPreparingRestart" xml:space="preserve">
+    <value>Preparing to restart...</value>
+  </data>
+  <data name="UpdatesCanceled" xml:space="preserve">
+    <value>Update operation canceled. No restart was requested.</value>
+  </data>
+  <data name="UpdatesFailed" xml:space="preserve">
+    <value>Update failed (0x{0:X8}). Nothing will be applied automatically. Retry the action.</value>
+    <comment>{0:X8} is the numeric error code as eight hexadecimal digits.</comment>
+  </data>
+  <data name="ContainerRowDetails.Content" xml:space="preserve">
+    <value>Details</value>
+    <comment>Button that opens the selected container's read-only details and inspect view.</comment>
+  </data>
+  <data name="ContainerDetailsUnavailable" xml:space="preserve">
+    <value>Details are unavailable for this row because its container ID is missing, invalid, or not unique.</value>
+    <comment>Status shown when Details is invoked for a row without a usable unique container ID.</comment>
+  </data>
+  <data name="ContainerCopyIdAction.Text" xml:space="preserve">
+    <value>Copy full container ID</value>
+    <comment>Copies the full ID of one selected container.</comment>
+  </data>
+  <data name="ContainerCopyIdAction.AutomationProperties.Name" xml:space="preserve">
+    <value>Copy full container ID</value>
+    <comment>Accessible name for the container ID copy action.</comment>
+  </data>
+  <data name="ContainerLogsAction.Text" xml:space="preserve">
+    <value>View container logs</value>
+    <comment>Opens the log view for one container; the view follows a bounded stream only after Follow is chosen.</comment>
+  </data>
+  <data name="ContainerLogsAction.AutomationProperties.Name" xml:space="preserve">
+    <value>View container logs</value>
+    <comment>Accessible name for the container logs action.</comment>
+  </data>
+  <data name="ContainerLogsFollow.AutomationProperties.Name" xml:space="preserve"><value>Follow container logs</value></data>
+  <data name="ContainerLogsFollow.AutomationProperties.HelpText" xml:space="preserve"><value>Follow with the selected tail and options.</value></data>
+  <data name="ContainerLogsFollow.AccessKey" xml:space="preserve"><value>F</value></data>
+  <data name="ContainerLogsFollowLabel.Text" xml:space="preserve"><value>Follow</value></data>
+  <data name="ContainerLogsIdlePromptText.Text" xml:space="preserve"><value>PodWin reads logs only after you choose Follow. Tail and Since come from Options.</value></data>
+  <data name="ContainerLogsFollowPrompt.Content" xml:space="preserve"><value>Start following logs</value></data>
+  <data name="ContainerLogsFollowPrompt.AutomationProperties.Name" xml:space="preserve"><value>Start following logs for this container</value></data>
+  <data name="ContainerLogsStop.AutomationProperties.Name" xml:space="preserve"><value>Stop following container logs</value></data>
+  <data name="ContainerLogsStop.AccessKey" xml:space="preserve"><value>X</value></data>
+  <data name="ContainerLogsStopLabel.Text" xml:space="preserve"><value>Stop</value></data>
+  <data name="ContainerLogsStateLabel.AutomationProperties.Name" xml:space="preserve"><value>Log stream status</value></data>
+  <data name="ContainerLogsTail.Header" xml:space="preserve"><value>Tail</value></data>
+  <data name="ContainerLogsTail.AutomationProperties.Name" xml:space="preserve"><value>Tail</value></data>
+  <data name="ContainerLogsTail.AutomationProperties.HelpText" xml:space="preserve"><value>The selected tail applies on the next Follow.</value></data>
+  <data name="ContainerLogsTimestamps.Content" xml:space="preserve"><value>Timestamps</value></data>
+  <data name="ContainerLogsTimestamps.AutomationProperties.Name" xml:space="preserve"><value>Timestamps</value></data>
+  <data name="ContainerLogsTimestamps.AutomationProperties.HelpText" xml:space="preserve"><value>The selected timestamps option applies on the next Follow.</value></data>
+  <data name="ContainerLogsSince.Header" xml:space="preserve"><value>Since (UTC)</value></data>
+  <data name="ContainerLogsSince.AutomationProperties.Name" xml:space="preserve"><value>Since (UTC)</value></data>
+  <data name="ContainerLogsSince.AutomationProperties.HelpText" xml:space="preserve"><value>On the next Follow, show logs from this UTC date and time (for example, 2026-11-23T14:30:00Z).</value></data>
+  <data name="ContainerLogsSearch.PlaceholderText" xml:space="preserve"><value>Search logs</value></data>
+  <data name="ContainerLogsSearch.AutomationProperties.Name" xml:space="preserve"><value>Search container logs</value></data>
+  <data name="ContainerLogsMatchCountOne" xml:space="preserve"><value>1 match</value></data>
+  <data name="ContainerLogsMatchCount" xml:space="preserve"><value>{0:N0} matches</value></data>
+  <data name="ContainerLogsMatchCountLabel.AutomationProperties.Name" xml:space="preserve"><value>Log search match count</value></data>
+  <data name="ContainerLogsWrap.Content" xml:space="preserve"><value>Wrap lines</value></data>
+  <data name="ContainerLogsWrap.AutomationProperties.Name" xml:space="preserve"><value>Wrap lines in the log view</value></data>
+  <data name="ContainerLogsBufferLimit.AutomationProperties.Name" xml:space="preserve"><value>Log buffer limits</value></data>
+  <data name="ContainerLogsBufferLimitText" xml:space="preserve"><value>{0} lines dropped; {1} long lines truncated.</value></data>
+  <data name="ContainerLogsOutput.AutomationProperties.Name" xml:space="preserve"><value>Container log output with standard output and standard error labels</value></data>
+  <data name="ContainerLogsSecretsWarning.Text" xml:space="preserve"><value>Logs may contain credentials, tokens, personal data, or other secrets. Review the output before copying or saving.</value></data>
+  <data name="ContainerLogsExportAcknowledgmentTooltip" xml:space="preserve"><value>Select the acknowledgment to export</value></data>
+  <data name="ContainerLogsSecretsAcknowledgment.Content" xml:space="preserve"><value>I understand logs may contain secrets and want to export them.</value></data>
+  <data name="ContainerLogsSecretsAcknowledgment.AutomationProperties.Name" xml:space="preserve"><value>I understand logs may contain secrets and want to export them. Required before export.</value></data>
+  <data name="ContainerLogsPauseAutoScroll.Content" xml:space="preserve"><value>Pause automatic scrolling</value></data>
+  <data name="ContainerLogsOptions.Header" xml:space="preserve"><value>Options</value></data>
+  <data name="ContainerLogsOptions.AutomationProperties.Name" xml:space="preserve"><value>Log stream and display options</value></data>
+  <data name="ContainerLogsOptions.AccessKey" xml:space="preserve"><value>O</value></data>
+  <data name="ContainerLogsReadOptionsNote.Text" xml:space="preserve"><value>Configure Tail, Since (UTC), and Timestamps for the next Follow.</value></data>
+  <data name="ContainerLogsExportHeading.Text" xml:space="preserve"><value>Export</value></data>
+  <data name="ContainerLogsPauseAutoScroll.AutomationProperties.Name" xml:space="preserve"><value>Pause automatic scrolling of log output</value></data>
+  <data name="ContainerLogsActionStatus.AutomationProperties.Name" xml:space="preserve"><value>Log action status</value></data>
+  <data name="ContainerLogsCopy.AutomationProperties.Name" xml:space="preserve"><value>Copy displayed logs</value></data>
+  <data name="ContainerLogsCopy.ToolTipService.ToolTip" xml:space="preserve"><value>Select the acknowledgment to export</value></data>
+  <data name="ContainerLogsCopy.AccessKey" xml:space="preserve"><value>C</value></data>
+  <data name="ContainerLogsCopyLabel.Text" xml:space="preserve"><value>Copy</value></data>
+  <data name="ContainerLogsSave.AutomationProperties.Name" xml:space="preserve"><value>Save displayed logs to a file</value></data>
+  <data name="ContainerLogsSave.ToolTipService.ToolTip" xml:space="preserve"><value>Select the acknowledgment to export</value></data>
+  <data name="ContainerLogsSave.AccessKey" xml:space="preserve"><value>S</value></data>
+  <data name="ContainerLogsSaveLabel.Text" xml:space="preserve"><value>Save</value></data>
+  <data name="ContainerLogsTextFileType" xml:space="preserve"><value>Text file</value></data>
+  <data name="ContainerLogsStdoutLabel" xml:space="preserve"><value>stdout</value></data>
+  <data name="ContainerLogsStderrLabel" xml:space="preserve"><value>stderr</value></data>
+  <data name="ContainerLogsStateIdle" xml:space="preserve"><value>Idle</value></data>
+  <data name="ContainerLogsStateReading" xml:space="preserve"><value>Following logs</value></data>
+  <data name="ContainerLogsStateCompleted" xml:space="preserve"><value>Log stream ended</value></data>
+  <data name="ContainerLogsStateStopped" xml:space="preserve"><value>Log following stopped</value></data>
+  <data name="ContainerLogsStateFailed" xml:space="preserve"><value>Log following failed. No automatic reconnect was attempted.</value></data>
+  <data name="ContainerLogsStateStopTimedOut" xml:space="preserve"><value>Stopping logs timed out. The process may still be stopping; close the dialog and check runtime status.</value></data>
+  <data name="ContainerLogsInvalidTail" xml:space="preserve"><value>Tail size must be a whole number from zero through 2,147,483,647.</value></data>
+  <data name="ContainerLogsInvalidSince" xml:space="preserve"><value>Enter a valid UTC date and time, or leave Since empty.</value></data>
+  <data name="ContainerLogsStartFailed" xml:space="preserve"><value>Logs could not be started. Confirm the connection and try again.</value></data>
+  <data name="ContainerLogsAcknowledgeWarning" xml:space="preserve"><value>Acknowledge the secrets warning before copying or saving logs.</value></data>
+  <data name="ContainerLogsCopied" xml:space="preserve"><value>Displayed logs copied. They are excluded from clipboard history and not synced to other devices.</value></data>
+  <data name="ContainerLogsClipboardUnavailable" xml:space="preserve"><value>The Windows clipboard is unavailable. No logs were copied.</value></data>
+  <data name="ContainerLogsSaved" xml:space="preserve"><value>Displayed logs saved.</value></data>
+  <data name="ContainerLogsSaveFailed" xml:space="preserve"><value>Logs could not be saved.</value></data>
+  <data name="ContainerFilter.PlaceholderText" xml:space="preserve"><value>Filter containers…</value></data>
+  <data name="ContainerFilter.AutomationProperties.Name" xml:space="preserve"><value>Filter containers</value></data>
+  <data name="ContainerFilter.AutomationProperties.HelpText" xml:space="preserve"><value>Matches name, image, or ID</value></data>
+  <data name="ContainerFilter.ToolTipService.ToolTip" xml:space="preserve"><value>Matches name, image, or ID</value></data>
+  <data name="ContainerRefresh.Content" xml:space="preserve"><value>Refresh</value></data>
+  <data name="ContainerRefresh.AutomationProperties.Name" xml:space="preserve"><value>Refresh containers</value></data>
+  <data name="ContainerRefresh.AccessKey" xml:space="preserve"><value>R</value></data>
+  <data name="ContainerOnlyRunning.Content" xml:space="preserve"><value>Running only</value></data>
+  <data name="ContainerOnlyRunning.AutomationProperties.Name" xml:space="preserve"><value>Running only</value></data>
+  <data name="ContainerSort.PlaceholderText" xml:space="preserve"><value>Sort: Name (A-Z)</value></data>
+  <data name="ContainerSort.AutomationProperties.Name" xml:space="preserve"><value>Sort containers</value></data>
+  <data name="ContainerSortNameAscending.Content" xml:space="preserve"><value>Sort: Name (A-Z)</value></data>
+  <data name="ContainerSortNameDescending.Content" xml:space="preserve"><value>Sort: Name (Z-A)</value></data>
+  <data name="ContainerSortImage.Content" xml:space="preserve"><value>Sort: Image (A-Z)</value></data>
+  <data name="ContainerSortState.Content" xml:space="preserve"><value>Sort: State (A-Z)</value></data>
+  <data name="ContainerProgress.AutomationProperties.Name" xml:space="preserve"><value>Reading container inventory</value></data>
+  <data name="ContainerList.AutomationProperties.Name" xml:space="preserve"><value>WSLc containers</value></data>
+  <data name="ContainersColumnContainer.Text" xml:space="preserve"><value>Container</value></data>
+  <data name="ContainersColumnState.Text" xml:space="preserve"><value>State</value></data>
+  <data name="ContainersColumnPorts.Text" xml:space="preserve"><value>Ports</value></data>
+  <data name="ContainersColumnActions.Text" xml:space="preserve"><value>Actions</value></data>
+  <data name="ContainerCopyIds.Content" xml:space="preserve"><value>Copy full IDs</value></data>
+  <data name="ContainerCopyIds.AutomationProperties.Name" xml:space="preserve"><value>Copy full IDs of selected containers</value></data>
+  <data name="ContainerCopyIdsCopied" xml:space="preserve"><value>Full container IDs copied to the Windows clipboard.</value></data>
+  <data name="ContainerCopyIdsClipboardUnavailable" xml:space="preserve"><value>The Windows clipboard is unavailable. No IDs were copied; try again.</value></data>
+  <data name="ContainerClearSelection.AutomationProperties.Name" xml:space="preserve"><value>Clear selection of containers</value></data>
+  <data name="ContainerClearSelection.ToolTipService.ToolTip" xml:space="preserve"><value>Clear selection</value></data>
+  <data name="ContainerSelectionHeading.Text" xml:space="preserve"><value>Selection</value></data>
+  <data name="ContainerInspectorIdLabel.Text" xml:space="preserve"><value>ID</value></data>
+  <data name="ContainerInspectorImageLabel.Text" xml:space="preserve"><value>Image</value></data>
+  <data name="ContainerInspectorStateLabel.Text" xml:space="preserve"><value>State</value></data>
+  <data name="ContainerInspectorPortsLabel.Text" xml:space="preserve"><value>Ports</value></data>
+  <data name="ContainerInspectorCommandLabel.Text" xml:space="preserve"><value>Command</value></data>
+  <data name="ContainerInspectorMountsLabel.Text" xml:space="preserve"><value>Mounts</value></data>
+  <data name="ContainerInspectorCopyId.AutomationProperties.Name" xml:space="preserve"><value>Copy ID of the selected container</value></data>
+  <data name="ContainerInspectorCopyId.ToolTipService.ToolTip" xml:space="preserve"><value>Copy ID of the selected container</value></data>
+  <data name="ContainerInspectorLogs.Content" xml:space="preserve"><value>Logs</value></data>
+  <data name="ContainerInspectorLogs.AutomationProperties.Name" xml:space="preserve"><value>Logs for the selected container</value></data>
+  <data name="ContainerInspectorInspect.Content" xml:space="preserve"><value>Inspect</value></data>
+  <data name="ContainerInspectorInspect.AutomationProperties.Name" xml:space="preserve"><value>Inspect the selected container</value></data>
+  <data name="ContainersSelectionHint" xml:space="preserve"><value>Select a container to see its summary here.</value></data>
+  <data name="ContainersSelectionMultiple" xml:space="preserve"><value>Select one container to see its summary. Copy full IDs copies every selected container.</value></data>
+  <data name="ContainerDetailsDialog.Title" xml:space="preserve"><value>Container details</value></data>
+  <data name="ContainerDetailsDialog.CloseButtonText" xml:space="preserve"><value>Close</value></data>
+  <data name="ContainerDetailsHeaderClose.AutomationProperties.Name" xml:space="preserve"><value>Close container details</value><comment>Accessible name of the icon-only Close button in the container details header. Distinct from the footer Close button, which keeps the visible label "Close".</comment></data>
+  <data name="ContainerDetailsHeaderClose.ToolTipService.ToolTip" xml:space="preserve"><value>Close container details</value><comment>Tooltip of the icon-only Close button in the container details header.</comment></data>
+  <data name="ContainerDetailsTabs.AutomationProperties.Name" xml:space="preserve"><value>Container details sections</value></data>
+  <data name="ContainerDetailsOverviewTab.Text" xml:space="preserve"><value>Overview</value></data>
+  <data name="ContainerDetailsOverviewTab.AutomationProperties.Name" xml:space="preserve"><value>Container overview</value></data>
+  <data name="ContainerDetailsOverviewHeading.Text" xml:space="preserve"><value>Container overview</value></data>
+  <data name="ContainerDetailsOverview.AutomationProperties.Name" xml:space="preserve"><value>Structured container configuration</value></data>
+  <data name="ContainerDetailsRuntimeImageHeading.Text" xml:space="preserve"><value>Runtime and image</value></data>
+  <data name="ContainerDetailsNetworkingMountsHeading.Text" xml:space="preserve"><value>Networking and mounts</value></data>
+  <data name="ContainerDetailsPropertyName" xml:space="preserve"><value>Name</value></data>
+  <data name="ContainerDetailsPropertyId" xml:space="preserve"><value>ID</value></data>
+  <data name="ContainerDetailsPropertyImage" xml:space="preserve"><value>Image</value></data>
+  <data name="ContainerDetailsPropertyCreated" xml:space="preserve"><value>Created</value></data>
+  <data name="ContainerDetailsPropertyState" xml:space="preserve"><value>State</value></data>
+  <data name="ContainerDetailsPropertyExitCode" xml:space="preserve"><value>Exit code</value></data>
+  <data name="ContainerDetailsPropertyUser" xml:space="preserve"><value>User</value></data>
+  <data name="ContainerDetailsPropertyWorkingDirectory" xml:space="preserve"><value>Working directory</value></data>
+  <data name="ContainerDetailsPropertyNetworkMode" xml:space="preserve"><value>Network mode</value></data>
+  <data name="ContainerDetailsPropertyPorts" xml:space="preserve"><value>Ports</value></data>
+  <data name="ContainerDetailsPropertyMountDestinations" xml:space="preserve"><value>Mount destinations</value></data>
+  <data name="ContainerDetailsPropertyNetworks" xml:space="preserve"><value>Networks</value></data>
+  <data name="ContainerDetailsCopyContainerId" xml:space="preserve"><value>Copy container ID</value></data>
+  <data name="ContainerDetailsCopyImage" xml:space="preserve"><value>Copy image</value></data>
+  <data name="ContainerDetailsOverviewFormat" xml:space="preserve"><value>Name: {0}&#10;ID: {1}&#10;Image: {2}&#10;Created: {3}&#10;State: {4}&#10;Exit code: {5}&#10;User: {6}&#10;Working directory: {7}&#10;Network mode: {8}&#10;Ports: {9}&#10;Mount destinations: {10}&#10;Networks: {11}</value></data>
+  <data name="ContainerDetailsNotReported" xml:space="preserve"><value>Not reported</value></data>
+  <data name="ContainerDetailsInspectTab.Text" xml:space="preserve"><value>Inspect</value></data>
+  <data name="ContainerDetailsInspectTab.AutomationProperties.Name" xml:space="preserve"><value>Container inspect</value></data>
+  <data name="ContainerDetailsLogsTab.Text" xml:space="preserve"><value>Logs</value></data>
+  <data name="ContainerDetailsLogsTab.AutomationProperties.Name" xml:space="preserve"><value>Container logs</value></data>
+  <data name="ContainerDetailsStatus.AutomationProperties.Name" xml:space="preserve"><value>Inspect status</value></data>
+  <data name="ContainerDetailsLoading" xml:space="preserve"><value>Reading inspect data. Environment values are hidden until you reveal them.</value></data>
+  <data name="ContainerDetailsReady" xml:space="preserve"><value>Inspect data loaded. Environment values are redacted.</value></data>
+  <data name="ContainerDetailsFailed" xml:space="preserve"><value>Container inspect failed or returned invalid data. No inspect result is available.</value></data>
+  <data name="ContainerDetailsRevealed" xml:space="preserve"><value>Environment values are revealed for this dialog only. Close the dialog to discard them.</value></data>
+  <data name="ContainerDetailsEnvironmentVariablesHeading.Text" xml:space="preserve"><value>Environment variables</value></data>
+  <data name="ContainerDetailsEnvironmentVariablesCard.AutomationProperties.Name" xml:space="preserve"><value>Environment variables</value></data>
+  <data name="ContainerDetailsRawInspectJsonHeading.Text" xml:space="preserve"><value>Raw inspect JSON</value></data>
+  <data name="ContainerDetailsRawInspectJsonCard.AutomationProperties.Name" xml:space="preserve"><value>Raw inspect JSON</value></data>
+  <data name="ContainerInventoryHeader.AutomationProperties.Name" xml:space="preserve"><value>Container inventory columns</value></data>
+  <data name="ImageInventoryHeader.AutomationProperties.Name" xml:space="preserve"><value>Image inventory columns</value></data>
+  <data name="VolumeInventoryHeader.AutomationProperties.Name" xml:space="preserve"><value>Volume inventory columns</value></data>
+  <data name="ContainerDetailsRuntimeImageCard.AutomationProperties.Name" xml:space="preserve"><value>Runtime and image details</value></data>
+  <data name="ContainerDetailsNetworkingMountsCard.AutomationProperties.Name" xml:space="preserve"><value>Networking and mounts</value></data>
+  <data name="ContainerDetailsPublishedPortsCard.AutomationProperties.Name" xml:space="preserve"><value>Published ports</value></data>
+  <data name="ContainerDetailsReveal.AutomationProperties.Name" xml:space="preserve"><value>Reveal environment values in inspect data</value></data>
+  <data name="ContainerDetailsReveal.AccessKey" xml:space="preserve"><value>R</value></data>
+  <data name="ContainerDetailsReveal.ToolTipService.ToolTip" xml:space="preserve"><value>Reveal environment values in the variable list and raw inspect JSON for this dialog only.</value></data>
+  <data name="ContainerDetailsRevealLabel.Text" xml:space="preserve"><value>Reveal environment values</value></data>
+  <data name="ContainerDetailsCopyJson.AutomationProperties.Name" xml:space="preserve"><value>Copy JSON of the inspect data</value></data>
+  <data name="ContainerDetailsCopyJson.AccessKey" xml:space="preserve"><value>J</value></data>
+  <data name="ContainerDetailsCopyJsonLabel.Text" xml:space="preserve"><value>Copy JSON</value></data>
+  <data name="ContainerDetailsEnvironment.Header" xml:space="preserve"><value>Environment variable</value></data>
+  <data name="ContainerDetailsEnvironment.AutomationProperties.Name" xml:space="preserve"><value>Select an environment variable to copy</value></data>
+  <data name="ContainerDetailsCopyVariable.AutomationProperties.Name" xml:space="preserve"><value>Copy variable: the selected environment variable</value></data>
+  <data name="ContainerDetailsCopyVariable.AccessKey" xml:space="preserve"><value>V</value></data>
+  <data name="ContainerDetailsCopyVariableLabel.Text" xml:space="preserve"><value>Copy variable</value></data>
+  <data name="ContainerDetailsCopyAll.AutomationProperties.Name" xml:space="preserve"><value>Copy all environment variables</value></data>
+  <data name="ContainerDetailsCopyAll.AccessKey" xml:space="preserve"><value>A</value></data>
+  <data name="ContainerDetailsCopyAllLabel.Text" xml:space="preserve"><value>Copy all</value></data>
+  <data name="ContainerDetailsActionStatus.AutomationProperties.Name" xml:space="preserve"><value>Clipboard action status</value></data>
+  <data name="ContainerDetailsJson.AutomationProperties.Name" xml:space="preserve"><value>Container inspect JSON with environment values redacted by default</value></data>
+  <data name="PublishedPortHeading.Text" xml:space="preserve"><value>Published ports</value></data>
+  <data name="PublishedPortSchemePicker.Header" xml:space="preserve"><value>Browser URL scheme</value></data>
+  <data name="PublishedPortSchemePicker.PlaceholderText" xml:space="preserve"><value>Choose HTTP or HTTPS</value></data>
+  <data name="PublishedPortSchemePicker.AutomationProperties.Name" xml:space="preserve"><value>Browser URL scheme, HTTP or HTTPS, for the published port</value></data>
+  <data name="PublishedPortSchemePicker.AccessKey" xml:space="preserve"><value>P</value></data>
+  <data name="PublishedPortHttpScheme.Content" xml:space="preserve"><value>HTTP</value></data>
+  <data name="PublishedPortHttpsScheme.Content" xml:space="preserve"><value>HTTPS</value></data>
+  <data name="PublishedPortCandidates.AutomationProperties.Name" xml:space="preserve"><value>Published container port candidates</value></data>
+  <data name="PublishedPortCandidateMessage.AutomationProperties.Name" xml:space="preserve"><value>Selected published port status</value></data>
+  <data name="PublishedPortSelectedUrl.AutomationProperties.Name" xml:space="preserve"><value>Selected browser URL</value></data>
+  <data name="PublishedPortStatus.AutomationProperties.Name" xml:space="preserve"><value>Published port browser launch status</value></data>
+  <data name="PublishedPortOpen.AutomationProperties.Name" xml:space="preserve"><value>Open in browser: the selected published port</value></data>
+  <data name="PublishedPortOpen.AccessKey" xml:space="preserve"><value>B</value></data>
+  <data name="PublishedPortOpenLabel.Text" xml:space="preserve"><value>Open in browser</value></data>
+  <data name="ContainerDetailsCopied" xml:space="preserve"><value>Selected inspect data copied. It is excluded from clipboard history and not synced to other devices.</value></data>
+  <data name="ContainerDetailsNoEnvironment" xml:space="preserve"><value>No environment variable is available to copy.</value></data>
+  <data name="ContainerDetailsClipboardUnavailable" xml:space="preserve"><value>The Windows clipboard is unavailable. No inspect data was copied.</value></data>
+  <data name="ImagesPullSection.AutomationProperties.Name" xml:space="preserve"><value>Image pull status</value></data>
+  <data name="ImagesSearch.PlaceholderText" xml:space="preserve"><value>Filter images…</value></data>
+  <data name="ImagesSearch.AutomationProperties.Name" xml:space="preserve"><value>Filter images</value></data>
+  <data name="ImagesSearch.AutomationProperties.HelpText" xml:space="preserve"><value>Matches repository, tag, or ID</value></data>
+  <data name="ImagesSearch.ToolTipService.ToolTip" xml:space="preserve"><value>Matches repository, tag, or ID</value></data>
+  <data name="ImagesSort.AutomationProperties.Name" xml:space="preserve"><value>Sort images</value></data>
+  <data name="ImagesSort.PlaceholderText" xml:space="preserve"><value>Sort: Repository (A-Z)</value></data>
+  <data name="ImagesSortRepositoryAscending.Content" xml:space="preserve"><value>Sort: Repository (A-Z)</value></data>
+  <data name="ImagesSortRepositoryDescending.Content" xml:space="preserve"><value>Sort: Repository (Z-A)</value></data>
+  <data name="ImagesSortTagAscending.Content" xml:space="preserve"><value>Sort: Tag (A-Z)</value></data>
+  <data name="ImagesSortTagDescending.Content" xml:space="preserve"><value>Sort: Tag (Z-A)</value></data>
+  <data name="ImagesSortIdAscending.Content" xml:space="preserve"><value>Sort: ID (A-Z)</value></data>
+  <data name="ImagesSortIdDescending.Content" xml:space="preserve"><value>Sort: ID (Z-A)</value></data>
+  <data name="ImagesSortCreatedNewest.Content" xml:space="preserve"><value>Sort: Created (newest)</value></data>
+  <data name="ImagesSortCreatedOldest.Content" xml:space="preserve"><value>Sort: Created (oldest)</value></data>
+  <data name="ImagesSortSizeSmallest.Content" xml:space="preserve"><value>Sort: Size (smallest)</value></data>
+  <data name="ImagesSortSizeLargest.Content" xml:space="preserve"><value>Sort: Size (largest)</value></data>
+  <data name="ImagesSortUsageLeast.Content" xml:space="preserve"><value>Sort: Usage (least)</value></data>
+  <data name="ImagesSortUsageMost.Content" xml:space="preserve"><value>Sort: Usage (most)</value></data>
+  <data name="ImagesDangling.Content" xml:space="preserve"><value>Dangling only (untagged)</value></data>
+  <data name="ImagesDangling.AutomationProperties.Name" xml:space="preserve"><value>Dangling only (untagged) images</value></data>
+  <data name="ImagesUsageInfo.AutomationProperties.Name" xml:space="preserve"><value>About image usage counts</value><comment>Accessible name of the icon-only usage information button. Keep the visible action wording at the start.</comment></data>
+  <data name="ImagesUsageInfo.ToolTipService.ToolTip" xml:space="preserve"><value>About image usage counts</value><comment>Pointer tooltip for the icon-only image usage information button.</comment></data>
+  <data name="ImagesRefresh.Content" xml:space="preserve"><value>Refresh</value></data>
+  <data name="ImagesRefresh.AutomationProperties.Name" xml:space="preserve"><value>Refresh images</value></data>
+  <data name="ImagesRefresh.AccessKey" xml:space="preserve"><value>R</value></data>
+  <data name="ImagesUsageNote" xml:space="preserve"><value>Usage counts stopped containers in the last snapshot. Untagged isn't unused.</value><comment>Image usage qualifier shown by the About image usage counts flyout and repeated by the Usage header tooltip.</comment></data>
+  <data name="ImagesList.AutomationProperties.Name" xml:space="preserve"><value>WSLc images</value></data>
+  <data name="ImagesColumnRepository.Text" xml:space="preserve"><value>Repository</value></data>
+  <data name="ImagesColumnTag.Text" xml:space="preserve"><value>Tag</value></data>
+  <data name="ImagesColumnId.Text" xml:space="preserve"><value>ID</value></data>
+  <data name="ImagesColumnCreated.Text" xml:space="preserve"><value>Created</value></data>
+  <data name="ImagesColumnSize.Text" xml:space="preserve"><value>Size</value></data>
+  <data name="ImagesColumnUsage.Text" xml:space="preserve"><value>Usage</value></data>
+  <data name="ImagesColumnActions.Text" xml:space="preserve"><value>Actions</value></data>
+  <data name="ImagesDetails.Content" xml:space="preserve"><value>Image details</value></data>
+  <data name="ImagesDetails.AutomationProperties.Name" xml:space="preserve"><value>Image details for the selected current image</value></data>
+  <data name="ImagesDetails.AccessKey" xml:space="preserve"><value>K</value></data>
+  <data name="ImagesRowActionName" xml:space="preserve"><value>Actions for image {0}:{1}, image ID {2}</value><comment>Accessible name and tooltip of an image row's actions button. {0} is the repository, {1} is the tag, {2} is the image ID.</comment></data>
+  <data name="ImageDetailsAction.Text" xml:space="preserve"><value>Image details</value></data>
+  <data name="ImageDetailsAction.AutomationProperties.Name" xml:space="preserve"><value>Image details for this current image</value></data>
+  <data name="ImageCopyIdAction.Text" xml:space="preserve"><value>Copy image ID</value></data>
+  <data name="ImageCopyIdAction.AutomationProperties.Name" xml:space="preserve"><value>Copy image ID to the clipboard</value></data>
+  <data name="ImageCopyReferenceAction.Text" xml:space="preserve"><value>Copy reference</value></data>
+  <data name="ImageCopyReferenceAction.AutomationProperties.Name" xml:space="preserve"><value>Copy reference to the clipboard</value></data>
+  <data name="ImageUsedByAction.Text" xml:space="preserve"><value>Show containers using this image</value></data>
+  <data name="ImageUsedByAction.AutomationProperties.Name" xml:space="preserve"><value>Show containers using this image in Image details</value></data>
+  <data name="ImagesActionIdCopied" xml:space="preserve"><value>Image ID copied. It is excluded from clipboard history and not synced to other devices.</value></data>
+  <data name="ImagesActionReferenceCopied" xml:space="preserve"><value>Image reference copied. It is excluded from clipboard history and not synced to other devices.</value></data>
+  <data name="ImagesActionClipboardUnavailable" xml:space="preserve"><value>The Windows clipboard is unavailable. Nothing was copied.</value></data>
+  <data name="ImageDetailsDialog.Title" xml:space="preserve"><value>Image details</value></data>
+  <data name="ImageDetailsDialog.CloseButtonText" xml:space="preserve"><value>Close</value></data>
+  <data name="ImageDetailsHeaderClose.AutomationProperties.Name" xml:space="preserve"><value>Close image details</value><comment>Accessible name of the icon-only Close button in the image details header. Distinct from the footer Close button, which keeps the visible label "Close".</comment></data>
+  <data name="ImageDetailsHeaderClose.ToolTipService.ToolTip" xml:space="preserve"><value>Close image details</value><comment>Tooltip of the icon-only Close button in the image details header.</comment></data>
+  <data name="ImageDetailsTabs.AutomationProperties.Name" xml:space="preserve"><value>Image detail sections</value></data>
+  <data name="ImageDetailsOverviewTab.Text" xml:space="preserve"><value>Overview</value></data>
+  <data name="ImageDetailsConfigurationTab.Text" xml:space="preserve"><value>Configuration</value></data>
+  <data name="ImageDetailsEnvironmentTab.Text" xml:space="preserve"><value>Environment</value></data>
+  <data name="ImageDetailsLayersTab.Text" xml:space="preserve"><value>Layers</value></data>
+  <data name="ImageDetailsUsedByTab.Text" xml:space="preserve"><value>Used by</value></data>
+  <data name="ImageDetailsHeaderId" xml:space="preserve"><value>ID {0}</value></data>
+  <data name="ImageDetailsOverviewTab.AutomationProperties.Name" xml:space="preserve"><value>Image overview</value></data>
+  <data name="ImageDetailsConfigurationTab.AutomationProperties.Name" xml:space="preserve"><value>Image configuration</value></data>
+  <data name="ImageDetailsEnvironmentTab.AutomationProperties.Name" xml:space="preserve"><value>Image environment variables</value></data>
+  <data name="ImageDetailsLayersTab.AutomationProperties.Name" xml:space="preserve"><value>Image layers</value></data>
+  <data name="ImageDetailsUsedByTab.AutomationProperties.Name" xml:space="preserve"><value>Used by: containers using this image</value></data>
+  <data name="ImageDetailsStatus.AutomationProperties.Name" xml:space="preserve"><value>Image details status</value></data>
+  <data name="ImageDetailsLoading" xml:space="preserve"><value>Reading image details...</value></data>
+  <data name="ImageDetailsReady" xml:space="preserve"><value>Image details loaded. Sensitive values are hidden until explicitly revealed.</value></data>
+  <data name="ImageDetailsFailed" xml:space="preserve"><value>Image details could not be read. Runtime output was not applied.</value></data>
+  <data name="ImageDetailsRevealed" xml:space="preserve"><value>Environment values are visible until this dialog closes.</value></data>
+  <data name="ImageDetailsNotReported" xml:space="preserve"><value>Not reported</value></data>
+  <data name="ImageDetailsOverviewIdLabel" xml:space="preserve"><value>ID</value></data>
+  <data name="ImageDetailsOverviewTagsLabel" xml:space="preserve"><value>Tags</value></data>
+  <data name="ImageDetailsOverviewDigestsLabel" xml:space="preserve"><value>Digests</value></data>
+  <data name="ImageDetailsOverviewCreatedLabel" xml:space="preserve"><value>Created</value></data>
+  <data name="ImageDetailsOverviewAuthorLabel" xml:space="preserve"><value>Author</value></data>
+  <data name="ImageDetailsOverviewArchitectureLabel" xml:space="preserve"><value>Architecture</value></data>
+  <data name="ImageDetailsOverviewOperatingSystemLabel" xml:space="preserve"><value>Operating system</value></data>
+  <data name="ImageDetailsOverviewSizeLabel" xml:space="preserve"><value>Size</value></data>
+  <data name="ImageDetailsOverviewParentLabel" xml:space="preserve"><value>Parent</value></data>
+  <data name="ImageDetailsOverviewCommentLabel" xml:space="preserve"><value>Comment</value></data>
+  <data name="ImageDetailsCopyImageId" xml:space="preserve"><value>Copy image ID</value></data>
+  <data name="ImageDetailsCopyIdCopied" xml:space="preserve"><value>Image ID copied. It is excluded from clipboard history and not synced to other devices.</value></data>
+  <data name="ImageDetailsCopyIdFailed" xml:space="preserve"><value>The Windows clipboard is unavailable. The image ID was not copied.</value></data>
+  <data name="ImageDetailsSizeFormat" xml:space="preserve"><value>{0} ({1:N0} bytes)</value></data>
+  <data name="ImageDetailsOverviewFormat" xml:space="preserve"><value>ID: {0}
+Tags: {1}
+Digests: {2}
+Created: {3}
+Author: {4}
+Architecture: {5}
+Operating system: {6}
+Size: {7:N0} bytes
+Parent: {8}
+Comment: {9}</value></data>
+  <data name="ImageDetailsConfigurationFormat" xml:space="preserve"><value>Command: {0}
+Entrypoint: {1}
+Working directory: {2}
+User: {3}
+Stop signal: {4}
+Exposed ports: {5}
+Volumes: {6}
+Labels:
+{7}
+Metadata:
+{8}</value></data>
+  <data name="ImageDetailsEnvironmentNotice.Text" xml:space="preserve"><value>Environment values are masked by default. Revealing them displays sensitive values in memory only; values are never copied or saved and are re-masked when this dialog closes.</value></data>
+  <data name="ImageDetailsReveal.AutomationProperties.Name" xml:space="preserve"><value>Reveal environment values: sensitive image values stay visible until the dialog closes</value></data>
+  <data name="ImageDetailsReveal.AccessKey" xml:space="preserve"><value>M</value></data>
+  <data name="ImageDetailsRevealLabel.Text" xml:space="preserve"><value>Reveal environment values</value></data>
+  <data name="ImageDetailsEnvironmentList.AutomationProperties.Name" xml:space="preserve"><value>Image environment variable names and masked values</value></data>
+  <data name="ImageDetailsLayerList.AutomationProperties.Name" xml:space="preserve"><value>Image filesystem layers</value></data>
+  <data name="ImageDetailsLayerCount" xml:space="preserve"><value>{0:N0} layers</value></data>
+  <data name="ImageDetailsUsedByList.AutomationProperties.Name" xml:space="preserve"><value>Containers using this image in the current inventory snapshot</value></data>
+  <data name="ImageDetailsUsedByView.Content" xml:space="preserve"><value>View in Containers</value></data>
+  <data name="ImageDetailsUsedByView.AutomationProperties.Name" xml:space="preserve"><value>View in Containers: select this container</value></data>
+  <data name="ImageDetailsUsedByItemFormat" xml:space="preserve"><value>{0} (ID: {1})</value></data>
+  <data name="ImageDetailsUsedByUnknown" xml:space="preserve"><value>Container usage is unknown because the current inventory snapshot is unavailable.</value></data>
+  <data name="ImageDetailsUsedByNone" xml:space="preserve"><value>No containers in the current inventory snapshot use this image.</value></data>
+  <data name="ImageDetailsUsedByMore" xml:space="preserve"><value>Showing the first 100 of {0:N0} containers using this image.</value></data>
+  <data name="ImagesRowAccessibleName" xml:space="preserve"><value>{0}:{1}, {2}, {3}</value><comment>Accessible name of an image row. {0} is the repository, {1} is the tag, {2} is the size, {3} is the usage.</comment></data>
+  <data name="PublishedPortRowAccessibleNameSingleHostPart" xml:space="preserve"><value>{0}, {1}</value><comment>Accessible name of a published port row with host text. {0} is the row's primary text and {1} is its host text.</comment></data>
+  <data name="NetworksRowAccessibleName" xml:space="preserve"><value>{0}, {1}</value><comment>Accessible name of a network row. {0} is the network name, {1} is the driver and scope.</comment></data>
+  <data name="ImagesNotReported" xml:space="preserve"><value>Not reported</value></data>
+  <data name="ImagesUsageUnknown" xml:space="preserve"><value>Usage unknown</value></data>
+  <data name="ImagesUsageUnknownHelp" xml:space="preserve"><value>Image identity could not be resolved unambiguously.</value></data>
+  <data name="ImagesUsageUnused" xml:space="preserve"><value>Not in use (0 containers)</value></data>
+  <data name="ImagesUsageSingular" xml:space="preserve"><value>In use by 1 container</value></data>
+  <data name="ImagesUsagePlural" xml:space="preserve"><value>In use by {0:N0} containers</value></data>
+  <data name="ImagesNotConnected" xml:space="preserve"><value>Not connected. Image inventory is unknown.</value></data>
+  <data name="ImagesLoadingInitial" xml:space="preserve"><value>Reading image inventory...</value></data>
+  <data name="ImagesLoadingRefresh" xml:space="preserve"><value>Refreshing image inventory. Displayed results are last known, not current.</value></data>
+  <data name="ImagesReadFailed" xml:space="preserve"><value>Image inventory read failed or was canceled. Inventory and usage are unknown.</value></data>
+  <data name="ImagesReadStale" xml:space="preserve"><value>Stale: Image inventory read failed or was canceled. Displayed results are last known, not current.</value></data>
+  <data name="ImagesStaleAfterPull" xml:space="preserve"><value>An image pull may have changed this inventory. Refresh to see current images.</value></data>
+  <data name="ImagesSnapshotCaption" xml:space="preserve"><value>Snapshot · {0:N0} images</value><comment>Caption above the image table. {0} is the number of images in the last observed inventory.</comment></data>
+  <data name="ImagesSnapshotCaptionSingular" xml:space="preserve"><value>Snapshot · 1 image</value><comment>Caption above the image table when the last observed inventory has exactly one image.</comment></data>
+  <data name="ImagesSnapshotCaptionTimed" xml:space="preserve"><value>{0} · {1}</value><comment>Caption above the image table with the read time. {0} is the snapshot caption, {1} is the local date and time the inventory was read.</comment></data>
+  <data name="ContainersNotConnected" xml:space="preserve"><value>Not connected. Container inventory is unknown.</value></data>
+  <data name="ContainersLoadingInitial" xml:space="preserve"><value>Reading container inventory...</value></data>
+  <data name="ContainersLoadingRefresh" xml:space="preserve"><value>Refreshing container inventory. Displayed results are last known, not current.</value></data>
+  <data name="ContainersReadFailed" xml:space="preserve"><value>Container inventory read failed or was canceled. Inventory and count are unknown.</value></data>
+  <data name="ContainersReadStale" xml:space="preserve"><value>Stale: Container inventory read failed or was canceled. Displayed results are last known, not current.</value></data>
+  <data name="ContainersStaleAfterPull" xml:space="preserve"><value>An image pull may have changed this inventory. Refresh to see current containers.</value></data>
+  <data name="ContainersCountUnknown" xml:space="preserve"><value>Container count unknown</value></data>
+  <data name="ContainersCount" xml:space="preserve"><value>{0:N0} of {1:N0} containers</value></data>
+  <data name="ContainersCountSingular" xml:space="preserve"><value>{0:N0} of {1:N0} container</value></data>
+  <data name="ContainersCountLastKnown" xml:space="preserve"><value>{0} (last known)</value></data>
+  <data name="ContainersSnapshotCaption" xml:space="preserve"><value>Snapshot · {0}</value></data>
+  <data name="ContainersSnapshotCaptionTimed" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="ContainersSelectionCount" xml:space="preserve"><value>{0:N0} selected</value></data>
+  <data name="ContainersSelectionTarget" xml:space="preserve"><value>Selected: {0}</value><comment>{0} is the container name.</comment></data>
+  <data name="ContainersSummaryFormat" xml:space="preserve"><value>Container ID: {0}&#10;Name: {1}&#10;Image: {2}&#10;State: {3}&#10;Status: {4}&#10;Ports: {5}</value></data>
+  <data name="ContainersNotReported" xml:space="preserve"><value>Not reported</value></data>
+  <data name="ContainersRowActionName" xml:space="preserve"><value>More read-only actions for {0}, container ID {1}</value></data>
+  <data name="ContainersRowDetailsName" xml:space="preserve"><value>Details for {0}, container ID {1}</value></data>
+  <data name="ContainersRowAccessibleName" xml:space="preserve"><value>{0}, {1}, {2}, image {3}</value><comment>Accessible name of a container row. {0} is the name, {1} is the state, {2} is the status, {3} is the image.</comment></data>
+  <data name="ContainersRowSummary" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="ContainersRowFacts" xml:space="preserve"><value>Image: {0} · Ports: {1}</value></data>
+  <data name="ContainersRowPorts" xml:space="preserve"><value>Ports: {0}</value></data>
+  <data name="ContainersStateRunning" xml:space="preserve"><value>Running</value></data>
+  <data name="ContainersStateExited" xml:space="preserve"><value>Exited</value></data>
+  <data name="ContainersStatePaused" xml:space="preserve"><value>Paused</value></data>
+  <data name="ContainersStateRestarting" xml:space="preserve"><value>Restarting</value></data>
+  <data name="ContainersStateCreated" xml:space="preserve"><value>Created</value></data>
+  <data name="ContainersStateDead" xml:space="preserve"><value>Dead</value></data>
+  <data name="ContainersStateRemoving" xml:space="preserve"><value>Removing</value></data>
+  <data name="ContainersInspectorLoadHint" xml:space="preserve"><value>Command and mounts load in Inspect.</value></data>
+  <data name="ContainersInspectorMountLine" xml:space="preserve"><value>{0} → {1} ({2}, {3})</value><comment>{0} is the mount source, {1} the destination, {2} the mount type, {3} read-write or read-only.</comment></data>
+  <data name="ContainersInspectorMountReadWrite" xml:space="preserve"><value>read-write</value></data>
+  <data name="ContainersInspectorMountReadOnly" xml:space="preserve"><value>read-only</value></data>
+  <data name="ContainersInspectorMountsNone" xml:space="preserve"><value>No mounts</value></data>
+  <data name="ContainersInspectorMountsMore" xml:space="preserve"><value>+{0} more mounts. Open Inspect for all.</value></data>
+  <data name="ImagePullReference.Header" xml:space="preserve"><value>Image reference</value></data>
+  <data name="ImagePullReference.PlaceholderText" xml:space="preserve"><value>docker.io/library/alpine:latest</value></data>
+  <data name="ImagePullReference.AutomationProperties.Name" xml:space="preserve"><value>Image reference to pull</value></data>
+  <data name="ImagePullReference.AutomationProperties.HelpText" xml:space="preserve"><value>Next, you'll confirm the image and the PodWin-owned session. Nothing downloads until you confirm.</value></data>
+  <data name="ImagePullAllTags.Content" xml:space="preserve"><value>All tags (unavailable)</value></data>
+  <data name="ImagePullAllTags.AutomationProperties.Name" xml:space="preserve"><value>Pull all tags, unavailable in the qualified SDK</value></data>
+  <data name="ImagePullDialog.Title" xml:space="preserve"><value>Pull an image</value></data>
+  <data name="ImagePullDialog.PrimaryButtonText" xml:space="preserve"><value>Review pull…</value><comment>Advances to the separate confirmation. Nothing downloads from this button.</comment></data>
+  <data name="ImagePullDialog.CloseButtonText" xml:space="preserve"><value>Cancel</value></data>
+  <data name="ImagePullSignpost.Text" xml:space="preserve"><value>Next, you'll confirm the image and the PodWin-owned session. Nothing downloads until you confirm.</value></data>
+  <data name="ImagePullDialogUnavailable.Title" xml:space="preserve"><value>Pull unavailable</value><comment>Visible title of the unavailable image-pull warning.</comment></data>
+  <data name="ImagePullDialogUnavailable.Message" xml:space="preserve"><value>Pulling needs a confirmed, running PodWin-owned environment. Connecting to an external session does not grant ownership.</value></data>
+  <data name="ImagePullDialogUnavailable.AutomationProperties.Name" xml:space="preserve"><value>Pull unavailable</value></data>
+  <data name="ImagePullDialogValidation.AutomationProperties.Name" xml:space="preserve"><value>Image reference problem</value></data>
+  <data name="ImagePullDialogInvalidReference" xml:space="preserve"><value>Enter a repository with an optional tag or sha256 digest, without a URL scheme or credentials.</value></data>
+  <data name="ImagePullDialogAllTagsUnsupported" xml:space="preserve"><value>Pulling all tags is not supported. Pull a specific tag instead.</value></data>
+  <data name="ImagePullCancel.Content" xml:space="preserve"><value>Cancel pull</value></data>
+  <data name="ImagePullCancel.AutomationProperties.Name" xml:space="preserve"><value>Cancel pull: request cancellation of the image pull</value></data>
+  <data name="ImagePullCancel.AccessKey" xml:space="preserve"><value>X</value></data>
+  <data name="ImagePullBusy.AutomationProperties.Name" xml:space="preserve"><value>Image pull in progress</value></data>
+  <data name="ImagePullUnavailable" xml:space="preserve"><value>Pull requires a confirmed running PodWin-owned environment. Pulling stays disabled until a consented Check state confirms it. Connecting to an external session does not grant ownership. Pull will never create or start an environment.</value></data>
+  <data name="ImagePullOptionsNote" xml:space="preserve"><value>Pull requires a confirmed PodWin-owned session.</value></data>
+  <data name="ImagePullConfirmationTitle" xml:space="preserve"><value>Pull this image?</value></data>
+  <data name="ImagePullConfirmButton" xml:space="preserve"><value>Pull image</value></data>
+  <data name="ImagePullCancelButton" xml:space="preserve"><value>Cancel</value></data>
+  <data name="ImagePullConfirmationMessage" xml:space="preserve"><value>Download {0} into {1}? This uses network bandwidth and disk space and may leave partial layers on failure or cancellation. No environment will be created or started. Inventory will need a refresh afterward.</value></data>
+  <data name="ImagePullStarting" xml:space="preserve"><value>Starting the confirmed image pull...</value></data>
+  <data name="ImagePullCanceling" xml:space="preserve"><value>Cancellation requested. Waiting for the native operation to finish; its outcome is not yet known.</value></data>
+  <data name="ImagePullCanceled" xml:space="preserve"><value>Cancellation requested; native operation has settled. The image may have been pulled and partial layers may remain. Refresh inventory before retrying.</value></data>
+  <data name="ImagePullFailed" xml:space="preserve"><value>Image pull failed. Check the error notice for next steps. Partial layers may remain; refresh inventory before retrying.</value></data>
+  <data name="ImagePullOutcomeSucceededTitle" xml:space="preserve"><value>Pull completed</value></data>
+  <data name="ImagePullOutcomeCanceledTitle" xml:space="preserve"><value>Cancellation finished</value></data>
+  <data name="ImagePullOutcomeFailedTitle" xml:space="preserve"><value>Pull failed</value></data>
+  <data name="ImagePullOutcome.AutomationProperties.Name" xml:space="preserve"><value>Image pull result</value></data>
+  <data name="ImagePullRefresh.Content" xml:space="preserve"><value>Refresh inventory</value></data>
+  <data name="ImagePullRefresh.AutomationProperties.Name" xml:space="preserve"><value>Refresh inventory from this pull result</value></data>
+  <data name="ImagePullSucceeded" xml:space="preserve"><value>Image pull completed. Refresh inventory to see the current images.</value></data>
+  <data name="ImagePullProgressKnown" xml:space="preserve"><value>{0}: latest layer {1:N0} / {2:N0} bytes (not overall progress)</value></data>
+  <data name="ImagePullProgressUnknown" xml:space="preserve"><value>{0}: latest layer {1:N0} bytes; total unknown</value></data>
+  <data name="ImagePullStageUnknown" xml:space="preserve"><value>Unknown stage</value></data>
+  <data name="ImagePullStagePulling" xml:space="preserve"><value>Pulling</value></data>
+  <data name="ImagePullStageWaiting" xml:space="preserve"><value>Waiting</value></data>
+  <data name="ImagePullStageDownloading" xml:space="preserve"><value>Downloading</value></data>
+  <data name="ImagePullStageVerifying" xml:space="preserve"><value>Verifying</value></data>
+  <data name="ImagePullStageExtracting" xml:space="preserve"><value>Extracting</value></data>
+  <data name="ImagePullStageComplete" xml:space="preserve"><value>Layer complete</value></data>
+  <data name="PublishedPortLaunching" xml:space="preserve"><value>Requesting browser launch...</value></data>
+  <data name="PublishedPortLaunchRequested" xml:space="preserve"><value>Browser launch requested. Service availability has not been verified.</value></data>
+  <data name="PublishedPortLaunchRejected" xml:space="preserve"><value>The browser launch request was rejected.</value></data>
+  <data name="PublishedPortLaunchFailed" xml:space="preserve"><value>The browser launch request failed.</value></data>
+  <data name="PublishedPortNoMappings" xml:space="preserve"><value>No published port mappings were reported.</value></data>
+  <data name="PublishedPortChooseScheme" xml:space="preserve"><value>Choose HTTP or HTTPS before opening this published port.</value></data>
+  <data name="PublishedPortUnsupportedScheme" xml:space="preserve"><value>Only HTTP and HTTPS browser links are supported.</value></data>
+  <data name="PublishedPortUnsupportedProtocol" xml:space="preserve"><value>Only published TCP ports support browser links.</value></data>
+  <data name="PublishedPortUnbound" xml:space="preserve"><value>This container port has no reported host binding.</value></data>
+  <data name="PublishedPortInvalidPort" xml:space="preserve"><value>The reported port mapping is invalid. Ports must be between 1 and 65535.</value></data>
+  <data name="PublishedPortInvalidAddress" xml:space="preserve"><value>The reported host address is not a valid loopback address for a browser link.</value></data>
+  <data name="PublishedPortHostBinding" xml:space="preserve"><value>{0}:{1}</value><comment>Visible host binding. {0} is the host address and {1} is the host port.</comment></data>
+  <data name="PublishedPortRuntimeNotRunning" xml:space="preserve"><value>Browser links are disabled because the container is not running.</value></data>
+  <data name="PublishedPortRuntimeStateUnknown" xml:space="preserve"><value>Browser links are disabled because the container's running state is unknown.</value></data>
+  <data name="NetworksHeading.Text" xml:space="preserve"><value>Networks</value></data>
+  <data name="NetworksRead.Content" xml:space="preserve"><value>Read networks</value></data>
+  <data name="NetworksRead.AutomationProperties.Name" xml:space="preserve"><value>Read networks of the owned session</value></data>
+  <data name="NetworksRead.AccessKey" xml:space="preserve"><value>R</value></data>
+  <data name="NetworksReadActionText" xml:space="preserve"><value>Read networks</value></data>
+   <data name="NetworksSearch.PlaceholderText" xml:space="preserve"><value>Filter networks…</value></data>
+   <data name="NetworksSearch.AutomationProperties.Name" xml:space="preserve"><value>Filter networks</value></data>
+   <data name="NetworksSearch.AutomationProperties.HelpText" xml:space="preserve"><value>Matches name, driver, scope, or ID</value></data>
+   <data name="NetworksSearch.ToolTipService.ToolTip" xml:space="preserve"><value>Matches name, driver, scope, or ID</value></data>
+   <data name="NetworksSort.PlaceholderText" xml:space="preserve"><value>Sort: Name (A-Z)</value></data>
+   <data name="NetworksSort.AutomationProperties.Name" xml:space="preserve"><value>Sort networks</value></data>
+   <data name="NetworksSortNameAscending.Content" xml:space="preserve"><value>Sort: Name (A-Z)</value></data>
+   <data name="NetworksSortNameDescending.Content" xml:space="preserve"><value>Sort: Name (Z-A)</value></data>
+   <data name="NetworksSortDriverAscending.Content" xml:space="preserve"><value>Sort: Driver (A-Z)</value></data>
+   <data name="NetworksSortEndpointsDescending.Content" xml:space="preserve"><value>Sort: Endpoints (most)</value></data>
+   <data name="NetworksColumnName.Text" xml:space="preserve"><value>Name</value></data>
+   <data name="NetworksColumnDriverScope.Text" xml:space="preserve"><value>Driver / Scope</value></data>
+   <data name="NetworksColumnId.Text" xml:space="preserve"><value>ID</value></data>
+   <data name="NetworksColumnEndpoints.Text" xml:space="preserve"><value>Endpoints</value></data>
+   <data name="NetworksColumnActions.Text" xml:space="preserve"><value>Actions</value></data>
+  <data name="NetworksList.AutomationProperties.Name" xml:space="preserve"><value>Observed owned session networks and attached endpoints</value></data>
+  <data name="NetworksEndpointsHelp" xml:space="preserve"><value>Observed endpoint count from this read only. Attached endpoints and references that were not observed remain unknown.</value></data>
+  <data name="NetworksEndpointsName" xml:space="preserve"><value>{0} on network {1}</value><comment>Accessible name of the network endpoints disclosure button. {0} is the visible endpoint count and {1} is the network name. Keep {0} at the start.</comment></data>
+  <data name="NetworksEndpointsTitle" xml:space="preserve"><value>Endpoints observed on {0}</value><comment>Heading of the network endpoints flyout. {0} is the network name.</comment></data>
+  <data name="NetworksEndpointsNone" xml:space="preserve"><value>No endpoints were observed in this read.</value><comment>Text shown in the network endpoints flyout when the read contains no endpoint rows.</comment></data>
+  <data name="NetworksEndpointCountZero" xml:space="preserve"><value>0 endpoints</value></data>
+  <data name="NetworksEndpointCountSingular" xml:space="preserve"><value>1 endpoint</value></data>
+  <data name="NetworksEndpointCountPlural" xml:space="preserve"><value>{0:N0} endpoints</value></data>
+  <data name="NetworksCopyId.Content" xml:space="preserve"><value>Copy ID</value></data>
+  <data name="NetworksCopyIdName" xml:space="preserve"><value>Copy ID of network {0}</value><comment>Accessible name of a network row's Copy ID button. {0} is the network name. Keep "Copy ID" so it matches the visible button text.</comment></data>
+  <data name="NetworksCopyIdCopied" xml:space="preserve"><value>Full ID of network {0} copied. It is excluded from clipboard history and not synced to other devices.</value></data>
+  <data name="NetworksCopyIdFailed" xml:space="preserve"><value>The Windows clipboard is unavailable. No network ID was copied; try again.</value></data>
+  <data name="NetworksCopyIdStale" xml:space="preserve"><value>That network is no longer in the current list. No ID was copied; read networks again.</value></data>
+  <data name="NetworksOwnerRequired" xml:space="preserve">
+    <value>Connect an owned, running session to read networks.</value>
+  </data>
+  <data name="NetworksConfirming" xml:space="preserve"><value>Awaiting exact-session read confirmation. No network has been read.</value></data>
+  <data name="NetworksLoading" xml:space="preserve"><value>Reading networks and inspecting attached endpoints...</value></data>
+  <data name="NetworksCanceled" xml:space="preserve"><value>Network read canceled. No current network inventory is available.</value></data>
+  <data name="NetworksReadFailed" xml:space="preserve"><value>Network read failed or is unavailable. No current network inventory is available; confirm the owner state and runtime capabilities before retrying.</value></data>
+  <data name="NetworksEmpty" xml:space="preserve"><value>No networks observed in {0}. Sequential reads are not an atomic snapshot.</value></data>
+  <data name="NetworksObserved" xml:space="preserve"><value>Networks observed in {0}. Reference completeness remains unknown.</value></data>
+  <data name="NetworksConfirmTitle" xml:space="preserve"><value>Read owned session networks?</value></data>
+  <data name="NetworksConfirmExplanation" xml:space="preserve"><value>PodWin reads and inspects networks only in this exact PodWin-owned session. Reads can activate its VM. PodWin requires an already confirmed Running owner and will not start, adopt, or select a default session.</value></data>
+  <data name="ConsentFieldSession" xml:space="preserve"><value>Session</value></data>
+  <data name="ConsentFieldSessionId" xml:space="preserve"><value>Session ID</value></data>
+  <data name="ConsentFieldCpus" xml:space="preserve"><value>CPUs</value></data>
+  <data name="ConsentFieldMemory" xml:space="preserve"><value>Memory</value></data>
+  <data name="ConsentValueMemory" xml:space="preserve"><value>{0} MiB</value></data>
+  <data name="AgentSandboxFieldScope" xml:space="preserve"><value>Applies to</value></data>
+  <data name="AgentSandboxValueThisLaunch" xml:space="preserve"><value>This PodWin launch only</value></data>
+  <data name="AgentSandboxFieldRequester" xml:space="preserve"><value>Requested by</value></data>
+  <data name="AgentSandboxValueRequester" xml:space="preserve"><value>A local agent over MCP</value></data>
+  <data name="AgentSandboxFieldId" xml:space="preserve"><value>Sandbox ID</value></data>
+  <data name="AgentSandboxFieldContainer" xml:space="preserve"><value>Container</value></data>
+  <data name="AgentSandboxFieldImage" xml:space="preserve"><value>Image</value></data>
+  <data name="AgentSandboxFieldAllowedHosts" xml:space="preserve"><value>Allowed hosts</value></data>
+  <data name="AgentSandboxFieldRuntimeTtl" xml:space="preserve"><value>Runtime TTL</value></data>
+  <data name="AgentSandboxFieldCommandTimeout" xml:space="preserve"><value>Command timeout</value></data>
+  <data name="AgentSandboxFieldOutputLimit" xml:space="preserve"><value>Output limit</value></data>
+  <data name="AgentSandboxFieldOutputBudget" xml:space="preserve"><value>Cumulative output budget</value></data>
+  <data name="AgentSandboxFieldTokenBudget" xml:space="preserve"><value>Token budget</value></data>
+  <data name="AgentSandboxFieldCommand" xml:space="preserve"><value>Command (exact argv, not a shell)</value></data>
+  <data name="AgentSandboxValueBytes" xml:space="preserve"><value>{0} bytes</value></data>
+  <data name="ConsentValueSeconds" xml:space="preserve"><value>{0} seconds</value></data>
+  <data name="ConsentValueNotConfirmed" xml:space="preserve"><value>Not confirmed</value></data>
+  <data name="NetworksConfirmRead" xml:space="preserve"><value>Read networks</value></data>
+  <data name="NetworksConfirmCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="OwnedSessionExitTitle" xml:space="preserve"><value>Close PodWin and release its session?</value></data>
+  <data name="OwnedSessionExitExplanation" xml:space="preserve"><value>Closing releases PodWin's owner of this session and may interrupt its workloads. Helper reads finish before release. Disks are retained. External sessions are not terminated. Background workload continuation is not guaranteed.</value></data>
+  <data name="OwnedSessionExitStoppedExplanation" xml:space="preserve"><value>This session is stopped. Closing releases PodWin's owner of it. Disks are retained. External sessions are not terminated.</value></data>
+  <data name="OwnedSessionUnknownExitTitle" xml:space="preserve"><value>Close PodWin and release its session after an unknown outcome?</value></data>      <data name="OwnedSessionUnknownExitExplanation" xml:space="preserve"><value>PodWin could not confirm the runtime identity or state of its requested session. Closing releases PodWin's retained owner handle and may interrupt workloads. Disks are retained. External sessions are not terminated. This does not confirm that the session stopped, and background workload continuation is not guaranteed.</value></data>
+  <data name="OwnedSessionExitConfirm" xml:space="preserve"><value>Release and close</value></data>
+  <data name="ShutdownClosingTitle" xml:space="preserve"><value>Closing PodWin</value></data>
+  <data name="ShutdownClosingMessage" xml:space="preserve"><value>PodWin closes after its current session work and cleanup finish. It doesn't skip releasing a session it owns.</value></data>
+  <data name="OwnedSessionExitFailedTitle" xml:space="preserve"><value>Shutdown incomplete</value></data>
+  <data name="OwnedSessionExitBusyTitle" xml:space="preserve"><value>Operation in progress</value></data>
+  <data name="OwnedSessionExitBusyMessage" xml:space="preserve"><value>PodWin will close when the current operation finishes. If PodWin holds a session, you'll be asked before it's released.</value></data>
+  <data name="OwnedSessionExitConsentFailed" xml:space="preserve"><value>The close confirmation could not be shown. No shutdown was requested. Close other dialogs and try again.</value></data>
+  <data name="OwnedSessionExitFailedMessage" xml:space="preserve"><value>PodWin couldn't finish releasing what it owns. The window stays open and runtime actions are disabled. Close again to retry. Workload state is unknown.</value></data>
+  <data name="OperationFailedTitle" xml:space="preserve"><value>Operation failed</value></data>
+  <data name="OperationFailedUnavailable" xml:space="preserve"><value>A required file or runtime component is unavailable. Review the installation and choose Discover before trying again.</value></data>
+  <data name="OperationFailedAccessDenied" xml:space="preserve"><value>Access was denied. Review permissions with your administrator before trying again. PodWin will not elevate.</value></data>
+  <data name="OperationFailedTimeout" xml:space="preserve"><value>The operation did not finish in time. Its outcome is unknown. Refresh the exact session before deciding whether to retry.</value></data>
+  <data name="OperationFailedResponse" xml:space="preserve"><value>The response could not be read. No current result was established. Choose Discover and reconnect to the exact session before trying again.</value></data>
+  <data name="OperationFailedRuntime" xml:space="preserve"><value>WSLc reported a failure. Its outcome is unknown. Refresh the exact session before deciding whether to retry.</value></data>
+  <data name="OperationFailedIo" xml:space="preserve"><value>PodWin could not complete the input or output operation. Choose Discover and reconnect to the exact session before trying again.</value></data>
+  <data name="OperationFailedWindows" xml:space="preserve"><value>Windows could not complete the operation. Review the runtime installation and choose Discover before trying again.</value></data>
+  <data name="OperationFailedValidation" xml:space="preserve"><value>The request is not valid. Review the entered values and select an exact current target before trying again.</value></data>
+  <data name="OperationFailedPullReference" xml:space="preserve"><value>Enter a repository with an optional tag or sha256 digest, without a URL scheme or credentials. Review the reference before trying again.</value></data>
+  <data name="OperationFailedPullRefused" xml:space="preserve"><value>The image pull was refused. Use a specific public image tag, confirm the exact running PodWin-owned environment, and review runtime availability before trying again.</value></data>
+  <data name="OperationFailedImagePull" xml:space="preserve"><value>Image pull failed. Check the repository and tag, registry access, network connection, and available disk space. Private registry sign-in is not available in PodWin yet. Refresh inventory before retrying; partial layers may remain.</value></data>
+  <data name="OperationFailedUnknown" xml:space="preserve"><value>PodWin could not complete the operation. Its outcome is unknown. Choose Discover and reconnect to the exact session before trying again.</value></data>
+  <data name="AgentSandboxSettingsScopeHeader.Text" xml:space="preserve"><value>Listener and network</value></data>
+  <data name="AgentSandboxSettingsCpuHeader.Text" xml:space="preserve"><value>Sandbox CPUs</value></data>
+  <data name="AgentSandboxSettingsCpuDescription.Text" xml:space="preserve"><value>Virtual processors for each new agent sandbox.</value></data>
+  <data name="AgentSandboxSettingsCpu.AutomationProperties.Name" xml:space="preserve"><value>Sandbox CPUs: default count for new agent sandboxes</value></data>
+  <data name="AgentSandboxSettingsMemoryHeader.Text" xml:space="preserve"><value>Sandbox memory (MiB)</value></data>
+  <data name="AgentSandboxSettingsMemoryDescription.Text" xml:space="preserve"><value>Memory limit for each new agent sandbox.</value></data>
+  <data name="AgentSandboxSettingsMemory.AutomationProperties.Name" xml:space="preserve"><value>Sandbox memory (MiB): default for new agent sandboxes</value></data>
+  <data name="AgentSandboxSettingsOutputBudgetHeader.Text" xml:space="preserve"><value>Sandbox output budget (MiB)</value></data>
+  <data name="AgentSandboxSettingsOutputBudgetDescription.Text" xml:space="preserve"><value>Cumulative output allowance for each new agent sandbox.</value></data>
+  <data name="AgentSandboxSettingsDefaultsNote.Text" xml:space="preserve"><value>Defaults apply to new agent sandboxes only. Running sandboxes and the PodWin-owned session aren't resized.</value></data>
+  <data name="AgentSandboxSettingsOutputBudget.AutomationProperties.Name" xml:space="preserve"><value>Sandbox output budget (MiB): default for new agent sandboxes</value></data>
+  <data name="AgentSandboxSettingsOutputBudget.AccessKey" xml:space="preserve"><value>X</value></data>
+  <data name="CommandPaletteGroupPages" xml:space="preserve"><value>Pages</value></data>
+  <data name="CommandPaletteGroupActions" xml:space="preserve"><value>Actions</value></data>
+  <data name="CommandPaletteGroupContainers" xml:space="preserve"><value>Containers</value></data>
+  <data name="CommandPaletteGroupImages" xml:space="preserve"><value>Images</value></data>
+  <data name="CommandPaletteShortcut" xml:space="preserve"><value>Ctrl+{0}</value></data>
+  <data name="CommandPaletteShortcutName" xml:space="preserve"><value>Shortcut: {0}</value></data>
+  <data name="CommandPaletteResultCountOne" xml:space="preserve"><value>1 result</value></data>
+  <data name="CommandPaletteResultCountMany" xml:space="preserve"><value>{0:N0} results</value></data>
+  <data name="CommandPaletteActionOpenSessionControls" xml:space="preserve"><value>Open session controls</value></data>
+  <data name="CommandPaletteActionOpenUserGuide" xml:space="preserve"><value>Open user guide</value></data>
+  <data name="EmptyStateConnectActionText" xml:space="preserve"><value>Connect WSLc session</value></data>
+  <data name="ContainersEmptyTitleNotConnected" xml:space="preserve"><value>Connect a WSLc session</value></data>
+  <data name="ContainersEmptySubtitleNotConnected" xml:space="preserve"><value>Containers appear here after you connect.</value></data>
+  <data name="ContainersEmptyTitleLoading" xml:space="preserve"><value>Reading containers</value></data>
+  <data name="ContainersEmptySubtitleLoading" xml:space="preserve"><value>The current inventory is not yet known.</value></data>
+  <data name="ContainersEmptyTitleUnavailable" xml:space="preserve"><value>Container inventory unavailable</value></data>
+  <data name="ContainersEmptySubtitleUnavailable" xml:space="preserve"><value>The read failed or was canceled; this is not an empty result.</value></data>
+  <data name="ContainersEmptyTitleStale" xml:space="preserve"><value>Last-known inventory unavailable</value></data>
+  <data name="ContainersEmptySubtitleStale" xml:space="preserve"><value>The last successful inventory was empty; current state is unknown.</value></data>
+  <data name="ContainersEmptySubtitleStaleFiltered" xml:space="preserve"><value>No last-known containers match your filter.</value></data>
+  <data name="ContainersEmptyTitleNoItems" xml:space="preserve"><value>No containers</value></data>
+  <data name="ContainersEmptySubtitleNoItems" xml:space="preserve"><value>This session has no containers.</value></data>
+  <data name="ContainersEmptyTitleNoMatches" xml:space="preserve"><value>No matching containers</value></data>
+  <data name="ContainersEmptySubtitleNoMatches" xml:space="preserve"><value>Change or clear the filter.</value></data>
+  <data name="ImagesEmptyTitleNotConnected" xml:space="preserve"><value>Connect a WSLc session</value></data>
+  <data name="ImagesEmptySubtitleNotConnected" xml:space="preserve"><value>Images appear here after you connect.</value></data>
+  <data name="ImagesEmptyTitleLoading" xml:space="preserve"><value>Reading images</value></data>
+  <data name="ImagesEmptySubtitleLoading" xml:space="preserve"><value>The current inventory is not yet known.</value></data>
+  <data name="ImagesEmptyTitleUnavailable" xml:space="preserve"><value>Image inventory unavailable</value></data>
+  <data name="ImagesEmptySubtitleUnavailable" xml:space="preserve"><value>The read failed or was canceled; this is not an empty result.</value></data>
+  <data name="ImagesEmptyTitleStale" xml:space="preserve"><value>Last-known inventory unavailable</value></data>
+  <data name="ImagesEmptySubtitleStale" xml:space="preserve"><value>The last successful inventory was empty; current state is unknown.</value></data>
+  <data name="ImagesEmptySubtitleStaleFiltered" xml:space="preserve"><value>No last-known images match your filters.</value></data>
+  <data name="ImagesEmptyTitleNoItems" xml:space="preserve"><value>No images</value></data>
+  <data name="ImagesEmptySubtitleNoItems" xml:space="preserve"><value>This session has no images.</value></data>
+  <data name="ImagesEmptyTitleNoMatches" xml:space="preserve"><value>No matching images</value></data>
+  <data name="ImagesEmptySubtitleNoMatches" xml:space="preserve"><value>Change or clear the filters.</value></data>
+  <data name="NetworksEmptyTitleNotConnected" xml:space="preserve"><value>Connect a WSLc session</value></data>
+  <data name="NetworksEmptySubtitleNotConnected" xml:space="preserve"><value>An owned, running session is required to read networks.</value></data>
+  <data name="NetworksEmptyTitleExternalSession" xml:space="preserve"><value>Owned session required</value></data>
+  <data name="NetworksEmptySubtitleExternalSession" xml:space="preserve"><value>Network reads need a running PodWin-owned session. In session controls, disconnect, then create or reconnect the PodWin session and check its state.</value></data>
+  <data name="NetworksEmptyTitleNotRead" xml:space="preserve"><value>Networks not read yet</value></data>
+  <data name="NetworksEmptySubtitleNotRead" xml:space="preserve"><value>Select Read networks to review and confirm a read.</value></data>
+  <data name="NetworksEmptyTitleConfirming" xml:space="preserve"><value>Reading networks</value></data>
+  <data name="NetworksEmptySubtitleConfirming" xml:space="preserve"><value>Confirm the read to continue.</value></data>
+  <data name="NetworksEmptySubtitleReading" xml:space="preserve"><value>Inspecting networks in the owned session.</value></data>
+  <data name="NetworksEmptyTitleCanceled" xml:space="preserve"><value>Network read not completed</value></data>
+  <data name="NetworksEmptySubtitleCanceled" xml:space="preserve"><value>No current network inventory is available.</value></data>
+  <data name="NetworksEmptyTitleFailed" xml:space="preserve"><value>Network inventory unavailable</value></data>
+  <data name="NetworksEmptySubtitleFailed" xml:space="preserve"><value>The read failed; this is not an empty result.</value></data>
+  <data name="NetworksEmptyTitleReady" xml:space="preserve"><value>No networks found</value></data>
+  <data name="NetworksEmptySubtitleReady" xml:space="preserve"><value>The confirmed read returned no networks.</value></data>
+  <data name="NetworksEmptyTitleNoMatches" xml:space="preserve"><value>No matching networks</value></data>
+  <data name="NetworksEmptySubtitleNoMatches" xml:space="preserve"><value>Change or clear the network filter.</value></data>
+  <data name="NetworksNotRead" xml:space="preserve"><value>No network read yet.</value></data>
+  <data name="AgentSandboxesEmptyTitle" xml:space="preserve"><value>No agent sandboxes active</value></data>
+  <data name="AgentSandboxesEmptySubtitle" xml:space="preserve"><value>Agent sandboxes created through MCP appear here.</value></data>
+  <data name="AgentSandboxesEmptySubtitleDisabled" xml:space="preserve"><value>Enable MCP for this launch above, then connect a local MCP client. Sandboxes it creates appear here.</value></data>
+  <data name="AgentSandboxesEmptySubtitleServing" xml:space="preserve"><value>Use Copy client config above to connect a local MCP client. Sandboxes it creates appear here.</value></data>
+  <data name="AgentSandboxesMcpSetupGuideLink" xml:space="preserve"><value>MCP setup guide</value></data>
+  <data name="ImagesPullOpen.Content" xml:space="preserve"><value>Pull image…</value></data>
+  <data name="ImagesPullOpen.AutomationProperties.Name" xml:space="preserve"><value>Pull image</value></data>
+  <data name="ImagesPullOpen.AccessKey" xml:space="preserve"><value>P</value><comment>Access key carried over from the former inline Pull image button; it now opens the pull dialog.</comment></data>
+  <data name="ImagesPullOpenAvailableTooltip" xml:space="preserve"><value>Pull an image into the PodWin-owned session</value></data>
+  <data name="ImagesPullOpenUnavailableTooltip" xml:space="preserve"><value>Requires a running PodWin-owned session</value></data>
+  <data name="AgentSandboxesMcpBadgeOn" xml:space="preserve"><value>MCP on</value></data>
+  <data name="AgentSandboxesMcpBadgeOff" xml:space="preserve"><value>MCP off</value></data>
+  <data name="AgentSandboxesMcpBadgeUnavailable" xml:space="preserve"><value>MCP unavailable</value></data>
+  <data name="NetworksOpenSessionControls.Content" xml:space="preserve"><value>Open session controls</value></data>
+  <data name="NetworksOpenSessionControls.AutomationProperties.Name" xml:space="preserve"><value>Open session controls in the title bar</value></data>
+  <data name="NetworksOpenSessionControlsActionText" xml:space="preserve"><value>Open session controls</value></data>
+  <data name="ImagePullOpenSessionControls.Content" xml:space="preserve"><value>Open session controls</value></data>
+  <data name="ImagePullOpenSessionControls.AutomationProperties.Name" xml:space="preserve"><value>Open session controls in the title bar</value></data>
+  <data name="ImagePullOpenSessionControls.ToolTipService.ToolTip" xml:space="preserve"><value>Open the session controls in the title bar</value></data>
+</root>

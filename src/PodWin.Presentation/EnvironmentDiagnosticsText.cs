@@ -1,0 +1,93 @@
+using System.Globalization;
+using System.Runtime.InteropServices;
+using PodWin.Core;
+
+namespace PodWin.Presentation;
+
+public sealed record EnvironmentDiagnosticsInput(
+    string? PodWinVersion,
+    RuntimeChannel Channel,
+    Version WindowsVersion,
+    Architecture OsArchitecture,
+    Architecture ProcessArchitecture,
+    PodWin.Core.RuntimeEnvironment? Environment,
+    IReadOnlyList<PrerequisiteFailure> PrerequisiteFailures,
+    bool DiscoveryFailed,
+    RuntimeSession? ConnectedSession,
+    Inventory? Inventory,
+    ContainerInventoryState InventoryState);
+
+public static class EnvironmentDiagnosticsText
+{
+    public static string Build(IUiStrings strings, EnvironmentDiagnosticsInput input)
+    {
+        ArgumentNullException.ThrowIfNull(strings);
+        ArgumentNullException.ThrowIfNull(input);
+
+        var environment = input.Environment;
+        var discovery = environment is not null
+            ? "EnvironmentDiagnosticsDiscoverySucceeded"
+            : input.DiscoveryFailed
+                ? "EnvironmentDiagnosticsDiscoveryFailed"
+                : "EnvironmentDiagnosticsDiscoveryNotRun";
+        var lines = new List<string>
+        {
+            Line(strings, "EnvironmentDiagnosticsPodWinVersion", SafeVersion(strings, input.PodWinVersion)),
+            Line(strings, "EnvironmentDiagnosticsChannel", Channel(strings, input.Channel)),
+            Line(strings, "EnvironmentDiagnosticsWindowsVersion", input.WindowsVersion.ToString()),
+            Line(strings, "EnvironmentDiagnosticsOsArchitecture", input.OsArchitecture.ToString()),
+            Line(strings, "EnvironmentDiagnosticsProcessArchitecture", input.ProcessArchitecture.ToString()),
+            Line(strings, "EnvironmentDiagnosticsClientVersion",
+                environment is null ? strings.GetString("EnvironmentDiagnosticsNotReported")
+                    : SafeVersion(strings, environment.ClientVersion)),
+            Line(strings, "EnvironmentDiagnosticsManagerVersion",
+                environment is null ? strings.GetString("EnvironmentDiagnosticsNotReported")
+                    : SafeVersion(strings, environment.ManagerVersion)),
+            Line(strings, "EnvironmentDiagnosticsWslVersionState",
+                strings.GetString(environment is null ? "EnvironmentDiagnosticsNotRead"
+                    : "EnvironmentDiagnosticsNotReported")),
+            Line(strings, "EnvironmentDiagnosticsDiscovery", strings.GetString(discovery)),
+            Line(strings, "EnvironmentDiagnosticsConnected",
+                strings.GetString(input.ConnectedSession is null
+                    ? "EnvironmentDiagnosticsNo"
+                    : "EnvironmentDiagnosticsYes")),
+            Line(strings, "EnvironmentDiagnosticsInventoryState", input.InventoryState.ToString()),
+            Line(strings, "EnvironmentDiagnosticsContainerCount",
+                Count(strings, input.Inventory?.Containers.Count)),
+            Line(strings, "EnvironmentDiagnosticsImageCount",
+                Count(strings, input.Inventory?.Images.Count))
+        };
+        if (input.PrerequisiteFailures.Count > 0)
+            lines.Insert(9, Line(strings, "EnvironmentDiagnosticsPrerequisiteFailures",
+                string.Join(", ", input.PrerequisiteFailures.Select(failure => failure.ToString()))));
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    public static string Build(EnvironmentDiagnosticsInput input, IUiStrings strings) => Build(strings, input);
+
+    private static string Line(IUiStrings strings, string key, string value) =>
+        $"- {strings.GetString(key)}: {value}";
+
+    private static string Channel(IUiStrings strings, RuntimeChannel channel) => strings.GetString(channel switch
+    {
+        RuntimeChannel.Direct => "EnvironmentDiagnosticsChannelDirect",
+        RuntimeChannel.Store => "EnvironmentDiagnosticsChannelStore",
+        _ => "EnvironmentDiagnosticsUnknown"
+    });
+
+    private static string SafeVersion(IUiStrings strings, string? version)
+    {
+        if (string.IsNullOrWhiteSpace(version))
+            return strings.GetString("EnvironmentDiagnosticsNotReported");
+        var candidate = version.Trim();
+        var components = candidate.Split('.');
+        var valid = candidate.Length is > 0 and <= 32 &&
+            components.Length is >= 2 and <= 4 &&
+            components.All(component => component.Length > 0 &&
+                component.All(character => character is >= '0' and <= '9'));
+        return valid ? candidate : strings.GetString("EnvironmentDiagnosticsNotReported");
+    }
+
+    private static string Count(IUiStrings strings, int? count) =>
+        count?.ToString(CultureInfo.InvariantCulture) ?? strings.GetString("EnvironmentDiagnosticsNotReported");
+}

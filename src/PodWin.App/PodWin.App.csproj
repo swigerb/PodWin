@@ -1,0 +1,155 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>PodWin</AssemblyName>
+    <RootNamespace>PodWin.App</RootNamespace>
+    <TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
+    <WindowsSdkPackageVersion>10.0.26100.80</WindowsSdkPackageVersion>
+    <TargetPlatformMinVersion>10.0.22621.0</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>10.0.22621.0</SupportedOSPlatformVersion>
+    <UseWinUI>true</UseWinUI>
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+    <PlatformTarget Condition="'$(RuntimeIdentifier)' == 'win-x64'">x64</PlatformTarget>
+    <PlatformTarget Condition="'$(RuntimeIdentifier)' == 'win-arm64'">ARM64</PlatformTarget>
+    <SelfContained>true</SelfContained>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\PodWin.ico</ApplicationIcon>
+    <PublishSingleFile>false</PublishSingleFile>
+    <PublishTrimmed>false</PublishTrimmed>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <StartupObject>PodWin.App.Program</StartupObject>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(PodWinChannel)' == 'Direct'">
+    <WindowsPackageType>None</WindowsPackageType>
+    <DefineConstants>$(DefineConstants);PODWIN_DIRECT</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(PodWinChannel)' == 'Store'">
+    <WindowsPackageType>MSIX</WindowsPackageType>
+    <Platform Condition="'$(RuntimeIdentifier)' == 'win-x64'">x64</Platform>
+    <Platform Condition="'$(RuntimeIdentifier)' == 'win-arm64'">arm64</Platform>
+    <AppxAddDefaultTargetDeviceFamilyItem>false</AppxAddDefaultTargetDeviceFamilyItem>
+    <DefineConstants>$(DefineConstants);PODWIN_STORE</DefineConstants>
+    <PublishMcpSidecar>true</PublishMcpSidecar>
+    <GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
+    <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
+    <GenerateTemporaryStoreCertificate>false</GenerateTemporaryStoreCertificate>
+    <UapAppxPackageBuildMode>SideloadOnly</UapAppxPackageBuildMode>
+    <AppxBundle>Never</AppxBundle>
+    <AppxGenerateTestArtifacts>false</AppxGenerateTestArtifacts>
+    <AppxPackageDir>$(MSBuildThisFileDirectory)..\..\artifacts\store\$(RuntimeIdentifier)\</AppxPackageDir>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(PodWinChannel)' == 'Store'">
+    <TargetDeviceFamily Include="Windows.Desktop">
+      <TargetPlatformMinVersion>10.0.26100.0</TargetPlatformMinVersion>
+      <TargetPlatformVersion>10.0.26300.0</TargetPlatformVersion>
+    </TargetDeviceFamily>
+  </ItemGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'NativeSmoke'">
+    <DefineConstants>$(DefineConstants);PODWIN_UI_SMOKE</DefineConstants>
+    <Optimize>true</Optimize>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Configuration)' != 'NativeSmoke'">
+    <Compile Remove="NativeSmokeRuntime.cs" />
+    <Compile Remove="NativeSmokeSandboxServices.cs" />
+    <Compile Remove="DirectStartup\NativeSmokeStartup.cs" />
+    <Compile Remove="NativeSmokePseudoLocale.cs" />
+    <Compile Remove="NativeSmokeCrashPreview.cs" />
+  </ItemGroup>
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Strings\qps-ploc\**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Configuration)' == 'NativeSmoke'">
+    <Compile Remove="PrivateSessionStorage.cs;SdkSessionOwnerFactory.cs;SdkPrerequisiteProbe.cs;DirectUpdates\VelopackUpdateBackend.cs" />
+    <Compile Remove="AgentSandboxes\*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.WSL.Containers" />
+    <PackageReference Include="Velopack" Condition="'$(PodWinChannel)' == 'Direct'" />
+    <ProjectReference Include="..\PodWin.Core\PodWin.Core.csproj" />
+    <ProjectReference Include="..\PodWin.McpServer\PodWin.McpServer.csproj"
+                      GlobalPropertiesToRemove="SelfContained">
+      <AdditionalProperties Condition="'$(PublishMcpSidecar)' == 'true'">PublishMcpSidecar=$(PublishMcpSidecar)</AdditionalProperties>
+    </ProjectReference>
+    <ProjectReference Include="..\PodWin.Presentation\PodWin.Presentation.csproj" />
+    <Content Include="Assets\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\LICENSE;..\..\NOTICE" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\LICENSE" Link="LICENSE.txt" TargetPath="LICENSE.txt"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\NOTICE" Link="NOTICE.txt" TargetPath="NOTICE.txt"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\docs\user-guide.rst" Link="docs\user-guide.rst" TargetPath="docs\user-guide.rst"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(PodWinChannel)' == 'Direct'">
+    <AssemblyMetadata Include="PodWinUpdateRepositoryUrl" Value="$(PodWinUpdateRepositoryUrl)" />
+    <Compile Remove="StoreStartup\**\*.cs" />
+    <Compile Remove="StoreUpdates\**\*.cs" />
+    <Page Remove="StoreStartup\**\*.xaml" />
+    <Page Remove="StoreUpdates\**\*.xaml" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(PodWinChannel)' == 'Store'">
+    <Compile Remove="DirectUpdates\**\*.cs" />
+    <Compile Remove="DirectStartup\**\*.cs" />
+    <Page Remove="DirectUpdates\**\*.xaml" />
+    <Page Remove="DirectStartup\**\*.xaml" />
+    <Content Include="..\..\assets\branding\msix\*.png"
+             Link="Assets\%(Filename)%(Extension)"
+             TargetPath="Assets\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="GeneratePodWinPseudoLocale" BeforeTargets="PrepareForBuild" Condition="'$(Configuration)' == 'NativeSmoke'"
+          Inputs="Strings\en-US\Resources.resw;..\..\tools\New-PseudoLocale.ps1" Outputs="Strings\qps-ploc\Resources.resw">
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)..\..\tools\New-PseudoLocale.ps1&quot; -Source &quot;$(MSBuildThisFileDirectory)Strings\en-US\Resources.resw&quot; -Output &quot;$(MSBuildThisFileDirectory)Strings\qps-ploc\Resources.resw&quot;" />
+  </Target>
+  <Target Name="IncludePodWinPseudoLocale" BeforeTargets="PrepareForBuild" DependsOnTargets="GeneratePodWinPseudoLocale" Condition="'$(Configuration)' == 'NativeSmoke'">
+    <ItemGroup>
+      <PRIResource Include="Strings\qps-ploc\Resources.resw" />
+    </ItemGroup>
+  </Target>
+  <Target Name="ValidatePodWinChannel" BeforeTargets="PrepareForBuild">
+    <PropertyGroup>
+      <PodWinUpdateRepositoryUrlIsValid>$([System.Text.RegularExpressions.Regex]::IsMatch('$(PodWinUpdateRepositoryUrl)', '^https://github[.]com/[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$'))</PodWinUpdateRepositoryUrlIsValid>
+    </PropertyGroup>
+    <Error Condition="'$(PodWinChannel)' == 'Direct' and
+                       '$(PodWinUpdateRepositoryUrlIsValid)' != 'True'"
+           Text="PodWinUpdateRepositoryUrl must be an https://github.com/&lt;owner&gt;/&lt;repo&gt; URL." />
+    <Error Condition="'$(Configuration)' == 'NativeSmoke' and '$(PodWinChannel)' != 'Direct'"
+           Text="NativeSmoke is test-only and cannot produce Store packages." />
+    <Error Condition="'$(PodWinChannel)' != 'Direct' and '$(PodWinChannel)' != 'Store'"
+           Text="PodWinChannel must be Direct (default) or Store." />
+    <Error Condition="'$(PodWinChannel)' == 'Store' and '$(AppxPackageSigningEnabled)' != 'false'"
+           Text="The Store configuration builds unsigned packages only; Microsoft signs them after certification." />
+    <Error Condition="'$(PodWinChannel)' == 'Store' and '$(GenerateTemporaryStoreCertificate)' != 'false'"
+           Text="Temporary certificate generation is not supported by the unsigned Store configuration." />
+    <Error Condition="'$(PodWinChannel)' == 'Store' and
+                       '$(RuntimeIdentifier)' != 'win-x64' and '$(RuntimeIdentifier)' != 'win-arm64'"
+           Text="Store packaging requires RuntimeIdentifier win-x64 or win-arm64." />
+    <Error Condition="'$(PodWinChannel)' == 'Store' and '$(RuntimeIdentifier)' == 'win-x64' and
+                       '$(Platform)' != 'x64'"
+           Text="Store packaging for win-x64 must set Platform=x64 so ProcessorArchitecture is never Neutral." />
+    <Error Condition="'$(PodWinChannel)' == 'Store' and '$(RuntimeIdentifier)' == 'win-arm64' and
+                       '$(Platform)' != 'arm64'"
+           Text="Store packaging for win-arm64 must set Platform=arm64 so ProcessorArchitecture is never Neutral." />
+  </Target>
+  <Target Name="VerifyPodWinPublishResources" AfterTargets="Publish" Condition="'$(PodWinChannel)' == 'Direct'">
+    <Error Condition="!Exists('$(PublishDir)docs\user-guide.rst')"
+           Text="PodWin publish is missing its packaged user guide." />
+    <Error Condition="!Exists('$(PublishDir)PodWin.pri')"
+           Text="PodWin publish is missing its WinUI resource index. EnableMsixTooling must remain enabled even for the unpackaged direct build." />
+    <Error Condition="!Exists('$(PublishDir)Assets\PodWin.ico') or !Exists('$(PublishDir)Assets\TitleBarIcon.scale-100.png')"
+           Text="PodWin publish is missing its window or title bar branding assets." />
+    <Error Condition="!Exists('$(PublishDir)Assets\THIRD_PARTY_NOTICES.txt') or
+                       !Exists('$(PublishDir)LICENSE') or !Exists('$(PublishDir)LICENSE.txt') or
+                       !Exists('$(PublishDir)NOTICE') or !Exists('$(PublishDir)NOTICE.txt')"
+           Text="PodWin publish is missing required license or notice texts." />
+  </Target>
+</Project>

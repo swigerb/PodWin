@@ -1,0 +1,115 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using PodWin.Core;
+
+namespace PodWin.Presentation;
+
+// Wording for session-scoped consent dialogs.
+public static class SessionConsentText
+{
+    public static ConsentContent Connect(IUiStrings strings, RuntimeSession session) => new(
+        string.Format(CultureInfo.CurrentCulture, strings.GetString("ShellConnectTitle"), session.Name),
+        Fields(strings, session),
+        strings.GetString("ShellConnectMessage"),
+        strings.GetString("ShellConnectConfirm"),
+        strings.GetString("ShellDialogCancel"));
+
+    public static ConsentContent Switch(
+        IUiStrings strings, RuntimeSession session, RuntimeSession connectedSession)
+    {
+        var content = Connect(strings, session);
+        return content with
+        {
+            Explanation = string.Concat(
+                string.Format(
+                    CultureInfo.CurrentCulture,
+                    strings.GetString("ShellSwitchConnectMessage"),
+                    connectedSession.Name),
+                " ",
+                content.Explanation)
+        };
+    }
+
+    public static ConsentContent NetworkRead(IUiStrings strings, RuntimeSession target) => new(
+        strings.GetString("NetworksConfirmTitle"),
+        Fields(strings, target),
+        strings.GetString("NetworksConfirmExplanation"),
+        strings.GetString("NetworksConfirmRead"),
+        strings.GetString("NetworksConfirmCancel"));
+
+    private static ImmutableArray<ConsentField> Fields(IUiStrings strings, RuntimeSession session) =>
+    [
+        new(strings.GetString("ConsentFieldSession"), session.Name),
+        new(strings.GetString("ConsentFieldSessionId"), session.Id.ToString(CultureInfo.CurrentCulture), Monospace: true)
+    ];
+
+    public static ConsentContent Create(
+        IUiStrings strings, SessionCreationRequest request, RuntimeChannel channel) => Launch(
+        strings, request, "SessionLaunchCreateTitle", channel switch
+        {
+            RuntimeChannel.Direct => "SessionLaunchCreateExplanation",
+            RuntimeChannel.Store => "SessionLaunchCreateExplanationStore",
+            _ => throw new ArgumentOutOfRangeException(nameof(channel))
+        }, "SessionLaunchCreateConfirm");
+
+    public static ConsentContent Reconnect(IUiStrings strings, SessionCreationRequest request) => Launch(
+        strings, request, "SessionLaunchReconnectTitle", "SessionLaunchReconnectExplanation", "SessionLaunchReconnectConfirm");
+
+    public static ConsentContent Observe(IUiStrings strings, RuntimeSession session) => Owned(
+        strings, session, "OwnedSessionObserveTitle", "OwnedSessionObserveMessage", "OwnedSessionObserveConfirm");
+
+    public static ConsentContent Terminate(IUiStrings strings, RuntimeSession session) => Owned(
+        strings, session, "SessionLaunchTerminateTitle", "SessionLaunchTerminateExplanation",
+        "SessionLaunchTerminateConfirm", ConsentTone.Caution);
+
+    public static ConsentContent Exit(IUiStrings strings, RuntimeSession session) =>
+        Exit(strings, session, SessionState.Unknown);
+
+    public static ConsentContent Exit(
+        IUiStrings strings, RuntimeSession session, SessionState state) => Owned(
+        strings,
+        session,
+        "OwnedSessionExitTitle",
+        state == SessionState.Stopped
+            ? "OwnedSessionExitStoppedExplanation"
+            : "OwnedSessionExitExplanation",
+        "OwnedSessionExitConfirm",
+        ConsentTone.Caution);
+
+    public static ConsentContent UnknownExit(IUiStrings strings, SessionCreationRequest request) => new(
+        strings.GetString("OwnedSessionUnknownExitTitle"),
+        [
+            new(strings.GetString("ConsentFieldSession"), request.Name),
+            new(strings.GetString("ConsentFieldSessionId"), strings.GetString("ConsentValueNotConfirmed")),
+            .. RequestFields(strings, request)
+        ],
+        strings.GetString("OwnedSessionUnknownExitExplanation"),
+        strings.GetString("OwnedSessionExitConfirm"),
+        strings.GetString("OwnedSessionObserveCancel"),
+        ConsentTone.Caution);
+
+    private static ConsentContent Launch(
+        IUiStrings strings, SessionCreationRequest request, string title, string explanation, string confirm) => new(
+        string.Format(CultureInfo.CurrentCulture, strings.GetString(title), request.Name),
+        [new(strings.GetString("ConsentFieldSession"), request.Name), .. RequestFields(strings, request)],
+        strings.GetString(explanation),
+        strings.GetString(confirm),
+        strings.GetString("OwnedSessionObserveCancel"));
+
+    private static ConsentContent Owned(
+        IUiStrings strings, RuntimeSession session, string title, string explanation, string confirm,
+        ConsentTone tone = ConsentTone.Informational) => new(
+        string.Format(CultureInfo.CurrentCulture, strings.GetString(title), session.Name, session.Id),
+        Fields(strings, session),
+        strings.GetString(explanation),
+        strings.GetString(confirm),
+        strings.GetString("OwnedSessionObserveCancel"),
+        tone);
+
+    private static ImmutableArray<ConsentField> RequestFields(IUiStrings strings, SessionCreationRequest request) =>
+    [
+        new(strings.GetString("ConsentFieldCpus"), request.CpuCount.ToString(CultureInfo.CurrentCulture)),
+        new(strings.GetString("ConsentFieldMemory"),
+            string.Format(CultureInfo.CurrentCulture, strings.GetString("ConsentValueMemory"), request.MemorySizeInMB))
+    ];
+}

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "isRoot": true,
+  "tools": {
+    "nuget-license": {
+      "version": "4.0.18",
+      "commands": ["nuget-license"],
+      "rollForward": false
+    },
+    "vpk": {
+      "version": "1.2.161",
+      "commands": ["vpk"],
+      "rollForward": false
+    }
+  }
+}

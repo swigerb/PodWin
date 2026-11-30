@@ -1,0 +1,443 @@
+name: Release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions: {}
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: pwsh
+jobs:
+  validate:
+    name: Validate release contract
+    runs-on: windows-2025
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.metadata.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Validate tag, Velopack pin, and Store reservation
+        id: metadata
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $number = '(0|[1-9][0-9]*)'
+          $identifier = '(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)'
+          $semver = "^v$number\.$number\.$number(-$identifier(\.$identifier)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$"
+          if ($env:GITHUB_REF_TYPE -ne 'tag' -or $env:GITHUB_REF_NAME -cnotmatch $semver) {
+            throw 'Expected a strict v-prefixed SemVer 2.0 tag.'
+          }
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+          $tools = Get-Content .config\dotnet-tools.json -Raw | ConvertFrom-Json
+          [xml]$packages = Get-Content Directory.Packages.props -Raw
+          $library = ($packages.Project.ItemGroup.PackageVersion | Where-Object Include -eq 'Velopack').Version
+          if ($tools.tools.vpk.version -ne '1.2.161' -or $library -ne $tools.tools.vpk.version) {
+            throw 'The local vpk and Velopack library must both be pinned to 1.2.161.'
+          }
+
+          function Assert-Exact($Label, $Actual, $Expected) {
+            if ($Actual -cne $Expected) {
+              throw "$Label mismatch: expected '$Expected', found '$Actual'."
+            }
+          }
+          [xml]$manifest = Get-Content -LiteralPath src\PodWin.App\Package.appxmanifest -Raw
+          Assert-Exact 'Store manifest identity' $manifest.Package.Identity.Name 'MightyB.PodWin'
+          Assert-Exact 'Store manifest publisher' $manifest.Package.Identity.Publisher 'CN=6B570D4D-EF69-4FE4-A790-CF092F7A9166'
+          Assert-Exact 'Store manifest display publisher' $manifest.Package.Properties.PublisherDisplayName 'MightyB'
+
+          $publishWorkflow = Get-Content -LiteralPath .github\workflows\store-publish.yml -Raw
+          $publicationArguments = [regex]::Matches(
+            $publishWorkflow,
+            "\$arguments = @\('publish', \$regated, '-id', '(?<id>[^']+)', '--noCommit'\)")
+          if ($publicationArguments.Count -ne 1) {
+            throw 'The Store publish workflow must expose exactly one exact Store product invocation.'
+          }
+          Assert-Exact 'Store product ID' $publicationArguments[0].Groups['id'].Value '9P48Q1CXZ8KH'
+
+  direct:
+    name: Direct package (${{ matrix.rid }})
+    needs: validate
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: win-x64
+            runner: windows-2025
+          - rid: win-arm64
+            runner: windows-11-vs2026-arm
+    env:
+      RID: ${{ matrix.rid }}
+      VERSION: ${{ needs.validate.outputs.version }}
+      ContinuousIntegrationBuild: true
+      PODWIN_UPDATE_REPOSITORY_URL: ${{ vars.PODWIN_UPDATE_REPOSITORY_URL || 'https://github.com/swigerb/PodWin' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          global-json-file: global.json
+      - name: Verify .NET 11 SDK
+        run: |
+          $version = & dotnet --version
+          if (([version]$version).Major -ne 11) { throw "Expected the .NET 11 SDK; resolved $version." }
+      - name: Validate existing release and prepare release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $json = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[] | @json'
+          if ($LASTEXITCODE -ne 0) { throw 'Release discovery failed; not an initial-release fallback.' }
+          $releases = @($json | ForEach-Object { $_ | ConvertFrom-Json })
+          if (@($releases | Where-Object { $_.tag_name -ceq $env:GITHUB_REF_NAME -and -not $_.draft }).Count) {
+            throw 'This tag already has a published release. No assets will be changed.'
+          }
+          New-Item artifacts\release -ItemType Directory -Force | Out-Null
+          $current = [System.Management.Automation.SemanticVersion]::Parse($env:VERSION)
+          $number = '(0|[1-9][0-9]*)'
+          $identifier = '(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)'
+          $semver = "^v$number\.$number\.$number(-$identifier(\.$identifier)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$"
+          $previous = $releases | Where-Object {
+            -not $_.draft -and ($env:VERSION.Split('+')[0].Contains('-') -or -not $_.prerelease) -and
+            $_.tag_name -cmatch $semver -and
+            [System.Management.Automation.SemanticVersion]::Parse($_.tag_name.Substring(1)) -lt $current -and
+            @($_.assets | Where-Object name -Like "PodWin-*-$env:RID-full.nupkg").Count -eq 1
+          } | Sort-Object published_at -Descending | Select-Object -First 1
+          if ($previous) {
+            gh release download $previous.tag_name --repo $env:GITHUB_REPOSITORY `
+              --pattern "PodWin-*-$env:RID-full.nupkg" --dir artifacts\release
+            if ($LASTEXITCODE -ne 0) { throw 'Previous full-package download failed.' }
+          }
+          else {
+            Write-Output "::notice::No eligible published $env:RID baseline; producing a full package without a delta."
+          }
+          $notes = @(
+            "# PodWin $env:VERSION",
+            '',
+            'Automated x64 and ARM64 release candidate. Direct artifacts remain unsigned; Microsoft signs the Store package after certification.',
+            'The workflow keeps the GitHub release as a draft until the owner reviews it.',
+            '',
+            "Source commit: $env:GITHUB_SHA",
+            '',
+            '## Recent changes'
+          )
+          $range = if ($previous) { "$($previous.tag_name)..HEAD" } else { 'HEAD' }
+          $changes = git --no-pager log $range -50 --no-merges '--format=- %s (%h)'
+          if ($LASTEXITCODE -ne 0) { throw 'Release-note generation failed.' }
+          $notes + $changes | Set-Content artifacts\release-notes.md -Encoding utf8NoBOM
+      - name: Restore pinned local tool and publish self-contained WinUI
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet tool restore
+          if ($LASTEXITCODE -ne 0) { throw 'Local tool restore failed.' }
+          dotnet restore src\PodWin.App\PodWin.App.csproj -r $env:RID
+          if ($LASTEXITCODE -ne 0) { throw 'App restore failed.' }
+          dotnet publish src\PodWin.App\PodWin.App.csproj -c Release -r $env:RID `
+            --self-contained true --no-restore "-p:Version=$env:VERSION" `
+            "-p:PodWinUpdateRepositoryUrl=$env:PODWIN_UPDATE_REPOSITORY_URL" `
+            -p:WindowsAppSDKSelfContained=true -p:PublishSingleFile=false -warnaserror -o artifacts\publish
+          if ($LASTEXITCODE -ne 0) { throw 'Self-contained app publish failed.' }
+          foreach ($file in @('PodWin.exe', 'PodWin.pri', 'Assets\PodWin.ico')) {
+            if (-not (Test-Path "artifacts\publish\$file" -PathType Leaf)) { throw "Missing $file" }
+          }
+          .\tools\Test-UiSmokePayload.ps1 -Assembly artifacts\publish\PodWin.dll -Mode Production
+          if ($LASTEXITCODE -ne 0) { throw 'The published payload contains the test-only smoke runtime.' }
+      - name: Package Direct release artifacts and checksum every deliverable
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $baselines = @(Get-ChildItem artifacts\release -File)
+          $runtime = $env:RID.Replace('win-', 'win11-')
+          dotnet tool run vpk -- pack --packId PodWin --packVersion $env:VERSION `
+            --packTitle PodWin --packAuthors "Brian Swiger" --packDir artifacts\publish `
+            --mainExe PodWin.exe --icon artifacts\publish\Assets\PodWin.ico `
+            --runtime $runtime --channel $env:RID --delta None --outputDir artifacts\release `
+            --releaseNotes artifacts\release-notes.md
+          if ($LASTEXITCODE -ne 0) { throw 'Velopack pack failed.' }
+          $baselines | Remove-Item
+          $feedPath = "artifacts\release\releases.$env:RID.json"
+          $feed = Get-Content $feedPath -Raw | ConvertFrom-Json
+          $feed.Assets = @($feed.Assets | Where-Object {
+            Test-Path (Join-Path artifacts\release $_.FileName) -PathType Leaf
+          })
+          $feed | ConvertTo-Json -Depth 20 | Set-Content $feedPath -Encoding utf8NoBOM
+          New-Item artifacts\deliverables -ItemType Directory | Out-Null
+          Get-ChildItem artifacts\release -File | Where-Object {
+            $_.Extension -in '.exe', '.zip', '.nupkg' -or $_.Name -eq "releases.$env:RID.json"
+          } | Copy-Item -Destination artifacts\deliverables
+          foreach ($pattern in @('*-Setup.exe', '*-Portable.zip', '*-full.nupkg', "releases.$env:RID.json")) {
+            if (-not (Get-ChildItem artifacts\deliverables -Filter $pattern -File)) {
+              throw "Missing deliverable: $pattern"
+            }
+          }
+          Copy-Item artifacts\release-notes.md "artifacts\deliverables\release-notes-$env:RID.md"
+          $lines = Get-ChildItem artifacts\deliverables -File | Sort-Object Name | ForEach-Object {
+            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
+          }
+          $lines | Set-Content "artifacts\deliverables\SHA256SUMS-$env:RID.txt" -Encoding ascii
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: direct-${{ matrix.rid }}
+          path: artifacts\deliverables\*
+          if-no-files-found: error
+          retention-days: 14
+
+  store:
+    name: Store package (${{ matrix.architecture }})
+    needs: validate
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: x64
+            runner: windows-2025
+          - architecture: arm64
+            runner: windows-11-vs2026-arm
+    env:
+      ContinuousIntegrationBuild: true
+      MSBUILDDISABLENODEREUSE: 1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          global-json-file: global.json
+      - name: Restore and build unsigned Store package
+        id: store_build
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet restore src\PodWin.App\PodWin.App.csproj -r win-${{ matrix.architecture }} -p:PodWinChannel=Store
+          if ($LASTEXITCODE -ne 0) { throw 'Store restore failed.' }
+          $root = .\tools\New-StoreStaging.ps1 -Parent $env:RUNNER_TEMP -RunId $env:GITHUB_RUN_ID `
+            -RunAttempt $env:GITHUB_RUN_ATTEMPT -Scope '${{ matrix.architecture }}'
+          dotnet build src\PodWin.App\PodWin.App.csproj -c Release -r win-${{ matrix.architecture }} `
+            -p:PodWinChannel=Store -p:AppxPackageSigningEnabled=false `
+            "-p:AppxPackageDir=$root\packages\" --no-restore -nodeReuse:false -p:UseSharedCompilation=false
+          if ($LASTEXITCODE -ne 0) { throw 'Store package build failed.' }
+          $packages = @(Get-ChildItem -LiteralPath "$root\packages" -Recurse -File |
+            Where-Object Extension -In '.msix', '.appx')
+          if ($packages.Count -ne 1) { throw "Expected one Store package; found $($packages.Count)." }
+          .\tools\Test-StorePayload.ps1 -Package $packages[0].FullName -Architecture '${{ matrix.architecture }}'
+          .\tools\Test-PriResources.ps1 -Package $packages[0].FullName
+          Copy-Item -LiteralPath $packages[0].FullName -Destination "$root\input"
+          "output=$root\input" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-store-package-${{ matrix.architecture }}
+          path: ${{ steps.store_build.outputs.output }}\*
+          if-no-files-found: error
+          retention-days: 14
+
+  store-upload:
+    name: Store multi-architecture upload
+    needs: store
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+    env:
+      MSBUILDDISABLENODEREUSE: 1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Initialize isolated bundle staging
+        id: store_staging
+        run: |
+          $root = .\tools\New-StoreStaging.ps1 -Parent $env:RUNNER_TEMP -RunId $env:GITHUB_RUN_ID -RunAttempt $env:GITHUB_RUN_ATTEMPT -Scope bundle
+          "STORE_ROOT=$root" >> $env:GITHUB_ENV
+          "root=$root" >> $env:GITHUB_OUTPUT
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-store-package-x64
+          path: ${{ steps.store_staging.outputs.root }}\downloads\x64
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-store-package-arm64
+          path: ${{ steps.store_staging.outputs.root }}\downloads\arm64
+      - name: Build gated multi-architecture Store upload
+        run: |
+          .\tools\Prepare-StoreBundle.ps1 -Root $env:STORE_ROOT
+          $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending | Select-Object -First 1
+          if (-not $makeappx) { throw 'Windows SDK MakeAppx.exe was not found.' }
+          [xml]$manifest = Get-Content -LiteralPath src\PodWin.App\Package.appxmanifest -Raw
+          & $makeappx.FullName bundle /bv $manifest.Package.Identity.Version /d "$env:STORE_ROOT\input" /p "$env:STORE_ROOT\output\PodWin-unsigned.msixbundle"
+          if ($LASTEXITCODE -ne 0) { throw 'Store bundle creation failed.' }
+          .\tools\New-StoreUpload.ps1 -Bundle "$env:STORE_ROOT\output\PodWin-unsigned.msixbundle" -Destination "$env:STORE_ROOT\output\PodWin.msixupload"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-store-upload
+          path: ${{ steps.store_staging.outputs.root }}\output\PodWin.msixupload
+          if-no-files-found: error
+          retention-days: 14
+
+  provenance:
+    name: Attest release artifacts
+    needs: [direct, store, store-upload]
+    if: github.event.repository.private == false
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: direct-*
+          path: artifacts\attestation
+          merge-multiple: true
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: release-store-*
+          path: artifacts\attestation
+          merge-multiple: true
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        id: attest
+        with:
+          subject-path: artifacts/attestation/*
+          create-storage-record: false
+      - name: Preserve the signed provenance bundle
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item artifacts\provenance -ItemType Directory -Force | Out-Null
+          Copy-Item -LiteralPath $env:BUNDLE -Destination artifacts\provenance\provenance.sigstore.json
+          $hash = (Get-FileHash artifacts\provenance\provenance.sigstore.json -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  provenance.sigstore.json" | Set-Content artifacts\provenance\SHA256SUMS-provenance.txt -Encoding ascii
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: direct-provenance
+          path: artifacts\provenance\*
+          if-no-files-found: error
+          retention-days: 14
+
+  draft:
+    name: Attach guarded draft release
+    needs: [direct, store, store-upload, provenance]
+    if: always() && needs.direct.result == 'success' && needs.store.result == 'success' && needs.store-upload.result == 'success' && (needs.provenance.result == 'success' || needs.provenance.result == 'skipped') && !cancelled()
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: direct-win-*
+          path: artifacts\deliverables
+          merge-multiple: true
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: release-store-*
+          path: artifacts\deliverables
+          merge-multiple: true
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: needs.provenance.result == 'success'
+        with:
+          name: direct-provenance
+          path: artifacts\deliverables
+      - name: Re-gate packages, checksums, and guarded draft mutation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROVENANCE: ${{ needs.provenance.result }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:PROVENANCE -eq 'skipped') {
+            Write-Output '::notice::Provenance skipped because the repository is not public. SHA-256 checksums are attached.'
+          }
+          $root = (Resolve-Path artifacts\deliverables).Path
+          foreach ($rid in @('win-x64', 'win-arm64')) {
+            foreach ($name in @("SHA256SUMS-$rid.txt", "release-notes-$rid.md", "releases.$rid.json",
+                "PodWin-$rid-Setup.exe", "PodWin-$rid-Portable.zip")) {
+              if (-not (Test-Path (Join-Path $root $name) -PathType Leaf)) { throw "Missing $name" }
+            }
+            if (-not (Get-ChildItem $root -Filter "PodWin-*-$rid-full.nupkg" -File)) {
+              throw "Missing full package: $rid"
+            }
+          }
+          foreach ($sums in Get-ChildItem $root -Filter 'SHA256SUMS-*.txt') {
+            if ($sums.Name -eq 'SHA256SUMS-provenance.txt') { continue }
+            foreach ($line in Get-Content $sums.FullName) {
+              if ($line -cnotmatch '^([0-9a-f]{64})  ([A-Za-z0-9_.+-]+)$') { throw 'Invalid checksum entry.' }
+              $expected = $Matches[1]; $name = $Matches[2]
+              if ((Get-FileHash (Join-Path $root $name) -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) {
+                throw "Checksum mismatch: $name"
+              }
+            }
+          }
+
+          $storePackages = @(Get-ChildItem $root -File | Where-Object Extension -In '.msix', '.appx')
+          if ($storePackages.Count -ne 2) {
+            throw "Expected x64 and ARM64 Store packages in the release; found $($storePackages.Count)."
+          }
+          foreach ($architecture in @('x64', 'arm64')) {
+            $matches = @($storePackages | Where-Object Name -Like "*_$architecture.msix")
+            if ($matches.Count -ne 1) {
+              throw "Expected exactly one Store package named for $architecture; found $($matches.Count)."
+            }
+            .\tools\Test-StorePayload.ps1 -Package $matches[0].FullName -Architecture $architecture
+          }
+          $upload = Join-Path $root 'PodWin.msixupload'
+          if (-not (Test-Path -LiteralPath $upload -PathType Leaf)) { throw 'Missing PodWin.msixupload.' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [IO.Compression.ZipFile]::OpenRead($upload)
+          try {
+            $entries = @($archive.Entries)
+            if ($entries.Count -ne 1 -or $entries[0].FullName -cne 'PodWin-unsigned.msixbundle') {
+              throw 'PodWin.msixupload must contain exactly PodWin-unsigned.msixbundle.'
+            }
+          }
+          finally { $archive.Dispose() }
+          $storeSums = $storePackages + (Get-Item -LiteralPath $upload) | Sort-Object Name |
+            ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" }
+          $storeSums | Set-Content (Join-Path $root 'SHA256SUMS-store.txt') -Encoding ascii
+
+          function Get-TagRelease {
+            $json = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[] | @json'
+            if ($LASTEXITCODE -ne 0) { throw 'Release-state discovery failed.' }
+            $found = @($json | ForEach-Object { $_ | ConvertFrom-Json } |
+              Where-Object { $_.tag_name -ceq $env:GITHUB_REF_NAME })
+            if ($found.Count -gt 1) { throw 'Ambiguous release state.' }
+            if ($found.Count -and -not $found[0].draft) { throw 'Refusing to modify a published release.' }
+            if ($found.Count) { return $found[0] }
+          }
+          $release = Get-TagRelease
+          if (-not $release) {
+            $releaseArgs = @('release', 'create', $env:GITHUB_REF_NAME, '--repo', $env:GITHUB_REPOSITORY,
+              '--verify-tag', '--draft', '--title', "PodWin $env:GITHUB_REF_NAME",
+              '--notes-file', "$root\release-notes-win-x64.md")
+            if ($env:GITHUB_REF_NAME.Split('+')[0].Contains('-')) { $releaseArgs += '--prerelease' }
+            gh @releaseArgs
+            if ($LASTEXITCODE -ne 0) { throw 'Draft creation failed.' }
+          }
+          foreach ($file in Get-ChildItem $root -File | Sort-Object Name) {
+            $release = Get-TagRelease
+            if (-not $release) { throw 'The expected draft disappeared.' }
+            gh release upload $env:GITHUB_REF_NAME $file.FullName --repo $env:GITHUB_REPOSITORY --clobber
+            if ($LASTEXITCODE -ne 0) { throw "Draft asset upload failed: $($file.Name)" }
+          }
+          if (-not (Get-TagRelease)) { throw 'The expected draft disappeared.' }

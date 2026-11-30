@@ -1,0 +1,89 @@
+using System.Globalization;
+using System.Text;
+using Microsoft.Extensions.Logging;
+
+namespace PodWin.Presentation;
+
+public enum DiagnosticEvent
+{
+    DiscoveryCompleted, DiscoveryFailed, UiCrash, ProcessCrash, StartupCrash, ShutdownFailed,
+    SandboxNotificationFailed, SandboxExpiryFailed,     SandboxExecutionFailed, PlacementSaveFailed,
+        SettingsMigrationFailed, SettingsMigrationSkipped,
+    ShutdownRequested, ShutdownDeferredBusy, ShutdownResumed, ShutdownDeclined, ShutdownConsentUnavailable,
+    ShutdownTeardownStarted, ShutdownSandboxesClosed, ShutdownOwnerPhaseCompleted, ShutdownServicesDisposed,
+    ShutdownServicesTimedOut, ShutdownWindowClosed, ShutdownExitCompleted,
+    SandboxStorageInventoryFailed, SandboxStorageRemoved, SandboxStorageRemovalIncomplete,
+    SandboxStorageRemovalFailed
+}
+
+// Redaction by construction: only fixed event names and numeric HRESULTs reach disk.
+public sealed class LocalDiagnostics(string? directoryPath) : ILoggerProvider
+{
+    public const int MaxFileBytes = 256 * 1024;
+    public string DirectoryPath { get; } = directoryPath ?? string.Empty;
+    private readonly bool isAvailable = !string.IsNullOrWhiteSpace(directoryPath);
+    private readonly object gate = new();
+
+    public bool Record(DiagnosticEvent operation, int? hresult = null)
+    {
+        if (!Enum.IsDefined(operation))
+            return false;
+        if (!isAvailable)
+            return false;
+        var line = $"{DateTimeOffset.UtcNow:O} {operation} HResult={hresult?.ToString(CultureInfo.InvariantCulture) ?? "none"}\n";
+        lock (gate)
+        {
+            try
+            {
+                Directory.CreateDirectory(DirectoryPath);
+                using var lease = new FileStream(Path.Combine(DirectoryPath, ".writer.lock"),
+                    FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                var path = Path.Combine(DirectoryPath, "diagnostics.log");
+                if (File.Exists(path) && new FileInfo(path).Length + Encoding.UTF8.GetByteCount(line) > MaxFileBytes)
+                {
+                    if (File.Exists(path + ".1"))
+                        File.Move(path + ".1", path + ".2", true);
+                    File.Move(path, path + ".1", true);
+                }
+                File.AppendAllText(path, line);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                // Diagnostics must not turn a storage failure into an application failure.
+                return false;
+            }
+        }
+    }
+
+    public ILogger CreateLogger(string categoryName) => new SafeLogger(this, categoryName);
+    public void Dispose() { }
+
+    private sealed class SafeLogger(LocalDiagnostics owner, string category) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) =>
+            category == typeof(MainViewModel).FullName && logLevel is LogLevel.Information or LogLevel.Warning;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (!IsEnabled(logLevel))
+                return;
+            DiagnosticEvent? operation = (eventId.Id, logLevel) switch
+            {
+                (1001, LogLevel.Information) => DiagnosticEvent.DiscoveryCompleted,
+                (1002, LogLevel.Warning) => DiagnosticEvent.DiscoveryFailed,
+                _ => null
+            };
+            if (operation is null)
+                return;
+            int? hresult = null;
+            if (state is IEnumerable<KeyValuePair<string, object?>> fields)
+                foreach (var field in fields)
+                    if (field.Key == "HResult" && field.Value is int value)
+                        hresult = value;
+            owner.Record(operation.Value, hresult);
+        }
+    }
+}

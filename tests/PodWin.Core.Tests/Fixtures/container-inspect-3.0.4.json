@@ -1,0 +1,68 @@
+[
+  {
+    "Id": "synthetic-container-304",
+    "Name": "/synthetic-304",
+    "Created": "2026-02-01T00:00:00Z",
+    "Image": "sha256:synthetic-image-304",
+    "State": {
+      "Status": "exited",
+      "Running": false,
+      "ExitCode": 12,
+      "StartedAt": "2026-02-01T00:00:01Z",
+      "FinishedAt": "2026-02-01T00:00:02Z",
+      "Health": {
+        "Status": "unhealthy",
+        "FailingStreak": 1,
+        "Log": [{"Start": "", "End": "", "ExitCode": 1, "Output": "REDACTED"}]
+      }
+    },
+    "HostConfig": {
+      "NetworkMode": "none",
+      "Memory": 0,
+      "NanoCpus": 0,
+      "Ulimits": [{"Name": "nofile", "Soft": -1, "Hard": -1}]
+    },
+    "Config": {
+      "Image": "example.invalid/podwin/synthetic-304:fixture",
+      "Env": ["FIXTURE304=REDACTED"],
+      "Cmd": ["fixture-304"],
+      "Entrypoint": null,
+      "User": "",
+      "WorkingDir": "",
+      "StopTimeout": null,
+      "Healthcheck": {
+        "Test": ["NONE"],
+        "Interval": 0,
+        "Timeout": null,
+        "StartPeriod": null,
+        "Retries": null
+      },
+      "Labels": {"fixture": "synthetic-304"}
+    },
+    "Ports": {"8080/tcp": [{"HostIp": "192.0.2.10", "HostPort": "8080"}]},
+    "Mounts": [{
+      "Type": "volume",
+      "Name": "synthetic-304",
+      "Source": "/synthetic-304",
+      "Destination": "/fixture-304",
+      "ReadWrite": false
+    }],
+    "Labels": {"fixture": "synthetic-304"},
+    "NetworkSettings": {
+      "Networks": {
+        "synthetic-304": {
+          "IPAddress": "192.0.2.20",
+          "Gateway": "192.0.2.1",
+          "MacAddress": "",
+          "IPPrefixLen": 24,
+          "Aliases": [],
+          "Links": [],
+          "DriverOpts": {},
+          "IPAMConfig": {"IPv4Address": "", "LinkLocalIPs": []}
+        }
+      }
+    },
+    "SizeRw": 0,
+    "SizeRootFs": 8192
+  }
+]

@@ -1,0 +1,81 @@
+{
+  "schema": "squad-agent-provenance/v1",
+  "schema_version": 1,
+  "revision": 4,
+  "generated_at": "2026-11-05T20:20:09.113Z",
+  "agents": {
+    "ripley": {
+      "persistent_name": "Ripley",
+      "universe": "Alien",
+      "created_at": "2026-11-03T16:02:29.807Z",
+      "legacy_named": false,
+      "status": "active",
+      "role": "Lead and .NET architect",
+      "assignment_id": "podwin-team-20261103-6c8eaf21",
+      "charter": "agents/ripley/charter.md",
+      "display_name": "Ripley",
+      "updated_at": "2026-11-03T16:02:29.807Z"
+    },
+    "dallas": {
+      "persistent_name": "Dallas",
+      "universe": "Alien",
+      "created_at": "2026-11-03T16:02:29.807Z",
+      "legacy_named": false,
+      "status": "active",
+      "role": "WinUI 3 engineer",
+      "assignment_id": "podwin-team-20261103-6c8eaf21",
+      "charter": "agents/dallas/charter.md",
+      "display_name": "Dallas",
+      "updated_at": "2026-11-03T16:02:29.807Z"
+    },
+    "lambert": {
+      "persistent_name": "Lambert",
+      "universe": "Alien",
+      "created_at": "2026-11-03T16:02:29.807Z",
+      "legacy_named": false,
+      "status": "active",
+      "role": "Fluent 2 design and accessibility specialist",
+      "assignment_id": "podwin-team-20261103-6c8eaf21",
+      "charter": "agents/lambert/charter.md",
+      "display_name": "Lambert",
+      "updated_at": "2026-11-03T16:02:29.807Z"
+    },
+    "parker": {
+      "persistent_name": "Parker",
+      "universe": "Alien",
+      "created_at": "2026-11-03T16:02:29.807Z",
+      "legacy_named": false,
+      "status": "active",
+      "role": "WSL and containers engineer",
+      "assignment_id": "podwin-team-20261103-6c8eaf21",
+      "charter": "agents/parker/charter.md",
+      "display_name": "Parker",
+      "updated_at": "2026-11-03T16:02:29.807Z"
+    },
+    "brett": {
+      "persistent_name": "Brett",
+      "universe": "Alien",
+      "created_at": "2026-11-03T16:02:29.807Z",
+      "legacy_named": false,
+      "status": "active",
+      "role": "Release and Microsoft Store engineer",
+      "assignment_id": "podwin-team-20261103-6c8eaf21",
+      "charter": "agents/brett/charter.md",
+      "display_name": "Brett",
+      "updated_at": "2026-11-03T16:02:29.807Z"
+    },
+    "ash": {
+      "persistent_name": "Ash",
+      "universe": "Alien",
+      "created_at": "2026-11-03T16:02:29.807Z",
+      "legacy_named": false,
+      "status": "active",
+      "role": "Quality engineer",
+      "assignment_id": "podwin-team-20261103-6c8eaf21",
+      "charter": "agents/ash/charter.md",
+      "display_name": "Ash",
+      "updated_at": "2026-11-03T16:02:29.807Z"
+    }
+  },
+  "transaction_id": "ef3ad173-23cc-4e38-a2ab-1cdc93d67e97"
+}

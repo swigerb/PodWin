@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsPublishable Condition="'$(PublishMcpSidecar)' != 'true'">false</IsPublishable>
+    <SelfContained Condition="'$(PublishMcpSidecar)' == 'true' and '$(PodWinChannel)' == 'Store'">true</SelfContained>
+    <!-- App consumes only the reusable DLL; runnable sidecar assets are opt-in. -->
+    <ShouldBeValidatedAsExecutableReference>false</ShouldBeValidatedAsExecutableReference>
+    <UseAppHost Condition="'$(PublishMcpSidecar)' != 'true'">false</UseAppHost>
+    <GenerateRuntimeConfigurationFiles Condition="'$(PublishMcpSidecar)' != 'true'">false</GenerateRuntimeConfigurationFiles>
+    <GenerateDependencyFile Condition="'$(PublishMcpSidecar)' != 'true'">false</GenerateDependencyFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PodWin.Core.Tests" />
+    <PackageReference Include="ModelContextProtocol" />
+    <ProjectReference Include="..\PodWin.Core\PodWin.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(PublishMcpSidecar)' == 'true'">
+    <Content Include="..\..\LICENSE;..\..\NOTICE;..\PodWin.App\Assets\THIRD_PARTY_NOTICES.txt"
+             Link="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

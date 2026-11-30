@@ -1,0 +1,442 @@
+using PodWin.App;
+using PodWin.App.AgentSandboxes;
+using PodWin.Core;
+using PodWin.Core.Contracts;
+using PodWin.McpServer;
+using System.Reflection;
+using System.Text.Json;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+public sealed class StoreReadinessTests
+{
+    [Fact]
+    public void CtrlShortcutsKeepEveryVisiblePageReachable()
+    {
+        var capabilities = PodWinChannelCapabilities.Direct;
+        var visible = Enum.GetValues<NavigationDestination>()
+            .Where(capabilities.IsNavigationAvailable)
+            .ToArray();
+
+        foreach (var expectedDestination in visible)
+        {
+            var service = new NavigationService();
+            using var navigation = new NavigationViewModel(service, capabilities);
+            var number = NavigationShortcutMap.NumberFor(expectedDestination);
+            Assert.NotNull(number);
+            Assert.True(NavigationShortcutMap.TryGetDestination(number.Value, out var mappedDestination));
+            Assert.True(NavigationShortcuts.TryNavigate(
+                navigation, number.Value, capabilities.IsNavigationAvailable));
+            Assert.Equal(mappedDestination, navigation.Current);
+            Assert.Equal(expectedDestination, mappedDestination);
+        }
+
+        Assert.True(NavigationShortcutMap.TryGetDestination(5, out var compose));
+        Assert.Equal(NavigationDestination.Compose, compose);
+        using var unassigned = new NavigationViewModel(new NavigationService(), capabilities);
+        Assert.False(NavigationShortcuts.TryNavigate(
+            unassigned, 5, capabilities.IsNavigationAvailable));
+        Assert.Equal(NavigationDestination.Containers, unassigned.Current);
+    }
+
+    [Fact]
+    public void ComposeCapabilityHidesTheDestinationEverywhere()
+    {
+        foreach (var capabilities in new[] { PodWinChannelCapabilities.Direct, PodWinChannelCapabilities.Store })
+        {
+            Assert.False(capabilities.ShowsComposePage);
+            Assert.False(capabilities.IsNavigationAvailable(NavigationDestination.Compose));
+
+            var palette = new CommandPaletteViewModel(LocalizationTests.English, capabilities);
+            Assert.Equal(9, palette.Results.Count);
+            var pages = palette.Results.Where(result =>
+                result.Kind == CommandPaletteResultKind.Navigation).ToArray();
+            Assert.Equal(7, pages.Length);
+            Assert.DoesNotContain(pages, result =>
+                result.Destination == NavigationDestination.Compose);
+            var actions = palette.Results.Where(result =>
+                result.Kind == CommandPaletteResultKind.Action).ToArray();
+            Assert.Equal(2, actions.Length);
+            Assert.All(actions, action => Assert.Null(action.Destination));
+
+            using var navigation = new NavigationViewModel(new NavigationService(), capabilities);
+            navigation.NavigateCommand.Execute(NavigationDestination.Compose);
+            Assert.Equal(NavigationDestination.Containers, navigation.Current);
+            Assert.False(NavigationShortcuts.TryNavigate(
+                navigation, 5, capabilities.IsNavigationAvailable));
+        }
+
+        var shell = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml");
+        var window = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var startup = SourceTree.Read(@"tools\Test-Startup.ps1");
+        var capture = SourceTree.Read(@"tools\Capture-SyntheticScreenshots.ps1");
+        Assert.Contains("x:Name=\"ComposeNavigationItem\"", shell, StringComparison.Ordinal);
+        Assert.Contains(
+            "if (!channelCapabilities.ShowsComposePage)\n            ComposeNavigationItem.Visibility = Visibility.Collapsed;",
+            window.ReplaceLineEndings("\n"),
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("Compose = 'ComposePageReady'", startup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Compose = 'ComposePageReady'", capture, StringComparison.Ordinal);
+        Assert.Contains("$rows.Count -eq 9", startup, StringComparison.Ordinal);
+        Assert.Contains("([uint16] 0x35)", startup, StringComparison.Ordinal);
+        Assert.Contains("NavigateCompose must be absent", startup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void StoreUsesAStableDistinctOwnedSessionName()
+    {
+        Assert.Equal("PodWin", PodWinChannelCapabilities.Direct.OwnedSessionName);
+        Assert.Equal("PodWinStore", PodWinChannelCapabilities.Store.OwnedSessionName);
+        Assert.NotEqual(
+            PodWinChannelCapabilities.Direct.OwnedSessionName,
+            PodWinChannelCapabilities.Store.OwnedSessionName);
+        var composition = SourceTree.Read(@"src\PodWin.App\AppServices.Sessions.cs");
+        Assert.Contains("new SessionCreationRequest(", composition, StringComparison.Ordinal);
+        Assert.Contains(
+            "provider.GetRequiredService<PodWinChannelCapabilities>().OwnedSessionName, 2, 2048",
+            composition, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void StoreAndDirectCapabilityMembersMatchExceptOwnedSessionIdentity()
+    {
+        var direct = PodWinChannelCapabilities.Direct;
+        var store = PodWinChannelCapabilities.Store;
+        var exception = new[]
+        {
+            nameof(PodWinChannelCapabilities.Channel),
+            nameof(PodWinChannelCapabilities.OwnedSessionName)
+        };
+
+        foreach (var property in typeof(PodWinChannelCapabilities)
+                     .GetProperties(BindingFlags.Instance | BindingFlags.Public)
+                     .Where(property => !exception.Contains(property.Name, StringComparer.Ordinal)))
+            Assert.Equal(property.GetValue(direct), property.GetValue(store));
+
+        Assert.Equal(RuntimeChannel.Direct, direct.Channel);
+        Assert.Equal(RuntimeChannel.Store, store.Channel);
+        Assert.Equal("PodWin", direct.OwnedSessionName);
+        Assert.Equal("PodWinStore", store.OwnedSessionName);
+    }
+
+    [Fact]
+    public void StoreEnablesOwnedSessionCreateAndReconnectControls()
+    {
+        Assert.True(PodWinChannelCapabilities.Store.SupportsOwnedSessions);
+        var input = new SessionStatusInput(
+            null, false, ContainerInventoryState.Unknown, null, false, SessionState.Unknown,
+            SessionStatusOperation.None, false, false, false, false, true, true,
+            PodWinChannelCapabilities.Store.SupportsOwnedSessions);
+        var state = SessionFlyoutState.Calculate(input, LocalizationTests.English);
+
+        Assert.True(state.Actions.IsVisible(SessionFlyoutAction.Create));
+        Assert.True(state.Actions.IsVisible(SessionFlyoutAction.Reconnect));
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        Assert.Contains(
+            "channelCapabilities.SupportsOwnedSessions && flowIdle",
+            source,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("launchable = false;", source, StringComparison.Ordinal);
+        Assert.Contains(
+            "viewModel.Environment is not null,\n            channelCapabilities.SupportsOwnedSessions,\n            sessionFlyout.RetainedSessionState,\n            HasPendingSessionSwitch);",
+            source.ReplaceLineEndings("\n"),
+            StringComparison.Ordinal);
+
+        var owned = input with { HasOwnedTarget = true, OwnedState = SessionState.Running };
+        var ownedState = SessionFlyoutState.Calculate(owned, LocalizationTests.English);
+        Assert.True(ownedState.Actions.IsVisible(SessionFlyoutAction.CheckState));
+        Assert.True(ownedState.Actions.IsVisible(SessionFlyoutAction.Terminate));
+        Assert.Contains("args.Cancel = close.RequestCloseFromWindow();", source, StringComparison.Ordinal);
+        var coordinator = SourceTree.Read(@"src\PodWin.App\WindowCloseCoordinator.cs");
+        Assert.Contains(
+            "confirmedTarget, CancellationToken.None, confirmedUnknownRequest",
+            coordinator,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void StoreImagePullUsesTheConfirmedRunningOwner()
+    {
+        Assert.True(PodWinChannelCapabilities.Store.SupportsImagePull);
+        Assert.True(PodWinChannelCapabilities.Store.ShowsImagePull);
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        Assert.Contains("if (!channelCapabilities.SupportsImagePull)", source, StringComparison.Ordinal);
+        Assert.Contains(
+            "viewModel.Images.Pull.IsOwnerRunning = channelCapabilities.SupportsImagePull",
+            source,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "ownedSession.Lifecycle is { State: SessionState.Running } owner",
+            source,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("#if !PODWIN_DIRECT", source, StringComparison.Ordinal);
+        Assert.Contains(
+            "ImagePullOpenVisibility(ShowsImagePull, ViewModel.EmptyStateAction)",
+            SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml"),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void StoreNetworkReadsRemainAvailableWithoutSessionMutations()
+    {
+        var context = new RuntimeCapabilityContext(
+            "3.0.5", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Store);
+        Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.NetworkInventory).IsAvailable);
+        Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.NetworkInspect).IsAvailable);
+    }
+
+    [Fact]
+    public void RuntimeDependenciesUseTheInjectedChannelCapabilitiesWithoutDirectDefaults()
+    {
+        var services = SourceTree.Read(@"src\PodWin.App\AppServices.Sandboxes.cs");
+        var appServices = SourceTree.Read(@"src\PodWin.App\AppServices.cs");
+        var host = SourceTree.Read(@"src\PodWin.App\AgentSandboxes\AgentMcpHost.cs");
+        var sessionFactory = SourceTree.Read(@"src\PodWin.App\SdkSessionOwnerFactory.cs");
+        var sandboxFactory = SourceTree.Read(@"src\PodWin.App\AgentSandboxes\SdkSandboxOwner.cs");
+        Assert.Contains(
+            "new SdkSandboxOwnerFactory(\n            provider.GetRequiredService<PodWinChannelCapabilities>())",
+            services.ReplaceLineEndings("\n"),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "new AgentMcpHost(\n            provider.GetRequiredService<ISandboxManager>(),\n" +
+            "            provider.GetRequiredService<PodWinChannelCapabilities>())",
+            services.ReplaceLineEndings("\n"),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "new SandboxOwnerScopeFactory(\n            storagePaths.SandboxDirectory,",
+            services.ReplaceLineEndings("\n"),
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "new SandboxOwnerScopeFactory(\n            storagePaths.SessionDirectory,",
+            services.ReplaceLineEndings("\n"),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "provider.GetRequiredService<IUiStrings>(),\n" +
+            "            provider.GetRequiredService<PodWinChannelCapabilities>())",
+            services.ReplaceLineEndings("\n"),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "new SdkSessionOwnerFactory(provider.GetRequiredService<PodWinChannelCapabilities>())",
+            appServices,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("PodWinChannelCapabilities.Direct", services, StringComparison.Ordinal);
+        Assert.DoesNotContain("PodWinChannelCapabilities.Direct", host, StringComparison.Ordinal);
+        Assert.Contains("channelCapabilities.Channel", sessionFactory, StringComparison.Ordinal);
+        Assert.Contains("channelCapabilities.Channel", sandboxFactory, StringComparison.Ordinal);
+        Assert.DoesNotContain("RuntimeChannel.Direct", sessionFactory, StringComparison.Ordinal);
+        Assert.DoesNotContain("RuntimeChannel.Direct", sandboxFactory, StringComparison.Ordinal);
+        Assert.DoesNotContain("sessionDirectory", sandboxFactory, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void StoreRegistersCapabilitiesForTheSelectedStoreChannel()
+    {
+        var storeServices = StoreStartupContractTests.ChannelView(
+            SourceTree.Read(@"src\PodWin.App\AppServices.cs"), "PODWIN_STORE");
+
+        Assert.Contains(
+            "services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel));",
+            storeServices,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "services.AddSingleton(PodWinChannelCapabilities.Direct);",
+            storeServices,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "new PodWinChannelCapabilities(RuntimeChannel.Direct)",
+            storeServices,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SdkSessionOwnerGatesBeforeReadingTheNativeRuntimeVersion()
+    {
+        var sessionFactory = SourceTree.Read(@"src\PodWin.App\SdkSessionOwnerFactory.cs")
+            .ReplaceLineEndings("\n");
+        var preActivation = sessionFactory.IndexOf(
+            "RuntimeCapabilities.EvaluateBeforeRuntimeRead(", StringComparison.Ordinal);
+        var nativeRead = sessionFactory.IndexOf("WslcService.GetVersion()", StringComparison.Ordinal);
+        var postActivation = sessionFactory.IndexOf(
+            "RuntimeCapabilities.Evaluate(", StringComparison.Ordinal);
+
+        Assert.True(preActivation >= 0);
+        Assert.True(nativeRead >= 0);
+        Assert.True(postActivation >= 0);
+        Assert.True(preActivation < nativeRead);
+        Assert.True(nativeRead < postActivation);
+        Assert.Contains(
+            "context with { InstalledRuntimeVersion = installedRuntimeVersion }",
+            sessionFactory,
+            StringComparison.Ordinal);
+        Assert.Contains("new(\n            null, null, \"3.0.3\",", sessionFactory, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"CapabilityContext\s*\(\s*""", sessionFactory);
+        Assert.DoesNotMatch(@"InstalledRuntimeVersion\s*=\s*""3\.0\.", sessionFactory);
+    }
+
+    [Fact]
+    public void SdkSandboxOwnerGatesBeforeReadingTheNativeRuntimeOrAllocatingStorage()
+    {
+        Assert.True(PodWinChannelCapabilities.Store.SupportsAgentSandboxes);
+        var sandboxFactory = SourceTree.Read(@"src\PodWin.App\AgentSandboxes\SdkSandboxOwner.cs")
+            .ReplaceLineEndings("\n");
+        var preActivation = sandboxFactory.IndexOf(
+            "RuntimeCapabilities.EvaluateSandboxBeforeRuntimeRead", StringComparison.Ordinal);
+        var nativeRead = sandboxFactory.IndexOf("WslcService.GetVersion()", StringComparison.Ordinal);
+        var postActivation = sandboxFactory.IndexOf(
+            "RuntimeCapabilities.EvaluateSandbox)", StringComparison.Ordinal);
+        var scopePreflight = sandboxFactory.IndexOf("ownerFactory.Preflight();", StringComparison.Ordinal);
+        var storageAllocation = sandboxFactory.IndexOf(
+            "new PrivateSessionStorage(\n            rootPath,",
+            StringComparison.Ordinal);
+
+        Assert.True(preActivation >= 0);
+        Assert.True(nativeRead >= 0);
+        Assert.True(postActivation >= 0);
+        Assert.True(preActivation < nativeRead);
+        Assert.True(nativeRead < postActivation);
+        Assert.True(scopePreflight >= 0);
+        Assert.True(storageAllocation >= 0);
+        Assert.True(scopePreflight < storageAllocation);
+        Assert.True(
+            sandboxFactory.IndexOf("if (!channelCapabilities.SupportsAgentSandboxes)", StringComparison.Ordinal) <
+            preActivation);
+        Assert.Contains(
+            "context with { InstalledRuntimeVersion = installedRuntimeVersion }",
+            sandboxFactory,
+            StringComparison.Ordinal);
+        Assert.Contains("new(\n            null, null, \"3.0.3\",", sandboxFactory, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"RequireCapabilities\s*\(\s*""3\.0\.", sandboxFactory);
+        Assert.DoesNotMatch(@"InstalledRuntimeVersion\s*=\s*""3\.0\.", sandboxFactory);
+        Assert.Contains(
+            "var rootPath = Path.Combine(sandboxDirectory, sandboxId.ToString(\"N\"));",
+            sandboxFactory,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("unavailable in the Microsoft Store build", sandboxFactory,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void StoreAgentSandboxPageExposesTheSameEnabledMcpControls()
+    {
+        Assert.True(PodWinChannelCapabilities.Store.SupportsAgentSandboxes);
+        Assert.True(PodWinChannelCapabilities.Store.SupportsMcp);
+        Assert.True(PodWinChannelCapabilities.Store.ShowsAgentSandboxSettings);
+
+        var controller = new StoreController();
+        using var viewModel = new AgentSandboxesViewModel(
+            null!, null!, controller, null!, null!, null!, LocalizationTests.English,
+            PodWinChannelCapabilities.Store);
+        Assert.Equal(AgentMcpState.Disabled, viewModel.McpState);
+        Assert.False(viewModel.IsStatusInfoVisible);
+        Assert.True(viewModel.IsEnableActionVisible);
+        Assert.False(viewModel.IsDisableActionVisible);
+        Assert.Equal(
+            LocalizationTests.English.GetString("AgentSandboxesMcpBadgeOff"),
+            viewModel.McpBadgeText);
+        Assert.Equal(8, NavigationShortcutMap.NumberFor(NavigationDestination.AgentSandboxes));
+        Assert.True(NavigationShortcutMap.TryGetDestination(8, out var destination));
+        Assert.Equal(NavigationDestination.AgentSandboxes, destination);
+        Assert.Contains(
+            "if (!pages.ChannelCapabilities.ShowsAgentSandboxSettings)",
+            SourceTree.Read(@"src\PodWin.App\SettingsPage.xaml.cs"),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SettingsPageConsultsTheCapabilityBeforeShowingSandboxSettings()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\SettingsPage.xaml.cs").ReplaceLineEndings("\n");
+
+        Assert.Contains(
+            "if (!pages.ChannelCapabilities.ShowsAgentSandboxSettings)\n" +
+            "            SettingsSandboxDetails.Visibility = Visibility.Collapsed;",
+            source,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SessionConsentAndStorageErrorsAreWiredToChannelResources()
+    {
+        var sessions = SourceTree.Read(@"src\PodWin.App\AppServices.Sessions.cs");
+        var services = SourceTree.Read(@"src\PodWin.App\AppServices.cs");
+        var sandboxConsent = SourceTree.Read(
+            @"src\PodWin.App\AgentSandboxes\WinUiSandboxConsent.cs");
+        var sandboxServices = SourceTree.Read(
+            @"src\PodWin.App\AppServices.Sandboxes.cs");
+
+        Assert.Contains(
+            "provider.GetRequiredService<PodWinChannelCapabilities>()))",
+            sessions,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "storagePaths.GetStorageUnavailableMessage(strings)",
+            services,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "storagePaths.GetPrivateStorageUnavailableMessage(strings, path)",
+            services,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "provider.GetRequiredService<PodWinChannelCapabilities>())",
+            sandboxServices,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "argv, channelCapabilities.Channel",
+            sandboxConsent,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public async Task StoreMcpControllerEnablesAndUsesTheStoreAliasConfiguration()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        var manager = new McpFakeManager();
+        await using var host = new AgentMcpHost(manager,
+            () => NamedPipeMcpTransport.IssueEndpoint() with
+            {
+                AppExecutable = Path.Combine(Path.GetTempPath(), "PodWin.exe")
+            },
+            PodWinChannelCapabilities.Store);
+        var session = new AgentSandboxSession();
+        using var controller = new AgentMcpController(
+            host, session, LocalizationTests.English, PodWinChannelCapabilities.Store);
+        var defaultsRead = false;
+
+        await controller.EnableAsync(() =>
+        {
+            defaultsRead = true;
+            return new AgentSandboxSettings(
+                false, new NetworkPolicy([]), new SandboxLimits(), 1, 1024);
+        }, CancellationToken.None);
+
+        Assert.False(defaultsRead);
+        Assert.True(controller.IsEnabled);
+        Assert.Equal(AgentMcpState.Serving, controller.State);
+        Assert.True(session.IsEnabled);
+        Assert.NotNull(host.Endpoint);
+        Assert.Equal(0, manager.Dispatches);
+        using var configuration = JsonDocument.Parse(controller.ClientConfiguration);
+        Assert.Equal(McpClientLaunch.CommandFor(RuntimeChannel.Store),
+            configuration.RootElement.GetProperty("command").GetString());
+    }
+
+    private sealed class StoreController : IAgentMcpController
+    {
+        public event EventHandler? Changed;
+        public int EnableCalls { get; private set; }
+        public bool IsEnabled => false;
+        public string Status => LocalizationTests.English.GetString("AgentSandboxesListenerDisabled");
+        public string ClientConfiguration => "";
+        public AgentMcpState State => AgentMcpState.Disabled;
+        public Task EnableAsync(Func<AgentSandboxSettings> defaults, CancellationToken token)
+        {
+            EnableCalls++;
+            Changed?.Invoke(this, EventArgs.Empty);
+            return Task.CompletedTask;
+        }
+        public Task DisableAsync(CancellationToken token) => Task.CompletedTask;
+    }
+}

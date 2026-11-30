@@ -1,0 +1,333 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Navigation;
+using Microsoft.UI.Dispatching;
+using Windows.Foundation;
+using Windows.UI.ViewManagement;
+using PodWin.Core;
+using PodWin.Presentation;
+using Windows.ApplicationModel.DataTransfer;
+
+namespace PodWin.App;
+
+public sealed partial class ContainersPage : Page
+{
+    internal const double WideContentWidth = 880;
+    internal const double NarrowPaneShare = 0.4;
+    internal static double ControlsShareOfHost(double textScaleFactor) =>
+        textScaleFactor <= 1 ? BoundedViewport.ShareOfHost :
+        Math.Max(0.15, 0.6 - (textScaleFactor - 1) * 0.45);
+    // One three-line row (about 84 epx) plus selection margin; the pane yields before the list drops below it.
+    internal const double MinListHeight = 96;
+    // Below one line of body text the details viewport collapses instead of showing a strip.
+    internal const double MinViewportHeight = 20;
+    private readonly UISettings uiSettings = new();
+    private readonly double paneColumnSpacing;
+    private ShellPages pages = null!;
+    private bool synchronizingSelection;
+    private Size lastLayoutSize;
+    private readonly ResettableObservableCollection<ContainerSummary> displayedRows = [];
+    public ContainersViewModel ViewModel { get; private set; } = null!;
+    public ContainersPage()
+    {
+        InitializeComponent();
+        NavigationCacheMode = NavigationCacheMode.Required;
+        paneColumnSpacing = ContainerContentLayout.ColumnSpacing;
+        BoundedViewport.Attach(
+            ContainersControlsViewport, ContainersLayout,
+            () => ControlsShareOfHost(uiSettings.TextScaleFactor));
+        ContainerList.ItemsSource = displayedRows;
+        InventoryColumnHeaders.Attach(ContainerInventoryHeader, ContainerList);
+        RefreshFocusReturn.Attach(RefreshButton);
+        ContainerContentLayout.SizeChanged += (_, args) => UpdateContentLayout(args.NewSize);
+        ContainerInventoryHeader.SizeChanged += (_, _) => UpdateContentLayout(lastLayoutSize);
+        ContainerSelectionActions.SizeChanged += (_, _) => UpdateContentLayout(lastLayoutSize);
+        ContainerSelectionStack.SizeChanged += (_, _) => UpdateContentLayout(lastLayoutSize);
+        ContainerInspectorActions.SizeChanged += (_, _) => UpdateContentLayout(lastLayoutSize);
+        ContainerSelectionHeading.SizeChanged += (_, _) => UpdateContentLayout(lastLayoutSize);
+    }
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        pages = (ShellPages)e.Parameter;
+        ContainerRowText.Use(pages.Strings);
+        ViewModel = pages.Main.Containers;
+        ViewModel.PropertyChanged += Inventory_PropertyChanged;
+        uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
+        Bindings.Update();
+        SynchronizeRows();
+        UpdateContentLayout(new Size(ContainerContentLayout.ActualWidth, ContainerContentLayout.ActualHeight));
+    }
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        ViewModel.PropertyChanged -= Inventory_PropertyChanged;
+        uiSettings.TextScaleFactorChanged -= TextScaleFactor_Changed;
+        base.OnNavigatedFrom(e);
+    }
+
+    private void TextScaleFactor_Changed(UISettings sender, object args) =>
+        DispatcherQueue.TryEnqueue(() => UpdateContentLayout(
+            new Size(ContainerContentLayout.ActualWidth, ContainerContentLayout.ActualHeight)));
+
+    private void UpdateContentLayout(Size size)
+    {
+        if (ContainerContentLayout.ActualWidth > 0 && ContainerContentLayout.ActualHeight > 0)
+            size = new Size(ContainerContentLayout.ActualWidth, ContainerContentLayout.ActualHeight);
+        ContainersControlsViewport.MaxHeight = BoundedViewport.Cap(
+            ContainersLayout.ActualHeight, ControlsShareOfHost(uiSettings.TextScaleFactor));
+        var wide = size.Width >= WideContentWidth * Math.Max(1, uiSettings.TextScaleFactor);
+        VisualStateManager.GoToState(this, wide ? "WideContainers" : "NarrowContainers", false);
+        lastLayoutSize = size;
+        var hasSelection = ViewModel is { HasSelection: true };
+        ContainerSelectionTarget.Visibility = !wide && ViewModel is { HasSingleSelection: true } ?
+            Visibility.Visible : Visibility.Collapsed;
+        // The pane is bound to HasSelection and collapses entirely without one; the gap beside it goes too,
+        // so the list uses the full width.
+        ContainerContentLayout.ColumnSpacing = wide && hasSelection ? paneColumnSpacing : 0;
+        var paneChrome = ContainerSelectionPane.Padding.Top + ContainerSelectionPane.Padding.Bottom +
+            ContainerSelectionPane.BorderThickness.Top + ContainerSelectionPane.BorderThickness.Bottom;
+        if (wide)
+        {
+            var wideCap = Math.Max(MinViewportHeight, size.Height - paneChrome);
+            ContainerSelectionViewport.MaxHeight = wideCap;
+            return;
+        }
+        if (!hasSelection)
+            return;
+        var roomCap = size.Height - MinListHeight - ContainerInventoryHeader.ActualHeight -
+            ContainerContentLayout.RowSpacing - paneChrome;
+        var cap = Math.Max(0, Math.Min(BoundedViewport.Cap(size.Height, NarrowPaneShare), roomCap));
+        if (cap < MinViewportHeight)
+        {
+            cap = MinViewportHeight;
+        }
+        ContainerSelectionViewport.MaxHeight = cap;
+    }
+
+    private void Inventory_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ViewModel.SearchText) or nameof(ViewModel.OnlyRunning) or
+            nameof(ViewModel.SortIndex))
+            QueueFilteredListPositionReset();
+        if (e.PropertyName is nameof(ViewModel.HasRows) or nameof(ViewModel.HasSelection) or
+            nameof(ViewModel.SelectionPaneText) or nameof(ViewModel.HasSingleSelection) or
+            nameof(ViewModel.Items))
+            UpdateContentLayout(lastLayoutSize);
+        if (e.PropertyName == nameof(ViewModel.ItemCountText) &&
+            ViewModel.InventoryState == ContainerInventoryState.Ready)
+            ScheduleStatusAnnouncement(ItemCount);
+        else if (e.PropertyName == nameof(ViewModel.InventoryStatus) &&
+            ViewModel.InventoryState != ContainerInventoryState.Ready)
+            ScheduleStatusAnnouncement(InventoryStatus);
+        if (e.PropertyName == nameof(ViewModel.Items))
+            SynchronizeRows();
+        else if (e.PropertyName == nameof(ViewModel.SelectedContainers))
+            SynchronizeSelection();
+        if (e.PropertyName is nameof(ViewModel.Items) or nameof(ViewModel.InventoryState))
+            SetActionStatus("");
+    }
+
+    private void QueueFilteredListPositionReset() =>
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            if (IsLoaded && ViewModel.Items.Count > 0)
+                ContainerList.ScrollIntoView(ViewModel.Items[0]);
+        });
+
+    private void SynchronizeRows()
+    {
+        synchronizingSelection = true;
+        try { displayedRows.ResetFrom(ViewModel.Items); }
+        finally { synchronizingSelection = false; }
+        SynchronizeSelection();
+    }
+
+    private void SynchronizeSelection()
+    {
+        synchronizingSelection = true;
+        try
+        {
+            foreach (var row in ContainerList.SelectedItems.Cast<ContainerSummary>().ToArray())
+                if (!ViewModel.SelectedContainers.Any(item => ReferenceEquals(item, row)))
+                    ContainerList.SelectedItems.Remove(row);
+            foreach (var row in ViewModel.SelectedContainers)
+                if (ViewModel.Items.Any(item => ReferenceEquals(item, row)) &&
+                    !ContainerList.SelectedItems.Contains(row))
+                    ContainerList.SelectedItems.Add(row);
+        }
+        finally { synchronizingSelection = false; }
+    }
+
+    internal void FocusPaletteResult(ContainerSummary row)
+    {
+        ViewModel.OnlyRunning = false;
+        ViewModel.SearchText = row.Id;
+        ViewModel.SelectedContainer = ViewModel.CanUseRow(row) ? row : null;
+        ContainerFilter.Focus(FocusState.Programmatic);
+    }
+
+    private void Containers_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(args.ItemContainer,
+            !args.InRecycleQueue && args.Item is ContainerSummary item
+                ? ContainersViewModel.RowAccessibleName(item, pages.Strings)
+                : "");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(args.ItemContainer,
+            !args.InRecycleQueue && args.Item is ContainerSummary row
+                ? ContainerRowText.ItemId(row.Id)
+                : "");
+    }
+
+    private void Containers_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!synchronizingSelection && ViewModel is not null)
+            ViewModel.SetSelection(ContainerList.SelectedItems.Cast<ContainerSummary>());
+    }
+
+    private void RowActions_Loading(FrameworkElement sender, object args) =>
+        sender.SetBinding(IsEnabledProperty, new Binding
+        {
+            Source = ViewModel,
+            Path = new PropertyPath(nameof(ViewModel.CanUseRows)),
+            Mode = BindingMode.OneWay
+        });
+
+    private void RowActions_Opening(object sender, object e)
+    {
+        if (sender is not MenuFlyout menu)
+            return;
+        foreach (var item in menu.Items.OfType<MenuFlyoutItem>())
+            item.IsEnabled = item.Tag is ContainerSummary row && ViewModel.CanUseIdentity(row);
+    }
+
+    private async void Details_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: ContainerSummary row } opener)
+            await OpenDetailsAsync(row, ContainerDetailsSection.Overview, opener, () => ReferenceEquals(opener.Tag, row));
+    }
+
+    private async void InspectorLogs_Click(object sender, RoutedEventArgs e) =>
+        await OpenSelectedDetailsAsync((Button)sender, ContainerDetailsSection.Logs);
+
+    private async void InspectorInspect_Click(object sender, RoutedEventArgs e) =>
+        await OpenSelectedDetailsAsync((Button)sender, ContainerDetailsSection.Inspect);
+
+    private async Task OpenSelectedDetailsAsync(Button opener, ContainerDetailsSection section)
+    {
+        if (ViewModel.SelectedContainer is { } row)
+            await OpenDetailsAsync(row, section, opener, () => ReferenceEquals(ViewModel.SelectedContainer, row));
+    }
+
+    // The dialog's inspect read reports display fields for this exact row back to the inspector; the
+    // view model discards that report if the selection, snapshot, or session changed meanwhile.
+    private async Task OpenDetailsAsync(
+        ContainerSummary row, ContainerDetailsSection section, Button opener, Func<bool> openerStillCurrent)
+    {
+        if (!ViewModel.CanUseIdentity(row))
+        {
+            SetActionStatus(pages.Strings.GetString("ContainerDetailsUnavailable"));
+            return;
+        }
+        await ContentDialogPresenter.ShowOwnedAsync(XamlRoot, () => new ContainerDetailsDialog(
+            pages.Strings,
+            new(pages.Strings, token => pages.InspectAsync(row, token), ViewModel.CreateInspectReporter(row), row),
+            pages.CreatePortLinks(),
+            (options, token) => pages.CreateLogSourceAsync(row, options, token),
+            pages.GetWindowId(), pages.AppLifetimeToken)
+        {
+            RequestedTheme = ActualTheme
+        }, dialog => dialog.SelectSection(section), pages.AppLifetimeToken);
+        if (!pages.AppLifetimeToken.IsCancellationRequested && openerStillCurrent() &&
+            opener.FocusState == FocusState.Unfocused)
+            opener.Focus(FocusState.Programmatic);
+    }
+
+    private void CopyRowId_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuFlyoutItem { Tag: ContainerSummary row } && ViewModel.CanUseIdentity(row))
+            CopyIds(row.Id);
+    }
+
+    private void CopyIds_Click(object sender, RoutedEventArgs e)
+    {
+        var ids = ViewModel.GetSelectedIds();
+        if (ids.Length > 0)
+            CopyIds(ids);
+    }
+
+    private void CopyIds(string ids)
+    {
+        try
+        {
+            var data = new DataPackage();
+            data.SetText(ids);
+            Clipboard.SetContent(data);
+            SetActionStatus(pages.Strings.GetString("ContainerCopyIdsCopied"));
+        }
+        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException)
+        {
+            SetActionStatus(pages.Strings.GetString("ContainerCopyIdsClipboardUnavailable"));
+        }
+    }
+
+    private void SetActionStatus(string text)
+    {
+        ActionStatus.Text = text;
+        ActionStatus.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+        if (!string.IsNullOrEmpty(text))
+            ScheduleStatusAnnouncement(ActionStatus);
+    }
+
+    private void ScheduleStatusAnnouncement(TextBlock status) =>
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            status.UpdateLayout();
+            if (status.Visibility != Visibility.Visible || string.IsNullOrEmpty(status.Text) ||
+                status.ActualHeight <= 0)
+                return;
+            status.StartBringIntoView();
+            (FrameworkElementAutomationPeer.FromElement(status)
+                ?? FrameworkElementAutomationPeer.CreatePeerForElement(status))
+                ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        });
+
+    private void ClearSelection_Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel.SetSelection([]);
+        ContainerList.Focus(FocusState.Programmatic);
+    }
+
+    private async void RowLogs_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: ContainerSummary row } || !ViewModel.CanUseIdentity(row))
+            return;
+        ViewModel.SelectedContainer = row;
+        await pages.LogsAsync();
+    }
+
+    public static string EmptyStateActionAutomationId(EmptyStateActionKind action) => action switch
+    {
+        EmptyStateActionKind.Connect => "ContainersConnectSession",
+        EmptyStateActionKind.Unavailable or EmptyStateActionKind.None => "",
+        _ => ""
+    };
+
+    private void EmptyStateAction_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.EmptyStateAction == EmptyStateActionKind.Connect)
+            EmptyStateConnect_Click(sender, e);
+    }
+
+    private void EmptyStateConnect_Click(object sender, RoutedEventArgs e) => pages.ConnectOrOpenSession();
+
+    private async void RuntimeUnavailableGuide_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Control opener)
+            await pages.OpenRuntimeUnavailableGuide(opener);
+    }
+    private async void Refresh_Click(object sender, RoutedEventArgs e) => await pages.RefreshAsync();
+}

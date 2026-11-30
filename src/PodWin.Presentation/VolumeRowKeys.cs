@@ -1,0 +1,47 @@
+using System.Security.Cryptography;
+using System.Text;
+using PodWin.Core;
+
+namespace PodWin.Presentation;
+
+public static class VolumeRowKeys
+{
+    public const string RowPrefix = "VolumesRow_";
+    public const string DetailsPrefix = "VolumesRowDetails_";
+
+    public static string Row(string key) => RowPrefix + key;
+
+    public static string Details(string key) => DetailsPrefix + key;
+
+    public static string[] Assign(IReadOnlyList<VolumeSummary> rows)
+    {
+        var groups = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        var keys = new string[rows.Count];
+        for (var index = 0; index < rows.Count; index++)
+        {
+            var name = rows[index].Name;
+            if (!groups.TryGetValue(name, out var members))
+                groups[name] = members = [];
+            members.Add(index);
+        }
+
+        foreach (var (name, members) in groups)
+        {
+            var ranked = members
+                .OrderBy(index => rows[index].Driver, StringComparer.Ordinal)
+                .ThenBy(index => rows[index].Scope, StringComparer.Ordinal)
+                .ThenBy(index => rows[index].Mountpoint, StringComparer.Ordinal)
+                .ThenBy(index => rows[index].Size, StringComparer.Ordinal)
+                .ThenBy(index => index)
+                .ToArray();
+            var key = Fallback(name);
+            for (var rank = 0; rank < ranked.Length; rank++)
+                keys[ranked[rank]] = rank == 0 ? key : $"{key}-{rank + 1}";
+        }
+        return keys;
+    }
+
+    internal static string Fallback(string? name) =>
+        "name-" + Convert.ToHexStringLower(
+            SHA256.HashData(Encoding.UTF8.GetBytes(name ?? string.Empty)))[..16];
+}

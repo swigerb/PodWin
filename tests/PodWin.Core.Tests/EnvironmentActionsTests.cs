@@ -1,0 +1,169 @@
+using PodWin.Core;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+public sealed class EnvironmentActionsTests
+{
+    [Fact]
+    public void DiscoverVisibilityMatchesTheSessionFlyoutForEveryStatusCombination()
+    {
+        foreach (var input in Inputs())
+        {
+            var discoverVisible = SessionFlyoutActions.For(input).IsVisible(SessionFlyoutAction.Discover);
+            foreach (var runtimeAvailable in new[] { false, true })
+            {
+                var actions = EnvironmentActions.For(input, runtimeAvailable);
+                Assert.Equal(discoverVisible, actions.IsDiscoverVisible);
+                Assert.Equal(discoverVisible && runtimeAvailable, actions.IsDiscoverEnabled);
+            }
+        }
+    }
+
+    [Fact]
+    public void PerSessionActionsFollowTheCurrentConnectionAndOwnedTarget()
+    {
+        var owner = new RuntimeSession(69, "PodWin-owned");
+        var external = new RuntimeSession(71, "UI smoke");
+        var model = new EnvironmentViewModel(LocalizationTests.English);
+        model.ApplyDiscovery(new RuntimeEnvironment("3.0.4", "3.0.4", [owner, external]));
+
+        model.ApplySessionActions(Input(), "Discover", runtimeAvailable: true, owner);
+
+        Assert.True(model.HasSessions);
+        var disconnected = model.Sessions.ToArray();
+        Assert.All(disconnected, row =>
+        {
+            Assert.True(row.IsConnectVisible);
+            Assert.True(row.IsConnectEnabled);
+            Assert.False(row.IsDisconnectVisible);
+        });
+        Assert.True(disconnected[0].IsOwned);
+        Assert.False(disconnected[1].IsOwned);
+        Assert.Equal("ID 69", disconnected[0].IdText);
+        Assert.Equal("Connect to PodWin-owned", disconnected[0].ConnectAccessibleName);
+
+        var inventory = new Inventory([], [], DateTimeOffset.UnixEpoch);
+        model.ApplyInventory(external, inventory, ContainerInventoryState.Ready);
+        model.ApplySessionActions(
+            Input(ConnectedSessionName: external.Name), "Retry discovery", runtimeAvailable: true, owner);
+
+        var connected = model.Sessions.ToArray();
+        Assert.False(connected[0].IsConnectVisible);
+        Assert.False(connected[0].IsDisconnectVisible);
+        Assert.True(connected[1].IsConnected);
+        Assert.True(connected[1].IsDisconnectVisible);
+        Assert.True(connected[1].IsDisconnectEnabled);
+        Assert.Equal("Connected", connected[1].ConnectedText);
+        Assert.Equal("Disconnect from UI smoke", connected[1].DisconnectAccessibleName);
+        Assert.False(model.IsDiscoverVisible);
+
+        model.ApplySessionActions(
+            Input(ConnectedSessionName: external.Name, DiscoveryFailed: true),
+            "Retry discovery", runtimeAvailable: true, owner);
+        Assert.True(model.IsDiscoverVisible);
+        Assert.Equal("Retry discovery", model.DiscoveryActionLabel);
+    }
+
+    [Fact]
+    public void MainWindowRoutesPageActionsThroughExistingConsentAndLocalDisconnectPaths()
+    {
+        var app = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var pages = SourceTree.Read(@"src\PodWin.App\ShellPages.cs");
+        var page = SourceTree.Read(@"src\PodWin.App\EnvironmentPage.xaml.cs");
+        var presenter = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+
+        Assert.Contains("ConnectToSession = target => sessionFlyout.ConnectAsync(target)", app);
+        Assert.Contains("DisconnectSession = () => sessionFlyout.DisconnectFromPage()", app);
+        Assert.Contains("DiscoverAsync = DiscoverAsync", app);
+        Assert.Contains("internal Func<RuntimeSession, Task> ConnectToSession", pages);
+
+        var connect = Method(presenter, "public async Task ConnectAsync");
+        Assert.Contains("isSelectingSession = true", connect);
+        Assert.Contains("parts.Picker.SelectedItem = target;", connect);
+        Assert.Contains("await callbacks.ConnectSelectedAsync();", connect);
+        Assert.DoesNotContain("RunConnectAsync", connect);
+
+        Assert.Contains("if (disposed || isSelectingSession)", presenter);
+        var disconnect = Method(app, "private void DisconnectSession()");
+        Assert.Contains("ClearConnection();", disconnect);
+        Assert.DoesNotContain("RunOperationAsync", disconnect);
+        Assert.DoesNotContain("Confirm", disconnect);
+        var pageDisconnect = Method(presenter, "public void DisconnectFromPage()");
+        Assert.Contains("Disconnect();", pageDisconnect);
+
+        var navigation = Method(page, "protected override void OnNavigatedTo");
+        Assert.DoesNotContain("Connect", navigation);
+        Assert.DoesNotContain("Discover", navigation);
+    }
+
+    private static string Method(string source, string signature)
+    {
+        var start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"Missing {signature}");
+        var brace = source.IndexOf('{', start);
+        var depth = 0;
+        for (var index = brace; index < source.Length; index++)
+        {
+            if (source[index] == '{')
+                depth++;
+            else if (source[index] == '}' && --depth == 0)
+                return source[start..(index + 1)];
+        }
+        throw new InvalidOperationException($"Unterminated {signature}");
+    }
+
+    private static SessionStatusInput Input(
+        string? ConnectedSessionName = null,
+        bool DiscoveryFailed = false) =>
+        new(
+            ConnectedSessionName,
+            ConnectedIsOwned: ConnectedSessionName is not null,
+            Inventory: ContainerInventoryState.Ready,
+            SelectedSessionName: null,
+            HasOwnedTarget: true,
+            OwnedState: SessionState.Running,
+            OwnedOperation: SessionStatusOperation.None,
+            OwnedOutcomeUnknown: false,
+            OwnedFlowFailed: false,
+            DiscoveryInProgress: false,
+            DiscoveryFailed,
+            RuntimeReady: true,
+            HasSuccessfulDiscovery: true,
+            OwnedSessionsSupported: true);
+
+    private static IEnumerable<SessionStatusInput> Inputs()
+    {
+        var inventories = Enum.GetValues<ContainerInventoryState>();
+        var ownedStates = Enum.GetValues<SessionState>();
+        var operations = Enum.GetValues<SessionStatusOperation>();
+        var retained = Enum.GetValues<RetainedSessionProbeResult>();
+        for (var bits = 0; bits < 1 << 11; bits++)
+        {
+            foreach (var inventory in inventories)
+            foreach (var ownedState in ownedStates)
+            foreach (var operation in operations)
+            foreach (var retainedSession in retained)
+            {
+                yield return new SessionStatusInput(
+                    Bit(bits, 0) ? "connected" : null,
+                    Bit(bits, 1),
+                    inventory,
+                    Bit(bits, 2) ? "selected" : null,
+                    Bit(bits, 3),
+                    ownedState,
+                    operation,
+                    Bit(bits, 4),
+                    Bit(bits, 5),
+                    Bit(bits, 6),
+                    Bit(bits, 7),
+                    Bit(bits, 8),
+                    Bit(bits, 9),
+                    Bit(bits, 10),
+                    retainedSession);
+            }
+        }
+    }
+
+    private static bool Bit(int bits, int index) => (bits & 1 << index) != 0;
+}

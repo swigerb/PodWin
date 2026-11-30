@@ -1,0 +1,4 @@
+{"ID":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","Repository":"example/web","Tag":"stable","CreatedAt":"2026-10-25T13:45:00Z","Size":"1.5 GB","UniqueSize":"1.2 GB"}
+{"ID":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","Repository":"example/web","Tag":"latest","CreatedAt":"not-a-timestamp","Size":"1.5 GB","UniqueSize":"1.2 GB"}
+{"ID":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","Repository":"example/api","Tag":"v2","Size":"512 MB","UniqueSize":"512 MB"}
+{"ID":"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","Repository":"<none>","Tag":"<none>","CreatedAt":"2025-01-01T00:00:00Z","Size":"128 MB","UniqueSize":"N/A"}

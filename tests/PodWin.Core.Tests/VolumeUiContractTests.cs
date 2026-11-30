@@ -1,0 +1,263 @@
+using System.Xml.Linq;
+
+namespace PodWin.Core.Tests;
+
+public sealed class VolumeUiContractTests
+{
+    private static readonly XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+    private static readonly XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+
+    [Fact]
+    public void ProductionPageHasStableBoundedReadOnlyAutomationAndBindings()
+    {
+        var page = Load("VolumesPage.xaml");
+        Assert.Empty(VolumePageErrors(page));
+
+        var list = Assert.Single(page.Descendants(presentation + "ListView"));
+        Assert.Equal("VolumeInventory", (string?)list.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("VolumesList", (string?)list.Attribute(xaml + "Uid"));
+        Assert.Equal("Single", (string?)list.Attribute("SelectionMode"));
+        Assert.Equal("{x:Bind ViewModel.IsListVisible, Mode=OneWay}",
+            (string?)list.Attribute("Visibility"));
+        string[] mutationVerbs = ["Create", "Prune", "Remove", "Delete"];
+        Assert.DoesNotContain(page.Descendants(), element =>
+            element.Name.LocalName is "Button" or "MenuFlyoutItem" &&
+            mutationVerbs.Any(verb =>
+                ((string?)element.Attribute("Click") ?? "").Contains(
+                    verb, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
+    public void MissingPageReadyAutomationIdIsARejectedMutation()
+    {
+        var page = Load("VolumesPage.xaml");
+        Assert.Empty(VolumePageErrors(page));
+        page.Descendants(presentation + "Button")
+            .Single(element =>
+                (string?)element.Attribute("AutomationProperties.AutomationId") == "VolumesPageReady")
+            .Attribute("AutomationProperties.AutomationId")!.Remove();
+
+        Assert.Contains("VolumesPageReady", VolumePageErrors(page));
+    }
+
+    [Fact]
+    public void NavigationIsBoundedAndDoesNotReadWithoutExplicitRefresh()
+    {
+        var code = SourceTree.Read(@"src\PodWin.App\VolumesPage.xaml.cs")
+            .ReplaceLineEndings("\n");
+        Assert.Contains("BoundedViewport.Attach(VolumesControlsViewport, VolumesLayout);", code);
+        Assert.Contains("RefreshFocusReturn.Attach(RefreshButton);", code);
+        var refreshClick = MethodBody(code, "private async void Refresh_Click(object sender, RoutedEventArgs e)");
+        Assert.Contains("target.UpdateLayout();", refreshClick);
+        var markup = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "VolumesPage.xaml"));
+        var list = Assert.Single(markup.Descendants(presentation + "ListView"),
+            element => (string?)element.Attribute(xaml + "Name") == "VolumeList");
+        Assert.Equal("True", (string?)list.Attribute("IsTabStop"));
+        var navigation = MethodBody(code, "protected override void OnNavigatedTo(NavigationEventArgs e)");
+        Assert.DoesNotContain("RefreshVolumesAsync", navigation);
+        Assert.DoesNotContain("ReadInventory", navigation);
+        Assert.Contains("private async void Refresh_Click", code);
+
+        var shell = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs").ReplaceLineEndings("\n");
+        var refresh = MethodBody(shell, "private async Task RefreshVolumesAsync()");
+        var guard = refresh.IndexOf("connectedSession is not", StringComparison.Ordinal);
+        var read = refresh.IndexOf("ReadInventoryAsync", StringComparison.Ordinal);
+        Assert.True(guard >= 0 && read > guard);
+    }
+
+    [Fact]
+    public void ClearConnectionResetsTheVolumeSnapshot()
+    {
+        var shell = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs")
+            .ReplaceLineEndings("\n");
+        var apply = MethodBody(shell, "private void ApplyInventory(Inventory snapshot)");
+        var clear = MethodBody(shell, "private void ClearConnection()");
+
+        Assert.Contains("viewModel.Volumes.SetSessionConnected(true);", apply);
+        Assert.Contains("viewModel.Volumes.SetSessionConnected(false);", clear);
+    }
+
+    [Fact]
+    public void ConnectionServiceMapsVolumeReadsToTheReviewedCliGates()
+    {
+        var source = SourceTree.Read(@"src\PodWin.Presentation\ConnectionService.cs")
+            .ReplaceLineEndings("\n");
+        var list = MethodBody(source,
+            "public async Task<IReadOnlyList<VolumeSummary>> ReadVolumesAsync(");
+        var inspect = MethodBody(source,
+            "public async Task<VolumeInspect> ReadVolumeInspectAsync(");
+
+        Assert.Contains("RuntimeOperation.Inventory", list);
+        Assert.Contains("client.ReadVolumesAsync", list);
+        Assert.Contains("RuntimeOperation.Inspect", inspect);
+        Assert.Contains("client.InspectVolumeAsync", inspect);
+    }
+
+    [Fact]
+    public void DetailsDialogHasStableControlsAndOnlyBindsProjectedRedactedFields()
+    {
+        var dialog = Load("VolumeDetailsDialog.xaml");
+        foreach (var id in new[]
+        {
+            "VolumeDetailsHeaderName", "VolumeDetailsHeaderBadge", "VolumeDetailsHeaderClose",
+            "VolumeDetailsStatus", "VolumeDetailsReveal", "VolumeDetailsOverview",
+            "VolumeDetailsOptions", "VolumeDetailsLabels", "VolumeDetailsInspectStatus"
+        })
+        {
+            Assert.Single(dialog.Descendants(), element =>
+                (string?)element.Attribute("AutomationProperties.AutomationId") == id);
+        }
+        Assert.DoesNotContain(dialog.Descendants().Attributes(),
+            attribute => attribute.Value.Contains("Inspect.Options", StringComparison.Ordinal) ||
+                attribute.Value.Contains("Inspect.Labels", StringComparison.Ordinal) ||
+                attribute.Value.Contains("Inspect.Status", StringComparison.Ordinal));
+        var code = SourceTree.Read(@"src\PodWin.App\VolumeDetailsDialog.xaml.cs");
+        Assert.Contains(
+            "new DialogViewport(this, DialogBody, DialogHeader, null, DialogSectionsRow)",
+            code);
+        Assert.Contains("ViewModel.Discard()", code);
+    }
+
+    [Fact]
+    public void DetailsDialogReflectsRevealStateAndUsesThePropertyGrid()
+    {
+        var dialog = Load("VolumeDetailsDialog.xaml");
+        var overview = Assert.Single(dialog.Descendants(), element =>
+            element.Name.LocalName == "PropertyGridControl" &&
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "VolumeDetailsOverview");
+        Assert.Equal("{x:Bind ViewModel.OverviewRows, Mode=OneWay}",
+            (string?)overview.Attribute("ItemsSource"));
+
+        var notice = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "VolumeDetailsSensitiveNotice");
+        Assert.Equal("{x:Bind ViewModel.IsSensitiveNoticeVisible, Mode=OneWay}",
+            (string?)notice.Attribute("Visibility"));
+        var reveal = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "VolumeDetailsReveal");
+        Assert.Equal("{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}",
+            (string?)reveal.Attribute("AutomationProperties.Name"));
+        Assert.All(new[]
+        {
+            ("VolumeDetailsRevealLockGlyph", "{x:Bind ViewModel.IsSensitiveNoticeVisible, Mode=OneWay}"),
+            ("VolumeDetailsRevealCheckGlyph", "{x:Bind ViewModel.ValuesRevealed, Mode=OneWay}")
+        }, expected =>
+        {
+            var glyph = Assert.Single(dialog.Descendants(), element =>
+                (string?)element.Attribute("AutomationProperties.AutomationId") == expected.Item1);
+            Assert.Equal(expected.Item2, (string?)glyph.Attribute("Visibility"));
+            Assert.Equal("Raw", (string?)glyph.Attribute("AutomationProperties.AccessibilityView"));
+        });
+
+        var values = dialog.Descendants().Where(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") is
+                "VolumeDetailsOptions" or "VolumeDetailsLabels" or "VolumeDetailsInspectStatus");
+        Assert.All(values, element =>
+            Assert.Equal("{StaticResource PodWinMonospaceFont}", (string?)element.Attribute("FontFamily")));
+        Assert.DoesNotContain(dialog.ToString(), "Cascadia Code, Consolas", StringComparison.Ordinal);
+
+        var viewModel = SourceTree.Read(@"src\PodWin.Presentation\VolumeDetailsViewModel.cs");
+        Assert.Contains("\"VolumeDetailsRevealActionLabel\"", viewModel);
+        Assert.DoesNotContain("\"VolumeDetailsRevealLabel.Text\"", viewModel);
+        Assert.Equal("Reveal values", LocalizationTests.English.GetString("VolumeDetailsRevealActionLabel"));
+    }
+
+    [Fact]
+    public void VolumePageUsesOneCaptionAndSharesAllDetailsEntryPoints()
+    {
+        var page = Load("VolumesPage.xaml");
+        var caption = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Name") == "VolumesInventoryCaption");
+        var status = Assert.Single(caption.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "VolumesInventoryStatus");
+        var count = Assert.Single(caption.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "VolumesInventoryCount");
+        Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Null(count.Attribute("AutomationProperties.LiveSetting"));
+
+        var list = Assert.Single(page.Descendants(presentation + "ListView"));
+        Assert.Equal("VolumeList_DoubleTapped", (string?)list.Attribute("DoubleTapped"));
+        var details = Assert.Single(page.Descendants(presentation + "Button"), element =>
+            (string?)element.Attribute(xaml + "Uid") == "VolumesRowDetails");
+        Assert.Equal("{x:Bind DetailsAutomationId}",
+            (string?)details.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("RowDetails_Click", (string?)details.Attribute("Click"));
+
+        var code = SourceTree.Read(@"src\PodWin.App\VolumesPage.xaml.cs")
+            .ReplaceLineEndings("\n");
+        foreach (var signature in new[]
+        {
+            "private async void Details_Click(object sender, RoutedEventArgs e)",
+            "private async void RowDetails_Click(object sender, RoutedEventArgs e)",
+            "private async void VolumeList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)"
+        })
+            Assert.Contains("await OpenDetailsAsync(row);", MethodBody(code, signature));
+        Assert.Contains("private async Task OpenDetailsAsync(VolumeListItem row)", code);
+        Assert.Contains("if (!ViewModel.CanUseIdentity(row))", code);
+    }
+
+    [Fact]
+    public void NativeSmokeWaitsForVolumeDetailsDisposalBeforeRecordingItsCloseToken()
+    {
+        var presenter = MethodBody(
+            SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs"),
+            "public static async Task<bool> ShowOwnedAsync<T>(");
+
+        var ownedShow = presenter.IndexOf(
+            "var shown = await gate.ShowOwnedAsync(create, async dialog =>", StringComparison.Ordinal);
+        Assert.True(ownedShow >= 0, "the presenter must await the owned dialog lifetime");
+        var ownedComplete = presenter.IndexOf(
+            "}, cancellationToken);", ownedShow, StringComparison.Ordinal);
+        Assert.True(ownedComplete > ownedShow, "the owned dialog lifetime must complete before recording");
+        var volumeType = presenter.IndexOf(
+            "typeof(T) == typeof(VolumeDetailsDialog)", ownedComplete, StringComparison.Ordinal);
+        Assert.True(volumeType > ownedComplete,
+            "the completed owned lifetime must record volume details closes");
+        var record = presenter.IndexOf(
+            "NativeSmokeRuntime.Instance.RecordVolumeDetailsClosed();", volumeType, StringComparison.Ordinal);
+
+        Assert.True(record > volumeType,
+            "volume details close telemetry must run only after the owned dialog lifetime completes");
+        Assert.Contains("typeof(T) == typeof(ContainerDetailsDialog)", presenter, StringComparison.Ordinal);
+        Assert.Contains("NativeSmokeRuntime.Instance.RecordDetailsClosed();", presenter, StringComparison.Ordinal);
+    }
+
+    private static List<string> VolumePageErrors(XDocument page)
+    {
+        var errors = new List<string>();
+        var refresh = page.Descendants(presentation + "Button").SingleOrDefault(element =>
+            (string?)element.Attribute(xaml + "Name") == "RefreshButton");
+        if ((string?)refresh?.Attribute("AutomationProperties.AutomationId") != "VolumesPageReady")
+            errors.Add("VolumesPageReady");
+        if (!page.Descendants().Any(element =>
+                (string?)element.Attribute("AutomationProperties.AutomationId") == "VolumeInventory"))
+            errors.Add("VolumeInventory");
+        if (!page.Descendants().Any(element =>
+                (string?)element.Attribute("AutomationProperties.AutomationId") == "VolumesDetails"))
+            errors.Add("VolumesDetails");
+        if (!page.Descendants().Any(element =>
+                (string?)element.Attribute(xaml + "Name") == "VolumesControlsViewport"))
+            errors.Add("VolumesControlsViewport");
+        return errors;
+    }
+
+    private static XDocument Load(string file) =>
+        XDocument.Load(Path.Combine(SourceTree.Root(), "src", "PodWin.App", file));
+
+    private static string MethodBody(string source, string signatureStart)
+    {
+        var start = source.IndexOf(signatureStart, StringComparison.Ordinal);
+        Assert.True(start >= 0, signatureStart);
+        var brace = source.IndexOf('{', start);
+        Assert.True(brace > start, signatureStart);
+        var depth = 0;
+        for (var index = brace; index < source.Length; index++)
+        {
+            if (source[index] == '{')
+                depth++;
+            else if (source[index] == '}' && --depth == 0)
+                return source[(brace + 1)..index];
+        }
+        throw new InvalidOperationException($"Unterminated method: {signatureStart}");
+    }
+}

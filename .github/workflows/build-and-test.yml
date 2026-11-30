@@ -1,0 +1,322 @@
+name: Build and test
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: Native validation (${{ matrix.architecture }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: x64
+            runner: windows-latest
+          - architecture: arm64
+            runner: windows-11-vs2026-arm
+    env:
+      ContinuousIntegrationBuild: true
+      MSBUILDDISABLENODEREUSE: 1
+      NUGET_PACKAGES: ${{ github.event_name == 'pull_request' && format('{0}\..\..\_temp\podwin-nuget-{1}-{2}-{3}-{4}', github.workspace, github.run_id, github.run_attempt, github.job, matrix.architecture) || '' }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          global-json-file: global.json
+      - name: Verify .NET 11 SDK
+        run: |
+          $version = & dotnet --version
+          if (([version]$version).Major -ne 11) { throw "Expected the .NET 11 SDK; resolved $version." }
+          Write-Output "PROCESSOR_ARCHITECTURE=$env:PROCESSOR_ARCHITECTURE"
+      - name: Expose the shared NuGet cache as a pull request fallback
+        if: github.event_name == 'pull_request'
+        run: |
+          $fallback = Join-Path $env:USERPROFILE '.nuget\packages'
+          if (Test-Path -LiteralPath $fallback -PathType Container) {
+            "NUGET_FALLBACK_PACKAGES=$fallback" >> $env:GITHUB_ENV
+          }
+      - name: Verify CI artifact retention policy
+        if: matrix.architecture == 'x64'
+        run: .\tools\Test-CiArtifactRetention.ps1
+      - name: Restore NuGet packages cache
+        id: nuget_cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ env.NUGET_PACKAGES || '~\.nuget\packages' }}
+          key: nuget-${{ runner.os }}-${{ matrix.architecture }}-${{ hashFiles('global.json', 'NuGet.Config', 'Directory.*.props', '**/*.csproj') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-${{ matrix.architecture }}-
+      - name: Restore Core and presentation tests
+        run: dotnet restore tests\PodWin.Core.Tests\PodWin.Core.Tests.csproj
+      - name: Restore native app
+        run: dotnet restore src\PodWin.App\PodWin.App.csproj -r win-${{ matrix.architecture }}
+      - name: Restore pinned notice tool
+        if: matrix.architecture == 'x64'
+        run: dotnet tool restore
+      - name: Verify third-party notices are current
+        if: matrix.architecture == 'x64'
+        run: .\tools\Generate-ThirdPartyNotices.ps1 -Check
+      - name: Save NuGet packages cache
+        if: github.event_name != 'pull_request' && steps.nuget_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ env.NUGET_PACKAGES || '~\.nuget\packages' }}
+          key: nuget-${{ runner.os }}-${{ matrix.architecture }}-${{ hashFiles('global.json', 'NuGet.Config', 'Directory.*.props', '**/*.csproj') }}
+      - name: Prove Core test evidence rejects regressions
+        if: matrix.architecture == 'x64'
+        run: .\tools\Test-CoreTestResultsGate.ps1
+      - name: Core and presentation contracts and bounded process behavior
+        run: |
+          $architecture = '${{ matrix.architecture }}'
+          $report = "artifacts\test-results\$architecture\core-$architecture.trx"
+          if (Test-Path -LiteralPath $report -PathType Leaf) { Remove-Item -LiteralPath $report -Force }
+          dotnet test tests\PodWin.Core.Tests\PodWin.Core.Tests.csproj -c Release --no-restore `
+            --logger "trx;LogFileName=core-$architecture.trx" --results-directory "artifacts\test-results\$architecture"
+          if ($LASTEXITCODE -ne 0) { throw "Core tests failed with exit code $LASTEXITCODE." }
+          .\tools\Test-CoreTestResults.ps1 -Path $report
+      - name: Build native app with warnings as errors
+        run: dotnet build src\PodWin.App\PodWin.App.csproj -c Release -r win-${{ matrix.architecture }} -warnaserror --no-restore -nodeReuse:false -p:UseSharedCompilation=false
+      - name: Publish native app
+        run: dotnet publish src\PodWin.App\PodWin.App.csproj -c Release -r win-${{ matrix.architecture }} --no-build --no-restore -o artifacts\ci\${{ matrix.architecture }}
+      - name: Verify published WinUI resources
+        run: |
+          $architecture = '${{ matrix.architecture }}'
+          .\tools\Test-UiSmokePayload.ps1 -Assembly "artifacts\ci\$architecture\PodWin.dll" -Mode Production
+          $resource = "artifacts\ci\$architecture\PodWin.pri"
+          if (-not (Test-Path -LiteralPath $resource -PathType Leaf)) {
+            throw "Native publish is missing its WinUI resource index: $resource"
+          }
+          .\tools\Test-PriResources.ps1 -Pri $resource
+          foreach ($legalFile in 'LICENSE', 'LICENSE.txt', 'NOTICE', 'NOTICE.txt', 'Assets\THIRD_PARTY_NOTICES.txt') {
+            $published = Join-Path "artifacts\ci\$architecture" $legalFile
+            if (-not (Test-Path -LiteralPath $published -PathType Leaf)) {
+              throw "Native publish is missing required legal text: $legalFile"
+            }
+            $source = if ($legalFile -eq 'LICENSE.txt') {
+              'LICENSE'
+            } elseif ($legalFile -eq 'NOTICE.txt') {
+              'NOTICE'
+            } elseif ($legalFile -like 'Assets\*') {
+              Join-Path 'src\PodWin.App' $legalFile
+            } else {
+              $legalFile
+            }
+            if ((Get-FileHash $source).Hash -ne (Get-FileHash $published).Hash) {
+              throw "Native publish legal text differs from source: $legalFile"
+            }
+          }
+      - name: Headless startup and prerequisite smoke
+        run: |
+          & .\tools\Test-HostedStartup.ps1 -Executable 'artifacts\ci\${{ matrix.architecture }}\PodWin.exe' `
+            -Architecture '${{ matrix.architecture }}' -StayAliveSeconds 10
+      - name: Upload Core test results
+        if: always()
+        continue-on-error: ${{ github.event.repository.private }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: core-test-results-${{ matrix.architecture }}
+          path: artifacts\test-results\${{ matrix.architecture }}\*.trx
+          if-no-files-found: error
+          retention-days: 14
+
+  native-smoke:
+    name: Native UI smoke (${{ matrix.architecture }})
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: x64
+            runner: windows-latest
+          - architecture: arm64
+            runner: windows-11-vs2026-arm
+    env:
+      ContinuousIntegrationBuild: true
+      MSBUILDDISABLENODEREUSE: 1
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          global-json-file: global.json
+      - name: Restore native app
+        run: dotnet restore src\PodWin.App\PodWin.App.csproj -r win-${{ matrix.architecture }}
+      - name: Publish production and isolated NativeSmoke apps
+        run: |
+          dotnet publish src\PodWin.App\PodWin.App.csproj -c Release -r win-${{ matrix.architecture }} `
+            --no-restore -warnaserror -o artifacts\ci\native-production
+          if ($LASTEXITCODE -ne 0) { throw 'Production native publish failed.' }
+          dotnet publish src\PodWin.App\PodWin.App.csproj -c NativeSmoke -r win-${{ matrix.architecture }} `
+            --no-restore -o artifacts\ci\native-smoke
+          if ($LASTEXITCODE -ne 0) { throw 'NativeSmoke publish failed.' }
+      - name: Prove resource index gate rejects regressions
+        run: |
+          .\tools\Test-PriResourcesGate.ps1 -Pri artifacts\ci\native-production\PodWin.pri `
+            -LocalizedPri artifacts\ci\native-smoke\PodWin.pri
+      - name: Prove compiled smoke boundary rejects regressions
+        run: |
+          .\tools\Test-UiSmokePayloadGate.ps1 -SmokeAssembly artifacts\ci\native-smoke\PodWin.dll `
+            -ProductionAssembly artifacts\ci\native-production\PodWin.dll
+      - name: Smoke native navigation themes consent prerequisites and failure
+        timeout-minutes: 18
+        run: |
+          New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-evidence' -Force | Out-Null
+          $scenarios = @(
+            '-Maximize'
+            '-AltF4Close'
+            '-PrerequisiteRetry'
+            '-RetainedReusableCancelRaceClose'
+            '-RetainedReusableClose'
+            '-RetainedStorage'
+            '-UpdateRestart'
+            '-AgentSandboxKill'
+            '-OwnedSession'
+            '-OwnedStartFailure'
+            '-ImagePull'
+            '-Arm64'
+          )
+          foreach ($scenario in $scenarios) {
+            $extra = if ($scenario -eq '-RetainedStorage') {
+              @('-EvidenceDirectory', 'artifacts\ci\native-smoke-evidence')
+            } else { @() }
+            $arguments = @(
+              '-NoProfile', '-NonInteractive', '-STA', '-File', '.\tools\Test-Startup.ps1',
+              '-Executable', '.\artifacts\ci\native-smoke\PodWin.exe', $scenario
+            ) + $extra
+            & powershell.exe @arguments
+            if ($LASTEXITCODE -ne 0) { throw "$scenario failed with exit code $LASTEXITCODE." }
+          }
+
+  store:
+    name: Store payload validation (${{ matrix.architecture }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: x64
+            runner: windows-latest
+          - architecture: arm64
+            runner: windows-11-vs2026-arm
+    env:
+      ContinuousIntegrationBuild: true
+      MSBUILDDISABLENODEREUSE: 1
+      NUGET_PACKAGES: ${{ github.event_name == 'pull_request' && format('{0}\..\..\_temp\podwin-nuget-{1}-{2}-{3}-{4}', github.workspace, github.run_id, github.run_attempt, github.job, matrix.architecture) || '' }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          global-json-file: global.json
+      - name: Verify .NET 11 SDK
+        run: |
+          $version = & dotnet --version
+          if (([version]$version).Major -ne 11) { throw "Expected the .NET 11 SDK; resolved $version." }
+      - name: Expose the shared NuGet cache as a pull request fallback
+        if: github.event_name == 'pull_request'
+        run: |
+          $fallback = Join-Path $env:USERPROFILE '.nuget\packages'
+          if (Test-Path -LiteralPath $fallback -PathType Container) {
+            "NUGET_FALLBACK_PACKAGES=$fallback" >> $env:GITHUB_ENV
+          }
+      - name: Restore Store channel
+        run: dotnet restore src\PodWin.App\PodWin.App.csproj -r win-${{ matrix.architecture }} -p:PodWinChannel=Store
+      - name: Initialize isolated Store staging
+        id: store_staging
+        run: |
+          $root = .\tools\New-StoreStaging.ps1 -Parent $env:RUNNER_TEMP -RunId $env:GITHUB_RUN_ID -RunAttempt $env:GITHUB_RUN_ATTEMPT -Scope '${{ matrix.architecture }}'
+          "STORE_ROOT=$root" >> $env:GITHUB_ENV
+          "root=$root" >> $env:GITHUB_OUTPUT
+      - name: Build unsigned Store package
+        run: dotnet build src\PodWin.App\PodWin.App.csproj -c Release -r win-${{ matrix.architecture }} -p:PodWinChannel=Store -p:AppxPackageSigningEnabled=false "-p:AppxPackageDir=$env:STORE_ROOT\packages\" --no-restore -nodeReuse:false -p:UseSharedCompilation=false
+      - name: Gate unsigned Store payload
+        run: |
+          $packages = @(Get-ChildItem -LiteralPath "$env:STORE_ROOT\packages" -Recurse -File | Where-Object Extension -In '.msix', '.appx')
+          if ($packages.Count -ne 1) { throw "Expected one Store package; found $($packages.Count)." }
+          .\tools\Test-StorePayload.ps1 -Package $packages[0].FullName -Architecture '${{ matrix.architecture }}'
+          .\tools\Test-PriResources.ps1 -Package $packages[0].FullName
+          Copy-Item -LiteralPath $packages[0].FullName -Destination "$env:STORE_ROOT\input"
+      - name: Prove Store gate rejects payload regressions
+        if: matrix.architecture == 'x64'
+        run: |
+          $package = Get-ChildItem -LiteralPath "$env:STORE_ROOT\input" -File | Select-Object -First 1
+          .\tools\Test-StorePayloadGate.ps1 -Package $package.FullName -Architecture x64
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        continue-on-error: ${{ github.event.repository.private }}
+        with:
+          name: store-package-${{ matrix.architecture }}
+          path: ${{ steps.store_staging.outputs.root }}\input\*
+          if-no-files-found: error
+          retention-days: 1
+
+  store-bundle:
+    name: Store unsigned bundle
+    needs: store
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      MSBUILDDISABLENODEREUSE: 1
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Prove Store staging isolation
+        run: .\tools\Test-StoreStaging.ps1
+      - name: Initialize isolated bundle staging
+        id: store_staging
+        run: |
+          $root = .\tools\New-StoreStaging.ps1 -Parent $env:RUNNER_TEMP -RunId $env:GITHUB_RUN_ID -RunAttempt $env:GITHUB_RUN_ATTEMPT -Scope bundle
+          "STORE_ROOT=$root" >> $env:GITHUB_ENV
+          "root=$root" >> $env:GITHUB_OUTPUT
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: store-package-x64
+          path: ${{ steps.store_staging.outputs.root }}\downloads\x64
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: store-package-arm64
+          path: ${{ steps.store_staging.outputs.root }}\downloads\arm64
+      - name: Bundle gated architecture packages without signing
+        run: |
+          .\tools\Prepare-StoreBundle.ps1 -Root $env:STORE_ROOT
+          $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending | Select-Object -First 1
+          if (-not $makeappx) { throw 'Windows SDK MakeAppx.exe was not found.' }
+          [xml]$manifest = Get-Content -LiteralPath src\PodWin.App\Package.appxmanifest -Raw
+          & $makeappx.FullName bundle /bv $manifest.Package.Identity.Version /d "$env:STORE_ROOT\input" /p "$env:STORE_ROOT\output\PodWin-unsigned.msixbundle"
+          if ($LASTEXITCODE -ne 0) { throw 'Unsigned Store bundle creation failed.' }
+          .\tools\New-StoreUpload.ps1 -Bundle "$env:STORE_ROOT\output\PodWin-unsigned.msixbundle" -Destination "$env:STORE_ROOT\output\PodWin.msixupload"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: store-msixbundle
+          path: ${{ steps.store_staging.outputs.root }}\output\PodWin.msixupload
+          if-no-files-found: error
+          retention-days: 14

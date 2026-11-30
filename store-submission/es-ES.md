@@ -1,0 +1,72 @@
+# es-ES
+
+## Short description
+
+```text
+PodWin es una aplicación gratuita para Windows 11 orientada a los contenedores Microsoft WSLc. Usa sesiones propias; examina, filtra, ordena e inspecciona contenedores, imágenes e inventarios de solo lectura; revisa registros y ejecuta Agent Sandboxes MCP locales protegidos por consentimiento, sin telemetría.
+```
+
+## Description
+
+```text
+Requisitos: PodWin se ejecuta en equipos x64 y Arm64 con Windows 11 24H2 (compilación 26100) o posterior. En equipos Arm64, PodWin se ejecuta de forma nativa, pero todas las operaciones de WSLc siguen sin estar disponibles hasta que se pueda verificar la compatibilidad con Arm64. Instala por separado Microsoft WSL 2.9.3 o posterior y el cliente y el runtime de Microsoft WSLc 3.0.3, 3.0.4 o 3.0.5. En equipos x64 con una compilación posterior a la 26300, WSLc 3.0.3 y 3.0.4 pueden seguir ofreciendo detección, inventario, detalles y registros de solo lectura revisados sin una sesión propia. Las sesiones propias de PodWin, la extracción de imágenes, Agent Sandboxes, las lecturas de redes y todas las lecturas de WSLc 3.0.5 requieren Windows 11 24H2, 25H2 o 26H2 (compilaciones 26100, 26200 o 26300), x64. En las compilaciones 26100 y 26200, las rutas SDK de sesión propia, extracción de imágenes y Agent Sandboxes requieren el runtime de WSLc 3.0.5 instalado; los runtimes 3.0.3 y 3.0.4 instalados solo siguen cualificados para esas rutas SDK en la compilación 26300. Las lecturas por CLI no dependen del runtime instalado.
+
+PodWin es una aplicación gratuita y nativa para Windows 11 con diseño Fluent 2 destinada a los contenedores Microsoft WSLc.
+
+INICIO Y SESIONES PROPIAS
+Al iniciarse, PodWin comprueba los requisitos previos de WSLc y ofrece orientación de configuración si falta WSLc. Detecta las sesiones WSLc existentes y solo se conecta después de recibir confirmación.
+
+Con consentimiento, PodWin puede crear, reconectar, comprobar el estado y terminar una sesión WSLc dedicada propiedad de PodWin.
+
+CONTENEDORES E IMÁGENES
+Examina, filtra y ordena contenedores, inspecciona sus detalles y consulta registros limitados con Follow, incluido WSLc 3.0.5. Abre los puertos loopback publicados en el navegador predeterminado.
+
+Examina el inventario local de imágenes y los detalles de estas. Extrae una imagen a la sesión propiedad de PodWin únicamente después de recibir consentimiento explícito.
+
+REDES Y VOLÚMENES
+Lista e inspecciona redes de solo lectura en una sesión propia de PodWin en ejecución. Examina el inventario y los detalles de volúmenes de solo lectura, con los valores redactados de forma predeterminada. PodWin no puede crear, quitar ni reclamar volúmenes.
+
+AGENT SANDBOXES
+Un servidor MCP local integrado expone cuatro herramientas para agentes locales de programación con inteligencia artificial. Agent Sandboxes utiliza contenedores privados de sesiones WSLc con la red desactivada. El servidor MCP está desactivado de forma predeterminada. Selecciona Enable MCP for this launch; PodWin pregunta "Enable agent MCP for this launch?" y requiere "Enable for this launch"; la habilitación solo se aplica a esa ejecución. Cada solicitud de creación, ejecución o destrucción requiere una confirmación nueva. PodWin nunca considera que una solicitud de agente sea consentimiento del usuario y no realiza sondeos en segundo plano. Se rechaza un sidecar que se ejecute con una cuenta o elevación de Windows diferente y devuelve "PodWin refused this MCP sidecar." Kill Switch detiene una sandbox exacta con un solo clic y sin cuadro de diálogo de confirmación. El aislamiento no ha sido cualificado de forma independiente; no se declara un aislamiento seguro ni bytes reclamados.
+
+INTERFAZ Y PRIVACIDAD
+Ctrl+K abre la paleta de comandos desde cualquier lugar de la ventana principal. Usa Ctrl+1–Ctrl+8 para navegar entre páginas; Ctrl+5 no está asignada. Se incluyen la navegación por teclado y la compatibilidad con lectores de pantalla. Elige Light, Dark o Use Windows setting; la interfaz utiliza Fluent 2 y Mica. Activa o desactiva Start at sign-in en Settings > Updates and startup.
+
+PodWin no envía telemetría. Los diagnósticos permanecen locales, redactados y limitados en tamaño. El disco y el registro de propiedad de la sesión propia y los discos y registros de propiedad de Agent Sandboxes se mantienen fuera del paquete. Los datos de la sesión propia sobreviven a la terminación de la sesión, a la desinstalación y a Reset; los datos de sandbox sobreviven a Destroy, a la desinstalación y a Reset. PodWin nunca los elimina y pueden conservarse los registros de WSLc. Los pasos de eliminación están en la User Guide de la aplicación y en el sitio web de PodWin.
+
+ACERCA DE Y COMPATIBILIDAD
+PodWin está desarrollado por Brian Swiger y publicado por MightyB. Esta aplicación no es un cliente Docker: PodWin no declara compatibilidad con Docker API, Kubernetes ni Docker.
+
+Microsoft Store gestiona las actualizaciones.
+```
+
+## Feature bullets
+
+```text
+Detecta los requisitos previos y las sesiones existentes de WSLc; conéctate solo después de confirmación explícita
+Crea, reconecta, comprueba el estado y termina una sesión WSLc propia de PodWin con consentimiento
+Conserva discos y registros de propiedad de sesiones propias y sandboxes tras la terminación o Destroy, la desinstalación y Reset
+Filtra, ordena e inspecciona contenedores y sus detalles
+Consulta registros limitados con Follow, incluido WSLc 3.0.5
+Abre puertos loopback publicados en el navegador predeterminado
+Examina inventarios y detalles locales de imágenes OCI y luego extrae con consentimiento
+Lista e inspecciona redes de solo lectura en una sesión propia de PodWin en ejecución
+Examina inventarios y detalles de volúmenes con datos sensibles redactados
+Mantiene intacto el inventario de volúmenes en solo lectura
+Expone cuatro herramientas MCP para Agent Sandboxes privados sin acceso a red
+Mantiene el servidor MCP desactivado y exige consentimiento
+Exige confirmación nueva para crear, ejecutar y destruir con MCP; las solicitudes de agentes nunca otorgan permiso
+Navega con Ctrl+K, Ctrl+1–Ctrl+8
+Admite navegación con teclado y lectores de pantalla con los temas Claro, Oscuro y Configuración de Windows
+Usa Fluent 2 y Mica en una interfaz de Windows
+No envía telemetría y mantiene diagnósticos locales, redactados y limitados
+Abre el User Guide integrado
+Encuentra los pasos de eliminación en el User Guide y en el sitio web de PodWin
+Usa flujos claros centrados en sesiones, inventarios y contenedores de WSLc
+```
+
+## What's new
+
+```text
+PodWin 1.1.0 pasa a .NET 11 y añade mejoras visuales Fluent 2 en páginas y diálogos, mejoras de teclado y accesibilidad, y una nueva barra de título con un botón de paleta de comandos. También mejora la fiabilidad de los Agent Sandboxes de WSLc y la gestión del almacenamiento VHDX retenido. El paquete de Microsoft Store declara ahora de forma explícita x64 y Arm64. Abre la paleta con Ctrl+K; la navegación entre páginas usa el intervalo Ctrl+1–Ctrl+8, con Ctrl+5 sin asignar.
+```

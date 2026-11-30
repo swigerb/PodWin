@@ -1,0 +1,24 @@
+{
+  "universe_usage_history": [
+    {
+      "universe": "Alien",
+      "used_at": "2026-11-03T16:02:29.807Z"
+    }
+  ],
+  "assignment_cast_snapshots": {
+    "podwin-team-20261103-6c8eaf21": {
+      "universe": "Alien",
+      "agents": [
+        "ripley",
+        "dallas",
+        "lambert",
+        "parker",
+        "brett",
+        "ash"
+      ],
+      "created_at": "2026-11-03T16:02:29.807Z"
+    }
+  },
+  "transaction_id": "ef3ad173-23cc-4e38-a2ab-1cdc93d67e97",
+  "registry_revision": 4
+}

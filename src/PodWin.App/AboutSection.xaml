@@ -1,0 +1,116 @@
+<UserControl x:Class="PodWin.App.AboutSection"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:presentation="using:PodWin.Presentation">
+    <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+        <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Image Width="{StaticResource PodWinAboutIconSize}" Height="{StaticResource PodWinAboutIconSize}"
+                   Source="ms-appx:///Assets/AboutIcon.png"
+                   AutomationProperties.AccessibilityView="Raw" VerticalAlignment="Top" />
+            <StackPanel Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
+                <TextBlock Text="{x:Bind ViewModel.AppName}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Text="{x:Bind ViewModel.VersionLine}" Style="{StaticResource PodWinCaptionStyle}" />
+                <TextBlock Text="{x:Bind ViewModel.LicenseName}" Style="{StaticResource PodWinCaptionStyle}" />
+            </StackPanel>
+        </Grid>
+        <StackPanel x:Name="LegalLinksRow" Orientation="Horizontal"
+                    Spacing="{StaticResource PodWinSpaceSmall}"
+                    SizeChanged="LegalLinksRow_SizeChanged" HorizontalAlignment="Stretch">
+            <HyperlinkButton x:Name="LicenseButton"
+                             Content="{x:Bind ViewModel.LicenseActionText}"
+                             AutomationProperties.Name="{x:Bind ViewModel.LicenseActionText}"
+                             AutomationProperties.AutomationId="AboutLicenseButton"
+                             AccessKey="{x:Bind ViewModel.LicenseAccessKey}"
+                             Command="{x:Bind ViewModel.OpenLicenseCommand}" />
+            <TextBlock x:Name="FirstLegalSeparator" x:Uid="AboutLegalSeparator"
+                       Style="{StaticResource PodWinCaptionStyle}"
+                       AutomationProperties.AccessibilityView="Raw"
+                       VerticalAlignment="Center" />
+            <HyperlinkButton x:Name="NoticeButton"
+                             Content="{x:Bind ViewModel.NoticeActionText}"
+                             AutomationProperties.Name="{x:Bind ViewModel.NoticeActionText}"
+                             AutomationProperties.AutomationId="AboutNoticeButton"
+                             AccessKey="{x:Bind ViewModel.NoticeAccessKey}"
+                             Command="{x:Bind ViewModel.OpenNoticeCommand}" />
+            <TextBlock x:Name="SecondLegalSeparator" x:Uid="AboutLegalSeparator"
+                       Style="{StaticResource PodWinCaptionStyle}"
+                       AutomationProperties.AccessibilityView="Raw"
+                       VerticalAlignment="Center" />
+            <HyperlinkButton x:Name="ThirdPartyNoticesButton"
+                             Content="{x:Bind ViewModel.ThirdPartyNoticesActionText}"
+                             AutomationProperties.Name="{x:Bind ViewModel.ThirdPartyNoticesActionText}"
+                             AutomationProperties.AutomationId="AboutThirdPartyNoticesButton"
+                             AccessKey="{x:Bind ViewModel.ThirdPartyNoticesAccessKey}"
+                             Command="{x:Bind ViewModel.OpenThirdPartyNoticesCommand}" />
+        </StackPanel>
+        <InfoBar x:Name="LegalDocumentNotice"
+                 AutomationProperties.Name="{x:Bind ViewModel.StatusTitle}"
+                 AutomationProperties.AutomationId="AboutLegalDocumentNotice"
+                 IsOpen="{x:Bind ViewModel.HasNotice, Mode=OneWay}"
+                 IsClosable="False"
+                 Severity="Warning"
+                 Title="{x:Bind ViewModel.StatusTitle}"
+                 Message="{x:Bind ViewModel.Notice, Mode=OneWay}" />
+        <HyperlinkButton x:Name="UserGuideButton" x:Uid="AboutUserGuideLink"
+                         HorizontalAlignment="Left" Click="UserGuide_Click"
+                         AutomationProperties.AutomationId="AboutUserGuideLink">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
+                <FontIcon Glyph="&#xE82D;" FontFamily="Segoe Fluent Icons"
+                          AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock x:Uid="AboutUserGuideLabel" VerticalAlignment="Center" />
+            </StackPanel>
+        </HyperlinkButton>
+        <HyperlinkButton x:Name="WslcSetupLink" x:Uid="AboutWslcSetupLink"
+                         HorizontalAlignment="Left"
+                         NavigateUri="{x:Bind presentation:DiscoveryNotice.SetupUri}"
+                         AutomationProperties.AutomationId="AboutWslcSetupLink" />
+        <!-- Evidence and release constraints live behind this one explicitly opened disclosure. -->
+        <Expander x:Uid="AboutReleaseNotes" IsExpanded="False"
+                  AutomationProperties.AutomationId="AboutReleaseNotes"
+                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+            <StackPanel Style="{StaticResource PodWinSettingsGroupStyle}">
+                <StackPanel>
+                    <TextBlock x:Uid="AboutNotesSupportedHeader" Style="{StaticResource PodWinSettingsHeaderStyle}" />
+                    <TextBlock x:Uid="AboutNotesSupportedBody" Style="{StaticResource PodWinCaptionStyle}" />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock x:Uid="AboutNotesQualifiedHeader" Style="{StaticResource PodWinSettingsHeaderStyle}" />
+                    <TextBlock x:Uid="AboutNotesQualifiedBody" Style="{StaticResource PodWinCaptionStyle}" />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock x:Uid="AboutNotesUnsupportedHeader" Style="{StaticResource PodWinSettingsHeaderStyle}" />
+                    <TextBlock x:Uid="AboutNotesUnsupportedBody" Style="{StaticResource PodWinCaptionStyle}" />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock x:Uid="AboutNotesArchitectureHeader" Style="{StaticResource PodWinSettingsHeaderStyle}" />
+                    <TextBlock x:Uid="AboutNotesArchitectureBody" Style="{StaticResource PodWinCaptionStyle}" />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock x:Uid="AboutNotesActivationHeader" Style="{StaticResource PodWinSettingsHeaderStyle}" />
+                    <TextBlock x:Uid="AboutNotesActivationBody" Style="{StaticResource PodWinCaptionStyle}" />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock x:Uid="AboutNotesAgentHeader" Style="{StaticResource PodWinSettingsHeaderStyle}" />
+                    <TextBlock x:Uid="AboutNotesAgentBody" Style="{StaticResource PodWinCaptionStyle}" />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock x:Uid="AboutNotesComposeHeader" Style="{StaticResource PodWinSettingsHeaderStyle}" />
+                    <TextBlock x:Uid="AboutNotesComposeBody" Style="{StaticResource PodWinCaptionStyle}" />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock x:Uid="AboutNotesPrivacyHeader" Style="{StaticResource PodWinSettingsHeaderStyle}" />
+                    <TextBlock x:Uid="AboutNotesPrivacyBody" Style="{StaticResource PodWinCaptionStyle}" />
+                </StackPanel>
+                <StackPanel AutomationProperties.AutomationId="AboutReleaseNotesUpdates"
+                            Visibility="{x:Bind ViewModel.ShowsDirectUpdateNotes}">
+                    <TextBlock x:Uid="AboutNotesUpdatesHeader" Style="{StaticResource PodWinSettingsHeaderStyle}" />
+                    <TextBlock x:Uid="AboutNotesUpdatesBody" Style="{StaticResource PodWinCaptionStyle}" />
+                </StackPanel>
+            </StackPanel>
+        </Expander>
+    </StackPanel>
+</UserControl>

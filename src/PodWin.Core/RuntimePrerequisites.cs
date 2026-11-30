@@ -1,0 +1,171 @@
+using System.ComponentModel;
+using System.Text.RegularExpressions;
+
+namespace PodWin.Core;
+
+public enum RuntimeComponent { Unknown, VirtualMachinePlatform, WslPackage, SdkNeedsUpdate }
+public enum PrerequisiteFailure
+{
+    Configuration, WslcMissing, WslMissing, WslVersionUnknown, WslTooOld,
+    PlatformMissing, WslPackageMissing, SdkNeedsUpdate, UnknownComponent,
+    HostProbe, WslProbe, SdkProbe, UnsupportedArchitecture
+}
+
+public sealed record RuntimePrerequisiteIssue(PrerequisiteFailure Failure, string? Detail = null, int? HResult = null);
+public sealed record RuntimePrerequisiteReport(IReadOnlyList<RuntimePrerequisiteIssue> Issues)
+{
+    public bool IsReady => Issues.Count == 0;
+
+    public void EnsureReady()
+    {
+        if (!IsReady)
+            throw new RuntimePrerequisiteException(this);
+    }
+}
+
+public sealed class RuntimePrerequisiteException : IOException
+{
+    public RuntimePrerequisiteException(RuntimePrerequisiteReport report)
+        : base("Runtime prerequisites are unavailable. Review setup guidance and retry.")
+    {
+        Report = report;
+        if (report.Issues.FirstOrDefault(issue => issue.HResult.HasValue)?.HResult is { } code)
+            HResult = code;
+    }
+
+    public RuntimePrerequisiteReport Report { get; }
+}
+
+public sealed record SdkPrerequisiteSnapshot(string RuntimeVersion, IReadOnlyList<RuntimeComponent> MissingComponents);
+
+public interface ISdkPrerequisiteProbe
+{
+    Task<SdkPrerequisiteSnapshot> ReadAsync(CancellationToken cancellationToken);
+}
+
+public interface IRuntimePrerequisites
+{
+    Task<RuntimePrerequisiteReport> CheckAsync(RuntimeOperation operation, CancellationToken cancellationToken);
+}
+
+/// <summary>Read-only checks: no session selection, creation, connection, installation, or elevation.</summary>
+public sealed partial class RuntimePrerequisites(
+    Func<RuntimeCapabilityContext> readContext, ICommandRunner wsl, ISdkPrerequisiteProbe sdk,
+    Func<RuntimeArchitecture>? readArchitecture) : IRuntimePrerequisites
+{
+    public RuntimePrerequisites(
+        Func<RuntimeCapabilityContext> readContext, ICommandRunner wsl, ISdkPrerequisiteProbe sdk)
+        : this(readContext, wsl, sdk, null)
+    {
+    }
+
+    public async Task<RuntimePrerequisiteReport> CheckAsync(RuntimeOperation operation, CancellationToken cancellationToken)
+    {
+        var stage = PrerequisiteFailure.HostProbe;
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (readArchitecture?.Invoke() is RuntimeArchitecture.Arm64)
+                return Blocked(PrerequisiteFailure.UnsupportedArchitecture);
+            var context = readContext();
+            if (context.Architecture is RuntimeArchitecture.Arm64)
+                return Blocked(PrerequisiteFailure.UnsupportedArchitecture);
+            var requested = RuntimeCapabilities.EvaluateBeforeRuntimeRead(context, operation);
+            if (requested.Route != RuntimeRoute.SdkOwner)
+            {
+                // CLI-route operations are qualified by the CLI cell alone; SDK owner cells, the SDK package and SDK
+                // activation are not consulted.
+                if (!requested.IsAvailable)
+                    return Blocked(PrerequisiteFailure.Configuration, string.Join(" ", requested.UnavailableReasons));
+                stage = PrerequisiteFailure.WslProbe;
+                return await CheckWslVersionAsync(cancellationToken).ConfigureAwait(false) ?? new(Array.AsReadOnly(Array.Empty<RuntimePrerequisiteIssue>()));
+            }
+
+            // SDK owner operations: qualify discovery and the SDK host before attempting native SDK activation.
+            var discovery = RuntimeCapabilities.EvaluateDiscovery(context, operation);
+            if (!discovery.IsAvailable)
+                return Blocked(PrerequisiteFailure.Configuration, string.Join(" ", discovery.UnavailableReasons));
+            if (!RuntimeCapabilities.IsReviewedSdkVersion(context.SdkPackageVersion))
+                return Blocked(PrerequisiteFailure.Configuration, "The SDK package is not reviewed; PodWin requires pinned SDK 3.0.3.");
+            if (!requested.IsAvailable)
+                return Blocked(PrerequisiteFailure.Configuration, string.Join(" ", requested.UnavailableReasons));
+
+            stage = PrerequisiteFailure.WslProbe;
+            if (await CheckWslVersionAsync(cancellationToken).ConfigureAwait(false) is { } wslIssue)
+                return wslIssue;
+
+            stage = PrerequisiteFailure.SdkProbe;
+            var snapshot = await sdk.ReadAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            List<RuntimePrerequisiteIssue> issues = [];
+            foreach (var component in snapshot.MissingComponents.Distinct())
+                issues.Add(new(component switch
+                {
+                    RuntimeComponent.VirtualMachinePlatform => PrerequisiteFailure.PlatformMissing,
+                    RuntimeComponent.WslPackage => PrerequisiteFailure.WslPackageMissing,
+                    RuntimeComponent.SdkNeedsUpdate => PrerequisiteFailure.SdkNeedsUpdate,
+                    _ => PrerequisiteFailure.UnknownComponent
+                }));
+            if (issues.Count != 0)
+                return new(issues.AsReadOnly());
+            context = context with { InstalledRuntimeVersion = snapshot.RuntimeVersion };
+            if (!RuntimeCapabilities.IsReviewedInstalledRuntimeVersion(snapshot.RuntimeVersion, operation))
+                issues.Add(new(PrerequisiteFailure.Configuration, UnreviewedRuntimeDetail(context, operation)));
+            var capability = RuntimeCapabilities.Evaluate(context, operation);
+            if (!capability.IsAvailable)
+                issues.Add(new(PrerequisiteFailure.Configuration, string.Join(" ", capability.UnavailableReasons)));
+            return new(issues.AsReadOnly());
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception error)
+        {
+            var missing = error is FileNotFoundException or DirectoryNotFoundException or Win32Exception { NativeErrorCode: 2 or 3 };
+            return Blocked(missing && stage == PrerequisiteFailure.HostProbe ? PrerequisiteFailure.WslcMissing :
+                missing && stage == PrerequisiteFailure.WslProbe ? PrerequisiteFailure.WslMissing : stage,
+                hresult: error.HResult);
+        }
+    }
+
+    private static string UnreviewedRuntimeDetail(
+        RuntimeCapabilityContext context, RuntimeOperation operation)
+    {
+        if (RuntimeCapabilities.IsWslc305OnlySdkWindowsBuild(context.WindowsBuild))
+            return RuntimeCapabilities.IsImagePullOperation(operation)
+                ? "Installed WSLc runtime is not reviewed; " +
+                    "only installed WSLc runtime 3.0.5 is supported on this OS build."
+                : "Installed WSLc runtime is not reviewed; this operation is unavailable on this OS build.";
+        return RuntimeCapabilities.IsImagePullOperation(operation)
+            ? "Installed WSLc runtime is not reviewed; only 3.0.3/3.0.4/3.0.5 are supported."
+            : "Installed WSLc runtime is not reviewed; only 3.0.3/3.0.4 are supported.";
+    }
+
+    private async Task<RuntimePrerequisiteReport?> CheckWslVersionAsync(CancellationToken cancellationToken)
+    {
+        var versionResult = await wsl.RunAsync(["--version"], cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (versionResult.ExitCode != 0)
+            return Blocked(PrerequisiteFailure.WslProbe, $"WSL version query exited with code {versionResult.ExitCode}.");
+        var wslVersion = ParseWslVersion(versionResult.StandardOutput);
+        if (wslVersion is null)
+            return Blocked(PrerequisiteFailure.WslVersionUnknown);
+        return wslVersion < new Version(2, 9, 3) ? Blocked(PrerequisiteFailure.WslTooOld) : null;
+    }
+
+    public static Version? ParseWslVersion(string output)
+    {
+        // WSL localizes labels; only the first nonempty version line is the WSL package version.
+        // Never mistake a subsequent kernel/Windows version for the package version.
+        var firstLine = output.TrimStart('\uFEFF', '\r', '\n').Split(['\r', '\n'], 2)[0];
+        var match = WslVersionLine().Match(firstLine);
+        return match.Success && Version.TryParse(match.Groups[1].Value, out var version) ? version : null;
+    }
+
+    private static RuntimePrerequisiteReport Blocked(PrerequisiteFailure failure, string? detail = null, int? hresult = null) =>
+        new(Array.AsReadOnly(new[] { new RuntimePrerequisiteIssue(failure, detail, hresult) }));
+
+    [GeneratedRegex(@"^[^:\r\n]+:\s*([0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?)\s*$", RegexOptions.CultureInvariant)]
+    private static partial Regex WslVersionLine();
+}

@@ -1,0 +1,217 @@
+using System.Xml.Linq;
+
+namespace PodWin.Core.Tests;
+
+public sealed class AgentSandboxesPageSourceContractTests
+{
+    private static readonly XNamespace ui = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+
+    [Fact]
+    public void McpStateInfoBarWrapsTheLiveStatusAndBindsSeverity()
+    {
+        var page = Load();
+        var infoBar = page.Descendants(ui + "InfoBar").Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpState");
+
+        Assert.Equal("{x:Bind ViewModel.McpStateTitle, Mode=OneWay}", (string?)infoBar.Attribute("Title"));
+        Assert.Equal("{x:Bind ViewModel.HostStatus, Mode=OneWay}", (string?)infoBar.Attribute("Message"));
+        Assert.Empty(infoBar.Descendants(ui + "TextBlock"));
+        Assert.Null(infoBar.Attribute("Height"));
+        Assert.Null(infoBar.Attribute("Padding"));
+        Assert.Null(infoBar.Attribute("Margin"));
+        Assert.Equal("{x:Bind local:AgentSandboxesPage.McpSeverity(ViewModel.McpState, ViewModel.RuntimeAvailability), Mode=OneWay}",
+            (string?)infoBar.Attribute("Severity"));
+        Assert.Equal("{x:Bind ViewModel.IsStatusInfoVisible, Mode=OneWay}", (string?)infoBar.Attribute("IsOpen"));
+    }
+
+    [Fact]
+    public void ConnectionActionsShareTheHeadingRowAndTheScopeUsesOneCaption()
+    {
+        var page = Load();
+        var headerGrid = page.Descendants(ui + "Grid").Single(element =>
+            (string?)element.Attribute(xaml + "Name") == "AgentConnectionHeader");
+        var actions = Assert.Single(headerGrid.Elements(ui + "StackPanel"), element =>
+            (string?)element.Attribute(xaml + "Name") == "AgentConnectionActions");
+        Assert.Contains(actions.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpEnable");
+        Assert.Contains(actions.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpCopyConfig");
+        Assert.Contains(actions.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpDisable");
+        Assert.DoesNotContain(page.Descendants(ui + "InfoBar"), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesScopeInfo");
+        var qualifier = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesPolicyQualifier");
+        Assert.Null(qualifier.Attribute("Visibility"));
+        var help = Assert.Single(page.Descendants(ui + "Button"), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesScopeHelp");
+        Assert.Single(help.Descendants(ui + "Flyout"));
+        Assert.DoesNotContain(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpStatus");
+    }
+
+    [Fact]
+    public void ConnectSessionIsTheOwnedSandboxesEmptyStateAction()
+    {
+        var page = Load();
+        var emptyState = page.Descendants().Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesEmptyState");
+
+        Assert.Equal(
+            "{x:Bind local:AgentSandboxesPage.EmptyStateActionAutomationId(ViewModel.EmptyStateAction), Mode=OneWay}",
+            (string?)emptyState.Attribute("ActionAutomationId"));
+        Assert.Equal("AgentSandboxesEmptyStateTitle", (string?)emptyState.Attribute("TitleAutomationId"));
+        Assert.Equal("{x:Bind ViewModel.IsEmptyStateActionVisible, Mode=OneWay}",
+            (string?)emptyState.Attribute("IsActionVisible"));
+        Assert.Equal("{x:Bind ViewModel.EmptyStateSubtitle, Mode=OneWay}",
+            (string?)emptyState.Attribute("Subtitle"));
+        Assert.Equal("{x:Bind ViewModel.EmptyStateLinkText, Mode=OneWay}",
+            (string?)emptyState.Attribute("LinkText"));
+        Assert.Equal("AgentSandboxesMcpSetupGuideLink",
+            (string?)emptyState.Attribute("LinkAutomationId"));
+        Assert.Equal("RuntimeUnavailableGuide_Click", (string?)emptyState.Attribute("LinkClick"));
+        Assert.Contains("AgentMcpConnectSession",
+            SourceTree.Read(@"src\PodWin.App\AgentSandboxesPage.xaml.cs"), StringComparison.Ordinal);
+        Assert.DoesNotContain(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpConnectSession");
+    }
+
+    [Fact]
+    public void ConnectSessionIsNotInsideTheMcpCard()
+    {
+        var page = Load();
+        var card = page.Descendants(ui + "Border").Single(element =>
+            (string?)element.Attribute("Style") == "{StaticResource PodWinCardStyle}" &&
+            element.Descendants().Any(child =>
+                (string?)child.Attribute("AutomationProperties.AutomationId") == "AgentMcpEnable"));
+
+        Assert.DoesNotContain(card.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpConnectSession");
+    }
+
+    [Fact]
+    public void EnableIsAlwaysAccentAndClientConfigurationKeepsTheWholeEndpointReadable()
+    {
+        var page = Load();
+        var enable = page.Descendants().Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpEnable");
+        var endpoint = page.Descendants().Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpEndpoint");
+
+        Assert.Equal("{StaticResource AccentButtonStyle}", (string?)enable.Attribute("Style"));
+        Assert.Equal("{x:Bind ViewModel.McpEndpointPreview, Mode=OneWay}", (string?)endpoint.Attribute("Text"));
+        Assert.Equal("{x:Bind ViewModel.HasMcpEndpointPreview, Mode=OneWay}", (string?)endpoint.Attribute("Visibility"));
+        Assert.Equal("Wrap", (string?)endpoint.Attribute("TextWrapping"));
+        Assert.Null(endpoint.Attribute("TextTrimming"));
+        Assert.Equal(
+            "{x:Bind ViewModel.McpEndpointPreview, Mode=OneWay}",
+            (string?)endpoint.Attribute("ToolTipService.ToolTip"));
+        Assert.Contains(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpCopyConfig");
+        Assert.DoesNotContain(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpClientConfiguration");
+    }
+
+    [Fact]
+    public void SandboxCardsLabelIdsAndKeepSemanticPillsAndKillControls()
+    {
+        var page = Load();
+        foreach (var (uid, text) in new[]
+        {
+            ("AgentSandboxIdLabel", "Sandbox"),
+            ("AgentSandboxContainerIdLabel", "Container")
+        })
+        {
+            var label = Assert.Single(page.Descendants(ui + "TextBlock"), element =>
+                (string?)element.Attribute(xaml + "Uid") == uid);
+            Assert.Equal("Raw", (string?)label.Attribute("AutomationProperties.AccessibilityView"));
+            Assert.Equal("{StaticResource PodWinCaptionStyle}", (string?)label.Attribute("Style"));
+            Assert.Equal(text, LocalizationTests.English.GetString(uid + ".Text"));
+        }
+
+        var list = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesList");
+        var ids = list.Descendants(ui + "TextBlock").Where(element =>
+            (string?)element.Attribute("AutomationProperties.Name") is "{x:Bind IdName}" or
+            "{x:Bind ContainerIdName}").ToArray();
+        Assert.Equal(2, ids.Length);
+        Assert.All(ids, id => Assert.Equal("{StaticResource PodWinMonospaceFont}",
+            (string?)id.Attribute("FontFamily")));
+        var copySandbox = Assert.Single(list.Descendants(ui + "Button"), element =>
+            (string?)element.Attribute("Click") == "CopyId_Click");
+        var copyContainer = Assert.Single(list.Descendants(ui + "Button"), element =>
+            (string?)element.Attribute("Click") == "CopyContainerId_Click");
+        Assert.Equal("{x:Bind ShortIdText}", (string?)copySandbox.ElementsBeforeSelf().Last().Attribute("Text"));
+        Assert.Equal("{x:Bind ContainerShortId}", (string?)copyContainer.ElementsBeforeSelf().Last().Attribute("Text"));
+
+        foreach (var style in new[]
+        {
+            "PodWinStateRunningPillStyle",
+            "PodWinStateAttentionPillStyle",
+            "PodWinPillStyle"
+        })
+            Assert.Contains(page.Descendants(ui + "Border"), element =>
+                (string?)element.Attribute("Style") == $"{{StaticResource {style}}}");
+
+        var kill = Assert.Single(page.Descendants(ui + "Button"), element =>
+            (string?)element.Attribute("Command") == "{x:Bind KillCommand}");
+        Assert.Equal("{StaticResource PodWinStopOnlyButtonStyle}", (string?)kill.Attribute("Style"));
+        Assert.Equal("KillButton_Loading", (string?)kill.Attribute("Loading"));
+        Assert.Null(kill.Attribute("IsEnabled"));
+        Assert.Equal("{x:Bind KillHelp, Mode=OneWay}",
+            (string?)kill.Attribute("AutomationProperties.HelpText"));
+        Assert.Equal("{x:Bind KillHelp, Mode=OneWay}",
+            (string?)kill.Attribute("ToolTipService.ToolTip"));
+        var order = list.Descendants().ToList();
+        Assert.True(order.IndexOf(copySandbox) < order.IndexOf(copyContainer) &&
+            order.IndexOf(copyContainer) < order.IndexOf(kill));
+        var urgentTtl = Assert.Single(page.Descendants(ui + "Border"), element =>
+            (string?)element.Attribute("Visibility") == "{x:Bind IsTtlUrgent, Mode=OneWay}");
+        Assert.Equal("{StaticResource PodWinStateAttentionPillStyle}", (string?)urgentTtl.Attribute("Style"));
+        var neutralTtl = Assert.Single(page.Descendants(ui + "Border"), element =>
+            (string?)element.Attribute("Visibility") == "{x:Bind IsTtlNeutral, Mode=OneWay}");
+        Assert.Equal("{StaticResource PodWinPillStyle}", (string?)neutralTtl.Attribute("Style"));
+        Assert.Contains(kill.Descendants(ui + "ProgressRing"), element =>
+            (string?)element.Attribute("IsActive") == "{x:Bind KillCommand.IsRunning, Mode=OneWay}" &&
+            (string?)element.Attribute("Visibility") == "{x:Bind KillCommand.IsRunning, Mode=OneWay}");
+        Assert.DoesNotContain(kill.Descendants(), element =>
+            element.Name.LocalName == "ResourceDictionary" &&
+            (string?)element.Attribute("Source") is not null);
+        var code = SourceTree.Read(@"src\PodWin.App\AgentSandboxesPage.xaml.cs");
+        Assert.Contains("CriticalButtonResources", code, StringComparison.Ordinal);
+        Assert.Contains("ms-appx:///Styles/CriticalButtonResources.xaml", code,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RetainedSectionBindsAccessibleConsentActionsWithoutAccentOrLiteralText()
+    {
+        var page = Load();
+        var retained = page.Descendants().Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesRetainedList");
+        Assert.Equal("{x:Bind ViewModel.RetainedStorage.HasItems, Mode=OneWay}",
+            (string?)retained.Attribute("Visibility"));
+        var remove = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute("Command") == "{x:Bind RemoveCommand}");
+        Assert.Equal("{x:Bind RemoveName}", (string?)remove.Attribute("AutomationProperties.Name"));
+        Assert.Equal("{x:Bind presentation:RetainedSandboxStorageItemViewModel.RemoveAutomationId(Id)}",
+            (string?)remove.Attribute("AutomationProperties.AutomationId"));
+        Assert.Null(remove.Attribute("Style"));
+        var cancel = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute("Command") == "{x:Bind CancelCommand}");
+        Assert.Equal("{x:Bind IsCancelable, Mode=OneWay}", (string?)cancel.Attribute("Visibility"));
+        Assert.Contains(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesRetainedNoticeText" &&
+            (string?)element.Attribute("AutomationProperties.LiveSetting") == "Polite");
+    }
+
+    private static XDocument Load()
+    {
+        using var stream = typeof(AgentSandboxesPageSourceContractTests).Assembly
+            .GetManifestResourceStream("PodWin.UiSource.AgentSandboxesPage.xaml")
+            ?? throw new InvalidOperationException("Missing embedded source: AgentSandboxesPage.xaml");
+        return XDocument.Load(stream);
+    }
+
+    private static readonly XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+}

@@ -1,0 +1,1968 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using PodWin.Core.Contracts;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+public sealed class LocalizationTests
+{
+    private static readonly XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+    private static readonly XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+    internal static readonly Dictionary<string, string> resources =
+        XDocument.Load(SourcePath("Resources.resw")).Root!.Elements("data")
+            .ToDictionary(e => (string)e.Attribute("name")!, e => (string)e.Element("value")!);
+    private static readonly Dictionary<string, string> composeResources =
+        resources.Where(pair => pair.Key.StartsWith("Compose", StringComparison.Ordinal))
+            .ToDictionary(pair => pair.Key, pair => pair.Value);
+
+    internal static IUiStrings English { get; } = new ResourceStrings(key =>
+        resources.TryGetValue(key, out var value) ? value : "");
+
+    [Fact]
+    public void ComposeSourceHasCompleteResourceContracts()
+    {
+        var page = XDocument.Load(SourcePath("ComposePage.xaml"));
+        Assert.Empty(ContractErrors(page, composeResources));
+        Assert.Equal(
+            ["ComposeUnavailableMessage", "ComposeUnavailableTitle"],
+            composeResources.Keys.Order().ToArray());
+        var state = Assert.Single(page.Descendants(), e => e.Name.LocalName == "EmptyStateView");
+        Assert.Equal("{x:Bind ViewModel.Title, Mode=OneWay}", (string?)state.Attribute("Title"));
+        Assert.Equal("{x:Bind ViewModel.Message, Mode=OneWay}", (string?)state.Attribute("Subtitle"));
+        Assert.Null(state.Attribute("ActionText"));
+    }
+
+    [Fact]
+    public void EnvironmentPageUsesLocalizedLabelsAndAccessibleNames()
+    {
+        var page = XDocument.Load(SourcePath("EnvironmentPage.xaml"));
+        Assert.Empty(LiteralResourceErrors(page, resources));
+        foreach (var element in page.Descendants().Where(element => element.Attribute(xaml + "Uid") is not null))
+        {
+            var uid = (string)element.Attribute(xaml + "Uid")!;
+            Assert.True(resources.ContainsKey(uid + ".Text") ||
+                resources.ContainsKey(uid + ".AutomationProperties.Name"), uid);
+        }
+
+        Assert.True(resources.ContainsKey("EnvironmentSessionsList.AutomationProperties.Name"));
+        Assert.True(resources.ContainsKey("EnvironmentCopyDiagnosticsButton.AutomationProperties.Name"));
+        Assert.True(resources.ContainsKey("EnvironmentCopyDiagnosticsButton.AccessKey"));
+        Assert.True(resources.ContainsKey("EnvironmentCopyDiagnosticsCopied"));
+        Assert.True(resources.ContainsKey("EnvironmentSessionConnectAccessibleName"));
+        Assert.True(resources.ContainsKey("EnvironmentSessionDisconnectAccessibleName"));
+        Assert.True(resources.ContainsKey("EnvironmentDiscoverAccessKey"));
+    }
+
+    [Fact]
+    public void OwnedSessionActionsHaveLocalizedStatusAndConfirmationText()
+    {
+        foreach (var key in new[]
+        {
+            "OwnedSessionNoTarget", "OwnedSessionStatus", "OwnedSessionStateUnknown",
+            "OwnedSessionStateRunning", "OwnedSessionStateStopped", "OwnedSessionStoppedGuidance",
+            "OwnedSessionObserveTitle",
+            "OwnedSessionObserveMessage",
+            "OwnedSessionObserveButton.Content", "OwnedSessionObserveButton.AutomationProperties.Name",
+            "OwnedSessionObserveButton.AccessKey", "OwnedSessionObserveConfirm", "OwnedSessionObserveCancel",
+            "OwnedSessionUnavailable", "OwnedSessionStateNotice",
+            "OwnedSessionExitTitle", "OwnedSessionExitExplanation", "OwnedSessionExitStoppedExplanation",
+            "OwnedSessionExitConfirm",
+            "OwnedSessionExitFailedTitle", "OwnedSessionExitFailedMessage", "OwnedSessionExitConsentFailed",
+            "OwnedSessionExitBusyTitle", "OwnedSessionExitBusyMessage",
+            "ShutdownClosingTitle", "ShutdownClosingMessage",
+            "OwnedSessionUnknownExitTitle", "OwnedSessionUnknownExitExplanation"
+        })
+            Assert.True(resources.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value), key);
+    }
+
+    [Fact]
+    public void OwnedSessionNoticesLoadLocalizedCodeResources()
+    {
+        var source = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ShellSource", "MainWindow.xaml.cs"));
+        foreach (var key in new[]
+        {
+            "OwnedSessionUnavailable", "OwnedSessionStateNotice", "OwnedSessionExitBusyTitle",
+            "OwnedSessionExitBusyMessage", "OwnedSessionExitFailedTitle", "OwnedSessionExitFailedMessage",
+            "OwnedSessionExitConsentFailed", "ShutdownClosingTitle", "ShutdownClosingMessage"
+        })
+            Assert.Contains($"strings.GetString(\"{key}\")", source);
+    }
+
+    [Fact]
+    public void SessionLaunchControlsStatusAndConsentDialogsAreLocalizedWithDistinctAccessKeys()
+    {
+        foreach (var key in new[]
+        {
+            "SessionLaunchFlowReady", "SessionLaunchAwaitingConsent",
+            "SessionLaunchConsentDeclined", "SessionLaunchWorking", "SessionLaunchReadyForObservation",
+            "SessionLaunchObserving", "SessionLaunchTerminating", "SessionLaunchOutcomeUnknown",
+            "SessionLaunchOutcomeUnknownRecovery", "SessionLaunchCanceled", "SessionLaunchBusy",
+            "SessionStorageProfileUnavailable", "SessionStoragePrivateRootUnavailable",
+            "SessionStorageRetainedSessionExists", "SessionStorageUnavailable",
+            "SessionStorageRetainedSessionUnusable", "SessionStatusRetained",
+            "SessionStatusRetainedUnusable", "SessionFlyoutRetainedSession",
+            "SessionLaunchCreateTitle", "SessionLaunchCreateExplanation",
+            "SessionLaunchCreateExplanationStore", "SessionLaunchCreateConfirm",
+            "SessionLaunchReconnectTitle", "SessionLaunchReconnectExplanation", "SessionLaunchReconnectConfirm",
+            "SessionLaunchTerminateTitle", "SessionLaunchTerminateExplanation", "SessionLaunchTerminateConfirm",
+            "ConsentFieldCpus", "ConsentFieldMemory", "ConsentValueMemory", "ConsentValueNotConfirmed"
+        })
+            Assert.True(resources.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value), key);
+
+        var accessKeys = new List<string>();
+        foreach (var uid in new[] { "SessionLaunchCreateButton", "SessionLaunchReconnectButton", "SessionLaunchTerminateButton" })
+        {
+            foreach (var property in new[] { "Content", "AutomationProperties.Name", "AccessKey" })
+                Assert.True(resources.TryGetValue($"{uid}.{property}", out var value) &&
+                    !string.IsNullOrWhiteSpace(value), $"{uid}.{property}");
+            accessKeys.Add(resources[$"{uid}.AccessKey"]);
+        }
+
+        Assert.Equal(3, accessKeys.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.DoesNotContain(resources["OwnedSessionObserveButton.AccessKey"], accessKeys, StringComparer.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void RetainedSessionGuidanceUsesEnglishAndPseudoLocaleResources()
+    {
+        Assert.Equal(
+            "A retained PodWin session already exists on this PC. Choose Reconnect to use it. " +
+            "To start a new session instead, first remove the retained session; " +
+            "see the Install channels section of the user guide.",
+            resources["SessionStorageRetainedSessionExists"]);
+        Assert.Equal(
+            "PodWin could not create or open its private session storage. " +
+            "The session action did not start a session.",
+            resources["SessionStorageUnavailable"]);
+        Assert.Equal(
+            "PodWin found retained session data or an incomplete session folder " +
+            "on this PC that it can't reuse. " +
+            "PodWin never deletes it. To start over, close PodWin and follow the " +
+            "Install channels section of the user guide for removal steps.",
+            resources["SessionStorageRetainedSessionUnusable"]);
+        Assert.Equal(
+            "Retained PodWin session data cannot be reused",
+            resources["SessionStatusRetainedUnusable"]);
+
+        var pseudo = resources.ToDictionary(pair => pair.Key, pair => PseudoLocalize(pair.Value));
+        var strings = new ResourceStrings(key => pseudo[key]);
+        var reusable = new SessionStatusInput(
+            null, false, ContainerInventoryState.Unknown, null, false, PodWin.Core.SessionState.Unknown,
+            SessionStatusOperation.None, false, false, false, false, true, true, true,
+            RetainedSession: RetainedSessionProbeResult.Reusable);
+        var unusable = reusable with
+        {
+            RetainedSession = RetainedSessionProbeResult.Unusable
+        };
+
+        Assert.Equal(pseudo["SessionStatusRetained"],
+            SessionStatusViewModel.Calculate(reusable, strings).Text);
+        Assert.Equal(pseudo["SessionFlyoutRetainedSession"],
+            SessionFlyoutState.Calculate(reusable, strings).StatusText);
+        Assert.Equal(pseudo["SessionStatusRetainedUnusable"],
+            SessionStatusViewModel.Calculate(unusable, strings).Text);
+        Assert.Equal(pseudo["SessionStorageRetainedSessionUnusable"],
+            SessionFlyoutState.Calculate(unusable, strings).StatusText);
+        foreach (var key in new[]
+        {
+            "SessionStorageUnavailable",
+            "SessionStorageRetainedSessionUnusable",
+            "SessionStatusRetainedUnusable"
+        })
+            Assert.NotEqual(resources[key], pseudo[key]);
+    }
+
+    [Fact]
+    public void SessionLaunchConsentExplanationsNameTheExactTargetAndTheirEffects()
+    {
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        Assert.Equal("Create PodWin session 'PodWin'?",
+            string.Format(culture, resources["SessionLaunchCreateTitle"], "PodWin"));
+        Assert.Contains("disk space", resources["SessionLaunchCreateExplanation"]);
+        Assert.Contains(
+            @"%LOCALAPPDATA%\PodWin.Sessions.Direct",
+            resources["SessionLaunchCreateExplanation"]);
+        Assert.DoesNotContain(
+            @"%USERPROFILE%\.podwin\PodWin.Sessions.Store",
+            resources["SessionLaunchCreateExplanation"]);
+        Assert.Contains(
+            @"%USERPROFILE%\.podwin\PodWin.Sessions.Store",
+            resources["SessionLaunchCreateExplanationStore"]);
+        Assert.DoesNotContain(
+            @"%LOCALAPPDATA%\PodWin.Sessions.Direct",
+            resources["SessionLaunchCreateExplanationStore"]);
+        Assert.Equal("Reconnect to PodWin session 'PodWin'?",
+            string.Format(culture, resources["SessionLaunchReconnectTitle"], "PodWin"));
+        Assert.Equal("Terminate PodWin (ID 29)?",
+            string.Format(culture, resources["SessionLaunchTerminateTitle"], "PodWin", 29L));
+        Assert.Contains("Disks are retained", resources["SessionLaunchTerminateExplanation"]);
+        Assert.Equal("{0} MiB", resources["ConsentValueMemory"]);
+    }
+
+    [Fact]
+    public void ContainerRowActionsUseLocalizedTextAndAccessibleNames()
+    {
+        var page = EmbeddedSource("ContainersPage.xaml");
+        var rowActions = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "ContainerRowActions");
+        Assert.False(resources.ContainsKey("ContainerRowActions.Content"));
+        Assert.Null(rowActions.Attribute("Content"));
+        Assert.Equal("{x:Bind local:ContainerRowText.ActionName(Name, Id)}",
+            (string?)rowActions.Attribute("AutomationProperties.Name"));
+        Assert.Equal("{x:Bind local:ContainerRowText.ActionName(Name, Id)}",
+            (string?)rowActions.Attribute("ToolTipService.ToolTip"));
+        Assert.Single(rowActions.Descendants(), element => element.Name.LocalName == "FontIcon");
+        var actions = page.Descendants().Where(element =>
+            (string?)element.Attribute(xaml + "Uid") is "ContainerCopyIdAction" or "ContainerLogsAction").ToArray();
+
+        Assert.Equal(2, actions.Length);
+        Assert.True(resources.TryGetValue("ContainerRowDetails.Content", out var detailsLabel));
+        Assert.Equal("Details", detailsLabel);
+        Assert.False(resources.ContainsKey("ContainerDetailsAction.Text"));
+        foreach (var action in actions)
+        {
+            var uid = (string)action.Attribute(xaml + "Uid")!;
+            Assert.True(resources.TryGetValue(uid + ".Text", out var text), uid);
+            Assert.True(resources.TryGetValue(uid + ".AutomationProperties.Name", out var name), uid);
+            Assert.Equal(text, name);
+            var expectedId = uid == "ContainerCopyIdAction"
+                ? "{x:Bind local:ContainerRowText.CopyIdActionId(Id)}"
+                : "{x:Bind local:ContainerRowText.LogsActionId(Id)}";
+            Assert.Equal(expectedId, (string?)action.Attribute("AutomationProperties.AutomationId"));
+        }
+    }
+
+    [Fact]
+    public void ContainerDetailsCodeResourceKeysExistAndAreNonBlank()
+    {
+        string[] sourceFiles = ["ContainerDetailsViewModel.cs", "ContainerDetailsDialog.xaml.cs"];
+        var keys = sourceFiles
+            .SelectMany(file => Regex.Matches(
+                File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ShellSource", file)),
+                """GetString\("(ContainerDetails[^"]+)"\)""")
+                .Select(match => match.Groups[1].Value))
+            .Distinct().Order().ToArray();
+
+        string[] expectedKeys =
+        [
+            "ContainerDetailsClipboardUnavailable", "ContainerDetailsCopied",
+            "ContainerDetailsCopyContainerId", "ContainerDetailsCopyImage", "ContainerDetailsFailed",
+            "ContainerDetailsLoading", "ContainerDetailsNoEnvironment", "ContainerDetailsNotReported",
+            "ContainerDetailsOverviewFormat", "ContainerDetailsPropertyCreated",
+            "ContainerDetailsPropertyExitCode", "ContainerDetailsPropertyId",
+            "ContainerDetailsPropertyImage", "ContainerDetailsPropertyMountDestinations",
+            "ContainerDetailsPropertyName", "ContainerDetailsPropertyNetworkMode",
+            "ContainerDetailsPropertyNetworks", "ContainerDetailsPropertyPorts",
+            "ContainerDetailsPropertyState", "ContainerDetailsPropertyUser",
+            "ContainerDetailsPropertyWorkingDirectory", "ContainerDetailsReady",
+            "ContainerDetailsRevealed"
+        ];
+        Assert.Equal(expectedKeys, keys);
+        Assert.All(keys, key => Assert.True(
+            resources.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value),
+            $"Missing or blank code resource: {key}"));
+    }
+
+    [Fact]
+    public void ContainerDetailsTabsLocalizeOnlyShippedSections()
+    {
+        string[] expectedIds =
+        [
+            "ContainerDetailsOverviewTab", "ContainerDetailsInspectTab", "ContainerDetailsLogsTab"
+        ];
+        var dialog = EmbeddedSource("ContainerDetailsDialog.xaml");
+        var tabIds = dialog.Descendants()
+            .Where(element => element.Name.LocalName == "SelectorBarItem")
+            .Select(element => (string?)element.Attribute("AutomationProperties.AutomationId"))
+            .ToArray();
+        Assert.Equal(expectedIds, tabIds);
+        Assert.Equal(["Overview", "Inspect", "Logs"],
+            expectedIds.Select(id => resources[$"{id}.Text"]).ToArray());
+
+        foreach (var id in expectedIds)
+        {
+            foreach (var suffix in new[] { ".Text", ".AutomationProperties.Name" })
+            {
+                var key = id + suffix;
+                Assert.False(string.IsNullOrWhiteSpace(resources[key]), key);
+            }
+        }
+
+        foreach (var removed in new[] { "Exec", "Stats", "Files" })
+            Assert.DoesNotContain(resources.Keys,
+                key => key.StartsWith($"ContainerDetails{removed}", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void LogActionsDescribeAnExplicitBoundedFollowInsteadOfASnapshotRead()
+    {
+        Assert.Equal("View container logs", resources["ContainerLogsAction.Text"]);
+        Assert.Equal(resources["ContainerLogsAction.Text"],
+            resources["ContainerLogsAction.AutomationProperties.Name"]);
+        Assert.Equal(resources["ContainerLogsTail.Header"],
+            resources["ContainerLogsTail.AutomationProperties.Name"]);
+        Assert.Equal(resources["ContainerLogsTimestamps.Content"],
+            resources["ContainerLogsTimestamps.AutomationProperties.Name"]);
+        string sinceLabel = resources["ContainerLogsSince.Header"];
+        Assert.Equal(sinceLabel, resources["ContainerLogsSince.AutomationProperties.Name"]);
+        Assert.Contains("UTC", sinceLabel, StringComparison.Ordinal);
+        string sinceHelp = resources["ContainerLogsSince.AutomationProperties.HelpText"];
+        Assert.Contains("UTC", sinceHelp, StringComparison.Ordinal);
+        Assert.Matches(@"\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\b", sinceHelp);
+        Assert.EndsWith(".", sinceHelp, StringComparison.Ordinal);
+        Assert.Contains(sinceLabel, resources["ContainerLogsReadOptionsNote.Text"],
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AgentSandboxScopeNoticeUsesFinalAccessibleCopy()
+    {
+        string title = resources["AgentSandboxesScopeInfo.Text"];
+        Assert.Equal("Supported scope", title);
+        Assert.Equal(title, resources["AgentSandboxesScopeInfo.AutomationProperties.Name"]);
+        Assert.DoesNotContain("preview", title, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("until native safety is qualified",
+            resources["AgentSandboxesScopeInfoMessage.Text"], StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("keeps its storage", resources["AgentSandboxesScopeCaption"], StringComparison.Ordinal);
+        Assert.Contains("enforcement isn't qualified", resources["AgentSandboxesScopeCaption"], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ContainerDetailsDialogLocalizesLabelsAndUsesUniqueKeyboardActions()
+    {
+        var dialog = EmbeddedSource("ContainerDetailsDialog.xaml");
+        foreach (var element in dialog.Descendants().Where(element => element.Attribute(xaml + "Uid") is not null))
+        {
+            var uid = (string)element.Attribute(xaml + "Uid")!;
+            if (element.Name.LocalName == "TextBlock")
+            {
+                var text = (string?)element.Attribute("Text");
+                if (text is null || !text.StartsWith("{x:Bind", StringComparison.Ordinal))
+                    Assert.True(resources.TryGetValue(uid + ".Text", out var label) &&
+                        !string.IsNullOrWhiteSpace(label), uid);
+            }
+            if (element.Name.LocalName is "Button" or "ComboBox" or "TextBox" or "SelectorBarItem")
+                Assert.True(resources.TryGetValue(uid + ".AutomationProperties.Name", out var name) &&
+                    !string.IsNullOrWhiteSpace(name), uid);
+            if (element.Name.LocalName == "SelectorBarItem")
+                Assert.True(resources.TryGetValue(uid + ".Text", out var label) &&
+                    !string.IsNullOrWhiteSpace(label), uid);
+            Assert.Null(element.Attribute("Foreground"));
+        }
+        Assert.True(resources.ContainsKey("ContainerDetailsDialog.Title"));
+        Assert.True(resources.ContainsKey("ContainerDetailsDialog.CloseButtonText"));
+
+        var accessKeys = dialog.Descendants()
+            .Select(element => (string?)element.Attribute("AccessKey") ??
+                resources.GetValueOrDefault((string?)element.Attribute(xaml + "Uid") + ".AccessKey"))
+            .OfType<string>().ToArray();
+        Assert.Equal(accessKeys.Length, accessKeys.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.All(accessKeys, key => Assert.False(string.IsNullOrWhiteSpace(key)));
+        Assert.Contains("ContainerDetailsJson", dialog.Descendants().Attributes(xaml + "Uid").Select(attribute => attribute.Value));
+    }
+
+    [Fact]
+    public void ContainerDetailsOverviewShowsTheLiveInspectStatus()
+    {
+        var dialog = EmbeddedSource("ContainerDetailsDialog.xaml");
+        var overviewTab = Assert.Single(dialog.Descendants(), element =>
+            element.Name.LocalName == "SelectorBarItem" &&
+            (string?)element.Attribute(xaml + "Uid") == "ContainerDetailsOverviewTab");
+        Assert.Equal("ContainerDetailsOverviewTab", (string?)overviewTab.Attribute(xaml + "Uid"));
+        var overview = Assert.Single(dialog.Descendants(), element =>
+            element.Name.LocalName == "ScrollViewer" && (string?)element.Attribute(xaml + "Name") == "OverviewSection");
+        var status = Assert.Single(overview.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "ContainerDetailsStatus");
+        Assert.Equal("{x:Bind ViewModel.Status, Mode=OneWay}", (string?)status.Attribute("Text"));
+        Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
+        Assert.False(string.IsNullOrWhiteSpace(resources["ContainerDetailsStatus.AutomationProperties.Name"]));
+    }
+
+    [Fact]
+    public void PublishedPortDialogResourcesExistAndAreNonBlank()
+    {
+        foreach (var key in new[]
+        {
+            "PublishedPortHeading.Text", "PublishedPortSchemePicker.Header",
+            "PublishedPortSchemePicker.PlaceholderText",
+            "PublishedPortSchemePicker.AutomationProperties.Name", "PublishedPortSchemePicker.AccessKey",
+            "PublishedPortHttpScheme.Content", "PublishedPortHttpsScheme.Content",
+            "PublishedPortCandidates.AutomationProperties.Name",
+            "PublishedPortCandidateMessage.AutomationProperties.Name",
+            "PublishedPortSelectedUrl.AutomationProperties.Name", "PublishedPortStatus.AutomationProperties.Name",
+            "PublishedPortOpen.AutomationProperties.Name", "PublishedPortOpen.AccessKey",
+            "PublishedPortOpenLabel.Text"
+        })
+            Assert.True(resources.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value), key);
+    }
+
+    [Fact]
+    public void ContainersXamlResourcesCoverEveryStaticLabelAndAccessibleName()
+    {
+        var page = EmbeddedSource("ContainersPage.xaml");
+        Assert.Empty(ContainerContractErrors(page, resources));
+        var pseudo = resources.ToDictionary(pair => pair.Key, pair => PseudoLocalize(pair.Value));
+        Assert.Empty(ContainerContractErrors(page, pseudo));
+        foreach (var element in page.Descendants().Where(element => element.Attribute(xaml + "Uid") is not null))
+        {
+            var prefix = (string)element.Attribute(xaml + "Uid")! + ".";
+            foreach (var (key, value) in pseudo.Where(pair => pair.Key.StartsWith(prefix, StringComparison.Ordinal)))
+            {
+                Assert.StartsWith("[!! ", value);
+                Assert.True(value.Length >= resources[key].Length * 1.3, key);
+                Assert.False(value == resources[key], key);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ContainersResourceContractRejectsMissingResourcesAndLiteralRegressions(bool missingResource)
+    {
+        var page = EmbeddedSource("ContainersPage.xaml");
+        var values = new Dictionary<string, string>(resources);
+        if (missingResource)
+            values.Remove("ContainerFilter.AutomationProperties.Name");
+        else
+            page.Descendants().Single(element => (string?)element.Attribute(xaml + "Uid") == "ContainerFilter")
+                .SetAttributeValue("PlaceholderText", "Hard-coded filter");
+        Assert.NotEmpty(ContainerContractErrors(page, values));
+    }
+
+    private static List<string> ContainerContractErrors(XDocument page, Dictionary<string, string> values)
+    {
+        var errors = new List<string>();
+        foreach (var element in page.Descendants())
+        {
+            var uid = (string?)element.Attribute(xaml + "Uid");
+            foreach (var attribute in element.Attributes().Where(attribute => attribute.Name.LocalName is
+                "Text" or "Content" or "Header" or "PlaceholderText" or "AutomationProperties.Name"))
+                if (!attribute.Value.StartsWith('{'))
+                    errors.Add($"Literal {attribute.Name}");
+            var required = element.Name.LocalName switch
+            {
+                "TextBlock" when element.Attribute("Text") is null &&
+                    (string?)element.Attribute(xaml + "Name") != "ActionStatus" => new[] { "Text" },
+                "AutoSuggestBox" => ["PlaceholderText", "AutomationProperties.Name", "AutomationProperties.HelpText"],
+                "CheckBox" => ["Content", "AutomationProperties.Name"],
+                "Button" when element.Descendants().Any(child => child.Name.LocalName == "FontIcon") => [],
+                "Button" => ["Content"],
+                "MenuFlyoutItem" => ["Text", "AutomationProperties.Name"],
+                "ComboBoxItem" => ["Content"],
+                "ComboBox" => ["PlaceholderText", "AutomationProperties.Name"],
+                "Expander" => ["Header", "AutomationProperties.Name"],
+                "ListView" or "ProgressBar" => ["AutomationProperties.Name"],
+                _ => []
+            };
+            foreach (var property in required)
+                if (uid is null || !values.TryGetValue(uid + "." + property, out var value) ||
+                    string.IsNullOrWhiteSpace(value))
+                    errors.Add($"{uid ?? element.Name.LocalName}: missing {property}");
+        }
+        return errors;
+    }
+
+    [Fact]
+    public void ImagePageLocalizesItsLabelsAndExposesTheRequiredColumnsAndSorts()
+    {
+        var page = XDocument.Load(SourcePath("ImagesPage.xaml"));
+        Assert.Empty(LiteralResourceErrors(page, resources));
+
+        var values = new[] { "Repository", "Tag", "ID", "Created", "Size", "Usage", "Actions" };
+        var columnLabels = page.Descendants()
+            .Where(e => e.Name.LocalName == "TextBlock" &&
+                ((string?)e.Attribute(xaml + "Uid") is { } uid && uid.StartsWith("ImagesColumn", StringComparison.Ordinal)))
+            .Select(e => resources[((string)e.Attribute(xaml + "Uid")!) + ".Text"]);
+        Assert.Equal(values, columnLabels);
+        Assert.Equal(12, page.Descendants().Count(e => e.Name.LocalName == "ComboBoxItem"));
+        Assert.Contains(page.Descendants().Attributes()
+            .Where(a => a.Name.LocalName == "Text").Select(a => a.Value), value => value.Contains("CreatedText", StringComparison.Ordinal));
+        Assert.Contains("ImagesReadFailed", resources.Keys);
+        Assert.Contains("ImagesReadStale", resources.Keys);
+        Assert.Equal("An image pull may have changed this inventory. Refresh to see current images.",
+            resources["ImagesStaleAfterPull"]);
+        Assert.Equal("An image pull may have changed this inventory. Refresh to see current containers.",
+            resources["ContainersStaleAfterPull"]);
+        Assert.All(page.Descendants(presentation + "ComboBoxItem")
+            .Select(element => (string?)element.Attribute(xaml + "Uid"))
+            .OfType<string>(), uid =>
+            Assert.StartsWith("Sort: ", resources[uid + ".Content"]));
+        Assert.Equal("Refresh", resources["ImagesRefresh.Content"]);
+        Assert.Equal("Refresh images", resources["ImagesRefresh.AutomationProperties.Name"]);
+        foreach (var uid in new[] { "ImageDetailsAction", "ImageCopyIdAction",
+                     "ImageCopyReferenceAction", "ImageUsedByAction" })
+        {
+            Assert.False(string.IsNullOrWhiteSpace(resources[uid + ".Text"]));
+            Assert.False(string.IsNullOrWhiteSpace(resources[uid + ".AutomationProperties.Name"]));
+        }
+    }
+
+    [Fact]
+    public void ImagesViewModelUsesLocalizedInventoryAndUsageMessages()
+    {
+        var model = new ImagesViewModel(English);
+        Assert.Equal(resources["ImagesNotConnected"], model.InventoryStatus);
+        model.Apply([new ImageSummary("sha256:" + new string('a', 64), "example/web", "stable", "24 MB")], []);
+        Assert.Equal(resources["ImagesSnapshotCaptionSingular"], model.InventoryStatus);
+        Assert.Equal(resources["ImagesNotReported"], Assert.Single(model.Items).CreatedText);
+        Assert.Equal(resources["ImagesUsageUnused"], Assert.Single(model.Items).Usage);
+        Assert.False(Assert.Single(model.Items).IsUsageUnknown);
+        Assert.Empty(Assert.Single(model.Items).UsageHelp);
+
+        model.Apply([new ImageSummary("sha256:" + new string('a', 64), "example/web", "stable", "24 MB")],
+            [new("unknown", "legacy", "unresolved-image", "exited", "", "")]);
+        var unknown = Assert.Single(model.Items);
+        Assert.Equal("Usage unknown", unknown.Usage);
+        Assert.Equal(resources["ImagesUsageUnknown"], unknown.Usage);
+        Assert.True(unknown.IsUsageUnknown);
+        Assert.Equal(resources["ImagesUsageUnknownHelp"], unknown.UsageHelp);
+        Assert.Equal("Image identity could not be resolved unambiguously.", unknown.UsageHelp);
+    }
+
+    [Fact]
+    public void ImagesSnapshotCaptionPluralizesAndShowsTheReadTimeOnlyWhenKnown()
+    {
+        var rows = new[]
+        {
+            new ImageSummary("sha256:" + new string('a', 64), "example/web", "stable", "24 MB"),
+            new ImageSummary("sha256:" + new string('b', 64), "example/api", "stable", "18 MB"),
+        };
+        var captured = new DateTimeOffset(2026, 5, 4, 13, 30, 0, TimeSpan.Zero);
+
+        var unknownTime = new ImagesViewModel(English);
+        unknownTime.Apply(rows, [], null);
+        Assert.Equal(string.Format(System.Globalization.CultureInfo.CurrentCulture,
+            resources["ImagesSnapshotCaption"], 2), unknownTime.InventoryStatus);
+
+        var knownTime = new ImagesViewModel(English);
+        knownTime.Apply(rows, [], captured);
+        var readTime = captured.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture);
+        Assert.Equal(string.Format(System.Globalization.CultureInfo.CurrentCulture,
+            resources["ImagesSnapshotCaptionTimed"], string.Format(System.Globalization.CultureInfo.CurrentCulture,
+                resources["ImagesSnapshotCaption"], 2), readTime), knownTime.InventoryStatus);
+        Assert.Contains(readTime, knownTime.InventoryStatus, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("en-US", "1,000")]
+    [InlineData("de-DE", "1.000")]
+    public void ImageCountsAndUsageUseCultureAwareGrouping(string cultureName, string grouped)
+    {
+        var prior = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(cultureName);
+            var rows = Enumerable.Range(0, 1000).Select(index =>
+                new ImageSummary("sha256:" + index.ToString("x64", CultureInfo.InvariantCulture),
+                    index == 0 ? "example/web" : $"example/image-{index}", "latest", "1 MB")).ToArray();
+            var containers = Enumerable.Range(0, 1000).Select(index =>
+                new ContainerSummary(index.ToString(CultureInfo.InvariantCulture), "web-" + index,
+                    "example/web:latest", "exited", "", "")).ToArray();
+            var model = new ImagesViewModel(English);
+
+            model.Apply(rows, containers);
+
+            Assert.Contains(grouped, model.InventoryStatus, StringComparison.Ordinal);
+            Assert.Contains(grouped,
+                model.Items.Single(row => row.Repository == "example/web").Usage, StringComparison.Ordinal);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = prior;
+        }
+    }
+
+    [Fact]
+    public void ImagePullControlsHaveLocalizedNamesAndFailClosedOptions()
+    {
+        var page = XDocument.Load(SourcePath("ImagesPage.xaml"));
+        var dialog = XDocument.Load(SourcePath("ImagePullDialog.xaml"));
+        var cancel = Assert.Single(page.Descendants(), element => (string?)element.Attribute(xaml + "Uid") == "ImagePullCancel");
+        Assert.Equal("ImagePullCancel", (string?)cancel.Attribute("AutomationProperties.AutomationId"));
+        Assert.False(string.IsNullOrWhiteSpace(resources["ImagePullCancel.AutomationProperties.Name"]));
+        foreach (var uid in new[] { "ImagePullReference", "ImagePullAllTags" })
+        {
+            var control = Assert.Single(dialog.Descendants(), element => (string?)element.Attribute(xaml + "Uid") == uid);
+            Assert.Equal(uid, (string?)control.Attribute("AutomationProperties.AutomationId"));
+            Assert.False(string.IsNullOrWhiteSpace(resources[uid + ".AutomationProperties.Name"]));
+        }
+        var allTags = Assert.Single(dialog.Descendants(), element => (string?)element.Attribute(xaml + "Uid") == "ImagePullAllTags");
+        Assert.Equal("False", (string?)allTags.Attribute("IsEnabled"));
+        var dialogCode = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ShellSource", "ImagePullDialog.xaml.cs"));
+        Assert.Contains("\"ImagePullStart\"", dialogCode, StringComparison.Ordinal);
+        Assert.Equal("Review pull…", resources["ImagePullDialog.PrimaryButtonText"]);
+        Assert.Equal("Pull unavailable", resources["ImagePullDialogUnavailable.Title"]);
+        Assert.Equal(resources["ImagePullDialogUnavailable.AutomationProperties.Name"],
+            resources["ImagePullDialogUnavailable.Title"]);
+        Assert.Contains("disabled", new ImagePullViewModel(English).Status);
+        Assert.False(new ImagePullViewModel(English).CanPull);
+        Assert.Equal("Refresh inventory", resources["ImagePullRefresh.Content"]);
+        Assert.Equal("Refresh inventory from this pull result",
+            resources["ImagePullRefresh.AutomationProperties.Name"]);
+        Assert.DoesNotContain(dialog.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "ImagePullDialogIntro");
+        var reference = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "ImagePullReference");
+        var signpost = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "ImagePullSignpost");
+        Assert.Equal("ImagePullReference", (string?)reference.Attribute(xaml + "Uid"));
+        Assert.Equal(reference.ElementsAfterSelf().First(), signpost);
+        Assert.Equal("Next, you'll confirm the image and the PodWin-owned session. Nothing downloads until you confirm.",
+            resources["ImagePullSignpost.Text"]);
+        Assert.Equal(resources["ImagePullSignpost.Text"],
+            resources["ImagePullReference.AutomationProperties.HelpText"]);
+        var openSession = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "ImagePullOpenSessionControls");
+        Assert.Equal("ImagePullOpenSessionControls",
+            (string?)openSession.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("OpenSessionControls_Click", (string?)openSession.Attribute("Click"));
+        Assert.Equal("Open session controls",
+            resources["ImagePullOpenSessionControls.Content"]);
+        Assert.Equal("Open session controls in the title bar",
+            resources["ImagePullOpenSessionControls.AutomationProperties.Name"]);
+        foreach (var stage in Enum.GetNames<PodWin.Core.ImagePullStage>())
+            Assert.False(string.IsNullOrWhiteSpace(resources["ImagePullStage" + stage]));
+    }
+
+    [Fact]
+    public void ImagePullSectionOrdersStatusCancelProgressAndOutcome()
+    {
+        var page = XDocument.Load(SourcePath("ImagesPage.xaml"));
+        var section = Assert.Single(page.Descendants(), element => element.Name.LocalName == "Border" &&
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagesPullSection");
+        Assert.Equal(
+            "{x:Bind local:ImagesPage.ImagePullVisibility(ShowsImagePull, ViewModel.Pull.IsActivityVisible), Mode=OneWay}",
+            (string?)section.Attribute("Visibility"));
+        var panel = Assert.Single(section.Elements());
+        var children = panel.Elements().ToList();
+        var ids = children.Select(element => (string?)element.Attribute("AutomationProperties.AutomationId")).ToList();
+        Assert.Equal(new[] { null, "ImagePullProgress", "ImagePullOutcome" }, ids);
+        Assert.DoesNotContain(page.Descendants(), element => (string?)element.Attribute(xaml + "Uid") == "ImagesPullPanelHeading");
+
+        var statusRow = children[0];
+        var status = Assert.Single(statusRow.Elements(), element => (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagePullStatus");
+        Assert.Equal("{x:Bind ViewModel.Pull.Status, Mode=OneWay}", (string?)status.Attribute("Text"));
+        Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
+        var cancel = Assert.Single(statusRow.Elements(), element => (string?)element.Attribute(xaml + "Uid") == "ImagePullCancel");
+        Assert.Equal("{x:Bind ViewModel.Pull.CanCancel, Mode=OneWay}", (string?)cancel.Attribute("IsEnabled"));
+        Assert.DoesNotContain(section.Descendants(), element => element.Name.LocalName == "ProgressRing");
+
+        var progress = children[1];
+        Assert.Equal("{x:Bind ViewModel.Pull.IsPulling, Mode=OneWay}", (string?)progress.Attribute("Visibility"));
+        Assert.Equal("True", (string?)progress.Attribute("IsIndeterminate"));
+
+        var outcome = children[2];
+        Assert.Equal("False", (string?)outcome.Attribute("IsClosable"));
+        Assert.Equal("{x:Bind ViewModel.Pull.IsOutcomeBannerVisible, Mode=OneWay}", (string?)outcome.Attribute("IsOpen"));
+        Assert.Equal("{x:Bind ViewModel.Pull.Status, Mode=OneWay}", (string?)outcome.Attribute("Message"));
+        Assert.Equal("{x:Bind ViewModel.Pull.OutcomeTitle, Mode=OneWay}", (string?)outcome.Attribute("Title"));
+        Assert.Equal("{x:Bind local:ImagesPage.OutcomeSeverity(ViewModel.Pull.Outcome), Mode=OneWay}", (string?)outcome.Attribute("Severity"));
+        var action = Assert.Single(outcome.Descendants(), element => element.Name.LocalName == "Button");
+        Assert.Equal("ImagePullRefresh", (string?)action.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("{x:Bind ViewModel.CanRefresh, Mode=OneWay}", (string?)action.Attribute("IsEnabled"));
+        Assert.Equal("Refresh_Click", (string?)action.Attribute("Click"));
+        Assert.False(string.IsNullOrWhiteSpace(resources["ImagePullBusy.AutomationProperties.Name"]));
+        Assert.False(string.IsNullOrWhiteSpace(resources["ImagePullOutcome.AutomationProperties.Name"]));
+    }
+
+    [Fact]
+    public void ImagePageAccessKeysDoNotCollideWithShellOrSettingsNavigation()
+    {
+        var page = XDocument.Load(SourcePath("ImagesPage.xaml"));
+        var shell = EmbeddedSource("MainWindow.xaml");
+        var shellKeys = shell.Descendants().Attributes("AccessKey").Select(attribute => attribute.Value).Append("S");
+        var pageKeys = page.Descendants().Select(element =>
+            (string?)element.Attribute("AccessKey") ??
+            resources.GetValueOrDefault((string?)element.Attribute(xaml + "Uid") + ".AccessKey"))
+            .OfType<string>().ToArray();
+
+        Assert.Contains("P", pageKeys);
+        Assert.Contains(resources["ImagePullCancel.AccessKey"], pageKeys);
+        Assert.All(pageKeys, key => Assert.False(string.IsNullOrWhiteSpace(key)));
+        Assert.Equal(pageKeys.Length, pageKeys.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Empty(pageKeys.Intersect(shellKeys, StringComparer.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void ImagesInventoryKeepsAVisibleRegionWhenPullControlsNeedMoreHeight()
+    {
+        var page = XDocument.Load(SourcePath("ImagesPage.xaml"));
+        var grid = Assert.Single(page.Root!.Elements(presentation + "Grid"));
+        var rows = grid.Element(presentation + "Grid.RowDefinitions")!.Elements(presentation + "RowDefinition").ToArray();
+        Assert.Equal(["Auto", "*"], rows.Select(row => (string?)row.Attribute("Height")));
+
+        var controls = Assert.Single(grid.Elements(presentation + "ScrollViewer"));
+        Assert.Equal("0", (string?)controls.Attribute("Grid.Row"));
+        var pull = controls.Descendants(presentation + "Border").Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagesPullSection");
+        Assert.Equal(
+            "{x:Bind local:ImagesPage.ImagePullVisibility(ShowsImagePull, ViewModel.Pull.IsActivityVisible), Mode=OneWay}",
+            (string?)pull.Attribute("Visibility"));
+        Assert.Equal("ImagesPullSection", (string?)pull.Attribute(xaml + "Uid"));
+        Assert.Equal("Image pull status", resources["ImagesPullSection.AutomationProperties.Name"]);
+
+        var results = Assert.Single(grid.Elements(presentation + "Grid"),
+            element => (string?)element.Attribute(xaml + "Name") == "ImagesInventoryResults");
+        var inventory = Assert.Single(results.Elements(presentation + "ListView"));
+        Assert.Equal("1", (string?)inventory.Attribute("Grid.Row"));
+        Assert.Equal("ImagesList", (string?)inventory.Attribute(xaml + "Uid"));
+        Assert.Equal("WSLc images", resources["ImagesList.AutomationProperties.Name"]);
+    }
+
+    [Fact]
+    public void ContractCheckRejectsHardCodedComposeCopyInActualSource()
+    {
+        var page = XDocument.Load(SourcePath("ComposePage.xaml"));
+        var state = page.Descendants().First(e => e.Name.LocalName == "EmptyStateView");
+        state.SetAttributeValue("Title", "Accidentally hard-coded");
+        Assert.Contains(ContractErrors(page, composeResources), e => e.Contains("literal Title", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ExpandedAccentedResourcesReachEveryComposeTextAndViewModel()
+    {
+        var pseudo = composeResources.ToDictionary(pair => pair.Key, pair => PseudoLocalize(pair.Value));
+        var model = new ComposeViewModel(new ResourceStrings(key => pseudo[key]));
+        Assert.Equal(pseudo["ComposeUnavailableTitle"], model.Title);
+        Assert.Equal(pseudo["ComposeUnavailableMessage"], model.Message);
+        var page = XDocument.Load(SourcePath("ComposePage.xaml"));
+        Assert.Empty(ContractErrors(page, pseudo));
+        var state = Assert.Single(page.Descendants(), e => e.Name.LocalName == "EmptyStateView");
+        Assert.Equal("{x:Bind ViewModel.Title, Mode=OneWay}", (string?)state.Attribute("Title"));
+        Assert.Equal("{x:Bind ViewModel.Message, Mode=OneWay}", (string?)state.Attribute("Subtitle"));
+        foreach (var (key, value) in pseudo)
+        {
+            Assert.StartsWith("[!! ", value);
+            Assert.Contains('é', value);
+            Assert.True(value.Length >= resources[key].Length * 1.3, key);
+        }
+    }
+
+    [Fact]
+    public async Task SettingsNoticesAndVolumeStatesComeFromLocalizedResources()
+    {
+        var pseudo = resources.ToDictionary(pair => pair.Key, pair => PseudoLocalize(pair.Value));
+        var strings = new ResourceStrings(key => pseudo[key]);
+        var volumes = new VolumesViewModel(strings);
+        Assert.Equal(pseudo["VolumesEmptyTitleNotConnected"], volumes.EmptyStateTitle);
+        Assert.Equal(pseudo["VolumesEmptySubtitleNotConnected"], volumes.EmptyStateSubtitle);
+        volumes.SetSessionConnected(true);
+        Assert.Equal(pseudo["VolumesEmptyTitleNotRead"], volumes.EmptyStateTitle);
+        Assert.Equal(pseudo["VolumesEmptySubtitleNotRead"], volumes.EmptyStateSubtitle);
+
+        var settings = new SettingsViewModel(new SandboxTestSettings { FailSave = true }, strings);
+        await settings.LoadAsync(CancellationToken.None);
+        await settings.SetAppearanceAsync(Appearance.Light, CancellationToken.None);
+        Assert.Equal(pseudo["SettingsAppearanceNotSaved"], settings.Notice);
+        await settings.SetAgentSandboxSettingsAsync(AgentSandboxSettings.DisabledDefaults, CancellationToken.None);
+        Assert.Equal(pseudo["SettingsAgentSandboxesNotSaved"], settings.Notice);
+    }
+
+    [Theory]
+    [InlineData(SettingsLoadNotice.UnsupportedSchema, new[] { "SettingsLoadUnsupportedSchema" })]
+    [InlineData(SettingsLoadNotice.Invalid, new[] { "SettingsLoadInvalid" })]
+    [InlineData(SettingsLoadNotice.Unreadable, new[] { "SettingsLoadUnreadable" })]
+    [InlineData(SettingsLoadNotice.PlacementIgnored, new[] { "SettingsLoadPlacementIgnored" })]
+    [InlineData(SettingsLoadNotice.AgentSandboxesIgnored, new[] { "SettingsLoadAgentSandboxesIgnored" })]
+    [InlineData(SettingsLoadNotice.PlacementIgnored | SettingsLoadNotice.AgentSandboxesIgnored,
+        new[] { "SettingsLoadPlacementIgnored", "SettingsLoadAgentSandboxesIgnored" })]
+    [InlineData(SettingsLoadNotice.None, new string[0])]
+    public async Task SettingsLoadNoticesComeFromLocalizedResourcesInAFixedOrder(SettingsLoadNotice notice, string[] keys)
+    {
+        var pseudo = resources.ToDictionary(pair => pair.Key, pair => PseudoLocalize(pair.Value));
+        var settings = new SettingsViewModel(new RecordingSettingsStore(new(new(), notice)), new ResourceStrings(key => pseudo[key]));
+        await settings.LoadAsync(CancellationToken.None);
+        Assert.Equal(keys.Length == 0 ? null : string.Join(' ', keys.Select(key => pseudo[key])), settings.Notice);
+    }
+
+    [Fact]
+    public async Task ContainerInventoryTextKeepsItsEnglishWording()
+    {
+        var capturedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
+        string P(string key, params object[] values) => string.Format(CultureInfo.CurrentCulture, resources[key], values);
+        Assert.Equal(
+            ExpectedContainerInventoryText(new ResourceFormatter(P), capturedAt),
+            await WalkContainerInventoryText(English, capturedAt));
+        Assert.Equal("Connect a WSLc session", English.GetString("ContainersEmptyTitleNotConnected"));
+    }
+
+    [Fact]
+    public async Task ContainerInventoryTextComesFromLocalizedResources()
+    {
+        var pseudo = resources.ToDictionary(pair => pair.Key, pair => PseudoLocalize(pair.Value));
+        string P(string key, params object[] values) => string.Format(CultureInfo.CurrentCulture, pseudo[key], values);
+        var capturedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
+        Assert.Equal(
+            ExpectedContainerInventoryText(new ResourceFormatter(P), capturedAt),
+            await WalkContainerInventoryText(new ResourceStrings(key => pseudo[key]), capturedAt));
+    }
+
+    private delegate string ResourceFormatter(string key, params object[] values);
+
+    private static string[] ExpectedContainerInventoryText(ResourceFormatter p, DateTimeOffset capturedAt)
+    {
+        string Timed(string count) => p("ContainersSnapshotCaptionTimed",
+            p("ContainersSnapshotCaption", count),
+            capturedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture));
+        var readyEmpty = Timed(p("ContainersCount", 0, 0));
+        var lastKnownEmpty = Timed(p("ContainersCountLastKnown", p("ContainersCount", 0, 0)));
+        var filtered = Timed(p("ContainersCountSingular", 0, 1));
+        var filteredLastKnown = Timed(p("ContainersCountLastKnown", p("ContainersCountSingular", 0, 1)));
+        var readySingle = Timed(p("ContainersCountSingular", 1, 1));
+        string notConnected = p("ContainersNotConnected");
+        string notConnectedTitle = p("ContainersEmptyTitleNotConnected");
+        string notConnectedSubtitle = p("ContainersEmptySubtitleNotConnected");
+        string countUnknown = p("ContainersCountUnknown");
+        return
+        [
+            notConnected, notConnectedTitle, notConnectedSubtitle, countUnknown,
+            p("ContainersLoadingInitial"), p("ContainersEmptyTitleLoading"), p("ContainersEmptySubtitleLoading"), countUnknown,
+            p("ContainersReadFailed"), p("ContainersEmptyTitleUnavailable"), p("ContainersEmptySubtitleUnavailable"), countUnknown,
+            readyEmpty, p("ContainersEmptyTitleNoItems"), p("ContainersEmptySubtitleNoItems"), readyEmpty,
+            p("ContainersLoadingRefresh"), p("ContainersEmptyTitleLoading"), p("ContainersEmptySubtitleLoading"), lastKnownEmpty,
+            p("ContainersReadStale"), p("ContainersEmptyTitleStale"), p("ContainersEmptySubtitleStale"), lastKnownEmpty,
+            filtered, p("ContainersEmptyTitleNoMatches"), p("ContainersEmptySubtitleNoMatches"), filtered,
+            p("ContainersLoadingRefresh"), p("ContainersEmptyTitleLoading"), p("ContainersEmptySubtitleLoading"), filteredLastKnown,
+            p("ContainersReadStale"), p("ContainersEmptyTitleStale"), p("ContainersEmptySubtitleStaleFiltered"), filteredLastKnown,
+            readySingle, p("ContainersSelectionCount", 1),
+            p("ContainersSummaryFormat", "c1", "web", "nginx", p("ContainersStateRunning"), "Up", p("ContainersNotReported")),
+            p("ContainersSummaryFormat", "c1", "web", "nginx", p("ContainersStateRunning"), "Up", p("ContainersNotReported")),
+            p("ContainersSelectionTarget", "web"),
+            notConnected, notConnectedTitle, notConnectedSubtitle, countUnknown,
+        ];
+    }
+
+    private static async Task<string[]> WalkContainerInventoryText(IUiStrings strings, DateTimeOffset capturedAt)
+    {
+        var model = new ContainersViewModel(strings);
+        var row = new ContainerSummary("c1", "web", "nginx", "running", "Up", "");
+        List<string> text = [];
+        void Capture() => text.AddRange([model.InventoryStatus, model.EmptyStateTitle, model.EmptyStateSubtitle, model.ItemCountText]);
+        async Task CaptureFailedRead()
+        {
+            var pending = new TaskCompletionSource<Inventory>();
+            var read = model.ReadInventoryAsync(_ => pending.Task, CancellationToken.None);
+            Capture();
+            pending.SetException(new OperationCanceledException());
+            await Assert.ThrowsAsync<OperationCanceledException>(() => read);
+            Capture();
+        }
+
+        Capture();
+        await CaptureFailedRead();
+        model.Apply([], capturedAt);
+        Capture();
+        await CaptureFailedRead();
+        model.Apply([row], capturedAt);
+        model.SearchText = "absent";
+        Capture();
+        await CaptureFailedRead();
+        model.Apply([row], capturedAt);
+        model.SearchText = "";
+        model.SetSelection([row]);
+        text.AddRange([model.ItemCountText, model.SelectionCountText, model.SelectedDetails, model.SelectionPaneText, model.SelectionTargetText]);
+        model.Apply(null);
+        Capture();
+        return [.. text];
+    }
+
+    [Fact]
+    public void ContainerRowAccessibleNameUsesVisibleFieldsAndNotReported()
+    {
+        var row = new ContainerSummary("c1-0123456789ab", "smoke-web", "smoke:latest", "running", "Up", "");
+        Assert.Equal("smoke-web, Running, Up, image smoke:latest", ContainersViewModel.RowAccessibleName(row, English));
+
+        var empty = new ContainerSummary("c2-0123456789ab", "", " ", "", "", "");
+        Assert.Equal("Not reported, Not reported, Not reported, image Not reported",
+            ContainersViewModel.RowAccessibleName(empty, English));
+    }
+
+    [Fact]
+    public void ContainerRowTextKeepsItsEnglishWording() => Assert.Equal(
+    [
+        "web", "Not reported", "Not reported",
+        "More read-only actions for web, container ID c1", "More read-only actions for Not reported, container ID Not reported",
+        "Container: Not reported", "Not reported | Image: Not reported | ID: c1",
+        "Details for web, container ID c1", "Details for Not reported, container ID Not reported",
+        "Running · Up", "Image: nginx · Ports: Not reported"
+    ], WalkContainerRowText(English));
+
+    [Fact]
+    public void ContainerRowTextComesFromLocalizedResources()
+    {
+        var pseudo = resources.ToDictionary(pair => pair.Key, pair => PseudoLocalize(pair.Value));
+        string P(string key, params object[] values) => string.Format(CultureInfo.CurrentCulture, pseudo[key], values);
+        var missing = pseudo["ContainersNotReported"];
+        Assert.Equal(
+        [
+            "web", missing, missing,
+            P("ContainersRowActionName", "web", "c1"), P("ContainersRowActionName", missing, missing),
+            P("CommandPaletteContainerTitle", missing), P("CommandPaletteContainerDetails", missing, missing, "c1"),
+            P("ContainersRowDetailsName", "web", "c1"), P("ContainersRowDetailsName", missing, missing),
+            P("ContainersRowSummary", pseudo["ContainersStateRunning"], "Up"), P("ContainersRowFacts", "nginx", missing)
+        ], WalkContainerRowText(new ResourceStrings(key => pseudo[key])));
+    }
+
+    [Fact]
+    public void ImageRowActionNameComesFromLocalizedResources()
+    {
+        var pseudo = resources.ToDictionary(pair => pair.Key, pair => PseudoLocalize(pair.Value));
+        Assert.Equal(
+            string.Format(CultureInfo.CurrentCulture, pseudo["ImagesRowActionName"], "web", "stable", "sha256:abc"),
+            ImagesViewModel.RowActionName("web", "stable", "sha256:abc", new ResourceStrings(key => pseudo[key])));
+        Assert.Equal(
+            string.Format(CultureInfo.CurrentCulture, pseudo["ImagesRowActionName"], "web", pseudo["ContainersNotReported"], "sha256:abc"),
+            ImagesViewModel.RowActionName("web", " ", "sha256:abc", new ResourceStrings(key => pseudo[key])));
+    }
+
+    // The only test that hands strings to the static row-template wrapper, so it cannot race another caller.
+    [Fact]
+    public void ContainerRowTemplateFunctionsUseTheHandedOverStrings()
+    {
+        var pseudo = resources.ToDictionary(pair => pair.Key, pair => PseudoLocalize(pair.Value));
+        PodWin.App.ContainerRowText.Use(new ResourceStrings(key => pseudo[key]));
+        Assert.Equal(
+        [
+            "web", pseudo["ContainersNotReported"],
+            string.Format(CultureInfo.CurrentCulture, pseudo["ContainersRowActionName"], "web", "c1"),
+            string.Format(CultureInfo.CurrentCulture, pseudo["ContainersRowDetailsName"], "web", "c1"),
+            string.Format(CultureInfo.CurrentCulture, pseudo["ContainersRowSummary"], pseudo["ContainersStateRunning"], "Up"),
+            string.Format(CultureInfo.CurrentCulture, pseudo["ContainersRowFacts"], "nginx", pseudo["ContainersNotReported"]),
+            pseudo["ContainersStateRunning"], "Up"
+        ],
+        [
+            PodWin.App.ContainerRowText.Display("web"), PodWin.App.ContainerRowText.Display(" "),
+            PodWin.App.ContainerRowText.ActionName("web", "c1"),
+            PodWin.App.ContainerRowText.DetailsName("web", "c1"),
+            PodWin.App.ContainerRowText.Summary("running", "Up"),
+            PodWin.App.ContainerRowText.Facts("nginx", " "),
+            PodWin.App.ContainerRowText.StateLabel("running"),
+            PodWin.App.ContainerRowText.StateStatus("Up")
+        ]);
+    }
+
+    private static readonly ImmutableArray<string> consentArgv = ["sh", "-c", "echo \"hi\" > /tmp/x"];
+
+    private const string ttlAndBudgetNotice =
+        "TTL or an observed token-budget limit automatically stops the owned workload. " +
+        "When the output budget is spent, later commands are refused; the sandbox keeps running until TTL, Kill Switch, or Destroy. " +
+        "Cancellation may leave an uncertain outcome. ";
+
+    // Consent text must not drift: the expected values are the English wording, copied verbatim.
+    [Fact]
+    public void AgentMcpTextKeepsItsEnglishWording()
+    {
+        var capability = English.GetString("AgentSandboxesCapability");
+        Assert.Equal(new ConsentContent("Enable agent MCP for this launch?",
+            [new ConsentField("Applies to", "This PodWin launch only")],
+            "This opens a current-user local pipe for the App-issued stdio sidecar. Each create, execute, and destroy " +
+            "request still requires fresh, specific confirmation. A saved preference never starts this listener. " +
+            "Disabling cancels pending requests. Closing PodWin makes the sidecar unavailable; it never auto-launches PodWin.\n\n" +
+            capability, "Enable for this launch", "Cancel"), AgentMcpText.Enable(English));
+
+        var id = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
+        var config = new SandboxConfig("alpine:3.20", new NetworkPolicy([]), new SandboxLimits(300, 30), 1, 512);
+        Assert.Equal(new ConsentContent("Run a command for a local agent?",
+            [
+                new ConsentField("Requested by", "A local agent over MCP"),
+                new ConsentField("Sandbox ID", id.ToString("D"), true),
+                new ConsentField("Container", "c1", true),
+                new ConsentField("Image", "alpine:3.20", true),
+                new ConsentField("CPUs", "1"),
+                new ConsentField("Memory", "512 MiB"),
+                new ConsentField("Allowed hosts", "[]", true),
+                new ConsentField("Runtime TTL", "300 seconds"),
+                new ConsentField("Command timeout", "30 seconds"),
+                new ConsentField("Output limit", "65536 bytes"),
+                new ConsentField("Cumulative output budget", "4 MB"),
+                new ConsentField("Token budget", "disabled (usage unavailable)"),
+                new ConsentField("Command (exact argv, not a shell)", """["echo","hi"]""", true),
+            ],
+            ttlAndBudgetNotice + capability, "Run command", "Cancel"),
+            AgentMcpText.Operation(
+                English, SandboxOperation.Execute, config, id, "c1", ["echo", "hi"], RuntimeChannel.Direct));
+
+        Assert.Equal(new ConsentContent("Create a sandbox for a local agent?",
+            [
+                new ConsentField("Requested by", "A local agent over MCP"),
+                new ConsentField("Sandbox ID", id.ToString("D"), true),
+                new ConsentField("Container", "not created"),
+                new ConsentField("Image", "alpine:3.20", true),
+                new ConsentField("CPUs", "1"),
+                new ConsentField("Memory", "512 MiB"),
+                new ConsentField("Allowed hosts", "[]", true),
+                new ConsentField("Runtime TTL", "300 seconds"),
+                new ConsentField("Command timeout", "30 seconds"),
+                new ConsentField("Output limit", "65536 bytes"),
+                new ConsentField("Cumulative output budget", "4 MB"),
+                new ConsentField("Token budget", "disabled (usage unavailable)"),
+            ],
+            ttlAndBudgetNotice + "Create pulls this image from its registry into a new private WSLc session and starts " +
+            "one container with networking disabled. " + capability, "Create sandbox", "Cancel"),
+            AgentMcpText.Operation(
+                English, SandboxOperation.Create, config, id, null, [], RuntimeChannel.Direct));
+
+        foreach (var operation in new[] { SandboxOperation.Kill, SandboxOperation.Reclaim })
+        {
+            var actual = AgentMcpText.Operation(
+                English, operation, config, id, "c1", [], RuntimeChannel.Direct);
+            Assert.DoesNotContain("Requested by", actual.Fields.Select(field => field.Label));
+            Assert.Equal(ttlAndBudgetNotice + capability, actual.Explanation);
+        }
+
+        foreach (var operation in Enum.GetValues<SandboxOperation>())
+            Assert.EndsWith(capability, AgentMcpText.Operation(
+                English, operation, config, id, "c1", consentArgv, RuntimeChannel.Direct).Explanation);
+
+        Assert.Equal(
+            ["Listener serving for this launch.", "Listener disabled for this launch.", "PipeAccessDenied"],
+            [
+                AgentMcpText.ListenerStatus(English, true, null), AgentMcpText.ListenerStatus(English, false, null),
+                AgentMcpText.ListenerStatus(English, false, "PipeAccessDenied")
+            ]);
+    }
+
+    [Theory]
+    [InlineData(RuntimeChannel.Direct)]
+    [InlineData(RuntimeChannel.Store)]
+    public void DestroyConsentNamesTheRetainedChannelStoragePath(RuntimeChannel channel)
+    {
+        const string directNote =
+            @"Destroy deletes the exact owned container; it is not the row Kill action. Its VHDX disk and ownership record are kept at %LOCALAPPDATA%\PodWin.Sandboxes.Direct\<id>, where <id> is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}";
+        const string storeNote =
+            @"Destroy deletes the exact owned container; it is not the row Kill action. Its VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\<id>, where <id> is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}";
+        var expectedNote = channel == RuntimeChannel.Direct ? directNote : storeNote;
+        var expectedPath = channel == RuntimeChannel.Direct
+            ? @"%LOCALAPPDATA%\PodWin.Sandboxes.Direct\<id>"
+            : @"%USERPROFILE%\.podwin\PodWin.Sandboxes.Store\<id>";
+        var otherPath = channel == RuntimeChannel.Direct
+            ? @"%USERPROFILE%\.podwin\PodWin.Sandboxes.Store\<id>"
+            : @"%LOCALAPPDATA%\PodWin.Sandboxes.Direct\<id>";
+        var key = channel == RuntimeChannel.Direct
+            ? "AgentSandboxAuthorizeDestroyNote"
+            : "AgentSandboxAuthorizeDestroyNoteStore";
+        var config = new SandboxConfig(
+            "alpine:3.20", new NetworkPolicy([]), new SandboxLimits(300, 30), 1, 512);
+        var id = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
+
+        var content = AgentMcpText.Operation(
+            English, SandboxOperation.Destroy, config, id, "c1", [], channel);
+
+        Assert.Equal(expectedNote, English.GetString(key));
+        Assert.Equal(
+            ttlAndBudgetNotice +
+            string.Format(
+                CultureInfo.CurrentCulture,
+                expectedNote,
+                English.GetString("AgentSandboxesCapability")),
+            content.Explanation);
+        Assert.Contains(expectedPath, content.Explanation, StringComparison.Ordinal);
+        Assert.DoesNotContain(otherPath, content.Explanation, StringComparison.Ordinal);
+        Assert.Contains("32-character sandbox ID shown above without hyphens", content.Explanation);
+        Assert.Contains("Destroy never deletes that retained storage", content.Explanation);
+        Assert.Contains("Remove retained data on the Agent Sandboxes page", content.Explanation);
+        Assert.Contains("agents can't request it", content.Explanation, StringComparison.OrdinalIgnoreCase);
+
+        var owner = SourceTree.Read(@"src\PodWin.App\AgentSandboxes\SdkSandboxOwner.cs");
+        Assert.Contains(
+            "Path.Combine(sandboxDirectory, sandboxId.ToString(\"N\"))",
+            owner,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AgentMcpTextComesFromLocalizedResources()
+    {
+        var pseudo = resources.ToDictionary(pair => pair.Key, pair => PseudoLocalize(pair.Value));
+        var strings = new ResourceStrings(key => pseudo[key]);
+        string P(string key, params object?[] values) => string.Format(CultureInfo.CurrentCulture, pseudo[key], values);
+        var capability = pseudo["AgentSandboxesCapability"];
+        var cancel = pseudo["AgentSandboxConsentCancel"];
+        Assert.Equal(new ConsentContent(pseudo["AgentSandboxesEnableDialogTitle"],
+            [new ConsentField(pseudo["AgentSandboxFieldScope"], pseudo["AgentSandboxValueThisLaunch"])],
+            P("AgentSandboxesEnableDialogContent", capability), pseudo["AgentSandboxesEnableDialogPrimary"], cancel),
+            AgentMcpText.Enable(strings));
+
+        var id = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
+        var config = new SandboxConfig("alpine:3.20", new NetworkPolicy([]), new SandboxLimits(300, 30), 1, 512);
+        var requester = new ConsentField(pseudo["AgentSandboxFieldRequester"], pseudo["AgentSandboxValueRequester"]);
+        var limitFields = new[]
+        {
+            new ConsentField(pseudo["AgentSandboxFieldImage"], "alpine:3.20", true),
+            new ConsentField(pseudo["ConsentFieldCpus"], "1"),
+            new ConsentField(pseudo["ConsentFieldMemory"], P("ConsentValueMemory", 512)),
+            new ConsentField(pseudo["AgentSandboxFieldAllowedHosts"], "[]", true),
+            new ConsentField(pseudo["AgentSandboxFieldRuntimeTtl"], P("ConsentValueSeconds", 300)),
+            new ConsentField(pseudo["AgentSandboxFieldCommandTimeout"], P("ConsentValueSeconds", 30)),
+            new ConsentField(pseudo["AgentSandboxFieldOutputLimit"], P("AgentSandboxValueBytes", 65536)),
+            new ConsentField(pseudo["AgentSandboxFieldOutputBudget"],
+                BinarySizeFormatter.Format(
+                    SandboxLimits.DefaultCumulativeOutputBudgetBytes, CultureInfo.CurrentCulture)),
+            new ConsentField(pseudo["AgentSandboxFieldTokenBudget"], pseudo["AgentSandboxTokenBudgetDisabled"]),
+        };
+        var idField = new ConsentField(pseudo["AgentSandboxFieldId"], id.ToString("D"), true);
+
+        ImmutableArray<string> argv = ["echo", "hi"];
+        Assert.Equal(new ConsentContent(pseudo["AgentSandboxAuthorizeExecuteTitle"],
+            [
+                requester, idField, new ConsentField(pseudo["AgentSandboxFieldContainer"], "c1", true), .. limitFields,
+                new ConsentField(pseudo["AgentSandboxFieldCommand"], JsonSerializer.Serialize(argv), true),
+            ],
+            P("AgentSandboxAuthorizeExplanation", capability), pseudo["AgentSandboxAuthorizeExecutePrimary"], cancel),
+            AgentMcpText.Operation(
+                strings, SandboxOperation.Execute, config, id, "c1", argv, RuntimeChannel.Store));
+
+        Assert.Equal(new ConsentContent(pseudo["AgentSandboxAuthorizeCreateTitle"],
+            [
+                requester, idField, new ConsentField(pseudo["AgentSandboxFieldContainer"], pseudo["AgentSandboxContainerNotCreated"]),
+                .. limitFields,
+            ],
+            P("AgentSandboxAuthorizeExplanation", P("AgentSandboxAuthorizeCreateNote", capability)),
+            pseudo["AgentSandboxAuthorizeCreatePrimary"], cancel),
+            AgentMcpText.Operation(
+                strings, SandboxOperation.Create, config, id, null, [], RuntimeChannel.Store));
+
+        foreach (var operation in new[] { SandboxOperation.Kill, SandboxOperation.Reclaim, SandboxOperation.Destroy })
+        {
+            var content = AgentMcpText.Operation(
+                strings, operation, config, id, "c1", [], RuntimeChannel.Store);
+            var key = operation.ToString();
+            Assert.Equal(pseudo[$"AgentSandboxAuthorize{key}Title"], content.Title);
+            Assert.Equal(pseudo[$"AgentSandboxAuthorize{key}Primary"], content.PrimaryButton);
+        }
+
+        var destroy = AgentMcpText.Operation(
+            strings, SandboxOperation.Destroy, config, id, "c1", [], RuntimeChannel.Store);
+        Assert.Equal(
+            P("AgentSandboxAuthorizeExplanation",
+                P("AgentSandboxAuthorizeDestroyNoteStore", capability)),
+            destroy.Explanation);
+
+        Assert.Contains(pseudo["AgentSandboxTokenBudgetDisabled"],
+            AgentMcpText.Operation(
+                strings, SandboxOperation.Execute, config, id, "c1", ["echo", "hi"], RuntimeChannel.Store)
+                .Fields.Select(field => field.Value));
+        Assert.Equal([pseudo["AgentSandboxesListenerServing"], pseudo["AgentSandboxesListenerDisabled"]],
+            [AgentMcpText.ListenerStatus(strings, true, null), AgentMcpText.ListenerStatus(strings, false, null)]);
+    }
+
+    private static string ExecuteCommandField(ImmutableArray<string> argv)
+    {
+        var config = new SandboxConfig("alpine:3.20", new NetworkPolicy([]), new SandboxLimits(300, 30), 1, 512);
+        var content = AgentMcpText.Operation(
+            English, SandboxOperation.Execute, config, Guid.Empty, "c1", argv, RuntimeChannel.Direct);
+        return content.Fields.Single(field => field.Label == English.GetString("AgentSandboxFieldCommand")).Value;
+    }
+
+    private static void AssertRoundTripsWithoutRawControls(string command, string[] expected)
+    {
+        Assert.Equal(expected, JsonSerializer.Deserialize<string[]>(command));
+        using var document = JsonDocument.Parse(command);
+        foreach (var element in document.RootElement.EnumerateArray())
+        {
+            Assert.DoesNotMatch(@"[\p{Cc}\p{Cf}]", element.GetRawText());
+        }
+    }
+
+    [Fact]
+    public void ExecuteCommandShowsOrdinaryTextAndAmpersandsVerbatim()
+    {
+        var command = ExecuteCommandField(["print-label", "caf\u00E9 && \u6771\u4EAC"]);
+        Assert.Contains("caf\u00E9 && \u6771\u4EAC", command, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ExecuteCommandEscapesQuotesAsNormalJson()
+    {
+        var command = ExecuteCommandField(["print-label", "say \"hello\""]);
+        Assert.Contains("say \\\"hello\\\"", command, StringComparison.Ordinal);
+        Assert.DoesNotContain("\\u0022", command, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ExecuteCommandRoundTripsEveryArgvBoundaryExactly()
+    {
+        string[] argv =
+        [
+            "print-label", "", "word with spaces", "say \"hello\"", "caf\u00E9 && \u6771\u4EAC",
+            "C:\\Samples\\notes",
+        ];
+        AssertRoundTripsWithoutRawControls(ExecuteCommandField(argv.ToImmutableArray()), argv);
+    }
+
+    [Fact]
+    public void ExecuteCommandKeepsRealAndLiteralControlsDistinct()
+    {
+        string[] argv = ["printf", "line\nnext\tend", "line\\nnext\\tend", "line\\u000Anext"];
+        AssertRoundTripsWithoutRawControls(ExecuteCommandField(argv.ToImmutableArray()), argv);
+    }
+
+    [Fact]
+    public void ExecuteCommandEscapesFormatCharactersInsteadOfShowingThemRaw()
+    {
+        int[] codePoints = [0x200B, 0x200C, 0x200D, 0x200E, 0x200F, 0x202E, 0x2066, 0x2069];
+        string[] argv = codePoints
+            .SelectMany(codePoint => new[] { $"L{(char)codePoint}R", $"L\\u{codePoint:X4}R" })
+            .ToArray();
+        AssertRoundTripsWithoutRawControls(ExecuteCommandField(argv.ToImmutableArray()), argv);
+    }
+
+    [Fact]
+    public void DiscoveryNoticeTextComesFromLocalizedResources()
+    {
+        var pseudo = resources.ToDictionary(pair => pair.Key, pair => PseudoLocalize(pair.Value));
+        var strings = new ResourceStrings(key => pseudo[key]);
+        string P(string key, params object?[] values) => string.Format(CultureInfo.CurrentCulture, pseudo[key], values);
+        DiscoveryNotice N(string stem, bool isError, bool retry) => new(pseudo[$"DiscoveryNotice{stem}Title"],
+            pseudo[$"DiscoveryNotice{stem}Message"], isError, pseudo[retry ? "DiscoveryNoticeRetry" : "DiscoveryNoticeDiscover"]);
+
+        Assert.Equal(N("Initial", false, false), DiscoveryNotice.Initial(strings));
+        Assert.Equal(N("Checking", false, false), DiscoveryNotice.Checking(strings));
+        Assert.Equal(N("Canceled", false, true), DiscoveryNotice.Canceled(strings));
+        Assert.Equal(N("Unreviewed", false, true), DiscoveryNotice.FromEnvironment(strings, new("3.0.6", "3.0.6", [])));
+        Assert.Equal(N("NoSessions", false, true), DiscoveryNotice.FromEnvironment(strings, new("3.0.4", "3.0.4", [])));
+        Assert.Equal(N("ChooseSession", false, false),
+            DiscoveryNotice.FromEnvironment(strings, new("3.0.4", "3.0.4", [new(1, "existing")])));
+        foreach (var (error, stem) in new (Exception, string)[]
+        {
+            (new FileNotFoundException(), "NotFound"), (new UnauthorizedAccessException(), "AccessDenied"),
+            (new TimeoutException(), "Timeout"), (new JsonException(), "Unreadable"),
+            (new WslcCommandException(1, "x"), "RuntimeFailed"), (new IOException(), "Unknown")
+        })
+            Assert.Equal(N(stem, true, true), DiscoveryNotice.FromFailure(strings, error));
+
+        var helpLabels = pseudo.Where(pair => pair.Key.StartsWith("DiscoveryHelp", StringComparison.Ordinal))
+            .Select(pair => pair.Value).ToArray();
+        foreach (var failure in Enum.GetValues<PrerequisiteFailure>())
+        {
+            var notice = DiscoveryNotice.FromPrerequisites(strings, new([new(failure)]));
+            Assert.Equal(pseudo[failure == PrerequisiteFailure.UnsupportedArchitecture
+                ? "DiscoveryRuntimeUnavailableTitle"
+                : "DiscoveryPrerequisiteChecklistTitle"], notice.Title);
+            Assert.Equal(pseudo["DiscoveryPrerequisiteChecklistSummaryOne"], notice.Message);
+            var item = Assert.Single(notice.Checklist);
+            Assert.Equal(pseudo[$"DiscoveryPrerequisite{failure}Title"], item.Title);
+            Assert.Equal(pseudo[$"DiscoveryPrerequisite{failure}Message"], item.Detail);
+            if (failure == PrerequisiteFailure.UnsupportedArchitecture)
+            {
+                Assert.Equal(pseudo["DiscoveryNoticeDiscover"], notice.ActionLabel);
+                Assert.False(notice.CanRetryPrerequisites);
+                Assert.False(notice.HasHelpLink);
+                Assert.False(item.HasHelpLink);
+                Assert.Equal(pseudo["PrerequisiteStatusUnavailable"], item.Status);
+                Assert.False(notice.IsError);
+            }
+            else
+            {
+                Assert.Equal(pseudo["DiscoveryNoticeRetry"], notice.ActionLabel);
+                Assert.True(notice.CanRetryPrerequisites);
+                Assert.Contains(notice.HelpLabel, helpLabels);
+            }
+        }
+
+        var composed = DiscoveryNotice.FromPrerequisites(strings,
+            new([new(PrerequisiteFailure.WslcMissing, HResult: 5), new(PrerequisiteFailure.Configuration, "detail")]));
+        Assert.Equal(P("DiscoveryPrerequisiteChecklistSummaryMany", 2), composed.Message);
+        Assert.Equal(2, composed.Checklist.Count);
+        Assert.Equal(P("DiscoveryNoticeWithHResult", pseudo["DiscoveryPrerequisiteWslcMissingMessage"], 5),
+            composed.Checklist[0].Detail);
+        Assert.Equal(P("DiscoveryNoticeConfigurationDetail", "detail"), composed.Checklist[1].Detail);
+    }
+
+    [Fact]
+    public void SettingsPageTextComesFromResourcesWithItsEnglishWording()
+    {
+        var page = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\SettingsPage.xaml"));
+        var storeUpdates = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\StoreUpdates\StoreUpdatesCard.xaml"));
+        foreach (var source in new[] { page, storeUpdates })
+        {
+            Assert.Empty(ContractErrors(source, resources));
+            Assert.Empty(LiteralResourceErrors(source, resources));
+            foreach (var uid in source.Descendants().Attributes(xaml + "Uid").Select(a => a.Value))
+                Assert.True(resources.Keys.Any(key => key.StartsWith(uid + ".", StringComparison.Ordinal)), uid);
+        }
+        Assert.DoesNotContain("SettingsStoreUpdatesManaged", resources.Keys);
+        foreach (var (key, english) in new (string, string)[]
+        {
+            ("SettingsDistributionTitle.Text", "Distribution"),
+            ("StoreUpdatesHeader.Text", "Microsoft Store updates"),
+            ("StoreUpdatesDescription.Text", "Microsoft Store manages updates for this channel. PodWin does not check for, download, or install updates itself."),
+            ("SettingsPrivacyTitle.Text", "Privacy and environment"),
+            ("SettingsDiagnosticsNote.Text", "Local diagnostics contain only fixed operation names, timestamps, and numeric error codes. Up to three 256 KiB files are retained; nothing is uploaded."),
+            ("SettingsPrivacyNote.Text", "PodWin does not send telemetry or retain container logs. Container output may contain secrets; review it before sharing."),
+        })
+            Assert.Equal(english, resources[key]);
+        Assert.DoesNotContain("SettingsActivationNote", resources.Keys);
+        Assert.DoesNotContain("SettingsCompatibilityNote", resources.Keys);
+    }
+
+    // The expected English values are the removed UpdatesSection.xaml literals, copied verbatim.
+    [Fact]
+    public void DirectUpdatesSectionTextComesFromResourcesWithItsEnglishWording()
+    {
+        var section = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\DirectUpdates\UpdatesSection.xaml"));
+        Assert.DoesNotContain(section.Descendants().Attributes(), a => (a.Name.LocalName is "Text" or "Content" or "Header"
+            or "AutomationProperties.Name" or "ToolTipService.ToolTip" or "AccessKey") && !a.Value.StartsWith('{'));
+        Assert.Empty(LiteralResourceErrors(section, resources));
+        var expected = new (string Key, string English)[]
+        {
+            ("UpdatesTitle.Text", "Direct channel updates"),
+            ("UpdatesDescription.Text", "Stable releases from github.com/swigerb/PodWin. Needs a Velopack installation; unpackaged development builds cannot update."),
+            ("UpdatesCheck.Content", "Check for updates"),
+            ("UpdatesCheck.AutomationProperties.Name", "Check for updates on GitHub Releases"),
+            ("UpdatesCheck.AccessKey", "U"),
+            ("UpdatesDownload.Content", "Download update"),
+            ("UpdatesDownload.AutomationProperties.Name", "Download update after confirmation"),
+            ("UpdatesDownloadProgress.AutomationProperties.Name", "Update download percent"),
+            ("UpdatesApply.Content", "Restart and apply update"),
+            ("UpdatesApply.AutomationProperties.Name", "Restart and apply update after confirmation"),
+            ("UpdatesCancelCheck.Content", "Cancel check"),
+            ("UpdatesCancelCheck.AutomationProperties.Name", "Cancel check for updates"),
+            ("UpdatesCancelDownload.Content", "Cancel download"),
+            ("UpdatesCancelDownload.AutomationProperties.Name", "Cancel download of the update"),
+            ("UpdatesStatus.AutomationProperties.Name", "Update status"),
+        };
+        var uids = section.Descendants().Attributes(xaml + "Uid").Select(a => a.Value).ToArray();
+        Assert.Equal(expected.Select(e => e.Key).Order(StringComparer.Ordinal),
+            resources.Keys.Where(key => uids.Any(uid => key.StartsWith(uid + ".", StringComparison.Ordinal))).Order(StringComparer.Ordinal));
+        foreach (var (key, english) in expected)
+            Assert.Equal(english, resources[key]);
+
+        var ids = section.Descendants().Attributes("AutomationProperties.AutomationId").Select(a => a.Value);
+        Assert.Equal(["CheckUpdates", "DownloadUpdate", "ApplyUpdate", "UpdatesCancelCheck", "UpdatesCancelDownload"], ids);
+        var status = section.Descendants().Single(e => (string?)e.Attribute(xaml + "Uid") == "UpdatesStatus");
+        Assert.Equal("{x:Bind ViewModel.Status, Mode=OneWay}", (string?)status.Attribute("Text"));
+        Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
+
+        var shell = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\MainWindow.xaml"));
+        string[] settingsPageKeys = ["SettingsAppearancePicker.AccessKey", "SettingsOpenLogsFolder.AccessKey",
+            "AboutLicenseAccessKey", "AboutNoticeAccessKey", "AboutThirdPartyNoticesAccessKey",
+            "DirectStartupToggleAccessKey"];
+        var otherKeys = shell.Descendants().Attributes("AccessKey").Select(a => a.Value).Append("S")
+            .Concat(settingsPageKeys.Select(key => resources[key]));
+        Assert.DoesNotContain(resources["UpdatesCheck.AccessKey"], otherKeys, StringComparer.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void EnglishTextUsesSentenceCaseInsteadOfAllCapitals()
+    {
+        string[] acronyms = ["HTTP", "HTTPS", "JSON", "VHDX", "LOCALAPPDATA", "USERPROFILE"];
+        var shouted = resources
+            .SelectMany(pair => Regex.Matches(pair.Value, @"\b\p{Lu}{4,}\b")
+                .Where(match => !acronyms.Contains(match.Value))
+                .Select(match => $"{pair.Key}: {match.Value}"))
+            .ToArray();
+        Assert.Empty(shouted);
+    }
+
+    // The expected English values are the removed MainWindow.xaml literals, copied verbatim.
+    [Fact]
+    public void ShellTextComesFromResourcesWithItsEnglishWording()
+    {
+        var shell = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\MainWindow.xaml"));
+        // The Window Title and the TitleBar Title keep the literal product name "PodWin"
+        // (Window does not support x:Uid), so exactly those two are the only literal errors.
+        var literalErrors = LiteralResourceErrors(shell, resources);
+        Assert.Equal(2, literalErrors.Count);
+        Assert.Contains("Window: missing resource for Title", literalErrors);
+        Assert.Contains("ShellTitleBar: missing resource for Title", literalErrors);
+
+        var expected = new (string Key, string English)[]
+        {
+            ("ShellTitleBar.Subtitle", "WSLc container manager"),
+            ("ShellCommandPaletteButton.AutomationProperties.Name", "Search or jump to"),
+            ("ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "Control+K"),
+            ("ShellCommandPaletteButton.ToolTipService.ToolTip", "Search or jump to (Ctrl+K)"),
+            ("ShellCommandPaletteButton.AccessKey", "O"),
+            ("ShellCommandPaletteButtonLabel.Text", "Search or jump to…"),
+            ("ShellCommandPaletteButtonShortcut.Text", "Ctrl+K"),
+            ("ShellNavContainers.Content", "Containers"),
+            ("ShellNavContainers.AutomationProperties.Name", "Containers"),
+            ("ShellNavContainers.AutomationProperties.HelpText", "Ctrl+1"),
+            ("ShellNavImages.Content", "Images"),
+            ("ShellNavImages.AutomationProperties.Name", "Images"),
+            ("ShellNavImages.AutomationProperties.HelpText", "Ctrl+2"),
+            ("ShellNavVolumes.Content", "Volumes"),
+            ("ShellNavVolumes.AutomationProperties.Name", "Volumes"),
+            ("ShellNavVolumes.AutomationProperties.HelpText", "Ctrl+3"),
+            ("ShellNavNetworks.Content", "Networks"),
+            ("ShellNavNetworks.AutomationProperties.Name", "Networks"),
+            ("ShellNavNetworks.AutomationProperties.HelpText", "Ctrl+4"),
+            ("ShellNavCompose.Content", "Compose"),
+            ("ShellNavCompose.AutomationProperties.Name", "Compose"),
+            ("ShellNavCompose.AutomationProperties.HelpText", "Not available in PodWin 1.0"),
+            ("ShellNavEnvironment.Content", "Environment"),
+            ("ShellNavEnvironment.AutomationProperties.Name", "Environment"),
+            ("ShellNavEnvironment.AutomationProperties.HelpText", "Ctrl+6"),
+            ("AgentSandboxesNavigation.AutomationProperties.HelpText", "Ctrl+8"),
+            ("ShellPaneFooterRuntime.Text", "Not a Docker Engine client"),
+            ("ShellPaneFooterFree.Text", "Direct"),
+            ("ShellPageTitle.Text", "Containers"),
+            ("ShellPageDescription.Text", "Your WSLc environment."),
+            ("ShellSessionStatusButton.AutomationProperties.Name", "WSLc session status"),
+            ("ShellSessionStatusButton.AccessKey", "Q"),
+            ("ShellSessionFlyoutHeading.Text", "WSLc session"),
+            ("ShellSessionPicker.Header", "Existing WSLc session"),
+            ("ShellSessionPicker.PlaceholderText", "Discover sessions first"),
+            ("ShellSessionPicker.AutomationProperties.Name", "Existing WSLc session"),
+            ("ShellDiscoverButton.AutomationProperties.HelpText", "Discover existing WSLc sessions without opening a session."),
+            ("ShellConnectButton.Content", "Connect"),
+            ("ShellConnectButton.AutomationProperties.Name", "Connect to selected session"),
+            ("ShellDisconnectButton.Content", "Disconnect"),
+            ("ShellDisconnectButton.AutomationProperties.Name", "Disconnect from the session"),
+            ("ShellDisconnectButton.AutomationProperties.HelpText", "Clears PodWin's connection only. Nothing is read, stopped, or changed in the session."),
+            ("ShellDisconnectButton.AccessKey", "Z"),
+            ("ShellSettingsNotice.Title", "Settings"),
+            ("ShellDiscoveryNotice.Title", "Discovery only"),
+            ("ShellDiscoveryNotice.Message", "Discover checks WSLc without opening a session. No inventory has been read."),
+            ("ShellSnapshotText.Text", "Not connected. No inventory has been read."),
+            ("ShellBusyRing.AutomationProperties.Name", "WSLc operation in progress"),
+        };
+        foreach (var (key, english) in expected)
+            Assert.Equal(english, resources[key]);
+
+        var expectedKeySets = new (string Uid, string[] Keys)[]
+        {
+            ("ShellTitleBar", ["Subtitle"]),
+            ("ShellCommandPaletteButton",
+                ["AccessKey", "AutomationProperties.AcceleratorKey", "AutomationProperties.Name",
+                    "ToolTipService.ToolTip"]),
+            ("ShellCommandPaletteButtonLabel", ["Text"]),
+            ("ShellCommandPaletteButtonShortcut", ["Text"]),
+            ("ShellNavContainers", ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText"]),
+            ("ShellNavImages", ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText"]),
+            ("ShellNavVolumes", ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText"]),
+            ("ShellNavNetworks", ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText"]),
+            ("ShellNavCompose", ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText"]),
+            ("ShellNavEnvironment", ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText"]),
+            ("AgentSandboxesNavigation", ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText"]),
+            ("ShellPaneFooterRuntime", ["Text"]),
+            ("ShellPaneFooterFree", ["Text"]),
+            ("ShellPageTitle", ["Text"]),
+            ("ShellPageDescription", ["Text"]),
+            ("ShellSessionStatusButton", ["AccessKey", "AutomationProperties.Name"]),
+            ("ShellSessionFlyoutHeading", ["Text"]),
+            ("ShellSessionPicker", ["Header", "PlaceholderText", "AutomationProperties.Name"]),
+            ("ShellDiscoverButton", ["AutomationProperties.HelpText"]),
+            ("ShellConnectButton", ["Content", "AutomationProperties.Name"]),
+            ("ShellSwitchSessionButton", ["Content", "AutomationProperties.Name", "AccessKey"]),
+            ("ShellDisconnectButton", ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText", "AccessKey"]),
+            ("ShellSettingsNotice", ["Title"]),
+            ("ShellDiscoveryNotice", ["Title", "Message"]),
+            ("ShellSnapshotText", ["Text"]),
+            ("ShellBusyRing", ["AutomationProperties.Name"]),
+        };
+        foreach (var (uid, keys) in expectedKeySets)
+        {
+            Assert.Single(shell.Descendants(), element => (string?)element.Attribute(xaml + "Uid") == uid);
+            var actual = resources.Keys.Where(key => key.StartsWith(uid + ".", StringComparison.Ordinal))
+                .Order(StringComparer.Ordinal).ToArray();
+            var expectedKeys = keys.Select(suffix => uid + "." + suffix)
+                .Order(StringComparer.Ordinal).ToArray();
+            Assert.Equal(expectedKeys, actual);
+        }
+
+        string[] literalValues = shell.Descendants().Attributes()
+            .Where(a => a.Name.LocalName is "Text" or "Content" or "Header" or "Title" or "PlaceholderText"
+                or "AutomationProperties.Name" or "AutomationProperties.HelpText" or "ToolTipService.ToolTip")
+            .Where(a => !a.Value.StartsWith('{'))
+            .Select(a => a.Value).ToArray();
+        string[] expectedLiterals = ["PodWin", "PodWin"];
+        Assert.Equal(expectedLiterals, literalValues);
+
+        // "SessionFlyout" is set by the FlyoutPresenter style setter (not an attribute), and the footer StackPanel
+        // has no UIA peer, so neither is asserted here.
+        string[] expectedAutomationIds = ["CommandPaletteButton", "SessionStatusButton",
+            "SessionFlyoutScroll", "SessionFlyoutHeading",
+            "SessionFlyoutStatusBadge", "SessionCapabilityText", "SessionPicker", "RuntimeText",
+            "SessionFlyoutGuidance", "RetainedSessionStatusText", "OwnedSessionStatusText",
+            "OwnedSessionRecoveryText", "ConnectButton", "SwitchSessionButton",
+            "ObserveOwnedSessionButton", "DisconnectButton", "CreateOwnedSessionButton", "ReconnectOwnedSessionButton",
+            "DiscoverButton", "TerminateOwnedSessionButton",
+            "ShellNavigation", "NavigateContainers", "NavigateImages", "NavigateVolumes", "NavigateNetworks",
+            "NavigateCompose", "NavigateEnvironment", "NavigateAgentSandboxes",
+            "PageTitle", "PageDescription", "PrerequisiteChecklist", "{x:Bind HelpAutomationId}",
+            "NoticeHelpLink", "PrerequisiteCheckAgain", "PageContent"];
+        var automationIds = shell.Descendants().Attributes("AutomationProperties.AutomationId")
+            .Select(a => a.Value).ToArray();
+        Assert.Equal(expectedAutomationIds, automationIds);
+    }
+
+    [Fact]
+    public void SessionCapabilityAndGuidanceUsePinnedEnglishResources()
+    {
+        Assert.Equal("External · Read-only", resources["SessionCapabilityExternal"]);
+        Assert.Equal("PodWin-owned", resources["SessionCapabilityOwned"]);
+        Assert.Equal("{0}. {1}", resources["SessionCapabilityBadgeName"]);
+        Assert.Equal(
+            "Networks and image pull need a PodWin-owned session. Disconnect, then choose Create session.",
+            resources["SessionFlyoutGuidanceExternalCreate"]);
+        Assert.Equal(
+            "Networks and image pull need a PodWin-owned session. Disconnect, then choose Reconnect.",
+            resources["SessionFlyoutGuidanceExternalReconnect"]);
+        Assert.Equal(
+            "Networks and image pull need a PodWin-owned session. PodWin can't reuse its retained session. Disconnect to see how to fix it.",
+            resources["SessionFlyoutGuidanceExternalUnusable"]);
+        Assert.Equal(
+            "Networks need Check state to confirm the PodWin session is running. Image pull also needs a connection to it: pick it in the list, then choose Switch session.",
+            resources["SessionFlyoutGuidanceOwned"]);
+    }
+
+    [Fact]
+    public void ShellCodeTextComesFromResourcesWithItsEnglishWording()
+    {
+        var expected = new (string Key, string English)[]
+        {
+            ("ShellNavSettingsName", "Settings"),
+            ("ShellNavSettingsHelpText", "Ctrl+7"),
+            ("ShellNavigationPaneOpened", "Navigation pane opened"),
+            ("ShellNavigationPaneClosed", "Navigation pane closed"),
+            ("ShellRuntimeVersion", "WSLc {0}"),
+            ("ShellDisconnectHelp", "Clears PodWin's connection only. Nothing is read, stopped, or changed in the session."),
+            ("ShellDisconnectedMessage", "PodWin cleared its connection. Nothing was read, stopped, or changed in the session. Choose Connect to read a session again."),
+            ("ShellSessionsNone", "No existing sessions"),
+            ("ShellSessionsChoose", "Choose a session"),
+            ("ShellDialogCancel", "Cancel"),
+            ("ShellUpdateBusyTitle", "Update in progress"),
+            ("ShellUpdateBusyMessage", "Finish or cancel the update action before using WSLc."),
+            ("ShellSnapshotNone", "No inventory result was applied."),
+            ("ShellSnapshotStale", "Stale - last successful snapshot: {0:g}. The failed operation did not replace it."),
+            ("ShellSnapshotContainersOne", "1 container"),
+            ("ShellSnapshotContainersMany", "{0:N0} containers"),
+            ("ShellSnapshotImagesOne", "1 image"),
+            ("ShellSnapshotImagesMany", "{0:N0} images"),
+            ("ShellSnapshotRead", "Read {0:g}"),
+            ("ShellStatusSeparator", " · "),
+            ("ShellPaneFooterChannelDirect", "Direct"),
+            ("ShellPaneFooterChannelStore", "Microsoft Store"),
+            ("ShellSnapshotStaleAfterPull", "Last known snapshot: {0:g}. Refresh to include changes from the image pull."),
+            ("ShellConnectedTitle", "Connected to {0}"),
+            ("ShellConnectedEmpty", "The selected session contains no containers. This is a successful empty inventory, not an error."),
+            ("ShellConnectedMessage", "Inventory is a point-in-time read. Select a container to view its logs."),
+            ("ShellNotConnectedTitle", "Not connected"),
+            ("ShellNotConnectedMessage", "Choose Connect to read the selected session. Connecting can activate its VM."),
+            ("ShellUpdateDownloadTitle", "Download PodWin {0}?"),
+            ("ShellUpdateDownloadMessage", "Download this stable release from GitHub Releases? GitHub receives the request and your network address. No account or token is sent. Downloading does not install or restart PodWin."),
+            ("ShellUpdateDownloadConfirm", "Download"),
+            ("ShellUpdateRestartNoOwned", "No PodWin-owned session is held. External WSLc sessions will not be stopped."),
+            ("ShellUpdateRestartOwned", "The PodWin-owned session '{0}' (ID {1}) and its workloads will be terminated before exit. Disks are retained. External sessions will not be stopped."),
+            ("ShellUpdateRestartTitle", "Restart and apply PodWin {0}?"),
+            ("ShellUpdateRestartMessage", "PodWin will close, apply the downloaded update, and restart. This is not a container-by-container graceful shutdown."),
+            ("ShellUpdateRestartConfirm", "Restart and apply"),
+            ("ShellDescriptionContainers", "Inspect containers and logs."),
+            ("ShellDescriptionImages", "Inspect images in the connected session."),
+            ("ShellDescriptionVolumes", "Browse read-only volume inventory and details in the connected session."),
+            ("ShellDescriptionNetworks", "Inspect networks in an owned session."),
+            ("ShellDescriptionCompose", "Review PodWin's Compose file support."),
+            ("ShellDescriptionEnvironment", "Discovered runtime versions, sessions, and last-known inventory."),
+            ("ShellDescriptionSettings", "Appearance, sandbox defaults, updates, and privacy."),
+            ("ShellLogsFolderTitle", "Logs folder unavailable"),
+            ("ShellLogsFolderMessage", "PodWin could not open its local logs folder. Check local storage permissions and File Explorer."),
+        };
+        foreach (var (key, english) in expected)
+            Assert.Equal(english, resources[key]);
+
+        var source =
+            SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs") +
+            SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs") +
+            SourceTree.Read(@"src\PodWin.Presentation\ShellFooterText.cs") +
+            SourceTree.Read(@"src\PodWin.Presentation\CountText.cs") +
+            SourceTree.Read(@"src\PodWin.Presentation\PaneFooterText.cs");
+        var factorySource = SourceTree.Read(@"src\PodWin.Presentation\DistributionConsentText.cs");
+        foreach (var (key, english) in expected)
+        {
+            var isDistributionKey = key.StartsWith("ShellUpdateDownload", StringComparison.Ordinal)
+                || key.StartsWith("ShellUpdateRestart", StringComparison.Ordinal)
+                || key == "ShellDialogCancel";
+            Assert.Contains($"\"{key}\"", isDistributionKey ? factorySource : source);
+            if (!english.Contains('{'))
+                Assert.DoesNotContain($"\"{english}\"", source);
+        }
+        Assert.Contains("DistributionConsentText.DirectDownload(strings, version)", source);
+        Assert.Contains("DistributionConsentText.DirectRestart(strings, version, target)", source);
+        Assert.Contains("strings.GetString($\"CommandPalette{page}\")", source);
+        string[] destinations = ["Containers", "Images", "Volumes", "Networks", "Compose", "Environment", "Settings", "AgentSandboxes"];
+        foreach (var destination in destinations)
+            Assert.True(resources.ContainsKey("CommandPalette" + destination));
+    }
+
+    [Fact]
+    public void CommandPaletteActionTextComesFromLocalizedResources()
+    {
+        Assert.Equal("Actions", resources["CommandPaletteGroupActions"]);
+        Assert.Equal(
+            "Open session controls",
+            resources["CommandPaletteActionOpenSessionControls"]);
+        Assert.Equal(
+            "Open user guide",
+            resources["CommandPaletteActionOpenUserGuide"]);
+        var source = SourceTree.Read(@"src\PodWin.Presentation\CommandPaletteViewModel.cs");
+        Assert.Contains("CommandPaletteGroupActions", source);
+        Assert.Contains("CommandPaletteActionOpenSessionControls", source);
+        Assert.Contains("CommandPaletteActionOpenUserGuide", source);
+        Assert.DoesNotContain("\"Open session controls\"", source);
+        Assert.DoesNotContain("\"Open user guide\"", source);
+    }
+
+    [Fact]
+    public void ShellSessionStatusTextComesFromResourcesWithItsEnglishWording()
+    {
+        var expected = new (string Key, string English)[]
+        {
+            ("SessionStatusConnected", "Connected · {0}"),
+            ("SessionStatusConnectedStale", "Connected · {0} (stale)"),
+            ("ShellSessionStatusUnknown", "Session state unknown"),
+            ("ShellSessionStatusAttention", "Session needs attention"),
+            ("ShellSessionStatusName", "WSLc session details: {0}"),
+            ("ShellSessionStatusOwnedAttention", "{0}. The PodWin-owned session needs attention; see the session panel."),
+        };
+        foreach (var (key, english) in expected)
+            Assert.Equal(english, resources[key]);
+
+        foreach (var key in new[] { "SessionStatusConnected", "SessionStatusConnectedStale", "ShellSessionStatusName", "ShellSessionStatusOwnedAttention" })
+            Assert.Contains("{0}", resources[key]);
+        foreach (var key in new[] { "ShellSessionStatusUnknown", "ShellSessionStatusAttention" })
+            Assert.DoesNotContain("{0}", resources[key]);
+    }
+
+    private static string[] WalkContainerRowText(IUiStrings strings)
+    {
+        var palette = new CommandPaletteViewModel(strings);
+        palette.Search("c1", ContainerInventoryState.Ready, [new ContainerSummary("c1", "", " ", "", "Up", "")], null);
+        var result = Assert.Single(palette.Results, item => item.Kind == CommandPaletteResultKind.Container);
+        return
+        [
+            ContainersViewModel.Display("web", strings), ContainersViewModel.Display(null, strings),
+            ContainersViewModel.Display(" ", strings),
+            ContainersViewModel.RowActionName("web", "c1", strings), ContainersViewModel.RowActionName(null, " ", strings),
+            result.Title, result.Detail,
+            ContainersViewModel.RowDetailsName("web", "c1", strings), ContainersViewModel.RowDetailsName(null, " ", strings),
+            ContainersViewModel.RowSummary("running", "Up", strings), ContainersViewModel.RowFacts("nginx", "", strings)
+        ];
+    }
+
+    [Fact]
+    public void LoaderFailsVisiblyInsteadOfReturningBlankOrMaskingErrors()
+    {
+        var missing = new ResourceStrings(_ => "");
+        Assert.Contains("MissingKey", Assert.Throws<InvalidOperationException>(
+            () => missing.GetString("MissingKey")).Message);
+        var failure = new InvalidOperationException("Resource index unavailable");
+        var broken = new ResourceStrings(_ => throw failure);
+        Assert.Same(failure, Assert.Throws<InvalidOperationException>(() => broken.GetString("Key")));
+        Assert.Throws<InvalidOperationException>(() => new ComposeViewModel(missing));
+    }
+
+    [Fact]
+    public void AboutTextUsesCompleteLocalizedResources()
+    {
+        var expectedKeys = new[]
+        {
+            "AboutAppName", "AboutVersionLine", "AboutVersionNotReported",
+            "AboutLicenseName", "AboutLicenseAction", "AboutNoticeAction",
+            "AboutThirdPartyNoticesAction", "AboutLicenseAccessKey", "AboutNoticeAccessKey",
+            "AboutThirdPartyNoticesAccessKey", "AboutLegalSeparator.Text", "AboutStatusTitle",
+            "AboutDocumentMissing",
+            "AboutDocumentLaunchFailed",
+            "AboutUserGuideLabel.Text", "AboutUserGuideLink.AutomationProperties.Name",
+            "AboutWslcSetupLink.Content", "AboutWslcSetupLink.AutomationProperties.Name",
+            "AboutReleaseNotes.Header", "AboutReleaseNotes.AutomationProperties.Name",
+            "AboutNotesSupportedHeader.Text", "AboutNotesSupportedBody.Text",
+            "AboutNotesQualifiedHeader.Text", "AboutNotesQualifiedBody.Text",
+            "AboutNotesUnsupportedHeader.Text", "AboutNotesUnsupportedBody.Text",
+            "AboutNotesArchitectureHeader.Text", "AboutNotesArchitectureBody.Text",
+            "AboutNotesActivationHeader.Text", "AboutNotesActivationBody.Text",
+            "AboutNotesAgentHeader.Text", "AboutNotesAgentBody.Text",
+            "AboutNotesComposeHeader.Text", "AboutNotesComposeBody.Text",
+            "AboutNotesPrivacyHeader.Text", "AboutNotesPrivacyBody.Text",
+            "AboutNotesUpdatesHeader.Text", "AboutNotesUpdatesBody.Text"
+        };
+        Assert.Equal(expectedKeys.Order(), resources.Keys
+            .Where(key => key.StartsWith("About", StringComparison.Ordinal)).Order());
+        Assert.Equal("Direct", resources["PodWinChannelDirect"]);
+        Assert.Equal("Microsoft Store", resources["PodWinChannelStore"]);
+        var page = XDocument.Load(SourcePath("AboutSection.xaml"));
+        Assert.Equal(presentation + "StackPanel", page.Root!.Elements().Single().Name);
+        Assert.DoesNotContain(page.Root!.Descendants(), element =>
+            (string?)element.Attribute("Style") == "{StaticResource PodWinCardStyle}");
+        foreach (var button in page.Descendants(presentation + "HyperlinkButton")
+            .Where(element => ((string?)element.Attribute("AutomationProperties.AutomationId"))?.StartsWith(
+                "AboutLicenseButton", StringComparison.Ordinal) == true
+                || (string?)element.Attribute("AutomationProperties.AutomationId") is
+                    "AboutNoticeButton" or "AboutThirdPartyNoticesButton"))
+        {
+            Assert.StartsWith("{x:Bind ViewModel.", (string?)button.Attribute("Content"));
+            Assert.StartsWith("{x:Bind ViewModel.", (string?)button.Attribute("AutomationProperties.Name"));
+        }
+        Assert.DoesNotContain(page.Descendants().Attributes(), attribute =>
+            (attribute.Name.LocalName is "Text" or "Content" or "Title" or "Message")
+            && !attribute.Value.StartsWith('{'));
+        _ = new AboutViewModel(English, new NoOpLegalDocumentLauncher(),
+            AboutVersionChannel.Direct, null, null);
+    }
+
+    [Fact]
+    public void AboutLinksAndCollapsedReleaseNotesFollowTheP3Layout()
+    {
+        var page = XDocument.Load(SourcePath("AboutSection.xaml"));
+        var legalLinks = page.Descendants(presentation + "StackPanel").Single(element =>
+            (string?)element.Attribute(xaml + "Name") == "LegalLinksRow");
+        Assert.Equal("Horizontal", (string?)legalLinks.Attribute("Orientation"));
+        Assert.Equal("Stretch", (string?)legalLinks.Attribute("HorizontalAlignment"));
+        Assert.Equal("LegalLinksRow_SizeChanged", (string?)legalLinks.Attribute("SizeChanged"));
+        Assert.Equal(
+            ["AboutLicenseButton", "FirstLegalSeparator", "AboutNoticeButton", "SecondLegalSeparator",
+                "AboutThirdPartyNoticesButton"],
+            legalLinks.Elements().Select(element =>
+                (string?)element.Attribute("AutomationProperties.AutomationId")
+                ?? (string?)element.Attribute(xaml + "Name")));
+
+        var userGuide = page.Descendants(presentation + "HyperlinkButton").Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AboutUserGuideLink");
+        Assert.Equal("UserGuide_Click", (string?)userGuide.Attribute("Click"));
+        Assert.Null(userGuide.Attribute("NavigateUri"));
+        Assert.Contains(resources["AboutUserGuideLabel.Text"],
+            resources["AboutUserGuideLink.AutomationProperties.Name"], StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("&#xE82D;", userGuide.Descendants(presentation + "FontIcon").Single().Attribute("Glyph")?.Value
+            .Replace("\uE82D", "&#xE82D;"));
+        Assert.Equal("AboutUserGuideLabel",
+            (string?)userGuide.Descendants(presentation + "TextBlock").Single().Attribute(xaml + "Uid"));
+
+        var wslcLink = page.Descendants(presentation + "HyperlinkButton").Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AboutWslcSetupLink");
+        Assert.Equal("{x:Bind presentation:DiscoveryNotice.SetupUri}", (string?)wslcLink.Attribute("NavigateUri"));
+        Assert.Contains(resources["AboutWslcSetupLink.Content"],
+            resources["AboutWslcSetupLink.AutomationProperties.Name"], StringComparison.Ordinal);
+        Assert.Equal("https", DiscoveryNotice.SetupUri.Scheme);
+        Assert.True(DiscoveryNotice.SetupUri.Host is "microsoft.com" || DiscoveryNotice.SetupUri.Host.EndsWith(".microsoft.com", StringComparison.Ordinal));
+
+        var releaseNotes = page.Descendants(presentation + "Expander").Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AboutReleaseNotes");
+        Assert.Equal("False", (string?)releaseNotes.Attribute("IsExpanded"));
+        var bodies = releaseNotes.Descendants().Select(element => (string?)element.Attribute(xaml + "Uid")).ToHashSet();
+        foreach (var uid in new[] { "AboutNotesSupportedHeader", "AboutNotesActivationBody", "AboutNotesArchitectureBody", "AboutNotesComposeBody", "AboutNotesPrivacyBody", "AboutNotesUpdatesBody" })
+            Assert.Contains(uid, bodies);
+        var updates = releaseNotes.Descendants().Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AboutReleaseNotesUpdates");
+        Assert.Equal("{x:Bind ViewModel.ShowsDirectUpdateNotes}", (string?)updates.Attribute("Visibility"));
+        Assert.Contains("3.0.3", resources["AboutNotesSupportedHeader.Text"], StringComparison.Ordinal);
+        Assert.Contains("3.0.4", resources["AboutNotesSupportedHeader.Text"], StringComparison.Ordinal);
+        Assert.Contains("x64", resources["AboutNotesArchitectureBody.Text"], StringComparison.Ordinal);
+        Assert.Contains("ARM64", resources["AboutNotesArchitectureBody.Text"], StringComparison.Ordinal);
+        Assert.Equal("Compose files", resources["AboutNotesComposeHeader.Text"]);
+        Assert.Equal(
+            "PodWin does not load or run Compose files. It is not a Docker Engine client.",
+            resources["AboutNotesComposeBody.Text"]);
+    }
+
+    [Fact]
+    public void AboutUserGuideLinkOpensTheLocalDialogWithoutAnExternalLauncher()
+    {
+        var code = SourceTree.Read(@"src\PodWin.App\AboutSection.xaml.cs");
+        var handler = Regex.Match(code, @"(?ms)^    private async void UserGuide_Click\(.*?^    \}").Value;
+        Assert.Contains("new UserGuideDialog(", handler, StringComparison.Ordinal);
+        Assert.DoesNotMatch("Launcher|Process|https?:", handler);
+    }
+
+    [Fact]
+    public void SettingsPrivacySectionNoLongerHoldsRuntimeOrCompatibilityText()
+    {
+        var page = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\SettingsPage.xaml"));
+        var privacy = page.Descendants(presentation + "Expander").Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "SettingsPrivacyDetails");
+        Assert.DoesNotContain(privacy.Descendants().Select(element => (string?)element.Attribute(xaml + "Uid")), uid =>
+            uid is not null && (uid.StartsWith("SettingsActivation", StringComparison.Ordinal)
+                || uid.StartsWith("SettingsCompatibility", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void SettingsSectionTitlesAndSandboxDefaultNoteUseLocalizedTextBlocks()
+    {
+        var page = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\SettingsPage.xaml"));
+        var expected = new[]
+        {
+            ("SettingsDistributionDetails", "SettingsDistributionDetailsTitle"),
+            ("SettingsSandboxDetails", "SettingsSandboxDetailsTitle"),
+            ("SettingsPrivacyDetails", "SettingsPrivacyDetailsTitle"),
+            ("SettingsAboutDetails", "SettingsAboutDetailsTitle")
+        };
+        foreach (var (sectionId, titleId) in expected)
+        {
+            var section = page.Descendants(presentation + "Expander").Single(element =>
+                (string?)element.Attribute("AutomationProperties.AutomationId") == sectionId);
+            Assert.False(resources.ContainsKey(sectionId + ".Header"));
+            var title = section.Element(presentation + "Expander.Header")!
+                .Descendants(presentation + "TextBlock").Single();
+            Assert.Equal(titleId, (string?)title.Attribute(xaml + "Uid"));
+            Assert.Equal(resources[$"{sectionId}.AutomationProperties.Name"], resources[$"{titleId}.Text"]);
+        }
+        Assert.Equal(
+            "Defaults apply to new agent sandboxes only. Running sandboxes and the PodWin-owned session aren't resized.",
+            resources["AgentSandboxSettingsDefaultsNote.Text"]);
+    }
+
+    [Fact]
+    public void SettingsDescriptionsAreAtMostTwoSentences()
+    {
+        string[] keys =
+        {
+            "UpdatesDescription.Text", "StoreUpdatesDescription.Text",
+            "AgentSandboxSettingsCpuDescription.Text", "AgentSandboxSettingsMemoryDescription.Text",
+            "AgentSandboxSettingsOutputBudgetDescription.Text",
+            "AgentSandboxSettingsDisclosure.Text", "SettingsPrivacyNote.Text", "SettingsDiagnosticsNote.Text",
+            "LaunchAtSignInDescription", "DirectStartupDescription"
+        };
+        foreach (var key in keys)
+            Assert.True(SentenceCount(resources[key]) <= 2, key);
+    }
+
+    private static int SentenceCount(string text) => Regex.Count(text, @"[.!?](?=\s|$)");
+
+    [Fact]
+    public void AgentSandboxesPageNamesAreLocalized()
+    {
+        var page = XDocument.Load(SourcePath("AgentSandboxesPage.xaml"));
+        Assert.DoesNotContain(page.Descendants().Attributes(), a =>
+            a.Name.LocalName == "AutomationProperties.Name" && !a.Value.StartsWith('{'));
+        Assert.DoesNotContain(page.Descendants().Where(e => e.Name.LocalName == "TextBlock"), e =>
+            e.Attribute("Text") is { } text && !text.Value.StartsWith('{'));
+        foreach (var uid in page.Descendants().Attributes(xaml + "Uid").Select(a => a.Value))
+            Assert.True(resources.Keys.Any(key => key.StartsWith(uid + ".", StringComparison.Ordinal)), uid);
+        foreach (var uid in new[]
+        {
+            "AgentSandboxesClientConfiguration", "AgentSandboxesList", "AgentSandboxesRetainedList"
+        })
+            Assert.False(string.IsNullOrWhiteSpace(resources[uid + ".AutomationProperties.Name"]), uid);
+        foreach (var key in new[]
+        {
+            "AgentSandboxIdName", "AgentSandboxContainerIdName", "AgentSandboxStateName",
+            "AgentSandboxCopyIdName", "AgentSandboxCopyContainerIdName", "AgentSandboxCaptionDeadline",
+            "AgentSandboxesContainerIdCopied"
+        })
+            Assert.False(string.IsNullOrWhiteSpace(resources[key]), key);
+        Assert.Equal("Kill Switch", resources["AgentSandboxKillLabel.Text"]);
+        Assert.Equal("Sandbox", resources["AgentSandboxIdLabel.Text"]);
+        Assert.Equal("Container", resources["AgentSandboxContainerIdLabel.Text"]);
+        foreach (var key in new[]
+        {
+            "AgentSandboxKillHelp", "AgentSandboxKillRetryHelp", "AgentSandboxKillProgressName",
+            "AgentSandboxCaptionAllowlist", "AgentSandboxCaptionAllowlistEmpty",
+            "AgentSandboxCaptionAllowlistSeparator", "AgentSandboxCaptionAllowlistMore"
+        })
+            Assert.False(string.IsNullOrWhiteSpace(resources[key]), key);
+        Assert.Equal("MCP setup guide", resources["AgentSandboxesMcpSetupGuideLink"]);
+        Assert.Contains("connect a local MCP client",
+            resources["AgentSandboxesEmptySubtitleDisabled"], StringComparison.Ordinal);
+        Assert.Contains("Copy client config", resources["AgentSandboxesEmptySubtitleServing"],
+            StringComparison.Ordinal);
+    }
+    [Fact]
+    public void GetStringLiteralKeysAreResourceLoaderSafeAndExistInEnglishResources()
+    {
+        var root = RepositoryRoot();
+        var keyPattern = new Regex("""GetString\(\s*"((?:[^"\\]|\\.)*)"\s*\)""");
+        var usages = scannedProjects
+            .SelectMany(project => new DirectoryInfo(Path.Combine(root, "src", project))
+                .EnumerateFiles("*.cs", SearchOption.AllDirectories))
+            .Where(file => !file.FullName.Split(Path.DirectorySeparatorChar).Any(s => s is "obj" or "bin"))
+            .SelectMany(file => keyPattern.Matches(File.ReadAllText(file.FullName))
+                .Select(match => (Location: $"{Path.GetRelativePath(root, file.FullName)}:{match.Groups[1].Value}",
+                    Key: match.Groups[1].Value)))
+            .ToArray();
+
+        var distinctKeys = usages.Select(usage => usage.Key).Distinct(StringComparer.Ordinal).ToArray();
+        Assert.True(distinctKeys.Length > 50, $"Expected more than 50 GetString keys, found {distinctKeys.Length}.");
+
+        var dottedOrSlashed = usages
+            .Where(usage => usage.Key.Contains('.') || usage.Key.Contains('/'))
+            .Select(usage => usage.Location).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        Assert.True(dottedOrSlashed.Length == 0,
+            "ResourceLoader.GetString keys must not contain '.' or '/' (x:Uid property keys cannot be resolved). " +
+            "Offenders: " + string.Join(", ", dottedOrSlashed));
+
+        var resourceNames = XDocument.Load(Path.Combine(root, "src", "PodWin.App", "Strings", "en-US", "Resources.resw"))
+            .Root!.Elements("data").Select(element => (string)element.Attribute("name")!)
+            .ToHashSet(StringComparer.Ordinal);
+        var missing = usages
+            .Where(usage => !resourceNames.Contains(usage.Key))
+            .Select(usage => usage.Location).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        Assert.True(missing.Length == 0,
+            "GetString keys missing from Strings\\en-US\\Resources.resw: " + string.Join(", ", missing));
+    }
+
+    private static readonly string[] scannedProjects = ["PodWin.App", "PodWin.Presentation"];
+
+    private static string RepositoryRoot()
+    {
+        for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "PodWin.slnx")))
+                return directory.FullName;
+        }
+        throw new DirectoryNotFoundException("PodWin.slnx");
+    }
+
+    private static List<string> ContractErrors(XDocument page, Dictionary<string, string> values)
+    {
+        var errors = new List<string>();
+        foreach (var element in page.Descendants())
+        {
+            var uid = (string?)element.Attribute(xaml + "Uid");
+            foreach (var attribute in element.Attributes().Where(a => a.Name.LocalName is
+                "Text" or "Title" or "Message" or "Content" or "Header" or "PlaceholderText"
+                or "AutomationProperties.Name" or "ToolTipService.ToolTip"))
+                if (!attribute.Value.StartsWith('{'))
+                    errors.Add($"{uid ?? element.Name.LocalName}: literal {attribute.Name}");
+            if (element.Name.LocalName != "TextBlock") continue;
+            if (uid is null || !values.TryGetValue(uid + ".Text", out var value) || string.IsNullOrWhiteSpace(value))
+                errors.Add($"{uid ?? "TextBlock"}: missing Text resource");
+        }
+        return errors;
+    }
+
+    private static List<string> LiteralResourceErrors(XDocument page, Dictionary<string, string> values)
+    {
+        var errors = new List<string>();
+        foreach (var element in page.Descendants())
+        {
+            var uid = (string?)element.Attribute(xaml + "Uid");
+            foreach (var attribute in element.Attributes().Where(a => a.Name.LocalName is
+                "Text" or "Title" or "Message" or "Content" or "Header" or "PlaceholderText"
+                or "AutomationProperties.Name" or "ToolTipService.ToolTip"))
+            {
+                if (attribute.Value.StartsWith('{'))
+                    continue;
+                var key = $"{uid}.{attribute.Name.LocalName}";
+                if (uid is null || !values.TryGetValue(key, out var value) || string.IsNullOrWhiteSpace(value))
+                    errors.Add($"{uid ?? element.Name.LocalName}: missing resource for {attribute.Name}");
+            }
+        }
+        return errors;
+    }
+
+    internal static string PseudoLocalize(string value) =>
+        "[!! " + value.Replace('a', 'á').Replace('e', 'é').Replace('i', 'í').Replace('o', 'ó')
+        + new string('~', (value.Length + 2) / 3) + " !!]";
+
+    private static string SourcePath(string name) => Path.Combine(AppContext.BaseDirectory, "Localization", name);
+
+    private sealed class NoOpLegalDocumentLauncher : ILegalDocumentLauncher
+    {
+        public Task<LegalDocumentLaunchResult> LaunchAsync(
+            LegalDocument document,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(LegalDocumentLaunchResult.Opened);
+    }
+
+    private static XDocument EmbeddedSource(string name)
+    {
+        using var stream = typeof(LocalizationTests).Assembly.GetManifestResourceStream("PodWin.UiSource." + name)
+            ?? throw new InvalidOperationException($"Missing embedded UI source: {name}");
+        return XDocument.Load(stream);
+    }
+}

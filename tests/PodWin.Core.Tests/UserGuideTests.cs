@@ -1,0 +1,723 @@
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+public sealed class UserGuideTests
+{
+    private static readonly XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+    private static string Read(string folder, string file) =>
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, folder, file));
+
+    [Fact]
+    public void RowAccessibleNameMatchesVisibleSectionTitle()
+    {
+        var section = new UserGuideSection("Published ports", "Opening a published port.");
+
+        var name = UserGuideViewModel.RowAccessibleName(section);
+
+        Assert.Equal(section.Title, name);
+        Assert.DoesNotContain(nameof(UserGuideSection), name, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RetainedSandboxDataSectionPinsShippedLabelsAndStates()
+    {
+        var source = Read("docs", "user-guide.rst");
+
+        Assert.Contains("Retained sandbox data", source, StringComparison.Ordinal);
+        Assert.Contains("is always shown", source, StringComparison.Ordinal);
+        Assert.Contains("empty state", source, StringComparison.Ordinal);
+        Assert.Contains("unavailable notice", source, StringComparison.Ordinal);
+        Assert.Contains("Retained", source, StringComparison.Ordinal);
+        Assert.Contains("Partially removed", source, StringComparison.Ordinal);
+        Assert.Contains("In use", source, StringComparison.Ordinal);
+        Assert.Contains("Can't verify", source, StringComparison.Ordinal);
+        Assert.Contains("Couldn't read", source, StringComparison.Ordinal);
+        Assert.Contains("unexpected content or another verification problem", source,
+            StringComparison.Ordinal);
+        Assert.Contains("Remove retained data", source, StringComparison.Ordinal);
+        Assert.Contains("Remove permanently", source, StringComparison.Ordinal);
+        Assert.Contains("Cancel", source, StringComparison.Ordinal);
+        Assert.Contains("Checking…", source, StringComparison.Ordinal);
+        Assert.Contains("Removing… This can't be canceled.", source, StringComparison.Ordinal);
+        Assert.Contains("full sandbox ID", source, StringComparison.Ordinal);
+        Assert.Contains("Recycle Bin", source, StringComparison.Ordinal);
+        Assert.Contains("can't be undone", source, StringComparison.Ordinal);
+        Assert.Contains("Agents can't request this action", source, StringComparison.Ordinal);
+        Assert.Contains("no MCP tool removes retained data", source, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"(?<![\w/&])#\d+\b", source);
+    }
+
+    [Fact]
+    public async Task GuideIsReadVerbatimWithoutRenderingOrLaunchingLinks()
+    {
+        var guide = Read("docs", "user-guide.rst");
+        using var cancellation = new CancellationTokenSource();
+        var calls = 0;
+        var model = new UserGuideViewModel(LocalizationTests.English, token =>
+        {
+            Assert.Equal(cancellation.Token, token);
+            calls++;
+            return Task.FromResult(guide);
+        });
+        await model.LoadAsync(cancellation.Token);
+        Assert.Equal(1, calls);
+        Assert.Equal(guide, model.Content);
+        Assert.Equal(LocalizationTests.English.GetString("UserGuideReady"), model.Status);
+    }
+
+    [Fact]
+    public async Task GuideSelectsTheRequestedSectionByExactTitle()
+    {
+        var model = new UserGuideViewModel(LocalizationTests.English,
+            _ => Task.FromResult(Read("docs", "user-guide.rst")),
+            UserGuideViewModel.AgentSandboxesSectionTitle);
+
+        await model.LoadAsync(CancellationToken.None);
+
+        Assert.NotNull(model.SelectedSection);
+        Assert.Equal(UserGuideViewModel.AgentSandboxesSectionTitle, model.SelectedSection.Title);
+        Assert.Same(model.VisibleSections[model.SelectedSectionIndex], model.SelectedSection);
+        Assert.Same(model.Sections[model.SelectedSectionIndex], model.SelectedSection);
+        Assert.True(model.SelectedSectionIndex > 0);
+        Assert.Contains("MCP setup guide", model.SelectedSection.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GuideFallsBackToTheFirstSectionForAnUnknownTitle()
+    {
+        var model = new UserGuideViewModel(LocalizationTests.English,
+            _ => Task.FromResult(Read("docs", "user-guide.rst")), "Not a shipped section");
+
+        await model.LoadAsync(CancellationToken.None);
+
+        Assert.Equal(0, model.SelectedSectionIndex);
+        Assert.Same(model.Sections[0], model.SelectedSection);
+        Assert.Same(model.VisibleSections[0], model.SelectedSection);
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("directory")]
+    [InlineData("denied")]
+    [InlineData("io")]
+    [InlineData("empty")]
+    [InlineData("whitespace")]
+    public async Task UnavailableGuideShowsSafeExplicitErrorAndClearsPreviousContent(string failure)
+    {
+        var first = true;
+        var model = new UserGuideViewModel(LocalizationTests.English, _ =>
+        {
+            if (first)
+            {
+                first = false;
+                return Task.FromResult("Previous content");
+            }
+            return failure switch
+            {
+                "missing" => throw new FileNotFoundException("private path"),
+                "directory" => throw new DirectoryNotFoundException("private path"),
+                "denied" => throw new UnauthorizedAccessException("private path"),
+                "io" => throw new IOException("private path"),
+                "empty" => Task.FromResult(""),
+                _ => Task.FromResult(" \r\n ")
+            };
+        });
+        await model.LoadAsync(CancellationToken.None);
+        await model.LoadAsync(CancellationToken.None);
+        Assert.Empty(model.Content);
+        Assert.Equal(LocalizationTests.English.GetString("UserGuideFailed"), model.Status);
+        Assert.Contains("could not be read", model.Status);
+        Assert.DoesNotContain("private path", model.Status);
+    }
+
+    [Fact]
+    public async Task ClosingBeforeReadCompletesCannotApplyContent()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var pending = new TaskCompletionSource<string>();
+        var model = new UserGuideViewModel(LocalizationTests.English, _ => pending.Task);
+        var load = model.LoadAsync(cancellation.Token);
+        cancellation.Cancel();
+        pending.SetResult("Must not be applied");
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => load);
+        Assert.Empty(model.Content);
+    }
+
+    [Fact]
+    public void AboutRoutesGuideToLocalDialogWithoutUsingDiscoveryOrAnExternalLauncher()
+    {
+        var about = XDocument.Parse(Read("Localization", "AboutSection.xaml"));
+        var link = Assert.Single(about.Descendants(), e => (string?)e.Attribute(xaml + "Name") == "UserGuideButton");
+        Assert.Equal("UserGuide_Click", (string?)link.Attribute("Click"));
+        Assert.Null(link.Attribute("NavigateUri"));
+        Assert.Equal("AboutUserGuideLink", (string?)link.Attribute(xaml + "Uid"));
+        Assert.Equal("AboutUserGuideLink", (string?)link.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("Open the offline PodWin user guide",
+            LocalizationTests.English.GetString("AboutUserGuideLink.AutomationProperties.Name"));
+        var handler = Regex.Match(SourceTree.Read("src\\PodWin.App\\AboutSection.xaml.cs"),
+            @"(?ms)^    private async void UserGuide_Click\(.*?^    \}").Value;
+        Assert.Contains("new UserGuideDialog(strings)", handler);
+        Assert.Contains("XamlRoot = xamlRoot", handler);
+        Assert.Contains("RequestedTheme = DialogTheme.Of(xamlRoot)", handler);
+        Assert.Contains("await ContentDialogPresenter.ShowAsync(dialog, appLifetime);", handler);
+        Assert.DoesNotMatch(
+            "sessionFlyout\\.Dismiss|RunOperationAsync|DiscoverAsync|Launcher|Process|SetNotice|settings\\.",
+            handler);
+        var dialog = Read("ShellSource", "UserGuideDialog.xaml.cs");
+        Assert.Contains("string? initialSectionTitle = null", dialog, StringComparison.Ordinal);
+        Assert.Contains("), token), initialSectionTitle);", dialog, StringComparison.Ordinal);
+        Assert.Contains("ViewModel = new(strings, token => File.ReadAllTextAsync(", dialog);
+        Assert.Contains("Path.Combine(AppContext.BaseDirectory, \"docs\", \"user-guide.rst\"), token)", dialog);
+        Assert.Contains("await ViewModel.LoadAsync(token)", dialog);
+        Assert.Contains("lifetime.Cancel();", dialog);
+        Assert.DoesNotMatch("Launcher|Process|https?://", dialog);
+        Assert.DoesNotMatch("Launcher|Process|https?:|\"https\"", Read("ShellSource", "UserGuideDocument.cs"));
+    }
+
+    [Fact]
+    public void AboutGuideLinkHasNoAccessKeyAndNoShellGuideKeyRemains()
+    {
+        var about = XDocument.Parse(Read("Localization", "AboutSection.xaml"));
+        var link = Assert.Single(about.Descendants(), e => (string?)e.Attribute(xaml + "Name") == "UserGuideButton");
+        Assert.Null(link.Attribute("AccessKey"));
+        Assert.Throws<InvalidOperationException>(() => LocalizationTests.English.GetString("UserGuideLink.AccessKey"));
+        var shell = XDocument.Parse(Read("ShellSource", "MainWindow.xaml"));
+        Assert.DoesNotContain(shell.Descendants(), e => (string?)e.Attribute(xaml + "Name") == "UserGuideLink");
+    }
+
+    [Fact]
+    public void NativeGuideIsBoundedReadOnlyLocalizedAndKeyboardAccessible()
+    {
+        var dialog = XDocument.Parse(Read("AppSource", "UserGuideDialog.xaml"));
+        Assert.Null(dialog.Root!.Attribute("DefaultButton"));
+        Assert.Equal("UserGuideDialog", (string?)dialog.Root.Attribute(xaml + "Uid"));
+        Assert.Equal("Dialog_Opened", (string?)dialog.Root.Attribute("Opened"));
+        var grid = Assert.Single(dialog.Descendants(), e => e.Name.LocalName == "Grid" && e.Attribute("MaxHeight") is not null);
+        Assert.Equal("480", (string?)grid.Attribute("MaxHeight"));
+        Assert.DoesNotContain(dialog.Descendants(), e => (string?)e.Attribute(xaml + "Key") == "ContentDialogMaxWidth");
+        var filter = Assert.Single(dialog.Descendants(), e =>
+            (string?)e.Attribute("AutomationProperties.AutomationId") == "UserGuideFilter");
+        Assert.Equal("UserGuideFilter", (string?)filter.Attribute(xaml + "Uid"));
+        Assert.Equal("{x:Bind ViewModel.Filter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}",
+            (string?)filter.Attribute("Text"));
+        Assert.Equal("{x:Bind ViewModel.HasSections, Mode=OneWay}",
+            (string?)filter.Attribute("Visibility"));
+        var sections = Assert.Single(dialog.Descendants(), e => e.Name.LocalName == "ListView");
+        Assert.Equal("UserGuideSections", (string?)sections.Attribute(xaml + "Uid"));
+        Assert.Equal("UserGuideSections", (string?)sections.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("Single", (string?)sections.Attribute("SelectionMode"));
+        Assert.Equal("{x:Bind ViewModel.VisibleSections, Mode=OneWay}",
+            (string?)sections.Attribute("ItemsSource"));
+        Assert.Equal("{x:Bind ViewModel.SelectedSection, Mode=TwoWay}",
+            (string?)sections.Attribute("SelectedItem"));
+        var text = Assert.Single(dialog.Descendants(), e =>
+            (string?)e.Attribute("AutomationProperties.AutomationId") == "UserGuideText");
+        Assert.Equal("RichTextBlock", text.Name.LocalName);
+        Assert.Equal("True", (string?)text.Attribute("IsTextSelectionEnabled"));
+        Assert.Equal("True", (string?)text.Attribute("IsTabStop"));
+        Assert.Equal("Wrap", (string?)text.Attribute("TextWrapping"));
+        Assert.Equal("22", (string?)text.Attribute("LineHeight"));
+        Assert.Null(text.Attribute("Style"));
+        Assert.Equal("{ThemeResource ContentControlThemeFontFamily}", (string?)text.Attribute("FontFamily"));
+        Assert.Null(text.Attribute("Text"));
+        Assert.Equal("UserGuideText", (string?)text.Attribute(xaml + "Uid"));
+        var scroll = Assert.Single(dialog.Descendants(), e => e.Name.LocalName == "ScrollViewer"
+            && e.Attribute("AutomationProperties.AutomationId") is null);
+        Assert.Equal("False", (string?)scroll.Attribute("IsTabStop"));
+        Assert.Equal("Auto", (string?)scroll.Attribute("VerticalScrollBarVisibility"));
+        Assert.Equal("Disabled", (string?)scroll.Attribute("HorizontalScrollBarVisibility"));
+        Assert.Equal("{StaticResource PodWinMonospaceFont}",
+            (string?)scroll.Attribute("FontFamily"));
+        Assert.Equal("{x:Bind ViewModel.HasSections, Mode=OneWay}",
+            (string?)scroll.Attribute("Visibility"));
+        var status = Assert.Single(dialog.Descendants(), e => e.Name.LocalName == "TextBlock"
+            && (string?)e.Attribute("Text") == "{x:Bind ViewModel.Status, Mode=OneWay}");
+        Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
+        foreach (var key in new[] { "UserGuideDialog.Title", "UserGuideDialog.CloseButtonText", "UserGuideDefaultSectionTitle",
+            "UserGuideDialog.AutomationProperties.Name", "UserGuideText.AutomationProperties.Name",
+            "UserGuideSections.AutomationProperties.Name", "UserGuideFilter.PlaceholderText",
+            "UserGuideFilter.AutomationProperties.Name", "UserGuideWarningLabel", "UserGuideNoTopicsMatch" })
+            Assert.False(string.IsNullOrWhiteSpace(LocalizationTests.English.GetString(key)));
+        var code = Read("ShellSource", "UserGuideDialog.xaml.cs");
+        Assert.Contains("GuideText.Blocks.Clear()", code);
+        Assert.Contains("UserGuideBlockKind.Paragraph", code);
+        Assert.Contains("UserGuideBlockKind.Subheading", code);
+        Assert.Contains("UserGuideBlockKind.Warning", code);
+        Assert.Contains("UserGuideBlockKind.Literal", code);
+        Assert.Contains("monospaceFont = GuideTextScroll.FontFamily", code);
+        Assert.Contains("FontFamily = monospaceFont", code);
+        Assert.Contains("InlineUIContainer", code);
+        Assert.Contains("GuideTextScroll.ChangeView", code);
+        var design = XDocument.Parse(Read("AppSource", Path.Combine("Styles", "DesignResources.xaml")));
+        var monospace = Assert.Single(design.Descendants(), e =>
+            (string?)e.Attribute(xaml + "Key") == "PodWinMonospaceFont");
+        Assert.Equal("Cascadia Mono, Consolas", monospace.Value);
+    }
+
+    [Fact]
+    public void BothChannelsCopyTheSingleSourceGuideToThePathTheDialogReads()
+    {
+        var project = XDocument.Parse(Read("Contracts", "PodWin.App.csproj"));
+        var guide = Assert.Single(project.Descendants("Content"),
+            e => (string?)e.Attribute("Include") == @"..\..\docs\user-guide.rst");
+        Assert.Null(guide.Attribute("Condition"));
+        Assert.Null(guide.Parent!.Attribute("Condition"));
+        Assert.Equal(@"docs\user-guide.rst", (string?)guide.Attribute("Link"));
+        Assert.Equal(@"docs\user-guide.rst", (string?)guide.Attribute("TargetPath"));
+        Assert.Equal("PreserveNewest", (string?)guide.Attribute("CopyToOutputDirectory"));
+        Assert.Equal("PreserveNewest", (string?)guide.Attribute("CopyToPublishDirectory"));
+        var publish = Assert.Single(project.Descendants("Target"),
+            e => (string?)e.Attribute("Name") == "VerifyPodWinPublishResources");
+        Assert.Contains(publish.Elements("Error"),
+            e => (string?)e.Attribute("Condition") == @"!Exists('$(PublishDir)docs\user-guide.rst')");
+    }
+
+    [Fact]
+    public void ParseOmitsTheDocsOnlyScreenshotsTopicAndFigures()
+    {
+        var source = Read("docs", "user-guide.rst");
+        var sections = UserGuideDocument.Parse(source, "Untitled guide", "Warning");
+        var intro = Assert.Single(sections, s => s.Title == "PodWin user guide");
+        Assert.Contains("PodWin is not a Docker Engine client and does not provide Docker API, Kubernetes, or Compose compatibility. PodWin does not load or run Compose files.", intro.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Warning:", source, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"[0-9a-f]{40}", intro.Text);
+        Assert.DoesNotContain(sections, s => s.Title == "Screenshots");
+        var output = string.Join("\n", sections.Select(s => s.Text));
+        Assert.DoesNotContain("Every screenshot in this guide is synthetic.", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("docs/images/synthetic", output, StringComparison.Ordinal);
+        var figures = Regex.Matches(source, @"^\.\. figure:: (\S+)", RegexOptions.Multiline);
+        Assert.NotEmpty(figures);
+        foreach (Match figure in figures)
+            Assert.DoesNotContain(figure.Groups[1].Value, output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RenderedPackagedGuideDoesNotContainPreviewLanguage()
+    {
+        var sections = UserGuideDocument.Parse(
+            Read("docs", "user-guide.rst"), "Untitled guide", "Warning");
+
+        Assert.DoesNotContain(
+            "preview",
+            string.Join("\n", sections.Select(section => section.Text)),
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void GuidePinsAgentSandboxOutputBudgetAndUsage()
+    {
+        var guide = Regex.Replace(
+            Read("docs", "user-guide.rst"),
+            @"\s+",
+            " ");
+
+        Assert.Contains("Sandbox output budget (MiB)", guide);
+        Assert.Contains("whole-number values from 1 through 64 MiB", guide);
+        Assert.Contains("defaults apply to new agent sandboxes only", guide);
+        Assert.Contains("Cumulative output budget", guide);
+        Assert.Contains("When the output budget is spent, later commands are refused; the sandbox keeps running until TTL, Kill Switch, or Destroy.", guide);
+        Assert.Contains("Output 768 KB of 4 MB used", guide);
+        Assert.Contains("Output usage unavailable; limit 4 MB", guide);
+        Assert.Contains("Output 768 KB used; limit unavailable", guide);
+        Assert.Contains("Output usage and limit unavailable", guide);
+    }
+
+    [Fact]
+    public void GuideScreenshotAltTextMatchesTheCurrentTitleBar()
+    {
+        var source = Read("docs", "user-guide.rst");
+        var altText = Regex.Matches(source, @"(?m)^   :alt: (.+)$")
+            .Select(match => match.Groups[1].Value)
+            .ToArray();
+
+        Assert.NotEmpty(altText);
+        Assert.DoesNotContain("Foundation preview", source);
+        Assert.All(altText, alt => Assert.Contains("WSLc container manager", alt));
+    }
+
+    [Fact]
+    public void GuideHasNoIssueOrDecisionHistory()
+    {
+        var source = Read("docs", "user-guide.rst");
+        Assert.DoesNotMatch(@"(?<![\w/&])#\d+\b", source);
+        foreach (var phrase in new[] { "first slice", "Remaining:", "not yet natively", "qualification" })
+            Assert.DoesNotContain(phrase, source, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(source, Regex.Escape("WSLc clients 3.0.3 and 3.0.4")));
+            Assert.Single(Regex.Matches(source, Regex.Escape("With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. Stats and events are Core-only and are not shown in the UI.")));
+            Assert.Single(Regex.Matches(source, Regex.Escape("Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route.")));
+            Assert.Single(Regex.Matches(source, Regex.Escape("Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running.")));
+            Assert.Contains("Create session and Reconnect are shown in both Direct and Store builds", source);
+            Assert.Single(Regex.Matches(source, Regex.Escape("On 3.0.5, volume removal and ordinary container actions stay unavailable.")));
+            Assert.Single(Regex.Matches(source, Regex.Escape("On Windows 11 24H2 and 25H2 (builds 26100 and 26200), owned-session, image-pull, and agent-sandbox SDK routes require the installed WSLc 3.0.5 runtime; installed runtimes 3.0.3 and 3.0.4 remain qualified for those SDK routes only on build 26300.")));
+            Assert.Contains("CLI reads remain independent of the installed runtime.", source);
+    }
+
+    [Fact]
+    public void ParseFlattensHardWrappedHttpsSetupLinkAndRelativeGuideLinksToReadableText()
+    {
+        var source = Read("docs", "user-guide.rst");
+        var link = Regex.Match(source, @"`official WSLc setup guide\s+<(?<target>[^>\s]+)>`_");
+        Assert.True(link.Success);
+        var target = link.Groups["target"].Value;
+        Assert.True(Uri.TryCreate(target, UriKind.Absolute, out var uri));
+        Assert.Equal(Uri.UriSchemeHttps, uri.Scheme);
+        Assert.Equal("learn.microsoft.com", uri.Host);
+        var sections = UserGuideDocument.Parse(source, "Untitled guide", "Warning");
+        var related = Assert.Single(sections, s => s.Title == "Source and related guides").Text;
+        Assert.Contains("See Runtime architecture and trade-offs for separate-runtime inventories and VM boundaries, and Troubleshooting for actual error messages and recovery.", related, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ParseKeepsSyntheticLiteralBlocksAndOrderedContinuedItemsReaderReadable()
+    {
+        const string source = """
+            Literal Guide
+            =============
+
+            Paragraph that is
+            hard-wrapped here.
+
+            Section One
+            -----------
+
+            .. warning::
+
+               Keep consent dialogs in place.
+
+            Run the command::
+
+                podwin --demo ``literal`` *KEY* :ref:`x`
+                podwin --second-line
+
+            1. Open the panel.
+            2. Choose the
+               section.
+
+            * First bullet with
+              a continuation.
+            * Second bullet.
+            """;
+        var sections = UserGuideDocument.Parse(source, "Untitled guide", "Warning");
+        var intro = Assert.Single(sections, s => s.Title == "Literal Guide");
+        Assert.Contains("Paragraph that is hard-wrapped here.", intro.Text, StringComparison.Ordinal);
+        var section = Assert.Single(sections, s => s.Title == "Section One");
+        Assert.Equal(
+        [
+            UserGuideBlockKind.Warning,
+            UserGuideBlockKind.Paragraph,
+            UserGuideBlockKind.Literal,
+            UserGuideBlockKind.ListItem,
+            UserGuideBlockKind.ListItem,
+            UserGuideBlockKind.ListItem,
+            UserGuideBlockKind.ListItem
+        ], section.Blocks.Select(block => block.Kind));
+        Assert.Equal("Warning: Keep consent dialogs in place.", section.Blocks[0].Text);
+        Assert.Equal("podwin --demo ``literal`` *KEY* :ref:`x`" + Environment.NewLine +
+            "podwin --second-line", section.Blocks[2].Text);
+        Assert.DoesNotContain("command::", section.Text, StringComparison.Ordinal);
+        Assert.Matches(@"podwin --demo ``literal`` \*KEY\* :ref:`x`[\r\n]\s*podwin --second-line", section.Text);
+        string[] fragments =
+        [
+            "Run the command:", "podwin --second-line", "1. Open the panel.", "2. Choose the section.",
+            "\u2022 First bullet with a continuation.", "\u2022 Second bullet.",
+        ];
+        var positions = fragments.Select(f => section.Text.IndexOf(f, StringComparison.Ordinal)).ToArray();
+        Assert.DoesNotContain(-1, positions);
+        Assert.Equal(positions.Order().ToArray(), positions);
+    }
+
+    [Fact]
+    public void RealGuideSectionsAreOrderedAndStartWithReadableIntroAndPaletteText()
+    {
+        var sections = UserGuideDocument.Parse(Read("docs", "user-guide.rst"), "Untitled guide", "Warning");
+        var titles = sections.Select(s => s.Title).ToArray();
+        Assert.Equal("PodWin user guide", titles[0]);
+        Assert.Equal("Getting started", titles[1]);
+        Assert.DoesNotContain("Screenshots", titles);
+        Assert.Contains("PodWin is not a Docker Engine client and does not provide Docker API, Kubernetes, or Compose compatibility. PodWin does not load or run Compose files.", sections[0].Text, StringComparison.Ordinal);
+        string[] expected = ["Getting started", "Command palette", "Direct start at sign-in", "Direct updates"];
+        var positions = expected.Select(title => Array.IndexOf(titles, title)).ToArray();
+        Assert.DoesNotContain(-1, positions);
+        Assert.Equal(positions.Order().ToArray(), positions);
+        var palette = Assert.Single(sections, s => s.Title == "Command palette");
+        Assert.StartsWith("Press Ctrl+K to open the command palette. Type to search", palette.Text, StringComparison.Ordinal);
+        Assert.Contains("Pages, Actions, Containers, and Images", palette.Text, StringComparison.Ordinal);
+        Assert.Contains("Open session controls", palette.Text, StringComparison.Ordinal);
+        Assert.Contains("Open user guide", palette.Text, StringComparison.Ordinal);
+        Assert.Contains(
+            "Not connected. Showing pages only. Connect to a WSLc session to search containers and images.",
+            palette.Text,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RealGuideTextHasNoUnrenderedMarkupDirectivesOrRuleLines()
+    {
+        var source = Read("docs", "user-guide.rst");
+        var sections = UserGuideDocument.Parse(source, "Untitled guide", "Warning");
+        var allText = string.Join("\n", sections.Select(s => s.Text));
+        string[] forbidden =
+        [
+            "``", "**", @"`_", ":alt:",
+        ];
+        foreach (var token in forbidden)
+            Assert.DoesNotContain(token, allText, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"(?<!\w)\*[A-Za-z][^*\r\n]*\*(?!\w)", allText);
+        Assert.DoesNotMatch(@"(?m)^\s*\.\.\s+\w+::", allText);
+        Assert.DoesNotMatch(@"(?m)^\s*[=\-~]+\s*$", allText);
+        Assert.DoesNotContain("docs/images/synthetic", allText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Every screenshot in this guide is synthetic.", allText, StringComparison.Ordinal);
+
+        var targets = Regex.Matches(source, @"(?m)^\s*\.\.\s+(?:figure|image)::\s*(\S+)")
+            .Select(m => m.Groups[1].Value).ToArray();
+        Assert.NotEmpty(targets);
+        foreach (var target in targets)
+            Assert.DoesNotContain(target, allText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ParseDropsASectionThatContainsOnlyADirective()
+    {
+        const string source = """
+            Guide
+            =====
+
+            Intro text.
+
+            Images
+            ------
+
+            .. figure:: images/example.png
+               :alt: Example
+
+            Next
+            ----
+
+            Next text.
+            """;
+
+        var sections = UserGuideDocument.Parse(source, "Untitled guide", "Warning");
+
+        Assert.Equal(["Guide", "Next"], sections.Select(section => section.Title));
+        Assert.All(sections, section => Assert.False(string.IsNullOrWhiteSpace(section.Text)));
+    }
+
+    [Fact]
+    public void SubheadingWithTildeUnderlineBecomesItsOwnParagraph()
+    {
+        const string source = """
+            Guide
+            =====
+
+            Section
+            -------
+
+            Lead paragraph.
+
+            Sub heading
+            ~~~~~~~~~~~
+
+            Subsection paragraph.
+            """;
+        var section = Assert.Single(UserGuideDocument.Parse(source, "Untitled guide", "Warning"), s => s.Title == "Section");
+        Assert.Matches(@"Lead paragraph\.(\r?\n){2}Sub heading(\r?\n){2}Subsection paragraph\.", section.Text);
+        Assert.Equal(
+        [
+            UserGuideBlockKind.Paragraph,
+            UserGuideBlockKind.Subheading,
+            UserGuideBlockKind.Paragraph
+        ], section.Blocks.Select(block => block.Kind));
+        Assert.Equal("Sub heading", section.Blocks[1].Text);
+    }
+
+    [Fact]
+    public async Task ViewModelSelectsFirstSectionOnSuccessAndClearsSectionsOnFailure()
+    {
+        const string guide = """
+            Guide
+            =====
+
+            Intro text.
+
+            Second
+            ------
+
+            Second text.
+            """;
+        var fail = false;
+        var model = new UserGuideViewModel(LocalizationTests.English, _ =>
+            fail ? throw new IOException("private path") : Task.FromResult(guide));
+        Assert.False(model.HasSections);
+
+        await model.LoadAsync(CancellationToken.None);
+        Assert.True(model.HasSections);
+        Assert.NotEmpty(model.Sections);
+        Assert.Same(model.Sections[0], model.SelectedSection);
+        Assert.Equal(model.Sections[0].Text, model.SelectedSectionText);
+        Assert.Contains("Intro text.", model.SelectedSectionText, StringComparison.Ordinal);
+
+        model.SelectedSection = model.Sections[1];
+        Assert.Equal(model.Sections[1].Text, model.SelectedSectionText);
+        Assert.Equal(1, model.SelectedSectionIndex);
+
+        fail = true;
+        await model.LoadAsync(CancellationToken.None);
+        Assert.Empty(model.Sections);
+        Assert.False(model.HasSections);
+        Assert.Null(model.SelectedSection);
+        Assert.Equal(0, model.SelectedSectionIndex);
+        Assert.Equal("", model.SelectedSectionText);
+    }
+
+    [Fact]
+    public async Task ViewModelFiltersTopicsByTitleOrTextAndPreservesSelectionWhenCleared()
+    {
+        const string guide = """
+            Guide
+            =====
+
+            Intro text.
+
+            Command palette
+            ---------------
+
+            Search available actions.
+
+            Keyboard guide
+            --------------
+
+            The palette accepts keyboard navigation.
+            """;
+        var model = new UserGuideViewModel(LocalizationTests.English, _ => Task.FromResult(guide));
+        await model.LoadAsync(CancellationToken.None);
+        var original = model.Sections.ToArray();
+
+        model.SelectedSection = model.Sections[2];
+        model.Filter = "palette";
+        Assert.Equal(2, model.VisibleSections.Count);
+        Assert.Equal("Command palette", model.SelectedSection?.Title);
+
+        model.Filter = "cOmMaNd";
+        var titleMatch = Assert.Single(model.VisibleSections);
+        Assert.Equal("Command palette", titleMatch.Title);
+        Assert.Same(titleMatch, model.SelectedSection);
+        Assert.Equal(0, model.SelectedSectionIndex);
+
+        model.Filter = "keyboard navigation";
+        var textMatch = Assert.Single(model.VisibleSections);
+        Assert.Equal("Keyboard guide", textMatch.Title);
+        Assert.Same(textMatch, model.SelectedSection);
+        Assert.Equal(0, model.SelectedSectionIndex);
+
+        model.Filter = "not present";
+        Assert.Empty(model.VisibleSections);
+        Assert.Null(model.SelectedSection);
+        Assert.Equal(0, model.SelectedSectionIndex);
+        Assert.Equal("", model.SelectedSectionText);
+        Assert.Equal(
+            string.Format(System.Globalization.CultureInfo.CurrentCulture,
+                LocalizationTests.English.GetString("UserGuideNoTopicsMatch"), "not present"),
+            model.Status);
+
+        model.Filter = "";
+        Assert.Equal(original, model.VisibleSections);
+        Assert.Same(textMatch, model.SelectedSection);
+        Assert.Same(model.VisibleSections[model.SelectedSectionIndex], model.SelectedSection);
+        Assert.Equal(LocalizationTests.English.GetString("UserGuideReady"), model.Status);
+    }
+
+    [Fact]
+    public async Task FilteringKeepsARequestedSectionAndTracksItsVisibleIndex()
+    {
+        const string guide = """
+            Guide
+            =====
+
+            Intro text.
+
+            First topic
+            -----------
+
+            Unrelated text.
+
+            Agent Sandboxes and opt-in MCP
+            ------------------------------
+
+            MCP setup guidance.
+            """;
+        var model = new UserGuideViewModel(LocalizationTests.English, _ => Task.FromResult(guide),
+            UserGuideViewModel.AgentSandboxesSectionTitle);
+        await model.LoadAsync(CancellationToken.None);
+        var requested = model.SelectedSection;
+
+        Assert.Equal(UserGuideViewModel.AgentSandboxesSectionTitle, requested?.Title);
+        Assert.Equal(2, model.SelectedSectionIndex);
+        Assert.Same(model.VisibleSections[model.SelectedSectionIndex], requested);
+
+        model.Filter = "opt-in";
+
+        Assert.Single(model.VisibleSections);
+        Assert.Same(requested, model.SelectedSection);
+        Assert.Equal(0, model.SelectedSectionIndex);
+        Assert.Same(model.VisibleSections[0], model.SelectedSection);
+
+        model.Filter = "";
+
+        Assert.Equal(3, model.VisibleSections.Count);
+        Assert.Same(requested, model.SelectedSection);
+        Assert.Equal(2, model.SelectedSectionIndex);
+        Assert.Same(model.VisibleSections[2], model.SelectedSection);
+    }
+
+    [Fact]
+    public void DialogOpenedMovesFocusToSectionListOnlyWhenSectionsLoaded()
+    {
+        var dialog = Read("ShellSource", "UserGuideDialog.xaml.cs");
+        var opened = Regex.Match(dialog,
+            @"(?ms)^    private async void Dialog_Opened\(.*?^    \}").Value;
+        Assert.NotEmpty(opened);
+        Assert.Contains("SectionList.SelectedIndex = selectedSectionFocusIndex;", opened, StringComparison.Ordinal);
+        Assert.Contains("SectionList.UpdateLayout();", opened, StringComparison.Ordinal);
+        Assert.Contains("ContainerFromIndex(selectedSectionFocusIndex) as ListViewItem", dialog, StringComparison.Ordinal);
+        Assert.Contains("item.Focus(FocusState.Programmatic)", dialog, StringComparison.Ordinal);
+        Assert.DoesNotContain("SectionList.Focus(", dialog, StringComparison.Ordinal);
+        Assert.DoesNotContain("GuideText.Focus(", dialog, StringComparison.Ordinal);
+        Assert.Contains("SectionList.LayoutUpdated +=", dialog, StringComparison.Ordinal);
+        Assert.Contains("args.ItemIndex == selectedSectionFocusIndex", dialog, StringComparison.Ordinal);
+        Assert.Contains("ReferenceEquals(focusedElement, this)", dialog, StringComparison.Ordinal);
+        Assert.Contains("ReferenceEquals(focusedElement, SectionList)", dialog, StringComparison.Ordinal);
+        Assert.Contains("SectionList.LayoutUpdated -=", dialog, StringComparison.Ordinal);
+        Assert.Contains("selectedSectionFocusRetryPending = true", dialog, StringComparison.Ordinal);
+        Assert.Contains("GetTemplateChild(\"CloseButton\")", opened, StringComparison.Ordinal);
+        Assert.Contains("Dialog_Closed", dialog, StringComparison.Ordinal);
+        Assert.Contains("lifetime.Cancel()", Regex.Match(dialog,
+            @"(?ms)^    private void Dialog_Closed\(.*?^    \}").Value, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RealGuideDocumentsTheHiddenComposeDestinationAndStableShortcutGap()
+    {
+        var guide = Read("docs", "user-guide.rst");
+
+        Assert.Contains("**Ctrl+K** opens the command palette.", guide, StringComparison.Ordinal);
+        Assert.Contains("title-bar **Search or jump to** button", guide, StringComparison.Ordinal);
+        Assert.Contains("Below 1000 effective pixels, the button becomes icon-only", guide,
+            StringComparison.Ordinal);
+        Assert.Contains("J for switching after another session is picked",
+            Regex.Replace(guide, @"\s+", " "), StringComparison.Ordinal);
+        Assert.DoesNotContain("**Compose** shows", guide, StringComparison.Ordinal);
+        Assert.DoesNotContain("compose-light.png", guide, StringComparison.Ordinal);
+        Assert.Contains(
+            "**Ctrl+5** is unassigned. **Ctrl+6** selects Environment, **Ctrl+7** opens Settings",
+            guide,
+            StringComparison.Ordinal);
+        var flattened = Regex.Replace(guide, @"\s+", " ");
+        Assert.Contains(
+            "**Compose files** note says that PodWin does not load or run Compose files",
+            flattened,
+            StringComparison.Ordinal);
+    }
+}

@@ -1,0 +1,32 @@
+name: Support question
+description: Ask one non-sensitive question about the current PodWin version.
+title: "[Support]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read [Support](https://github.com/swigerb/PodWin/blob/main/SUPPORT.rst) and search existing issues first.
+        No secrets, credentials, environment files/values, raw runtime output, inspect payloads, logs, or personal data.
+        Use synthetic names/data. Do not run destructive WSL debugging steps.
+        Vulnerabilities follow the [Security policy](https://github.com/swigerb/PodWin/blob/main/SECURITY.md), not this form.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: PodWin About version or source commit; Direct/Store/source build; Windows edition/build; OS and app architecture. Include relevant WSL/WSLc versions only if already known; otherwise say unknown. Do not run runtime commands for this form. For Agent Sandbox or MCP issues, also say whether MCP was enabled for that launch.
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Question and safe steps already tried
+      description: Explain the goal and where the guides did not help. Include only fixed app error labels/codes or a sanitized summary, not copied runtime output.
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Before submitting
+      options:
+        - label: This is not a vulnerability report and contains no sensitive information, raw output, inspect payloads, environment values/files, or logs.
+          required: true

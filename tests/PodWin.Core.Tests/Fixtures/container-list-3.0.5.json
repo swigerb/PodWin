@@ -1,0 +1,1 @@
+{"ID":"synthetic-container","Names":"fixture","Image":"example.invalid/podwin/synthetic:fixture","State":"running","Status":"Up 1 minute","Ports":"8080/tcp -> 127.0.0.1:8080","FutureContainer":true}

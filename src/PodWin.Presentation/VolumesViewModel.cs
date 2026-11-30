@@ -1,0 +1,339 @@
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using PodWin.Core;
+
+namespace PodWin.Presentation;
+
+public enum VolumeInventoryState
+{
+    NotConnected,
+    NotRead,
+    Loading,
+    Ready,
+    Failed,
+    Stale
+}
+
+public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObject
+{
+    private IReadOnlyList<VolumeSummary>? volumes;
+    private HashSet<VolumeListItem> visibleRows = new(ReferenceEqualityComparer.Instance);
+    private HashSet<string> uniqueNames = new(StringComparer.Ordinal);
+
+    [ObservableProperty]
+    public partial bool IsSessionConnected { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EmptyStateAction))]
+    [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
+    [NotifyPropertyChangedFor(nameof(IsConnectActionVisible))]
+    [NotifyPropertyChangedFor(nameof(IsEmptyStateActionVisible))]
+    [NotifyPropertyChangedFor(nameof(EmptyStateTitle))]
+    [NotifyPropertyChangedFor(nameof(EmptyStateSubtitle))]
+    [NotifyPropertyChangedFor(nameof(EmptyStateLinkText))]
+    public partial RuntimeAvailability RuntimeAvailability { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanUseRows))]
+    [NotifyPropertyChangedFor(nameof(CanInspectSelected))]
+    public partial bool CanRefresh { get; set; }
+
+    [ObservableProperty]
+    public partial VolumeInventoryState InventoryState { get; private set; } =
+        VolumeInventoryState.NotConnected;
+
+    [ObservableProperty]
+    public partial string InventoryStatus { get; private set; } =
+        strings.GetString("VolumesNotConnected");
+
+    [ObservableProperty]
+    public partial string SearchText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial int SortIndex { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<VolumeListItem> Items { get; private set; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanInspectSelected))]
+    public partial VolumeListItem? SelectedVolume { get; set; }
+
+    [ObservableProperty]
+    public partial string EmptyStateTitle { get; private set; } =
+        strings.GetString("VolumesEmptyTitleNotConnected");
+
+    [ObservableProperty]
+    public partial string EmptyStateSubtitle { get; private set; } =
+        strings.GetString("VolumesEmptySubtitleNotConnected");
+
+    public string ConnectActionText => strings.GetString("EmptyStateConnectActionText");
+    public EmptyStateActionKind EmptyStateAction => RuntimeAvailability != RuntimeAvailability.Available
+        ? EmptyStateActionKind.Unavailable
+        : InventoryState switch
+        {
+            VolumeInventoryState.NotConnected => EmptyStateActionKind.Connect,
+            VolumeInventoryState.NotRead => EmptyStateActionKind.Read,
+            _ => EmptyStateActionKind.None
+        };
+    public string EmptyStateActionText => EmptyStateAction switch
+    {
+        EmptyStateActionKind.Connect => ConnectActionText,
+        EmptyStateActionKind.Read => strings.GetString("VolumesReadInventoryAction"),
+        _ => ""
+    };
+    public bool IsEmptyStateActionVisible => EmptyStateAction is
+        EmptyStateActionKind.Connect or EmptyStateActionKind.Read or EmptyStateActionKind.OpenSessionControls;
+    public bool IsConnectActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
+    public string EmptyStateLinkText => RuntimeAvailabilityText.GuideLink(strings, RuntimeAvailability);
+    public bool IsEmptyStateVisible => Items.Count == 0;
+    public bool IsListVisible => Items.Count > 0;
+    public bool IsLoading => InventoryState == VolumeInventoryState.Loading;
+    public bool IsStatusVisible => HasInventory ||
+        InventoryState is VolumeInventoryState.Failed or VolumeInventoryState.Stale;
+    public bool IsCountVisible => HasInventory;
+    public bool IsStale => InventoryState == VolumeInventoryState.Stale;
+    public bool HasInventory => volumes is not null;
+    public bool CanUseRows => CanRefresh && IsSessionConnected && InventoryState == VolumeInventoryState.Ready;
+    public bool CanInspectSelected => SelectedVolume is { } row && CanUseIdentity(row);
+    public bool IsEmpty => Items.Count == 0;
+    public int FilteredCount => Items.Count;
+    public int TotalCount => volumes?.Count ?? 0;
+    public string ItemCountText => volumes is null
+        ? strings.GetString("VolumesCountUnknown")
+        : Format(
+            InventoryState is VolumeInventoryState.Stale or VolumeInventoryState.Loading
+                ? TotalCount == 1 ? "VolumesCountSingularLastKnown" : "VolumesCountLastKnown"
+                : TotalCount == 1 ? "VolumesCountSingular" : "VolumesCount",
+            FilteredCount, TotalCount);
+
+    public static string RowAccessibleName(VolumeListItem item, IUiStrings strings) =>
+        string.Format(CultureInfo.CurrentCulture, strings.GetString("VolumesRowAccessibleName"),
+            Display(item.Name, strings), Display(item.Driver, strings), Display(item.Scope, strings),
+            Display(item.Mountpoint, strings), Display(item.Size, strings));
+
+    public static string RowDetailsName(VolumeListItem item, IUiStrings strings) =>
+        string.Format(CultureInfo.CurrentCulture, strings.GetString("VolumesRowDetailsName"),
+            Display(item.Name, strings));
+
+    public static string Display(string? value, IUiStrings strings) =>
+        string.IsNullOrWhiteSpace(value) ? strings.GetString("VolumesNotReported") : value;
+
+    partial void OnSearchTextChanged(string value) => Filter();
+    partial void OnSortIndexChanged(int value) => Filter();
+    partial void OnRuntimeAvailabilityChanged(RuntimeAvailability value) => Filter();
+
+    public bool CanUseIdentity(VolumeListItem row) =>
+        CanUseRows && visibleRows.Contains(row) &&
+        !string.IsNullOrWhiteSpace(row.Name) && !row.Name.StartsWith('-') &&
+        !row.Name.Any(character => char.IsWhiteSpace(character) || char.IsControl(character)) &&
+        uniqueNames.Contains(row.Name);
+
+    public void SetSelection(IEnumerable<VolumeListItem> rows)
+    {
+        var requested = rows.ToHashSet(ReferenceEqualityComparer.Instance);
+        var selected = Items.FirstOrDefault(requested.Contains);
+        if (!ReferenceEquals(SelectedVolume, selected))
+            SelectedVolume = selected;
+    }
+
+    public void SetSessionConnected(bool connected)
+    {
+        if (IsSessionConnected == connected)
+            return;
+        IsSessionConnected = connected;
+        volumes = null;
+        visibleRows = new(ReferenceEqualityComparer.Instance);
+        uniqueNames = new(StringComparer.Ordinal);
+        SelectedVolume = null;
+        Items = [];
+        SetState(connected ? VolumeInventoryState.NotRead : VolumeInventoryState.NotConnected);
+        OnPropertyChanged(nameof(CanUseRows));
+        OnPropertyChanged(nameof(CanInspectSelected));
+    }
+
+    public async Task<IReadOnlyList<VolumeSummary>> ReadInventoryAsync(
+        Func<CancellationToken, Task<IReadOnlyList<VolumeSummary>>> read,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        if (!IsSessionConnected)
+            throw new InvalidOperationException("Connect to an exact session before reading volume inventory.");
+        SetState(VolumeInventoryState.Loading);
+        try
+        {
+            var rows = await read(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            Apply(rows);
+            return rows;
+        }
+        catch
+        {
+            SetState(volumes is null ? VolumeInventoryState.Failed : VolumeInventoryState.Stale);
+            throw;
+        }
+    }
+
+    public void Apply(IReadOnlyList<VolumeSummary> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        rows = ReuseUnchangedRows(rows);
+        volumes = rows;
+        uniqueNames = rows.GroupBy(row => row.Name, StringComparer.Ordinal)
+            .Where(group => group.Count() == 1)
+            .Select(group => group.Key)
+            .ToHashSet(StringComparer.Ordinal);
+        SetState(VolumeInventoryState.Ready);
+    }
+
+    private IReadOnlyList<VolumeSummary> ReuseUnchangedRows(IReadOnlyList<VolumeSummary> rows)
+    {
+        if (volumes is null || rows.Count == 0 || volumes.Count == 0)
+            return rows;
+        var previous = new Dictionary<string, Queue<VolumeSummary>>(StringComparer.Ordinal);
+        foreach (var row in volumes)
+        {
+            if (!previous.TryGetValue(row.Name, out var queue))
+                previous[row.Name] = queue = new();
+            queue.Enqueue(row);
+        }
+        var reused = new VolumeSummary[rows.Count];
+        var identical = rows.Count == volumes.Count;
+        for (var index = 0; index < rows.Count; index++)
+        {
+            var row = rows[index];
+            if (previous.TryGetValue(row.Name, out var queue) &&
+                queue.FirstOrDefault(candidate => Equivalent(candidate, row)) is { } match)
+            {
+                var remaining = queue.ToArray().Where(candidate => !ReferenceEquals(candidate, match)).ToArray();
+                queue.Clear();
+                foreach (var candidate in remaining)
+                    queue.Enqueue(candidate);
+                reused[index] = match;
+            }
+            else
+            {
+                reused[index] = row;
+            }
+            identical = identical && ReferenceEquals(reused[index], volumes[index]);
+        }
+        return identical ? volumes : reused;
+    }
+
+    private static bool Equivalent(VolumeSummary left, VolumeSummary right) =>
+        left.Name == right.Name && left.Driver == right.Driver && left.Scope == right.Scope &&
+        left.Mountpoint == right.Mountpoint && left.Size == right.Size &&
+        left.Availability == right.Availability && left.Group == right.Group &&
+        left.Labels == right.Labels && left.Links == right.Links && left.Status == right.Status;
+
+    private void SetState(VolumeInventoryState state)
+    {
+        InventoryState = state;
+        InventoryStatus = state switch
+        {
+            VolumeInventoryState.Loading => strings.GetString(volumes is null
+                ? "VolumesLoadingInitial" : "VolumesLoadingRefresh"),
+            VolumeInventoryState.Failed => strings.GetString("VolumesReadFailed"),
+            VolumeInventoryState.Stale => strings.GetString("VolumesReadStale"),
+            VolumeInventoryState.Ready => strings.GetString("VolumesSnapshot"),
+            VolumeInventoryState.NotRead => strings.GetString("VolumesNotRead"),
+            _ => strings.GetString("VolumesNotConnected")
+        };
+        Filter();
+        OnPropertyChanged(nameof(IsLoading));
+        OnPropertyChanged(nameof(CanUseRows));
+        OnPropertyChanged(nameof(CanInspectSelected));
+    }
+
+    private void Filter()
+    {
+        var query = SearchText.Trim();
+        var snapshotItems = (volumes ?? []).Select((row, index) => (Row: row, Index: index)).ToArray();
+        var keys = volumes is null ? [] : VolumeRowKeys.Assign(volumes);
+        var candidates = snapshotItems.Select(entry =>
+        {
+            var item = new VolumeListItem(entry.Row, keys[entry.Index]);
+            return item with { DetailsAccessibleName = RowDetailsName(item, strings) };
+        });
+        var matches = candidates.Where(row =>
+            query.Length == 0 ||
+            row.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            row.Driver.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            row.Scope.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            row.Mountpoint.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            row.Size.Contains(query, StringComparison.OrdinalIgnoreCase));
+        var ordered = SortIndex switch
+        {
+            1 => matches.OrderByDescending(row => row.Name, StringComparer.OrdinalIgnoreCase),
+            2 => matches.OrderBy(row => row.Driver, StringComparer.OrdinalIgnoreCase),
+            3 => matches.OrderBy(row => row.Scope, StringComparer.OrdinalIgnoreCase),
+            4 => matches.OrderBy(row => row.Mountpoint, StringComparer.OrdinalIgnoreCase),
+            _ => matches.OrderBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
+        };
+        var previousItems = Items.ToDictionary(row => (row.Volume, row.RowAutomationId), row => row,
+            comparer: null);
+        var sorted = ordered
+            .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(row => row.Driver, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(row => row.Mountpoint, StringComparer.OrdinalIgnoreCase)
+            .Select(row => previousItems.TryGetValue((row.Volume, row.RowAutomationId), out var previous)
+                ? previous : row)
+            .ToArray();
+        if (sorted.Length != Items.Count ||
+            sorted.Where((row, index) =>
+                row.Volume != Items[index].Volume ||
+                row.RowAutomationId != Items[index].RowAutomationId).Any())
+            Items = sorted;
+        visibleRows = new HashSet<VolumeListItem>(Items, ReferenceEqualityComparer.Instance);
+        if (SelectedVolume is not null && !Items.Any(row => ReferenceEquals(row, SelectedVolume)))
+            SelectedVolume = null;
+        UpdateEmptyState();
+        OnPropertyChanged(nameof(IsConnectActionVisible));
+        OnPropertyChanged(nameof(EmptyStateAction));
+        OnPropertyChanged(nameof(EmptyStateActionText));
+        OnPropertyChanged(nameof(IsEmptyStateActionVisible));
+        OnPropertyChanged(nameof(IsEmptyStateVisible));
+        OnPropertyChanged(nameof(IsListVisible));
+        OnPropertyChanged(nameof(IsStatusVisible));
+        OnPropertyChanged(nameof(IsCountVisible));
+        OnPropertyChanged(nameof(IsStale));
+        OnPropertyChanged(nameof(HasInventory));
+        OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(FilteredCount));
+        OnPropertyChanged(nameof(TotalCount));
+        OnPropertyChanged(nameof(ItemCountText));
+        OnPropertyChanged(nameof(CanInspectSelected));
+    }
+
+    private void UpdateEmptyState()
+    {
+        if (Items.Count > 0)
+        {
+            EmptyStateTitle = "";
+            EmptyStateSubtitle = "";
+            return;
+        }
+
+        if (RuntimeAvailability != RuntimeAvailability.Available)
+        {
+            EmptyStateTitle = RuntimeAvailabilityText.EmptyTitle(strings, RuntimeAvailability);
+            EmptyStateSubtitle = RuntimeAvailabilityText.EmptySubtitle(strings, RuntimeAvailability);
+            return;
+        }
+
+        var suffix = InventoryState switch
+        {
+            VolumeInventoryState.NotConnected => "NotConnected",
+            VolumeInventoryState.NotRead => "NotRead",
+            VolumeInventoryState.Loading => "Loading",
+            VolumeInventoryState.Failed => "Unavailable",
+            VolumeInventoryState.Stale => volumes?.Count > 0 ? "StaleFiltered" : "Stale",
+            _ => volumes?.Count > 0 ? "NoMatches" : "NoItems"
+        };
+        EmptyStateTitle = strings.GetString("VolumesEmptyTitle" + suffix);
+        EmptyStateSubtitle = strings.GetString("VolumesEmptySubtitle" + suffix);
+    }
+
+    private string Format(string key, params object?[] values) =>
+        string.Format(CultureInfo.CurrentCulture, strings.GetString(key), values);
+}

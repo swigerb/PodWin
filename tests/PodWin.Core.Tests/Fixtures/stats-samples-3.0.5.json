@@ -1,0 +1,2 @@
+{"ID":"synthetic-a","Name":"fixture-a","CPUPerc":"12.50%","MemUsage":"1MiB / 1GiB","MemPerc":"0.10%","NetIO":"1kB / 2kB","BlockIO":"0B / 3kB","PIDs":3,"FutureStats":true}
+{"ID":"synthetic-b","Name":"fixture-b","CPUPerc":"0.00%","MemUsage":"0B / 1GiB","MemPerc":"0.00%","NetIO":"0B / 0B","BlockIO":"0B / 0B","PIDs":0}

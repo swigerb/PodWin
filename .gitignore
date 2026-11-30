@@ -1,0 +1,38 @@
+**/bin/
+**/obj/
+.vs/
+.idea/
+artifacts/
+TestResults/
+.tmp/
+# Agent sprint plans are local, not release artifacts.
+.github/plans/
+*.user
+*.suo
+*.msixupload
+*.msixbundle
+*.pfx
+*.p12
+*.cer
+*.key
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+**/launchSettings.local.json
+**/launchSettings.*.local.json
+.DS_Store
+# Squad: ignore runtime state (logs, inbox, sessions)
+# Note: .squad/casting/* is identity and MUST be committed to main, not ignored
+.squad/orchestration-log/
+.squad/log/
+.squad/decisions/inbox/
+.squad/sessions/
+.squad/.scratch/
+.squad/.cache/
+# Squad: SubSquad activation file (local to this machine)
+.squad-workstream
+# NativeSmoke-only generated pseudo-locale resources.
+src/PodWin.App/Strings/qps-ploc/
+.squad/backend/

@@ -1,0 +1,29 @@
+[
+  {
+    "Id": "sha256:synthetic-image",
+    "RepoTags": ["example.invalid/podwin/synthetic:fixture"],
+    "RepoDigests": null,
+    "Parent": "",
+    "Comment": "",
+    "Created": "2026-01-01T00:00:00Z",
+    "Author": "",
+    "Architecture": "amd64",
+    "Os": "linux",
+    "Size": 4096,
+    "Metadata": {"fixture": "synthetic"},
+    "Config": {
+      "Cmd": ["fixture"],
+      "Entrypoint": null,
+      "Env": ["FIXTURE=REDACTED"],
+      "ExposedPorts": {"8080/tcp": {}},
+      "Labels": {"fixture": "synthetic"},
+      "StopSignal": "",
+      "User": "",
+      "Volumes": null,
+      "WorkingDir": "",
+      "FutureConfig": true
+    },
+    "RootFS": {"Type": "layers", "Layers": [], "FutureRoot": 1},
+    "FutureImage": {"revision": 2}
+  }
+]

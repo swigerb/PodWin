@@ -1,0 +1,637 @@
+[CmdletBinding()]
+param()
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
+$helper = Join-Path $PSScriptRoot 'StartupDiagnostics.ps1'
+. $helper
+
+# Exercise the exact exit classifier used before the native harness's cleanup kill.
+Assert-NativeSmokeExit -HasExited $true -ExitCode 0 -RemainingWindows 0
+foreach ($case in @(
+    @{ HasExited = $true; ExitCode = 1; RemainingWindows = 0 },
+    @{ HasExited = $false; ExitCode = $null; RemainingWindows = 0 },
+    @{ HasExited = $false; ExitCode = $null; RemainingWindows = 1 },
+    @{ HasExited = $true; ExitCode = 0; RemainingWindows = 1 },
+    @{ HasExited = $true; ExitCode = $null; RemainingWindows = 0 }
+)) {
+    $rejected = $false
+    try { Assert-NativeSmokeExit @case }
+    catch { $rejected = $true }
+    if (-not $rejected) { throw 'FAIL: native smoke accepted a non-clean exit.' }
+}
+Write-Output 'PASS: native smoke exit classifier rejects nonzero, timeout, missing exit code, and remaining windows.'
+
+function Assert([bool] $Condition, [string] $Description) {
+    if (-not $Condition) { throw "FAIL: $Description" }
+}
+
+function Capture-Diagnostics($Info, $Failure) {
+    $writer = [IO.StringWriter]::new()
+    $previous = [Console]::Error
+    try {
+        [Console]::SetError($writer)
+        Write-StartupLaunchDiagnostics $Info $Failure
+        $writer.ToString()
+    }
+    finally { [Console]::SetError($previous); $writer.Dispose() }
+}
+
+$scratch = Join-Path ([IO.Path]::GetTempPath()) ".startup-diagnostics-$([guid]::NewGuid())"
+New-Item $scratch -ItemType Directory | Out-Null
+try {
+    $file = Join-Path $scratch 'private-name.bin'
+    $bytes = [byte[]]::new(134)
+    $bytes[0] = 0x4D; $bytes[1] = 0x5A; $bytes[0x3C] = 128
+    $bytes[128] = 0x50; $bytes[129] = 0x45
+    $bytes[132] = 0x64; $bytes[133] = 0x86
+    [IO.File]::WriteAllBytes($file, $bytes)
+    $info = [Diagnostics.ProcessStartInfo]::new($file)
+    $info.WorkingDirectory = $scratch
+    $failure = [InvalidOperationException]::new('private failure text', [ComponentModel.Win32Exception]::new(5))
+    $output = Capture-Diagnostics $info $failure
+    $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
+    foreach ($expected in @('NativeErrorCode=5', "SHA256=$hash", 'PEArchitecture=x64',
+        'CWDIsExecutableDirectory=True', 'SignatureStatus=', 'FileAttributes=',
+        'FileAccessSummary=Protected=', 'EffectiveAccess=not-evaluated', 'Elevation=AdministratorToken=')) {
+        Assert ($output.Contains($expected)) "Missing diagnostic: $expected"
+    }
+    foreach ($private in @($scratch, $file, 'private-name', 'private failure text', 'S-1-')) {
+        Assert (-not $output.Contains($private)) 'Diagnostics leaked private data'
+    }
+    foreach ($machine in @(@(0x64, 0xAA, 'arm64'), @(0x4C, 0x01, 'x86'), @(0, 0, 'unknown-machine'))) {
+        $bytes[132] = $machine[0]; $bytes[133] = $machine[1]
+        [IO.File]::WriteAllBytes($file, $bytes)
+        Assert ((Capture-Diagnostics $info $failure).Contains("PEArchitecture=$($machine[2])")) 'PE machine decoding'
+    }
+    foreach ($offset in @(0, [int]::MaxValue)) {
+        [BitConverter]::GetBytes($offset).CopyTo($bytes, 0x3C)
+        [IO.File]::WriteAllBytes($file, $bytes)
+        Assert ((Capture-Diagnostics $info $failure).Contains('PEArchitecture=unavailable; DiagnosticHResult=')) 'Invalid PE offset'
+    }
+    [IO.File]::WriteAllBytes($file, [byte[]]@(1, 2))
+    Assert ((Capture-Diagnostics $info $failure).Contains('PEArchitecture=unavailable; DiagnosticHResult=')) 'Truncated PE'
+    $info.FileName = Join-Path $scratch 'missing.bin'
+    $output = Capture-Diagnostics $info ([Exception]::new('private'))
+    foreach ($probe in @('Paths', 'SHA256', 'PEArchitecture', 'SignatureStatus', 'FileAttributes', 'FileAccessSummary')) {
+        Assert ($output.Contains("${probe}=unavailable; DiagnosticHResult=")) "Explicit failure for $probe"
+    }
+    Assert ($output.Contains('NativeErrorCode=unavailable')) 'No invented native error code'
+    Assert (-not $output.Contains($scratch)) 'Failed probes leaked a path'
+
+    # Replace only the real start expression in memory: no executable is launched.
+    $tokens = $null; $errors = $null
+    $ast = [Management.Automation.Language.Parser]::ParseFile($helper, [ref]$tokens, [ref]$errors)
+    Assert ($errors.Count -eq 0) 'Helper parses'
+    $start = @($ast.FindAll({
+        param($node)
+        $node -is [Management.Automation.Language.InvokeMemberExpressionAst] -and
+        $node.Extent.Text -eq '[System.Diagnostics.Process]::Start($StartInfo)'
+    }, $true))
+    Assert ($start.Count -eq 1) 'Exactly one start call; no retry'
+    $source = [IO.File]::ReadAllText($helper)
+    $fakeSource = $source.Remove($start[0].Extent.StartOffset, $start[0].Extent.Text.Length).
+        Insert($start[0].Extent.StartOffset, 'Invoke-FakeStart')
+    . ([scriptblock]::Create($fakeSource))
+    $script:calls = 0
+    $script:launchFailure = [ComponentModel.Win32Exception]::new(5)
+    function Invoke-FakeStart { $script:calls++; throw $script:launchFailure }
+    function Write-StartupLaunchDiagnostics { throw 'diagnostic writer failed' }
+    $caught = $null
+    $writer = [IO.StringWriter]::new()
+    $previous = [Console]::Error
+    try {
+        [Console]::SetError($writer)
+        try { Invoke-StartupProcess $info } catch { $caught = $_.Exception }
+        Assert ($writer.ToString().Contains('LaunchDiagnostics=unavailable; DiagnosticHResult=')) 'Writer failure is explicit'
+    }
+    finally { [Console]::SetError($previous); $writer.Dispose() }
+    Assert ([object]::ReferenceEquals($caught, $script:launchFailure)) 'Original exception survives diagnostic failure'
+    Assert ($script:calls -eq 1) 'Failure never retries'
+    function Invoke-FakeStart { $script:calls++; $info }
+    Assert ([object]::ReferenceEquals((Invoke-StartupProcess $info), $info)) 'Success returns unchanged without diagnostics'
+
+    $smoke = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Test-Startup.ps1'))
+    Assert ($smoke.Contains('$process = Invoke-StartupProcess $startInfo')) 'Smoke uses diagnostic launch wrapper'
+    Assert ($smoke.Contains('exit 1')) 'Smoke preserves failure exit'
+    Assert ($smoke.Contains("Environment = 'EnvironmentPageReady'")) 'Environment destination waits for its readiness AutomationId'
+    Assert (-not $smoke.Contains('Environment management is not yet available')) 'Removed Environment placeholder is not expected'
+    Assert (-not $smoke.Contains('Volume management is not yet available')) 'Removed Volumes notice is not expected'
+    Assert (-not $smoke.Contains('Assert-NetworksSubtitle')) 'Removed Networks subtitle oracle is not invoked'
+    Assert ([regex]::IsMatch($smoke, "elseif\s*\(\`$destination\s+-eq\s+'Environment'\)\s*\{\s*Assert-EnvironmentContent\s*\}")) `
+        'Environment navigation invokes its content oracle'
+
+    Add-Type -AssemblyName WindowsBase
+    $smokeAst = [Management.Automation.Language.Parser]::ParseFile(
+        (Join-Path $PSScriptRoot 'Test-Startup.ps1'), [ref]$tokens, [ref]$errors)
+    Assert ($errors.Count -eq 0) 'Native oracle script parses'
+    # Execute only the real finalizer with fake process/UIA boundaries; never launch the app.
+    $finalizer = @($smokeAst.EndBlock.Statements | Where-Object {
+        $_ -is [Management.Automation.Language.TryStatementAst]
+    })[-1].Finally
+    $windowQuery = @($finalizer.FindAll({
+        param($node)
+        $node -is [Management.Automation.Language.AssignmentStatementAst] -and
+            $node.Left.Extent.Text -eq '$remainingWindows'
+    }, $true))
+    Assert ($windowQuery.Count -eq 1) 'Finalizer has one top-level-window query'
+    $finalizerSource = $finalizer.Extent.Text
+    $fakeFinalizer = $finalizerSource.Substring(1, $finalizerSource.Length - 2).
+        Replace($windowQuery[0].Extent.Text, '$remainingWindows = $script:exitWindowCount').
+        Replace('Stop-Process -Id $process.Id -Force -ErrorAction Stop', 'Invoke-FakeCleanup').
+        Replace('exit 1', "throw 'Expected non-clean native exit'")
+    Assert (-not $fakeFinalizer.Contains('Stop-Process') -and
+        -not $fakeFinalizer.Contains('AutomationElement') -and
+        -not $fakeFinalizer.Contains('exit 1')) 'Finalizer process/UIA/exit boundaries replaced'
+    function Invoke-FakeCleanup {
+        Assert $failed 'Failure must be recorded before cleanup kill'
+        $script:exitKills++
+        $process.HasExited = $true
+    }
+    $exitCases = @(
+        @{ Exits = $true; Code = 0; Windows = 0; Fails = $false; Kills = 0; Exited = $false; Owned = $false },
+        @{ Exits = $true; Code = 42; Windows = 0; Fails = $true; Kills = 0; Exited = $false; Owned = $false },
+        @{ Exits = $false; Code = 0; Windows = 0; Fails = $true; Kills = 1; Exited = $false; Owned = $false },
+        @{ Exits = $false; Code = 0; Windows = 1; Fails = $true; Kills = 1; Exited = $false; Owned = $false },
+        @{ Exits = $true; Code = 0; Windows = 1; Fails = $true; Kills = 0; Exited = $false; Owned = $false },
+        @{ Exits = $true; Code = 42; Windows = 0; Fails = $true; Kills = 0; Exited = $true; Owned = $true },
+        @{ Exits = $true; Code = 0; Windows = 0; Fails = $false; Kills = 0; Exited = $true; Owned = $true }
+    )
+    $exitErrors = [IO.StringWriter]::new()
+    $previousError = [Console]::Error
+    try {
+        [Console]::SetError($exitErrors)
+        foreach ($case in $exitCases) {
+            $script:exitWindowCount = $case.Windows
+            $script:exitKills = 0
+            $script:secondProcess = $null
+            $process = [pscustomobject]@{
+                HasExited = [bool]$case.Exited; ExitCode = $case.Code; ExitsNormally = $case.Exits
+                Id = 253; Disposals = 0; CloseCalls = 0
+            }
+            $process | Add-Member ScriptMethod CloseMainWindow { $this.CloseCalls++; return $true }
+            $process | Add-Member ScriptMethod WaitForExit {
+                param($Milliseconds)
+                $this.HasExited = $this.HasExited -or $this.ExitsNormally
+                return $this.HasExited
+            }
+            $process | Add-Member ScriptMethod Dispose { $this.Disposals++ }
+            $failed = $false; $stderr = $null; $TimeoutSeconds = 1; $caught = $null
+            $OwnedSession = $false; $ImagePull = $false; $OwnedStartFailure = $case.Owned;
+            $LateTermination = $false; $CrashPreview = $null
+            $crashPreviewOwned = $false; $crashPreviewDirectory = $null
+            $missingGuideOwned = $false; $missingGuideDirectory = $null
+            try { & ([scriptblock]::Create($fakeFinalizer)) } catch { $caught = $_ }
+            Assert ([bool]$caught -eq $case.Fails) 'Finalizer must preserve the expected exit result'
+            if ($caught) {
+                Assert ($caught.Exception.Message -ceq 'Expected non-clean native exit') 'Non-clean exit fails explicitly'
+            }
+            Assert ($script:exitKills -eq $case.Kills) 'Only a still-running fake process requires cleanup'
+            $expectedCloses = if ($case.Exited) { 0 } else { 1 }
+            Assert ($process.CloseCalls -eq $expectedCloses -and $process.Disposals -eq 1) 'Normal close and process disposal occur exactly once'
+        }
+    }
+    finally { [Console]::SetError($previousError); $exitErrors.Dispose() }
+    Write-Output 'PASS: actual native finalizer rejects non-clean exits before fake cleanup; seven cases, no app launch.'
+
+    $fixtureFunctions = @($smokeAst.FindAll({
+        param($node)
+        $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+        $node.Name -in @('Acquire-CrashPreviewFixture', 'Remove-OwnedCrashPreviewFixture')
+    }, $true))
+    Assert ($fixtureFunctions.Count -eq 2) 'Crash preview fixture helpers are present exactly once'
+    . ([scriptblock]::Create(($fixtureFunctions.Extent.Text -join "`n")))
+    $fixtureRoots = [System.Collections.Generic.List[string]]::new()
+    function New-FixtureRoot {
+        $dir = Join-Path ([IO.Path]::GetTempPath()) ('podwin-fixture-' + [Guid]::NewGuid().ToString('N'))
+        [void][IO.Directory]::CreateDirectory($dir)
+        $fixtureRoots.Add($dir)
+        $dir
+    }
+    try {
+        # (a) A pre-existing directory is never deleted.
+        $root = New-FixtureRoot
+        $existing = Join-Path $root 'NativeSmokeCrashPreview'
+        [void][IO.Directory]::CreateDirectory($existing)
+        $sentinel = Join-Path $existing 'sentinel.txt'
+        [IO.File]::WriteAllText($sentinel, 'keep')
+        $threw = $false
+        try { [void](Acquire-CrashPreviewFixture $existing) } catch { $threw = $true }
+        Assert $threw 'Pre-existing fixture path must fail closed'
+        Assert ([IO.File]::ReadAllText($sentinel) -ceq 'keep') 'Pre-existing sentinel survives untouched'
+        Assert (@(Get-ChildItem -LiteralPath $root -Force).Count -eq 1) 'Failed acquisition leaves no acquire directory'
+        $fresh = Join-Path $root 'NativeSmokeCrashPreview2'
+        Assert ((Acquire-CrashPreviewFixture $fresh) -eq $true) 'Absent path is acquired'
+        Assert ((Test-Path -LiteralPath $fresh -PathType Container) -and @(Get-ChildItem -LiteralPath $fresh -Force).Count -eq 0) 'Acquired fixture is an empty directory'
+        Assert (@(Get-ChildItem -LiteralPath $root -Force -Filter '*.acquire-*').Count -eq 0) 'Successful acquisition leaves no acquire directory'
+
+        # (b) An owned directory with only the expected files is removed.
+        $owned = Join-Path (New-FixtureRoot) 'NativeSmokeCrashPreview'
+        [void][IO.Directory]::CreateDirectory($owned)
+        [IO.File]::WriteAllText((Join-Path $owned 'diagnostics.log'), 'x')
+        [IO.File]::WriteAllText((Join-Path $owned '.writer.lock'), '')
+        Remove-OwnedCrashPreviewFixture $owned
+        Assert (-not (Test-Path -LiteralPath $owned)) 'Owned expected fixture is removed'
+
+        # (c) An unexpected file blocks all deletion.
+        $owned = Join-Path (New-FixtureRoot) 'NativeSmokeCrashPreview'
+        [void][IO.Directory]::CreateDirectory($owned)
+        [IO.File]::WriteAllText((Join-Path $owned 'diagnostics.log'), 'x')
+        $extra = Join-Path $owned 'extra.txt'
+        [IO.File]::WriteAllText($extra, 'keep')
+        Remove-OwnedCrashPreviewFixture $owned 3>$null
+        Assert ([IO.File]::ReadAllText($extra) -ceq 'keep') 'Unexpected file survives'
+        Assert (Test-Path -LiteralPath (Join-Path $owned 'diagnostics.log')) 'Fixture left intact when shape mismatches'
+
+        # (d) A junction is refused and its target is untouched.
+        $root = New-FixtureRoot
+        $target = Join-Path $root 'target'
+        [void][IO.Directory]::CreateDirectory($target)
+        $targetSentinel = Join-Path $target 'diagnostics.log'
+        [IO.File]::WriteAllText($targetSentinel, 'keep')
+        $junction = Join-Path $root 'NativeSmokeCrashPreview'
+        $null = & cmd.exe /c mklink /J "$junction" "$target"
+        Assert (Test-Path -LiteralPath $junction) 'Junction created for the test'
+        try {
+            Remove-OwnedCrashPreviewFixture $junction 3>$null
+            Assert ([IO.File]::ReadAllText($targetSentinel) -ceq 'keep') 'Junction target survives'
+            Assert (Test-Path -LiteralPath $junction) 'Junction left in place'
+            $threw = $false
+            try { [void](Acquire-CrashPreviewFixture $junction) } catch { $threw = $true }
+            Assert $threw 'Junction counts as pre-existing'
+            Assert ([IO.File]::ReadAllText($targetSentinel) -ceq 'keep') 'Junction target survives failed acquisition'
+            Assert (@(Get-ChildItem -LiteralPath $root -Force -Filter '*.acquire-*').Count -eq 0) 'Junction failure leaves no acquire directory'
+        }
+        finally { [IO.Directory]::Delete($junction) }
+
+        # Unavailable mode must never reach acquisition, ownership, or cleanup.
+        $acquireCalls = @($smokeAst.FindAll({
+            param($node)
+            $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Acquire-CrashPreviewFixture'
+        }, $true))
+        Assert ($acquireCalls.Count -eq 1) 'Exactly one acquisition call'
+        $guard = $acquireCalls[0].Parent
+        while ($guard -and -not ($guard -is [Management.Automation.Language.IfStatementAst] -and
+                $guard.Clauses[0].Item1.Extent.Text -ceq "`$CrashPreview -eq 'Saved'")) { $guard = $guard.Parent }
+        Assert ([bool]$guard) 'Acquisition is guarded by CrashPreview Saved'
+        $ownedSets = @($smokeAst.FindAll({
+            param($node)
+            $node -is [Management.Automation.Language.AssignmentStatementAst] -and
+                $node.Left.Extent.Text -eq '$crashPreviewOwned' -and $node.Right.Extent.Text -eq '$true'
+        }, $true))
+        Assert ([bool]($ownedSets.Count -eq 1 -and $ownedSets[0].Extent.StartOffset -gt $guard.Extent.StartOffset -and
+            $ownedSets[0].Extent.EndOffset -lt $guard.Extent.EndOffset)) 'Ownership is only set inside the Saved guard'
+        $removeCalls = @($smokeAst.FindAll({
+            param($node)
+            $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Remove-OwnedCrashPreviewFixture'
+        }, $true))
+        Assert ($removeCalls.Count -eq 1) 'Exactly one cleanup call'
+        $cleanupGuard = $removeCalls[0].Parent
+        while ($cleanupGuard -and -not ($cleanupGuard -is [Management.Automation.Language.IfStatementAst])) { $cleanupGuard = $cleanupGuard.Parent }
+        Assert ([bool]($cleanupGuard -and $cleanupGuard.Clauses[0].Item1.Extent.Text -ceq '$crashPreviewOwned')) 'Cleanup is guarded by acquired ownership only'
+    }
+    finally {
+        foreach ($dir in $fixtureRoots) {
+            if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
+        }
+    }
+    Write-Output 'PASS: crash preview fixture is never deleted when pre-existing; owned cleanup is allowlisted, non-recursive, and refuses junctions.'
+
+    $oracleFunctions = @($smokeAst.FindAll({
+        param($node)
+        $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+        $node.Name -in @('Test-VisibleBounds', 'Assert-VisibleBounds', 'Get-InventoryViewport', 'Assert-EnvironmentContent',
+            'Wait-ForUi', 'Assert-DisabledButton', 'Assert-ButtonAbsentOrDisabled', 'Assert-PrerequisiteRetry')
+    }, $true))
+    Assert ($oracleFunctions.Count -eq 8) 'Native oracle helpers are present exactly once'
+    # The production helpers bind real AutomationElement values. These geometry-only probes use
+    # structural PSCustomObject fixtures, so strip only the element type in the extracted copies.
+    $elementConstraint =
+        '[System.Windows.Automation.AutomationElement] $Element'
+    $oracleSource = ($oracleFunctions.Extent.Text -join "`n").Replace(
+        $elementConstraint, '$Element')
+    . ([scriptblock]::Create($oracleSource))
+
+    $boundsFunction = $oracleFunctions | Where-Object Name -eq 'Test-VisibleBounds'
+    $boundsSource = $boundsFunction.Extent.Text.Replace($elementConstraint, '$Element')
+    $zeroDimensionMutation = $boundsSource.Replace(
+        '$bounds.Width -gt 0 -and $bounds.Height -gt 0',
+        '$bounds.Width -ge 0 -and $bounds.Height -ge 0')
+    Assert ($zeroDimensionMutation -ne $boundsSource) 'Zero-dimension mutation target exists'
+    $zeroDimensionMutation = $zeroDimensionMutation.Replace(
+        'function Test-VisibleBounds(', 'function Test-VisibleBoundsWeak(')
+    . ([scriptblock]::Create($zeroDimensionMutation))
+
+    $containmentMutation = [regex]::Replace(
+        $boundsSource,
+        '\$bounds\.Left -ge \$ViewportRect\.Left -and \$bounds\.Top -ge \$ViewportRect\.Top -and\s+\$bounds\.Right -le \$ViewportRect\.Right -and \$bounds\.Bottom -le \$ViewportRect\.Bottom',
+        '$true')
+    Assert ($containmentMutation -ne $boundsSource) 'Containment mutation target exists'
+    $containmentMutation = $containmentMutation.Replace(
+        'function Test-VisibleBounds(', 'function Test-VisibleBoundsContainmentWeak(')
+    . ([scriptblock]::Create($containmentMutation))
+
+    $windowBounds = [System.Windows.Rect]::new(10, 20, 100, 80)
+    function New-TestElement([System.Windows.Rect] $Bounds, [bool] $Offscreen = $false) {
+        [pscustomobject]@{
+            Current = [pscustomobject]@{
+                IsOffscreen = $Offscreen
+                BoundingRectangle = $Bounds
+            }
+        }
+    }
+    function Assert-OracleRejected($Element, [System.Windows.Rect] $Viewport, [string] $Description) {
+        $rejected = $false
+        try { Assert-VisibleBounds $Element $Viewport $Description } catch { $rejected = $true }
+        Assert $rejected $Description
+    }
+    $diagnosticsWriter = [IO.StringWriter]::new()
+    $previousError = [Console]::Error
+    try {
+        [Console]::SetError($diagnosticsWriter)
+        Assert (Test-VisibleBounds (New-TestElement ([System.Windows.Rect]::new(20, 30, 40, 20))) $windowBounds) 'Contained bounds accepted'
+        Assert-OracleRejected (New-TestElement ([System.Windows.Rect]::new(20, 30, 0, 20))) $windowBounds 'Zero-width bounds rejected'
+        Assert-OracleRejected (New-TestElement ([System.Windows.Rect]::new(20, 30, 40, 0))) $windowBounds 'Zero-height bounds rejected'
+        Assert-OracleRejected (New-TestElement ([System.Windows.Rect]::Empty)) $windowBounds 'Empty bounds rejected'
+        Assert-OracleRejected (New-TestElement ([System.Windows.Rect]::new(20, 30, 40, 20)) $true) $windowBounds 'Offscreen bounds rejected'
+        Assert-OracleRejected (New-TestElement ([System.Windows.Rect]::new(5, 30, 40, 20))) $windowBounds 'Clipped bounds rejected'
+        Assert-OracleRejected (New-TestElement ([System.Windows.Rect]::new(20, 30, 100, 20))) $windowBounds 'Outside bounds rejected'
+        Assert-OracleRejected (New-TestElement ([System.Windows.Rect]::new(20, 95, 40, 10))) $windowBounds 'Clipped row text rejected'
+        Assert-OracleRejected (New-TestElement ([System.Windows.Rect]::new(20, 30, 40, 20))) ([System.Windows.Rect]::Empty) 'Empty viewport rejected'
+    }
+    finally { [Console]::SetError($previousError); $diagnosticsWriter.Dispose() }
+    Assert (-not $diagnosticsWriter.ToString().Contains('private')) 'Bounds diagnostics contain no element text'
+    Assert (Test-VisibleBoundsWeak (New-TestElement ([System.Windows.Rect]::new(20, 30, 0, 20))) $windowBounds) 'Zero-width negative case catches weakened dimension check'
+    Assert (Test-VisibleBoundsContainmentWeak (New-TestElement ([System.Windows.Rect]::new(5, 30, 40, 20))) $windowBounds) 'Clipped negative case catches weakened containment check'
+
+    # Run the actual Retry call sites and wait loop with fake lookups, never UIA.
+    $retryFunction = $oracleFunctions | Where-Object Name -eq 'Assert-PrerequisiteRetry'
+    $prerequisiteChecks = @($retryFunction.Body.EndBlock.Statements | Where-Object {
+        @($_.FindAll({
+            param($node)
+            $node -is [Management.Automation.Language.CommandAst] -and
+                $node.GetCommandName() -in @('Assert-DisabledButton', 'Assert-ButtonAbsentOrDisabled')
+        }, $true)).Count -gt 0
+    })
+    Assert ($prerequisiteChecks.Count -eq 5) 'Retry checks collapsed launch actions, blocked Refresh and recovered Refresh'
+    $absentChecks = @($prerequisiteChecks | Where-Object { $_.Extent.Text -match 'Assert-ButtonAbsentOrDisabled' })
+    Assert ($absentChecks.Count -eq 3) 'Connect, Create and Reconnect are checked with the absent-or-disabled helper'
+    $connectCheck = @($absentChecks | Where-Object { $_.Extent.Text -match "'ConnectButton'" })[0]
+    $createCheck = @($absentChecks | Where-Object { $_.Extent.Text -match "'CreateOwnedSessionButton'" })[0]
+    $reconnectCheck = @($absentChecks | Where-Object { $_.Extent.Text -match "'ReconnectOwnedSessionButton'" })[0]
+    $disabledChecks = @($prerequisiteChecks | Where-Object { $_.Extent.Text -match 'Assert-DisabledButton' })
+    Assert ($disabledChecks.Count -eq 2) 'Retry checks blocked Refresh and recovered Refresh with the disabled helper'
+    $retryCases = @(
+        @{ Source = $connectCheck.Extent.Text; Id = 'ConnectButton'; Mode = 'absent-or-disabled'; Failure = 'Blocked prerequisites enabled ConnectButton.' },
+        @{ Source = $createCheck.Extent.Text; Id = 'CreateOwnedSessionButton'; Mode = 'absent-or-disabled'; Failure = 'Blocked prerequisites enabled CreateOwnedSessionButton.' },
+        @{ Source = $reconnectCheck.Extent.Text; Id = 'ReconnectOwnedSessionButton'; Mode = 'absent-or-disabled'; Failure = 'Blocked prerequisites enabled ReconnectOwnedSessionButton.' },
+        @{ Source = $disabledChecks[0].Extent.Text; Id = 'RefreshButton'; Mode = 'disabled'; Failure = 'Blocked prerequisites enabled RefreshButton.' },
+        @{ Source = $disabledChecks[1].Extent.Text; Id = 'RefreshButton'; Mode = 'disabled'; Failure = 'Discovery recovery connected a session.' }
+    )
+    $TimeoutSeconds = 1
+    $phase = 'harmless prerequisite retry regression'
+    function Assert-Running {}
+    function By-Id([string] $Id) {
+        Assert ($Id -in 'ConnectButton', 'CreateOwnedSessionButton', 'ReconnectOwnedSessionButton', 'RefreshButton') "Unexpected fake control lookup: $Id"
+        if ($Id -eq $script:retryTarget) {
+            $script:retryLookups++
+            if ($script:retryState -eq 'absent' -or
+                ($script:retryState -eq 'delayed-disabled' -and $script:retryLookups -eq 1)) { return }
+        }
+        [pscustomobject]@{
+            Current = [pscustomobject]@{ IsEnabled = $Id -eq $script:retryTarget -and $script:retryState -eq 'enabled' }
+        }
+    }
+    function Assert-RetryCase($Case, [string] $State) {
+        $script:retryTarget = $Case.Id
+        $script:retryState = $State
+        $script:retryLookups = 0
+        $caught = $null
+        try { & ([scriptblock]::Create($Case.Source)) } catch { $caught = $_ }
+        Assert ($script:retryLookups -gt 0) "$($Case.Id) must actually be looked up"
+        if ($Case.Mode -eq 'absent-or-disabled') {
+            if ($State -eq 'enabled') {
+                Assert ($caught -and $caught.Exception.Message -ceq $Case.Failure) `
+                    "Enabled $($Case.Id) must fail with the scenario assertion"
+            }
+            else { Assert (-not $caught) "$($State) $($Case.Id) must be accepted: $caught" }
+            return
+        }
+        switch ($State) {
+            absent {
+                Assert ($caught -and $caught.Exception.Message -eq 'Native UI assertion timed out.') `
+                    "Absent $($Case.Id) must time out, not pass or dereference null"
+            }
+            enabled {
+                Assert ($caught -and $caught.Exception.Message -ceq $Case.Failure) `
+                    "Enabled $($Case.Id) must fail with the scenario assertion"
+            }
+            default {
+                Assert (-not $caught) "Disabled $($Case.Id) must be accepted: $caught"
+                if ($State -eq 'delayed-disabled') {
+                    Assert ($script:retryLookups -ge 2) 'Transient absence must be awaited'
+                }
+            }
+        }
+    }
+    $retryDiagnostics = [IO.StringWriter]::new()
+    $previousError = [Console]::Error
+    $availabilityCases = 0
+    try {
+        [Console]::SetError($retryDiagnostics)
+        foreach ($case in $retryCases) {
+            $states = if ($case.Mode -eq 'absent-or-disabled') { 'absent', 'disabled', 'enabled' } else { 'absent', 'disabled', 'enabled', 'delayed-disabled' }
+            foreach ($state in $states) {
+                Assert-RetryCase $case $state
+                $availabilityCases++
+            }
+        }
+        Assert ($retryDiagnostics.ToString().Contains("Timed out waiting for RefreshButton before checking disabled state during $phase.")) `
+            'Missing RefreshButton failure remains visible'
+    }
+    finally { [Console]::SetError($previousError); $retryDiagnostics.Dispose() }
+
+    $connectWaits = @($retryFunction.Body.FindAll({
+        param($node)
+        $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Wait-ForUi' -and
+            $node.CommandElements[-1].Extent.Text -in @(
+                "'startup session selected without connecting'", "'recovered session available to connect'")
+    }, $true))
+    Assert ($connectWaits.Count -eq 2) 'Both Retry scenario Connect readiness waits are covered'
+    $readinessCases = 0
+    foreach ($wait in $connectWaits) {
+        foreach ($state in 'absent', 'disabled', 'enabled') {
+            $script:retryTarget = 'ConnectButton'; $script:retryState = $state; $script:retryLookups = 0
+            $ready = & ($wait.CommandElements[1].ScriptBlock.GetScriptBlock())
+            Assert ($script:retryLookups -eq 1 -and [bool]$ready -eq ($state -eq 'enabled')) `
+                "Connect readiness must require a present, enabled control: $state"
+            $readinessCases++
+        }
+    }
+
+    $disabledSource = ($oracleFunctions | Where-Object Name -eq 'Assert-DisabledButton').Extent.Text
+    $absentOrDisabledSource = ($oracleFunctions | Where-Object Name -eq 'Assert-ButtonAbsentOrDisabled').Extent.Text
+    $disabledDefinition = (Get-Command Assert-DisabledButton).Definition
+    $absentOrDisabledDefinition = (Get-Command Assert-ButtonAbsentOrDisabled).Definition
+    $unguardedMutation = $disabledSource.Replace(
+        'Wait-ForUi { By-Id $Id } "$Id before checking disabled state"', '(By-Id $Id)')
+    $enabledMutation = $disabledSource.Replace('if ($button.Current.IsEnabled)', 'if ($false)')
+    $absentOrDisabledMutation = $absentOrDisabledSource.Replace('if ($button -and $button.Current.IsEnabled)', 'if ($false)')
+    Assert ($unguardedMutation -ne $disabledSource -and $enabledMutation -ne $disabledSource) 'Retry mutation targets exist'
+    Assert ($absentOrDisabledMutation -ne $absentOrDisabledSource) 'Absent-or-disabled mutation target exists'
+    try {
+        . ([scriptblock]::Create($unguardedMutation))
+        $script:retryTarget = 'RefreshButton'; $script:retryState = 'absent'; $script:retryLookups = 0
+        $caught = $null
+        $blockedRefreshCase = @($retryCases | Where-Object {
+            $_.Mode -eq 'disabled' -and $_.Failure -eq 'Blocked prerequisites enabled RefreshButton.'
+        })[0]
+        try { & ([scriptblock]::Create($blockedRefreshCase.Source)) } catch { $caught = $_ }
+        Assert ($caught -and $caught.Exception -is [Management.Automation.PropertyNotFoundException]) `
+            'Unguarded recovery reproduces the previous StrictMode null failure'
+
+        . ([scriptblock]::Create($enabledMutation))
+        . ([scriptblock]::Create($absentOrDisabledMutation))
+        foreach ($case in $retryCases) {
+            $caught = $null
+            try { Assert-RetryCase $case 'enabled' } catch { $caught = $_ }
+            Assert ($caught -and $caught.Exception.Message -ceq
+                "FAIL: Enabled $($case.Id) must fail with the scenario assertion") `
+                'Enabled-control regression detects removal of the real rejection'
+        }
+    }
+    finally {
+        . ([scriptblock]::Create($disabledSource))
+        . ([scriptblock]::Create($absentOrDisabledSource))
+    }
+    Assert ((Get-Command Assert-DisabledButton).Definition -ceq $disabledDefinition) 'Original helper restored exactly'
+    Assert ((Get-Command Assert-ButtonAbsentOrDisabled).Definition -ceq $absentOrDisabledDefinition) 'Absent-or-disabled helper restored exactly'
+    foreach ($case in $retryCases) { Assert-RetryCase $case 'enabled' }
+    Write-Output "PASS: prerequisite retry: $availabilityCases availability cases, $readinessCases readiness cases, prior null failure, 5 enabled-guard mutation detections; original helpers restored."
+
+    $script:environmentContentNames = @(
+        'Inventory connection',
+        'Discovered sessions',
+        'Session manager version',
+        'WSL version',
+        'Not reported in this snapshot.',
+        'WSLc version',
+        '3.0.4'
+    )
+    $script:environmentUiNames = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($name in $script:environmentContentNames) { $null = $script:environmentUiNames.Add($name) }
+    function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+        $result = & $Condition
+        if (-not $result) { throw "Missing fake UIA content: $Description" }
+        $result
+    }
+    function By-Name([string] $Name) {
+        if ($script:environmentUiNames.Contains($Name)) { [pscustomobject]@{ Name = $Name } }
+    }
+    function Wait-InViewport([scriptblock] $Find, [string] $Description) {
+        $result = & $Find
+        if (-not $result) { throw "Missing fake UIA content in viewport: $Description" }
+        $result
+    }
+    Assert-EnvironmentContent
+    Assert ($script:environmentUiNames.Contains('Inventory connection')) `
+        'Synthetic Environment tiles remain present in the content fixture'
+    $null = $script:environmentUiNames.Remove('WSLc version')
+    $missingContentRejected = $false
+    try { Assert-EnvironmentContent } catch { $missingContentRejected = $true }
+    Assert $missingContentRejected 'Missing Environment content fails despite healthy synthetic status'
+    $null = $script:environmentUiNames.Add('WSLc version')
+    $null = $script:environmentUiNames.Remove('3.0.4')
+    $null = $script:environmentUiNames.Add('9.9.9')
+    $wrongContentRejected = $false
+    try { Assert-EnvironmentContent } catch { $wrongContentRejected = $true }
+    Assert $wrongContentRejected 'Wrong synthetic Environment version fails the content oracle'
+    $null = $script:environmentUiNames.Remove('9.9.9')
+    $null = $script:environmentUiNames.Add('3.0.4')
+    $environmentFunction = $oracleFunctions | Where-Object Name -eq 'Assert-EnvironmentContent'
+    $wrongExpectationMutation = $environmentFunction.Extent.Text.Replace("'3.0.4'", "'9.9.9'")
+    Assert ($wrongExpectationMutation -ne $environmentFunction.Extent.Text) 'Environment version mutation target exists'
+    $wrongExpectationMutation = $wrongExpectationMutation.Replace(
+        'function Assert-EnvironmentContent', 'function Assert-EnvironmentContentWrong')
+    . ([scriptblock]::Create($wrongExpectationMutation))
+    $wrongExpectationRejected = $false
+    try { Assert-EnvironmentContentWrong } catch { $wrongExpectationRejected = $true }
+    Assert $wrongExpectationRejected 'Wrong source expectation fails against the actual synthetic version'
+
+    $containerViewport = 'NativeSmoke;Reads=2;Trace=connected;Theme=Light;Viewport=900x600;RasterizationScale=1;TextScale=1;HighContrast=False;Frame=400x300;Scrolls=ContainerInventory/ScrollViewer:Viewport=120.5x80,Extent=300x500,Offset=0x0,Scrollable=180x420'
+    $parsedViewport = Get-InventoryViewport $containerViewport 'ContainerInventory'
+    Assert ($parsedViewport -and $parsedViewport.Width -eq 120.5 -and $parsedViewport.Height -eq 80) 'Inventory telemetry parses invariant dimensions'
+    $rejectedTelemetry = @(
+        @{ Status = 'NativeSmoke;Scrolls=ContainerInventory/ScrollViewer:Viewport=0x80,Extent=1x1,Offset=0x0,Scrollable=1x1'; Id = 'ContainerInventory'; Name = 'Zero width rejected' },
+        @{ Status = 'NativeSmoke;Scrolls=ContainerInventory/ScrollViewer:Viewport=120x0,Extent=1x1,Offset=0x0,Scrollable=1x1'; Id = 'ContainerInventory'; Name = 'Zero height rejected' },
+        @{ Status = 'NativeSmoke;Scrolls=ContainerInventory/ScrollViewer:Viewport=-1x80,Extent=1x1,Offset=0x0,Scrollable=1x1'; Id = 'ContainerInventory'; Name = 'Negative viewport rejected' },
+        @{ Status = 'NativeSmoke;Scrolls=ContainerInventory/ScrollViewer:Viewport=badx80,Extent=1x1,Offset=0x0,Scrollable=1x1'; Id = 'ContainerInventory'; Name = 'Malformed viewport rejected' },
+        @{ Status = 'NativeSmoke;Scrolls=ContainerInventory/ScrollViewer:Viewport=120,5x80,Extent=1x1,Offset=0x0,Scrollable=1x1'; Id = 'ContainerInventory'; Name = 'Culture-ambiguous viewport rejected' },
+        @{ Status = 'NativeSmoke;Scrolls=OtherInventory/ScrollViewer:Viewport=120x80,Extent=1x1,Offset=0x0,Scrollable=1x1'; Id = 'ContainerInventory'; Name = 'Wrong inventory rejected' },
+        @{ Status = 'NativeSmoke;Scrolls=ScrollViewer:Viewport=120x80,Extent=1x1,Offset=0x0,Scrollable=1x1'; Id = 'ContainerInventory'; Name = 'Unkeyed scroll rejected' },
+        @{ Status = 'NativeSmoke;Scrolls=ContainerInventory/ScrollViewer:Viewport=320x0,Extent=1x1,Offset=0x0,Scrollable=1x1|OtherInventory/ScrollViewer:Viewport=320x240,Extent=1x1,Offset=0x0,Scrollable=1x1'; Id = 'ContainerInventory'; Name = 'Unrelated positive scroll cannot satisfy collapsed inventory' },
+        @{ Status = 'NativeSmoke;Reads=0;Trace=connected;Theme=Light;Viewport=900x600'; Id = 'ContainerInventory'; Name = 'Missing viewport rejected' }
+    )
+    foreach ($case in $rejectedTelemetry) {
+        Assert (-not (Get-InventoryViewport $case.Status $case.Id)) $case.Name
+    }
+
+    $bytes = [byte[]]::new(134)
+    $bytes[0] = 0x4D; $bytes[1] = 0x5A; $bytes[0x3C] = 128
+    $bytes[128] = 0x50; $bytes[129] = 0x45
+    $bytes[132] = 0x64; $bytes[133] = 0x86
+    [IO.File]::WriteAllBytes($file, $bytes)
+    $smokePath = Join-Path $scratch 'Test-Startup.failure.ps1'
+    $launchCall = '$process = Invoke-StartupProcess $startInfo'
+    $fakeLaunch = @'
+function Invoke-StartupProcess([System.Diagnostics.ProcessStartInfo] $StartInfo) {
+    $failure = [InvalidOperationException]::new(
+        "private launch failure: executable=$($StartInfo.FileName); cwd=$($StartInfo.WorkingDirectory)",
+        [ComponentModel.Win32Exception]::new(5))
+    Write-StartupLaunchDiagnostics $StartInfo $failure
+    throw $failure
+}
+$process = Invoke-StartupProcess $startInfo
+'@
+    Assert ([regex]::Matches($smoke, [regex]::Escape($launchCall)).Count -eq 1) 'Smoke has one launch call to replace for the fake'
+    [IO.File]::WriteAllText($smokePath, $smoke.Replace($launchCall, $fakeLaunch))
+    Copy-Item -LiteralPath $helper -Destination (Join-Path $scratch 'StartupDiagnostics.ps1')
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Test-UiSmokePayload.ps1') -Destination $scratch
+    Add-Type -TypeDefinition 'internal class NativeSmokeRuntime {}' -OutputAssembly (Join-Path $scratch 'PodWin.dll')
+
+    $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $childInfo = [Diagnostics.ProcessStartInfo]::new()
+    $childInfo.FileName = $powershell
+    $childInfo.Arguments = '-NoProfile -NonInteractive -File "{0}" -Executable "{1}"' -f $smokePath, $file
+    $childInfo.UseShellExecute = $false
+    $childInfo.RedirectStandardOutput = $true
+    $childInfo.RedirectStandardError = $true
+    $child = [Diagnostics.Process]::Start($childInfo)
+    $stdout = $child.StandardOutput.ReadToEndAsync()
+    $stderr = $child.StandardError.ReadToEndAsync()
+    if (-not $child.WaitForExit(30000)) {
+        $child.Kill()
+        $child.WaitForExit()
+        throw 'Integrated smoke failure report timed out.'
+    }
+    $report = $stdout.GetAwaiter().GetResult() + $stderr.GetAwaiter().GetResult()
+    Assert ($child.ExitCode -eq 1) 'Integrated smoke failure preserves exit code 1'
+    foreach ($expected in @(
+        'Startup smoke failed during launch; exception details were withheld.',
+        'NativeErrorCode=5',
+        'Executable=<resolved-executable>; CWD=<resolved-directory>; CWDIsExecutableDirectory=True',
+        "SHA256=$((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash)",
+        'PEArchitecture=x64',
+        'SignatureStatus=',
+        'FileAttributes=',
+        'FileAccessSummary=',
+        'Elevation=AdministratorToken=')) {
+        Assert ($report.Contains($expected)) "Integrated smoke report omitted safe evidence: $expected"
+    }
+    foreach ($private in @($scratch, $file, 'private launch failure', 'S-1-')) {
+        Assert (-not $report.Contains($private)) 'Integrated smoke failure report leaked private data'
+    }
+    Write-Output 'PASS: startup diagnostics, redaction, malformed PE, probe failures, original exception, no retry, unchanged success, Environment content negative/mutation cases, and native viewport oracle cases.'
+}
+finally { Remove-Item -LiteralPath $scratch -Recurse -Force }

@@ -1,0 +1,29 @@
+name: CI artifact retention
+on:
+  workflow_run:
+    workflows: [Build and test]
+    types: [completed]
+  schedule:
+    - cron: '47 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: ci-artifact-retention
+  cancel-in-progress: false
+jobs:
+  cleanup:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout trusted maintenance revision, never the triggering PR
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - name: Remove completed CI transport and superseded bundles
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .\tools\Remove-CiArtifacts.ps1 -Repository $env:GITHUB_REPOSITORY -Apply

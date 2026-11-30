@@ -1,0 +1,366 @@
+using System.Diagnostics;
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using PodWin.Core;
+
+namespace PodWin.Presentation;
+
+public enum ContainerLogsState { Idle, Reading, Completed, Stopped, Failed }
+public enum ContainerLogsFailure { None, SourceFailed, StopTimedOut }
+public sealed record LogMatch(int Start, int Length);
+public sealed record PresentedLogLine(LogLine Line, IReadOnlyList<LogMatch> Matches);
+
+/// <summary>View-local, memory-only presenter. The UI drives Refresh and localizes enum states.</summary>
+public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDisposable
+{
+    private readonly Func<ContainerLogOptions, CancellationToken, Task<IContainerLogSource>> factory;
+    private readonly SemaphoreSlim lifecycle = new(1);
+    private readonly object endingGate = new();
+    private readonly object snapshotGate = new();
+    private Dictionary<long, PresentedLogLine> presented = new();
+    private string presentedSearch = "";
+    private ContainerLogSubscription? subscription;
+    private LogSnapshot latest = new([], 0, 0);
+    private Task? ending;
+    private long stopGeneration;
+    private bool startupInProgress;
+    private bool stopStartupRequested;
+    private volatile bool disposed;
+    private static readonly TimeSpan stopTimeout = TimeSpan.FromSeconds(5);
+    public Task Completion { get; private set; } = Task.CompletedTask;
+
+    public ContainerLogsViewModel(Func<ContainerLogOptions, IContainerLogSource> factory)
+        : this((options, _) => Task.FromResult(factory(options))) { }
+
+    public ContainerLogsViewModel(
+        Func<ContainerLogOptions, CancellationToken, Task<IContainerLogSource>> factory) =>
+        this.factory = factory ?? throw new ArgumentNullException(nameof(factory));
+
+    [ObservableProperty]
+    public partial ContainerLogOptions Options { get; set; } = new();
+    partial void OnOptionsChanging(ContainerLogOptions value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        ArgumentOutOfRangeException.ThrowIfNegative(value.Tail);
+    }
+    [ObservableProperty]
+    public partial string Search { get; set; } = "";
+    partial void OnSearchChanging(string value) => ArgumentNullException.ThrowIfNull(value);
+    partial void OnSearchChanged(string value) => Refresh();
+    [ObservableProperty]
+    public partial bool Wrap { get; set; } = true;
+    [ObservableProperty]
+    public partial bool PauseAutoScroll { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NeedsPolling))]
+    [NotifyPropertyChangedFor(nameof(ShowsIdlePrompt))]
+    public partial ContainerLogsState State { get; private set; }
+    [ObservableProperty]
+    public partial ContainerLogsFailure Failure { get; private set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MatchCount))]
+    [NotifyPropertyChangedFor(nameof(ShowsIdlePrompt))]
+    public partial IReadOnlyList<PresentedLogLine> Lines { get; private set; } = [];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBufferLimited))]
+    public partial long DroppedLines { get; private set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBufferLimited))]
+    public partial long TruncatedLines { get; private set; }
+    public int MatchCount => Lines.Sum(line => line.Matches.Count);
+    public bool IsBufferLimited => DroppedLines > 0 || TruncatedLines > 0;
+    public bool NeedsPolling => State == ContainerLogsState.Reading;
+    public bool ShowsIdlePrompt => State == ContainerLogsState.Idle && Lines.Count == 0;
+
+    public static string FormatMatchCount(string search, int count, IUiStrings strings)
+    {
+        ArgumentNullException.ThrowIfNull(search);
+        ArgumentNullException.ThrowIfNull(strings);
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        if (search.Length == 0)
+            return "";
+        return count == 1
+            ? strings.GetString("ContainerLogsMatchCountOne")
+            : string.Format(
+                CultureInfo.CurrentCulture,
+                strings.GetString("ContainerLogsMatchCount"),
+                count);
+    }
+
+    public async Task StartAsync(CancellationToken cancellationToken = default)
+    {
+        long startGeneration;
+        lock (endingGate)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            if (startupInProgress) return;
+            if (ending is { IsCompleted: false }) return;
+            startGeneration = stopGeneration;
+        }
+        await lifecycle.WaitAsync(cancellationToken);
+        try
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            lock (endingGate)
+                if (startGeneration != stopGeneration) return;
+            if (subscription is not null) return;
+            lock (snapshotGate)
+            {
+                Lines = [];
+                latest = new([], 0, 0);
+                presented = new();
+                presentedSearch = "";
+                DroppedLines = TruncatedLines = 0;
+                Failure = ContainerLogsFailure.None;
+                State = ContainerLogsState.Reading;
+                Completion = Task.CompletedTask;
+            }
+            lock (endingGate)
+            {
+                startupInProgress = true;
+                stopStartupRequested = false;
+            }
+
+            ContainerLogSubscription started;
+            try
+            {
+                var source = await factory(Options, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                started = new(source, new ContainerLogBuffer(), cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                lock (endingGate)
+                {
+                    startupInProgress = false;
+                    stopStartupRequested = false;
+                }
+                lock (snapshotGate) State = ContainerLogsState.Stopped;
+                return;
+            }
+            catch (Exception)
+            {
+                lock (endingGate)
+                {
+                    startupInProgress = false;
+                    stopStartupRequested = false;
+                }
+                lock (snapshotGate)
+                {
+                    State = ContainerLogsState.Failed;
+                    if (Failure != ContainerLogsFailure.StopTimedOut)
+                        Failure = ContainerLogsFailure.SourceFailed;
+                }
+                return;
+            }
+
+            bool stop;
+            lock (endingGate)
+            {
+                stop = stopStartupRequested || startGeneration != stopGeneration || disposed;
+                if (!stop)
+                {
+                    startupInProgress = false;
+                    stopStartupRequested = false;
+                }
+            }
+            lock (snapshotGate)
+            {
+                subscription = started;
+                Completion = ObserveAsync(started.Completion);
+            }
+            if (stop) await FinishStartupStopAsync(started);
+        }
+        finally { lifecycle.Release(); }
+    }
+
+    private async Task FinishStartupStopAsync(ContainerLogSubscription started)
+    {
+        try
+        {
+            var stopping = started.DisposeAsync().AsTask();
+            _ = ObserveAsync(stopping);
+            try { await stopping.ConfigureAwait(false); }
+            catch (Exception)
+            {
+                lock (snapshotGate)
+                {
+                    State = ContainerLogsState.Failed;
+                    Failure = ContainerLogsFailure.SourceFailed;
+                }
+            }
+            lock (snapshotGate)
+            {
+                Refresh();
+                if (ReferenceEquals(subscription, started)) subscription = null;
+                if (State != ContainerLogsState.Failed) State = ContainerLogsState.Stopped;
+            }
+        }
+        finally
+        {
+            lock (endingGate)
+            {
+                startupInProgress = false;
+                stopStartupRequested = false;
+            }
+        }
+    }
+
+    // Observe the external failure without exposing its untrusted message or leaving an unobserved task.
+    private static async Task ObserveAsync(Task task)
+    {
+        try { await task.ConfigureAwait(false); }
+        catch (Exception) { }
+    }
+
+    public void Refresh()
+    {
+        lock (snapshotGate)
+        {
+            var snapshot = latest = subscription?.Buffer.Snapshot() ?? latest;
+            var search = Search;
+            var previous = string.Equals(presentedSearch, search, StringComparison.Ordinal)
+                ? presented : new Dictionary<long, PresentedLogLine>();
+            Dictionary<long, PresentedLogLine> next = new(snapshot.Lines.Count);
+            var lines = new PresentedLogLine[snapshot.Lines.Count];
+            for (var index = 0; index < lines.Length; index++)
+            {
+                var line = snapshot.Lines[index];
+                lines[index] = previous.TryGetValue(line.Id, out var hit) && hit.Line == line
+                    ? hit
+                    : new PresentedLogLine(line, FindMatches(line.Text, search));
+                next[line.Id] = lines[index];
+            }
+            presented = next;
+            presentedSearch = search;
+            if (!SameLines(Lines, lines))
+                Lines = lines;
+            DroppedLines = snapshot.DroppedLines;
+            TruncatedLines = snapshot.TruncatedLines;
+            if (subscription?.Completion.IsFaulted == true)
+            {
+                State = ContainerLogsState.Failed;
+                Failure = ContainerLogsFailure.SourceFailed;
+            }
+            else if (Failure == ContainerLogsFailure.None && subscription?.Completion.IsCompleted == true)
+                State = subscription.Completion.IsCanceled ? ContainerLogsState.Stopped : ContainerLogsState.Completed;
+        }
+    }
+
+    private static bool SameLines(IReadOnlyList<PresentedLogLine> current, PresentedLogLine[] next)
+    {
+        if (current.Count != next.Length)
+            return false;
+        for (var index = 0; index < next.Length; index++)
+            if (!ReferenceEquals(current[index], next[index]))
+                return false;
+        return true;
+    }
+
+    private static List<LogMatch> FindMatches(string text, string search)
+    {
+        List<LogMatch> matches = [];
+        if (search.Length == 0)
+            return matches;
+        for (var offset = text.IndexOf(search, 0, StringComparison.OrdinalIgnoreCase);
+             offset >= 0;
+             offset = text.IndexOf(search, offset + 1, StringComparison.OrdinalIgnoreCase))
+            matches.Add(new(offset, search.Length));
+        return matches;
+    }
+
+    public Task StopAsync() => EndAsync(false);
+    public Task StopForLifecycleAsync() => EndLifecycleAsync(false);
+    public ValueTask DisposeAsync() => new(EndLifecycleAsync(true));
+
+    private async Task EndLifecycleAsync(bool dispose)
+    {
+        try
+        {
+            await EndAsync(dispose).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            // EndCoreAsync already recorded the sanitized StopTimedOut state.
+        }
+    }
+
+    private Task EndAsync(bool dispose)
+    {
+        if (dispose) disposed = true;
+        lock (endingGate)
+        {
+            stopGeneration++;
+            if (startupInProgress) stopStartupRequested = true;
+            if (ending is { IsCompleted: false }) return ending;
+            return ending = EndCoreAsync();
+        }
+    }
+
+    private async Task EndCoreAsync()
+    {
+        var elapsed = Stopwatch.StartNew();
+        bool entered = false;
+        try
+        {
+            var remaining = stopTimeout - elapsed.Elapsed;
+            if (remaining <= TimeSpan.Zero || !await lifecycle.WaitAsync(remaining))
+                throw new TimeoutException();
+            entered = true;
+            if (subscription is null) return;
+            var stopping = subscription.DisposeAsync().AsTask();
+            _ = ObserveAsync(stopping);
+            try
+            {
+                remaining = stopTimeout - elapsed.Elapsed;
+                if (remaining <= TimeSpan.Zero)
+                {
+                    if (!stopping.IsCompleted) throw new TimeoutException();
+                    await stopping;
+                }
+                else await stopping.WaitAsync(remaining);
+            }
+            catch (TimeoutException) when (!stopping.IsCompleted)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+                State = ContainerLogsState.Failed;
+                Failure = ContainerLogsFailure.SourceFailed;
+            }
+            lock (snapshotGate)
+            {
+                Refresh();
+                subscription = null;
+                if (State != ContainerLogsState.Failed) State = ContainerLogsState.Stopped;
+            }
+        }
+        catch (TimeoutException)
+        {
+            lock (snapshotGate)
+            {
+                State = ContainerLogsState.Failed;
+                Failure = ContainerLogsFailure.StopTimedOut;
+            }
+            throw;
+        }
+        finally
+        {
+            if (entered) lifecycle.Release();
+        }
+    }
+
+    public string BuildCopyText(bool secretsWarningAcknowledged) => BuildText(secretsWarningAcknowledged);
+    public string BuildSaveText(bool secretsWarningAcknowledged) => BuildText(secretsWarningAcknowledged);
+    private string BuildText(bool acknowledged)
+    {
+        if (!acknowledged) throw new InvalidOperationException("Secrets warning acknowledgment required.");
+        lock (snapshotGate)
+        {
+            Refresh();
+            return string.Join(Environment.NewLine, Lines.Select(line =>
+                $"[{(line.Line.Stream == LogOutput.StandardOutput ? "stdout" : "stderr")}] {line.Line.Text}"));
+        }
+    }
+}

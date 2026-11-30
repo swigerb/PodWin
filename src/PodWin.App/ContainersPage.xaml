@@ -1,0 +1,479 @@
+<Page
+    x:Class="PodWin.App.ContainersPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:PodWin.App.Controls"
+    xmlns:core="using:PodWin.Core"
+    xmlns:local="using:PodWin.App"
+    Style="{StaticResource PodWinPageStyle}">
+    <Page.Resources>
+        <GridLength x:Key="PodWinContainerNameColumnWidth">3*</GridLength>
+        <GridLength x:Key="PodWinContainerStateColumnWidth">1.5*</GridLength>
+        <GridLength x:Key="PodWinContainerPortsColumnWidth">2*</GridLength>
+        <GridLength x:Key="PodWinContainerActionsColumnWidth">Auto</GridLength>
+    </Page.Resources>
+    <Grid x:Name="ContainersLayout" Style="{StaticResource PodWinInventoryLayoutStyle}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup x:Name="ContainerLayoutStates">
+                <VisualState x:Name="NarrowContainers">
+                    <VisualState.Setters>
+                        <Setter Target="ContainerToolbar.RowSpacing" Value="{StaticResource PodWinSpaceSmall}" />
+                        <Setter Target="ContainerFilter.(Grid.ColumnSpan)" Value="3" />
+                        <Setter Target="ContainerOnlyRunning.(Grid.Row)" Value="1" />
+                        <Setter Target="ContainerOnlyRunning.(Grid.Column)" Value="0" />
+                        <Setter Target="ContainerSort.(Grid.Row)" Value="1" />
+                        <Setter Target="ContainerSort.(Grid.Column)" Value="0" />
+                        <Setter Target="ContainerSort.(Grid.ColumnSpan)" Value="4" />
+                        <Setter Target="ContainerSort.HorizontalAlignment" Value="Right" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="WideContainers">
+                    <VisualState.Setters>
+                        <Setter Target="ContainerSelectionPane.(Grid.Row)" Value="0" />
+                        <Setter Target="ContainerSelectionPane.(Grid.Column)" Value="1" />
+                        <Setter Target="ContainerSelectionPane.Width" Value="{StaticResource PodWinInspectorPaneWidth}" />
+                        <Setter Target="ContainerContentLayout.RowSpacing" Value="{StaticResource PodWinSpaceMedium}" />
+                        <Setter Target="ContainerSelectionHeading.Visibility" Value="Visible" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+        <ScrollViewer x:Name="ContainersControlsViewport" Grid.Row="0"
+                      HorizontalContentAlignment="Stretch" HorizontalScrollMode="Disabled"
+                      HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+        <Grid x:Name="ContainerToolbar" Style="{StaticResource PodWinCommandLayoutStyle}" RowSpacing="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <AutoSuggestBox x:Name="ContainerFilter" x:Uid="ContainerFilter" VerticalAlignment="Center"
+                            AutomationProperties.AutomationId="ContainersPageReady"
+                            IsEnabled="{x:Bind ViewModel.IsCountVisible, Mode=OneWay}"
+                            Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                <AutoSuggestBox.QueryIcon>
+                    <SymbolIcon Symbol="Find" />
+                </AutoSuggestBox.QueryIcon>
+            </AutoSuggestBox>
+            <CheckBox x:Name="ContainerOnlyRunning" Grid.Column="1" x:Uid="ContainerOnlyRunning" VerticalAlignment="Center"
+                      AutomationProperties.AutomationId="ContainerOnlyRunning"
+                      IsEnabled="{x:Bind ViewModel.IsCountVisible, Mode=OneWay}"
+                      IsChecked="{x:Bind ViewModel.OnlyRunning, Mode=TwoWay}" />
+            <ComboBox x:Name="ContainerSort" Grid.Column="2" x:Uid="ContainerSort" VerticalAlignment="Center"
+                      AutomationProperties.AutomationId="ContainerSort"
+                      IsEnabled="{x:Bind ViewModel.IsCountVisible, Mode=OneWay}"
+                      SelectedIndex="{x:Bind ViewModel.SortIndex, Mode=TwoWay}">
+                <ComboBoxItem x:Uid="ContainerSortNameAscending" />
+                <ComboBoxItem x:Uid="ContainerSortNameDescending" />
+                <ComboBoxItem x:Uid="ContainerSortImage" />
+                <ComboBoxItem x:Uid="ContainerSortState" />
+            </ComboBox>
+            <Button x:Name="RefreshButton" Grid.Column="3" x:Uid="ContainerRefresh" VerticalAlignment="Center"
+                    IsEnabled="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
+                    Click="Refresh_Click" AutomationProperties.AutomationId="RefreshButton" />
+        </Grid>
+            </StackPanel>
+        </ScrollViewer>
+        <StackPanel x:Name="ContainerStatusPanel" Grid.Row="1" Spacing="{StaticResource PodWinSpaceSmall}">
+            <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                  Visibility="{x:Bind ViewModel.IsCountVisible, Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Glyph="&#xE7BA;" FontFamily="Segoe Fluent Icons"
+                          Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                          Visibility="{x:Bind ViewModel.IsStale, Mode=OneWay}"
+                          AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock x:Name="ItemCount" Grid.Column="1"
+                           Text="{x:Bind ViewModel.ItemCountText, Mode=OneWay}"
+                           ToolTipService.ToolTip="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"
+                           AutomationProperties.AutomationId="ContainersInventoryCount"
+                           Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap" />
+            </Grid>
+            <ProgressBar x:Uid="ContainerProgress" IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+            <TextBlock x:Name="InventoryStatus" Text="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}" TextWrapping="Wrap"
+                       Visibility="{x:Bind ViewModel.IsStatusVisible, Mode=OneWay}"
+                       AutomationProperties.LiveSetting="Polite" />
+            <TextBlock x:Name="ActionStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                       Visibility="Collapsed" />
+        </StackPanel>
+        <Grid x:Name="ContainerContentLayout" Grid.Row="2" RowSpacing="{StaticResource PodWinSpaceSmall}"
+              ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+        <Grid x:Name="ContainerInventoryTable" Grid.Row="0" Grid.Column="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid x:Name="ContainerInventoryHeader" x:Uid="ContainerInventoryHeader" Grid.Row="0"
+                  AutomationProperties.AutomationId="ContainerInventoryHeader"
+                  AutomationProperties.AccessibilityView="Content"
+                  Padding="{StaticResource PodWinListRowPadding}"
+                  ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                  Visibility="{x:Bind ViewModel.IsListVisible, Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{StaticResource PodWinContainerNameColumnWidth}" />
+                    <ColumnDefinition Width="{StaticResource PodWinContainerStateColumnWidth}" />
+                    <ColumnDefinition Width="{StaticResource PodWinContainerPortsColumnWidth}" />
+                    <ColumnDefinition Width="{StaticResource PodWinContainerActionsColumnWidth}" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Uid="ContainersColumnContainer"
+                           AutomationProperties.AutomationId="ContainersColumnContainer"
+                           TextWrapping="Wrap" />
+                <TextBlock Grid.Column="1" x:Uid="ContainersColumnState"
+                           AutomationProperties.AutomationId="ContainersColumnState"
+                           TextWrapping="Wrap" />
+                <TextBlock Grid.Column="2" x:Uid="ContainersColumnPorts"
+                           AutomationProperties.AutomationId="ContainersColumnPorts"
+                           TextWrapping="Wrap" />
+                <TextBlock Grid.Column="3" x:Uid="ContainersColumnActions"
+                           AutomationProperties.AutomationId="ContainersColumnActions"
+                           TextWrapping="Wrap" />
+            </Grid>
+            <ListView x:Name="ContainerList" Grid.Row="1" x:Uid="ContainerList" SelectionMode="Multiple"
+                      SelectionChanged="Containers_SelectionChanged" ContainerContentChanging="Containers_ContainerContentChanging"
+                      HorizontalContentAlignment="Stretch"
+                      Visibility="{x:Bind ViewModel.IsListVisible, Mode=OneWay}"
+                      AutomationProperties.AutomationId="ContainerInventory">
+                <ListView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <ItemsStackPanel />
+                    </ItemsPanelTemplate>
+                </ListView.ItemsPanel>
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Padding" Value="{StaticResource PodWinNoPadding}" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.ItemTemplate>
+                <DataTemplate x:DataType="core:ContainerSummary">
+                    <Grid MinHeight="72" Padding="{StaticResource PodWinListRowPadding}" ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{StaticResource PodWinContainerNameColumnWidth}" />
+                            <ColumnDefinition Width="{StaticResource PodWinContainerStateColumnWidth}" />
+                            <ColumnDefinition Width="{StaticResource PodWinContainerPortsColumnWidth}" />
+                            <ColumnDefinition Width="{StaticResource PodWinContainerActionsColumnWidth}" />
+                        </Grid.ColumnDefinitions>
+                        <Grid Grid.Column="0" ColumnSpacing="{StaticResource PodWinSpaceMedium}" VerticalAlignment="Center"
+                              AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.NameCellId(Id)}"
+                              AutomationProperties.Name="{x:Bind local:ContainerRowText.Display(Name)}"
+                              AutomationProperties.AccessibilityView="Content">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Ellipse Grid.Column="0" Style="{StaticResource PodWinStateRunningDotStyle}"
+                                     Visibility="{x:Bind local:ContainerStateVisibility.Running(State)}"
+                                     AutomationProperties.AccessibilityView="Raw" />
+                            <Ellipse Grid.Column="0" Style="{StaticResource PodWinStateAttentionDotStyle}"
+                                     Visibility="{x:Bind local:ContainerStateVisibility.Attention(State)}"
+                                     AutomationProperties.AccessibilityView="Raw" />
+                            <Ellipse Grid.Column="0" Style="{StaticResource PodWinStateNeutralDotStyle}"
+                                     Visibility="{x:Bind local:ContainerStateVisibility.Neutral(State)}"
+                                     AutomationProperties.AccessibilityView="Raw" />
+                            <StackPanel Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
+                                <TextBlock Text="{x:Bind local:ContainerRowText.Display(Name)}"
+                                           ToolTipService.ToolTip="{x:Bind local:ContainerRowText.Display(Name)}"
+                                           Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" MaxLines="1"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{x:Bind local:ContainerRowText.Display(Image)}"
+                                           ToolTipService.ToolTip="{x:Bind local:ContainerRowText.Display(Image)}"
+                                           Style="{StaticResource PodWinCaptionStyle}" MaxLines="1" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}" VerticalAlignment="Center"
+                                    AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.StateCellId(Id)}"
+                                    AutomationProperties.Name="{x:Bind local:ContainerRowText.StateLabel(State)}"
+                                    AutomationProperties.AccessibilityView="Content">
+                            <Border Style="{StaticResource PodWinStateRunningPillStyle}"
+                                    Visibility="{x:Bind local:ContainerStateVisibility.Running(State)}">
+                                <TextBlock Text="{x:Bind local:ContainerRowText.StateLabel(State)}"
+                                           ToolTipService.ToolTip="{x:Bind local:ContainerRowText.StateLabel(State)}"
+                                           Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                           Style="{ThemeResource CaptionTextBlockStyle}" MaxLines="1"
+                                           TextTrimming="CharacterEllipsis" />
+                            </Border>
+                            <Border Style="{StaticResource PodWinStateAttentionPillStyle}"
+                                    Visibility="{x:Bind local:ContainerStateVisibility.Attention(State)}">
+                                <TextBlock Text="{x:Bind local:ContainerRowText.StateLabel(State)}"
+                                           ToolTipService.ToolTip="{x:Bind local:ContainerRowText.StateLabel(State)}"
+                                           Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                           Style="{ThemeResource CaptionTextBlockStyle}" MaxLines="1"
+                                           TextTrimming="CharacterEllipsis" />
+                            </Border>
+                            <Border Style="{StaticResource PodWinStateNeutralPillStyle}"
+                                    Visibility="{x:Bind local:ContainerStateVisibility.Neutral(State)}">
+                                <TextBlock Text="{x:Bind local:ContainerRowText.StateLabel(State)}"
+                                           ToolTipService.ToolTip="{x:Bind local:ContainerRowText.StateLabel(State)}"
+                                           Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                           Style="{ThemeResource CaptionTextBlockStyle}" MaxLines="1"
+                                           TextTrimming="CharacterEllipsis" />
+                            </Border>
+                            <TextBlock Text="{x:Bind local:ContainerRowText.StateStatus(Status)}"
+                                       ToolTipService.ToolTip="{x:Bind local:ContainerRowText.StateStatus(Status)}"
+                                       Style="{StaticResource PodWinCaptionStyle}" MaxLines="1"
+                                       TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Text="{x:Bind local:ContainerRowText.Display(Ports)}"
+                                   ToolTipService.ToolTip="{x:Bind local:ContainerRowText.Display(Ports)}"
+                                   Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"
+                                   AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.PortsCellId(Id)}"
+                                   Style="{StaticResource PodWinCaptionStyle}" MaxLines="1"
+                                   TextTrimming="CharacterEllipsis" />
+                        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}"
+                                    AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.ActionsCellId(Id)}"
+                                    AutomationProperties.Name="{x:Bind local:ContainerRowText.ActionName(Name, Id)}"
+                                    AutomationProperties.AccessibilityView="Content"
+                                    VerticalAlignment="Center">
+                            <Button x:Uid="ContainerRowDetails" Tag="{x:Bind}" Loading="RowActions_Loading" Click="Details_Click"
+                                    AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.DetailsId(Id)}"
+                                    AutomationProperties.Name="{x:Bind local:ContainerRowText.DetailsName(Name, Id)}" />
+                            <Button x:Uid="ContainerRowActions" Tag="{x:Bind}" Loading="RowActions_Loading"
+                                    Style="{StaticResource SubtleButtonStyle}"
+                                    ToolTipService.ToolTip="{x:Bind local:ContainerRowText.ActionName(Name, Id)}"
+                                    AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.ActionsId(Id)}"
+                                    AutomationProperties.Name="{x:Bind local:ContainerRowText.ActionName(Name, Id)}">
+                                <FontIcon Glyph="&#xE712;" FontFamily="Segoe Fluent Icons"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                                <Button.Flyout>
+                                    <MenuFlyout Opening="RowActions_Opening">
+                                        <MenuFlyoutItem x:Uid="ContainerCopyIdAction" Tag="{x:Bind}"
+                                                        AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.CopyIdActionId(Id)}"
+                                                        Click="CopyRowId_Click" />
+                                        <MenuFlyoutItem x:Uid="ContainerLogsAction" Tag="{x:Bind}"
+                                                        AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.LogsActionId(Id)}"
+                                                        Click="RowLogs_Click" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+        </Grid>
+            <controls:EmptyStateView AutomationProperties.AutomationId="ContainersEmptyState"
+                                     TitleAutomationId="ContainersEmptyStateTitle"
+                                     Visibility="{x:Bind ViewModel.IsEmptyStateVisible, Mode=OneWay}"
+                                     Glyph="&#xE7B8;"
+                                     Title="{x:Bind ViewModel.EmptyStateTitle, Mode=OneWay}"
+                                     Subtitle="{x:Bind ViewModel.EmptyStateSubtitle, Mode=OneWay}"
+                                     IsActionVisible="{x:Bind ViewModel.IsEmptyStateActionVisible, Mode=OneWay}"
+                                     ActionText="{x:Bind ViewModel.EmptyStateActionText, Mode=OneWay}"
+                                     ActionAutomationId="{x:Bind local:ContainersPage.EmptyStateActionAutomationId(ViewModel.EmptyStateAction), Mode=OneWay}"
+                                     ActionClick="EmptyStateAction_Click"
+                                     LinkText="{x:Bind ViewModel.EmptyStateLinkText, Mode=OneWay}"
+                                     LinkAutomationId="ContainersRuntimeUnavailableGuideLink"
+                                     LinkClick="RuntimeUnavailableGuide_Click" />
+            <Border x:Name="ContainerSelectionPane" Grid.Row="1" Style="{StaticResource PodWinCardStyle}" VerticalAlignment="Top"
+                    Visibility="{x:Bind ViewModel.HasSelection, Mode=OneWay}">
+                <ScrollViewer x:Name="ContainerSelectionViewport"
+                              HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="ContainerSelectionStack" Spacing="{StaticResource PodWinSpaceSmall}">
+                        <TextBlock x:Name="ContainerSelectionHeading" x:Uid="ContainerSelectionHeading"
+                                   AutomationProperties.AutomationId="ContainerSelectionHeading"
+                                   AutomationProperties.HeadingLevel="Level2"
+                                   Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"
+                                   Visibility="Collapsed" />
+                        <Grid x:Name="ContainerSelectionActions" ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid Grid.ColumnSpan="2" ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                                  Visibility="{x:Bind ViewModel.HasSingleSelection, Mode=OneWay}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind ViewModel.InspectorName, Mode=OneWay}"
+                                               AutomationProperties.AutomationId="ContainerInspectorName"
+                                               ToolTipService.ToolTip="{x:Bind ViewModel.InspectorName, Mode=OneWay}"
+                                               Style="{ThemeResource BodyStrongTextBlockStyle}" IsTextSelectionEnabled="True"
+                                               MaxLines="1" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{x:Bind ViewModel.InspectorStateStatus, Mode=OneWay}"
+                                               ToolTipService.ToolTip="{x:Bind ViewModel.InspectorStateStatus, Mode=OneWay}"
+                                               Style="{StaticResource PodWinCaptionStyle}" MaxLines="1"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <Grid Grid.Column="1" VerticalAlignment="Center">
+                                    <Border Style="{StaticResource PodWinStateRunningPillStyle}"
+                                            Visibility="{x:Bind ViewModel.IsInspectorStateRunning, Mode=OneWay}">
+                                        <TextBlock Text="{x:Bind ViewModel.InspectorStateLabel, Mode=OneWay}"
+                                                   ToolTipService.ToolTip="{x:Bind ViewModel.InspectorStateLabel, Mode=OneWay}"
+                                                   Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                                   Style="{ThemeResource CaptionTextBlockStyle}" MaxLines="1"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </Border>
+                                    <Border Style="{StaticResource PodWinStateAttentionPillStyle}"
+                                            Visibility="{x:Bind ViewModel.IsInspectorStateAttention, Mode=OneWay}">
+                                        <TextBlock Text="{x:Bind ViewModel.InspectorStateLabel, Mode=OneWay}"
+                                                   ToolTipService.ToolTip="{x:Bind ViewModel.InspectorStateLabel, Mode=OneWay}"
+                                                   Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                                   Style="{ThemeResource CaptionTextBlockStyle}" MaxLines="1"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </Border>
+                                    <Border Style="{StaticResource PodWinStateNeutralPillStyle}"
+                                            Visibility="{x:Bind ViewModel.IsInspectorStateNeutral, Mode=OneWay}">
+                                        <TextBlock Text="{x:Bind ViewModel.InspectorStateLabel, Mode=OneWay}"
+                                                   ToolTipService.ToolTip="{x:Bind ViewModel.InspectorStateLabel, Mode=OneWay}"
+                                                   Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                                   Style="{ThemeResource CaptionTextBlockStyle}" MaxLines="1"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </Border>
+                                </Grid>
+                            </Grid>
+                            <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal"
+                                        Spacing="{StaticResource PodWinSpaceSmall}" VerticalAlignment="Center"
+                                        Visibility="{x:Bind ViewModel.IsMultiSelection, Mode=OneWay}">
+                                <TextBlock Text="{x:Bind ViewModel.SelectionCountText, Mode=OneWay}"
+                                           VerticalAlignment="Center"
+                                           TextWrapping="Wrap" />
+                                <Button x:Uid="ContainerCopyIds" AutomationProperties.AutomationId="ContainerCopyIds"
+                                        Click="CopyIds_Click" IsEnabled="{x:Bind ViewModel.CanCopyIds, Mode=OneWay}" />
+                            </StackPanel>
+                            <Button Grid.Column="2" x:Uid="ContainerClearSelection"
+                                    AutomationProperties.AutomationId="ContainerClearSelection"
+                                    Style="{StaticResource SubtleButtonStyle}" Click="ClearSelection_Click">
+                                <FontIcon Glyph="&#xE711;" FontFamily="Segoe Fluent Icons"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                            </Button>
+                        </Grid>
+                        <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}"
+                                    Visibility="{x:Bind ViewModel.HasSingleSelection, Mode=OneWay}">
+                            <TextBlock Text="{x:Bind ViewModel.SelectionCountText, Mode=OneWay}"
+                                       AutomationProperties.AutomationId="ContainerSelectionCount"
+                                       TextWrapping="Wrap" />
+                            <TextBlock x:Name="ContainerSelectionTarget"
+                                       Text="{x:Bind ViewModel.SelectionTargetText, Mode=OneWay}"
+                                       AutomationProperties.AutomationId="ContainerSelectionTarget"
+                                       ToolTipService.ToolTip="{x:Bind ViewModel.SelectionTargetText, Mode=OneWay}"
+                                       MaxWidth="{StaticResource PodWinInspectorPaneWidth}" MaxLines="1"
+                                       TextTrimming="CharacterEllipsis" />
+                            <StackPanel x:Name="ContainerInspectorActions" Orientation="Horizontal"
+                                        Spacing="{StaticResource PodWinSpaceSmall}">
+                                <Button x:Uid="ContainerInspectorLogs" AutomationProperties.AutomationId="ContainerInspectorLogs"
+                                        Click="InspectorLogs_Click" IsEnabled="{x:Bind ViewModel.CanReadLogs, Mode=OneWay}" />
+                                <Button x:Uid="ContainerInspectorInspect" AutomationProperties.AutomationId="ContainerInspectorInspect"
+                                        Click="InspectorInspect_Click" IsEnabled="{x:Bind ViewModel.CanReadLogs, Mode=OneWay}" />
+                            </StackPanel>
+                        </StackPanel>
+                        <TextBlock Text="{x:Bind ViewModel.SelectionPaneText, Mode=OneWay}"
+                                   AutomationProperties.AutomationId="ContainerSelectionDetails"
+                                   Visibility="{x:Bind ViewModel.IsMultiSelection, Mode=OneWay}"
+                                   IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                        <Grid x:Name="ContainerInspector" ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                              RowSpacing="{StaticResource PodWinSpaceSmall}"
+                              Visibility="{x:Bind ViewModel.HasSingleSelection, Mode=OneWay}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Uid="ContainerInspectorIdLabel" Grid.Row="0"
+                                       Style="{StaticResource PodWinCaptionStyle}" VerticalAlignment="Center"
+                                       MaxWidth="{StaticResource PodWinPropertyLabelMaxWidth}" TextWrapping="Wrap" />
+                            <TextBlock Grid.Row="0" Grid.Column="1"
+                                       Text="{x:Bind ViewModel.InspectorId, Mode=OneWay}"
+                                       AutomationProperties.AutomationId="ContainerInspectorId"
+                                       ToolTipService.ToolTip="{x:Bind ViewModel.InspectorFullId, Mode=OneWay}"
+                                       FontFamily="{StaticResource PodWinMonospaceFont}" IsTextSelectionEnabled="True"
+                                       VerticalAlignment="Center" MaxLines="1" TextTrimming="CharacterEllipsis" />
+                            <Button Grid.Row="0" Grid.Column="2" x:Uid="ContainerInspectorCopyId"
+                                    AutomationProperties.AutomationId="ContainerInspectorCopyId"
+                                    Style="{StaticResource SubtleButtonStyle}" Click="CopyIds_Click"
+                                    IsEnabled="{x:Bind ViewModel.CanCopyIds, Mode=OneWay}">
+                                <FontIcon Glyph="&#xE8C8;" FontFamily="Segoe Fluent Icons"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                            </Button>
+                            <TextBlock x:Uid="ContainerInspectorImageLabel" Grid.Row="1"
+                                       Style="{StaticResource PodWinCaptionStyle}" VerticalAlignment="Center"
+                                       MaxWidth="{StaticResource PodWinPropertyLabelMaxWidth}" TextWrapping="Wrap" />
+                            <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
+                                       Text="{x:Bind ViewModel.InspectorImage, Mode=OneWay}"
+                                       AutomationProperties.AutomationId="ContainerInspectorImage"
+                                       IsTextSelectionEnabled="True" Style="{ThemeResource BodyTextBlockStyle}"
+                                       VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <TextBlock x:Uid="ContainerInspectorStateLabel" Grid.Row="2"
+                                       Style="{StaticResource PodWinCaptionStyle}" VerticalAlignment="Center"
+                                       MaxWidth="{StaticResource PodWinPropertyLabelMaxWidth}" TextWrapping="Wrap" />
+                            <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
+                                       Text="{x:Bind ViewModel.InspectorState, Mode=OneWay}"
+                                       AutomationProperties.AutomationId="ContainerInspectorState"
+                                       IsTextSelectionEnabled="True" Style="{ThemeResource BodyTextBlockStyle}"
+                                       VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <TextBlock x:Uid="ContainerInspectorPortsLabel" Grid.Row="3"
+                                       Style="{StaticResource PodWinCaptionStyle}" VerticalAlignment="Center"
+                                       MaxWidth="{StaticResource PodWinPropertyLabelMaxWidth}" TextWrapping="Wrap" />
+                            <TextBlock Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2"
+                                       Text="{x:Bind ViewModel.InspectorPorts, Mode=OneWay}"
+                                       AutomationProperties.AutomationId="ContainerInspectorPorts"
+                                       Typography.NumeralAlignment="Tabular" IsTextSelectionEnabled="True"
+                                       Style="{ThemeResource BodyTextBlockStyle}" VerticalAlignment="Center"
+                                       TextWrapping="Wrap" />
+                            <TextBlock x:Uid="ContainerInspectorCommandLabel" Grid.Row="4"
+                                       Visibility="{x:Bind ViewModel.HasInspectorDetails, Mode=OneWay}"
+                                       Style="{StaticResource PodWinCaptionStyle}" VerticalAlignment="Top"
+                                       MaxWidth="{StaticResource PodWinPropertyLabelMaxWidth}" TextWrapping="Wrap" />
+                            <TextBlock Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2"
+                                       Text="{x:Bind ViewModel.InspectorCommand, Mode=OneWay}"
+                                       AutomationProperties.AutomationId="ContainerInspectorCommand"
+                                       FontFamily="{StaticResource PodWinMonospaceFont}"
+                                       Visibility="{x:Bind ViewModel.HasInspectorDetails, Mode=OneWay}"
+                                       IsTextSelectionEnabled="True" Style="{ThemeResource BodyTextBlockStyle}"
+                                       VerticalAlignment="Top" TextWrapping="Wrap" />
+                            <TextBlock x:Uid="ContainerInspectorMountsLabel" Grid.Row="5"
+                                       Visibility="{x:Bind ViewModel.HasInspectorDetails, Mode=OneWay}"
+                                       Style="{StaticResource PodWinCaptionStyle}" VerticalAlignment="Top"
+                                       MaxWidth="{StaticResource PodWinPropertyLabelMaxWidth}" TextWrapping="Wrap" />
+                            <TextBlock Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2"
+                                       Text="{x:Bind ViewModel.InspectorMounts, Mode=OneWay}"
+                                       AutomationProperties.AutomationId="ContainerInspectorMounts"
+                                       Visibility="{x:Bind ViewModel.HasInspectorDetails, Mode=OneWay}"
+                                       IsTextSelectionEnabled="True" Style="{ThemeResource BodyTextBlockStyle}"
+                                       VerticalAlignment="Top" TextWrapping="Wrap" />
+                            <TextBlock Grid.Row="6" Grid.ColumnSpan="3"
+                                       Text="{x:Bind ViewModel.InspectorLoadHint, Mode=OneWay}"
+                                       AutomationProperties.AutomationId="ContainerInspectorLoadHint"
+                                       Visibility="{x:Bind ViewModel.IsInspectorLoadHintVisible, Mode=OneWay}"
+                                       Style="{StaticResource PodWinCaptionStyle}" />
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</Page>

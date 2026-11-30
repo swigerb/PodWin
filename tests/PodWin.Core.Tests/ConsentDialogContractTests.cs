@@ -1,0 +1,191 @@
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+
+namespace PodWin.Core.Tests;
+
+public sealed class ConsentDialogContractTests
+{
+    [Fact]
+    public void ConfirmAsyncDefaultsToCloseAndFollowsTheXamlRootTheme()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+
+        Assert.Contains("DefaultButton = ContentDialogButton.Close", source);
+        Assert.Contains("RequestedTheme = DialogTheme.Of(xamlRoot)", source);
+        Assert.Contains("Content = ConsentLayout.Build(content)", source);
+        Assert.Contains("AutomationProperties.SetName(dialog, content.Title)", source);
+        Assert.Contains("await ShowAsync(dialog, cancellationToken) == ContentDialogResult.Primary", source);
+        // A default string title wraps only at word boundaries, so a long unbroken session name would clip mid-token.
+        Assert.Matches(@"Title = content\.Tone == ConsentTone\.Caution\s*\?\s*new ConsentDialogTitle\(content\.Title\)\s*:\s*new TextBlock \{ Text = content\.Title, TextWrapping = TextWrapping\.Wrap \}", source);
+    }
+
+    [Fact]
+    public void ConfirmationDialogsMergeNeutralButtonResourcesAfterThemeApplication()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var applyTheme = source.IndexOf("DialogTheme.Apply(dialog, xamlRoot);", StringComparison.Ordinal);
+        var applyResources = source.IndexOf("ApplyConfirmationButtonResources(dialog);", StringComparison.Ordinal);
+        var show = source.IndexOf("return await dialog.ShowAsync();", StringComparison.Ordinal);
+
+        Assert.True(applyTheme >= 0 && applyResources > applyTheme && show > applyResources);
+        Assert.Contains("dialog.DefaultButton != ContentDialogButton.Close", source);
+        Assert.Contains("string.IsNullOrWhiteSpace(dialog.PrimaryButtonText)", source);
+        Assert.Contains("dialog.Resources.MergedDictionaries.Add", source);
+        Assert.Contains("ms-appx:///Styles/ConsentDialogResources.xaml", source);
+        Assert.DoesNotContain("CloseButtonStyle", source);
+
+        var pullImage = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var pullStart = pullImage.IndexOf("private async Task PullImageAsync()", StringComparison.Ordinal);
+        var pullEnd = pullImage.IndexOf("\n    private ", pullStart + 1, StringComparison.Ordinal);
+        var pull = pullImage[pullStart..(pullEnd < 0 ? pullImage.Length : pullEnd)];
+        Assert.Contains("DefaultButton = ContentDialogButton.Close", pull);
+        Assert.Contains("ContentDialogPresenter.ShowAsync(dialog, token)", pull);
+    }
+
+    [Fact]
+    public void ConfirmationButtonOverridesAliasEveryAccentStateToStandardButtonResources()
+    {
+        var ns = XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml");
+        var document = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "Styles", "ConsentDialogResources.xaml"));
+        var dictionaries = document.Descendants()
+            .Single(element => element.Name.LocalName == "ResourceDictionary.ThemeDictionaries")
+            .Elements().ToArray();
+        Assert.Equal(["Default", "Light", "HighContrast"],
+            dictionaries.Select(dictionary => (string?)dictionary.Attribute(ns + "Key")));
+
+        var mappings = new[]
+        {
+            ("AccentButtonBackground", "ButtonBackground"),
+            ("AccentButtonBackgroundPointerOver", "ButtonBackgroundPointerOver"),
+            ("AccentButtonBackgroundPressed", "ButtonBackgroundPressed"),
+            ("AccentButtonBackgroundDisabled", "ButtonBackgroundDisabled"),
+            ("AccentButtonForeground", "ButtonForeground"),
+            ("AccentButtonForegroundPointerOver", "ButtonForegroundPointerOver"),
+            ("AccentButtonForegroundPressed", "ButtonForegroundPressed"),
+            ("AccentButtonForegroundDisabled", "ButtonForegroundDisabled"),
+            ("AccentButtonBorderBrush", "ButtonBorderBrush"),
+            ("AccentButtonBorderBrushPointerOver", "ButtonBorderBrushPointerOver"),
+            ("AccentButtonBorderBrushPressed", "ButtonBorderBrushPressed"),
+            ("AccentButtonBorderBrushDisabled", "ButtonBorderBrushDisabled"),
+        };
+        foreach (var dictionary in dictionaries)
+        {
+            var actual = dictionary.Elements().Select(element =>
+                ((string?)element.Attribute(ns + "Key"), (string?)element.Attribute("ResourceKey"))).ToArray();
+            Assert.Equal(mappings.Length, actual.Length);
+            for (var index = 0; index < mappings.Length; index++)
+                Assert.Equal(mappings[index], actual[index]);
+        }
+    }
+
+    [Fact]
+    public void CautionTitleUsesAThemeAwareWarningGlyphAndWrappingText()
+    {
+        var title = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "ConsentDialogTitle.xaml")).Root!;
+        var icon = Assert.Single(title.Descendants(), element => element.Name.LocalName == "FontIcon");
+        var text = Assert.Single(title.Descendants(), element => element.Name.LocalName == "TextBlock");
+
+        Assert.Null(title.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("ConsentCautionTitle", (string?)text.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("\uE7BA", (string?)icon.Attribute("Glyph"));
+        Assert.Equal("16", (string?)icon.Attribute("FontSize"));
+        Assert.Equal("Raw", (string?)icon.Attribute("AutomationProperties.AccessibilityView"));
+        Assert.Equal("{ThemeResource SystemFillColorCautionBrush}", (string?)icon.Attribute("Foreground"));
+        Assert.Equal("Wrap", (string?)text.Attribute("TextWrapping"));
+    }
+
+    [Fact]
+    public void ConsentLayoutSeparatesScopeFromExplanationWithThemeStyles()
+    {
+        // ColumnDefinition widths are grid geometry, not fixed dialog sizes, so they are excluded from the width check.
+        var layout = string.Concat(
+            SourceTree.Read(@"src\PodWin.App\ConsentLayout.cs"),
+            SourceTree.Read(@"src\PodWin.App\ConsentLayoutView.xaml"),
+            SourceTree.Read(@"src\PodWin.App\ConsentLayoutView.xaml.cs"));
+        var withoutGrid = Regex.Replace(layout, @"<ColumnDefinition[^>]*/>", string.Empty);
+
+        Assert.Contains("ConsentFieldLabel", layout);
+        Assert.Contains("ConsentFieldValue", layout);
+        Assert.Contains("ConsentExplanation", layout);
+        Assert.Contains("SetLabeledBy", layout);
+        Assert.Contains("ConsentFieldMonospaceValueWellStyle", layout);
+        Assert.Contains("PodWinValueWellStyle", layout);
+        Assert.Contains("new Border", layout);
+        Assert.Contains("Child = value", layout);
+        Assert.Contains("Grid.SetRow(valueContainer, n)", layout);
+        Assert.Contains("Grid.SetColumn(valueContainer, 1)", layout);
+        // Without an explicit name, LabeledBy makes the value's UIA name the label text.
+        Assert.Contains("AutomationProperties.SetName(value, field.Value);", layout);
+        Assert.Contains("PodWinDescriptionStyle", layout);
+        Assert.DoesNotContain("ScrollViewer", layout);
+        Assert.DoesNotContain("Brush", layout);
+        Assert.DoesNotContain("Colors.", layout);
+        Assert.DoesNotContain("Application.Current", layout);
+        Assert.DoesNotMatch(@"\bWidth\s*=", withoutGrid);
+    }
+
+    [Fact]
+    public void ConsentCallersUseTheSharedHelper()
+    {
+        var mainWindow = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var networks = SourceTree.Read(@"src\PodWin.App\NetworksPage.xaml.cs");
+        var sandbox = SourceTree.Read(@"src\PodWin.App\AgentSandboxes\WinUiSandboxConsent.cs");
+
+        Assert.Contains("SessionConsentText.Connect(", mainWindow);
+        Assert.Contains("SessionConsentText.NetworkRead(", networks);
+        Assert.Matches(@"ContentDialogPresenter\.ConfirmAsync\(\s*XamlRoot,", networks);
+        Assert.Matches(@"ContentDialogPresenter\.ConfirmAsync\(\s*xamlRoot,", sandbox);
+        Assert.DoesNotContain("new ContentDialog", sandbox);
+        Assert.DoesNotContain("ScrollViewer", sandbox);
+    }
+
+    [Fact]
+    public void EveryDialogAwaitsTheRegisteredBeforeShowHookAfterEnteringTheGate()
+    {
+        var presenter = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var owned = Regex.Match(presenter,
+            @"var shown = await gate\.ShowOwnedAsync\(create, async dialog =>\s*\{(?<body>.*?)\}, cancellationToken\);",
+            RegexOptions.Singleline);
+        var regular = Regex.Match(presenter,
+            @"if \(!await gate\.TryEnterAsync\(cancellationToken\)\).*?try\s*\{(?<body>.*?)\}\s*finally\s*\{\s*gate\.Exit\(\);",
+            RegexOptions.Singleline);
+
+        Assert.True(owned.Success);
+        Assert.True(regular.Success);
+        Assert.Contains("RegisterBeforeShow", presenter);
+        Assert.Contains("await gate.TryEnterAsync(cancellationToken)", presenter);
+        var gate = SourceTree.Read(@"src\PodWin.Presentation\DialogGate.cs");
+        Assert.Contains("await TryEnterAsync(cancellationToken)", gate);
+        Assert.Contains("await WaitForExitAsync(cancellationToken)", gate);
+        Assert.Contains("await BeforeShowAsync(xamlRoot, cancellationToken);", owned.Groups["body"].Value);
+        Assert.Contains("await BeforeShowAsync(xamlRoot, cancellationToken);", regular.Groups["body"].Value);
+        Assert.True(
+            owned.Groups["body"].Value.IndexOf("await BeforeShowAsync", StringComparison.Ordinal) <
+            owned.Groups["body"].Value.IndexOf("await dialog.ShowAsync()", StringComparison.Ordinal));
+        Assert.True(
+            regular.Groups["body"].Value.IndexOf("await BeforeShowAsync", StringComparison.Ordinal) <
+            regular.Groups["body"].Value.IndexOf("await dialog.ShowAsync()", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void MainWindowRegistersAOneTickBoundedSessionFlyoutDismissal()
+    {
+        var mainWindow = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var presenter = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+
+        Assert.Matches(
+            @"ContentDialogPresenter\.RegisterBeforeShow\(root, sessionFlyout\.DismissAsync\);",
+            mainWindow);
+        Assert.Contains("public async Task DismissAsync(CancellationToken cancellationToken)", presenter);
+        Assert.Contains("parts.Flyout.IsOpen", presenter);
+        Assert.Contains("parts.Flyout.Closed +=", presenter);
+        Assert.Contains("parts.Flyout.AreOpenCloseAnimationsEnabled = false;", presenter);
+        Assert.Matches(@"CancelAfter\(TimeSpan\.FromMilliseconds\(500\)\);", presenter);
+        Assert.Contains("parts.Flyout.Hide();", presenter);
+        Assert.Contains("await closed.Task.WaitAsync", presenter);
+        Assert.Contains("parts.Flyout.Closed -=", presenter);
+        Assert.Contains("DispatcherQueuePriority.Low", presenter);
+    }
+}

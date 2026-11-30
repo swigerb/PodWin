@@ -1,0 +1,15 @@
+<Page
+    x:Class="PodWin.App.ComposePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:PodWin.App.Controls"
+    Style="{StaticResource PodWinPageStyle}">
+    <controls:EmptyStateView Glyph="&#xE8A5;"
+                             Title="{x:Bind ViewModel.Title, Mode=OneWay}"
+                             Subtitle="{x:Bind ViewModel.Message, Mode=OneWay}"
+                             LinkText="{x:Bind ViewModel.EmptyStateLinkText, Mode=OneWay}"
+                             LinkAutomationId="ComposeRuntimeUnavailableGuideLink"
+                             LinkClick="RuntimeUnavailableGuide_Click"
+                             TitleAutomationId="ComposePageReady"
+                             AutomationProperties.AutomationId="ComposeEmptyState" />
+</Page>

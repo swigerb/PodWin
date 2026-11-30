@@ -1,0 +1,350 @@
+using System.Text.RegularExpressions;
+
+namespace PodWin.Core.Tests;
+
+public sealed class WorkflowHardeningContractTests
+{
+    public static TheoryData<string> WorkflowFiles()
+    {
+        var data = new TheoryData<string>();
+        foreach (var file in WorkflowText.Files)
+            data.Add(file);
+        return data;
+    }
+
+    [Fact]
+    public void AllNineWorkflowsAreLinked() =>
+        Assert.Equal(
+            ["artifact-retention.yml", "build-and-test.yml", "publish-winget.yml", "release.yml",
+             "squad-heartbeat.yml", "squad-issue-assign.yml", "squad-triage.yml",
+             "store-publish.yml", "sync-squad-labels.yml"],
+            WorkflowText.Files);
+
+    [Theory]
+    [MemberData(nameof(WorkflowFiles))]
+    public void EveryUsesIsFullShaPinned(string file) => AssertEveryUsesPinned(file, WorkflowText.Load(file));
+
+    [Theory]
+    [MemberData(nameof(WorkflowFiles))]
+    public void NoWorkflowGrantsWriteAllPermissions(string file)
+        => Assert.DoesNotMatch(@"(?m)^\s*permissions:\s*write-all\b", WorkflowText.Load(file));
+
+    [Theory]
+    [MemberData(nameof(WorkflowFiles))]
+    public void EveryWorkflowDeclaresPermissionsAndConcurrency(string file)
+    {
+        var text = WorkflowText.Load(file);
+        Assert.Matches(@"(?m)^permissions:\s", text);
+        Assert.Matches(@"(?m)^concurrency:\s*$", text);
+    }
+
+    [Theory]
+    [MemberData(nameof(WorkflowFiles))]
+    public void PublicWorkflowsNeverSelectSelfHostedRunnersOrPrivilegedPrTriggers(string file)
+    {
+        var text = WorkflowText.Load(file);
+        Assert.DoesNotContain("self-hosted", text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("PODWIN_CI_RUNNER", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("pull_request_target:", text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(WorkflowFiles))]
+    public void RunStepsDoNotInterpolateEventPayloadDirectly(string file)
+    {
+        var text = WorkflowText.Load(file);
+        foreach (var run in RunBlocks(text))
+            Assert.DoesNotContain("${{ github.event.", run, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NativeValidationUsesDocumentedNativeHostedRunners()
+    {
+        var text = WorkflowText.Load("build-and-test.yml");
+        Assert.Contains("runner: windows-latest", text, StringComparison.Ordinal);
+        Assert.Contains("runner: windows-11-vs2026-arm", text, StringComparison.Ordinal);
+        Assert.Contains("Test-HostedStartup.ps1", text, StringComparison.Ordinal);
+        Assert.Contains("PROCESSOR_ARCHITECTURE", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void StorePublisherPinsCliReleaseVersion()
+        => AssertStorePublisherPinsCliReleaseVersion(WorkflowText.Load("store-publish.yml"));
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("latest")]
+    public void StorePublisherCliPinRejectsUnsafeVersion(string mutation)
+    {
+        var text = WorkflowText.Load("store-publish.yml");
+        var setup = Assert.Single(
+            WorkflowText.Steps(text),
+            step => step.Contains("microsoft/microsoft-store-apppublisher@", StringComparison.Ordinal));
+        var mutatedSetup = mutation switch
+        {
+            "missing" => Regex.Replace(setup, @"(?m)^ +version:[^\n]*\n", ""),
+            "latest" => Regex.Replace(setup, @"(?m)^( +version: *)\S+", "${1}latest"),
+            _ => throw new ArgumentOutOfRangeException(nameof(mutation))
+        };
+        Assert.NotEqual(setup, mutatedSetup);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertStorePublisherPinsCliReleaseVersion(text.Replace(setup, mutatedSetup)));
+    }
+
+    [Fact]
+    public void StorePublisherRequiresDraftDiscardConfirmation()
+    {
+        var text = WorkflowText.Load("store-publish.yml");
+        var input = Regex.Match(
+            text,
+            @"(?m)^      confirm_no_staged_draft_edits:\n(?<body>(?:        .*(?:\n|$))+)");
+        Assert.True(input.Success, "store-publish.yml must require a no-staged-draft confirmation input.");
+        Assert.Contains("required: true", input.Groups["body"].Value, StringComparison.Ordinal);
+        Assert.Contains("type: boolean", input.Groups["body"].Value, StringComparison.Ordinal);
+        Assert.Contains("default: false", input.Groups["body"].Value, StringComparison.Ordinal);
+        var guard = Assert.Single(
+            WorkflowText.Steps(text),
+            step => step.Contains("- name: Confirm no staged draft edits", StringComparison.Ordinal));
+        Assert.Contains(
+            "CONFIRM_NO_STAGED_DRAFT_EDITS: ${{ inputs.confirm_no_staged_draft_edits }}",
+            guard);
+        Assert.Contains("if ($env:CONFIRM_NO_STAGED_DRAFT_EDITS -ne 'true')", guard);
+        Assert.True(
+            text.IndexOf("- name: Confirm no staged draft edits", StringComparison.Ordinal)
+                < text.IndexOf("- name: Create Partner Center draft", StringComparison.Ordinal),
+            "The staged-draft guard must run before the Partner Center draft is created.");
+    }
+
+    [Fact]
+    public void PinCheckRejectsAFloatingTag()
+    {
+        var mutated = WorkflowText.Load("build-and-test.yml")
+            .Replace("actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", "actions/upload-artifact@v4");
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertEveryUsesPinned("build-and-test.yml", mutated));
+    }
+
+    [Theory]
+    [MemberData(nameof(WorkflowFiles))]
+    public void EveryCheckoutDisablesCredentialPersistence(string file)
+        => AssertCheckoutsDisablePersistence(file, WorkflowText.Load(file));
+
+    [Theory]
+    [InlineData("build-and-test.yml")]
+    [InlineData("squad-triage.yml")]
+    public void CredentialCheckRejectsAPersistingCheckout(string file)
+    {
+        var text = WorkflowText.Load(file);
+        var mutated = text.Replace("persist-credentials: false", "persist-credentials: true");
+        Assert.NotEqual(text, mutated);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertCheckoutsDisablePersistence(file, mutated));
+    }
+
+    internal static void AssertCheckoutsDisablePersistence(string file, string text)
+    {
+        var checkouts = WorkflowText.CheckoutSteps(text);
+        Assert.NotEmpty(checkouts);
+        foreach (var step in checkouts)
+            Assert.True(step.Contains("persist-credentials: false", StringComparison.Ordinal),
+                $"{file} has a checkout that persists credentials.");
+    }
+
+    internal static void AssertEveryUsesPinned(string file, string text)
+    {
+        var references = WorkflowText.UsesReferences(text);
+        Assert.NotEmpty(references);
+        foreach (var reference in references)
+            Assert.True(WorkflowText.IsPinned(reference), $"{file} uses an unpinned action reference: {reference}");
+    }
+
+    private static void AssertStorePublisherPinsCliReleaseVersion(string text)
+    {
+        var setup = Assert.Single(
+            WorkflowText.Steps(text),
+            step => step.Contains("microsoft/microsoft-store-apppublisher@", StringComparison.Ordinal));
+        var version = Regex.Match(
+            setup,
+            @"(?m)^ +version: *(?<value>'?[^'\s#]+'?) *(?:#[^\n]*)?$");
+        Assert.True(version.Success, "Microsoft Store Developer CLI setup must declare an exact version.");
+        var value = version.Groups["value"].Value.Trim('\'', '"');
+        Assert.NotEqual("latest", value);
+        Assert.Matches(@"^v\d+\.\d+\.\d+$", value);
+    }
+
+    [Fact]
+    public void PullRequestBuildsCannotSaveTheNuGetCache() => AssertCacheIsolation(WorkflowText.Load("build-and-test.yml"));
+
+    [Fact]
+    public void PullRequestRestoreJobsUseAnIsolatedPrimaryNuGetFolder()
+        => AssertPullRequestNuGetIsolation(WorkflowText.Load("build-and-test.yml"));
+
+    [Theory]
+    [InlineData("build")]
+    [InlineData("store")]
+    public void PullRequestNuGetIsolationRejectsASharedPrimaryFolder(string jobName)
+    {
+        var text = WorkflowText.Load("build-and-test.yml");
+        var job = BuildJobs(text)[jobName];
+        var setting = Regex.Match(
+            job,
+            @"(?m)^      NUGET_PACKAGES:.*$").Value;
+        Assert.NotEmpty(setting);
+
+        var mutated = text.Replace(
+            job,
+            job.Replace(setting, @"      NUGET_PACKAGES: ~\.nuget\packages", StringComparison.Ordinal),
+            StringComparison.Ordinal);
+        Assert.NotEqual(text, mutated);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertPullRequestNuGetIsolation(mutated));
+    }
+
+    [Fact]
+    public void EveryBuildJobDisablesMsBuildNodeReuse()
+        => AssertMsBuildNodeReuseDisabled(WorkflowText.Load("build-and-test.yml"));
+
+    [Theory]
+    [InlineData("build")]
+    [InlineData("store")]
+    [InlineData("store-bundle")]
+    public void MsBuildNodeReuseCheckRejectsAJobWithoutIt(string jobName)
+    {
+        var text = WorkflowText.Load("build-and-test.yml");
+        var job = BuildJobs(text)[jobName];
+        var setting = Regex.Match(
+            job,
+            @"(?m)^      MSBUILDDISABLENODEREUSE:[^\n]*(?:\n|$)").Value;
+        Assert.NotEmpty(setting);
+
+        var mutated = text.Replace(
+            job,
+            job.Replace(setting, string.Empty, StringComparison.Ordinal),
+            StringComparison.Ordinal);
+        Assert.NotEqual(text, mutated);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertMsBuildNodeReuseDisabled(mutated));
+    }
+
+    [Theory]
+    [InlineData("combined")]
+    [InlineData("unconditional-save")]
+    [InlineData("save-on-pr")]
+    public void CacheIsolationRejectsRegressions(string mutation)
+    {
+        var text = WorkflowText.Load("build-and-test.yml");
+        var mutated = mutation switch
+        {
+            "combined" => text.Replace("actions/cache/restore@", "actions/cache@"),
+            "unconditional-save" => text.Replace("if: github.event_name != 'pull_request' && steps.nuget_cache.outputs.cache-hit != 'true'\n", ""),
+            "save-on-pr" => text.Replace("github.event_name != 'pull_request' &&", "github.event_name == 'pull_request' ||"),
+            _ => throw new ArgumentOutOfRangeException(nameof(mutation))
+        };
+        Assert.NotEqual(text, mutated);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertCacheIsolation(mutated));
+    }
+
+    private static void AssertCacheIsolation(string text)
+    {
+        Assert.DoesNotMatch(@"uses:\s*actions/cache@", text);
+        Assert.Contains("uses: actions/cache/restore@", text);
+        var save = Assert.Single(WorkflowText.Steps(text), step => step.Contains("actions/cache/save@", StringComparison.Ordinal));
+        Assert.Contains("if: github.event_name != 'pull_request'", save);
+        foreach (var cacheStep in WorkflowText.Steps(text).Where(
+                     step => step.Contains("actions/cache/restore@", StringComparison.Ordinal)
+                         || step.Contains("actions/cache/save@", StringComparison.Ordinal)))
+            Assert.Contains(
+                @"path: ${{ env.NUGET_PACKAGES || '~\.nuget\packages' }}",
+                cacheStep);
+    }
+
+    private static void AssertPullRequestNuGetIsolation(string text)
+    {
+        var restoreJobs = BuildJobs(text)
+            .Where(pair => pair.Value.Contains("dotnet restore", StringComparison.Ordinal)
+                || pair.Value.Contains("dotnet tool restore", StringComparison.Ordinal))
+            .Where(pair => pair.Key != "native-smoke")
+            .ToArray();
+        Assert.Equal(["build", "store"], restoreJobs.Select(pair => pair.Key));
+
+        foreach (var pair in restoreJobs)
+        {
+            var setting = Regex.Match(
+                pair.Value,
+                @"(?m)^      NUGET_PACKAGES:[^\n]*(?:\n|$)").Value;
+            Assert.NotEmpty(setting);
+            Assert.Contains("github.event_name == 'pull_request'", setting, StringComparison.Ordinal);
+            Assert.Contains("github.workspace", setting, StringComparison.Ordinal);
+            Assert.Contains(@"\..\..\_temp\", setting, StringComparison.Ordinal);
+            Assert.Contains("|| ''", setting, StringComparison.Ordinal);
+            Assert.DoesNotContain(
+                @"~\.nuget\packages",
+                setting,
+                StringComparison.Ordinal);
+            Assert.Contains(
+                "NUGET_FALLBACK_PACKAGES=$fallback",
+                pair.Value,
+                StringComparison.Ordinal);
+        }
+    }
+
+    private static void AssertMsBuildNodeReuseDisabled(string text)
+    {
+        var jobs = BuildJobs(text);
+        Assert.NotEmpty(jobs);
+        foreach (var pair in jobs)
+            Assert.Contains(
+                "MSBUILDDISABLENODEREUSE: 1",
+                JobEnvironment(pair.Value),
+                StringComparison.Ordinal);
+    }
+
+    private static string JobEnvironment(string job)
+    {
+        var environment = Regex.Match(
+            job,
+            @"(?m)^    env:\n(?<body>(?:^      [^\n]*(?:\n|$))+)");
+        Assert.True(environment.Success, "Build jobs must declare a job-level environment.");
+        return environment.Groups["body"].Value;
+    }
+
+    private static List<string> RunBlocks(string workflow)
+    {
+        var lines = workflow.Replace("\r\n", "\n").Split('\n');
+        var runs = new List<string>();
+        for (var index = 0; index < lines.Length; index++)
+        {
+            var match = Regex.Match(lines[index], @"^(?<indent>\s*)run:\s*(?<value>.*)$");
+            if (!match.Success)
+                continue;
+            var value = match.Groups["value"].Value.Trim();
+            if (!value.StartsWith('|') && !value.StartsWith('>'))
+            {
+                runs.Add(value);
+                continue;
+            }
+
+            var bodyIndent = match.Groups["indent"].Value.Length;
+            var body = lines.Skip(index + 1)
+                .TakeWhile(line => line.Length == 0 || line.TakeWhile(char.IsWhiteSpace).Count() > bodyIndent)
+                .ToArray();
+            runs.Add(string.Join("\n", body));
+        }
+        return runs;
+    }
+
+    private static Dictionary<string, string> BuildJobs(string text)
+    {
+        var jobsSection = Regex.Match(text, @"(?ms)^jobs:\n(?<body>.*)\z");
+        Assert.True(jobsSection.Success, "build-and-test.yml must declare jobs.");
+        var body = jobsSection.Groups["body"].Value;
+        var starts = Regex.Matches(body, @"(?m)^  (?<name>[A-Za-z0-9_-]+):[^\S\n]*\n");
+        Assert.NotEmpty(starts);
+
+        var jobs = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (var index = 0; index < starts.Count; index++)
+        {
+            var start = starts[index];
+            var end = index + 1 < starts.Count ? starts[index + 1].Index : body.Length;
+            jobs.Add(start.Groups["name"].Value, body.Substring(start.Index, end - start.Index));
+        }
+
+        return jobs;
+    }
+}

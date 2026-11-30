@@ -1,0 +1,590 @@
+using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
+using System.Threading.Channels;
+using PodWin.Core;
+
+namespace PodWin.Core.Tests;
+
+public sealed class RuntimeEventSubscriptionTests
+{
+    [Fact]
+    public void BackoffDoublesToCapAndResetsAfterAnEvent()
+    {
+        var backoff = new RuntimeEventBackoff(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(25));
+
+        Assert.Equal(TimeSpan.FromMilliseconds(10), backoff.NextDelay());
+        Assert.Equal(TimeSpan.FromMilliseconds(20), backoff.NextDelay());
+        Assert.Equal(TimeSpan.FromMilliseconds(25), backoff.NextDelay());
+        Assert.Equal(TimeSpan.FromMilliseconds(25), backoff.NextDelay());
+        backoff.Reset();
+        Assert.Equal(TimeSpan.FromMilliseconds(10), backoff.NextDelay());
+    }
+
+    [Fact]
+    public async Task ConcurrentStateChangesPublishAtomicStatusAndOrderedNotificationsOutsideTheLock()
+    {
+        await using var subscription = new RuntimeEventSubscription(
+            new FakeEventSource(), _ => Task.CompletedTask, TimeSpan.Zero,
+            new(TimeSpan.FromMilliseconds(10), TimeSpan.FromSeconds(1)));
+        using var releaseFirstNotification = new ManualResetEventSlim();
+        var firstNotificationEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var notifications = new ConcurrentQueue<(RuntimeEventStreamState State, RuntimeEventStreamFailure Failure)>();
+        var activeNotifications = 0;
+        var overlappingNotifications = 0;
+        subscription.StateChanged += (state, failure) =>
+        {
+            if (Interlocked.Increment(ref activeNotifications) > 1)
+                Interlocked.Exchange(ref overlappingNotifications, 1);
+            try
+            {
+                notifications.Enqueue((state, failure));
+                if (failure == RuntimeEventStreamFailure.StreamEnded)
+                {
+                    firstNotificationEntered.TrySetResult();
+                    releaseFirstNotification.Wait();
+                }
+            }
+            finally { Interlocked.Decrement(ref activeNotifications); }
+        };
+
+        var firstChange = Task.Run(() =>
+            subscription.SetState(RuntimeEventStreamState.Stale, RuntimeEventStreamFailure.StreamEnded));
+        try
+        {
+            await firstNotificationEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.Run(() =>
+                subscription.SetState(RuntimeEventStreamState.Stale, RuntimeEventStreamFailure.RefreshFailed))
+                .WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal(
+                (RuntimeEventStreamState.Stale, RuntimeEventStreamFailure.RefreshFailed),
+                subscription.CurrentStatus);
+            Assert.Equal(
+                [(RuntimeEventStreamState.Stale, RuntimeEventStreamFailure.StreamEnded)],
+                notifications.ToArray());
+            Assert.Equal(0, Volatile.Read(ref overlappingNotifications));
+        }
+        finally { releaseFirstNotification.Set(); }
+
+        await firstChange.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(
+            [
+                (RuntimeEventStreamState.Stale, RuntimeEventStreamFailure.StreamEnded),
+                (RuntimeEventStreamState.Stale, RuntimeEventStreamFailure.RefreshFailed)
+            ],
+            notifications.ToArray());
+    }
+
+    [Fact]
+    public async Task ReentrantStateChangeIsPublishedAfterTheCurrentNotification()
+    {
+        await using var subscription = new RuntimeEventSubscription(
+            new FakeEventSource(), _ => Task.CompletedTask, TimeSpan.Zero,
+            new(TimeSpan.FromMilliseconds(10), TimeSpan.FromSeconds(1)));
+        var notifications = new List<string>();
+        subscription.StateChanged += (state, failure) =>
+        {
+            notifications.Add($"start:{state}:{failure}");
+            if (failure == RuntimeEventStreamFailure.StreamEnded)
+                subscription.SetState(RuntimeEventStreamState.Live, RuntimeEventStreamFailure.None);
+            notifications.Add($"end:{state}:{failure}");
+        };
+
+        subscription.SetState(RuntimeEventStreamState.Stale, RuntimeEventStreamFailure.StreamEnded);
+
+        Assert.Equal(
+            [
+                "start:Stale:StreamEnded",
+                "end:Stale:StreamEnded",
+                "start:Live:None",
+                "end:Live:None"
+            ],
+            notifications);
+        Assert.Equal(
+            (RuntimeEventStreamState.Live, RuntimeEventStreamFailure.None),
+            subscription.CurrentStatus);
+    }
+
+    [Fact]
+    public async Task EventBurstCoalescesRefreshManualRefreshWorksAndStreamExitMarksDataStale()
+    {
+        var source = new FakeEventSource();
+        var delay = new ControlledDelay(TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(10));
+        var refreshes = 0;
+        var refreshed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var streamEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var subscription = new RuntimeEventSubscription(
+            source,
+            _ =>
+            {
+                if (Interlocked.Increment(ref refreshes) == 1)
+                    refreshed.SetResult();
+                return Task.CompletedTask;
+            },
+            TimeSpan.FromSeconds(1),
+            new(TimeSpan.FromMilliseconds(10), TimeSpan.FromSeconds(1)),
+            delay.DelayAsync);
+        subscription.StateChanged += (state, failure) =>
+        {
+            if (state == RuntimeEventStreamState.Stale && failure == RuntimeEventStreamFailure.StreamEnded)
+                streamEnded.TrySetResult();
+        };
+
+        subscription.Start();
+        await source.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        source.Publish(Event("start"));
+        await delay.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        source.Publish(Event("stop"));
+        source.Publish(Event("die"));
+        await source.WaitForConsumedAsync(3);
+        delay.Release();
+        await refreshed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(1, refreshes);
+        Assert.Equal(1, delay.RefreshWindowCalls);
+        Assert.Equal(RuntimeEventStreamState.Live, subscription.State);
+        Assert.Equal(RuntimeEventStreamFailure.None, subscription.Failure);
+        await subscription.RefreshNowAsync();
+        Assert.Equal(2, refreshes);
+
+        source.End();
+        await Task.WhenAll(
+            streamEnded.Task.WaitAsync(TimeSpan.FromSeconds(5)),
+            delay.BackoffEntered.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal(RuntimeEventStreamState.Stale, subscription.State);
+        Assert.Equal(RuntimeEventStreamFailure.StreamEnded, subscription.Failure);
+        await subscription.StopAsync();
+        Assert.True(delay.Canceled);
+    }
+
+    [Fact]
+    public async Task EventsAfterTheDrainRequestExactlyOneTrailingRefresh()
+    {
+        var source = new FakeEventSource();
+        var delay = new ControlledDelay(TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(10));
+        var firstRefreshEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirstRefresh = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var trailingRefreshCompleted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var refreshes = 0;
+        await using var subscription = new RuntimeEventSubscription(
+            source,
+            _ =>
+            {
+                var call = Interlocked.Increment(ref refreshes);
+                if (call == 1)
+                {
+                    firstRefreshEntered.TrySetResult();
+                    return releaseFirstRefresh.Task;
+                }
+                trailingRefreshCompleted.TrySetResult();
+                return Task.CompletedTask;
+            },
+            TimeSpan.FromSeconds(1),
+            new(TimeSpan.FromMilliseconds(10), TimeSpan.FromSeconds(1)),
+            delay.DelayAsync);
+
+        subscription.Start();
+        await source.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        source.Publish(Event("start"));
+        await delay.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        delay.Release();
+        await firstRefreshEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        source.Publish(Event("stop"));
+        source.Publish(Event("die"));
+        await source.WaitForConsumedAsync(3);
+        releaseFirstRefresh.SetResult();
+        await Task.WhenAll(
+            delay.SecondEntered.Task.WaitAsync(TimeSpan.FromSeconds(5)),
+            trailingRefreshCompleted.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+
+        Assert.Equal(2, refreshes);
+        Assert.Equal(2, delay.RefreshWindowCalls);
+        await subscription.StopAsync();
+    }
+
+    [Fact]
+    public async Task SourceFailureMarksStaleWithoutExposingExceptionText()
+    {
+        var source = new FakeEventSource(new InvalidDataException("secret-payload"));
+        var delay = new ControlledDelay(TimeSpan.Zero, TimeSpan.FromMilliseconds(10));
+        await using var subscription = new RuntimeEventSubscription(
+            source, _ => Task.CompletedTask, TimeSpan.Zero,
+            new(TimeSpan.FromMilliseconds(10), TimeSpan.FromSeconds(1)), delay.DelayAsync);
+
+        subscription.Start();
+        await delay.BackoffEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(RuntimeEventStreamState.Stale, subscription.State);
+        Assert.Equal(RuntimeEventStreamFailure.StreamFailed, subscription.Failure);
+        Assert.DoesNotContain("secret-payload", subscription.Failure.ToString());
+        await subscription.StopAsync();
+    }
+
+    [Fact]
+    public async Task SubscriptionBackoffGrowsHoldsCapAndResetsAfterAnEvent()
+    {
+        var source = new ScriptedEventSource(
+            new(),
+            new(),
+            new(),
+            new(),
+            new(),
+            new(Event("reset")),
+            new(),
+            new(),
+            new());
+        var refreshWindow = TimeSpan.FromTicks(1);
+        var delay = new StepDelay(refreshWindow);
+        await using var subscription = new RuntimeEventSubscription(
+            source, _ => Task.CompletedTask, refreshWindow,
+            new(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(40)), delay.DelayAsync);
+
+        subscription.Start();
+        var expectedDelays = new[]
+        {
+            TimeSpan.FromMilliseconds(10),
+            TimeSpan.FromMilliseconds(20),
+            TimeSpan.FromMilliseconds(40),
+            TimeSpan.FromMilliseconds(40),
+            TimeSpan.FromMilliseconds(40)
+        };
+        for (var index = 0; index < expectedDelays.Length; index++)
+        {
+            var subscriptionCount = index + 1;
+            await source.WaitForSubscribeCountAsync(subscriptionCount);
+            var request = await delay.NextAsync();
+            Assert.Equal(expectedDelays[index], request.Duration);
+            request.Release();
+            await source.WaitForSubscribeCountAsync(subscriptionCount + 1);
+        }
+
+        await source.WaitForConsumedAsync(1);
+        var resetRequest = await delay.NextAsync();
+        Assert.Equal(TimeSpan.FromMilliseconds(10), resetRequest.Duration);
+        Assert.Equal(6, source.SubscribeCount);
+        resetRequest.Release();
+        await source.WaitForSubscribeCountAsync(7);
+
+        var nextRequest = await delay.NextAsync();
+        Assert.Equal(TimeSpan.FromMilliseconds(20), nextRequest.Duration);
+        Assert.Equal(7, source.SubscribeCount);
+        nextRequest.Release();
+        await source.WaitForSubscribeCountAsync(8);
+        await subscription.StopAsync();
+    }
+
+    [Fact]
+    public async Task BackgroundRefreshFailureMarksStaleWithoutExposingExceptionText()
+    {
+        var source = new ScriptedEventSource(new StreamAttempt(Event("refresh"), WaitAfterEvent: true));
+        var delay = new StepDelay(TimeSpan.Zero);
+        var stale = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var subscription = new RuntimeEventSubscription(
+            source,
+            _ => throw new InvalidOperationException("secret-refresh-payload"),
+            TimeSpan.Zero,
+            new(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(40)),
+            delay.DelayAsync);
+        subscription.StateChanged += (state, failure) =>
+        {
+            if (state == RuntimeEventStreamState.Stale && failure == RuntimeEventStreamFailure.RefreshFailed)
+                stale.TrySetResult();
+        };
+
+        subscription.Start();
+        await source.WaitForConsumedAsync(1);
+        await stale.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(RuntimeEventStreamState.Stale, subscription.State);
+        Assert.Equal(RuntimeEventStreamFailure.RefreshFailed, subscription.Failure);
+        Assert.DoesNotContain("secret-refresh-payload", subscription.Failure.ToString());
+        await subscription.StopAsync();
+    }
+
+    [Fact]
+    public async Task ManualRefreshRejectsInvalidLifetimeAndPreservesCallerCancellationAndFailures()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        await using var subscription = new RuntimeEventSubscription(new FakeEventSource(), async token =>
+        {
+            if (Interlocked.Increment(ref calls) == 1)
+            {
+                entered.SetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            }
+            throw new InvalidOperationException("refresh failed");
+        }, TimeSpan.Zero, new(TimeSpan.FromMilliseconds(10), TimeSpan.FromSeconds(1)));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => subscription.RefreshNowAsync());
+        subscription.Start();
+        using var caller = new CancellationTokenSource();
+        var refresh = subscription.RefreshNowAsync(caller.Token);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        caller.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => refresh);
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => subscription.RefreshNowAsync());
+        Assert.Equal("refresh failed", failure.Message);
+        await subscription.DisposeAsync();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => subscription.RefreshNowAsync());
+    }
+
+    [Fact]
+    public async Task StopCancelsAndAwaitsManualRefreshAndIsConcurrentSafe()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var canceled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var callbackCalls = 0;
+        await using var subscription = new RuntimeEventSubscription(new FakeEventSource(), async token =>
+        {
+            if (Interlocked.Increment(ref callbackCalls) != 1)
+                return;
+            entered.TrySetResult();
+            try { await Task.Delay(Timeout.InfiniteTimeSpan, token); }
+            catch (OperationCanceledException)
+            {
+                canceled.TrySetResult();
+                await finish.Task;
+                throw;
+            }
+        }, TimeSpan.Zero, new(TimeSpan.FromMilliseconds(10), TimeSpan.FromSeconds(1)));
+
+        subscription.Start();
+        var refresh = subscription.RefreshNowAsync();
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var stop = subscription.StopAsync();
+        Assert.Same(stop, subscription.StopAsync());
+        var dispose = subscription.DisposeAsync().AsTask();
+        await canceled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.False(stop.IsCompleted);
+        Assert.False(dispose.IsCompleted);
+        var refreshRejection = await Record.ExceptionAsync(() => subscription.RefreshNowAsync());
+        var callbackCountAfterRejection = Volatile.Read(ref callbackCalls);
+        finish.SetResult();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => refresh);
+        await Task.WhenAll(stop, dispose).WaitAsync(TimeSpan.FromSeconds(5));
+        var notRunning = Assert.IsType<InvalidOperationException>(refreshRejection);
+        Assert.Equal("The event subscription is not running.", notRunning.Message);
+        Assert.Equal(1, callbackCountAfterRejection);
+    }
+
+    private static RuntimeEvent Event(string action) => new()
+    {
+        Type = "container",
+        Action = action,
+        Actor = new RuntimeEventActor { ID = "synthetic", Attributes = [] },
+        Scope = "local",
+        Time = 0,
+        TimeNano = 0
+    };
+
+    private sealed class FakeEventSource(Exception? failure = null) : IRuntimeEventSource
+    {
+        private readonly Channel<RuntimeEvent> events = Channel.CreateUnbounded<RuntimeEvent>();
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async IAsyncEnumerable<RuntimeEvent> SubscribeAsync(
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            Started.TrySetResult();
+            if (failure is not null)
+                throw failure;
+            await foreach (var item in events.Reader.ReadAllAsync(cancellationToken))
+            {
+                yield return item;
+                MarkConsumed();
+            }
+        }
+
+        public void Publish(RuntimeEvent value) => events.Writer.TryWrite(value);
+        public void End() => events.Writer.TryComplete();
+
+        public async Task WaitForConsumedAsync(int expected)
+        {
+            while (true)
+            {
+                Task wait;
+                lock (consumedLock)
+                {
+                    if (consumed >= expected)
+                        return;
+                    wait = consumedChanged.Task;
+                }
+                await wait.WaitAsync(TimeSpan.FromSeconds(5));
+            }
+        }
+
+        private readonly object consumedLock = new();
+        private TaskCompletionSource consumedChanged =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int consumed;
+
+        private void MarkConsumed()
+        {
+            TaskCompletionSource changed;
+            lock (consumedLock)
+            {
+                consumed++;
+                changed = consumedChanged;
+                consumedChanged = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+            changed.TrySetResult();
+        }
+    }
+
+    private sealed class ScriptedEventSource(params StreamAttempt[] attempts) : IRuntimeEventSource
+    {
+        private readonly object sync = new();
+        private TaskCompletionSource subscribeChanged =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private TaskCompletionSource consumedChanged =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int consumed;
+        private int subscribeCount;
+
+        public int SubscribeCount => Volatile.Read(ref subscribeCount);
+
+        public async IAsyncEnumerable<RuntimeEvent> SubscribeAsync(
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            var index = Interlocked.Increment(ref subscribeCount) - 1;
+            SignalChanged(ref subscribeChanged);
+            var attempt = attempts[index];
+            if (attempt.Event is not null)
+            {
+                yield return attempt.Event;
+                MarkConsumed();
+            }
+            if (attempt.WaitAfterEvent)
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            if (attempt.Failure is not null)
+                throw attempt.Failure;
+        }
+
+        public async Task WaitForSubscribeCountAsync(int expected)
+        {
+            while (true)
+            {
+                Task wait;
+                lock (sync)
+                {
+                    if (subscribeCount >= expected)
+                        return;
+                    wait = subscribeChanged.Task;
+                }
+                await wait.WaitAsync(TimeSpan.FromSeconds(5));
+            }
+        }
+
+        public async Task WaitForConsumedAsync(int expected)
+        {
+            while (true)
+            {
+                Task wait;
+                lock (sync)
+                {
+                    if (consumed >= expected)
+                        return;
+                    wait = consumedChanged.Task;
+                }
+                await wait.WaitAsync(TimeSpan.FromSeconds(5));
+            }
+        }
+
+        private void SignalChanged(ref TaskCompletionSource changed)
+        {
+            TaskCompletionSource previous;
+            lock (sync)
+            {
+                previous = changed;
+                changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+            previous.TrySetResult();
+        }
+
+        private void MarkConsumed()
+        {
+            TaskCompletionSource previous;
+            lock (sync)
+            {
+                consumed++;
+                previous = consumedChanged;
+                consumedChanged = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+            previous.TrySetResult();
+        }
+    }
+
+    private sealed record StreamAttempt(
+        RuntimeEvent? Event = null, Exception? Failure = null, bool WaitAfterEvent = false);
+
+    private sealed class ControlledDelay(TimeSpan refreshWindow, TimeSpan backoffDelay)
+    {
+        private readonly TaskCompletionSource release =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int refreshWindowCalls;
+
+        public TaskCompletionSource Entered { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource SecondEntered { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource BackoffEntered { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public bool Canceled { get; private set; }
+        public int RefreshWindowCalls => Volatile.Read(ref refreshWindowCalls);
+
+        public async Task DelayAsync(TimeSpan delay, CancellationToken cancellationToken)
+        {
+            if (delay == refreshWindow)
+            {
+                var call = Interlocked.Increment(ref refreshWindowCalls);
+                if (call == 1)
+                {
+                    Entered.TrySetResult();
+                    await release.Task.WaitAsync(cancellationToken);
+                }
+                else if (call == 2)
+                    SecondEntered.TrySetResult();
+                return;
+            }
+            if (delay != backoffDelay)
+                throw new InvalidOperationException($"Unexpected delay: {delay}.");
+
+            BackoffEntered.TrySetResult();
+            try { await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken); }
+            catch (OperationCanceledException) { Canceled = true; throw; }
+        }
+
+        public void Release() => release.TrySetResult();
+    }
+
+    private sealed class StepDelay(TimeSpan ignoredDelay)
+    {
+        private readonly Channel<DelayRequest> requests = Channel.CreateUnbounded<DelayRequest>();
+
+        public Task DelayAsync(TimeSpan delay, CancellationToken cancellationToken)
+        {
+            if (delay == ignoredDelay)
+                return Task.CompletedTask;
+            var request = new DelayRequest(delay);
+            requests.Writer.TryWrite(request);
+            return request.WaitAsync(cancellationToken);
+        }
+
+        public async Task<DelayRequest> NextAsync() =>
+            await requests.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    private sealed class DelayRequest(TimeSpan duration)
+    {
+        private readonly TaskCompletionSource released =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TimeSpan Duration { get; } = duration;
+        public Task WaitAsync(CancellationToken cancellationToken) =>
+            released.Task.WaitAsync(cancellationToken);
+        public void Release() => released.TrySetResult();
+    }
+}

@@ -1,0 +1,39 @@
+{
+  "DotNet.txt": {
+    "url": "https://raw.githubusercontent.com/dotnet/dotnet/0427b9abbead3fa64c6655eb4290c537397131fa/LICENSE.TXT",
+    "sha256": "ae48df11a335dc1a615f4f938b69cba73bcf4485c4f97af49b38efb0f216353b"
+  },
+  "DotNet.Extensions.txt": {
+    "url": "https://raw.githubusercontent.com/dotnet/extensions/25f07afa51034e37b334210642d7dc5f191c142d/LICENSE",
+    "sha256": "47f0ad8ba753eae5de6178291cd8f38bbb42d2368b177f8e11714ad17c701275",
+    "package": "Microsoft.Extensions.AI.Abstractions",
+    "version": "10.11.0"
+  },
+  "ModelContextProtocol.txt": {
+    "url": "https://raw.githubusercontent.com/modelcontextprotocol/csharp-sdk/4cbf42ef107763f0bc75c358af8cb2dfe47a769a/LICENSE",
+    "sha256": "7c6a686d2b34b86ad8c726e0ac4d76903b525f251d73e617f8db3879fa8f11fc",
+    "packages": ["ModelContextProtocol", "ModelContextProtocol.Core"],
+    "version": "2.4.0"
+  },
+  "Velopack.txt": {
+    "url": "https://raw.githubusercontent.com/velopack/velopack/92d6a1c91716729d449034df5c50307dcce39493/LICENSE",
+    "sha256": "91845db83551c877ebbb1118e0fb92e4e527290d23b995c55dcd438b3293943f"
+  },
+  "WSL.Containers-MIT.txt": {
+    "url": "https://licenses.nuget.org/MIT",
+    "sha256": "0095404331c48fd992bcd3e5e4b3c4a3504c87cef38cff35fa6d9f41432c00d3",
+    "conversion": "License text section only; UTF-8 without BOM; LF newlines; trailing spaces removed",
+    "package": "Microsoft.WSL.Containers",
+    "version": "3.0.3",
+    "licenseExpression": "MIT",
+    "licenseExpressionSource": "microsoft.wsl.containers.nuspec",
+    "packageUrl": "https://www.nuget.org/api/v2/package/Microsoft.WSL.Containers/3.0.3",
+    "packageSha256": "95a1e606bc15f363f85128b19a6befcda0e4aaf770fc6b4ba2004ef275a03f1b",
+    "noticeSha256": "576461e303d0c245365d288412b7290680ca1054a5213a8bce1fd6f9e3707f5b"
+  },
+  "WindowsSDK.txt": {
+    "url": "https://download.microsoft.com/download/0/F/F/0FF2B061-47DD-4F55-89B6-FD1D8C44F14D/sdk_license.rtf",
+    "sha256": "aba32b705ea9716ba8b6e1cb464016e1709256214022fc132d49bb0572c33406",
+    "conversion": "System.Windows.Forms.RichTextBox.Rtf to Text; UTF-8 without BOM; LF newlines"
+  }
+}

@@ -1,0 +1,369 @@
+<Page x:Class="PodWin.App.AgentSandboxesPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:presentation="using:PodWin.Presentation"
+      xmlns:controls="using:PodWin.App.Controls"
+      xmlns:local="using:PodWin.App"
+      Style="{StaticResource PodWinPageStyle}">
+    <ScrollViewer HorizontalContentAlignment="Stretch"
+                  HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
+        <Grid HorizontalAlignment="Stretch">
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="ConnectionLayoutStates">
+                    <VisualState x:Name="NarrowConnection">
+                        <VisualState.Setters>
+                            <Setter Target="AgentConnectionHeading.(Grid.ColumnSpan)" Value="2" />
+                            <Setter Target="AgentConnectionActions.(Grid.Row)" Value="1" />
+                            <Setter Target="AgentConnectionActions.(Grid.Column)" Value="0" />
+                            <Setter Target="AgentConnectionActions.(Grid.ColumnSpan)" Value="2" />
+                            <Setter Target="AgentConnectionActions.HorizontalAlignment" Value="Left" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="WideConnection">
+                        <VisualState.Setters>
+                            <Setter Target="AgentConnectionHeading.(Grid.ColumnSpan)" Value="1" />
+                            <Setter Target="AgentConnectionActions.(Grid.Row)" Value="0" />
+                            <Setter Target="AgentConnectionActions.(Grid.Column)" Value="1" />
+                            <Setter Target="AgentConnectionActions.(Grid.ColumnSpan)" Value="1" />
+                            <Setter Target="AgentConnectionActions.HorizontalAlignment" Value="Right" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="{StaticResource PodWinReadingMaxWidth}" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Style="{StaticResource PodWinReadingLayoutStyle}">
+                <Border x:Name="AgentConnectionCard" Style="{StaticResource PodWinCardStyle}">
+                    <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+                        <Grid x:Name="AgentConnectionHeader" ColumnDefinitions="*,Auto"
+                              ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                              RowSpacing="{StaticResource PodWinSpaceSmall}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <StackPanel x:Name="AgentConnectionHeading" Orientation="Horizontal"
+                                        Spacing="{StaticResource PodWinSpaceSmall}" VerticalAlignment="Center">
+                                <TextBlock x:Uid="AgentSandboxesConnectionHeading"
+                                           AutomationProperties.AutomationId="AgentSandboxesPageReady"
+                                           Style="{StaticResource PodWinSectionTitleStyle}" VerticalAlignment="Center" />
+                                <Border Style="{StaticResource PodWinPillStyle}">
+                                <TextBlock Text="{x:Bind ViewModel.McpBadgeText, Mode=OneWay}"
+                                           Style="{StaticResource CaptionTextBlockStyle}"
+                                           AutomationProperties.AutomationId="AgentMcpBadge"
+                                           AutomationProperties.LiveSetting="Polite" />
+                                </Border>
+                            </StackPanel>
+                            <StackPanel x:Name="AgentConnectionActions" Grid.Column="1" Orientation="Horizontal"
+                                        Spacing="{StaticResource PodWinSpaceSmall}" VerticalAlignment="Center">
+                                <Button x:Uid="AgentSandboxesEnable" Command="{x:Bind ViewModel.EnableCommand}"
+                                        Style="{StaticResource AccentButtonStyle}"
+                                        Visibility="{x:Bind ViewModel.IsEnableActionVisible, Mode=OneWay}"
+                                        ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                        AutomationProperties.AutomationId="AgentMcpEnable" />
+                                <Button x:Uid="AgentSandboxesDisable" Command="{x:Bind ViewModel.DisableCommand}"
+                                        Visibility="{x:Bind ViewModel.IsDisableActionVisible, Mode=OneWay}"
+                                        ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                        AutomationProperties.AutomationId="AgentMcpDisable" />
+                                <Button x:Uid="AgentSandboxesCopyConfig" Click="CopyConfig_Click"
+                                        ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                        Visibility="{x:Bind ViewModel.HasClientConfiguration, Mode=OneWay}"
+                                        AutomationProperties.AutomationId="AgentMcpCopyConfig" />
+                            </StackPanel>
+                        </Grid>
+                        <InfoBar x:Uid="AgentMcpStateInfo" IsOpen="{x:Bind ViewModel.IsStatusInfoVisible, Mode=OneWay}" IsClosable="False"
+                                 AutomationProperties.AutomationId="AgentMcpState"
+                                 Title="{x:Bind ViewModel.McpStateTitle, Mode=OneWay}"
+                                 Message="{x:Bind ViewModel.HostStatus, Mode=OneWay}"
+                                 AutomationProperties.Name="{x:Bind ViewModel.McpStateTitle, Mode=OneWay}"
+                                 Severity="{x:Bind local:AgentSandboxesPage.McpSeverity(ViewModel.McpState, ViewModel.RuntimeAvailability), Mode=OneWay}" />
+                        <StackPanel Spacing="{StaticResource PodWinSpaceSmall}"
+                                    Visibility="{x:Bind ViewModel.HasClientConfiguration, Mode=OneWay}">
+                            <TextBlock x:Uid="AgentSandboxesClientConfigurationHeading" Style="{StaticResource PodWinCaptionStyle}" />
+                            <TextBlock x:Uid="AgentSandboxesClientConfiguration" Text="{x:Bind ViewModel.McpEndpointPreview, Mode=OneWay}"
+                                       FontFamily="{StaticResource PodWinMonospaceFont}" TextWrapping="Wrap"
+                                       IsTextSelectionEnabled="True"
+                                       ToolTipService.ToolTip="{x:Bind ViewModel.McpEndpointPreview, Mode=OneWay}"
+                                       Visibility="{x:Bind ViewModel.HasMcpEndpointPreview, Mode=OneWay}"
+                                       AutomationProperties.AutomationId="AgentMcpEndpoint" />
+                            <TextBlock x:Name="CopyConfigStatus" TextWrapping="Wrap" Visibility="Collapsed"
+                                       AutomationProperties.AutomationId="AgentMcpCopyStatus"
+                                       AutomationProperties.LiveSetting="Polite" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                    <TextBlock x:Uid="AgentSandboxesRegistryHeading" Style="{StaticResource PodWinSectionTitleStyle}" VerticalAlignment="Center" />
+                    <Button x:Uid="AgentSandboxesRefresh" Command="{x:Bind ViewModel.RefreshCommand}"
+                            Grid.Column="1" HorizontalAlignment="Right"
+                            ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                            AutomationProperties.AutomationId="AgentSandboxesRefresh" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                    <TextBlock Text="{x:Bind ViewModel.ScopeCaption}" Style="{StaticResource PodWinCaptionStyle}"
+                               AutomationProperties.AutomationId="AgentSandboxesPolicyQualifier" />
+                    <Button Grid.Column="1" x:Uid="AgentSandboxesScopeHelp"
+                            Style="{StaticResource SubtleButtonStyle}" VerticalAlignment="Top"
+                            AutomationProperties.AutomationId="AgentSandboxesScopeHelp">
+                        <FontIcon Glyph="&#xE946;" FontFamily="Segoe Fluent Icons"
+                                  AutomationProperties.AccessibilityView="Raw" />
+                        <Button.Flyout>
+                            <Flyout FlyoutPresenterStyle="{StaticResource PodWinInfoFlyoutPresenterStyle}">
+                                <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
+                                    <TextBlock x:Uid="AgentSandboxesScopeInfo" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock x:Uid="AgentSandboxesScopeInfoMessage" Style="{StaticResource PodWinDescriptionStyle}" />
+                                    <TextBlock Text="{x:Bind ViewModel.PolicyQualifier}" Style="{StaticResource PodWinDescriptionStyle}" />
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                </Grid>
+                <TextBlock Text="{x:Bind ViewModel.Notice, Mode=OneWay}" TextWrapping="Wrap"
+                           Visibility="{x:Bind ViewModel.IsNoticeCaptionVisible, Mode=OneWay}"
+                           AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="AgentSandboxesNotice" />
+                <InfoBar x:Uid="AgentSandboxesStaleNotice"
+                         IsOpen="{x:Bind ViewModel.IsStaleNoticeVisible, Mode=OneWay}" IsClosable="False"
+                         Message="{x:Bind ViewModel.Notice, Mode=OneWay}" Severity="Warning"
+                         AutomationProperties.LiveSetting="Polite"
+                         AutomationProperties.AutomationId="AgentSandboxesStaleNotice" />
+                <TextBlock Text="{x:Bind ViewModel.LastAction, Mode=OneWay}" TextWrapping="Wrap"
+                           Visibility="{x:Bind ViewModel.HasLastAction, Mode=OneWay}"
+                           AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="AgentSandboxesLastAction" />
+                <controls:EmptyStateView AutomationProperties.AutomationId="AgentSandboxesEmptyState"
+                                         TitleAutomationId="AgentSandboxesEmptyStateTitle"
+                                         Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}"
+                                         Glyph="&#xE7F4;"
+                                         Title="{x:Bind ViewModel.EmptyStateTitle, Mode=OneWay}"
+                                         Subtitle="{x:Bind ViewModel.EmptyStateSubtitle, Mode=OneWay}"
+                                         IsActionVisible="{x:Bind ViewModel.IsEmptyStateActionVisible, Mode=OneWay}"
+                                         ActionText="{x:Bind ViewModel.EmptyStateActionText, Mode=OneWay}"
+                                         ActionAutomationId="{x:Bind local:AgentSandboxesPage.EmptyStateActionAutomationId(ViewModel.EmptyStateAction), Mode=OneWay}"
+                                         ActionClick="EmptyStateAction_Click"
+                                         LinkText="{x:Bind ViewModel.EmptyStateLinkText, Mode=OneWay}"
+                                         LinkAutomationId="AgentSandboxesMcpSetupGuideLink"
+                                         LinkClick="RuntimeUnavailableGuide_Click" />
+                <ItemsControl x:Uid="AgentSandboxesList" Visibility="{x:Bind ViewModel.IsListVisible, Mode=OneWay}" ItemsSource="{x:Bind ViewModel.Items, Mode=OneWay}"
+                              AutomationProperties.AutomationId="AgentSandboxesList" IsTabStop="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="presentation:AgentSandboxItemViewModel">
+                            <Border Style="{StaticResource PodWinCardStyle}" Margin="{StaticResource PodWinListItemSpacing}">
+                                <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                                          RowSpacing="{StaticResource PodWinSpaceSmall}">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*"
+                                              ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                                            <StackPanel Orientation="Horizontal"
+                                                        Spacing="{StaticResource PodWinSpaceSmall}" VerticalAlignment="Center">
+                                                <TextBlock x:Uid="AgentSandboxIdLabel" Style="{StaticResource PodWinCaptionStyle}"
+                                                           AutomationProperties.AccessibilityView="Raw" VerticalAlignment="Center" />
+                                                <TextBlock Text="{x:Bind ShortIdText}" VerticalAlignment="Center"
+                                                           FontFamily="{StaticResource PodWinMonospaceFont}"
+                                                           IsTextSelectionEnabled="True"
+                                                           ToolTipService.ToolTip="{x:Bind IdText}"
+                                                           AutomationProperties.Name="{x:Bind IdName}" />
+                                                <Button Tag="{x:Bind}" Click="CopyId_Click"
+                                                        Style="{ThemeResource SubtleButtonStyle}" VerticalAlignment="Center"
+                                                        ToolTipService.ToolTip="{x:Bind CopyIdName}"
+                                                        AutomationProperties.Name="{x:Bind CopyIdName}"
+                                                        AutomationProperties.AutomationId="{x:Bind presentation:AgentSandboxItemViewModel.CopyIdAutomationId(Id)}">
+                                                    <FontIcon Glyph="&#xE8C8;" FontFamily="Segoe Fluent Icons" FontSize="14"
+                                                              AutomationProperties.AccessibilityView="Raw" />
+                                                </Button>
+                                            </StackPanel>
+                                            <Grid Grid.Column="1" ColumnDefinitions="Auto,*,Auto"
+                                                  ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                                                  VerticalAlignment="Center" HorizontalAlignment="Left">
+                                                <TextBlock x:Uid="AgentSandboxContainerIdLabel"
+                                                           Style="{StaticResource PodWinCaptionStyle}"
+                                                           AutomationProperties.AccessibilityView="Raw"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1" Text="{x:Bind ContainerShortId}" VerticalAlignment="Center"
+                                                           FontFamily="{StaticResource PodWinMonospaceFont}"
+                                                           IsTextSelectionEnabled="True"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTipService.ToolTip="{x:Bind ContainerId}"
+                                                           AutomationProperties.Name="{x:Bind ContainerIdName}" />
+                                                <Button Grid.Column="2" Tag="{x:Bind}" Click="CopyContainerId_Click"
+                                                        Style="{ThemeResource SubtleButtonStyle}" VerticalAlignment="Center"
+                                                        ToolTipService.ToolTip="{x:Bind CopyContainerIdName}"
+                                                        AutomationProperties.Name="{x:Bind CopyContainerIdName}"
+                                                        AutomationProperties.AutomationId="{x:Bind presentation:AgentSandboxItemViewModel.CopyContainerIdAutomationId(Id)}"
+                                                        Visibility="{x:Bind HasContainerId}">
+                                                    <FontIcon Glyph="&#xE8C8;" FontFamily="Segoe Fluent Icons" FontSize="14"
+                                                              AutomationProperties.AccessibilityView="Raw" />
+                                                </Button>
+                                            </Grid>
+                                        </Grid>
+                                        <Grid>
+                                                <Border Style="{StaticResource PodWinStateRunningPillStyle}"
+                                                        Visibility="{x:Bind IsRunningState, Mode=OneWay}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
+                                                        <Ellipse Style="{StaticResource PodWinStateRunningDotStyle}"
+                                                                 AutomationProperties.AccessibilityView="Raw" />
+                                                        <TextBlock Text="{x:Bind StateText, Mode=OneWay}"
+                                                                   Style="{StaticResource PodWinSemanticPillTextStyle}"
+                                                                   AutomationProperties.Name="{x:Bind StateName, Mode=OneWay}" />
+                                                    </StackPanel>
+                                                </Border>
+                                                <Border Style="{StaticResource PodWinStateAttentionPillStyle}"
+                                                        Visibility="{x:Bind IsAttentionState, Mode=OneWay}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
+                                                        <Ellipse Style="{StaticResource PodWinStateAttentionDotStyle}"
+                                                                 AutomationProperties.AccessibilityView="Raw" />
+                                                        <TextBlock Text="{x:Bind StateText, Mode=OneWay}"
+                                                                   Style="{StaticResource PodWinSemanticPillTextStyle}"
+                                                                   AutomationProperties.Name="{x:Bind StateName, Mode=OneWay}" />
+                                                    </StackPanel>
+                                                </Border>
+                                                <Border Style="{StaticResource PodWinPillStyle}"
+                                                        Visibility="{x:Bind IsNeutralState, Mode=OneWay}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
+                                                        <Ellipse Style="{StaticResource PodWinStateNeutralDotStyle}"
+                                                                 AutomationProperties.AccessibilityView="Raw" />
+                                                        <TextBlock Text="{x:Bind StateText, Mode=OneWay}"
+                                                                   Style="{StaticResource PodWinSemanticPillTextStyle}"
+                                                                   AutomationProperties.Name="{x:Bind StateName, Mode=OneWay}" />
+                                                    </StackPanel>
+                                                </Border>
+                                        </Grid>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                                    Spacing="{StaticResource PodWinSpaceSmall}"
+                                                    VerticalAlignment="Center">
+                                            <Grid>
+                                                <Border Style="{StaticResource PodWinStateAttentionPillStyle}"
+                                                        Visibility="{x:Bind IsTtlUrgent, Mode=OneWay}"
+                                                        VerticalAlignment="Stretch" />
+                                                <Border Style="{StaticResource PodWinPillStyle}"
+                                                        Visibility="{x:Bind IsTtlNeutral, Mode=OneWay}"
+                                                        VerticalAlignment="Stretch" />
+                                                <TextBlock Margin="{StaticResource PodWinPillContentPadding}"
+                                                           Text="{x:Bind TtlText, Mode=OneWay}"
+                                                           Style="{StaticResource PodWinSemanticPillTextStyle}" />
+                                            </Grid>
+                                            <Button x:Uid="AgentSandboxKill" Command="{x:Bind KillCommand}"
+                                                    Style="{StaticResource PodWinStopOnlyButtonStyle}"
+                                                    Loading="KillButton_Loading"
+                                                    AutomationProperties.Name="{x:Bind KillName}"
+                                                    AutomationProperties.HelpText="{x:Bind KillHelp, Mode=OneWay}"
+                                                    ToolTipService.ToolTip="{x:Bind KillHelp, Mode=OneWay}"
+                                                    AutomationProperties.AutomationId="{x:Bind presentation:AgentSandboxItemViewModel.KillAutomationId(Id)}">
+                                                <Button.Content>
+                                                    <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                                                        <FontIcon Glyph="&#xE71A;" AutomationProperties.AccessibilityView="Raw" />
+                                                        <ProgressRing Grid.Column="1" IsActive="{x:Bind KillCommand.IsRunning, Mode=OneWay}"
+                                                                      Visibility="{x:Bind KillCommand.IsRunning, Mode=OneWay}"
+                                                                      AutomationProperties.Name="{x:Bind KillProgressName}" />
+                                                        <TextBlock x:Uid="AgentSandboxKillLabel" Grid.Column="2" TextWrapping="Wrap" />
+                                                    </Grid>
+                                                </Button.Content>
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock Text="{x:Bind Caption, Mode=OneWay}"
+                                               Style="{StaticResource PodWinCaptionStyle}"
+                                               Visibility="{x:Bind HasCaption, Mode=OneWay}"
+                                               ToolTipService.ToolTip="{x:Bind CaptionToolTip, Mode=OneWay}"
+                                               AutomationProperties.HelpText="{x:Bind CaptionToolTip, Mode=OneWay}" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Spacing="{StaticResource PodWinSpaceMedium}"
+                            Visibility="{x:Bind ViewModel.HasRetainedStorage}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                        <TextBlock x:Uid="AgentSandboxesRetainedHeading" Style="{StaticResource PodWinSectionTitleStyle}"
+                                   AutomationProperties.AutomationId="AgentSandboxesRetainedHeading"
+                                   AutomationProperties.HeadingLevel="Level2" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" x:Uid="AgentSandboxesRetainedRefresh"
+                                x:Name="RetainedStorageRefresh"
+                                Command="{x:Bind ViewModel.RetainedStorage.RefreshCommand}"
+                                ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                AutomationProperties.AutomationId="AgentSandboxesRetainedRefresh"
+                                HorizontalAlignment="Right" />
+                    </Grid>
+                    <TextBlock x:Uid="AgentSandboxesRetainedDescription" Style="{StaticResource PodWinCaptionStyle}"
+                               TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind ViewModel.RetainedStorage.SummaryText, Mode=OneWay}"
+                               Visibility="{x:Bind ViewModel.RetainedStorage.HasSummary, Mode=OneWay}"
+                               TextWrapping="Wrap" AutomationProperties.AutomationId="AgentSandboxesRetainedSummary" />
+                    <InfoBar AutomationProperties.AutomationId="AgentSandboxesRetainedNotice"
+                             AutomationProperties.Name="{x:Bind ViewModel.RetainedStorage.Notice, Mode=OneWay}"
+                             IsClosable="False" IsOpen="{x:Bind ViewModel.RetainedStorage.HasNotice, Mode=OneWay}"
+                             Severity="{x:Bind local:AgentSandboxesPage.RetainedSeverity(ViewModel.RetainedStorage.NoticeKind), Mode=OneWay}">
+                        <TextBlock Text="{x:Bind ViewModel.RetainedStorage.Notice, Mode=OneWay}" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="AgentSandboxesRetainedNoticeText"
+                                   AutomationProperties.LiveSetting="Polite" />
+                    </InfoBar>
+                    <controls:EmptyStateView AutomationProperties.AutomationId="AgentSandboxesRetainedEmptyState"
+                                             TitleAutomationId="AgentSandboxesRetainedEmptyStateTitle" Glyph="&#xEDA2;"
+                                             Visibility="{x:Bind ViewModel.RetainedStorage.IsEmpty, Mode=OneWay}"
+                                             Title="{x:Bind ViewModel.RetainedStorage.EmptyTitle}"
+                                             Subtitle="{x:Bind ViewModel.RetainedStorage.EmptySubtitle}" />
+                    <ItemsControl x:Name="RetainedStorageList" x:Uid="AgentSandboxesRetainedList"
+                                  AutomationProperties.AutomationId="AgentSandboxesRetainedList"
+                                  ItemsSource="{x:Bind ViewModel.RetainedStorage.Items, Mode=OneWay}"
+                                  Visibility="{x:Bind ViewModel.RetainedStorage.HasItems, Mode=OneWay}"
+                                  IsTabStop="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="presentation:RetainedSandboxStorageItemViewModel">
+                                <Border Style="{StaticResource PodWinCardStyle}" Margin="{StaticResource PodWinListItemSpacing}">
+                                    <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
+                                                <Border Style="{StaticResource PodWinPillStyle}">
+                                                    <TextBlock Text="{x:Bind StatusText, Mode=OneWay}"
+                                                               Style="{StaticResource CaptionTextBlockStyle}"
+                                                               AutomationProperties.Name="{x:Bind StatusName, Mode=OneWay}"
+                                                               AutomationProperties.AutomationId="{x:Bind presentation:RetainedSandboxStorageItemViewModel.StatusAutomationId(Id)}" />
+                                                </Border>
+                                                <TextBlock Text="{x:Bind ShortIdText}" FontFamily="{StaticResource PodWinMonospaceFont}"
+                                                           IsTextSelectionEnabled="True" ToolTipService.ToolTip="{x:Bind IdText}"
+                                                           AutomationProperties.Name="{x:Bind IdName}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                                        Spacing="{StaticResource PodWinSpaceSmall}" VerticalAlignment="Center">
+                                                <ProgressRing IsActive="{x:Bind IsWorking, Mode=OneWay}"
+                                                              AutomationProperties.Name="{x:Bind PhaseText, Mode=OneWay}" />
+                                                <Button x:Uid="RetainedSandboxRemove" Command="{x:Bind RemoveCommand}"
+                                                        AutomationProperties.Name="{x:Bind RemoveName}"
+                                                        AutomationProperties.AutomationId="{x:Bind presentation:RetainedSandboxStorageItemViewModel.RemoveAutomationId(Id)}"
+                                                        Visibility="{x:Bind CanRemove, Mode=OneWay}">
+                                                    <Button.Content>
+                                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                                                            <FontIcon Glyph="&#xE74D;" AutomationProperties.AccessibilityView="Raw" />
+                                                            <TextBlock Grid.Column="1" x:Uid="RetainedSandboxRemoveLabel" TextWrapping="Wrap" />
+                                                        </Grid>
+                                                    </Button.Content>
+                                                </Button>
+                                                <Button Command="{x:Bind CancelCommand}" AutomationProperties.Name="{x:Bind CancelName}"
+                                                        AutomationProperties.AutomationId="{x:Bind presentation:RetainedSandboxStorageItemViewModel.CancelAutomationId(Id)}"
+                                                        Visibility="{x:Bind IsCancelable, Mode=OneWay}">
+                                                    <TextBlock x:Uid="RetainedSandboxCancelLabel" />
+                                                </Button>
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock Text="{x:Bind Caption, Mode=OneWay}" Style="{StaticResource PodWinCaptionStyle}" />
+                                        <TextBlock Text="{x:Bind FolderText, Mode=OneWay}" FontFamily="{StaticResource PodWinMonospaceFont}"
+                                                   TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                                   AutomationProperties.Name="{x:Bind FolderName, Mode=OneWay}"
+                                                   AutomationProperties.AutomationId="{x:Bind presentation:RetainedSandboxStorageItemViewModel.FolderAutomationId(Id)}" />
+                                        <TextBlock Text="{x:Bind Detail, Mode=OneWay}" Style="{StaticResource PodWinCaptionStyle}"
+                                                   TextWrapping="Wrap" Visibility="{x:Bind HasDetail, Mode=OneWay}"
+                                                   AutomationProperties.AutomationId="{x:Bind presentation:RetainedSandboxStorageItemViewModel.DetailAutomationId(Id)}" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</Page>

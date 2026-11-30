@@ -1,0 +1,685 @@
+using System.Xml.Linq;
+using System.Text.RegularExpressions;
+
+namespace PodWin.Core.Tests;
+
+// Embedded source contracts do not prove native layout or UIA visibility.
+public sealed class ResponsivePageSourceContractTests
+{
+    private static readonly XNamespace ui = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+    private static readonly XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+    private static readonly string[] sizeAttributes =
+        ["Height", "MinHeight", "MaxHeight", "Width", "MinWidth", "MaxWidth"];
+    [Fact]
+    public void ImagesKeepCompactControlsAboveAFullHeightInventory()
+    {
+        var page = Load("Images");
+        var layout = page.Root!.Elements(ui + "Grid").Single();
+        Assert.Equal("ImagesLayout", (string?)layout.Attribute(xaml + "Name"));
+        Assert.Equal(["Auto", "*"], RowHeights(layout));
+
+        var viewport = Named(page, "ImagesControlsViewport");
+        Assert.Equal(ui + "ScrollViewer", viewport.Name);
+        Assert.Equal(layout, viewport.Parent);
+        Assert.Equal("0", (string?)viewport.Attribute("Grid.Row"));
+        Assert.Equal("Disabled", (string?)viewport.Attribute("HorizontalScrollBarVisibility"));
+        Assert.Equal("Auto", (string?)viewport.Attribute("VerticalScrollMode"));
+        Assert.Equal("Auto", (string?)viewport.Attribute("VerticalScrollBarVisibility"));
+        var controls = Assert.Single(viewport.Elements(ui + "StackPanel"));
+        Assert.Equal("{StaticResource PodWinSpaceMedium}", (string?)controls.Attribute("Spacing"));
+        Assert.Equal(["Grid", "ImagesActionStatus", "ImagesPullPanel", "Grid"], controls.Elements().Select(Key));
+
+        var search = Named(page, "ImagesSearch");
+        Assert.Equal(controls.Elements().First(), search.Parent);
+        var refresh = Named(page, "RefreshButton");
+        Assert.Equal(search.Parent, refresh.Parent);
+        Assert.Equal("ImagesPageReady", (string?)refresh.Attribute("AutomationProperties.AutomationId"));
+
+        var pull = Named(page, "ImagesPullPanel");
+        Assert.Equal(ui + "Border", pull.Name);
+        Assert.Equal(controls, pull.Parent);
+        Assert.Equal(
+            "{x:Bind local:ImagesPage.ImagePullVisibility(ShowsImagePull, ViewModel.Pull.IsActivityVisible), Mode=OneWay}",
+            (string?)pull.Attribute("Visibility"));
+        Assert.Empty(pull.Descendants(ui + "TextBox"));
+        var toolbar = controls.Elements().Last();
+        Assert.Equal(["ImagesSort", "ImagesDangling", "ImagesUsageInfo", "ImagesInventoryStatus", "ImagesDetails"], toolbar.DescendantsAndSelf()
+            .Select(element => (string?)element.Attribute("AutomationProperties.AutomationId"))
+            .OfType<string>());
+        var actionStatus = Named(page, "ImagesActionStatus");
+        Assert.Equal("Polite", (string?)actionStatus.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("{StaticResource PodWinCaptionStyle}", (string?)actionStatus.Attribute("Style"));
+        Assert.DoesNotContain(page.Descendants(), element => element.Attribute("Margin") is not null);
+        AssertNoSizeClampsOrLiteralAccessibleNames(page);
+
+        var list = Named(page, "ImageList");
+        Assert.Equal("1", (string?)list.Attribute("Grid.Row"));
+        var results = Named(page, "ImagesInventoryResults");
+        Assert.Equal(layout, results.Parent);
+        Assert.Equal(results, list.Parent);
+        Assert.DoesNotContain(list.Ancestors(), element =>
+            element.Name == ui + "ScrollViewer" || element.Name == ui + "StackPanel");
+        var emptyState = Assert.Single(layout.Elements(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagesEmptyState");
+        Assert.Equal("1", (string?)emptyState.Attribute("Grid.Row"));
+        Assert.Equal("{x:Bind ViewModel.IsEmptyStateVisible, Mode=OneWay}",
+            (string?)emptyState.Attribute("Visibility"));
+
+        Assert.Equal("ImagesPullOpenButton", (string?)Named(page, "ImagesPullOpenButton").Attribute("AutomationProperties.AutomationId"));
+    }
+
+    [Theory]
+    [InlineData("Images", "ImagesControlsViewport", "ImagesLayout")]
+    [InlineData("Networks", "NetworksHeaderViewport", "NetworksLayout")]
+    [InlineData("Volumes", "VolumesControlsViewport", "VolumesLayout")]
+    [InlineData("Containers", "ContainersControlsViewport", "ContainersLayout")]
+    public void AutoRowControlViewportsAreBoundedByTheirLayout(string pageName, string viewportName, string layoutName)
+    {
+        var page = Load(pageName);
+        var viewport = Named(page, viewportName);
+        var layout = Named(page, layoutName);
+        Assert.Equal(layout, viewport.Parent);
+        Assert.Equal("Auto", RowHeights(layout)[int.Parse((string?)viewport.Attribute("Grid.Row") ?? "0",
+            System.Globalization.CultureInfo.InvariantCulture)]);
+        var code = SourceTree.Read($@"src\PodWin.App\{pageName}Page.xaml.cs");
+        if (pageName == "Containers")
+        {
+            Assert.Contains("BoundedViewport.Attach(", code, StringComparison.Ordinal);
+            Assert.Contains(
+                $"{viewportName}, {layoutName},",
+                code.ReplaceLineEndings("\n"),
+                StringComparison.Ordinal);
+            Assert.Contains(
+                "() => ControlsShareOfHost(uiSettings.TextScaleFactor)",
+                code,
+                StringComparison.Ordinal);
+            Assert.Contains(
+                "textScaleFactor <= 1 ? BoundedViewport.ShareOfHost",
+                code,
+                StringComparison.Ordinal);
+            Assert.Contains(
+                "Math.Max(0.15, 0.6 - (textScaleFactor - 1) * 0.45)",
+                code,
+                StringComparison.Ordinal);
+        }
+        else
+            Assert.Contains($"BoundedViewport.Attach({viewportName}, {layoutName});", code,
+                StringComparison.Ordinal);
+    }
+    [Theory]
+    [InlineData("Environment")]
+    [InlineData("Settings")]
+    [InlineData("AgentSandboxes")]
+    public void ScrollingPagesHaveOneBoundedRootViewport(string pageName)
+    {
+        var page = Load(pageName);
+        var viewport = Assert.Single(ContentChildren(page.Root!));
+        Assert.Equal("ScrollViewer", viewport.Name.LocalName);
+        Assert.True((string?)viewport.Attribute("VerticalScrollBarVisibility") is null or "Auto");
+        Assert.True((string?)viewport.Attribute("HorizontalScrollBarVisibility") is null or "Disabled");
+        Assert.DoesNotContain(page.Descendants(), element =>
+            (string?)element.Attribute("TextWrapping") == "NoWrap");
+        // MaxWidth is the intentional reading-column cap, which stays inside a stretch Grid.
+        Assert.DoesNotContain(page.Descendants(), element =>
+            element.Name.LocalName is not ("RowDefinition" or "ColumnDefinition" or "ProgressRing")
+            && element.Attributes().Any(attribute =>
+                attribute.Name.LocalName != "MaxWidth" && sizeAttributes.Contains(attribute.Name.LocalName)));
+    }
+
+    [Fact]
+    public void ContainerCountAndStatusesStayOutsideTheBoundedToolbarViewport()
+    {
+        var page = Load("Containers");
+        var layout = Named(page, "ContainersLayout");
+        Assert.Equal(["Auto", "Auto", "*"], RowHeights(layout));
+
+        var viewport = Named(page, "ContainersControlsViewport");
+        Assert.Equal("0", (string?)viewport.Attribute("Grid.Row"));
+        Assert.DoesNotContain(viewport.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Name") is "ItemCount" or "InventoryStatus" or "ActionStatus");
+
+        var status = Named(page, "ContainerStatusPanel");
+        Assert.Equal(layout, status.Parent);
+        Assert.Equal("1", (string?)status.Attribute("Grid.Row"));
+        Assert.All(["ItemCount", "InventoryStatus", "ActionStatus"], name =>
+            Assert.Contains(Named(page, name).Ancestors(), ancestor => ancestor == status));
+        var list = Named(page, "ContainerList");
+        Assert.DoesNotContain(status.Ancestors(), ancestor => ancestor == list);
+        var itemTemplate = list.Descendants(ui + "DataTemplate").Single();
+        Assert.Equal(ui + "Grid", Assert.Single(ContentChildren(itemTemplate)).Name);
+        Assert.Contains(itemTemplate.Descendants(ui + "Button"), button =>
+            (string?)button.Attribute("AutomationProperties.AutomationId") ==
+            "{x:Bind local:ContainerRowText.DetailsId(Id)}");
+        Assert.Contains(itemTemplate.Descendants(ui + "Button"), button =>
+            (string?)button.Attribute("AutomationProperties.AutomationId") ==
+            "{x:Bind local:ContainerRowText.ActionsId(Id)}");
+        Assert.Equal("2", (string?)Named(page, "ContainerContentLayout").Attribute("Grid.Row"));
+
+        var code = SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs");
+        Assert.Contains("FrameworkElementAutomationPeer", code, StringComparison.Ordinal);
+        Assert.Contains("RaiseAutomationEvent(AutomationEvents.LiveRegionChanged)", code,
+            StringComparison.Ordinal);
+        Assert.Contains("UpdateLayout();", code, StringComparison.Ordinal);
+        Assert.Contains(
+            "AutomationProperties.SetAutomationId(args.ItemContainer,", code,
+            StringComparison.Ordinal);
+        Assert.Contains("ContainerRowText.ItemId(row.Id)", code, StringComparison.Ordinal);
+        Assert.Contains("!args.InRecycleQueue && args.Item is ContainerSummary row", code,
+            StringComparison.Ordinal);
+        Assert.Contains("ContainerList.ItemsSource = displayedRows;", code);
+        Assert.Contains("displayedRows.ResetFrom(ViewModel.Items);", code);
+        Assert.Contains("nameof(ViewModel.SearchText)", code);
+        Assert.Contains("nameof(ViewModel.OnlyRunning)", code);
+        Assert.Contains("nameof(ViewModel.SortIndex)", code);
+        Assert.Contains("QueueFilteredListPositionReset();", code);
+        Assert.Contains("DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low", code);
+        Assert.Contains("ContainerList.ScrollIntoView(ViewModel.Items[0]);", code);
+        var collection = SourceTree.Read(@"src\PodWin.App\ResettableObservableCollection.cs");
+        Assert.Contains("NotifyCollectionChangedAction.Reset", collection);
+        Assert.Contains("Items.Add(item);", collection);
+        Assert.Single(Regex.Matches(collection, @"OnCollectionChanged"));
+    }
+
+    [Fact]
+    public void NetworksHeaderAndListShareBoundedRows()
+    {
+        var page = Load("Networks");
+        var root = Assert.Single(ContentChildren(page.Root!));
+        Assert.Equal("Grid", root.Name.LocalName);
+        Assert.Equal(["Auto", "*"], RowHeights(root));
+        var header = Named(page, "NetworksHeaderViewport");
+        Assert.Equal("ScrollViewer", header.Name.LocalName);
+        Assert.Same(root, header.Parent);
+        Assert.Equal("0", (string?)header.Attribute("Grid.Row"));
+        Assert.Equal("Auto", (string?)header.Attribute("VerticalScrollBarVisibility"));
+        Assert.Equal("Disabled", (string?)header.Attribute("HorizontalScrollBarVisibility"));
+        var list = Assert.Single(page.Descendants(ui + "ListView"));
+        Assert.Equal("1", (string?)list.Attribute("Grid.Row"));
+        var results = Named(page, "NetworksResults");
+        Assert.Same(root, results.Parent);
+        Assert.Same(results, list.Parent);
+        Assert.DoesNotContain(list.Ancestors(), ancestor => ancestor.Name.LocalName is "ScrollViewer" or "StackPanel");
+        Assert.DoesNotContain(list.Descendants(), element => element.Name.LocalName == "ListView.Header");
+        Assert.DoesNotContain(page.Descendants(ui + "Expander"), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "NetworksDetails");
+        Assert.DoesNotContain(page.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") is "NetworksReferenceNote" or "NetworksMutationNote");
+        var emptyState = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "NetworksEmptyState");
+        Assert.Equal("1", (string?)emptyState.Attribute("Grid.Row"));
+    }
+
+    [Theory]
+    [InlineData("Containers")]
+    public void InventoryPagesKeepAStarRowAndWrap(string pageName)
+    {
+        var page = Load(pageName);
+        var root = Assert.Single(ContentChildren(page.Root!));
+        Assert.Equal("Grid", root.Name.LocalName);
+        Assert.Contains(RowHeights(root), height => height is "*" or "3*");
+        Assert.DoesNotContain(page.Descendants(), element => (string?)element.Attribute("TextWrapping") == "NoWrap");
+    }
+
+    [Fact]
+    public void NetworksPinsAlignedSingleLineColumnHeadersOutsideTheListScrollViewer()
+    {
+        var page = Load("Networks");
+        var results = Named(page, "NetworksResults");
+        var headers = Named(page, "NetworksColumnHeaders");
+        var list = Named(page, "NetworksList");
+        Assert.Same(results, headers.Parent);
+        Assert.Empty(headers.Ancestors(ui + "ListView"));
+        var itemGrid = list.Descendants(ui + "Grid").Single(grid =>
+            (string?)grid.Attribute("Padding") == "{StaticResource PodWinListRowPadding}");
+        Assert.Equal(ColumnWidths(headers), ColumnWidths(itemGrid));
+        Assert.Equal(["NetworksColumnName", "NetworksColumnDriverScope", "NetworksColumnId",
+            "NetworksColumnEndpoints", "NetworksColumnActions"], headers.Elements()
+            .Select(element => (string?)element.Attribute("AutomationProperties.AutomationId"))
+            .Where(id => id is not null));
+        var cells = itemGrid.Elements().Where(element => element.Name.LocalName is not "Grid.ColumnDefinitions");
+        Assert.All(cells.Where(element => element.Name.LocalName == "TextBlock"),
+            cell =>
+            {
+                Assert.Equal("1", (string?)cell.Attribute("MaxLines"));
+                Assert.NotNull(cell.Attribute("ToolTipService.ToolTip"));
+            });
+    }
+
+    [Fact]
+    public void InventoryHeadersAreListSiblingsAndSharePageOwnedColumnResources()
+    {
+        var cases = new[]
+        {
+            new
+            {
+                Page = "Images", Results = "ImagesInventoryResults", Header = "ImageInventoryHeader",
+                List = "ImageList",
+                Widths = new[]
+                {
+                    "PodWinImageRepositoryColumnWidth", "PodWinImageTagColumnWidth",
+                    "PodWinImageIdColumnWidth", "PodWinImageCreatedColumnWidth",
+                    "PodWinImageSizeColumnWidth", "PodWinImageUsageColumnWidth",
+                    "PodWinImageActionsColumnWidth"
+                }
+            },
+            new
+            {
+                Page = "Containers", Results = "ContainerInventoryTable", Header = "ContainerInventoryHeader",
+                List = "ContainerList",
+                Widths = new[]
+                {
+                    "PodWinContainerNameColumnWidth", "PodWinContainerStateColumnWidth",
+                    "PodWinContainerPortsColumnWidth", "PodWinContainerActionsColumnWidth"
+                }
+            },
+            new
+            {
+                Page = "Volumes", Results = "VolumesInventoryResults", Header = "VolumeInventoryHeader",
+                List = "VolumeList",
+                Widths = new[]
+                {
+                    "PodWinVolumeNameColumnWidth", "PodWinVolumeDriverColumnWidth",
+                    "PodWinVolumeScopeColumnWidth", "PodWinVolumeMountpointColumnWidth",
+                    "PodWinVolumeSizeColumnWidth", "PodWinVolumeActionsColumnWidth"
+                }
+            }
+        };
+
+        foreach (var expected in cases)
+        {
+            var page = Load(expected.Page);
+            var results = Named(page, expected.Results);
+            var header = Named(page, expected.Header);
+            var list = Named(page, expected.List);
+
+            Assert.Same(results, header.Parent);
+            Assert.Same(results, list.Parent);
+            Assert.Equal(["Auto", "*"], RowHeights(results));
+            Assert.Equal("0", (string?)header.Attribute("Grid.Row"));
+            Assert.Equal("1", (string?)list.Attribute("Grid.Row"));
+            Assert.Equal(expected.Header, (string?)header.Attribute("AutomationProperties.AutomationId"));
+            Assert.Equal((string?)list.Attribute("Visibility"), (string?)header.Attribute("Visibility"));
+            Assert.Null(list.Element(ui + "ListView.Header"));
+            Assert.Empty(list.Ancestors(ui + "ScrollViewer"));
+            Assert.Single(list.Descendants(ui + "ItemsStackPanel"));
+            var padding = Assert.Single(list.Descendants(ui + "Setter"), setter =>
+                (string?)setter.Attribute("Property") == "Padding");
+            Assert.Equal("{StaticResource PodWinNoPadding}", (string?)padding.Attribute("Value"));
+
+            var resources = page.Root!.Element(ui + "Page.Resources")!
+                .Elements(ui + "GridLength")
+                .ToDictionary(resource => (string)resource.Attribute(xaml + "Key")!,
+                    resource => resource.Value.Trim(), StringComparer.Ordinal);
+            Assert.All(expected.Widths, key => Assert.Contains(key, resources.Keys));
+            var shared = expected.Widths.Select(key => "{StaticResource " + key + "}").ToArray();
+            Assert.Equal(shared, ColumnWidths(header));
+            var rowGrid = list.Descendants(ui + "Grid").Single(grid =>
+                ColumnWidths(grid).Length == expected.Widths.Length &&
+                ColumnWidths(grid).SequenceEqual(shared, StringComparer.Ordinal));
+            Assert.Equal(shared, ColumnWidths(rowGrid));
+
+            var code = SourceTree.Read($@"src\PodWin.App\{expected.Page}Page.xaml.cs");
+            Assert.Contains($"InventoryColumnHeaders.Attach({expected.Header}, {expected.List});", code,
+                StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void ImageUnknownUsageIsAOneLineExplainedPill()
+    {
+        var list = Named(Load("Images"), "ImageList");
+        var pill = Assert.Single(list.Descendants(ui + "Border"), element =>
+            (string?)element.Attribute("Style") == "{StaticResource PodWinPillStyle}");
+        Assert.Equal("{x:Bind local:ImagesPage.UnknownUsageVisibility(IsUsageUnknown)}",
+            (string?)pill.Parent!.Attribute("Visibility"));
+        Assert.Equal("{x:Bind UsageHelp}", (string?)pill.Attribute("ToolTipService.ToolTip"));
+        Assert.Equal("{x:Bind UsageHelp}", (string?)pill.Attribute("AutomationProperties.HelpText"));
+        var text = Assert.Single(pill.Descendants(ui + "TextBlock"));
+        Assert.Equal("1", (string?)text.Attribute("MaxLines"));
+        Assert.Equal("CharacterEllipsis", (string?)text.Attribute("TextTrimming"));
+        Assert.Equal("{x:Bind UsageAutomationId}", (string?)text.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("{x:Bind UsageHelp}", (string?)text.Attribute("AutomationProperties.HelpText"));
+    }
+
+    private static string?[] ColumnWidths(XElement grid) => grid.Elements(ui + "Grid.ColumnDefinitions")
+        .Elements().Select(element => (string?)element.Attribute("Width")).ToArray();
+
+    [Fact]
+    public void ContainersSelectionPaneSitsBesideTheInventory()
+    {
+        var page = Load("Containers");
+        var layout = Named(page, "ContainerContentLayout");
+        var table = Named(page, "ContainerInventoryTable");
+        var list = Named(page, "ContainerList");
+        var pane = Named(page, "ContainerSelectionPane");
+        Assert.Equal(layout, pane.Parent);
+        Assert.Equal(layout, table.Parent);
+        Assert.Equal(table, list.Parent);
+        Assert.Equal("1", (string?)pane.Attribute("Grid.Row"));
+        Assert.Null(pane.Attribute("Padding"));
+
+        var wide = page.Descendants(ui + "VisualState").Single(state =>
+            (string?)state.Attribute(xaml + "Name") == "WideContainers");
+        var setters = wide.Descendants(ui + "Setter").ToDictionary(
+            setter => (string?)setter.Attribute("Target") ?? string.Empty,
+            setter => (string?)setter.Attribute("Value") ?? string.Empty);
+        Assert.Equal("0", setters["ContainerSelectionPane.(Grid.Row)"]);
+        Assert.Equal("1", setters["ContainerSelectionPane.(Grid.Column)"]);
+        Assert.Equal("{StaticResource PodWinInspectorPaneWidth}", setters["ContainerSelectionPane.Width"]);
+        Assert.DoesNotContain(setters.Keys, key => key.EndsWith(".Orientation", StringComparison.Ordinal));
+
+        var actions = Named(page, "ContainerSelectionActions");
+        var viewport = Named(page, "ContainerSelectionViewport");
+        Assert.Equal(pane, viewport.Parent);
+        Assert.Equal(ui + "ScrollViewer", viewport.Name);
+        Assert.Contains(actions.Ancestors(), ancestor => ancestor == viewport);
+        var target = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ContainerSelectionTarget");
+        Assert.Contains(target.Ancestors(), ancestor => ancestor == Named(page, "ContainerSelectionStack"));
+        Assert.Equal("{StaticResource PodWinInspectorPaneWidth}", (string?)target.Attribute("MaxWidth"));
+
+        var narrow = page.Descendants(ui + "VisualState").Single(state =>
+            (string?)state.Attribute(xaml + "Name") == "NarrowContainers");
+        var narrowSetters = narrow.Descendants(ui + "Setter").ToDictionary(
+            setter => (string?)setter.Attribute("Target") ?? string.Empty,
+            setter => (string?)setter.Attribute("Value") ?? string.Empty);
+        Assert.Equal(
+            new Dictionary<string, string>
+            {
+                ["ContainerToolbar.RowSpacing"] = "{StaticResource PodWinSpaceSmall}",
+                ["ContainerFilter.(Grid.ColumnSpan)"] = "3",
+                ["ContainerOnlyRunning.(Grid.Row)"] = "1",
+                ["ContainerOnlyRunning.(Grid.Column)"] = "0",
+                ["ContainerSort.(Grid.Row)"] = "1",
+                ["ContainerSort.(Grid.Column)"] = "0",
+                ["ContainerSort.(Grid.ColumnSpan)"] = "4",
+                ["ContainerSort.HorizontalAlignment"] = "Right",
+            },
+            narrowSetters);
+        Assert.DoesNotContain(wide.Descendants(ui + "Setter"), setter =>
+            ((string?)setter.Attribute("Target") ?? string.Empty).StartsWith("ContainerToolbar", StringComparison.Ordinal)
+            || ((string?)setter.Attribute("Target") ?? string.Empty).StartsWith("ContainerFilter", StringComparison.Ordinal)
+            || ((string?)setter.Attribute("Target") ?? string.Empty).StartsWith("ContainerSort", StringComparison.Ordinal)
+            || ((string?)setter.Attribute("Target") ?? string.Empty).StartsWith("ContainerOnlyRunning", StringComparison.Ordinal));
+
+        var code = SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs");
+        Assert.Contains("MinListHeight", code, StringComparison.Ordinal);
+        Assert.Contains("BoundedViewport.Cap(size.Height, NarrowPaneShare)", code, StringComparison.Ordinal);
+        Assert.Contains("TextScaleFactor", code, StringComparison.Ordinal);
+        Assert.Contains("ContainerSelectionTarget.Visibility", code, StringComparison.Ordinal);
+        Assert.Contains("var paneChrome = ContainerSelectionPane.Padding.Top", code, StringComparison.Ordinal);
+        Assert.Contains(
+            "size.Height - MinListHeight - ContainerInventoryHeader.ActualHeight -",
+            code, StringComparison.Ordinal);
+        Assert.Contains("ContainerContentLayout.RowSpacing - paneChrome", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ContainerToolbarHoldsFourControlsInOneWideRow()
+    {
+        var page = Load("Containers");
+        var toolbar = Named(page, "ContainerToolbar");
+        Assert.Equal(["Auto", "Auto"], RowHeights(toolbar));
+        Assert.Equal(["*", "Auto", "Auto", "Auto"],
+            toolbar.Elements(ui + "Grid.ColumnDefinitions").Elements().Select(column => column.Attribute("Width")?.Value));
+        var controls = ContentChildren(toolbar).ToList();
+        Assert.Equal(
+            ["ContainerFilter", "ContainerOnlyRunning", "ContainerSort", "RefreshButton"],
+            controls.Select(control => (string?)control.Attribute(xaml + "Name")));
+        Assert.Equal(["0", "1", "2", "3"],
+            controls.Select(control => (string?)control.Attribute("Grid.Column") ?? "0"));
+        Assert.All(controls, control => Assert.Null(control.Attribute("Grid.Row")));
+    }
+
+    [Fact]
+    public void VolumesToolbarReflowsAtTextScaleInsteadOfCollapsingItsSearchEditor()
+    {
+        var page = Load("Volumes");
+        var state = page.Descendants(ui + "VisualState").Single(element =>
+            (string?)element.Attribute(xaml + "Name") == "NarrowVolumes");
+        var setters = state.Descendants(ui + "Setter").ToDictionary(
+            setter => (string?)setter.Attribute("Target") ?? "",
+            setter => (string?)setter.Attribute("Value") ?? "");
+        Assert.Equal("4", setters["VolumesSearch.(Grid.ColumnSpan)"]);
+        Assert.Equal("1", setters["VolumesSort.(Grid.Row)"]);
+        Assert.Equal("1", setters["RefreshButton.(Grid.Row)"]);
+        Assert.Equal("1", setters["VolumesDetails.(Grid.Row)"]);
+
+        var code = SourceTree.Read(@"src\PodWin.App\VolumesPage.xaml.cs");
+        Assert.Contains("WideContentWidth * Math.Max(1, uiSettings.TextScaleFactor)", code,
+            StringComparison.Ordinal);
+        Assert.Contains("VisualStateManager.GoToState", code, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Settings", "SettingsDistributionDetails")]
+    [InlineData("Settings", "SettingsSandboxDetails")]
+    [InlineData("Settings", "SettingsPrivacyDetails")]
+    [InlineData("Settings", "SettingsAboutDetails")]
+    public void SecondarySectionsStartCollapsedAndStretchWithThePage(string pageName, string id)
+    {
+        var section = Load(pageName).Descendants(ui + "Expander").Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == id);
+        Assert.Equal("False", (string?)section.Attribute("IsExpanded"));
+        Assert.Equal("Stretch", (string?)section.Attribute("HorizontalAlignment"));
+        Assert.Equal("Stretch", (string?)section.Attribute("HorizontalContentAlignment"));
+        var header = section.Element(ui + "Expander.Header");
+        Assert.NotNull(header);
+        Assert.Equal("{StaticResource PodWinSettingsIconStyle}",
+            (string?)header!.Descendants(ui + "FontIcon").Single().Attribute("Style"));
+        Assert.Equal(id + "Title",
+            (string?)header.Descendants(ui + "TextBlock").Single().Attribute(xaml + "Uid"));
+    }
+
+    [Fact]
+    public void SettingsExpandersBringTheirExpandedContentIntoViewAfterLayout()
+    {
+        var page = Load("Settings");
+        var sections = page.Descendants(ui + "Expander").ToArray();
+        Assert.NotEmpty(sections);
+        Assert.All(sections, section =>
+            Assert.Equal("SettingsSection_Expanding", (string?)section.Attribute("Expanding")));
+        var code = SourceTree.Read(@"src\PodWin.App\SettingsPage.xaml.cs");
+        Assert.Contains("DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low", code,
+            StringComparison.Ordinal);
+        Assert.Contains("section.IsLoaded && section.IsExpanded", code, StringComparison.Ordinal);
+        Assert.Contains("AnimationDesired = true", code, StringComparison.Ordinal);
+        Assert.Contains("VerticalAlignmentRatio = 0", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AboutLegalLinksSwitchOrientationBeforeTheyClip()
+    {
+        var page = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\AboutSection.xaml"));
+        var links = page.Descendants(ui + "StackPanel").Single(element =>
+            (string?)element.Attribute(xaml + "Name") == "LegalLinksRow");
+        Assert.Equal("LegalLinksRow_SizeChanged", (string?)links.Attribute("SizeChanged"));
+        var code = SourceTree.Read(@"src\PodWin.App\AboutSection.xaml.cs");
+        Assert.Contains("horizontalWidth > e.NewSize.Width", code, StringComparison.Ordinal);
+        Assert.Contains("Orientation.Vertical : Orientation.Horizontal", code, StringComparison.Ordinal);
+        Assert.Contains("FirstLegalSeparator.Visibility", code, StringComparison.Ordinal);
+        Assert.Contains("SecondLegalSeparator.Visibility", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SandboxStatusConsentAndKillStayOutsideAnyExpander()
+    {
+        var page = Load("AgentSandboxes");
+        foreach (var id in new[] { "AgentMcpState", "AgentMcpEnable", "AgentMcpDisable", "AgentSandboxesEmptyState" })
+        {
+            var control = page.Descendants().Single(element =>
+                (string?)element.Attribute("AutomationProperties.AutomationId") == id);
+            Assert.DoesNotContain(control.Ancestors(), element => element.Name == ui + "Expander");
+        }
+        // Kill is per row: its AutomationId is an x:Bind function call, so select it by its command binding.
+        var kill = page.Descendants().Single(element => (string?)element.Attribute("Command") == "{x:Bind KillCommand}");
+        Assert.DoesNotContain(kill.Ancestors(), element => element.Name == ui + "Expander");
+    }
+
+    [Theory]
+    [InlineData("Environment")]
+    [InlineData("Settings")]
+    [InlineData("AgentSandboxes")]
+    public void CappedReadingColumnsAreArrangedByAGridNotTheScrollPresenter(string pageName)
+    {
+        var content = Load(pageName).Descendants(ui + "StackPanel").Single(element =>
+            (string?)element.Attribute("Style") == "{StaticResource PodWinReadingLayoutStyle}");
+        Assert.Equal(ui + "Grid", content.Parent!.Name);
+        Assert.Equal(ui + "ScrollViewer", content.Parent.Parent!.Name);
+        Assert.Null(content.Attribute("HorizontalAlignment"));
+        Assert.Equal("0", (string?)content.Attribute("Grid.Column"));
+        Assert.Equal("Stretch", (string?)content.Parent.Attribute("HorizontalAlignment"));
+        var column = Assert.Single(Assert.Single(content.Parent.Elements(ui + "Grid.ColumnDefinitions"))
+            .Elements(ui + "ColumnDefinition"));
+        Assert.Equal("*", (string?)column.Attribute("Width"));
+        Assert.Equal("{StaticResource PodWinReadingMaxWidth}", (string?)column.Attribute("MaxWidth"));
+    }
+
+    [Fact]
+    public void EmptyStateKeepsItsCenteredLayoutWithoutGrowingUnconstrainedHosts()
+    {
+        var view = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\Controls\EmptyStateView.xaml"));
+        var viewport = Assert.Single(ContentChildren(view.Root!));
+        Assert.Equal(ui + "ScrollViewer", viewport.Name);
+        Assert.Equal("Auto", (string?)viewport.Attribute("VerticalScrollMode"));
+        Assert.Equal("Auto", (string?)viewport.Attribute("VerticalScrollBarVisibility"));
+        Assert.Equal("Disabled", (string?)viewport.Attribute("HorizontalScrollBarVisibility"));
+
+        var canvas = Assert.Single(viewport.Elements(ui + "Grid"));
+        var content = Assert.Single(canvas.Elements(ui + "StackPanel"));
+        Assert.Equal("Center", (string?)content.Attribute("HorizontalAlignment"));
+        Assert.Equal("Center", (string?)content.Attribute("VerticalAlignment"));
+
+        var code = SourceTree.Read(@"src\PodWin.App\Controls\EmptyStateView.xaml.cs");
+        Assert.Contains("protected override Size MeasureOverride(Size availableSize)", code,
+            StringComparison.Ordinal);
+        Assert.Contains("Parent is not (Grid or Page)", code, StringComparison.Ordinal);
+        Assert.Contains("double.IsPositiveInfinity(availableSize.Height)", code,
+            StringComparison.Ordinal);
+        Assert.Contains("EmptyStateCanvas.ClearValue(FrameworkElement.MinHeightProperty);", code,
+            StringComparison.Ordinal);
+        Assert.Contains("EmptyStateCanvas.MinHeight = availableSize.Height;", code,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("EmptyStateViewport.SizeChanged", code,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EnvironmentFactsSitInAResponsiveTwoColumnTileGrid()
+    {
+        var page = Load("Environment");
+        Assert.Empty(page.Descendants(ui + "Expander"));
+
+        var bindings = page.Descendants().Attributes()
+            .Select(attribute => attribute.Value)
+            .Where(value => value.StartsWith("{x:Bind", StringComparison.Ordinal))
+            .ToArray();
+        foreach (var property in new[] { "ClientVersion", "WslVersion", "ManagerVersion", "SessionState", "ContainerCount", "ImageCount" })
+        {
+            Assert.Contains(bindings, value => value.Contains($"ViewModel.{property}", StringComparison.Ordinal));
+        }
+
+        var grid = Assert.Single(page.Descendants(ui + "Grid"), element =>
+            element.Attribute("SizeChanged") is not null);
+        var columns = grid.Elements(ui + "Grid.ColumnDefinitions").Elements().ToArray();
+        Assert.Equal(2, columns.Length);
+        Assert.All(columns, column => Assert.Equal("*", (string?)column.Attribute("Width")));
+        Assert.Equal(3, grid.Elements().Count(element => element.Name == ui + "Border"));
+
+        var handler = (string?)grid.Attribute("SizeChanged");
+        Assert.False(string.IsNullOrWhiteSpace(handler));
+        var code = SourceTree.Read(@"src\PodWin.App\EnvironmentPage.xaml.cs");
+        Assert.Contains("EnvironmentMetricValueStyle", code, StringComparison.Ordinal);
+        Assert.Contains("EnvironmentUnknownValueStyle", code, StringComparison.Ordinal);
+        Assert.Contains(
+            "<StaticResource x:Key=\"EnvironmentMetricValueStyle\" ResourceKey=\"PodWinMetricValueStyle\" />",
+            page.ToString(), StringComparison.Ordinal);
+        Assert.Contains(
+            "<StaticResource x:Key=\"EnvironmentUnknownValueStyle\" ResourceKey=\"PodWinUnknownValueStyle\" />",
+            page.ToString(), StringComparison.Ordinal);
+        Assert.Contains($"private void {handler}(object sender, SizeChangedEventArgs e)", code, StringComparison.Ordinal);
+        Assert.Contains("e.NewSize.Width", code, StringComparison.Ordinal);
+        Assert.Contains("Grid.SetColumn(", code, StringComparison.Ordinal);
+        Assert.Contains("Grid.SetColumnSpan(", code, StringComparison.Ordinal);
+    }
+
+    private static IEnumerable<XElement> ContentChildren(XElement element) =>
+        element.Elements().Where(child => !child.Name.LocalName.Contains('.'));
+
+    private static void AssertNoSizeClampsOrLiteralAccessibleNames(XDocument page)
+    {
+        var clamps = page.Descendants()
+            .Where(element => element.Name != ui + "RowDefinition" &&
+                element.Name != ui + "ColumnDefinition" && element.Name != ui + "ProgressRing" &&
+                (string?)element.Attribute("AutomationProperties.AutomationId") != "ImagesUsageInfo" &&
+                sizeAttributes.Any(attribute => element.Attribute(attribute) is not null))
+            .Select(element => element.Name.LocalName);
+        Assert.Empty(clamps);
+        var literalAccessibleNames = page.Descendants().Attributes()
+            .Where(attribute => attribute.Name.LocalName == "AutomationProperties.Name" &&
+                !attribute.Value.StartsWith('{'))
+            .Select(attribute => attribute.Value);
+        Assert.Empty(literalAccessibleNames);
+    }
+
+    [Fact]
+    public void ImagesPullOpenAccentIsInverseOfTheConnectCallToAction()
+    {
+        var page = Load("Images");
+        var pullOpen = Named(page, "ImagesPullOpenButton");
+        Assert.Equal("{StaticResource ImagesPullOpenDefaultStyle}", (string?)pullOpen.Attribute("Style"));
+        Assert.Equal(
+            "{x:Bind local:ImagesPage.ImagePullOpenVisibility(ShowsImagePull, ViewModel.EmptyStateAction), Mode=OneWay}",
+            (string?)pullOpen.Attribute("Visibility"));
+        var emptyState = page.Descendants().Single(element => element.Name.LocalName == "EmptyStateView"
+            && (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagesEmptyState");
+        Assert.Equal("{x:Bind ViewModel.IsEmptyStateActionVisible, Mode=OneWay}",
+            (string?)emptyState.Attribute("IsActionVisible"));
+        var code = SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml.cs");
+        Assert.Contains("if (e.PropertyName == nameof(ImagePullViewModel.IsOwnerRunning))", code);
+        Assert.Contains("ImagesPullOpenButton.Style = style;", code);
+        Assert.Contains("if (focus != FocusState.Unfocused)", code);
+    }
+
+    [Fact]
+    public void NetworksEmptyStateOwnsTheStateDrivenAction()
+    {
+        var page = Load("Networks");
+        Assert.DoesNotContain(page.Descendants(ui + "Button"), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "NetworksOpenSessionControls");
+        var emptyState = page.Descendants().Single(element => element.Name.LocalName == "EmptyStateView"
+            && (string?)element.Attribute("AutomationProperties.AutomationId") == "NetworksEmptyState");
+        Assert.Equal("{x:Bind ViewModel.IsEmptyStateActionVisible, Mode=OneWay}",
+            (string?)emptyState.Attribute("IsActionVisible"));
+        Assert.Equal("{x:Bind ViewModel.EmptyStateActionText, Mode=OneWay}",
+            (string?)emptyState.Attribute("ActionText"));
+        Assert.Equal(
+            "{x:Bind local:NetworksPage.EmptyStateActionAutomationId(ViewModel.EmptyStateAction), Mode=OneWay}",
+            (string?)emptyState.Attribute("ActionAutomationId"));
+        Assert.Equal("EmptyStateAction_Click", (string?)emptyState.Attribute("ActionClick"));
+
+        var code = SourceTree.Read(@"src\PodWin.App\NetworksPage.xaml.cs");
+        Assert.Contains("case EmptyStateActionKind.Connect:\n                EmptyStateConnect_Click(sender, e);",
+            code.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Contains("case EmptyStateActionKind.OpenSessionControls:\n                OpenSessionControls_Click(sender, e);",
+            code.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Contains("case EmptyStateActionKind.Read:\n                Read_Click(sender, e);",
+            code.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+    }
+
+    private static string[] RowHeights(XElement grid) => grid.Elements(ui + "Grid.RowDefinitions").Elements()
+        .Select(row => row.Attribute("Height")?.Value ?? "*").ToArray();
+    private static string Key(XElement element) => (string?)element.Attribute(xaml + "Name") ??
+        (string?)element.Attribute(xaml + "Uid") ?? element.Name.LocalName;
+
+    private static XDocument Load(string pageName)
+    {
+        using var stream = typeof(ResponsivePageSourceContractTests).Assembly
+            .GetManifestResourceStream($"PodWin.UiSource.{pageName}Page.xaml")
+            ?? throw new InvalidOperationException($"Missing embedded source: {pageName}Page.xaml");
+        return XDocument.Load(stream);
+    }
+
+    private static XElement Named(XDocument page, string name) =>
+        page.Descendants().Single(element => (string?)element.Attribute(xaml + "Name") == name);
+}

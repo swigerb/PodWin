@@ -1,0 +1,41 @@
+name: Bug report
+description: Report one non-security problem with an available PodWin workflow.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read [Support](https://github.com/swigerb/PodWin/blob/main/SUPPORT.rst) first.
+        No secrets, credentials, environment files/values, raw runtime output, inspect payloads, logs, or personal data.
+        Use synthetic names/data and redact screenshots. Do not run destructive WSL debugging steps.
+        Vulnerabilities follow the [Security policy](https://github.com/swigerb/PodWin/blob/main/SECURITY.md), not this form.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: PodWin About version or source commit; Direct/Store/source build; Windows edition/build; OS and app architecture. Include relevant WSL/WSLc versions only if already known; otherwise say unknown. Do not run runtime commands for this form. For Agent Sandbox or MCP issues, also say whether MCP was enabled for that launch.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Describe the available workflow and steps using synthetic names/data. Do not attach real configuration files or payloads.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+      description: Contrast expected and actual results; include only a fixed app error label/code or sanitized summary, not copied runtime output.
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and this is not a vulnerability report.
+          required: true
+        - label: I removed sensitive information and excluded raw output, inspect payloads, environment values/files, and logs.
+          required: true

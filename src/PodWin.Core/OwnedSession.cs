@@ -1,0 +1,772 @@
+using PodWin.Core.Contracts;
+
+namespace PodWin.Core;
+
+public sealed record SessionCreationRequest(string Name, uint CpuCount, uint MemorySizeInMB);
+
+public enum RetainedSessionProbeResult
+{
+    None,
+    Reusable,
+    Unusable,
+    Unknown
+}
+
+public interface ISessionStorageLease : IDisposable
+{
+    string StoragePath { get; }
+    RuntimeSession? ExpectedSession { get; }
+    void MarkReady(RuntimeSession session);
+
+    /// <summary>Records a new runtime session ID for the same ready retained storage and name.</summary>
+    void Rebind(RuntimeSession session);
+}
+
+public interface ISessionStorage
+{
+    ISessionStorageLease CreateNew(SessionCreationRequest request);
+    ISessionStorageLease OpenExisting(SessionCreationRequest request);
+    RetainedSessionProbeResult ProbeRetainedSession(SessionCreationRequest request) =>
+        RetainedSessionProbeResult.Unknown;
+}
+
+public interface ISessionOwner : IDisposable
+{
+    /// <summary>Start a new owner or restart one only after an authoritative Terminated signal.</summary>
+    void Start();
+
+    /// <summary>Observe without connecting. Only the Terminated event establishes Stopped.</summary>
+    SessionState ObserveState() => SessionState.Unknown;
+
+    void Terminate();
+    event Action? Terminated;
+}
+
+public interface ISessionOwnerFactory
+{
+    ISessionOwner Create(SessionCreationRequest request, string storagePath);
+}
+
+public sealed class SessionOwnerException(string operation, Exception innerException)
+    : IOException($"SDK session operation '{operation}' failed; the outcome is unknown.", innerException)
+{
+    public string Operation { get; } = operation;
+    public int NativeHResult { get; } = innerException.HResult;
+}
+
+/// <summary>
+/// A storage failure with a caller-provided message that is safe to surface in the owned-session UI.
+/// </summary>
+public sealed class SessionStorageUnavailableException(string message) : IOException(message);
+
+/// <summary>
+/// A retained, validated owner already occupies the channel-specific session storage.
+/// </summary>
+public sealed class RetainedSessionStorageExistsException(string message) : IOException(message);
+
+/// <summary>A retained storage root exists, but its contents cannot be validated for reuse.</summary>
+public sealed class RetainedSessionStorageUnusableException(Exception innerException)
+    : IOException("Retained session storage could not be reused.", innerException);
+
+public sealed class SessionStorageOperationException(Exception innerException)
+    : IOException("The session storage operation failed.", innerException);
+
+public sealed class SessionOperationBusyException()
+    : InvalidOperationException("An owner operation is already in progress.");
+
+/// <summary>
+/// Holds one SDK owner and consented exact-session helper leases. Disposal releases but never deletes storage.
+/// </summary>
+public sealed class OwnedSessionService(
+    ISessionStorage storage, ISessionOwnerFactory factory, WslcClient discovery,
+    bool requireReviewedClient = false) : IAsyncDisposable
+{
+    private readonly SemaphoreSlim gate = new(1, 1);
+    private readonly SemaphoreSlim disposalGate = new(1, 1);
+    private readonly object helperLeaseLock = new();
+    private readonly object stateLock = new();
+    private ISessionStorageLease? lease;
+    private ISessionOwner? owner;
+    private SessionCreationRequest? ownerRequest;
+    private readonly HashSet<OwnedSessionHelperLease> helperLeases = [];
+    private readonly HashSet<OwnedSandboxOwnerLease> sandboxLeases = [];
+    private SessionState observedState = SessionState.Unknown;
+    private CancellationTokenSource? runningObservationEnded = new();
+    private bool startSucceeded;
+    private volatile bool shuttingDown;
+    private bool disposed;
+    private TaskCompletionSource? terminationWaiter;
+
+    internal static readonly TimeSpan DefaultTerminationConfirmationTimeout = TimeSpan.FromSeconds(10);
+
+    internal TimeSpan TerminationConfirmationTimeout { get; set; } = DefaultTerminationConfirmationTimeout;
+
+    private bool MeetsClientBaseline(RuntimeEnvironment environment) => requireReviewedClient
+        ? RuntimeCapabilities.IsReviewedSandboxClientVersion(environment.ClientVersion)
+        : environment.MeetsBaseline;
+
+    public event Action<SessionState>? StateChanged;
+
+    public SessionLifecycle? Lifecycle { get; private set; }
+
+    public async Task<SessionLifecycle> CreateAsync(
+        SessionCreationRequest request, SessionCreationRequest? confirmedRequest, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request != confirmedRequest)
+            throw new InvalidOperationException("Explicit consent for these exact creation settings is required.");
+        ValidateRequest(request);
+        if (!await gate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+            throw new SessionOperationBusyException();
+        try
+        {
+            ObjectDisposedException.ThrowIf(disposed || shuttingDown, this);
+            if (lease is not null || owner is not null)
+                throw new InvalidOperationException("This owner cannot be recreated or retried.");
+            var before = await discovery.DiscoverAsync(cancellationToken).ConfigureAwait(false);
+            if (!MeetsClientBaseline(before) || before.Sessions.Any(s =>
+                string.Equals(s.Name, request.Name, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException("Unsupported runtime or session name collision.");
+            cancellationToken.ThrowIfCancellationRequested();
+            lease = await Task.Run(() =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return AccessStorage(request, () => storage.CreateNew(request));
+            }, CancellationToken.None).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            // Once dispatched, cancellation must not abandon the owner or its storage lock.
+            owner = await Task.Run(() =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try { return factory.Create(request, lease.StoragePath); }
+                catch (Exception ex) { throw new SessionOwnerException("create", ex); }
+            }, CancellationToken.None)
+                .ConfigureAwait(false);
+            ownerRequest = request;
+            AttachOwnerCallbacks();
+            cancellationToken.ThrowIfCancellationRequested();
+            await Task.Run(() =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try { owner.Start(); }
+                catch (Exception ex) { throw new SessionOwnerException("start", ex); }
+            }, CancellationToken.None).ConfigureAwait(false);
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var after = await discovery.DiscoverAsync(cancellationToken).ConfigureAwait(false);
+                var target = after.Sessions.SingleOrDefault(s => s.Name == request.Name)
+                    ?? throw new InvalidOperationException("The created registration could not be identified.");
+                cancellationToken.ThrowIfCancellationRequested();
+                lease.MarkReady(target);
+                cancellationToken.ThrowIfCancellationRequested();
+                MarkStartSucceeded();
+                Lifecycle = new SessionLifecycle(new Runtime(this, target), () => State, InvalidateStartEvidence);
+                return Lifecycle;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException and not SessionOwnerException)
+            {
+                throw new SessionOwnerException("create", ex);
+            }
+        }
+        finally { gate.Release(); }
+    }
+
+    /// <summary>
+    /// Reopens only a validated retained owner. Matching settings confirmation authorizes Start;
+    /// the resulting state remains Unknown until a separately consented runtime read succeeds.
+    /// </summary>
+    public async Task<SessionLifecycle> ReconnectAsync(
+        SessionCreationRequest request, SessionCreationRequest? confirmedRequest, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request != confirmedRequest)
+            throw new InvalidOperationException("Explicit consent for these exact reconnect settings is required.");
+        ValidateRequest(request);
+        if (!await gate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+            throw new SessionOperationBusyException();
+        try
+        {
+            ObjectDisposedException.ThrowIf(disposed || shuttingDown, this);
+            if (lease is not null || owner is not null)
+                throw new InvalidOperationException("This owner already holds a session.");
+
+            var before = await discovery.DiscoverAsync(cancellationToken).ConfigureAwait(false);
+            if (!MeetsClientBaseline(before))
+                throw new InvalidOperationException("Unsupported runtime; retained session was not opened.");
+
+            ISessionStorageLease? recoveredLease = await Task.Run(
+                () => AccessStorage(request, () => storage.OpenExisting(request)),
+                CancellationToken.None).ConfigureAwait(false);
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var target = recoveredLease.ExpectedSession
+                    ?? throw new IOException("Retained storage has no validated session identity.");
+                // Owner exit removes the registration but keeps the disk. With no name or ID holder, the retained
+                // disk is reopened under a new session ID; any collision falls through to the exact (refusing) check.
+                var retainedDisk = !before.Sessions.Any(s => s.Id == target.Id ||
+                    string.Equals(s.Name, request.Name, StringComparison.OrdinalIgnoreCase));
+                if (!retainedDisk)
+                    RequireExactRegistration(before, target);
+
+                var storagePath = recoveredLease.StoragePath;
+                lease = recoveredLease;
+                recoveredLease = null;
+                owner = await Task.Run(() =>
+                {
+                    try { return factory.Create(request, storagePath); }
+                    catch (Exception ex) { throw new SessionOwnerException("reconnect", ex); }
+                }, CancellationToken.None).ConfigureAwait(false);
+                ownerRequest = request;
+                AttachOwnerCallbacks();
+                var lifecycle = retainedDisk
+                    ? null
+                    : new SessionLifecycle(new Runtime(this, target), () => State, InvalidateStartEvidence);
+                Lifecycle = lifecycle;
+                cancellationToken.ThrowIfCancellationRequested();
+
+                // This explicit settings confirmation authorizes reconnect's potentially VM-starting action.
+                await Task.Run(() =>
+                {
+                    try { owner.Start(); }
+                    catch (Exception ex) { throw new SessionOwnerException("reconnect", ex); }
+                }, CancellationToken.None).ConfigureAwait(false);
+                try
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    var after = await discovery.DiscoverAsync(cancellationToken).ConfigureAwait(false);
+                    if (retainedDisk)
+                    {
+                        if (!MeetsClientBaseline(after))
+                            throw new InvalidOperationException("Unsupported runtime; session identity cannot be validated.");
+                        var named = after.Sessions.Where(s =>
+                            string.Equals(s.Name, request.Name, StringComparison.OrdinalIgnoreCase)).ToArray();
+                        if (named.Length != 1 || !string.Equals(named[0].Name, request.Name, StringComparison.Ordinal))
+                            throw new InvalidOperationException("The reopened registration could not be identified.");
+                        cancellationToken.ThrowIfCancellationRequested();
+                        lease!.Rebind(named[0]);
+                        lifecycle = new SessionLifecycle(
+                            new Runtime(this, named[0]), () => State, InvalidateStartEvidence);
+                        Lifecycle = lifecycle;
+                    }
+                    else
+                        RequireExactRegistration(after, target);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    MarkStartSucceeded();
+                    return lifecycle!;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException and not SessionOwnerException)
+                {
+                    throw new SessionOwnerException("reconnect", ex);
+                }
+            }
+            finally
+            {
+                recoveredLease?.Dispose();
+            }
+        }
+        finally { gate.Release(); }
+    }
+
+    public async Task PullImageAsync(ImagePullRequest request, ImagePullRequest? confirmedRequest,
+        RuntimeSession? confirmedTarget, IProgress<ImagePullProgress> progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(progress);
+        if (request != confirmedRequest || confirmedTarget is null || confirmedTarget != Lifecycle?.Target)
+            throw new ImagePullRefusedException("Explicit consent for this exact image and owned environment is required.");
+        request.Validate();
+        if (!await gate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+            throw new ImagePullRefusedException("An owner operation is already in progress.");
+        try
+        {
+            ObjectDisposedException.ThrowIf(disposed || shuttingDown, this);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (confirmedTarget != Lifecycle?.Target || Lifecycle.State != SessionState.Running ||
+                State == SessionState.Stopped)
+                throw new ImagePullRefusedException("A confirmed running PodWin-owned environment is required. Pull will not create or start one.");
+            if (owner is not IImagePullOwner pullOwner)
+                throw new ImagePullRefusedException("This owner does not support image pulls.");
+            await pullOwner.PullImageAsync(request, progress, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        finally { gate.Release(); }
+    }
+
+    public async Task<OwnedSessionHelperLease> AcquireHelperLeaseAsync(
+        RuntimeSession? confirmedTarget, CancellationToken cancellationToken)
+    {
+        if (!await gate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+            throw new InvalidOperationException("An owner operation is already in progress.");
+        try
+        {
+            ObjectDisposedException.ThrowIf(disposed || shuttingDown, this);
+            var lifecycle = Lifecycle ?? throw new InvalidOperationException("No owned session is available.");
+            if (confirmedTarget != lifecycle.Target)
+                throw new InvalidOperationException("Explicit consent for this exact session is required.");
+            if (State == SessionState.Stopped)
+                throw new InvalidOperationException("Start the stopped session with explicit consent before reading it.");
+            cancellationToken.ThrowIfCancellationRequested();
+            var helper = new OwnedSessionHelperLease(discovery, lifecycle.Target, ReleaseHelperLease, gate, () => State,
+                () => disposed || shuttingDown, InvalidateRunningObservation, () =>
+                {
+                    lock (stateLock)
+                        return runningObservationEnded?.Token
+                            ?? throw new ObjectDisposedException(nameof(OwnedSessionService));
+                });
+            lock (helperLeaseLock)
+                helperLeases.Add(helper);
+            return helper;
+        }
+        finally { gate.Release(); }
+    }
+
+    /// <summary>
+    /// Acquires a sandbox owner lease for an agent-owned session. The owner must be a
+    /// sandbox-capable owner; the lease exposes only the typed owner and pins the exact
+    /// identity and gate. It never exposes native SDK handles through Core.
+    /// </summary>
+    public async Task<OwnedSandboxOwnerLease> AcquireSandboxOwnerLeaseAsync(
+        RuntimeSession? confirmedTarget, CancellationToken cancellationToken)
+    {
+        if (!await gate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+            throw new InvalidOperationException("An owner operation is already in progress.");
+        try
+        {
+            ObjectDisposedException.ThrowIf(disposed || shuttingDown, this);
+            var lifecycle = Lifecycle ?? throw new InvalidOperationException("No owned session is available.");
+            if (confirmedTarget != lifecycle.Target)
+                throw new InvalidOperationException("Explicit consent for this exact session is required.");
+            if (State == SessionState.Stopped)
+                throw new InvalidOperationException("Start the stopped session with explicit consent before using it.");
+            if (owner is not ISandboxSessionOwner sandboxOwner)
+                throw new InvalidOperationException("This owner does not support sandbox workloads.");
+            cancellationToken.ThrowIfCancellationRequested();
+            var sandboxLease = new OwnedSandboxOwnerLease(sandboxOwner, lifecycle.Target,
+                ReleaseSandboxOwnerLease, () => shuttingDown || disposed);
+            lock (helperLeaseLock)
+                sandboxLeases.Add(sandboxLease);
+            return sandboxLease;
+        }
+        finally { gate.Release(); }
+    }
+
+    internal Task<SessionState> ObserveWithReadAsync(RuntimeSession? confirmedTarget, CancellationToken token)
+    {
+        var lifecycle = Lifecycle ?? throw new InvalidOperationException("No owned session is available.");
+        if (confirmedTarget != lifecycle.Target)
+            throw new InvalidOperationException("Explicit consent for this exact session read is required.");
+        return lifecycle.ObserveConsentedAsync(ObserveWithReadCoreAsync, token);
+    }
+
+    private async Task<SessionState> ObserveWithReadCoreAsync(Action admitted, CancellationToken token)
+    {
+        if (!await gate.WaitAsync(0, token).ConfigureAwait(false))
+            throw new InvalidOperationException("An owner operation is already in progress.");
+        try
+        {
+            admitted();
+            ObjectDisposedException.ThrowIf(disposed || shuttingDown, this);
+            var target = Lifecycle?.Target ?? throw new InvalidOperationException("No owned session is available.");
+            lock (stateLock)
+            {
+                if (observedState == SessionState.Stopped)
+                    return SessionState.Stopped;
+                if (!startSucceeded)
+                    throw new InvalidOperationException("A validated start is required before a session read.");
+            }
+            RequireExactRegistration(await discovery.DiscoverAsync(token).ConfigureAwait(false), target);
+            if (State == SessionState.Stopped)
+                return SessionState.Stopped;
+            // Authoritative termination can arrive between commands; never dispatch into a Stopped session.
+            if (await discovery.ReadInventoryAsync(target, () => State != SessionState.Stopped, token)
+                    .ConfigureAwait(false) is null || State == SessionState.Stopped)
+                return SessionState.Stopped;
+            RequireExactRegistration(await discovery.DiscoverAsync(token).ConfigureAwait(false), target);
+            token.ThrowIfCancellationRequested();
+            return ApplyObservation(SessionState.Running);
+        }
+        catch
+        {
+            InvalidateRunningObservation();
+            throw;
+        }
+        finally { gate.Release(); }
+    }
+
+    public async Task ShutdownAsync(RuntimeSession? confirmedTarget, CancellationToken cancellationToken,
+        SessionCreationRequest? confirmedUnknownRequest = null)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (owner is not null)
+            {
+                var target = Lifecycle?.Target;
+                if (target is not null)
+                {
+                    if (confirmedUnknownRequest is not null)
+                        throw new InvalidOperationException("Unknown-request consent cannot substitute for exact-target consent.");
+                    if (confirmedTarget != target)
+                        throw new InvalidOperationException("Explicit consent for this exact session is required before owner exit.");
+                }
+                else if (ownerRequest is null || confirmedTarget is not null || confirmedUnknownRequest != ownerRequest)
+                {
+                    throw new InvalidOperationException("The owned session target is unknown; owner exit cannot be confirmed safely.");
+                }
+            }
+            shuttingDown = true;
+        }
+        finally { gate.Release(); }
+        await DisposeAsync().ConfigureAwait(false);
+    }
+
+    public async Task<SessionCreationRequest?> GetUnconfirmedOwnerRequestAsync(
+        CancellationToken cancellationToken)
+    {
+        // A close waits so its consent covers the owner left behind by an in-flight owner operation.
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (owner is null || Lifecycle?.Target is not null)
+                return null;
+            return ownerRequest;
+        }
+        finally { gate.Release(); }
+    }
+
+    private static void ValidateRequest(SessionCreationRequest request)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.Name);
+        if (request.Name.StartsWith('-') || request.Name.Equals("default", StringComparison.OrdinalIgnoreCase) ||
+            request.CpuCount == 0 || request.MemorySizeInMB == 0)
+            throw new ArgumentException("Explicit nondefault name and resource limits are required.", nameof(request));
+    }
+
+    private T AccessStorage<T>(SessionCreationRequest request, Func<T> operation)
+    {
+        try
+        {
+            return operation();
+        }
+        catch (Exception exception) when (exception is RetainedSessionStorageExistsException or
+               RetainedSessionStorageUnusableException or SessionStorageUnavailableException or
+               SessionStorageOperationException)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception) when (IsNonFatal(exception))
+        {
+            RetainedSessionProbeResult probe;
+            try
+            {
+                probe = storage.ProbeRetainedSession(request);
+            }
+            catch (Exception probeException) when (IsNonFatal(probeException))
+            {
+                probe = RetainedSessionProbeResult.Unknown;
+            }
+
+            if (probe == RetainedSessionProbeResult.Unusable)
+                throw new RetainedSessionStorageUnusableException(exception);
+            throw new SessionStorageOperationException(exception);
+        }
+    }
+
+    private static bool IsNonFatal(Exception exception) =>
+        exception is not OutOfMemoryException and not AccessViolationException and not StackOverflowException;
+
+    private void RequireExactRegistration(RuntimeEnvironment environment, RuntimeSession expected)
+    {
+        if (!MeetsClientBaseline(environment))
+            throw new InvalidOperationException("Unsupported runtime; session identity cannot be validated.");
+        var matches = environment.Sessions.Where(session => session.Id == expected.Id ||
+            string.Equals(session.Name, expected.Name, StringComparison.Ordinal)).ToArray();
+        if (matches.Length != 1 || matches[0] != expected)
+            throw new InvalidOperationException("The registered session does not match the retained owner identity.");
+    }
+
+    private async Task<SessionState> ExecuteAsync(
+        string context, Action<ISessionOwner>? operation, CancellationToken token)
+    {
+        if (!await gate.WaitAsync(0, token).ConfigureAwait(false))
+            throw new InvalidOperationException("An owner operation is already in progress.");
+        try
+        {
+            ObjectDisposedException.ThrowIf(disposed || shuttingDown, this);
+            token.ThrowIfCancellationRequested();
+            if (context == "start")
+            {
+                if (State != SessionState.Stopped)
+                    throw new InvalidOperationException("A fresh authoritative stopped observation is required before Start.");
+                PrepareForStart();
+                operation = o => o.Start();
+            }
+            else if (context == "terminate")
+            {
+                InvalidateRunningObservation();
+                // The SDK raises Terminated asynchronously from a thread-pool wait, possibly after
+                // Terminate() returns. Arm the waiter first so an early or synchronous event counts.
+                lock (stateLock)
+                    terminationWaiter = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+
+            if (context == "observe")
+            {
+                try
+                {
+                    var observation = await Task.Run(() =>
+                    {
+                        try { return (owner ?? throw new InvalidOperationException("No owner is held.")).ObserveState(); }
+                        catch (Exception ex) { throw new SessionOwnerException(context, ex); }
+                    }, CancellationToken.None).ConfigureAwait(false);
+                    token.ThrowIfCancellationRequested();
+                    return ApplyObservation(observation);
+                }
+                catch
+                {
+                    InvalidateRunningObservation();
+                    throw;
+                }
+            }
+
+            if (operation is not null)
+                await Task.Run(() =>
+                {
+                    try { operation(owner ?? throw new InvalidOperationException("No owner is held.")); }
+                    catch (Exception ex) { throw new SessionOwnerException(context, ex); }
+                }, CancellationToken.None).ConfigureAwait(false);
+            if (context == "start")
+            {
+                token.ThrowIfCancellationRequested();
+                var target = Lifecycle?.Target ?? throw new InvalidOperationException("No owned session is available.");
+                RequireExactRegistration(await discovery.DiscoverAsync(token).ConfigureAwait(false), target);
+                token.ThrowIfCancellationRequested();
+                MarkStartSucceeded();
+            }
+            token.ThrowIfCancellationRequested();
+            if (context == "terminate" && State != SessionState.Stopped)
+            {
+                Task? waiter;
+                lock (stateLock)
+                    waiter = terminationWaiter?.Task;
+                if (waiter is not null)
+                {
+                    // Stopped is never inferred; only the SDK Terminated event may set it.
+                    try { await waiter.WaitAsync(TerminationConfirmationTimeout, token).ConfigureAwait(false); }
+                    catch (TimeoutException) { }
+                }
+            }
+            token.ThrowIfCancellationRequested();
+            return State;
+        }
+        catch
+        {
+            if (context == "start")
+                InvalidateStartEvidence();
+            throw;
+        }
+        finally
+        {
+            if (context == "terminate")
+                lock (stateLock)
+                    terminationWaiter = null;
+            gate.Release();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        shuttingDown = true;
+        await disposalGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            OwnedSessionHelperLease[] helpers;
+            OwnedSandboxOwnerLease[] sandboxes;
+            await gate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (disposed)
+                    return;
+                shuttingDown = true;
+                InvalidateRunningObservation();
+                lock (helperLeaseLock)
+                {
+                    helpers = [.. helperLeases];
+                    sandboxes = [.. sandboxLeases];
+                }
+            }
+            finally { gate.Release(); }
+
+            // A helper may hold its own gate while waiting for the owner gate. Never drain it
+            // under the owner gate: close admission first, then let queued reads fail and unwind.
+            foreach (var helper in helpers)
+                await helper.DisposeAsync().ConfigureAwait(false);
+            foreach (var sandbox in sandboxes)
+                await sandbox.DisposeAsync().ConfigureAwait(false);
+
+            await gate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (owner is not null)
+                {
+                    await Task.Run(() =>
+                    {
+                        try { owner.Dispose(); }
+                        catch (Exception ex) { throw new SessionOwnerException("release", ex); }
+                    }, CancellationToken.None).ConfigureAwait(false);
+                    owner.Terminated -= OnOwnerTerminated;
+                    owner = null;
+                    ownerRequest = null;
+                }
+                lease?.Dispose();
+                lease = null;
+                DisposeRunningObservation();
+                disposed = true;
+            }
+            finally { gate.Release(); }
+        }
+        finally { disposalGate.Release(); }
+    }
+
+    private SessionState State
+    {
+        get
+        {
+            lock (stateLock)
+                return observedState;
+        }
+    }
+
+    private void AttachOwnerCallbacks()
+    {
+        if (owner is null)
+            throw new InvalidOperationException("No SDK owner is held.");
+        lock (stateLock)
+        {
+            startSucceeded = false;
+            observedState = SessionState.Unknown;
+            runningObservationEnded?.Cancel();
+        }
+        owner.Terminated += OnOwnerTerminated;
+    }
+
+    private void PrepareForStart()
+    {
+        lock (stateLock)
+        {
+            startSucceeded = false;
+            observedState = SessionState.Unknown;
+        }
+    }
+
+    private void MarkStartSucceeded()
+    {
+        lock (stateLock)
+        {
+            if (observedState != SessionState.Stopped)
+                startSucceeded = true;
+        }
+    }
+
+    private SessionState ApplyObservation(SessionState observation)
+    {
+        lock (stateLock)
+        {
+            if (observedState == SessionState.Stopped)
+                return SessionState.Stopped;
+
+            if (observation == SessionState.Running && startSucceeded)
+            {
+                var lifetime = runningObservationEnded
+                    ?? throw new ObjectDisposedException(nameof(OwnedSessionService));
+                if (lifetime.IsCancellationRequested)
+                {
+                    lifetime.Dispose();
+                    runningObservationEnded = new();
+                }
+                observedState = SessionState.Running;
+            }
+            else if (observedState == SessionState.Running)
+            {
+                observedState = SessionState.Unknown;
+                runningObservationEnded?.Cancel();
+            }
+
+            return observedState;
+        }
+    }
+
+    private void InvalidateRunningObservation()
+    {
+        lock (stateLock)
+        {
+            if (observedState == SessionState.Running)
+                observedState = SessionState.Unknown;
+            runningObservationEnded?.Cancel();
+        }
+    }
+
+    private void InvalidateStartEvidence()
+    {
+        lock (stateLock)
+        {
+            startSucceeded = false;
+            if (observedState != SessionState.Stopped)
+                observedState = SessionState.Unknown;
+            runningObservationEnded?.Cancel();
+        }
+    }
+
+    private void OnOwnerTerminated()
+    {
+        bool changed;
+        lock (stateLock)
+        {
+            changed = observedState != SessionState.Stopped;
+            startSucceeded = false;
+            observedState = SessionState.Stopped;
+            runningObservationEnded?.Cancel();
+            terminationWaiter?.TrySetResult();
+        }
+        if (changed)
+            StateChanged?.Invoke(SessionState.Stopped);
+    }
+
+    private void DisposeRunningObservation()
+    {
+        lock (stateLock)
+        {
+            runningObservationEnded?.Dispose();
+            runningObservationEnded = null;
+        }
+    }
+
+    private void ReleaseHelperLease(OwnedSessionHelperLease helper)
+    {
+        lock (helperLeaseLock)
+            helperLeases.Remove(helper);
+    }
+
+    private void ReleaseSandboxOwnerLease(OwnedSandboxOwnerLease sandboxLease)
+    {
+        lock (helperLeaseLock)
+            sandboxLeases.Remove(sandboxLease);
+    }
+
+    private sealed class Runtime(OwnedSessionService service, RuntimeSession target) : IOwnedSessionRuntime
+    {
+        public RuntimeSession Target { get; } = target;
+        public Task<SessionState> ObserveAsync(CancellationToken token) => service.ExecuteAsync("observe", null, token);
+        public Task<SessionState> StartAsync(CancellationToken token) => service.ExecuteAsync("start", null, token);
+        public Task<SessionState> TerminateAsync(CancellationToken token) =>
+            service.ExecuteAsync("terminate", o => o.Terminate(), token);
+    }
+}

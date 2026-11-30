@@ -1,0 +1,96 @@
+namespace PodWin.Core;
+
+public enum ContainerCreationMode { Create, Run }
+public enum ContainerPortProtocol { Tcp, Udp }
+
+/// <summary>
+/// Port mapping with an explicit canonical IPv4/IPv6 address; null HostPort requests ephemeral ports,
+/// and optional ends define matching inclusive ranges.
+/// </summary>
+public sealed class ContainerPortMapping
+{
+    public string HostAddress { get; init; } = "";
+    public int? HostPort { get; init; }
+    public int? HostPortEnd { get; init; }
+    public int ContainerPort { get; init; }
+    public int? ContainerPortEnd { get; init; }
+    public ContainerPortProtocol Protocol { get; init; }
+}
+
+/// <summary>Explicit value only; never import a host variable or include values in diagnostics.</summary>
+public sealed class ContainerEnvironmentVariable
+{
+    public string Name { get; init; } = "";
+    public string Value { get; init; } = "";
+}
+
+public sealed class ContainerNetworkAttachment
+{
+    public string Name { get; init; } = "";
+    public IReadOnlyList<string> Aliases { get; init; } = [];
+}
+
+/// <summary>Explicit label values; repeated keys retain CLI order. Never log label contents.</summary>
+public sealed class ContainerLabel
+{
+    public string Key { get; init; } = "";
+    public string Value { get; init; } = "";
+}
+
+/// <summary>Null inherits; zero timings/retries inherit defaults. Timings are exact nanoseconds up to 2^53.</summary>
+public sealed class ContainerHealthCheck
+{
+    public bool Disable { get; init; }
+    /// <summary>Exec-form argv is unsupported by the reviewed CLI; never join it into shell text.</summary>
+    public IReadOnlyList<string>? Command { get; init; }
+    /// <summary>Explicit shell program for --health-cmd; never inferred from Command argv.</summary>
+    public string? ShellCommand { get; init; }
+    public long? IntervalNanoseconds { get; init; }
+    public long? TimeoutNanoseconds { get; init; }
+    public long? StartPeriodNanoseconds { get; init; }
+    public int? Retries { get; init; }
+}
+
+/// <summary>Structured in-memory input. Command is argv, never an implicitly interpreted shell string.</summary>
+public sealed partial class ContainerRunConfiguration
+{
+    public string Image { get; init; } = "";
+    public string? Name { get; init; }
+    public IReadOnlyList<string> Command { get; init; } = [];
+    public bool AutoRemove { get; init; }
+    public bool Detach { get; init; }
+    public IReadOnlyList<ContainerPortMapping> Ports { get; init; } = [];
+    public IReadOnlyList<ContainerEnvironmentVariable> Environment { get; init; } = [];
+    /// <summary>Absolute drive/UNC Windows paths. Preview never opens files or imports host variables.</summary>
+    public IReadOnlyList<string> EnvironmentFiles { get; init; } = [];
+    public IReadOnlyList<ContainerMount> Mounts { get; init; } = [];
+    public IReadOnlyList<ContainerNetworkAttachment> Networks { get; init; } = [];
+    /// <summary>Null inherits; an empty list clears; the CLI supports only a single executable.</summary>
+    public IReadOnlyList<string>? Entrypoint { get; init; }
+    public string? WorkingDirectory { get; init; }
+    public string? User { get; init; }
+    public IReadOnlyList<ContainerLabel> Labels { get; init; } = [];
+    /// <summary>Positive fixed-point count, at most nine fractional digits; lossy CLI conversions are rejected.</summary>
+    public decimal? Cpus { get; init; }
+    /// <summary>Null inherits; zero requests no limit; otherwise an exact positive byte count.</summary>
+    public long? MemoryBytes { get; init; }
+    /// <summary>Only "all" is supported, not device selectors/counts.</summary>
+    public string? Gpus { get; init; }
+    public ContainerHealthCheck? HealthCheck { get; init; }
+}
+
+public sealed record RunConfigurationError(string Field, string Message);
+
+/// <summary>In-memory preview only. Never log or persist arguments, which may contain secrets.</summary>
+public sealed class ContainerRunPreview
+{
+    internal ContainerRunPreview(List<string> arguments, List<RunConfigurationError> errors)
+    {
+        Errors = errors.AsReadOnly();
+        CliArguments = errors.Count == 0 ? arguments.AsReadOnly() : null;
+    }
+
+    public IReadOnlyList<RunConfigurationError> Errors { get; }
+    public IReadOnlyList<string>? CliArguments { get; }
+    public RuntimeRoute RequiredMutationRoute { get; } = RuntimeRoute.SdkOwner;
+}

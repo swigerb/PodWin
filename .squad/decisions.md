@@ -1,0 +1,538 @@
+# Squad Decisions
+
+## Active Decisions
+
+### 2026-11-03: Conditional SDK ownership and durable WSLc storage
+
+**Date supplied:** 2026-11-03T11:21:32.911-05:00.
+**Author:** Parker, WSL and containers engineer. **Reviewer:** Ripley, Lead and .NET architect.
+**Verdict:** APPROVED — source-backed research decision only, not implementation authorization
+or successful empirical persistence verification.
+**Refs:** [#24](https://github.com/swigerb/PodWin/issues/24);
+parent [#5](https://github.com/swigerb/PodWin/issues/5). Neither issue's lifecycle criterion is complete.
+
+#### Question and accepted direction
+
+How can PodWin own a named environment, preserve data across app exits, and reconnect safely
+without using the default session or adopting unrelated user state?
+
+Prefer, conditionally, a supported SDK-held owner with explicit PodWin-owned durable storage
+and application-scoped registration; use exact existing-name CLI helpers only while ownership
+is established. Reject CLI named-selection/default-session/private-COM substitutes for a
+persistent custom creator. Treat storage durability, registration lifetime, and workload
+continuity as separate contracts. Source supports VHD reuse and last-reference cleanup, but
+the only reported local creation attempt failed; successful SDK create/recreate and recovery
+remain gated by #32 and separately authorized manual verification. Do not promise workloads
+survive owner exit, silently replace missing storage, adopt same-name sessions, or delete
+unrelated data.
+
+#### Evidence and its limits
+
+- **Author-reported local observation:** Installed `wslc` 3.0.4.0; Ripley did not rerun it.
+  CLI help exposed enter/list/run/shell/terminate, not a persistent named creator.
+- Exactly one fresh-storage `enter` attempt was reported, using direct
+  `ProcessStartInfo.ArgumentList` invocation (the following is a transcript, not a shell recipe):
+
+```text
+wslc system session enter --name podwin-spike-session <repo-root>\issue-24-spike-storage
+```
+
+- The executable was `C:\Program Files\WSL\wslc.exe`; exit code 1 reported
+  `No WSLC session found` at that path and `ERROR_PATH_NOT_FOUND`.
+  The path was absent before and after; subsequent enumerations showed zero sessions.
+  No session was successfully created, no resources remain, and no deletion was needed.
+  The guarded termination branch was not executed: name-based terminate was not used.
+- **Independently reviewed source:** Pinned Microsoft WSL commit
+  `42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0`, not proof of installed-binary equivalence.
+  Named CLI selection opens an existing registration; `enter` uses `StorageFlagsNoCreate`.
+  SDK creation uses `SessionFlagsNone`; last-client-reference release cleans up registration.
+  The examined public SDK has no named session-open or persistence/open-existing API.
+  Source supports attaching retained VHD storage; initialization is lazy, so successful
+  registration alone would not prove durable storage was materialized.
+- No local SDK creation, same-path recreation, retained-data recovery, crash consistency,
+  or workload continuity was established. Internal persistence is a service-held reference,
+  not a durable registration/reboot guarantee. Listed registration is not VM-running state.
+
+#### Source and documentation anchors
+
+All source links are pinned; documentation was retrieved November 3, 2026.
+
+- [CLI named selection](https://github.com/microsoft/WSL/blob/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0/src/windows/wslc/services/SessionService.cpp#L102-L133);
+  [existing-storage enter](https://github.com/microsoft/WSL/blob/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0/src/windows/service/exe/WSLCSessionManager.cpp#L520-L528).
+- [SDK creation flags](https://github.com/microsoft/WSL/blob/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0/src/windows/WslcSDK/wslcsdk.cpp#L665-L706);
+  [last-reference cleanup](https://github.com/microsoft/WSL/blob/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0/src/windows/service/exe/WSLCSessionManager.cpp#L13-L26);
+  [VHD initialization/reuse](https://github.com/microsoft/WSL/blob/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0/src/windows/wslcsession/WSLCSession.cpp#L614-L712).
+- [Public SDK declarations](https://github.com/microsoft/WSL/blob/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0/src/windows/WslcSDK/wslcsdk.h#L145-L161);
+  [Session API](https://wsl.dev/api-reference/csharp/core-classes/session/);
+  [SessionSettings](https://wsl.dev/api-reference/csharp/settings-classes/sessionsettings/);
+  [Microsoft Learn settings](https://learn.microsoft.com/en-us/windows/wsl/wsl-container-settings).
+
+#### Options, ownership, and consent constraints
+
+- Prefer the supported SDK foundation conditionally; reject named-selection-only creation,
+  implicit default ownership, and private COM. `enter` is an existing-storage diagnostic,
+  not first-run creation or a UI lifetime keeper.
+- Owner-exit interruption still requires explicit product acceptance. Window close is not
+  owner exit; other references can extend lifetime. Background continuation requires a
+  separately approved owner/broker or upstream supported API, not an implied guarantee.
+- Require a versioned per-installation/per-user ownership record, private canonical storage,
+  exclusive operation lock, channel isolation, and authoritative collision rejection.
+  Names, prefixes, PIDs, or list rows alone do not prove ownership; do not adopt crash remnants.
+- Validate the expected VHD before same-path new registration; missing storage must fail
+  closed, never become an empty replacement. Preserve disks on errors; unknown is not empty success.
+- Hold the SDK owner throughout connection; helpers use `--session <exact existing name>`
+  before the subcommand. Prefer held-handle termination, not racy list-then-terminate by name.
+- Separate specific consent for creation, connection/inventory that may start a VM,
+  termination/exit interruption, deletion, GPU, and host-loopback exposure.
+  No automatic elevation, default fallback, shared CLI YAML edits, or `wsl --shutdown`.
+  Deletion requires proven ownership and a stopped/unlocked disk; never delete host mounts.
+- Keep runtime output untrusted; do not persist secrets, environment values, inspect payloads,
+  or logs. Path/ACL/reparse-point checks, locking, cancellation races, and safe deletion need tests.
+
+#### Remaining gates and dependent-issue proposals (not applied)
+
+- **#32:** Establish stable SDK package/version, supported API, license, x64/ARM64 and
+  direct/Store viability. Separately authorized manual disposable-host verification must prove
+  first storage-using operation, release/exit, same-path retained data, outstanding references,
+  and recovery. No further installation or runtime probe is authorized by this decision.
+- **#29/#5:** Consume #32's outcome or implementation follow-up; obtain app-scoped lifetime
+  acceptance. Keep successful lifecycle proof open; separately gate background-owner scope.
+- **#37/#25/#31/#59:** Propose exact-owner exec/reference tests, granular capability gates,
+  nonconnecting discovery/onboarding, and isolated next-session settings. HostLoopback remains
+  disabled on 3.0.4; relocation is migration, not a preference-only change.
+- **#70:** Keep automated tests fake-only. Opt-in environment variables do not authorize
+  real WSLc mutation; use separately authorized manual verification unless policy changes.
+- Observed graph: #24 blocks #29/#32/#37; #25/#31 are relevant consumers, not direct dependents.
+  #59/#70 are transitively gated through #29. Proposed #29 blocked-by #32 is not an applied edit;
+  do not reverse it. This record neither closes #24/epic #5 nor authorizes implementation.
+
+### 2026-11-03: Conditional exact-owner exec and separately gated terminals
+
+**Author:** Ripley, Lead and .NET architect. **Reviewer:** Parker, WSL and containers engineer.
+**Requested by:** Brian Swiger. **Evidence/review date:** November 3, 2026.
+**Verdict:** APPROVED — conditional research recommendation only; not implementation authorization,
+working WSLc exec, #38 functional acceptance, workload-operation permission, or closure of #37.
+**Review:** Squad review: Parker approved
+**Refs:** [#37](https://github.com/swigerb/PodWin/issues/37);
+parent [#6](https://github.com/swigerb/PodWin/issues/6);
+dependent [#38](https://github.com/swigerb/PodWin/issues/38).
+
+#### Question, four options, and accepted recommendation
+
+How should WinUI execute code in the exact PodWin-owned environment with truthful I/O,
+terminal capabilities, ownership, cancellation, and close behavior?
+
+1. **Owner-bound SDK non-TTY:** Preferred conditionally after #32 qualifies the package/API
+   and #24's owner/storage gates. Expose **Run command (no terminal)**: argv, optional stdin,
+   separate stdout/stderr, state/exit, and signals. CLI pipes are an alternative only after
+   remote EOF/close/cancellation proof; killing the local CLI is insufficient.
+2. **SDK TTY:** Rejected on the examined API: TTY is intentionally excluded, unknown flag bits
+   are rejected, and public C/WinRT surfaces lack TTY/resize. SDK streams are not a terminal;
+   wrapping the SDK caller in ConPTY does not create a Linux PTY. Revisit supported API changes.
+3. **CLI/ConPTY in-app terminal:** Candidate only, using a fixed trusted console broker that
+   invokes WSLc through `ProcessStartInfo.ArgumentList`, not a shell command string.
+   Proposed argv, **not executed**:
+   `["--session", exactExistingName, "container", "exec", "-i", "-t", fullContainerId, executable, ...args]`.
+   ConPTY needs native startup attributes and a real renderer; remote TTY/lifetime remain gated.
+   Pipes plus `-t` may request a remote PTY but do not supply terminal emulation/normal resize.
+4. **External Windows Terminal:** Optional later, never default or automatic fallback.
+   Its semicolon parser, command reconstruction, and existing-instance handoff add boundaries.
+   Pass only a fixed trusted broker and opaque operation token; transfer workload argv through
+   authenticated local IPC, never raw workload argv through `wt`, `cmd`, or PowerShell.
+   Broker discovery/package policy, token binding, IPC, argument integrity, and lifetime are unproved.
+
+#### Exact observed evidence and limits
+
+- Installed `C:\Program Files\WSL\wslc.exe` file/product and reported version: **3.0.4.0**.
+  Only nonconnecting ArgumentLists `["--version"]`, `["--help"]`,
+  `["container","exec","--help"]` were started directly with `ProcessStartInfo.ArgumentList`,
+  `UseShellExecute=false`, redirected output/error, and a ten-second watchdog; all exited 0.
+  Help exposes `-i/--interactive`, `-t/--tty`, user/workdir, and global `--session`.
+- Host: Windows 11 Pro x64 **10.0.26300**, .NET SDK **10.0.403**, .NET host **10.0.14**;
+  Terminal package **1.25.2733.0** inspected as metadata only, never launched.
+  `wslcsession.exe` 3.0.4.0 was metadata-only, never executed.
+- WSL source pin `42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0` is not proof of installed-binary
+  or published-package equivalence. Terminal tag v1.25.2733.0 resolved to
+  `dc8ae365847d41f62d1ebca93815bb00959bc12f`; matching tag/version is not binary verification.
+- **No WSLc workload or inventory operation occurred:** no session create/start/stop/remove,
+  container exec, WSL configuration change, or Docker Desktop access. No SDK package was
+  added/restored/loaded/invoked. No actual Linux behavior or Terminal handoff was tested.
+- Ripley's original framework-only `net10.0` harness used a no-console **WinExe Host** and
+  harmless **console Child/broker**, with no PackageReferences. Native `CreateProcessW` attached
+  only the fixed Windows broker to ConPTY; broker launched the worker through ArgumentList.
+  Final builds: zero warnings/errors. Existing session-artifact build/run commands:
+
+```powershell
+$root = '<session-files>\exec37'
+$root = '<session-artifact-root>\exec37'
+dotnet build "$root\Child\Child.csproj" -c Release --nologo -v minimal
+dotnet build "$root\Host\Host.csproj" -c Release --nologo -v minimal
+# Final broker builds used the same commands with --no-restore.
+$psi = [Diagnostics.ProcessStartInfo]::new("$root\Host\bin\Release\net10.0\Host.exe")
+$psi.UseShellExecute = $false
+$psi.CreateNoWindow = $true
+$psi.ArgumentList.Add("$root\Child\bin\Release\net10.0\Child.exe")
+$psi.ArgumentList.Add("$root\results.txt")
+$p = [Diagnostics.Process]::Start($psi)
+if (-not $p.WaitForExit(60000)) { $p.Kill($true); throw 'Harness exceeded 60 seconds' }
+$p.ExitCode
+$p.Dispose()
+```
+
+- **Passed:** Host exit 0/no console; exact space/quote/trailing-backslash/semicolon/empty/
+  `$(not-executed)`/`héllo世界` argv; UTF-8 input/output; separate pipe stderr; normal exit 7.
+  ConPTY: console handles, broker argv integrity, 80x24→100x30 resize, UTF-8 round trip,
+  VT/OSC output, merged terminal stderr, exit 7, and bounded owned Windows broker/worker close.
+  Close exit **3221225786 / 0xC000013A** is Windows interruption, not normal or Linux completion.
+  Parker independently reran the inspected existing executables with a 60-second watchdog:
+  all assertions passed, no owned harness processes remained; no independent rebuild.
+- Host-only evidence proves neither actual WSLc exec/remote cleanup nor a production broker,
+  renderer, minimum Windows build 22621, ARM64, SDK package, or direct/Store viability.
+
+#### Pinned source and documentation anchors
+
+Sources retrieved November 3, 2026; source facts are not installed-runtime acceptance.
+
+- [CLI exec mapping/initial size](https://github.com/microsoft/WSL/blob/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0/src/windows/wslc/services/ContainerService.cpp#L782-L811);
+  [TTY/non-TTY relay, resize, detach, remote wait](https://github.com/microsoft/WSL/blob/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0/src/windows/wslc/services/ConsoleService.cpp#L74-L206);
+  [nonconsole 80x24 fallback](https://github.com/microsoft/WSL/blob/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0/src/windows/common/ConsoleState.cpp#L186-L199).
+- [Explicit session versus default](https://github.com/microsoft/WSL/blob/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0/src/windows/wslc/tasks/SessionTasks.cpp#L63-L92);
+  [SDK intentionally excludes TTY](https://github.com/microsoft/WSL/blob/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0/src/windows/WslcSDK/wslcsdk.cpp#L77-L83);
+  [public process/settings API](https://github.com/microsoft/WSL/blob/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0/src/windows/WslcSDK/winrt/wslcsdk.idl#L199-L275);
+  [Dispose releases waiter/handle, not explicit kill](https://github.com/microsoft/WSL/blob/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0/src/windows/WslcSDK/winrt/Process.cpp#L277-L292).
+- [Terminal semicolon parser](https://github.com/microsoft/terminal/blob/dc8ae365847d41f62d1ebca93815bb00959bc12f/src/cascadia/TerminalApp/AppCommandlineArgs.cpp#L836-L959);
+  [command reconstruction](https://github.com/microsoft/terminal/blob/dc8ae365847d41f62d1ebca93815bb00959bc12f/src/cascadia/TerminalApp/AppCommandlineArgs.cpp#L665-L692);
+  [existing-instance handoff](https://github.com/microsoft/terminal/blob/dc8ae365847d41f62d1ebca93815bb00959bc12f/src/cascadia/WindowsTerminal/WindowEmperor.cpp#L147-L188).
+- [ConPTY creation/UTF-8/channel servicing](https://learn.microsoft.com/en-us/windows/console/creating-a-pseudoconsole-session);
+  [ClosePseudoConsole](https://learn.microsoft.com/en-us/windows/console/closepseudoconsole):
+  Windows CTRL_CLOSE_EVENT, not Linux death proof; before build 26100 closure can wait indefinitely.
+
+#### Ownership, safety, and proposed consent
+
+- Preserve #24 unchanged: hold the authoritative SDK owner lease throughout exec and teardown;
+  exact current registration/full container ID, not names/prefixes/list rows alone.
+  Reject collisions/replacements/missing/stopped targets; no default fallback, silent adoption,
+  recreation/start, automatic elevation, TTY downgrade, shell wrapping, or ambiguous execution retry.
+  Helpers can extend lifetime; closing an exec surface must not release the global owner.
+- Distinguish normal exit, signal, stop request, timeout/disconnection, and unknown remote state.
+  CLI kill, SDK Dispose, Ctrl-C, EOF, and Windows ConPTY close do not prove Linux descendants died.
+  Never terminate the container/environment to clean up exec or kill a shared Terminal tree.
+  App/owner exit with active exec/external tabs requires explicit interruption consent;
+  no detached-workload continuity guarantee. Disconnect-only needs an explicit #38 scope decision.
+- Exec is mutation even without TTY. Require specific target/mode/executable/each-argument consent;
+  no implicit stdin, privilege/environment changes, or assumed image shell.
+  Proposed launch copy: **Run code in session {exact name}, container {full ID}? Mode: {mode}.
+  Executable: {executable}. Arguments: {individually reviewable argv}. This can change container
+  data or mounted host files and access available credentials. No host shell is used.**
+  Buttons: **Run command/Open terminal** and **Cancel**; terminal consent only after TTY gates.
+- Proposed close copy: **Request this command to stop? Programs may ignore the request and
+  background processes may continue. PodWin will not stop the container or environment.**
+  Separately consented disconnect warns the command may continue; report
+  **Connection closed; command exit could not be verified.** Never label unknown as completed.
+- Treat terminal output as untrusted protocol: bounded queues/scrollback, incremental UTF-8,
+  safe VT/OSC/DCS handling, no automatic clipboard writes/URL launches/shell integrations.
+  Plain mode must not interpret escapes. Do not log/persist secret-bearing commands, environment,
+  terminal input/output, logs, or inspect payloads; clear bounded ephemeral data on close.
+  Copy/export needs explicit action; external Terminal may retain text outside PodWin control.
+
+#### Proposed issue updates (not applied) and remaining gates
+
+- **#38:** Keep #35/#37 blockers; propose #32 qualified adapter dependency. Split non-TTY,
+  in-app TTY, and optional external Terminal capabilities. Replace “end cleanly” ambiguity with
+  released owned host resources, preserved global owner, and confirmed remote exit or explicit
+  unknown/consented disconnect; remote termination guarantees require independent verification.
+- **#6:** Require consented exact-owner non-TTY exec; terminal capabilities each have separate
+  gates, unavailable reasons, and no silent substitution. Host harness is not working container exec.
+- **#24:** Cross-reference exec/helper references and owner lease/app-exit consent without
+  reopening/overwriting the research decision. Closed research is not completed lifecycle proof.
+- **#32:** Qualify stable package/version/license/public API, x64/ARM64, direct/Store and
+  #24 storage/recovery. Add non-TTY process qualification; no SDK TTY/resize or invented user override.
+- **Manual runtime gate:** Separately authorized disposable-host plan only: actual no-TTY/-i/-t,
+  isatty, dimensions/resize, Unicode/EOF/control keys/full-screen apps, identity/workdir,
+  simultaneous drain, exit ordering, missing/stopped target, owner loss, signals, stop timeout,
+  close/Dispose versus remote liveness/descendants. Nothing here authorizes those operations.
+- **Host/product gates:** Trusted broker discovery and authenticated, per-user, replay-resistant
+  operation-bound IPC; bounded streaming/cancellation; accessible WinUI renderer, IME/focus,
+  hostile escapes, themes/high contrast/text scaling; 22H2 teardown, ARM64 and channel packaging.
+  External Terminal needs separately authorized harmless parser/argv and lifetime verification.
+  Automated tests remain fakes/harmless children. Issue edits and #37 disposition remain separate.
+### 2026-11-03: Conditional hybrid SDK adoption after retained-marker proof
+
+**Author:** Parker, WSL and containers engineer. **Reviewer:** Ripley, Lead and .NET architect.
+**Verdict:** **Squad review: Ripley approved** — accepted bounded research direction only;
+not implementation authorization, release readiness, issue closure, or further live-test consent.
+**Refs:** [#32](https://github.com/swigerb/PodWin/issues/32), parent
+[#5](https://github.com/swigerb/PodWin/issues/5); advances the conditional
+[#24](https://github.com/swigerb/PodWin/issues/24) direction without replacing its historical record.
+
+#### Question, options, and accepted direction
+
+Where should a supported typed SDK replace or complement CLI adapters while preserving explicit
+ownership, durable storage, consent, testability, and versioned capability boundaries?
+Conditionally prefer an SDK-held owner, private retained storage, selective typed calls, and
+exact-existing-session CLI coverage. Reject CLI named-selection as initial custom creation,
+SDK-only feature parity, default-session fallback, and private COM/undocumented persistence.
+An always-running owner/broker requires a separate product decision. Keep runtime orchestration
+UI-independent in Core; App owns consent/presentation. No Docker API, Kubernetes, or full Compose claim.
+
+#### Package and evidence provenance
+
+- Evaluated stable [Microsoft.WSL.Containers 3.0.3](https://www.nuget.org/packages/Microsoft.WSL.Containers/3.0.3):
+  nuspec declares MIT, an empty dependency group, and no source commit; x64/ARM64 payloads exist.
+  Preserve license/third-party notices; this neither licenses PodWin nor authorizes bundling WSL.
+- Installed WSLc **3.0.4.0**, .NET SDK **10.0.403**, host kernel **10.0.26300.0**, x64 are
+  **author-reported** observations, not independently remeasured by Ripley.
+- Ripley reviewed source, captured outputs, reflected APIs, package metadata, publish manifests,
+  and evidence hashes; independently checked pinned upstream source, without rerunning the probe.
+  Package-aligned WSL 3.0.3 and runtime-aligned 3.0.4 source are references, not binary attestation.
+- A successful initial build did not establish loadability: Parker reports a request for
+  `Microsoft.Windows.SDK.NET` assembly **10.0.26100.79** against default projection **10.0.26100.38**.
+  The original load-failure transcript is not separately retained; that diagnosis stays author-reported.
+  Preserved NU1102 rejects targeting package `.79`; official v2 restore with
+  `WindowsSdkPackageVersion=10.0.26100.80`, build, and subsequent execution succeeded.
+  Resolve through product dependency conventions later, not manual DLL copying or probe reuse.
+- **Procedural deviation:** the user required the disposable probe under `%TEMP%`; Parker placed it
+  outside the repository in session `files\sdk-probe`, **not `%TEMP%`**. The location requirement
+  was not followed. This does not change the observed runtime result, but is not full compliance;
+  Ripley's research approval must not be interpreted as specific approval of this deviation.
+  Generated `bin`, `obj`, and publish outputs were removed; sources/evidence remain session artifacts.
+  Do not move historical evidence or rerun live operations to repair this provenance.
+
+#### Observed single-cycle proof and cleanup
+
+Historical commands below identify the evidence, not permission to execute them:
+`dotnet run --project SdkProbe.csproj --no-build --no-restore -- --live` ran exactly once.
+Nonconnecting discovery used `C:\Program Files\WSL\wslc.exe system session list --verbose`,
+directly through `ProcessStartInfo.ArgumentList`, `UseShellExecute=false`, without a host shell.
+Pinned list code calls `ListSessions`, not default-session resolution. This is a deliberate
+discovery-only exception: connected helpers require `--session <exact existing name>` before
+the subcommand while validated ownership is held.
+
+- Initial discovery: zero sessions; exact name absent. Exclusive `CreateDirectoryW` established
+  a newly owned root after absent-root/reparse-ancestry checks. Private spike storage:
+  `%LOCALAPPDATA%\PodWin-spike\storage`; not a product path prescription.
+- `new SessionSettings("podwin-spike-sdk", Storage)` set `CpuCount=1`, `MemorySizeInMB=1024`,
+  `Timeout=TimeSpan.FromSeconds(90)`, `EnableGpu=false`; `new Session(settings); owner.Start()`
+  succeeded. Registration alone was explicitly **not** counted as lazy-storage proof.
+- `owner.PullImageAsync(new PullImageOptions("docker.io/library/alpine:latest"))` succeeded
+  with 12 `Progress` callbacks; the completed operation was closed. The mutable image's resolved
+  digest was not captured: no immutable-image provenance claim.
+- `owner.CreateContainer(new ContainerSettings(Image) { Name="podwin-spike-marker",
+  EnableAutoRemove=false, NetworkingMode=None, InitProcess=... })` created the sole container,
+  with no host mounts and `ProcessOutputMode.Discard`. `container.InitProcess`, `Process.Exited`,
+  and `container.Start()` verified exit **41**: a fresh random marker was written inside its
+  writable layer. No marker contents or container output were retained.
+- Process/container references and event subscriptions were released before `owner.Dispose()`.
+  Discovery then showed zero registrations; retained `.vhdx` storage was required before the
+  only same-name/same-path new `Session` registration. `owner.OpenContainer("podwin-spike-marker",
+  ProcessOutputMode.Discard)` reopened the existing container, with no second pull/create.
+  `container.Start()` / `Process.Exited` verified exit **42**, possible only if the stored
+  marker matched the original nonce. A lost marker would exit 41 and fail; file existence alone
+  was not the assertion. Initial execution/recovery occurred at approximately 11:49:00/11:49:02.
+- Cleanup successfully used `container.Delete(DeleteContainerOption.Force)`, disposed references,
+  `owner.DeleteImage("docker.io/library/alpine:latest")`, then held-owner `Session.Terminate()`
+  and `Dispose()`. Reparse-checked deletion removed only the newly owned root. Probe exit **0**;
+  final captured check: zero sessions, `SpikeRootExists=False`; no remaining spike resource observed.
+- This establishes retained stopped-container data after **clean owner disposal**, not persistent
+  registration, app-process-exit/crash/reboot consistency, or running-workload continuity.
+  Window close is not owner exit; other references can extend lifetime.
+
+#### Operation recommendations and unverified boundaries
+
+| Area | Accepted bounded recommendation |
+|---|---|
+| Ownership/discovery | Conditional SDK owner; no public named-open/enumeration equivalent established. New construction is not session-open. Keep nonconnecting CLI discovery separate. |
+| Pull | Prefer typed `PullImageAsync` / `ImageProgress` after gates; only success/callback count tested, not cancellation, ordering, backpressure, partial state, or registry failures. |
+| Create/control | Use actual `ContainerSettings` / `ProcessSettings` subset; basic no-network create/open/start/delete observed. Reject missing fields or explicitly translate via reviewed CLI support; no silent drops. Stop/restart/signal races untested. |
+| Non-TTY process | `CreateProcess`, streams/output callbacks, stdin, `Exited`, disposal exist; only init-process exit exercised. Secondary exec, decoding, chunking, stdin/backpressure/reference shutdown need tests. |
+| TTY | No allocation/resize API in inspected stable surface; stream I/O is not TTY. Preserve separate ConPTY/Terminal investigation. |
+| Events | Narrow session termination/crash and process callbacks are not a global event bus; keep exact-session CLI event streaming and reconciliation. |
+| Inventory/logs/stats | `GetImages` is a limited unexecuted subset; inspect is raw JSON. Keep strict CLI NDJSON lists/array inspect/document info and text-log contracts for missing/richer coverage; failures never become empty success. |
+| Networks/volumes | No complete stable network/volume inventory/lifecycle coverage. Do not copy latest-doc network methods into 3.0.3; VHD create/delete is not parity. |
+| Auth/prerequisites/Compose | Auth material is not credential-store/logout proof. Prerequisite reads need verification; no automatic install/elevate. No SDK Compose layer or compatibility guarantee. |
+
+#### Implementation, distribution, and consent gates
+
+- Preserve numeric exception `HResult` (including unknown values) and operation context, not
+  localized prose as the primary contract; reflected constants are not live failure injection.
+  CLI errors need separate mapping. Use async/cancellation-aware adapters; synchronous SDK calls
+  lack `CancellationToken`, and worker-thread dispatch does not cancel mutation. Reconcile unknown
+  outcomes and partial state before retrying; retain disks on failure.
+- Require versioned per-user/channel ownership, canonical private paths/ACLs, exclusive locking,
+  atomic collision rejection, exact expected-disk validation, and replacement/reparse-race defenses.
+  Names/PIDs/list rows do not prove ownership; do not adopt crash remnants. Missing storage fails
+  closed, never silently initializes an empty replacement. Ordinary exit never deletes retained data.
+  Deterministically detach callbacks/release process, stream, container, async, and owner references.
+- Successful disposable cleanup is not a production template: some cleanup exceptions did not
+  directly change the result, discovery lacked an overall timeout, and check-then-delete is not
+  race-proof. Implementation must aggregate cleanup failures and prove stopped/unlocked safe deletion.
+- Gate package/runtime/OS/architecture/channel capabilities separately; unknown versions fail
+  conservatively. Latest docs exceed shipped APIs (including networks/HostLoopback); no HostLoopback
+  in 3.0.3, and none enabled here. Minimum supported Windows versions remain unverified.
+- x64 unpackaged execution and self-contained folder publish/API-only execution passed on this
+  host, not complete WinUI/Windows App SDK/Velopack integration. Preserve early Velopack/PRI contracts.
+  ARM64 cross-publish and native PE `0xAA64` establish packaging feasibility, **not native execution**.
+  Actual full-trust MSIX activation/native loading, storage, upgrade/uninstall, ARM64 and certification
+  remain gates; do not assume AppContainer support. Store policy permits disclosed external
+  dependencies, not guaranteed acceptance; Store excludes Velopack and uses Store-managed updates.
+- Specific consent remains required for creation, connecting/inventory that can start a VM,
+  mutation/download, termination/workload interruption, deletion, and optional exposure. No default
+  fallback, automatic installation/elevation, shared configuration changes, or ongoing live authorization.
+  Automated tests remain fake-only; opt-in environment variables are not permission for real mutation.
+
+#### Public anchors and dependent work
+
+Version-pinned references (retrieved November 3, 2026; package/reflection outrank current examples):
+
+- WSL 3.0.3 [stable settings/session APIs](https://github.com/microsoft/WSL/blob/15ea3b3846c5f18318722d1381186b2ff6ed72eb/src/windows/WslcSDK/winrt/wslcsdk.idl#L50-L100),
+  [container/process subset](https://github.com/microsoft/WSL/blob/15ea3b3846c5f18318722d1381186b2ff6ed72eb/src/windows/WslcSDK/winrt/wslcsdk.idl#L156-L252),
+  [owner close/final release](https://github.com/microsoft/WSL/blob/15ea3b3846c5f18318722d1381186b2ff6ed72eb/src/windows/WslcSDK/winrt/Session.cpp#L413-L428).
+- WSL 3.0.4 [nonconnecting list](https://github.com/microsoft/WSL/blob/ce886386d3093e339593e2729a0721972546fa69/src/windows/wslc/services/SessionService.cpp#L215-L234),
+  [retained VHD attachment](https://github.com/microsoft/WSL/blob/ce886386d3093e339593e2729a0721972546fa69/src/windows/wslcsession/WSLCSession.cpp#L593-L666);
+  [Store policy source 10.2.4](https://github.com/MicrosoftDocs/windows-dev-docs-pr/blob/848d355c05335366ccff982c60cce2cd29ab9e98/hub/apps/publish/store-policies.md).
+
+Proposed issue updates are **not applied**: #29 ownership/recovery; #25/#31 capability/activation;
+#37/#38 non-TTY versus TTY; #44 progress/cancellation; #40/#34 field-level create/control;
+#26/#27/#28/#30 strict CLI coverage; #47 credentials; #54/#55 supported translation;
+#59 settings/storage migration; #70 fake-only policy; #77/distribution native ARM64 and MSIX.
+Preserve captured **#24 → #32 → #29** direction (#29 also depends on #18/#19); no direct
+#32 → #37 edge was captured. This record neither changes that graph nor completes #24/#5 lifecycle
+criteria, closes #32, or authorizes implementation/release or another live probe.
+
+### 2026-11-21: Squad 2.0.0 upgrade preserves PodWin customizations
+
+**By:** Squad coordinator (owner-requested upgrade)
+**Status:** Accepted
+
+- The global CLI is `@bradygaster/squad-cli` 2.0.0. `squad upgrade` (without `--client`) moved the Squad-owned files from 1.1.0 to 2.0.0, and `squad doctor` reports 14 passed, 0 failed, and 0 warnings.
+- `squad upgrade` overwrites customized Squad-owned files. PodWin's versions were reconciled by a three-way merge against stock 1.1.0: the `git-workflow` skill (`dev`/`main` only); the `squad-heartbeat`, `squad-issue-assign`, `squad-triage`, and `sync-squad-labels` workflows (configured-runner routing, job-local Node, no persisted checkout credentials); the dev-only rules in `squad.agent.md`; and the #203 merge-policy template edits.
+- Squad's optional workflows (`squad-ci`, `squad-docs`, `squad-insider-release`, `squad-label-enforce`, `squad-preview`, `squad-promote`, and `squad-release`) are not adopted. They run on `ubuntu-latest` outside the configured runner, target branches PodWin does not use, or push to `main` and create releases, which remain owner-only. `build.yml` and `release.yml` stay authoritative.
+- Future `squad upgrade` runs recreate those workflows and overwrite the customized files again. Repeat this reconciliation, and delete every `*.local-backup` copy before committing.
+- `.mcp.json` starts `squad_state` through the repository launcher `.squad/squad.mjs`, which uses an installed Squad CLI 2.0.0 or later. Its `npx` fallback runs only with `SQUAD_ALLOW_NPX=1`. Machines without the 2.0.0 CLI must install it through their approved package feed.
+- The Rai agent directory is now lowercase (`.squad/agents/rai/`).
+
+### 2026-11-21: Persistent per-agent model routing
+
+**By:** Brian Swiger (owner directive)
+**Status:** Accepted
+
+| Role | Agents | Model | Source |
+|------|--------|-------|--------|
+| Lead/orchestrator and architectural review | Ripley | `claude-opus-5.5` | `agentModelOverrides.ripley` and Ripley's charter `## Model` |
+| Developer and engineering | Dallas, Parker, Brett, Ash | `mai-code-2` | `agentModelOverrides` |
+| Durable records | Scribe | `mai-code-2-flash` | `agentModelOverrides.scribe` |
+| Other roles (unchanged) | Lambert, Ralph, Rai, Fact Checker | `claude-sonnet-5.5` | `defaultModel` |
+
+- Documentation, release-note, and changelog spawns use `mai-code-2-flash` as a per-spawn override, whoever owns them.
+- Scribe also appends verified outcomes to existing agent histories and drafts release-note and changelog entries. Publishing releases stays owner-only.
+- Lambert defines design and accessibility acceptance rather than implementing it (routing rule 4), so Lambert stays on the default model.
+- Every spawn acknowledgment shows the resolved model and its source, for example `🔧 Dallas (mai-code-2 · config)`.
+- The cloud PodWin Architect and Builder profiles keep their own `model` settings until the owner changes them.
+
+### 2026-11-22: Promotion workflow and #489–#495 merge cycle
+
+**By:** Squad coordinator under the owner’s 2026-11-22 approval
+**Status:** Accepted
+
+- One `dev` → `main` pull request is used per concern. Reviewed work enters `dev` either as a merge that preserves reviewed commit SHAs or as a patch applied to the synced `dev` head. The coordinator proves a byte-identical diff or identical per-file changed lines and exact-head tree equality before promotion.
+- Exact-head promotion gates are Release `-warnaserror` App and Core test builds, Core tests, NativeSmoke publish, startup diagnostics, and the fake-only native scenarios. Interactive desktop use can take foreground from PodWin; `ForegroundDeclined` and app foreground-decline logs are environmental failures that are rerun and reported separately, never tolerated by weakening assertions.
+- A fresh independent Ripley agent that authored nothing in the pull request reviews the exact head, posts the review as a PR comment, and merges only under the canonical review and merge rule. Rejection locks out the author; a different agent revises, and the new head receives a fresh review.
+- Implementation runs in isolated scratch repositories exported from exact trees, so concurrent agents never write the shared checkout.
+- Promoted this cycle:
+  - #489 → `7c710c9`: Squad 2.0.0 upgrade and persistent model routing, carrying Store identity commit `3a1aa22`.
+  - #491 → `1029724`: UX upgrade 2 (P1–P7), integrated as merge `2d7ac0d`; its diff equals `3a1aa22..e1214f7` byte-for-byte. Ripley findings F1 (details only in tooltips), F2 (stale docs), F3 (screenshots not regenerated), and F4 (detail-dialog header could scroll) became follow-ups.
+  - #492 → `997d88f`: hover-reset pointer kept on the visible desktop; closed #479.
+  - #493 → `3ea6002`: published-port and user-guide rows named by visible text; closed #480.
+  - #494 → `a1f7048`: Store publishing hardening for one `PodWin.msixupload` artifact, pinned msstore CLI v0.4.4, and the `confirm_no_staged_draft_edits` guard; closed #490. Ripley initially rejected Brett's wrong artifact-retention model, Brett was locked out, Ash produced the revision, and Ripley approved.
+  - #495 → `8bf730d`: Ash repaired four fake-only native scenarios for the UX redesign. At main tree `7def0a7`, all 20 fake-only native scenarios passed; Ripley's Low findings became Ash follow-up work.
+
+### 2026-11-22: #491 UX upgrade 2 follow-up acceptance
+
+**By:** Squad coordinator (delegated owner decisions)
+**Status:** Accepted
+
+- Lambert wrote the #491 follow-up acceptance specification. Under the owner’s 2026-11-22 instruction to approve current updates and finish PodWin, the coordinator decided OD1–OD3 as the current implementation direction. These decisions are not a separate owner sign-off, and the owner may revisit them.
+- OD1: IPv6 hosts use bracketed published-port row text and accessible names, for example `[::1]:8080`, matching URL form. This changed from the specification default of no after two reviewers flagged ambiguity.
+- OD2: 200% text scaling is owner-run evidence for pinned-header work. 225% text scaling at the 900x640 minimum does not gate.
+- OD3: add a native `-AgentSandboxes` scenario with a fake populated fixture in the follow-up harness work.
+
+### 2026-11-22: #496–#499 follow-up promotions
+
+**By:** Squad coordinator under the owner’s 2026-11-22 approval
+**Status:** Accepted
+
+- #496 → `0cbe242`: keyboard-reachable Networks endpoints, Images usage notes, and Agent Sandboxes deadlines and container-ID copy (F1). Ripley’s review of `eb01cae` requested changes because info flyouts inherited horizontal scrolling from `DefaultFlyoutPresenterStyle` and did not wrap text (blocking B1). Dallas was locked out, Lambert revised (`1e928be`, applied as `4ac7254`), and the re-review approved.
+- #497 → `05da937`: published-port rows without a bare colon, with visible text equal to the accessible name; pinned detail-dialog headers; first-item focus in the user guide; and the Pull-unavailable title (F2, F4, OD1). Ripley’s review of `123f9cc` requested changes because raw `x:Bind` Text bindings overwrote code-behind text (blocking B1). Dallas was locked out, Parker revised (`c1e17b4`, applied as `e52f10e`), and the re-review approved.
+- #498 → `e637e69`: Ash’s native assertions for follow-up items 1–7 and the new `-AgentSandboxes` scenario. Ripley’s review of `df2ac91` requested changes because focus-failure lines could log another app’s UI, the resize cycle used physical pixels, and evidence claims were overstated. Ash was locked out, Parker revised (`3d55808`, applied as `6565485`), and the re-review approved.
+- #499 → `da2d7cb` (F3): regenerated the 18 synthetic screenshots and rewrote their alt text; `docs/development.rst` now describes the effective-pixel resize cycle.
+- Native gate process:
+  - Gates must include looking at evidence screenshots, not only exit codes (#497).
+  - Each new assertion must have a red check that fails on a buggy build. #498 items 5 and 6 remain regression guards with no red run, and the PR says so.
+  - Native keyboard runs require PodWin to be in the foreground. Interactive desktop use can cause `ForegroundDeclined` failures, which are rerun and reported separately.
+
+### 2026-11-22: Local CI runner and Actions billing
+
+**By:** Squad coordinator, at the owner’s 2026-11-22 request
+**Status:** Accepted
+
+- Runner: `bobafett-swige-podwin-01`, actions/runner v2.338.2, SHA-256 verified.
+  - It lives in `~\actions-runner\podwin`. The labels `self-hosted, Windows, X64, podwin-ci` match the existing `PODWIN_CI_RUNNER`, which is unchanged.
+  - It lives under the owner's home directory at `~/actions-runner/podwin`. The labels `self-hosted, Windows, X64, podwin-ci` match the existing `PODWIN_CI_RUNNER`, which is unchanged.
+  - It is started at sign-in by the scheduled task `GitHubActionsRunner-PodWin`, interactive and non-elevated, because UI smoke needs a desktop.
+  - The job PATH excludes Docker, the WSLc client directory, Python and Node; `wsl.exe` in System32 remains reachable, and CI never runs WSL commands.
+  - `.env` sets `DOTNET_INSTALL_DIR` (so no administrator rights are needed) and `MsPdbCmfExeFullpath`. The latter points to Visual Studio 2026's MSVC 14.52 Hostx64/x64 `mspdbcmf.exe`; update it after VS updates. With it, Store builds produce `.appxsym` symbol packages.
+- `build.yml` was re-enabled. The other manually disabled workflows stay disabled. The stale offline runner `podwin-ci-01` stays registered pending the owner.
+- Self-hosted jobs run despite the Actions billing block. Every `upload-artifact` step fails with "Artifact storage quota has been hit". No run can be green, and the Store bundle job is skipped, until the owner fixes billing.
+- Saving the NuGet cache fails on this runner because Git's `tar` exits 2; the cache-save step warns and passes, so no remote cache is stored. It's harmless: the runner reuses `%USERPROFILE%\.nuget\packages`, shared with the owner's builds. That is the persistent-runner trade-off tracked in #257.
+
+### 2026-11-22: GitHub environment approval is not a gate for this repository
+
+**By:** Squad coordinator (a correction of earlier advice)
+**Status:** Accepted
+
+- The repository is private and on GitHub Free.
+- Environments, environment secrets and deployment branch rules need GitHub Pro or higher. Required reviewers, wait timers and prevent-self-review need GitHub Enterprise Cloud.
+- Agents act with the owner's GitHub credentials, so a GitHub approval rule can't tell the owner apart from an agent.
+- The publishing gate is the owner's Partner Center sign-in. Store credentials stay out of GitHub, and updates are uploaded manually until a real gate exists.
+- The Store runbook and signing design were corrected in #512.
+
+### 2026-11-22: #503–#508 and distribution-docs promotions
+
+**By:** Squad coordinator under the owner's 2026-11-22 approval
+**Status:** Accepted
+
+- #503 → `0059709`: the user guide and troubleshooting were re-verified against the current UI, and both source pins moved to `c389efb` (Refs #81).
+- #504 → `64105fb`: `build.yml` restores the Core tests before the RID-specific native app restore.
+  - Since #303, the RID-less test restore rewrote the `PodWin.McpServer` executable reference's `win-x64` assets, so every x64 native job failed with NETSDK1047. It went unnoticed because billing had stopped CI after Nov 9.
+  - The contract `NativeAppRidRestoreIsLastProjectRestore` guards it. Found by the first run on the new runner.
+- #506 → `9258464`: native smoke focus diagnostics go through `Format-FocusedElementFailureDetails`, and an AST taint contract catches the known direct output patterns. It misses file and script-scope output, member and loop-variable flows, helper parameters and top-level code, tracked in #517. Closes #502.
+- #507 → `08e0fba`: container inspect accepts the WSLc 3.0.4 shape. `HostConfig.RestartPolicy`, `CapAdd`, `CapDrop` and the endpoint IPAM `IPv6Address` are typed-optional. Before this, Details failed closed on every admitted version. Closes #505, which a read-only 3.0.4/3.0.5 source review found.
+- #508 → `a5d5112`: the lifecycle run book covers WSLc 3.0.5 and the #476 terminate wait.
+  - Ripley issued REQUEST CHANGES on the documentation writer's draft: B1 quoted an unbound status string; B2 used a Check-state fallback that can't show Stopped after Terminate; M1 used retained-session scope that conflicted with the limits.
+  - The documentation writer was locked out. Dallas revised it (`c5bebfc`, applied as `1b3140c`), and the re-review approved and merged it as `a5d5112`.
+  - The re-review noted that the push run's native smoke failed once on the known foreground flake on the shared runner desktop, while the PR run on the same tree passed.
+- #512 → `539db33`: the distribution docs drop the unavailable environment-reviewer gate (Refs #80 and #73).
+- Follow-ups:
+  - #509: admit WSLc 3.0.5 CLI reads on the qualified host, after owner native evidence;
+  - #510: fixture provenance tidy-up;
+  - #511: after a late termination report, the UI can never show Stopped;
+  - #513: holds the run-book follow-ups from the #508 re-review: step 1's transient status and step 8's close-dialog quote;
+  - #514: `store-publish.yml` should always create a draft (`--noCommit`), so certification needs the owner's Partner Center sign-in. #512's review found that `commit_submission` would bypass that gate once Store secrets exist;
+  - #516: the `build.yml` restore-order contract should include multi-line `run:` blocks (#504 review);
+  - #517: the #506 AST contract should cover file and script-scope output, member and loop-variable flows, helper parameters and top-level code (#506 review).
+
+### 2026-11-22: Process learnings
+
+**By:** Squad coordinator
+**Status:** Accepted
+
+- Quote UI text only after verifying the shipped binding (XAML or code-behind), not just the resource key or a view model (#508 B1).
+- Local gates should include CI's exact command shapes, for example `-r win-x64 --no-restore`. A global RID changes project-reference restores (#504).
+- Read repository facts from exact-tree exports or `git show origin/main:<path>`, not from an older local checkout.
+- The self-hosted runner shares the owner's interactive desktop, so native smoke can fail with a foreground refusal. A rerun or the PR run on the same tree settles it; record it as environmental, as earlier native-keyboard guidance says.
+
+## Governance
+
+- All meaningful changes require team consensus
+- Document architectural decisions here
+- Keep history focused on work, decisions focused on direction

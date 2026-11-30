@@ -1,0 +1,794 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using PodWin.App;
+using PodWin.App.DirectUpdates;
+using PodWin.Core;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+public sealed class UpdateTests
+{
+    [Fact]
+    public void QueuedProgressCannotOverwriteTerminalCompletionDuringNotification()
+    {
+        var context = new QueuedContext();
+        context.Run(() =>
+        {
+            var fixture = new Fixture();
+            Assert.True(fixture.Model.CheckCommand.ExecuteAsync(null).IsCompletedSuccessfully);
+            fixture.Model.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(UpdateViewModel.Progress) && fixture.Model.Progress == 100)
+                    context.Drain();
+            };
+
+            Assert.True(fixture.Model.DownloadCommand.ExecuteAsync(null).IsCompletedSuccessfully);
+
+            Assert.True(fixture.Model.Downloaded);
+            Assert.Equal(100, fixture.Model.Progress);
+            context.Drain();
+            Assert.Equal(100, fixture.Model.Progress);
+        });
+    }
+
+    [Theory]
+    [InlineData("complete")]
+    [InlineData("cancel")]
+    [InlineData("fail")]
+    public void OldProgressIsInertAfterEveryTerminalBoundaryAndDuringNextDownload(string outcome)
+    {
+        var context = new QueuedContext();
+        context.Run(() =>
+        {
+            var fixture = new Fixture();
+            IProgress<int>? oldProgress = null;
+            fixture.DownloadBehavior = (progress, token) =>
+            {
+                oldProgress = progress;
+                progress.Report(42);
+                return outcome switch
+                {
+                    "complete" => Task.CompletedTask,
+                    "cancel" => Task.FromCanceled(new CancellationToken(true)),
+                    _ => Task.FromException(new IOException("Synthetic download failure"))
+                };
+            };
+            Assert.True(fixture.Model.CheckCommand.ExecuteAsync(null).IsCompletedSuccessfully);
+            Assert.True(fixture.Model.DownloadCommand.ExecuteAsync(null).IsCompletedSuccessfully);
+            Assert.Equal(outcome == "complete", fixture.Model.Downloaded);
+            Assert.True(outcome switch
+            {
+                "complete" => true,
+                "cancel" => fixture.Model.Status.Contains("canceled", StringComparison.Ordinal),
+                _ => fixture.Model.Status.Contains("failed", StringComparison.Ordinal)
+            });
+            var terminalProgress = fixture.Model.Progress;
+            var terminalStatus = fixture.Model.Status;
+            oldProgress!.Report(91);
+            context.Drain();
+            Assert.Equal(terminalProgress, fixture.Model.Progress);
+            Assert.Equal(terminalStatus, fixture.Model.Status);
+            Assert.Equal(outcome == "complete" ? 100 : 0, terminalProgress);
+
+            Assert.True(fixture.Model.CheckCommand.ExecuteAsync(null).IsCompletedSuccessfully);
+            fixture.DownloadBehavior = (progress, token) =>
+            {
+                progress.Report(64);
+                oldProgress.Report(99);
+                context.Drain();
+                Assert.Equal(64, fixture.Model.Progress);
+                Assert.False(fixture.Model.Downloaded);
+                return Task.CompletedTask;
+            };
+            Assert.True(fixture.Model.DownloadCommand.ExecuteAsync(null).IsCompletedSuccessfully);
+            oldProgress.Report(11);
+            context.Drain();
+            Assert.Equal(100, fixture.Model.Progress);
+            Assert.True(fixture.Model.Downloaded);
+            Assert.DoesNotContain("shutdown", fixture.Events);
+            Assert.DoesNotContain("apply", fixture.Events);
+            Assert.DoesNotContain("exit", fixture.Events);
+        });
+    }
+
+    [Fact]
+    public void ProgressIsDeliveredOnCapturedContextAndClampedBeforeCompletion()
+    {
+        var context = new QueuedContext();
+        context.Run(() =>
+        {
+            var fixture = new Fixture();
+            Assert.True(fixture.Model.CheckCommand.ExecuteAsync(null).IsCompletedSuccessfully);
+            fixture.Model.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(UpdateViewModel.Progress))
+                    Assert.Same(context, SynchronizationContext.Current);
+            };
+            fixture.DownloadBehavior = (progress, token) =>
+            {
+                QueuedContext.RunWithoutContext(() => progress.Report(42));
+                Assert.Equal(0, fixture.Model.Progress);
+                context.Drain();
+                Assert.Equal(42, fixture.Model.Progress);
+                progress.Report(-10);
+                context.Drain();
+                Assert.Equal(0, fixture.Model.Progress);
+                progress.Report(200);
+                context.Drain();
+                Assert.Equal(100, fixture.Model.Progress);
+                return Task.CompletedTask;
+            };
+            Assert.True(fixture.Model.DownloadCommand.ExecuteAsync(null).IsCompletedSuccessfully);
+            Assert.Equal(100, fixture.Model.Progress);
+        });
+    }
+
+    [Fact]
+    public void WithoutSynchronizationContextProgressIsInlineAndCannotQueueAWorkerOverwrite()
+    {
+        QueuedContext.RunWithoutContext(() =>
+        {
+            var fixture = new Fixture();
+            var reportingThread = Environment.CurrentManagedThreadId;
+            Assert.True(fixture.Model.CheckCommand.ExecuteAsync(null).IsCompletedSuccessfully);
+            fixture.Model.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(UpdateViewModel.Progress))
+                    Assert.Equal(reportingThread, Environment.CurrentManagedThreadId);
+            };
+            fixture.DownloadBehavior = (progress, token) =>
+            {
+                progress.Report(42);
+                Assert.Equal(42, fixture.Model.Progress);
+                return Task.CompletedTask;
+            };
+            Assert.True(fixture.Model.DownloadCommand.ExecuteAsync(null).IsCompletedSuccessfully);
+            Assert.Equal(100, fixture.Model.Progress);
+        });
+    }
+
+    [Fact]
+    public async Task ConsentDownloadShutdownApplyAndExitAreOrdered()
+    {
+        var fixture = new Fixture();
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        Assert.Equal("1.2.3", fixture.Model.AvailableVersion);
+        Assert.False(fixture.Model.Downloaded);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+        Assert.True(fixture.Model.Downloaded);
+        Assert.Equal(100, fixture.Model.Progress);
+        Assert.DoesNotContain("apply", fixture.Events);
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+        Assert.Equal(["check", "consent-download:1.2.3", "download",
+            "consent-restart:1.2.3", "shutdown", "apply", "exit"], fixture.Events);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeclinedConsentNeverDownloadsOrRestarts(bool restart)
+    {
+        var fixture = new Fixture();
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        fixture.Consent = restart;
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+        if (restart)
+        {
+            fixture.Consent = false;
+            await fixture.Model.RestartCommand.ExecuteAsync(null);
+        }
+        Assert.Equal(restart, fixture.Model.Downloaded);
+        Assert.DoesNotContain("shutdown", fixture.Events);
+        Assert.DoesNotContain("apply", fixture.Events);
+        Assert.DoesNotContain("exit", fixture.Events);
+        Assert.Equal(restart, fixture.Events.Contains("download"));
+    }
+
+    [Fact]
+    public async Task DeclinedDownloadRaisesConsentDeclinedOnceAfterTheCommandSettles()
+    {
+        var fixture = new Fixture { Consent = false };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        var seen = new List<(UpdateOpener Opener, bool Busy, bool CanDownload)>();
+        fixture.Model.ConsentDeclined += opener =>
+            seen.Add((opener, fixture.Model.IsBusy, fixture.Model.DownloadCommand.CanExecute(null)));
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+        Assert.Equal([(UpdateOpener.Download, false, true)], seen);
+        Assert.DoesNotContain("download", fixture.Events);
+        Assert.False(fixture.Model.Downloaded);
+    }
+
+    [Fact]
+    public async Task DeclinedRestartRaisesConsentDeclinedWithoutShuttingDown()
+    {
+        var fixture = new Fixture();
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+        var openers = new List<UpdateOpener>();
+        fixture.Model.ConsentDeclined += openers.Add;
+        fixture.Consent = false;
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+        Assert.Equal([UpdateOpener.Restart], openers);
+        Assert.DoesNotContain("shutdown", fixture.Events);
+        Assert.DoesNotContain("apply", fixture.Events);
+        Assert.DoesNotContain("exit", fixture.Events);
+    }
+
+    [Theory]
+    [InlineData("refused")]
+    [InlineData("accepted")]
+    [InlineData("failed")]
+    public async Task OnlyADeclinedConsentRaisesConsentDeclined(string scenario)
+    {
+        var fixture = new Fixture
+        {
+            OutcomeOverride = scenario switch
+            {
+                "refused" => ConsentOutcome.Refused,
+                "accepted" => ConsentOutcome.Accepted,
+                _ => null,
+            },
+            FailingStep = scenario == "failed" ? "download" : null,
+        };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        var raised = 0;
+        fixture.Model.ConsentDeclined += _ => raised++;
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+        Assert.Equal(0, raised);
+        Assert.Equal(scenario != "refused", fixture.Events.Contains("download"));
+    }
+
+    [Fact]
+    public async Task CancellingTheConsentPromptIsNotADecline()
+    {
+        var fixture = new Fixture { ConsentPending = true };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        var raised = 0;
+        fixture.Model.ConsentDeclined += _ => raised++;
+        var downloading = fixture.Model.DownloadCommand.ExecuteAsync(null);
+        fixture.Model.DownloadCommand.Cancel();
+        await downloading;
+        Assert.Equal(0, raised);
+        Assert.DoesNotContain("download", fixture.Events);
+    }
+
+    [Theory]
+    [InlineData("check")]
+    [InlineData("download")]
+    [InlineData("shutdown")]
+    [InlineData("apply")]
+    public async Task FailureIsVisibleAndNeverExits(string failingStep)
+    {
+        var fixture = new Fixture { FailingStep = failingStep };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        if (failingStep != "check")
+            await fixture.Model.DownloadCommand.ExecuteAsync(null);
+        if (failingStep is "shutdown" or "apply")
+            await fixture.Model.RestartCommand.ExecuteAsync(null);
+        Assert.Contains("Update failed", fixture.Model.Status);
+        Assert.DoesNotContain("exit", fixture.Events);
+        if (failingStep != "apply")
+            Assert.DoesNotContain("apply", fixture.Events);
+        Assert.False(fixture.Model.IsBusy);
+    }
+
+    [Fact]
+    public async Task NoUpdateAndUninstalledBuildCannotDownloadOrRestart()
+    {
+        var fixture = new Fixture { Version = null };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        Assert.Contains("No newer stable", fixture.Model.Status);
+        Assert.False(fixture.Model.DownloadCommand.CanExecute(null));
+        Assert.False(fixture.Model.RestartCommand.CanExecute(null));
+        fixture.Installed = false;
+        Assert.False(fixture.Model.CheckCommand.CanExecute(null));
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        Assert.Equal(["check"], fixture.Events);
+    }
+
+    [Fact]
+    public async Task CanceledDownloadCannotApplyAndCanBeRetried()
+    {
+        var fixture = new Fixture();
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        fixture.PendingDownload = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var progressObserved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(UpdateViewModel.Progress) && fixture.Model.Progress == 42)
+                progressObserved.TrySetResult();
+        };
+        var downloading = fixture.Model.DownloadCommand.ExecuteAsync(null);
+        await progressObserved.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(42, fixture.Model.Progress);
+        Assert.True(fixture.Model.IsBusy);
+        Assert.False(fixture.Model.CheckCommand.CanExecute(null));
+        Assert.False(fixture.Model.RestartCommand.CanExecute(null));
+        fixture.Model.DownloadCommand.Cancel();
+        await downloading;
+        Assert.False(fixture.Model.Downloaded);
+        Assert.Contains("canceled", fixture.Model.Status);
+        fixture.PendingDownload = null;
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+        Assert.True(fixture.Model.Downloaded);
+    }
+
+    [Fact]
+    public async Task CanceledCheckDrainsBeforeAllowingRetryAndDoesNotExposeASelection()
+    {
+        var fixture = new Fixture { PendingCheck = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+        var checking = fixture.Model.CheckCommand.ExecuteAsync(null);
+        fixture.Model.CheckCommand.Cancel();
+        Assert.True(fixture.Model.IsBusy);
+        Assert.False(checking.IsCompleted);
+        Assert.False(fixture.Model.DownloadCommand.CanExecute(null));
+        fixture.PendingCheck.SetResult();
+        await checking;
+        Assert.Null(fixture.Model.AvailableVersion);
+        Assert.Contains("canceled", fixture.Model.Status);
+        Assert.True(fixture.Model.CheckCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task ActionVisibilityFollowsTheCheckAndDownloadLifecycle()
+    {
+        var fixture = new Fixture { PendingCheck = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+        var model = fixture.Model;
+        List<string> names = [];
+        var progressObserved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        model.PropertyChanged += (_, args) =>
+        {
+            names.Add(args.PropertyName!);
+            if (args.PropertyName == nameof(UpdateViewModel.Progress) && model.Progress == 42)
+                progressObserved.TrySetResult();
+        };
+        Assert.True(model.IsInstalled);
+        Assert.False(model.IsChecking);
+        Assert.False(model.IsDownloading);
+        Assert.False(model.IsDownloadAvailable);
+        Assert.False(model.Downloaded);
+
+        var checking = model.CheckCommand.ExecuteAsync(null);
+        Assert.True(model.IsChecking);
+        Assert.False(model.IsDownloading);
+        Assert.False(model.IsDownloadAvailable);
+        fixture.PendingCheck.SetResult();
+        await checking;
+        Assert.False(model.IsChecking);
+        Assert.True(model.IsDownloadAvailable);
+        // x:Bind reads the computed visibility only when it is notified, so each step must raise it on its own.
+        Assert.Contains(nameof(UpdateViewModel.IsChecking), names);
+        Assert.Contains(nameof(UpdateViewModel.IsDownloadAvailable), names);
+        names.Clear();
+
+        fixture.PendingDownload = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var downloading = model.DownloadCommand.ExecuteAsync(null);
+        await progressObserved.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(model.IsDownloading);
+        Assert.False(model.IsChecking);
+        Assert.True(model.IsDownloadAvailable);
+        fixture.PendingDownload.SetResult();
+        await downloading;
+        Assert.False(model.IsDownloading);
+        Assert.True(model.Downloaded);
+        Assert.False(model.IsDownloadAvailable);
+        Assert.Contains(nameof(UpdateViewModel.IsDownloading), names);
+        Assert.Contains(nameof(UpdateViewModel.Downloaded), names);
+        Assert.Contains(nameof(UpdateViewModel.IsDownloadAvailable), names);
+    }
+
+    [Fact]
+    public async Task NoNewerReleaseAndNotInstalledBuildsRevealNoDownloadOrCheckAction()
+    {
+        var fixture = new Fixture { Version = null };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        Assert.False(fixture.Model.IsDownloadAvailable);
+        Assert.False(fixture.Model.IsChecking);
+        var uninstalled = new Fixture(installed: false);
+        Assert.False(uninstalled.Model.IsInstalled);
+        Assert.False(uninstalled.Model.IsDownloadAvailable);
+    }
+
+    [Theory]
+    [InlineData("decline")]
+    [InlineData("cancel")]
+    [InlineData("fail")]
+    public async Task DownloadIndicatorsClearOnEveryUnsuccessfulOutcome(string outcome)
+    {
+        var fixture = new Fixture();
+        var model = fixture.Model;
+        await model.CheckCommand.ExecuteAsync(null);
+        var sawDownloading = false;
+        var progressObserved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        model.PropertyChanged += (_, args) =>
+        {
+            sawDownloading |= model.IsDownloading;
+            if (args.PropertyName == nameof(UpdateViewModel.Progress) && model.Progress == 42)
+                progressObserved.TrySetResult();
+        };
+        if (outcome == "decline")
+            fixture.Consent = false;
+        else if (outcome == "fail")
+            fixture.FailingStep = "download";
+        else
+            fixture.PendingDownload = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var downloading = model.DownloadCommand.ExecuteAsync(null);
+        if (outcome == "cancel")
+        {
+            await progressObserved.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            model.DownloadCommand.Cancel();
+            fixture.PendingDownload!.SetResult();
+        }
+        await downloading;
+        Assert.False(model.IsDownloading);
+        Assert.False(model.Downloaded);
+        Assert.True(model.IsDownloadAvailable);
+        Assert.Equal(outcome != "decline", sawDownloading);
+    }
+
+    [Theory]
+    [InlineData("cancel")]
+    [InlineData("fail")]
+    public async Task CheckIndicatorClearsOnCancelAndFailure(string outcome)
+    {
+        var fixture = new Fixture();
+        if (outcome == "fail")
+            fixture.FailingStep = "check";
+        else
+            fixture.PendingCheck = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var checking = fixture.Model.CheckCommand.ExecuteAsync(null);
+        if (outcome == "cancel")
+        {
+            Assert.True(fixture.Model.IsChecking);
+            fixture.Model.CheckCommand.Cancel();
+            fixture.PendingCheck!.SetResult();
+        }
+        await checking;
+        Assert.False(fixture.Model.IsChecking);
+        Assert.False(fixture.Model.IsDownloadAvailable);
+        Assert.Contains(outcome == "cancel" ? "canceled" : "failed", fixture.Model.Status);
+    }
+
+    [Fact]
+    public void UpdatesSectionRevealsEachActionOnlyWhenApplicable()
+    {
+        var document = System.Xml.Linq.XDocument.Parse(
+            SourceTree.Read(@"src\PodWin.App\DirectUpdates\UpdatesSection.xaml"));
+        System.Xml.Linq.XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var actual = document.Descendants()
+            .Where(element => element.Attribute(xaml + "Uid") is not null)
+            .Select(element => ((string)element.Attribute(xaml + "Uid")!, (string?)element.Attribute("Visibility")))
+            .ToArray();
+        (string Uid, string? Visibility)[] expected =
+        [
+            ("UpdatesTitle", null),
+            ("UpdatesDescription", null),
+            ("UpdatesCheck", "{x:Bind ViewModel.IsInstalled, Mode=OneWay}"),
+            ("UpdatesDownload", "{x:Bind ViewModel.IsDownloadAvailable, Mode=OneWay}"),
+            ("UpdatesDownloadProgress", "{x:Bind ViewModel.IsDownloading, Mode=OneWay}"),
+            ("UpdatesApply", "{x:Bind ViewModel.Downloaded, Mode=OneWay}"),
+            ("UpdatesCancelCheck", "{x:Bind ViewModel.IsChecking, Mode=OneWay}"),
+            ("UpdatesCancelDownload", "{x:Bind ViewModel.IsDownloading, Mode=OneWay}"),
+            ("UpdatesStatus", null),
+        ];
+        Assert.Equal(expected, actual);
+    }
+
+    // The expected English values are the removed UpdateViewModel literals, copied verbatim.
+    [Fact]
+    public async Task StatusTextKeepsItsEnglishWording() => Assert.Equal(
+    [
+        "Updates require an installed Direct build. This development or folder build cannot update.",
+        "Updates are checked only when requested. GitHub Releases is contacted without an account or token.",
+        "Checking GitHub Releases...",
+        "Version 1.2.3 is available. Download requires your approval.",
+        "Downloading 1.2.3...",
+        "Version 1.2.3 is ready. Restart requires separate approval; closing normally will not apply it.",
+        "Preparing to restart...",
+        "Update failed (0x80131620). Nothing will be applied automatically. Retry the action.",
+        "Checking GitHub Releases...",
+        "No newer stable release is available.",
+        "Checking GitHub Releases...",
+        "Update operation canceled. No restart was requested."
+    ], await WalkStatusText(LocalizationTests.English));
+
+    [Fact]
+    public async Task StatusTextComesFromLocalizedResources()
+    {
+        static string Pseudo(string key) => LocalizationTests.PseudoLocalize(LocalizationTests.English.GetString(key));
+        static string P(string key, object value) => string.Format(CultureInfo.CurrentCulture, Pseudo(key), value);
+        Assert.Equal(
+        [
+            Pseudo("UpdatesNotInstalled"), Pseudo("UpdatesIdle"), Pseudo("UpdatesChecking"), P("UpdatesAvailable", "1.2.3"),
+            P("UpdatesDownloading", "1.2.3"), P("UpdatesReady", "1.2.3"), Pseudo("UpdatesPreparingRestart"),
+            P("UpdatesFailed", new IOException().HResult), Pseudo("UpdatesChecking"), Pseudo("UpdatesNoNewerRelease"),
+            Pseudo("UpdatesChecking"), Pseudo("UpdatesCanceled")
+        ], await WalkStatusText(new ResourceStrings(Pseudo)));
+    }
+
+    private static async Task<string[]> WalkStatusText(IUiStrings strings)
+    {
+        List<string> text = [new Fixture(strings, installed: false).Model.Status];
+        var fixture = new Fixture(strings);
+        text.Add(fixture.Model.Status);
+        fixture.Model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(UpdateViewModel.Status))
+                text.Add(fixture.Model.Status);
+        };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+        fixture.FailingStep = "shutdown";
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+        fixture.FailingStep = null;
+        fixture.Version = null;
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        fixture.PendingCheck = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var checking = fixture.Model.CheckCommand.ExecuteAsync(null);
+        fixture.Model.CheckCommand.Cancel();
+        fixture.PendingCheck.SetResult();
+        await checking;
+        return [.. text];
+    }
+
+    [Fact]
+    public async Task RecheckInvalidatesDownloadedSelectionAndFailuresDoNotMasqueradeAsNoUpdate()
+    {
+        var fixture = new Fixture();
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+        fixture.FailingStep = "check";
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        Assert.Null(fixture.Model.AvailableVersion);
+        Assert.False(fixture.Model.Downloaded);
+        Assert.False(fixture.Model.RestartCommand.CanExecute(null));
+        Assert.Contains("failed", fixture.Model.Status);
+    }
+
+    [Theory]
+    [InlineData(SessionState.Stopped, true)]
+    [InlineData(SessionState.Unknown, true)]
+    [InlineData(SessionState.Running, true)]
+    [InlineData(SessionState.Stopped, false)]
+    public async Task PreparationRequiresExactConsentAndConfirmedStopBeforeRelease(SessionState state, bool exact)
+    {
+        var runtime = new FakeOwnedRuntime { Result = state };
+        var lifecycle = new SessionLifecycle(runtime);
+        var released = false;
+        var preparation = UpdateRestartPreparation.PrepareAsync(lifecycle,
+            exact ? runtime.Target : new RuntimeSession(2, "external"),
+            _ => { released = true; return Task.CompletedTask; }, CancellationToken.None);
+        if (exact && state == SessionState.Stopped)
+            await preparation;
+        else
+            await Assert.ThrowsAsync<InvalidOperationException>(() => preparation);
+        Assert.Equal(exact, runtime.Terminated);
+        Assert.Equal(exact && state == SessionState.Stopped, released);
+    }
+
+    [Fact]
+    public async Task NoOwnerReleasesWithoutAnyRuntimeOperation()
+    {
+        var released = false;
+        await UpdateRestartPreparation.PrepareAsync(null, null,
+            _ => { released = true; return Task.CompletedTask; }, CancellationToken.None);
+        Assert.True(released);
+    }
+
+    [Fact]
+    public void StartupAndAdapterPreserveConsentAndSourceContracts()
+    {
+        var startup = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupSources", "Program.cs"));
+        Assert.Contains("SetAutoApplyOnStartup(false)", startup);
+        var adapter = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Contracts", "VelopackUpdateBackend.cs"));
+        Assert.Contains("GetRepositoryUrl()", adapter);
+        Assert.Contains("AssemblyMetadataAttribute", adapter);
+        Assert.DoesNotContain("https://github.com/swigerb/PodWin", adapter);
+        Assert.Contains("accessToken: null, prerelease: false", adapter);
+        Assert.Contains("MaximumDeltasBeforeFallback = -1", adapter);
+        Assert.Contains("WaitExitThenApplyUpdates", adapter);
+        Assert.Contains("silent: false, restart: true", adapter);
+        Assert.DoesNotContain("ApplyUpdatesAndRestart", adapter);
+        var project = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Contracts", "PodWin.App.csproj"));
+        var document = System.Xml.Linq.XDocument.Parse(project);
+        var storeItems = document.Root!.Elements("ItemGroup").Single(group =>
+            group.Elements("Compile").Any(item => (string?)item.Attribute("Remove") == @"DirectUpdates\**\*.cs"));
+        Assert.Equal("'$(PodWinChannel)' == 'Store'", (string?)storeItems.Attribute("Condition"));
+        Assert.Contains(storeItems.Elements("Page"), item =>
+            (string?)item.Attribute("Remove") == @"DirectUpdates\**\*.xaml");
+    }
+
+    [Fact]
+    public void DirectUpdateRepositoryHasPinnedDefaultAndBuildOverride()
+    {
+        var props = XDocument.Parse(File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Contracts", "Directory.Build.props")));
+        var repository = Assert.Single(props.Descendants("PodWinUpdateRepositoryUrl"));
+        Assert.Equal("https://github.com/swigerb/PodWin", repository.Value);
+        Assert.Equal("'$(PodWinUpdateRepositoryUrl)' == ''", (string?)repository.Attribute("Condition"));
+
+        var project = XDocument.Parse(File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Contracts", "PodWin.App.csproj")));
+        var metadata = Assert.Single(project.Descendants("AssemblyMetadata"),
+            element => (string?)element.Attribute("Include") == "PodWinUpdateRepositoryUrl");
+        Assert.Equal("$(PodWinUpdateRepositoryUrl)", (string?)metadata.Attribute("Value"));
+        var validation = Assert.Single(project.Descendants("Error"), error =>
+            (string?)error.Attribute("Text") == "PodWinUpdateRepositoryUrl must be an https://github.com/<owner>/<repo> URL.");
+        Assert.Contains("PodWinUpdateRepositoryUrlIsValid",
+            (string?)validation.Attribute("Condition"));
+        var expression = Assert.Single(project.Descendants("PodWinUpdateRepositoryUrlIsValid")).Value;
+        var pattern = Regex.Match(expression,
+            @"IsMatch\('\$\(PodWinUpdateRepositoryUrl\)', '(?<pattern>[^']+)'\)")
+            .Groups["pattern"].Value;
+        Assert.NotEmpty(pattern);
+        var accepted = new Regex(pattern);
+        Assert.Matches(accepted, repository.Value);
+        Assert.Matches(accepted, "https://github.com/swigerb/podwin-releases");
+        Assert.DoesNotMatch(accepted, "http://github.com/swigerb/PodWin");
+        Assert.DoesNotMatch(accepted, "https://example.com/swigerb/PodWin");
+        Assert.DoesNotMatch(accepted, "https://github.com/swigerb/PodWin/");
+
+        var workflow = SourceTree.Read(@".github\workflows\release.yml");
+        Assert.Contains(
+            "PODWIN_UPDATE_REPOSITORY_URL: ${{ vars.PODWIN_UPDATE_REPOSITORY_URL || 'https://github.com/swigerb/PodWin' }}",
+            workflow);
+        Assert.Contains(
+            @"""-p:PodWinUpdateRepositoryUrl=$env:PODWIN_UPDATE_REPOSITORY_URL""", workflow);
+    }
+
+    [Theory]
+    [InlineData(@".github\workflows\release.yml")]
+    [InlineData(@"tools\Package-Direct.ps1")]
+    public void DirectPackagingDisablesDeltaGeneration(string path)
+        => Assert.Contains("--delta None", SourceTree.Read(path));
+
+    private sealed class FakeOwnedRuntime : IOwnedSessionRuntime
+    {
+        public RuntimeSession Target { get; } = new(1, "owned");
+        public SessionState Result { get; init; }
+        public bool Terminated { get; private set; }
+        public Task<SessionState> ObserveAsync(CancellationToken token) => throw new NotSupportedException();
+        public Task<SessionState> StartAsync(CancellationToken token) => throw new NotSupportedException();
+        public Task<SessionState> TerminateAsync(CancellationToken token)
+        {
+            Terminated = true;
+            return Task.FromResult(Result);
+        }
+    }
+
+    [Fact]
+    public void FreshTokenRestoresFocusWhenTheOpenerIsLoadedUsableAndUncovered()
+    {
+        var restoration = new FocusRestoration();
+        var token = restoration.Begin();
+        Assert.True(restoration.ShouldRestore(token, targetLoaded: true, targetUsable: true, otherDialogOpen: false));
+    }
+
+    [Fact]
+    public void CancelledTokenDoesNotRestoreFocus()
+    {
+        var restoration = new FocusRestoration();
+        var token = restoration.Begin();
+        restoration.Cancel();
+        Assert.False(restoration.ShouldRestore(token, targetLoaded: true, targetUsable: true, otherDialogOpen: false));
+    }
+
+    [Fact]
+    public void TokenSupersededByNewerBeginDoesNotRestoreFocus()
+    {
+        var restoration = new FocusRestoration();
+        var older = restoration.Begin();
+        var newer = restoration.Begin();
+        Assert.False(restoration.ShouldRestore(older, targetLoaded: true, targetUsable: true, otherDialogOpen: false));
+        Assert.True(restoration.ShouldRestore(newer, targetLoaded: true, targetUsable: true, otherDialogOpen: false));
+    }
+
+    [Theory]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, true)]
+    public void FocusIsNotRestoredWhenTheOpenerIsUnloadedUnusableOrCoveredByAnotherDialog(
+        bool loaded, bool usable, bool otherDialogOpen)
+    {
+        var restoration = new FocusRestoration();
+        var token = restoration.Begin();
+        Assert.False(restoration.ShouldRestore(token, loaded, usable, otherDialogOpen));
+    }
+
+    private sealed class Fixture : IUpdateBackend, IUpdateConsent
+    {
+        public List<string> Events { get; } = [];
+        public UpdateViewModel Model { get; }
+        public bool Consent { get; set; } = true;
+        public bool Installed { get; set; } = true;
+        public bool IsInstalled => Installed;
+        public string? Version { get; set; } = "1.2.3";
+        public string? FailingStep { get; set; }
+        public TaskCompletionSource? PendingDownload { get; set; }
+        public TaskCompletionSource? PendingCheck { get; set; }
+        public Func<IProgress<int>, CancellationToken, Task>? DownloadBehavior { get; set; }
+        public ConsentOutcome? OutcomeOverride { get; set; }
+        public bool ConsentPending { get; set; }
+        public Fixture(IUiStrings? strings = null, bool installed = true)
+        {
+            Installed = installed;
+            Model = new(strings ?? LocalizationTests.English, this, this,
+                _ => { Step("shutdown"); return Task.CompletedTask; }, () => Step("exit"));
+        }
+        private void Step(string step)
+        {
+            Events.Add(step);
+            if (step == FailingStep)
+                throw new IOException("Synthetic failure");
+        }
+        public async Task<string?> CheckAsync(CancellationToken cancellationToken)
+        {
+            Step("check");
+            if (PendingCheck is not null)
+                await PendingCheck.Task;
+            return Version;
+        }
+        public async Task DownloadAsync(IProgress<int> progress, CancellationToken cancellationToken)
+        {
+            Step("download");
+            if (DownloadBehavior is not null)
+            {
+                await DownloadBehavior(progress, cancellationToken);
+                return;
+            }
+            progress.Report(42);
+            if (PendingDownload is not null)
+                await PendingDownload.Task.WaitAsync(cancellationToken);
+        }
+        public void ApplyOnExit() => Step("apply");
+        public Task<bool> ConfirmDownloadAsync(string version, CancellationToken cancellationToken)
+        {
+            Step($"consent-download:{version}");
+            return Task.FromResult(Consent);
+        }
+        public Task<bool> ConfirmRestartAsync(string version, CancellationToken cancellationToken)
+        {
+            Step($"consent-restart:{version}");
+            return Task.FromResult(Consent);
+        }
+        public async Task<ConsentOutcome> RequestDownloadAsync(string version, CancellationToken cancellationToken)
+        {
+            if (OutcomeOverride is { } outcome) return outcome;
+            if (ConsentPending) await Task.Delay(Timeout.Infinite, cancellationToken);
+            return await ConfirmDownloadAsync(version, cancellationToken) ? ConsentOutcome.Accepted : ConsentOutcome.Declined;
+        }
+        public async Task<ConsentOutcome> RequestRestartAsync(string version, CancellationToken cancellationToken)
+        {
+            if (OutcomeOverride is { } outcome) return outcome;
+            return await ConfirmRestartAsync(version, cancellationToken) ? ConsentOutcome.Accepted : ConsentOutcome.Declined;
+        }
+    }
+
+    private sealed class QueuedContext : SynchronizationContext
+    {
+        private readonly Queue<(SendOrPostCallback Callback, object? State)> callbacks = new();
+        public override void Post(SendOrPostCallback d, object? state) => callbacks.Enqueue((d, state));
+        public void Run(Action action)
+        {
+            var previous = Current;
+            SetSynchronizationContext(this);
+            try { action(); }
+            finally { SetSynchronizationContext(previous); }
+        }
+        public void Drain()
+        {
+            while (callbacks.TryDequeue(out var callback))
+                Run(() => callback.Callback(callback.State));
+        }
+
+        public static void RunWithoutContext(Action action)
+        {
+            var previous = Current;
+            SetSynchronizationContext(null);
+            try { action(); }
+            finally { SetSynchronizationContext(previous); }
+        }
+    }
+}

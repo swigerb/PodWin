@@ -1,0 +1,103 @@
+using Microsoft.WSL.Containers;
+using PodWin.Core;
+using PodWin.Presentation;
+
+namespace PodWin.App;
+
+internal sealed class SdkSessionOwnerFactory(PodWinChannelCapabilities channelCapabilities) : ISessionOwnerFactory
+{
+    public ISessionOwner Create(SessionCreationRequest request, string storagePath)
+    {
+        RequireCapability(RuntimeOperation.CreateStartEnvironment, channelCapabilities);
+        // Construction only stores settings. The service retains this owner before its one-shot Start.
+        return new Owner(new Session(new SessionSettings(request.Name, storagePath)
+        {
+            CpuCount = request.CpuCount,
+            MemorySizeInMB = request.MemorySizeInMB,
+            Timeout = TimeSpan.FromSeconds(90),
+            EnableGpu = false
+        }), channelCapabilities);
+    }
+
+    private static void RequireCapability(
+        RuntimeOperation operation,
+        PodWinChannelCapabilities channelCapabilities)
+    {
+        var context = CapabilityContext(channelCapabilities);
+        RequireAvailable(operation, RuntimeCapabilities.EvaluateBeforeRuntimeRead(
+            context, operation));
+        var version = WslcService.GetVersion();
+        var installedRuntimeVersion = $"{version.Major}.{version.Minor}.{version.Revision}";
+        RequireAvailable(operation, RuntimeCapabilities.Evaluate(
+            context with { InstalledRuntimeVersion = installedRuntimeVersion },
+            operation));
+    }
+
+    private static RuntimeCapabilityContext CapabilityContext(
+        PodWinChannelCapabilities channelCapabilities) =>
+        new(
+            null, null, "3.0.3",
+            Environment.OSVersion.Version.Build,
+            HostArchitecture.Current(),
+            channelCapabilities.Channel);
+
+    private static void RequireAvailable(RuntimeOperation operation, RuntimeCapability capability)
+    {
+        if (!capability.IsAvailable)
+        {
+            if (operation == RuntimeOperation.PullImage)
+                throw new ImagePullRefusedException(string.Join(" ", capability.UnavailableReasons));
+            throw new InvalidOperationException(string.Join(" ", capability.UnavailableReasons));
+        }
+    }
+
+    private sealed class Owner : ISessionOwner, IImagePullOwner
+    {
+        private readonly Session session;
+        private readonly PodWinChannelCapabilities channelCapabilities;
+        private readonly SessionTerminationHandler terminationHandler;
+
+        public Owner(Session session, PodWinChannelCapabilities channelCapabilities)
+        {
+            this.session = session;
+            this.channelCapabilities = channelCapabilities;
+            terminationHandler = _ => Terminated?.Invoke();
+            session.Terminated += terminationHandler;
+        }
+
+        public event Action? Terminated;
+
+        public void Start() => session.Start();
+        public void Terminate() => session.Terminate();
+
+        public async Task PullImageAsync(ImagePullRequest request, IProgress<ImagePullProgress> progress,
+            CancellationToken cancellationToken)
+        {
+            request.Validate();
+            cancellationToken.ThrowIfCancellationRequested();
+            RequireCapability(RuntimeOperation.PullImage, channelCapabilities);
+            try
+            {
+                var operation = session.PullImageAsync(new PullImageOptions(request.Reference));
+                try
+                {
+                    operation.Progress = (_, update) => progress.Report(ImagePullProgress.FromNative(
+                        (int)update.Status, update.CurrentBytes, update.TotalBytes));
+                    // Do not pass the token to AsTask: cancellation must not release the owner
+                    // while the SDK's blocking registry operation is still in flight.
+                    await ImagePullCompletion.WaitAsync(operation.AsTask(), operation.Cancel, cancellationToken);
+                }
+                finally { operation.Close(); }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+            catch (Exception ex) { throw new ImagePullException(ex.HResult); }
+        }
+
+        public void Dispose()
+        {
+            session.Terminated -= terminationHandler;
+            Terminated = null;
+            session.Dispose();
+        }
+    }
+}

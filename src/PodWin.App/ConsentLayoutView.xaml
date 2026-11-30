@@ -1,0 +1,37 @@
+<UserControl
+    x:Class="PodWin.App.ConsentLayoutView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="ConsentFieldLabelStyle" TargetType="TextBlock"
+               BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="MaxWidth" Value="200" />
+        </Style>
+        <Style x:Key="ConsentFieldValueStyle" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="IsTextSelectionEnabled" Value="True" />
+        </Style>
+        <Style x:Key="ConsentFieldMonospaceValueStyle" TargetType="TextBlock"
+               BasedOn="{StaticResource ConsentFieldValueStyle}">
+            <Setter Property="FontFamily" Value="{StaticResource PodWinMonospaceFont}" />
+        </Style>
+        <Style x:Key="ConsentFieldMonospaceValueWellStyle" TargetType="Border"
+               BasedOn="{StaticResource PodWinValueWellStyle}" />
+    </UserControl.Resources>
+    <StackPanel x:Name="RootPanel" Spacing="{StaticResource PodWinSpaceLarge}">
+        <Grid x:Name="FieldsGrid"
+              ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+              RowSpacing="{StaticResource PodWinSpaceCompact}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+        </Grid>
+        <TextBlock x:Name="ExplanationText"
+                   Style="{StaticResource PodWinDescriptionStyle}"
+                   TextWrapping="Wrap"
+                   IsTextSelectionEnabled="True"
+                   AutomationProperties.AutomationId="ConsentExplanation" />
+    </StackPanel>
+</UserControl>

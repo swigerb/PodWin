@@ -1,0 +1,34 @@
+using Microsoft.Extensions.DependencyInjection;
+using PodWin.Core;
+using PodWin.Presentation;
+
+namespace PodWin.App;
+
+internal static partial class AppServices
+{
+    // Registers the session lifecycle graph. Nothing here starts, discovers, or touches a WSLc session; the
+    // ICommandRunner, ISessionStorage, ISessionOwnerFactory and IUiStrings edges stay with the caller.
+    internal static IServiceCollection AddSessionServices(this IServiceCollection services)
+    {
+        services.AddSingleton<WslcClient>();
+        services.AddSingleton<ExternalSessionDiscovery>();
+        services.AddSingleton<OwnedSessionService>();
+        services.AddSingleton<SessionShutdownCoordinator>();
+        services.AddSingleton(provider => new AppServiceLifetime(
+            (IAsyncDisposable)provider, provider.GetRequiredService<SessionShutdownCoordinator>(),
+            diagnostics: provider.GetService<LocalDiagnostics>()));
+        services.AddSingleton<SessionLaunchCoordinator>();
+        services.AddSingleton<SessionObservationFlow>();
+        services.AddSingleton<ISessionLifecycleActions, OwnedSessionLifecycleActions>();
+        services.AddSingleton<SessionLifecycleViewModel>();
+        services.AddSingleton(provider => new SessionCreationRequest(
+            provider.GetRequiredService<PodWinChannelCapabilities>().OwnedSessionName, 2, 2048));
+        services.AddSingleton<ISessionLaunchFlowActions, OwnedSessionLaunchFlowActions>();
+        services.AddSingleton(provider => new SessionLaunchFlowViewModel(
+            provider.GetRequiredService<ISessionLaunchFlowActions>(),
+            provider.GetRequiredService<IUiStrings>(),
+            provider.GetRequiredService<PodWinChannelCapabilities>()));
+        services.AddSingleton<SessionStatusViewModel>();
+        return services;
+    }
+}

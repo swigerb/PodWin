@@ -1,0 +1,592 @@
+using PodWin.Core;
+
+namespace PodWin.Core.Tests;
+
+public sealed class ImageMutationServiceTests
+{
+    private static readonly string usedId = Digest('a');
+    private static readonly string danglingId = Digest('b');
+    private static readonly string taggedUnusedId = Digest('c');
+
+    [Fact]
+    public void RemovePlanUsesExactImageIdsAndReportsStoppedContainerUsage()
+    {
+        var inventory = Inventory(
+            [
+                Image(usedId, "example/web", "stable"),
+                Image(usedId, "example/web", "latest"),
+                Image(danglingId, "<none>", "<none>")
+            ],
+            [Container("stopped", "example/web:stable", "exited")]);
+
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [usedId, danglingId]);
+
+        Assert.Equal(ImageMutationKind.Remove, plan.Kind);
+        Assert.Equal([usedId, danglingId], plan.Targets.Select(target => target.ImageId));
+        Assert.Equal(1, plan.Targets[0].ReferencingContainerCount);
+        Assert.True(plan.Targets[0].IsInUse);
+        Assert.Equal(0, plan.Targets[1].ReferencingContainerCount);
+        Assert.False(plan.Targets[1].IsInUse);
+    }
+
+    [Fact]
+    public async Task RemovalWithUnknownUsageFailsClosedUntilForceIsSeparatelyConfirmed()
+    {
+        var inventory = Inventory(
+            [Image(usedId, "example/web", "stable")],
+            [Container("unresolved", "missing/image:latest", "running")]);
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [usedId]);
+        Assert.True(Assert.Single(plan.Targets).IsUsageUnknown);
+
+        var port = new FakePort(inventory);
+        var service = new ImageMutationService(port);
+        var ordinaryConfirmation = service.Confirm(plan);
+        await Assert.ThrowsAsync<ImageMutationInUseException>(() =>
+            service.ExecuteAsync(plan, ordinaryConfirmation, CancellationToken.None));
+        Assert.Empty(port.Mutations);
+
+        var forcePlan = ImageMutationPlanner.CreateRemovePlan(inventory, [usedId], force: true);
+        Assert.Throws<InvalidOperationException>(() => service.Confirm(forcePlan));
+        var confirmation = service.ConfirmForce(forcePlan);
+        var result = await service.ExecuteAsync(forcePlan, confirmation, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal((usedId, true), Assert.Single(port.Mutations));
+    }
+
+    [Fact]
+    public async Task MissingOrReusedConfirmationDispatchesNothing()
+    {
+        var inventory = Inventory(
+            [Image(danglingId, "<none>", "<none>"), Image(usedId, "example/web", "stable")],
+            []);
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [danglingId]);
+        var otherPlan = ImageMutationPlanner.CreateRemovePlan(inventory, [usedId]);
+        var port = new FakePort(inventory);
+        var service = new ImageMutationService(port);
+
+        await Assert.ThrowsAsync<ImageMutationConfirmationRequiredException>(() =>
+            service.ExecuteAsync(plan, null, CancellationToken.None));
+        Assert.Empty(port.Reads);
+        Assert.Empty(port.Mutations);
+
+        var confirmation = service.Confirm(plan);
+        await Assert.ThrowsAsync<ImageMutationConfirmationRequiredException>(() =>
+            service.ExecuteAsync(otherPlan, confirmation, CancellationToken.None));
+        Assert.Empty(port.Reads);
+
+        await service.ExecuteAsync(plan, confirmation, CancellationToken.None);
+        await Assert.ThrowsAsync<ImageMutationConfirmationRequiredException>(() =>
+            service.ExecuteAsync(plan, confirmation, CancellationToken.None));
+        Assert.Single(port.Mutations);
+    }
+
+    [Fact]
+    public async Task PrunePreviewListsOnlyUnusedDanglingImagesAndStaleInventoryNeverDispatches()
+    {
+        var inventory = Inventory(
+            [
+                Image(usedId, "<none>", "<none>"),
+                Image(danglingId, "<none>", "<none>"),
+                Image(taggedUnusedId, "example/web", "unused"),
+                Image(taggedUnusedId, "<none>", "<none>")
+            ],
+            [Container("stopped", usedId, "exited")]);
+        var plan = ImageMutationPlanner.CreatePrunePreview(inventory);
+        Assert.Equal(ImageMutationKind.Prune, plan.Kind);
+        Assert.Equal([danglingId], plan.Targets.Select(target => target.ImageId));
+
+        var changed = Inventory(
+            [
+                Image(usedId, "<none>", "<none>"),
+                Image(danglingId, "<none>", "<none>"),
+                Image(taggedUnusedId, "example/web", "unused"),
+                Image(taggedUnusedId, "<none>", "<none>"),
+                Image(Digest('d'), "<none>", "<none>")
+            ],
+            [Container("stopped", usedId, "exited")]);
+        var port = new FakePort(changed);
+        var service = new ImageMutationService(port);
+
+        await Assert.ThrowsAsync<ImageMutationPlanStaleException>(() =>
+            service.ExecuteAsync(plan, service.Confirm(plan), CancellationToken.None));
+        Assert.Empty(port.Mutations);
+    }
+
+    [Fact]
+    public async Task PruneFingerprintIgnoresInventoryOrderButTracksTagsAndContainerReferences()
+    {
+        var first = Inventory(
+            [
+                Image(usedId, "example/web", "stable"),
+                Image(usedId, "example/web", "latest"),
+                Image(danglingId, "<none>", "<none>")
+            ],
+            [Container("one", "example/web:stable", "exited")]);
+        var reordered = Inventory(
+            [
+                Image(danglingId, "<none>", "<none>"),
+                Image(usedId, "example/web", "latest"),
+                Image(usedId, "example/web", "stable")
+            ],
+            [Container("one", "example/web:stable", "running")]);
+        var stale = Inventory(
+            [
+                Image(usedId, "example/web", "changed"),
+                Image(usedId, "example/web", "latest"),
+                Image(danglingId, "<none>", "<none>")
+            ],
+            [Container("one", "example/web:changed", "exited")]);
+        var plan = ImageMutationPlanner.CreatePrunePreview(first);
+
+        var port = new FakePort(reordered);
+        var service = new ImageMutationService(port);
+        var result = await service.ExecuteAsync(plan, service.Confirm(plan), CancellationToken.None);
+        Assert.True(result.IsSuccess);
+        Assert.Single(port.Mutations);
+
+        port = new FakePort(stale);
+        service = new ImageMutationService(port);
+        await Assert.ThrowsAsync<ImageMutationPlanStaleException>(() =>
+            service.ExecuteAsync(plan, service.Confirm(plan), CancellationToken.None));
+        Assert.Empty(port.Mutations);
+    }
+
+    [Theory]
+    [InlineData("example/web")]
+    [InlineData("example/web:release_1")]
+    [InlineData("registry.example:5000/team/image:Release_1")]
+    public async Task TagRequiresValidatedReferenceAndTargetsTheExactImageIdentity(string targetReference)
+    {
+        var inventory = Inventory([Image(usedId, "example/web", "stable")], []);
+        var plan = ImageMutationPlanner.CreateTagPlan(inventory, usedId, targetReference);
+        var port = new FakePort(inventory);
+        var service = new ImageMutationService(port);
+        var result = await service.ExecuteAsync(plan, service.Confirm(plan), CancellationToken.None);
+
+        Assert.Equal(ImageMutationKind.Tag, plan.Kind);
+        Assert.Equal(targetReference, plan.TargetReference);
+        Assert.Equal(usedId, Assert.Single(plan.Targets).ImageId);
+        Assert.True(result.IsSuccess);
+        Assert.Equal((usedId, targetReference), Assert.Single(port.Tags));
+        Assert.Single(port.Reads);
+        Assert.Empty(port.Mutations);
+    }
+
+    [Theory]
+    [InlineData("example/web")]
+    [InlineData("example/web:release_1")]
+    [InlineData("registry.example:5000/team/image:Release_1")]
+    public async Task TagRejectsDigestDestinationsBeforeConfirmationOrDispatch(string reference)
+    {
+        var targetReference = $"{reference}@{Digest('d')}";
+        Assert.True(ImageReferenceValidator.IsValid(targetReference));
+        var inventory = Inventory([Image(usedId, "example/web", "stable")], []);
+        var port = new FakePort(inventory);
+        var service = new ImageMutationService(port);
+
+        var error = await Assert.ThrowsAsync<ArgumentException>(async () =>
+        {
+            var plan = ImageMutationPlanner.CreateTagPlan(inventory, usedId, targetReference);
+            await service.ExecuteAsync(plan, service.Confirm(plan), CancellationToken.None);
+        });
+
+        Assert.Equal("targetReference", error.ParamName);
+        Assert.Empty(port.Reads);
+        Assert.Empty(port.Tags);
+        Assert.Empty(port.Mutations);
+    }
+
+    [Fact]
+    public void TagRejectsInvalidOrConflictingReferences()
+    {
+        var inventory = Inventory([Image(usedId, "example/web", "stable")], []);
+        Assert.Throws<ArgumentException>(() =>
+            ImageMutationPlanner.CreateTagPlan(inventory, usedId, "EXAMPLE/web:bad"));
+        Assert.Throws<ArgumentException>(() =>
+            ImageMutationPlanner.CreateTagPlan(
+                Inventory([Image(usedId, "example/web", "stable"), Image(danglingId, "example/web", "release")], []),
+                usedId,
+                "example/web:release"));
+    }
+
+    [Fact]
+    public void GeneralReferenceValidationRemainsConservative()
+    {
+        Assert.True(ImageReferenceValidator.IsValid("registry.example:5000/team/image:tag"));
+        Assert.False(ImageReferenceValidator.IsValid("UPPER/image:tag"));
+        Assert.False(ImageReferenceValidator.IsValid("image@sha512:" + new string('a', 128)));
+    }
+
+    [Fact]
+    public async Task FailedAndUnknownItemsPreventOverallSuccess()
+    {
+        var inventory = Inventory(
+            [Image(usedId, "example/web", "stable"), Image(danglingId, "example/api", "stable")],
+            []);
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [usedId, danglingId]);
+        var port = new FakePort(inventory)
+        {
+            RemoveResults =
+            [
+                new(ImageMutationItemStatus.Succeeded),
+                new(ImageMutationItemStatus.Failed, "Rejected")
+            ]
+        };
+        var service = new ImageMutationService(port);
+
+        var failed = await service.ExecuteAsync(plan, service.Confirm(plan), CancellationToken.None);
+        Assert.Equal(ImageMutationOverallStatus.PartialFailure, failed.Status);
+        Assert.False(failed.IsSuccess);
+        Assert.Equal(
+            [ImageMutationItemStatus.Succeeded, ImageMutationItemStatus.Failed],
+            failed.Items.Select(item => item.Status));
+        Assert.Equal([usedId, danglingId], failed.Items.Select(item => item.ImageId));
+
+        port = new FakePort(inventory)
+        {
+            RemoveResults =
+            [
+                new(ImageMutationItemStatus.Succeeded),
+                new(ImageMutationItemStatus.Unknown, "UnknownRuntimeOutcome")
+            ]
+        };
+        service = new ImageMutationService(port);
+        var unknown = await service.ExecuteAsync(plan, service.Confirm(plan), CancellationToken.None);
+        Assert.False(unknown.IsSuccess);
+        Assert.Equal(ImageMutationItemStatus.Unknown, unknown.Items[1].Status);
+        Assert.Equal(danglingId, unknown.Items[1].ImageId);
+    }
+
+    [Fact]
+    public async Task CancellationMidwayReportsUnknownCurrentItemAndUnattemptedRemainder()
+    {
+        var thirdId = Digest('d');
+        var inventory = Inventory(
+            [
+                Image(usedId, "example/web", "stable"),
+                Image(danglingId, "example/api", "stable"),
+                Image(thirdId, "example/worker", "stable")
+            ],
+            []);
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [usedId, danglingId, thirdId]);
+        using var cancellation = new CancellationTokenSource();
+        var port = new FakePort(inventory)
+        {
+            OnRemove = (_, index) =>
+            {
+                if (index == 1)
+                    cancellation.Cancel();
+            }
+        };
+        var service = new ImageMutationService(port);
+
+        var result = await service.ExecuteAsync(plan, service.Confirm(plan), cancellation.Token);
+
+        Assert.True(result.WasCanceled);
+        Assert.Equal(ImageMutationOverallStatus.Canceled, result.Status);
+        Assert.False(result.IsSuccess);
+        Assert.Equal(
+            [
+                ImageMutationItemStatus.Succeeded,
+                ImageMutationItemStatus.Unknown,
+                ImageMutationItemStatus.NotAttempted
+            ],
+            result.Items.Select(item => item.Status));
+        Assert.Equal(2, port.Mutations.Count);
+    }
+
+    [Fact]
+    public async Task ReissuingTheSamePlanInvalidatesThePreviousToken()
+    {
+        var inventory = Inventory([Image(danglingId, "<none>", "<none>")], []);
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [danglingId]);
+        var port = new FakePort(inventory);
+        var service = new ImageMutationService(port);
+
+        var firstToken = service.Confirm(plan);
+        var secondToken = service.Confirm(plan);
+
+        await Assert.ThrowsAsync<ImageMutationConfirmationRequiredException>(() =>
+            service.ExecuteAsync(plan, firstToken, CancellationToken.None));
+        Assert.Empty(port.Reads);
+        Assert.Empty(port.Mutations);
+
+        var result = await service.ExecuteAsync(plan, secondToken, CancellationToken.None);
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task TokenJustBeforeExpiryStillExecutes()
+    {
+        var inventory = Inventory([Image(danglingId, "<none>", "<none>")], []);
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [danglingId]);
+        var clock = new ManualClock();
+        var port = new FakePort(inventory);
+        var service = new ImageMutationService(port, clock);
+
+        var token = service.Confirm(plan);
+        clock.Advance(TimeSpan.FromMinutes(10) - TimeSpan.FromTicks(1));
+
+        var result = await service.ExecuteAsync(plan, token, CancellationToken.None);
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task TokenAtExactExpiryIsRefusedBeforeAnyRead()
+    {
+        var inventory = Inventory([Image(danglingId, "<none>", "<none>")], []);
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [danglingId]);
+        var clock = new ManualClock();
+        var port = new FakePort(inventory);
+        var service = new ImageMutationService(port, clock);
+
+        var token = service.Confirm(plan);
+        clock.Advance(TimeSpan.FromMinutes(10));
+
+        await Assert.ThrowsAsync<ImageMutationConfirmationRequiredException>(() =>
+            service.ExecuteAsync(plan, token, CancellationToken.None));
+        Assert.Empty(port.Reads);
+        Assert.Empty(port.Mutations);
+
+        var freshToken = service.Confirm(plan);
+        var result = await service.ExecuteAsync(plan, freshToken, CancellationToken.None);
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task CapacityRefusesTheNextPlanWithoutEvictingLiveConfirmations()
+    {
+        var inventory = Inventory([Image(danglingId, "<none>", "<none>")], []);
+        var port = new FakePort(inventory);
+        var service = new ImageMutationService(port);
+
+        var plans = new ImageMutationPlan[128];
+        var tokens = new ImageMutationConfirmationToken[128];
+        for (var i = 0; i < 128; i++)
+        {
+            plans[i] = ImageMutationPlanner.CreateRemovePlan(inventory, [danglingId]);
+            tokens[i] = service.Confirm(plans[i]);
+        }
+
+        var overflowPlan = ImageMutationPlanner.CreateRemovePlan(inventory, [danglingId]);
+        Assert.Throws<ImageMutationConfirmationRequiredException>(() => service.Confirm(overflowPlan));
+        Assert.Empty(port.Reads);
+        Assert.Empty(port.Mutations);
+
+        var result = await service.ExecuteAsync(plans[0], tokens[0], CancellationToken.None);
+        Assert.True(result.IsSuccess);
+
+        var recoveredToken = service.Confirm(overflowPlan);
+        var recovered = await service.ExecuteAsync(overflowPlan, recoveredToken, CancellationToken.None);
+        Assert.True(recovered.IsSuccess);
+    }
+
+    [Fact]
+    public async Task ReconfirmingAPlanAtCapacityReplacesOnlyThatPlansToken()
+    {
+        var inventory = Inventory([Image(danglingId, "<none>", "<none>")], []);
+        var port = new FakePort(inventory);
+        var service = new ImageMutationService(port);
+
+        var plans = new ImageMutationPlan[128];
+        var tokens = new ImageMutationConfirmationToken[128];
+        for (var i = 0; i < 128; i++)
+        {
+            plans[i] = ImageMutationPlanner.CreateRemovePlan(inventory, [danglingId]);
+            tokens[i] = service.Confirm(plans[i]);
+        }
+
+        var newToken5 = service.Confirm(plans[5]);
+        Assert.NotEqual(tokens[5].Id, newToken5.Id);
+
+        await Assert.ThrowsAsync<ImageMutationConfirmationRequiredException>(() =>
+            service.ExecuteAsync(plans[5], tokens[5], CancellationToken.None));
+        Assert.Empty(port.Reads);
+        Assert.Empty(port.Mutations);
+
+        var result5 = await service.ExecuteAsync(plans[5], newToken5, CancellationToken.None);
+        Assert.True(result5.IsSuccess);
+
+        var result6 = await service.ExecuteAsync(plans[6], tokens[6], CancellationToken.None);
+        Assert.True(result6.IsSuccess);
+    }
+
+    [Fact]
+    public void ExpiredConfirmationsArePrunedBeforeCapacityIsChecked()
+    {
+        var inventory = Inventory([Image(danglingId, "<none>", "<none>")], []);
+        var clock = new ManualClock();
+        var port = new FakePort(inventory);
+        var service = new ImageMutationService(port, clock);
+
+        for (var i = 0; i < 128; i++)
+            service.Confirm(ImageMutationPlanner.CreateRemovePlan(inventory, [danglingId]));
+
+        clock.Advance(TimeSpan.FromMinutes(10));
+
+        for (var i = 0; i < 128; i++)
+            service.Confirm(ImageMutationPlanner.CreateRemovePlan(inventory, [danglingId]));
+    }
+
+    [Fact]
+    public async Task ConcurrentConfirmationsOfOnePlanLeaveExactlyOneUsableToken()
+    {
+        var inventory = Inventory([Image(danglingId, "<none>", "<none>")], []);
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [danglingId]);
+        var port = new CountingPort(inventory);
+        var service = new ImageMutationService(port);
+
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var confirmations = new Task<ImageMutationConfirmationToken>[16];
+        for (var i = 0; i < 16; i++)
+            confirmations[i] = Task.Run(async () =>
+            {
+                await start.Task;
+                return service.Confirm(plan);
+            });
+        start.SetResult();
+        var tokens = await Task.WhenAll(confirmations);
+
+        var successes = 0;
+        foreach (var token in tokens)
+        {
+            try
+            {
+                var result = await service.ExecuteAsync(plan, token, CancellationToken.None);
+                if (result.IsSuccess)
+                    successes++;
+            }
+            catch (ImageMutationConfirmationRequiredException)
+            {
+            }
+        }
+
+        Assert.Equal(1, successes);
+        Assert.Equal(1, port.Removals);
+    }
+
+    [Fact]
+    public async Task ConcurrentExecutionOfOneTokenDispatchesOnce()
+    {
+        var inventory = Inventory([Image(danglingId, "<none>", "<none>")], []);
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [danglingId]);
+        var port = new CountingPort(inventory);
+        var service = new ImageMutationService(port);
+
+        var token = service.Confirm(plan);
+
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var executions = new Task<bool>[16];
+        for (var i = 0; i < 16; i++)
+            executions[i] = Task.Run(async () =>
+            {
+                await start.Task;
+                try
+                {
+                    var result = await service.ExecuteAsync(plan, token, CancellationToken.None);
+                    return result.IsSuccess;
+                }
+                catch (ImageMutationConfirmationRequiredException)
+                {
+                    return false;
+                }
+            });
+        start.SetResult();
+        var outcomes = await Task.WhenAll(executions);
+
+        Assert.Equal(1, outcomes.Count(outcome => outcome));
+        Assert.Equal(1, port.Removals);
+    }
+
+    private static Inventory Inventory(IReadOnlyList<ImageSummary> images, IReadOnlyList<ContainerSummary> containers) =>
+        new(containers, images, DateTimeOffset.UtcNow);
+
+    private static ImageSummary Image(string id, string repository, string tag) =>
+        new(id, repository, tag, "size");
+
+    private static ContainerSummary Container(string id, string image, string state) =>
+        new(id, id, image, state, state, "");
+
+    private static string Digest(char character) => "sha256:" + new string(character, 64);
+
+    private sealed class FakePort(Inventory inventory) : IImageMutationPort
+    {
+        private int removeCount;
+        public List<(string ImageId, bool Force)> Mutations { get; } = [];
+        public List<(string ImageId, string TargetReference)> Tags { get; } = [];
+        public List<ImageMutationPortResult> RemoveResults { get; set; } = [];
+        public Action<string, int>? OnRemove { get; set; }
+        public List<int> Reads { get; } = [];
+
+        public Task<Inventory> ReadInventoryAsync(CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Reads.Add(1);
+            return Task.FromResult(inventory);
+        }
+
+        public Task<ImageMutationPortResult> RemoveImageAsync(
+            string exactImageId,
+            bool force,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var index = removeCount++;
+            Mutations.Add((exactImageId, force));
+            OnRemove?.Invoke(exactImageId, index);
+            if (index < RemoveResults.Count)
+            {
+                var result = RemoveResults[index];
+                return Task.FromResult(new ImageMutationPortResult(result.Status, result.ErrorCode));
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(new ImageMutationPortResult(ImageMutationItemStatus.Succeeded));
+        }
+
+        public Task<ImageMutationPortResult> TagImageAsync(
+            string exactImageId,
+            string targetReference,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Tags.Add((exactImageId, targetReference));
+            return Task.FromResult(new ImageMutationPortResult(ImageMutationItemStatus.Succeeded));
+        }
+    }
+
+    private sealed class ManualClock : TimeProvider
+    {
+        private DateTimeOffset now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => now;
+        public void Advance(TimeSpan by) => now += by;
+    }
+
+    private sealed class CountingPort(Inventory inventory) : IImageMutationPort
+    {
+        private int removals;
+        public int Removals => Volatile.Read(ref removals);
+
+        public Task<Inventory> ReadInventoryAsync(CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(inventory);
+        }
+
+        public Task<ImageMutationPortResult> RemoveImageAsync(
+            string exactImageId,
+            bool force,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Interlocked.Increment(ref removals);
+            return Task.FromResult(new ImageMutationPortResult(ImageMutationItemStatus.Succeeded));
+        }
+
+        public Task<ImageMutationPortResult> TagImageAsync(
+            string exactImageId,
+            string targetReference,
+            CancellationToken cancellationToken)
+            => throw new InvalidOperationException("Tag is not used by these tests.");
+    }
+}
