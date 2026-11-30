@@ -65,6 +65,7 @@
     <None Include="..\..\src\PodWin.App\Program.cs;..\..\src\PodWin.App\App.xaml.cs"
           Link="StartupSources\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="..\..\src\PodWin.App\NavigationShortcuts.cs" Link="NavigationShortcuts.cs" />
+    <Compile Include="..\..\src\PodWin.App\ResettableObservableCollection.cs" Link="ResettableObservableCollection.cs" />
     <Compile Include="..\..\src\PodWin.App\ContainerRowText.cs" Link="ContainerRowText.cs" />
     <Compile Include="..\..\src\PodWin.App\FocusRestoration.cs" Link="FocusRestoration.cs" />
     <Compile Include="..\..\src\PodWin.App\OperationErrorBoundary.cs" Link="OperationErrorBoundary.cs" />

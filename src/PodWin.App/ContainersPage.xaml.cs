@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 using Microsoft.UI.Dispatching;
 using Windows.Foundation;
@@ -19,9 +20,6 @@ public sealed partial class ContainersPage : Page
 {
     internal const double WideContentWidth = 880;
     internal const double NarrowPaneShare = 0.4;
-    internal static double ControlsShareOfHost(double textScaleFactor) =>
-        textScaleFactor <= 1 ? BoundedViewport.ShareOfHost :
-        Math.Max(0.15, 0.6 - (textScaleFactor - 1) * 0.45);
     // One three-line row (about 84 epx) plus selection margin; the pane yields before the list drops below it.
     internal const double MinListHeight = 96;
     // Below one line of body text the details viewport collapses instead of showing a strip.
@@ -38,9 +36,7 @@ public sealed partial class ContainersPage : Page
         InitializeComponent();
         NavigationCacheMode = NavigationCacheMode.Required;
         paneColumnSpacing = ContainerContentLayout.ColumnSpacing;
-        BoundedViewport.Attach(
-            ContainersControlsViewport, ContainersLayout,
-            () => ControlsShareOfHost(uiSettings.TextScaleFactor));
+        BoundedViewport.Attach(ContainersControlsViewport, ContainersLayout);
         ContainerList.ItemsSource = displayedRows;
         InventoryColumnHeaders.Attach(ContainerInventoryHeader, ContainerList);
         RefreshFocusReturn.Attach(RefreshButton);
@@ -77,8 +73,7 @@ public sealed partial class ContainersPage : Page
     {
         if (ContainerContentLayout.ActualWidth > 0 && ContainerContentLayout.ActualHeight > 0)
             size = new Size(ContainerContentLayout.ActualWidth, ContainerContentLayout.ActualHeight);
-        ContainersControlsViewport.MaxHeight = BoundedViewport.Cap(
-            ContainersLayout.ActualHeight, ControlsShareOfHost(uiSettings.TextScaleFactor));
+        ContainersControlsViewport.MaxHeight = BoundedViewport.Cap(ContainersLayout.ActualHeight);
         var wide = size.Width >= WideContentWidth * Math.Max(1, uiSettings.TextScaleFactor);
         VisualStateManager.GoToState(this, wide ? "WideContainers" : "NarrowContainers", false);
         lastLayoutSize = size;
@@ -329,5 +324,39 @@ public sealed partial class ContainersPage : Page
         if (sender is Control opener)
             await pages.OpenRuntimeUnavailableGuide(opener);
     }
-    private async void Refresh_Click(object sender, RoutedEventArgs e) => await pages.RefreshAsync();
+    private async void Refresh_Click(object sender, RoutedEventArgs e)
+    {
+        var focusedRow = GetFocusedRow();
+        await pages.RefreshAsync();
+        if (focusedRow is not null)
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => RestoreFocusedRow(focusedRow));
+    }
+
+    private ContainerSummary? GetFocusedRow()
+    {
+        if (XamlRoot is not { } root ||
+            FocusManager.GetFocusedElement(root) is not DependencyObject focused)
+            return null;
+        return ContainerList.ItemFromContainer(focused) is ContainerSummary row &&
+            ContainerList.SelectedItems.Contains(row)
+                ? row
+                : null;
+    }
+
+    private void RestoreFocusedRow(ContainerSummary row)
+    {
+        if (!IsLoaded || XamlRoot is not { } root ||
+            !ViewModel.Items.Any(item => ReferenceEquals(item, row)) ||
+            ContainerList.ContainerFromItem(row) is not Control target ||
+            target.FocusState != FocusState.Unfocused)
+            return;
+        var focused = FocusManager.GetFocusedElement(root);
+        var focusedRow = focused is DependencyObject element
+            ? ContainerList.ItemFromContainer(element) as ContainerSummary
+            : null;
+        if (focusedRow is null ? !ReferenceEquals(focused, ContainerList) :
+            ContainerList.SelectedItems.Contains(focusedRow))
+            return;
+        target.Focus(FocusState.Programmatic);
+    }
 }
