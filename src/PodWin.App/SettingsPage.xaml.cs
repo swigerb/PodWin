@@ -62,15 +62,33 @@ public sealed partial class SettingsPage : Page
     {
         if (sender is not Expander section)
             return;
+        QueueExpandedSectionIntoView(section, 4);
+    }
 
+    private void QueueExpandedSectionIntoView(Expander section, int remainingAttempts)
+    {
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
-            if (section.IsLoaded && section.IsExpanded)
-                section.StartBringIntoView(new BringIntoViewOptions
-                {
-                    AnimationDesired = true,
-                    VerticalAlignmentRatio = 0
-                });
+            if (!section.IsLoaded)
+                return;
+            if (!section.IsExpanded)
+            {
+                if (remainingAttempts > 0)
+                    QueueExpandedSectionIntoView(section, remainingAttempts - 1);
+                return;
+            }
+            section.UpdateLayout();
+            if (ReferenceEquals(section, SettingsAboutDetails) &&
+                AboutContent.Content is AboutSection about)
+            {
+                about.BringExpansionTargetIntoView();
+                return;
+            }
+            section.StartBringIntoView(new BringIntoViewOptions
+            {
+                AnimationDesired = true,
+                VerticalAlignmentRatio = 0
+            });
         });
     }
 }

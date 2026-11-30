@@ -21,6 +21,7 @@
                     Spacing="{StaticResource PodWinSpaceSmall}"
                     SizeChanged="LegalLinksRow_SizeChanged" HorizontalAlignment="Stretch">
             <HyperlinkButton x:Name="LicenseButton"
+                             ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
                              Content="{x:Bind ViewModel.LicenseActionText}"
                              AutomationProperties.Name="{x:Bind ViewModel.LicenseActionText}"
                              AutomationProperties.AutomationId="AboutLicenseButton"
@@ -31,6 +32,7 @@
                        AutomationProperties.AccessibilityView="Raw"
                        VerticalAlignment="Center" />
             <HyperlinkButton x:Name="NoticeButton"
+                             ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
                              Content="{x:Bind ViewModel.NoticeActionText}"
                              AutomationProperties.Name="{x:Bind ViewModel.NoticeActionText}"
                              AutomationProperties.AutomationId="AboutNoticeButton"
@@ -41,6 +43,7 @@
                        AutomationProperties.AccessibilityView="Raw"
                        VerticalAlignment="Center" />
             <HyperlinkButton x:Name="ThirdPartyNoticesButton"
+                             ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
                              Content="{x:Bind ViewModel.ThirdPartyNoticesActionText}"
                              AutomationProperties.Name="{x:Bind ViewModel.ThirdPartyNoticesActionText}"
                              AutomationProperties.AutomationId="AboutThirdPartyNoticesButton"

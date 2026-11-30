@@ -474,9 +474,15 @@ public sealed class ResponsivePageSourceContractTests
         var code = SourceTree.Read(@"src\PodWin.App\SettingsPage.xaml.cs");
         Assert.Contains("DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low", code,
             StringComparison.Ordinal);
-        Assert.Contains("section.IsLoaded && section.IsExpanded", code, StringComparison.Ordinal);
-        Assert.Contains("AnimationDesired = true", code, StringComparison.Ordinal);
+        Assert.Contains("section.IsExpanded", code, StringComparison.Ordinal);
+        Assert.Contains("QueueExpandedSectionIntoView(section, remainingAttempts - 1)", code,
+            StringComparison.Ordinal);
+        Assert.Contains("about.BringExpansionTargetIntoView()", code, StringComparison.Ordinal);
         Assert.Contains("VerticalAlignmentRatio = 0", code, StringComparison.Ordinal);
+        var about = SourceTree.Read(@"src\PodWin.App\AboutSection.xaml.cs");
+        Assert.Contains("ThirdPartyNoticesButton.UpdateLayout()", about, StringComparison.Ordinal);
+        Assert.Contains("ThirdPartyNoticesButton.StartBringIntoView", about, StringComparison.Ordinal);
+        Assert.Contains("VerticalAlignmentRatio = 0.5", about, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -491,6 +497,12 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Contains("Orientation.Vertical : Orientation.Horizontal", code, StringComparison.Ordinal);
         Assert.Contains("FirstLegalSeparator.Visibility", code, StringComparison.Ordinal);
         Assert.Contains("SecondLegalSeparator.Visibility", code, StringComparison.Ordinal);
+        var buttons = page.Descendants(ui + "HyperlinkButton").Where(button =>
+            (string?)button.Attribute("AutomationProperties.AutomationId") is
+                "AboutLicenseButton" or "AboutNoticeButton" or "AboutThirdPartyNoticesButton");
+        Assert.All(buttons, button =>
+            Assert.Equal("{StaticResource PodWinWrappedButtonContentTemplate}",
+                (string?)button.Attribute("ContentTemplate")));
     }
 
     [Fact]

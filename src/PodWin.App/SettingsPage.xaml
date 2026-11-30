@@ -199,7 +199,7 @@
                         </Border>
                     </StackPanel>
                 </Expander>
-                <Expander x:Uid="SettingsAboutDetails" IsExpanded="False"
+                <Expander x:Name="SettingsAboutDetails" x:Uid="SettingsAboutDetails" IsExpanded="False"
                           Expanding="SettingsSection_Expanding"
                           AutomationProperties.AutomationId="SettingsAboutDetails"
                           HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
