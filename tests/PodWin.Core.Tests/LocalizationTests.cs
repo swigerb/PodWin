@@ -1669,6 +1669,11 @@ public sealed class LocalizationTests
             "AboutThirdPartyNoticesAccessKey", "AboutLegalSeparator.Text", "AboutStatusTitle",
             "AboutDocumentMissing",
             "AboutDocumentLaunchFailed",
+            "AboutStoreLink.Content", "AboutStoreLink.AutomationProperties.Name",
+            "AboutStoreWebLink.Content", "AboutStoreWebLink.AutomationProperties.Name",
+            "AboutReviewLink.Content", "AboutReviewLink.AutomationProperties.Name",
+            "AboutWebsiteLink.Content", "AboutWebsiteLink.AutomationProperties.Name",
+            "AboutSupportLink.Content", "AboutSupportLink.AutomationProperties.Name",
             "AboutUserGuideLabel.Text", "AboutUserGuideLink.AutomationProperties.Name",
             "AboutWslcSetupLink.Content", "AboutWslcSetupLink.AutomationProperties.Name",
             "AboutReleaseNotes.Header", "AboutReleaseNotes.AutomationProperties.Name",
@@ -1732,6 +1737,18 @@ public sealed class LocalizationTests
             .Replace("\uE82D", "&#xE82D;"));
         Assert.Equal("AboutUserGuideLabel",
             (string?)userGuide.Descendants(presentation + "TextBlock").Single().Attribute(xaml + "Uid"));
+
+        var destinations = page.Descendants(presentation + "HyperlinkButton")
+            .Where(link => (string?)link.Attribute(xaml + "Uid") is not null)
+            .ToDictionary(
+                link => (string)link.Attribute(xaml + "Uid")!,
+                link => (string?)link.Attribute("NavigateUri"));
+        Assert.Equal("ms-windows-store://pdp/?productid=9P48Q1CXZ8KH", destinations["AboutStoreLink"]);
+        Assert.Equal("https://apps.microsoft.com/detail/9P48Q1CXZ8KH", destinations["AboutStoreWebLink"]);
+        Assert.Equal("ms-windows-store://review/?ProductId=9P48Q1CXZ8KH", destinations["AboutReviewLink"]);
+        Assert.Equal("https://podwin.app", destinations["AboutWebsiteLink"]);
+        Assert.Equal("https://podwin.app/privacy#support", destinations["AboutSupportLink"]);
+        Assert.DoesNotContain(page.ToString(), "github.com", StringComparison.OrdinalIgnoreCase);
 
         var wslcLink = page.Descendants(presentation + "HyperlinkButton").Single(element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AboutWslcSetupLink");
