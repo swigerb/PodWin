@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.Versioning;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -24,16 +25,30 @@ public sealed class PrivateSessionStorageTests
         var parent = NewStorageParent();
         var path = Path.Combine(parent, "repair");
         Directory.CreateDirectory(path);
+        using var identity = WindowsIdentity.GetCurrent();
+        var user = identity.User ?? throw new IOException("A user identity is required.");
+        var directorySecurity = new DirectoryInfo(path).GetAccessControl(AccessControlSections.Owner);
+        directorySecurity.SetOwner(user);
+        new DirectoryInfo(path).SetAccessControl(directorySecurity);
+        var child = Path.Combine(path, "user-data.txt");
+        await File.WriteAllTextAsync(child, "preserve");
+        var childSecurity = new FileInfo(child).GetAccessControl();
+        childSecurity.SetAccessRuleProtection(true, true);
+        new FileInfo(child).SetAccessControl(childSecurity);
+        var childSecurityBefore = new FileInfo(child)
+            .GetAccessControl()
+            .GetSecurityDescriptorSddlForm(AccessControlSections.Access);
         try
         {
             var result = await new PrivateStorageRepairer([path]).RepairAsync(
                 path, CancellationToken.None);
 
-            Assert.True(result.Succeeded);
-            using var identity = WindowsIdentity.GetCurrent();
-            var user = identity.User ?? throw new IOException("A user identity is required.");
+            Assert.True(result.Succeeded, $"Repair failed: {result.Failure}");
             AssertPrivate(new DirectoryInfo(path).GetAccessControl(), user);
-            Assert.Empty(Directory.GetFileSystemEntries(path));
+            Assert.Equal("preserve", await File.ReadAllTextAsync(child));
+            Assert.Equal(childSecurityBefore, new FileInfo(child)
+                .GetAccessControl()
+                .GetSecurityDescriptorSddlForm(AccessControlSections.Access));
         }
         finally
         {
@@ -372,6 +387,28 @@ public sealed class PrivateSessionStorageTests
             Assert.Equal(RetainedSessionProbeResult.None, storage.ProbeRetainedSession(Request));
             CreateReadyStorage(root);
             Assert.Equal(RetainedSessionProbeResult.Reusable, storage.ProbeRetainedSession(Request));
+        }
+        finally { Directory.Delete(parent, true); }
+    }
+
+    [Fact]
+    public void RetainedRequestIsReadFromTheValidatedOwnerRecord()
+    {
+        var parent = NewStorageParent();
+        var root = Path.Combine(parent, "direct");
+        var recorded = new SessionCreationRequest("custom-owner", 6, 12288);
+        var storage = new PrivateSessionStorage(root);
+        try
+        {
+            using (var lease = storage.CreateNew(recorded))
+                lease.MarkReady(new RuntimeSession(23, recorded.Name));
+
+            Assert.Equal(recorded, storage.ReadRetainedSessionRequest());
+            using var reopened = storage.OpenExisting(recorded);
+            Assert.Equal(new RuntimeSession(23, recorded.Name), reopened.ExpectedSession);
+            Assert.NotEqual(recorded, Request);
+            var mismatch = Assert.ThrowsAny<Exception>(() => storage.OpenExisting(Request));
+            Assert.True(mismatch is IOException or Win32Exception);
         }
         finally { Directory.Delete(parent, true); }
     }

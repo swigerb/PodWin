@@ -6,6 +6,7 @@ using System.Security.Principal;
 using System.Text.Json;
 using Microsoft.Win32.SafeHandles;
 using PodWin.Core;
+using PodWin.Presentation;
 
 namespace PodWin.App;
 
@@ -147,6 +148,60 @@ internal sealed partial class PrivateSessionStorage : ISessionStorage
         lock (storageAccessGate)
             return ApplyAccessRepairMessage(
                 () => OpenExistingCore(request, bindPendingDiskIdentity: true));
+    }
+
+    public SessionCreationRequest? ReadRetainedSessionRequest()
+    {
+        lock (storageAccessGate)
+            return ApplyAccessRepairMessage(ReadRetainedSessionRequestCore);
+    }
+
+    private SessionCreationRequest? ReadRetainedSessionRequestCore()
+    {
+        var root = GetRootPath();
+        if (!Directory.Exists(root))
+            return null;
+        using var identity = WindowsIdentity.GetCurrent();
+        var user = identity.User ?? throw new IOException("A user identity is required.");
+        var handles = PinAncestors(root, user, createMissingPrivateAncestors: false);
+        try
+        {
+            handles.Add(PinDirectory(root));
+            ValidatePrivateDirectory(root, user);
+            var storagePath = Path.Combine(root, "storage");
+            handles.Add(PinDirectory(storagePath));
+            ValidatePrivateDirectory(storagePath, user);
+            RequireExactEntries(root, ["owner-v2.json", "storage"]);
+
+            var recordHandle = OpenFile(
+                Path.Combine(root, "owner-v2.json"), FileAccess.Read, FileShare.None,
+                FileMode.Open, allowDirectory: true);
+            if (!GetFileInformationByHandle(recordHandle, out var recordInfo) ||
+                (recordInfo.Attributes &
+                    ((uint)FileAttributes.ReparsePoint | (uint)FileAttributes.Directory)) != 0)
+            {
+                recordHandle.Dispose();
+                throw new IOException(invalidOwnershipRecordMessage);
+            }
+            var record = new FileStream(recordHandle, FileAccess.Read);
+            handles.Add(record);
+            ValidatePrivateFile(Path.Combine(root, "owner-v2.json"), user);
+            RequireNoNamedStreams(record.SafeFileHandle);
+            var ownership = ReadOwnershipRecord(record);
+            var request = new SessionCreationRequest(
+                ownership.Name, ownership.CpuCount, ownership.MemorySizeInMB);
+            if (ownership.SchemaVersion != 2 || ownership.Installation == Guid.Empty ||
+                !SessionSetupValidator.IsStructurallyPersistable(request) ||
+                !string.Equals(ownership.User, user.Value, StringComparison.Ordinal) ||
+                !string.Equals(ownership.ChannelRoot, Path.GetFileName(root), StringComparison.Ordinal) ||
+                !string.Equals(ownership.StoragePath, storagePath, StringComparison.Ordinal))
+                throw new IOException(invalidOwnershipRecordMessage);
+            return request;
+        }
+        finally
+        {
+            DisposeReverse(handles);
+        }
     }
 
     public RetainedSessionProbeResult ProbeRetainedSession(SessionCreationRequest request)

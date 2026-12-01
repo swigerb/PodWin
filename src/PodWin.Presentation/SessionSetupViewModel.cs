@@ -9,17 +9,21 @@ public sealed record SessionResourceLimits(uint MaxCpuCount, uint MaxMemorySizeI
     public const uint MinimumCpuCount = 1;
     public const uint MinimumMemorySizeInMB = 1024;
     public const uint MemoryStepInMB = 512;
-    private const uint safeMaximumMemorySizeInMB = 64 * 1024;
+    public const uint AbsoluteMaximumCpuCount = 64;
+    public const uint AbsoluteMaximumMemorySizeInMB = 64 * 1024;
+
+    public static SessionResourceLimits Persistence => new(
+        AbsoluteMaximumCpuCount, AbsoluteMaximumMemorySizeInMB);
 
     public static SessionResourceLimits Current
     {
         get
         {
             var halfMemory = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 2 / (1024 * 1024);
-            var maximumMemory = Math.Min((ulong)safeMaximumMemorySizeInMB, (ulong)halfMemory);
+            var maximumMemory = Math.Min((ulong)AbsoluteMaximumMemorySizeInMB, (ulong)halfMemory);
             maximumMemory = maximumMemory / MemoryStepInMB * MemoryStepInMB;
             return new(
-                (uint)Math.Max(1, Environment.ProcessorCount),
+                (uint)Math.Max(1, Math.Min(Environment.ProcessorCount, AbsoluteMaximumCpuCount)),
                 (uint)Math.Max(MinimumMemorySizeInMB, maximumMemory));
         }
     }
@@ -80,6 +84,9 @@ public static partial class SessionSetupValidator
     public static bool IsPersistable(
         SessionCreationRequest? request, SessionResourceLimits limits) =>
         Validate(request, limits) == SessionSetupValidationFailure.None;
+
+    public static bool IsStructurallyPersistable(SessionCreationRequest? request) =>
+        IsPersistable(request, SessionResourceLimits.Persistence);
 }
 
 public sealed partial class SessionSetupViewModel : ObservableObject

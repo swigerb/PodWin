@@ -1,4 +1,5 @@
 using System.Text.Json;
+using PodWin.App;
 using PodWin.Core;
 using PodWin.Presentation;
 
@@ -61,6 +62,94 @@ public sealed class SessionRequestSettingsTests : IDisposable
         Assert.True(viewModel.HasNotice);
         Assert.Contains("legacy session settings",
             viewModel.Notice, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("io")]
+    [InlineData("cancel")]
+    [InlineData("busy")]
+    public async Task FailedOrSkippedSettingsSaveStillUsesRecordedRequestForReconnectAndProbe(
+        string failure)
+    {
+        var recorded = new SessionCreationRequest("RecordedWorkstation", 6, 12288);
+        var legacy = new SessionCreationRequest("PodWinStore", 2, 2048);
+        var store = new FailingSettingsStore(failure);
+        var viewModel = new SettingsViewModel(store, LocalizationTests.English);
+        if (failure != "busy")
+            await viewModel.LoadAsync(CancellationToken.None);
+
+        Assert.False(await viewModel.SetOwnedSessionAsync(
+            recorded, CancellationToken.None));
+
+        var storage = new RecordedRequestStorage(recorded);
+        var resolved = RetainedSessionRequestResolver.Resolve(
+            storage, viewModel, legacy);
+        Assert.Equal(recorded, resolved);
+        Assert.Equal(
+            RetainedSessionProbeResult.Reusable,
+            storage.ProbeRetainedSession(resolved));
+        Assert.Equal(recorded, storage.LastProbeRequest);
+    }
+
+    [Fact]
+    public async Task PersistedRequestAboveSyntheticCurrentLimitsSurvivesLoadAndSave()
+    {
+        var constrained = new SessionResourceLimits(1, 1024);
+        var persisted = new SessionCreationRequest("LargeWorkstation", 12, 32768);
+        Assert.True(
+            persisted.CpuCount > constrained.MaxCpuCount &&
+            persisted.MemorySizeInMB > constrained.MaxMemorySizeInMB);
+        Directory.CreateDirectory(directory);
+        await File.WriteAllTextAsync(SettingsPath, JsonSerializer.Serialize(new
+        {
+            SchemaVersion = JsonSettingsStore.CurrentSchemaVersion,
+            Appearance = "Dark",
+            OwnedSession = persisted
+        }));
+
+        var viewModel = new SettingsViewModel(
+            new JsonSettingsStore(directory), LocalizationTests.English);
+        await viewModel.LoadAsync(CancellationToken.None);
+        Assert.Equal(persisted, viewModel.CurrentOwnedSession(new("PodWin", 2, 2048)));
+        Assert.True(await viewModel.SetOwnedSessionAsync(persisted, CancellationToken.None));
+
+        var reloaded = new SettingsViewModel(
+            new JsonSettingsStore(directory), LocalizationTests.English);
+        await reloaded.LoadAsync(CancellationToken.None);
+        Assert.Equal(persisted, reloaded.CurrentOwnedSession(new("PodWin", 2, 2048)));
+        Assert.False(reloaded.HasNotice);
+    }
+
+    private sealed class FailingSettingsStore(string failure) : ISettingsStore
+    {
+        public Task<SettingsLoadResult> LoadAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new SettingsLoadResult(new()));
+
+        public Task SaveAsync(AppSettings settings, CancellationToken cancellationToken) =>
+            failure == "cancel"
+                ? Task.FromCanceled(new CancellationToken(true))
+                : Task.FromException(new IOException("Settings save failed."));
+    }
+
+    private sealed class RecordedRequestStorage(SessionCreationRequest recorded) : ISessionStorage
+    {
+        public SessionCreationRequest? LastProbeRequest { get; private set; }
+
+        public ISessionStorageLease CreateNew(SessionCreationRequest request) =>
+            throw new NotSupportedException();
+
+        public ISessionStorageLease OpenExisting(SessionCreationRequest request) =>
+            throw new NotSupportedException();
+
+        public SessionCreationRequest? ReadRetainedSessionRequest() => recorded;
+
+        public RetainedSessionProbeResult ProbeRetainedSession(SessionCreationRequest request)
+        {
+            LastProbeRequest = request;
+            return request == recorded
+                ? RetainedSessionProbeResult.Reusable
+                : RetainedSessionProbeResult.Unusable;
+        }
     }
 
     public void Dispose()

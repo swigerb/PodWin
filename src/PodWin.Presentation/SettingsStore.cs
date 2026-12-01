@@ -130,7 +130,7 @@ public sealed class JsonSettingsStore(string directoryPath) : ISettingsStore
         try
         {
             var request = field.Deserialize<SessionCreationRequest>();
-            return SessionSetupValidator.IsPersistable(request, SessionResourceLimits.Current)
+            return SessionSetupValidator.IsStructurallyPersistable(request)
                 ? (request, false)
                 : (null, true);
         }
@@ -147,8 +147,7 @@ public sealed class JsonSettingsStore(string directoryPath) : ISettingsStore
             throw new ArgumentOutOfRangeException(nameof(settings));
         if (settings.Placement is { IsValid: false })
             throw new ArgumentOutOfRangeException(nameof(settings));
-        if (!SessionSetupValidator.IsPersistable(
-                settings.OwnedSession, SessionResourceLimits.Current) &&
+        if (!SessionSetupValidator.IsStructurallyPersistable(settings.OwnedSession) &&
             settings.OwnedSession is not null)
             throw new ArgumentOutOfRangeException(nameof(settings));
         Directory.CreateDirectory(directoryPath);

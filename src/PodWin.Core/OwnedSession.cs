@@ -26,6 +26,7 @@ public interface ISessionStorage
 {
     ISessionStorageLease CreateNew(SessionCreationRequest request);
     ISessionStorageLease OpenExisting(SessionCreationRequest request);
+    SessionCreationRequest? ReadRetainedSessionRequest() => null;
     RetainedSessionProbeResult ProbeRetainedSession(SessionCreationRequest request) =>
         RetainedSessionProbeResult.Unknown;
 }

@@ -7,6 +7,24 @@ namespace PodWin.App;
 
 public enum SessionLaunchAction { Create, Reconnect, Observe, Terminate }
 
+internal static class RetainedSessionRequestResolver
+{
+    public static SessionCreationRequest Resolve(
+        ISessionStorage storage, SettingsViewModel settings, SessionCreationRequest legacyRequest)
+    {
+        try
+        {
+            return storage.ReadRetainedSessionRequest()
+                ?? settings.CurrentOwnedSession(legacyRequest);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException and
+            not AccessViolationException and not StackOverflowException)
+        {
+            return settings.CurrentOwnedSession(legacyRequest);
+        }
+    }
+}
+
 public enum SessionLaunchFlowState
 {
     Ready, AwaitingConsent, ConsentDeclined, Launching, ReadyForObservation,

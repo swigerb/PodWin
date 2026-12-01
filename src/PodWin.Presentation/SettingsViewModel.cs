@@ -36,7 +36,7 @@ public sealed partial class SettingsViewModel(ISettingsStore store, IUiStrings s
     {
         ArgumentNullException.ThrowIfNull(legacyRequest);
         var persisted = Volatile.Read(ref loadedSettings).OwnedSession;
-        return SessionSetupValidator.IsPersistable(persisted, SessionResourceLimits.Current)
+        return SessionSetupValidator.IsStructurallyPersistable(persisted)
             ? persisted!
             : legacyRequest;
     }
@@ -151,8 +151,11 @@ public sealed partial class SettingsViewModel(ISettingsStore store, IUiStrings s
     {
         ArgumentNullException.ThrowIfNull(request);
         if (!CanEditAppearance ||
-            !SessionSetupValidator.IsPersistable(request, SessionResourceLimits.Current))
+            !SessionSetupValidator.IsStructurallyPersistable(request))
+        {
+            Notice = strings.GetString("SettingsOwnedSessionNotSaved");
             return false;
+        }
         IsSaving = true;
         try
         {
@@ -163,7 +166,8 @@ public sealed partial class SettingsViewModel(ISettingsStore store, IUiStrings s
             Notice = null;
             return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (
+            ex is IOException or UnauthorizedAccessException or OperationCanceledException)
         {
             Notice = strings.GetString("SettingsOwnedSessionNotSaved");
             return false;

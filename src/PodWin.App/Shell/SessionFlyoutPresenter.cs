@@ -196,8 +196,12 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         await RunOwnedOperationAsync(async token =>
         {
             var state = await sessionFlow.CreateAsync(request, ConfirmOwnedSession, token);
-            if (state == SessionLaunchFlowState.ReadyForObservation)
-                await settings.SetOwnedSessionAsync(request, token);
+            if (state is SessionLaunchFlowState.ReadyForObservation or
+                    SessionLaunchFlowState.OutcomeUnknown or SessionLaunchFlowState.Stopped)
+            {
+                if (!await settings.SetOwnedSessionAsync(request, token))
+                    return state;
+            }
             return state;
         });
     }
@@ -208,7 +212,8 @@ internal sealed class SessionFlyoutPresenter : IDisposable
     public Task ReconnectOwnedSessionAsync() =>
         RunOwnedOperationAsync(token =>
             sessionFlow.ReconnectAsync(
-                settings.CurrentOwnedSession(requestDefaults.LegacyRequest),
+                RetainedSessionRequestResolver.Resolve(
+                    sessionStorage, settings, requestDefaults.LegacyRequest),
                 ConfirmOwnedSession, token));
 
     private async void ObserveOwnedSession_Click(object sender, RoutedEventArgs e) =>
@@ -298,7 +303,8 @@ internal sealed class SessionFlyoutPresenter : IDisposable
             {
                 probe = await Task.Run(
                     () => sessionStorage.ProbeRetainedSession(
-                        settings.CurrentOwnedSession(requestDefaults.LegacyRequest)),
+                        RetainedSessionRequestResolver.Resolve(
+                            sessionStorage, settings, requestDefaults.LegacyRequest)),
                     cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

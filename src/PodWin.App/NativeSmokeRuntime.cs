@@ -629,6 +629,9 @@ internal sealed class NativeSmokeRuntime(
     public ISessionStorageLease OpenExisting(SessionCreationRequest request) =>
         throw new NotSupportedException("Native smoke cannot reopen storage.");
 
+    public SessionCreationRequest? ReadRetainedSessionRequest() =>
+        retainedReusable ? OwnedRequest : null;
+
     // Fake Reusable probe only: nothing is opened. OpenExisting still refuses, so an accepted Reconnect cannot touch storage.
     public RetainedSessionProbeResult ProbeRetainedSession(SessionCreationRequest request) =>
         retainedReusable && request == OwnedRequest

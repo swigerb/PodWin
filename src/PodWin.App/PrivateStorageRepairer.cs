@@ -17,7 +17,6 @@ internal sealed class PrivateStorageRepairer : IPrivateStorageRepairer
     private const uint protectedDaclSecurityInformation = 0x80000000;
     private const uint readControl = 0x00020000;
     private const uint writeDac = 0x00040000;
-    private const uint writeOwner = 0x00080000;
     private const uint fileFlagBackupSemantics = 0x02000000;
     private const uint fileFlagOpenReparsePoint = 0x00200000;
     private const int errorFileNotFound = 2;
@@ -52,7 +51,7 @@ internal sealed class PrivateStorageRepairer : IPrivateStorageRepairer
         using var identity = WindowsIdentity.GetCurrent();
         var user = identity.User ?? new SecurityIdentifier(WellKnownSidType.NullSid, null);
         using var handle = CreateFile(
-            path, readControl | writeDac | writeOwner,
+            path, readControl | writeDac,
             FileShare.Read | FileShare.Write | FileShare.Delete,
             FileMode.Open, fileFlagBackupSemantics | fileFlagOpenReparsePoint);
         if (handle.IsInvalid)
@@ -99,18 +98,9 @@ internal sealed class PrivateStorageRepairer : IPrivateStorageRepairer
         var pinned = GCHandle.Alloc(descriptor, GCHandleType.Pinned);
         try
         {
-            var baseAddress = pinned.AddrOfPinnedObject();
-            var ownerOffset = Marshal.ReadInt32(baseAddress, 4);
-            var daclOffset = Marshal.ReadInt32(baseAddress, 16);
-            if ((Marshal.ReadInt16(baseAddress, 2) & 0x8000) == 0 ||
-                ownerOffset <= 0 || daclOffset <= 0)
-                return new(false, PrivateStorageRepairFailure.Failed);
-            var error = SetSecurityInfo(
-                handle, seFileObject,
-                ownerSecurityInformation | daclSecurityInformation | protectedDaclSecurityInformation,
-                IntPtr.Add(baseAddress, ownerOffset), IntPtr.Zero,
-                IntPtr.Add(baseAddress, daclOffset), IntPtr.Zero);
-            if (error != 0)
+            if (!SetKernelObjectSecurity(
+                    handle, daclSecurityInformation | protectedDaclSecurityInformation,
+                    pinned.AddrOfPinnedObject()))
                 return new(false, PrivateStorageRepairFailure.Failed);
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
@@ -192,9 +182,9 @@ internal sealed class PrivateStorageRepairer : IPrivateStorageRepairer
 
     [DllImport("advapi32.dll", SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern uint SetSecurityInfo(
-        SafeFileHandle handle, int objectType, uint securityInformation,
-        IntPtr owner, IntPtr group, IntPtr dacl, IntPtr sacl);
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetKernelObjectSecurity(
+        SafeFileHandle handle, uint securityInformation, IntPtr securityDescriptor);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
