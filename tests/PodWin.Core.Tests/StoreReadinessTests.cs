@@ -92,9 +92,9 @@ public sealed class StoreReadinessTests
             PodWinChannelCapabilities.Direct.OwnedSessionName,
             PodWinChannelCapabilities.Store.OwnedSessionName);
         var composition = SourceTree.Read(@"src\PodWin.App\AppServices.Sessions.cs");
-        Assert.Contains("new SessionCreationRequest(", composition, StringComparison.Ordinal);
+        Assert.Contains("new OwnedSessionRequestDefaults(", composition, StringComparison.Ordinal);
         Assert.Contains(
-            "provider.GetRequiredService<PodWinChannelCapabilities>().OwnedSessionName, 2, 2048",
+            "provider.GetRequiredService<PodWinChannelCapabilities>().LegacyOwnedSessionRequest",
             composition, StringComparison.Ordinal);
     }
 
@@ -106,7 +106,9 @@ public sealed class StoreReadinessTests
         var exception = new[]
         {
             nameof(PodWinChannelCapabilities.Channel),
-            nameof(PodWinChannelCapabilities.OwnedSessionName)
+            nameof(PodWinChannelCapabilities.OwnedSessionName),
+            nameof(PodWinChannelCapabilities.LegacyOwnedSessionName),
+            nameof(PodWinChannelCapabilities.LegacyOwnedSessionRequest)
         };
 
         foreach (var property in typeof(PodWinChannelCapabilities)

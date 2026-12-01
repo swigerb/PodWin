@@ -1,0 +1,39 @@
+<ContentDialog
+    x:Class="PodWin.App.SessionSetupDialog"
+    x:Uid="SessionSetupDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    AutomationProperties.AutomationId="SessionSetupDialog"
+    DefaultButton="Close"
+    IsPrimaryButtonEnabled="{x:Bind ViewModel.IsValid, Mode=OneWay}"
+    Opened="Dialog_Opened"
+    PrimaryButtonClick="Dialog_PrimaryButtonClick">
+    <StackPanel Spacing="{StaticResource PodWinSpaceMedium}" MinWidth="420">
+        <TextBlock x:Uid="SessionSetupDialogIntro" TextWrapping="Wrap"
+                   Style="{StaticResource BodyTextBlockStyle}" />
+        <TextBox x:Name="SessionNameBox" x:Uid="SessionSetupName"
+                 Text="{x:Bind ViewModel.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                 MaxLength="64"
+                 AutomationProperties.AutomationId="SessionSetupName" />
+        <NumberBox x:Name="CpuBox" x:Uid="SessionSetupCpu"
+                   Minimum="{x:Bind ViewModel.MinimumCpuCount}"
+                   Maximum="{x:Bind ViewModel.Limits.MaxCpuCount}"
+                   SmallChange="1" LargeChange="1" SpinButtonPlacementMode="Inline"
+                   Value="{x:Bind ViewModel.CpuCount, Mode=TwoWay}"
+                   AutomationProperties.AutomationId="SessionSetupCpu" />
+        <NumberBox x:Name="MemoryBox" x:Uid="SessionSetupMemory"
+                   Minimum="{x:Bind ViewModel.MinimumMemorySizeInMB}"
+                   Maximum="{x:Bind ViewModel.Limits.MaxMemorySizeInMB}"
+                   SmallChange="512" LargeChange="512" SpinButtonPlacementMode="Inline"
+                   Value="{x:Bind ViewModel.MemorySizeInMB, Mode=TwoWay}"
+                   AutomationProperties.AutomationId="SessionSetupMemory" />
+        <InfoBar x:Uid="SessionSetupValidation"
+                 Message="{x:Bind ViewModel.ValidationMessage, Mode=OneWay}"
+                 IsOpen="{x:Bind ViewModel.HasValidationError, Mode=OneWay}"
+                 Severity="Error" IsClosable="False"
+                 AutomationProperties.AutomationId="SessionSetupValidation"
+                 AutomationProperties.LiveSetting="Assertive" />
+        <TextBlock x:Uid="SessionSetupConsentNote" TextWrapping="Wrap"
+                   Style="{StaticResource PodWinCaptionStyle}" />
+    </StackPanel>
+</ContentDialog>

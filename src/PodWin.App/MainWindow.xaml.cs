@@ -533,6 +533,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 return;
             ApplyAppearance();
             settingsReady = true;
+            await sessionFlyout.RefreshRetainedSessionAsync(lifetime.Token);
         }
         Navigation_PaneChanged(Navigation, EventArgs.Empty);
         await DiscoverAsync();
@@ -1059,15 +1060,15 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 SetNotice(
                     InfoBarSeverity.Success,
                     strings.GetString("SessionStorageRepairSucceededTitle"),
-                    strings.GetString("SessionStorageRepairSucceededMessage"),
-                    forceOpen: true);
+                    strings.GetString("SessionStorageRepairSucceededMessage"));
+                Notice.IsOpen = true;
                 ApplySessionStatus();
                 UpdateControls();
                 return;
             }
 
             var (title, message) = StorageRepairFailureText(path, result);
-            SetNotice(InfoBarSeverity.Warning, title, message, forceOpen: true);
+            SetNotice(InfoBarSeverity.Warning, title, message);
         });
     }
 
@@ -1295,8 +1296,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     }
 
     private void SetNotice(
-        InfoBarSeverity severity, string title, string message, bool discoveryNotice = false,
-        bool forceOpen = false)
+        InfoBarSeverity severity, string title, string message, bool discoveryNotice = false)
     {
         noticeIsDiscovery = discoveryNotice;
         noticeIsPullFailure = false;
@@ -1307,7 +1307,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         Notice.Severity = severity;
         Notice.Title = title;
         Notice.Message = message;
-        Notice.IsOpen = forceOpen || severity is InfoBarSeverity.Warning or InfoBarSeverity.Error ||
+        Notice.IsOpen = severity is InfoBarSeverity.Warning or InfoBarSeverity.Error ||
             discoveryNotice && viewModel.Discovery.RuntimeAvailability == RuntimeAvailability.UnavailableOnThisPc;
         if (severity == InfoBarSeverity.Error)
             DispatcherQueue.TryEnqueue(() => Notice.StartBringIntoView(new BringIntoViewOptions

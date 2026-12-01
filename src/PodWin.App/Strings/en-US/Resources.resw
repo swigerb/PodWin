@@ -76,9 +76,9 @@
   <data name="SessionStorageRepairExplanation" xml:space="preserve"><value>PodWin will open {0}, remove inherited permissions, and give only {1} full control. Nothing is deleted.</value></data>
   <data name="SessionStorageRepairConfirm" xml:space="preserve"><value>Repair access</value></data>
   <data name="SessionStorageRepairAction.Content" xml:space="preserve"><value>Repair access</value></data>
-  <data name="SessionStorageRepairAction.AutomationProperties.Name" xml:space="preserve"><value>Repair private session storage access</value></data>
+  <data name="SessionStorageRepairAction.AutomationProperties.Name" xml:space="preserve"><value>Repair access to private session storage</value></data>
   <data name="SessionStorageUserGuideLink.Content" xml:space="preserve"><value>Open user guide</value></data>
-  <data name="SessionStorageUserGuideLink.AutomationProperties.Name" xml:space="preserve"><value>Open the retained session storage access repair guide</value></data>
+  <data name="SessionStorageUserGuideLink.AutomationProperties.Name" xml:space="preserve"><value>Open user guide for retained session storage access repair</value></data>
   <data name="SessionStorageRepairSucceededTitle" xml:space="preserve"><value>Storage access repaired</value></data>
   <data name="SessionStorageRepairSucceededMessage" xml:space="preserve"><value>Private storage access is ready. You can now choose Create session or Reconnect. PodWin did not start a session.</value></data>
   <data name="SessionStorageRepairFailedTitle" xml:space="preserve"><value>Storage access was not repaired</value></data>
@@ -279,6 +279,9 @@
     <value>Agent sandbox settings could not be saved; the existing file was preserved.</value>
     <comment>Shown when saving agent sandbox preferences fails.</comment>
   </data>
+  <data name="SettingsOwnedSessionNotSaved" xml:space="preserve">
+    <value>The session was created, but its settings could not be saved. PodWin will use the legacy session name when the app starts again.</value>
+  </data>
   <data name="SettingsLoadUnsupportedSchema" xml:space="preserve">
     <value>Settings use an unsupported schema version. Defaults are in use; the file will not be overwritten.</value>
     <comment>Shown when settings.json was written by a newer PodWin; the file is preserved.</comment>
@@ -299,6 +302,30 @@
     <value>Saved agent sandbox settings are invalid and were ignored.</value>
     <comment>One sentence; may follow SettingsLoadPlacementIgnored, separated by a space.</comment>
   </data>
+  <data name="SettingsLoadOwnedSessionIgnored" xml:space="preserve">
+    <value>Saved PodWin session settings are invalid and were ignored. The legacy session settings are used instead.</value>
+  </data>
+  <data name="SessionSetupDialog.Title" xml:space="preserve"><value>Set up your PodWin session</value></data>
+  <data name="SessionSetupDialog.PrimaryButtonText" xml:space="preserve"><value>Continue</value></data>
+  <data name="SessionSetupDialog.CloseButtonText" xml:space="preserve"><value>Cancel</value></data>
+  <data name="SessionSetupDialog.AutomationProperties.Name" xml:space="preserve"><value>Set up your PodWin session</value></data>
+  <data name="SessionSetupDialogIntro.Text" xml:space="preserve"><value>Choose the name and resources PodWin will use. You will review the exact values in the next step.</value></data>
+  <data name="SessionSetupName.Header" xml:space="preserve"><value>Session name</value></data>
+  <data name="SessionSetupName.PlaceholderText" xml:space="preserve"><value>PodWin</value></data>
+  <data name="SessionSetupName.AutomationProperties.Name" xml:space="preserve"><value>Session name</value></data>
+  <data name="SessionSetupCpu.Header" xml:space="preserve"><value>CPUs</value></data>
+  <data name="SessionSetupCpu.AutomationProperties.Name" xml:space="preserve"><value>CPUs for this session</value></data>
+  <data name="SessionSetupMemory.Header" xml:space="preserve"><value>Memory (MiB)</value></data>
+  <data name="SessionSetupMemory.AutomationProperties.Name" xml:space="preserve"><value>Memory (MiB) for this session</value></data>
+  <data name="SessionSetupValidation.Title" xml:space="preserve"><value>Check the session settings</value></data>
+  <data name="SessionSetupConsentNote.Text" xml:space="preserve"><value>Cancel keeps PodWin unchanged. Continuing does not create or start a session yet.</value></data>
+  <data name="SessionSetupNameRequired" xml:space="preserve"><value>Enter a session name.</value></data>
+  <data name="SessionSetupNameTooLong" xml:space="preserve"><value>Use 64 characters or fewer.</value></data>
+  <data name="SessionSetupNameInvalid" xml:space="preserve"><value>Start with a letter or digit, and use only letters, digits, periods, hyphens, and underscores.</value></data>
+  <data name="SessionSetupNameReserved" xml:space="preserve"><value>The name "default" is reserved.</value></data>
+  <data name="SessionSetupNameInUse" xml:space="preserve"><value>A discovered session already uses that name.</value></data>
+  <data name="SessionSetupCpuRange" xml:space="preserve"><value>Choose a whole CPU count from 1 to {0}.</value></data>
+  <data name="SessionSetupMemoryRange" xml:space="preserve"><value>Choose a whole memory value from 1024 to {0} MiB.</value></data>
   <data name="CommandPaletteDialog.Title" xml:space="preserve"><value>Command palette</value></data>
   <data name="CommandPaletteDialog.PrimaryButtonText" xml:space="preserve"><value>Open</value></data>
   <data name="CommandPaletteDialog.CloseButtonText" xml:space="preserve"><value>Close</value></data>

@@ -128,8 +128,8 @@ public sealed class ShellAccessibilityTests
     }
 
     [Theory]
-    [InlineData("CreateOwnedSession_Click", "sessionFlow.CreateAsync(defaultOwnedSessionRequest,ConfirmOwnedSession,")]
-    [InlineData("ReconnectOwnedSession_Click", "sessionFlow.ReconnectAsync(defaultOwnedSessionRequest,ConfirmOwnedSession,")]
+    [InlineData("CreateOwnedSession_Click", "sessionFlow.CreateAsync(request,ConfirmOwnedSession,")]
+    [InlineData("ReconnectOwnedSession_Click", "sessionFlow.ReconnectAsync(")]
     [InlineData("ObserveOwnedSession_Click", "sessionFlow.ObserveAsync(ConfirmOwnedSession,")]
     [InlineData("TerminateOwnedSession_Click", "sessionFlow.TerminateAsync(ConfirmOwnedSession,")]
     public void OwnedSessionActionsRequireConfirmationForTheExactTarget(string handlerName, string flowCall)

@@ -19,7 +19,9 @@ public sealed class PodWinChannelCapabilities
     public static PodWinChannelCapabilities Store { get; } = new(RuntimeChannel.Store);
 
     public RuntimeChannel Channel { get; }
-    public string OwnedSessionName => Channel == RuntimeChannel.Direct ? "PodWin" : "PodWinStore";
+    public string LegacyOwnedSessionName => Channel == RuntimeChannel.Direct ? "PodWin" : "PodWinStore";
+    public string OwnedSessionName => LegacyOwnedSessionName;
+    public SessionCreationRequest LegacyOwnedSessionRequest => new(LegacyOwnedSessionName, 2, 2048);
     public bool SupportsOwnedSessions => Channel is RuntimeChannel.Direct or RuntimeChannel.Store;
     public bool SupportsImagePull => SupportsOwnedSessions;
     public bool SupportsAgentSandboxes => SupportsOwnedSessions;
@@ -31,3 +33,5 @@ public sealed class PodWinChannelCapabilities
     public bool IsNavigationAvailable(NavigationDestination destination) =>
         destination != NavigationDestination.Compose || ShowsComposePage;
 }
+
+public sealed record OwnedSessionRequestDefaults(SessionCreationRequest LegacyRequest);

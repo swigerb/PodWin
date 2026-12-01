@@ -181,7 +181,7 @@ public sealed class NativeSmokeOwnedSessionTests
         Assert.Equal(new SessionCreationRequest("PodWin", 2, 2048), OwnedRequest);
         var composition = SourceTree.Read(@"src\PodWin.App\AppServices.Sessions.cs");
         Assert.Contains(
-            "provider.GetRequiredService<PodWinChannelCapabilities>().OwnedSessionName, 2, 2048",
+            "provider.GetRequiredService<PodWinChannelCapabilities>().LegacyOwnedSessionRequest",
             composition,
             StringComparison.Ordinal);
         string[] ownedArguments = [OwnedSessionArgument, OwnedStartFailureArgument, LateTerminationArgument];
