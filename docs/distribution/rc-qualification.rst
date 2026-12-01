@@ -19,8 +19,8 @@ replace native owner evidence.
   been reviewed.
 * A Store-only release does not require the Direct channel prerequisites
   below.
-* Direct deltas are disabled. Follow the approved update-authenticity
-  direction; do not enable a public Direct feed until authentication is ready.
+* Direct deltas are disabled. Publish only the signed per-channel whole-package
+  manifests; do not publish the unauthenticated Velopack release feed.
 * Never paste secrets, environment values, inspect payloads, container logs,
   or account identifiers into evidence.
 * Copy the completed sign-off block into the release record. Do not commit
@@ -214,12 +214,12 @@ Direct channel prerequisites
 
 **Not required for a Store-only release.**
 
-- [ ] **Decide the Direct signing account and approval mechanism.**
-  **Do:** Choose required reviewer or separately approved signing, confirm
-  Azure Artifact Signing eligibility and cost, and record who can approve a
-  release.
-  **Where:** Azure signing configuration and protected CI environment.
-  **Evidence:** Decision record and signing approval policy.
+- [ ] **Confirm the Direct signing approval mechanism.**
+  **Do:** Confirm that the protected ``direct-release`` environment still
+  requires reviewer ``@swigerb`` for ``v*`` tags and that the primary signing
+  secret is present without recording its value.
+  **Where:** GitHub environment and protection settings.
+  **Evidence:** Sanitized approval-policy and environment configuration.
 
 - [ ] **Choose Direct hosting and publisher identity.**
   **Do:** Choose the hosting provider and domain, select the Direct or WinGet
@@ -227,20 +227,20 @@ Direct channel prerequisites
   **Where:** Hosting configuration and distribution accounts.
   **Evidence:** Live endpoint or decision record and approved publisher identity.
 
-- [ ] **Record Direct update trust decisions D5a and D5b.**
-  **Do:** Record D5a for the update trust authority and D5b for key custody,
-  rotation, and freshness. Direct package deltas remain disabled. Do not
-  publish a public feed until signed whole-package authentication is ready.
+- [ ] **Verify Direct update trust decisions D5a and D5b.**
+  **Do:** Confirm the pinned primary and recovery public keys, 365-day default
+  validity, five-minute skew limit, 400-day cap, offline behavior, and
+  rotation-only revocation. Direct package deltas remain disabled.
   **Where:** Update-authenticity decision record and signing custody design.
   **Evidence:** Approved D5a and D5b decisions and the no-delta configuration.
 
 - [ ] **Rehearse the Direct release pipeline.**
   **Do:** After artifact storage is restored, push a prerelease tag, review the
-  draft release, assets, provenance, and logs for secrets, and record the
-  result.
+  draft release, signed manifests, package hashes, provenance, and logs for
+  secrets, and record the result.
   **Where:** GitHub release workflow and owner account.
-  **Evidence:** Tag, workflow run, sanitized asset list, SHA-256 sums, and release
-  result.
+  **Evidence:** Tag, workflow run, sanitized asset list, signed-manifest
+  verification, SHA-256 sums, and release result.
 
 - [ ] **Run Direct lifecycle checks only if Direct ships.**
   **Do:** On clean hardware, verify signed Direct install, update, uninstall,

@@ -1,7 +1,7 @@
-Direct release 1.1.0
-====================
+Authenticated Direct release
+============================
 
-This runbook prepares the first public Direct (Velopack) release. Every release,
+This runbook prepares a public authenticated Direct (Velopack) release. Every release,
 tag, visibility, signing, Store submission, and WinGet submission action is
 owner-only. No agent performs those actions.
 
@@ -13,7 +13,7 @@ bakes ``https://github.com/swigerb/PodWin`` as its update repository, so no
 source change is required. The owner must make that repository decision and
 then publish the GitHub release and assets at:
 
-``https://github.com/swigerb/PodWin/releases/download/v1.1.0/<asset>``
+``https://github.com/swigerb/PodWin/releases/download/v<version>/<asset>``
 
 Option B remains supported but was not selected. It would keep
 ``swigerb/PodWin`` private and use a public binaries-only repository such as
@@ -27,7 +27,7 @@ For ``release.yml``, set the optional repository variable
 ``PODWIN_UPDATE_REPOSITORY_URL`` before a tag build. Its default is
 ``https://github.com/swigerb/PodWin``. Option B assets cannot be attached to the
 private PodWin release feed. The owner must transfer the verified binaries and
-JSON files to the public binaries-only release instead.
+signed update manifests to the public binaries-only release instead.
 
 Both choices require the exact ``https://github.com/<owner>/<repo>`` form.
 Builds reject other schemes, hosts, query strings, trailing slashes, and nested
@@ -36,28 +36,31 @@ paths. Store packages exclude Velopack and do not use this property.
 Signing and SmartScreen
 -----------------------
 
-Signing is optional and remains the owner's call. No signing configuration,
-certificate, key, or credential is stored in this repository. Before publishing,
-decide whether the final ``PodWin.exe``, ``Update.exe``, and both ``Setup.exe``
-files will be signed. An unsigned executable can show a Windows SmartScreen
-prompt. Signing is not an immediate SmartScreen-reputation guarantee, and an
-owner may need to rebuild only after signing has been approved and configured.
-Do not bypass SmartScreen or distribute a bypass instruction.
+Manifest signing is mandatory. ``sign-update-manifests`` uses the protected
+``direct-release`` environment and signs one whole-package manifest per
+architecture with the pinned P-256 trust authority. Only public keys are stored
+in this repository.
 
-Publish 1.1.0 by hand
+Authenticode is separate and remains defense in depth. Before publishing, decide
+whether the final ``PodWin.exe``, ``Update.exe``, and both ``Setup.exe`` files
+will be signed. An unsigned executable can show a Windows SmartScreen prompt.
+Signing is not an immediate SmartScreen-reputation guarantee. Do not bypass
+SmartScreen or distribute a bypass instruction.
+
+Publish a tagged release by hand
 ---------------------
 
 Use artifacts produced from the exact commit to be published. The filenames
 below are the Velopack 1.2.161 output names for ``win-x64`` and ``win-arm64``:
 
-* ``PodWin-1.1.0-win-x64-full.nupkg``
-* ``PodWin-1.1.0-win-arm64-full.nupkg``
+* ``PodWin-<version>-win-x64-full.nupkg``
+* ``PodWin-<version>-win-arm64-full.nupkg``
 * ``PodWin-win-x64-Setup.exe``
 * ``PodWin-win-arm64-Setup.exe``
 * ``PodWin-win-x64-Portable.zip``
 * ``PodWin-win-arm64-Portable.zip``
-* ``releases.win-x64.json``
-* ``releases.win-arm64.json``
+* ``podwin-update.win-x64.json``
+* ``podwin-update.win-arm64.json``
 * ``SHA256SUMS-win-x64.txt``
 * ``SHA256SUMS-win-arm64.txt``
 * ``release-notes-win-x64.md``
@@ -68,7 +71,8 @@ commit is on ``main``:
 
 .. code-block:: powershell
 
-   $root = 'C:\PodWinSmoke\release-1.1.0'
+   $version = '1.2.0'
+   $root = Join-Path (Get-Location).Path "artifacts\release-$version"
    @(
        Get-Content "$root\release-notes-win-x64.md"
        ''
@@ -78,28 +82,28 @@ commit is on ``main``:
        '```'
    ) | Set-Content "$root\release-notes-final.md" -Encoding utf8
 
-   gh release create v1.1.0 --repo swigerb/PodWin --verify-tag `
-       --title 'PodWin 1.1.0' --notes-file "$root\release-notes-final.md"
+   gh release create "v$version" --repo swigerb/PodWin --verify-tag `
+       --title "PodWin $version" --notes-file "$root\release-notes-final.md"
 
    $assets = @(
-       'PodWin-1.1.0-win-x64-full.nupkg'
-       'PodWin-1.1.0-win-arm64-full.nupkg'
+       "PodWin-$version-win-x64-full.nupkg"
+       "PodWin-$version-win-arm64-full.nupkg"
        'PodWin-win-x64-Setup.exe'
        'PodWin-win-arm64-Setup.exe'
        'PodWin-win-x64-Portable.zip'
        'PodWin-win-arm64-Portable.zip'
-       'releases.win-x64.json'
-       'releases.win-arm64.json'
+       'podwin-update.win-x64.json'
+       'podwin-update.win-arm64.json'
        'SHA256SUMS-win-x64.txt'
        'SHA256SUMS-win-arm64.txt'
        'release-notes-win-x64.md'
        'release-notes-win-arm64.md'
    )
    $assets | ForEach-Object {
-       gh release upload v1.1.0 --repo swigerb/PodWin (Join-Path $root $_)
+       gh release upload "v$version" --repo swigerb/PodWin (Join-Path $root $_)
    }
 
-The ``--verify-tag`` guard requires the owner-created ``v1.1.0`` tag to exist.
+The ``--verify-tag`` guard requires the owner-created version tag to exist.
 Verify all asset names in the GitHub UI and confirm that the pasted
 ``SHA256SUMS`` block contains the two ``Setup.exe`` and two full-package hashes.
 For option B, replace the repository in the commands and paste the same checksums
@@ -110,15 +114,15 @@ Tag-driven alternative
 ----------------------
 
 After the Actions artifact quota is restored, the owner can use
-``.github\workflows\release.yml``. Create and push ``v1.1.0`` on the reviewed
-``main`` commit. The workflow derives ``1.1.0`` from the tag, passes the optional
+``.github\workflows\release.yml``. Create and push the version tag on the reviewed
+``main`` commit. The workflow derives the version from the tag, passes the optional
 ``PODWIN_UPDATE_REPOSITORY_URL`` variable, builds both RIDs, runs vpk 1.2.161,
-checks ``PodWin.pri``, writes per-RID ``SHA256SUMS``, and creates one draft
-release. It never publishes.
+checks ``PodWin.pri``, writes per-RID ``SHA256SUMS``, signs and re-verifies both
+channel manifests, and creates one draft release. It never publishes.
 
-Review the draft, its checksums, notes, provenance state, and both architectures.
-Then publish it manually in the GitHub UI. Do not rerun or upload over an
-already-published release.
+Review the draft, its checksums, signed manifests, notes, provenance state, and
+both architectures. Then publish it manually in the GitHub UI. Do not rerun or
+upload over an already-published release.
 
 Verify the download and updater
 -------------------------------
@@ -128,9 +132,11 @@ hash:
 
 .. code-block:: powershell
 
-   $download = 'C:\PodWinSmoke\download-1.1.0'
+   $version = '1.2.0'
+   $repository = (Get-Location).Path
+   $download = Join-Path (Get-Location).Path "artifacts\download-$version"
    New-Item -ItemType Directory -Force $download | Out-Null
-   gh release download v1.1.0 --repo swigerb/PodWin --dir $download
+   gh release download "v$version" --repo swigerb/PodWin --dir $download
    Set-Location $download
    Get-Content SHA256SUMS-win-x64.txt, SHA256SUMS-win-arm64.txt |
        ForEach-Object {
@@ -139,13 +145,22 @@ hash:
                throw "Checksum mismatch: $name"
            }
        }
+   foreach ($rid in @('win-x64', 'win-arm64')) {
+       & "$repository\tools\Sign-UpdateManifest.ps1" -Verify `
+           -Manifest "$download\podwin-update.$rid.json" `
+           -Package "$download\PodWin-$version-$rid-full.nupkg" `
+           -Version $version -Channel $rid `
+           -PublicKeysFrom "$repository\Directory.Build.props"
+   }
 
 Install the matching ``Setup.exe`` with ``--silent``. Start PodWin, open
-**Settings > Updates**, and select **Check for updates**. For this first release,
-the expected result is no newer version. Confirm that the check reaches the
-chosen public ``releases.<rid>.json`` feed and does not report an unavailable
-feed. For a later release, repeat after publishing a strictly newer version and
-confirm that PodWin offers that version for download before application restart.
+**Settings > Updates**, and select **Check for updates**. For the installed
+release, the expected result is no newer version. Confirm that the app reaches
+the ``podwin-update.<rid>.json`` endpoint and does not report an unavailable
+feed. After publishing a strictly newer version, confirm that PodWin verifies
+and offers that version before the restart consent. PodWin 1.1.0 cannot use
+these authenticated updates because the old, unsigned feed is no longer
+published; those clients require a manual reinstall.
 
 WinGet
 ------

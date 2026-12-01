@@ -1,16 +1,31 @@
+using System.Net.Http.Headers;
 using System.Reflection;
 using Velopack;
 using Velopack.Exceptions;
-using Velopack.Sources;
 
 namespace PodWin.App.DirectUpdates;
 
 internal sealed class VelopackUpdateBackend : IUpdateBackend
 {
-    private readonly UpdateManager manager = new(new GithubSource(
-        GetRepositoryUrl(), accessToken: null, prerelease: false),
-        new UpdateOptions { MaximumDeltasBeforeFallback = -1 });
+    private static readonly SocketsHttpHandler httpHandler = new()
+    {
+        AllowAutoRedirect = true,
+    };
+    private static readonly HttpClient httpClient = CreateHttpClient();
+    private readonly VerifiedUpdateManager manager;
     private UpdateInfo? update;
+
+    public VelopackUpdateBackend()
+    {
+        var trustRoot = UpdateTrustRoot.FromBase64(GetMetadata("PodWinUpdatePublicKeys"));
+        var feed = new VerifiedUpdateFeed(
+            httpClient,
+            new Uri(GetMetadata("PodWinUpdateRepositoryUrl"), UriKind.Absolute),
+            trustRoot);
+        manager = new(
+            new VerifiedUpdateSource(feed),
+            new UpdateOptions { MaximumDeltasBeforeFallback = -1 });
+    }
 
     public bool IsInstalled => manager.IsInstalled;
 
@@ -35,8 +50,11 @@ internal sealed class VelopackUpdateBackend : IUpdateBackend
     {
         try
         {
+            VelopackAsset selected = update?.TargetFullRelease ??
+                throw new InvalidOperationException("No selected update.");
+            manager.ReverifyPackageBeforeApply(selected);
             manager.WaitExitThenApplyUpdates(
-                update?.TargetFullRelease ?? throw new InvalidOperationException("No selected update."),
+                selected,
                 silent: false, restart: true);
         }
         catch (Exception ex) when (IsUpdateFailure(ex))
@@ -54,16 +72,29 @@ internal sealed class VelopackUpdateBackend : IUpdateBackend
         }
     }
 
-    private static string GetRepositoryUrl()
+    private static HttpClient CreateHttpClient()
+    {
+        var client = new HttpClient(httpHandler)
+        {
+            Timeout = TimeSpan.FromMinutes(10),
+        };
+        string version = typeof(VelopackUpdateBackend).Assembly.GetName().Version?.ToString() ?? "1";
+        client.DefaultRequestHeaders.UserAgent.Add(
+            new ProductInfoHeaderValue("PodWin", version));
+        return client;
+    }
+
+    private static string GetMetadata(string key)
     {
         var metadata = typeof(VelopackUpdateBackend).Assembly
             .GetCustomAttributes<AssemblyMetadataAttribute>()
-            .FirstOrDefault(attribute => attribute.Key == "PodWinUpdateRepositoryUrl");
+            .FirstOrDefault(attribute => attribute.Key == key);
         return metadata?.Value ??
-            throw new InvalidOperationException("The Direct update repository URL is missing from assembly metadata.");
+            throw new UpdateVerificationException(
+                $"The Direct update {key} value is missing from assembly metadata.");
     }
 
     private static bool IsUpdateFailure(Exception exception) => exception is
-        AcquireLockFailedException or ChecksumFailedException or NotInstalledException or
+        UpdateVerificationException or AcquireLockFailedException or ChecksumFailedException or NotInstalledException or
         System.Text.Json.JsonException or FormatException;
 }

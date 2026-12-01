@@ -166,17 +166,11 @@ jobs:
             --releaseNotes artifacts\release-notes.md
           if ($LASTEXITCODE -ne 0) { throw 'Velopack pack failed.' }
           $baselines | Remove-Item
-          $feedPath = "artifacts\release\releases.$env:RID.json"
-          $feed = Get-Content $feedPath -Raw | ConvertFrom-Json
-          $feed.Assets = @($feed.Assets | Where-Object {
-            Test-Path (Join-Path artifacts\release $_.FileName) -PathType Leaf
-          })
-          $feed | ConvertTo-Json -Depth 20 | Set-Content $feedPath -Encoding utf8NoBOM
           New-Item artifacts\deliverables -ItemType Directory | Out-Null
           Get-ChildItem artifacts\release -File | Where-Object {
-            $_.Extension -in '.exe', '.zip', '.nupkg' -or $_.Name -eq "releases.$env:RID.json"
+            $_.Extension -in '.exe', '.zip', '.nupkg'
           } | Copy-Item -Destination artifacts\deliverables
-          foreach ($pattern in @('*-Setup.exe', '*-Portable.zip', '*-full.nupkg', "releases.$env:RID.json")) {
+          foreach ($pattern in @('*-Setup.exe', '*-Portable.zip', '*-full.nupkg')) {
             if (-not (Get-ChildItem artifacts\deliverables -Filter $pattern -File)) {
               throw "Missing deliverable: $pattern"
             }
@@ -190,6 +184,65 @@ jobs:
         with:
           name: direct-${{ matrix.rid }}
           path: artifacts\deliverables\*
+          if-no-files-found: error
+          retention-days: 14
+
+  sign-update-manifests:
+    name: Sign Direct update manifests
+    needs: [validate, direct]
+    runs-on: windows-2025
+    environment: direct-release
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: direct-win-x64
+          path: artifacts\direct\win-x64
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: direct-win-arm64
+          path: artifacts\direct\win-arm64
+      - name: Verify Direct package checksums and sign manifests
+        env:
+          PODWIN_UPDATE_SIGNING_KEY: ${{ secrets.PODWIN_UPDATE_SIGNING_KEY }}
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:PODWIN_UPDATE_SIGNING_KEY)) {
+            throw 'PODWIN_UPDATE_SIGNING_KEY is not configured in the direct-release environment.'
+          }
+          New-Item artifacts\manifests -ItemType Directory -Force | Out-Null
+          foreach ($rid in @('win-x64', 'win-arm64')) {
+            $directory = Join-Path artifacts\direct $rid
+            $packageName = "PodWin-$env:VERSION-$rid-full.nupkg"
+            $packages = @(Get-ChildItem -LiteralPath $directory -File -Filter $packageName)
+            if ($packages.Count -ne 1) { throw "Expected exactly one $packageName; found $($packages.Count)." }
+            $sumsName = "SHA256SUMS-$rid.txt"
+            $sums = Get-ChildItem -LiteralPath $directory -File -Filter $sumsName
+            if (@($sums).Count -ne 1) { throw "Missing exactly one $sumsName." }
+            $entry = @(Get-Content -LiteralPath $sums.FullName | Where-Object {
+              $_ -cmatch "^([0-9a-f]{64})  $([regex]::Escape($packageName))$"
+            })
+            if ($entry.Count -ne 1) { throw "Missing or ambiguous checksum for $packageName." }
+            $expected = $entry[0].Substring(0, 64)
+            $actual = (Get-FileHash -LiteralPath $packages[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -cne $expected) { throw "Checksum mismatch: $packageName" }
+            & .\tools\Sign-UpdateManifest.ps1 `
+              -Package $packages[0].FullName `
+              -Version $env:VERSION `
+              -Channel $rid `
+              -OutFile (Join-Path artifacts\manifests "podwin-update.$rid.json") `
+              -PublicKeysFrom Directory.Build.props
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: update-manifests
+          path: artifacts\manifests\podwin-update.win-*.json
           if-no-files-found: error
           retention-days: 14
 
@@ -334,8 +387,8 @@ jobs:
 
   draft:
     name: Attach guarded draft release
-    needs: [direct, store, store-upload, provenance]
-    if: always() && needs.direct.result == 'success' && needs.store.result == 'success' && needs.store-upload.result == 'success' && (needs.provenance.result == 'success' || needs.provenance.result == 'skipped') && !cancelled()
+    needs: [direct, sign-update-manifests, store, store-upload, provenance]
+    if: always() && needs.direct.result == 'success' && needs.sign-update-manifests.result == 'success' && needs.store.result == 'success' && needs.store-upload.result == 'success' && (needs.provenance.result == 'success' || needs.provenance.result == 'skipped') && !cancelled()
     runs-on: windows-2025
     timeout-minutes: 20
     permissions:
@@ -350,6 +403,10 @@ jobs:
           pattern: direct-win-*
           path: artifacts\deliverables
           merge-multiple: true
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: update-manifests
+          path: artifacts\deliverables
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: release-store-*
@@ -370,14 +427,14 @@ jobs:
             Write-Output '::notice::Provenance skipped because the repository is not public. SHA-256 checksums are attached.'
           }
           $root = (Resolve-Path artifacts\deliverables).Path
+          $version = $env:GITHUB_REF_NAME.Substring(1)
           foreach ($rid in @('win-x64', 'win-arm64')) {
-            foreach ($name in @("SHA256SUMS-$rid.txt", "release-notes-$rid.md", "releases.$rid.json",
+            foreach ($name in @("SHA256SUMS-$rid.txt", "release-notes-$rid.md", "podwin-update.$rid.json",
                 "PodWin-$rid-Setup.exe", "PodWin-$rid-Portable.zip")) {
               if (-not (Test-Path (Join-Path $root $name) -PathType Leaf)) { throw "Missing $name" }
             }
-            if (-not (Get-ChildItem $root -Filter "PodWin-*-$rid-full.nupkg" -File)) {
-              throw "Missing full package: $rid"
-            }
+            $packages = @(Get-ChildItem $root -Filter "PodWin-$version-$rid-full.nupkg" -File)
+            if ($packages.Count -ne 1) { throw "Expected exactly one full package: $rid" }
           }
           foreach ($sums in Get-ChildItem $root -Filter 'SHA256SUMS-*.txt') {
             if ($sums.Name -eq 'SHA256SUMS-provenance.txt') { continue }
@@ -388,6 +445,15 @@ jobs:
                 throw "Checksum mismatch: $name"
               }
             }
+          }
+          foreach ($rid in @('win-x64', 'win-arm64')) {
+            $package = Get-Item -LiteralPath (Join-Path $root "PodWin-$version-$rid-full.nupkg")
+            & .\tools\Sign-UpdateManifest.ps1 -Verify `
+              -Manifest (Join-Path $root "podwin-update.$rid.json") `
+              -Package $package.FullName `
+              -Version $version `
+              -Channel $rid `
+              -PublicKeysFrom Directory.Build.props
           }
 
           $storePackages = @(Get-ChildItem $root -File | Where-Object Extension -In '.msix', '.appx')

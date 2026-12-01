@@ -2,6 +2,7 @@
   <PropertyGroup>
     <PodWinChannel Condition="'$(PodWinChannel)' == ''">Direct</PodWinChannel>
     <PodWinUpdateRepositoryUrl Condition="'$(PodWinUpdateRepositoryUrl)' == ''">https://github.com/swigerb/PodWin</PodWinUpdateRepositoryUrl>
+    <PodWinUpdatePublicKeys Condition="'$(PodWinUpdatePublicKeys)' == ''">MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEdoujXcAeW2HYjP3WqCgO92jH6jlgdHSVPM2Z+FoThlZkv6OhtM4Xk3oBN6AtoUkDEPjMWv/edian22sOZFoc3w==,MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE1cKxlm9sZdVDxOp3EGDy/ttA1S5j+uvlFWnAenTUwLC/eATULR3SDOW8vi7lDBrfUmqKAx77tQADZBu2cJU+mg==</PodWinUpdatePublicKeys>
   </PropertyGroup>
   <!-- NuGet assets and compiler outputs must not cross distribution channels. -->
   <PropertyGroup Condition="('$(MSBuildProjectName)' == 'PodWin.App' or '$(MSBuildProjectName)' == 'PodWin.McpServer') and '$(PodWinChannel)' == 'Store'">

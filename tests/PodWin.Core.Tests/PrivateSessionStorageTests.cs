@@ -474,6 +474,8 @@ public sealed class PrivateSessionStorageTests
     {
         string[] approvedFileSystemCalls =
         [
+            @"src/PodWin.App/DirectUpdates/VerifiedUpdateFeed.cs|File.Delete",
+            @"src/PodWin.App/DirectUpdates/VerifiedUpdateManager.cs|File.Delete",
             @"src/PodWin.Presentation/LegacySettingsMigration.cs|File.Delete",
             @"src/PodWin.Presentation/LegacySettingsMigration.cs|File.Move",
             @"src/PodWin.Presentation/LocalDiagnostics.cs|File.Move",

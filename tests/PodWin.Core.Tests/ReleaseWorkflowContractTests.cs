@@ -151,7 +151,11 @@ public sealed class ReleaseWorkflowContractTests
 
     private static void AssertNoSecrets(string text)
     {
-        Assert.DoesNotContain("secrets.", text, StringComparison.Ordinal);
+        const string authorizedSigningSecret = "secrets.PODWIN_UPDATE_SIGNING_KEY";
+        Assert.Single(Regex.Matches(text, Regex.Escape(authorizedSigningSecret)));
+        Assert.DoesNotContain("secrets.", text.Replace(
+            authorizedSigningSecret, string.Empty, StringComparison.Ordinal),
+            StringComparison.Ordinal);
         Assert.DoesNotContain("::set-output", text, StringComparison.Ordinal);
     }
 
