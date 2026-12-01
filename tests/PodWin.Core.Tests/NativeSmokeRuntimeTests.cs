@@ -5010,6 +5010,10 @@ public sealed class NativeSmokeRuntimeTests
             .Select(e => (string?)e.Attribute("AutomationProperties.AutomationId")).OfType<string>()
             .Where(id => id.StartsWith("Navigate", StringComparison.Ordinal))
             .Select(id => id["Navigate".Length..]).Append("Settings").Distinct().Order().ToArray();
+        var help = Assert.Single(shell.Descendants(ui + "NavigationViewItem"), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "NavigateHelp");
+        Assert.Single(help.Ancestors(ui + "NavigationView.FooterMenuItems"));
+        compiledMenu = compiledMenu.Where(destination => destination != "Help").ToArray();
         var visibleMenu = compiledMenu
             .Where(destination => destination != "Compose")
             .ToArray();

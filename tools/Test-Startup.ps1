@@ -379,11 +379,21 @@ function Set-UiValue([string] $AutomationId, [string] $Value, [string] $Descript
                 $pattern.SetValue($Value)
                 if ($pattern.Current.Value -ceq $Value) { return $candidate }
             }
+
         }
         catch {
             if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
         }
     } "$Description editable value"
+}
+
+function Continue-DefaultSessionSetup([string] $Description) {
+    $null = Wait-ForUi { Visible-Name 'Set up your PodWin session' } "$Description session setup"
+    $name = Wait-ForUi { By-Id 'SessionSetupName' } "$Description session name"
+    if (-not $name) { throw "$Description session setup did not expose its name control." }
+    $null = Wait-ForUi { By-Id 'SessionSetupCpu' } "$Description CPU control"
+    $null = Wait-ForUi { By-Id 'SessionSetupMemory' } "$Description memory control"
+    Invoke-Button 'PrimaryButton'
 }
 
 function Get-UiDiagnosticItemStatus([string] $Id = 'PageTitle') {
@@ -1869,6 +1879,7 @@ function Assert-AltF4CloseJourney {
     $terminateTrace = "$observeTrace,owner:terminate"
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
+    Continue-DefaultSessionSetup 'Alt+F4 create'
     $null = Wait-ForUi { Visible-Name "Create PodWin session 'PodWin'?" } 'Alt+F4 create consent title'
     Invoke-Button 'PrimaryButton'
     $null = Read-OwnedStatus `
@@ -1972,6 +1983,7 @@ function Assert-OwnedSessionJourney {
 
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
+    Continue-DefaultSessionSetup 'Create consent (decline)'
     $null = Wait-ForUi { Visible-Name "Create PodWin session 'PodWin'?" } 'create consent title'
     $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Create consent (decline)'
     Assert-ConsentTone 'Create consent'
@@ -1991,6 +2003,7 @@ function Assert-OwnedSessionJourney {
 
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
+    Continue-DefaultSessionSetup 'Create consent (confirm)'
     $null = Wait-ForUi { Visible-Name "Create PodWin session 'PodWin'?" } 'create consent title (confirm)'
     $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Create consent (confirm)'
     Invoke-Button 'PrimaryButton'
@@ -2180,6 +2193,7 @@ function Assert-LateTermination {
 
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
+    Continue-DefaultSessionSetup 'Late-termination create'
     $null = Wait-ForUi { Visible-Name $createTitle } 'late-termination create consent title'
     Invoke-NamedButton $createConfirm
     $created = Read-OwnedStatus $createdText 'late-termination created status'
@@ -2312,6 +2326,7 @@ function Assert-OwnedStartFailure {
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
+    Continue-DefaultSessionSetup 'Owned-start failure'
     $null = Wait-ForUi { Visible-Name "Create PodWin session 'PodWin'?" } 'create consent title'
     Invoke-Button 'PrimaryButton'
     $failed = Wait-ForUi { By-Name 'PodWin could not confirm the outcome. The session state is unknown.' } 'start failure status'
@@ -2638,6 +2653,7 @@ function Assert-ImagePullJourney {
 
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
+    Continue-DefaultSessionSetup 'Image pull create'
     $null = Wait-ForUi { Visible-Name "Create PodWin session 'PodWin'?" } 'create consent title'
     Invoke-Button 'PrimaryButton'
     $null = Read-OwnedStatus 'The session request finished, but PodWin has not read its state. Choose Check state to confirm whether it is running.' 'created status'

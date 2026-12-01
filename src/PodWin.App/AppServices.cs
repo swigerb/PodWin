@@ -139,6 +139,7 @@ internal static partial class AppServices
         services.AddSingleton<CommandPaletteViewModel>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<MainViewModel>();
+        services.AddSingleton<FirstRunSetupViewModel>();
         services.AddSingleton<INavigationService, NavigationService>();
         services.AddSingleton<NavigationViewModel>();
         services.AddSingleton<PodWin.App.Shell.SessionFlyoutPresenterFactory>();

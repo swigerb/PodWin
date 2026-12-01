@@ -47,10 +47,13 @@ or start a VM. While that checklist is shown, inventory pages wait for the liste
 prerequisites instead of offering **Connect WSLc session**. If discovery fails, see
 `Troubleshooting <troubleshooting.rst>`_.
 
-Open **Settings > About PodWin > User guide** to view this document inside PodWin in both
-Direct and Store builds. It uses no browser, network request, or external file association. Links
-and images are not interactive in this view. A missing or unreadable guide shows an error
-in the dialog and does not change discovery or inventory state.
+Open **Help** in the navigation footer or press **F1** to view this document inside
+PodWin in both Direct and Store builds. It is also available from **Settings > About
+PodWin > User guide**. The first-run card on the default page links to this guide and
+shows four live steps: prerequisites, session storage, the owned PodWin session, and
+the connected state. It uses no browser, network request, or external file association.
+Links and images are not interactive in this view. A missing or unreadable guide shows
+an error in the dialog and does not change discovery or inventory state.
 
 Install channels
 ~~~~~~~~~~~~~~~~
@@ -227,16 +230,20 @@ user guide and **Official Microsoft WSLc setup** links are in **Settings > About
 * **Switch session** (J) appears when the picker names a different session from the live
   connection. It uses the same read consent as **Connect**; only acceptance clears the
   current connection and reads the selected session.
-* **Create session** (M) asks to create the PodWin-owned session ``PodWin`` in the
-  Direct build or ``PodWinStore`` in the Store build with 2 CPUs and 2048 MiB.
-  The dialog says PodWin will start a WSLc session VM, use that memory and disk
-  space, and identifies the retained channel storage location. The VHDX and
-  ownership record survive uninstall and, for Store, Reset. PodWin never deletes
-  them. These settings are fixed. The dialog points to the Install channels
-  section of this guide for exact-session removal steps.
+* **Create session** (M) opens **Set up your PodWin session**. The name defaults to
+  ``PodWin``. You can also choose 1 to the logical processor count and at least
+  1024 MiB of memory, up to half of available physical memory or 64 GiB,
+  whichever is lower. A discovered session name cannot be reused. The following
+  consent shows the exact name, CPU count, and memory and is Cancel by default.
+  Only a successful create saves those choices for this install channel. The VHDX
+  and ownership record survive uninstall and, for Store, Reset. PodWin never
+  deletes them. The consent points to the Install channels section for exact
+  session removal steps.
 * **Reconnect** (F) asks to reopen the retained channel-owned disk with the same
-  settings and re-register it under the channel's session name. Only **Reusable**
-  retained ownership data is opened.
+  saved settings and re-register it under the exact owned session name. Only
+  **Reusable** retained ownership data is opened. Upgrades with no saved request
+  use the legacy Direct ``PodWin`` or Store ``PodWinStore`` name with 2 CPUs and
+  2048 MiB so a retained 1.x session remains reconnectable.
 * **Check state** (H) names the exact session and ID and warns that checking may start its
   VM and consume system resources.
 * **Terminate** (Y) names the exact session and ID. While the owner is Running or its
@@ -262,8 +269,8 @@ their final state:
 
 * **None** shows Create session and Reconnect, with Create session as the accent.
 * **Reusable** hides Create session, keeps Reconnect as the accent, and displays a
-  retained-session notice. Direct validates ``PodWin`` under its Direct root; Store
-  validates ``PodWinStore`` under its Store root. Store never adopts ``PodWin``.
+  retained-session notice. PodWin validates the exact saved request under the
+  channel root. Store never adopts an external ``PodWin`` session.
 * **Unusable** hides both Create session and Reconnect, shows a caution with the
   exact Install channels removal guidance, and does not offer an accent launch action.
 * **Unknown** preserves the last known state. A sharing violation or another transient

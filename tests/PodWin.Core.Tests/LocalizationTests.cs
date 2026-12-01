@@ -1485,10 +1485,14 @@ public sealed class LocalizationTests
             "ObserveOwnedSessionButton", "DisconnectButton", "CreateOwnedSessionButton", "ReconnectOwnedSessionButton",
             "DiscoverButton", "TerminateOwnedSessionButton",
             "ShellNavigation", "NavigateContainers", "NavigateImages", "NavigateVolumes", "NavigateNetworks",
-            "NavigateCompose", "NavigateEnvironment", "NavigateAgentSandboxes",
+            "NavigateCompose", "NavigateEnvironment", "NavigateAgentSandboxes", "NavigateHelp",
             "PageTitle", "PageDescription", "SessionStorageRepairAction",
             "PrerequisiteChecklist", "{x:Bind HelpAutomationId}",
-            "NoticeHelpLink", "SessionStorageUserGuideLink", "PrerequisiteCheckAgain", "PageContent"];
+            "NoticeHelpLink", "SessionStorageUserGuideLink", "PrerequisiteCheckAgain",
+            "FirstRunSetupCard", "FirstRunSetupGuide", "FirstRunPrerequisiteStatus",
+            "FirstRunCheckAgain", "FirstRunStorageStatus", "FirstRunStorageAction",
+            "FirstRunSessionStatus", "FirstRunSessionAction", "FirstRunConnectedStatus",
+            "PageContent"];
         var automationIds = shell.Descendants().Attributes("AutomationProperties.AutomationId")
             .Select(a => a.Value).ToArray();
         Assert.Equal(expectedAutomationIds, automationIds);

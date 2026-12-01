@@ -76,6 +76,7 @@
   <data name="SessionStorageRepairExplanation" xml:space="preserve"><value>PodWin will open {0}, remove inherited permissions, and give only {1} full control. Nothing is deleted.</value></data>
   <data name="SessionStorageRepairConfirm" xml:space="preserve"><value>Repair access</value></data>
   <data name="SessionStorageRepairAction.Content" xml:space="preserve"><value>Repair access</value></data>
+  <data name="SessionStorageRepairActionLabel" xml:space="preserve"><value>Repair access</value></data>
   <data name="SessionStorageRepairAction.AutomationProperties.Name" xml:space="preserve"><value>Repair access to private session storage</value></data>
   <data name="SessionStorageUserGuideLink.Content" xml:space="preserve"><value>Open user guide</value></data>
   <data name="SessionStorageUserGuideLink.AutomationProperties.Name" xml:space="preserve"><value>Open user guide for retained session storage access repair</value></data>
@@ -326,6 +327,35 @@
   <data name="SessionSetupNameInUse" xml:space="preserve"><value>A discovered session already uses that name.</value></data>
   <data name="SessionSetupCpuRange" xml:space="preserve"><value>Choose a whole CPU count from 1 to {0}.</value></data>
   <data name="SessionSetupMemoryRange" xml:space="preserve"><value>Choose a whole memory value from 1024 to {0} MiB.</value></data>
+  <data name="FirstRunSetupTitle.Text" xml:space="preserve"><value>Set up PodWin</value></data>
+  <data name="FirstRunSetupIntro.Text" xml:space="preserve"><value>Finish these steps to reach a working, PodWin-owned session.</value></data>
+  <data name="FirstRunSetupGuide.Content" xml:space="preserve"><value>Read the setup guide</value></data>
+  <data name="FirstRunSetupGuide.AutomationProperties.Name" xml:space="preserve"><value>Read the setup guide for PodWin</value></data>
+  <data name="FirstRunStep1Number.Text" xml:space="preserve"><value>1</value></data>
+  <data name="FirstRunStep2Number.Text" xml:space="preserve"><value>2</value></data>
+  <data name="FirstRunStep3Number.Text" xml:space="preserve"><value>3</value></data>
+  <data name="FirstRunStep4Number.Text" xml:space="preserve"><value>4</value></data>
+  <data name="FirstRunPrerequisitesTitle.Text" xml:space="preserve"><value>WSL and WSLc prerequisites</value></data>
+  <data name="FirstRunStorageTitle.Text" xml:space="preserve"><value>Session storage</value></data>
+  <data name="FirstRunSessionTitle.Text" xml:space="preserve"><value>Your PodWin session</value></data>
+  <data name="FirstRunConnectedTitle.Text" xml:space="preserve"><value>Connected</value></data>
+  <data name="FirstRunPrerequisitesReady" xml:space="preserve"><value>WSL and WSLc are ready.</value></data>
+  <data name="FirstRunPrerequisitesChecking" xml:space="preserve"><value>Checking prerequisites.</value></data>
+  <data name="FirstRunPrerequisitesBlocked" xml:space="preserve"><value>Finish the prerequisite checklist above, then check again.</value></data>
+  <data name="FirstRunStorageReady" xml:space="preserve"><value>Private session storage is ready.</value></data>
+  <data name="FirstRunStorageRepair" xml:space="preserve"><value>Private session storage needs its access policy repaired.</value></data>
+  <data name="FirstRunStorageChecking" xml:space="preserve"><value>Waiting for the storage check.</value></data>
+  <data name="FirstRunSessionCreate" xml:space="preserve"><value>Choose a name and resources, then review the consent.</value></data>
+  <data name="FirstRunSessionRetained" xml:space="preserve"><value>A retained PodWin session is available.</value></data>
+  <data name="FirstRunSessionUnusable" xml:space="preserve"><value>Retained session data needs manual attention.</value></data>
+  <data name="FirstRunSessionWorking" xml:space="preserve"><value>The confirmed session action is in progress.</value></data>
+  <data name="FirstRunSessionConnected" xml:space="preserve"><value>The PodWin session is ready to connect.</value></data>
+  <data name="FirstRunConnected" xml:space="preserve"><value>PodWin is connected.</value></data>
+  <data name="FirstRunConnectedPending" xml:space="preserve"><value>Connect after the PodWin session is ready.</value></data>
+  <data name="FirstRunActionCheckAgain" xml:space="preserve"><value>Check again</value></data>
+  <data name="FirstRunActionCreate" xml:space="preserve"><value>Create session</value></data>
+  <data name="FirstRunActionReconnect" xml:space="preserve"><value>Reconnect</value></data>
+  <data name="FirstRunActionGuide" xml:space="preserve"><value>Read the guide</value></data>
   <data name="CommandPaletteDialog.Title" xml:space="preserve"><value>Command palette</value></data>
   <data name="CommandPaletteDialog.PrimaryButtonText" xml:space="preserve"><value>Open</value></data>
   <data name="CommandPaletteDialog.CloseButtonText" xml:space="preserve"><value>Close</value></data>
@@ -333,6 +363,10 @@
   <data name="CommandPaletteKeyboardHint.Text" xml:space="preserve"><value>Use the arrow keys to move, Enter to open, and Esc to close.</value></data>
   <data name="ShellNavigation.AutomationProperties.Name" xml:space="preserve"><value>Main navigation</value></data>
   <data name="ShellNavigation.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+K opens the command palette. Ctrl+1 through Ctrl+4 and Ctrl+6 select menu pages. Ctrl+5 is unassigned. Ctrl+7 opens Settings. Ctrl+8 opens Agent Sandboxes. Alt+Left goes back.</value></data>
+  <data name="ShellNavHelp.Content" xml:space="preserve"><value>Help</value></data>
+  <data name="ShellNavHelp.AutomationProperties.Name" xml:space="preserve"><value>Help — User guide</value></data>
+  <data name="ShellNavHelp.AutomationProperties.HelpText" xml:space="preserve"><value>Open the PodWin user guide (F1).</value></data>
+  <data name="ShellNavHelp.AccessKey" xml:space="preserve"><value>9</value></data>
   <data name="ShellTitleBar.Subtitle" xml:space="preserve"><value>WSLc container manager</value></data>
   <data name="ShellCommandPaletteButton.AutomationProperties.Name" xml:space="preserve"><value>Search or jump to</value></data>
   <data name="ShellCommandPaletteButton.AutomationProperties.AcceleratorKey" xml:space="preserve"><value>Control+K</value></data>

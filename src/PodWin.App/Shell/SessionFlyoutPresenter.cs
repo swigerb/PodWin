@@ -185,7 +185,10 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         RestoreFocus();
     }
 
-    private async void CreateOwnedSession_Click(object sender, RoutedEventArgs e)
+    private async void CreateOwnedSession_Click(object sender, RoutedEventArgs e) =>
+        await CreateOwnedSessionAsync();
+
+    public async Task CreateOwnedSessionAsync()
     {
         var request = await ConfigureOwnedSessionAsync();
         if (request is null)
@@ -200,7 +203,10 @@ internal sealed class SessionFlyoutPresenter : IDisposable
     }
 
     private async void ReconnectOwnedSession_Click(object sender, RoutedEventArgs e) =>
-        await RunOwnedOperationAsync(token =>
+        await ReconnectOwnedSessionAsync();
+
+    public Task ReconnectOwnedSessionAsync() =>
+        RunOwnedOperationAsync(token =>
             sessionFlow.ReconnectAsync(
                 settings.CurrentOwnedSession(requestDefaults.LegacyRequest),
                 ConfirmOwnedSession, token));

@@ -38,6 +38,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private XamlRoot? minimumSizeRoot;
     private long rootFlowDirectionChangedToken;
     private readonly NavigationViewModel navigation;
+    private readonly FirstRunSetupViewModel firstRun;
     private readonly ConnectionService connection;
     private readonly SessionLaunchFlowViewModel sessionFlow;
     private readonly IPrivateStorageRepairer storageRepairer;
@@ -65,6 +66,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         NavigationViewModel navigation, LocalDiagnostics diagnostics,
         CommandPaletteViewModel commandPalette, SessionLaunchFlowViewModel sessionFlow,
         SessionStatusViewModel sessionStatus, SessionFlyoutPresenterFactory sessionFlyoutFactory,
+        FirstRunSetupViewModel firstRun,
         IUiStrings strings,
         PodWinChannelCapabilities channelCapabilities,
         Func<PublishedPortLinksViewModel> createPortLinks, OwnedSessionService ownedSession,
@@ -86,6 +88,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         this.viewModel = viewModel;
         this.settings = settings;
         this.navigation = navigation;
+        this.firstRun = firstRun;
         this.diagnostics = diagnostics;
         this.sessionFlow = sessionFlow;
         this.sessionStatus = sessionStatus;
@@ -552,6 +555,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         var placement = NavigationKeyTipPlacementMode();
         foreach (var item in Navigation.MenuItems.OfType<NavigationViewItem>())
             item.KeyTipPlacementMode = placement;
+        HelpNavigationItem.KeyTipPlacementMode = placement;
         if (Navigation.SettingsItem is NavigationViewItem settingsItem)
             settingsItem.KeyTipPlacementMode = placement;
     }
@@ -615,6 +619,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             return;
 
         ApplyNoticeChrome();
+        ApplyFirstRunSetup();
         if (viewModel.Discovery == DiscoveryNotice.Checking(strings))
             SetNotice(InfoBarSeverity.Informational, viewModel.Discovery.Title, viewModel.Discovery.Message, discoveryNotice: true);
     }
@@ -1040,7 +1045,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         NoticeUserGuideLink.Visibility = canRepair ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private async void NoticeRepairAccess_Click(object sender, RoutedEventArgs e)
+    private async void NoticeRepairAccess_Click(object sender, RoutedEventArgs e) =>
+        await RepairStorageAccessAsync();
+
+    private async Task RepairStorageAccessAsync()
     {
         var path = sessionFlow.RepairableStoragePath;
         if (path is null || closing)
@@ -1070,6 +1078,31 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             var (title, message) = StorageRepairFailureText(path, result);
             SetNotice(InfoBarSeverity.Warning, title, message);
         });
+    }
+
+    private async void FirstRunCheckAgain_Click(object sender, RoutedEventArgs e) =>
+        await DiscoverAsync();
+
+    private async void FirstRunStorageAction_Click(object sender, RoutedEventArgs e)
+    {
+        if (firstRun.StorageAction == FirstRunSetupAction.Repair)
+            await RepairStorageAccessAsync();
+    }
+
+    private async void FirstRunSessionAction_Click(object sender, RoutedEventArgs e)
+    {
+        switch (firstRun.SessionAction)
+        {
+            case FirstRunSetupAction.Create:
+                await sessionFlyout.CreateOwnedSessionAsync();
+                break;
+            case FirstRunSetupAction.Reconnect:
+                await sessionFlyout.ReconnectOwnedSessionAsync();
+                break;
+            case FirstRunSetupAction.Guide:
+                await OpenUserGuideAsync();
+                break;
+        }
     }
 
     private (string Title, string Message) StorageRepairFailureText(
@@ -1187,7 +1220,60 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             (FrameworkElementAutomationPeer.FromElement(SessionStatusButton)
                 ?? FrameworkElementAutomationPeer.CreatePeerForElement(SessionStatusButton))
                 ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        ApplyFirstRunSetup();
     }
+
+    private void ApplyFirstRunSetup()
+    {
+        var prerequisites = discoveryInProgress
+            ? FirstRunPrerequisiteState.Checking
+            : viewModel.Environment?.MeetsBaseline == true
+                ? FirstRunPrerequisiteState.Ready
+                : FirstRunPrerequisiteState.NeedsAttention;
+        var retained = sessionFlyout.RetainedSessionState;
+        var storage = sessionFlow.RepairableStoragePath is not null
+            ? FirstRunStorageState.NeedsRepair
+            : retained == RetainedSessionProbeResult.Unknown
+                ? FirstRunStorageState.Checking
+                : FirstRunStorageState.Ready;
+        var session = connectedSession is not null
+            ? FirstRunSessionSetupState.Connected
+            : sessionFlow.IsBusy || sessionFlow.FlowState is
+                SessionLaunchFlowState.Launching or SessionLaunchFlowState.Observing
+                or SessionLaunchFlowState.AwaitingConsent
+                ? FirstRunSessionSetupState.Creating
+                : sessionFlow.Target is not null
+                    ? FirstRunSessionSetupState.Connected
+                    : retained switch
+                    {
+                        RetainedSessionProbeResult.Reusable => FirstRunSessionSetupState.Retained,
+                        RetainedSessionProbeResult.Unusable => FirstRunSessionSetupState.Unusable,
+                        _ => FirstRunSessionSetupState.None
+                    };
+        firstRun.Update(new(
+            prerequisites,
+            storage,
+            session,
+            connectedSession is not null,
+            busy || sessionFlow.IsBusy));
+        FirstRunSetupCard.Visibility =
+            firstRun.IsVisible && navigation.Current == NavigationDestination.Containers
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        UpdateFirstRunFrameMargin();
+    }
+
+    private void FirstRunSetupCard_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateFirstRunFrameMargin();
+
+    private void UpdateFirstRunFrameMargin() =>
+        ContentFrame.Margin = new Thickness(
+            0,
+            FirstRunSetupCard.Visibility == Visibility.Visible
+                ? FirstRunSetupCard.ActualHeight
+                : 0,
+            0,
+            0);
 
     // The caption appears only for a version a successful discovery actually read; otherwise it stays collapsed.
     private void SetRuntimeVersion(string? version)
@@ -1385,6 +1471,22 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             navigation.NavigateCommand.Execute(destination);
     }
 
+    private async void Navigation_ItemInvoked(
+        NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    {
+        if (ReferenceEquals(args.InvokedItemContainer, HelpNavigationItem))
+        {
+            await OpenUserGuideAsync(HelpNavigationItem);
+            Navigation.SelectedItem = navigation.Current == NavigationDestination.Settings
+                ? Navigation.SettingsItem
+                : Navigation.MenuItems.OfType<NavigationViewItem>().Single(item =>
+                    string.Equals(
+                        item.Tag as string,
+                        navigation.Current.ToString(),
+                        StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
     private void ApplyNavigation()
     {
         var page = navigation.Current;
@@ -1409,6 +1511,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         };
         if (Navigation.DisplayMode == NavigationViewDisplayMode.Minimal)
             Navigation.IsPaneOpen = false;
+        ApplyFirstRunSetup();
     }
 
     private void ShellTitleBar_BackRequested(TitleBar sender, object args) =>
@@ -1453,6 +1556,13 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     {
         args.Handled = true;
         await paletteHost.ShowAsync();
+    }
+
+    private async void UserGuideAccelerator_Invoked(
+        KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        await OpenUserGuideAsync();
     }
 
     private void ShowContainer(ContainerSummary container)
