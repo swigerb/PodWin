@@ -123,13 +123,15 @@ public sealed class ShellAccessibilityTests
         Assert.All(ids, id => Assert.False(string.IsNullOrWhiteSpace(id)));
         Assert.Equal(ids.Length, ids.Distinct(StringComparer.Ordinal).Count());
         var accessKeys = shell.Descendants().Attributes("AccessKey").Select(attribute => attribute.Value).Append("S").ToArray();
-        Assert.Equal(18, accessKeys.Length);
+        Assert.Equal(19, accessKeys.Length);
         Assert.Equal(accessKeys.Length, accessKeys.Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }
 
     [Theory]
-    [InlineData("CreateOwnedSession_Click", "sessionFlow.CreateAsync(defaultOwnedSessionRequest,ConfirmOwnedSession,")]
-    [InlineData("ReconnectOwnedSession_Click", "sessionFlow.ReconnectAsync(defaultOwnedSessionRequest,ConfirmOwnedSession,")]
+    [InlineData("CreateOwnedSession_Click", "sessionFlow.CreateAsync(request,ConfirmOwnedSession,")]
+    [InlineData(
+        "ReconnectOwnedSession_Click",
+        "sessionFlow.ReconnectAsync(RetainedSessionRequestResolver.Resolve(sessionStorage,settings,requestDefaults.LegacyRequest),ConfirmOwnedSession,")]
     [InlineData("ObserveOwnedSession_Click", "sessionFlow.ObserveAsync(ConfirmOwnedSession,")]
     [InlineData("TerminateOwnedSession_Click", "sessionFlow.TerminateAsync(ConfirmOwnedSession,")]
     public void OwnedSessionActionsRequireConfirmationForTheExactTarget(string handlerName, string flowCall)
@@ -350,7 +352,7 @@ public sealed class ShellAccessibilityTests
         var shell = Shell();
         Assert.Equal("Hidden", (string?)Named(shell, "Root").Attribute("KeyboardAcceleratorPlacementMode"));
         var accelerators = shell.Descendants().Where(element => element.Name.LocalName == "KeyboardAccelerator").ToArray();
-        Assert.Equal(10, accelerators.Length);
+        Assert.Equal(11, accelerators.Length);
         for (var number = 1; number <= 8; number++)
         {
             var accelerator = Assert.Single(accelerators, element => (string?)element.Attribute("Key") == $"Number{number}");
@@ -363,6 +365,8 @@ public sealed class ShellAccessibilityTests
         var palette = Assert.Single(accelerators, element => (string?)element.Attribute("Key") == "K");
         Assert.Equal("Control", (string?)palette.Attribute("Modifiers"));
         Assert.Equal("CommandPaletteAccelerator_Invoked", (string?)palette.Attribute("Invoked"));
+        var guide = Assert.Single(accelerators, element => (string?)element.Attribute("Key") == "F1");
+        Assert.Equal("UserGuideAccelerator_Invoked", (string?)guide.Attribute("Invoked"));
         Assert.Equal("Ctrl+K opens the command palette. Ctrl+1 through Ctrl+4 and Ctrl+6 select menu pages. Ctrl+5 is unassigned. Ctrl+7 opens Settings. Ctrl+8 opens Agent Sandboxes. Alt+Left goes back.",
             resources["ShellNavigation.AutomationProperties.HelpText"]);
         Assert.Equal("Polite", (string?)Named(shell, "SnapshotText").Attribute("AutomationProperties.LiveSetting"));

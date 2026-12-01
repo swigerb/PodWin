@@ -1,10 +1,15 @@
 using System.Text.Json;
+using PodWin.Core;
 using PodWin.Core.Contracts;
 
 namespace PodWin.Presentation;
 
 public enum Appearance { System, Light, Dark }
-public sealed record AppSettings(Appearance Appearance = Appearance.System, WindowPlacement? Placement = null, AgentSandboxSettings? AgentSandboxes = null);
+public sealed record AppSettings(
+    Appearance Appearance = Appearance.System,
+    WindowPlacement? Placement = null,
+    AgentSandboxSettings? AgentSandboxes = null,
+    SessionCreationRequest? OwnedSession = null);
 // The store reports what went wrong, not display text, so the view model can localize it.
 // UnsupportedSchema, Invalid and Unreadable each replace the whole file with defaults;
 // PlacementIgnored and AgentSandboxesIgnored can occur together.
@@ -17,6 +22,7 @@ public enum SettingsLoadNotice
     Unreadable = 4,
     PlacementIgnored = 8,
     AgentSandboxesIgnored = 16,
+    OwnedSessionIgnored = 32,
 }
 
 // RequiresExplicitSave marks a load whose next write would repair, migrate, or replace
@@ -68,16 +74,23 @@ public sealed class JsonSettingsStore(string directoryPath) : ISettingsStore
                 else
                     notice |= SettingsLoadNotice.PlacementIgnored;
             }
-            // Only the current schema models the sandbox block; older schemas migrate
-            // to disabled defaults in memory without parsing unknown fields.
+            // Sandbox settings have existed since schema 2. Older schemas migrate
+            // to disabled defaults without parsing unknown fields.
             AgentSandboxSettings? agentSandboxes = null;
             var sandboxIgnored = false;
-            if (version == CurrentSchemaVersion)
+            if (version >= 2)
                 (agentSandboxes, sandboxIgnored) = TryParseAgentSandboxes(root);
             if (sandboxIgnored)
                 notice |= SettingsLoadNotice.AgentSandboxesIgnored;
-            return new(new(appearance, placement, agentSandboxes), notice,
-                RequiresExplicitSave: version < CurrentSchemaVersion || sandboxIgnored);
+            SessionCreationRequest? ownedSession = null;
+            var ownedSessionIgnored = false;
+            if (version >= 2)
+                (ownedSession, ownedSessionIgnored) = TryParseOwnedSession(root);
+            if (ownedSessionIgnored)
+                notice |= SettingsLoadNotice.OwnedSessionIgnored;
+            return new(new(appearance, placement, agentSandboxes, ownedSession), notice,
+                RequiresExplicitSave:
+                    version < CurrentSchemaVersion || sandboxIgnored || ownedSessionIgnored);
         }
         catch (FileNotFoundException) { return new(new()); }
         catch (DirectoryNotFoundException) { return new(new()); }
@@ -108,12 +121,34 @@ public sealed class JsonSettingsStore(string directoryPath) : ISettingsStore
         }
     }
 
+    private static (SessionCreationRequest? Request, bool Ignored) TryParseOwnedSession(
+        JsonElement root)
+    {
+        if (!root.TryGetProperty(nameof(AppSettings.OwnedSession), out var field) ||
+            field.ValueKind == JsonValueKind.Null)
+            return (null, false);
+        try
+        {
+            var request = field.Deserialize<SessionCreationRequest>();
+            return SessionSetupValidator.IsStructurallyPersistable(request)
+                ? (request, false)
+                : (null, true);
+        }
+        catch (Exception ex) when (ex is JsonException or ArgumentException)
+        {
+            return (null, true);
+        }
+    }
+
     public async Task SaveAsync(AppSettings settings, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(settings);
         if (!Enum.IsDefined(settings.Appearance))
             throw new ArgumentOutOfRangeException(nameof(settings));
         if (settings.Placement is { IsValid: false })
+            throw new ArgumentOutOfRangeException(nameof(settings));
+        if (!SessionSetupValidator.IsStructurallyPersistable(settings.OwnedSession) &&
+            settings.OwnedSession is not null)
             throw new ArgumentOutOfRangeException(nameof(settings));
         Directory.CreateDirectory(directoryPath);
         // Serialize cooperating app instances, including the version check and atomic commit.
@@ -131,7 +166,8 @@ public sealed class JsonSettingsStore(string directoryPath) : ISettingsStore
                     SchemaVersion = CurrentSchemaVersion,
                     Appearance = settings.Appearance.ToString(),
                     settings.Placement,
-                    AgentSandboxes = settings.AgentSandboxes ?? AgentSandboxSettings.DisabledDefaults
+                    AgentSandboxes = settings.AgentSandboxes ?? AgentSandboxSettings.DisabledDefaults,
+                    settings.OwnedSession
                 }, options, cancellationToken);
                 await stream.FlushAsync(cancellationToken);
             }

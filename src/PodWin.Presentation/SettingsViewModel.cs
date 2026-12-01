@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using PodWin.Core;
 using PodWin.Core.Contracts;
 
 namespace PodWin.Presentation;
@@ -12,6 +13,7 @@ public sealed partial class SettingsViewModel(ISettingsStore store, IUiStrings s
         (SettingsLoadNotice.Unreadable, "SettingsLoadUnreadable"),
         (SettingsLoadNotice.PlacementIgnored, "SettingsLoadPlacementIgnored"),
         (SettingsLoadNotice.AgentSandboxesIgnored, "SettingsLoadAgentSandboxesIgnored"),
+        (SettingsLoadNotice.OwnedSessionIgnored, "SettingsLoadOwnedSessionIgnored"),
     ];
 
     private Task? loadTask;
@@ -29,6 +31,15 @@ public sealed partial class SettingsViewModel(ISettingsStore store, IUiStrings s
         CurrentAgentSandboxes.Limits.CumulativeOutputBudgetBytes / (double)AgentSandboxSettings.BytesPerMiB;
 
     public WindowPlacement? CurrentPlacement => Volatile.Read(ref loadedSettings).Placement;
+
+    public SessionCreationRequest CurrentOwnedSession(SessionCreationRequest legacyRequest)
+    {
+        ArgumentNullException.ThrowIfNull(legacyRequest);
+        var persisted = Volatile.Read(ref loadedSettings).OwnedSession;
+        return SessionSetupValidator.IsStructurallyPersistable(persisted)
+            ? persisted!
+            : legacyRequest;
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanEditAppearance))]
@@ -128,6 +139,38 @@ public sealed partial class SettingsViewModel(ISettingsStore store, IUiStrings s
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Notice = strings.GetString("SettingsAgentSandboxesNotSaved");
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    public async Task<bool> SetOwnedSessionAsync(
+        SessionCreationRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!CanEditAppearance ||
+            !SessionSetupValidator.IsStructurallyPersistable(request))
+        {
+            Notice = strings.GetString("SettingsOwnedSessionNotSaved");
+            return false;
+        }
+        IsSaving = true;
+        try
+        {
+            var updated = loadedSettings with { OwnedSession = request };
+            await store.SaveAsync(updated, cancellationToken);
+            loadedSettings = updated;
+            requiresExplicitSave = false;
+            Notice = null;
+            return true;
+        }
+        catch (Exception ex) when (
+            ex is IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            Notice = strings.GetString("SettingsOwnedSessionNotSaved");
+            return false;
         }
         finally
         {

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.Versioning;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -17,6 +18,63 @@ namespace PodWin.Core.Tests;
 public sealed class PrivateSessionStorageTests
 {
     private static SessionCreationRequest Request => new("podwin-fixture", 1, 1024);
+
+    [Fact]
+    public async Task PrivateStorageRepairMakesApprovedTempDirectoryUserOnly()
+    {
+        var parent = NewStorageParent();
+        var path = Path.Combine(parent, "repair");
+        Directory.CreateDirectory(path);
+        using var identity = WindowsIdentity.GetCurrent();
+        var user = identity.User ?? throw new IOException("A user identity is required.");
+        var directorySecurity = new DirectoryInfo(path).GetAccessControl(AccessControlSections.Owner);
+        directorySecurity.SetOwner(user);
+        new DirectoryInfo(path).SetAccessControl(directorySecurity);
+        var child = Path.Combine(path, "user-data.txt");
+        await File.WriteAllTextAsync(child, "preserve");
+        var childSecurity = new FileInfo(child).GetAccessControl();
+        childSecurity.SetAccessRuleProtection(true, true);
+        new FileInfo(child).SetAccessControl(childSecurity);
+        var childSecurityBefore = new FileInfo(child)
+            .GetAccessControl()
+            .GetSecurityDescriptorSddlForm(AccessControlSections.Access);
+        try
+        {
+            var result = await new PrivateStorageRepairer([path]).RepairAsync(
+                path, CancellationToken.None);
+
+            Assert.True(result.Succeeded, $"Repair failed: {result.Failure}");
+            AssertPrivate(new DirectoryInfo(path).GetAccessControl(), user);
+            Assert.Equal("preserve", await File.ReadAllTextAsync(child));
+            Assert.Equal(childSecurityBefore, new FileInfo(child)
+                .GetAccessControl()
+                .GetSecurityDescriptorSddlForm(AccessControlSections.Access));
+        }
+        finally
+        {
+            Directory.Delete(parent, true);
+        }
+    }
+
+    [Theory]
+    [InlineData("unapproved", PrivateStorageRepairFailure.UnapprovedPath)]
+    [InlineData("owner", PrivateStorageRepairFailure.DifferentOwner)]
+    [InlineData("reparse", PrivateStorageRepairFailure.ReparsePoint)]
+    public void PrivateStorageRepairPolicyRejectsUnsafeTargets(
+        string scenario, PrivateStorageRepairFailure expected)
+    {
+        var approved = Path.Combine(Path.GetTempPath(), "PodWin-approved");
+        var requested = scenario == "unapproved"
+            ? Path.Combine(Path.GetTempPath(), "PodWin-other")
+            : approved;
+
+        var refusal = PrivateStorageRepairPolicy.GetRefusal(
+            requested, [approved], exists: true, isDirectory: true,
+            isReparsePoint: scenario == "reparse",
+            isOwnedByCurrentUser: scenario != "owner");
+
+        Assert.Equal(expected, refusal);
+    }
 
     [Fact]
     public void StoreSessionStorageUsesTheProfileRootAndPrivateAcl()
@@ -257,8 +315,9 @@ public sealed class PrivateSessionStorageTests
                 () => storage.CreateNew(Request));
 
             Assert.Equal(message, exception.Message);
+            Assert.Equal(Path.GetFullPath(privateRoot), exception.RepairablePath);
             Assert.Contains(@"%USERPROFILE%\.podwin", exception.Message);
-            Assert.Contains("Retained session storage access repair", exception.Message);
+            Assert.Contains("Repair access", exception.Message);
             Assert.True(Directory.Exists(paths.SessionDirectory));
         }
         finally { Directory.Delete(workspace, true); }
@@ -304,12 +363,15 @@ public sealed class PrivateSessionStorageTests
 
             Assert.Equal(expected, create.Message);
             Assert.Equal(expected, reconnect.Message);
+            Assert.Equal(
+                failedPathKind is "root" ? Path.GetFullPath(failedPath) : null,
+                create.RepairablePath);
             Assert.Contains(
                 channel == RuntimeChannel.Direct
                     ? @"%LOCALAPPDATA%\PodWin.Sessions.Direct"
                     : @"%USERPROFILE%\.podwin\PodWin.Sessions.Store",
                 expected);
-            Assert.Contains("Retained session storage access repair", expected);
+            Assert.Contains("Repair access", expected);
         }
         finally { Directory.Delete(workspace, true); }
     }
@@ -325,6 +387,28 @@ public sealed class PrivateSessionStorageTests
             Assert.Equal(RetainedSessionProbeResult.None, storage.ProbeRetainedSession(Request));
             CreateReadyStorage(root);
             Assert.Equal(RetainedSessionProbeResult.Reusable, storage.ProbeRetainedSession(Request));
+        }
+        finally { Directory.Delete(parent, true); }
+    }
+
+    [Fact]
+    public void RetainedRequestIsReadFromTheValidatedOwnerRecord()
+    {
+        var parent = NewStorageParent();
+        var root = Path.Combine(parent, "direct");
+        var recorded = new SessionCreationRequest("custom-owner", 6, 12288);
+        var storage = new PrivateSessionStorage(root);
+        try
+        {
+            using (var lease = storage.CreateNew(recorded))
+                lease.MarkReady(new RuntimeSession(23, recorded.Name));
+
+            Assert.Equal(recorded, storage.ReadRetainedSessionRequest());
+            using var reopened = storage.OpenExisting(recorded);
+            Assert.Equal(new RuntimeSession(23, recorded.Name), reopened.ExpectedSession);
+            Assert.NotEqual(recorded, Request);
+            var mismatch = Assert.ThrowsAny<Exception>(() => storage.OpenExisting(Request));
+            Assert.True(mismatch is IOException or Win32Exception);
         }
         finally { Directory.Delete(parent, true); }
     }
@@ -655,6 +739,10 @@ public sealed class PrivateSessionStorageTests
                 Assert.Equal(identity.User, rule.IdentityReference);
                 Assert.Equal(AccessControlType.Allow, rule.AccessControlType);
                 Assert.Equal(FileSystemRights.FullControl, rule.FileSystemRights);
+                Assert.Equal(
+                    InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                    rule.InheritanceFlags);
+                Assert.Equal(PropagationFlags.None, rule.PropagationFlags);
             }
             using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "owner-v2.json")));
             Assert.Equal(2, document.RootElement.GetProperty("SchemaVersion").GetInt32());

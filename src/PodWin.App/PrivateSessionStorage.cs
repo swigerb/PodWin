@@ -6,6 +6,7 @@ using System.Security.Principal;
 using System.Text.Json;
 using Microsoft.Win32.SafeHandles;
 using PodWin.Core;
+using PodWin.Presentation;
 
 namespace PodWin.App;
 
@@ -149,6 +150,60 @@ internal sealed partial class PrivateSessionStorage : ISessionStorage
                 () => OpenExistingCore(request, bindPendingDiskIdentity: true));
     }
 
+    public SessionCreationRequest? ReadRetainedSessionRequest()
+    {
+        lock (storageAccessGate)
+            return ApplyAccessRepairMessage(ReadRetainedSessionRequestCore);
+    }
+
+    private SessionCreationRequest? ReadRetainedSessionRequestCore()
+    {
+        var root = GetRootPath();
+        if (!Directory.Exists(root))
+            return null;
+        using var identity = WindowsIdentity.GetCurrent();
+        var user = identity.User ?? throw new IOException("A user identity is required.");
+        var handles = PinAncestors(root, user, createMissingPrivateAncestors: false);
+        try
+        {
+            handles.Add(PinDirectory(root));
+            ValidatePrivateDirectory(root, user);
+            var storagePath = Path.Combine(root, "storage");
+            handles.Add(PinDirectory(storagePath));
+            ValidatePrivateDirectory(storagePath, user);
+            RequireExactEntries(root, ["owner-v2.json", "storage"]);
+
+            var recordHandle = OpenFile(
+                Path.Combine(root, "owner-v2.json"), FileAccess.Read, FileShare.None,
+                FileMode.Open, allowDirectory: true);
+            if (!GetFileInformationByHandle(recordHandle, out var recordInfo) ||
+                (recordInfo.Attributes &
+                    ((uint)FileAttributes.ReparsePoint | (uint)FileAttributes.Directory)) != 0)
+            {
+                recordHandle.Dispose();
+                throw new IOException(invalidOwnershipRecordMessage);
+            }
+            var record = new FileStream(recordHandle, FileAccess.Read);
+            handles.Add(record);
+            ValidatePrivateFile(Path.Combine(root, "owner-v2.json"), user);
+            RequireNoNamedStreams(record.SafeFileHandle);
+            var ownership = ReadOwnershipRecord(record);
+            var request = new SessionCreationRequest(
+                ownership.Name, ownership.CpuCount, ownership.MemorySizeInMB);
+            if (ownership.SchemaVersion != 2 || ownership.Installation == Guid.Empty ||
+                !SessionSetupValidator.IsStructurallyPersistable(request) ||
+                !string.Equals(ownership.User, user.Value, StringComparison.Ordinal) ||
+                !string.Equals(ownership.ChannelRoot, Path.GetFileName(root), StringComparison.Ordinal) ||
+                !string.Equals(ownership.StoragePath, storagePath, StringComparison.Ordinal))
+                throw new IOException(invalidOwnershipRecordMessage);
+            return request;
+        }
+        finally
+        {
+            DisposeReverse(handles);
+        }
+    }
+
     public RetainedSessionProbeResult ProbeRetainedSession(SessionCreationRequest request)
     {
         lock (storageAccessGate)
@@ -218,9 +273,9 @@ internal sealed partial class PrivateSessionStorage : ISessionStorage
             return operation();
         }
         catch (IOException exception)
-            when (TryGetAccessRepairMessage(exception, out var message))
+            when (TryGetAccessRepairMessage(exception, out var message, out var repairablePath))
         {
-            throw new SessionStorageUnavailableException(message);
+            throw new SessionStorageUnavailableException(message, repairablePath);
         }
     }
 
@@ -389,7 +444,8 @@ internal sealed partial class PrivateSessionStorage : ISessionStorage
         catch (IOException exception) when (
             unavailableMessage is not null && IsAccessPolicyException(exception))
         {
-            throw new SessionStorageUnavailableException(unavailableMessage);
+            throw new SessionStorageUnavailableException(
+                unavailableMessage, Path.GetFullPath(path));
         }
     }
 
@@ -571,7 +627,7 @@ internal sealed partial class PrivateSessionStorage : ISessionStorage
             throw new IOException("Session storage contains unexpected or missing entries.");
     }
 
-    private static void ValidatePrivateDirectory(string path, SecurityIdentifier user)
+    internal static void ValidatePrivateDirectory(string path, SecurityIdentifier user)
     {
         var security = new DirectoryInfo(path).GetAccessControl();
         var rules = security.GetAccessRules(true, true, typeof(SecurityIdentifier))
@@ -579,7 +635,10 @@ internal sealed partial class PrivateSessionStorage : ISessionStorage
         if (!security.AreAccessRulesProtected || !user.Equals(security.GetOwner(typeof(SecurityIdentifier))) ||
             rules.Length != 1 || !user.Equals(rules[0].IdentityReference) ||
             rules[0].AccessControlType != AccessControlType.Allow ||
-            rules[0].FileSystemRights != FileSystemRights.FullControl)
+            rules[0].FileSystemRights != FileSystemRights.FullControl ||
+            rules[0].InheritanceFlags !=
+                (InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit) ||
+            rules[0].PropagationFlags != PropagationFlags.None)
             throw AccessPolicyException(
                 path, "Session storage does not have the required private access policy.");
     }
@@ -705,13 +764,37 @@ internal sealed partial class PrivateSessionStorage : ISessionStorage
         handles.Clear();
     }
 
-    private bool TryGetAccessRepairMessage(IOException exception, out string message)
+    private bool TryGetAccessRepairMessage(
+        IOException exception, out string message, out string? repairablePath)
     {
-        message = exception.Data[accessPolicyPathKey] is string path
-            ? privatePathUnavailableMessage?.Invoke(path) ?? string.Empty
-            : string.Empty;
+        repairablePath = null;
+        message = string.Empty;
+        if (exception.Data[accessPolicyPathKey] is not string path)
+            return false;
+        message = privatePathUnavailableMessage?.Invoke(path) ?? string.Empty;
+        if (string.IsNullOrEmpty(message))
+            return false;
+        var approved = privateAncestorPaths.Append(rootPath);
+        if (IsSamePath(path, approved))
+            repairablePath = Path.GetFullPath(path);
         return !string.IsNullOrEmpty(message);
     }
+
+    private static bool IsSamePath(string path, IEnumerable<string> approvedPaths) =>
+        approvedPaths.Any(candidate =>
+        {
+            try
+            {
+                return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)).Equals(
+                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(candidate)),
+                    StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception exception) when (
+                exception is ArgumentException or IOException or NotSupportedException)
+            {
+                return false;
+            }
+        });
 
     private static bool IsAccessPolicyException(IOException exception) =>
         exception.Data[accessPolicyPathKey] is string;

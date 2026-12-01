@@ -1,0 +1,181 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using PodWin.Core;
+
+namespace PodWin.Presentation;
+
+public enum FirstRunPrerequisiteState
+{
+    Checking,
+    Ready,
+    NeedsAttention
+}
+
+public enum FirstRunStorageState
+{
+    Checking,
+    Ready,
+    NeedsRepair
+}
+
+public enum FirstRunSessionSetupState
+{
+    Creating,
+    None,
+    Retained,
+    Unusable,
+    Connected
+}
+
+public enum FirstRunSetupAction
+{
+    None,
+    CheckAgain,
+    Repair,
+    Create,
+    Reconnect,
+    Guide
+}
+
+public sealed record FirstRunSetupInput(
+    FirstRunPrerequisiteState Prerequisites,
+    FirstRunStorageState Storage,
+    FirstRunSessionSetupState Session,
+    bool Connected,
+    bool IsBusy);
+
+public sealed record FirstRunSetupProjection(
+    string PrerequisiteStatus,
+    FirstRunSetupAction PrerequisiteAction,
+    string StorageStatus,
+    FirstRunSetupAction StorageAction,
+    string SessionStatus,
+    FirstRunSetupAction SessionAction,
+    string ConnectedStatus,
+    bool IsVisible);
+
+public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : ObservableObject
+{
+    [ObservableProperty]
+    public partial string PrerequisiteStatus { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial bool PrerequisiteActionVisible { get; private set; }
+
+    [ObservableProperty]
+    public partial string PrerequisiteActionLabel { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string StorageStatus { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StorageActionVisible))]
+    public partial FirstRunSetupAction StorageAction { get; private set; }
+
+    public bool StorageActionVisible => StorageAction != FirstRunSetupAction.None;
+
+    [ObservableProperty]
+    public partial string StorageActionLabel { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string SessionStatus { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SessionActionVisible))]
+    public partial FirstRunSetupAction SessionAction { get; private set; }
+
+    public bool SessionActionVisible => SessionAction != FirstRunSetupAction.None;
+
+    [ObservableProperty]
+    public partial string SessionActionLabel { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string ConnectedStatus { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsVisible { get; private set; }
+
+    [ObservableProperty]
+    public partial bool PrerequisiteActionEnabled { get; private set; }
+
+    [ObservableProperty]
+    public partial bool StorageActionEnabled { get; private set; }
+
+    [ObservableProperty]
+    public partial bool SessionActionEnabled { get; private set; }
+
+    public void Update(FirstRunSetupInput input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var projection = Project(input, strings);
+        PrerequisiteStatus = projection.PrerequisiteStatus;
+        PrerequisiteActionVisible = projection.PrerequisiteAction != FirstRunSetupAction.None;
+        PrerequisiteActionLabel = ActionLabel(projection.PrerequisiteAction);
+        StorageStatus = projection.StorageStatus;
+        StorageAction = projection.StorageAction;
+        StorageActionLabel = ActionLabel(StorageAction);
+        SessionStatus = projection.SessionStatus;
+        SessionAction = projection.SessionAction;
+        SessionActionLabel = ActionLabel(SessionAction);
+        ConnectedStatus = projection.ConnectedStatus;
+        IsVisible = projection.IsVisible;
+        PrerequisiteActionEnabled = !input.IsBusy;
+        StorageActionEnabled = !input.IsBusy;
+        SessionActionEnabled = !input.IsBusy &&
+            input.Prerequisites == FirstRunPrerequisiteState.Ready &&
+            input.Storage != FirstRunStorageState.NeedsRepair;
+    }
+
+    public static FirstRunSetupProjection Project(
+        FirstRunSetupInput input, IUiStrings strings)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(strings);
+        var prerequisite = input.Prerequisites switch
+        {
+            FirstRunPrerequisiteState.Ready => (
+                strings.GetString("FirstRunPrerequisitesReady"), FirstRunSetupAction.CheckAgain),
+            FirstRunPrerequisiteState.Checking => (
+                strings.GetString("FirstRunPrerequisitesChecking"), FirstRunSetupAction.CheckAgain),
+            _ => (strings.GetString("FirstRunPrerequisitesBlocked"), FirstRunSetupAction.CheckAgain)
+        };
+        var storage = input.Storage switch
+        {
+            FirstRunStorageState.Ready => (
+                strings.GetString("FirstRunStorageReady"), FirstRunSetupAction.None),
+            FirstRunStorageState.NeedsRepair => (
+                strings.GetString("FirstRunStorageRepair"), FirstRunSetupAction.Repair),
+            _ => (strings.GetString("FirstRunStorageChecking"), FirstRunSetupAction.None)
+        };
+        var session = input.Session switch
+        {
+            FirstRunSessionSetupState.Connected => (
+                strings.GetString("FirstRunSessionConnected"), FirstRunSetupAction.None),
+            FirstRunSessionSetupState.Creating => (
+                strings.GetString("FirstRunSessionWorking"), FirstRunSetupAction.None),
+            FirstRunSessionSetupState.Retained => (
+                strings.GetString("FirstRunSessionRetained"), FirstRunSetupAction.Reconnect),
+            FirstRunSessionSetupState.Unusable => (
+                strings.GetString("FirstRunSessionUnusable"), FirstRunSetupAction.Guide),
+            _ => (strings.GetString("FirstRunSessionCreate"), FirstRunSetupAction.Create)
+        };
+        var connected = input.Connected
+            ? strings.GetString("FirstRunConnected")
+            : strings.GetString("FirstRunConnectedPending");
+        return new(
+            prerequisite.Item1, prerequisite.Item2,
+            storage.Item1, storage.Item2,
+            session.Item1, session.Item2,
+            connected, !input.Connected);
+    }
+
+    private string ActionLabel(FirstRunSetupAction action) => action switch
+    {
+        FirstRunSetupAction.None => string.Empty,
+        FirstRunSetupAction.CheckAgain => strings.GetString("FirstRunActionCheckAgain"),
+        FirstRunSetupAction.Repair => strings.GetString("SessionStorageRepairActionLabel"),
+        FirstRunSetupAction.Create => strings.GetString("FirstRunActionCreate"),
+        FirstRunSetupAction.Reconnect => strings.GetString("FirstRunActionReconnect"),
+        FirstRunSetupAction.Guide => strings.GetString("FirstRunActionGuide"),
+        _ => throw new InvalidOperationException("Unknown first-run setup action.")
+    };
+}

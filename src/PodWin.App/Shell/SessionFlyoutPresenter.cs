@@ -66,11 +66,12 @@ public sealed class SessionFlyoutPresenterFactory(
     SessionLaunchFlowViewModel sessionFlow,
     SessionStatusViewModel sessionStatus,
     ISessionStorage sessionStorage,
-    SessionCreationRequest defaultOwnedSessionRequest)
+    OwnedSessionRequestDefaults requestDefaults,
+    SettingsViewModel settings)
 {
     internal SessionFlyoutPresenter Create(SessionFlyoutParts parts, SessionFlyoutCallbacks callbacks) =>
         new(parts, strings, sessionFlow, sessionStatus, sessionStorage,
-            defaultOwnedSessionRequest, callbacks);
+            requestDefaults, settings, callbacks);
 }
 
 internal sealed class SessionFlyoutPresenter : IDisposable
@@ -80,7 +81,8 @@ internal sealed class SessionFlyoutPresenter : IDisposable
     private readonly SessionLaunchFlowViewModel sessionFlow;
     private readonly SessionStatusViewModel sessionStatus;
     private readonly ISessionStorage sessionStorage;
-    private readonly SessionCreationRequest defaultOwnedSessionRequest;
+    private readonly OwnedSessionRequestDefaults requestDefaults;
+    private readonly SettingsViewModel settings;
     private readonly SessionFlyoutCallbacks callbacks;
     private readonly double primaryRowSpacing;
     private bool isSelectingSession;
@@ -96,7 +98,8 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         SessionLaunchFlowViewModel sessionFlow,
         SessionStatusViewModel sessionStatus,
         ISessionStorage sessionStorage,
-        SessionCreationRequest defaultOwnedSessionRequest,
+        OwnedSessionRequestDefaults requestDefaults,
+        SettingsViewModel settings,
         SessionFlyoutCallbacks callbacks)
     {
         this.parts = parts;
@@ -104,7 +107,8 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         this.sessionFlow = sessionFlow;
         this.sessionStatus = sessionStatus;
         this.sessionStorage = sessionStorage;
-        this.defaultOwnedSessionRequest = defaultOwnedSessionRequest;
+        this.requestDefaults = requestDefaults;
+        this.settings = settings;
         this.callbacks = callbacks;
         primaryRowSpacing = parts.PrimaryActions.RowSpacing;
         AutomationProperties.SetName(parts.Scroll, parts.Heading.Text);
@@ -182,12 +186,35 @@ internal sealed class SessionFlyoutPresenter : IDisposable
     }
 
     private async void CreateOwnedSession_Click(object sender, RoutedEventArgs e) =>
-        await RunOwnedOperationAsync(token =>
-            sessionFlow.CreateAsync(defaultOwnedSessionRequest, ConfirmOwnedSession, token));
+        await CreateOwnedSessionAsync();
+
+    public async Task CreateOwnedSessionAsync()
+    {
+        var request = await ConfigureOwnedSessionAsync();
+        if (request is null)
+            return;
+        await RunOwnedOperationAsync(async token =>
+        {
+            var state = await sessionFlow.CreateAsync(request, ConfirmOwnedSession, token);
+            if (state is SessionLaunchFlowState.ReadyForObservation or
+                    SessionLaunchFlowState.OutcomeUnknown or SessionLaunchFlowState.Stopped)
+            {
+                if (!await settings.SetOwnedSessionAsync(request, token))
+                    return state;
+            }
+            return state;
+        });
+    }
 
     private async void ReconnectOwnedSession_Click(object sender, RoutedEventArgs e) =>
-        await RunOwnedOperationAsync(token =>
-            sessionFlow.ReconnectAsync(defaultOwnedSessionRequest, ConfirmOwnedSession, token));
+        await ReconnectOwnedSessionAsync();
+
+    public Task ReconnectOwnedSessionAsync() =>
+        RunOwnedOperationAsync(token =>
+            sessionFlow.ReconnectAsync(
+                RetainedSessionRequestResolver.Resolve(
+                    sessionStorage, settings, requestDefaults.LegacyRequest),
+                ConfirmOwnedSession, token));
 
     private async void ObserveOwnedSession_Click(object sender, RoutedEventArgs e) =>
         await RunOwnedOperationAsync(token =>
@@ -275,7 +302,9 @@ internal sealed class SessionFlyoutPresenter : IDisposable
             try
             {
                 probe = await Task.Run(
-                    () => sessionStorage.ProbeRetainedSession(defaultOwnedSessionRequest),
+                    () => sessionStorage.ProbeRetainedSession(
+                        RetainedSessionRequestResolver.Resolve(
+                            sessionStorage, settings, requestDefaults.LegacyRequest)),
                     cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -310,6 +339,26 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         {
             Volatile.Write(ref retainedSessionProbeInFlight, 0);
         }
+    }
+
+    private async Task<SessionCreationRequest?> ConfigureOwnedSessionAsync()
+    {
+        if (disposed || callbacks.IsClosing())
+            return null;
+        Dismiss();
+        var sessions = callbacks.DiscoveredSessions() ?? [];
+        var dialog = new SessionSetupDialog(
+            strings, SessionResourceLimits.Current, sessions.Select(session => session.Name))
+        {
+            XamlRoot = parts.Root.XamlRoot,
+            RequestedTheme = DialogTheme.Of(parts.Root.XamlRoot)
+        };
+        var result = await ContentDialogPresenter.ShowAsync(dialog, callbacks.LifetimeToken);
+        RestoreFocus();
+        return result == ContentDialogResult.Primary &&
+            dialog.ViewModel.TryCreateRequest(out var request)
+            ? request
+            : null;
     }
 
     // Only reveals the title-bar session controls; it never discovers, connects, or creates anything.

@@ -76,7 +76,7 @@ public sealed class AppDependencyInjectionContractTests
 
         Assert.Contains("AddSingleton<SessionStatusViewModel>()", sessionServices,
             StringComparison.Ordinal);
-        Assert.Contains("services.AddSingleton(provider => new SessionCreationRequest(",
+        Assert.Contains("services.AddSingleton(provider => new OwnedSessionRequestDefaults(",
             sessionServices, StringComparison.Ordinal);
         Assert.Contains("AddSingleton<PodWin.App.Shell.SessionFlyoutPresenterFactory>()",
             services, StringComparison.Ordinal);
@@ -91,8 +91,9 @@ public sealed class AppDependencyInjectionContractTests
             "public sealed class SessionFlyoutPresenterFactory(", presenter,
             StringComparison.Ordinal);
         Assert.Contains("ISessionStorage sessionStorage", presenter, StringComparison.Ordinal);
-        Assert.Contains("SessionCreationRequest defaultOwnedSessionRequest", presenter,
+        Assert.Contains("OwnedSessionRequestDefaults requestDefaults", presenter,
             StringComparison.Ordinal);
+        Assert.Contains("SettingsViewModel settings", presenter, StringComparison.Ordinal);
     }
 
     [Fact]

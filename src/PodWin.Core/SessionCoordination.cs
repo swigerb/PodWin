@@ -31,7 +31,8 @@ public enum SessionLaunchFailureKind
 }
 
 public sealed record SessionLaunchOutcome(
-    SessionLaunchFailureKind FailureKind, RuntimeSession? Target, string Message)
+    SessionLaunchFailureKind FailureKind, RuntimeSession? Target, string Message,
+    string? RepairableStoragePath = null)
 {
     public bool Succeeded => FailureKind == SessionLaunchFailureKind.None;
 }
@@ -93,7 +94,8 @@ public sealed class SessionLaunchCoordinator(OwnedSessionService ownedSession)
         }
         catch (SessionStorageUnavailableException exception)
         {
-            return new(SessionLaunchFailureKind.StorageUnavailable, null, exception.Message);
+            return new(SessionLaunchFailureKind.StorageUnavailable, null, exception.Message,
+                exception.RepairablePath);
         }
         catch (SessionStorageOperationException)
         {

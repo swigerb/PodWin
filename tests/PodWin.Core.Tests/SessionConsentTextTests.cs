@@ -153,7 +153,7 @@ public sealed class SessionConsentTextTests
     public void RetainedStorageErrorNamesItsRealUserGuideSection()
     {
         Assert.Equal(
-            "The existing {0} path does not have the required private access policy. Close PodWin and follow the Retained session storage access repair section of the user guide.",
+            "The existing {0} path does not have the required private access policy. Choose Repair access, or open the user guide for manual steps.",
             LocalizationTests.English.GetString("SessionStoragePrivateRootUnavailable"));
         Assert.DoesNotContain(
             "troubleshooting.rst",

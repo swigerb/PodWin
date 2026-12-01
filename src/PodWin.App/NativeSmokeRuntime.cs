@@ -33,8 +33,12 @@ internal sealed class NativeSmokeRuntime(
     bool updateRestart = false, Action<string>? updateApplyDiagnostic = null,
     bool retainedSandboxStorage = false, bool arm64 = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
-    DirectUpdates.IUpdateBackend
+    DirectUpdates.IUpdateBackend, IPrivateStorageRepairer
 {
+    public Task<PrivateStorageRepairResult> RepairAsync(
+        string path, CancellationToken cancellationToken) =>
+        Task.FromResult(new PrivateStorageRepairResult(false, PrivateStorageRepairFailure.Failed));
+
     internal const string PrerequisiteRetryArgument = "--native-smoke-prerequisite-retry";
     internal const string Arm64Argument = "--native-smoke-arm64";
     internal const string OwnedSessionArgument = "--native-smoke-owned-session";
@@ -624,6 +628,9 @@ internal sealed class NativeSmokeRuntime(
 
     public ISessionStorageLease OpenExisting(SessionCreationRequest request) =>
         throw new NotSupportedException("Native smoke cannot reopen storage.");
+
+    public SessionCreationRequest? ReadRetainedSessionRequest() =>
+        retainedReusable ? OwnedRequest : null;
 
     // Fake Reusable probe only: nothing is opened. OpenExisting still refuses, so an accepted Reconnect cannot touch storage.
     public RetainedSessionProbeResult ProbeRetainedSession(SessionCreationRequest request) =>

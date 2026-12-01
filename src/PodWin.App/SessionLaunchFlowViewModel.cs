@@ -7,6 +7,24 @@ namespace PodWin.App;
 
 public enum SessionLaunchAction { Create, Reconnect, Observe, Terminate }
 
+internal static class RetainedSessionRequestResolver
+{
+    public static SessionCreationRequest Resolve(
+        ISessionStorage storage, SettingsViewModel settings, SessionCreationRequest legacyRequest)
+    {
+        try
+        {
+            return storage.ReadRetainedSessionRequest()
+                ?? settings.CurrentOwnedSession(legacyRequest);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException and
+            not AccessViolationException and not StackOverflowException)
+        {
+            return settings.CurrentOwnedSession(legacyRequest);
+        }
+    }
+}
+
 public enum SessionLaunchFlowState
 {
     Ready, AwaitingConsent, ConsentDeclined, Launching, ReadyForObservation,
@@ -75,6 +93,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     private bool stateUncertain;
     private SessionLaunchFlowState? unresolvedFlow;
     private string? storageFailureMessage;
+    private string? repairableStoragePath;
     private int disposed;
 
     public SessionLaunchFlowViewModel(
@@ -99,6 +118,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     }
 
     public RuntimeSession? Target => actions.Target;
+    public string? RepairableStoragePath => repairableStoragePath;
     public SessionState State => stateUncertain ? SessionState.Unknown : state;
     public string? RecoveryText => FlowState == SessionLaunchFlowState.OutcomeUnknown
         ? strings.GetString("SessionLaunchOutcomeUnknownRecovery") : null;
@@ -194,6 +214,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
             if (outcome.FailureKind is SessionLaunchFailureKind.StorageUnavailable or
                 SessionLaunchFailureKind.RetainedSessionExists or
                 SessionLaunchFailureKind.RetainedSessionUnusable)
+            {
                 storageFailureMessage = outcome.FailureKind switch
                 {
                     SessionLaunchFailureKind.StorageUnavailable when string.IsNullOrEmpty(outcome.Message) =>
@@ -202,8 +223,13 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                         strings.GetString("SessionStorageRetainedSessionUnusable"),
                     _ => outcome.Message
                 };
+                repairableStoragePath = outcome.RepairableStoragePath;
+            }
             else if (outcome.FailureKind != SessionLaunchFailureKind.Canceled)
+            {
                 storageFailureMessage = null;
+                repairableStoragePath = null;
+            }
             return SetFlowState(outcome.FailureKind == SessionLaunchFailureKind.Canceled
                 ? SessionLaunchFlowState.Canceled : SessionLaunchFlowState.Failed);
         }
@@ -347,6 +373,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
             case SessionLaunchFlowState.Running or SessionLaunchFlowState.Stopped
                 or SessionLaunchFlowState.ReadyForObservation:
                 storageFailureMessage = null;
+                repairableStoragePath = null;
                 unresolvedFlow = null;
                 break;
         }
@@ -367,6 +394,19 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     {
         OnPropertyChanged(nameof(State));
         OnPropertyChanged(nameof(StatusText));
+    }
+
+    public void StorageRepairSucceeded()
+    {
+        if (IsBusy || Target is not null)
+            return;
+        state = SessionState.Unknown;
+        stateUncertain = false;
+        storageFailureMessage = null;
+        repairableStoragePath = null;
+        unresolvedFlow = null;
+        SetFlowState(SessionLaunchFlowState.Ready);
+        NotifyState();
     }
 
     private void End()

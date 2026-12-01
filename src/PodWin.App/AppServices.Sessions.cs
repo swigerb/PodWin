@@ -21,8 +21,8 @@ internal static partial class AppServices
         services.AddSingleton<SessionObservationFlow>();
         services.AddSingleton<ISessionLifecycleActions, OwnedSessionLifecycleActions>();
         services.AddSingleton<SessionLifecycleViewModel>();
-        services.AddSingleton(provider => new SessionCreationRequest(
-            provider.GetRequiredService<PodWinChannelCapabilities>().OwnedSessionName, 2, 2048));
+        services.AddSingleton(provider => new OwnedSessionRequestDefaults(
+            provider.GetRequiredService<PodWinChannelCapabilities>().LegacyOwnedSessionRequest));
         services.AddSingleton<ISessionLaunchFlowActions, OwnedSessionLaunchFlowActions>();
         services.AddSingleton(provider => new SessionLaunchFlowViewModel(
             provider.GetRequiredService<ISessionLaunchFlowActions>(),

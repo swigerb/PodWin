@@ -23,6 +23,7 @@
             <KeyboardAccelerator Key="Number7" Modifiers="Control" Invoked="NavigationAccelerator_Invoked" />
             <KeyboardAccelerator Key="Number8" Modifiers="Control" Invoked="NavigationAccelerator_Invoked" />
             <KeyboardAccelerator Key="K" Modifiers="Control" Invoked="CommandPaletteAccelerator_Invoked" />
+            <KeyboardAccelerator Key="F1" Invoked="UserGuideAccelerator_Invoked" />
             <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="BackAccelerator_Invoked" />
         </Grid.KeyboardAccelerators>
         <TitleBar x:Name="ShellTitleBar" x:Uid="ShellTitleBar" Title="PodWin"
@@ -284,7 +285,7 @@
                         PaneDisplayMode="Auto" OpenPaneLength="220" ExpandedModeThresholdWidth="900"
                         IsBackButtonVisible="Collapsed" IsPaneToggleButtonVisible="False" IsSettingsVisible="True"
                         PaneOpened="Navigation_PaneChanged" PaneClosed="Navigation_PaneChanged"
-                        SelectionChanged="Navigation_SelectionChanged">
+                        SelectionChanged="Navigation_SelectionChanged" ItemInvoked="Navigation_ItemInvoked">
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Uid="ShellNavContainers" Tag="containers" AccessKey="C"
                                     KeyTipPlacementMode="Right"
@@ -322,6 +323,15 @@
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xEA18;" FontFamily="Segoe Fluent Icons" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
+            <NavigationView.FooterMenuItems>
+                <NavigationViewItem x:Name="HelpNavigationItem" x:Uid="ShellNavHelp"
+                                    SelectsOnInvoked="False" AccessKey="9"
+                                    AutomationProperties.AutomationId="NavigateHelp">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE897;" FontFamily="Segoe Fluent Icons" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.FooterMenuItems>
             <NavigationView.PaneFooter>
                 <StackPanel x:Name="PaneFooterContent" Margin="16" Spacing="{StaticResource PodWinSpaceCompact}" Visibility="Collapsed">
                     <TextBlock x:Uid="ShellPaneFooterRuntime" TextWrapping="Wrap"
@@ -359,6 +369,11 @@
                                      Message="{x:Bind settings.Notice, Mode=OneWay}" />
                             <InfoBar x:Name="Notice" x:Uid="ShellDiscoveryNotice" IsOpen="False" IsClosable="False"
                                      Severity="Informational">
+                                <InfoBar.ActionButton>
+                                    <Button x:Name="NoticeRepairAccessButton" x:Uid="SessionStorageRepairAction"
+                                            Visibility="Collapsed" Click="NoticeRepairAccess_Click"
+                                            AutomationProperties.AutomationId="SessionStorageRepairAction" />
+                                </InfoBar.ActionButton>
                                 <InfoBar.Content>
                                   <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto"
                                                 HorizontalScrollBarVisibility="Disabled">
@@ -406,6 +421,9 @@
                                                          Visibility="Collapsed"
                                                          AutomationProperties.AutomationId="NoticeHelpLink"
                                                          AutomationProperties.Name="{x:Bind viewModel.Discovery.HelpLabel, Mode=OneWay}" />
+                                        <HyperlinkButton x:Name="NoticeUserGuideLink" x:Uid="SessionStorageUserGuideLink"
+                                                         Visibility="Collapsed" Click="UserGuide_Click"
+                                                         AutomationProperties.AutomationId="SessionStorageUserGuideLink" />
                                         <StackPanel x:Name="PrerequisiteActions" Visibility="Collapsed"
                                                     Spacing="{StaticResource PodWinSpaceSmall}">
                                             <Button x:Name="PrerequisiteCheckAgain" x:Uid="PrerequisiteCheckAgain"
@@ -418,6 +436,105 @@
                                 </InfoBar.Content>
                             </InfoBar>
                 </StackPanel>
+                <Border x:Name="FirstRunSetupCard" Grid.Row="2" Visibility="Collapsed"
+                        VerticalAlignment="Top" SizeChanged="FirstRunSetupCard_SizeChanged"
+                        Style="{StaticResource PodWinCardStyle}"
+                        AutomationProperties.AutomationId="FirstRunSetupCard">
+                    <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+                        <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                                <TextBlock x:Uid="FirstRunSetupTitle"
+                                           Style="{StaticResource SubtitleTextBlockStyle}" />
+                                <TextBlock x:Uid="FirstRunSetupIntro" TextWrapping="Wrap"
+                                           Style="{StaticResource PodWinCaptionStyle}" />
+                            </StackPanel>
+                            <HyperlinkButton x:Name="FirstRunSetupGuide" x:Uid="FirstRunSetupGuide"
+                                             Grid.Column="1" Click="UserGuide_Click"
+                                             AutomationProperties.AutomationId="FirstRunSetupGuide" />
+                        </Grid>
+                        <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                              RowSpacing="{StaticResource PodWinSpaceSmall}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock x:Uid="FirstRunStep1Number" VerticalAlignment="Center"
+                                       Style="{StaticResource BodyStrongTextBlockStyle}"
+                                       AutomationProperties.AccessibilityView="Raw" />
+                            <StackPanel Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
+                                <TextBlock x:Uid="FirstRunPrerequisitesTitle"
+                                           Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Text="{x:Bind firstRun.PrerequisiteStatus, Mode=OneWay}"
+                                           TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
+                                           AutomationProperties.AutomationId="FirstRunPrerequisiteStatus" />
+                            </StackPanel>
+                            <Button Grid.Column="2"
+                                    Content="{x:Bind firstRun.PrerequisiteActionLabel, Mode=OneWay}"
+                                    IsEnabled="{x:Bind firstRun.PrerequisiteActionEnabled, Mode=OneWay}"
+                                    Click="FirstRunCheckAgain_Click"
+                                    AutomationProperties.Name="{x:Bind firstRun.PrerequisiteActionLabel, Mode=OneWay}"
+                                    AutomationProperties.AutomationId="FirstRunCheckAgain" />
+
+                            <TextBlock x:Uid="FirstRunStep2Number" Grid.Row="1" VerticalAlignment="Center"
+                                       Style="{StaticResource BodyStrongTextBlockStyle}"
+                                       AutomationProperties.AccessibilityView="Raw" />
+                            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
+                                <TextBlock x:Uid="FirstRunStorageTitle"
+                                           Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Text="{x:Bind firstRun.StorageStatus, Mode=OneWay}"
+                                           TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
+                                           AutomationProperties.AutomationId="FirstRunStorageStatus" />
+                            </StackPanel>
+                            <Button Grid.Row="1" Grid.Column="2"
+                                    Content="{x:Bind firstRun.StorageActionLabel, Mode=OneWay}"
+                                    Visibility="{x:Bind firstRun.StorageActionVisible, Mode=OneWay}"
+                                    IsEnabled="{x:Bind firstRun.StorageActionEnabled, Mode=OneWay}"
+                                    Click="FirstRunStorageAction_Click"
+                                    AutomationProperties.Name="{x:Bind firstRun.StorageActionLabel, Mode=OneWay}"
+                                    AutomationProperties.AutomationId="FirstRunStorageAction" />
+
+                            <TextBlock x:Uid="FirstRunStep3Number" Grid.Row="2" VerticalAlignment="Center"
+                                       Style="{StaticResource BodyStrongTextBlockStyle}"
+                                       AutomationProperties.AccessibilityView="Raw" />
+                            <StackPanel Grid.Row="2" Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
+                                <TextBlock x:Uid="FirstRunSessionTitle"
+                                           Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Text="{x:Bind firstRun.SessionStatus, Mode=OneWay}"
+                                           TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
+                                           AutomationProperties.AutomationId="FirstRunSessionStatus" />
+                            </StackPanel>
+                            <Button Grid.Row="2" Grid.Column="2"
+                                    Content="{x:Bind firstRun.SessionActionLabel, Mode=OneWay}"
+                                    Visibility="{x:Bind firstRun.SessionActionVisible, Mode=OneWay}"
+                                    IsEnabled="{x:Bind firstRun.SessionActionEnabled, Mode=OneWay}"
+                                    Click="FirstRunSessionAction_Click"
+                                    AutomationProperties.Name="{x:Bind firstRun.SessionActionLabel, Mode=OneWay}"
+                                    AutomationProperties.AutomationId="FirstRunSessionAction" />
+
+                            <TextBlock x:Uid="FirstRunStep4Number" Grid.Row="3" VerticalAlignment="Center"
+                                       Style="{StaticResource BodyStrongTextBlockStyle}"
+                                       AutomationProperties.AccessibilityView="Raw" />
+                            <StackPanel Grid.Row="3" Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
+                                <TextBlock x:Uid="FirstRunConnectedTitle"
+                                           Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Text="{x:Bind firstRun.ConnectedStatus, Mode=OneWay}"
+                                           TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
+                                           AutomationProperties.AutomationId="FirstRunConnectedStatus" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
                 <Frame x:Name="ContentFrame" Grid.Row="2" IsNavigationStackEnabled="False"
                        AutomationProperties.AutomationId="PageContent"
                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />

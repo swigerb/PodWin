@@ -38,6 +38,16 @@ public sealed class ReleaseWorkflowContractTests
     public void ReleaseWorkflowRechecksPublishedStateBeforeEveryMutation() => AssertGuarded(Release());
 
     [Fact]
+    public void ReleaseWorkflowWaitsBoundedlyForTheCreatedDraftBeforeUploading()
+    {
+        var text = Release();
+        var create = text.IndexOf("if ($LASTEXITCODE -ne 0) { throw 'Draft creation failed.' }", StringComparison.Ordinal);
+        var wait = text.IndexOf("$attempt -le 12 -and -not (Get-TagRelease); $attempt++) { Start-Sleep -Seconds 5 }", StringComparison.Ordinal);
+        var upload = text.IndexOf("gh release upload", StringComparison.Ordinal);
+        Assert.True(create > 0 && wait > create && upload > wait, "The draft lookup must retry a bounded number of times after creation and before any upload.");
+    }
+
+    [Fact]
     public void ReleaseWorkflowGatesTheSmokeFixture() => AssertSmokeGateBeforePack(Release());
 
     [Fact]
@@ -65,6 +75,18 @@ public sealed class ReleaseWorkflowContractTests
         Assert.Contains("if: github.event.repository.private == false", text, StringComparison.Ordinal);
         Assert.Contains("subject-path: artifacts/attestation/*", text, StringComparison.Ordinal);
         Assert.DoesNotContain("PRIVATE_ATTESTATIONS_SUPPORTED", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void StoreProductValidationPatternMatchesThePublishWorkflow()
+    {
+        // The validate step must use a single-quoted literal; a double-quoted one interpolates $arguments.
+        var literal = Regex.Match(Release(), @"\$publishWorkflow,\n\s*'((?:[^']|'')*)'\)").Groups[1];
+        Assert.True(literal.Success);
+        var pattern = literal.Value.Replace("''", "'", StringComparison.Ordinal);
+        var matches = Regex.Matches(WorkflowText.Load("store-publish.yml"), pattern);
+        Assert.Single(matches);
+        Assert.Equal("9P48Q1CXZ8KH", matches[0].Groups["id"].Value);
     }
 
     [Fact]

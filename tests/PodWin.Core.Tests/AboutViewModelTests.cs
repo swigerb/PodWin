@@ -4,6 +4,10 @@ namespace PodWin.Core.Tests;
 
 public sealed class AboutViewModelTests
 {
+    [Fact]
+    public void PackageVersionFormatterUsesAllComponents() =>
+        Assert.Equal("1.2.30.40", AboutVersionFormatter.FromPackageVersion(1, 2, 30, 40));
+
     [Theory]
     [InlineData(AboutVersionChannel.Direct, " 1.2.3-preview+build.45 ", "9.8.7", "1.2.3-preview")]
     [InlineData(AboutVersionChannel.Store, "1.2.3-preview+build.45", " 9.8.7.0 ", "9.8.7.0")]

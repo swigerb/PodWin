@@ -58,6 +58,7 @@ internal static partial class AppServices
         services.AddSingleton<ISessionStorage>(NativeSmokeRuntime.Instance);
         services.AddSingleton<ISessionOwnerFactory>(NativeSmokeRuntime.Instance);
         services.AddSingleton<ISettingsStore>(NativeSmokeRuntime.Instance);
+        services.AddSingleton<IPrivateStorageRepairer>(NativeSmokeRuntime.Instance);
         services.AddSingleton<IRuntimePrerequisites>(NativeSmokeRuntime.Instance);
 #else
         services.AddSingleton<ICommandRunner>(_ => new CommandRunner(WslcExecutable, TimeSpan.FromSeconds(30)));
@@ -78,6 +79,11 @@ internal static partial class AppServices
                 path => storagePaths.GetPrivateStorageUnavailableMessage(strings, path),
                 strings.GetString("SessionStorageRetainedSessionExists"));
         });
+        services.AddSingleton<IPrivateStorageRepairer>(_ => new PrivateStorageRepairer(
+            new[] { storagePaths.PrivateStoreDirectory, storagePaths.SessionDirectory,
+                storagePaths.SandboxDirectory }
+                .Where(path => !string.IsNullOrWhiteSpace(path))
+                .Select(path => path!)));
         services.AddSingleton<ISessionOwnerFactory>(provider =>
             new SdkSessionOwnerFactory(provider.GetRequiredService<PodWinChannelCapabilities>()));
         services.AddSingleton<ISettingsStore>(_ =>
@@ -133,6 +139,7 @@ internal static partial class AppServices
         services.AddSingleton<CommandPaletteViewModel>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<MainViewModel>();
+        services.AddSingleton<FirstRunSetupViewModel>();
         services.AddSingleton<INavigationService, NavigationService>();
         services.AddSingleton<NavigationViewModel>();
         services.AddSingleton<PodWin.App.Shell.SessionFlyoutPresenterFactory>();

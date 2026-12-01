@@ -26,6 +26,7 @@ public interface ISessionStorage
 {
     ISessionStorageLease CreateNew(SessionCreationRequest request);
     ISessionStorageLease OpenExisting(SessionCreationRequest request);
+    SessionCreationRequest? ReadRetainedSessionRequest() => null;
     RetainedSessionProbeResult ProbeRetainedSession(SessionCreationRequest request) =>
         RetainedSessionProbeResult.Unknown;
 }
@@ -57,7 +58,11 @@ public sealed class SessionOwnerException(string operation, Exception innerExcep
 /// <summary>
 /// A storage failure with a caller-provided message that is safe to surface in the owned-session UI.
 /// </summary>
-public sealed class SessionStorageUnavailableException(string message) : IOException(message);
+public sealed class SessionStorageUnavailableException(
+    string message, string? repairablePath = null) : IOException(message)
+{
+    public string? RepairablePath { get; } = repairablePath;
+}
 
 /// <summary>
 /// A retained, validated owner already occupies the channel-specific session storage.
