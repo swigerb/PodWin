@@ -73,7 +73,9 @@ public sealed class AccessibilityPageSourceContractTests
         ("AboutSection", "UserGuideButton", "AboutUserGuideLink", "AboutUserGuideLink",
             "AboutUserGuideLink.AutomationProperties.Name", null, null, null),
         ("AboutSection", "WslcSetupLink", "AboutWslcSetupLink", "AboutWslcSetupLink",
-            "AboutWslcSetupLink.AutomationProperties.Name", null, null, null)
+            "AboutWslcSetupLink.AutomationProperties.Name", null, null, null),
+        ("AboutSection", "FeedbackLink", "AboutFeedbackLink", "AboutFeedbackLink",
+            "AboutFeedbackLink.AutomationProperties.Name", null, null, null)
     ];
     private static readonly Dictionary<string, string> expectedClasses = new(StringComparer.Ordinal)
     {

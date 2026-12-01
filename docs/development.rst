@@ -437,7 +437,7 @@ Create unsigned local preview packages::
 
     .\tools\Package-Direct.ps1 -AllowUnsignedPreview
 
-The script defaults to product version ``1.1.0`` and accepts ``-Version`` for a
+The script defaults to product version ``1.2.0`` and accepts ``-Version`` for a
 different reviewed preview. The release workflow instead derives its version
 from the owner-created tag. The script refuses to reuse an existing publish
 folder. Generated outputs live under artifacts and are excluded from Git. Do

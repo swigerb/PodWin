@@ -58,7 +58,7 @@
                  Severity="Warning"
                  Title="{x:Bind ViewModel.StatusTitle}"
                  Message="{x:Bind ViewModel.Notice, Mode=OneWay}" />
-        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto"
+        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto"
               ColumnSpacing="{StaticResource PodWinSpaceSmall}"
               RowSpacing="{StaticResource PodWinSpaceXSmall}">
             <HyperlinkButton x:Name="StoreLink" x:Uid="AboutStoreLink"
@@ -100,6 +100,11 @@
                              NavigateUri="{x:Bind presentation:DiscoveryNotice.SetupUri}"
                              ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
                              AutomationProperties.AutomationId="AboutWslcSetupLink" />
+            <HyperlinkButton x:Name="FeedbackLink" x:Uid="AboutFeedbackLink" Grid.Row="4"
+                             Grid.ColumnSpan="2" HorizontalAlignment="Left"
+                             NavigateUri="https://github.com/swigerb/PodWin/issues/new/choose"
+                             ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                             AutomationProperties.AutomationId="AboutFeedbackLink" />
         </Grid>
         <!-- Evidence and release constraints live behind this one explicitly opened disclosure. -->
         <Expander x:Uid="AboutReleaseNotes" IsExpanded="False"

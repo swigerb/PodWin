@@ -1676,6 +1676,7 @@ public sealed class LocalizationTests
             "AboutSupportLink.Content", "AboutSupportLink.AutomationProperties.Name",
             "AboutUserGuideLabel.Text", "AboutUserGuideLink.AutomationProperties.Name",
             "AboutWslcSetupLink.Content", "AboutWslcSetupLink.AutomationProperties.Name",
+            "AboutFeedbackLink.Content", "AboutFeedbackLink.AutomationProperties.Name",
             "AboutReleaseNotes.Header", "AboutReleaseNotes.AutomationProperties.Name",
             "AboutNotesSupportedHeader.Text", "AboutNotesSupportedBody.Text",
             "AboutNotesQualifiedHeader.Text", "AboutNotesQualifiedBody.Text",
@@ -1748,7 +1749,9 @@ public sealed class LocalizationTests
         Assert.Equal("ms-windows-store://review/?ProductId=9P48Q1CXZ8KH", destinations["AboutReviewLink"]);
         Assert.Equal("https://podwin.app", destinations["AboutWebsiteLink"]);
         Assert.Equal("https://podwin.app/privacy#support", destinations["AboutSupportLink"]);
-        Assert.DoesNotContain(page.ToString(), "github.com", StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(
+            "https://github.com/swigerb/PodWin/issues/new/choose",
+            destinations["AboutFeedbackLink"]);
 
         var wslcLink = page.Descendants(presentation + "HyperlinkButton").Single(element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AboutWslcSetupLink");

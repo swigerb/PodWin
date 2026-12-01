@@ -186,19 +186,22 @@ attempt was run with ``winget validate --manifest``. The exact result was:
    Manifest Error: Field value is not supported. [InstallerType] Value: msstore
 
 Use the owner-approved fallback: the public GitHub Release Velopack
-``Setup.exe`` files for x64 and ARM64. After the release is public, generate
-the three schema 1.28 manifests in
-``winget\manifests\m\MightyB\PodWin\1.1.0\`` from the exact local installers:
+``Setup.exe`` files for x64 and ARM64. The checked-in ``1.1.0`` manifests
+record the pre-reset private release; that release does not exist in the
+public repository, so do not submit them. The first public submission is
+1.2.0. After the v1.2.0 release is public, generate the three schema 1.28
+manifests in ``winget\manifests\m\MightyB\PodWin\1.2.0\`` from the exact
+installers downloaded from that release:
 
 .. code-block:: powershell
 
-   $base = 'https://github.com/swigerb/PodWin/releases/download/v1.1.0'
-   $manifest = "$PWD\winget\manifests\m\MightyB\PodWin\1.1.0"
-   & .\tools\New-WingetManifest.ps1 -Version 1.1.0 `
+   $base = 'https://github.com/swigerb/PodWin/releases/download/v1.2.0'
+   $manifest = "$PWD\winget\manifests\m\MightyB\PodWin\1.2.0"
+   & .\tools\New-WingetManifest.ps1 -Version 1.2.0 `
        -X64InstallerUrl "$base/PodWin-win-x64-Setup.exe" `
        -Arm64InstallerUrl "$base/PodWin-win-arm64-Setup.exe" `
-       -X64InstallerPath 'C:\PodWinSmoke\release-1.1.0\PodWin-win-x64-Setup.exe' `
-       -Arm64InstallerPath 'C:\PodWinSmoke\release-1.1.0\PodWin-win-arm64-Setup.exe'
+       -X64InstallerPath 'C:\PodWinSmoke\release-1.2.0\PodWin-win-x64-Setup.exe' `
+       -Arm64InstallerPath 'C:\PodWinSmoke\release-1.2.0\PodWin-win-arm64-Setup.exe'
    winget validate --manifest $manifest
    winget install --manifest $manifest --silent
    winget uninstall --id MightyB.PodWin --silent
@@ -206,7 +209,7 @@ the three schema 1.28 manifests in
 The script defaults to the repository path shown above. Test on a clean user
 profile before submission. The manifest registers the Velopack
 ``ProductCode`` and uninstall key as ``PodWin``; Windows reports display name
-``PodWin``, display version ``1.1.0``, and publisher ``Brian Swiger``.
+``PodWin``, display version ``1.2.0``, and publisher ``Brian Swiger``.
 
 The first submission must be manual. ``publish-winget.yml`` uses
 ``winget-releaser``, which runs ``komac update`` and refuses to run until the
@@ -219,10 +222,10 @@ installer URLs), reviews its generated three files, and either submits them:
    wingetcreate new "$base/PodWin-win-x64-Setup.exe,$base/PodWin-win-arm64-Setup.exe" `
        --out $manifest
    winget validate --manifest $manifest
-   wingetcreate submit --prtitle 'New package: MightyB.PodWin 1.1.0' $manifest
+   wingetcreate submit --prtitle 'New package: MightyB.PodWin 1.2.0' $manifest
 
 Or copy the three manifest files to
-``manifests\m\MightyB\PodWin\1.1.0\`` in a fork of
+``manifests\m\MightyB\PodWin\1.2.0\`` in a fork of
 ``microsoft/winget-pkgs``, run its documented validation, and open a pull
 request. Wait for the community validation to pass. After this first version
 exists, the owner can allow ``publish-winget.yml`` to submit later released
@@ -233,15 +236,15 @@ missing, the publish job skips cleanly without exposing the token. Leave the
 variable unset or change it to any other value to disable automatic submission.
 Agents do not set the variable, add the secret, or submit.
 
-Microsoft Store 1.1.0
+Microsoft Store 1.2.0
 ---------------------
 
 The Store remains a separate channel and its 1.0.0 listing is already live
-under Store ID ``9P48Q1CXZ8KH``. The next submission uses ``1.1.0.0`` in
-``Package.appxmanifest`` and a product ``Version`` of ``1.1.0``. Build x64 and
+under Store ID ``9P48Q1CXZ8KH``. The next submission uses ``1.2.0.0`` in
+``Package.appxmanifest`` and a product ``Version`` of ``1.2.0``. Build x64 and
 ARM64 Store packages, gate them, rerun WACK on the final package architectures,
 bundle and wrap them as ``PodWin.msixupload``, and follow
-``store-submission-runbook.rst``. In Partner Center, create the 1.1.0 submission,
+``store-submission-runbook.rst``. In Partner Center, create the 1.2.0 submission,
 replace the package, review the listing and release notes, and submit manually.
 Microsoft signs the Store package after certification; this is not the Direct
 signing decision.

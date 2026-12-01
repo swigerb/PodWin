@@ -21,7 +21,7 @@
     <NuGetAuditMode>all</NuGetAuditMode>
     <NuGetAuditLevel>low</NuGetAuditLevel>
     <TreatWarningsAsErrors Condition="'$(Configuration)' == 'Release' or '$(ContinuousIntegrationBuild)' == 'true' or '$(CI)' == 'true'">true</TreatWarningsAsErrors>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Company>PodWin</Company>
     <Product>PodWin</Product>
     <Copyright>Copyright (c) 2026 PodWin contributors</Copyright>

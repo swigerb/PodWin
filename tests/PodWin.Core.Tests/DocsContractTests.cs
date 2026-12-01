@@ -1566,7 +1566,7 @@ public sealed class DocsContractTests
             $"Keywords contain {keywordWordCount} words.");
 
         Assert.False(string.IsNullOrWhiteSpace(whatsNew),
-            "What's new must not be empty for the 1.1.0 update.");
+            "What's new must not be empty for the 1.2.0 update.");
         Assert.True(whatsNew.Length <= 1500,
             $"What's new exceeds 1,500 characters: {whatsNew.Length}.");
         Assert.Equal("https://podwin.app", website);
@@ -2083,13 +2083,13 @@ public sealed class DocsContractTests
                     relative.Equals("tools/Test-InstallLifecycleEvidenceGate.ps1", StringComparison.OrdinalIgnoreCase) ||
                     relative.Equals("docs/distribution/store-submission-runbook.rst", StringComparison.OrdinalIgnoreCase))
                     continue;
-                if (File.ReadAllText(file).Contains("1.1.0.0", StringComparison.Ordinal))
+                if (File.ReadAllText(file).Contains("1.2.0.0", StringComparison.Ordinal))
                     pinFiles.Add(relative);
             }
         }
         pinFiles.Add("Directory.Build.props");
 
-        var pinListStart = runbook.IndexOf("The complete 1.1.0.0 pin set is:", StringComparison.Ordinal);
+        var pinListStart = runbook.IndexOf("The complete 1.2.0.0 pin set is:", StringComparison.Ordinal);
         Assert.True(pinListStart >= 0, "Missing the complete Store version pin list.");
         var pinListEnd = runbook.IndexOf("Change every pin together.", pinListStart, StringComparison.Ordinal);
         Assert.True(pinListEnd > pinListStart, "Missing the end of the Store version pin list.");
@@ -2169,27 +2169,27 @@ public sealed class DocsContractTests
         Assert.Contains(
             "Both ``tools\\Test-StorePayload.ps1`` and ``tools\\New-StoreUpload.ps1`` pin",
             runbook);
-        Assert.Contains("The complete 1.1.0.0 pin set is:", runbook);
+        Assert.Contains("The complete 1.2.0.0 pin set is:", runbook);
         Assert.Contains("``tools\\Test-StoreStaging.ps1``", runbook);
         Assert.Contains("``tests\\PodWin.Core.Tests\\StoreManifestAssetContractTests.cs``", runbook);
         Assert.Contains("``tests\\PodWin.Core.Tests\\StoreBundleContractTests.cs``", runbook);
         Assert.Contains("``tests\\PodWin.Core.Tests\\DocsContractTests.cs``", runbook);
         Assert.Contains("``docs\\distribution\\store-listing.md``", runbook);
         Assert.Contains("rerun WACK on both final package architectures", runbook);
-        Assert.Contains("$identity.Version -cne '1.1.0.0'", runbook);
+        Assert.Contains("$identity.Version -cne '1.2.0.0'", runbook);
         Assert.Contains("bump ``<Version>`` in ``Directory.Build.props``", runbook);
         Assert.Contains("``Identity/Version``", runbook);
         Assert.Contains("``src\\PodWin.App\\Package.appxmanifest``", runbook);
-        Assert.Contains("replace both ``1.1.0.0`` script pins together", runbook);
+        Assert.Contains("replace both ``1.2.0.0`` script pins together", runbook);
         Assert.Contains("Revision must remain ``0``.", runbook);
 
-        Assert.Contains("<Version>1.1.0</Version>",
+        Assert.Contains("<Version>1.2.0</Version>",
             Read("Directory.Build.props"), StringComparison.Ordinal);
-        Assert.Contains("Version=\"1.1.0.0\"",
+        Assert.Contains("Version=\"1.2.0.0\"",
             Read("src", "PodWin.App", "Package.appxmanifest"), StringComparison.Ordinal);
-        Assert.Contains("$identity.Version -cne '1.1.0.0'",
+        Assert.Contains("$identity.Version -cne '1.2.0.0'",
             Read("tools", "New-StoreUpload.ps1"), StringComparison.Ordinal);
-        Assert.Contains("$identity.Version -cne '1.1.0.0'",
+        Assert.Contains("$identity.Version -cne '1.2.0.0'",
             Read("tools", "Test-StorePayload.ps1"), StringComparison.Ordinal);
         Assert.Contains("The workflow only creates a draft, and the owner reviews and submits it in Partner Center.", runbook);
         foreach (var workflow in new DirectoryInfo(Path.Combine(Root(), ".github", "workflows")).GetFiles("*.yml"))

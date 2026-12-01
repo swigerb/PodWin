@@ -840,6 +840,12 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="AboutWslcSetupLink.AutomationProperties.Name" xml:space="preserve">
     <value>Official Microsoft WSLc setup instructions, opens in your browser</value>
   </data>
+  <data name="AboutFeedbackLink.Content" xml:space="preserve">
+    <value>Send feedback or report a problem</value>
+  </data>
+  <data name="AboutFeedbackLink.AutomationProperties.Name" xml:space="preserve">
+    <value>Send feedback or report a problem in PodWin on GitHub Issues, opens in your browser</value>
+  </data>
   <data name="AboutReleaseNotes.Header" xml:space="preserve">
     <value>Compatibility &amp; Release Notes</value>
   </data>
