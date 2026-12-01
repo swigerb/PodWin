@@ -68,5 +68,5 @@ Usa flujos claros centrados en sesiones, inventarios y contenedores de WSLc
 ## What's new
 
 ```text
-PodWin 1.2.0 pasa a .NET 11 y añade mejoras visuales Fluent 2 en páginas y diálogos, mejoras de teclado y accesibilidad, y una nueva barra de título con un botón de paleta de comandos. También mejora la fiabilidad de los Agent Sandboxes de WSLc y la gestión del almacenamiento VHDX retenido. El paquete de Microsoft Store declara ahora de forma explícita x64 y Arm64. Abre la paleta con Ctrl+K; la navegación entre páginas usa el intervalo Ctrl+1–Ctrl+8, con Ctrl+5 sin asignar.
+PodWin 1.2.1 informa de los tiempos de espera de conexión de las actualizaciones Direct como errores de conexión, no como cancelaciones. Agent Sandboxes ahora incluye un vínculo a la guía integrada de configuración de MCP con acceso por teclado y restauración del foco. Se conservan las mejoras de Fluent 2, accesibilidad, .NET 11, WSLc, almacenamiento retenido y x64/Arm64 de 1.2.0.
 ```
