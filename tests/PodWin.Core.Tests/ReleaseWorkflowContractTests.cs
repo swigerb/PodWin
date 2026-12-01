@@ -38,6 +38,16 @@ public sealed class ReleaseWorkflowContractTests
     public void ReleaseWorkflowRechecksPublishedStateBeforeEveryMutation() => AssertGuarded(Release());
 
     [Fact]
+    public void ReleaseWorkflowWaitsBoundedlyForTheCreatedDraftBeforeUploading()
+    {
+        var text = Release();
+        var create = text.IndexOf("if ($LASTEXITCODE -ne 0) { throw 'Draft creation failed.' }", StringComparison.Ordinal);
+        var wait = text.IndexOf("$attempt -le 12 -and -not (Get-TagRelease); $attempt++) { Start-Sleep -Seconds 5 }", StringComparison.Ordinal);
+        var upload = text.IndexOf("gh release upload", StringComparison.Ordinal);
+        Assert.True(create > 0 && wait > create && upload > wait, "The draft lookup must retry a bounded number of times after creation and before any upload.");
+    }
+
+    [Fact]
     public void ReleaseWorkflowGatesTheSmokeFixture() => AssertSmokeGateBeforePack(Release());
 
     [Fact]

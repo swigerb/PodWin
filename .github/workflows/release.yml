@@ -499,6 +499,8 @@ jobs:
             if ($env:GITHUB_REF_NAME.Split('+')[0].Contains('-')) { $releaseArgs += '--prerelease' }
             gh @releaseArgs
             if ($LASTEXITCODE -ne 0) { throw 'Draft creation failed.' }
+            # The release list can lag behind creation; wait a bounded time, then fail closed below.
+            for ($attempt = 1; $attempt -le 12 -and -not (Get-TagRelease); $attempt++) { Start-Sleep -Seconds 5 }
           }
           foreach ($file in Get-ChildItem $root -File | Sort-Object Name) {
             $release = Get-TagRelease
