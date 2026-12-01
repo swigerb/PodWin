@@ -91,7 +91,7 @@ public sealed partial class UpdateViewModel(
                 : Format("UpdatesAvailable", AvailableVersion);
         }
         finally { IsChecking = false; }
-    });
+    }, cancellationToken);
 
     [RelayCommand(CanExecute = nameof(CanDownload), IncludeCancelCommand = true)]
     private Task DownloadAsync(CancellationToken cancellationToken) => RunAsync(async () =>
@@ -122,7 +122,7 @@ public sealed partial class UpdateViewModel(
             Status = Format("UpdatesReady", version);
         }
         finally { IsDownloading = false; }
-    });
+    }, cancellationToken);
 
     [RelayCommand(CanExecute = nameof(CanRestart))]
     private Task RestartAsync(CancellationToken cancellationToken) => RunAsync(async () =>
@@ -142,7 +142,7 @@ public sealed partial class UpdateViewModel(
         cancellationToken.ThrowIfCancellationRequested();
         backend.ApplyOnExit();
         exit();
-    });
+    }, cancellationToken);
 
     public void Cancel()
     {
@@ -151,7 +151,7 @@ public sealed partial class UpdateViewModel(
         RestartCommand.Cancel();
     }
 
-    private async Task RunAsync(Func<Task> operation)
+    private async Task RunAsync(Func<Task> operation, CancellationToken cancellationToken)
     {
         if (busy)
             throw new InvalidOperationException("An update operation is already in progress.");
@@ -159,7 +159,14 @@ public sealed partial class UpdateViewModel(
         declined = null;
         NotifyCommands();
         try { await operation(); }
-        catch (OperationCanceledException) { Status = strings.GetString("UpdatesCanceled"); }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            Status = strings.GetString("UpdatesCanceled");
+        }
+        catch (OperationCanceledException)
+        {
+            Status = strings.GetString("UpdatesConnectionFailed");
+        }
         catch (Exception ex) when (ex is IOException or HttpRequestException or
             UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {

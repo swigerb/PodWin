@@ -1124,6 +1124,9 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="UpdatesCanceled" xml:space="preserve">
     <value>Update operation canceled. No restart was requested.</value>
   </data>
+  <data name="UpdatesConnectionFailed" xml:space="preserve">
+    <value>Couldn't reach the update server. Check your connection and try again.</value>
+  </data>
   <data name="UpdatesFailed" xml:space="preserve">
     <value>Update failed (0x{0:X8}). Nothing will be applied automatically. Retry the action.</value>
     <comment>{0:X8} is the numeric error code as eight hexadecimal digits.</comment>
