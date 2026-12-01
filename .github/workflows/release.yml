@@ -55,7 +55,7 @@ jobs:
           $publishWorkflow = Get-Content -LiteralPath .github\workflows\store-publish.yml -Raw
           $publicationArguments = [regex]::Matches(
             $publishWorkflow,
-            "\$arguments = @\('publish', \$regated, '-id', '(?<id>[^']+)', '--noCommit'\)")
+            '\$arguments = @\(''publish'', \$regated, ''-id'', ''(?<id>[^'']+)'', ''--noCommit''\)')
           if ($publicationArguments.Count -ne 1) {
             throw 'The Store publish workflow must expose exactly one exact Store product invocation.'
           }

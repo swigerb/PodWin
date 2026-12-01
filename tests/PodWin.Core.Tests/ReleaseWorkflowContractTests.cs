@@ -68,6 +68,18 @@ public sealed class ReleaseWorkflowContractTests
     }
 
     [Fact]
+    public void StoreProductValidationPatternMatchesThePublishWorkflow()
+    {
+        // The validate step must use a single-quoted literal; a double-quoted one interpolates $arguments.
+        var literal = Regex.Match(Release(), @"\$publishWorkflow,\n\s*'((?:[^']|'')*)'\)").Groups[1];
+        Assert.True(literal.Success);
+        var pattern = literal.Value.Replace("''", "'", StringComparison.Ordinal);
+        var matches = Regex.Matches(WorkflowText.Load("store-publish.yml"), pattern);
+        Assert.Single(matches);
+        Assert.Equal("9P48Q1CXZ8KH", matches[0].Groups["id"].Value);
+    }
+
+    [Fact]
     public void SmokeGateCheckRejectsMissingOrLateGate()
     {
         var text = Release();
