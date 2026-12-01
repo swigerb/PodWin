@@ -96,7 +96,9 @@ internal static class AboutViewModelFactory
         string? packageVersion;
         try
         {
-            packageVersion = Windows.ApplicationModel.Package.Current.Id.Version.ToString();
+            var version = Windows.ApplicationModel.Package.Current.Id.Version;
+            packageVersion = AboutVersionFormatter.FromPackageVersion(
+                version.Major, version.Minor, version.Build, version.Revision);
         }
         catch (InvalidOperationException)
         {

@@ -12,6 +12,10 @@ public enum AboutVersionChannel
 
 public static class AboutVersionFormatter
 {
+    public static string FromPackageVersion(
+        ushort major, ushort minor, ushort build, ushort revision) =>
+        FormattableString.Invariant($"{major}.{minor}.{build}.{revision}");
+
     public static string? Format(
         AboutVersionChannel channel,
         string? informationalVersion,
