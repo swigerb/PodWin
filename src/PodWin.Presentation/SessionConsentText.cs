@@ -88,6 +88,21 @@ public static class SessionConsentText
         strings.GetString("OwnedSessionObserveCancel"),
         ConsentTone.Caution);
 
+    public static ConsentContent RepairStorage(
+        IUiStrings strings, string path, string userName) => new(
+        strings.GetString("SessionStorageRepairTitle"),
+        [
+            new(strings.GetString("ConsentFieldPath"), path, Monospace: true),
+            new(strings.GetString("ConsentFieldAccount"), userName)
+        ],
+        string.Format(
+            CultureInfo.CurrentCulture,
+            strings.GetString("SessionStorageRepairExplanation"),
+            path,
+            userName),
+        strings.GetString("SessionStorageRepairConfirm"),
+        strings.GetString("ShellDialogCancel"));
+
     private static ConsentContent Launch(
         IUiStrings strings, SessionCreationRequest request, string title, string explanation, string confirm) => new(
         string.Format(CultureInfo.CurrentCulture, strings.GetString(title), request.Name),

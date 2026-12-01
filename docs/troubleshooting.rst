@@ -522,11 +522,13 @@ complete, unmodified build; Direct and Store keep separate settings and logs.
 Retained session storage access repair
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Follow the `Retained session storage access repair
+Choose **Repair access** in PodWin first. PodWin shows the exact path and says
+which signed-in account will keep full control before changing anything. It
+removes inherited permissions, changes no files, and never starts a session.
+For manual fallback steps, follow the `Retained session storage access repair
 <user-guide.rst#retained-session-storage-access-repair>`_ section in the user
-guide shipped with PodWin for the complete permission-repair steps. The section
-tells you which Direct or Store file or folder to repair from the path in
-PodWin's error message.
+guide shipped with PodWin. If another account owns the folder or it is a link,
+rename or delete it in File Explorer and then choose Retry.
 
 Recovering PodWin never requires deleting environment disks, running
 ``wsl --shutdown`` or changing WSL configuration. PodWin settings and logs are

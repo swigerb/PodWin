@@ -141,12 +141,22 @@ Retained session storage access repair
 
 **The retained session path named by PodWin does not have the required private
 access policy.** PodWin refuses to open or create retained session data at that
-path. For Direct, the error can name
+path and offers **Repair access** when the path is one of PodWin's approved
+private session or sandbox roots. Select **Repair access**, review the exact
+folder path and the signed-in account, and confirm the change. PodWin removes
+inherited permissions and gives only the current Windows account full control.
+It does not delete, move, or create a file. PodWin revalidates the folder and
+returns to Ready after a successful repair; it does not create or start a
+session automatically. If the folder is owned by another account or is a link,
+rename or delete it in File Explorer and then choose Retry.
+
+For Direct, the error can name
 ``%LOCALAPPDATA%\PodWin.Sessions.Direct``, its ``storage`` directory,
 ``storage\storage.vhdx``, or ``owner-v2.json``. For Store, it can also name
 ``%USERPROFILE%\.podwin``,
 ``%USERPROFILE%\.podwin\PodWin.Sessions.Store``, its ``storage`` directory,
-``storage\storage.vhdx``, ``owner-v2.json``, or a private sandbox root. To
+``storage\storage.vhdx``, ``owner-v2.json``, or a private sandbox root. Manual
+repair is a fallback for an error that PodWin cannot repair in the app. To
 repair only the file or folder the message names:
 
 1. Close PodWin.

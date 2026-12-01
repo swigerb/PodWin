@@ -359,6 +359,11 @@
                                      Message="{x:Bind settings.Notice, Mode=OneWay}" />
                             <InfoBar x:Name="Notice" x:Uid="ShellDiscoveryNotice" IsOpen="False" IsClosable="False"
                                      Severity="Informational">
+                                <InfoBar.ActionButton>
+                                    <Button x:Name="NoticeRepairAccessButton" x:Uid="SessionStorageRepairAction"
+                                            Visibility="Collapsed" Click="NoticeRepairAccess_Click"
+                                            AutomationProperties.AutomationId="SessionStorageRepairAction" />
+                                </InfoBar.ActionButton>
                                 <InfoBar.Content>
                                   <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto"
                                                 HorizontalScrollBarVisibility="Disabled">
@@ -406,6 +411,9 @@
                                                          Visibility="Collapsed"
                                                          AutomationProperties.AutomationId="NoticeHelpLink"
                                                          AutomationProperties.Name="{x:Bind viewModel.Discovery.HelpLabel, Mode=OneWay}" />
+                                        <HyperlinkButton x:Name="NoticeUserGuideLink" x:Uid="SessionStorageUserGuideLink"
+                                                         Visibility="Collapsed" Click="UserGuide_Click"
+                                                         AutomationProperties.AutomationId="SessionStorageUserGuideLink" />
                                         <StackPanel x:Name="PrerequisiteActions" Visibility="Collapsed"
                                                     Spacing="{StaticResource PodWinSpaceSmall}">
                                             <Button x:Name="PrerequisiteCheckAgain" x:Uid="PrerequisiteCheckAgain"

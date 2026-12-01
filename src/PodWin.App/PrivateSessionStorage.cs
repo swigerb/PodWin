@@ -218,9 +218,9 @@ internal sealed partial class PrivateSessionStorage : ISessionStorage
             return operation();
         }
         catch (IOException exception)
-            when (TryGetAccessRepairMessage(exception, out var message))
+            when (TryGetAccessRepairMessage(exception, out var message, out var repairablePath))
         {
-            throw new SessionStorageUnavailableException(message);
+            throw new SessionStorageUnavailableException(message, repairablePath);
         }
     }
 
@@ -389,7 +389,8 @@ internal sealed partial class PrivateSessionStorage : ISessionStorage
         catch (IOException exception) when (
             unavailableMessage is not null && IsAccessPolicyException(exception))
         {
-            throw new SessionStorageUnavailableException(unavailableMessage);
+            throw new SessionStorageUnavailableException(
+                unavailableMessage, Path.GetFullPath(path));
         }
     }
 
@@ -571,7 +572,7 @@ internal sealed partial class PrivateSessionStorage : ISessionStorage
             throw new IOException("Session storage contains unexpected or missing entries.");
     }
 
-    private static void ValidatePrivateDirectory(string path, SecurityIdentifier user)
+    internal static void ValidatePrivateDirectory(string path, SecurityIdentifier user)
     {
         var security = new DirectoryInfo(path).GetAccessControl();
         var rules = security.GetAccessRules(true, true, typeof(SecurityIdentifier))
@@ -579,7 +580,10 @@ internal sealed partial class PrivateSessionStorage : ISessionStorage
         if (!security.AreAccessRulesProtected || !user.Equals(security.GetOwner(typeof(SecurityIdentifier))) ||
             rules.Length != 1 || !user.Equals(rules[0].IdentityReference) ||
             rules[0].AccessControlType != AccessControlType.Allow ||
-            rules[0].FileSystemRights != FileSystemRights.FullControl)
+            rules[0].FileSystemRights != FileSystemRights.FullControl ||
+            rules[0].InheritanceFlags !=
+                (InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit) ||
+            rules[0].PropagationFlags != PropagationFlags.None)
             throw AccessPolicyException(
                 path, "Session storage does not have the required private access policy.");
     }
@@ -705,13 +709,37 @@ internal sealed partial class PrivateSessionStorage : ISessionStorage
         handles.Clear();
     }
 
-    private bool TryGetAccessRepairMessage(IOException exception, out string message)
+    private bool TryGetAccessRepairMessage(
+        IOException exception, out string message, out string? repairablePath)
     {
-        message = exception.Data[accessPolicyPathKey] is string path
-            ? privatePathUnavailableMessage?.Invoke(path) ?? string.Empty
-            : string.Empty;
+        repairablePath = null;
+        message = string.Empty;
+        if (exception.Data[accessPolicyPathKey] is not string path)
+            return false;
+        message = privatePathUnavailableMessage?.Invoke(path) ?? string.Empty;
+        if (string.IsNullOrEmpty(message))
+            return false;
+        var approved = privateAncestorPaths.Append(rootPath);
+        if (IsSamePath(path, approved))
+            repairablePath = Path.GetFullPath(path);
         return !string.IsNullOrEmpty(message);
     }
+
+    private static bool IsSamePath(string path, IEnumerable<string> approvedPaths) =>
+        approvedPaths.Any(candidate =>
+        {
+            try
+            {
+                return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)).Equals(
+                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(candidate)),
+                    StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception exception) when (
+                exception is ArgumentException or IOException or NotSupportedException)
+            {
+                return false;
+            }
+        });
 
     private static bool IsAccessPolicyException(IOException exception) =>
         exception.Data[accessPolicyPathKey] is string;

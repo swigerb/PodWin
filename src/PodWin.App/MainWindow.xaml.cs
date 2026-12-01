@@ -40,6 +40,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private readonly NavigationViewModel navigation;
     private readonly ConnectionService connection;
     private readonly SessionLaunchFlowViewModel sessionFlow;
+    private readonly IPrivateStorageRepairer storageRepairer;
     // Create and reconnect confirm and dispatch this exact request; reconnect must match the retained settings.
     private RuntimeSession? connectedSession;
     private Inventory? inventory;
@@ -67,7 +68,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         IUiStrings strings,
         PodWinChannelCapabilities channelCapabilities,
         Func<PublishedPortLinksViewModel> createPortLinks, OwnedSessionService ownedSession,
-        AppServiceLifetime serviceLifetime, ConnectionService connection, ConnectionDialogsHost connectionDialogs, AgentSandboxesViewModel agentSandboxes
+        AppServiceLifetime serviceLifetime, ConnectionService connection, ConnectionDialogsHost connectionDialogs,
+        AgentSandboxesViewModel agentSandboxes, IPrivateStorageRepairer storageRepairer
 #if PODWIN_UI_SMOKE
         , NativeSmokeSandboxServices sandboxDialogs
 #else
@@ -89,6 +91,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         this.sessionStatus = sessionStatus;
         this.strings = strings;
         this.channelCapabilities = channelCapabilities;
+        this.storageRepairer = storageRepairer;
         this.ownedSession = ownedSession;
         this.serviceLifetime = serviceLifetime;
         close = new(this, ownedSession, serviceLifetime, diagnostics);
@@ -1027,6 +1030,70 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             ? strings.GetString("OwnedSessionUnavailable")
             : strings.GetString("OwnedSessionStateNotice");
         SetNotice(severity, title, sessionFlow.StatusText);
+        var canRepair = sessionFlow is
+        {
+            FlowState: SessionLaunchFlowState.Failed,
+            RepairableStoragePath: not null
+        };
+        NoticeRepairAccessButton.Visibility = canRepair ? Visibility.Visible : Visibility.Collapsed;
+        NoticeUserGuideLink.Visibility = canRepair ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void NoticeRepairAccess_Click(object sender, RoutedEventArgs e)
+    {
+        var path = sessionFlow.RepairableStoragePath;
+        if (path is null || closing)
+            return;
+        var accepted = await ContentDialogPresenter.ConfirmAsync(
+            Root.XamlRoot,
+            SessionConsentText.RepairStorage(strings, path, PrivateStorageRepairPolicy.GetCurrentUserName()),
+            lifetime.Token);
+        if (!accepted)
+            return;
+        await RunOperationAsync(async token =>
+        {
+            var result = await storageRepairer.RepairAsync(path, token);
+            if (result.Succeeded)
+            {
+                sessionFlow.StorageRepairSucceeded();
+                SetNotice(
+                    InfoBarSeverity.Success,
+                    strings.GetString("SessionStorageRepairSucceededTitle"),
+                    strings.GetString("SessionStorageRepairSucceededMessage"),
+                    forceOpen: true);
+                ApplySessionStatus();
+                UpdateControls();
+                return;
+            }
+
+            var (title, message) = StorageRepairFailureText(path, result);
+            SetNotice(InfoBarSeverity.Warning, title, message, forceOpen: true);
+        });
+    }
+
+    private (string Title, string Message) StorageRepairFailureText(
+        string path, PrivateStorageRepairResult result)
+    {
+        if (result.Failure == PrivateStorageRepairFailure.DifferentOwner)
+            return (
+                strings.GetString("SessionStorageRepairOwnerTitle"),
+                string.Format(
+                    System.Globalization.CultureInfo.CurrentCulture,
+                    strings.GetString("SessionStorageRepairOwnerMessage"),
+                    path,
+                    result.Owner ?? strings.GetString("ConsentValueNotConfirmed")));
+        var key = result.Failure switch
+        {
+            PrivateStorageRepairFailure.ReparsePoint => "SessionStorageRepairReparseMessage",
+            PrivateStorageRepairFailure.NotDirectory => "SessionStorageRepairNotDirectoryMessage",
+            PrivateStorageRepairFailure.UnapprovedPath => "SessionStorageRepairUnapprovedMessage",
+            PrivateStorageRepairFailure.Missing => "SessionStorageRepairMissingMessage",
+            _ => "SessionStorageRepairFailedMessage"
+        };
+        return (
+            strings.GetString("SessionStorageRepairFailedTitle"),
+            string.Format(System.Globalization.CultureInfo.CurrentCulture,
+                strings.GetString(key), path));
     }
 
     private void UpdateControls()
@@ -1227,16 +1294,20 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         Notice.IsOpen = false;
     }
 
-    private void SetNotice(InfoBarSeverity severity, string title, string message, bool discoveryNotice = false)
+    private void SetNotice(
+        InfoBarSeverity severity, string title, string message, bool discoveryNotice = false,
+        bool forceOpen = false)
     {
         noticeIsDiscovery = discoveryNotice;
         noticeIsPullFailure = false;
         noticeIsClose = false;
+        NoticeRepairAccessButton.Visibility = Visibility.Collapsed;
+        NoticeUserGuideLink.Visibility = Visibility.Collapsed;
         ApplyNoticeChrome();
         Notice.Severity = severity;
         Notice.Title = title;
         Notice.Message = message;
-        Notice.IsOpen = severity is InfoBarSeverity.Warning or InfoBarSeverity.Error ||
+        Notice.IsOpen = forceOpen || severity is InfoBarSeverity.Warning or InfoBarSeverity.Error ||
             discoveryNotice && viewModel.Discovery.RuntimeAvailability == RuntimeAvailability.UnavailableOnThisPc;
         if (severity == InfoBarSeverity.Error)
             DispatcherQueue.TryEnqueue(() => Notice.StartBringIntoView(new BringIntoViewOptions
@@ -1272,6 +1343,35 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         }
 
         if (!token.IsCancellationRequested && opener.XamlRoot is not null)
+            opener.Focus(FocusState.Programmatic);
+    }
+
+    private async void UserGuide_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Control opener)
+            await OpenUserGuideAsync(opener);
+    }
+
+    private async Task OpenUserGuideAsync(Control? opener = null)
+    {
+        var token = lifetime.Token;
+        if (Root.XamlRoot is not { } xamlRoot || token.IsCancellationRequested)
+            return;
+        try
+        {
+            using var dialog = new UserGuideDialog(strings)
+            {
+                XamlRoot = xamlRoot,
+                RequestedTheme = DialogTheme.Of(xamlRoot)
+            };
+            await ContentDialogPresenter.ShowAsync(dialog, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (!token.IsCancellationRequested && opener?.XamlRoot is not null)
             opener.Focus(FocusState.Programmatic);
     }
 

@@ -71,7 +71,24 @@
   <data name="SessionLaunchCanceled" xml:space="preserve"><value>The action was canceled before it started. PodWin did not change the session.</value></data>
   <data name="SessionLaunchBusy" xml:space="preserve"><value>Another session action is already running.</value></data>
   <data name="SessionStorageProfileUnavailable" xml:space="preserve"><value>The Windows user profile path needed for retained Store session storage could not be resolved. PodWin cannot create or reconnect its Store-owned session on this launch.</value></data>
-  <data name="SessionStoragePrivateRootUnavailable" xml:space="preserve"><value>The existing {0} path does not have the required private access policy. Close PodWin and follow the Retained session storage access repair section of the user guide.</value></data>
+  <data name="SessionStoragePrivateRootUnavailable" xml:space="preserve"><value>The existing {0} path does not have the required private access policy. Choose Repair access, or open the user guide for manual steps.</value></data>
+  <data name="SessionStorageRepairTitle" xml:space="preserve"><value>Repair private session storage access?</value></data>
+  <data name="SessionStorageRepairExplanation" xml:space="preserve"><value>PodWin will open {0}, remove inherited permissions, and give only {1} full control. Nothing is deleted.</value></data>
+  <data name="SessionStorageRepairConfirm" xml:space="preserve"><value>Repair access</value></data>
+  <data name="SessionStorageRepairAction.Content" xml:space="preserve"><value>Repair access</value></data>
+  <data name="SessionStorageRepairAction.AutomationProperties.Name" xml:space="preserve"><value>Repair private session storage access</value></data>
+  <data name="SessionStorageUserGuideLink.Content" xml:space="preserve"><value>Open user guide</value></data>
+  <data name="SessionStorageUserGuideLink.AutomationProperties.Name" xml:space="preserve"><value>Open the retained session storage access repair guide</value></data>
+  <data name="SessionStorageRepairSucceededTitle" xml:space="preserve"><value>Storage access repaired</value></data>
+  <data name="SessionStorageRepairSucceededMessage" xml:space="preserve"><value>Private storage access is ready. You can now choose Create session or Reconnect. PodWin did not start a session.</value></data>
+  <data name="SessionStorageRepairFailedTitle" xml:space="preserve"><value>Storage access was not repaired</value></data>
+  <data name="SessionStorageRepairOwnerTitle" xml:space="preserve"><value>The storage folder has a different owner</value></data>
+  <data name="SessionStorageRepairOwnerMessage" xml:space="preserve"><value>{0} is owned by {1}. Rename or delete the folder in File Explorer, then choose Retry. PodWin did not change or delete it.</value></data>
+  <data name="SessionStorageRepairReparseMessage" xml:space="preserve"><value>{0} is a link or reparse point, so PodWin cannot repair it. Rename or delete the link in File Explorer, then choose Retry.</value></data>
+  <data name="SessionStorageRepairNotDirectoryMessage" xml:space="preserve"><value>{0} is not a directory. Rename or remove that item in File Explorer, then choose Retry.</value></data>
+  <data name="SessionStorageRepairUnapprovedMessage" xml:space="preserve"><value>PodWin will not repair {0} because it is not an approved private storage path. PodWin did not change it.</value></data>
+  <data name="SessionStorageRepairMissingMessage" xml:space="preserve"><value>{0} is no longer present. Choose the session action again so PodWin can continue.</value></data>
+  <data name="SessionStorageRepairFailedMessage" xml:space="preserve"><value>PodWin could not repair {0}. The folder was not deleted. Open the user guide for manual steps.</value></data>
   <data name="SessionStorageRetainedSessionExists" xml:space="preserve"><value>A retained PodWin session already exists on this PC. Choose Reconnect to use it. To start a new session instead, first remove the retained session; see the Install channels section of the user guide.</value></data>
   <data name="SessionStorageUnavailable" xml:space="preserve"><value>PodWin could not create or open its private session storage. The session action did not start a session.</value></data>
   <data name="SessionStorageRetainedSessionUnusable" xml:space="preserve"><value>PodWin found retained session data or an incomplete session folder on this PC that it can't reuse. PodWin never deletes it. To start over, close PodWin and follow the Install channels section of the user guide for removal steps.</value></data>
@@ -1543,6 +1560,8 @@ Metadata:
   <data name="NetworksConfirmExplanation" xml:space="preserve"><value>PodWin reads and inspects networks only in this exact PodWin-owned session. Reads can activate its VM. PodWin requires an already confirmed Running owner and will not start, adopt, or select a default session.</value></data>
   <data name="ConsentFieldSession" xml:space="preserve"><value>Session</value></data>
   <data name="ConsentFieldSessionId" xml:space="preserve"><value>Session ID</value></data>
+  <data name="ConsentFieldPath" xml:space="preserve"><value>Path</value></data>
+  <data name="ConsentFieldAccount" xml:space="preserve"><value>Account</value></data>
   <data name="ConsentFieldCpus" xml:space="preserve"><value>CPUs</value></data>
   <data name="ConsentFieldMemory" xml:space="preserve"><value>Memory</value></data>
   <data name="ConsentValueMemory" xml:space="preserve"><value>{0} MiB</value></data>
