@@ -26,7 +26,9 @@ public sealed class StartupDiagnosticsTests
         using var process = Process.Start(startInfo)!;
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        // The full diagnostic contract runs multiple Windows PowerShell AST probes.
+        // Native ARM64 hosted runners can exceed the former one-minute x64 bound.
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
         try { await process.WaitForExitAsync(timeout.Token); }
         catch (OperationCanceledException)
         {

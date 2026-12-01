@@ -52,6 +52,16 @@ public sealed partial class AboutSection : UserControl
         SecondLegalSeparator.Visibility = shouldStack ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    internal void BringExpansionTargetIntoView()
+    {
+        ThirdPartyNoticesButton.UpdateLayout();
+        ThirdPartyNoticesButton.StartBringIntoView(new BringIntoViewOptions
+        {
+            AnimationDesired = false,
+            VerticalAlignmentRatio = 0.5
+        });
+    }
+
     // Same dialog and presenter as the shell's guide link: the presenter's per-root gate means this can
     // never stack a second modal dialog on top of one that is already open.
     private async void UserGuide_Click(object sender, RoutedEventArgs e)

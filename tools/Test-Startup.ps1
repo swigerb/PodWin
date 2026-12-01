@@ -1657,12 +1657,18 @@ function Assert-Arm64Journey {
     Select-Navigation 'NavigateEnvironment' 'Arm64 Environment destination'
     $null = Wait-ForUi { By-Id 'EnvironmentPageReady' } 'Arm64 Environment page ready'
     if (-not $PseudoLocale) {
-        $condition = [System.Windows.Automation.PropertyCondition]::new(
+        $nameCondition = [System.Windows.Automation.PropertyCondition]::new(
             [System.Windows.Automation.AutomationElement]::NameProperty,
             'Unavailable on Arm64 PCs in this version')
         $unavailableValues = @(Wait-ForUi {
-            $values = @($window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition))
-            if ($values.Count -ge 4) { $values }
+            try {
+                $values = @($window.FindAll(
+                    [System.Windows.Automation.TreeScope]::Descendants, $nameCondition))
+                if ($values.Count -ge 4) { $values }
+            }
+            catch {
+                if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+            }
         } 'Arm64 Environment unavailable values')
         if (Visible-Name 'Unknown; runtime discovery failed or was canceled.') {
             throw 'Environment still displayed a discovery-failed warning on Arm64.'
@@ -5815,6 +5821,16 @@ public static extern uint SendInput(uint count, INPUT[] inputs, int size);
 public static extern System.IntPtr GetForegroundWindow();
 [System.Runtime.InteropServices.DllImport("user32.dll")]
 public static extern bool SetForegroundWindow(System.IntPtr hWnd);
+[System.Runtime.InteropServices.DllImport("user32.dll")]
+private static extern bool AttachThreadInput(uint attach, uint attachTo, bool attachInput);
+[System.Runtime.InteropServices.DllImport("user32.dll")]
+private static extern bool BringWindowToTop(System.IntPtr hWnd);
+[System.Runtime.InteropServices.DllImport("user32.dll")]
+private static extern System.IntPtr SetActiveWindow(System.IntPtr hWnd);
+[System.Runtime.InteropServices.DllImport("user32.dll")]
+private static extern void SwitchToThisWindow(System.IntPtr hWnd, bool altTab);
+[System.Runtime.InteropServices.DllImport("kernel32.dll")]
+private static extern uint GetCurrentThreadId();
 private delegate bool EnumWindowsProc(System.IntPtr hWnd, System.IntPtr lParam);
 [System.Runtime.InteropServices.DllImport("user32.dll")]
 private static extern bool EnumWindows(EnumWindowsProc callback, System.IntPtr lParam);
@@ -5838,6 +5854,28 @@ public static uint Send(ushort vk, ushort scan, uint flags) {
     input[0].u.ki.wVk = vk; input[0].u.ki.wScan = scan; input[0].u.ki.dwFlags = flags;
     return SendInput(1, input, System.Runtime.InteropServices.Marshal.SizeOf(typeof(INPUT)));
 }
+public static bool RequestForeground(System.IntPtr hWnd) {
+    if (SetForegroundWindow(hWnd)) { return true; }
+    var currentThread = GetCurrentThreadId();
+    uint ignored;
+    var foregroundThread = GetWindowThreadProcessId(GetForegroundWindow(), out ignored);
+    var targetThread = GetWindowThreadProcessId(hWnd, out ignored);
+    var foregroundAttached = foregroundThread != 0 && foregroundThread != currentThread &&
+        AttachThreadInput(foregroundThread, currentThread, true);
+    var targetAttached = targetThread != 0 && targetThread != currentThread &&
+        AttachThreadInput(targetThread, currentThread, true);
+    try {
+        BringWindowToTop(hWnd);
+        SetActiveWindow(hWnd);
+        if (SetForegroundWindow(hWnd)) { return true; }
+        SwitchToThisWindow(hWnd, true);
+        return SetForegroundWindow(hWnd);
+    }
+    finally {
+        if (targetAttached) { AttachThreadInput(targetThread, currentThread, false); }
+        if (foregroundAttached) { AttachThreadInput(foregroundThread, currentThread, false); }
+    }
+}
 '@
 }
 
@@ -5845,7 +5883,7 @@ function Assert-ForegroundWindow {
     # Keys go to the foreground window only; refuse to inject unless it is the launched PodWin window.
     $handle = $process.MainWindowHandle
     if ([PodWinSmoke.Keyboard]::GetForegroundWindow() -ne $handle) {
-        $null = [PodWinSmoke.Keyboard]::SetForegroundWindow($handle)
+        $null = [PodWinSmoke.Keyboard]::RequestForeground($handle)
         $deadline = [DateTime]::UtcNow.AddSeconds(5)
         while ([DateTime]::UtcNow -lt $deadline -and [PodWinSmoke.Keyboard]::GetForegroundWindow() -ne $handle) {
             Start-Sleep -Milliseconds 100

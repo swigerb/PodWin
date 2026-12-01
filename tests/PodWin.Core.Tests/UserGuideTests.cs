@@ -251,6 +251,11 @@ public sealed class UserGuideTests
         Assert.Contains("FontFamily = monospaceFont", code);
         Assert.Contains("InlineUIContainer", code);
         Assert.Contains("GuideTextScroll.ChangeView", code);
+        Assert.Contains("SectionList.ScrollIntoView(ViewModel.SelectedSection)", code);
+        Assert.Contains("item.TransformToVisual(SectionList)", code);
+        Assert.True(code.IndexOf("SectionList.ScrollIntoView(ViewModel.SelectedSection)",
+            StringComparison.Ordinal) < code.IndexOf("item.Focus(FocusState.Programmatic)",
+            StringComparison.Ordinal));
         var design = XDocument.Parse(Read("AppSource", Path.Combine("Styles", "DesignResources.xaml")));
         var monospace = Assert.Single(design.Descendants(), e =>
             (string?)e.Attribute(xaml + "Key") == "PodWinMonospaceFont");
@@ -691,6 +696,11 @@ public sealed class UserGuideTests
         Assert.Contains("ReferenceEquals(focusedElement, SectionList)", dialog, StringComparison.Ordinal);
         Assert.Contains("SectionList.LayoutUpdated -=", dialog, StringComparison.Ordinal);
         Assert.Contains("selectedSectionFocusRetryPending = true", dialog, StringComparison.Ordinal);
+        var retry = Regex.Match(dialog,
+            @"(?ms)^    private void RetrySelectedSectionFocus\(.*?^    \}").Value;
+        Assert.NotEmpty(retry);
+        Assert.Contains("selectedSectionFocusRetryRunning", retry, StringComparison.Ordinal);
+        Assert.Contains("finally", retry, StringComparison.Ordinal);
         Assert.Contains("GetTemplateChild(\"CloseButton\")", opened, StringComparison.Ordinal);
         Assert.Contains("Dialog_Closed", dialog, StringComparison.Ordinal);
         Assert.Contains("lifetime.Cancel()", Regex.Match(dialog,

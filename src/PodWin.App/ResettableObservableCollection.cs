@@ -8,6 +8,20 @@ internal sealed class ResettableObservableCollection<T> : ObservableCollection<T
 {
     public void ResetFrom(IReadOnlyList<T> items)
     {
+        if (Count == items.Count)
+        {
+            var unchanged = true;
+            for (var index = 0; index < Count; index++)
+                if (!ReferenceEquals(Items[index], items[index]))
+                {
+                    unchanged = false;
+                    break;
+                }
+
+            if (unchanged)
+                return;
+        }
+
         CheckReentrancy();
         Items.Clear();
         foreach (var item in items)

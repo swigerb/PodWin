@@ -583,11 +583,15 @@ public sealed class UpdateTests
         var startup = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupSources", "Program.cs"));
         Assert.Contains("SetAutoApplyOnStartup(false)", startup);
         var adapter = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Contracts", "VelopackUpdateBackend.cs"));
-        Assert.Contains("GetRepositoryUrl()", adapter);
+        Assert.Contains("new VerifiedUpdateSource", adapter);
+        Assert.DoesNotContain("GithubSource", adapter);
+        Assert.Contains("GetMetadata(\"PodWinUpdateRepositoryUrl\")", adapter);
         Assert.Contains("AssemblyMetadataAttribute", adapter);
         Assert.DoesNotContain("https://github.com/swigerb/PodWin", adapter);
-        Assert.Contains("accessToken: null, prerelease: false", adapter);
         Assert.Contains("MaximumDeltasBeforeFallback = -1", adapter);
+        Assert.True(
+            adapter.IndexOf("ReverifyPackageBeforeApply", StringComparison.Ordinal) <
+            adapter.IndexOf("WaitExitThenApplyUpdates", StringComparison.Ordinal));
         Assert.Contains("WaitExitThenApplyUpdates", adapter);
         Assert.Contains("silent: false, restart: true", adapter);
         Assert.DoesNotContain("ApplyUpdatesAndRestart", adapter);
@@ -598,6 +602,16 @@ public sealed class UpdateTests
         Assert.Equal("'$(PodWinChannel)' == 'Store'", (string?)storeItems.Attribute("Condition"));
         Assert.Contains(storeItems.Elements("Page"), item =>
             (string?)item.Attribute("Remove") == @"DirectUpdates\**\*.xaml");
+        var smokeItems = document.Root!.Elements("ItemGroup").Single(group =>
+            (string?)group.Attribute("Condition") == "'$(Configuration)' == 'NativeSmoke'" &&
+            group.Elements("Compile").Any());
+        string smokeRemovals = Assert.Single(
+            smokeItems.Elements("Compile"), item =>
+                ((string?)item.Attribute("Remove"))?.Contains(
+                    @"DirectUpdates\VelopackUpdateBackend.cs", StringComparison.Ordinal) == true)
+            .Attribute("Remove")!.Value;
+        Assert.Contains(@"DirectUpdates\VerifiedUpdateSource.cs", smokeRemovals);
+        Assert.Contains(@"DirectUpdates\VerifiedUpdateManager.cs", smokeRemovals);
     }
 
     [Fact]
@@ -608,12 +622,18 @@ public sealed class UpdateTests
         var repository = Assert.Single(props.Descendants("PodWinUpdateRepositoryUrl"));
         Assert.Equal("https://github.com/swigerb/PodWin", repository.Value);
         Assert.Equal("'$(PodWinUpdateRepositoryUrl)' == ''", (string?)repository.Attribute("Condition"));
+        var publicKeys = Assert.Single(props.Descendants("PodWinUpdatePublicKeys"));
+        Assert.Equal("'$(PodWinUpdatePublicKeys)' == ''", (string?)publicKeys.Attribute("Condition"));
+        Assert.Equal(2, publicKeys.Value.Split(',', StringSplitOptions.RemoveEmptyEntries).Length);
 
         var project = XDocument.Parse(File.ReadAllText(
             Path.Combine(AppContext.BaseDirectory, "Contracts", "PodWin.App.csproj")));
         var metadata = Assert.Single(project.Descendants("AssemblyMetadata"),
             element => (string?)element.Attribute("Include") == "PodWinUpdateRepositoryUrl");
         Assert.Equal("$(PodWinUpdateRepositoryUrl)", (string?)metadata.Attribute("Value"));
+        var keyMetadata = Assert.Single(project.Descendants("AssemblyMetadata"),
+            element => (string?)element.Attribute("Include") == "PodWinUpdatePublicKeys");
+        Assert.Equal("$(PodWinUpdatePublicKeys)", (string?)keyMetadata.Attribute("Value"));
         var validation = Assert.Single(project.Descendants("Error"), error =>
             (string?)error.Attribute("Text") == "PodWinUpdateRepositoryUrl must be an https://github.com/<owner>/<repo> URL.");
         Assert.Contains("PodWinUpdateRepositoryUrlIsValid",
@@ -629,6 +649,16 @@ public sealed class UpdateTests
         Assert.DoesNotMatch(accepted, "http://github.com/swigerb/PodWin");
         Assert.DoesNotMatch(accepted, "https://example.com/swigerb/PodWin");
         Assert.DoesNotMatch(accepted, "https://github.com/swigerb/PodWin/");
+        var keyExpression = Assert.Single(project.Descendants("PodWinUpdatePublicKeysIsValid")).Value;
+        Assert.Contains("PodWinUpdatePublicKeys", keyExpression);
+        string keyPattern = Regex.Match(keyExpression,
+            @"IsMatch\('\$\(PodWinUpdatePublicKeys\)', '(?<pattern>[^']+)'\)")
+            .Groups["pattern"].Value;
+        var keyList = new Regex(keyPattern);
+        Assert.Matches(keyList, publicKeys.Value);
+        Assert.DoesNotMatch(keyList, "a");
+        Assert.DoesNotMatch(keyList, "abcde");
+        Assert.DoesNotMatch(keyList, string.Join(',', Enumerable.Repeat("YWJjZA==", 5)));
 
         var workflow = SourceTree.Read(@".github\workflows\release.yml");
         Assert.Contains(
@@ -643,6 +673,26 @@ public sealed class UpdateTests
     [InlineData(@"tools\Package-Direct.ps1")]
     public void DirectPackagingDisablesDeltaGeneration(string path)
         => Assert.Contains("--delta None", SourceTree.Read(path));
+
+    [Fact]
+    public void DirectReleaseWorkflowShipsOnlyAuthenticatedManifests()
+    {
+        string workflow = SourceTree.Read(@".github\workflows\release.yml");
+        int signingStart = workflow.IndexOf("  sign-update-manifests:", StringComparison.Ordinal);
+        int storeStart = workflow.IndexOf("\n  store:", signingStart, StringComparison.Ordinal);
+        Assert.True(signingStart >= 0 && storeStart > signingStart);
+        string signingJob = workflow[signingStart..storeStart];
+        Assert.Contains("environment: direct-release", signingJob);
+        Assert.Contains("PODWIN_UPDATE_SIGNING_KEY: ${{ secrets.PODWIN_UPDATE_SIGNING_KEY }}", signingJob);
+        Assert.Equal(1, workflow.Split(
+            "secrets.PODWIN_UPDATE_SIGNING_KEY", StringSplitOptions.None).Length - 1);
+        Assert.DoesNotContain("releases.$env:RID.json", workflow);
+        Assert.DoesNotContain("\"releases.$rid.json\"", workflow);
+        Assert.Contains("\"podwin-update.$rid.json\"", workflow);
+        Assert.Contains("name: update-manifests", workflow);
+        Assert.Contains("needs: [validate, direct]", signingJob);
+        Assert.Contains("--delta None", workflow);
+    }
 
     private sealed class FakeOwnedRuntime : IOwnedSessionRuntime
     {

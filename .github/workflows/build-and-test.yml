@@ -176,6 +176,8 @@ jobs:
         run: |
           .\tools\Test-UiSmokePayloadGate.ps1 -SmokeAssembly artifacts\ci\native-smoke\PodWin.dll `
             -ProductionAssembly artifacts\ci\native-production\PodWin.dll
+      - name: Configure hosted desktop for NativeSmoke
+        run: .\tools\Set-HostedDisplay.ps1 -Width 1920 -Height 1080
       - name: Smoke native navigation themes consent prerequisites and failure
         timeout-minutes: 18
         run: |

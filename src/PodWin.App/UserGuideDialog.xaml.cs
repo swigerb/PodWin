@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using PodWin.Presentation;
+using Windows.Foundation;
 using Windows.System;
 using Windows.UI.Core;
 
@@ -19,6 +20,7 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
     private readonly double paragraphSpacing;
     private readonly FontFamily monospaceFont;
     private bool preserveSelectedSectionFocus;
+    private bool selectedSectionFocusRetryRunning;
     private bool selectedSectionFocusRetryPending;
     private int selectedSectionFocusIndex;
 
@@ -62,6 +64,8 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
             {
                 selectedSectionFocusIndex = ViewModel.SelectedSectionIndex;
                 SectionList.SelectedIndex = selectedSectionFocusIndex;
+                if (ViewModel.SelectedSection is not null)
+                    SectionList.ScrollIntoView(ViewModel.SelectedSection);
                 SectionList.UpdateLayout();
                 // The dialog's initial focus pass finishes after the async guide load yields.
                 await Task.Delay(TimeSpan.FromMilliseconds(50), token);
@@ -196,8 +200,18 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
 
     private bool TryFocusSelectedSectionItem()
     {
+        if (ViewModel.SelectedSection is not null)
+        {
+            SectionList.ScrollIntoView(ViewModel.SelectedSection);
+            SectionList.UpdateLayout();
+        }
         var item = SectionList.ContainerFromIndex(selectedSectionFocusIndex) as ListViewItem;
-        if (item is null)
+        if (item is null || item.ActualWidth <= 0 || item.ActualHeight <= 0 ||
+            SectionList.ActualHeight <= 0)
+            return false;
+        var bounds = item.TransformToVisual(SectionList).TransformBounds(
+            new Rect(0, 0, item.ActualWidth, item.ActualHeight));
+        if (bounds.Top < -0.5 || bounds.Bottom > SectionList.ActualHeight + 0.5)
             return false;
         var focused = item.Focus(FocusState.Programmatic);
 #if PODWIN_UI_SMOKE
@@ -209,18 +223,24 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
 
     private void RetrySelectedSectionFocus()
     {
-        if (!selectedSectionFocusRetryPending)
+        if (!selectedSectionFocusRetryPending || selectedSectionFocusRetryRunning)
             return;
 
-        if (lifetime.IsCancellationRequested || !CanRetrySelectedSectionFocus())
+        selectedSectionFocusRetryRunning = true;
+        try
         {
-            CancelSelectedSectionFocusRetry();
-            return;
+            if (lifetime.IsCancellationRequested || !CanRetrySelectedSectionFocus())
+            {
+                CancelSelectedSectionFocusRetry();
+                return;
+            }
+            preserveSelectedSectionFocus = true;
+            if (TryFocusSelectedSectionItem())
+                CancelSelectedSectionFocusRetry();
         }
-        preserveSelectedSectionFocus = true;
-        if (TryFocusSelectedSectionItem())
+        finally
         {
-            CancelSelectedSectionFocusRetry();
+            selectedSectionFocusRetryRunning = false;
         }
     }
 

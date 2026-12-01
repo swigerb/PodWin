@@ -34,10 +34,10 @@ Owner action. Confirm dev is reviewed and promoted to ``main``. The tag must be
 a strict v-prefixed SemVer 2.0 tag, ``v<major>.<minor>.<patch>`` with an
 optional ``-prerelease`` and ``+build`` suffix; the workflow validates it and
 fails otherwise. A tag with ``-`` before any ``+`` creates a GitHub
-prerelease. The Direct updater requests only non-prerelease releases
-(``prerelease: false``), so it never offers such a release as an in-app
-update. The product version is ``1.1.0``, so the Direct release tag is ``v1.1.0``;
-the workflow passes that tag's version to ``dotnet publish`` and
+prerelease. The Direct updater uses the GitHub ``latest`` release endpoint, so
+it does not consume prereleases as an in-app update. The product version and
+Direct release tag must match. The workflow passes that tag's version to
+``dotnet publish`` and
 Velopack rather than relying on the default project version. ARM64 packages
 remain cross-built only and are not qualified (#75). Hosted runners must be
 available.
@@ -54,7 +54,7 @@ Review the draft
 
 Owner action. For each RID, confirm the expected assets:
 ``PodWin-<rid>-Setup.exe``, ``PodWin-<rid>-Portable.zip``,
-``PodWin-*-<rid>-full.nupkg``, ``releases.<rid>.json``,
+``PodWin-*-<rid>-full.nupkg``, ``podwin-update.<rid>.json``,
 ``SHA256SUMS-<rid>.txt``, and ``release-notes-<rid>.md``. If the provenance
 job ran, also confirm ``provenance.sigstore.json`` and
 ``SHA256SUMS-provenance.txt``. The workflow verifies every checksum line
@@ -65,9 +65,10 @@ Secret and log review
 ---------------------
 
 Owner action. Read every job log for tokens or paths that contain user names.
-Confirm the artifacts contain no secrets. The workflow uses only the built-in
-``github.token`` (as ``GH_TOKEN``) and references no repository
-``secrets.*``; this is verified statically.
+Confirm the artifacts contain no secrets. The draft job uses only the built-in
+``github.token`` (as ``GH_TOKEN``). The protected signing job is the sole
+repository-secret consumer and receives ``PODWIN_UPDATE_SIGNING_KEY`` only
+inside the ``direct-release`` environment.
 
 Publish or abort
 ----------------
@@ -79,5 +80,6 @@ workflow refuses to modify a published release.
 Not covered
 -----------
 
-Signing (#73), WinGet (#94), Store (#80), and update authenticity (#266) are
-not covered by this runbook.
+Authenticode signing (#73), WinGet (#94), and Store (#80) remain separate.
+Update authenticity is covered by ``update-authenticity.rst`` and is required
+before a Direct release is published.

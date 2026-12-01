@@ -84,23 +84,11 @@ public sealed class ResponsivePageSourceContractTests
         var code = SourceTree.Read($@"src\PodWin.App\{pageName}Page.xaml.cs");
         if (pageName == "Containers")
         {
-            Assert.Contains("BoundedViewport.Attach(", code, StringComparison.Ordinal);
-            Assert.Contains(
-                $"{viewportName}, {layoutName},",
-                code.ReplaceLineEndings("\n"),
+            Assert.Contains($"BoundedViewport.Attach({viewportName}, {layoutName});", code,
                 StringComparison.Ordinal);
-            Assert.Contains(
-                "() => ControlsShareOfHost(uiSettings.TextScaleFactor)",
-                code,
+            Assert.Contains($"BoundedViewport.Cap({layoutName}.ActualHeight);", code,
                 StringComparison.Ordinal);
-            Assert.Contains(
-                "textScaleFactor <= 1 ? BoundedViewport.ShareOfHost",
-                code,
-                StringComparison.Ordinal);
-            Assert.Contains(
-                "Math.Max(0.15, 0.6 - (textScaleFactor - 1) * 0.45)",
-                code,
-                StringComparison.Ordinal);
+            Assert.DoesNotContain("ControlsShareOfHost", code, StringComparison.Ordinal);
         }
         else
             Assert.Contains($"BoundedViewport.Attach({viewportName}, {layoutName});", code,
@@ -168,6 +156,8 @@ public sealed class ResponsivePageSourceContractTests
             StringComparison.Ordinal);
         Assert.Contains("ContainerList.ItemsSource = displayedRows;", code);
         Assert.Contains("displayedRows.ResetFrom(ViewModel.Items);", code);
+        Assert.Contains("RestoreFocusedRow", code, StringComparison.Ordinal);
+        Assert.Contains("FocusManager.GetFocusedElement", code, StringComparison.Ordinal);
         Assert.Contains("nameof(ViewModel.SearchText)", code);
         Assert.Contains("nameof(ViewModel.OnlyRunning)", code);
         Assert.Contains("nameof(ViewModel.SortIndex)", code);
@@ -178,6 +168,8 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Contains("NotifyCollectionChangedAction.Reset", collection);
         Assert.Contains("Items.Add(item);", collection);
         Assert.Single(Regex.Matches(collection, @"OnCollectionChanged"));
+        Assert.Contains("Count == items.Count", collection, StringComparison.Ordinal);
+        Assert.Contains("ReferenceEquals(Items[index], items[index])", collection, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -482,9 +474,15 @@ public sealed class ResponsivePageSourceContractTests
         var code = SourceTree.Read(@"src\PodWin.App\SettingsPage.xaml.cs");
         Assert.Contains("DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low", code,
             StringComparison.Ordinal);
-        Assert.Contains("section.IsLoaded && section.IsExpanded", code, StringComparison.Ordinal);
-        Assert.Contains("AnimationDesired = true", code, StringComparison.Ordinal);
+        Assert.Contains("section.IsExpanded", code, StringComparison.Ordinal);
+        Assert.Contains("QueueExpandedSectionIntoView(section, remainingAttempts - 1)", code,
+            StringComparison.Ordinal);
+        Assert.Contains("about.BringExpansionTargetIntoView()", code, StringComparison.Ordinal);
         Assert.Contains("VerticalAlignmentRatio = 0", code, StringComparison.Ordinal);
+        var about = SourceTree.Read(@"src\PodWin.App\AboutSection.xaml.cs");
+        Assert.Contains("ThirdPartyNoticesButton.UpdateLayout()", about, StringComparison.Ordinal);
+        Assert.Contains("ThirdPartyNoticesButton.StartBringIntoView", about, StringComparison.Ordinal);
+        Assert.Contains("VerticalAlignmentRatio = 0.5", about, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -499,6 +497,12 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Contains("Orientation.Vertical : Orientation.Horizontal", code, StringComparison.Ordinal);
         Assert.Contains("FirstLegalSeparator.Visibility", code, StringComparison.Ordinal);
         Assert.Contains("SecondLegalSeparator.Visibility", code, StringComparison.Ordinal);
+        var buttons = page.Descendants(ui + "HyperlinkButton").Where(button =>
+            (string?)button.Attribute("AutomationProperties.AutomationId") is
+                "AboutLicenseButton" or "AboutNoticeButton" or "AboutThirdPartyNoticesButton");
+        Assert.All(buttons, button =>
+            Assert.Equal("{StaticResource PodWinWrappedButtonContentTemplate}",
+                (string?)button.Attribute("ContentTemplate")));
     }
 
     [Fact]

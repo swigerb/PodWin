@@ -13,10 +13,12 @@ namespace PodWin.Core.Tests;
 public sealed class NativeSmokeRuntimeTests
 {
     private static readonly TimeSpan harnessHelperStartupBound = TimeSpan.FromSeconds(60);
-    private static readonly TimeSpan harnessHelperCompletionBound = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan focusedElementAuditCompletionBound = TimeSpan.FromSeconds(120);
+    private static readonly TimeSpan harnessHelperCompletionBound = TimeSpan.FromMinutes(5);
+    // The AST audit walks the full 9,000-line native harness; public hosted VMs
+    // can legitimately take longer than the private-runner baseline under load.
+    private static readonly TimeSpan focusedElementAuditCompletionBound = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan automaticVariableStartupBound = TimeSpan.FromSeconds(60);
-    private static readonly TimeSpan automaticVariableCompletionBound = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan automaticVariableCompletionBound = TimeSpan.FromMinutes(5);
 
     [Theory]
     [InlineData("saved")]
