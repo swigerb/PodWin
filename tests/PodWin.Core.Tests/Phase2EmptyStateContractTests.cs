@@ -281,7 +281,9 @@ public sealed class Phase2EmptyStateContractTests
         Assert.NotEmpty(handler);
         Assert.Contains("OpenRuntimeUnavailableGuide", handler, StringComparison.Ordinal);
         Assert.Contains("UserGuideViewModel.AgentSandboxesSectionTitle", handler, StringComparison.Ordinal);
+        Assert.Contains("ContentDialogPresenter.ShowAsync(dialog, token)", handler, StringComparison.Ordinal);
         Assert.Contains("sender is Control opener", handler, StringComparison.Ordinal);
+        Assert.Contains("opener.Focus(FocusState.Programmatic)", handler, StringComparison.Ordinal);
         Assert.DoesNotMatch("Launcher|Process|https?:|DiscoverAsync|RunOperationAsync|EnableAsync|DisableAsync",
             handler);
     }
