@@ -27,16 +27,29 @@ public sealed class PrivateSessionStorageTests
         Directory.CreateDirectory(path);
         using var identity = WindowsIdentity.GetCurrent();
         var user = identity.User ?? throw new IOException("A user identity is required.");
-        var directorySecurity = new DirectoryInfo(path).GetAccessControl(AccessControlSections.Owner);
+        var directorySecurity = new DirectorySecurity();
         directorySecurity.SetOwner(user);
+        directorySecurity.SetAccessRuleProtection(true, false);
+        directorySecurity.AddAccessRule(new FileSystemAccessRule(
+            user, FileSystemRights.Modify,
+            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+            PropagationFlags.None, AccessControlType.Allow));
         new DirectoryInfo(path).SetAccessControl(directorySecurity);
         var child = Path.Combine(path, "user-data.txt");
         await File.WriteAllTextAsync(child, "preserve");
         var childSecurity = new FileInfo(child).GetAccessControl();
-        childSecurity.SetAccessRuleProtection(true, true);
+        childSecurity.AddAccessRule(new FileSystemAccessRule(
+            user, FileSystemRights.FullControl, AccessControlType.Allow));
         new FileInfo(child).SetAccessControl(childSecurity);
-        var childSecurityBefore = new FileInfo(child)
-            .GetAccessControl()
+        var childSecurityBeforeRepair = new FileInfo(child).GetAccessControl();
+        var childRules = childSecurityBeforeRepair
+            .GetAccessRules(true, true, typeof(SecurityIdentifier))
+            .Cast<FileSystemAccessRule>()
+            .ToArray();
+        Assert.False(childSecurityBeforeRepair.AreAccessRulesProtected);
+        Assert.Contains(childRules, rule => !rule.IsInherited);
+        Assert.Contains(childRules, rule => rule.IsInherited);
+        var childSecurityBefore = childSecurityBeforeRepair
             .GetSecurityDescriptorSddlForm(AccessControlSections.Access);
         try
         {
