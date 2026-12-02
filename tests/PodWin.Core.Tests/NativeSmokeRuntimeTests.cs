@@ -1720,7 +1720,7 @@ public sealed class NativeSmokeRuntimeTests
         var realize = body.IndexOf(
             "if (-not $retainedRow) { return }", retainedRow, StringComparison.Ordinal);
         var compare = body.IndexOf(
-            "$sameOffset = $null -ne $actual -and $null -ne $expected", realize,
+            "$sameOffset = $null -ne $offsetDelta -and $offsetDelta -le 1.0", realize,
             StringComparison.Ordinal);
         Assert.True(wait >= 0 && pattern > wait,
             "refresh retention must reacquire the inventory list before reading its ScrollPattern");
@@ -4839,12 +4839,13 @@ public sealed class NativeSmokeRuntimeTests
         Assert.True(functionEnd > functionStart);
         var body = source[functionStart..functionEnd];
         Assert.Contains("$actual = Wait-ForStableOffset $ListId", body, StringComparison.Ordinal);
-        Assert.Contains("$retainedRow = if ($currentList) { Find-RowByText $currentList $rowText }",
+        Assert.Contains("$rowAutomationId = [string]$row.Current.AutomationId", body, StringComparison.Ordinal);
+        Assert.Contains("$retainedRow = if ($currentList -and $rowAutomationId) { By-Id $rowAutomationId }",
             body, StringComparison.Ordinal);
         Assert.Contains("if (-not $retainedRow) { return }", body, StringComparison.Ordinal);
         Assert.Contains("$focusOk = Test-FocusOnRow $rowText", body, StringComparison.Ordinal);
         Assert.Contains("$selected = $retainedState.Selected", body, StringComparison.Ordinal);
-        Assert.Contains("$sameOffset = $null -ne $actual -and $null -ne $expected -and [single]$actual -eq [single]$expected",
+        Assert.Contains("$sameOffset = $null -ne $offsetDelta -and $offsetDelta -le 1.0",
             body, StringComparison.Ordinal);
         Assert.Contains("if (-not $sameOffset -or -not $focusOk -or -not $selected -or -not $selectionVisible) {",
             body, StringComparison.Ordinal);

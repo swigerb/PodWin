@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using Microsoft.UI.Dispatching;
 using Windows.Foundation;
@@ -325,9 +326,30 @@ public sealed partial class ContainersPage : Page
     private async void Refresh_Click(object sender, RoutedEventArgs e)
     {
         var focusedRow = GetFocusedRow();
+        var viewport = FindDescendant<ScrollViewer>(ContainerList);
+        var offset = viewport?.VerticalOffset;
         await pages.RefreshAsync();
+        if (focusedRow is not null || (viewport is not null && offset is not null))
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                RestoreRefreshContext(focusedRow, viewport, offset);
+                DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+                    RestoreRefreshContext(focusedRow, viewport, offset));
+            });
+    }
+
+    private void RestoreRefreshContext(
+        ContainerSummary? focusedRow, ScrollViewer? viewport, double? offset)
+    {
+        if (!IsLoaded)
+            return;
         if (focusedRow is not null)
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => RestoreFocusedRow(focusedRow));
+            ContainerList.ScrollIntoView(focusedRow);
+        ContainerList.UpdateLayout();
+        if (focusedRow is not null)
+            RestoreFocusedRow(focusedRow);
+        if (viewport is not null && offset is not null)
+            viewport.ChangeView(null, offset, null, true);
     }
 
     private ContainerSummary? GetFocusedRow()
@@ -356,5 +378,18 @@ public sealed partial class ContainersPage : Page
             ContainerList.SelectedItems.Contains(focusedRow))
             return;
         target.Focus(FocusState.Programmatic);
+    }
+
+    private static T? FindDescendant<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            var child = VisualTreeHelper.GetChild(root, index);
+            if (child is T match)
+                return match;
+            if (FindDescendant<T>(child) is { } descendant)
+                return descendant;
+        }
+        return null;
     }
 }

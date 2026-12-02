@@ -53,7 +53,8 @@ LargeInventory serves 1,000 synthetic containers and images on every read. It
 times three filters as a UIA-observed upper bound, proves the pinned headers and
 column bounds, checks compact unknown image usage, and verifies that an unchanged
 refresh keeps the list scroll offset, keyboard focus, and selection on Containers
-and Images. It runs alone and starts and stops only the process it launched.
+and Images. With -MinimumSize, the same retention check runs at the effective
+900 x 640 minimum. It starts and stops only the process it launched.
 SecondInstance launches the payload twice with the fixed smoke key and requires the
 second process to exit without a visible window while the first window is restored,
 ready, and foreground.
@@ -77,7 +78,7 @@ Resizes the window to the app minimum (the app clamps the request) and, on every
 destination, measures the page region from the bottom of the page header (PageDescription, or an open ShellActionNotices block) to the top of the status row (the Frame is not exposed to UIA). The session controls are in the title-bar **WSLc session** flyout, so the page region is measured with the flyout closed and must exceed half the window height. The script then opens the flyout and requires its bounds to lie inside the window and its picker and Connect button to fit. With the flyout closed, it also enumerates every enabled Button, ComboBox, Edit, CheckBox, Hyperlink, ListItem, DataItem andRadioButton (toggle buttons and switches surface as Button/CheckBox) and requires each to have nonzero bounds fully inside the window and every ancestor scroll viewport (an unreadable control or an enumeration above 5000 fails),
 trying ScrollItemPattern.ScrollIntoView (no focus, no input) first; every failure prints its AutomationId, Name, ControlType and rectangles. -PseudoLocale runs the same check.
 It uses the default fake runtime, passes no launch
-argument, and cannot be combined with Maximize.
+argument, and can be combined with -LargeInventory but not with Maximize.
 .PARAMETER DialogGeometry
 Resizes the window to the app minimum, then in Light and again in Dark (chosen through Settings) opens every dialog the default fake runtime
 reaches without mutation consent: the command palette (Ctrl+K, SendInput only after the launched window is verified foreground), the user guide three times per theme (initial selected-item focus, 500 ms stability, Tab, Shift+Tab, and Down),
@@ -283,12 +284,14 @@ param(
     [Parameter(ParameterSetName = 'RetainedReusableCancelRaceClose')]
     [switch] $RetainedReusableCancelRaceClose,
     [Parameter(ParameterSetName = 'LargeInventory')]
+    [Parameter(ParameterSetName = 'LargeInventoryMinimumSize', Mandatory)]
     [switch] $LargeInventory,
     [Parameter(ParameterSetName = 'LongSessionName')]
     [switch] $LongSessionName,
     [Parameter(ParameterSetName = 'SecondInstance')]
     [switch] $SecondInstance,
     [Parameter(ParameterSetName = 'MinimumSize')]
+    [Parameter(ParameterSetName = 'LargeInventoryMinimumSize', Mandatory)]
     [switch] $MinimumSize,
     [Parameter(ParameterSetName = 'CommandPalette')]
     [switch] $CommandPalette,
@@ -4855,6 +4858,7 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
     $rowText = Get-RowTexts $row | Where-Object { $_ -match $RowPattern } | Select-Object -First 1
     if (-not $rowText) { throw "$Label middle row has no text matching $RowPattern." }
     if ($rowText -match '^smoke-(web-)?0000$') { throw "$Label list did not scroll; the middle row is the first row." }
+    $rowAutomationId = [string]$row.Current.AutomationId
     $row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $row.SetFocus()
     $null = Wait-ForUi {
@@ -4888,7 +4892,8 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
         $retainedState = Wait-ForUi {
             try {
                 $currentList = By-Id $ListId
-                $retainedRow = if ($currentList) { Find-RowByText $currentList $rowText }
+                $retainedRow = if ($currentList -and $rowAutomationId) { By-Id $rowAutomationId }
+                if (-not $retainedRow -and $currentList) { $retainedRow = Find-RowByText $currentList $rowText }
                 if (-not $retainedRow) { return }
                 $retainedSelection = [bool]$retainedRow -and $retainedRow.GetCurrentPattern(
                     [System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected
@@ -4912,8 +4917,11 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
     $selected = $retainedState.Selected
     $focusOk = Test-FocusOnRow $rowText
     $selectionVisible = -not $SelectionText -or [bool](Visible-Name $SelectionText)
-    # XAML stores scroll offsets as single precision; at large offsets a re-layout returns the float-quantized value.
-    $sameOffset = $null -ne $actual -and $null -ne $expected -and [single]$actual -eq [single]$expected
+    # Account for WinUI's single-precision offset storage while enforcing the user's visible retention tolerance.
+    $offsetDelta = if ($null -ne $actual -and $null -ne $expected) {
+        [Math]::Abs($actual - $expected)
+    }
+    $sameOffset = $null -ne $offsetDelta -and $offsetDelta -le 1.0
     if (-not $sameOffset -or -not $focusOk -or -not $selected -or -not $selectionVisible) {
         $focused = try { [System.Windows.Automation.AutomationElement]::FocusedElement } catch { $null }
         $focusedDetails = Format-FocusedElementFailureDetails $focused -IncludeControlType

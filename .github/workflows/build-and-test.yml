@@ -188,6 +188,7 @@ jobs:
           New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-evidence' -Force | Out-Null
           $scenarios = @(
             '-Maximize'
+            '-LargeInventory'
             '-AltF4Close'
             '-PrerequisiteRetry'
             '-RetainedReusableCancelRaceClose'
@@ -210,6 +211,15 @@ jobs:
             ) + $extra
             & powershell.exe @arguments
             if ($LASTEXITCODE -ne 0) { throw "$scenario failed with exit code $LASTEXITCODE." }
+          }
+          $arguments = @(
+            '-NoProfile', '-NonInteractive', '-STA', '-File', '.\tools\Test-Startup.ps1',
+            '-Executable', '.\artifacts\ci\native-smoke\PodWin.exe',
+            '-LargeInventory', '-MinimumSize'
+          )
+          & powershell.exe @arguments
+          if ($LASTEXITCODE -ne 0) {
+            throw "LargeInventory MinimumSize failed with exit code $LASTEXITCODE."
           }
 
   store:

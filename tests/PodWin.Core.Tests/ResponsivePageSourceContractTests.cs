@@ -404,6 +404,10 @@ public sealed class ResponsivePageSourceContractTests
             "size.Height - MinListHeight - ContainerInventoryHeader.ActualHeight -",
             code, StringComparison.Ordinal);
         Assert.Contains("ContainerContentLayout.RowSpacing - paneChrome", code, StringComparison.Ordinal);
+        Assert.Contains("var viewport = FindDescendant<ScrollViewer>(ContainerList);", code, StringComparison.Ordinal);
+        Assert.Contains("var offset = viewport?.VerticalOffset;", code, StringComparison.Ordinal);
+        Assert.Contains("RestoreRefreshContext(focusedRow, viewport, offset)", code, StringComparison.Ordinal);
+        Assert.Contains("viewport.ChangeView(null, offset, null, true);", code, StringComparison.Ordinal);
     }
 
     [Fact]
