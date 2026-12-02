@@ -256,7 +256,12 @@ It is its own parameter set, so it cannot be combined with the other scenario sw
 ``-Volumes`` launches ``--native-smoke-volumes``; the fixture never fails an
 inventory read and must run alone. It connects to the fake session, verifies
 that opening Volumes dispatches nothing, then uses the explicit Refresh to read
-the fixed volume row.
+the synthetic multirow inventory and its container-usage read.
+It verifies that Delete is disabled with an in-use reason for the referenced
+volume. In Dark it opens Delete for an unused volume, verifies the localized
+title, exact volume, driver, session, zero container count, and Cancel as the
+default, and captures ``volume-delete-confirm-dark.png`` when evidence is
+requested.
 It checks the stable row name, opens details with one exact inspect dispatch,
 verifies option, label, and status values are redacted, then proves the explicit
 Reveal action changes only the open dialog by reopening details and requiring

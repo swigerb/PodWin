@@ -5366,7 +5366,8 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
                 @{ Header = 'VolumesColumnMountpoint'; Cell = $texts[3]; Label = 'Mountpoint' },
                 @{ Header = 'VolumesColumnSize'; Cell = $texts[4]; Label = 'Size' },
                 @{ Header = 'VolumesColumnActions';
-                   Cell = Find-DescendantByIdPrefix $Row 'VolumesRowDetails_'; Label = 'Actions' }
+                   Cell = Find-DescendantByIdPrefix $Row 'VolumesRowDetails_';
+                   RightCell = Find-DescendantByIdPrefix $Row 'VolumesRowActions_'; Label = 'Actions' }
             )
         }
         default { throw "No inventory column map exists for $HeaderId." }
@@ -6944,7 +6945,7 @@ function Assert-VolumesJourney {
 
     $script:phase = 'volume inventory refresh'
     Invoke-Button 'VolumesReadInventory'
-    $volumeTrace = "$connectedTrace,gate:Inventory,info,volumes"
+    $volumeTrace = "$connectedTrace,gate:Inspect,info,volumes,containers,inspect"
     $list = Wait-ForUi { By-Id 'VolumeInventory' } 'fake volume inventory'
     $rows = @(Get-ListItems $list)
     if ($rows.Count -lt 2) { throw "Expected a multirow fake volume inventory; found $($rows.Count)." }
@@ -6968,12 +6969,53 @@ function Assert-VolumesJourney {
     $null = Wait-ForUi { $details = By-Id 'VolumesDetails'; $details -and $details.Current.IsEnabled } 'enabled volume details'
     Assert-PinnedInventory 'Volumes' 'VolumeInventoryHeader' 'VolumeInventory'
     if (By-Name 'synthetic-list-secret') { throw 'Volume list labels leaked through the inventory UI.' }
-    Assert-Calls 2 $volumeTrace
+    Assert-Calls 3 $volumeTrace
     Save-DetailsScreenshot 'volumes-inventory'
+
+    $script:phase = 'in-use volume deletion guard'
+    $usedVolume = Find-RowByText $list 'smoke-volume-001'
+    if (-not $usedVolume) { throw 'The in-use synthetic volume row was not found.' }
+    $usedActions = Find-DescendantByIdPrefix $usedVolume 'VolumesRowActions_'
+    $usedActions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $usedDeleteId = $usedActions.Current.AutomationId.Replace(
+        'VolumesRowActions_', 'VolumesRowDelete_')
+    $usedDelete = Wait-ForUi { By-Id $usedDeleteId } 'disabled in-use volume Delete action'
+    $usedReason = Wait-ForUi { By-Id "$usedDeleteId`_Reason" } 'visible in-use volume Delete reason'
+    if ($usedDelete.Current.IsEnabled) { throw 'Delete was enabled for a volume used by a container.' }
+    if (-not $usedReason.Current.Name.Contains('1 container')) {
+        throw "The in-use Delete reason was '$($usedReason.Current.Name)'."
+    }
+    Assert-Calls 3 $volumeTrace
+
+    $script:phase = 'dark volume delete confirmation'
+    Set-DialogAppearance 'Dark'
+    (Wait-ForUi { By-Id 'NavigateVolumes' } 'Volumes navigation for Delete confirmation').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $list = Wait-ForUi { By-Id 'VolumeInventory' } 'volume inventory before Delete confirmation'
+    $smokeVolume = Find-RowByText $list 'smoke-volume'
+    $smokeVolume.GetCurrentPattern(
+        [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Invoke-Button 'VolumesDetails'
+    $null = Wait-ForUi { By-Id 'VolumeDetailsDelete' } 'unused volume details Delete action'
+    Invoke-Button 'VolumeDetailsDelete'
+    $null = Wait-ForUi { Visible-Name 'Delete volume smoke-volume?' } 'specific volume Delete confirmation'
+    Assert-FocusedId 'CloseButton' 'Cancel is the default volume Delete action'
+    if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne 'smoke-volume' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue1')) -cne 'local' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'UI smoke' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue3')) -cne '0') {
+        throw 'The volume Delete confirmation did not name the exact target and its usage.'
+    }
+    Save-DetailsScreenshot 'volume-delete-confirm-dark'
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (Visible-Name 'Delete volume smoke-volume?') } `
+        'volume Delete confirmation to close after Cancel'
+    $deleteTrace = "$volumeTrace,gate:Inspect,info,volume-inspect,volume-details:closed"
+    Assert-Calls 3 $deleteTrace
 
     $script:phase = 'volume details and default redaction'
     Invoke-Button 'VolumesDetails'
-    $inspectTrace = "$volumeTrace,gate:Inspect,info,volume-inspect"
+    $inspectTrace = "$deleteTrace,gate:Inspect,info,volume-inspect"
     $detailHeader = Wait-ForUi { By-Id 'VolumeDetailsHeaderName' } 'volume details dialog'
     $badge = Wait-ForUi { By-Id 'VolumeDetailsHeaderBadge' } 'labeled volume driver and scope badge'
     if ((Read-ElementText $badge) -cne 'Driver: local · Scope: local') {
@@ -6994,7 +7036,7 @@ function Assert-VolumesJourney {
     Invoke-Button 'VolumeDetailsOverviewCopy_Mountpoint'
     $inspectTrace += ',copy:volume-mountpoint'
     if (By-Name 'synthetic-list-secret') { throw 'The volume list label secret leaked in the details dialog.' }
-    Assert-Calls 2 $inspectTrace
+    Assert-Calls 3 $inspectTrace
     Save-DetailsScreenshot 'volume-details-redacted'
 
     Invoke-Button 'VolumeDetailsReveal'
@@ -7014,11 +7056,11 @@ function Assert-VolumesJourney {
         throw "Volume details status did not reflect the revealed state."
     }
     Assert-FocusedId 'VolumeDetailsOptions' 'volume details options after Reveal'
-    Assert-Calls 2 $inspectTrace
+    Assert-Calls 3 $inspectTrace
     Save-DetailsScreenshot 'volume-details-revealed'
     Close-Dialog 'Volume details' 'VolumesDetails' -GoneId 'VolumeDetailsStatus'
     $inspectTrace += ',volume-details:closed'
-    Assert-Calls 2 $inspectTrace
+    Assert-Calls 3 $inspectTrace
 
     $script:phase = 'reopened volume details remain redacted'
     Invoke-Button 'VolumesDetails'
@@ -7037,10 +7079,10 @@ function Assert-VolumesJourney {
     if (-not (By-Id 'VolumeDetailsSensitiveNotice')) {
         throw 'Reopened volume details did not restore the hidden-values notice.'
     }
-    Assert-Calls 2 $reopenedInspectTrace
+    Assert-Calls 3 $reopenedInspectTrace
     Close-Dialog 'Volume details' 'VolumesDetails' -GoneId 'VolumeDetailsStatus'
     $reopenedInspectTrace += ',volume-details:closed'
-    Assert-Calls 2 $reopenedInspectTrace
+    Assert-Calls 3 $reopenedInspectTrace
 
     $script:phase = 'row volume details'
     $volumeScroll = $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
@@ -7049,10 +7091,10 @@ function Assert-VolumesJourney {
     Invoke-Button 'VolumesRowDetails_' -Prefix
     $rowInspectTrace = "$reopenedInspectTrace,gate:Inspect,info,volume-inspect"
     $null = Wait-ForUi { By-Id 'VolumeDetailsHeaderName' } 'row-opened volume details'
-    Assert-Calls 2 $rowInspectTrace
+    Assert-Calls 3 $rowInspectTrace
     Close-Dialog 'Volume details' 'VolumesRowDetails_' -OpenerPrefix -GoneId 'VolumeDetailsStatus'
     $rowInspectTrace += ',volume-details:closed'
-    Assert-Calls 2 $rowInspectTrace
+    Assert-Calls 3 $rowInspectTrace
 
     $script:phase = 'disconnect clears the volume inventory'
     Open-SessionFlyout
@@ -7064,7 +7106,7 @@ function Assert-VolumesJourney {
         if ($empty -and $connect -and $details -and -not $details.Current.IsEnabled -and
             -not (By-Id 'VolumeInventory')) { $true }
     } 'disconnected Volumes page with no rows or enabled details'
-    Assert-Calls 2 $rowInspectTrace
+    Assert-Calls 3 $rowInspectTrace
 
     $script:phase = 'reconnect requires a new volume inventory read'
     Open-SessionFlyout
@@ -7083,7 +7125,7 @@ function Assert-VolumesJourney {
         $filter = Wait-ForUi { By-Id $filterId } "disabled reconnected $filterId"
         if ($filter.Current.IsEnabled) { throw "$filterId was enabled again before the new volume read." }
     }
-    Assert-Calls 4 $reconnectedTrace
+    Assert-Calls 5 $reconnectedTrace
     Write-Host "PASS: Volumes stayed dispatch-free on navigation, reopened details redacted, disconnected and cleared, and reconnected not-read without stale rows; $reconnectedTrace"
 }
 
