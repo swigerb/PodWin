@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: MightyB.PodWin
+PackageVersion: 1.2.1
+InstallerType: exe
+Scope: user
+InstallModes:
+- silent
+- silentWithProgress
+InstallerSwitches:
+  Silent: --silent
+  SilentWithProgress: --silent
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/swigerb/PodWin/releases/download/v1.2.1/PodWin-win-x64-Setup.exe
+  InstallerSha256: 232D040336D16F283451356AF23E13B0978E1D648468F9D4EC728F42118D05C2
+  ProductCode: PodWin
+  AppsAndFeaturesEntries:
+  - DisplayName: PodWin
+    DisplayVersion: 1.2.1
+    Publisher: Brian Swiger
+    ProductCode: PodWin
+- Architecture: arm64
+  InstallerUrl: https://github.com/swigerb/PodWin/releases/download/v1.2.1/PodWin-win-arm64-Setup.exe
+  InstallerSha256: 76057A23A6996298544F3E85A36ABBB86D009D745F65A8F4C274421CAF3AC8C6
+  ProductCode: PodWin
+  AppsAndFeaturesEntries:
+  - DisplayName: PodWin
+    DisplayVersion: 1.2.1
+    Publisher: Brian Swiger
+    ProductCode: PodWin
+ManifestType: installer
+ManifestVersion: 1.28.0
