@@ -60,6 +60,10 @@ public sealed class AccessibilityPageSourceContractTests
         ("AboutSection", "ThirdPartyNoticesButton", "AboutThirdPartyNoticesButton", "",
             "AboutThirdPartyNoticesAction", "AboutThirdPartyNoticesAccessKey",
             "ThirdPartyNoticesActionText", "ThirdPartyNoticesAccessKey"),
+        ("AboutSection", "UserGuideButton", "AboutUserGuideLink", "AboutUserGuideLink",
+            "AboutUserGuideLink.AutomationProperties.Name", null, null, null),
+        ("AboutSection", "WslcSetupLink", "AboutWslcSetupLink", "AboutWslcSetupLink",
+            "AboutWslcSetupLink.AutomationProperties.Name", null, null, null),
         ("AboutSection", "StoreLink", "AboutStoreLink", "AboutStoreLink",
             "AboutStoreLink.AutomationProperties.Name", null, null, null),
         ("AboutSection", "StoreWebLink", "AboutStoreWebLink", "AboutStoreWebLink",
@@ -70,10 +74,6 @@ public sealed class AccessibilityPageSourceContractTests
             "AboutWebsiteLink.AutomationProperties.Name", null, null, null),
         ("AboutSection", "SupportLink", "AboutSupportLink", "AboutSupportLink",
             "AboutSupportLink.AutomationProperties.Name", null, null, null),
-        ("AboutSection", "UserGuideButton", "AboutUserGuideLink", "AboutUserGuideLink",
-            "AboutUserGuideLink.AutomationProperties.Name", null, null, null),
-        ("AboutSection", "WslcSetupLink", "AboutWslcSetupLink", "AboutWslcSetupLink",
-            "AboutWslcSetupLink.AutomationProperties.Name", null, null, null),
         ("AboutSection", "FeedbackLink", "AboutFeedbackLink", "AboutFeedbackLink",
             "AboutFeedbackLink.AutomationProperties.Name", null, null, null)
     ];
