@@ -185,6 +185,18 @@ attempt was run with ``winget validate --manifest``. The exact result was:
    Manifest Warning: Unknown field. [MSStoreProductIdentifier]
    Manifest Error: Field value is not supported. [InstallerType] Value: msstore
 
+WinGet can already install the Microsoft Store build through WinGet's built-in
+``msstore`` source, without a community manifest:
+
+.. code-block:: powershell
+
+   winget install --id 9P48Q1CXZ8KH --source msstore
+
+``winget search PodWin --source msstore`` lists ``PodWin 9P48Q1CXZ8KH``, and
+``winget show --id 9P48Q1CXZ8KH --source msstore`` shows publisher MightyB.
+This route serves the current Store-certified version. The community manifest
+(``MightyB.PodWin``) is still needed for the Direct (Velopack) build.
+
 Use the owner-approved fallback: the public GitHub Release Velopack
 ``Setup.exe`` files for x64 and ARM64. The checked-in ``1.1.0`` manifests
 record the pre-reset private release; that release does not exist in the
@@ -235,12 +247,19 @@ owner-switch job writes only an enabled/disabled output; when either gate is
 missing, the publish job skips cleanly without exposing the token. Leave the
 variable unset or change it to any other value to disable automatic submission.
 Agents do not set the variable, add the secret, or submit. The workflow forks
-``microsoft/winget-pkgs`` under the repository owner, ``swigerb``, by default. If
-the owner submits from a separate personal GitHub account, set the repository
-variable ``WINGET_FORK_USER`` to that account and make ``WINGET_TOKEN`` a token
-of that account. That account must not be a member of any organization that
-enforces SAML SSO. Otherwise, ``winget-pkgs`` requires SSO, and classic tokens
-are limited to 8 days.
+``microsoft/winget-pkgs`` under the repository owner, ``swigerb``, by default.
+The owner's account (``swigerb``) is a member of organizations that enforce
+SAML SSO. GitHub requires an SSO session for members to open pull requests in
+``microsoft/winget-pkgs``, and the enterprise limits classic tokens to 8 days.
+Community submissions therefore come from a dedicated MightyB machine account,
+not from ``swigerb``. GitHub's Terms of Service allow one machine account per
+person, in addition to a personal account, for use only with automated tasks.
+A second personal account is not allowed. The machine account joins no
+organizations and has 2FA enabled. Its classic token has the ``public_repo``
+scope. Set the repository variable ``WINGET_FORK_USER`` to the machine account's
+login and the ``WINGET_TOKEN`` secret to that account's token. The first manual
+submission (``wingetcreate submit``) also uses the machine account's token, not
+the owner's.
 
 Microsoft Store 1.2.1
 ---------------------
