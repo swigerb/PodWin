@@ -6040,9 +6040,8 @@ function Get-HeightOnlyResizePlan(
         $requiredBottom -le $WorkAreaBottom
     $skipMessage = $null
     if (-not $canResize) {
-        $skipMessage = ("SKIP: Containers height-only resize does not fit in the monitor work area; " +
-            "work-area height={0:F0}px; window top={1:F0}px; original height={2:F0}px; required height={3:F0}px." -f
-                $workAreaHeight, $WindowTop, $OriginalHeight, $requiredHeight)
+        $skipMessage = "SKIP: Containers height-only resize does not fit in the monitor work area; work-area top={0:F0}px; bottom={1:F0}px; height={2:F0}px; window top={3:F0}px; original height={4:F0}px; required height={5:F0}px." -f
+            $WorkAreaTop, $WorkAreaBottom, $workAreaHeight, $WindowTop, $OriginalHeight, $requiredHeight
     }
     [pscustomobject]@{
         CanResize = $canResize

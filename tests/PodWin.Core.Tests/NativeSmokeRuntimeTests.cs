@@ -4492,10 +4492,14 @@ public sealed class NativeSmokeRuntimeTests
             resize, StringComparison.Ordinal);
         Assert.Contains("if (-not $resizePlan.CanResize)", resize, StringComparison.Ordinal);
         Assert.Contains("Write-Host $resizePlan.SkipMessage", resize, StringComparison.Ordinal);
+        var skipMessage = resize.IndexOf("Write-Host $resizePlan.SkipMessage", StringComparison.Ordinal);
+        Assert.True(skipMessage >= 0 &&
+            resize.IndexOf("\n        return", skipMessage, StringComparison.Ordinal) == skipMessage +
+                "Write-Host $resizePlan.SkipMessage".Length,
+            "the height-only resize skip branch must return immediately after reporting the skip");
         var plan = FunctionBody(script, "function Get-HeightOnlyResizePlan(");
         Assert.Contains("SKIP: Containers height-only resize does not fit in the monitor work area;",
             plan, StringComparison.Ordinal);
-        Assert.Contains("work-area height={0:F0}px; window top={1:F0}px", plan, StringComparison.Ordinal);
         Assert.Contains("$expandedHeight = $resizePlan.TargetHeight", resize, StringComparison.Ordinal);
         Assert.Contains("$transform.Resize($original.Width, $expandedHeight)", resize, StringComparison.Ordinal);
         Assert.Contains("Wait-ContainersToolbarScrollState $false", resize, StringComparison.Ordinal);
@@ -4513,6 +4517,9 @@ public sealed class NativeSmokeRuntimeTests
     [Theory]
     [InlineData(0, 1032, 36, 960, 200, false)]
     [InlineData(0, 2160, 36, 960, 200, true)]
+    [InlineData(0, 1196, 36, 960, 200, true)]
+    [InlineData(0, 2160, -10, 960, 200, false)]
+    [InlineData(0, 2160, 36, 960, 50, true)]
     [InlineData(-1080, -48, -1044, 960, 200, false)]
     public async Task ContainersHeightOnlyResizePlanFitsTheCurrentMonitorWorkArea(
         int workTop, int workBottom, int windowTop, int originalHeight, int growth, bool canResize)
@@ -4528,13 +4535,24 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal(canResize, document.RootElement.GetProperty("CanResize").GetBoolean());
         Assert.Equal(originalHeight + growth,
             document.RootElement.GetProperty("RequiredHeight").GetDouble());
+        Assert.Equal(originalHeight + growth,
+            document.RootElement.GetProperty("TargetHeight").GetDouble());
         Assert.Equal(workBottom - workTop,
             document.RootElement.GetProperty("WorkAreaHeight").GetDouble());
         if (canResize)
             Assert.Equal(JsonValueKind.Null, document.RootElement.GetProperty("SkipMessage").ValueKind);
         else
-            Assert.StartsWith("SKIP: Containers height-only resize",
-                document.RootElement.GetProperty("SkipMessage").GetString());
+        {
+            var skipMessage = document.RootElement.GetProperty("SkipMessage").GetString();
+            var workAreaHeight = workBottom - workTop;
+            var requiredHeight = originalHeight + growth;
+            var expected = $"SKIP: Containers height-only resize does not fit in the monitor work area; " +
+                $"work-area top={workTop:F0}px; bottom={workBottom:F0}px; height={workAreaHeight:F0}px; " +
+                $"window top={windowTop:F0}px; original height={originalHeight:F0}px; " +
+                $"required height={requiredHeight:F0}px.";
+            Assert.Equal(expected, skipMessage);
+            Assert.DoesNotContain("{", skipMessage);
+        }
     }
 
     [Fact]
