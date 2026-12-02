@@ -558,6 +558,61 @@ public sealed class SessionFlyoutStateTests
     }
 
     [Fact]
+    public void PresenterRetainedProbeUsesTheRealShouldProbeDelegate()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+
+        Assert.Matches(
+            @"\(\)\s*=>\s*RetainedSessionProbePolicy\.ShouldProbe\(\s*" +
+            @"sessionFlow\.IsBusy,\s*sessionFlow\.Target\s+is\s+not\s+null\s*\)\);",
+            source);
+    }
+
+    [Fact]
+    public void PresenterRetainedProbeUsesTheRealClosingDelegate()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+
+        Assert.Matches(
+            @"\(\)\s*=>\s*disposed\s*\|\|\s*callbacks\.IsClosing\(\),\s*" +
+            @"action\s*=>\s*parts\.Root\.DispatcherQueue",
+            source);
+    }
+
+    [Fact]
+    public void PresenterRetainedProbeDispatchesStatusOnTheDispatcherQueue()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+
+        Assert.Matches(
+            @"action\s*=>\s*parts\.Root\.DispatcherQueue\.TryEnqueue\(\(\)\s*=>\s*action\(\)\),\s*" +
+            @"\(\)\s*=>\s*RetainedSessionProbePolicy\.ShouldProbe",
+            source);
+    }
+
+    [Fact]
+    public void PresenterRetainedProbeRunsStorageWorkOnATask()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+
+        Assert.Matches(
+            @"retainedSessionProbeCoordinator\s*=\s*new\(\s*" +
+            @"token\s*=>\s*Task\.Run\(\(\)\s*=>\s*\{",
+            source);
+    }
+
+    [Fact]
+    public void PresenterMapsCheckAgainActionToItsButton()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+        var apply = MethodBody(source, "public void ApplyState(");
+
+        Assert.Matches(
+            @"\(\s*SessionFlyoutAction\.CheckAgain,\s*parts\.CheckAgainButton\s*\)",
+            apply);
+    }
+
+    [Fact]
     public void EmptyRootRemovalFailuresReachBoundaryAndAlwaysRefresh()
     {
         var presenterSource = SourceTree.Read(

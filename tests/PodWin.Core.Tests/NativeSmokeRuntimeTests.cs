@@ -2518,19 +2518,19 @@ public sealed class NativeSmokeRuntimeTests
             RetainedSessionProbeResult.Reusable,
             fake.ProbeRetainedSession(NativeSmokeRuntime.OwnedRequest));
         Assert.Equal(
-            RetainedSessionProbeResult.Unknown,
+            RetainedSessionProbeResult.Unusable,
             fake.ProbeRetainedSession(new("Other", 2, 2048)));
         Assert.Equal(
-            RetainedSessionProbeResult.Unknown,
+            RetainedSessionProbeResult.Unusable,
             fake.ProbeRetainedSession(new("PodWin", 4, 2048)));
         Assert.Equal(
-            RetainedSessionProbeResult.Unknown,
+            RetainedSessionProbeResult.Unusable,
             fake.ProbeRetainedSession(new("PodWin", 2, 4096)));
         Assert.Equal(trace, fake.Trace);
         Assert.Throws<NotSupportedException>(
             () => fake.OpenExisting(NativeSmokeRuntime.OwnedRequest));
         Assert.Equal(
-            RetainedSessionProbeResult.Unknown,
+            RetainedSessionProbeResult.None,
             NativeSmokeRuntime.FromArguments([]).ProbeRetainedSession(
                 NativeSmokeRuntime.OwnedRequest));
     }
