@@ -192,7 +192,13 @@ The fake rejects any other request, storage path, or read, cannot reconnect, and
 refuses the owned-session scenario arguments together. Core tests drive all
 three scenarios and the network read through the production view models; the
 native harness drives all three through their consent dialogs, including the
-declined and confirmed network read in ``-OwnedSession``.
+declined and confirmed network read in ``-OwnedSession``. The owned network read
+uses the production mutation-inventory reader so its unused synthetic network
+becomes deletable on supported x64 runtimes. In Dark, the harness opens Delete,
+verifies the exact network, short ID, driver, and session, makes Cancel the
+default, and captures ``network-delete-confirm-dark.png`` when evidence is
+requested. It requires that Cancel records no network mutation. On Arm64, the
+native step verifies the disabled ARM64 reason instead of opening the dialog.
 ``--native-smoke-large-inventory`` serves the same 1,000 synthetic containers and
 images on every read, never fails a read, and must run alone.
 ``tools\Test-Startup.ps1 -LargeInventory`` times three filters (a UIA-observed

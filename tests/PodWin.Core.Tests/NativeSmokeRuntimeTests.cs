@@ -5012,7 +5012,7 @@ public sealed class NativeSmokeRuntimeTests
             "$ownedConnectTrace = \"$observeTrace,gate:Inventory,info,owned:containers,owned:images\"",
             source, StringComparison.Ordinal);
         Assert.Contains(
-            "$networkTrace = \"$ownedConnectTrace,owned:networks,owned:network-inspect\"",
+            "$networkTrace = \"$ownedConnectTrace,gate:NetworkInspect,info,owned:networks,owned:network-inspect,owned:containers\"",
             source, StringComparison.Ordinal);
         Assert.Contains("$terminateTrace = \"$networkTrace,owner:terminate\"", source, StringComparison.Ordinal);
 
@@ -5030,10 +5030,25 @@ public sealed class NativeSmokeRuntimeTests
         var confirmButton = journey.IndexOf("Invoke-Button 'PrimaryButton'", confirm, StringComparison.Ordinal);
         var network = journey.IndexOf("foreach ($resultName in 'podwin-smoke', 'bridge / local') {", confirmButton, StringComparison.Ordinal);
         var networkTrace = journey.IndexOf("Assert-Calls 0 $networkTrace", network, StringComparison.Ordinal);
-        var terminate = journey.IndexOf("Invoke-Button 'TerminateOwnedSessionButton'", networkTrace, StringComparison.Ordinal);
+        var actions = journey.IndexOf("By-IdPrefix 'NetworkActions_'", networkTrace, StringComparison.Ordinal);
+        var arm64 = journey.IndexOf(
+            "$env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or", actions, StringComparison.Ordinal);
+        var dialog = journey.IndexOf(
+            "Visible-Name 'Delete network podwin-smoke?'", arm64, StringComparison.Ordinal);
+        var cancel = journey.IndexOf("Invoke-Button 'CloseButton'", dialog, StringComparison.Ordinal);
+        var noMutation = journey.IndexOf("Assert-Calls 0 $networkTrace", cancel, StringComparison.Ordinal);
+        var disconnect = journey.IndexOf("Invoke-Button 'DisconnectButton'", noMutation, StringComparison.Ordinal);
+        var terminate = journey.IndexOf("Invoke-Button 'TerminateOwnedSessionButton'", disconnect, StringComparison.Ordinal);
         Assert.True(networkPhase >= 0 && emptyStateRead > networkPhase && decline > emptyStateRead && canceled > decline
             && declineTrace > canceled && toolbarRead > declineTrace && confirm > toolbarRead && confirmButton > confirm && network > confirmButton
-            && networkTrace > network && terminate > networkTrace, "owned network read must decline before confirming");
+            && networkTrace > network && actions > networkTrace && arm64 > actions && dialog > arm64 &&
+            cancel > dialog && noMutation > cancel && disconnect > noMutation && terminate > disconnect,
+            "owned network deletion must be declined and assert zero mutations after the production inventory read");
+        Assert.Contains(
+            "Save-DetailsScreenshot 'network-delete-confirm-dark'",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("ARM64 network Delete unavailable reason", journey, StringComparison.Ordinal);
+        Assert.DoesNotContain("owned:network-remove", journey, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -5153,7 +5168,9 @@ public sealed class NativeSmokeRuntimeTests
         var elementList = journey.IndexOf("Test-VisibleBounds $element $list.Current.BoundingRectangle", loop, StringComparison.Ordinal);
         var assertWindow = journey.IndexOf("Assert-VisibleBounds $result $window.Current.BoundingRectangle \"network result '$text'\"", loop, StringComparison.Ordinal);
         var assertList = journey.IndexOf("Assert-VisibleBounds $result $list.Current.BoundingRectangle \"network result '$text' in results list\"", loop, StringComparison.Ordinal);
-        var shown = journey.IndexOf("Write-Host \"PASS: owned network read declined without dispatch, then confirmed and shown; $networkTrace\"", loop, StringComparison.Ordinal);
+        var shown = journey.IndexOf(
+            "Write-Host \"PASS: owned network read used the mutation inventory path; Cancel recorded zero network mutations; $networkTrace\"",
+            loop, StringComparison.Ordinal);
         var filter = journey.IndexOf(
             "Set-UiValue 'NetworksSearch' 'podwin-smoke' 'owned network search filter'",
             assertList, StringComparison.Ordinal);

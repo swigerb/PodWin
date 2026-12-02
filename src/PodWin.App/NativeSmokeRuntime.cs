@@ -402,6 +402,8 @@ internal sealed class NativeSmokeRuntime(
 
     private int volumeMutations;
     internal int VolumeMutations => Volatile.Read(ref volumeMutations);
+    private int networkMutations;
+    internal int NetworkMutations => Volatile.Read(ref networkMutations);
 
     private const string volumeInspectJson = """
         [{"Name":"smoke-volume","Driver":"local","CreatedAt":"2026-01-01T00:00:00Z",
@@ -579,8 +581,14 @@ internal sealed class NativeSmokeRuntime(
         """;
 
     // Exact reads of the registered synthetic owner; its inventories are empty until the synthetic pull succeeds.
-    private (string Entry, string Output)? OwnedRead(IReadOnlyList<string> arguments) =>
-        arguments.ToArray() is ["--session", "PodWin", .. var command] ? command switch
+    private (string Entry, string Output)? OwnedRead(IReadOnlyList<string> arguments)
+    {
+        if (arguments.SequenceEqual(["--session", "PodWin", "network", "remove", OwnedNetworkId]))
+        {
+            Interlocked.Increment(ref networkMutations);
+            return ("owned:network-remove", "");
+        }
+        return arguments.ToArray() is ["--session", "PodWin", .. var command] ? command switch
         {
             ["container", "list", "--all", "--no-trunc", "--format", "json"] => ("owned:containers", ""),
             ["image", "list", "--all", "--no-trunc", "--format", "json"] => ("owned:images", ownedImagePulled ? pulledImageList : ""),
@@ -590,6 +598,7 @@ internal sealed class NativeSmokeRuntime(
             ["volume", "inspect", "--format", "json", SmokeVolumeName] => ("owned:volume-inspect", volumeInspectJson),
             _ => null
         } : null;
+    }
 
     private void Record(string entry)
     {

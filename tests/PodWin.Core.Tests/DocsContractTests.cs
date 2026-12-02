@@ -2743,6 +2743,8 @@ public sealed class DocsContractTests
         Assert.Contains("the image-pull check opens the unavailable warning", text);
         Assert.Contains("``volume-delete-confirm-dark.png``", text);
         Assert.Contains("dispatches a volume mutation", text);
+        Assert.Contains("``network-delete-confirm-dark.png``", text);
+        Assert.Contains("Cancel records no network mutation", text);
         Assert.DoesNotContain("Image details, image pull, and every session create, terminate, network read, and exit consent are skipped",
             text);
     }

@@ -128,7 +128,10 @@ opens, and requires the synthetic crash to exit with code 1.
 Opts into the owned-session lifecycle fixture in an already compiled
 NativeSmoke payload. The argument cannot enable the fixture in a production
 build; the metadata-only preflight still rejects production payloads before
-launch.
+launch. Its network read uses the production mutation-inventory path. On x64 it
+opens the unused synthetic network's Dark Delete confirmation, verifies Cancel
+is the default, and requires zero network mutations. On Arm64 it verifies the
+architecture-specific disabled reason instead.
 .PARAMETER AltF4Close
 Starts without an owned session, opens and dismisses the session flyout with
 Escape, then closes with SendInput Alt+F4 and requires a clean exit. It relaunches
@@ -2168,7 +2171,7 @@ function Assert-OwnedSessionJourney {
     $createTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70"
     $observeTrace = "$createTrace,info,owned:containers,owned:images,info"
     $ownedConnectTrace = "$observeTrace,gate:Inventory,info,owned:containers,owned:images"
-    $networkTrace = "$ownedConnectTrace,owned:networks,owned:network-inspect"
+    $networkTrace = "$ownedConnectTrace,gate:NetworkInspect,info,owned:networks,owned:network-inspect,owned:containers"
     $terminateTrace = "$networkTrace,owner:terminate"
 
     Open-SessionFlyout
@@ -2269,10 +2272,6 @@ function Assert-OwnedSessionJourney {
         (Get-ResourceValue 'SessionCapabilityOwned') `
         '' `
         'owned connection from OwnedSession'
-    Invoke-Button 'DisconnectButton'
-    Assert-SessionStatusName 'Session running (detached)'
-    Assert-Calls 0 $ownedConnectTrace
-
     $script:phase = 'owned network read'
     $showNetworks = {
         param([string] $Theme)
@@ -2369,7 +2368,59 @@ function Assert-OwnedSessionJourney {
         $revisitedList = & $networkViewport $revisitedRow
         Assert-OwnedNetworkEndpoints $revisitedList $endpointTheme $networkTrace
     }
-    Write-Host "PASS: owned network read declined without dispatch, then confirmed and shown; $networkTrace"
+
+    $script:phase = 'network delete confirmation'
+    $networkActions = Wait-ForUi {
+        $element = By-IdPrefix 'NetworkActions_'
+        if ($element -and $element.Current.IsEnabled) { $element }
+    } 'enabled owned network Actions button'
+    $networkActions.GetCurrentPattern(
+        [System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $deleteId = $networkActions.Current.AutomationId.Replace(
+        'NetworkActions_', 'NetworkDelete_')
+    $deleteAction = Wait-ForUi { By-Id $deleteId } 'owned network Delete action'
+    if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or
+        $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64') {
+        if ($deleteAction.Current.IsEnabled) {
+            throw 'Network Delete was enabled on ARM64.'
+        }
+        $deleteReason = Wait-ForUi { By-Id "$deleteId`_Reason" } `
+            'ARM64 network Delete unavailable reason'
+        if (-not $deleteReason.Current.Name.Contains('ARM64')) {
+            throw "The ARM64 network Delete reason was '$($deleteReason.Current.Name)'."
+        }
+        Initialize-KeyboardInput
+        Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
+        $null = Wait-ForUi { -not (By-Id $deleteId) } 'ARM64 network Delete menu to close'
+    }
+    else {
+        if (-not $deleteAction.Current.IsEnabled) {
+            throw 'Network Delete was disabled for the detached synthetic network.'
+        }
+        Invoke-Button $deleteId
+        $null = Wait-ForUi {
+            Visible-Name 'Delete network podwin-smoke?'
+        } 'specific synthetic network Delete confirmation'
+        Assert-FocusedId 'CloseButton' 'Cancel is the default network Delete action'
+        if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne 'podwin-smoke' -or
+            (Read-ElementText (By-Id 'ConsentFieldValue1')) -cne '0123456789ab' -or
+            (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'bridge' -or
+            (Read-ElementText (By-Id 'ConsentFieldValue3')) -cne 'PodWin') {
+            throw 'The network Delete confirmation did not name the exact target, driver, and session.'
+        }
+        Save-DetailsScreenshot 'network-delete-confirm-dark'
+        Invoke-Button 'CloseButton'
+        $null = Wait-ForUi {
+            -not (Visible-Name 'Delete network podwin-smoke?')
+        } 'network Delete confirmation to close after Cancel'
+    }
+    Assert-Calls 0 $networkTrace
+    Write-Host "PASS: owned network read used the mutation inventory path; Cancel recorded zero network mutations; $networkTrace"
+
+    Open-SessionFlyout
+    Invoke-Button 'DisconnectButton'
+    Assert-SessionStatusName 'Session running (detached)'
+    Assert-Calls 0 $networkTrace
     $script:phase = 'owned-session terminate'
 
     Open-SessionFlyout
