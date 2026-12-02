@@ -84,7 +84,7 @@ public sealed class StoreBundleContractTests
                  {
                      ("MightyB.PodWin", "Other.PodWin"),
                      ("CN=6B570D4D-EF69-4FE4-A790-CF092F7A9166", "CN=Other"),
-                     ("1.2.0.0", "1.2.0.1")
+                     ("1.2.1.0", "1.2.1.1")
                  })
         {
             var mutated = upload.Replace(original, replacement, StringComparison.Ordinal);
@@ -123,7 +123,7 @@ public sealed class StoreBundleContractTests
         Assert.Contains("$identity.Name -cne 'MightyB.PodWin'", upload, StringComparison.Ordinal);
         Assert.Contains("$identity.Publisher -cne 'CN=6B570D4D-EF69-4FE4-A790-CF092F7A9166'", upload,
             StringComparison.Ordinal);
-        Assert.Contains("$identity.Version -cne '1.2.0.0'", upload, StringComparison.Ordinal);
+        Assert.Contains("$identity.Version -cne '1.2.1.0'", upload, StringComparison.Ordinal);
         Assert.Contains("$packages = @($manifest.Bundle.Packages.Package)", upload, StringComparison.Ordinal);
         Assert.Contains("$applications = @($packages | Where-Object Type -eq 'application')", upload,
             StringComparison.Ordinal);

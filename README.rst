@@ -25,7 +25,7 @@ The official website is https://podwin.app.
 
 PodWin is not a Docker Engine client and does not provide Docker API, Kubernetes, or full Docker Compose compatibility. PodWin does not load or run Compose files.
 
-PodWin 1.2.0 focuses on the capabilities described below. Unsupported workflows
+PodWin 1.2.1 focuses on the capabilities described below. Unsupported workflows
 are identified explicitly.
 
 Features

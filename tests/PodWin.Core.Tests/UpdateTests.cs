@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using PodWin.App;
@@ -61,7 +62,7 @@ public sealed class UpdateTests
             Assert.True(outcome switch
             {
                 "complete" => true,
-                "cancel" => fixture.Model.Status.Contains("canceled", StringComparison.Ordinal),
+                "cancel" => fixture.Model.Status.Contains("reach the update server", StringComparison.Ordinal),
                 _ => fixture.Model.Status.Contains("failed", StringComparison.Ordinal)
             });
             var terminalProgress = fixture.Model.Progress;
@@ -91,6 +92,38 @@ public sealed class UpdateTests
             Assert.DoesNotContain("apply", fixture.Events);
             Assert.DoesNotContain("exit", fixture.Events);
         });
+    }
+
+    [Fact]
+    public async Task ManifestTimeoutFromFakeHttpHandlerIsReportedAsConnectionFailure()
+    {
+        using var client = new HttpClient(new TaskCanceledHandler());
+        var backend = new HttpCheckBackend(client);
+        var model = new UpdateViewModel(
+            LocalizationTests.English, backend, new AcceptConsent(),
+            _ => Task.CompletedTask, static () => { });
+
+        await model.CheckCommand.ExecuteAsync(null);
+
+        Assert.Equal(
+            LocalizationTests.English.GetString("UpdatesConnectionFailed"),
+            model.Status);
+    }
+
+    [Fact]
+    public async Task CallerCancellationDuringManifestCheckIsReportedAsCanceled()
+    {
+        using var client = new HttpClient(new BlockingHandler());
+        var backend = new HttpCheckBackend(client);
+        var model = new UpdateViewModel(
+            LocalizationTests.English, backend, new AcceptConsent(),
+            _ => Task.CompletedTask, static () => { });
+        var check = model.CheckCommand.ExecuteAsync(null);
+
+        model.CheckCommand.Cancel();
+        await check;
+
+        Assert.Equal(LocalizationTests.English.GetString("UpdatesCanceled"), model.Status);
     }
 
     [Fact]
@@ -767,6 +800,7 @@ public sealed class UpdateTests
             Model = new(strings ?? LocalizationTests.English, this, this,
                 _ => { Step("shutdown"); return Task.CompletedTask; }, () => Step("exit"));
         }
+
         private void Step(string step)
         {
             Events.Add(step);
@@ -814,6 +848,50 @@ public sealed class UpdateTests
             if (OutcomeOverride is { } outcome) return outcome;
             return await ConfirmRestartAsync(version, cancellationToken) ? ConsentOutcome.Accepted : ConsentOutcome.Declined;
         }
+    }
+
+    private sealed class TaskCanceledHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromException<HttpResponseMessage>(
+                new TaskCanceledException("The manifest request timed out."));
+    }
+
+    private sealed class BlockingHandler : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }
+    }
+
+    private sealed class HttpCheckBackend(HttpClient client) : IUpdateBackend
+    {
+        public bool IsInstalled => true;
+
+        public async Task<string?> CheckAsync(CancellationToken cancellationToken)
+        {
+            using var response = await client.GetAsync("https://updates.example.test/manifest.json",
+                cancellationToken);
+            return response.IsSuccessStatusCode ? "1.2.1" : null;
+        }
+
+        public Task DownloadAsync(IProgress<int> progress, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+
+        public void ApplyOnExit() { }
+    }
+
+    private sealed class AcceptConsent : IUpdateConsent
+    {
+        public Task<bool> ConfirmDownloadAsync(string version, CancellationToken cancellationToken) =>
+            Task.FromResult(true);
+
+        public Task<bool> ConfirmRestartAsync(string version, CancellationToken cancellationToken) =>
+            Task.FromResult(true);
     }
 
     private sealed class QueuedContext : SynchronizationContext

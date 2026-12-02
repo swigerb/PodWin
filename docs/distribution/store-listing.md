@@ -23,14 +23,14 @@ available in the submitted listing.
 | Category | Exact | Developer tools |
 | Pricing | Exact | Free |
 | Package identity | Exact | MightyB.PodWin |
-| Package version | First section cannot be 0; fourth section must be 0 | 1.2.0.0 |
+| Package version | First section cannot be 0; fourth section must be 0 | 1.2.1.0 |
 | Store package minimum | Read from the Store `TargetDeviceFamily` in `src\PodWin.App\PodWin.App.csproj` | Windows 11 24H2 (build 26100); `10.0.26100.0` |
 | Package architecture | Exact for the first upload | Native x64 and Arm64 packages |
 | Short description | Up to 1,000 characters; 270 or fewer recommended | Use the short description below |
 | Description | Up to 10,000 characters; plain text; no URLs | Use the full description below |
 | Product features | Up to 20 bullets; 200 characters per bullet | Use the product features below |
 | Keywords, formerly Search terms | Up to 7 terms; 40 characters per term; 21 words or fewer | Use the keywords below |
-| What's new in this version | Up to 1,500 characters | Use the 1.2.0 release notes below |
+| What's new in this version | Up to 1,500 characters | Use the 1.2.1 release notes below |
 | Website | Dedicated field | https://podwin.app |
 | Support contact / email | Dedicated field | support@podwin.app |
 | Privacy policy URL | Dedicated field | https://podwin.app/privacy |
@@ -169,10 +169,10 @@ OCI containers
 ### What's new
 
 ```text
-PodWin 1.2.0 moves to .NET 11 and adds Fluent 2 polish across pages and dialogs, keyboard and accessibility improvements, and a new title bar with a command-palette button. Reliability is improved for WSLc Agent Sandboxes and retained VHDX storage handling. The Microsoft Store package now explicitly declares x64 and Arm64. Open the palette with Ctrl+K; page navigation uses the Ctrl+1–Ctrl+8 range, with Ctrl+5 unassigned.
+PodWin 1.2.1 reports Direct update connection timeouts as connection failures instead of cancellations. Agent Sandboxes now includes an in-app MCP setup guide with keyboard access and focus restoration. The update retains the 1.2.0 Fluent 2, accessibility, .NET 11, WSLc reliability, retained-storage, and x64/Arm64 improvements.
 ```
 
-**Character count:** 424. **Limit:** 1,500 characters.
+**Character count:** 329. **Limit:** 1,500 characters.
 
 ### Website
 
@@ -365,7 +365,7 @@ This document assigns no regional age rating.
 | Description | 3792 | 10,000 |
 | Product features | 20 entries; 1,376 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
-| What's new | 424 | 1,500 characters |
+| What's new | 329 | 1,500 characters |
 | Website | 18 | Exact field value |
 | Support email | 18 | Exact field value |
 | Privacy policy URL | 26 | Exact field value |

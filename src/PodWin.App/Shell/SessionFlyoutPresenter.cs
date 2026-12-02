@@ -217,7 +217,10 @@ internal sealed class SessionFlyoutPresenter : IDisposable
                 ConfirmOwnedSession, token));
 
     private async void ObserveOwnedSession_Click(object sender, RoutedEventArgs e) =>
-        await RunOwnedOperationAsync(token =>
+        await ObserveOwnedSessionAsync();
+
+    public Task ObserveOwnedSessionAsync() =>
+        RunOwnedOperationAsync(token =>
             sessionFlow.ObserveAsync(ConfirmOwnedSession, token));
 
     private async void TerminateOwnedSession_Click(object sender, RoutedEventArgs e) =>

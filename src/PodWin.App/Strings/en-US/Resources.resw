@@ -349,12 +349,17 @@
   <data name="FirstRunSessionRetained" xml:space="preserve"><value>A retained PodWin session is available.</value></data>
   <data name="FirstRunSessionUnusable" xml:space="preserve"><value>Retained session data needs manual attention.</value></data>
   <data name="FirstRunSessionWorking" xml:space="preserve"><value>The confirmed session action is in progress.</value></data>
+  <data name="FirstRunSessionStarted" xml:space="preserve"><value>Your PodWin session started. Check its state to continue.</value></data>
+  <data name="FirstRunSessionRunning" xml:space="preserve"><value>Your PodWin session is running. Connect to manage its containers.</value></data>
+  <data name="FirstRunSessionStopped" xml:space="preserve"><value>Your PodWin session stopped. Restart PodWin, then choose Reconnect.</value></data>
   <data name="FirstRunSessionConnected" xml:space="preserve"><value>The PodWin session is ready to connect.</value></data>
   <data name="FirstRunConnected" xml:space="preserve"><value>PodWin is connected.</value></data>
   <data name="FirstRunConnectedPending" xml:space="preserve"><value>Connect after the PodWin session is ready.</value></data>
   <data name="FirstRunActionCheckAgain" xml:space="preserve"><value>Check again</value></data>
   <data name="FirstRunActionCreate" xml:space="preserve"><value>Create session</value></data>
   <data name="FirstRunActionReconnect" xml:space="preserve"><value>Reconnect</value></data>
+  <data name="FirstRunActionCheckState" xml:space="preserve"><value>Check state</value></data>
+  <data name="FirstRunActionConnect" xml:space="preserve"><value>Connect</value></data>
   <data name="FirstRunActionGuide" xml:space="preserve"><value>Read the guide</value></data>
   <data name="CommandPaletteDialog.Title" xml:space="preserve"><value>Command palette</value></data>
   <data name="CommandPaletteDialog.PrimaryButtonText" xml:space="preserve"><value>Open</value></data>
@@ -1123,6 +1128,9 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   </data>
   <data name="UpdatesCanceled" xml:space="preserve">
     <value>Update operation canceled. No restart was requested.</value>
+  </data>
+  <data name="UpdatesConnectionFailed" xml:space="preserve">
+    <value>Couldn't reach the update server. Check your connection and try again.</value>
   </data>
   <data name="UpdatesFailed" xml:space="preserve">
     <value>Update failed (0x{0:X8}). Nothing will be applied automatically. Retry the action.</value>
