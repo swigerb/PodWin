@@ -4844,7 +4844,7 @@ function Assert-FilterStep($List, $Filter, $Count, [string] $Query, [string] $Co
 }
 
 function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $RowPattern, [scriptblock] $FindRefresh,
-        [int] $Calls, [string] $Trace, [string] $SelectionText, [string] $ReadyText) {
+        [int] $Calls, [string] $Trace, [string] $SelectionText, [string] $ReadyText, [switch] $FocusRefreshButton) {
     $list = Wait-ForUi { By-Id $ListId } "$ListId inventory list before refresh retention"
     $scroll = $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
     $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 50)
@@ -4860,6 +4860,9 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
     if ($rowText -match '^smoke-(web-)?0000$') { throw "$Label list did not scroll; the middle row is the first row." }
     $rowAutomationId = [string]$row.Current.AutomationId
     $row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    if ($row.GetSupportedPatterns() -contains [System.Windows.Automation.ScrollItemPattern]::Pattern) {
+        $row.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+    }
     $row.SetFocus()
     $null = Wait-ForUi {
         $current = Find-RowByText $list $rowText
@@ -4874,7 +4877,15 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
         $refresh.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
     }
     $null = Wait-ForUi { Test-VisibleBounds (& $FindRefresh) $window.Current.BoundingRectangle } "$Label refresh button visible"
-    # Invoke without SetFocus so a focus change cannot be mistaken for retention.
+    if ($FocusRefreshButton) {
+        $refresh.SetFocus()
+        $null = Wait-ForUi {
+            $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+            $focused -and $focused.Current.AutomationId -eq 'RefreshButton'
+        } `
+            "$Label refresh button focused before invoke"
+    }
+    # The default path invokes without SetFocus; the explicit variant covers the mouse path.
     $refresh.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Assert-Calls $Calls $Trace
     $null = Wait-ForUi { $element = & $FindRefresh; $element -and $element.Current.IsEnabled } "$Label refresh to finish"
@@ -5300,6 +5311,11 @@ function Assert-LargeInventory {
     Assert-RefreshRetention 'Containers' 'ContainerInventory' '^smoke-web-\d{4}$' { By-Id 'RefreshButton' } `
         4 "$connectedTrace,gate:Inventory,info,containers,images" '1 selected' '1,000 of 1,000 containers'
 
+    $script:phase = 'containers mouse refresh retention'
+    Assert-RefreshRetention 'Containers mouse' 'ContainerInventory' '^smoke-web-\d{4}$' { By-Id 'RefreshButton' } `
+        6 "$connectedTrace,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images" `
+        '1 selected' '1,000 of 1,000 containers' -FocusRefreshButton
+
     $script:phase = 'images unchanged refresh retention'
     Select-Navigation 'NavigateImages' 'Images navigation after containers refresh retention'
     $null = Wait-ForUi { $title = By-Id 'PageTitle'; $title -and $title.Current.Name -eq 'Images' } 'the Images page'
@@ -5307,7 +5323,7 @@ function Assert-LargeInventory {
     Assert-PinnedInventory 'Images' 'ImageInventoryHeader' 'ImageInventory'
     Assert-CompactUnknownImageUsage (By-Id 'ImageInventory')
     Assert-RefreshRetention 'Images' 'ImageInventory' '^smoke-\d{4}$' { By-Id 'ImagesPageReady' } `
-        6 "$connectedTrace,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images" $null $null
+        8 "$connectedTrace,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images" $null $null
 }
 
 function Wait-ForStableHeight([scriptblock] $Measure, [string] $Description, [scriptblock] $Extra = { $true }) {

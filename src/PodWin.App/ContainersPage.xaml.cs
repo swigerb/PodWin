@@ -29,6 +29,8 @@ public sealed partial class ContainersPage : Page
     private readonly double paneColumnSpacing;
     private ShellPages pages = null!;
     private bool synchronizingSelection;
+    private bool refreshRestorePending;
+    private bool refreshUserInteracted;
     private Size lastLayoutSize;
     private readonly ResettableObservableCollection<ContainerSummary> displayedRows = [];
     public ContainersViewModel ViewModel { get; private set; } = null!;
@@ -46,6 +48,9 @@ public sealed partial class ContainersPage : Page
         ContainerSelectionStack.SizeChanged += (_, _) => UpdateContentLayout(lastLayoutSize);
         ContainerInspectorActions.SizeChanged += (_, _) => UpdateContentLayout(lastLayoutSize);
         ContainerSelectionHeading.SizeChanged += (_, _) => UpdateContentLayout(lastLayoutSize);
+        AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(MarkRefreshInteraction), true);
+        AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(MarkRefreshInteraction), true);
+        AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(MarkRefreshInteraction), true);
     }
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -326,30 +331,71 @@ public sealed partial class ContainersPage : Page
     private async void Refresh_Click(object sender, RoutedEventArgs e)
     {
         var focusedRow = GetFocusedRow();
+        var anchorRow = focusedRow ?? ContainerList.SelectedItems.OfType<ContainerSummary>().FirstOrDefault();
         var viewport = FindDescendant<ScrollViewer>(ContainerList);
         var offset = viewport?.VerticalOffset;
+        var anchorViewportTop = GetRowViewportTop(anchorRow, viewport);
+        refreshRestorePending = true;
+        refreshUserInteracted = false;
+        void ViewChanged(object? sender, ScrollViewerViewChangedEventArgs args)
+        {
+            if (refreshRestorePending && args.IsIntermediate)
+                refreshUserInteracted = true;
+        }
+        if (viewport is not null)
+            viewport.ViewChanged += ViewChanged;
         await pages.RefreshAsync();
-        if (focusedRow is not null || (viewport is not null && offset is not null))
+        if (anchorRow is not null || (viewport is not null && offset is not null))
             DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
             {
-                RestoreRefreshContext(focusedRow, viewport, offset);
+                // The first pass realizes the collection; the second runs after container recycling settles.
+                RestoreRefreshContext(anchorRow, anchorViewportTop, viewport, offset);
                 DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
-                    RestoreRefreshContext(focusedRow, viewport, offset));
+                {
+                    RestoreRefreshContext(anchorRow, anchorViewportTop, viewport, offset);
+                    if (viewport is not null)
+                        viewport.ViewChanged -= ViewChanged;
+                    refreshRestorePending = false;
+                });
             });
+        else
+        {
+            if (viewport is not null)
+                viewport.ViewChanged -= ViewChanged;
+            refreshRestorePending = false;
+        }
     }
 
     private void RestoreRefreshContext(
-        ContainerSummary? focusedRow, ScrollViewer? viewport, double? offset)
+        ContainerSummary? anchorRow,
+        double? anchorViewportTop,
+        ScrollViewer? viewport,
+        double? offset)
     {
-        if (!IsLoaded)
+        if (!IsLoaded || refreshUserInteracted || viewport is null || offset is null)
             return;
-        if (focusedRow is not null)
-            ContainerList.ScrollIntoView(focusedRow);
+
+        var targetRow = anchorRow is null ? null : FindItemByIdentity(anchorRow.Id);
+        if (targetRow is not null && ViewModel.Items.Any(item => ReferenceEquals(item, targetRow)))
+            ContainerList.ScrollIntoView(targetRow);
         ContainerList.UpdateLayout();
-        if (focusedRow is not null)
-            RestoreFocusedRow(focusedRow);
-        if (viewport is not null && offset is not null)
-            viewport.ChangeView(null, offset, null, true);
+        double? anchorContentTop = null;
+        if (targetRow is not null && ContainerList.ContainerFromItem(targetRow) is UIElement container)
+        {
+            var currentViewportTop = container.TransformToVisual(viewport).TransformPoint(new Point());
+            anchorContentTop = viewport.VerticalOffset + currentViewportTop.Y;
+        }
+        var target = RefreshScrollRestore.CalculateTarget(
+            offset.Value,
+            viewport.ScrollableHeight,
+            anchorViewportTop,
+            anchorContentTop,
+            refreshUserInteracted);
+        if (target is null)
+            return;
+        if (targetRow is not null)
+            RestoreFocusedRow(targetRow);
+        viewport.ChangeView(null, target.Value, null, true);
     }
 
     private ContainerSummary? GetFocusedRow()
@@ -357,10 +403,28 @@ public sealed partial class ContainersPage : Page
         if (XamlRoot is not { } root ||
             FocusManager.GetFocusedElement(root) is not DependencyObject focused)
             return null;
-        return ContainerList.ItemFromContainer(focused) is ContainerSummary row &&
-            ContainerList.SelectedItems.Contains(row)
-                ? row
-                : null;
+        return ContainerList.ItemFromContainer(focused) is ContainerSummary row ? row : null;
+    }
+
+    private ContainerSummary? FindItemByIdentity(string? id) =>
+        id is { Length: > 0 }
+            ? ViewModel.Items.FirstOrDefault(item =>
+                string.Equals(item.Id, id, StringComparison.Ordinal))
+            : null;
+
+    private double? GetRowViewportTop(ContainerSummary? row, ScrollViewer? viewport)
+    {
+        if (row is null || viewport is null ||
+            !ViewModel.Items.Any(item => ReferenceEquals(item, row)) ||
+            ContainerList.ContainerFromItem(row) is not UIElement container)
+            return null;
+        return container.TransformToVisual(viewport).TransformPoint(new Point()).Y;
+    }
+
+    private void MarkRefreshInteraction(object sender, RoutedEventArgs e)
+    {
+        if (refreshRestorePending)
+            refreshUserInteracted = true;
     }
 
     private void RestoreFocusedRow(ContainerSummary row)

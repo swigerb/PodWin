@@ -4840,6 +4840,9 @@ public sealed class NativeSmokeRuntimeTests
         var body = source[functionStart..functionEnd];
         Assert.Contains("$actual = Wait-ForStableOffset $ListId", body, StringComparison.Ordinal);
         Assert.Contains("$rowAutomationId = [string]$row.Current.AutomationId", body, StringComparison.Ordinal);
+        Assert.Contains("[switch] $FocusRefreshButton", body, StringComparison.Ordinal);
+        Assert.Contains("if ($FocusRefreshButton)", body, StringComparison.Ordinal);
+        Assert.Contains("$refresh.SetFocus()", body, StringComparison.Ordinal);
         Assert.Contains("$retainedRow = if ($currentList -and $rowAutomationId) { By-Id $rowAutomationId }",
             body, StringComparison.Ordinal);
         Assert.Contains("if (-not $retainedRow) { return }", body, StringComparison.Ordinal);

@@ -406,8 +406,12 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Contains("ContainerContentLayout.RowSpacing - paneChrome", code, StringComparison.Ordinal);
         Assert.Contains("var viewport = FindDescendant<ScrollViewer>(ContainerList);", code, StringComparison.Ordinal);
         Assert.Contains("var offset = viewport?.VerticalOffset;", code, StringComparison.Ordinal);
-        Assert.Contains("RestoreRefreshContext(focusedRow, viewport, offset)", code, StringComparison.Ordinal);
-        Assert.Contains("viewport.ChangeView(null, offset, null, true);", code, StringComparison.Ordinal);
+        Assert.Contains("ContainerList.SelectedItems.OfType<ContainerSummary>().FirstOrDefault()", code,
+            StringComparison.Ordinal);
+        Assert.Contains("RefreshScrollRestore.CalculateTarget(", code, StringComparison.Ordinal);
+        Assert.Contains("TransformToVisual(viewport)", code, StringComparison.Ordinal);
+        Assert.Contains("args.IsIntermediate", code, StringComparison.Ordinal);
+        Assert.Contains("viewport.ChangeView(null, target.Value, null, true);", code, StringComparison.Ordinal);
     }
 
     [Fact]
