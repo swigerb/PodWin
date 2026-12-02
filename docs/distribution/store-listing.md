@@ -169,10 +169,10 @@ OCI containers
 ### What's new
 
 ```text
-PodWin 1.2.2 makes first-run setup clearer. A setup card and Help entry guide you through connecting to WSLc. You can name a PodWin session and choose its CPU and memory resources. With your consent, PodWin can repair access to private session storage and remove an empty private session root. It also recovers retained sessions more reliably after restart and shows clear first-run consent status. Container refreshes preserve scroll position and keyboard focus, and the toolbar remains reachable at 200% text size. Agent Sandboxes includes an in-app MCP setup guide with keyboard access. Settings > About provides Microsoft Store and support links, shows the Store package version, and keeps the setup link visible when expanded. It also includes the Fluent 2 refresh, accessibility improvements, .NET 11, WSLc reliability work, and native x64 and Arm64 packages introduced in 1.2.0.
+PodWin 1.2.2 makes first-run setup clearer. A setup card and Help entry guide you through connecting to WSLc. You can name a PodWin session and choose its CPU and memory resources. With your consent, PodWin can repair access to private session storage and remove an empty private session root. PodWin also recovers retained sessions more reliably after restart and shows clear first-run consent status. Container refreshes preserve scroll position and keyboard focus, and the toolbar remains reachable at 200% text size. Agent Sandboxes includes an in-app MCP setup guide with keyboard access. Settings > About provides Microsoft Store and support links, shows the Store package version, and keeps the setup link visible when expanded. This update also includes the Fluent 2 refresh, accessibility improvements, .NET 11, WSLc reliability work, and native x64 and Arm64 packages introduced in 1.2.0.
 ```
 
-**Character count:** 885. **Limit:** 1,500 characters.
+**Character count:** 898. **Limit:** 1,500 characters.
 
 ### Website
 
@@ -365,7 +365,7 @@ This document assigns no regional age rating.
 | Description | 3792 | 10,000 |
 | Product features | 20 entries; 1,376 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
-| What's new | 885 | 1,500 characters |
+| What's new | 898 | 1,500 characters |
 | Website | 18 | Exact field value |
 | Support email | 18 | Exact field value |
 | Privacy policy URL | 26 | Exact field value |
