@@ -1878,10 +1878,11 @@ function Assert-RuntimeUnavailableGuide([string] $LinkId) {
 
 function Assert-Arm64Journey {
     Initialize-KeyboardInput
-    if ($PseudoLocale) {
-        $null = Wait-InViewport { By-Id 'PrerequisiteChecklist' } 'the pseudo-localized Arm64 unavailable checklist'
+    $null = Wait-InViewport { By-Id 'RuntimeUnavailableActions' } 'the Arm64 support card actions'
+    if (By-Id 'FirstRunSetupCard') {
+        throw 'Arm64 exposed the four-step first-run setup card.'
     }
-    else {
+    if (-not $PseudoLocale) {
         $null = Wait-InViewport {
             Visible-Name 'Container features aren''t available on this PC'
         } 'the informational Arm64 unavailable notice'
@@ -1891,15 +1892,15 @@ function Assert-Arm64Journey {
     }
     $pages = @(
         @('NavigateContainers', 'ContainersPageReady', 'ContainersConnectSession',
-            'ContainersRuntimeUnavailableGuideLink'),
+            'Arm64LearnAboutSupport'),
         @('NavigateImages', 'ImagesPageReady', 'ImagesConnectSession',
-            'ImagesRuntimeUnavailableGuideLink'),
+            'Arm64LearnAboutSupport'),
         @('NavigateVolumes', 'VolumesPageReady', 'VolumesConnectSession',
-            'VolumesRuntimeUnavailableGuideLink'),
+            'Arm64LearnAboutSupport'),
         @('NavigateNetworks', 'NetworksPageReady', 'NetworksConnectSession',
-            'NetworksRuntimeUnavailableGuideLink'),
+            'Arm64LearnAboutSupport'),
         @('NavigateAgentSandboxes', 'AgentSandboxesPageReady', 'AgentMcpConnectSession',
-            'AgentSandboxesMcpSetupGuideLink'))
+            'Arm64LearnAboutSupport'))
     foreach ($theme in @('Light', 'Dark')) {
         Set-DialogAppearance $theme
         foreach ($page in $pages) {
@@ -1935,7 +1936,7 @@ function Assert-Arm64Journey {
         }
     }
     Assert-Calls 0 $startupTrace
-    Write-Host "PASS: Arm64 exposed an informational unavailable notice, no Connect or MCP Enable actions, and offline Limits links on every runtime page; $startupTrace"
+    Write-Host "PASS: Arm64 exposed one shell-level unavailable card, no setup card or Connect/MCP Enable actions, and the offline Limits link on every destination; $startupTrace"
 }
 
 # Reconnect and Create decline with the same text, which also stays in the shell notice, so a window-wide
@@ -2403,7 +2404,13 @@ function Assert-OwnedSessionJourney {
 
     Open-SessionFlyout
     Invoke-Button 'ReconnectOwnedSessionButton'
-    $null = Wait-ForUi { Visible-Name "Reconnect to PodWin session 'PodWin'?" } 'reconnect consent title'
+    $null = Wait-ForUi { Visible-Name "Reconnect & connect to 'PodWin'?" } 'reconnect and connect consent title'
+    $null = Wait-ForUi {
+        $text = By-Id 'ConsentExplanation'
+        if ($text -and (Read-ElementText $text).IndexOf('1. reopen', [StringComparison]::Ordinal) -ge 0 -and
+            (Read-ElementText $text).IndexOf('2. verify', [StringComparison]::Ordinal) -ge 0 -and
+            (Read-ElementText $text).IndexOf('3. read', [StringComparison]::Ordinal) -ge 0) { $text }
+    } 'reconnect consent enumerates all authorized steps'
     $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Reconnect consent'
     Assert-FocusedId 'CloseButton' 'initial keyboard focus on the Reconnect consent Close button'
     Assert-ConsentTone 'Reconnect consent'
@@ -2424,7 +2431,13 @@ function Assert-OwnedSessionJourney {
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
     Continue-DefaultSessionSetup 'Create consent (decline)'
-    $null = Wait-ForUi { Visible-Name "Create PodWin session 'PodWin'?" } 'create consent title'
+    $null = Wait-ForUi { Visible-Name "Create & connect 'PodWin'?" } 'create and connect consent title'
+    $null = Wait-ForUi {
+        $text = By-Id 'ConsentExplanation'
+        if ($text -and (Read-ElementText $text).IndexOf('1. create', [StringComparison]::Ordinal) -ge 0 -and
+            (Read-ElementText $text).IndexOf('2. verify', [StringComparison]::Ordinal) -ge 0 -and
+            (Read-ElementText $text).IndexOf('3. read', [StringComparison]::Ordinal) -ge 0) { $text }
+    } 'create consent enumerates all authorized steps'
     $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Create consent (decline)'
     Assert-ConsentTone 'Create consent'
     $null = Wait-OwnedStatusText $status 'Waiting for your confirmation. Nothing has started.' `
@@ -2444,45 +2457,17 @@ function Assert-OwnedSessionJourney {
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
     Continue-DefaultSessionSetup 'Create consent (confirm)'
-    $null = Wait-ForUi { Visible-Name "Create PodWin session 'PodWin'?" } 'create consent title (confirm)'
+    $null = Wait-ForUi { Visible-Name "Create & connect 'PodWin'?" } 'create and connect consent title (confirm)'
     $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Create consent (confirm)'
     Invoke-Button 'PrimaryButton'
-    $created = Read-OwnedStatus 'The session request finished, but PodWin has not read its state. Choose Check state to confirm whether it is running.' 'created status'
-    Assert-StatusText $created $viewport 'created status'
-    Assert-Calls 0 $createTrace
-
+    Assert-SessionStatusName 'Connected · PodWin session'
     Open-SessionFlyout
-    Invoke-Button 'ObserveOwnedSessionButton'
-    $null = Wait-ForUi { Visible-Name 'Check state of PodWin (ID 70)?' } 'check-state consent title'
-    $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Check-state consent'
-    Assert-ConsentLayout 'Check-state consent' 'PodWin'
-    Assert-DialogGeometry 'Check-state consent' 'Light' -Ids @('ConsentFieldValue0', 'ConsentExplanation') `
-        -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
-    Invoke-Button 'PrimaryButton'
-    Assert-RunningOwnedSessionFlyout 'observed running session'
-    Assert-SessionStatusName 'Session running (detached)'
+    Assert-RunningOwnedSessionFlyout 'created, verified, and connected session'
     $null = Wait-ForUi {
         $element = By-Id 'SnapshotText'
-        if ($element -and $element.Current.Name.StartsWith('Session running (detached)', [StringComparison]::Ordinal)) { $element }
-    } 'footer snapshot reads Session running (detached)'
-    if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq
-        [System.Runtime.InteropServices.Architecture]::X64) {
-    # With no picker selection, Connect targets the running owner, so it must confirm before any read.
-    Open-SessionFlyout
-    Invoke-Button 'ConnectButton'
-    $null = Wait-ForUi { Visible-Name 'Connect to PodWin?' } 'owned connect consent title'
-    Assert-ConsentLayout 'Owned connect consent' 'PodWin'
-    Invoke-Button 'CloseButton'
-    Assert-RunningOwnedSessionFlyout 'observed running session after connect canceled'
-    Assert-SessionStatusName 'Session running (detached)'
-    Assert-Calls 0 $observeTrace
-
-    Open-SessionFlyout
-    Invoke-Button 'ConnectButton'
-    $null = Wait-ForUi { Visible-Name 'Connect to PodWin?' } 'owned connect consent title (confirm)'
-    Invoke-Button 'PrimaryButton'
+        if ($element -and $element.Current.Name.StartsWith('Connected · PodWin session', [StringComparison]::Ordinal)) { $element }
+    } 'footer snapshot reads connected'
     Assert-Calls 0 $ownedConnectTrace
-    Assert-SessionStatusName 'Connected · PodWin session'
     Assert-SessionFlyoutCapability `
         'Connected · PodWin session' `
         (Get-ResourceValue 'SessionCapabilityOwned') `
@@ -2493,6 +2478,8 @@ function Assert-OwnedSessionJourney {
     Assert-SessionStatusName 'Session running (detached)'
     Assert-Calls 0 $ownedConnectTrace
 
+    if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq
+        [System.Runtime.InteropServices.Architecture]::X64) {
     $script:phase = 'owned network read'
     $showNetworks = {
         param([string] $Theme)
@@ -2643,8 +2630,8 @@ function Assert-OwnedSessionJourney {
     }
     else {
         Write-Host 'SKIP: owned network read and Delete dialog are x64-only on this host.'
-        $networkTrace = $observeTrace
-        $terminateTrace = "$observeTrace,owner:terminate"
+        $networkTrace = $ownedConnectTrace
+        $terminateTrace = "$ownedConnectTrace,owner:terminate"
     }
     $script:phase = 'owned-session terminate'
 
@@ -6424,9 +6411,18 @@ function Assert-ContainersToolbarHeightResize {
     $original = $window.Current.BoundingRectangle
     # #89 caps the first-run card at half the page row; the capped transition is covered by ResponsiveToolbarTests and ResponsivePageSourceContractTests.
     $null = Wait-ContainersToolbarScrollState $false
-    $emptyState = Wait-ForUi { By-Id 'ContainersEmptyStateTitle' } 'the Containers empty-state title'
-    Assert-VisibleBounds $emptyState $window.Current.BoundingRectangle 'Containers empty-state title before resize'
-    Write-Host "PASS: Containers controls viewport is not capped at the minimum height beside the first-run card; empty-state title is visible."
+    $setupCard = Wait-ForUi { By-Id 'FirstRunSetupCard' } 'the first-run setup card'
+    Assert-VisibleBounds $setupCard $window.Current.BoundingRectangle 'first-run setup card before resize'
+    if (By-Id 'ContainersEmptyStateTitle') {
+        throw 'The Containers disconnected empty state competes with the visible first-run setup card.'
+    }
+    $accentActions = @('FirstRunCheckAgain', 'FirstRunStorageAction', 'FirstRunSessionAction') |
+        ForEach-Object { By-Id $_ } |
+        Where-Object { $_ -and -not $_.Current.IsOffscreen -and $_.Current.IsEnabled }
+    if ($accentActions.Count -ne 1) {
+        throw "The first-run setup card exposed $($accentActions.Count) actions; expected exactly one accent action."
+    }
+    Write-Host "PASS: Containers controls viewport is not capped at the minimum height; the setup card is the single CTA surface."
 
     $work = Get-WindowMonitorWorkRectangle $process.MainWindowHandle
     $resizePlan = Get-HeightOnlyResizePlan $work.Top $work.Bottom $original.Top $original.Height 200
@@ -6456,9 +6452,12 @@ function Assert-ContainersToolbarHeightResize {
             [Math]::Abs($bounds.Height - $original.Height) -le 1) { $bounds }
     } 'the Containers window height restoration'
     $null = Wait-ContainersToolbarScrollState $false
-    $restoredEmptyState = Wait-ForUi { By-Id 'ContainersEmptyStateTitle' } 'the restored Containers empty-state title'
-    Assert-VisibleBounds $restoredEmptyState $window.Current.BoundingRectangle 'Containers empty-state title after restoration'
-    Write-Host ('PASS: Containers controls viewport stays uncapped after height restoration to {0:F0}px; empty-state title is visible; VerticallyScrollable=False.' -f $restored.Height)
+    $restoredCard = Wait-ForUi { By-Id 'FirstRunSetupCard' } 'the restored first-run setup card'
+    Assert-VisibleBounds $restoredCard $window.Current.BoundingRectangle 'first-run setup card after restoration'
+    if (By-Id 'ContainersEmptyStateTitle') {
+        throw 'The Containers disconnected empty state returned beside the setup card after restoration.'
+    }
+    Write-Host ('PASS: Containers controls viewport stays uncapped after height restoration to {0:F0}px; the setup card remains the single CTA surface; VerticallyScrollable=False.' -f $restored.Height)
 }
 
 function Assert-PseudoLocaleJourney($Destinations, $Labels) {

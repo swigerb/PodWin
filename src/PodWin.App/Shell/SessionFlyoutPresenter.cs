@@ -57,6 +57,7 @@ internal sealed record SessionFlyoutCallbacks(
     Action ShowDisconnectedSelectionNotice,
     Func<Task> DiscoverAsync,
     Func<Func<CancellationToken, Task>, Task> RunOperationAsync,
+    Func<RuntimeSession, CancellationToken, Task> ConnectOwnedAfterConsentAsync,
     Action<SessionLaunchFlowState> ReportSessionFlow,
     Action ApplySessionStatus,
     Action UpdateControls,
@@ -99,6 +100,11 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         retainedSessionProbeCoordinator.Exhausted;
     public string? RetainedSessionRepairPath =>
         retainedSessionProbeCoordinator.RepairPath;
+    public string? RetainedSessionBlockingPath =>
+        RetainedSessionState == RetainedSessionProbeResult.Unusable &&
+        sessionStorage is IEmptyPrivateSessionRootRemover remover
+            ? remover.GetEmptyPrivateSessionRootPath()
+            : null;
 
     public SessionFlyoutPresenter(
         SessionFlyoutParts parts,
@@ -222,8 +228,16 @@ internal sealed class SessionFlyoutPresenter : IDisposable
             return;
         await RunOwnedOperationAsync(async token =>
         {
+            sessionFlow.AuthorizeConsolidatedConnect();
             var state = await sessionFlow.CreateAsync(request, ConfirmOwnedSession, token);
-            if (state is SessionLaunchFlowState.ReadyForObservation or
+            if (state == SessionLaunchFlowState.ReadyForObservation &&
+                sessionFlow.State == SessionState.Running && sessionFlow.Target is { } target)
+            {
+                await callbacks.ConnectOwnedAfterConsentAsync(target, token);
+                sessionFlow.ConsentedConnectionCompleted(target);
+                state = SessionLaunchFlowState.Running;
+            }
+            if (state is SessionLaunchFlowState.Running or SessionLaunchFlowState.ReadyForObservation or
                     SessionLaunchFlowState.OutcomeUnknown or SessionLaunchFlowState.Stopped)
             {
                 if (!await settings.SetOwnedSessionAsync(request, token))
@@ -270,11 +284,22 @@ internal sealed class SessionFlyoutPresenter : IDisposable
     }
 
     public Task ReconnectOwnedSessionAsync() =>
-        RunOwnedOperationAsync(token =>
-            sessionFlow.ReconnectAsync(
+        RunOwnedOperationAsync(async token =>
+        {
+            sessionFlow.AuthorizeConsolidatedConnect();
+            var state = await sessionFlow.ReconnectAsync(
                 RetainedSessionRequestResolver.Resolve(
                     sessionStorage, settings, requestDefaults.LegacyRequest),
-                ConfirmOwnedSession, token));
+                ConfirmOwnedSession, token);
+            if (state == SessionLaunchFlowState.ReadyForObservation &&
+                sessionFlow.State == SessionState.Running && sessionFlow.Target is { } target)
+            {
+                await callbacks.ConnectOwnedAfterConsentAsync(target, token);
+                sessionFlow.ConsentedConnectionCompleted(target);
+                state = SessionLaunchFlowState.Running;
+            }
+            return state;
+        });
 
     private async void ObserveOwnedSession_Click(object sender, RoutedEventArgs e) =>
         await ObserveOwnedSessionAsync();

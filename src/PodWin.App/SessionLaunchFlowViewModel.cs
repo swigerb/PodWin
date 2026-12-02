@@ -94,6 +94,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     private SessionLaunchFlowState? unresolvedFlow;
     private string? storageFailureMessage;
     private string? repairableStoragePath;
+    private bool consolidatedConnectAuthorized;
     private int disposed;
 
     public SessionLaunchFlowViewModel(
@@ -153,11 +154,23 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
 
     public Task<SessionLaunchFlowState> CreateAsync(
         SessionCreationRequest request, Func<SessionLaunchConfirmation, CancellationToken, Task<bool>> confirm,
-        CancellationToken cancellationToken) => LaunchAsync(request, false, confirm, cancellationToken);
+        CancellationToken cancellationToken) => LaunchAsync(
+            request, false, TakeConsolidatedConnectAuthorization(), confirm, cancellationToken);
 
     public Task<SessionLaunchFlowState> ReconnectAsync(
         SessionCreationRequest request, Func<SessionLaunchConfirmation, CancellationToken, Task<bool>> confirm,
-        CancellationToken cancellationToken) => LaunchAsync(request, true, confirm, cancellationToken);
+        CancellationToken cancellationToken) => LaunchAsync(
+            request, true, TakeConsolidatedConnectAuthorization(), confirm, cancellationToken);
+
+    public void AuthorizeConsolidatedConnect() =>
+        consolidatedConnectAuthorized = true;
+
+    private bool TakeConsolidatedConnectAuthorization()
+    {
+        var authorized = consolidatedConnectAuthorized;
+        consolidatedConnectAuthorized = false;
+        return authorized;
+    }
 
     public Task<SessionLaunchFlowState> ObserveAsync(
         Func<SessionLaunchConfirmation, CancellationToken, Task<bool>> confirm, CancellationToken cancellationToken) =>
@@ -168,7 +181,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         RunConfirmedAsync(SessionLaunchAction.Terminate, confirm, cancellationToken);
 
     private async Task<SessionLaunchFlowState> LaunchAsync(
-        SessionCreationRequest request, bool reconnect,
+        SessionCreationRequest request, bool reconnect, bool verifyAndConnect,
         Func<SessionLaunchConfirmation, CancellationToken, Task<bool>> confirm, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -206,10 +219,53 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
 
             if (outcome.Succeeded)
             {
-                state = SessionState.Unknown;
-                stateUncertain = false;
+                if (!verifyAndConnect)
+                {
+                    state = SessionState.Unknown;
+                    stateUncertain = false;
+                    NotifyState();
+                    return SetFlowState(SessionLaunchFlowState.ReadyForObservation);
+                }
+                var target = Target;
+                if (target is null || target != outcome.Target)
+                {
+                    state = SessionState.Unknown;
+                    stateUncertain = true;
+                    NotifyState();
+                    return SetFlowState(SessionLaunchFlowState.OutcomeUnknown);
+                }
+                stateUncertain = true;
                 NotifyState();
-                return SetFlowState(SessionLaunchFlowState.ReadyForObservation);
+                SetFlowState(SessionLaunchFlowState.Observing);
+                SessionState observed;
+                try
+                {
+                    observed = await actions.ObserveAsync(target, cancellationToken);
+                }
+                catch (Exception exception) when (
+                    exception is InvalidOperationException or IOException)
+                {
+                    state = SessionState.Unknown;
+                    stateUncertain = true;
+                    NotifyState();
+                    return SetFlowState(SessionLaunchFlowState.OutcomeUnknown);
+                }
+                if (Target != target || actions.State == SessionState.Stopped && observed != SessionState.Stopped)
+                {
+                    state = SessionState.Unknown;
+                    stateUncertain = true;
+                    NotifyState();
+                    return SetFlowState(SessionLaunchFlowState.OutcomeUnknown);
+                }
+                state = observed;
+                stateUncertain = observed == SessionState.Unknown;
+                NotifyState();
+                return SetFlowState(observed switch
+                {
+                    SessionState.Running => SessionLaunchFlowState.ReadyForObservation,
+                    SessionState.Stopped => SessionLaunchFlowState.Stopped,
+                    _ => SessionLaunchFlowState.OutcomeUnknown
+                });
             }
 
             state = SessionState.Unknown;
@@ -426,6 +482,13 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         unresolvedFlow = null;
         SetFlowState(SessionLaunchFlowState.Ready);
         NotifyState();
+    }
+
+    public void ConsentedConnectionCompleted(RuntimeSession target)
+    {
+        if (Target != target || State != SessionState.Running)
+            throw new IOException(strings.GetString("OwnedSessionUnavailable"));
+        SetFlowState(SessionLaunchFlowState.Running);
     }
 
     private void End()

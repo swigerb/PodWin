@@ -1452,6 +1452,10 @@ public sealed class LocalizationTests
             ("ShellSettingsNotice", ["Title"]),
             ("ShellDiscoveryNotice", ["Title", "Message"]),
             ("ShellBusyRing", ["AutomationProperties.Name"]),
+            ("Arm64LearnAboutSupport", ["Content", "AutomationProperties.Name"]),
+            ("Arm64SupportSettings", ["Content"]),
+            ("Arm64SupportUserGuide", ["Content"]),
+            ("FirstRunCopyPath", ["Content", "AutomationProperties.Name", "ToolTipService.ToolTip"]),
         };
         foreach (var (uid, keys) in expectedKeySets)
         {
@@ -1485,10 +1489,13 @@ public sealed class LocalizationTests
             "NavigateCompose", "NavigateEnvironment", "NavigateAgentSandboxes", "NavigateHelp",
             "PageTitle", "PageDescription", "SessionStorageRepairAction",
             "PrerequisiteChecklist", "{x:Bind HelpAutomationId}",
-            "NoticeHelpLink", "SessionStorageUserGuideLink", "PrerequisiteCheckAgain",
+            "NoticeHelpLink", "SessionStorageUserGuideLink", "RuntimeUnavailableActions",
+            "Arm64LearnAboutSupport", "RuntimeUnavailableSettingsLink",
+            "RuntimeUnavailableUserGuideLink", "PrerequisiteCheckAgain",
             "FirstRunSetupCard", "FirstRunSetupGuide", "FirstRunPrerequisiteStatus",
             "FirstRunCheckAgain", "FirstRunStorageStatus", "FirstRunStorageAction",
-            "FirstRunSessionStatus", "FirstRunSessionAction", "FirstRunConnectedStatus",
+            "FirstRunSessionStatus", "FirstRunBlockingStoragePath", "FirstRunCopyPath",
+            "FirstRunSessionAction", "FirstRunConnectedStatus",
             "PageContent"];
         var automationIds = shell.Descendants().Attributes("AutomationProperties.AutomationId")
             .Select(a => a.Value).ToArray();

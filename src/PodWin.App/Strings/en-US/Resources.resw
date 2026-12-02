@@ -1840,4 +1840,31 @@ Metadata:
   <!-- AUD-02 (Track 2) -->
   <data name="CommandPaletteShortcutComma" xml:space="preserve"><value>Ctrl+,</value></data>
   <data name="SessionStatusRetainedUnusableCompact" xml:space="preserve"><value>Session data needs attention</value></data>
+  <!-- AUD-03 (Track 3) -->
+  <data name="Arm64SupportSettings.Content" xml:space="preserve"><value>Settings</value></data>
+  <data name="Arm64SupportUserGuide.Content" xml:space="preserve"><value>User guide</value></data>
+  <data name="Arm64LearnAboutSupport.Content" xml:space="preserve"><value>Learn about Arm64 support</value></data>
+  <data name="Arm64LearnAboutSupport.AutomationProperties.Name" xml:space="preserve"><value>Learn about Arm64 support</value></data>
+  <data name="FirstRunCopyPath.Content" xml:space="preserve"><value>Copy path</value></data>
+  <data name="FirstRunCopyPath.AutomationProperties.Name" xml:space="preserve"><value>Copy path to clipboard</value></data>
+  <data name="FirstRunCopyPath.ToolTipService.ToolTip" xml:space="preserve"><value>Copy path to clipboard</value></data>
+  <data name="SessionLaunchCreateConnectConfirm" xml:space="preserve"><value>Create &amp; connect</value></data>
+  <data name="SessionLaunchCreateConnectExplanation" xml:space="preserve"><value>PodWin will, in order:
+1. create the private PodWin WSLc session with these settings and start its VM;
+2. verify that the exact session is running;
+3. read its container, image, and volume inventory.
+This uses CPU, memory, and disk space on this PC. The VHDX disk and ownership record are kept at %LOCALAPPDATA%\PodWin.Sessions.Direct after PodWin is uninstalled. PodWin never deletes the retained disk or ownership record. See the Install channels section of the user guide for removal steps. The default and external sessions are not used. If any step fails, PodWin stops the sequence and reports the failure.</value></data>
+  <data name="SessionLaunchCreateConnectExplanationStore" xml:space="preserve"><value>PodWin will, in order:
+1. create the private PodWin WSLc session with these settings and start its VM;
+2. verify that the exact session is running;
+3. read its container, image, and volume inventory.
+This uses CPU, memory, and disk space on this PC. The VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sessions.Store after PodWin is uninstalled or Reset. PodWin never deletes the retained disk or ownership record. See the Install channels section of the user guide for removal steps. The default and external sessions are not used. If any step fails, PodWin stops the sequence and reports the failure.</value></data>
+  <data name="SessionLaunchCreateConnectTitle" xml:space="preserve"><value>Create &amp; connect '{0}'?</value></data>
+  <data name="SessionLaunchReconnectConnectConfirm" xml:space="preserve"><value>Reconnect &amp; connect</value></data>
+  <data name="SessionLaunchReconnectConnectExplanation" xml:space="preserve"><value>PodWin will, in order:
+1. reopen the retained private PodWin WSLc session;
+2. verify that the exact session is running;
+3. read its container, image, and volume inventory.
+Reopening can start its VM and consume CPU, memory, and disk space on this PC. The default and external sessions are not used. If any step fails, PodWin stops the sequence and reports the failure.</value></data>
+  <data name="SessionLaunchReconnectConnectTitle" xml:space="preserve"><value>Reconnect &amp; connect to '{0}'?</value></data>
 </root>

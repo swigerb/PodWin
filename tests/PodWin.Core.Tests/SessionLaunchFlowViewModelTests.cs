@@ -74,7 +74,74 @@ public sealed class SessionLaunchFlowViewModelTests
         Assert.Contains(confirmation!.Content.Fields, field => field.Value == request.Name);
         Assert.Equal(SessionLaunchFlowState.ReadyForObservation, result);
         Assert.Equal(SessionState.Unknown, viewModel.State);
-        Assert.Equal([new Call(reconnect ? "reconnect" : "create", request, request, null)], actions.Calls);
+        Assert.Equal(
+            [new Call(reconnect ? "reconnect" : "create", request, request, null)],
+            actions.Calls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ConsolidatedLaunchVerifiesTheExactTargetUnderOneConsent(bool reconnect)
+    {
+        var actions = new FakeActions { LaunchOutcome = Success(target) };
+        var viewModel = CreateViewModel(actions);
+        var confirmations = 0;
+        viewModel.AuthorizeConsolidatedConnect();
+
+        var result = reconnect
+            ? await viewModel.ReconnectAsync(
+                request, (_, _) => { confirmations++; return Task.FromResult(true); }, default)
+            : await viewModel.CreateAsync(
+                request, (_, _) => { confirmations++; return Task.FromResult(true); }, default);
+
+        Assert.Equal(1, confirmations);
+        Assert.Equal(SessionLaunchFlowState.ReadyForObservation, result);
+        Assert.Equal(SessionState.Running, viewModel.State);
+        Assert.Equal(
+        [
+            new Call(reconnect ? "reconnect" : "create", request, request, null),
+            new Call("observe", null, null, target)
+        ], actions.Calls);
+    }
+
+    [Theory]
+    [InlineData(SessionState.Stopped, SessionLaunchFlowState.Stopped)]
+    [InlineData(SessionState.Unknown, SessionLaunchFlowState.OutcomeUnknown)]
+    public async Task LaunchStopsAfterVerificationDoesNotProveRunning(
+        SessionState observation, SessionLaunchFlowState expected)
+    {
+        var actions = new FakeActions
+        {
+            LaunchOutcome = Success(target),
+            Observation = observation
+        };
+        var viewModel = CreateViewModel(actions);
+
+        viewModel.AuthorizeConsolidatedConnect();
+        var state = await viewModel.CreateAsync(
+            request, (_, _) => Task.FromResult(true), default);
+
+        Assert.Equal(expected, state);
+        Assert.Equal(
+        [
+            new Call("create", request, request, null),
+            new Call("observe", null, null, target)
+        ], actions.Calls);
+    }
+
+    [Fact]
+    public async Task ConsentedConnectionCompletionProjectsTheExactRunningTarget()
+    {
+        var actions = new FakeActions { LaunchOutcome = Success(target) };
+        var viewModel = CreateViewModel(actions);
+
+        viewModel.AuthorizeConsolidatedConnect();
+        await viewModel.CreateAsync(request, (_, _) => Task.FromResult(true), default);
+        viewModel.ConsentedConnectionCompleted(target);
+
+        Assert.Equal(SessionLaunchFlowState.Running, viewModel.FlowState);
+        Assert.Equal(SessionState.Running, viewModel.State);
     }
 
     [Theory]
@@ -104,6 +171,7 @@ public sealed class SessionLaunchFlowViewModelTests
 
     [Theory]
     [InlineData(SessionLaunchAction.Create)]
+    [InlineData(SessionLaunchAction.Reconnect)]
     [InlineData(SessionLaunchAction.Observe)]
     [InlineData(SessionLaunchAction.Terminate)]
     public async Task DecliningActionsPreservesCachedStateWithoutRuntimeWork(SessionLaunchAction action)
@@ -111,10 +179,13 @@ public sealed class SessionLaunchFlowViewModelTests
         var actions = new FakeActions { Target = target, State = SessionState.Running };
         var viewModel = CreateViewModel(actions);
         var confirm = new Func<SessionLaunchConfirmation, CancellationToken, Task<bool>>((_, _) => Task.FromResult(false));
+        if (action is SessionLaunchAction.Create or SessionLaunchAction.Reconnect)
+            viewModel.AuthorizeConsolidatedConnect();
 
         var result = action switch
         {
             SessionLaunchAction.Create => await viewModel.CreateAsync(request, confirm, default),
+            SessionLaunchAction.Reconnect => await viewModel.ReconnectAsync(request, confirm, default),
             SessionLaunchAction.Observe => await viewModel.ObserveAsync(confirm, default),
             _ => await viewModel.TerminateAsync(confirm, default)
         };
@@ -126,6 +197,7 @@ public sealed class SessionLaunchFlowViewModelTests
 
     [Theory]
     [InlineData(SessionLaunchAction.Create)]
+    [InlineData(SessionLaunchAction.Reconnect)]
     [InlineData(SessionLaunchAction.Observe)]
     [InlineData(SessionLaunchAction.Terminate)]
     public async Task CancellationAfterConsentDispatchesNothingAndKeepsCachedState(SessionLaunchAction action)
@@ -138,10 +210,13 @@ public sealed class SessionLaunchFlowViewModelTests
             cancellation.Cancel();
             return Task.FromResult(true);
         });
+        if (action is SessionLaunchAction.Create or SessionLaunchAction.Reconnect)
+            viewModel.AuthorizeConsolidatedConnect();
 
         var result = action switch
         {
             SessionLaunchAction.Create => await viewModel.CreateAsync(request, confirm, cancellation.Token),
+            SessionLaunchAction.Reconnect => await viewModel.ReconnectAsync(request, confirm, cancellation.Token),
             SessionLaunchAction.Observe => await viewModel.ObserveAsync(confirm, cancellation.Token),
             _ => await viewModel.TerminateAsync(confirm, cancellation.Token)
         };
@@ -847,7 +922,7 @@ public sealed class SessionLaunchFlowViewModelTests
             set => state = value;
         }
         public Action? OnStateRead { get; set; }
-        public SessionState Observation { get; set; }
+        public SessionState Observation { get; set; } = SessionState.Running;
         public SessionState Termination { get; set; }
         public Task<SessionState>? ObservationTask { get; set; }
         public Func<CancellationToken, Task<SessionState>>? ObservationFactory { get; set; }

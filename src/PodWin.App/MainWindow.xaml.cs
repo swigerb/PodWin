@@ -13,6 +13,7 @@ using PodWin.Core;
 using PodWin.Presentation;
 using Windows.System;
 using Windows.UI.Core;
+using Windows.ApplicationModel.DataTransfer;
 
 namespace PodWin.App;
 
@@ -44,6 +45,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private readonly IPrivateStorageRepairer storageRepairer;
     // Create and reconnect confirm and dispatch this exact request; reconnect must match the retained settings.
     private RuntimeSession? connectedSession;
+    private RuntimeSession? consentedOwnedConnectionTarget;
     private Inventory? inventory;
     private bool busy;
     private bool closing;
@@ -53,6 +55,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private readonly WindowCloseCoordinator close;
     private bool closePending => close.IsActive;
     private bool noticeIsClose;
+    private bool noticeIsStorageRepairSuccess;
     private bool disposed;
     private readonly Windows.UI.ViewManagement.UISettings uiSettings = new();
     private double navigationPaneBaseWidth;
@@ -245,6 +248,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     strings.GetString("ShellNotConnectedMessage")),
                 DiscoverAsync,
                 operation => RunOperationAsync(operation),
+                ConnectOwnedAfterConsentAsync,
                 ReportSessionFlow,
                 ApplySessionStatus,
                 UpdateControls,
@@ -662,9 +666,14 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 : RuntimeAvailability.Available;
         viewModel.RuntimeAvailability = availability;
         pages.AgentSandboxes.RuntimeAvailability = availability;
+        var runtimeUnavailable = availability == RuntimeAvailability.UnavailableOnThisPc;
+        if (runtimeUnavailable)
+            chrome = new PrerequisiteNoticeVisibility(false, false, false);
         PrerequisiteChecklist.Visibility = chrome.ShowChecklist ? Visibility.Visible : Visibility.Collapsed;
         PrerequisiteActions.Visibility = chrome.ShowActions ? Visibility.Visible : Visibility.Collapsed;
         NoticeHelpLink.Visibility = chrome.ShowHelpLink ? Visibility.Visible : Visibility.Collapsed;
+        RuntimeUnavailableActions.Visibility =
+            runtimeUnavailable ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async Task DiscoverAsync()
@@ -732,24 +741,42 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     }
 
     private Task RunConnectAsync(RuntimeSession selected) =>
-        RunOperationAsync(async token =>
+        RunOperationAsync(token => ConnectTargetAsync(selected, token));
+
+    private async Task ConnectTargetAsync(RuntimeSession selected, CancellationToken token)
+    {
+        Inventory? snapshot;
+        try
         {
-            Inventory? snapshot;
-            try
-            {
-                snapshot = await connection.ConnectAsync(selected, token);
-            }
-            catch
-            {
-                viewModel.Containers.Invalidate();
-                throw;
-            }
-            if (snapshot is null)
-                return;
-            connectedSession = selected;
-            ApplyInventory(snapshot);
-            viewModel.Networks.UpdateAvailability();
-        });
+            snapshot = await connection.ConnectAsync(selected, token);
+        }
+        catch
+        {
+            viewModel.Containers.Invalidate();
+            throw;
+        }
+        if (snapshot is null)
+            return;
+        connectedSession = selected;
+        ApplyInventory(snapshot);
+        viewModel.Networks.UpdateAvailability();
+    }
+
+    private async Task ConnectOwnedAfterConsentAsync(
+        RuntimeSession target, CancellationToken cancellationToken)
+    {
+        if (sessionFlow.Target != target || sessionFlow.State != SessionState.Running)
+            throw new IOException(strings.GetString("OwnedSessionUnavailable"));
+        consentedOwnedConnectionTarget = target;
+        try
+        {
+            await ConnectTargetAsync(target, cancellationToken);
+        }
+        finally
+        {
+            consentedOwnedConnectionTarget = null;
+        }
+    }
 
     // Only the retained owner that a consented observation proved Running qualifies, never an implicit default, an
     // unknown, stopped, failed, or busy owner, or a stale discovery. ConnectionService still confirms the exact name and
@@ -771,6 +798,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     async Task<bool> IConnectionDialogs.ConfirmConnectionAsync(RuntimeSession selected, CancellationToken cancellationToken)
     {
+        if (consentedOwnedConnectionTarget == selected)
+            return true;
         sessionFlyout.Dismiss();
         var current = connectedSession;
         var accepted = await ContentDialogPresenter.ConfirmAsync(
@@ -1142,6 +1171,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     InfoBarSeverity.Success,
                     strings.GetString("SessionStorageRepairSucceededTitle"),
                     strings.GetString("SessionStorageRepairSucceededMessage"));
+                noticeIsStorageRepairSuccess = true;
                 Notice.IsOpen = true;
                 ApplySessionStatus();
                 UpdateControls();
@@ -1162,6 +1192,17 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         if (firstRun.StorageAction == FirstRunSetupAction.Repair)
             await RepairStorageAccessAsync(
                 sessionFlyout.RetainedSessionRepairPath ?? sessionFlow.RepairableStoragePath);
+        else if (firstRun.StorageAction == FirstRunSetupAction.CheckAgain)
+            await sessionFlyout.RefreshRetainedSessionAsync(lifetime.Token);
+    }
+
+    private void FirstRunCopyPath_Click(object sender, RoutedEventArgs e)
+    {
+        if (firstRun.BlockingStoragePath is not { } path)
+            return;
+        var package = new DataPackage();
+        package.SetText(path);
+        Clipboard.SetContent(package);
     }
 
     private async void FirstRunSessionAction_Click(object sender, RoutedEventArgs e)
@@ -1361,9 +1402,19 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             session,
             connectedSession is not null,
             busy || sessionFlow.IsBusy,
-            viewModel.Discovery.CanRetryPrerequisites));
+            viewModel.Discovery.CanRetryPrerequisites,
+            viewModel.Discovery.RuntimeAvailability,
+            session == FirstRunSessionSetupState.Unusable
+                ? sessionFlyout.RetainedSessionBlockingPath
+                : null));
+        if (noticeIsStorageRepairSuccess &&
+            session is FirstRunSessionSetupState.EmptyPrivateRoot or FirstRunSessionSetupState.None)
+        {
+            Notice.IsOpen = false;
+            noticeIsStorageRepairSuccess = false;
+        }
         FirstRunSetupCard.Visibility =
-            firstRun.IsVisible && navigation.Current == NavigationDestination.Containers
+            firstRun.ShowSetupCard && navigation.Current == NavigationDestination.Containers
                 ? Visibility.Visible
                 : Visibility.Collapsed;
         UpdateFirstRunFrameMargin();
@@ -1523,6 +1574,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         noticeIsDiscovery = discoveryNotice;
         noticeIsPullFailure = false;
         noticeIsClose = false;
+        noticeIsStorageRepairSuccess = false;
         NoticeRepairAccessButton.Visibility = Visibility.Collapsed;
         NoticeUserGuideLink.Visibility = Visibility.Collapsed;
         ApplyNoticeChrome();
@@ -1567,6 +1619,15 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         if (!token.IsCancellationRequested && opener.XamlRoot is not null)
             opener.Focus(FocusState.Programmatic);
     }
+
+    private async void RuntimeUnavailableLearn_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Control opener)
+            await OpenRuntimeUnavailableGuideAsync(opener);
+    }
+
+    private void RuntimeUnavailableSettings_Click(object sender, RoutedEventArgs e) =>
+        navigation.NavigateCommand.Execute(NavigationDestination.Settings);
 
     private async void UserGuide_Click(object sender, RoutedEventArgs e)
     {

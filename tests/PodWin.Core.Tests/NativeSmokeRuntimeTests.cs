@@ -4708,7 +4708,8 @@ public sealed class NativeSmokeRuntimeTests
         var resize = FunctionBody(script, "function Assert-ContainersToolbarHeightResize");
         Assert.Contains("Wait-ContainersToolbarScrollState $false", resize, StringComparison.Ordinal);
         Assert.DoesNotContain("Wait-ContainersToolbarScrollState $true", resize, StringComparison.Ordinal);
-        Assert.Contains("Assert-VisibleBounds $emptyState", resize, StringComparison.Ordinal);
+        Assert.Contains("Assert-VisibleBounds $setupCard", resize, StringComparison.Ordinal);
+        Assert.Contains("expected exactly one accent action", resize, StringComparison.Ordinal);
         Assert.Contains("Get-WindowMonitorWorkRectangle $process.MainWindowHandle", resize, StringComparison.Ordinal);
         Assert.Contains(
             "Get-HeightOnlyResizePlan $work.Top $work.Bottom $original.Top $original.Height 200",
@@ -4739,22 +4740,22 @@ public sealed class NativeSmokeRuntimeTests
         Assert.True(expandedResize >= 0, "the height-only resize must use the planned target height");
         Assert.Contains("$transform.Resize($original.Width, $original.Height)", resize, StringComparison.Ordinal);
         Assert.Contains(
-            "PASS: Containers controls viewport is not capped at the minimum height beside the first-run card; empty-state title is visible.",
+            "PASS: Containers controls viewport is not capped at the minimum height; the setup card is the single CTA surface.",
             resize, StringComparison.Ordinal);
         Assert.Contains(
             "Containers controls viewport uncapped after height-only growth to {0:F0}px; width stayed {1:F0}px; VerticallyScrollable=False.",
             resize, StringComparison.Ordinal);
         Assert.Contains(
-            "PASS: Containers controls viewport stays uncapped after height restoration to {0:F0}px; empty-state title is visible; VerticallyScrollable=False.",
+            "PASS: Containers controls viewport stays uncapped after height restoration to {0:F0}px; the setup card remains the single CTA surface; VerticallyScrollable=False.",
             resize, StringComparison.Ordinal);
         var restoration = resize.IndexOf(
             "$transform.Resize($original.Width, $original.Height)", StringComparison.Ordinal);
         Assert.True(
-            resize.IndexOf("By-Id 'ContainersEmptyStateTitle'", restoration,
+            resize.IndexOf("By-Id 'FirstRunSetupCard'", restoration,
             StringComparison.Ordinal) > restoration &&
-            resize.IndexOf("Assert-VisibleBounds $restoredEmptyState", restoration,
+            resize.IndexOf("Assert-VisibleBounds $restoredCard", restoration,
             StringComparison.Ordinal) > restoration,
-            "the restored window must re-check that the Containers empty-state title is visible");
+            "the restored window must re-check that the first-run card is the single surface");
         Assert.Contains("Assert-ContainersToolbarHeightResize", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("$baselineViewport", resize, StringComparison.Ordinal);
         Assert.DoesNotContain("$expandedViewport", resize, StringComparison.Ordinal);
