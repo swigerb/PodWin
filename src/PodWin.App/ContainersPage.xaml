@@ -44,6 +44,7 @@
             </VisualStateGroup>
         </VisualStateManager.VisualStateGroups>
         <ScrollViewer x:Name="ContainersControlsViewport" Grid.Row="0"
+                      AutomationProperties.AutomationId="ContainersControlsViewport"
                       HorizontalContentAlignment="Stretch" HorizontalScrollMode="Disabled"
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">

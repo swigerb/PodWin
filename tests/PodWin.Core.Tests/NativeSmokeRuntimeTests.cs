@@ -4420,6 +4420,19 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("InfoBar-Message 'AgentMcpState' 'NativeSmoke: listener unavailable (fake only).'",
             journey, StringComparison.Ordinal);
         Assert.Contains("PseudoKeyControlFailed;", journey, StringComparison.Ordinal);
+
+        var resize = FunctionBody(script, "function Assert-ContainersToolbarHeightResize");
+        Assert.Contains("Wait-ContainersToolbarScrollState $true", resize, StringComparison.Ordinal);
+        Assert.Contains("Assert-VisibleBounds $emptyState", resize, StringComparison.Ordinal);
+        Assert.Contains("$expandedHeight = $original.Height + 200", resize, StringComparison.Ordinal);
+        Assert.Contains("$transform.Resize($original.Width, $expandedHeight)", resize, StringComparison.Ordinal);
+        Assert.Contains("Wait-ContainersToolbarScrollState $false", resize, StringComparison.Ordinal);
+        Assert.Contains("$transform.Resize($original.Width, $original.Height)", resize, StringComparison.Ordinal);
+        Assert.Contains("Containers controls viewport uncapped after height-only growth",
+            resize, StringComparison.Ordinal);
+        Assert.Contains("Containers controls viewport capped again after height restoration",
+            resize, StringComparison.Ordinal);
+        Assert.Contains("Assert-ContainersToolbarHeightResize", journey, StringComparison.Ordinal);
     }
 
     [Fact]

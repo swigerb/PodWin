@@ -22,9 +22,9 @@ public sealed partial class ContainersPage : Page
     internal const double WideContentWidth = 880;
     internal const double NarrowPaneShare = 0.4;
     // One three-line row (about 84 epx) plus selection margin; the pane yields before the list drops below it.
-    internal const double MinListHeight = 96;
+    internal const double MinListHeight = ResponsiveToolbar.MinListHeight;
     // A compact empty title remains readable while its icon and explanation stay reachable by scrolling.
-    internal const double MinEmptyStateHeight = 32;
+    internal const double MinEmptyStateHeight = ResponsiveToolbar.MinEmptyStateHeight;
     // Below one line of body text the details viewport collapses instead of showing a strip.
     internal const double MinViewportHeight = 20;
     private readonly UISettings uiSettings = new();
@@ -93,10 +93,10 @@ public sealed partial class ContainersPage : Page
     private void UpdateToolbarLayout(double hostHeight)
     {
         var naturalHeight = Math.Max(ContainerToolbar.ActualHeight, ContainerToolbar.DesiredSize.Height);
-        var minimumPageHeight = ViewModel is { IsEmptyStateVisible: true } ?
-            MinEmptyStateHeight : MinListHeight;
-        var minimumContentHeight = ContainerStatusPanel.ActualHeight +
-            (2 * ContainersLayout.RowSpacing) + minimumPageHeight;
+        var minimumContentHeight = ResponsiveToolbar.CalculateMinimumContentHeight(
+            ContainerStatusPanel.ActualHeight,
+            ContainersLayout.RowSpacing,
+            ViewModel is { IsEmptyStateVisible: true });
         var cap = ResponsiveToolbar.CalculateMaxHeight(
             hostHeight,
             naturalHeight,

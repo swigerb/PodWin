@@ -4,6 +4,36 @@ namespace PodWin.Core.Tests;
 
 public sealed class ResponsiveToolbarTests
 {
+    [Theory]
+    [InlineData(18, 6, true, 62)]
+    [InlineData(18, 6, false, 126)]
+    public void IncludesStatusAndSpacingAndSelectsMinimumForPageState(
+        double statusHeight,
+        double rowSpacing,
+        bool isEmptyState,
+        double expected)
+    {
+        var minimum = ResponsiveToolbar.CalculateMinimumContentHeight(
+            statusHeight,
+            rowSpacing,
+            isEmptyState);
+
+        Assert.Equal(expected, minimum);
+    }
+
+    [Fact]
+    public void ReturnsInfinityWhenHostMinusMinimumExactlyMatchesNaturalHeight()
+    {
+        var minimum = ResponsiveToolbar.CalculateMinimumContentHeight(20, 8, true);
+
+        var cap = ResponsiveToolbar.CalculateMaxHeight(
+            hostHeight: minimum + 101,
+            naturalHeight: 101,
+            minimumContentHeight: minimum);
+
+        Assert.True(double.IsPositiveInfinity(cap));
+    }
+
     [Fact]
     public void LeavesToolbarUncappedWhenNaturalHeightAndMinimumContentFit()
     {

@@ -5842,6 +5842,49 @@ function Get-PseudoText([string] $Text) {
     & (Join-Path $PSScriptRoot 'New-PseudoLocale.ps1') -Text $Text
 }
 
+function Wait-ContainersToolbarScrollState([bool] $Expected) {
+    Wait-ForUi {
+        $candidate = By-Id 'ContainersControlsViewport'
+        if (-not $candidate) { return }
+        $pattern = $null
+        if (-not $candidate.TryGetCurrentPattern(
+            [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $pattern)) { return }
+        if ($pattern.Current.VerticallyScrollable -eq $Expected) { $candidate }
+    } "the Containers controls viewport scroll state $Expected"
+}
+
+function Assert-ContainersToolbarHeightResize {
+    $script:phase = 'Containers toolbar height-only resize baseline'
+    $original = $window.Current.BoundingRectangle
+    $baselineViewport = Wait-ContainersToolbarScrollState $true
+    $emptyState = Wait-ForUi { By-Id 'ContainersEmptyStateTitle' } 'the Containers empty-state title'
+    Assert-VisibleBounds $emptyState $window.Current.BoundingRectangle 'Containers empty-state title before resize'
+    Write-Host "PASS: Containers controls viewport is vertically scrollable at the minimum height; empty-state title is visible."
+
+    $script:phase = 'Containers toolbar height-only resize expanded'
+    $transform = $window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
+    if (-not $transform.Current.CanResize) { throw 'The window cannot be resized for the Containers toolbar check.' }
+    $expandedHeight = $original.Height + 200
+    $transform.Resize($original.Width, $expandedHeight)
+    $expanded = Wait-ForUi {
+        $bounds = $window.Current.BoundingRectangle
+        if ([Math]::Abs($bounds.Width - $original.Width) -le 1 -and
+            [Math]::Abs($bounds.Height - $expandedHeight) -le 1) { $bounds }
+    } 'the Containers window height-only expansion'
+    $expandedViewport = Wait-ContainersToolbarScrollState $false
+    Write-Host ('PASS: Containers controls viewport uncapped after height-only growth to {0:F0}px; width stayed {1:F0}px; VerticallyScrollable=False.' -f $expanded.Height, $expanded.Width)
+
+    $script:phase = 'Containers toolbar height-only resize restored'
+    $transform.Resize($original.Width, $original.Height)
+    $restored = Wait-ForUi {
+        $bounds = $window.Current.BoundingRectangle
+        if ([Math]::Abs($bounds.Width - $original.Width) -le 1 -and
+            [Math]::Abs($bounds.Height - $original.Height) -le 1) { $bounds }
+    } 'the Containers window height restoration'
+    $restoredViewport = Wait-ContainersToolbarScrollState $true
+    Write-Host ('PASS: Containers controls viewport capped again after height restoration to {0:F0}px; VerticallyScrollable=True.' -f $restored.Height)
+}
+
 function Assert-PseudoLocaleJourney($Destinations, $Labels) {
     # Resources the generator rewrote are bracketed; an unapplied language override leaves plain en-US names.
     $marker = '^\[.+~\]$'
@@ -5899,6 +5942,9 @@ function Assert-PseudoLocaleJourney($Destinations, $Labels) {
             if ($destination -ne 'AgentSandboxes' -and $control.Current.Name -notmatch $marker) {
                 [Console]::Error.WriteLine("PseudoKeyControlFailed; Destination=$destination; Id=$($control.Current.AutomationId); Name=$($control.Current.Name); Bounds=$($control.Current.BoundingRectangle)")
                 throw "$destination key control $($keyControls[$destination]) did not load the pseudo-localized resources."
+            }
+            if ($destination -eq 'Containers') {
+                Assert-ContainersToolbarHeightResize
             }
         }
         if ($destination -eq 'AgentSandboxes') {

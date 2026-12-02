@@ -2,6 +2,21 @@ namespace PodWin.Presentation;
 
 public static class ResponsiveToolbar
 {
+    public const double MinListHeight = 96;
+    public const double MinEmptyStateHeight = 32;
+
+    public static double CalculateMinimumContentHeight(
+        double statusHeight,
+        double rowSpacing,
+        bool isEmptyState)
+    {
+        var status = double.IsFinite(statusHeight) ? Math.Max(0, statusHeight) : 0;
+        var spacing = double.IsFinite(rowSpacing) ? Math.Max(0, rowSpacing) : 0;
+        var pageHeight = isEmptyState ? MinEmptyStateHeight : MinListHeight;
+
+        return status + (2 * spacing) + pageHeight;
+    }
+
     public static double CalculateMaxHeight(
         double hostHeight,
         double naturalHeight,

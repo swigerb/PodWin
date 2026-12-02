@@ -92,10 +92,14 @@ public sealed class ResponsivePageSourceContractTests
             Assert.DoesNotContain("ContainersControlsViewport.MaxHeight = BoundedViewport.Cap", code,
                 StringComparison.Ordinal);
             Assert.Contains("ResponsiveToolbar.CalculateMaxHeight(", code, StringComparison.Ordinal);
-            Assert.Contains("MinEmptyStateHeight : MinListHeight", code,
+            Assert.Contains("ResponsiveToolbar.CalculateMinimumContentHeight(", code,
                 StringComparison.Ordinal);
-            Assert.Contains("(2 * ContainersLayout.RowSpacing)", code,
+            Assert.Contains("ContainerStatusPanel.ActualHeight,", code, StringComparison.Ordinal);
+            Assert.Contains("ContainersLayout.RowSpacing,", code, StringComparison.Ordinal);
+            Assert.Contains("ViewModel is { IsEmptyStateVisible: true }", code,
                 StringComparison.Ordinal);
+            Assert.Contains("ContainersLayout.SizeChanged += (_, args) => " +
+                "UpdateToolbarLayout(args.NewSize.Height);", code, StringComparison.Ordinal);
         }
         else
             Assert.Contains($"BoundedViewport.Attach({viewportName}, {layoutName});", code,
@@ -130,6 +134,8 @@ public sealed class ResponsivePageSourceContractTests
 
         var viewport = Named(page, "ContainersControlsViewport");
         Assert.Equal("0", (string?)viewport.Attribute("Grid.Row"));
+        Assert.Equal("ContainersControlsViewport",
+            (string?)viewport.Attribute("AutomationProperties.AutomationId"));
         Assert.DoesNotContain(viewport.Descendants(), element =>
             (string?)element.Attribute(xaml + "Name") is "ItemCount" or "InventoryStatus" or "ActionStatus");
 
