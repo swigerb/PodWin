@@ -1,4 +1,4 @@
-name: Build and test
+﻿name: Build and test
 on:
   push:
     branches: [dev, main]
@@ -185,8 +185,8 @@ jobs:
       - name: Smoke native navigation themes consent prerequisites and failure
         timeout-minutes: 18
         # Local 2026-12-02 wall times: x64 Maximize 63.3s, LargeInventory 15.1s/16.2s minimum, AltF4 16.5s,
-        # Prerequisite 24.3s, retained races/close 6.0s/6.0s, storage 49.5s, update/update failure/kill 7.5s/8.0s/7.7s, owned/session 40.9s/8.5s, image pull 46.7s, volumes 23.4s.
-        # Arm64 fixture timed out at 35.8s (#89), a lower bound pending re-measurement; total >=375.4s, at most 704.6s below the 18m timeout.
+        # Prerequisite 24.3s, retained races/close 6.0s/6.0s, storage 49.5s, update/update failure/kill 7.5s/8.0s/7.7s, owned/session 42.3s/8.5s, image pull 46.7s, volumes 23.4s.
+        # Arm64 fixture timed out at 35.8s (#89), a lower bound pending re-measurement; total >=376.8s, at most 703.2s below the 18m timeout.
         # Hosted runners are slower than local (Maximize 73.3s vs 63.3s).
         run: |
           New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-evidence' -Force | Out-Null

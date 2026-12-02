@@ -1,4 +1,4 @@
-using PodWin.App;
+﻿using PodWin.App;
 using PodWin.Core;
 using PodWin.Presentation;
 using static PodWin.App.NativeSmokeRuntime;
@@ -187,9 +187,17 @@ public sealed class NativeSmokeOwnedSessionTests
             await flow.ObserveAsync(Answer(true), default));
         var before = fake.Trace;
 
+        var capabilities = new RuntimeCapabilityContext(
+            "3.0.4", null, null, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        string[] removeArguments = ["--session", "PodWin", "network", "remove", OwnedNetworkId];
+        Assert.Equal(removeArguments, NetworkMutationCommandBuilder.BuildRemove(owned, OwnedNetworkId, capabilities));
         Assert.Equal(0, fake.NetworkMutations);
-        await fake.RunAsync(
-            ["--session", "PodWin", "network", "remove", OwnedNetworkId], default);
+
+        var unregistered = new NativeSmokeRuntime(ownedScenario: NativeSmokeOwnedScenario.Succeed);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => unregistered.RunAsync(removeArguments, default));
+        Assert.Equal(0, unregistered.NetworkMutations);
+
+        await fake.RunAsync(removeArguments, default);
 
         Assert.Equal(1, fake.NetworkMutations);
         Assert.Equal(before + ",owned:network-remove", fake.Trace);

@@ -1,4 +1,4 @@
-=================
+﻿=================
 Developing PodWin
 =================
 
@@ -193,12 +193,13 @@ refuses the owned-session scenario arguments together. Core tests drive all
 three scenarios and the network read through the production view models; the
 native harness drives all three through their consent dialogs, including the
 declined and confirmed network read in ``-OwnedSession``. The owned network read
-uses the production mutation-inventory reader so its unused synthetic network
-becomes deletable on supported x64 runtimes. In Dark, the harness opens Delete,
-verifies the exact network, short ID, driver, and session, makes Cancel the
-default, and captures ``network-delete-confirm-dark.png`` when evidence is
-requested. It requires that Cancel records no network mutation. On Arm64, the
-native step verifies the disabled ARM64 reason instead of opening the dialog.
+keeps a confirmed detached read through the owned-network reader. On x64, the
+harness then reconnects, re-reads through the production mutation-inventory
+reader, and opens Delete for the unused synthetic network. In Dark it verifies
+the exact network, short ID, driver, and session, makes Cancel the default, and
+captures ``network-delete-confirm-dark.png`` when evidence is requested. It
+requires that Cancel records no network mutation. Non-x64 hosts skip the network
+read and Delete step with a clear log line.
 ``--native-smoke-large-inventory`` serves the same 1,000 synthetic containers and
 images on every read, never fails a read, and must run alone.
 ``tools\Test-Startup.ps1 -LargeInventory`` times three filters (a UIA-observed
@@ -1000,8 +1001,11 @@ SDK 3.0.3 does not establish prompt remote cancellation.
 Networks
 ~~~~~~~~
 
-The Networks page is read-only for the owned session after a consented Check state
-read. Create, remove, and prune are disabled.
+The Networks page reads the owned session after a consented Check state read.
+Delete requires the exact target name to be confirmed, an x64 host, and WSLc CLI
+3.0.3 or 3.0.4 (the ``reviewedMaxPatch`` range). Network creation and pruning
+remain unavailable. A connected read supplies fresh attachment evidence immediately
+before the Delete plan is executed.
 
 Navigation, keyboard, and localization
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

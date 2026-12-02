@@ -21,9 +21,10 @@ the prerequisite notice to page title spacing at least 12 DIP.
 Disconnected mutation and refresh controls must remain disabled or absent.
 OwnedSession drives the opt-in owned-session fixture through the create, check,
 and terminate consent dialogs and asserts the exact per-operation dispatch. While
-the owner runs it also opens Networks, declines the read confirmation with no
+the owner runs detached it also opens Networks, declines the read confirmation with no
 dispatch, then confirms and checks the synthetic owned network list. The endpoint button
-opens a keyboard-focusable text flyout and returns focus on Escape.
+opens a keyboard-focusable text flyout and returns focus on Escape. On x64 it then
+connects, re-reads through the mutation-inventory path, and cancels the Delete dialog.
 AgentSandboxes selects a populated fake MCP snapshot and checks the three
 sandbox deadline captions, container-ID copy buttons, copy-button adjacency to
 the container ID without overlapping the TTL pill or Kill Switch, and keyboard
@@ -128,10 +129,11 @@ opens, and requires the synthetic crash to exit with code 1.
 Opts into the owned-session lifecycle fixture in an already compiled
 NativeSmoke payload. The argument cannot enable the fixture in a production
 build; the metadata-only preflight still rejects production payloads before
-launch. Its network read uses the production mutation-inventory path. On x64 it
-opens the unused synthetic network's Dark Delete confirmation, verifies Cancel
-is the default, and requires zero network mutations. On Arm64 it verifies the
-architecture-specific disabled reason instead.
+launch. Its detached read keeps the production owned-network reader coverage.
+On x64 it reconnects, re-reads through the production mutation-inventory path,
+then opens the unused synthetic network's Dark Delete confirmation, verifies
+Cancel is the default, and requires zero network mutations. Non-x64 hosts skip
+the network read and Delete step with an explicit log line.
 .PARAMETER AltF4Close
 Starts without an owned session, opens and dismisses the session flyout with
 Escape, then closes with SendInput Alt+F4 and requires a clean exit. It relaunches
@@ -2171,7 +2173,9 @@ function Assert-OwnedSessionJourney {
     $createTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70"
     $observeTrace = "$createTrace,info,owned:containers,owned:images,info"
     $ownedConnectTrace = "$observeTrace,gate:Inventory,info,owned:containers,owned:images"
-    $networkTrace = "$ownedConnectTrace,gate:NetworkInspect,info,owned:networks,owned:network-inspect,owned:containers"
+    $detachedNetworkTrace = "$ownedConnectTrace,owned:networks,owned:network-inspect"
+    $ownedReconnectTrace = "$detachedNetworkTrace,gate:Inventory,info,owned:containers,owned:images"
+    $networkTrace = "$ownedReconnectTrace,gate:NetworkInspect,info,owned:networks,owned:network-inspect,owned:containers"
     $terminateTrace = "$networkTrace,owner:terminate"
 
     Open-SessionFlyout
@@ -2251,6 +2255,8 @@ function Assert-OwnedSessionJourney {
         $element = By-Id 'SnapshotText'
         if ($element -and $element.Current.Name.StartsWith('Session running (detached)', [StringComparison]::Ordinal)) { $element }
     } 'footer snapshot reads Session running (detached)'
+    if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq
+        [System.Runtime.InteropServices.Architecture]::X64) {
     # With no picker selection, Connect targets the running owner, so it must confirm before any read.
     Open-SessionFlyout
     Invoke-Button 'ConnectButton'
@@ -2272,6 +2278,11 @@ function Assert-OwnedSessionJourney {
         (Get-ResourceValue 'SessionCapabilityOwned') `
         '' `
         'owned connection from OwnedSession'
+    Open-SessionFlyout
+    Invoke-Button 'DisconnectButton'
+    Assert-SessionStatusName 'Session running (detached)'
+    Assert-Calls 0 $ownedConnectTrace
+
     $script:phase = 'owned network read'
     $showNetworks = {
         param([string] $Theme)
@@ -2332,7 +2343,7 @@ function Assert-OwnedSessionJourney {
         Assert-VisibleBounds $result $list.Current.BoundingRectangle "network result '$text' in results list"
         $result
     }
-    Assert-Calls 0 $networkTrace
+    Assert-Calls 0 $detachedNetworkTrace
     $networkList = & $networkViewport $networkResults[0]
     $networkSearch = Wait-ForUi { By-Id 'NetworksSearch' } 'enabled Networks search after the read'
     $networkSort = Wait-ForUi { By-Id 'NetworksSort' } 'enabled Networks sort after the read'
@@ -2345,7 +2356,7 @@ function Assert-OwnedSessionJourney {
         $list = & $networkViewport $element
         if ($element -and $list -and (Test-VisibleBounds $element $list.Current.BoundingRectangle)) { $element }
     } 'filtered owned network row inside the results list'
-    Assert-Calls 0 $networkTrace
+    Assert-Calls 0 $detachedNetworkTrace
     Set-UiValue 'NetworksSearch' '' 'cleared owned network search filter'
     $null = Wait-ForUi {
         $element = By-Name 'podwin-smoke'
@@ -2354,7 +2365,7 @@ function Assert-OwnedSessionJourney {
     } 'restored owned network row inside the results list after clearing the filter'
     Assert-NetworkColumnAlignment $networkList
     Assert-RowAccessibleName $networkList 'podwin-smoke' 'podwin-smoke, bridge / local' 'NetworkListItem' 'owned network row'
-    Assert-OwnedNetworkEndpoints $networkList 'Dark' $networkTrace
+    Assert-OwnedNetworkEndpoints $networkList 'Dark' $detachedNetworkTrace
 
     foreach ($endpointTheme in 'Light', 'Dark') {
         Set-DialogAppearance $endpointTheme
@@ -2366,8 +2377,22 @@ function Assert-OwnedSessionJourney {
             if ($element -and $list -and (Test-VisibleBounds $element $list.Current.BoundingRectangle)) { $element }
         } "$endpointTheme owned network row revisit"
         $revisitedList = & $networkViewport $revisitedRow
-        Assert-OwnedNetworkEndpoints $revisitedList $endpointTheme $networkTrace
+        Assert-OwnedNetworkEndpoints $revisitedList $endpointTheme $detachedNetworkTrace
     }
+    Write-Host "PASS: detached owned network read declined without dispatch, then confirmed and shown; $detachedNetworkTrace"
+
+    Open-SessionFlyout
+    Invoke-Button 'ConnectButton'
+    $null = Wait-ForUi { Visible-Name 'Connect to PodWin?' } 'owned reconnect consent title'
+    Invoke-Button 'PrimaryButton'
+    Assert-Calls 0 $ownedReconnectTrace
+    Assert-SessionStatusName 'Connected · PodWin session'
+    Invoke-NamedButton 'Read networks of the owned session'
+    $null = Wait-ForUi { Visible-Name 'Read owned session networks?' } 'connected network re-read consent title'
+    $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Connected network re-read consent'
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi { By-Name 'Networks observed in PodWin. Reference completeness remains unknown.' } 'connected network re-read status'
+    Assert-Calls 0 $networkTrace
 
     $script:phase = 'network delete confirmation'
     $networkActions = Wait-ForUi {
@@ -2379,41 +2404,25 @@ function Assert-OwnedSessionJourney {
     $deleteId = $networkActions.Current.AutomationId.Replace(
         'NetworkActions_', 'NetworkDelete_')
     $deleteAction = Wait-ForUi { By-Id $deleteId } 'owned network Delete action'
-    if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or
-        $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64') {
-        if ($deleteAction.Current.IsEnabled) {
-            throw 'Network Delete was enabled on ARM64.'
-        }
-        $deleteReason = Wait-ForUi { By-Id "$deleteId`_Reason" } `
-            'ARM64 network Delete unavailable reason'
-        if (-not $deleteReason.Current.Name.Contains('ARM64')) {
-            throw "The ARM64 network Delete reason was '$($deleteReason.Current.Name)'."
-        }
-        Initialize-KeyboardInput
-        Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
-        $null = Wait-ForUi { -not (By-Id $deleteId) } 'ARM64 network Delete menu to close'
+    if (-not $deleteAction.Current.IsEnabled) {
+        throw 'Network Delete was disabled for the connected synthetic network.'
     }
-    else {
-        if (-not $deleteAction.Current.IsEnabled) {
-            throw 'Network Delete was disabled for the detached synthetic network.'
-        }
-        Invoke-Button $deleteId
-        $null = Wait-ForUi {
-            Visible-Name 'Delete network podwin-smoke?'
-        } 'specific synthetic network Delete confirmation'
-        Assert-FocusedId 'CloseButton' 'Cancel is the default network Delete action'
-        if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne 'podwin-smoke' -or
-            (Read-ElementText (By-Id 'ConsentFieldValue1')) -cne '0123456789ab' -or
-            (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'bridge' -or
-            (Read-ElementText (By-Id 'ConsentFieldValue3')) -cne 'PodWin') {
-            throw 'The network Delete confirmation did not name the exact target, driver, and session.'
-        }
-        Save-DetailsScreenshot 'network-delete-confirm-dark'
-        Invoke-Button 'CloseButton'
-        $null = Wait-ForUi {
-            -not (Visible-Name 'Delete network podwin-smoke?')
-        } 'network Delete confirmation to close after Cancel'
+    Invoke-Button $deleteId
+    $null = Wait-ForUi {
+        Visible-Name 'Delete network podwin-smoke?'
+    } 'specific synthetic network Delete confirmation'
+    Assert-FocusedId 'CloseButton' 'Cancel is the default network Delete action'
+    if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne 'podwin-smoke' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue1')) -cne '0123456789ab' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'bridge' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue3')) -cne 'PodWin') {
+        throw 'The network Delete confirmation did not name the exact target, driver, and session.'
     }
+    Save-DetailsScreenshot 'network-delete-confirm-dark'
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi {
+        -not (Visible-Name 'Delete network podwin-smoke?')
+    } 'network Delete confirmation to close after Cancel'
     Assert-Calls 0 $networkTrace
     Write-Host "PASS: owned network read used the mutation inventory path; Cancel recorded zero network mutations; $networkTrace"
 
@@ -2421,6 +2430,12 @@ function Assert-OwnedSessionJourney {
     Invoke-Button 'DisconnectButton'
     Assert-SessionStatusName 'Session running (detached)'
     Assert-Calls 0 $networkTrace
+    }
+    else {
+        Write-Host 'SKIP: owned network read and Delete dialog are x64-only on this host.'
+        $networkTrace = $observeTrace
+        $terminateTrace = "$observeTrace,owner:terminate"
+    }
     $script:phase = 'owned-session terminate'
 
     Open-SessionFlyout

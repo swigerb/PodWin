@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
@@ -501,6 +501,8 @@ internal sealed class NativeSmokeRuntime(
             {
                 if (!ownedRegistered)
                     throw new InvalidOperationException("The synthetic owned session is not registered.");
+                if (owned.Entry == "owned:network-remove")
+                    Interlocked.Increment(ref networkMutations);
                 trace.Add(owned.Entry);
             }
             Changed?.Invoke();
@@ -558,6 +560,10 @@ internal sealed class NativeSmokeRuntime(
     }
 
     internal const string OwnedNetworkId = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    private static readonly IReadOnlyList<string> ownedNetworkRemoveArguments =
+        NetworkMutationCommandBuilder.BuildRemove(
+            new(70, "PodWin"), OwnedNetworkId,
+            new("3.0.4", null, null, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
 
     private const string ownedNetworkList = """
         {"ID":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","Name":"podwin-smoke","CreatedAt":"2026-01-01 00:00:00 +0000 UTC","Driver":"bridge","Scope":"local","IPv4":"true","IPv6":"false","Internal":"false","Labels":""}
@@ -583,11 +589,8 @@ internal sealed class NativeSmokeRuntime(
     // Exact reads of the registered synthetic owner; its inventories are empty until the synthetic pull succeeds.
     private (string Entry, string Output)? OwnedRead(IReadOnlyList<string> arguments)
     {
-        if (arguments.SequenceEqual(["--session", "PodWin", "network", "remove", OwnedNetworkId]))
-        {
-            Interlocked.Increment(ref networkMutations);
+        if (arguments.SequenceEqual(ownedNetworkRemoveArguments))
             return ("owned:network-remove", "");
-        }
         return arguments.ToArray() is ["--session", "PodWin", .. var command] ? command switch
         {
             ["container", "list", "--all", "--no-trunc", "--format", "json"] => ("owned:containers", ""),

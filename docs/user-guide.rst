@@ -1,4 +1,4 @@
-PodWin user guide
+﻿PodWin user guide
 =================
 
 PodWin is a native Windows 11 app for inspecting WSLc containers and images. It
@@ -501,12 +501,16 @@ in-use volumes. Force removal, pruning, and VHDX or disk reclamation are unavail
 Stopping a sandbox does not delete its disk or prove that a volume is unused or safe
 to remove.
 
-**Networks** is read-only. **Read networks** needs an exact PodWin-owned session confirmed
-Running (after **Create session** or **Reconnect**, then a consented **Check state**) and a
-specific read confirmation. When an external session is selected, **Open session controls**
-opens the session flyout; disconnect, create or reconnect the PodWin session, and check its
-state before reading networks. Bridge
-creation, including an optional subnet, remove, and prune are not available. Host
+**Networks** reads only an exact PodWin-owned session confirmed Running (after **Create
+session** or **Reconnect**, then a consented **Check state**) and requires a specific read
+confirmation. When an external session is selected, **Open session controls** opens the
+session flyout; disconnect, create or reconnect the PodWin session, and check its state before
+reading networks. After a fresh connected inventory read, **Delete** is available for an
+unused, non-reserved network only on x64 with WSLc CLI 3.0.3 or 3.0.4. PodWin shows
+**Delete network {name}?** with the exact network name, short ID, driver, and session, and
+makes **Cancel** the default. PodWin must re-read the network inventory and confirm the exact
+name immediately before removal; no force option is used. Bridge creation, including an
+optional subnet, and network prune are not available. Host
 networking and other host modes are unsupported, and PodWin changes no host configuration.
 Filter an observed inventory by network name, driver, scope, or ID and sort by name, driver,
 or endpoint count; filtering and sorting never reread the session. The list keeps its Name,
@@ -865,7 +869,8 @@ Limits
   WSLc 3.0.5 works only on x64 builds 26100, 26200 and 26300. Delete remains
   unavailable on Arm64. Creating volumes, removing
   in-use volumes, force removal, pruning, and VHDX or disk reclamation are
-  unavailable. Networks are read-only and separately gated.
+  unavailable. Networks support separately gated reads and exact-name-confirmed
+  Delete for unused, non-reserved networks on x64 with WSLc CLI 3.0.3 or 3.0.4.
 * WSLc client 3.0.5 CLI reads require Windows 11 24H2, 25H2 or 26H2 (builds
   26100, 26200 or 26300), x64. On builds 26100 and 26200, owned-session,
   image-pull, and agent-sandbox SDK routes require the installed WSLc 3.0.5
