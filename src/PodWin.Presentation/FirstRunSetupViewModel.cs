@@ -25,6 +25,7 @@ public enum FirstRunSessionSetupState
     Creating,
     None,
     Retained,
+    EmptyPrivateRoot,
     Unusable,
     Started,
     Running,
@@ -38,6 +39,7 @@ public enum FirstRunSetupAction
     CheckAgain,
     Repair,
     Create,
+    RemoveEmptyRoot,
     Reconnect,
     CheckState,
     Connect,
@@ -96,6 +98,10 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
     [ObservableProperty]
     public partial string SessionActionLabel { get; private set; } = "";
 
+    public string SessionActionAutomationId => SessionAction == FirstRunSetupAction.RemoveEmptyRoot
+        ? "RemoveEmptySessionRoot"
+        : "FirstRunSessionAction";
+
     [ObservableProperty]
     public partial string ConnectedStatus { get; private set; } = "";
 
@@ -123,6 +129,7 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
         StorageActionLabel = ActionLabel(StorageAction);
         SessionStatus = projection.SessionStatus;
         SessionAction = projection.SessionAction;
+        OnPropertyChanged(nameof(SessionActionAutomationId));
         SessionActionLabel = ActionLabel(SessionAction);
         ConnectedStatus = projection.ConnectedStatus;
         IsVisible = projection.IsVisible;
@@ -169,6 +176,8 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
                 strings.GetString("FirstRunSessionWorking"), FirstRunSetupAction.None),
             FirstRunSessionSetupState.Retained => (
                 strings.GetString("FirstRunSessionRetained"), FirstRunSetupAction.Reconnect),
+            FirstRunSessionSetupState.EmptyPrivateRoot => (
+                strings.GetString("FirstRunSessionEmptyPrivateRoot"), FirstRunSetupAction.RemoveEmptyRoot),
             FirstRunSessionSetupState.Unusable => (
                 strings.GetString("FirstRunSessionUnusable"), FirstRunSetupAction.Guide),
             FirstRunSessionSetupState.Started => (
@@ -197,6 +206,7 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
             : result switch
     {
         RetainedSessionProbeResult.Reusable => FirstRunSessionSetupState.Retained,
+        RetainedSessionProbeResult.EmptyPrivateRoot => FirstRunSessionSetupState.EmptyPrivateRoot,
         RetainedSessionProbeResult.Unusable => FirstRunSessionSetupState.Unusable,
         RetainedSessionProbeResult.None => FirstRunSessionSetupState.None,
         _ => retriesExhausted
@@ -210,6 +220,7 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
         FirstRunSetupAction.CheckAgain => strings.GetString("FirstRunActionCheckAgain"),
         FirstRunSetupAction.Repair => strings.GetString("SessionStorageRepairActionLabel"),
         FirstRunSetupAction.Create => strings.GetString("FirstRunActionCreate"),
+        FirstRunSetupAction.RemoveEmptyRoot => strings.GetString("FirstRunActionRemoveEmptyRoot"),
         FirstRunSetupAction.Reconnect => strings.GetString("FirstRunActionReconnect"),
         FirstRunSetupAction.CheckState => strings.GetString("FirstRunActionCheckState"),
         FirstRunSetupAction.Connect => strings.GetString("FirstRunActionConnect"),

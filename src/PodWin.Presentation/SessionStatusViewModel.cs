@@ -6,7 +6,9 @@ namespace PodWin.Presentation;
 
 public enum SessionStatusTone { Neutral, Success, Caution, Critical }
 
-public enum SessionStatusPrimaryAction { None, Discover, Connect, Switch, Create, Reconnect, CheckState }
+public enum SessionStatusPrimaryAction {
+    None, Discover, Connect, Switch, Create, RemoveEmptyRoot, Reconnect, CheckState
+}
 
 public enum SessionStatusOperation { None, Starting, Checking, Terminating }
 
@@ -157,6 +159,10 @@ public sealed partial class SessionStatusViewModel(IUiStrings strings) : Observa
             input.RetainedSession == RetainedSessionProbeResult.Unusable)
             return Create(strings.GetString("SessionStatusRetainedUnusable"),
                 SessionStatusTone.Caution, cautionGlyph, SessionStatusPrimaryAction.None, strings);
+        if (CanPresentRetainedState(input) &&
+            input.RetainedSession == RetainedSessionProbeResult.EmptyPrivateRoot)
+            return Create(strings.GetString("SessionStatusEmptyPrivateRoot"),
+                SessionStatusTone.Caution, cautionGlyph, SessionStatusPrimaryAction.RemoveEmptyRoot, strings);
         if (ownedStateUnknown)
             return Create(strings.GetString("ShellSessionStatusUnknown"), SessionStatusTone.Caution, cautionGlyph,
                 SessionStatusPrimaryAction.CheckState, strings);

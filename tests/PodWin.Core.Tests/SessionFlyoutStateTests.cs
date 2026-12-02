@@ -188,6 +188,27 @@ public sealed class SessionFlyoutStateTests
             Assert.Equal(summary.Text, state.Badge.Text);
     }
 
+    [Fact]
+    public void EmptyPrivateRootShowsRemovalAsTheOnlySessionAction()
+    {
+        var input = Input(retainedSession: RetainedSessionProbeResult.EmptyPrivateRoot);
+
+        var state = SessionFlyoutState.Calculate(input, LocalizationTests.English);
+        var summary = SessionStatusViewModel.Calculate(input, LocalizationTests.English);
+
+        Assert.Equal(
+            [SessionFlyoutAction.RemoveEmptyRoot],
+            state.Actions.Primary);
+        Assert.Empty(state.Actions.Secondary);
+        Assert.Equal(SessionStatusPrimaryAction.RemoveEmptyRoot, summary.PrimaryAction);
+        Assert.Equal(
+            LocalizationTests.English.GetString("SessionStatusEmptyPrivateRoot"),
+            state.Badge.Text);
+        Assert.Equal(
+            LocalizationTests.English.GetString("SessionStorageEmptyPrivateRoot"),
+            state.StatusText);
+    }
+
     [Theory]
     [InlineData(RetainedSessionProbeResult.Reusable)]
     [InlineData(RetainedSessionProbeResult.Unusable)]

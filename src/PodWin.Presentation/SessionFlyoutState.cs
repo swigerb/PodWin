@@ -3,7 +3,9 @@ using PodWin.Core;
 
 namespace PodWin.Presentation;
 
-public enum SessionFlyoutAction { Discover, Connect, Switch, Disconnect, CheckState, Create, Reconnect, Terminate }
+public enum SessionFlyoutAction {
+    Discover, Connect, Switch, Disconnect, CheckState, Create, RemoveEmptyRoot, Reconnect, Terminate
+}
 
 // Which lifecycle actions the session flyout shows. Primary actions are listed in display order; Terminate is the only
 // secondary (destructive) action and always gets its own row. Hidden actions are collapsed, never merely disabled.
@@ -45,6 +47,11 @@ public sealed record SessionFlyoutActions(
                 primary.Add(SessionFlyoutAction.CheckState);
             else if (ready && input.OwnedSessionsSupported)
             {
+                if (input.RetainedSession == RetainedSessionProbeResult.EmptyPrivateRoot)
+                {
+                    primary.Add(SessionFlyoutAction.RemoveEmptyRoot);
+                    return new(primary, []);
+                }
                 if (input.RetainedSession != RetainedSessionProbeResult.Unusable)
                 {
                     if (input.RetainedSession != RetainedSessionProbeResult.Reusable)
@@ -91,6 +98,8 @@ public sealed record SessionFlyoutState(
                     strings.GetString("SessionFlyoutRetainedSession"),
                 RetainedSessionProbeResult.Unusable =>
                     strings.GetString("SessionStorageRetainedSessionUnusable"),
+                RetainedSessionProbeResult.EmptyPrivateRoot =>
+                    strings.GetString("SessionStorageEmptyPrivateRoot"),
                 _ => null
             }
             : null;
@@ -137,6 +146,7 @@ public sealed record SessionFlyoutState(
         {
             RetainedSessionProbeResult.Reusable => "SessionFlyoutGuidanceExternalReconnect",
             RetainedSessionProbeResult.Unusable => "SessionFlyoutGuidanceExternalUnusable",
+            RetainedSessionProbeResult.EmptyPrivateRoot => "SessionFlyoutGuidanceExternalEmptyPrivateRoot",
             _ => "SessionFlyoutGuidanceExternalCreate"
         });
     }
@@ -221,6 +231,10 @@ public sealed record SessionFlyoutState(
         if (SessionStatusViewModel.CanPresentRetainedState(input) &&
             input.RetainedSession == RetainedSessionProbeResult.Unusable)
             return new(strings.GetString("SessionStatusRetainedUnusable"),
+                SessionStatusTone.Caution, cautionGlyph);
+        if (SessionStatusViewModel.CanPresentRetainedState(input) &&
+            input.RetainedSession == RetainedSessionProbeResult.EmptyPrivateRoot)
+            return new(strings.GetString("SessionStatusEmptyPrivateRoot"),
                 SessionStatusTone.Caution, cautionGlyph);
         if (input.HasOwnedTarget && ownedUnconfirmed)
             return new(strings.GetString(input.OwnedOutcomeUnknown

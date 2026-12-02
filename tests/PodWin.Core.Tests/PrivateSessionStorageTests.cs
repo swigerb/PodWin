@@ -412,6 +412,136 @@ public sealed class PrivateSessionStorageTests
     }
 
     [Fact]
+    public void EmptyPrivateRootCanBeRemovedAndThenCreatedAtomically()
+    {
+        var parent = NewStorageParent();
+        var root = Path.Combine(parent, "direct");
+        try
+        {
+            CreateEmptyPrivateRoot(root);
+            var storage = new PrivateSessionStorage(root);
+
+            Assert.Equal(RetainedSessionProbeResult.EmptyPrivateRoot,
+                storage.ProbeRetainedSession(Request));
+            storage.RemoveEmptyPrivateSessionRoot();
+
+            Assert.False(Directory.Exists(root));
+            Assert.Equal(RetainedSessionProbeResult.None,
+                storage.ProbeRetainedSession(Request));
+            using var lease = storage.CreateNew(Request);
+            Assert.Equal(Path.Combine(root, "storage"), lease.StoragePath);
+        }
+        finally { Directory.Delete(parent, true); }
+    }
+
+    [Theory]
+    [InlineData("file")]
+    [InlineData("directory")]
+    public void NonEmptyPrivateRootIsUnusableAndIsNeverRemoved(string entryKind)
+    {
+        var parent = NewStorageParent();
+        var root = Path.Combine(parent, "direct");
+        try
+        {
+            CreateEmptyPrivateRoot(root);
+            var entry = Path.Combine(root, "preserve");
+            if (entryKind == "file")
+                File.WriteAllText(entry, "preserve");
+            else
+                Directory.CreateDirectory(entry);
+            var storage = new PrivateSessionStorage(root);
+
+            Assert.Equal(RetainedSessionProbeResult.Unusable,
+                storage.ProbeRetainedSession(Request));
+            Assert.Throws<IOException>(() => storage.RemoveEmptyPrivateSessionRoot());
+            Assert.True(Directory.Exists(root));
+            Assert.True(entryKind == "file" ? File.Exists(entry) : Directory.Exists(entry));
+        }
+        finally { Directory.Delete(parent, true); }
+    }
+
+    [Fact]
+    public void ReparseRootIsNeverRemoved()
+    {
+        var parent = NewStorageParent();
+        var root = Path.Combine(parent, "direct");
+        var target = Path.Combine(parent, "target");
+        Directory.CreateDirectory(target);
+        try
+        {
+            CreateJunction(root, target);
+            var storage = new PrivateSessionStorage(root);
+
+            Assert.Equal(RetainedSessionProbeResult.Unusable,
+                storage.ProbeRetainedSession(Request));
+            Assert.ThrowsAny<IOException>(() => storage.RemoveEmptyPrivateSessionRoot());
+            Assert.True(Directory.Exists(root));
+        }
+        finally { Directory.Delete(parent, true); }
+    }
+
+    [Fact]
+    public void ForeignOwnedEmptyRootIsUnusableAndNeverRemoved()
+    {
+        var parent = NewStorageParent();
+        var root = Path.Combine(parent, "direct");
+        try
+        {
+            CreateEmptyPrivateRoot(root);
+            var storage = new PrivateSessionStorage(
+                root, emptyRootOwnedByCurrentUser: (_, _) => false);
+
+            Assert.Equal(RetainedSessionProbeResult.Unusable,
+                storage.ProbeRetainedSession(Request));
+            Assert.Throws<IOException>(() => storage.RemoveEmptyPrivateSessionRoot());
+            Assert.True(Directory.Exists(root));
+        }
+        finally { Directory.Delete(parent, true); }
+    }
+
+    [Fact]
+    public void NonPrivateEmptyRootIsNeverRemoved()
+    {
+        var parent = NewStorageParent();
+        var root = Path.Combine(parent, "direct");
+        try
+        {
+            CreateEmptyPrivateRoot(root);
+            AddUnexpectedAccessRule(root);
+            var storage = new PrivateSessionStorage(root);
+
+            Assert.Equal(RetainedSessionProbeResult.Unusable,
+                storage.ProbeRetainedSession(Request));
+            Assert.Throws<IOException>(() => storage.RemoveEmptyPrivateSessionRoot());
+            Assert.True(Directory.Exists(root));
+        }
+        finally { Directory.Delete(parent, true); }
+    }
+
+    [Fact]
+    public void RootPopulatedAfterValidationIsNotRemoved()
+    {
+        var parent = NewStorageParent();
+        var root = Path.Combine(parent, "direct");
+        try
+        {
+            CreateEmptyPrivateRoot(root);
+            var storage = new PrivateSessionStorage(root,
+                beforeRemoveEmptyRoot: () =>
+                    File.WriteAllText(Path.Combine(root, "appeared.txt"), "preserve"));
+
+            Assert.Equal(RetainedSessionProbeResult.EmptyPrivateRoot,
+                storage.ProbeRetainedSession(Request));
+            Assert.Throws<Win32Exception>(() => storage.RemoveEmptyPrivateSessionRoot());
+            Assert.True(Directory.Exists(root));
+            Assert.Equal("preserve", File.ReadAllText(Path.Combine(root, "appeared.txt")));
+            Assert.Equal(RetainedSessionProbeResult.Unusable,
+                storage.ProbeRetainedSession(Request));
+        }
+        finally { Directory.Delete(parent, true); }
+    }
+
+    [Fact]
     public void RetainedRequestIsReadFromTheValidatedOwnerRecord()
     {
         var parent = NewStorageParent();
@@ -680,7 +810,9 @@ public sealed class PrivateSessionStorageTests
         Assert.Empty(scanDeleteFlags);
         Assert.Equal([
             @"src/PodWin.App/AgentSandboxes/PrivateSessionStorage.RetainedSandboxes.cs|Win32.SetFileInformationByHandle",
-            @"src/PodWin.App/AgentSandboxes/PrivateSessionStorage.RetainedSandboxes.cs|Win32.SetFileInformationByHandle"
+            @"src/PodWin.App/AgentSandboxes/PrivateSessionStorage.RetainedSandboxes.cs|Win32.SetFileInformationByHandle",
+            @"src/PodWin.App/PrivateSessionStorage.cs|Win32.RemoveDirectoryW",
+            @"src/PodWin.App/PrivateSessionStorage.cs|Win32.RemoveDirectoryW"
         ], win32Mutations.Order(StringComparer.Ordinal));
         Assert.Equal(
             approvedFileSystemCalls.Order(StringComparer.Ordinal),
@@ -1544,6 +1676,15 @@ public sealed class PrivateSessionStorageTests
         else
             populate(lease.StoragePath);
         lease.MarkReady(new RuntimeSession(17, Request.Name));
+    }
+
+    private static void CreateEmptyPrivateRoot(string root)
+    {
+        string storagePath;
+        using (var lease = new PrivateSessionStorage(root).CreateNew(Request))
+            storagePath = lease.StoragePath;
+        Directory.Delete(storagePath);
+        File.Delete(Path.Combine(root, "owner-v2.json"));
     }
 
     internal static void CreateJunction(string junction, string target)

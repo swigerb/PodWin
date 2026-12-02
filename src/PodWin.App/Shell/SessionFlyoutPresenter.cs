@@ -38,6 +38,7 @@ internal sealed record SessionFlyoutParts(
     Button ObserveOwnedSessionButton,
     Button DisconnectButton,
     Button CreateOwnedSessionButton,
+    Button RemoveEmptySessionRootButton,
     Button ReconnectOwnedSessionButton,
     Button DiscoverButton,
     Button TerminateOwnedSessionButton);
@@ -123,6 +124,7 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         parts.DisconnectButton.Click += Disconnect_Click;
         parts.DiscoverButton.Click += Discover_Click;
         parts.CreateOwnedSessionButton.Click += CreateOwnedSession_Click;
+        parts.RemoveEmptySessionRootButton.Click += RemoveEmptySessionRoot_Click;
         parts.ReconnectOwnedSessionButton.Click += ReconnectOwnedSession_Click;
         parts.ObserveOwnedSessionButton.Click += ObserveOwnedSession_Click;
         parts.TerminateOwnedSessionButton.Click += TerminateOwnedSession_Click;
@@ -143,6 +145,7 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         parts.DisconnectButton.Click -= Disconnect_Click;
         parts.DiscoverButton.Click -= Discover_Click;
         parts.CreateOwnedSessionButton.Click -= CreateOwnedSession_Click;
+        parts.RemoveEmptySessionRootButton.Click -= RemoveEmptySessionRoot_Click;
         parts.ReconnectOwnedSessionButton.Click -= ReconnectOwnedSession_Click;
         parts.ObserveOwnedSessionButton.Click -= ObserveOwnedSession_Click;
         parts.TerminateOwnedSessionButton.Click -= TerminateOwnedSession_Click;
@@ -211,6 +214,41 @@ internal sealed class SessionFlyoutPresenter : IDisposable
 
     private async void ReconnectOwnedSession_Click(object sender, RoutedEventArgs e) =>
         await ReconnectOwnedSessionAsync();
+
+    private async void RemoveEmptySessionRoot_Click(object sender, RoutedEventArgs e) =>
+        await RemoveEmptySessionRootAsync();
+
+    public async Task RemoveEmptySessionRootAsync()
+    {
+        if (sessionStorage is not IEmptyPrivateSessionRootRemover remover ||
+            RetainedSessionState != RetainedSessionProbeResult.EmptyPrivateRoot ||
+            disposed || callbacks.IsClosing())
+            return;
+        Dismiss();
+        var accepted = await ContentDialogPresenter.ConfirmAsync(
+            parts.Root.XamlRoot,
+            SessionConsentText.RemoveEmptySessionRoot(
+                strings, remover.GetEmptyPrivateSessionRootPath()),
+            callbacks.LifetimeToken);
+        RestoreFocus();
+        if (!accepted)
+            return;
+        await callbacks.RunOperationAsync(token =>
+        {
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                remover.RemoveEmptyPrivateSessionRoot();
+            }
+            catch (Exception exception) when (
+                exception is IOException or UnauthorizedAccessException or
+                    Win32Exception or ArgumentException or NotSupportedException)
+            {
+            }
+            return Task.CompletedTask;
+        });
+        await RefreshRetainedSessionAsync(callbacks.LifetimeToken);
+    }
 
     public Task ReconnectOwnedSessionAsync() =>
         RunOwnedOperationAsync(token =>
@@ -535,6 +573,7 @@ internal sealed class SessionFlyoutPresenter : IDisposable
             (SessionFlyoutAction.CheckState, parts.ObserveOwnedSessionButton),
             (SessionFlyoutAction.Disconnect, parts.DisconnectButton),
             (SessionFlyoutAction.Create, parts.CreateOwnedSessionButton),
+            (SessionFlyoutAction.RemoveEmptyRoot, parts.RemoveEmptySessionRootButton),
             (SessionFlyoutAction.Reconnect, parts.ReconnectOwnedSessionButton),
             (SessionFlyoutAction.Discover, parts.DiscoverButton)
         };
@@ -580,11 +619,14 @@ internal sealed class SessionFlyoutPresenter : IDisposable
             primary == SessionStatusPrimaryAction.Switch;
         var createAccent = notConnected && parts.CreateOwnedSessionButton.IsEnabled &&
             primary == SessionStatusPrimaryAction.Create;
+        var removeAccent = notConnected && parts.RemoveEmptySessionRootButton.IsEnabled &&
+            primary == SessionStatusPrimaryAction.RemoveEmptyRoot;
         var reconnectAccent = notConnected && parts.ReconnectOwnedSessionButton.IsEnabled &&
             primary == SessionStatusPrimaryAction.Reconnect;
         SetAccent(parts.ConnectButton, connectAccent);
         SetAccent(parts.SwitchSessionButton, switchAccent);
         SetAccent(parts.CreateOwnedSessionButton, createAccent);
+        SetAccent(parts.RemoveEmptySessionRootButton, removeAccent);
         SetAccent(parts.DiscoverButton, false);
         SetAccent(parts.ReconnectOwnedSessionButton, reconnectAccent);
         SetAccent(parts.ObserveOwnedSessionButton, false);

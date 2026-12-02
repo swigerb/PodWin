@@ -8,6 +8,7 @@ public enum RetainedSessionProbeResult
 {
     None,
     Reusable,
+    EmptyPrivateRoot,
     Unusable,
     Unknown
 }

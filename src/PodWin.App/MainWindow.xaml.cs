@@ -215,6 +215,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 ObserveOwnedSessionButton,
                 DisconnectButton,
                 CreateOwnedSessionButton,
+                RemoveEmptySessionRootButton,
                 ReconnectOwnedSessionButton,
                 DiscoverButton,
                 TerminateOwnedSessionButton),
@@ -1098,6 +1099,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             case FirstRunSetupAction.Create:
                 await sessionFlyout.CreateOwnedSessionAsync();
                 break;
+            case FirstRunSetupAction.RemoveEmptyRoot:
+                await sessionFlyout.RemoveEmptySessionRootAsync();
+                break;
             case FirstRunSetupAction.Reconnect:
                 await sessionFlyout.ReconnectOwnedSessionAsync();
                 break;
@@ -1155,6 +1159,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         var launchable = channelCapabilities.SupportsOwnedSessions && flowIdle &&
             sessionFlow.Target is null && viewModel.Environment?.MeetsBaseline == true;
         CreateOwnedSessionButton.IsEnabled = launchable;
+        RemoveEmptySessionRootButton.IsEnabled = launchable;
         ReconnectOwnedSessionButton.IsEnabled = launchable;
         var hasTarget = flowIdle && sessionFlow.Target is not null;
         ObserveOwnedSessionButton.IsEnabled = hasTarget;

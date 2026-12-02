@@ -1482,7 +1482,8 @@ public sealed class LocalizationTests
             "SessionFlyoutStatusBadge", "SessionCapabilityText", "SessionPicker", "RuntimeText",
             "SessionFlyoutGuidance", "RetainedSessionStatusText", "OwnedSessionStatusText",
             "OwnedSessionRecoveryText", "ConnectButton", "SwitchSessionButton",
-            "ObserveOwnedSessionButton", "DisconnectButton", "CreateOwnedSessionButton", "ReconnectOwnedSessionButton",
+            "ObserveOwnedSessionButton", "DisconnectButton", "CreateOwnedSessionButton", "RemoveEmptySessionRoot",
+            "ReconnectOwnedSessionButton",
             "DiscoverButton", "TerminateOwnedSessionButton",
             "ShellNavigation", "NavigateContainers", "NavigateImages", "NavigateVolumes", "NavigateNetworks",
             "NavigateCompose", "NavigateEnvironment", "NavigateAgentSandboxes", "NavigateHelp",
@@ -1491,7 +1492,7 @@ public sealed class LocalizationTests
             "NoticeHelpLink", "SessionStorageUserGuideLink", "PrerequisiteCheckAgain",
             "FirstRunSetupCard", "FirstRunSetupGuide", "FirstRunPrerequisiteStatus",
             "FirstRunCheckAgain", "FirstRunStorageStatus", "FirstRunStorageAction",
-            "FirstRunSessionStatus", "FirstRunSessionAction", "FirstRunConnectedStatus",
+            "FirstRunSessionStatus", "{x:Bind firstRun.SessionActionAutomationId, Mode=OneWay}", "FirstRunConnectedStatus",
             "PageContent"];
         var automationIds = shell.Descendants().Attributes("AutomationProperties.AutomationId")
             .Select(a => a.Value).ToArray();

@@ -242,6 +242,10 @@
                                                     AccessKey="M"
                                                     IsEnabled="False"
                                                     AutomationProperties.AutomationId="CreateOwnedSessionButton" />
+                                            <Button x:Name="RemoveEmptySessionRootButton" x:Uid="SessionStorageRemoveEmptyAction"
+                                                    HorizontalAlignment="Stretch" Visibility="Collapsed"
+                                                    IsEnabled="False"
+                                                    AutomationProperties.AutomationId="RemoveEmptySessionRoot" />
                                             <Button x:Name="ReconnectOwnedSessionButton" x:Uid="SessionLaunchReconnectButton"
                                                     HorizontalAlignment="Stretch" Visibility="Collapsed"
                                                     AccessKey="F"
@@ -520,7 +524,7 @@
                                     IsEnabled="{x:Bind firstRun.SessionActionEnabled, Mode=OneWay}"
                                     Click="FirstRunSessionAction_Click"
                                     AutomationProperties.Name="{x:Bind firstRun.SessionActionLabel, Mode=OneWay}"
-                                    AutomationProperties.AutomationId="FirstRunSessionAction" />
+                                    AutomationProperties.AutomationId="{x:Bind firstRun.SessionActionAutomationId, Mode=OneWay}" />
 
                             <TextBlock x:Uid="FirstRunStep4Number" Grid.Row="3" VerticalAlignment="Center"
                                        Style="{StaticResource BodyStrongTextBlockStyle}"

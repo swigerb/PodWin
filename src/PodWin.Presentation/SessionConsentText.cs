@@ -103,6 +103,17 @@ public static class SessionConsentText
         strings.GetString("SessionStorageRepairConfirm"),
         strings.GetString("ShellDialogCancel"));
 
+    public static ConsentContent RemoveEmptySessionRoot(IUiStrings strings, string path) => new(
+        strings.GetString("SessionStorageRemoveEmptyTitle"),
+        [new(strings.GetString("ConsentFieldPath"), path, Monospace: true)],
+        string.Format(
+            CultureInfo.CurrentCulture,
+            strings.GetString("SessionStorageRemoveEmptyExplanation"),
+            path),
+        strings.GetString("SessionStorageRemoveEmptyConfirm"),
+        strings.GetString("ShellDialogCancel"),
+        ConsentTone.Caution);
+
     private static ConsentContent Launch(
         IUiStrings strings, SessionCreationRequest request, string title, string explanation, string confirm) => new(
         string.Format(CultureInfo.CurrentCulture, strings.GetString(title), request.Name),

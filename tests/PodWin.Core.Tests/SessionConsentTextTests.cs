@@ -171,6 +171,22 @@ public sealed class SessionConsentTextTests
     }
 
     [Fact]
+    public void EmptyRootConsentNamesExactPathAndOnlyEmptyFolderDeletion()
+    {
+        var path = @"C:\Users\example\AppData\Local\PodWin.Sessions.Direct";
+
+        var content = SessionConsentText.RemoveEmptySessionRoot(
+            LocalizationTests.English, path);
+
+        Assert.Equal(path, Assert.Single(content.Fields).Value);
+        Assert.Contains(path, content.Explanation);
+        Assert.Contains("only the empty folder", content.Explanation);
+        Assert.Contains("Nothing else will be deleted", content.Explanation);
+        Assert.Equal("Remove empty folder", content.PrimaryButton);
+        Assert.Equal(ConsentTone.Caution, content.Tone);
+    }
+
+    [Fact]
     public void CreateListsSessionCpuAndMemoryAsFields()
     {
         var content = SessionConsentText.Create(

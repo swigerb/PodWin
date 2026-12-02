@@ -130,6 +130,7 @@ public sealed class FirstRunSetupViewModelTests
 
     [Theory]
     [InlineData(FirstRunSessionSetupState.Retained, FirstRunSetupAction.Reconnect)]
+    [InlineData(FirstRunSessionSetupState.EmptyPrivateRoot, FirstRunSetupAction.RemoveEmptyRoot)]
     [InlineData(FirstRunSessionSetupState.Unusable, FirstRunSetupAction.Guide)]
     public void RetainedStorageSelectsReconnectOrGuide(
         FirstRunSessionSetupState session, FirstRunSetupAction expected)
@@ -144,6 +145,26 @@ public sealed class FirstRunSetupViewModelTests
             LocalizationTests.English);
 
         Assert.Equal(expected, projection.SessionAction);
+    }
+
+    [Fact]
+    public void EmptyPrivateRootOffersOnlyConsentfulRemovalAction()
+    {
+        var viewModel = new FirstRunSetupViewModel(LocalizationTests.English);
+        var state = FirstRunSetupViewModel.FromRetainedProbe(
+            RetainedSessionProbeResult.EmptyPrivateRoot);
+
+        viewModel.Update(new(
+            FirstRunPrerequisiteState.Ready,
+            FirstRunStorageState.Ready,
+            state,
+            false,
+            false));
+
+        Assert.Equal(FirstRunSessionSetupState.EmptyPrivateRoot, state);
+        Assert.Equal(FirstRunSetupAction.RemoveEmptyRoot, viewModel.SessionAction);
+        Assert.Equal("Remove empty folder", viewModel.SessionActionLabel);
+        Assert.Equal("RemoveEmptySessionRoot", viewModel.SessionActionAutomationId);
     }
 
     [Fact]
