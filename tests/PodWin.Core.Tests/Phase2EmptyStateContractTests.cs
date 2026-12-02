@@ -151,6 +151,28 @@ public sealed class Phase2EmptyStateContractTests
         Assert.Contains("EmptyStateActionKind.Unavailable", code, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("ContainersPage.xaml.cs", "ContainerFilter", "ContainersClearFilters")]
+    [InlineData("ImagesPage.xaml.cs", "ImagesSearch", "ImagesClearFilters")]
+    [InlineData("VolumesPage.xaml.cs", "VolumesSearch", "VolumesClearFilters")]
+    [InlineData("NetworksPage.xaml.cs", "NetworksSearch", "NetworksClearFilters")]
+    public void ClearFilterActionsAreInMemoryOnlyAndRestoreFilterFocus(
+        string page, string filterControl, string automationId)
+    {
+        var code = ShellSource(page);
+        var router = MethodBody(code, "private void EmptyStateAction_Click(object sender, RoutedEventArgs e)");
+
+        Assert.Contains("EmptyStateActionKind.ClearFilters:", router, StringComparison.Ordinal);
+        Assert.Contains("ViewModel.ClearFiltersCommand.Execute(null);", router, StringComparison.Ordinal);
+        Assert.Contains("XamlRoot is not null", router, StringComparison.Ordinal);
+        Assert.Contains($"{filterControl}.Focus(FocusState.Programmatic);", router, StringComparison.Ordinal);
+        Assert.Contains(automationId, code, StringComparison.Ordinal);
+        var clearCase = Regex.Match(router,
+            @"(?s)case EmptyStateActionKind\.ClearFilters:(?<body>.*?)\s*break;");
+        Assert.True(clearCase.Success);
+        Assert.DoesNotMatch(@"RefreshAsync|Refresh_Click|Read_Click", clearCase.Value);
+    }
+
     [Fact]
     public void RuntimeUnavailablePagesShowHonestCopyAndNoConnectAction()
     {

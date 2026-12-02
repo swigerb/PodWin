@@ -28,6 +28,40 @@ public sealed class ImageListTests
     }
 
     [Fact]
+    public async Task ClearFiltersRestoresImageSnapshotWithoutRuntimeDispatch()
+    {
+        var runtimeCalls = 0;
+        var inventory = new ContainersViewModel(LocalizationTests.English);
+        await inventory.ReadInventoryAsync(_ =>
+        {
+            runtimeCalls++;
+            return Task.FromResult(new Inventory([], [tagged, dangling], DateTimeOffset.UtcNow));
+        }, default);
+        var model = new ImagesViewModel(LocalizationTests.English, inventory);
+        model.Apply([tagged, dangling], []);
+        model.SearchText = "missing";
+        model.DanglingOnly = true;
+
+        Assert.Equal(InventoryEmptyKind.NoMatches, model.EmptyStateKind);
+        Assert.Equal(EmptyStateActionKind.ClearFilters, model.EmptyStateAction);
+        Assert.Equal("Clear filters", model.EmptyStateActionText);
+
+        model.ClearFiltersCommand.Execute(null);
+
+        Assert.Equal(1, runtimeCalls);
+        Assert.Equal("", model.SearchText);
+        Assert.False(model.DanglingOnly);
+        Assert.Equal(2, model.Items.Count);
+        Assert.False(model.IsEmptyStateActionVisible);
+
+        inventory.Invalidate();
+        model.SearchText = "missing";
+        Assert.NotEqual(EmptyStateActionKind.ClearFilters, model.EmptyStateAction);
+        model.Apply([]);
+        Assert.NotEqual(EmptyStateActionKind.ClearFilters, model.EmptyStateAction);
+    }
+
+    [Fact]
     public void UsageIncludesStoppedContainersAndResolvesTagsDigestsAndShortIds()
     {
         var alias = tagged with { Tag = "latest" };

@@ -21,6 +21,22 @@ public sealed class NativeSmokeRuntimeTests
     private static readonly TimeSpan automaticVariableCompletionBound = TimeSpan.FromMinutes(5);
 
     [Theory]
+    [InlineData("ContainersClearFilters", "ContainerFilter", "no-container-matches-this")]
+    [InlineData("ImagesClearFilters", "ImagesSearch", "no-image-matches-this")]
+    [InlineData("VolumesClearFilters", "VolumesSearch", "no-volume-matches-this")]
+    [InlineData("NetworksClearFilters", "NetworksSearch", "no-network-matches-this")]
+    public void NativeSmokeExercisesClearFiltersAndRestoresFilterFocus(
+        string actionId, string filterId, string query)
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains($"Invoke-Button '{actionId}'", script, StringComparison.Ordinal);
+        Assert.Contains($"Assert-FocusedId '{filterId}'", script, StringComparison.Ordinal);
+        Assert.Contains(query, script, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("saved")]
     [InlineData("unavailable")]
     [InlineData(null)]

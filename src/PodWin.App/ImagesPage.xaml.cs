@@ -34,7 +34,9 @@ public sealed partial class ImagesPage : Page
         unknown ? Visibility.Visible : Visibility.Collapsed;
 
     public static Visibility ImagePullOpenVisibility(bool supported, EmptyStateActionKind emptyStateAction) =>
-        supported && emptyStateAction == EmptyStateActionKind.None ? Visibility.Visible : Visibility.Collapsed;
+        supported && emptyStateAction is not (EmptyStateActionKind.Connect or EmptyStateActionKind.Unavailable)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
     public static Visibility ImagePullVisibility(bool supported, bool otherwiseVisible) =>
         supported && otherwiseVisible ? Visibility.Visible : Visibility.Collapsed;
@@ -71,14 +73,24 @@ public sealed partial class ImagesPage : Page
     public static string EmptyStateActionAutomationId(EmptyStateActionKind action) => action switch
     {
         EmptyStateActionKind.Connect => "ImagesConnectSession",
+        EmptyStateActionKind.ClearFilters => "ImagesClearFilters",
         EmptyStateActionKind.Unavailable or EmptyStateActionKind.None => "",
         _ => ""
     };
 
     private void EmptyStateAction_Click(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.EmptyStateAction == EmptyStateActionKind.Connect)
-            EmptyStateConnect_Click(sender, e);
+        switch (ViewModel.EmptyStateAction)
+        {
+            case EmptyStateActionKind.Connect:
+                EmptyStateConnect_Click(sender, e);
+                break;
+            case EmptyStateActionKind.ClearFilters:
+                ViewModel.ClearFiltersCommand.Execute(null);
+                if (XamlRoot is not null)
+                    ImagesSearch.Focus(FocusState.Programmatic);
+                break;
+        }
     }
 
     private void EmptyStateConnect_Click(object sender, RoutedEventArgs e) => pages.ConnectOrOpenSession();

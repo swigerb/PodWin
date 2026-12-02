@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using PodWin.Core;
 
 namespace PodWin.Presentation;
@@ -89,13 +90,17 @@ public sealed partial class ImagesViewModel : ObservableObject
             ? EmptyStateActionKind.Unavailable
             : EmptyStateKind == InventoryEmptyKind.NotConnected
                 ? EmptyStateActionKind.Connect
-                : EmptyStateActionKind.None;
+                : EmptyStateKind == InventoryEmptyKind.NoMatches
+                    ? EmptyStateActionKind.ClearFilters
+                    : EmptyStateActionKind.None;
     public string EmptyStateActionText => EmptyStateAction switch
     {
         EmptyStateActionKind.Connect => strings.GetString("EmptyStateConnectActionText"),
+        EmptyStateActionKind.ClearFilters => strings.GetString("EmptyStateClearFiltersActionText"),
         _ => ""
     };
-    public bool IsEmptyStateActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
+    public bool IsEmptyStateActionVisible => EmptyStateAction is
+        EmptyStateActionKind.Connect or EmptyStateActionKind.ClearFilters;
     public bool IsInventoryToolbarVisible =>
         RuntimeAvailability == RuntimeAvailability.Available &&
         EmptyStateKind != InventoryEmptyKind.NotConnected;
@@ -115,6 +120,13 @@ public sealed partial class ImagesViewModel : ObservableObject
     public bool IsCountVisible => images is not null;
     public bool CanUseRows => CanRefresh && InventoryState == ContainerInventoryState.Ready;
     public bool CanInspectSelected => SelectedImage is { } row && CanUseIdentity(row);
+
+    [RelayCommand]
+    private void ClearFilters()
+    {
+        SearchText = "";
+        DanglingOnly = false;
+    }
 
     partial void OnSearchTextChanged(string value) => Filter();
     partial void OnDanglingOnlyChanged(bool value) => Filter();

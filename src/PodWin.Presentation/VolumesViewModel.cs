@@ -1,5 +1,6 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using PodWin.Core;
 
 namespace PodWin.Presentation;
@@ -82,16 +83,20 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
         {
             VolumeInventoryState.NotConnected => EmptyStateActionKind.Connect,
             VolumeInventoryState.NotRead => EmptyStateActionKind.Read,
+            VolumeInventoryState.Ready when volumes is { Count: > 0 } && Items.Count == 0
+                => EmptyStateActionKind.ClearFilters,
             _ => EmptyStateActionKind.None
         };
     public string EmptyStateActionText => EmptyStateAction switch
     {
         EmptyStateActionKind.Connect => ConnectActionText,
         EmptyStateActionKind.Read => strings.GetString("VolumesReadInventoryAction"),
+        EmptyStateActionKind.ClearFilters => strings.GetString("EmptyStateClearFiltersActionText"),
         _ => ""
     };
     public bool IsEmptyStateActionVisible => EmptyStateAction is
-        EmptyStateActionKind.Connect or EmptyStateActionKind.Read or EmptyStateActionKind.OpenSessionControls;
+        EmptyStateActionKind.Connect or EmptyStateActionKind.Read or EmptyStateActionKind.OpenSessionControls
+            or EmptyStateActionKind.ClearFilters;
     public bool IsConnectActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
     public bool IsInventoryToolbarVisible =>
         RuntimeAvailability == RuntimeAvailability.Available && IsSessionConnected;
@@ -130,6 +135,9 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
 
     public static string Display(string? value, IUiStrings strings) =>
         string.IsNullOrWhiteSpace(value) ? strings.GetString("VolumesNotReported") : value;
+
+    [RelayCommand]
+    private void ClearFilters() => SearchText = "";
 
     partial void OnSearchTextChanged(string value) => Filter();
     partial void OnSortIndexChanged(int value) => Filter();

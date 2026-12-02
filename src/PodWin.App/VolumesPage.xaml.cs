@@ -117,6 +117,11 @@ public sealed partial class VolumesPage : Page
                 focusEmptyStateReadResult = true;
                 Refresh_Click(sender, e);
                 break;
+            case EmptyStateActionKind.ClearFilters:
+                ViewModel.ClearFiltersCommand.Execute(null);
+                if (XamlRoot is not null)
+                    VolumesSearch.Focus(FocusState.Programmatic);
+                break;
         }
     }
 
@@ -208,6 +213,7 @@ public sealed partial class VolumesPage : Page
         {
             EmptyStateActionKind.Connect => "VolumesConnectSession",
             EmptyStateActionKind.Read => "VolumesReadInventory",
+            EmptyStateActionKind.ClearFilters => "VolumesClearFilters",
             EmptyStateActionKind.Unavailable or EmptyStateActionKind.None => "",
             _ => ""
         };

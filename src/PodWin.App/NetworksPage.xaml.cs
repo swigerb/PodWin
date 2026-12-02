@@ -57,6 +57,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         EmptyStateActionKind.Connect => "NetworksConnectSession",
         EmptyStateActionKind.OpenSessionControls => "NetworksOpenSessionControls",
         EmptyStateActionKind.Read => "NetworksEmptyStateRead",
+        EmptyStateActionKind.ClearFilters => "NetworksClearFilters",
         EmptyStateActionKind.Unavailable or EmptyStateActionKind.None => "",
         _ => ""
     };
@@ -73,6 +74,11 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
                 break;
             case EmptyStateActionKind.Read:
                 Read_Click(sender, e);
+                break;
+            case EmptyStateActionKind.ClearFilters:
+                ViewModel.ClearFiltersCommand.Execute(null);
+                if (XamlRoot is not null)
+                    NetworksSearch.Focus(FocusState.Programmatic);
                 break;
         }
     }

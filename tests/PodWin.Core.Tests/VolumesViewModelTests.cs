@@ -27,6 +27,38 @@ public sealed class VolumesViewModelTests
     }
 
     [Fact]
+    public async Task ClearFiltersRestoresVolumeSnapshotWithoutRuntimeDispatch()
+    {
+        var runtimeCalls = 0;
+        var model = new VolumesViewModel(LocalizationTests.English);
+        model.SetSessionConnected(true);
+        await model.ReadInventoryAsync(_ =>
+        {
+            runtimeCalls++;
+            return Task.FromResult<IReadOnlyList<VolumeSummary>>([Volume("alpha"), Volume("beta")]);
+        }, default);
+        model.SearchText = "missing";
+
+        Assert.Equal(EmptyStateActionKind.ClearFilters, model.EmptyStateAction);
+        Assert.Equal("Clear filters", model.EmptyStateActionText);
+
+        model.ClearFiltersCommand.Execute(null);
+
+        Assert.Equal(1, runtimeCalls);
+        Assert.Equal("", model.SearchText);
+        Assert.Equal(2, model.Items.Count);
+        Assert.False(model.IsEmptyStateActionVisible);
+
+        await Assert.ThrowsAsync<IOException>(() =>
+            model.ReadInventoryAsync(
+                _ => Task.FromException<IReadOnlyList<VolumeSummary>>(new IOException()), default));
+        model.SearchText = "missing";
+        Assert.NotEqual(EmptyStateActionKind.ClearFilters, model.EmptyStateAction);
+        model.Apply([]);
+        Assert.NotEqual(EmptyStateActionKind.ClearFilters, model.EmptyStateAction);
+    }
+
+    [Fact]
     public async Task DisconnectedReadNeverDispatchesAndConnectedStateWaitsForRefresh()
     {
         var model = new VolumesViewModel(LocalizationTests.English);

@@ -1,5 +1,6 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using PodWin.Core;
 
 namespace PodWin.Presentation;
@@ -103,13 +104,17 @@ public sealed partial class ContainersViewModel : ObservableObject
             ? EmptyStateActionKind.Unavailable
             : EmptyStateKind == InventoryEmptyKind.NotConnected
                 ? EmptyStateActionKind.Connect
-                : EmptyStateActionKind.None;
+                : EmptyStateKind == InventoryEmptyKind.NoMatches
+                    ? EmptyStateActionKind.ClearFilters
+                    : EmptyStateActionKind.None;
     public string EmptyStateActionText => EmptyStateAction switch
     {
         EmptyStateActionKind.Connect => strings.GetString("EmptyStateConnectActionText"),
+        EmptyStateActionKind.ClearFilters => strings.GetString("EmptyStateClearFiltersActionText"),
         _ => ""
     };
-    public bool IsEmptyStateActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
+    public bool IsEmptyStateActionVisible => EmptyStateAction is
+        EmptyStateActionKind.Connect or EmptyStateActionKind.ClearFilters;
     public bool IsInventoryToolbarVisible =>
         !SuppressDisconnectedEmptyState &&
         RuntimeAvailability == RuntimeAvailability.Available &&
@@ -193,6 +198,13 @@ public sealed partial class ContainersViewModel : ObservableObject
     };
 
     public bool CanUseRow(ContainerSummary row) => CanUseRows && visibleRows.Contains(row);
+
+    [RelayCommand]
+    private void ClearFilters()
+    {
+        SearchText = "";
+        OnlyRunning = false;
+    }
 
     public bool CanUseIdentity(ContainerSummary row) => CanUseRow(row) &&
         !string.IsNullOrWhiteSpace(row.Id) && !row.Id.StartsWith('-') &&

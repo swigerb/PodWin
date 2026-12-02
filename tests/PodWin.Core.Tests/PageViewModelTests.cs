@@ -61,6 +61,38 @@ public sealed class PageViewModelTests
     }
 
     [Fact]
+    public async Task ClearFiltersRestoresContainerSnapshotWithoutRuntimeDispatch()
+    {
+        var runtimeCalls = 0;
+        var model = new ContainersViewModel(LocalizationTests.English);
+        await model.ReadInventoryAsync(_ =>
+        {
+            runtimeCalls++;
+            return Task.FromResult(new Inventory([web, database], [], DateTimeOffset.UtcNow));
+        }, default);
+        model.SearchText = "missing";
+        model.OnlyRunning = true;
+
+        Assert.Equal(InventoryEmptyKind.NoMatches, model.EmptyStateKind);
+        Assert.Equal(EmptyStateActionKind.ClearFilters, model.EmptyStateAction);
+        Assert.Equal("Clear filters", model.EmptyStateActionText);
+
+        model.ClearFiltersCommand.Execute(null);
+
+        Assert.Equal(1, runtimeCalls);
+        Assert.Equal("", model.SearchText);
+        Assert.False(model.OnlyRunning);
+        Assert.Equal(["database", "web"], model.Items.Select(row => row.Name));
+        Assert.False(model.IsEmptyStateActionVisible);
+
+        model.Invalidate();
+        model.SearchText = "missing";
+        Assert.NotEqual(EmptyStateActionKind.ClearFilters, model.EmptyStateAction);
+        model.Apply([]);
+        Assert.NotEqual(EmptyStateActionKind.ClearFilters, model.EmptyStateAction);
+    }
+
+    [Fact]
     public void FilterUsesNameAndImageAndInvalidatesHiddenSelection()
     {
         var model = new ContainersViewModel(LocalizationTests.English);

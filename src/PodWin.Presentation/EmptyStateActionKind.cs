@@ -6,5 +6,6 @@ public enum EmptyStateActionKind
     Unavailable,
     Connect,
     Read,
-    OpenSessionControls
+    OpenSessionControls,
+    ClearFilters
 }

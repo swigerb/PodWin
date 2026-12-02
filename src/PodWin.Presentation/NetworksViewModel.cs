@@ -1,5 +1,6 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using PodWin.Core;
 
 namespace PodWin.Presentation;
@@ -158,14 +159,18 @@ public sealed partial class NetworksViewModel(
             : strings.GetString("NetworksEmptySubtitle" + State);
     public EmptyStateActionKind EmptyStateAction => RuntimeAvailability != RuntimeAvailability.Available
         ? EmptyStateActionKind.Unavailable
-        : ResolveEmptyStateAction(State, observedItems is null || observedItems.Length == 0, CanRead);
+        : HasNoMatches
+            ? EmptyStateActionKind.ClearFilters
+            : ResolveEmptyStateAction(State, observedItems is null || observedItems.Length == 0, CanRead);
     public bool IsEmptyStateActionVisible => EmptyStateAction is
-        EmptyStateActionKind.Connect or EmptyStateActionKind.Read or EmptyStateActionKind.OpenSessionControls;
+        EmptyStateActionKind.Connect or EmptyStateActionKind.Read or EmptyStateActionKind.OpenSessionControls
+            or EmptyStateActionKind.ClearFilters;
     public string EmptyStateActionText => EmptyStateAction switch
     {
         EmptyStateActionKind.Connect => strings.GetString("EmptyStateConnectActionText"),
         EmptyStateActionKind.Read => strings.GetString("NetworksReadActionText"),
         EmptyStateActionKind.OpenSessionControls => strings.GetString("NetworksOpenSessionControlsActionText"),
+        EmptyStateActionKind.ClearFilters => strings.GetString("EmptyStateClearFiltersActionText"),
         _ => ""
     };
     public string EmptyStateLinkText => RuntimeAvailabilityText.GuideLink(strings, RuntimeAvailability);
@@ -193,6 +198,10 @@ public sealed partial class NetworksViewModel(
     public partial string Status { get; private set; } = strings.GetString("NetworksOwnerRequired");
 
     public bool CanRead => !IsBusy && reader?.Target is not null;
+
+    [RelayCommand]
+    private void ClearFilters() => SearchText = "";
+
     public bool IsReadVisible => reader?.Target is not null;
     public bool CanDelete(NetworkListItem row) =>
         Items.Contains(row, ReferenceEqualityComparer.Instance) && row.CanDelete;

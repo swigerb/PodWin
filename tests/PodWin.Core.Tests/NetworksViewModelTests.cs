@@ -29,6 +29,34 @@ public sealed class NetworksViewModelTests
     }
 
     [Fact]
+    public async Task ClearFiltersRestoresNetworkSnapshotWithoutRuntimeDispatch()
+    {
+        var source = new Reader();
+        var model = new NetworksViewModel(LocalizationTests.English, source);
+        await model.RefreshAsync(context, new Consent(true), default);
+        model.SearchText = "missing";
+
+        Assert.Equal(EmptyStateActionKind.ClearFilters, model.EmptyStateAction);
+        Assert.Equal("Clear filters", model.EmptyStateActionText);
+
+        model.ClearFiltersCommand.Execute(null);
+
+        Assert.Equal(1, source.Calls);
+        Assert.Equal("", model.SearchText);
+        Assert.Single(model.Items);
+        Assert.False(model.IsEmptyStateActionVisible);
+
+        source.OnRead = () => throw new IOException();
+        await model.RefreshAsync(context, new Consent(true), default);
+        model.SearchText = "still-missing";
+        Assert.NotEqual(EmptyStateActionKind.ClearFilters, model.EmptyStateAction);
+        source.OnRead = null;
+        source.Rows = [];
+        await model.RefreshAsync(context, new Consent(true), default);
+        Assert.NotEqual(EmptyStateActionKind.ClearFilters, model.EmptyStateAction);
+    }
+
+    [Fact]
     public async Task NavigationAndUnavailableOwnerNeverReadOrAskForConsent()
     {
         var source = new Reader { Target = null };
@@ -359,7 +387,7 @@ public sealed class NetworksViewModelTests
         Assert.True(model.IsEmpty);
         Assert.Equal("No matching networks", model.EmptyStateTitle);
         Assert.Equal("Change or clear the network filter.", model.EmptyStateSubtitle);
-        Assert.Equal(EmptyStateActionKind.None, model.EmptyStateAction);
+        Assert.Equal(EmptyStateActionKind.ClearFilters, model.EmptyStateAction);
         Assert.Equal(1, source.Calls);
     }
 

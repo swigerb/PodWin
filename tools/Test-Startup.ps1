@@ -2523,6 +2523,14 @@ function Assert-OwnedSessionJourney {
         -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
     Invoke-Button 'PrimaryButton'
     $null = Wait-ForUi { By-Name 'Networks observed in PodWin. Reference completeness remains unknown.' } 'network observed status'
+    $networkFilter = Wait-ForUi { By-Id 'NetworksSearch' } 'the Networks filter for Clear filters'
+    $networkFilter.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue(
+        'no-network-matches-this')
+    $null = Wait-ForUi { By-Id 'NetworksClearFilters' } 'the Networks Clear filters action'
+    Invoke-Button 'NetworksClearFilters'
+    $null = Wait-ForUi { By-Id 'NetworkInventory' } 'network rows after Clear filters'
+    Assert-FocusedId 'NetworksSearch' 'focus returned to the Networks filter after Clear filters'
+    Assert-Calls 0 $networkTrace
     # NetworksList has no AutomationId, so the results viewport is the List-type ancestor of each result.
     $networkViewport = {
         param($Element)
@@ -5783,7 +5791,12 @@ function Assert-LargeInventory {
     $count = Wait-ForUi { By-Id 'ContainersInventoryCount' } 'the container inventory caption'
     Assert-FilterStep $list $filter $count 'smoke-web-05' '100 of 1,000 containers' 'smoke-web-0500'
     Assert-FilterStep $list $filter $count 'smoke-web-0999' '1 of 1,000 containers' 'smoke-web-0999'
-    Assert-FilterStep $list $filter $count '' '1,000 of 1,000 containers' 'smoke-web-0000'
+    $filter.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('no-container-matches-this')
+    $null = Wait-ForUi { By-Id 'ContainersClearFilters' } 'the Containers Clear filters action'
+    Invoke-Button 'ContainersClearFilters'
+    $null = Wait-ContainerCaption '1,000 of 1,000 containers' 'container caption after Clear filters'
+    $null = Wait-ForUi { Find-RowByText $list 'smoke-web-0000' } 'container rows after Clear filters'
+    Assert-FocusedId 'ContainerFilter' 'focus returned to the container filter after Clear filters'
     Assert-Calls 2 $connectedTrace
     $script:largeInventoryRowAuditFailure = $null
     try {
@@ -5936,8 +5949,17 @@ function Assert-LargeInventory {
     $null = Assert-InventoryViewport 'ImageInventory'
     Assert-PinnedInventory 'Images' 'ImageInventoryHeader' 'ImageInventory'
     Assert-CompactUnknownImageUsage (By-Id 'ImageInventory')
+    $largeImageTrace = "$connectedTrace,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images"
     Assert-RefreshRetention 'Images' 'ImageInventory' '^smoke-\d{4}$' { By-Id 'ImagesRefreshButton' } `
-        8 "$connectedTrace,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images" $null $null
+        8 $largeImageTrace $null $null
+    $imageFilter = Wait-ForUi { By-Id 'ImagesSearch' } 'the Images filter for Clear filters'
+    $imageFilter.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue(
+        'no-image-matches-this')
+    $null = Wait-ForUi { By-Id 'ImagesClearFilters' } 'the Images Clear filters action'
+    Invoke-Button 'ImagesClearFilters'
+    $null = Wait-ForUi { Find-RowByText (By-Id 'ImageInventory') 'smoke-0000' } 'image rows after Clear filters'
+    Assert-FocusedId 'ImagesSearch' 'focus returned to the Images filter after Clear filters'
+    Assert-Calls 8 $largeImageTrace
 }
 
 function Wait-ForStableHeight([scriptblock] $Measure, [string] $Description, [scriptblock] $Extra = { $true }) {
@@ -7240,6 +7262,17 @@ function Assert-VolumesJourney {
     if ($focus -ne 'VolumeInventory' -and $rowIds -notcontains $focus) {
         Assert-FocusedId 'VolumeInventory' 'volume inventory after the explicit empty-state read'
     }
+    $volumeFilter = Wait-ForUi { By-Id 'VolumesSearch' } 'the Volumes filter for Clear filters'
+    $volumeFilter.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue(
+        'no-volume-matches-this')
+    $null = Wait-ForUi { By-Id 'VolumesClearFilters' } 'the Volumes Clear filters action'
+    Invoke-Button 'VolumesClearFilters'
+    $null = Wait-ForUi {
+        $currentList = By-Id 'VolumeInventory'
+        if ($currentList -and @(Get-ListItems $currentList).Count -ge 2) { $currentList }
+    } 'volume rows after Clear filters'
+    Assert-FocusedId 'VolumesSearch' 'focus returned to the Volumes filter after Clear filters'
+    Assert-Calls 3 $volumeTrace
     $expectedRowName = 'smoke-volume, driver local, scope local, mountpoint /synthetic/volumes/smoke-volume, size 4 GB'
     $smokeVolume = Find-RowByText $list 'smoke-volume'
     if (-not $smokeVolume -or $smokeVolume.Current.Name -ne $expectedRowName) {
