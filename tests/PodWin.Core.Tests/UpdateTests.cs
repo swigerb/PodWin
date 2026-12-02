@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using PodWin.App;
@@ -97,8 +98,16 @@ public sealed class UpdateTests
     [Fact]
     public async Task ManifestTimeoutFromFakeHttpHandlerIsReportedAsConnectionFailure()
     {
-        using var client = new HttpClient(new TaskCanceledHandler());
-        var backend = new HttpCheckBackend(client);
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var trust = UpdateTrustRoot.FromBase64(
+            Convert.ToBase64String(key.ExportSubjectPublicKeyInfo()));
+        using var client = new HttpClient(new BlockingHandler());
+        var feed = new VerifiedUpdateFeed(
+            client,
+            new Uri("https://updates.example.test"),
+            trust,
+            manifestTimeout: TimeSpan.FromMilliseconds(20));
+        var backend = new ManifestFeedCheckBackend(feed);
         var model = new UpdateViewModel(
             LocalizationTests.English, backend, new AcceptConsent(),
             _ => Task.CompletedTask, static () => { });
@@ -113,8 +122,16 @@ public sealed class UpdateTests
     [Fact]
     public async Task CallerCancellationDuringManifestCheckIsReportedAsCanceled()
     {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var trust = UpdateTrustRoot.FromBase64(
+            Convert.ToBase64String(key.ExportSubjectPublicKeyInfo()));
         using var client = new HttpClient(new BlockingHandler());
-        var backend = new HttpCheckBackend(client);
+        var feed = new VerifiedUpdateFeed(
+            client,
+            new Uri("https://updates.example.test"),
+            trust,
+            manifestTimeout: TimeSpan.FromMinutes(1));
+        var backend = new ManifestFeedCheckBackend(feed);
         var model = new UpdateViewModel(
             LocalizationTests.English, backend, new AcceptConsent(),
             _ => Task.CompletedTask, static () => { });
@@ -850,14 +867,6 @@ public sealed class UpdateTests
         }
     }
 
-    private sealed class TaskCanceledHandler : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromException<HttpResponseMessage>(
-                new TaskCanceledException("The manifest request timed out."));
-    }
-
     private sealed class BlockingHandler : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(
@@ -868,15 +877,14 @@ public sealed class UpdateTests
         }
     }
 
-    private sealed class HttpCheckBackend(HttpClient client) : IUpdateBackend
+    private sealed class ManifestFeedCheckBackend(VerifiedUpdateFeed feed) : IUpdateBackend
     {
         public bool IsInstalled => true;
 
         public async Task<string?> CheckAsync(CancellationToken cancellationToken)
         {
-            using var response = await client.GetAsync("https://updates.example.test/manifest.json",
-                cancellationToken);
-            return response.IsSuccessStatusCode ? "1.2.1" : null;
+            var manifest = await feed.FetchManifestAsync("win-x64", cancellationToken);
+            return manifest.Version;
         }
 
         public Task DownloadAsync(IProgress<int> progress, CancellationToken cancellationToken) =>
