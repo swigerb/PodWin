@@ -161,9 +161,38 @@ public sealed class WorkflowHardeningContractTests
             """);
 
         Assert.True(result.ExitCode == 0, result.Output);
-        Assert.Contains("HostedForegroundIntruder; Process=WWAHost; Pid=7101; Title=Hosted foreground window", result.Output,
+        Assert.Contains(
+            "HostedForegroundIntruder; Process=WWAHost; Pid=7101; MainWindow=Present; Title=Hosted foreground window",
+            result.Output,
             StringComparison.Ordinal);
         Assert.Contains("StoppedId=7101", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task HostedForegroundIntruderSweepStopsWwaHostWithoutMainWindow()
+    {
+        PowerShellResult result = await RunHostedForegroundSweepAsync(
+            hosted: true,
+            """
+            & $args[0] -Once `
+                -ProcessSource { [pscustomobject]@{
+                    Id = 7151
+                    ProcessName = 'WWAHost'
+                    MainWindowHandle = 0
+                    MainWindowTitle = 'Windowless CoreWindow'
+                } } `
+                -StopAction {
+                    param($Process)
+                    Write-Output "StoppedId=$($Process.Id)"
+                }
+            """);
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        Assert.Contains(
+            "HostedForegroundIntruder; Process=WWAHost; Pid=7151; MainWindow=None; Title=Windowless CoreWindow",
+            result.Output,
+            StringComparison.Ordinal);
+        Assert.Contains("StoppedId=7151", result.Output, StringComparison.Ordinal);
     }
 
     [Fact]

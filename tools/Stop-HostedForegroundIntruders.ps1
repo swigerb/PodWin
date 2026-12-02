@@ -45,19 +45,17 @@ function Invoke-Sweep {
                 continue
             }
 
-            if ([int64] $process.MainWindowHandle -eq 0) {
-                Write-Output "HostedForegroundIntruder; Skipped=NoMainWindow; Pid=$($process.Id)"
-                continue
-            }
+            $processId = $process.Id
+            $mainWindow = if ([int64] $process.MainWindowHandle -eq 0) { 'None' } else { 'Present' }
+            $title = [string] $process.MainWindowTitle
+            $title = $title -replace "[`r`n]", ' '
         }
         catch {
             Write-Output "HostedForegroundIntruder; InspectFailed; Pid=$($process.Id); Reason=$($_.Exception.GetType().Name)"
             continue
         }
 
-        $title = [string] $process.MainWindowTitle
-        $title = $title -replace "[`r`n]", ' '
-        Write-Output "HostedForegroundIntruder; Process=WWAHost; Pid=$($process.Id); Title=$title"
+        Write-Output "HostedForegroundIntruder; Process=WWAHost; Pid=$processId; MainWindow=$mainWindow; Title=$title"
         try {
             & $StopAction $process
         }
