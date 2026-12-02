@@ -10,12 +10,6 @@ using PodWin.Presentation;
 
 namespace PodWin.App;
 
-internal interface IEmptyPrivateSessionRootRemover
-{
-    string GetEmptyPrivateSessionRootPath();
-    void RemoveEmptyPrivateSessionRoot();
-}
-
 [SupportedOSPlatform("windows")]
 internal sealed partial class PrivateSessionStorage :
     ISessionStorage, IRetainedSessionRepairPathProvider, IEmptyPrivateSessionRootRemover

@@ -87,6 +87,8 @@
     <Compile Include="..\..\src\PodWin.App\PrivateSessionStorage.cs" Link="PrivateSessionStorage.cs" />
     <Compile Include="..\..\src\PodWin.App\Shell\IRetainedSessionRepairPathProvider.cs"
              Link="Shell\IRetainedSessionRepairPathProvider.cs" />
+    <Compile Include="..\..\src\PodWin.App\Shell\IEmptyPrivateSessionRootRemover.cs"
+             Link="Shell\IEmptyPrivateSessionRootRemover.cs" />
     <Compile Include="..\..\src\PodWin.App\PrivateStorageRepairer.cs" Link="PrivateStorageRepairer.cs" />
     <Compile Include="..\..\src\PodWin.App\AgentSandboxes\PrivateSessionStorage.RetainedSandboxes.cs" Link="PrivateSessionStorage.RetainedSandboxes.cs" />
     <Compile Include="..\..\src\PodWin.App\SessionLifecycleViewModel.cs" Link="SessionLifecycleViewModel.cs" />
