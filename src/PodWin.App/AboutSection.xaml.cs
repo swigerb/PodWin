@@ -54,11 +54,12 @@ public sealed partial class AboutSection : UserControl
 
     internal void BringExpansionTargetIntoView()
     {
-        ThirdPartyNoticesButton.UpdateLayout();
-        ThirdPartyNoticesButton.StartBringIntoView(new BringIntoViewOptions
+        LegalLinksRow.UpdateLayout();
+        WslcSetupLink.UpdateLayout();
+        WslcSetupLink.StartBringIntoView(new BringIntoViewOptions
         {
-            AnimationDesired = false,
-            VerticalAlignmentRatio = 0.5
+            AnimationDesired = true,
+            VerticalAlignmentRatio = 1
         });
     }
 

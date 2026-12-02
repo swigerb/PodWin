@@ -477,12 +477,15 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Contains("section.IsExpanded", code, StringComparison.Ordinal);
         Assert.Contains("QueueExpandedSectionIntoView(section, remainingAttempts - 1)", code,
             StringComparison.Ordinal);
-        Assert.Contains("about.BringExpansionTargetIntoView()", code, StringComparison.Ordinal);
+        Assert.Contains("DispatcherQueuePriority.Low,", code, StringComparison.Ordinal);
+        Assert.Contains("about.BringExpansionTargetIntoView", code, StringComparison.Ordinal);
+        Assert.Contains("section.StartBringIntoView", code, StringComparison.Ordinal);
         Assert.Contains("VerticalAlignmentRatio = 0", code, StringComparison.Ordinal);
         var about = SourceTree.Read(@"src\PodWin.App\AboutSection.xaml.cs");
-        Assert.Contains("ThirdPartyNoticesButton.UpdateLayout()", about, StringComparison.Ordinal);
-        Assert.Contains("ThirdPartyNoticesButton.StartBringIntoView", about, StringComparison.Ordinal);
-        Assert.Contains("VerticalAlignmentRatio = 0.5", about, StringComparison.Ordinal);
+        Assert.Contains("LegalLinksRow.UpdateLayout()", about, StringComparison.Ordinal);
+        Assert.Contains("WslcSetupLink.UpdateLayout()", about, StringComparison.Ordinal);
+        Assert.Contains("WslcSetupLink.StartBringIntoView", about, StringComparison.Ordinal);
+        Assert.Contains("VerticalAlignmentRatio = 1", about, StringComparison.Ordinal);
     }
 
     [Fact]

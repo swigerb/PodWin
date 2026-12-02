@@ -78,17 +78,17 @@ public sealed partial class SettingsPage : Page
                 return;
             }
             section.UpdateLayout();
-            if (ReferenceEquals(section, SettingsAboutDetails) &&
-                AboutContent.Content is AboutSection about)
-            {
-                about.BringExpansionTargetIntoView();
-                return;
-            }
             section.StartBringIntoView(new BringIntoViewOptions
             {
                 AnimationDesired = true,
                 VerticalAlignmentRatio = 0
             });
+            if (ReferenceEquals(section, SettingsAboutDetails) &&
+                AboutContent.Content is AboutSection about)
+            {
+                DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low,
+                    about.BringExpansionTargetIntoView);
+            }
         });
     }
 }
