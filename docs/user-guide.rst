@@ -504,7 +504,10 @@ Settings, navigation and keyboard
 **Settings** keeps **Appearance** visible and groups the other choices into collapsed,
 keyboard-accessible sections:
 
-* **Appearance**: **Use Windows setting**, **Light**, or **Dark**.
+* **Appearance**: **Use Windows setting**, **Light**, or **Dark**. The dialog shown when
+  PodWin must close after an unexpected error is a standard Windows dialog and always
+  uses the light style. See `Startup errors and recovery
+  <troubleshooting.rst#startup-errors-and-recovery>`_.
 * **Updates and startup**: `Direct updates`_ or the Store-managed update message, plus the
   channel's **Start at sign-in** switch. Windows owns that choice.
 * **Agent sandbox defaults** (Direct and Store): **Sandbox CPUs**, **Sandbox memory (MiB)**,
