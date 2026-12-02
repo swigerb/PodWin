@@ -2952,6 +2952,64 @@ function Assert-ImagePullJourney {
     }
 }
 
+function Initialize-ForegroundDiagnostics {
+    if ('PodWinSmoke.ForegroundDiagnostics' -as [type]) { return }
+    Add-Type -Namespace PodWinSmoke -Name ForegroundDiagnostics -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("user32.dll")]
+public static extern System.IntPtr GetForegroundWindow();
+[System.Runtime.InteropServices.DllImport("user32.dll")]
+public static extern uint GetWindowThreadProcessId(System.IntPtr hWnd, out uint processId);
+[System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+public static extern int GetClassName(System.IntPtr hWnd, System.Text.StringBuilder className, int maxCount);
+
+private static string Sanitize(string value, string unavailable) {
+    if (string.IsNullOrWhiteSpace(value)) { return unavailable; }
+    var chars = value.ToCharArray();
+    for (var i = 0; i < chars.Length; i++) {
+        if (chars[i] <= 0x1f || chars[i] == 0x7f || chars[i] == ';') { chars[i] = '_'; }
+    }
+    var sanitized = new string(chars).Trim();
+    return string.IsNullOrEmpty(sanitized) ? unavailable : sanitized;
+}
+
+public static string DescribeForeground(System.IntPtr handle) {
+    if (handle == System.IntPtr.Zero) {
+        return "ForegroundPid=0; ForegroundProcess=<none>; ForegroundClass=<none>";
+    }
+    uint processId = 0;
+    var processName = "<unavailable>";
+    var className = "<unavailable>";
+    try {
+        GetWindowThreadProcessId(handle, out processId);
+    } catch {
+        processId = 0;
+    }
+    if (processId != 0) {
+        try {
+            processName = Sanitize(
+                System.Diagnostics.Process.GetProcessById((int)processId).ProcessName,
+                "<unavailable>");
+        } catch {
+            processName = "<unavailable>";
+        }
+    } else {
+        processName = "<unavailable>";
+    }
+    try {
+        var buffer = new System.Text.StringBuilder(512);
+        if (GetClassName(handle, buffer, buffer.Capacity) > 0) {
+            className = Sanitize(buffer.ToString(), "<unavailable>");
+        }
+    } catch {
+        className = "<unavailable>";
+    }
+    return "ForegroundPid=" + processId.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+        "; ForegroundProcess=" + processName +
+        "; ForegroundClass=" + className;
+}
+'@
+}
+
 function Initialize-WindowOwnershipProbe {
     if ('PodWinSmoke.WindowOwnership' -as [type]) { return }
     Add-Type -Namespace PodWinSmoke -Name WindowOwnership -MemberDefinition @'
@@ -3045,16 +3103,19 @@ function Assert-SecondInstance {
     if ($instances.Count -ne 1) { throw "Expected exactly one PodWin process for $path; found $($instances.Count)." }
     Assert-Calls 0 $startupTrace
 
-    Add-Type -Namespace PodWinSmoke -Name Foreground -MemberDefinition @'
-[System.Runtime.InteropServices.DllImport("user32.dll")]
-public static extern System.IntPtr GetForegroundWindow();
-'@
-    $foreground = [PodWinSmoke.Foreground]::GetForegroundWindow()
+    Initialize-ForegroundDiagnostics
+    $foreground = [PodWinSmoke.ForegroundDiagnostics]::GetForegroundWindow()
     $foregroundIsPrimary = $foreground -eq $process.MainWindowHandle
     Write-Host "SecondInstanceForeground=$foregroundIsPrimary"
     if (-not $foregroundIsPrimary) {
+        $foregroundDiagnostics = try {
+            [PodWinSmoke.ForegroundDiagnostics]::DescribeForeground($foreground)
+        } catch {
+            'ForegroundPid=0; ForegroundProcess=<unavailable>; ForegroundClass=<unavailable>'
+        }
         [Console]::Error.WriteLine(
-            "ForegroundDeclinedSecondInstance; Expected=$($process.MainWindowHandle); Foreground=$foreground")
+            ("ForegroundDeclinedSecondInstance; Expected=$($process.MainWindowHandle); Foreground=$foreground; " +
+                $foregroundDiagnostics))
         throw 'The second launch did not make the existing PodWin window foreground.'
     }
     $secondStderrText = $secondStderr.Result
@@ -6054,7 +6115,14 @@ function Assert-ForegroundWindow {
     }
     $foreground = [PodWinSmoke.Keyboard]::GetForegroundWindow()
     if ($foreground -ne $handle) {
-        [Console]::Error.WriteLine("ForegroundDeclined; Expected=$handle; Foreground=$foreground")
+        $foregroundDiagnostics = try {
+            if (-not ('PodWinSmoke.ForegroundDiagnostics' -as [type])) { Initialize-ForegroundDiagnostics }
+            [PodWinSmoke.ForegroundDiagnostics]::DescribeForeground($foreground)
+        } catch {
+            'ForegroundPid=0; ForegroundProcess=<unavailable>; ForegroundClass=<unavailable>'
+        }
+        [Console]::Error.WriteLine(
+            "ForegroundDeclined; Expected=$handle; Foreground=$foreground; $foregroundDiagnostics")
         throw 'Windows declined the foreground request; keyboard injection would be unreliable, so the scenario stops.'
     }
 }

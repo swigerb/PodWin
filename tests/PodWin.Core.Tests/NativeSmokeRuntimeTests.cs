@@ -4535,6 +4535,10 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Assert-Calls 0 $startupTrace", body, StringComparison.Ordinal);
         Assert.Contains("ForegroundDeclinedSecondInstance;", body,
             StringComparison.Ordinal);
+        Assert.Contains("DescribeForeground($foreground)", body, StringComparison.Ordinal);
+        Assert.Contains("ForegroundPid=", source, StringComparison.Ordinal);
+        Assert.Contains("ForegroundProcess=", source, StringComparison.Ordinal);
+        Assert.Contains("ForegroundClass=", source, StringComparison.Ordinal);
         Assert.Contains("throw 'The second launch did not make the existing PodWin window foreground.'", body,
             StringComparison.Ordinal);
         Assert.DoesNotContain("SecondInstanceForegroundUnavailable;", body, StringComparison.Ordinal);
@@ -5468,8 +5472,11 @@ public sealed class NativeSmokeRuntimeTests
         var foreground = FunctionBody(source, "function Assert-ForegroundWindow {");
         Assert.Contains("$process.MainWindowHandle", foreground, StringComparison.Ordinal);
         Assert.Contains(
-            "[Console]::Error.WriteLine(\"ForegroundDeclined; Expected=$handle; Foreground=$foreground\")",
+            "\"ForegroundDeclined; Expected=$handle; Foreground=$foreground; $foregroundDiagnostics\"",
             foreground, StringComparison.Ordinal);
+        Assert.Contains("ForegroundPid=", foreground, StringComparison.Ordinal);
+        Assert.Contains("ForegroundProcess=", foreground, StringComparison.Ordinal);
+        Assert.Contains("ForegroundClass=", foreground, StringComparison.Ordinal);
         Assert.Contains("throw 'Windows declined the foreground request", foreground, StringComparison.Ordinal);
         var sendChord = FunctionBody(source, "function Send-Chord(");
         var sendText = FunctionBody(source, "function Send-Text(");
