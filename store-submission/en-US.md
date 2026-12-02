@@ -68,5 +68,5 @@ Use clear, WSLc-focused session, inventory and container workflows
 ## What's new
 
 ```text
-PodWin 1.2.1 reports Direct update connection timeouts as connection failures instead of cancellations. Agent Sandboxes now includes an in-app MCP setup guide with keyboard access and focus restoration. The update retains the 1.2.0 Fluent 2, accessibility, .NET 11, WSLc reliability, retained-storage, and x64/Arm64 improvements.
+PodWin 1.2.2 makes first-run setup clearer. A setup card and Help entry guide you through connecting to WSLc. You can name a PodWin session and choose its CPU and memory resources. For private session storage, PodWin can repair access only after consent and remove an empty private session root. It also recovers retained sessions more reliably after restart and shows clear first-run consent status. Container refreshes preserve scroll position and keyboard focus, and the toolbar remains reachable at 200% text size. Agent Sandboxes includes an in-app MCP setup guide with keyboard access. Settings > About provides Microsoft Store and support links, shows the Store package version, and keeps the setup link visible when expanded. The update retains the 1.2.0 Fluent 2 refresh, accessibility improvements, .NET 11, WSLc reliability, and native x64 and Arm64 packages.
 ```
