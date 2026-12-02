@@ -99,7 +99,8 @@ function Test-IsResolvedFunctionCall($Command, $FunctionsByName, $FunctionReturn
     if (-not $name) {
         return $false
     }
-    if ($script:resolvedCommandCache.ContainsKey($Command)) {
+    if ($script:resolvedCommandCache.ContainsKey($Command) -and
+        $script:resolvedCommandCache[$Command] -eq $script:functionSummaryVersion) {
         return $true
     }
     $scopes = @($FunctionsByName[$name])
@@ -113,7 +114,7 @@ function Test-IsResolvedFunctionCall($Command, $FunctionsByName, $FunctionReturn
             return $false
         }
     }
-    $script:resolvedCommandCache[$Command] = $true
+    $script:resolvedCommandCache[$Command] = $script:functionSummaryVersion
     return $true
 }
 
@@ -216,6 +217,8 @@ function Get-ExpressionState(
         return 'safe'
     }
     if ($rawText -notmatch '\$|FocusedElement|GetCurrentPropertyValue' -and
+        -not ($Node -is [System.Management.Automation.Language.VariableExpressionAst] -and
+            $Node.Splatted) -and
         $Node -isnot [System.Management.Automation.Language.CommandAst] -and
         @(Get-CachedDescendantCommands $Node).Count -eq 0) {
         return 'safe'
@@ -732,13 +735,33 @@ for ($pass = 0; $pass -le ($scopes.Count * 2); $pass++) {
                 if (-not $memberWrite -or (Get-TaintRank $state) -gt (Get-TaintRank $previous)) {
                     Set-TaintState $states $left $state
                 }
-                $intrinsicState = if ($state -eq 'safe') {
-                    'safe'
+                $evaluateIntrinsicState = $state -ne 'safe'
+                if (-not $evaluateIntrinsicState) {
+                    foreach ($name in @(Get-ReferencedVariableNames $event.Node.Right `
+                        $functionsByName $functionReturnSummaries)) {
+                        $mainState = if ($states.ContainsKey($name)) {
+                            $states[$name]
+                        } else {
+                            'safe'
+                        }
+                        $candidateIntrinsicState = if ($intrinsicStates.ContainsKey($name)) {
+                            $intrinsicStates[$name]
+                        } else {
+                            'safe'
+                        }
+                        if ((Get-TaintRank $candidateIntrinsicState) -gt
+                            (Get-TaintRank $mainState)) {
+                            $evaluateIntrinsicState = $true
+                            break
+                        }
+                    }
                 }
-                else {
+                $intrinsicState = if ($evaluateIntrinsicState) {
                     Get-ExpressionState $event.Node.Right $intrinsicStates `
                         $functionsByName $functionReturnSummaries $forEachObjectStates `
                         -AllowProcessComparison
+                } else {
+                    'safe'
                 }
                 $intrinsicState = Merge-BranchState $intrinsicBranchStates `
                     $event.Node $left $intrinsicState

@@ -2329,6 +2329,45 @@ public sealed class NativeSmokeRuntimeTests
             """,
             "Probe-GuardReacquire",
             "GuardReacquire="
+        },
+        {
+            "splatted variable argument",
+            """
+            function Show-Value { param($Value) Write-Host $Value }
+            $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+            $values = @($focused.Current.Name)
+            Show-Value @values
+            """,
+            "Show-Value",
+            "Write-Host $Value"
+        },
+        {
+            "empty foreach preserves intrinsic value",
+            """
+            function Get-FocusValue {
+                $element = [System.Windows.Automation.AutomationElement]::FocusedElement
+                foreach ($element in @()) { }
+                $copy = $element
+                return $copy
+            }
+            Write-Host (Get-FocusValue)
+            """,
+            "<script>",
+            "Write-Host (Get-FocusValue)"
+        },
+        {
+            "recursive call parameter discovery",
+            """
+            function Get-Echo {
+                param($Value)
+                if ($env:PODWIN_NEVER) { return 'ok' }
+                Write-Host (Get-Echo $Value)
+                return $Value
+            }
+            Get-Echo ([System.Windows.Automation.AutomationElement]::FocusedElement)
+            """,
+            "Get-Echo",
+            "Write-Host (Get-Echo $Value)"
         }
     };
 
