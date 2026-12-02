@@ -6,7 +6,8 @@ public sealed class WslcCommandException(int exitCode, string details)
     public int ExitCode { get; } = exitCode;
 }
 
-public sealed partial class WslcClient(ICommandRunner runner) : IVolumeMutationPort, IContainerLifecyclePort
+public sealed partial class WslcClient(ICommandRunner runner) :
+    IVolumeMutationPort, INetworkMutationPort, IContainerLifecyclePort
 {
     public async Task<RuntimeEnvironment> DiscoverAsync(CancellationToken cancellationToken)
     {
@@ -133,6 +134,45 @@ public sealed partial class WslcClient(ICommandRunner runner) : IVolumeMutationP
         var arguments = VolumeMutationCommandBuilder.BuildRemove(session, exactVolumeName, context);
         var result = await runner.RunAsync(arguments, cancellationToken).ConfigureAwait(false);
         return result.ExitCode == 0;
+    }
+
+    public async Task<NetworkMutationInventory> ReadNetworkInventoryAsync(
+        RuntimeSession session, RuntimeCapabilityContext context, CancellationToken cancellationToken)
+    {
+        var summaries = await ReadNetworksAsync(session, context, cancellationToken).ConfigureAwait(false);
+        if (summaries.Select(network => network.ID).Distinct(StringComparer.Ordinal).Count() != summaries.Count ||
+            summaries.Select(network => network.Name).Distinct(StringComparer.Ordinal).Count() != summaries.Count)
+            throw new FormatException("WSLc returned ambiguous network identities; no result was applied.");
+        List<NetworkMutationInventoryItem> items = [];
+        foreach (var summary in summaries)
+        {
+            var network = await InspectNetworkAsync(
+                session, summary.ID, context, cancellationToken).ConfigureAwait(false);
+            if (network.Name != summary.Name || network.Driver != summary.Driver || network.Scope != summary.Scope)
+                throw new FormatException("The network changed during inspection; no result was applied.");
+            var removable = network.Labels.TryGetValue(
+                "com.microsoft.wsl.network.managed", out var managed) &&
+                string.Equals(managed, "true", StringComparison.Ordinal);
+            items.Add(new(network, removable, network.Containers.Count));
+        }
+        return new(session, items);
+    }
+
+    public async Task<NetworkMutationPortStatus> RemoveNetworkAsync(
+        RuntimeSession session, string exactFullNetworkId, RuntimeCapabilityContext context,
+        CancellationToken cancellationToken)
+    {
+        var arguments = NetworkMutationCommandBuilder.BuildRemove(session, exactFullNetworkId, context);
+        var result = await runner.RunAsync(arguments, cancellationToken).ConfigureAwait(false);
+        if (result.ExitCode != 0)
+            return NetworkMutationPortStatus.Failed;
+        var lines = result.StandardOutput.Split(
+            ['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return lines.Length == 1 &&
+            string.Equals(lines[0], exactFullNetworkId, StringComparison.Ordinal) &&
+            string.IsNullOrWhiteSpace(result.StandardError)
+                ? NetworkMutationPortStatus.Succeeded
+                : NetworkMutationPortStatus.Unknown;
     }
 
     public async Task<bool> StartContainerAsync(

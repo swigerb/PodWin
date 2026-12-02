@@ -26,6 +26,7 @@ public sealed class Wslc305FixtureTests
             Assert.True(RuntimeCapabilities.Evaluate(context, operation).IsAvailable);
 
         Assert.False(RuntimeCapabilities.Evaluate(context, RuntimeOperation.VolumeRemove).IsAvailable);
+        Assert.False(RuntimeCapabilities.Evaluate(context, RuntimeOperation.NetworkRemove).IsAvailable);
         Assert.Throws<NotSupportedException>(() => ContainerLifecycleCommandBuilder.BuildStart(
             session,
             "dd33caa20186d24694124111f51d37f9954d965a3954635d6572bc5678d63286",

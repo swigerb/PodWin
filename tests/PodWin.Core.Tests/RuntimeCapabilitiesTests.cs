@@ -94,9 +94,12 @@ public sealed class RuntimeCapabilitiesTests
     [InlineData("3.0.5.0", false)]
     [InlineData("3.0.5.1", false)]
     [InlineData("3.0.6", false)]
-    public void VolumeRemovalRemainsBoundAtPatch4(string version, bool available) =>
-        Assert.Equal(available, RuntimeCapabilities.Evaluate(
-            Known with { ClientVersion = version }, RuntimeOperation.VolumeRemove).IsAvailable);
+    public void CliMutationsRemainBoundAtPatch4(string version, bool available)
+    {
+        foreach (var operation in new[] { RuntimeOperation.VolumeRemove, RuntimeOperation.NetworkRemove })
+            Assert.Equal(available, RuntimeCapabilities.Evaluate(
+                Known with { ClientVersion = version }, operation).IsAvailable);
+    }
 
     [Theory]
     [InlineData("3.0.3", true)]
@@ -226,6 +229,7 @@ public sealed class RuntimeCapabilitiesTests
     [InlineData(RuntimeOperation.Gpu)]
     [InlineData(RuntimeOperation.VhdVolumes)]
     [InlineData(RuntimeOperation.VolumeRemove)]
+    [InlineData(RuntimeOperation.NetworkRemove)]
     [InlineData(RuntimeOperation.Discover)]
     public void SandboxRouteRejectsOperationsOutsideItsExactSdkSet(RuntimeOperation operation)
     {
@@ -338,6 +342,7 @@ public sealed class RuntimeCapabilitiesTests
             Assert.Equal(RuntimeRoute.Cli, result.Route);
         }
         Assert.False(RuntimeCapabilities.Evaluate(context, RuntimeOperation.VolumeRemove).IsAvailable);
+        Assert.False(RuntimeCapabilities.Evaluate(context, RuntimeOperation.NetworkRemove).IsAvailable);
     }
 
     [Theory]
@@ -472,7 +477,8 @@ public sealed class RuntimeCapabilitiesTests
             ClientVersion = "3.0.5", InstalledRuntimeVersion = "3.0.5",
             WindowsBuild = build, Architecture = RuntimeArchitecture.X64, Channel = channel
         };
-        Assert.All(cliReadOperations.Concat(sdkOperations).Append(RuntimeOperation.VolumeRemove),
+        Assert.All(cliReadOperations.Concat(sdkOperations).Append(RuntimeOperation.VolumeRemove)
+                .Append(RuntimeOperation.NetworkRemove),
             operation =>
             {
                 var result = RuntimeCapabilities.Evaluate(context, operation);
@@ -498,7 +504,8 @@ public sealed class RuntimeCapabilitiesTests
                 ClientVersion = "3.0.5", InstalledRuntimeVersion = "3.0.5",
                 Architecture = RuntimeArchitecture.Arm64, Channel = channel
             };
-            Assert.All(cliReadOperations.Concat(sdkOperations).Append(RuntimeOperation.VolumeRemove),
+            Assert.All(cliReadOperations.Concat(sdkOperations).Append(RuntimeOperation.VolumeRemove)
+                    .Append(RuntimeOperation.NetworkRemove),
                 operation => Assert.False(RuntimeCapabilities.Evaluate(context, operation).IsAvailable));
         }
     }
@@ -519,6 +526,7 @@ public sealed class RuntimeCapabilitiesTests
             Assert.All(cliReadOperations,
                 operation => Assert.True(RuntimeCapabilities.Evaluate(context, operation).IsAvailable));
             Assert.False(RuntimeCapabilities.Evaluate(context, RuntimeOperation.VolumeRemove).IsAvailable);
+            Assert.False(RuntimeCapabilities.Evaluate(context, RuntimeOperation.NetworkRemove).IsAvailable);
             Assert.All(new[] { RuntimeOperation.Gpu, RuntimeOperation.VhdVolumes,
                 RuntimeOperation.ContainerCreateStartStopDelete, RuntimeOperation.NonTtyProcess },
                 operation => Assert.False(RuntimeCapabilities.Evaluate(context, operation).IsAvailable));
@@ -576,7 +584,8 @@ public sealed class RuntimeCapabilitiesTests
     public void NewerAndMalformedPatch5VersionsRefuseEveryReviewedOperation(string version)
     {
         var context = Known with { ClientVersion = version, InstalledRuntimeVersion = version };
-        Assert.All(cliReadOperations.Concat(sdkOperations).Append(RuntimeOperation.VolumeRemove),
+        Assert.All(cliReadOperations.Concat(sdkOperations).Append(RuntimeOperation.VolumeRemove)
+                .Append(RuntimeOperation.NetworkRemove),
             operation => Assert.False(RuntimeCapabilities.Evaluate(context, operation).IsAvailable));
     }
 
@@ -586,11 +595,13 @@ public sealed class RuntimeCapabilitiesTests
     public void Patch3And4DirectAndStoreShareTheReviewedCapabilityCells(string version)
     {
         var direct = Known with { ClientVersion = version, InstalledRuntimeVersion = version };
-        Assert.All(cliReadOperations.Append(RuntimeOperation.VolumeRemove).Concat(sdkOperations),
+        Assert.All(cliReadOperations.Append(RuntimeOperation.VolumeRemove)
+                .Append(RuntimeOperation.NetworkRemove).Concat(sdkOperations),
             operation => Assert.True(RuntimeCapabilities.Evaluate(direct, operation).IsAvailable));
 
         var store = direct with { Channel = RuntimeChannel.Store };
-        Assert.All(cliReadOperations.Append(RuntimeOperation.VolumeRemove).Concat(sdkOperations),
+        Assert.All(cliReadOperations.Append(RuntimeOperation.VolumeRemove)
+                .Append(RuntimeOperation.NetworkRemove).Concat(sdkOperations),
             operation => Assert.True(RuntimeCapabilities.Evaluate(store, operation).IsAvailable));
     }
 

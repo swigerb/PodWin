@@ -256,6 +256,7 @@ public sealed class RuntimePrerequisiteTests
     [InlineData(RuntimeOperation.NetworkInventory)]
     [InlineData(RuntimeOperation.NetworkInspect)]
     [InlineData(RuntimeOperation.VolumeRemove)]
+    [InlineData(RuntimeOperation.NetworkRemove)]
     public async Task CliRouteIgnoresSdkOwnerCellsAndNeverActivatesTheSdk(RuntimeOperation operation)
     {
         var wsl = new FakeWsl();
@@ -492,7 +493,11 @@ public sealed class RuntimePrerequisiteTests
             .CheckAsync(RuntimeOperation.VolumeRemove, default);
         Assert.False(volume.IsReady);
         Assert.Empty(volumeWsl.Calls);
-
+        var networkWsl = new FakeWsl();
+        var network = await new RuntimePrerequisites(() => direct, networkWsl, new FakeSdk())
+            .CheckAsync(RuntimeOperation.NetworkRemove, default);
+        Assert.False(network.IsReady);
+        Assert.Empty(networkWsl.Calls);
     }
 
     [Theory]
@@ -504,7 +509,8 @@ public sealed class RuntimePrerequisiteTests
         RuntimeOperation[] operations =
             [RuntimeOperation.Discover, RuntimeOperation.Inventory, RuntimeOperation.Inspect, RuntimeOperation.Logs,
              RuntimeOperation.JsonStats, RuntimeOperation.JsonEvents, RuntimeOperation.NetworkInventory,
-             RuntimeOperation.NetworkInspect, RuntimeOperation.VolumeRemove, RuntimeOperation.CreateStartEnvironment,
+             RuntimeOperation.NetworkInspect, RuntimeOperation.VolumeRemove, RuntimeOperation.NetworkRemove,
+             RuntimeOperation.CreateStartEnvironment,
              RuntimeOperation.PullImage, RuntimeOperation.ContainerCreateStartStopDelete, RuntimeOperation.NonTtyProcess,
              RuntimeOperation.Gpu, RuntimeOperation.VhdVolumes];
         foreach (var operation in operations)
