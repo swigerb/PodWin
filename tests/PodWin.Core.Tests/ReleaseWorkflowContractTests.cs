@@ -259,6 +259,123 @@ public sealed class ReleaseWorkflowContractTests
             "uploads.github.com", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("gh-rest-list-failure")]
+    [InlineData("gh-graphql-failure")]
+    [InlineData("gh-create-failure")]
+    [InlineData("gh-get-failure")]
+    [InlineData("gh-upload-failure")]
+    public async Task GuardedDraftFailsClosedForGhNonzeroExit(string scenario)
+    {
+        using var fixture = await GuardedDraftFixture.CreateAsync(scenario);
+
+        var result = await fixture.RunAsync();
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("GitHub API command failed:", result.Output);
+        var calls = fixture.Calls();
+        var createCalls = calls.Count(call => call.Contains(
+            "-X POST repos/swigerb/PodWin/releases -f", StringComparison.Ordinal));
+        var uploadCalls = calls.Count(call => call.Contains(
+            "uploads.github.com", StringComparison.Ordinal));
+        Assert.Equal(
+            scenario is "gh-rest-list-failure" or "gh-graphql-failure" ? 0 : 1,
+            createCalls);
+        Assert.Equal(scenario == "gh-upload-failure" ? 1 : 0, uploadCalls);
+    }
+
+    [Fact]
+    public async Task GuardedDraftRefusesMissingTagRefBeforeCreateOrUpload()
+    {
+        using var fixture = await GuardedDraftFixture.CreateAsync("missing-tag-ref");
+
+        var result = await fixture.RunAsync();
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("GitHub API command failed:", result.Output);
+        var calls = fixture.Calls();
+        Assert.Contains(calls, call => call.Contains(
+            "repos/swigerb/PodWin/git/ref/tags/v1.3.0-rc.1", StringComparison.Ordinal));
+        Assert.DoesNotContain(calls, call => call.Contains(
+            "-X POST repos/swigerb/PodWin/releases -f", StringComparison.Ordinal));
+        Assert.DoesNotContain(calls, call => call.Contains(
+            "uploads.github.com", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task GuardedDraftRefusesGetByIdReleaseIdMismatchBeforeUpload()
+    {
+        using var fixture = await GuardedDraftFixture.CreateAsync("get-id-mismatch");
+
+        var result = await fixture.RunAsync();
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("Release-state ID mismatch: expected 701.", result.Output);
+        Assert.DoesNotContain(fixture.Calls(), call => call.Contains(
+            "uploads.github.com", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("create-no-id")]
+    [InlineData("create-zero-id")]
+    public async Task GuardedDraftRefusesCreateResponseWithoutPositiveNumericId(string scenario)
+    {
+        using var fixture = await GuardedDraftFixture.CreateAsync(scenario);
+
+        var result = await fixture.RunAsync();
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("Draft creation returned no numeric ID.", result.Output);
+        Assert.DoesNotContain(fixture.Calls(), call => call.Contains(
+            "uploads.github.com", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task GuardedDraftDeletesOnlySameNamedExistingAssetBeforeEveryUpload()
+    {
+        using var fixture = await GuardedDraftFixture.CreateAsync("reused-with-assets");
+
+        var result = await fixture.RunAsync();
+
+        Assert.Equal(0, result.ExitCode);
+        var calls = fixture.Calls();
+        Assert.DoesNotContain(calls, call => call.Contains(
+            "-X POST repos/swigerb/PodWin/releases -f", StringComparison.Ordinal));
+
+        var deleteIndex = Array.FindIndex(calls, call => call.Contains(
+            "-X DELETE repos/swigerb/PodWin/releases/assets/9001", StringComparison.Ordinal));
+        Assert.True(deleteIndex >= 0);
+        Assert.DoesNotContain(calls, call => call.Contains(
+            "/releases/assets/9002", StringComparison.Ordinal));
+
+        var uploadNames = calls.Where(call => call.Contains(
+            "uploads.github.com/repos/swigerb/PodWin/releases/701/assets?name=",
+            StringComparison.Ordinal)).ToArray();
+        Assert.Equal(2, uploadNames.Length);
+        Assert.Contains(uploadNames, call => call.Contains("assets?name=a.txt", StringComparison.Ordinal));
+        Assert.Contains(uploadNames, call => call.Contains("assets?name=b.bin", StringComparison.Ordinal));
+
+        var firstUploadIndex = Array.FindIndex(calls, call => call.Contains(
+            "uploads.github.com/repos/swigerb/PodWin/releases/701/assets?name=a.txt",
+            StringComparison.Ordinal));
+        Assert.True(deleteIndex < firstUploadIndex);
+    }
+
+    [Fact]
+    public async Task GuardedDraftRefusesGraphqlDraftDisagreementBeforeUpload()
+    {
+        using var fixture = await GuardedDraftFixture.CreateAsync("graphql-draft-disagreement");
+
+        var result = await fixture.RunAsync();
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("Refusing to modify a published release.", result.Output);
+        Assert.DoesNotContain(fixture.Calls(), call => call.Contains(
+            "uploads.github.com", StringComparison.Ordinal));
+        Assert.DoesNotContain(fixture.Calls(), call => call.Contains(
+            "-X POST repos/swigerb/PodWin/releases -f", StringComparison.Ordinal));
+    }
+
     private static void AssertDraftOnly(string text)
     {
         Assert.Contains("Publish-GuardedDraft.ps1", text);
@@ -410,10 +527,16 @@ public sealed class ReleaseWorkflowContractTests
             $scenario = $env:FAKE_GH_SCENARIO
 
             if ($joined -like '*git/ref/tags/*') {
+                if ($scenario -in @('missing-tag-ref', 'gh-tag-failure')) {
+                    exit 7
+                }
                 '{"ref":"refs/tags/v1.3.0-rc.1"}'
             }
+            elseif ($scenario -eq 'gh-rest-list-failure' -and $joined -like '*releases?per_page=100*') {
+                exit 7
+            }
             elseif ($joined -like '*releases?per_page=100*') {
-                if ($scenario -in @('reused', 'bad-draft', 'bad-tag', 'id-mismatch')) {
+                if ($scenario -in @('reused', 'bad-draft', 'bad-tag', 'id-mismatch', 'get-id-mismatch', 'reused-with-assets', 'graphql-draft-disagreement')) {
                     '{"id":701,"tag_name":"v1.3.0-rc.1","draft":true}'
                 }
                 if ($scenario -eq 'published') {
@@ -425,11 +548,17 @@ public sealed class ReleaseWorkflowContractTests
                 }
             }
             elseif ($GhArguments -contains 'graphql') {
-                if ($scenario -in @('lag', 'reused', 'bad-draft', 'bad-tag')) {
+                if ($scenario -eq 'gh-graphql-failure') {
+                    exit 7
+                }
+                if ($scenario -in @('lag', 'reused', 'bad-draft', 'bad-tag', 'get-id-mismatch', 'reused-with-assets')) {
                     '{"id":701,"tag_name":"v1.3.0-rc.1","draft":true}'
                 }
                 if ($scenario -eq 'id-mismatch') {
                     '{"id":702,"tag_name":"v1.3.0-rc.1","draft":true}'
+                }
+                if ($scenario -eq 'graphql-draft-disagreement') {
+                    '{"id":701,"tag_name":"v1.3.0-rc.1","draft":false}'
                 }
                 if ($scenario -eq 'published') {
                     '{"id":701,"tag_name":"v1.3.0-rc.1","draft":false}'
@@ -440,12 +569,40 @@ public sealed class ReleaseWorkflowContractTests
                 }
             }
             elseif ($joined -like '*-X POST repos/swigerb/PodWin/releases -f*') {
-                '{"id":701}'
+                if ($scenario -eq 'gh-create-failure') {
+                    exit 7
+                }
+                if ($scenario -eq 'create-no-id') {
+                    '{"tag_name":"v1.3.0-rc.1"}'
+                }
+                elseif ($scenario -eq 'create-zero-id') {
+                    '{"id":0}'
+                }
+                else {
+                    '{"id":701}'
+                }
             }
             elseif ($joined -like '*api repos/swigerb/PodWin/releases/701') {
+                if ($scenario -eq 'gh-get-failure') {
+                    exit 7
+                }
                 $draft = if ($scenario -eq 'bad-draft') { 'false' } else { 'true' }
                 $tag = if ($scenario -eq 'bad-tag') { 'v1.3.0' } else { 'v1.3.0-rc.1' }
-                "{`"id`":701,`"tag_name`":`"$tag`",`"draft`":$draft,`"assets`":[]}"
+                if ($scenario -eq 'get-id-mismatch') {
+                    "{`"id`":702,`"tag_name`":`"$tag`",`"draft`":$draft,`"assets`":[]}"
+                }
+                elseif ($scenario -eq 'reused-with-assets') {
+                    "{`"id`":701,`"tag_name`":`"$tag`",`"draft`":$draft,`"assets`":[{`"id`":9001,`"name`":`"a.txt`"},{`"id`":9002,`"name`":`"other.txt`"}]}"
+                }
+                else {
+                    "{`"id`":701,`"tag_name`":`"$tag`",`"draft`":$draft,`"assets`":[]}"
+                }
+            }
+            elseif ($joined -like '*uploads.github.com*') {
+                if ($scenario -eq 'gh-upload-failure') {
+                    exit 7
+                }
+                '{}'
             }
             else {
                 '{}'
