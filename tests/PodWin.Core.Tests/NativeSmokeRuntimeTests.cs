@@ -47,6 +47,45 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task MissingEvidenceDirectoryFailsBeforeLaunchingPodWin()
+    {
+        var harness = Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+        var executable = Path.Combine(AppContext.BaseDirectory, $"does-not-exist-{Guid.NewGuid():N}.exe");
+        var evidenceDirectory = Path.Combine(
+            AppContext.BaseDirectory, $"missing-evidence-{Guid.NewGuid():N}");
+        var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(
+            Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        foreach (var argument in new[]
+                 {
+                     "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", harness,
+                     "-Executable", executable, "-EvidenceDirectory", evidenceDirectory
+                 })
+            start.ArgumentList.Add(argument);
+
+        using var process = System.Diagnostics.Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        var standardOutput = await output;
+        var standardError = await error;
+        var combinedOutput = standardOutput + standardError;
+
+        Assert.NotEqual(0, process.ExitCode);
+        Assert.Contains(
+            $"-EvidenceDirectory '{evidenceDirectory}' does not exist; create it before running the harness.",
+            combinedOutput,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("Started PodWin PID", combinedOutput, StringComparison.Ordinal);
+        Assert.DoesNotContain("SmokeScriptLine=", combinedOutput, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void CrashPreviewHarnessUsesTaskDialogNamesAndSafeDismissal()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");

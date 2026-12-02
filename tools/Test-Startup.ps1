@@ -321,6 +321,11 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+if ($EvidenceDirectory -and -not [IO.Directory]::Exists($EvidenceDirectory)) {
+    [Console]::Error.WriteLine(
+        "-EvidenceDirectory '$EvidenceDirectory' does not exist; create it before running the harness.")
+    exit 1
+}
 . (Join-Path $PSScriptRoot 'StartupDiagnostics.ps1')
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 
