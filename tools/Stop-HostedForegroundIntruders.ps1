@@ -8,13 +8,14 @@ param(
     [int] $WatchSeconds,
 
     [scriptblock] $ProcessSource = {
-        Get-Process -Name 'WWAHost','SearchHost' -ErrorAction SilentlyContinue
+        Get-Process -Name 'WWAHost','SearchHost','StartMenuExperienceHost' -ErrorAction SilentlyContinue
     },
 
     [scriptblock] $ProcessFilter = {
         param($Process)
         $Process.ProcessName -ceq 'WWAHost' -or
-            $Process.ProcessName -ceq 'SearchHost'
+            $Process.ProcessName -ceq 'SearchHost' -or
+            $Process.ProcessName -ceq 'StartMenuExperienceHost'
     },
 
     [scriptblock] $StopAction = {
@@ -26,8 +27,17 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+function Write-IntruderLog {
+    param([Parameter(Mandatory)] [string] $Message)
+
+    $utc = [DateTime]::UtcNow.ToString(
+        'yyyy-MM-ddTHH:mm:ss.fffZ',
+        [Globalization.CultureInfo]::InvariantCulture)
+    Write-Output "HostedForegroundIntruder; Utc=$utc; $Message"
+}
+
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') {
-    Write-Output 'HostedForegroundIntruder; Skipped=not a GitHub-hosted runner'
+    Write-IntruderLog 'Skipped=not a GitHub-hosted runner'
     exit 0
 }
 
@@ -36,7 +46,7 @@ function Invoke-Sweep {
         $processes = @(& $ProcessSource)
     }
     catch {
-        Write-Output "HostedForegroundIntruder; ProcessSourceFailed; Reason=$($_.Exception.GetType().Name)"
+        Write-IntruderLog "ProcessSourceFailed; Reason=$($_.Exception.GetType().Name)"
         return
     }
 
@@ -53,16 +63,16 @@ function Invoke-Sweep {
             $title = $title -replace "[`r`n]", ' '
         }
         catch {
-            Write-Output "HostedForegroundIntruder; InspectFailed; Pid=$($process.Id); Reason=$($_.Exception.GetType().Name)"
+            Write-IntruderLog "InspectFailed; Pid=$($process.Id); Reason=$($_.Exception.GetType().Name)"
             continue
         }
 
-        Write-Output "HostedForegroundIntruder; Process=$processName; Pid=$processId; MainWindow=$mainWindow; Title=$title"
+        Write-IntruderLog "Process=$processName; Pid=$processId; MainWindow=$mainWindow; Title=$title"
         try {
             & $StopAction $process
         }
         catch {
-            Write-Output "HostedForegroundIntruder; StopFailed; Pid=$($process.Id); Reason=$($_.Exception.GetType().Name)"
+            Write-IntruderLog "StopFailed; Pid=$($process.Id); Reason=$($_.Exception.GetType().Name)"
         }
     }
 }

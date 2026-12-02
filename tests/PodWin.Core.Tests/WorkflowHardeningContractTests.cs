@@ -78,7 +78,7 @@ public sealed class WorkflowHardeningContractTests
             script,
             StringComparison.Ordinal);
         Assert.Contains(
-            "HostedForegroundIntruder; Skipped=not a GitHub-hosted runner",
+            "Write-IntruderLog 'Skipped=not a GitHub-hosted runner'",
             script,
             StringComparison.Ordinal);
     }
@@ -129,11 +129,11 @@ public sealed class WorkflowHardeningContractTests
         var script = SourceTree.Read(@"tools\Stop-HostedForegroundIntruders.ps1")
             .ReplaceLineEndings("\n");
         Assert.Contains(
-            "Get-Process -Name 'WWAHost','SearchHost' -ErrorAction SilentlyContinue",
+            "Get-Process -Name 'WWAHost','SearchHost','StartMenuExperienceHost' -ErrorAction SilentlyContinue",
             script,
             StringComparison.Ordinal);
         Assert.Contains(
-            "$Process.ProcessName -ceq 'WWAHost' -or\n            $Process.ProcessName -ceq 'SearchHost'",
+            "$Process.ProcessName -ceq 'WWAHost' -or\n            $Process.ProcessName -ceq 'SearchHost' -or\n            $Process.ProcessName -ceq 'StartMenuExperienceHost'",
             script,
             StringComparison.Ordinal);
         Assert.Contains("$processName = $process.ProcessName", script, StringComparison.Ordinal);
@@ -141,6 +141,22 @@ public sealed class WorkflowHardeningContractTests
             "HostedForegroundIntruder; Process=WWAHost; Pid=",
             script,
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HostedForegroundIntruderScriptTimestampsEveryLogLine()
+    {
+        var script = SourceTree.Read(@"tools\Stop-HostedForegroundIntruders.ps1")
+            .ReplaceLineEndings("\n");
+        Assert.Contains(
+            "'yyyy-MM-ddTHH:mm:ss.fffZ',\n        [Globalization.CultureInfo]::InvariantCulture",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Write-Output \"HostedForegroundIntruder; Utc=$utc; $Message\"",
+            script,
+            StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(script, "HostedForegroundIntruder;", RegexOptions.None));
     }
 
     [Fact]
@@ -155,10 +171,9 @@ public sealed class WorkflowHardeningContractTests
             """);
 
         Assert.True(result.ExitCode == 0, result.Output);
-        Assert.Contains(
-            "HostedForegroundIntruder; Skipped=not a GitHub-hosted runner",
+        AssertIntruderLog(
             result.Output,
-            StringComparison.Ordinal);
+            "Skipped=not a GitHub-hosted runner");
     }
 
     [Fact]
@@ -181,10 +196,9 @@ public sealed class WorkflowHardeningContractTests
             """);
 
         Assert.True(result.ExitCode == 0, result.Output);
-        Assert.Contains(
-            "HostedForegroundIntruder; Process=WWAHost; Pid=7101; MainWindow=Present; Title=Hosted foreground window",
+        AssertIntruderLog(
             result.Output,
-            StringComparison.Ordinal);
+            "Process=WWAHost; Pid=7101; MainWindow=Present; Title=Hosted foreground window");
         Assert.Contains("StoppedId=7101", result.Output, StringComparison.Ordinal);
     }
 
@@ -208,11 +222,36 @@ public sealed class WorkflowHardeningContractTests
             """);
 
         Assert.True(result.ExitCode == 0, result.Output);
-        Assert.Contains(
-            "HostedForegroundIntruder; Process=SearchHost; Pid=7121; MainWindow=None; Title=Search foreground window",
+        AssertIntruderLog(
             result.Output,
-            StringComparison.Ordinal);
+            "Process=SearchHost; Pid=7121; MainWindow=None; Title=Search foreground window");
         Assert.Contains("StoppedId=7121", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task HostedForegroundIntruderSweepStopsStartMenuExperienceHostByIdAndLogsIt()
+    {
+        PowerShellResult result = await RunHostedForegroundSweepAsync(
+            hosted: true,
+            """
+            & $args[0] -Once `
+                -ProcessSource { [pscustomobject]@{
+                    Id = 7131
+                    ProcessName = 'StartMenuExperienceHost'
+                    MainWindowHandle = 0
+                    MainWindowTitle = 'Start menu'
+                } } `
+                -StopAction {
+                    param($Process)
+                    Write-Output "StoppedId=$($Process.Id)"
+                }
+            """);
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        AssertIntruderLog(
+            result.Output,
+            "Process=StartMenuExperienceHost; Pid=7131; MainWindow=None; Title=Start menu");
+        Assert.Contains("StoppedId=7131", result.Output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -235,10 +274,9 @@ public sealed class WorkflowHardeningContractTests
             """);
 
         Assert.True(result.ExitCode == 0, result.Output);
-        Assert.Contains(
-            "HostedForegroundIntruder; Process=WWAHost; Pid=7151; MainWindow=None; Title=Windowless CoreWindow",
+        AssertIntruderLog(
             result.Output,
-            StringComparison.Ordinal);
+            "Process=WWAHost; Pid=7151; MainWindow=None; Title=Windowless CoreWindow");
         Assert.Contains("StoppedId=7151", result.Output, StringComparison.Ordinal);
     }
 
@@ -271,10 +309,9 @@ public sealed class WorkflowHardeningContractTests
             """);
 
         Assert.True(result.ExitCode == 0, result.Output);
-        Assert.Contains(
-            "HostedForegroundIntruder; StopFailed; Pid=7201; Reason=RuntimeException",
+        AssertIntruderLog(
             result.Output,
-            StringComparison.Ordinal);
+            "StopFailed; Pid=7201; Reason=RuntimeException");
         Assert.Contains("StoppedId=7202", result.Output, StringComparison.Ordinal);
     }
 
@@ -286,7 +323,7 @@ public sealed class WorkflowHardeningContractTests
             """
             & $args[0] -Once `
                 -ProcessSource {
-                    @('searchhost', 'SearchHostX', 'StartMenuExperienceHost', 'explorer', 'pwsh') |
+                    @('searchhost', 'SearchHostX', 'startmenuexperiencehost', 'StartMenuExperienceHostX', 'explorer', 'pwsh') |
                         ForEach-Object -Begin { $id = 7301 } -Process {
                             [pscustomobject]@{
                                 Id = $id++
@@ -303,7 +340,7 @@ public sealed class WorkflowHardeningContractTests
             """);
 
         Assert.True(result.ExitCode == 0, result.Output);
-        Assert.DoesNotContain("HostedForegroundIntruder; Process=", result.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("; Process=", result.Output, StringComparison.Ordinal);
         Assert.DoesNotContain("StopFailed", result.Output, StringComparison.Ordinal);
     }
 
@@ -421,7 +458,7 @@ public sealed class WorkflowHardeningContractTests
             script,
             StringComparison.Ordinal);
         Assert.Contains(
-            "HostedForegroundIntruder; Skipped=not a GitHub-hosted runner",
+            "Write-IntruderLog 'Skipped=not a GitHub-hosted runner'",
             script,
             StringComparison.Ordinal);
     }
@@ -434,6 +471,11 @@ public sealed class WorkflowHardeningContractTests
             StringComparison.Ordinal);
         Assert.DoesNotContain("Stop-Process -Name", script, StringComparison.Ordinal);
     }
+
+    private static void AssertIntruderLog(string output, string fields)
+        => Assert.Matches(
+            $@"(?m)^HostedForegroundIntruder; Utc=\d{{4}}-\d{{2}}-\d{{2}}T\d{{2}}:\d{{2}}:\d{{2}}\.\d{{3}}Z; {Regex.Escape(fields)}\r?$",
+            output);
 
     private static void AssertNativeSmokeRunsHostedForegroundIntruderSweeps(string workflow)
     {
