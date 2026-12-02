@@ -61,9 +61,9 @@ public sealed class SessionFlyoutStateTests
             Array.Empty<SessionFlyoutAction>(),
         ];
         yield return [
-            "not connected with a picked session offers Connect, Create, Reconnect and Discover",
-            Input(selectedSessionName: "dev"),
-            new[] { SessionFlyoutAction.Connect, SessionFlyoutAction.Create, SessionFlyoutAction.Reconnect, SessionFlyoutAction.Discover },
+            "not connected with a picked session and unknown retained state offers only Connect and Discover",
+            Input(selectedSessionName: "dev", retainedSession: RetainedSessionProbeResult.Unknown),
+            new[] { SessionFlyoutAction.Connect, SessionFlyoutAction.Discover },
             Array.Empty<SessionFlyoutAction>(),
         ];
         yield return [
@@ -97,9 +97,9 @@ public sealed class SessionFlyoutStateTests
             new[] { SessionFlyoutAction.Terminate },
         ];
         yield return [
-            "nothing picked and no owner offers Create, Reconnect and Discover",
-            Input(),
-            new[] { SessionFlyoutAction.Create, SessionFlyoutAction.Reconnect, SessionFlyoutAction.Discover },
+            "nothing picked and no owner with unknown retained state offers only Discover",
+            Input(retainedSession: RetainedSessionProbeResult.Unknown),
+            new[] { SessionFlyoutAction.Discover },
             Array.Empty<SessionFlyoutAction>(),
         ];
         yield return [
@@ -164,7 +164,7 @@ public sealed class SessionFlyoutStateTests
     [Theory]
     [InlineData(RetainedSessionProbeResult.None, true, true, SessionStatusPrimaryAction.Create,
         "SessionStatusNone", null)]
-    [InlineData(RetainedSessionProbeResult.Unknown, true, true, SessionStatusPrimaryAction.Create,
+    [InlineData(RetainedSessionProbeResult.Unknown, false, false, SessionStatusPrimaryAction.Create,
         "SessionStatusNone", null)]
     [InlineData(RetainedSessionProbeResult.Reusable, false, true, SessionStatusPrimaryAction.Reconnect,
         "SessionStatusRetained", "SessionFlyoutRetainedSession")]
@@ -335,6 +335,33 @@ public sealed class SessionFlyoutStateTests
         Assert.Equal(2, Regex.Count(compact, Regex.Escape(recheck)));
         Assert.True(compact.LastIndexOf(recheck, StringComparison.Ordinal) >
             compact.IndexOf("parts.Root.DispatcherQueue.TryEnqueue", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void RetainedProbeCarriesRepairPathWithoutReadingSharedStorageSideChannel()
+    {
+        var method = CompactSource(MethodBody(
+            SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs"),
+            "public async Task RefreshRetainedSessionAsync(CancellationToken cancellationToken)"));
+
+        Assert.Contains("ProbeRetainedSessionWithRepairPath", method, StringComparison.Ordinal);
+        Assert.Contains("probe.RepairPath", method, StringComparison.Ordinal);
+        Assert.DoesNotContain("GetRetainedSessionRepairPath", method, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CancellationChecksClosingBeforeApplyingStatus()
+    {
+        var method = MethodBody(
+            SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs"),
+            "public async Task RefreshRetainedSessionAsync(CancellationToken cancellationToken)");
+        var cancellation = method[
+            method.IndexOf("catch (OperationCanceledException)", StringComparison.Ordinal)..];
+        var isClosing = cancellation.IndexOf("callbacks.IsClosing()", StringComparison.Ordinal);
+        var applyStatus = cancellation.IndexOf("callbacks.ApplySessionStatus()", StringComparison.Ordinal);
+
+        Assert.True(isClosing >= 0);
+        Assert.True(applyStatus > isClosing);
     }
 
     [Fact]

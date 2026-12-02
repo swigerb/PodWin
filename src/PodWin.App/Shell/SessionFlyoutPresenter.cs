@@ -352,27 +352,35 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         callbacks.ApplySessionStatus();
         try
         {
-            RetainedSessionProbeResult probe;
+            RetainedSessionProbeOutcome probe;
             try
             {
                 probe = await RetainedSessionProbePolicy.ProbeWithBackoffAsync(
                     token => Task.Run(
-                        () => sessionStorage.ProbeRetainedSession(
-                            RetainedSessionRequestResolver.Resolve(
-                                sessionStorage, settings, requestDefaults.LegacyRequest)),
+                        () =>
+                        {
+                            var request = RetainedSessionRequestResolver.Resolve(
+                                sessionStorage, settings, requestDefaults.LegacyRequest);
+                            return sessionStorage is IRetainedSessionProbeProvider provider
+                                ? provider.ProbeRetainedSessionWithRepairPath(request)
+                                : new(sessionStorage.ProbeRetainedSession(request), null);
+                        },
                         token),
+                    result => result.State == RetainedSessionProbeResult.Unknown,
                     cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 IsRetainedSessionProbeInFlight = false;
+                if (callbacks.IsClosing())
+                    return;
                 callbacks.ApplySessionStatus();
                 return;
             }
             catch (Exception exception) when (exception is not OutOfMemoryException and
                 not AccessViolationException and not StackOverflowException)
             {
-                probe = RetainedSessionProbeResult.Unknown;
+                probe = new(RetainedSessionProbeResult.Unknown, null);
             }
 
             if (disposed || callbacks.IsClosing() || !parts.Root.DispatcherQueue.TryEnqueue(() =>
@@ -380,18 +388,19 @@ internal sealed class SessionFlyoutPresenter : IDisposable
                 if (disposed || callbacks.IsClosing())
                     return;
                 IsRetainedSessionProbeInFlight = false;
-                RetainedSessionProbeExhausted = probe == RetainedSessionProbeResult.Unknown;
-                RetainedSessionRepairPath = probe == RetainedSessionProbeResult.Unknown &&
-                    sessionStorage is IRetainedSessionRepairPathProvider repairPathProvider
-                        ? repairPathProvider.GetRetainedSessionRepairPath()
-                        : null;
+                RetainedSessionProbeExhausted =
+                    probe.State == RetainedSessionProbeResult.Unknown;
+                RetainedSessionRepairPath = probe.State == RetainedSessionProbeResult.Unknown
+                    ? probe.RepairPath
+                    : null;
                 if (!RetainedSessionProbePolicy.ShouldProbe(
                         sessionFlow.IsBusy, sessionFlow.Target is not null))
                 {
                     callbacks.ApplySessionStatus();
                     return;
                 }
-                var next = RetainedSessionProbePolicy.KeepLastOnUnknown(RetainedSessionState, probe);
+                var next = RetainedSessionProbePolicy.KeepLastOnUnknown(
+                    RetainedSessionState, probe.State);
                 RetainedSessionState = next;
                 callbacks.ApplySessionStatus();
                 ApplyAccent();

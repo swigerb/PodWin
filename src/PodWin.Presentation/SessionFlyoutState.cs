@@ -52,7 +52,8 @@ public sealed record SessionFlyoutActions(
                     primary.Add(SessionFlyoutAction.RemoveEmptyRoot);
                     return new(primary, []);
                 }
-                if (input.RetainedSession != RetainedSessionProbeResult.Unusable)
+                if (input.RetainedSession is not (
+                    RetainedSessionProbeResult.Unusable or RetainedSessionProbeResult.Unknown))
                 {
                     if (input.RetainedSession != RetainedSessionProbeResult.Reusable)
                         primary.Add(SessionFlyoutAction.Create);

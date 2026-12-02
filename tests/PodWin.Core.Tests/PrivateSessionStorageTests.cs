@@ -18,9 +18,9 @@ namespace PodWin.Core.Tests;
 public sealed class PrivateSessionStorageTests
 {
     [Fact]
-    public void StorageExposesRetainedSessionRepairPathWithoutConcreteAppCoupling()
+    public void StorageReturnsRetainedSessionRepairPathWithProbeResult()
     {
-        Assert.True(typeof(IRetainedSessionRepairPathProvider).IsAssignableFrom(
+        Assert.True(typeof(IRetainedSessionProbeProvider).IsAssignableFrom(
             typeof(PrivateSessionStorage)));
     }
 
@@ -329,8 +329,9 @@ public sealed class PrivateSessionStorageTests
                 paths.SessionDirectory, [paths.PrivateStoreDirectory!],
                 privatePathUnavailableMessage: Resolve);
 
-            Assert.Equal(RetainedSessionProbeResult.Unknown,
-                storage.ProbeRetainedSession(Request));
+            var probe = storage.ProbeRetainedSessionWithRepairPath(Request);
+            Assert.Equal(RetainedSessionProbeResult.Unknown, probe.State);
+            Assert.Equal(Path.GetFullPath(privateRoot), probe.RepairPath);
             var exception = Assert.Throws<SessionStorageUnavailableException>(
                 () => storage.CreateNew(Request));
 
@@ -670,12 +671,12 @@ public sealed class PrivateSessionStorageTests
             var storage = new PrivateSessionStorage(
                 root, privatePathUnavailableMessage: Resolve);
 
-            var probe = storage.ProbeRetainedSession(Request);
+            var probe = storage.ProbeRetainedSessionWithRepairPath(Request);
 
-            Assert.NotEqual(RetainedSessionProbeResult.Unusable, probe);
-            Assert.NotEqual(RetainedSessionProbeResult.EmptyPrivateRoot, probe);
-            Assert.Equal(RetainedSessionProbeResult.Unknown, probe);
-            Assert.Equal(Path.GetFullPath(root), storage.GetRetainedSessionRepairPath());
+            Assert.NotEqual(RetainedSessionProbeResult.Unusable, probe.State);
+            Assert.NotEqual(RetainedSessionProbeResult.EmptyPrivateRoot, probe.State);
+            Assert.Equal(RetainedSessionProbeResult.Unknown, probe.State);
+            Assert.Equal(Path.GetFullPath(root), probe.RepairPath);
             Assert.ThrowsAny<IOException>(() => storage.RemoveEmptyPrivateSessionRoot());
             Assert.True(Directory.Exists(root));
 
@@ -685,6 +686,37 @@ public sealed class PrivateSessionStorageTests
             Assert.True(repaired.Succeeded, $"Repair failed: {repaired.Failure}");
             Assert.Equal(RetainedSessionProbeResult.EmptyPrivateRoot,
                 storage.ProbeRetainedSession(Request));
+        }
+        finally { Directory.Delete(parent, true); }
+    }
+
+    [Fact]
+    public void UnreadableApprovedSessionRootReturnsRepairableProbe()
+    {
+        var parent = NewStorageParent();
+        var profile = Path.Combine(parent, "Profile");
+        var root = Path.Combine(profile, "AppData", "Local", "PodWin.Sessions.Direct");
+        Directory.CreateDirectory(root);
+        var paths = ChannelStoragePaths.Create(
+            RuntimeChannel.Direct, false,
+            Path.Combine(profile, "AppData", "Local"),
+            Path.Combine(profile, "PackageLocal"), profile);
+        string? Resolve(string path) =>
+            paths.GetPrivateStorageUnavailableMessage(LocalizationTests.English, path);
+        try
+        {
+            var storage = new PrivateSessionStorage(
+                root,
+                privatePathUnavailableMessage: _ => Resolve(root),
+                enumerateRoot: _ => throw new UnauthorizedAccessException("root is unreadable"));
+
+            var probe = storage.ProbeRetainedSessionWithRepairPath(Request);
+
+            Assert.Equal(RetainedSessionProbeResult.Unknown, probe.State);
+            Assert.Equal(Path.GetFullPath(root), probe.RepairPath);
+            Assert.Null(PrivateStorageRepairPolicy.GetRefusal(
+                root, [root], exists: true, isDirectory: true,
+                isReparsePoint: false, isOwnedByCurrentUser: true));
         }
         finally { Directory.Delete(parent, true); }
     }

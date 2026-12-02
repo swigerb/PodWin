@@ -12,7 +12,7 @@ namespace PodWin.App;
 
 [SupportedOSPlatform("windows")]
 internal sealed partial class PrivateSessionStorage :
-    ISessionStorage, IRetainedSessionRepairPathProvider, IEmptyPrivateSessionRootRemover
+    ISessionStorage, IRetainedSessionProbeProvider, IEmptyPrivateSessionRootRemover
 {
     // The 14-field version-2 record is normally well under 1 KiB; 4 KiB bounds path/name variation.
     private const int maximumOwnershipRecordBytes = 4 * 1024;
@@ -40,8 +40,8 @@ internal sealed partial class PrivateSessionStorage :
     private readonly Action? beforeRemoveEmptyRoot;
     private readonly Func<SafeFileHandle, bool>? setExtendedDisposition;
     private readonly Action<string>? observeRootDeletionDisposition;
+    private readonly Func<string, IEnumerable<string>> enumerateRoot;
     private readonly object storageAccessGate = new();
-    private string? retainedSessionRepairPath;
 
     public PrivateSessionStorage(
         string rootPath, IReadOnlyList<string>? privateAncestorPaths = null, string? unavailableMessage = null,
@@ -51,7 +51,8 @@ internal sealed partial class PrivateSessionStorage :
         Func<string, SecurityIdentifier, bool>? emptyRootOwnedByCurrentUser = null,
         Action? beforeRemoveEmptyRoot = null,
         Func<SafeFileHandle, bool>? setExtendedDisposition = null,
-        Action<string>? observeRootDeletionDisposition = null)
+        Action<string>? observeRootDeletionDisposition = null,
+        Func<string, IEnumerable<string>>? enumerateRoot = null)
     {
         this.rootPath = rootPath;
         this.privateAncestorPaths = privateAncestorPaths?.ToArray() ?? [];
@@ -63,6 +64,7 @@ internal sealed partial class PrivateSessionStorage :
         this.beforeRemoveEmptyRoot = beforeRemoveEmptyRoot;
         this.setExtendedDisposition = setExtendedDisposition;
         this.observeRootDeletionDisposition = observeRootDeletionDisposition;
+        this.enumerateRoot = enumerateRoot ?? Directory.EnumerateFileSystemEntries;
     }
 
     public ISessionStorageLease CreateNew(SessionCreationRequest request)
@@ -224,77 +226,82 @@ internal sealed partial class PrivateSessionStorage :
     }
 
     public RetainedSessionProbeResult ProbeRetainedSession(SessionCreationRequest request)
+        => ProbeRetainedSessionWithRepairPath(request).State;
+
+    public RetainedSessionProbeOutcome ProbeRetainedSessionWithRepairPath(
+        SessionCreationRequest request)
     {
         lock (storageAccessGate)
         {
-            retainedSessionRepairPath = null;
-            string root;
+            string root = string.Empty;
             try
             {
                 root = GetRootPath();
                 var attributes = File.GetAttributes(root);
                 if ((attributes & FileAttributes.Directory) == 0 ||
                     (attributes & FileAttributes.ReparsePoint) != 0)
-                    return RetainedSessionProbeResult.Unusable;
-                if (!Directory.EnumerateFileSystemEntries(root).Any())
-                    return ApplyAccessRepairMessage(() => ProbeEmptyPrivateRoot(root));
+                    return new(RetainedSessionProbeResult.Unusable, null);
+                if (!enumerateRoot(root).Any())
+                    return new(
+                        ApplyAccessRepairMessage(() => ProbeEmptyPrivateRoot(root)),
+                        null);
             }
             catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
             {
-                return RetainedSessionProbeResult.None;
+                return new(RetainedSessionProbeResult.None, null);
             }
             catch (SessionStorageUnavailableException exception)
             {
-                retainedSessionRepairPath = exception.RepairablePath;
-                return RetainedSessionProbeResult.Unknown;
+                return new(RetainedSessionProbeResult.Unknown, exception.RepairablePath);
+            }
+            catch (UnauthorizedAccessException exception)
+            {
+                var accessException = AccessPolicyException(root, exception.Message);
+                return TryGetAccessRepairMessage(
+                    accessException, out _, out var repairPath)
+                    ? new(RetainedSessionProbeResult.Unknown, repairPath)
+                    : new(RetainedSessionProbeResult.Unknown, null);
             }
             catch (IOException exception) when (IsAccessPolicyException(exception))
             {
-                return RetainedSessionProbeResult.Unusable;
+                return new(RetainedSessionProbeResult.Unusable, null);
             }
             catch (Exception exception) when (IsNonFatal(exception))
             {
-                return RetainedSessionProbeResult.Unknown;
+                return new(RetainedSessionProbeResult.Unknown, null);
             }
 
             try
             {
                 using var lease = ApplyAccessRepairMessage(
                     () => OpenExistingCore(request, bindPendingDiskIdentity: false));
-                return lease.ExpectedSession is not null
+                return new(lease.ExpectedSession is not null
                     ? RetainedSessionProbeResult.Reusable
-                    : RetainedSessionProbeResult.Unusable;
+                    : RetainedSessionProbeResult.Unusable, null);
             }
             catch (SessionStorageUnavailableException exception)
             {
-                retainedSessionRepairPath = exception.RepairablePath;
-                return RetainedSessionProbeResult.Unknown;
+                return new(RetainedSessionProbeResult.Unknown, exception.RepairablePath);
             }
             catch (IOException exception) when (IsAccessPolicyException(exception))
             {
-                return RetainedSessionProbeResult.Unknown;
+                return new(RetainedSessionProbeResult.Unknown, null);
             }
             catch (Win32Exception exception) when (exception.NativeErrorCode is 32 or 33)
             {
-                return RetainedSessionProbeResult.Unknown;
+                return new(RetainedSessionProbeResult.Unknown, null);
             }
             catch (Exception exception) when (
                 exception is IOException or UnauthorizedAccessException or
                 Win32Exception or ArgumentException or NotSupportedException)
             {
-                return RetainedSessionProbeResult.Unusable;
+                return new(RetainedSessionProbeResult.Unusable, null);
             }
             catch (Exception exception) when (IsNonFatal(exception))
             {
-                return RetainedSessionProbeResult.Unknown;
+                return new(RetainedSessionProbeResult.Unknown, null);
             }
         }
-    }
-
-    public string? GetRetainedSessionRepairPath()
-    {
-        lock (storageAccessGate)
-            return retainedSessionRepairPath;
     }
 
     public string GetEmptyPrivateSessionRootPath() => Path.GetFullPath(GetRootPath());

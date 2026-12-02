@@ -46,14 +46,24 @@ public static class RetainedSessionProbePolicy
         Func<CancellationToken, Task<RetainedSessionProbeResult>> probe,
         CancellationToken cancellationToken,
         Func<TimeSpan, CancellationToken, Task>? delay = null)
+        => await ProbeWithBackoffAsync(
+            probe, result => result == RetainedSessionProbeResult.Unknown,
+            cancellationToken, delay).ConfigureAwait(false);
+
+    public static async Task<T> ProbeWithBackoffAsync<T>(
+        Func<CancellationToken, Task<T>> probe,
+        Func<T, bool> isUnknown,
+        CancellationToken cancellationToken,
+        Func<TimeSpan, CancellationToken, Task>? delay = null)
     {
         ArgumentNullException.ThrowIfNull(probe);
+        ArgumentNullException.ThrowIfNull(isUnknown);
         delay ??= Task.Delay;
         for (var attempt = 0; ; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var result = await probe(cancellationToken).ConfigureAwait(false);
-            if (result != RetainedSessionProbeResult.Unknown || attempt >= retryBackoff.Length)
+            if (!isUnknown(result) || attempt >= retryBackoff.Length)
                 return result;
             await delay(retryBackoff[attempt], cancellationToken).ConfigureAwait(false);
         }
