@@ -222,6 +222,7 @@ jobs:
               & powershell.exe @arguments
               if ($LASTEXITCODE -ne 0) { throw "$scenario failed with exit code $LASTEXITCODE." }
             }
+            & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
             $arguments = @(
               '-NoProfile', '-NonInteractive', '-STA', '-File', '.\tools\Test-Startup.ps1',
               '-Executable', '.\artifacts\ci\native-smoke\PodWin.exe',

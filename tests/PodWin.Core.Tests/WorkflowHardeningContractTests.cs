@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.RegularExpressions;
 
 namespace PodWin.Core.Tests;
@@ -120,6 +121,109 @@ public sealed class WorkflowHardeningContractTests
         Assert.NotEqual(script, mutated);
         Assert.ThrowsAny<Xunit.Sdk.XunitException>(
             () => AssertHostedForegroundStopUsesId(mutated));
+    }
+
+    [Fact]
+    public async Task HostedForegroundIntruderSweepSkipsOutsideGitHubHostedRunners()
+    {
+        PowerShellResult result = await RunHostedForegroundSweepAsync(
+            hosted: false,
+            """
+            & $args[0] -Once `
+                -ProcessSource { throw 'ProcessSource must not run outside GitHub-hosted runners.' } `
+                -StopAction { throw 'StopAction must not run outside GitHub-hosted runners.' }
+            """);
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        Assert.Contains(
+            "HostedForegroundIntruder; Skipped=not a GitHub-hosted runner",
+            result.Output,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task HostedForegroundIntruderSweepStopsWwaHostByIdAndLogsIt()
+    {
+        PowerShellResult result = await RunHostedForegroundSweepAsync(
+            hosted: true,
+            """
+            & $args[0] -Once `
+                -ProcessSource { [pscustomobject]@{
+                    Id = 7101
+                    ProcessName = 'WWAHost'
+                    MainWindowHandle = 1
+                    MainWindowTitle = 'Hosted foreground window'
+                } } `
+                -StopAction {
+                    param($Process)
+                    Write-Output "StoppedId=$($Process.Id)"
+                }
+            """);
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        Assert.Contains("HostedForegroundIntruder; Process=WWAHost; Pid=7101; Title=Hosted foreground window", result.Output,
+            StringComparison.Ordinal);
+        Assert.Contains("StoppedId=7101", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task HostedForegroundIntruderSweepContinuesAfterStopFailure()
+    {
+        PowerShellResult result = await RunHostedForegroundSweepAsync(
+            hosted: true,
+            """
+            & $args[0] -Once `
+                -ProcessSource {
+                    [pscustomobject]@{
+                        Id = 7201
+                        ProcessName = 'WWAHost'
+                        MainWindowHandle = 1
+                        MainWindowTitle = 'Exited process'
+                    }
+                    [pscustomobject]@{
+                        Id = 7202
+                        ProcessName = 'WWAHost'
+                        MainWindowHandle = 2
+                        MainWindowTitle = 'Still open'
+                    }
+                } `
+                -StopAction {
+                    param($Process)
+                    if ($Process.Id -eq 7201) { throw 'Cannot find a process with the process identifier 7201.' }
+                    Write-Output "StoppedId=$($Process.Id)"
+                }
+            """);
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        Assert.Contains(
+            "HostedForegroundIntruder; StopFailed; Pid=7201; Reason=RuntimeException",
+            result.Output,
+            StringComparison.Ordinal);
+        Assert.Contains("StoppedId=7202", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task HostedForegroundIntruderSweepNeverStopsNonWwaHostProcesses()
+    {
+        PowerShellResult result = await RunHostedForegroundSweepAsync(
+            hosted: true,
+            """
+            & $args[0] -Once `
+                -ProcessSource { [pscustomobject]@{
+                    Id = 7301
+                    ProcessName = 'pwsh'
+                    MainWindowHandle = 1
+                    MainWindowTitle = 'Not an intruder'
+                } } `
+                -StopAction {
+                    param($Process)
+                    throw "Unexpected stop for $($Process.ProcessName) $($Process.Id)"
+                }
+            """);
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        Assert.DoesNotContain("HostedForegroundIntruder; Process=WWAHost", result.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("StopFailed", result.Output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -284,7 +388,68 @@ public sealed class WorkflowHardeningContractTests
         var launch = smoke.IndexOf("& powershell.exe @arguments", scenario, StringComparison.Ordinal);
         Assert.True(launch > scenario,
             "The native smoke must launch each scenario after its hosted foreground intruder sweep.");
+        var trailing = smoke.IndexOf("'-LargeInventory', '-MinimumSize'", StringComparison.Ordinal);
+        var trailingSweep = smoke.IndexOf(
+            "& .\\tools\\Stop-HostedForegroundIntruders.ps1 -Once",
+            scenario + 1,
+            StringComparison.Ordinal);
+        Assert.True(trailingSweep > scenario && trailingSweep < trailing,
+            "The native smoke must sweep hosted foreground intruders before the trailing MinimumSize run.");
     }
+
+    private static async Task<PowerShellResult> RunHostedForegroundSweepAsync(bool hosted, string command)
+    {
+        string script = Path.Combine(
+            SourceTree.Root(), "tools", "Stop-HostedForegroundIntruders.ps1");
+        var start = new ProcessStartInfo("pwsh")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        foreach (string argument in new[]
+                 {
+                     "-NoLogo", "-NoProfile", "-NonInteractive", "-Command",
+                     command.Replace(
+                         "$args[0]",
+                         "'" + script.Replace("'", "''", StringComparison.Ordinal) + "'",
+                         StringComparison.Ordinal)
+                 })
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        start.Environment.Remove("RUNNER_ENVIRONMENT");
+        start.Environment.Remove("GITHUB_ACTIONS");
+        if (hosted)
+        {
+            start.Environment["RUNNER_ENVIRONMENT"] = "github-hosted";
+            start.Environment["GITHUB_ACTIONS"] = "true";
+        }
+
+        using Process process = Process.Start(start) ??
+            throw new InvalidOperationException("pwsh did not start.");
+        Task<string> stdout = process.StandardOutput.ReadToEndAsync();
+        Task<string> stderr = process.StandardError.ReadToEndAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            if (!process.HasExited)
+                process.Kill(entireProcessTree: true);
+            throw;
+        }
+
+        string output = await stdout;
+        string error = await stderr;
+        return new PowerShellResult(process.ExitCode, output + error, error);
+    }
+
+    private sealed record PowerShellResult(int ExitCode, string Output, string Error);
 
     private static void AssertStorePublisherPinsCliReleaseVersion(string text)
     {

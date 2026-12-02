@@ -31,16 +31,39 @@ if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'tru
 }
 
 function Invoke-Sweep {
-    foreach ($process in @(& $ProcessSource)) {
-        if (-not (& $ProcessFilter $process) -or
-            [int64] $process.MainWindowHandle -eq 0) {
+    try {
+        $processes = @(& $ProcessSource)
+    }
+    catch {
+        Write-Output "HostedForegroundIntruder; ProcessSourceFailed; Reason=$($_.Exception.GetType().Name)"
+        return
+    }
+
+    foreach ($process in $processes) {
+        try {
+            if (-not (& $ProcessFilter $process)) {
+                continue
+            }
+
+            if ([int64] $process.MainWindowHandle -eq 0) {
+                Write-Output "HostedForegroundIntruder; Skipped=NoMainWindow; Pid=$($process.Id)"
+                continue
+            }
+        }
+        catch {
+            Write-Output "HostedForegroundIntruder; InspectFailed; Pid=$($process.Id); Reason=$($_.Exception.GetType().Name)"
             continue
         }
 
         $title = [string] $process.MainWindowTitle
         $title = $title -replace "[`r`n]", ' '
         Write-Output "HostedForegroundIntruder; Process=WWAHost; Pid=$($process.Id); Title=$title"
-        & $StopAction $process
+        try {
+            & $StopAction $process
+        }
+        catch {
+            Write-Output "HostedForegroundIntruder; StopFailed; Pid=$($process.Id); Reason=$($_.Exception.GetType().Name)"
+        }
     }
 }
 
