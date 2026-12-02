@@ -54,10 +54,10 @@ public sealed class Phase2EmptyStateContractTests
 
         Assert.Equal(
             ["ConnectButton", "SwitchSessionButton", "CreateOwnedSessionButton", "RemoveEmptySessionRootButton", "DiscoverButton",
-                "ReconnectOwnedSessionButton", "ObserveOwnedSessionButton"],
+                "ReconnectOwnedSessionButton", "CheckAgainButton", "ObserveOwnedSessionButton"],
             calls.Select(call => call.Button).ToArray());
-        Assert.Equal(["false", "false"],
-            calls.Where(call => call.Button is "DiscoverButton" or "ObserveOwnedSessionButton")
+        Assert.Equal(["false", "false", "false"],
+            calls.Where(call => call.Button is "DiscoverButton" or "CheckAgainButton" or "ObserveOwnedSessionButton")
                 .Select(call => call.Value).ToArray());
 
         // The one summary primary action drives all accent-capable session actions.

@@ -28,7 +28,19 @@ public sealed record SessionStatusInput(
     bool HasSuccessfulDiscovery,
     bool OwnedSessionsSupported,
     RetainedSessionProbeResult RetainedSession = RetainedSessionProbeResult.None,
-    bool HasPendingSessionSwitch = false);
+    bool HasPendingSessionSwitch = false,
+    bool RetainedSessionProbeInFlight = false,
+    bool RetainedSessionProbeFailed = false);
+
+public sealed record RetainedSessionProbeOutcome(
+    RetainedSessionProbeResult State,
+    string? RepairPath);
+
+public interface IRetainedSessionProbeProvider
+{
+    RetainedSessionProbeOutcome ProbeRetainedSessionWithRepairPath(
+        SessionCreationRequest request);
+}
 
 public static class RetainedSessionProbePolicy
 {
@@ -37,6 +49,18 @@ public static class RetainedSessionProbePolicy
 
     public static bool ShouldProbe(bool operationBusy, bool hasOwnedTarget) =>
         !operationBusy && !hasOwnedTarget;
+
+    public static bool ShouldApplyStatusAfterCancellation(bool isClosing) => !isClosing;
+
+    public static bool IsUnknown(RetainedSessionProbeOutcome result) =>
+        result.State == RetainedSessionProbeResult.Unknown;
+
+    public static RetainedSessionProbeOutcome Probe(
+        ISessionStorage storage,
+        SessionCreationRequest request) =>
+        storage is IRetainedSessionProbeProvider provider
+            ? provider.ProbeRetainedSessionWithRepairPath(request)
+            : new(storage.ProbeRetainedSession(request), null);
 
     public static RetainedSessionProbeResult KeepLastOnUnknown(
         RetainedSessionProbeResult last, RetainedSessionProbeResult probe) =>
@@ -49,6 +73,13 @@ public static class RetainedSessionProbePolicy
         => await ProbeWithBackoffAsync(
             probe, result => result == RetainedSessionProbeResult.Unknown,
             cancellationToken, delay).ConfigureAwait(false);
+
+    public static async Task<RetainedSessionProbeOutcome> ProbeWithBackoffAsync(
+        Func<CancellationToken, Task<RetainedSessionProbeOutcome>> probe,
+        CancellationToken cancellationToken,
+        Func<TimeSpan, CancellationToken, Task>? delay = null)
+        => await ProbeWithBackoffAsync(
+            probe, IsUnknown, cancellationToken, delay).ConfigureAwait(false);
 
     public static async Task<T> ProbeWithBackoffAsync<T>(
         Func<CancellationToken, Task<T>> probe,
@@ -161,6 +192,13 @@ public sealed partial class SessionStatusViewModel(IUiStrings strings) : Observa
                 : summary;
         }
 
+        if (CanPresentRetainedState(input) &&
+            input.RetainedSession == RetainedSessionProbeResult.Unknown)
+            return input.RetainedSessionProbeInFlight
+                ? Create(strings.GetString("FirstRunSessionChecking"),
+                    SessionStatusTone.Neutral, busyGlyph, SessionStatusPrimaryAction.None, strings)
+                : Create(strings.GetString("FirstRunSessionCheckFailed"),
+                    SessionStatusTone.Caution, cautionGlyph, SessionStatusPrimaryAction.None, strings);
         if (CanPresentRetainedState(input) &&
             input.RetainedSession == RetainedSessionProbeResult.Reusable)
             return Create(strings.GetString("SessionStatusRetained"), SessionStatusTone.Caution, cautionGlyph,

@@ -650,7 +650,7 @@ public sealed class ShellAccessibilityTests
 
         Assert.Contains("channelCapabilities.SupportsOwnedSessions && flowIdle", store);
         Assert.Contains(
-            "viewModel.Environment is not null,\n            channelCapabilities.SupportsOwnedSessions,\n            sessionFlyout.RetainedSessionState,\n            HasPendingSessionSwitch);",
+            "viewModel.Environment is not null,\n            channelCapabilities.SupportsOwnedSessions,\n            sessionFlyout.RetainedSessionState,\n            HasPendingSessionSwitch,\n            sessionFlyout.IsRetainedSessionProbeInFlight,\n            sessionFlyout.RetainedSessionProbeExhausted);",
             store);
         Assert.DoesNotContain("launchable = false;", store);
         Assert.Contains("viewModel.Images.Pull.IsOwnerRunning = channelCapabilities.SupportsImagePull", store);
@@ -658,7 +658,7 @@ public sealed class ShellAccessibilityTests
 
         var direct = StoreStartupContractTests.ChannelView(source, "PODWIN_DIRECT");
         Assert.Contains(
-            "viewModel.Environment is not null,\n            channelCapabilities.SupportsOwnedSessions,\n            sessionFlyout.RetainedSessionState,\n            HasPendingSessionSwitch);",
+            "viewModel.Environment is not null,\n            channelCapabilities.SupportsOwnedSessions,\n            sessionFlyout.RetainedSessionState,\n            HasPendingSessionSwitch,\n            sessionFlyout.IsRetainedSessionProbeInFlight,\n            sessionFlyout.RetainedSessionProbeExhausted);",
             direct);
         Assert.DoesNotContain("launchable = false;", direct);
     }

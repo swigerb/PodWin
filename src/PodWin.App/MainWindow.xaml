@@ -252,6 +252,10 @@
                                                     AccessKey="F"
                                                     IsEnabled="False"
                                                     AutomationProperties.AutomationId="ReconnectOwnedSessionButton" />
+                                            <Button x:Name="CheckAgainButton" x:Uid="SessionFlyoutCheckAgain"
+                                                    HorizontalAlignment="Stretch" Visibility="Collapsed"
+                                                    IsEnabled="False"
+                                                    AutomationProperties.AutomationId="CheckAgainButton" />
                                             <Button x:Name="DiscoverButton" x:Uid="ShellDiscoverButton"
                                                     HorizontalAlignment="Stretch"
                                                     Content="{x:Bind viewModel.Discovery.ActionLabel, Mode=OneWay}"

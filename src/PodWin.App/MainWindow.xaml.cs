@@ -217,6 +217,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 CreateOwnedSessionButton,
                 RemoveEmptySessionRootButton,
                 ReconnectOwnedSessionButton,
+                CheckAgainButton,
                 DiscoverButton,
                 TerminateOwnedSessionButton),
             new SessionFlyoutCallbacks(
@@ -1168,6 +1169,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         CreateOwnedSessionButton.IsEnabled = launchable;
         RemoveEmptySessionRootButton.IsEnabled = launchable;
         ReconnectOwnedSessionButton.IsEnabled = launchable;
+        CheckAgainButton.IsEnabled = canUseRuntime &&
+            !sessionFlyout.IsRetainedSessionProbeInFlight;
         var hasTarget = flowIdle && sessionFlow.Target is not null;
         ObserveOwnedSessionButton.IsEnabled = hasTarget;
         TerminateOwnedSessionButton.IsEnabled = hasTarget && sessionFlow.State != SessionState.Stopped;
@@ -1220,7 +1223,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             viewModel.Environment is not null,
             channelCapabilities.SupportsOwnedSessions,
             sessionFlyout.RetainedSessionState,
-            HasPendingSessionSwitch);
+            HasPendingSessionSwitch,
+            sessionFlyout.IsRetainedSessionProbeInFlight,
+            sessionFlyout.RetainedSessionProbeExhausted);
         sessionStatus.Update(input);
         sessionFlyout.ApplyState(input);
         viewModel.EnvironmentPage.ApplySessionActions(

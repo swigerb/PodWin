@@ -1483,7 +1483,7 @@ public sealed class LocalizationTests
             "SessionFlyoutGuidance", "RetainedSessionStatusText", "OwnedSessionStatusText",
             "OwnedSessionRecoveryText", "ConnectButton", "SwitchSessionButton",
             "ObserveOwnedSessionButton", "DisconnectButton", "CreateOwnedSessionButton", "RemoveEmptySessionRoot",
-            "ReconnectOwnedSessionButton",
+            "ReconnectOwnedSessionButton", "CheckAgainButton",
             "DiscoverButton", "TerminateOwnedSessionButton",
             "ShellNavigation", "NavigateContainers", "NavigateImages", "NavigateVolumes", "NavigateNetworks",
             "NavigateCompose", "NavigateEnvironment", "NavigateAgentSandboxes", "NavigateHelp",

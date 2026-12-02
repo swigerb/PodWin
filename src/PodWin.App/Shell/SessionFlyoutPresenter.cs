@@ -40,6 +40,7 @@ internal sealed record SessionFlyoutParts(
     Button CreateOwnedSessionButton,
     Button RemoveEmptySessionRootButton,
     Button ReconnectOwnedSessionButton,
+    Button CheckAgainButton,
     Button DiscoverButton,
     Button TerminateOwnedSessionButton);
 
@@ -126,6 +127,7 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         parts.CreateOwnedSessionButton.Click += CreateOwnedSession_Click;
         parts.RemoveEmptySessionRootButton.Click += RemoveEmptySessionRoot_Click;
         parts.ReconnectOwnedSessionButton.Click += ReconnectOwnedSession_Click;
+        parts.CheckAgainButton.Click += CheckAgain_Click;
         parts.ObserveOwnedSessionButton.Click += ObserveOwnedSession_Click;
         parts.TerminateOwnedSessionButton.Click += TerminateOwnedSession_Click;
         sessionFlow.PropertyChanged += SessionFlow_PropertyChanged;
@@ -147,6 +149,7 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         parts.CreateOwnedSessionButton.Click -= CreateOwnedSession_Click;
         parts.RemoveEmptySessionRootButton.Click -= RemoveEmptySessionRoot_Click;
         parts.ReconnectOwnedSessionButton.Click -= ReconnectOwnedSession_Click;
+        parts.CheckAgainButton.Click -= CheckAgain_Click;
         parts.ObserveOwnedSessionButton.Click -= ObserveOwnedSession_Click;
         parts.TerminateOwnedSessionButton.Click -= TerminateOwnedSession_Click;
         sessionFlow.PropertyChanged -= SessionFlow_PropertyChanged;
@@ -190,6 +193,9 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         await callbacks.DiscoverAsync();
         RestoreFocus();
     }
+
+    private async void CheckAgain_Click(object sender, RoutedEventArgs e) =>
+        await RefreshRetainedSessionAsync(callbacks.LifetimeToken);
 
     private async void CreateOwnedSession_Click(object sender, RoutedEventArgs e) =>
         await CreateOwnedSessionAsync();
@@ -356,23 +362,19 @@ internal sealed class SessionFlyoutPresenter : IDisposable
             try
             {
                 probe = await RetainedSessionProbePolicy.ProbeWithBackoffAsync(
-                    token => Task.Run(
-                        () =>
-                        {
-                            var request = RetainedSessionRequestResolver.Resolve(
-                                sessionStorage, settings, requestDefaults.LegacyRequest);
-                            return sessionStorage is IRetainedSessionProbeProvider provider
-                                ? provider.ProbeRetainedSessionWithRepairPath(request)
-                                : new(sessionStorage.ProbeRetainedSession(request), null);
-                        },
-                        token),
-                    result => result.State == RetainedSessionProbeResult.Unknown,
+                    token => Task.Run(() =>
+                    {
+                        var request = RetainedSessionRequestResolver.Resolve(
+                            sessionStorage, settings, requestDefaults.LegacyRequest);
+                        return RetainedSessionProbePolicy.Probe(sessionStorage, request);
+                    }, token),
                     cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 IsRetainedSessionProbeInFlight = false;
-                if (callbacks.IsClosing())
+                if (!RetainedSessionProbePolicy.ShouldApplyStatusAfterCancellation(
+                        callbacks.IsClosing()))
                     return;
                 callbacks.ApplySessionStatus();
                 return;
@@ -545,7 +547,8 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         [
             parts.Picker, parts.ConnectButton, parts.SwitchSessionButton,
             parts.ObserveOwnedSessionButton, parts.DisconnectButton,
-            parts.CreateOwnedSessionButton, parts.ReconnectOwnedSessionButton, parts.DiscoverButton,
+            parts.CreateOwnedSessionButton, parts.ReconnectOwnedSessionButton, parts.CheckAgainButton,
+            parts.DiscoverButton,
             parts.TerminateOwnedSessionButton
         ];
         var target = candidates.FirstOrDefault(control => control.IsEnabled && IsShownInSessionFlyout(control));
@@ -590,6 +593,7 @@ internal sealed class SessionFlyoutPresenter : IDisposable
             (SessionFlyoutAction.Create, parts.CreateOwnedSessionButton),
             (SessionFlyoutAction.RemoveEmptyRoot, parts.RemoveEmptySessionRootButton),
             (SessionFlyoutAction.Reconnect, parts.ReconnectOwnedSessionButton),
+            (SessionFlyoutAction.CheckAgain, parts.CheckAgainButton),
             (SessionFlyoutAction.Discover, parts.DiscoverButton)
         };
         foreach (var (action, button) in buttons)
@@ -644,6 +648,7 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         SetAccent(parts.RemoveEmptySessionRootButton, removeAccent);
         SetAccent(parts.DiscoverButton, false);
         SetAccent(parts.ReconnectOwnedSessionButton, reconnectAccent);
+        SetAccent(parts.CheckAgainButton, false);
         SetAccent(parts.ObserveOwnedSessionButton, false);
     }
 

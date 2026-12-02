@@ -4,7 +4,7 @@ using PodWin.Core;
 namespace PodWin.Presentation;
 
 public enum SessionFlyoutAction {
-    Discover, Connect, Switch, Disconnect, CheckState, Create, RemoveEmptyRoot, Reconnect, Terminate
+    Discover, Connect, Switch, Disconnect, CheckState, Create, RemoveEmptyRoot, Reconnect, CheckAgain, Terminate
 }
 
 // Which lifecycle actions the session flyout shows. Primary actions are listed in display order; Terminate is the only
@@ -60,6 +60,10 @@ public sealed record SessionFlyoutActions(
                     primary.Add(SessionFlyoutAction.Reconnect);
                 }
             }
+            if (ready && !input.HasOwnedTarget &&
+                input.RetainedSession == RetainedSessionProbeResult.Unknown &&
+                input.RetainedSessionProbeFailed)
+                primary.Add(SessionFlyoutAction.CheckAgain);
             primary.Add(SessionFlyoutAction.Discover);
         }
 
@@ -101,6 +105,10 @@ public sealed record SessionFlyoutState(
                     strings.GetString("SessionStorageRetainedSessionUnusable"),
                 RetainedSessionProbeResult.EmptyPrivateRoot =>
                     strings.GetString("SessionStorageEmptyPrivateRoot"),
+                RetainedSessionProbeResult.Unknown when input.RetainedSessionProbeInFlight =>
+                    strings.GetString("FirstRunSessionChecking"),
+                RetainedSessionProbeResult.Unknown =>
+                    strings.GetString("FirstRunSessionCheckFailed"),
                 _ => null
             }
             : null;
@@ -226,6 +234,13 @@ public sealed record SessionFlyoutState(
                 : badge;
         }
 
+        if (SessionStatusViewModel.CanPresentRetainedState(input) &&
+            input.RetainedSession == RetainedSessionProbeResult.Unknown)
+            return input.RetainedSessionProbeInFlight
+                ? new(strings.GetString("FirstRunSessionChecking"),
+                    SessionStatusTone.Neutral, busyGlyph)
+                : new(strings.GetString("FirstRunSessionCheckFailed"),
+                    SessionStatusTone.Caution, cautionGlyph);
         if (SessionStatusViewModel.CanPresentRetainedState(input) &&
             input.RetainedSession == RetainedSessionProbeResult.Reusable)
             return new(strings.GetString("SessionStatusRetained"), SessionStatusTone.Caution, cautionGlyph);

@@ -369,6 +369,8 @@
   <data name="FirstRunConnected" xml:space="preserve"><value>PodWin is connected.</value></data>
   <data name="FirstRunConnectedPending" xml:space="preserve"><value>Connect after the PodWin session is ready.</value></data>
   <data name="FirstRunActionCheckAgain" xml:space="preserve"><value>Check again</value></data>
+  <data name="SessionFlyoutCheckAgain.Content" xml:space="preserve"><value>Check again</value></data>
+  <data name="SessionFlyoutCheckAgain.AutomationProperties.Name" xml:space="preserve"><value>Check again for a retained PodWin session</value></data>
   <data name="FirstRunActionCreate" xml:space="preserve"><value>Create session</value></data>
   <data name="FirstRunActionRemoveEmptyRoot" xml:space="preserve"><value>Remove empty folder</value></data>
   <data name="FirstRunActionReconnect" xml:space="preserve"><value>Reconnect</value></data>
