@@ -17,7 +17,9 @@ internal sealed partial class PrivateSessionStorage :
     // The 14-field version-2 record is normally well under 1 KiB; 4 KiB bounds path/name variation.
     private const int maximumOwnershipRecordBytes = 4 * 1024;
     private const int fileStreamInfoClass = 7;
+    private const int fileIdBothDirectoryInformationClass = 37;
     private const int maximumStreamInfoBytes = 64 * 1024;
+    private const int maximumDirectoryInfoBytes = 64 * 1024;
     private const string runtimeDiskName = "storage.vhdx";
     private const string runtimeSwapName = "swap.vhdx";
     private const string accessPolicyPathKey = "PodWin.PrivateSessionStorage.AccessPolicyPath";
@@ -301,21 +303,26 @@ internal sealed partial class PrivateSessionStorage :
             var handles = PinAncestors(root, user, createMissingPrivateAncestors: false);
             try
             {
-                using (var handle = PinDirectory(root))
+                using (var handle = OpenEmptyRootForDeletion(root))
                 {
-                    (validateEmptyRoot ?? ValidatePrivateDirectory)(root, user);
                     if (!GetFileInformationByHandle(handle, out var information) ||
                         (information.Attributes &
                             ((uint)FileAttributes.ReparsePoint | (uint)FileAttributes.Directory)) !=
                             (uint)FileAttributes.Directory ||
-                        !(emptyRootOwnedByCurrentUser ?? IsDirectoryOwnedBy)(root, user) ||
-                        Directory.EnumerateFileSystemEntries(root).Any())
+                        !RequireEmptyDirectory(handle))
                         throw new IOException("The private session root is no longer a private empty directory.");
+                    var security = ReadDirectorySecurity(handle);
+                    if (!(emptyRootOwnedByCurrentUser is null
+                            ? security.Owner?.Equals(user) == true
+                            : emptyRootOwnedByCurrentUser(root, user)))
+                        throw new IOException("The private session root is no longer owned by the current user.");
+                    if (validateEmptyRoot is null)
+                        ValidatePrivateDirectory(security, root, user);
+                    else
+                        validateEmptyRoot(root, user);
+                    beforeRemoveEmptyRoot?.Invoke();
+                    DeleteDirectoryThroughHandle(handle);
                 }
-                beforeRemoveEmptyRoot?.Invoke();
-                if (!RemoveDirectoryW(Win32Path(root)))
-                    throw new Win32Exception(Marshal.GetLastWin32Error(),
-                        "The empty private session root could not be removed.");
             }
             finally
             {
@@ -355,6 +362,30 @@ internal sealed partial class PrivateSessionStorage :
 
     private static bool IsDirectoryOwnedBy(string path, SecurityIdentifier user) =>
         user.Equals(new DirectoryInfo(path).GetAccessControl().GetOwner(typeof(SecurityIdentifier)));
+
+    private static RawSecurityDescriptor ReadDirectorySecurity(SafeFileHandle handle)
+    {
+        const int ownerSecurityInformation = 1;
+        const int daclSecurityInformation = 4;
+        var result = GetSecurityInfo(
+            handle, 1, ownerSecurityInformation | daclSecurityInformation,
+            out _, out _, out _, out _, out var securityDescriptor);
+        if (result != 0)
+            throw new Win32Exception(result, "The private session root security could not be verified.");
+        try
+        {
+            var length = GetSecurityDescriptorLength(securityDescriptor);
+            if (length == 0 || length > maximumDirectoryInfoBytes)
+                throw new IOException("The private session root security descriptor is invalid.");
+            var bytes = new byte[length];
+            Marshal.Copy(securityDescriptor, bytes, 0, bytes.Length);
+            return new RawSecurityDescriptor(bytes, 0);
+        }
+        finally
+        {
+            LocalFree(securityDescriptor);
+        }
+    }
 
     private static bool IsNonFatal(Exception exception) =>
         exception is not OutOfMemoryException and not AccessViolationException and not StackOverflowException;
@@ -736,6 +767,21 @@ internal sealed partial class PrivateSessionStorage :
                 path, "Session storage does not have the required private access policy.");
     }
 
+    private static void ValidatePrivateDirectory(
+        RawSecurityDescriptor security, string path, SecurityIdentifier user)
+    {
+        if (security.Owner?.Equals(user) != true ||
+            (security.ControlFlags & ControlFlags.DiscretionaryAclProtected) == 0 ||
+            security.DiscretionaryAcl is not { Count: 1 } rules ||
+            rules[0] is not CommonAce rule ||
+            !user.Equals(rule.SecurityIdentifier) ||
+            rule.AceType != AceType.AccessAllowed ||
+            rule.AccessMask != (int)FileSystemRights.FullControl ||
+            rule.AceFlags != (AceFlags.ContainerInherit | AceFlags.ObjectInherit))
+            throw AccessPolicyException(
+                path, "Session storage does not have the required private access policy.");
+    }
+
     private static void ValidatePrivateFile(string path, SecurityIdentifier user)
     {
         var security = new FileInfo(path).GetAccessControl();
@@ -778,6 +824,69 @@ internal sealed partial class PrivateSessionStorage :
                 invalidPrivateAncestorHResult);
         }
         return handle;
+    }
+
+    private static SafeFileHandle OpenEmptyRootForDeletion(string path)
+    {
+        const uint delete = 0x00010000;
+        const uint readControl = 0x00020000;
+        const uint fileListDirectory = 1;
+        var handle = CreateFile(
+            path, delete | readControl | fileListDirectory,
+            FileShare.Read | FileShare.Write | FileShare.Delete,
+            IntPtr.Zero, FileMode.Open, 0x02200000, IntPtr.Zero);
+        if (handle.IsInvalid)
+        {
+            var error = Marshal.GetLastWin32Error();
+            handle.Dispose();
+            throw new Win32Exception(error, "The empty private session root could not be opened safely.");
+        }
+        return handle;
+    }
+
+    private static bool RequireEmptyDirectory(SafeFileHandle handle)
+    {
+        var buffer = Marshal.AllocHGlobal(maximumDirectoryInfoBytes);
+        try
+        {
+            var status = NtQueryDirectoryFile(
+                handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, out var ioStatus,
+                buffer, maximumDirectoryInfoBytes, fileIdBothDirectoryInformationClass,
+                0, IntPtr.Zero, 1);
+            if (status == unchecked((int)0x80000006u))
+                return true;
+            if (status < 0)
+                throw new Win32Exception(
+                    status, "The private session root contents could not be verified.");
+            var populated = Math.Min(
+                checked((int)ioStatus.Information.ToUInt64()), maximumDirectoryInfoBytes);
+            var offset = 0;
+            while (offset < populated)
+            {
+                if (offset > populated - 104)
+                    throw new IOException("The private session root directory list is invalid.");
+                var nextOffset = Marshal.ReadInt32(buffer, offset);
+                var nameLength = Marshal.ReadInt32(buffer, offset + 60);
+                if (nameLength < 0 || nameLength > populated - offset - 104 ||
+                    (nameLength & 1) != 0)
+                    throw new IOException("The private session root directory list is invalid.");
+                var name = Marshal.PtrToStringUni(
+                    IntPtr.Add(buffer, offset + 104), nameLength / 2);
+                if (name is not "." and not "..")
+                    return false;
+                if (nextOffset == 0)
+                    break;
+                if (nextOffset < 104 + nameLength ||
+                    nextOffset > populated - offset)
+                    throw new IOException("The private session root directory list is invalid.");
+                offset += nextOffset;
+            }
+            return true;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
     }
 
     private static SafeFileHandle PinFile(string path, FileShare share)
@@ -1030,10 +1139,35 @@ internal sealed partial class PrivateSessionStorage :
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool CreateDirectoryW(string path, ref SecurityAttributes attributes);
 
-    [DllImport("kernel32.dll", EntryPoint = "RemoveDirectoryW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [DllImport("advapi32.dll", SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool RemoveDirectoryW(string path);
+    private static extern int GetSecurityInfo(
+        SafeFileHandle handle, int objectType, int securityInfo,
+        out IntPtr owner, out IntPtr group, out IntPtr dacl, out IntPtr sacl,
+        out IntPtr securityDescriptor);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern int GetSecurityDescriptorLength(IntPtr securityDescriptor);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern IntPtr LocalFree(IntPtr memory);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct IoStatusBlock
+    {
+        public int Status;
+        private int padding;
+        public UIntPtr Information;
+    }
+
+    [DllImport("ntdll.dll", EntryPoint = "NtQueryDirectoryFile")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern int NtQueryDirectoryFile(
+        SafeFileHandle handle, IntPtr eventHandle, IntPtr apcRoutine, IntPtr apcContext,
+        out IoStatusBlock ioStatus, IntPtr information, int length, int informationClass,
+        byte returnSingleEntry, IntPtr fileName, byte restartScan);
 
     [DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode, SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

@@ -449,11 +449,14 @@ public sealed class PrivateSessionStorageTests
                 File.WriteAllText(entry, "preserve");
             else
                 Directory.CreateDirectory(entry);
-            var storage = new PrivateSessionStorage(root);
+            var deleteReached = false;
+            var storage = new PrivateSessionStorage(
+                root, beforeRemoveEmptyRoot: () => deleteReached = true);
 
             Assert.Equal(RetainedSessionProbeResult.Unusable,
                 storage.ProbeRetainedSession(Request));
             Assert.Throws<IOException>(() => storage.RemoveEmptyPrivateSessionRoot());
+            Assert.False(deleteReached);
             Assert.True(Directory.Exists(root));
             Assert.True(entryKind == "file" ? File.Exists(entry) : Directory.Exists(entry));
         }
@@ -469,12 +472,15 @@ public sealed class PrivateSessionStorageTests
         Directory.CreateDirectory(target);
         try
         {
-            CreateJunction(root, target);
-            var storage = new PrivateSessionStorage(root);
+            CreatePrivateJunction(root, target);
+            var deleteReached = false;
+            var storage = new PrivateSessionStorage(
+                root, beforeRemoveEmptyRoot: () => deleteReached = true);
 
             Assert.Equal(RetainedSessionProbeResult.Unusable,
                 storage.ProbeRetainedSession(Request));
             Assert.ThrowsAny<IOException>(() => storage.RemoveEmptyPrivateSessionRoot());
+            Assert.False(deleteReached);
             Assert.True(Directory.Exists(root));
         }
         finally { Directory.Delete(parent, true); }
@@ -581,6 +587,45 @@ public sealed class PrivateSessionStorageTests
             Assert.Equal("preserve", File.ReadAllText(Path.Combine(root, "appeared.txt")));
             Assert.Equal(RetainedSessionProbeResult.Unusable,
                 storage.ProbeRetainedSession(Request));
+        }
+        finally { Directory.Delete(parent, true); }
+    }
+
+    [Theory]
+    [InlineData("junction")]
+    [InlineData("nonempty")]
+    public void SwappedRootAfterValidationCannotRedirectHandleDelete(string replacement)
+    {
+        var parent = NewStorageParent();
+        var root = Path.Combine(parent, "direct");
+        var validated = Path.Combine(parent, "validated");
+        var target = Path.Combine(parent, "target");
+        try
+        {
+            CreateEmptyPrivateRoot(root);
+            Directory.CreateDirectory(target);
+            var storage = new PrivateSessionStorage(root,
+                beforeRemoveEmptyRoot: () =>
+                {
+                    Directory.Move(root, validated);
+                    if (replacement == "junction")
+                        CreateJunction(root, target);
+                    else
+                    {
+                        Directory.CreateDirectory(root);
+                        File.WriteAllText(Path.Combine(root, "preserve.txt"), "preserve");
+                    }
+                });
+
+            storage.RemoveEmptyPrivateSessionRoot();
+
+            Assert.False(Directory.Exists(validated));
+            Assert.True(Directory.Exists(root));
+            if (replacement == "junction")
+                Assert.True((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0);
+            else
+                Assert.Equal("preserve", File.ReadAllText(Path.Combine(root, "preserve.txt")));
+            Assert.Empty(Directory.EnumerateFileSystemEntries(target));
         }
         finally { Directory.Delete(parent, true); }
     }
@@ -855,8 +900,8 @@ public sealed class PrivateSessionStorageTests
         Assert.Equal([
             @"src/PodWin.App/AgentSandboxes/PrivateSessionStorage.RetainedSandboxes.cs|Win32.SetFileInformationByHandle",
             @"src/PodWin.App/AgentSandboxes/PrivateSessionStorage.RetainedSandboxes.cs|Win32.SetFileInformationByHandle",
-            @"src/PodWin.App/PrivateSessionStorage.cs|Win32.RemoveDirectoryW",
-            @"src/PodWin.App/PrivateSessionStorage.cs|Win32.RemoveDirectoryW"
+            @"src/PodWin.App/AgentSandboxes/PrivateSessionStorage.RetainedSandboxes.cs|Win32.SetFileInformationByHandle",
+            @"src/PodWin.App/AgentSandboxes/PrivateSessionStorage.RetainedSandboxes.cs|Win32.SetFileInformationByHandle"
         ], win32Mutations.Order(StringComparer.Ordinal));
         Assert.Equal(
             approvedFileSystemCalls.Order(StringComparer.Ordinal),
@@ -884,6 +929,26 @@ public sealed class PrivateSessionStorageTests
                 scan.DeleteFlags.Length != 0 || scan.InstanceCalls.Length != 0,
                 $"The mutation scanner missed: {source}");
         }
+    }
+
+    [Fact]
+    public void EmptyRootRemovalRetainsHandleValidationAndDeletionGuards()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "PrivateSessionStorage.cs"));
+        var start = source.IndexOf(
+            "public void RemoveEmptyPrivateSessionRoot()", StringComparison.Ordinal);
+        var end = source.IndexOf(
+            "private RetainedSessionProbeResult ProbeEmptyPrivateRoot", start,
+            StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start);
+        var removal = source[start..end];
+
+        Assert.Contains("(uint)FileAttributes.ReparsePoint", removal, StringComparison.Ordinal);
+        Assert.Contains("RequireEmptyDirectory(handle)", removal, StringComparison.Ordinal);
+        Assert.Contains("security.Owner?.Equals(user)", removal, StringComparison.Ordinal);
+        Assert.Contains("DeleteDirectoryThroughHandle(handle)", removal, StringComparison.Ordinal);
+        Assert.DoesNotContain("RemoveDirectoryW", removal, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1754,6 +1819,24 @@ public sealed class PrivateSessionStorageTests
             IntPtr.Zero, 0, out _, IntPtr.Zero), $"Fixture junction error: {Marshal.GetLastWin32Error()}");
     }
 
+    private static void CreatePrivateJunction(string junction, string target)
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        var user = identity.User ?? throw new IOException("A user identity is required.");
+        var security = new DirectorySecurity();
+        security.SetOwner(user);
+        security.SetAccessRuleProtection(true, false);
+        security.AddAccessRule(new FileSystemAccessRule(
+            user, FileSystemRights.FullControl,
+            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+            PropagationFlags.None, AccessControlType.Allow));
+        new DirectoryInfo(junction).Create(security);
+        using var handle = CreateFile(
+            junction, 0x40000000, FileShare.Read | FileShare.Write,
+            IntPtr.Zero, FileMode.Open, 0x02200000, IntPtr.Zero);
+        SetJunction(handle, target);
+    }
+
     [DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode, SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern SafeFileHandle CreateFile(string path, uint access, FileShare share,
@@ -1764,4 +1847,5 @@ public sealed class PrivateSessionStorageTests
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool DeviceIoControl(SafeFileHandle handle, uint code, byte[] input, int inputSize,
         IntPtr output, int outputSize, out int returned, IntPtr overlapped);
+
 }

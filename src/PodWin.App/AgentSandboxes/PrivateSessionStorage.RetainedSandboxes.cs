@@ -522,6 +522,29 @@ internal sealed partial class PrivateSessionStorage
     }
     [StructLayout(LayoutKind.Sequential)]
     private struct FileDispositionInformation { public byte DeleteFile; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FileDispositionInformationEx { public uint Flags; }
+
+    private static void DeleteDirectoryThroughHandle(SafeFileHandle handle)
+    {
+        const int fileDispositionInfoExClass = 20;
+        const uint delete = 1;
+        const uint posixSemantics = 2;
+        var extended = new FileDispositionInformationEx { Flags = delete | posixSemantics };
+        if (SetFileInformationByHandle(
+                handle, fileDispositionInfoExClass, ref extended,
+                Marshal.SizeOf<FileDispositionInformationEx>()))
+            return;
+
+        var error = Marshal.GetLastWin32Error();
+        if (error is not (1 or 50 or 87 or 120))
+            throw new Win32Exception(error, "The empty private session root could not be removed.");
+        var disposition = new FileDispositionInformation { DeleteFile = 1 };
+        if (!SetFileInformationByHandle(
+                handle, 4, ref disposition, Marshal.SizeOf<FileDispositionInformation>()))
+            throw new Win32Exception(Marshal.GetLastWin32Error(),
+                "The empty private session root could not be removed.");
+    }
 
     [DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx", SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -534,4 +557,11 @@ internal sealed partial class PrivateSessionStorage
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetFileInformationByHandle(
         SafeFileHandle handle, int informationClass, ref FileDispositionInformation information, int bufferSize);
+
+    [DllImport("kernel32.dll", EntryPoint = "SetFileInformationByHandle", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetFileInformationByHandle(
+        SafeFileHandle handle, int informationClass,
+        ref FileDispositionInformationEx information, int bufferSize);
 }
