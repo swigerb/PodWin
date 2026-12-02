@@ -505,13 +505,13 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Contains("QueueExpandedSectionIntoView(section, remainingAttempts - 1)", code,
             StringComparison.Ordinal);
         Assert.Contains("DispatcherQueuePriority.Low,", code, StringComparison.Ordinal);
-        Assert.Contains("QueueAboutExpansionTargetIntoView(4)", code, StringComparison.Ordinal);
-        Assert.Contains("checkedFrames < aboutRevealMinimumFrames", code, StringComparison.Ordinal);
-        Assert.Contains("checkedFrames < aboutRevealMaximumFrames", code, StringComparison.Ordinal);
-        Assert.Contains("CompositionTarget.Rendering +=", code, StringComparison.Ordinal);
+        Assert.Contains("QueueAboutExpansionTargetIntoView()", code, StringComparison.Ordinal);
+        Assert.Contains("Stopwatch.StartNew()", code, StringComparison.Ordinal);
+        Assert.Contains("DispatcherTimer", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("CompositionTarget.Rendering", code, StringComparison.Ordinal);
         Assert.Contains("CancelAboutExpansionReveal()", code, StringComparison.Ordinal);
-        Assert.Contains("about.BringExpansionTargetIntoView(SettingsScrollViewer)", code,
-            StringComparison.Ordinal);
+        Assert.Contains("AboutRevealDecision.ShouldContinue", code, StringComparison.Ordinal);
+        Assert.Contains("SettingsScrollViewer.ChangeView", code, StringComparison.Ordinal);
         Assert.DoesNotContain("bringExpandedAboutIntoView", code, StringComparison.Ordinal);
         Assert.DoesNotContain("AboutContent_SizeChanged", code, StringComparison.Ordinal);
         Assert.Contains("ReferenceEquals(section, SettingsAboutDetails)", code,
@@ -521,9 +521,10 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Equal("SettingsScrollViewer",
             (string?)settingsScroller.Attribute(xaml + "Name"));
         var about = SourceTree.Read(@"src\PodWin.App\AboutSection.xaml.cs");
-        Assert.Contains("GetExpansionTargetBounds(scrollViewer)", about, StringComparison.Ordinal);
-        Assert.Contains("scrollViewer.ScrollableHeight", about, StringComparison.Ordinal);
-        Assert.Contains("scrollViewer.ChangeView", about, StringComparison.Ordinal);
+        Assert.Contains("GetExpansionTargetBounds(ScrollViewer scrollViewer)", about,
+            StringComparison.Ordinal);
+        Assert.Contains("WslcSetupLink.TransformToVisual(content)", about, StringComparison.Ordinal);
+        Assert.DoesNotContain("scrollViewer.ChangeView", about, StringComparison.Ordinal);
         Assert.DoesNotContain("StartBringIntoView", about, StringComparison.Ordinal);
     }
 

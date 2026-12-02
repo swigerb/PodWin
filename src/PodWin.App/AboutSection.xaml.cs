@@ -52,25 +52,6 @@ public sealed partial class AboutSection : UserControl
         SecondLegalSeparator.Visibility = shouldStack ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    internal bool BringExpansionTargetIntoView(ScrollViewer scrollViewer)
-    {
-        if (GetExpansionTargetBounds(scrollViewer) is not { } linkBounds ||
-            scrollViewer.ViewportHeight <= 0)
-            return false;
-
-        var requestedOffset = ScrollRevealOffset.Calculate(
-            linkBounds.Top,
-            linkBounds.Bottom,
-            scrollViewer.VerticalOffset,
-            scrollViewer.ViewportHeight,
-            scrollViewer.ScrollableHeight);
-        if (requestedOffset is null)
-            return true;
-
-        return Math.Abs(requestedOffset.Value - scrollViewer.VerticalOffset) < 0.5 ||
-            scrollViewer.ChangeView(null, requestedOffset.Value, null, true);
-    }
-
     internal Rect? GetExpansionTargetBounds(ScrollViewer scrollViewer)
     {
         if (WslcSetupLink.ActualWidth <= 0 || WslcSetupLink.ActualHeight <= 0 ||

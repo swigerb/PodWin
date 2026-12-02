@@ -1346,6 +1346,45 @@ function Assert-AboutSetupVisibleWithReleaseNotesOpen {
     }
 }
 
+function Assert-AboutRevealHonorsUserScrollWithinOneSecond {
+    $section = Wait-ForUi { By-Id 'SettingsAboutDetails' } 'Settings About expander for user-scroll check'
+    $sectionPattern = $section.GetCurrentPattern(
+        [System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+    if ($sectionPattern.Current.ExpandCollapseState -ne
+        [System.Windows.Automation.ExpandCollapseState]::Collapsed) {
+        $sectionPattern.Collapse()
+        $null = Wait-ForUi {
+            $sectionPattern.Current.ExpandCollapseState -eq
+                [System.Windows.Automation.ExpandCollapseState]::Collapsed
+        } 'Settings About collapsed for user-scroll check'
+    }
+    Set-SettingsScrollTop
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $sectionPattern.Expand()
+    Start-Sleep -Milliseconds 750
+    $from = Get-SettingsScrollPercent (Get-SettingsScrollPattern)
+    if ($from -lt 0.1) {
+        throw "Settings About expansion did not scroll enough for the user-scroll check; percent=$from%."
+    }
+    $scroll = Get-SettingsScrollPattern
+    $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+    $null = Wait-ForUi {
+        $percent = Get-SettingsScrollPercent (Get-SettingsScrollPattern)
+        $percent -lt $from - 0.1
+    } 'the Settings scroller to move up during About expansion'
+    $to = Get-SettingsScrollPercent (Get-SettingsScrollPattern)
+    $stableUntil = $timer.ElapsedMilliseconds + 2000
+    while ($timer.ElapsedMilliseconds -lt $stableUntil) {
+        $percent = Get-SettingsScrollPercent (Get-SettingsScrollPattern)
+        if ([Math]::Abs($percent - $to) -gt 0.25) {
+            throw "Settings reveal snapped back after user scroll: from=$from%; to=$to%; later=$percent%."
+        }
+        Start-Sleep -Milliseconds 50
+    }
+    Write-Host ("PASS: Settings honored user scroll within 1 s of About expansion " +
+        ('({0:F2}% -> {1:F2}%, stable).' -f $from, $to))
+}
+
 function Get-SettingsScrollPattern {
     $section = Wait-ForUi { By-Id 'SettingsAboutDetails' } 'Settings About expander'
     foreach ($viewer in (Get-ViewportChain $section).Viewers) {
@@ -1466,6 +1505,7 @@ function Assert-SecondarySections([string] $Destination) {
                 Assert-AboutSetupVisibleWithoutScroll 'Light first'
                 Save-DetailsScreenshot 'settings-about-expanded-Light-first'
                 Assert-AboutSetupVisibleWithReleaseNotesOpen
+                Assert-AboutRevealHonorsUserScrollWithinOneSecond
                 foreach ($theme in 'Light', 'Dark') {
                     Set-DialogAppearance $theme
                     $section = Wait-ForUi { By-Id $id } "$id expander in $theme"

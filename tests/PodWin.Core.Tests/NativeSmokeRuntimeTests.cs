@@ -1068,6 +1068,20 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Assert-AboutSetupVisibleWithoutScroll 'S4 Release notes open'",
             releaseNotes, StringComparison.Ordinal);
         Assert.Contains("$notesPattern.Collapse()", releaseNotes, StringComparison.Ordinal);
+        var userScroll = FunctionBody(source,
+            "function Assert-AboutRevealHonorsUserScrollWithinOneSecond {");
+        Assert.Contains("$sectionPattern.Expand()", userScroll, StringComparison.Ordinal);
+        Assert.Contains("Start-Sleep -Milliseconds 750", userScroll, StringComparison.Ordinal);
+        Assert.Contains(".SetScrollPercent(", userScroll, StringComparison.Ordinal);
+        Assert.Contains("$stableUntil = $timer.ElapsedMilliseconds + 2000", userScroll,
+            StringComparison.Ordinal);
+        Assert.Contains("Settings honored user scroll within 1 s of About expansion", userScroll,
+            StringComparison.Ordinal);
+        var releaseNotesCall = sections.IndexOf(
+            "Assert-AboutSetupVisibleWithReleaseNotesOpen", StringComparison.Ordinal);
+        var userScrollCall = sections.IndexOf(
+            "Assert-AboutRevealHonorsUserScrollWithinOneSecond", StringComparison.Ordinal);
+        Assert.True(releaseNotesCall >= 0 && userScrollCall > releaseNotesCall);
     }
 
     [Fact]
