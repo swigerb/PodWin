@@ -209,16 +209,21 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
         if (item is null || item.ActualWidth <= 0 || item.ActualHeight <= 0 ||
             SectionList.ActualHeight <= 0)
             return false;
+        item.StartBringIntoView(new BringIntoViewOptions
+        {
+            AnimationDesired = false,
+            VerticalAlignmentRatio = 0.5
+        });
+        var focused = item.Focus(FocusState.Programmatic);
+        item.UpdateLayout();
         var bounds = item.TransformToVisual(SectionList).TransformBounds(
             new Rect(0, 0, item.ActualWidth, item.ActualHeight));
-        if (bounds.Top < -0.5 || bounds.Bottom > SectionList.ActualHeight + 0.5)
-            return false;
-        var focused = item.Focus(FocusState.Programmatic);
+        var fullyVisible = bounds.Top >= -0.5 && bounds.Bottom <= SectionList.ActualHeight + 0.5;
 #if PODWIN_UI_SMOKE
         AutomationProperties.SetItemStatus(
-            item, focused ? "NativeSmokeFocusGranted" : "NativeSmokeFocusRequested");
+            item, focused && fullyVisible ? "NativeSmokeFocusGranted" : "NativeSmokeFocusRequested");
 #endif
-        return focused;
+        return focused && fullyVisible;
     }
 
     private void RetrySelectedSectionFocus()
