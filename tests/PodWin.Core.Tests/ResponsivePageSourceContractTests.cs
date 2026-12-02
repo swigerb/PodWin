@@ -84,9 +84,9 @@ public sealed class ResponsivePageSourceContractTests
         var code = SourceTree.Read($@"src\PodWin.App\{pageName}Page.xaml.cs");
         if (pageName == "Containers")
         {
-            Assert.Contains($"BoundedViewport.Attach({viewportName}, {layoutName});", code,
+            Assert.DoesNotContain($"BoundedViewport.Attach({viewportName}, {layoutName});", code,
                 StringComparison.Ordinal);
-            Assert.Contains($"BoundedViewport.Cap({layoutName}.ActualHeight);", code,
+            Assert.DoesNotContain($"BoundedViewport.Cap({layoutName}.ActualHeight);", code,
                 StringComparison.Ordinal);
             Assert.DoesNotContain("ControlsShareOfHost", code, StringComparison.Ordinal);
         }

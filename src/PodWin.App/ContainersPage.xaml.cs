@@ -36,7 +36,6 @@ public sealed partial class ContainersPage : Page
         InitializeComponent();
         NavigationCacheMode = NavigationCacheMode.Required;
         paneColumnSpacing = ContainerContentLayout.ColumnSpacing;
-        BoundedViewport.Attach(ContainersControlsViewport, ContainersLayout);
         ContainerList.ItemsSource = displayedRows;
         InventoryColumnHeaders.Attach(ContainerInventoryHeader, ContainerList);
         RefreshFocusReturn.Attach(RefreshButton);
@@ -73,7 +72,6 @@ public sealed partial class ContainersPage : Page
     {
         if (ContainerContentLayout.ActualWidth > 0 && ContainerContentLayout.ActualHeight > 0)
             size = new Size(ContainerContentLayout.ActualWidth, ContainerContentLayout.ActualHeight);
-        ContainersControlsViewport.MaxHeight = BoundedViewport.Cap(ContainersLayout.ActualHeight);
         var wide = size.Width >= WideContentWidth * Math.Max(1, uiSettings.TextScaleFactor);
         VisualStateManager.GoToState(this, wide ? "WideContainers" : "NarrowContainers", false);
         lastLayoutSize = size;

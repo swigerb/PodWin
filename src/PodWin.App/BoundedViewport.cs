@@ -6,7 +6,7 @@ namespace PodWin.App;
 /// <summary>
 /// An Auto-height row measures its content with unlimited height, so a ScrollViewer there never scrolls and
 /// expanded controls can push the inventory off the page. Capping the viewport at a share of its host keeps
-/// compact controls at their natural height, scrolls them when they grow, and leaves the inventory a visible row.
+/// controls that need bounded scrolling at a practical height and leaves the inventory a visible row.
 /// </summary>
 internal static class BoundedViewport
 {

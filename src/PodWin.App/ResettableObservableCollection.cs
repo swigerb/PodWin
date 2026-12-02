@@ -10,16 +10,10 @@ internal sealed class ResettableObservableCollection<T> : ObservableCollection<T
     {
         if (Count == items.Count)
         {
-            var unchanged = true;
             for (var index = 0; index < Count; index++)
                 if (!ReferenceEquals(Items[index], items[index]))
-                {
-                    unchanged = false;
-                    break;
-                }
-
-            if (unchanged)
-                return;
+                    SetItem(index, items[index]);
+            return;
         }
 
         CheckReentrancy();
