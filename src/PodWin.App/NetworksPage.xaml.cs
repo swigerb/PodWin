@@ -91,6 +91,23 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
             ViewModel.CopyId(row, WindowsClipboardWriter.Instance);
     }
 
+    private void RowActions_Opening(object sender, object e)
+    {
+        if (sender is not MenuFlyout menu)
+            return;
+        foreach (var item in menu.Items.OfType<MenuFlyoutItem>())
+            if (item.Tag is NetworkListItem row)
+                item.IsEnabled = ViewModel.CanDelete(row);
+    }
+
+    private async void Delete_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: NetworkListItem row } || !ViewModel.CanDelete(row))
+            return;
+        await Task.Yield();
+        await pages.DeleteNetworkAsync(row, XamlRoot);
+    }
+
     private async void Read_Click(object sender, RoutedEventArgs e)
     {
         if (activeRead is not null)
@@ -102,7 +119,8 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
             var context = new RuntimeCapabilityContext(
                 pages.Main.Environment?.ClientVersion, null, null, Environment.OSVersion.Version.Build,
                 HostArchitecture.Current(), AppServices.DistributionChannel);
-            await ViewModel.RefreshAsync(context, this, cancellation.Token);
+            await ViewModel.RefreshAsync(
+                context, this, pages.ReadNetworkInventoryAsync, cancellation.Token);
         }
         finally { activeRead = null; }
     }
@@ -114,4 +132,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         cancellationToken.ThrowIfCancellationRequested();
         return accepted;
     }
+
+    public static Visibility ReasonVisibility(bool canDelete) =>
+        canDelete ? Visibility.Collapsed : Visibility.Visible;
 }

@@ -117,6 +117,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             RefreshVolumesAsync = RefreshVolumesAsync,
             InspectVolumeAsync = InspectVolumeAsync,
             DeleteVolumeAsync = DeleteVolumeAsync,
+            ReadNetworkInventoryAsync = (session, context, token) =>
+                connection.ReadNetworkInventoryAsync(session, context, token),
+            DeleteNetworkAsync = DeleteNetworkAsync,
             PodWinVersion = CurrentPodWinVersion(channelCapabilities.Channel),
             DiagnosticsChannel = channelCapabilities.Channel,
             DiscoverAsync = DiscoverAsync,
@@ -838,10 +841,31 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 context, token);
         });
 
+    private Task DeleteNetworkAsync(NetworkListItem row, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            var context = NetworkCapabilityContext();
+            await viewModel.Networks.DeleteAsync(
+                row,
+                (content, cancellation) =>
+                    ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
+                (plan, consent, cancellation) =>
+                    connection.RemoveNetworkAsync(plan, consent, context, cancellation),
+                readToken =>
+                {
+                    if (connectedSession is not { } session)
+                        throw new InvalidOperationException();
+                    return connection.ReadNetworkInventoryAsync(session, context, readToken);
+                },
+                context, token);
+        });
+
     private RuntimeCapabilityContext VolumeCapabilityContext() => new(
         viewModel.Environment?.ClientVersion, null, null,
         Environment.OSVersion.Version.Build, HostArchitecture.Current(),
         AppServices.DistributionChannel);
+
+    private RuntimeCapabilityContext NetworkCapabilityContext() => VolumeCapabilityContext();
 
     private async Task PullImageAsync()
     {
@@ -1007,6 +1031,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         viewModel.Containers.Apply(snapshot.Containers, snapshot.CapturedAt);
         viewModel.Images.Apply(snapshot.Images, snapshot.Containers, snapshot.CapturedAt);
         viewModel.Volumes.SetSessionConnected(true);
+        viewModel.Networks.SetSessionConnected(connectedSession);
         viewModel.EnvironmentPage.ApplyInventory(
             connectedSession, snapshot, viewModel.Containers.InventoryState);
         ApplySessionStatus();
@@ -1054,6 +1079,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         viewModel.Containers.Apply(null);
         viewModel.Images.Apply(null);
         viewModel.Volumes.SetSessionConnected(false);
+        viewModel.Networks.SetSessionConnected(null);
         viewModel.EnvironmentPage.ApplyInventory(null, null, viewModel.Containers.InventoryState);
     }
 
