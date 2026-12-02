@@ -812,6 +812,32 @@ public sealed class UpdateTests
     }
 
     [Fact]
+    public void MainWindowPinsUpdateRestartRefusalReasonToEachGuard()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs").ReplaceLineEndings("\n");
+        var prepare = Slice(source, "private async Task PrepareUpdateRestartAsync", "#endif");
+        var guards = Regex.Matches(prepare,
+            @"if\s*\((?<condition>[^)]*)\)\s*throw\s+new\s+DirectUpdates\.UpdateRestartRefusedException\(\s*DirectUpdates\.UpdateRestartRefusalReason\.(?<reason>\w+)\s*\)\s*;");
+        var busyGuard = Assert.Single(guards.Cast<Match>(), guard =>
+            guard.Groups["condition"].Value.Contains("sessionFlow.IsBusy", StringComparison.Ordinal));
+        var readyGuard = Assert.Single(guards.Cast<Match>(), guard =>
+            guard.Groups["condition"].Value.Contains("busy", StringComparison.Ordinal)
+            && guard.Groups["condition"].Value.Contains("closing", StringComparison.Ordinal)
+            && guard.Groups["condition"].Value.Contains("closePending", StringComparison.Ordinal)
+            && guard.Groups["condition"].Value.Contains("token.IsCancellationRequested", StringComparison.Ordinal)
+            && Regex.IsMatch(guard.Groups["condition"].Value,
+                @"Lifecycle\?\.\s*Target\s*!=\s*updateConfirmedTarget"));
+        Assert.Equal("SessionBusy", busyGuard.Groups["reason"].Value);
+        Assert.DoesNotContain("NotReady", busyGuard.Value);
+        Assert.Equal("NotReady", readyGuard.Groups["reason"].Value);
+        Assert.DoesNotContain("SessionBusy", readyGuard.Value);
+        var preparation = prepare.IndexOf(
+            "DirectUpdates.UpdateRestartPreparation.PrepareAsync(", StringComparison.Ordinal);
+        Assert.True(preparation > busyGuard.Index && preparation > readyGuard.Index,
+            "Every refusal guard must precede restart teardown dispatch.");
+    }
+
+    [Fact]
     public async Task RestartCommandCanExecuteTracksSessionAvailability()
     {
         var canRestart = true;
