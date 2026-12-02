@@ -71,7 +71,7 @@ commit is on ``main``:
 
 .. code-block:: powershell
 
-   $version = '1.2.1'
+   $version = '1.2.2'
    $root = Join-Path (Get-Location).Path "artifacts\release-$version"
    @(
        Get-Content "$root\release-notes-win-x64.md"
@@ -132,7 +132,7 @@ hash:
 
 .. code-block:: powershell
 
-   $version = '1.2.1'
+   $version = '1.2.2'
    $repository = (Get-Location).Path
    $download = Join-Path (Get-Location).Path "artifacts\download-$version"
    New-Item -ItemType Directory -Force $download | Out-Null
@@ -201,19 +201,19 @@ Use the owner-approved fallback: the public GitHub Release Velopack
 ``Setup.exe`` files for x64 and ARM64. The checked-in ``1.1.0`` manifests
 record the pre-reset private release; that release does not exist in the
 public repository, so do not submit them. The first public submission is
-1.2.1. After the v1.2.1 release is public, generate the three schema 1.28
-manifests in ``winget\manifests\m\MightyB\PodWin\1.2.1\`` from the exact
+1.2.2. After the v1.2.2 release is public, generate the three schema 1.28
+manifests in ``winget\manifests\m\MightyB\PodWin\1.2.2\`` from the exact
 installers downloaded from that release:
 
 .. code-block:: powershell
 
-   $base = 'https://github.com/swigerb/PodWin/releases/download/v1.2.1'
-   $manifest = "$PWD\winget\manifests\m\MightyB\PodWin\1.2.1"
-   & .\tools\New-WingetManifest.ps1 -Version 1.2.1 `
+   $base = 'https://github.com/swigerb/PodWin/releases/download/v1.2.2'
+   $manifest = "$PWD\winget\manifests\m\MightyB\PodWin\1.2.2"
+   & .\tools\New-WingetManifest.ps1 -Version 1.2.2 `
        -X64InstallerUrl "$base/PodWin-win-x64-Setup.exe" `
        -Arm64InstallerUrl "$base/PodWin-win-arm64-Setup.exe" `
-       -X64InstallerPath 'C:\PodWinSmoke\release-1.2.1\PodWin-win-x64-Setup.exe' `
-       -Arm64InstallerPath 'C:\PodWinSmoke\release-1.2.1\PodWin-win-arm64-Setup.exe'
+       -X64InstallerPath 'C:\PodWinSmoke\release-1.2.2\PodWin-win-x64-Setup.exe' `
+       -Arm64InstallerPath 'C:\PodWinSmoke\release-1.2.2\PodWin-win-arm64-Setup.exe'
    winget validate --manifest $manifest
    winget install --manifest $manifest --silent
    winget uninstall --id MightyB.PodWin --silent
@@ -221,7 +221,7 @@ installers downloaded from that release:
 The script defaults to the repository path shown above. Test on a clean user
 profile before submission. The manifest registers the Velopack
 ``ProductCode`` and uninstall key as ``PodWin``; Windows reports display name
-``PodWin``, display version ``1.2.1``, and publisher ``Brian Swiger``.
+``PodWin``, display version ``1.2.2``, and publisher ``Brian Swiger``.
 
 The first submission must be manual. ``publish-winget.yml`` uses
 ``winget-releaser``, which runs ``komac update`` and refuses to run until the
@@ -234,10 +234,10 @@ installer URLs), reviews its generated three files, and either submits them:
    wingetcreate new "$base/PodWin-win-x64-Setup.exe,$base/PodWin-win-arm64-Setup.exe" `
        --out $manifest
    winget validate --manifest $manifest
-   wingetcreate submit --prtitle 'New package: MightyB.PodWin 1.2.1' $manifest
+   wingetcreate submit --prtitle 'New package: MightyB.PodWin 1.2.2' $manifest
 
 Or copy the three manifest files to
-``manifests\m\MightyB\PodWin\1.2.1\`` in a fork of
+``manifests\m\MightyB\PodWin\1.2.2\`` in a fork of
 ``microsoft/winget-pkgs``, run its documented validation, and open a pull
 request. Wait for the community validation to pass. After this first version
 exists, the owner can allow ``publish-winget.yml`` to submit later released
@@ -261,15 +261,15 @@ login and the ``WINGET_TOKEN`` secret to that account's token. The first manual
 submission (``wingetcreate submit``) also uses the machine account's token, not
 the owner's.
 
-Microsoft Store 1.2.1
+Microsoft Store 1.2.2
 ---------------------
 
 The Store remains a separate channel and its 1.0.0 listing is already live
-under Store ID ``9P48Q1CXZ8KH``. The next submission uses ``1.2.1.0`` in
-``Package.appxmanifest`` and a product ``Version`` of ``1.2.1``. Build x64 and
+under Store ID ``9P48Q1CXZ8KH``. The next submission uses ``1.2.2.0`` in
+``Package.appxmanifest`` and a product ``Version`` of ``1.2.2``. Build x64 and
 ARM64 Store packages, gate them, rerun WACK on the final package architectures,
 bundle and wrap them as ``PodWin.msixupload``, and follow
-``store-submission-runbook.rst``. In Partner Center, create the 1.2.1 submission,
+``store-submission-runbook.rst``. In Partner Center, create the 1.2.2 submission,
 replace the package, review the listing and release notes, and submit manually.
 Microsoft signs the Store package after certification; this is not the Direct
 signing decision.
