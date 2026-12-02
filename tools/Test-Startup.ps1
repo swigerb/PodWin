@@ -1303,6 +1303,84 @@ function Assert-AboutSetupVisibleWithoutScroll([string] $Theme) {
     Write-Host "PASS: $Theme About expansion brought $linkId wholly into view without scrolling it."
 }
 
+function Get-SettingsScrollPattern {
+    $section = Wait-ForUi { By-Id 'SettingsAboutDetails' } 'Settings About expander'
+    foreach ($viewer in (Get-ViewportChain $section).Viewers) {
+        $scroll = $null
+        if ($viewer.TryGetCurrentPattern(
+            [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll)) {
+            return $scroll
+        }
+    }
+    throw 'Settings About expander has no ScrollViewer ancestor.'
+}
+
+function Get-SettingsScrollPercent($Scroll) {
+    if ($Scroll.Current.VerticallyScrollable) {
+        return $Scroll.Current.VerticalScrollPercent
+    }
+    return 0
+}
+
+function Assert-AboutRevealHasNoCompetingAnimation {
+    $settingsPath = Join-Path $PSScriptRoot '..\src\PodWin.App\SettingsPage.xaml.cs'
+    $settings = Get-Content -LiteralPath $settingsPath -Raw
+    $aboutBranch = $settings.IndexOf(
+        'if (ReferenceEquals(section, SettingsAboutDetails))', [StringComparison]::Ordinal)
+    $genericQueue = $settings.IndexOf(
+        'QueueExpandedSectionIntoView(section, 4);', $aboutBranch, [StringComparison]::Ordinal)
+    if ($aboutBranch -lt 0 -or $genericQueue -le $aboutBranch -or
+        $settings.Substring($aboutBranch, $genericQueue - $aboutBranch).Contains('StartBringIntoView')) {
+        throw 'The About expander reveal competes with StartBringIntoView.'
+    }
+    if ($settings.Contains('bringExpandedAboutIntoView') -or
+        $settings.Contains('AboutContent_SizeChanged')) {
+        throw 'The About expander reveal retained a stale SizeChanged flag.'
+    }
+    if (-not $settings.Substring(
+        $aboutBranch, $genericQueue - $aboutBranch).Contains('return;')) {
+        throw 'The About expander reveal must bypass the generic animated bring-into-view path.'
+    }
+    $aboutRevealStart = $settings.IndexOf(
+        'private void QueueAboutExpansionTargetIntoView', [StringComparison]::Ordinal)
+    $genericMethod = $settings.IndexOf(
+        'private void QueueExpandedSectionIntoView', $aboutRevealStart, [StringComparison]::Ordinal)
+    if ($aboutRevealStart -lt 0 -or $genericMethod -le $aboutRevealStart -or
+        $settings.Substring($aboutRevealStart, $genericMethod - $aboutRevealStart).
+            Contains('StartBringIntoView')) {
+        throw 'The About reveal contains a competing StartBringIntoView call.'
+    }
+}
+
+function Set-SettingsScrollTop {
+    $scroll = Get-SettingsScrollPattern
+    if ($scroll.Current.VerticallyScrollable) {
+        $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+    }
+    $null = Wait-ForUi {
+        [Math]::Abs((Get-SettingsScrollPercent (Get-SettingsScrollPattern))) -lt 0.1
+    } 'the Settings scroller at 0%'
+}
+
+function Assert-SettingsScrollUnchangedAfterResize {
+    $before = Get-SettingsScrollPattern
+    $beforePercent = Get-SettingsScrollPercent $before
+    $bounds = $window.Current.BoundingRectangle
+    $transform = $window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
+    $transform.Resize($bounds.Width + 96, $bounds.Height + 32)
+    $null = Wait-ForUi {
+        $now = $window.Current.BoundingRectangle
+        $now.Width -ge $bounds.Width + 95 -and $now.Height -ge $bounds.Height + 31
+    } 'the Settings window to grow after About collapse'
+    Start-Sleep -Milliseconds 500
+    $afterPercent = Get-SettingsScrollPercent (Get-SettingsScrollPattern)
+    if ([Math]::Abs($afterPercent - $beforePercent) -ge 0.1) {
+        throw "Settings scrolled after resize: before=$beforePercent%; after=$afterPercent%."
+    }
+    Write-Host ('PASS: Settings scroll stayed at {0:F2}% after resizing with About collapsed.' -f
+        $afterPercent)
+}
+
 function Assert-SecondarySections([string] $Destination) {
     $sections = switch ($Destination) {
         'Settings' { @('SettingsDistributionDetails', 'SettingsSandboxDetails', 'SettingsPrivacyDetails', 'SettingsAboutDetails') }
@@ -1322,6 +1400,14 @@ function Assert-SecondarySections([string] $Destination) {
             throw "$id did not start collapsed."
         }
         if ([string]::IsNullOrWhiteSpace($section.Current.Name)) { throw "$id has no accessible name." }
+        if ($id -eq 'SettingsAboutDetails' -and $MinimumSize) {
+            Assert-AboutRevealHasNoCompetingAnimation
+            Set-DialogAppearance 'Light'
+            $section = Wait-ForUi { By-Id $id } "$id expander before first expand"
+            $pattern = $section.GetCurrentPattern(
+                [System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+            Set-SettingsScrollTop
+        }
         $pattern.Expand()
         try {
             $null = Wait-ForUi {
@@ -1334,6 +1420,8 @@ function Assert-SecondarySections([string] $Destination) {
                 }
             }
             if ($id -eq 'SettingsAboutDetails' -and $MinimumSize) {
+                Assert-AboutSetupVisibleWithoutScroll 'Light first'
+                Save-DetailsScreenshot 'settings-about-expanded-Light-first'
                 foreach ($theme in 'Light', 'Dark') {
                     Set-DialogAppearance $theme
                     $section = Wait-ForUi { By-Id $id } "$id expander in $theme"
@@ -1347,6 +1435,7 @@ function Assert-SecondarySections([string] $Destination) {
                                 [System.Windows.Automation.ExpandCollapseState]::Collapsed
                         } "$id collapsed before $theme bring-into-view check"
                     }
+                    Set-SettingsScrollTop
                     $pattern.Expand()
                     $null = Wait-ForUi {
                         $pattern.Current.ExpandCollapseState -eq
@@ -1359,6 +1448,25 @@ function Assert-SecondarySections([string] $Destination) {
                 $section = Wait-ForUi { By-Id $id } "$id expander after minimum-size theme checks"
                 $pattern = $section.GetCurrentPattern(
                     [System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+                if ($pattern.Current.ExpandCollapseState -ne
+                    [System.Windows.Automation.ExpandCollapseState]::Collapsed) {
+                    $pattern.Collapse()
+                    $null = Wait-ForUi {
+                        $pattern.Current.ExpandCollapseState -eq
+                            [System.Windows.Automation.ExpandCollapseState]::Collapsed
+                    } "$id collapsed before resize stability check"
+                }
+                Set-SettingsScrollTop
+                Assert-SettingsScrollUnchangedAfterResize
+                Set-MinimumWindow
+                $section = Wait-ForUi { By-Id $id } "$id expander after resize stability check"
+                $pattern = $section.GetCurrentPattern(
+                    [System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+                $pattern.Expand()
+                $null = Wait-ForUi {
+                    $pattern.Current.ExpandCollapseState -eq
+                        [System.Windows.Automation.ExpandCollapseState]::Expanded
+                } "$id re-expanded after resize stability check"
             }
             Start-Sleep -Milliseconds 300
             Assert-ControlReachability $Destination "$id expanded" $section

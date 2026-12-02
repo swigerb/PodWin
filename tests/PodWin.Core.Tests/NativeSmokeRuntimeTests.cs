@@ -989,10 +989,33 @@ public sealed class NativeSmokeRuntimeTests
         Assert.DoesNotContain("ScrollIntoView", visible, StringComparison.Ordinal);
         Assert.DoesNotContain("SetFocus", visible, StringComparison.Ordinal);
 
+        var top = FunctionBody(source, "function Set-SettingsScrollTop {");
+        Assert.Contains("Get-SettingsScrollPattern", top, StringComparison.Ordinal);
+        Assert.Contains("Get-SettingsScrollPercent (Get-SettingsScrollPattern)", top,
+            StringComparison.Ordinal);
+        Assert.Contains("-lt 0.1", top, StringComparison.Ordinal);
+        var competing = FunctionBody(
+            source, "function Assert-AboutRevealHasNoCompetingAnimation {");
+        Assert.Contains("StartBringIntoView", competing, StringComparison.Ordinal);
+        Assert.Contains("bringExpandedAboutIntoView", competing, StringComparison.Ordinal);
+        Assert.Contains("AboutContent_SizeChanged", competing, StringComparison.Ordinal);
+        Assert.Contains("must bypass the generic animated bring-into-view path",
+            competing, StringComparison.Ordinal);
+        var resize = FunctionBody(source, "function Assert-SettingsScrollUnchangedAfterResize {");
+        Assert.Contains("$beforePercent", resize, StringComparison.Ordinal);
+        Assert.Contains("$transform.Resize", resize, StringComparison.Ordinal);
+        Assert.Contains("$afterPercent - $beforePercent", resize, StringComparison.Ordinal);
         var sections = FunctionBody(source, "function Assert-SecondarySections(");
         Assert.Contains("'AboutWslcSetupLink'", sections, StringComparison.Ordinal);
+        Assert.Contains("Assert-AboutRevealHasNoCompetingAnimation", sections,
+            StringComparison.Ordinal);
+        Assert.Contains("Assert-AboutSetupVisibleWithoutScroll 'Light first'", sections,
+            StringComparison.Ordinal);
+        Assert.Contains("Set-SettingsScrollTop", sections, StringComparison.Ordinal);
         Assert.Contains("foreach ($theme in 'Light', 'Dark')", sections, StringComparison.Ordinal);
         Assert.Contains("Assert-AboutSetupVisibleWithoutScroll $theme", sections, StringComparison.Ordinal);
+        Assert.Contains("Assert-SettingsScrollUnchangedAfterResize", sections,
+            StringComparison.Ordinal);
         Assert.Contains("settings-about-expanded-$theme", sections, StringComparison.Ordinal);
     }
 

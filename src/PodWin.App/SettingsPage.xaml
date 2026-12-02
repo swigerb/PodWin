@@ -3,7 +3,7 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:local="using:PodWin.App"
       Style="{StaticResource PodWinPageStyle}">
-    <ScrollViewer HorizontalContentAlignment="Stretch"
+    <ScrollViewer x:Name="SettingsScrollViewer" HorizontalContentAlignment="Stretch"
                   HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
                   VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
         <VisualStateManager.VisualStateGroups>

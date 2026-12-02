@@ -52,15 +52,15 @@ public sealed partial class AboutSection : UserControl
         SecondLegalSeparator.Visibility = shouldStack ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    internal void BringExpansionTargetIntoView()
+    internal bool BringExpansionTargetIntoView(ScrollViewer scrollViewer)
     {
-        LegalLinksRow.UpdateLayout();
         WslcSetupLink.UpdateLayout();
-        WslcSetupLink.StartBringIntoView(new BringIntoViewOptions
-        {
-            AnimationDesired = true,
-            VerticalAlignmentRatio = 1
-        });
+        if (WslcSetupLink.ActualHeight <= 0 || scrollViewer.ViewportHeight <= 0)
+            return false;
+
+        var requestedOffset = scrollViewer.ScrollableHeight;
+        return Math.Abs(requestedOffset - scrollViewer.VerticalOffset) < 0.5 ||
+            scrollViewer.ChangeView(null, requestedOffset, null, true);
     }
 
     // Same dialog and presenter as the shell's guide link: the presenter's per-root gate means this can

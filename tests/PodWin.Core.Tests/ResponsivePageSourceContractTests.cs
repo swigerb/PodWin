@@ -499,14 +499,22 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Contains("QueueExpandedSectionIntoView(section, remainingAttempts - 1)", code,
             StringComparison.Ordinal);
         Assert.Contains("DispatcherQueuePriority.Low,", code, StringComparison.Ordinal);
-        Assert.Contains("about.BringExpansionTargetIntoView", code, StringComparison.Ordinal);
-        Assert.Contains("section.StartBringIntoView", code, StringComparison.Ordinal);
+        Assert.Contains("QueueAboutExpansionTargetIntoView(4)", code, StringComparison.Ordinal);
+        Assert.Contains("about.BringExpansionTargetIntoView(SettingsScrollViewer)", code,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("bringExpandedAboutIntoView", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("AboutContent_SizeChanged", code, StringComparison.Ordinal);
+        Assert.Contains("ReferenceEquals(section, SettingsAboutDetails)", code,
+            StringComparison.Ordinal);
         Assert.Contains("VerticalAlignmentRatio = 0", code, StringComparison.Ordinal);
+        var settingsScroller = page.Descendants(ui + "ScrollViewer").Single();
+        Assert.Equal("SettingsScrollViewer",
+            (string?)settingsScroller.Attribute(xaml + "Name"));
         var about = SourceTree.Read(@"src\PodWin.App\AboutSection.xaml.cs");
-        Assert.Contains("LegalLinksRow.UpdateLayout()", about, StringComparison.Ordinal);
         Assert.Contains("WslcSetupLink.UpdateLayout()", about, StringComparison.Ordinal);
-        Assert.Contains("WslcSetupLink.StartBringIntoView", about, StringComparison.Ordinal);
-        Assert.Contains("VerticalAlignmentRatio = 1", about, StringComparison.Ordinal);
+        Assert.Contains("scrollViewer.ScrollableHeight", about, StringComparison.Ordinal);
+        Assert.Contains("scrollViewer.ChangeView", about, StringComparison.Ordinal);
+        Assert.DoesNotContain("StartBringIntoView", about, StringComparison.Ordinal);
     }
 
     [Fact]
