@@ -403,7 +403,10 @@ public sealed partial class ContainersPage : Page
         if (XamlRoot is not { } root ||
             FocusManager.GetFocusedElement(root) is not DependencyObject focused)
             return null;
-        return ContainerList.ItemFromContainer(focused) is ContainerSummary row ? row : null;
+        return ContainerList.ItemFromContainer(focused) is ContainerSummary row &&
+            ContainerList.SelectedItems.Contains(row)
+                ? row
+                : null;
     }
 
     private ContainerSummary? FindItemByIdentity(string? id) =>

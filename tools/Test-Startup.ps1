@@ -1031,6 +1031,26 @@ function Get-InventoryOffset([string] $ItemStatus, [string] $Id) {
     return $null
 }
 
+function Get-InventoryScrollableHeight([string] $ItemStatus, [string] $Id) {
+    $pattern = "$([regex]::Escape($Id))/ScrollViewer:[^|;]*?,Offset=[^x,]+x[^,]+,Scrollable=[^x,]+x(?<V>[^|;]+)"
+    $match = [regex]::Match($ItemStatus, $pattern, [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+    if (-not $match.Success) { return $null }
+    $scrollable = 0.0
+    if ([double]::TryParse($match.Groups['V'].Value, [Globalization.NumberStyles]::Float,
+            [Globalization.CultureInfo]::InvariantCulture, [ref] $scrollable)) { return $scrollable }
+    return $null
+}
+
+function Get-InventoryExtentHeight([string] $ItemStatus, [string] $Id) {
+    $pattern = "$([regex]::Escape($Id))/ScrollViewer:Viewport=[^,]+,Extent=[^x,]+x(?<V>[^,]+),Offset="
+    $match = [regex]::Match($ItemStatus, $pattern, [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+    if (-not $match.Success) { return $null }
+    $extent = 0.0
+    if ([double]::TryParse($match.Groups['V'].Value, [Globalization.NumberStyles]::Float,
+            [Globalization.CultureInfo]::InvariantCulture, [ref] $extent)) { return $extent }
+    return $null
+}
+
 function Assert-InventoryViewport([string] $Id) {
     $list = Wait-ForUi { By-Id $Id } "$Id inventory list"
     Assert-VisibleBounds $list $window.Current.BoundingRectangle "$Id list"
@@ -4800,6 +4820,56 @@ function Wait-ForStableOffset([string] $ListId) {
     $stableState.Offset
 }
 
+function Set-RefreshAnchorClippedAtBottom(
+        [string] $ListId, [string] $RowAutomationId, [string] $RowText, [double] $ClippedFraction) {
+    $null = Wait-ForStableOffset $ListId
+    $state = Wait-ForUi {
+        $currentList = By-Id $ListId
+        $currentRow = if ($currentList) { Find-RowByText $currentList $RowText } else { $null }
+        if (-not $currentRow -and $currentList -and $RowAutomationId) { $currentRow = By-Id $RowAutomationId }
+        $title = By-Id 'PageTitle'
+        $viewport = if ($title) { Get-InventoryViewport $title.Current.ItemStatus $ListId }
+        $scrollable = if ($title) { Get-InventoryScrollableHeight $title.Current.ItemStatus $ListId }
+        $extent = if ($title) { Get-InventoryExtentHeight $title.Current.ItemStatus $ListId }
+        if ($currentList -and $currentRow -and $viewport -and $null -ne $scrollable -and $scrollable -gt 0 -and
+            $null -ne $extent -and $extent -gt 0) {
+            [pscustomobject]@{
+                List = $currentList; ViewportHeight = $viewport.Height; Scrollable = $scrollable; Extent = $extent
+            }
+        }
+    } "$ListId clipped refresh anchor geometry"
+    $visibleFraction = 1.0 - $ClippedFraction
+    $indexMatch = [regex]::Match($RowText, '\d{4}$', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+    if (-not $indexMatch.Success) { throw "$ListId clipped anchor '$RowText' has no synthetic row index." }
+    $rowIndex = [int]$indexMatch.Value
+    $rowHeightDip = $state.Extent / 1000
+    $desiredOffset = [Math]::Max([double]0, [Math]::Min(
+        [double]$state.Scrollable,
+        [double](($rowIndex * $rowHeightDip) - $state.ViewportHeight + ($visibleFraction * $rowHeightDip))))
+    Write-Host "MEASURED: $ListId clipped target row=$RowText, viewport=$($state.ViewportHeight) DIP, targetOffset=$desiredOffset."
+    $scroll = $state.List.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+    $scroll.SetScrollPercent(
+        [System.Windows.Automation.ScrollPattern]::NoScroll,
+        100.0 * $desiredOffset / $state.Scrollable)
+    $settled = Wait-ForStableOffset $ListId
+    $clipped = Wait-ForUi {
+        $currentList = By-Id $ListId
+        $currentRow = if ($currentList) { Find-RowByText $currentList $RowText } else { $null }
+        if (-not $currentRow -and $currentList -and $RowAutomationId) { $currentRow = By-Id $RowAutomationId }
+        if (-not $currentList -or -not $currentRow) { return }
+        $currentBounds = $currentRow.Current.BoundingRectangle
+        $fullRowHeight = $rowHeightDip * (Get-NativeScale).Rasterization
+        $fraction = [Math]::Max([double]0, [Math]::Min(
+            [double]1,
+            [double](($currentList.Current.BoundingRectangle.Bottom - $currentBounds.Top) / $fullRowHeight)))
+        if ([Math]::Abs($fraction - $visibleFraction) -le 0.15) {
+            [pscustomobject]@{ VisibleFraction = $fraction }
+        }
+    } "$ListId row clipped at the bottom by $([int]($ClippedFraction * 100)) percent"
+    Write-Host "MEASURED: $ListId clipped anchor visible=$([Math]::Round($clipped.VisibleFraction * 100, 1)) percent; offset=$settled."
+    $settled
+}
+
 function Test-ContainerCaptionText([string] $Actual, [string] $CountText, [switch] $LastKnown) {
     $expected = 'Snapshot · ' + $CountText
     if ($LastKnown) { $expected += ' (last known)' }
@@ -4860,7 +4930,9 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
     if ($rowText -match '^smoke-(web-)?0000$') { throw "$Label list did not scroll; the middle row is the first row." }
     $rowAutomationId = [string]$row.Current.AutomationId
     $row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    if ($row.GetSupportedPatterns() -contains [System.Windows.Automation.ScrollItemPattern]::Pattern) {
+    $clippedRefreshAnchor = $MinimumSize -and $ListId -eq 'ContainerInventory'
+    if (-not $clippedRefreshAnchor -and
+            $row.GetSupportedPatterns() -contains [System.Windows.Automation.ScrollItemPattern]::Pattern) {
         $row.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
     }
     $row.SetFocus()
@@ -4870,7 +4942,12 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
             (Test-FocusOnRow $rowText)
     } "$Label row $rowText selected and focused"
     if ($SelectionText) { $null = Wait-ForUi { Visible-Name $SelectionText } "$Label selection count '$SelectionText'" }
-    $expected = Wait-ForStableOffset $ListId
+    $expected = if ($clippedRefreshAnchor) {
+        Set-RefreshAnchorClippedAtBottom $ListId $rowAutomationId $rowText 0.50
+    }
+    else {
+        Wait-ForStableOffset $ListId
+    }
 
     $refresh = Wait-ForUi { $element = & $FindRefresh; if ($element -and $element.Current.IsEnabled) { $element } } "$Label refresh button"
     if ($refresh.GetSupportedPatterns() -contains [System.Windows.Automation.ScrollItemPattern]::Pattern) {
