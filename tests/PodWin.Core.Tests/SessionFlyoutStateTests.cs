@@ -475,14 +475,21 @@ public sealed class SessionFlyoutStateTests
         var operation = MethodBody(windowSource,
             "private async Task RunOperationAsync(");
 
-        Assert.DoesNotContain("catch (", remove, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"\bcatch\b", remove);
         Assert.Contains("await callbacks.RunOperationAsync(token =>", remove,
             StringComparison.Ordinal);
+        var removalOperation = MethodBody(remove, "await callbacks.RunOperationAsync(token =>");
+        Assert.Contains("remover.RemoveEmptyPrivateSessionRoot();", removalOperation,
+            StringComparison.Ordinal);
         var finallyAt = remove.IndexOf("finally", StringComparison.Ordinal);
+        var removalAt = remove.IndexOf("remover.RemoveEmptyPrivateSessionRoot();",
+            StringComparison.Ordinal);
         var refreshAt = remove.IndexOf(
             "await RefreshRetainedSessionAsync(callbacks.LifetimeToken);",
             StringComparison.Ordinal);
         Assert.True(finallyAt >= 0, "Removal must use a finally block.");
+        Assert.True(removalAt < finallyAt,
+            "Removal must run inside the guarded operation before finally.");
         Assert.True(refreshAt > finallyAt, "Refresh must run from the removal finally block.");
         Assert.Matches(
             @"private async void RemoveEmptySessionRoot_Click\([^)]*\)\s*=>\s*await RemoveEmptySessionRootAsync\(\);",

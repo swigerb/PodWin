@@ -246,7 +246,7 @@ user guide and **Official Microsoft WSLc setup** links are in **Settings > About
   **Reusable** retained ownership data is opened. Upgrades with no saved request
   use the legacy Direct ``PodWin`` or Store ``PodWinStore`` name with 2 CPUs and
   2048 MiB so a retained 1.x session remains reconnectable.
-* **Remove empty folder** (Alt+2) appears only when the channel's session root is an
+* **Remove empty folder** (2) appears only when the channel's session root is an
   empty, current-user-owned private directory. It asks before removing only that
   folder and then checks the retained-session state again. A failed removal is
   reported without claiming the folder is gone.
@@ -278,7 +278,7 @@ their final state:
   retained-session notice. PodWin validates the exact saved request under the
   channel root. Store never adopts an external ``PodWin`` session.
 * **Empty private root** offers Remove empty folder so Create session can proceed
-  after the verified empty folder is consentually removed.
+  after you confirm removal of the verified empty folder.
 * **Unusable** hides both Create session and Reconnect, shows a caution with the
   exact Install channels removal guidance, and does not offer an accent launch action.
 * **Unknown** preserves the last known state. A sharing violation or another transient

@@ -521,7 +521,7 @@ $SessionFlyoutControlIds = @(
     'SessionPicker', 'DiscoverButton', 'ConnectButton', 'SwitchSessionButton', 'DisconnectButton', 'SessionFlyoutStatusBadge',
     'SessionCapabilityText', 'SessionFlyoutGuidance', 'OwnedSessionStatusText', 'OwnedSessionRecoveryText',
     'CreateOwnedSessionButton', 'ReconnectOwnedSessionButton',
-    'ObserveOwnedSessionButton', 'TerminateOwnedSessionButton', 'RuntimeText'
+    'ObserveOwnedSessionButton', 'TerminateOwnedSessionButton', 'RemoveEmptySessionRoot', 'RuntimeText'
 )
 
 function By-Id([string] $Id) {
