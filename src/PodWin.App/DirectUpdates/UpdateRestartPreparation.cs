@@ -16,7 +16,7 @@ internal static class UpdateRestartPreparation
             }
             catch (SessionOperationBusyException)
             {
-                throw new UpdateRestartRefusedException();
+                throw new UpdateRestartRefusedException(UpdateRestartRefusalReason.SessionBusy);
             }
             if (state != SessionState.Stopped)
                 throw new InvalidOperationException("The owned session has not confirmed it stopped. Retry after shutdown completes.");

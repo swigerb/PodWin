@@ -333,10 +333,13 @@ public sealed class UpdateTests
         Assert.Contains("exit", fixture.Events);
     }
 
-    [Fact]
-    public async Task FailureAfterRestartTeardownBeginsStillReportsFailureAndExits()
+    [Theory]
+    [InlineData(typeof(InvalidOperationException))]
+    [InlineData(typeof(SessionOwnerException))]
+    [InlineData(typeof(IOException))]
+    public async Task FailureAfterRestartTeardownBeginsStillReportsFailureAndExits(Type failureType)
     {
-        var runtime = new FailingTerminationOwnedRuntime();
+        var runtime = new FailingTerminationOwnedRuntime(failureType);
         var lifecycle = new SessionLifecycle(runtime);
         var fixture = new Fixture
         {
@@ -352,6 +355,68 @@ public sealed class UpdateTests
         Assert.Contains("report-restart-failed", fixture.Events);
         Assert.Contains("exit", fixture.Events);
         Assert.DoesNotContain("apply", fixture.Events);
+    }
+
+    [Fact]
+    public async Task BusyReleaseOwnerAfterSuccessfulTerminationStillReportsFailureAndExits()
+    {
+        var runtime = new FakeOwnedRuntime { Result = SessionState.Stopped };
+        var lifecycle = new SessionLifecycle(runtime);
+        var fixture = new Fixture
+        {
+            ShutdownBehavior = token => UpdateRestartPreparation.PrepareAsync(
+                lifecycle, runtime.Target,
+                _ => Task.FromException(new SessionOperationBusyException()), token),
+        };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.True(runtime.Terminated);
+        Assert.Contains("report-restart-failed", fixture.Events);
+        Assert.Contains("exit", fixture.Events);
+        Assert.DoesNotContain("apply", fixture.Events);
+    }
+
+    [Theory]
+    [InlineData(SessionState.Stopped)]
+    [InlineData(SessionState.Unknown)]
+    public async Task BusyRestartRefusalRestoresPreviousLifecycleState(SessionState previousState)
+    {
+        var runtime = new BusyTerminationOwnedRuntime();
+        var lifecycle = new SessionLifecycle(runtime);
+        if (previousState == SessionState.Stopped)
+            await lifecycle.ObserveAsync(CancellationToken.None);
+        Assert.Equal(previousState, lifecycle.State);
+
+        await Assert.ThrowsAsync<UpdateRestartRefusedException>(() =>
+            UpdateRestartPreparation.PrepareAsync(
+                lifecycle, runtime.Target, _ => Task.CompletedTask, CancellationToken.None));
+
+        Assert.Equal(previousState, lifecycle.State);
+    }
+
+    [Theory]
+    [InlineData("SessionBusy", "UpdatesRestartRefused")]
+    [InlineData("NotReady", "UpdatesRestartNotReady")]
+    public async Task RestartRefusalReasonUsesHonestStatus(
+        string reasonName, string expectedKey)
+    {
+        var reason = Enum.Parse<UpdateRestartRefusalReason>(reasonName);
+        var fixture = new Fixture
+        {
+            ShutdownBehavior = _ => Task.FromException(new UpdateRestartRefusedException(reason)),
+        };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.Equal(LocalizationTests.English.GetString(expectedKey), fixture.Model.Status);
+        Assert.True(fixture.Model.Downloaded);
+        Assert.DoesNotContain("report-restart-failed", fixture.Events);
+        Assert.DoesNotContain("exit", fixture.Events);
     }
 
     [Fact]
@@ -1052,7 +1117,7 @@ public sealed class UpdateTests
         }
     }
 
-    private sealed class FailingTerminationOwnedRuntime : IOwnedSessionRuntime
+    private sealed class FailingTerminationOwnedRuntime(Type failureType) : IOwnedSessionRuntime
     {
         public RuntimeSession Target { get; } = new(1, "owned");
         public int Terminations { get; private set; }
@@ -1061,8 +1126,23 @@ public sealed class UpdateTests
         public Task<SessionState> TerminateAsync(CancellationToken token)
         {
             Terminations++;
-            throw new IOException("Synthetic post-teardown failure.");
+            if (failureType == typeof(InvalidOperationException))
+                return Task.FromResult(SessionState.Unknown);
+            Exception failure = failureType == typeof(SessionOwnerException)
+                ? new SessionOwnerException("terminate", new IOException("Synthetic SDK failure."))
+                : new IOException("Synthetic post-teardown failure.");
+            return Task.FromException<SessionState>(failure);
         }
+    }
+
+    private sealed class BusyTerminationOwnedRuntime : IOwnedSessionRuntime
+    {
+        public RuntimeSession Target { get; } = new(1, "owned");
+        public Task<SessionState> ObserveAsync(CancellationToken token) =>
+            Task.FromResult(SessionState.Stopped);
+        public Task<SessionState> StartAsync(CancellationToken token) => throw new NotSupportedException();
+        public Task<SessionState> TerminateAsync(CancellationToken token) =>
+            Task.FromException<SessionState>(new SessionOperationBusyException());
     }
 
     [Fact]

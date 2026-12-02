@@ -1398,9 +1398,13 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     private async Task PrepareUpdateRestartAsync(CancellationToken token)
     {
-        if (busy || closing || closePending || sessionFlow.IsBusy || token.IsCancellationRequested ||
+        if (sessionFlow.IsBusy)
+            throw new DirectUpdates.UpdateRestartRefusedException(
+                DirectUpdates.UpdateRestartRefusalReason.SessionBusy);
+        if (busy || closing || closePending || token.IsCancellationRequested ||
             ownedSession.Lifecycle?.Target != updateConfirmedTarget)
-            throw new DirectUpdates.UpdateRestartRefusedException();
+            throw new DirectUpdates.UpdateRestartRefusedException(
+                DirectUpdates.UpdateRestartRefusalReason.NotReady);
         // Teardown can mutate the runtime before PrepareAsync returns, so any failure after this guard is unrecoverable.
         await DirectUpdates.UpdateRestartPreparation.PrepareAsync(ownedSession.Lifecycle, updateConfirmedTarget,
             async cancellation =>

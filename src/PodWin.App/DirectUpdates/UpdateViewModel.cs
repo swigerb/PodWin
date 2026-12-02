@@ -33,7 +33,13 @@ public enum ConsentOutcome { Accepted, Declined, Refused }
 
 public enum UpdateOpener { Download, Restart }
 
-internal sealed class UpdateRestartRefusedException : InvalidOperationException;
+internal enum UpdateRestartRefusalReason { SessionBusy, NotReady }
+
+internal sealed class UpdateRestartRefusedException(
+    UpdateRestartRefusalReason reason = UpdateRestartRefusalReason.SessionBusy) : InvalidOperationException
+{
+    public UpdateRestartRefusalReason Reason { get; } = reason;
+}
 
 public sealed partial class UpdateViewModel(
     IUiStrings strings, IUpdateBackend backend, IUpdateConsent consent,
@@ -213,9 +219,11 @@ public sealed partial class UpdateViewModel(
         {
             Status = strings.GetString("UpdatesConnectionFailed");
         }
-        catch (UpdateRestartRefusedException)
+        catch (UpdateRestartRefusedException ex)
         {
-            Status = strings.GetString("UpdatesRestartRefused");
+            Status = strings.GetString(ex.Reason == UpdateRestartRefusalReason.NotReady
+                ? "UpdatesRestartNotReady"
+                : "UpdatesRestartRefused");
         }
         catch (Exception ex) when (ex is IOException or HttpRequestException or
             UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)

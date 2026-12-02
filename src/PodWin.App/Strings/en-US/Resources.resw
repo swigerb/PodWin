@@ -1145,6 +1145,9 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="UpdatesRestartRefused" xml:space="preserve">
     <value>Update couldn't restart because a session operation is still running. Try again when it finishes.</value>
   </data>
+  <data name="UpdatesRestartNotReady" xml:space="preserve">
+    <value>Update couldn't restart right now. Try again.</value>
+  </data>
   <data name="UpdatesVerificationFailed" xml:space="preserve">
     <value>The downloaded update didn't pass verification and was removed. Download it again.</value>
   </data>

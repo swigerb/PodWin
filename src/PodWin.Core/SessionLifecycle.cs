@@ -109,7 +109,7 @@ public sealed class SessionLifecycle
         cancellationToken.ThrowIfCancellationRequested();
         // Reject overlap rather than queuing an action whose confirmation could become stale.
         if (Interlocked.CompareExchange(ref operationInProgress, 1, 0) != 0)
-            throw new InvalidOperationException("A session operation is already in progress.");
+            throw new SessionOperationBusyException();
         try
         {
             cancellationToken.ThrowIfCancellationRequested();

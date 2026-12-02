@@ -2480,7 +2480,7 @@ public sealed class OwnedSessionTests
         var disposal = service.DisposeAsync().AsTask();
         try
         {
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<SessionOperationBusyException>(() =>
                 lifecycle.TerminateAsync(lifecycle.Target, CancellationToken.None));
             Assert.False(disposal.IsCompleted);
             Assert.False(factory.Owner.Disposed);
