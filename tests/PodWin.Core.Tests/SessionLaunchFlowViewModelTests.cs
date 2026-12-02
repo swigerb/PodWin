@@ -626,6 +626,38 @@ public sealed class SessionLaunchFlowViewModelTests
     }
 
     [Theory]
+    [InlineData(SessionLaunchAction.Observe)]
+    [InlineData(SessionLaunchAction.Terminate)]
+    public async Task ObserveAndTerminateRaiseAndClearPendingConsent(
+        SessionLaunchAction action)
+    {
+        var actions = new FakeActions { Target = target, State = SessionState.Running };
+        var viewModel = CreateViewModel(actions);
+        var awaitingNotifications = 0;
+        viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(viewModel.IsAwaitingConsent))
+                awaitingNotifications++;
+        };
+        var dialog = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var pending = action == SessionLaunchAction.Observe
+            ? viewModel.ObserveAsync((_, _) => dialog.Task, default)
+            : viewModel.TerminateAsync((_, _) => dialog.Task, default);
+
+        Assert.True(viewModel.IsAwaitingConsent);
+        Assert.Equal(SessionLaunchFlowState.AwaitingConsent, viewModel.FlowState);
+        Assert.Equal(1, awaitingNotifications);
+        Assert.Empty(actions.Calls);
+
+        dialog.SetResult(false);
+        Assert.Equal(SessionLaunchFlowState.ConsentDeclined, await pending);
+        Assert.False(viewModel.IsAwaitingConsent);
+        Assert.Equal(2, awaitingNotifications);
+        Assert.Empty(actions.Calls);
+    }
+
+    [Theory]
     [InlineData(SessionState.Running, SessionLaunchFlowState.Running, SessionStatusTone.Success)]
     [InlineData(SessionState.Unknown, SessionLaunchFlowState.OutcomeUnknown, SessionStatusTone.Caution)]
     public async Task PendingOwnedReadProjectsNeutralUntilItResolves(

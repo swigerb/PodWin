@@ -31,6 +31,14 @@ public sealed class UiSourceContractTests
             StringComparison.Ordinal);
         Assert.Contains("viewModel.Discovery.CanRetryPrerequisites", apply.Value, StringComparison.Ordinal);
         Assert.Contains("IsBusy = sessionFlow.IsBusy,", apply.Value, StringComparison.Ordinal);
+        Assert.Matches(
+            @"IsLaunchingOrObserving\s*=\s*sessionFlow\.FlowState\s+is\s+" +
+            @"SessionLaunchFlowState\.Launching\s+or\s+SessionLaunchFlowState\.Observing\s*,",
+            apply.Value);
+        Assert.Matches(
+            @"HasFailedOrUnknownOutcome\s*=\s*sessionFlow\.FlowState\s+is\s+" +
+            @"SessionLaunchFlowState\.Failed\s+or\s+SessionLaunchFlowState\.OutcomeUnknown\s*,",
+            apply.Value);
         Assert.DoesNotContain("sessionFlow.FlowState == SessionLaunchFlowState.AwaitingConsent",
             apply.Value, StringComparison.Ordinal);
     }

@@ -4706,6 +4706,10 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Assert-Calls 0 $startupTrace", body, StringComparison.Ordinal);
         Assert.Contains("ForegroundDeclinedSecondInstance;", body,
             StringComparison.Ordinal);
+        Assert.Matches(
+            @"\(\s*""ForegroundDeclinedSecondInstance;\s*Expected=\$\(\$process\.MainWindowHandle\);\s*" +
+            @"Foreground=\$foreground;\s*""\s*\+\s*\r?\n\s*\$foregroundDiagnostics\)",
+            body);
         Assert.Contains("DescribeForeground($foreground)", body, StringComparison.Ordinal);
         Assert.Contains("ForegroundPid=", body, StringComparison.Ordinal);
         Assert.Contains("ForegroundProcess=", body, StringComparison.Ordinal);
