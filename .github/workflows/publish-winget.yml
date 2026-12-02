@@ -43,3 +43,4 @@ jobs:
           identifier: MightyB.PodWin
           installers-regex: 'PodWin-win-(x64|arm64)-Setup[.]exe$'
           token: ${{ secrets.WINGET_TOKEN }}
+          fork-user: ${{ vars.WINGET_FORK_USER || github.repository_owner }}

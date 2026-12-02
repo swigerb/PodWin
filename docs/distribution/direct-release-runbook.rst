@@ -234,7 +234,13 @@ the exact value ``true`` and adding the ``WINGET_TOKEN`` secret. The workflow's
 owner-switch job writes only an enabled/disabled output; when either gate is
 missing, the publish job skips cleanly without exposing the token. Leave the
 variable unset or change it to any other value to disable automatic submission.
-Agents do not set the variable, add the secret, or submit.
+Agents do not set the variable, add the secret, or submit. The workflow forks
+``microsoft/winget-pkgs`` under the repository owner, ``swigerb``, by default. If
+the owner submits from a separate personal GitHub account, set the repository
+variable ``WINGET_FORK_USER`` to that account and make ``WINGET_TOKEN`` a token
+of that account. That account must not be a member of any organization that
+enforces SAML SSO. Otherwise, ``winget-pkgs`` requires SSO, and classic tokens
+are limited to 8 days.
 
 Microsoft Store 1.2.1
 ---------------------
