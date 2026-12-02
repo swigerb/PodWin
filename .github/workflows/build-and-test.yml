@@ -88,7 +88,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Core tests failed with exit code $LASTEXITCODE." }
           .\tools\Test-CoreTestResults.ps1 -Path $report
       - name: Build native app with warnings as errors
-        run: dotnet build src\PodWin.App\PodWin.App.csproj -c Release -r win-${{ matrix.architecture }} -warnaserror --no-restore -nodeReuse:false -p:UseSharedCompilation=false
+        run: |
+          dotnet build src\PodWin.App\PodWin.App.csproj -c Release -r win-${{ matrix.architecture }} -warnaserror --no-restore -nodeReuse:false -p:UseSharedCompilation=false
+          dotnet build src\PodWin.App\PodWin.App.csproj -c NativeSmoke -r win-${{ matrix.architecture }} -warnaserror --no-restore -nodeReuse:false -p:UseSharedCompilation=false
       - name: Publish native app
         run: dotnet publish src\PodWin.App\PodWin.App.csproj -c Release -r win-${{ matrix.architecture }} --no-build --no-restore -o artifacts\ci\${{ matrix.architecture }}
       - name: Verify published WinUI resources

@@ -11,7 +11,7 @@ using PodWin.Presentation;
 namespace PodWin.App;
 
 [SupportedOSPlatform("windows")]
-internal sealed partial class PrivateSessionStorage : ISessionStorage
+internal sealed partial class PrivateSessionStorage : ISessionStorage, IRetainedSessionRepairPathProvider
 {
     // The 14-field version-2 record is normally well under 1 KiB; 4 KiB bounds path/name variation.
     private const int maximumOwnershipRecordBytes = 4 * 1024;

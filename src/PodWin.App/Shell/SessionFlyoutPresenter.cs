@@ -338,8 +338,8 @@ internal sealed class SessionFlyoutPresenter : IDisposable
                 IsRetainedSessionProbeInFlight = false;
                 RetainedSessionProbeExhausted = probe == RetainedSessionProbeResult.Unknown;
                 RetainedSessionRepairPath = probe == RetainedSessionProbeResult.Unknown &&
-                    sessionStorage is PrivateSessionStorage privateStorage
-                        ? privateStorage.GetRetainedSessionRepairPath()
+                    sessionStorage is IRetainedSessionRepairPathProvider repairPathProvider
+                        ? repairPathProvider.GetRetainedSessionRepairPath()
                         : null;
                 if (!RetainedSessionProbePolicy.ShouldProbe(
                         sessionFlow.IsBusy, sessionFlow.Target is not null))

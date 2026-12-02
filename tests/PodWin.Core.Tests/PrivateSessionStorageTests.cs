@@ -17,6 +17,13 @@ namespace PodWin.Core.Tests;
 [SupportedOSPlatform("windows")]
 public sealed class PrivateSessionStorageTests
 {
+    [Fact]
+    public void StorageExposesRetainedSessionRepairPathWithoutConcreteAppCoupling()
+    {
+        Assert.True(typeof(IRetainedSessionRepairPathProvider).IsAssignableFrom(
+            typeof(PrivateSessionStorage)));
+    }
+
     private static SessionCreationRequest Request => new("podwin-fixture", 1, 1024);
 
     [Fact]
