@@ -164,7 +164,6 @@ public sealed class FirstRunSetupViewModelTests
         Assert.Equal(FirstRunSessionSetupState.EmptyPrivateRoot, state);
         Assert.Equal(FirstRunSetupAction.RemoveEmptyRoot, viewModel.SessionAction);
         Assert.Equal("Remove empty folder", viewModel.SessionActionLabel);
-        Assert.Equal("RemoveEmptySessionRoot", viewModel.SessionActionAutomationId);
     }
 
     [Fact]

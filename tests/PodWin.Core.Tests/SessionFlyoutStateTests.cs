@@ -463,6 +463,36 @@ public sealed class SessionFlyoutStateTests
     }
 
     [Fact]
+    public void EmptyRootRemovalFailuresReachBoundaryAndAlwaysRefresh()
+    {
+        var presenterSource = SourceTree.Read(
+            @"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+        var windowSource = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var remove = MethodBody(presenterSource,
+            "public async Task RemoveEmptySessionRootAsync()");
+        var firstRun = MethodBody(windowSource,
+            "private async void FirstRunSessionAction_Click(");
+        var operation = MethodBody(windowSource,
+            "private async Task RunOperationAsync(");
+
+        Assert.DoesNotContain("catch (", remove, StringComparison.Ordinal);
+        Assert.Contains("await callbacks.RunOperationAsync(token =>", remove,
+            StringComparison.Ordinal);
+        var finallyAt = remove.IndexOf("finally", StringComparison.Ordinal);
+        var refreshAt = remove.IndexOf(
+            "await RefreshRetainedSessionAsync(callbacks.LifetimeToken);",
+            StringComparison.Ordinal);
+        Assert.True(finallyAt >= 0, "Removal must use a finally block.");
+        Assert.True(refreshAt > finallyAt, "Refresh must run from the removal finally block.");
+        Assert.Matches(
+            @"private async void RemoveEmptySessionRoot_Click\([^)]*\)\s*=>\s*await RemoveEmptySessionRootAsync\(\);",
+            presenterSource);
+        Assert.Contains("await sessionFlyout.RemoveEmptySessionRootAsync();", firstRun);
+        Assert.Contains("operation => RunOperationAsync(operation),", windowSource);
+        Assert.Contains("OperationErrorBoundary.RunAsync", operation);
+    }
+
+    [Fact]
     public void DisconnectClickOnlyClearsTheLocalConnection()
     {
         var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");

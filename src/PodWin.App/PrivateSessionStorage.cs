@@ -341,7 +341,7 @@ internal sealed partial class PrivateSessionStorage :
             {
                 handles.Add(PinDirectory(root));
                 (validateEmptyRoot ?? ValidatePrivateDirectory)(root, user);
-                if (                !(emptyRootOwnedByCurrentUser ?? IsDirectoryOwnedBy)(root, user) ||
+                if (!(emptyRootOwnedByCurrentUser ?? IsDirectoryOwnedBy)(root, user) ||
                     Directory.EnumerateFileSystemEntries(root).Any())
                     return RetainedSessionProbeResult.Unusable;
             }

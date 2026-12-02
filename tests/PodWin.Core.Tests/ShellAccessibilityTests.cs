@@ -123,7 +123,7 @@ public sealed class ShellAccessibilityTests
         Assert.All(ids, id => Assert.False(string.IsNullOrWhiteSpace(id)));
         Assert.Equal(ids.Length, ids.Distinct(StringComparer.Ordinal).Count());
         var accessKeys = shell.Descendants().Attributes("AccessKey").Select(attribute => attribute.Value).Append("S").ToArray();
-        Assert.Equal(19, accessKeys.Length);
+        Assert.Equal(20, accessKeys.Length);
         Assert.Equal(accessKeys.Length, accessKeys.Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }
 

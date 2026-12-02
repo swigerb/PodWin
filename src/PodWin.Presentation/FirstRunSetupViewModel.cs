@@ -98,10 +98,6 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
     [ObservableProperty]
     public partial string SessionActionLabel { get; private set; } = "";
 
-    public string SessionActionAutomationId => SessionAction == FirstRunSetupAction.RemoveEmptyRoot
-        ? "RemoveEmptySessionRoot"
-        : "FirstRunSessionAction";
-
     [ObservableProperty]
     public partial string ConnectedStatus { get; private set; } = "";
 
@@ -129,7 +125,6 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
         StorageActionLabel = ActionLabel(StorageAction);
         SessionStatus = projection.SessionStatus;
         SessionAction = projection.SessionAction;
-        OnPropertyChanged(nameof(SessionActionAutomationId));
         SessionActionLabel = ActionLabel(SessionAction);
         ConnectedStatus = projection.ConnectedStatus;
         IsVisible = projection.IsVisible;

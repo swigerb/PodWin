@@ -519,6 +519,50 @@ public sealed class PrivateSessionStorageTests
     }
 
     [Fact]
+    public async Task CurrentUserOwnedNonPrivateEmptyRootOffersRepairBeforeRemoval()
+    {
+        var parent = NewStorageParent();
+        var profile = Path.Combine(parent, "Profile");
+        Directory.CreateDirectory(profile);
+        var localAppData = Path.Combine(profile, "AppData", "Local");
+        Directory.CreateDirectory(localAppData);
+        var paths = ChannelStoragePaths.Create(
+            RuntimeChannel.Direct, false,
+            localAppData,
+            Path.Combine(profile, "PackageLocal"), profile);
+        var root = paths.SessionDirectory;
+        string? Resolve(string path) =>
+            paths.GetPrivateStorageUnavailableMessage(LocalizationTests.English, path);
+        try
+        {
+            CreateEmptyPrivateRoot(root);
+            AddUnexpectedAccessRule(root);
+            using var identity = WindowsIdentity.GetCurrent();
+            Assert.Equal(identity.User,
+                new DirectoryInfo(root).GetAccessControl().GetOwner(typeof(SecurityIdentifier)));
+            var storage = new PrivateSessionStorage(
+                root, privatePathUnavailableMessage: Resolve);
+
+            var probe = storage.ProbeRetainedSession(Request);
+
+            Assert.NotEqual(RetainedSessionProbeResult.Unusable, probe);
+            Assert.NotEqual(RetainedSessionProbeResult.EmptyPrivateRoot, probe);
+            Assert.Equal(RetainedSessionProbeResult.Unknown, probe);
+            Assert.Equal(Path.GetFullPath(root), storage.GetRetainedSessionRepairPath());
+            Assert.ThrowsAny<IOException>(() => storage.RemoveEmptyPrivateSessionRoot());
+            Assert.True(Directory.Exists(root));
+
+            var repaired = await new PrivateStorageRepairer([root]).RepairAsync(
+                root, CancellationToken.None);
+
+            Assert.True(repaired.Succeeded, $"Repair failed: {repaired.Failure}");
+            Assert.Equal(RetainedSessionProbeResult.EmptyPrivateRoot,
+                storage.ProbeRetainedSession(Request));
+        }
+        finally { Directory.Delete(parent, true); }
+    }
+
+    [Fact]
     public void RootPopulatedAfterValidationIsNotRemoved()
     {
         var parent = NewStorageParent();

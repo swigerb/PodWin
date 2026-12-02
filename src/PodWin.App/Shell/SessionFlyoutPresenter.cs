@@ -233,21 +233,19 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         RestoreFocus();
         if (!accepted)
             return;
-        await callbacks.RunOperationAsync(token =>
+        try
         {
-            token.ThrowIfCancellationRequested();
-            try
+            await callbacks.RunOperationAsync(token =>
             {
+                token.ThrowIfCancellationRequested();
                 remover.RemoveEmptyPrivateSessionRoot();
-            }
-            catch (Exception exception) when (
-                exception is IOException or UnauthorizedAccessException or
-                    Win32Exception or ArgumentException or NotSupportedException)
-            {
-            }
-            return Task.CompletedTask;
-        });
-        await RefreshRetainedSessionAsync(callbacks.LifetimeToken);
+                return Task.CompletedTask;
+            });
+        }
+        finally
+        {
+            await RefreshRetainedSessionAsync(callbacks.LifetimeToken);
+        }
     }
 
     public Task ReconnectOwnedSessionAsync() =>

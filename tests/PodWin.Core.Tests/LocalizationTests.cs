@@ -1492,7 +1492,7 @@ public sealed class LocalizationTests
             "NoticeHelpLink", "SessionStorageUserGuideLink", "PrerequisiteCheckAgain",
             "FirstRunSetupCard", "FirstRunSetupGuide", "FirstRunPrerequisiteStatus",
             "FirstRunCheckAgain", "FirstRunStorageStatus", "FirstRunStorageAction",
-            "FirstRunSessionStatus", "{x:Bind firstRun.SessionActionAutomationId, Mode=OneWay}", "FirstRunConnectedStatus",
+            "FirstRunSessionStatus", "FirstRunSessionAction", "FirstRunConnectedStatus",
             "PageContent"];
         var automationIds = shell.Descendants().Attributes("AutomationProperties.AutomationId")
             .Select(a => a.Value).ToArray();
