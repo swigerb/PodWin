@@ -304,10 +304,12 @@ internal sealed class SessionFlyoutPresenter : IDisposable
             RetainedSessionProbeResult probe;
             try
             {
-                probe = await Task.Run(
-                    () => sessionStorage.ProbeRetainedSession(
-                        RetainedSessionRequestResolver.Resolve(
-                            sessionStorage, settings, requestDefaults.LegacyRequest)),
+                probe = await RetainedSessionProbePolicy.ProbeWithBackoffAsync(
+                    token => Task.Run(
+                        () => sessionStorage.ProbeRetainedSession(
+                            RetainedSessionRequestResolver.Resolve(
+                                sessionStorage, settings, requestDefaults.LegacyRequest)),
+                        token),
                     cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

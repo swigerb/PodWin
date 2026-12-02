@@ -237,6 +237,59 @@ public sealed class SessionFlyoutStateTests
                 state, RetainedSessionProbeResult.Unknown));
     }
 
+    [Theory]
+    [InlineData(RetainedSessionProbeResult.Reusable)]
+    [InlineData(RetainedSessionProbeResult.Unusable)]
+    [InlineData(RetainedSessionProbeResult.None)]
+    public async Task RetainedProbeBackoffStopsOnTerminalState(
+        RetainedSessionProbeResult terminal)
+    {
+        var results = new Queue<RetainedSessionProbeResult>(
+            [RetainedSessionProbeResult.Unknown, terminal]);
+        var probes = 0;
+        var delays = 0;
+
+        var result = await RetainedSessionProbePolicy.ProbeWithBackoffAsync(
+            _ =>
+            {
+                probes++;
+                return Task.FromResult(results.Dequeue());
+            },
+            CancellationToken.None,
+            (_, _) =>
+            {
+                delays++;
+                return Task.CompletedTask;
+            });
+
+        Assert.Equal(terminal, result);
+        Assert.Equal(2, probes);
+        Assert.Equal(1, delays);
+    }
+
+    [Fact]
+    public async Task RetainedProbeBackoffStopsOnCancellation()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var probes = 0;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            RetainedSessionProbePolicy.ProbeWithBackoffAsync(
+                _ =>
+                {
+                    probes++;
+                    return Task.FromResult(RetainedSessionProbeResult.Unknown);
+                },
+                cancellation.Token,
+                (_, token) =>
+                {
+                    cancellation.Cancel();
+                    return Task.Delay(Timeout.InfiniteTimeSpan, token);
+                }));
+
+        Assert.Equal(1, probes);
+    }
+
     [Fact]
     public void RetainedProbeRunsOffThreadWithBusyGuardAndDispatcherApply()
     {
@@ -247,10 +300,11 @@ public sealed class SessionFlyoutStateTests
         Assert.Contains(
             "RetainedSessionProbePolicy.ShouldProbe(sessionFlow.IsBusy, sessionFlow.Target is not null)",
             method, StringComparison.Ordinal);
-        Assert.Contains("await Task.Run(", method, StringComparison.Ordinal);
+        Assert.Contains("ProbeWithBackoffAsync", method, StringComparison.Ordinal);
+        Assert.Contains("Task.Run(", method, StringComparison.Ordinal);
         Assert.Contains("parts.Root.DispatcherQueue.TryEnqueue", method, StringComparison.Ordinal);
         Assert.Contains("KeepLastOnUnknown", method, StringComparison.Ordinal);
-        Assert.True(method.IndexOf("await Task.Run(", StringComparison.Ordinal) <
+        Assert.True(method.IndexOf("Task.Run(", StringComparison.Ordinal) <
             method.IndexOf("sessionStorage.ProbeRetainedSession", StringComparison.Ordinal));
 
         var compact = CompactSource(method);

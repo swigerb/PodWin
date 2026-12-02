@@ -30,12 +30,32 @@ public sealed record SessionStatusInput(
 
 public static class RetainedSessionProbePolicy
 {
+    private static readonly TimeSpan[] retryBackoff =
+        [TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(250), TimeSpan.FromMilliseconds(500)];
+
     public static bool ShouldProbe(bool operationBusy, bool hasOwnedTarget) =>
         !operationBusy && !hasOwnedTarget;
 
     public static RetainedSessionProbeResult KeepLastOnUnknown(
         RetainedSessionProbeResult last, RetainedSessionProbeResult probe) =>
         probe == RetainedSessionProbeResult.Unknown ? last : probe;
+
+    public static async Task<RetainedSessionProbeResult> ProbeWithBackoffAsync(
+        Func<CancellationToken, Task<RetainedSessionProbeResult>> probe,
+        CancellationToken cancellationToken,
+        Func<TimeSpan, CancellationToken, Task>? delay = null)
+    {
+        ArgumentNullException.ThrowIfNull(probe);
+        delay ??= Task.Delay;
+        for (var attempt = 0; ; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var result = await probe(cancellationToken).ConfigureAwait(false);
+            if (result != RetainedSessionProbeResult.Unknown || attempt >= retryBackoff.Length)
+                return result;
+            await delay(retryBackoff[attempt], cancellationToken).ConfigureAwait(false);
+        }
+    }
 }
 
 public sealed record SessionStatusSummary(

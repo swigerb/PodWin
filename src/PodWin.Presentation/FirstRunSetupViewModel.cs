@@ -19,6 +19,7 @@ public enum FirstRunStorageState
 
 public enum FirstRunSessionSetupState
 {
+    Checking,
     Creating,
     None,
     Retained,
@@ -155,6 +156,8 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
         {
             FirstRunSessionSetupState.Connected => (
                 strings.GetString("FirstRunSessionConnected"), FirstRunSetupAction.None),
+            FirstRunSessionSetupState.Checking => (
+                strings.GetString("FirstRunSessionChecking"), FirstRunSetupAction.None),
             FirstRunSessionSetupState.Creating => (
                 strings.GetString("FirstRunSessionWorking"), FirstRunSetupAction.None),
             FirstRunSessionSetupState.Retained => (
@@ -178,6 +181,15 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
             session.Item1, session.Item2,
             connected, !input.Connected);
     }
+
+    public static FirstRunSessionSetupState FromRetainedProbe(
+        RetainedSessionProbeResult result) => result switch
+    {
+        RetainedSessionProbeResult.Reusable => FirstRunSessionSetupState.Retained,
+        RetainedSessionProbeResult.Unusable => FirstRunSessionSetupState.Unusable,
+        RetainedSessionProbeResult.None => FirstRunSessionSetupState.None,
+        _ => FirstRunSessionSetupState.Checking
+    };
 
     private string ActionLabel(FirstRunSetupAction action) => action switch
     {

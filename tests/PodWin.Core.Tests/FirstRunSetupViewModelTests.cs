@@ -5,6 +5,26 @@ namespace PodWin.Core.Tests;
 public sealed class FirstRunSetupViewModelTests
 {
     [Fact]
+    public void UnknownRetainedProbeOffersNoCreateAction()
+    {
+        var state = FirstRunSetupViewModel.FromRetainedProbe(RetainedSessionProbeResult.Unknown);
+        var projection = FirstRunSetupViewModel.Project(
+            new(
+                FirstRunPrerequisiteState.Ready,
+                FirstRunStorageState.Checking,
+                state,
+                false,
+                false),
+            LocalizationTests.English);
+
+        Assert.Equal(FirstRunSessionSetupState.Checking, state);
+        Assert.Equal(FirstRunSetupAction.None, projection.SessionAction);
+        Assert.Equal(
+            LocalizationTests.English.GetString("FirstRunSessionChecking"),
+            projection.SessionStatus);
+    }
+
+    [Fact]
     public void ReadyPrerequisitesAndNewStorageLeadToCreate()
     {
         var projection = FirstRunSetupViewModel.Project(

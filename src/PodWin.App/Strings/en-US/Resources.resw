@@ -346,6 +346,7 @@
   <data name="FirstRunStorageRepair" xml:space="preserve"><value>Private session storage needs its access policy repaired.</value></data>
   <data name="FirstRunStorageChecking" xml:space="preserve"><value>Waiting for the storage check.</value></data>
   <data name="FirstRunSessionCreate" xml:space="preserve"><value>Choose a name and resources, then review the consent.</value></data>
+  <data name="FirstRunSessionChecking" xml:space="preserve"><value>Checking for a retained PodWin session...</value></data>
   <data name="FirstRunSessionRetained" xml:space="preserve"><value>A retained PodWin session is available.</value></data>
   <data name="FirstRunSessionUnusable" xml:space="preserve"><value>Retained session data needs manual attention.</value></data>
   <data name="FirstRunSessionWorking" xml:space="preserve"><value>The confirmed session action is in progress.</value></data>

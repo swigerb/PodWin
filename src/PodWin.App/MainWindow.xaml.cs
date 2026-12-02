@@ -1256,12 +1256,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                                 (SessionLaunchFlowState.Failed or SessionLaunchFlowState.OutcomeUnknown)
                             ? FirstRunSessionSetupState.Stopped
                             : FirstRunSessionSetupState.Started
-                    : retained switch
-                    {
-                        RetainedSessionProbeResult.Reusable => FirstRunSessionSetupState.Retained,
-                        RetainedSessionProbeResult.Unusable => FirstRunSessionSetupState.Unusable,
-                        _ => FirstRunSessionSetupState.None
-                    };
+                    : FirstRunSetupViewModel.FromRetainedProbe(retained);
         firstRun.Update(new(
             prerequisites,
             storage,
