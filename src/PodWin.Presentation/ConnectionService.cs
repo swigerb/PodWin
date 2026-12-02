@@ -125,6 +125,28 @@ public sealed class ConnectionService(WslcClient client, IConnectionDialogs dial
             plan, consent, context, cancellationToken);
     }
 
+    public async Task<NetworkMutationInventory> ReadNetworkInventoryAsync(
+        RuntimeSession session, RuntimeCapabilityContext context, CancellationToken cancellationToken)
+    {
+        var currentGeneration = RequireConnection(session);
+        await ConfirmSessionAsync(
+            session, RuntimeOperation.NetworkInspect, cancellationToken, currentGeneration);
+        RequireConnection(session, currentGeneration);
+        return await client.ReadNetworkInventoryAsync(session, context, cancellationToken);
+    }
+
+    public async Task<NetworkMutationExecutionResult> RemoveNetworkAsync(
+        NetworkMutationPlan plan, NetworkMutationConsent consent, RuntimeCapabilityContext context,
+        CancellationToken cancellationToken)
+    {
+        var currentGeneration = RequireConnection(plan.Session);
+        await ConfirmSessionAsync(
+            plan.Session, RuntimeOperation.NetworkRemove, cancellationToken, currentGeneration);
+        RequireConnection(plan.Session, currentGeneration);
+        return await new NetworkMutationService(client).ExecuteAsync(
+            plan, consent, context, cancellationToken);
+    }
+
     private long RequireConnection(RuntimeSession session)
     {
         if (connectedSession is null || connectedSession != session)

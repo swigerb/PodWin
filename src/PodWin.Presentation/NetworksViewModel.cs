@@ -38,6 +38,12 @@ public sealed record NetworkListItem(string Name, string Id, string Kind, string
     public string EndpointsTitle { get; init; } = "";
     public string EndpointsNone { get; init; } = "";
     public string EndpointsHelp { get; init; } = "";
+    public string Driver { get; init; } = "";
+    public bool CanDelete { get; init; }
+    public string DeleteUnavailableReason { get; init; } = "";
+    public string ActionsAutomationId { get; init; } = "";
+    public string DeleteAutomationId { get; init; } = "";
+    public string DeleteReasonAutomationId { get; init; } = "";
     public int EndpointCount { get; init; }
     public bool HasEndpoints => Endpoints.Length > 0;
     public bool HasNoEndpoints => !HasEndpoints;
@@ -52,7 +58,12 @@ public sealed partial class NetworksViewModel(
 {
     private const string copyAutomationIdPrefix = "NetworkCopyId_";
     private const string endpointsAutomationIdPrefix = "NetworkEndpoints_";
+    private const string actionsAutomationIdPrefix = "NetworkActions_";
+    private const string deleteAutomationIdPrefix = "NetworkDelete_";
     private NetworkListItem[]? observedItems;
+    private NetworkMutationInventory? mutationInventory;
+    private RuntimeCapabilityContext? mutationCapabilities;
+    private RuntimeSession? connectedSession;
     private RuntimeSession? availableTarget;
 
     [ObservableProperty]
@@ -72,6 +83,9 @@ public sealed partial class NetworksViewModel(
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsCopyStatusVisible))]
     public partial string CopyStatus { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string DeleteStatus { get; private set; } = "";
 
     public bool IsCopyStatusVisible => CopyStatus.Length > 0;
 
@@ -172,6 +186,20 @@ public sealed partial class NetworksViewModel(
 
     public bool CanRead => !IsBusy && reader?.Target is not null;
     public bool IsReadVisible => reader?.Target is not null;
+    public bool CanDelete(NetworkListItem row) =>
+        Items.Contains(row, ReferenceEqualityComparer.Instance) && row.CanDelete;
+
+    public void SetSessionConnected(RuntimeSession? session)
+    {
+        connectedSession = session;
+        DeleteStatus = "";
+        if (mutationInventory is not null && (session is null || mutationInventory.Session != session))
+        {
+            mutationInventory = null;
+            mutationCapabilities = null;
+            Filter();
+        }
+    }
 
     public void UpdateAvailability()
     {
@@ -211,8 +239,16 @@ public sealed partial class NetworksViewModel(
             _ => EmptyStateActionKind.None
         };
 
+    public Task RefreshAsync(
+        RuntimeCapabilityContext context, INetworkReadConsent consent, CancellationToken cancellationToken) =>
+        RefreshAsync(context, consent, null, cancellationToken);
+
     public async Task RefreshAsync(
-        RuntimeCapabilityContext context, INetworkReadConsent consent, CancellationToken cancellationToken)
+        RuntimeCapabilityContext context,
+        INetworkReadConsent consent,
+        Func<RuntimeSession, RuntimeCapabilityContext, CancellationToken,
+            Task<NetworkMutationInventory>>? readMutation,
+        CancellationToken cancellationToken)
     {
         if (IsBusy)
             return;
@@ -243,14 +279,29 @@ public sealed partial class NetworksViewModel(
                 throw new InvalidOperationException("The owned session changed before reading.");
             State = NetworkInventoryState.Reading;
             Status = strings.GetString("NetworksLoading");
-            var networks = await reader.ReadAsync(target, context, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (reader.Target != target)
-                throw new InvalidOperationException("The owned session changed during reading.");
-            availableTarget = target;
-            observedItems = ToItems(networks);
+            IReadOnlyList<NetworkInspect> networks;
+            if (readMutation is not null && connectedSession == target)
+            {
+                var snapshot = await readMutation(target, context, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (snapshot.Session != target || reader.Target != target)
+                    throw new InvalidOperationException("The connected session changed during reading.");
+                ApplyMutation(snapshot, context, refresh: false);
+                networks = snapshot.Items.Select(item => item.Network).ToArray();
+            }
+            else
+            {
+                networks = await reader.ReadAsync(target, context, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (reader.Target != target)
+                    throw new InvalidOperationException("The owned session changed during reading.");
+                mutationInventory = null;
+                mutationCapabilities = null;
+                availableTarget = target;
+                observedItems = ToItems(networks);
+                Filter();
+            }
             OnPropertyChanged(nameof(HasInventory));
-            Filter();
             State = NetworkInventoryState.Ready;
             Status = string.Format(CultureInfo.CurrentCulture, strings.GetString(
                 networks.Count == 0 ? "NetworksEmpty" : "NetworksObserved"), target.Name);
@@ -270,15 +321,112 @@ public sealed partial class NetworksViewModel(
         finally
         {
             IsBusy = false;
+            Filter();
         }
+    }
+
+    public void Apply(NetworkMutationInventory snapshot, RuntimeCapabilityContext capabilities)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(capabilities);
+        ApplyMutation(snapshot, capabilities, refresh: false);
     }
 
     partial void OnSearchTextChanged(string value) => Filter();
     partial void OnSortIndexChanged(int value) => Filter();
 
+    public async Task<bool> DeleteAsync(
+        NetworkListItem row,
+        Func<ConsentContent, CancellationToken, Task<bool>> confirm,
+        Func<NetworkMutationPlan, NetworkMutationConsent, CancellationToken,
+            Task<NetworkMutationExecutionResult>> execute,
+        Func<CancellationToken, Task<NetworkMutationInventory>> read,
+        RuntimeCapabilityContext capabilities,
+        CancellationToken cancellationToken)
+    {
+        DeleteStatus = "";
+        ArgumentNullException.ThrowIfNull(row);
+        ArgumentNullException.ThrowIfNull(confirm);
+        ArgumentNullException.ThrowIfNull(execute);
+        ArgumentNullException.ThrowIfNull(read);
+        var target = Items.SingleOrDefault(item =>
+            string.Equals(item.Id, row.Id, StringComparison.Ordinal));
+        if (target is null || !CanDelete(row) ||
+            mutationInventory is null || connectedSession != mutationInventory.Session ||
+            reader?.Target != mutationInventory.Session)
+        {
+            DeleteStatus = target is null || string.IsNullOrWhiteSpace(target.DeleteUnavailableReason)
+                ? strings.GetString("NetworksDeleteUnavailable")
+                : target.DeleteUnavailableReason;
+            return false;
+        }
+
+        var plan = NetworkMutationPlanner.CreateRemovePlan(
+            mutationInventory, target.Id, capabilities);
+        if (!await confirm(NetworkConsentText.Remove(strings, target, plan), cancellationToken))
+            return false;
+        cancellationToken.ThrowIfCancellationRequested();
+        if (connectedSession != plan.Session || reader?.Target != plan.Session)
+        {
+            DeleteStatus = strings.GetString("NetworksDeleteUnavailableDisconnected");
+            return false;
+        }
+
+        NetworkMutationExecutionResult result;
+        try
+        {
+            result = await execute(
+                plan, new(plan.Session, plan.Target), cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            result = new(NetworkMutationStatus.Unknown, false, "");
+        }
+
+        try
+        {
+            State = NetworkInventoryState.Reading;
+            Status = strings.GetString("NetworksLoading");
+            var refreshed = await read(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (refreshed.Session != plan.Session ||
+                connectedSession != plan.Session || reader?.Target != plan.Session)
+                throw new InvalidOperationException("The connected session changed during refresh.");
+            ApplyMutation(refreshed, capabilities, refresh: true);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            ClearInventory();
+            State = NetworkInventoryState.Failed;
+            Status = strings.GetString("NetworksReadFailed");
+            DeleteStatus = strings.GetString(result.Status == NetworkMutationStatus.Succeeded
+                ? "NetworksDeleteRefreshUnknown"
+                : "NetworksDeleteOutcomeUnknown");
+            return false;
+        }
+
+        DeleteStatus = strings.GetString(result.Status switch
+        {
+            NetworkMutationStatus.Succeeded => "NetworksDeleteSucceeded",
+            NetworkMutationStatus.Unknown => "NetworksDeleteOutcomeUnknown",
+            _ => "NetworksDeleteFailed"
+        });
+        return result.Status == NetworkMutationStatus.Succeeded;
+    }
+
     private void ClearInventory()
     {
         observedItems = null;
+        mutationInventory = null;
+        mutationCapabilities = null;
         OnPropertyChanged(nameof(HasInventory));
         Items = [];
     }
@@ -286,7 +434,24 @@ public sealed partial class NetworksViewModel(
     private void Filter()
     {
         var query = SearchText.Trim();
-        var matches = (observedItems ?? []).Where(row =>
+        var prepared = (observedItems ?? []).Select(row =>
+        {
+            var plan = TryCreateRemovePlan(row.Id);
+            var canUseIdentity = !string.IsNullOrWhiteSpace(row.Id) &&
+                !row.Id.StartsWith('-') &&
+                !row.Id.Any(character => char.IsWhiteSpace(character) || char.IsControl(character));
+            var executable = !IsBusy && State == NetworkInventoryState.Ready &&
+                canUseIdentity && connectedSession is not null &&
+                mutationInventory?.Session == connectedSession &&
+                plan?.IsExecutable == true;
+            return row with
+            {
+                CanDelete = executable,
+                DeleteUnavailableReason = DeleteUnavailableReason(
+                    plan, row, canUseIdentity, executable)
+            };
+        }).ToArray();
+        var matches = prepared.Where(row =>
             query.Length == 0 ||
             row.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
             row.Kind.Contains(query, StringComparison.OrdinalIgnoreCase) ||
@@ -306,22 +471,44 @@ public sealed partial class NetworksViewModel(
             Items = sorted;
     }
 
+    private void ApplyMutation(
+        NetworkMutationInventory snapshot, RuntimeCapabilityContext capabilities, bool refresh)
+    {
+        mutationInventory = snapshot;
+        mutationCapabilities = capabilities;
+        availableTarget = snapshot.Session;
+        observedItems = ToItems(snapshot.Items);
+        OnPropertyChanged(nameof(HasInventory));
+        State = NetworkInventoryState.Ready;
+        if (refresh)
+            Status = string.Format(CultureInfo.CurrentCulture,
+                strings.GetString(snapshot.Items.Count == 0 ? "NetworksEmpty" : "NetworksObserved"),
+                snapshot.Session.Name);
+        Filter();
+    }
+
     private NetworkListItem[] ToItems(IReadOnlyList<NetworkInspect> networks)
+        => ToItems(networks.Select(network => new NetworkMutationInventoryItem(network, null)).ToArray());
+
+    private NetworkListItem[] ToItems(IReadOnlyList<NetworkMutationInventoryItem> items)
     {
         // Distinct IDs can share their first 12 characters, so a later row takes a numeric suffix to stay unique.
         var automationIds = new HashSet<string>(StringComparer.Ordinal);
         var help = strings.GetString("NetworksEndpointsHelp");
-        return networks.Select(network =>
+        return items.Select(item =>
         {
+            var network = item.Network;
             var endpoints = string.Join(Environment.NewLine,
                 network.Containers.Select(endpoint => $"{endpoint.Value.Name} ({endpoint.Key})"));
-            var row = new NetworkListItem(network.Name, network.Id, $"{network.Driver} / {network.Scope}", endpoints);
+            var row = new NetworkListItem(
+                network.Name, network.Id, $"{network.Driver} / {network.Scope}", endpoints);
             var idSuffix = row.ShortId;
             for (var suffix = 2; !automationIds.Add(idSuffix); suffix++)
                 idSuffix = $"{row.ShortId}_{suffix}";
             var badge = EndpointCountText(network.Containers.Count);
             return row with
             {
+                Driver = network.Driver,
                 CopyAutomationId = copyAutomationIdPrefix + idSuffix,
                 CopyAccessibleName = string.Format(
                     CultureInfo.CurrentCulture, strings.GetString("NetworksCopyIdName"), network.Name),
@@ -334,8 +521,57 @@ public sealed partial class NetworksViewModel(
                     CultureInfo.CurrentCulture, strings.GetString("NetworksEndpointsTitle"), network.Name),
                 EndpointsNone = strings.GetString("NetworksEndpointsNone"),
                 EndpointsHelp = help,
+                ActionsAutomationId = actionsAutomationIdPrefix + idSuffix,
+                DeleteAutomationId = deleteAutomationIdPrefix + idSuffix,
+                DeleteReasonAutomationId = deleteAutomationIdPrefix + idSuffix + "_Reason",
             };
         }).ToArray();
+    }
+
+    private NetworkMutationPlan? TryCreateRemovePlan(string id)
+    {
+        if (mutationInventory is null || mutationCapabilities is null)
+            return null;
+        try
+        {
+            return NetworkMutationPlanner.CreateRemovePlan(
+                mutationInventory, id, mutationCapabilities);
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    private string DeleteUnavailableReason(
+        NetworkMutationPlan? plan,
+        NetworkListItem row,
+        bool canUseIdentity,
+        bool executable)
+    {
+        if (executable)
+            return "";
+        if (!canUseIdentity)
+            return strings.GetString("NetworksDeleteUnavailableIdentity");
+        if (plan is not null && plan.BlockedReasons.Any(
+                reason => reason.Code == NetworkMutationBlockCode.BuiltIn))
+            return strings.GetString("NetworksDeleteUnavailableBuiltIn");
+        if (plan is not null && plan.BlockedReasons.Any(
+                reason => reason.Code == NetworkMutationBlockCode.Attached))
+            return string.Format(CultureInfo.CurrentCulture,
+                strings.GetString("NetworksDeleteUnavailableAttached"),
+                plan.AttachedContainerCount ?? 0);
+        if (plan is not null && plan.BlockedReasons.Any(
+                reason => reason.Code == NetworkMutationBlockCode.AttachmentUnknown))
+            return strings.GetString("NetworksDeleteUnavailableUnknown");
+        if (mutationCapabilities?.Architecture == RuntimeArchitecture.Arm64)
+            return strings.GetString("NetworksDeleteUnavailableArm64");
+        if (plan is not null && plan.BlockedReasons.Any(
+                reason => reason.Code == NetworkMutationBlockCode.CapabilityUnavailable))
+            return strings.GetString("NetworksDeleteUnavailableCapability");
+        if (connectedSession is null || connectedSession != reader?.Target)
+            return strings.GetString("NetworksDeleteUnavailableDisconnected");
+        return strings.GetString("NetworksDeleteUnavailable");
     }
 
     private string EndpointCountText(int count) => count switch

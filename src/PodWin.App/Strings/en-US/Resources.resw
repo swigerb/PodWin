@@ -1668,6 +1668,30 @@ Metadata:
   <data name="NetworksCopyIdCopied" xml:space="preserve"><value>Full ID of network {0} copied. It is excluded from clipboard history and not synced to other devices.</value></data>
   <data name="NetworksCopyIdFailed" xml:space="preserve"><value>The Windows clipboard is unavailable. No network ID was copied; try again.</value></data>
   <data name="NetworksCopyIdStale" xml:space="preserve"><value>That network is no longer in the current list. No ID was copied; read networks again.</value></data>
+  <data name="NetworksRowActions.AutomationProperties.Name" xml:space="preserve"><value>Network actions</value></data>
+  <data name="NetworksRowActions.ToolTipService.ToolTip" xml:space="preserve"><value>Network actions</value></data>
+  <data name="NetworksRowActions.AccessKey" xml:space="preserve"><value>M</value></data>
+  <data name="NetworksRowDelete.Text" xml:space="preserve"><value>Delete</value></data>
+  <data name="NetworksRowDelete.AutomationProperties.Name" xml:space="preserve"><value>Delete network</value></data>
+  <data name="NetworksRowDelete.AccessKey" xml:space="preserve"><value>D</value></data>
+  <data name="NetworksDeleteTitle" xml:space="preserve"><value>Delete network {0}?</value></data>
+  <data name="NetworksDeleteFieldNetwork" xml:space="preserve"><value>Network</value></data>
+  <data name="NetworksDeleteFieldId" xml:space="preserve"><value>Short ID</value></data>
+  <data name="NetworksDeleteFieldDriver" xml:space="preserve"><value>Driver</value></data>
+  <data name="NetworksDeleteExplanation" xml:space="preserve"><value>Delete network {0} ({1})? This permanently removes it from the exact session and cannot be undone.</value></data>
+  <data name="NetworksDeleteConfirm" xml:space="preserve"><value>Delete network</value></data>
+  <data name="NetworksDeleteUnavailable" xml:space="preserve"><value>Network deletion is unavailable.</value></data>
+  <data name="NetworksDeleteUnavailableBuiltIn" xml:space="preserve"><value>Delete is unavailable because built-in networks cannot be deleted.</value></data>
+  <data name="NetworksDeleteUnavailableAttached" xml:space="preserve"><value>Delete is unavailable because {0:N0} container(s) are attached to this network.</value></data>
+  <data name="NetworksDeleteUnavailableUnknown" xml:space="preserve"><value>Delete is unavailable because network attachment state could not be verified.</value></data>
+  <data name="NetworksDeleteUnavailableCapability" xml:space="preserve"><value>Delete is unavailable for the current device or WSLc capability.</value></data>
+  <data name="NetworksDeleteUnavailableArm64" xml:space="preserve"><value>Delete is unavailable on ARM64.</value></data>
+  <data name="NetworksDeleteUnavailableDisconnected" xml:space="preserve"><value>Connect to the exact session before deleting this network.</value></data>
+  <data name="NetworksDeleteUnavailableIdentity" xml:space="preserve"><value>Delete is unavailable because the network identity could not be verified.</value></data>
+  <data name="NetworksDeleteSucceeded" xml:space="preserve"><value>Network deleted. The inventory was refreshed.</value></data>
+  <data name="NetworksDeleteFailed" xml:space="preserve"><value>Network deletion failed. The inventory was refreshed.</value></data>
+  <data name="NetworksDeleteOutcomeUnknown" xml:space="preserve"><value>Network deletion outcome is unknown. Review the refreshed inventory before continuing.</value></data>
+  <data name="NetworksDeleteRefreshUnknown" xml:space="preserve"><value>Network deletion succeeded, but the inventory refresh failed. Current inventory is unknown.</value></data>
   <data name="NetworksOwnerRequired" xml:space="preserve">
     <value>Connect an owned, running session to read networks.</value>
   </data>
