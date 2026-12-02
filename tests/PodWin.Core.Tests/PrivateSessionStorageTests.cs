@@ -435,6 +435,58 @@ public sealed class PrivateSessionStorageTests
         finally { Directory.Delete(parent, true); }
     }
 
+    [Fact]
+    public void EmptyValidatedRootUsesExtendedDispositionWithoutFallback()
+    {
+        var parent = NewStorageParent();
+        var root = Path.Combine(parent, "direct");
+        try
+        {
+            CreateEmptyPrivateRoot(root);
+            var paths = new List<string>();
+            var storage = new PrivateSessionStorage(
+                root, observeRootDeletionDisposition: paths.Add);
+
+            Assert.Equal(RetainedSessionProbeResult.EmptyPrivateRoot,
+                storage.ProbeRetainedSession(Request));
+            storage.RemoveEmptyPrivateSessionRoot();
+
+            Assert.False(Directory.Exists(root));
+            Assert.Equal(["extended"], paths);
+        }
+        finally
+        {
+            if (Directory.Exists(parent))
+                Directory.Delete(parent, true);
+        }
+    }
+
+    [Fact]
+    public void PopulatedAfterValidationRefusesExtendedDispositionWithoutFallback()
+    {
+        var parent = NewStorageParent();
+        var root = Path.Combine(parent, "direct");
+        var addedFile = Path.Combine(root, "appeared.txt");
+        try
+        {
+            CreateEmptyPrivateRoot(root);
+            var paths = new List<string>();
+            var storage = new PrivateSessionStorage(
+                root,
+                beforeRemoveEmptyRoot: () => File.WriteAllText(addedFile, "preserve"),
+                observeRootDeletionDisposition: paths.Add);
+
+            var refusal = Assert.Throws<Win32Exception>(
+                () => storage.RemoveEmptyPrivateSessionRoot());
+
+            Assert.Equal(145, refusal.NativeErrorCode);
+            Assert.Equal(["extended"], paths);
+            Assert.True(Directory.Exists(root));
+            Assert.Equal("preserve", File.ReadAllText(addedFile));
+        }
+        finally { Directory.Delete(parent, true); }
+    }
+
     [Theory]
     [InlineData("file")]
     [InlineData("directory")]

@@ -527,11 +527,13 @@ internal sealed partial class PrivateSessionStorage
 
     private void DeleteDirectoryThroughHandle(SafeFileHandle handle)
     {
-        const int fileDispositionInfoExClass = 20;
+        // FILE_INFO_BY_HANDLE_CLASS.FileDispositionInfoEx.
+        const int fileDispositionInfoExClass = 21;
         const uint delete = 1;
         const uint posixSemantics = 2;
         const int unsupportedParameter = 87;
         var extended = new FileDispositionInformationEx { Flags = delete | posixSemantics };
+        observeRootDeletionDisposition?.Invoke("extended");
         var extendedSucceeded = setExtendedDisposition is null
             ? SetFileInformationByHandle(
                 handle, fileDispositionInfoExClass, ref extended,
@@ -544,6 +546,7 @@ internal sealed partial class PrivateSessionStorage
         var error = setExtendedDisposition is null ? Marshal.GetLastWin32Error() : unsupportedParameter;
         if (error is not (1 or 50 or 87 or 120))
             throw new Win32Exception(error, "The empty private session root could not be removed.");
+        observeRootDeletionDisposition?.Invoke("fallback");
         var disposition = new FileDispositionInformation { DeleteFile = 1 };
         var fallbackSucceeded = SetFileInformationByHandle(
             handle, 4, ref disposition, Marshal.SizeOf<FileDispositionInformation>());
