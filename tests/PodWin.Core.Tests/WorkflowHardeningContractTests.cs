@@ -68,6 +68,79 @@ public sealed class WorkflowHardeningContractTests
     }
 
     [Fact]
+    public void HostedForegroundIntruderScriptRequiresGitHubHostedEnvironment()
+    {
+        var script = SourceTree.Read(@"tools\Stop-HostedForegroundIntruders.ps1")
+            .ReplaceLineEndings("\n");
+        Assert.Contains(
+            "$env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true'",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "HostedForegroundIntruder; Skipped=not a GitHub-hosted runner",
+            script,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HostedForegroundIntruderScriptRejectsAWeakenedHostedGuard()
+    {
+        var script = SourceTree.Read(@"tools\Stop-HostedForegroundIntruders.ps1")
+            .ReplaceLineEndings("\n");
+        var mutated = script.Replace(
+            "$env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true'",
+            "$false",
+            StringComparison.Ordinal);
+        Assert.NotEqual(script, mutated);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertHostedForegroundGuard(mutated));
+    }
+
+    [Fact]
+    public void HostedForegroundIntruderScriptStopsOnlyByProcessId()
+    {
+        var script = SourceTree.Read(@"tools\Stop-HostedForegroundIntruders.ps1")
+            .ReplaceLineEndings("\n");
+        Assert.Contains(
+            "Stop-Process -Id $Process.Id -Force",
+            script,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("Stop-Process -Name", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HostedForegroundIntruderScriptRejectsStoppingByName()
+    {
+        var script = SourceTree.Read(@"tools\Stop-HostedForegroundIntruders.ps1")
+            .ReplaceLineEndings("\n");
+        var mutated = script.Replace(
+            "Stop-Process -Id $Process.Id -Force",
+            "Stop-Process -Name $Process.ProcessName -Force",
+            StringComparison.Ordinal);
+        Assert.NotEqual(script, mutated);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertHostedForegroundStopUsesId(mutated));
+    }
+
+    [Fact]
+    public void NativeSmokeRunsHostedForegroundIntruderSweeps()
+        => AssertNativeSmokeRunsHostedForegroundIntruderSweeps(
+            WorkflowText.Load("build-and-test.yml"));
+
+    [Fact]
+    public void NativeSmokeRejectsMissingHostedForegroundIntruderSweeps()
+    {
+        var workflow = WorkflowText.Load("build-and-test.yml");
+        var mutated = workflow.Replace(
+            "& .\\tools\\Stop-HostedForegroundIntruders.ps1 -Once",
+            "& Write-Output 'intruder sweep removed'",
+            StringComparison.Ordinal);
+        Assert.NotEqual(workflow, mutated);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertNativeSmokeRunsHostedForegroundIntruderSweeps(mutated));
+    }
+
+    [Fact]
     public void StorePublisherPinsCliReleaseVersion()
         => AssertStorePublisherPinsCliReleaseVersion(WorkflowText.Load("store-publish.yml"));
 
@@ -154,6 +227,63 @@ public sealed class WorkflowHardeningContractTests
         Assert.NotEmpty(references);
         foreach (var reference in references)
             Assert.True(WorkflowText.IsPinned(reference), $"{file} uses an unpinned action reference: {reference}");
+    }
+
+    private static void AssertHostedForegroundGuard(string script)
+    {
+        Assert.Contains(
+            "$env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true'",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "HostedForegroundIntruder; Skipped=not a GitHub-hosted runner",
+            script,
+            StringComparison.Ordinal);
+    }
+
+    private static void AssertHostedForegroundStopUsesId(string script)
+    {
+        Assert.Contains(
+            "Stop-Process -Id $Process.Id -Force",
+            script,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("Stop-Process -Name", script, StringComparison.Ordinal);
+    }
+
+    private static void AssertNativeSmokeRunsHostedForegroundIntruderSweeps(string workflow)
+    {
+        var smoke = Assert.Single(
+            WorkflowText.Steps(workflow),
+            step => step.Contains(
+                "- name: Smoke native navigation themes consent prerequisites and failure",
+                StringComparison.Ordinal));
+        Assert.Contains(
+            "Start-Job -ScriptBlock",
+            smoke,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            ".\\tools\\Stop-HostedForegroundIntruders.ps1",
+            smoke,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "& $ScriptPath -WatchSeconds 1200",
+            smoke,
+            StringComparison.Ordinal);
+        Assert.Contains("finally {", smoke, StringComparison.Ordinal);
+        Assert.Contains(
+            "Receive-Job -Job $intruderWatcher -Wait -AutoRemoveJob",
+            smoke,
+            StringComparison.Ordinal);
+        var loop = smoke.IndexOf("foreach ($scenario in $scenarios)", StringComparison.Ordinal);
+        var scenario = smoke.IndexOf(
+            "& .\\tools\\Stop-HostedForegroundIntruders.ps1 -Once",
+            loop,
+            StringComparison.Ordinal);
+        Assert.True(loop > 0 && scenario > loop,
+            "The native smoke must sweep hosted foreground intruders immediately before every scenario.");
+        var launch = smoke.IndexOf("& powershell.exe @arguments", scenario, StringComparison.Ordinal);
+        Assert.True(launch > scenario,
+            "The native smoke must launch each scenario after its hosted foreground intruder sweep.");
     }
 
     private static void AssertStorePublisherPinsCliReleaseVersion(string text)

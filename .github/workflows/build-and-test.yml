@@ -190,40 +190,51 @@ jobs:
         # Hosted runners are slower than local (Maximize 73.3s vs 63.3s).
         run: |
           New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-evidence' -Force | Out-Null
-          $scenarios = @(
-            '-Maximize'
-            '-LargeInventory'
-            '-AltF4Close'
-            '-PrerequisiteRetry'
-            '-RetainedReusableCancelRaceClose'
-            '-RetainedReusableClose'
-            '-RetainedStorage'
-            '-UpdateRestart'
-            '-AgentSandboxKill'
-            '-OwnedSession'
-            '-OwnedStartFailure'
-            '-ImagePull'
-            '-Arm64'
-          )
-          foreach ($scenario in $scenarios) {
-            $extra = if ($scenario -eq '-RetainedStorage') {
-              @('-EvidenceDirectory', 'artifacts\ci\native-smoke-evidence')
-            } else { @() }
+          $intruderWatcher = Start-Job -ScriptBlock {
+            param($ScriptPath)
+            & $ScriptPath -WatchSeconds 1200
+          } -ArgumentList (Resolve-Path '.\tools\Stop-HostedForegroundIntruders.ps1').Path
+          try {
+            $scenarios = @(
+              '-Maximize'
+              '-LargeInventory'
+              '-AltF4Close'
+              '-PrerequisiteRetry'
+              '-RetainedReusableCancelRaceClose'
+              '-RetainedReusableClose'
+              '-RetainedStorage'
+              '-UpdateRestart'
+              '-AgentSandboxKill'
+              '-OwnedSession'
+              '-OwnedStartFailure'
+              '-ImagePull'
+              '-Arm64'
+            )
+            foreach ($scenario in $scenarios) {
+              & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
+              $extra = if ($scenario -eq '-RetainedStorage') {
+                @('-EvidenceDirectory', 'artifacts\ci\native-smoke-evidence')
+              } else { @() }
+              $arguments = @(
+                '-NoProfile', '-NonInteractive', '-STA', '-File', '.\tools\Test-Startup.ps1',
+                '-Executable', '.\artifacts\ci\native-smoke\PodWin.exe', $scenario
+              ) + $extra
+              & powershell.exe @arguments
+              if ($LASTEXITCODE -ne 0) { throw "$scenario failed with exit code $LASTEXITCODE." }
+            }
             $arguments = @(
               '-NoProfile', '-NonInteractive', '-STA', '-File', '.\tools\Test-Startup.ps1',
-              '-Executable', '.\artifacts\ci\native-smoke\PodWin.exe', $scenario
-            ) + $extra
+              '-Executable', '.\artifacts\ci\native-smoke\PodWin.exe',
+              '-LargeInventory', '-MinimumSize'
+            )
             & powershell.exe @arguments
-            if ($LASTEXITCODE -ne 0) { throw "$scenario failed with exit code $LASTEXITCODE." }
+            if ($LASTEXITCODE -ne 0) {
+              throw "LargeInventory MinimumSize failed with exit code $LASTEXITCODE."
+            }
           }
-          $arguments = @(
-            '-NoProfile', '-NonInteractive', '-STA', '-File', '.\tools\Test-Startup.ps1',
-            '-Executable', '.\artifacts\ci\native-smoke\PodWin.exe',
-            '-LargeInventory', '-MinimumSize'
-          )
-          & powershell.exe @arguments
-          if ($LASTEXITCODE -ne 0) {
-            throw "LargeInventory MinimumSize failed with exit code $LASTEXITCODE."
+          finally {
+            Stop-Job -Job $intruderWatcher -ErrorAction SilentlyContinue
+            Receive-Job -Job $intruderWatcher -Wait -AutoRemoveJob -ErrorAction Continue
           }
 
   store:
