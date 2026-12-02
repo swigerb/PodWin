@@ -3003,7 +3003,10 @@ public static string DescribeForeground(System.IntPtr handle) {
     } catch {
         className = "<unavailable>";
     }
-    return "ForegroundPid=" + processId.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+    var processIdText = processId == 0
+        ? "<unavailable>"
+        : processId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    return "ForegroundPid=" + processIdText +
         "; ForegroundProcess=" + processName +
         "; ForegroundClass=" + className;
 }
@@ -3111,7 +3114,7 @@ function Assert-SecondInstance {
         $foregroundDiagnostics = try {
             [PodWinSmoke.ForegroundDiagnostics]::DescribeForeground($foreground)
         } catch {
-            'ForegroundPid=0; ForegroundProcess=<unavailable>; ForegroundClass=<unavailable>'
+            'ForegroundPid=<unavailable>; ForegroundProcess=<unavailable>; ForegroundClass=<unavailable>'
         }
         [Console]::Error.WriteLine(
             ("ForegroundDeclinedSecondInstance; Expected=$($process.MainWindowHandle); Foreground=$foreground; " +
@@ -6119,7 +6122,7 @@ function Assert-ForegroundWindow {
             if (-not ('PodWinSmoke.ForegroundDiagnostics' -as [type])) { Initialize-ForegroundDiagnostics }
             [PodWinSmoke.ForegroundDiagnostics]::DescribeForeground($foreground)
         } catch {
-            'ForegroundPid=0; ForegroundProcess=<unavailable>; ForegroundClass=<unavailable>'
+            'ForegroundPid=<unavailable>; ForegroundProcess=<unavailable>; ForegroundClass=<unavailable>'
         }
         [Console]::Error.WriteLine(
             "ForegroundDeclined; Expected=$handle; Foreground=$foreground; $foregroundDiagnostics")

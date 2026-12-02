@@ -4536,9 +4536,12 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("ForegroundDeclinedSecondInstance;", body,
             StringComparison.Ordinal);
         Assert.Contains("DescribeForeground($foreground)", body, StringComparison.Ordinal);
-        Assert.Contains("ForegroundPid=", source, StringComparison.Ordinal);
-        Assert.Contains("ForegroundProcess=", source, StringComparison.Ordinal);
-        Assert.Contains("ForegroundClass=", source, StringComparison.Ordinal);
+        Assert.Contains("ForegroundPid=", body, StringComparison.Ordinal);
+        Assert.Contains("ForegroundProcess=", body, StringComparison.Ordinal);
+        Assert.Contains("ForegroundClass=", body, StringComparison.Ordinal);
+        Assert.Contains(
+            "'ForegroundPid=<unavailable>; ForegroundProcess=<unavailable>; ForegroundClass=<unavailable>'",
+            body, StringComparison.Ordinal);
         Assert.Contains("throw 'The second launch did not make the existing PodWin window foreground.'", body,
             StringComparison.Ordinal);
         Assert.DoesNotContain("SecondInstanceForegroundUnavailable;", body, StringComparison.Ordinal);
@@ -5471,13 +5474,30 @@ public sealed class NativeSmokeRuntimeTests
 
         var foreground = FunctionBody(source, "function Assert-ForegroundWindow {");
         Assert.Contains("$process.MainWindowHandle", foreground, StringComparison.Ordinal);
+        Assert.Contains("[PodWinSmoke.ForegroundDiagnostics]::DescribeForeground($foreground)", foreground,
+            StringComparison.Ordinal);
         Assert.Contains(
             "\"ForegroundDeclined; Expected=$handle; Foreground=$foreground; $foregroundDiagnostics\"",
             foreground, StringComparison.Ordinal);
         Assert.Contains("ForegroundPid=", foreground, StringComparison.Ordinal);
         Assert.Contains("ForegroundProcess=", foreground, StringComparison.Ordinal);
         Assert.Contains("ForegroundClass=", foreground, StringComparison.Ordinal);
+        Assert.Contains(
+            "'ForegroundPid=<unavailable>; ForegroundProcess=<unavailable>; ForegroundClass=<unavailable>'",
+            foreground, StringComparison.Ordinal);
         Assert.Contains("throw 'Windows declined the foreground request", foreground, StringComparison.Ordinal);
+        var diagnostics = FunctionBody(source, "function Initialize-ForegroundDiagnostics {");
+        Assert.Contains("if (handle == System.IntPtr.Zero)", diagnostics, StringComparison.Ordinal);
+        Assert.Contains(
+            "\"ForegroundPid=0; ForegroundProcess=<none>; ForegroundClass=<none>\"",
+            diagnostics, StringComparison.Ordinal);
+        Assert.Contains(
+            "var processIdText = processId == 0\n        ? \"<unavailable>\"\n        : processId.ToString(",
+            diagnostics, StringComparison.Ordinal);
+        Assert.Equal(3, diagnostics.Split("Sanitize(", StringSplitOptions.None).Length - 1);
+        Assert.Contains("processName = Sanitize(", diagnostics, StringComparison.Ordinal);
+        Assert.Contains("className = Sanitize(buffer.ToString(), \"<unavailable>\")", diagnostics,
+            StringComparison.Ordinal);
         var sendChord = FunctionBody(source, "function Send-Chord(");
         var sendText = FunctionBody(source, "function Send-Text(");
         Assert.Contains("Assert-ForegroundWindow", sendChord, StringComparison.Ordinal);
