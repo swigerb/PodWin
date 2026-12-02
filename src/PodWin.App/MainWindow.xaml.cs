@@ -1396,7 +1396,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private async Task PrepareUpdateRestartAsync(CancellationToken token)
     {
         if (busy || closing || closePending || ownedSession.Lifecycle?.Target != updateConfirmedTarget)
-            throw new InvalidOperationException("The owned session or active operation changed. Confirm restart again.");
+            throw new DirectUpdates.UpdateRestartRefusedException();
+        // Teardown can mutate the runtime before PrepareAsync returns, so any failure after this guard is unrecoverable.
         await DirectUpdates.UpdateRestartPreparation.PrepareAsync(ownedSession.Lifecycle, updateConfirmedTarget,
             async cancellation =>
             {

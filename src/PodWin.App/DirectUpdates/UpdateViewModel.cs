@@ -33,6 +33,8 @@ public enum ConsentOutcome { Accepted, Declined, Refused }
 
 public enum UpdateOpener { Download, Restart }
 
+internal sealed class UpdateRestartRefusedException : InvalidOperationException;
+
 public sealed partial class UpdateViewModel(
     IUiStrings strings, IUpdateBackend backend, IUpdateConsent consent,
     Func<CancellationToken, Task> shutdownAsync, Action exit) : ObservableObject
@@ -151,20 +153,42 @@ public sealed partial class UpdateViewModel(
             return;
         }
         Status = strings.GetString("UpdatesPreparingRestart");
-        await shutdownAsync(cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            await shutdownAsync(cancellationToken);
+        }
+        catch (UpdateRestartRefusedException)
+        {
+            throw;
+        }
+        catch
+        {
+            await ReportRestartFailedAndExitAsync();
+            return;
+        }
+        if (cancellationToken.IsCancellationRequested)
+        {
+            await ReportRestartFailedAndExitAsync();
+            return;
+        }
         try
         {
             backend.ApplyOnExit();
         }
         catch
         {
-            try { await consent.ReportRestartFailedAsync(cancellationToken); }
-            finally { exit(); }
+            await ReportRestartFailedAndExitAsync();
             return;
         }
         exit();
     }, cancellationToken);
+
+    private async Task ReportRestartFailedAndExitAsync()
+    {
+        try { await consent.ReportRestartFailedAsync(CancellationToken.None); }
+        catch { }
+        finally { exit(); }
+    }
 
     public void Cancel()
     {

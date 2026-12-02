@@ -260,6 +260,85 @@ public sealed class UpdateTests
         Assert.False(fixture.Model.IsBusy);
     }
 
+    [Fact]
+    public async Task ShutdownFailureAfterTeardownReportsFailureWithoutApplyingAndExits()
+    {
+        var fixture = new Fixture { FailingStep = "shutdown" };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.Equal(["check", "consent-download:1.2.3", "download",
+            "consent-restart:1.2.3", "verify", "shutdown", "report-restart-failed", "exit"],
+            fixture.Events);
+        Assert.DoesNotContain("apply", fixture.Events);
+        Assert.False(fixture.Model.IsBusy);
+    }
+
+    [Fact]
+    public async Task ShutdownRefusalBeforeTeardownRemainsDownloadableAndRetryable()
+    {
+        var fixture = new Fixture { FailingStep = "shutdown-refused" };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.True(fixture.Model.Downloaded);
+        Assert.True(fixture.Model.RestartCommand.CanExecute(null));
+        Assert.Contains("Update failed", fixture.Model.Status);
+        Assert.DoesNotContain("report-restart-failed", fixture.Events);
+        Assert.DoesNotContain("apply", fixture.Events);
+        Assert.DoesNotContain("exit", fixture.Events);
+
+        fixture.FailingStep = null;
+        fixture.Events.Clear();
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+        Assert.Equal(["consent-restart:1.2.3", "verify", "shutdown", "apply", "exit"], fixture.Events);
+    }
+
+    [Fact]
+    public async Task RestartFailureDialogExceptionStillExitsAfterTeardownFailure()
+    {
+        var fixture = new Fixture
+        {
+            FailingStep = "shutdown",
+            RestartFailureDialogThrows = true,
+        };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.Equal(["check", "consent-download:1.2.3", "download",
+            "consent-restart:1.2.3", "verify", "shutdown", "report-restart-failed", "exit"],
+            fixture.Events);
+        Assert.DoesNotContain("apply", fixture.Events);
+        Assert.False(fixture.Model.IsBusy);
+    }
+
+    [Fact]
+    public async Task CancellationAfterTeardownReportsFailureWithoutApplyingAndExits()
+    {
+        var fixture = new Fixture();
+        fixture.ShutdownBehavior = _ =>
+        {
+            fixture.Model.RestartCommand.Cancel();
+            return Task.CompletedTask;
+        };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.Equal(["check", "consent-download:1.2.3", "download",
+            "consent-restart:1.2.3", "verify", "shutdown", "report-restart-failed", "exit"],
+            fixture.Events);
+        Assert.DoesNotContain("apply", fixture.Events);
+        Assert.False(fixture.Model.IsBusy);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -352,14 +431,14 @@ public sealed class UpdateTests
     [Theory]
     [InlineData("check")]
     [InlineData("download")]
-    [InlineData("shutdown")]
+    [InlineData("shutdown-refused")]
     public async Task FailureIsVisibleAndNeverExits(string failingStep)
     {
         var fixture = new Fixture { FailingStep = failingStep };
         await fixture.Model.CheckCommand.ExecuteAsync(null);
         if (failingStep != "check")
             await fixture.Model.DownloadCommand.ExecuteAsync(null);
-        if (failingStep is "shutdown" or "apply")
+        if (failingStep == "shutdown-refused")
             await fixture.Model.RestartCommand.ExecuteAsync(null);
         Assert.Contains("Update failed", fixture.Model.Status);
         Assert.DoesNotContain("exit", fixture.Events);
@@ -581,7 +660,7 @@ public sealed class UpdateTests
         "Downloading 1.2.3...",
         "Version 1.2.3 is ready. Restart requires separate approval; closing normally will not apply it.",
         "Preparing to restart...",
-        "Update failed (0x80131620). Nothing will be applied automatically. Retry the action.",
+        "Update failed (0x80131509). Nothing will be applied automatically. Retry the action.",
         "Checking GitHub Releases...",
         "No newer stable release is available.",
         "Checking GitHub Releases...",
@@ -597,7 +676,8 @@ public sealed class UpdateTests
         [
             Pseudo("UpdatesNotInstalled"), Pseudo("UpdatesIdle"), Pseudo("UpdatesChecking"), P("UpdatesAvailable", "1.2.3"),
             P("UpdatesDownloading", "1.2.3"), P("UpdatesReady", "1.2.3"), Pseudo("UpdatesPreparingRestart"),
-            P("UpdatesFailed", new IOException().HResult), Pseudo("UpdatesChecking"), Pseudo("UpdatesNoNewerRelease"),
+            P("UpdatesFailed", new UpdateRestartRefusedException().HResult),
+            Pseudo("UpdatesChecking"), Pseudo("UpdatesNoNewerRelease"),
             Pseudo("UpdatesChecking"), Pseudo("UpdatesCanceled")
         ], await WalkStatusText(new ResourceStrings(Pseudo)));
     }
@@ -614,7 +694,7 @@ public sealed class UpdateTests
         };
         await fixture.Model.CheckCommand.ExecuteAsync(null);
         await fixture.Model.DownloadCommand.ExecuteAsync(null);
-        fixture.FailingStep = "shutdown";
+        fixture.FailingStep = "shutdown-refused";
         await fixture.Model.RestartCommand.ExecuteAsync(null);
         fixture.FailingStep = null;
         fixture.Version = null;
@@ -890,18 +970,30 @@ public sealed class UpdateTests
         public Func<IProgress<int>, CancellationToken, Task>? DownloadBehavior { get; set; }
         public ConsentOutcome? OutcomeOverride { get; set; }
         public bool ConsentPending { get; set; }
+        public Func<CancellationToken, Task>? ShutdownBehavior { get; set; }
+        public bool RestartFailureDialogThrows { get; set; }
         public Fixture(IUiStrings? strings = null, bool installed = true)
         {
             Installed = installed;
             Model = new(strings ?? LocalizationTests.English, this, this,
-                _ => { Step("shutdown"); return Task.CompletedTask; }, () => Step("exit"));
+                async token =>
+                {
+                    Step("shutdown");
+                    if (ShutdownBehavior is not null)
+                        await ShutdownBehavior(token);
+                }, () => Step("exit"));
         }
 
         private void Step(string step)
         {
             Events.Add(step);
-            if (step == FailingStep)
+            if (step == FailingStep ||
+                (step == "shutdown" && FailingStep == "shutdown-refused"))
+            {
+                if (FailingStep == "shutdown-refused")
+                    throw new UpdateRestartRefusedException();
                 throw new IOException("Synthetic failure");
+            }
         }
         public async Task<string?> CheckAsync(CancellationToken cancellationToken)
         {
@@ -948,7 +1040,9 @@ public sealed class UpdateTests
         public Task ReportRestartFailedAsync(CancellationToken cancellationToken)
         {
             Step("report-restart-failed");
-            return Task.CompletedTask;
+            return RestartFailureDialogThrows
+                ? Task.FromException(new OperationCanceledException(cancellationToken))
+                : Task.CompletedTask;
         }
     }
 
