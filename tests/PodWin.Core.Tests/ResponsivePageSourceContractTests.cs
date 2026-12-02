@@ -423,7 +423,7 @@ public sealed class ResponsivePageSourceContractTests
             StringComparison.Ordinal);
         Assert.Contains("RefreshScrollRestore.CalculateTarget(", code, StringComparison.Ordinal);
         Assert.Matches(
-            @"RefreshScrollRestore\.CalculateTarget\s*\([\s\S]*?,\s*refreshUserInteracted\s*\);",
+            @"RefreshScrollRestore\.CalculateTarget\s*\([^;]*?,\s*refreshUserInteracted\s*\);",
             code);
         Assert.Contains("TransformToVisual(viewport)", code, StringComparison.Ordinal);
         Assert.Contains("args.IsIntermediate", code, StringComparison.Ordinal);
