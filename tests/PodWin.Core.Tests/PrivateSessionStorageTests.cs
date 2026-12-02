@@ -637,17 +637,22 @@ public sealed class PrivateSessionStorageTests
         finally { Directory.Delete(parent, true); }
     }
 
-    [Fact]
-    public void RootPopulatedAfterValidationIsNotRemoved()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RootPopulatedAfterValidationIsNotRemoved(bool forceFallback)
     {
         var parent = NewStorageParent();
         var root = Path.Combine(parent, "direct");
         try
         {
             CreateEmptyPrivateRoot(root);
+            Func<SafeFileHandle, bool>? setExtendedDisposition =
+                forceFallback ? _ => false : null;
             var storage = new PrivateSessionStorage(root,
                 beforeRemoveEmptyRoot: () =>
-                    File.WriteAllText(Path.Combine(root, "appeared.txt"), "preserve"));
+                    File.WriteAllText(Path.Combine(root, "appeared.txt"), "preserve"),
+                setExtendedDisposition: setExtendedDisposition);
 
             Assert.Equal(RetainedSessionProbeResult.EmptyPrivateRoot,
                 storage.ProbeRetainedSession(Request));

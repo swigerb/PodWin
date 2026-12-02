@@ -545,10 +545,8 @@ internal sealed partial class PrivateSessionStorage
         if (error is not (1 or 50 or 87 or 120))
             throw new Win32Exception(error, "The empty private session root could not be removed.");
         var disposition = new FileDispositionInformation { DeleteFile = 1 };
-        var fallbackSucceeded = setFallbackDisposition is null
-            ? SetFileInformationByHandle(
-                handle, 4, ref disposition, Marshal.SizeOf<FileDispositionInformation>())
-            : setFallbackDisposition(handle);
+        var fallbackSucceeded = SetFileInformationByHandle(
+            handle, 4, ref disposition, Marshal.SizeOf<FileDispositionInformation>());
         if (!fallbackSucceeded)
             throw new Win32Exception(Marshal.GetLastWin32Error(),
                 "The empty private session root could not be removed.");

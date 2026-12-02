@@ -39,7 +39,6 @@ internal sealed partial class PrivateSessionStorage :
     private readonly Func<string, SecurityIdentifier, bool>? emptyRootOwnedByCurrentUser;
     private readonly Action? beforeRemoveEmptyRoot;
     private readonly Func<SafeFileHandle, bool>? setExtendedDisposition;
-    private readonly Func<SafeFileHandle, bool>? setFallbackDisposition;
     private readonly object storageAccessGate = new();
     private string? retainedSessionRepairPath;
 
@@ -50,8 +49,7 @@ internal sealed partial class PrivateSessionStorage :
         Action<string, SecurityIdentifier>? validateEmptyRoot = null,
         Func<string, SecurityIdentifier, bool>? emptyRootOwnedByCurrentUser = null,
         Action? beforeRemoveEmptyRoot = null,
-        Func<SafeFileHandle, bool>? setExtendedDisposition = null,
-        Func<SafeFileHandle, bool>? setFallbackDisposition = null)
+        Func<SafeFileHandle, bool>? setExtendedDisposition = null)
     {
         this.rootPath = rootPath;
         this.privateAncestorPaths = privateAncestorPaths?.ToArray() ?? [];
@@ -62,7 +60,6 @@ internal sealed partial class PrivateSessionStorage :
         this.emptyRootOwnedByCurrentUser = emptyRootOwnedByCurrentUser;
         this.beforeRemoveEmptyRoot = beforeRemoveEmptyRoot;
         this.setExtendedDisposition = setExtendedDisposition;
-        this.setFallbackDisposition = setFallbackDisposition;
     }
 
     public ISessionStorageLease CreateNew(SessionCreationRequest request)
