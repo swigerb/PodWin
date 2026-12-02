@@ -36,7 +36,7 @@ public enum UpdateOpener { Download, Restart }
 internal enum UpdateRestartRefusalReason { SessionBusy, NotReady }
 
 internal sealed class UpdateRestartRefusedException(
-    UpdateRestartRefusalReason reason = UpdateRestartRefusalReason.SessionBusy) : InvalidOperationException
+    UpdateRestartRefusalReason reason) : InvalidOperationException
 {
     public UpdateRestartRefusalReason Reason { get; } = reason;
 }

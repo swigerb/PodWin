@@ -1405,7 +1405,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             ownedSession.Lifecycle?.Target != updateConfirmedTarget)
             throw new DirectUpdates.UpdateRestartRefusedException(
                 DirectUpdates.UpdateRestartRefusalReason.NotReady);
-        // Teardown can mutate the runtime before PrepareAsync returns, so any failure after this guard is unrecoverable.
+        // Failures after teardown dispatch are unrecoverable; a busy rejection before dispatch keeps the app open.
         await DirectUpdates.UpdateRestartPreparation.PrepareAsync(ownedSession.Lifecycle, updateConfirmedTarget,
             async cancellation =>
             {

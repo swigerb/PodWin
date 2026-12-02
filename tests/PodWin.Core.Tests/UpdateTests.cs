@@ -358,6 +358,27 @@ public sealed class UpdateTests
     }
 
     [Fact]
+    public async Task RestartTeardownWithoutConfirmedStoppedStateStillReportsFailureAndExits()
+    {
+        var runtime = new FakeOwnedRuntime { Result = SessionState.Unknown };
+        var lifecycle = new SessionLifecycle(runtime);
+        var fixture = new Fixture
+        {
+            ShutdownBehavior = token => UpdateRestartPreparation.PrepareAsync(
+                lifecycle, runtime.Target, _ => Task.CompletedTask, token),
+        };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.True(runtime.Terminated);
+        Assert.Contains("report-restart-failed", fixture.Events);
+        Assert.Contains("exit", fixture.Events);
+        Assert.DoesNotContain("apply", fixture.Events);
+    }
+
+    [Fact]
     public async Task BusyReleaseOwnerAfterSuccessfulTerminationStillReportsFailureAndExits()
     {
         var runtime = new FakeOwnedRuntime { Result = SessionState.Stopped };
@@ -1127,7 +1148,8 @@ public sealed class UpdateTests
         {
             Terminations++;
             if (failureType == typeof(InvalidOperationException))
-                return Task.FromResult(SessionState.Unknown);
+                return Task.FromException<SessionState>(
+                    new InvalidOperationException("Synthetic post-teardown failure."));
             Exception failure = failureType == typeof(SessionOwnerException)
                 ? new SessionOwnerException("terminate", new IOException("Synthetic SDK failure."))
                 : new IOException("Synthetic post-teardown failure.");
@@ -1219,7 +1241,7 @@ public sealed class UpdateTests
                 (step == "shutdown" && FailingStep == "shutdown-refused"))
             {
                 if (FailingStep == "shutdown-refused")
-                    throw new UpdateRestartRefusedException();
+                    throw new UpdateRestartRefusedException(UpdateRestartRefusalReason.SessionBusy);
                 throw new IOException("Synthetic failure");
             }
         }
