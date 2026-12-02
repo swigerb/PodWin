@@ -1,8 +1,8 @@
 Troubleshooting PodWin
 ======================
 
-This page accompanies the `User guide <user-guide.rst>`_ for the PodWin 1.0
-scope. Errors do not establish an empty inventory, stopped VM,
+This page accompanies the `User guide <user-guide.rst>`_.
+Errors do not establish an empty inventory, stopped VM,
 or permission to change runtime state.
 
 Discovery and prerequisites

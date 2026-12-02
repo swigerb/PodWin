@@ -1,7 +1,7 @@
 PodWin user guide
 =================
 
-PodWin 1.0 is a native Windows 11 app for inspecting WSLc containers and images. It
+PodWin is a native Windows 11 app for inspecting WSLc containers and images. It
 can also create or check a PodWin-owned WSLc session, but only with your consent.
 The supported scope is described on each page; unavailable workflows are not
 started.
