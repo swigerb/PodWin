@@ -2730,7 +2730,7 @@ public sealed class DocsContractTests
                      "RetainedStorage",
                      "RetainedReusablePlainClose", "RetainedReusableClose", "RetainedReusableSettingsClose",
                      "RetainedReusableCancelRaceClose", "CommandPalette", "AccessKeyTips", "DialogGeometry", "PseudoLocale",
-                     "OffscreenPlacement", "TitleBar", "ConsentPreview", "UpdateRestart", "MissingGuide",
+                     "OffscreenPlacement", "TitleBar", "ConsentPreview", "UpdateRestart", "UpdateRestartFailure", "MissingGuide",
                      "CrashPreview", "Maximize", "ExpectDisplayScale", "ExpectTextScale", "ExpectHighContrast"
                  })
         {

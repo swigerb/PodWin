@@ -30,7 +30,7 @@ internal sealed class NativeSmokeRuntime(
     bool longSessionName = false, bool consentPreview = false,
     NativeSmokeAgentSandboxScenario agentSandboxScenario = NativeSmokeAgentSandboxScenario.Unavailable,
     TimeSpan? lateTerminationDelayOverride = null, bool retainedReusable = false,
-    bool updateRestart = false, Action<string>? updateApplyDiagnostic = null,
+    bool updateRestart = false, bool updateRestartFailure = false, Action<string>? updateApplyDiagnostic = null,
     bool retainedSandboxStorage = false, bool arm64 = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     DirectUpdates.IUpdateBackend, IPrivateStorageRepairer
@@ -53,7 +53,9 @@ internal sealed class NativeSmokeRuntime(
     public const string LongSessionName = "UISmokeLongUnbrokenSessionName0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZTAIL";
     internal const string ConsentPreviewArgument = "--native-smoke-consent-preview";
     internal const string UpdateRestartArgument = "--native-smoke-update-restart";
+    internal const string UpdateRestartFailureArgument = "--native-smoke-update-restart-failure";
     internal const string UpdateApplyMarker = "NativeSmoke: fake update apply-on-exit requested.";
+    internal const string UpdateApplyRefusedMarker = "NativeSmoke: fake update apply-on-exit refused.";
     internal const string AgentSandboxesDisabledArgument = "--native-smoke-agent-sandboxes-disabled";
     internal const string AgentSandboxesServingArgument = "--native-smoke-agent-sandboxes-serving";
     // Serving plus a fixed set of fake sandbox cards; nothing real is created, listed, or mutated.
@@ -103,7 +105,7 @@ internal sealed class NativeSmokeRuntime(
     private AppSettings settings = offscreenPlacement ? new(Placement: OffscreenPlacement) : new();
     private NativeSmokeAgentSandboxSnapshot agentSandbox = AgentSandboxSnapshotFor(agentSandboxScenario);
     internal int InventoryReads => Volatile.Read(ref inventoryReads);
-    internal bool ConsentPreview => consentPreview || updateRestart;
+    internal bool ConsentPreview => consentPreview || updateRestart || updateRestartFailure;
     internal bool HasRetainedSandboxStorage => retainedSandboxStorage;
     internal NativeSmokeAgentSandboxSnapshot AgentSandbox
     {
@@ -191,13 +193,17 @@ internal sealed class NativeSmokeRuntime(
                 agentDisabled || agentServing || agentPopulated || agentKill || agentMcpEnable))
             throw new ArgumentException("The retained-reusable native smoke scenario runs alone.", nameof(arguments));
         var updateRestart = arguments.Contains(UpdateRestartArgument, StringComparer.Ordinal);
+        var updateRestartFailure = arguments.Contains(UpdateRestartFailureArgument, StringComparer.Ordinal);
         if (updateRestart && (retry || succeed || fail || late || large || volumes || offscreen || longName ||
-                consent || retainedReusableScenario || agentDisabled || agentServing || agentPopulated || agentKill || agentMcpEnable))
+                consent || retainedReusableScenario || agentDisabled || agentServing || agentPopulated || agentKill || agentMcpEnable || updateRestartFailure))
             throw new ArgumentException("The update-restart native smoke scenario runs alone.", nameof(arguments));
+        if (updateRestartFailure && (retry || succeed || fail || late || large || volumes || offscreen || longName ||
+                consent || retainedReusableScenario || agentDisabled || agentServing || agentPopulated || agentKill || agentMcpEnable || updateRestart))
+            throw new ArgumentException("The update-restart-failure native smoke scenario runs alone.", nameof(arguments));
         var arm64 = arguments.Contains(Arm64Argument, StringComparer.Ordinal);
         if (arm64 && (retry || succeed || fail || late || large || volumes || offscreen || longName ||
                 consent || retainedReusableScenario || retainedStorageScenario || agentDisabled ||
-                agentServing || agentPopulated || agentKill || agentMcpEnable || updateRestart))
+                agentServing || agentPopulated || agentKill || agentMcpEnable || updateRestart || updateRestartFailure))
             throw new ArgumentException("The Arm64 native smoke scenario runs alone.", nameof(arguments));
         return new(retry,
             succeed ? NativeSmokeOwnedScenario.Succeed
@@ -211,7 +217,7 @@ internal sealed class NativeSmokeRuntime(
             : agentServing ? NativeSmokeAgentSandboxScenario.Serving
             : agentDisabled ? NativeSmokeAgentSandboxScenario.Disabled : NativeSmokeAgentSandboxScenario.Unavailable,
             retainedReusable: retainedReusableScenario, updateRestart: updateRestart,
-            updateApplyDiagnostic: updateApplyDiagnostic, retainedSandboxStorage: retainedStorageScenario,
+            updateRestartFailure: updateRestartFailure, updateApplyDiagnostic: updateApplyDiagnostic, retainedSandboxStorage: retainedStorageScenario,
             arm64: arm64);
     }
 
@@ -789,8 +795,14 @@ internal sealed class NativeSmokeRuntime(
 
     public void ApplyOnExit()
     {
-        if (!updateRestart)
+        if (!updateRestart && !updateRestartFailure)
             throw new NotSupportedException("Native smoke cannot apply updates.");
+        if (updateRestartFailure)
+        {
+            Record("update:apply-refused");
+            updateApplyOutput(UpdateApplyRefusedMarker);
+            throw new IOException("Native smoke update apply was refused.");
+        }
         Record("update:apply");
         updateApplyOutput(UpdateApplyMarker);
     }

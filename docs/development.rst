@@ -210,7 +210,7 @@ The scenario switches are ``-OwnedSession``, ``-AltF4Close``, ``-OwnedStartFailu
 ``-RetainedReusablePlainClose``, ``-RetainedReusableClose``,
 ``-RetainedReusableSettingsClose``, ``-RetainedReusableCancelRaceClose``,
 ``-CommandPalette``, ``-DialogGeometry``, ``-PseudoLocale``,
-``-OffscreenPlacement``, ``-TitleBar``, ``-ConsentPreview``, ``-UpdateRestart``, ``-MissingGuide``,
+``-OffscreenPlacement``, ``-TitleBar``, ``-ConsentPreview``, ``-UpdateRestart``, ``-UpdateRestartFailure``, ``-MissingGuide``,
 ``-CrashPreview``, ``-Maximize``, ``-ExpectDisplayScale``, ``-ExpectTextScale``,
 and ``-ExpectHighContrast``.
 
@@ -240,6 +240,15 @@ backend records exactly one ``update:apply`` call and writes one fixed stderr ma
 Compiled payload preflight excludes ``VelopackUpdateBackend`` and the real
 network/runtime adapters, so this scenario performs zero real Velopack or network
 activity. It is its own parameter set and rejects ``-Maximize``.
+
+``-UpdateRestartFailure`` launches with ``--native-smoke-update-restart-failure``
+(NativeSmoke build only). In Dark mode it accepts the synthetic Direct download
+and **Restart and apply** confirmations, then verifies the restart-failed dialog's
+localized title, message, and Close button while PodWin remains running. The
+scenario captures only the PodWin window when evidence is requested, invokes
+**Close PodWin**, and requires one apply-refusal marker, zero successful-apply
+markers, exit code zero, no crash dialog, and no remaining windows. It is its own
+parameter set and rejects ``-Maximize``.
 
 ``-MinimumSize`` resizes the window to the app's 900 x 640 effective minimum and visits every destination. On each one it measures the page region from the bottom of the page header (the wrapped page description, or an open shell notice block) to the top of the status row. The **WSLc session** flyout is closed for this measurement, and the page region must exceed half the window height. The script then opens the flyout, requires its bounds to lie inside the window, and requires the session picker and every visible flyout action button to fit inside it. Hidden actions are skipped, and at least one action button must be visible. With the flyout closed, every enabled interactive control (buttons, combo boxes, edit boxes, check boxes, links, tabs, list and data items, radio buttons, toggles) must have nonzero bounds fully inside the window and its scroll viewport, scrolling into view where possible. ``-PseudoLocale`` runs the same check.
 It is its own parameter set, so it cannot be combined with the other scenario switches, and it rejects ``-Maximize``.
@@ -405,7 +414,7 @@ Manual runs separately publish ``NativeSmoke`` for x64 and ARM64 and run the
 fake-only native functional checks, including ``-Maximize``, ``-AltF4Close``,
 ``-PrerequisiteRetry``, ``-Arm64``,
 ``-RetainedReusableCancelRaceClose``, ``-RetainedReusableClose``,
-``-RetainedStorage``, ``-UpdateRestart``, ``-AgentSandboxKill``,
+``-RetainedStorage``, ``-UpdateRestart``, ``-UpdateRestartFailure``, ``-AgentSandboxKill``,
 ``-OwnedSession``, ``-OwnedStartFailure``, and ``-ImagePull``. Direct Release
 and Store payloads must exclude the fake type. Thirteen compiled-boundary rejection cases (nine production
 adapters, including the prerequisite probe, plus baseline and shared-suffix cases)

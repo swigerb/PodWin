@@ -226,6 +226,12 @@ The NativeSmoke fake records one apply-on-exit request, while the production
 close and shutdown path must exit with code zero, no crash dialog, and no
 remaining top-level windows. It never runs Velopack or uses the network, runs
 alone, and cannot be combined with Maximize.
+.PARAMETER UpdateRestartFailure
+Opts into the NativeSmoke-only Direct update apply failure after an accepted
+restart. The harness reaches the dark restart-failed dialog, verifies its
+resource text and close button, captures it through PrintWindow when evidence
+is requested, and requires a clean exit after Close. It runs alone and cannot
+be combined with Maximize.
 .PARAMETER MissingGuide
 Copies the already compiled NativeSmoke payload into a fresh, exclusively
 acquired PodWinMissingGuide-<id> directory under the user's temporary folder,
@@ -314,6 +320,8 @@ param(
     [switch] $ConsentPreview,
     [Parameter(ParameterSetName = 'UpdateRestart')]
     [switch] $UpdateRestart,
+    [Parameter(ParameterSetName = 'UpdateRestartFailure')]
+    [switch] $UpdateRestartFailure,
     [Parameter(ParameterSetName = 'MissingGuide')]
     [switch] $MissingGuide,
     [string] $EvidenceDirectory
@@ -8777,6 +8785,112 @@ function Assert-UpdateRestartJourney {
     }
 }
 
+function Assert-UpdateRestartFailureJourney {
+    $topLevelWindows = @()
+    $crashDialogs = @()
+    try {
+        $script:phase = 'update restart failure setup'
+        Set-MinimumWindow
+        Set-DialogAppearance 'Dark'
+        Expand-DistributionDetails
+
+        $checkTrace = "$startupTrace,update:check"
+        $downloadTrace = "$checkTrace,update:download"
+        $downloadTitle = 'Download PodWin 1.2.3?'
+        $restartTitle = 'Restart and apply PodWin 1.2.3?'
+        $failureTitle = Get-ResourceValue 'ShellUpdateRestartFailedTitle'
+        $failureMessage = Get-ResourceValue 'ShellUpdateRestartFailedMessage'
+        $failureClose = Get-ResourceValue 'ShellUpdateRestartFailedClose'
+
+        $script:phase = 'accepted update restart failure check'
+        Invoke-Button 'CheckUpdates'
+        Wait-UpdateStatus 'Version 1.2.3 is available. Download requires your approval.' 'the update available status'
+        Assert-Calls 0 $checkTrace
+
+        $script:phase = 'accepted update restart failure download'
+        Invoke-Button 'DownloadUpdate'
+        $null = Wait-ForUi { Visible-Name $downloadTitle } 'the download confirmation title'
+        Invoke-Button 'PrimaryButton'
+        Wait-UpdateStatus 'Version 1.2.3 is ready. Restart requires separate approval; closing normally will not apply it.' 'the update ready status'
+        Assert-Calls 0 $downloadTrace
+
+        $script:phase = 'accepted update restart failure consent'
+        Invoke-Button 'ApplyUpdate'
+        $null = Wait-ForUi { Visible-Name $restartTitle } 'the restart confirmation title'
+        Invoke-Button 'PrimaryButton'
+        $null = Wait-ForUi { Visible-Name $failureTitle } 'the update restart failed dialog title'
+
+        $script:phase = 'update restart failure dialog assertions'
+        $process.Refresh()
+        if ($process.HasExited) { throw 'PodWin exited before the update restart failed dialog could be closed.' }
+        $message = Wait-ForUi { Visible-Name $failureMessage } 'the update restart failed dialog message'
+        if ((Read-ElementText $message) -cne $failureMessage) {
+            throw "The update restart failed message does not equal '$failureMessage'."
+        }
+        $closeButton = Wait-ForUi { By-Id 'CloseButton' } 'the update restart failed dialog Close button'
+        if ($closeButton.Current.Name -cne $failureClose) {
+            throw "The update restart failed Close button is named '$($closeButton.Current.Name)' instead of '$failureClose'."
+        }
+        if ($EvidenceDirectory) { Save-DetailsScreenshot 'update-restart-failed-dark' }
+        $topLevelWindows = @([System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+                [System.Windows.Automation.TreeScope]::Children,
+                [System.Windows.Automation.PropertyCondition]::new(
+                    [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)))
+
+        $script:phase = 'update restart failure close'
+        $exitWatch = [Diagnostics.Stopwatch]::StartNew()
+        Invoke-Button 'CloseButton'
+        if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
+            $process.Refresh()
+            $topLevelWindows = @([System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+                    [System.Windows.Automation.TreeScope]::Children,
+                    [System.Windows.Automation.PropertyCondition]::new(
+                        [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)))
+            $crashDialogs = @($topLevelWindows | Where-Object {
+                    $_.Current.ClassName -eq '#32770' -and $_.Current.Name -eq 'PodWin'
+                })
+            throw "The update restart failed dialog did not close and exit within $TimeoutSeconds seconds."
+        }
+        $exitWatch.Stop()
+
+        $topLevelWindows = @([System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+                [System.Windows.Automation.TreeScope]::Children,
+                [System.Windows.Automation.PropertyCondition]::new(
+                    [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)))
+        $crashDialogs = @($topLevelWindows | Where-Object {
+                $_.Current.ClassName -eq '#32770' -and $_.Current.Name -eq 'PodWin'
+            })
+        $remainingWindows = $topLevelWindows.Count
+        if ($crashDialogs.Count -ne 0) {
+            throw 'The update restart failed dialog exit showed the PodWin crash dialog.'
+        }
+        Assert-NativeSmokeExit -HasExited $process.HasExited -ExitCode $process.ExitCode `
+            -RemainingWindows $remainingWindows
+
+        $stderrText = $stderr.GetAwaiter().GetResult()
+        $updateRefusalMarker = 'NativeSmoke: fake update apply-on-exit refused.'
+        $updateApplyMarker = 'NativeSmoke: fake update apply-on-exit requested.'
+        $refusalMarkers = @($stderrText -split '\r?\n' | Where-Object { $_ -ceq $updateRefusalMarker })
+        $applyMarkers = @($stderrText -split '\r?\n' | Where-Object { $_ -ceq $updateApplyMarker })
+        if ($refusalMarkers.Count -ne 1) {
+            throw "The fake update backend wrote $($refusalMarkers.Count) refusal markers."
+        }
+        if ($applyMarkers.Count -ne 0) {
+            throw "The fake update backend wrote $($applyMarkers.Count) successful apply markers."
+        }
+
+        Write-Host "MEASURED: update restart failed dialog remained visible until Close; Close exited in $($exitWatch.ElapsedMilliseconds) ms; refusal markers=$($refusalMarkers.Count); apply markers=$($applyMarkers.Count); crash dialogs=$($crashDialogs.Count); remaining top-level windows=$remainingWindows."
+        Write-Host 'PASS: dark update restart failed dialog showed exact resource text and closed PodWin with code 0, no crash dialog, and no remaining windows.'
+    }
+    catch {
+        $failure = $_.Exception
+        $diagnosticPhase = ([string]$script:phase) -replace '[\r\n;]', ' '
+        [Console]::Error.WriteLine(
+            "UpdateRestartFailureFailed; Phase=$diagnosticPhase; HResult=$($failure.HResult); Type=$($failure.GetType().Name); TopLevelWindows=$($topLevelWindows.Count); CrashDialogs=$($crashDialogs.Count)")
+        throw
+    }
+}
+
 function Test-ElementWithin($Element, $Root) {
     $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
     $node = $Element
@@ -9595,6 +9709,7 @@ try {
     if ($TitleBar -and $Maximize) { throw 'TitleBar cannot be combined with Maximize.' }
     if ($ConsentPreview -and $Maximize) { throw 'ConsentPreview cannot be combined with Maximize.' }
     if ($UpdateRestart -and $Maximize) { throw 'UpdateRestart cannot be combined with Maximize.' }
+    if ($UpdateRestartFailure -and $Maximize) { throw 'UpdateRestartFailure cannot be combined with Maximize.' }
     if ($MissingGuide -and $Maximize) { throw 'MissingGuide cannot be combined with Maximize.' }
     if ($AgentSandboxes -and $Maximize) { throw 'AgentSandboxes cannot be combined with Maximize.' }
     if ($AgentSandboxKill -and $Maximize) { throw 'AgentSandboxKill cannot be combined with Maximize.' }
@@ -9643,6 +9758,7 @@ try {
     if ($OffscreenPlacement) { $startInfo.Arguments = '--native-smoke-offscreen-placement' }
     if ($ConsentPreview) { $startInfo.Arguments = '--native-smoke-consent-preview' }
     if ($UpdateRestart) { $startInfo.Arguments = '--native-smoke-update-restart' }
+    if ($UpdateRestartFailure) { $startInfo.Arguments = '--native-smoke-update-restart-failure' }
     if ($CrashPreview) {
         $startInfo.Arguments = "--native-smoke-crash-preview=$($CrashPreview.ToLowerInvariant())"
     }
@@ -9850,6 +9966,12 @@ try {
     if ($UpdateRestart) {
         $phase = 'accepted Direct update restart'
         Assert-UpdateRestartJourney
+        return
+    }
+
+    if ($UpdateRestartFailure) {
+        $phase = 'Direct update restart failure dialog'
+        Assert-UpdateRestartFailureJourney
         return
     }
 

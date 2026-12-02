@@ -2572,6 +2572,7 @@ public sealed class NativeSmokeRuntimeTests
     [InlineData(NativeSmokeRuntime.LongSessionNameArgument)]
     [InlineData(NativeSmokeRuntime.ConsentPreviewArgument)]
     [InlineData(NativeSmokeRuntime.UpdateRestartArgument)]
+    [InlineData(NativeSmokeRuntime.UpdateRestartFailureArgument)]
     [InlineData(NativeSmokeRuntime.AgentSandboxesDisabledArgument)]
     [InlineData(NativeSmokeRuntime.AgentSandboxesServingArgument)]
     [InlineData(NativeSmokeRuntime.AgentSandboxesPopulatedArgument)]
@@ -2596,6 +2597,7 @@ public sealed class NativeSmokeRuntimeTests
     [InlineData(NativeSmokeRuntime.LongSessionNameArgument)]
     [InlineData(NativeSmokeRuntime.ConsentPreviewArgument)]
     [InlineData(NativeSmokeRuntime.RetainedReusableArgument)]
+    [InlineData(NativeSmokeRuntime.UpdateRestartFailureArgument)]
     [InlineData(NativeSmokeRuntime.AgentSandboxesDisabledArgument)]
     [InlineData(NativeSmokeRuntime.AgentSandboxesServingArgument)]
     [InlineData(NativeSmokeRuntime.AgentSandboxesPopulatedArgument)]
@@ -2607,6 +2609,31 @@ public sealed class NativeSmokeRuntimeTests
             [NativeSmokeRuntime.UpdateRestartArgument, other]));
         Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
             [other, NativeSmokeRuntime.UpdateRestartArgument]));
+    }
+
+    [Theory]
+    [InlineData(NativeSmokeRuntime.PrerequisiteRetryArgument)]
+    [InlineData(NativeSmokeRuntime.OwnedSessionArgument)]
+    [InlineData(NativeSmokeRuntime.OwnedStartFailureArgument)]
+    [InlineData(NativeSmokeRuntime.LateTerminationArgument)]
+    [InlineData(NativeSmokeRuntime.LargeInventoryArgument)]
+    [InlineData(NativeSmokeRuntime.VolumesArgument)]
+    [InlineData(NativeSmokeRuntime.OffscreenPlacementArgument)]
+    [InlineData(NativeSmokeRuntime.LongSessionNameArgument)]
+    [InlineData(NativeSmokeRuntime.ConsentPreviewArgument)]
+    [InlineData(NativeSmokeRuntime.RetainedReusableArgument)]
+    [InlineData(NativeSmokeRuntime.UpdateRestartArgument)]
+    [InlineData(NativeSmokeRuntime.AgentSandboxesDisabledArgument)]
+    [InlineData(NativeSmokeRuntime.AgentSandboxesServingArgument)]
+    [InlineData(NativeSmokeRuntime.AgentSandboxesPopulatedArgument)]
+    [InlineData(NativeSmokeRuntime.AgentSandboxesKillArgument)]
+    [InlineData(NativeSmokeRuntime.AgentSandboxesMcpEnableArgument)]
+    public void UpdateRestartFailureRejectsEveryOtherFixtureArgumentInEitherOrder(string other)
+    {
+        Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.UpdateRestartFailureArgument, other]));
+        Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
+            [other, NativeSmokeRuntime.UpdateRestartFailureArgument]));
     }
 
     [Fact]
@@ -4765,6 +4792,7 @@ public sealed class NativeSmokeRuntimeTests
     [InlineData("LateTermination")]
     [InlineData("ConsentPreview")]
     [InlineData("UpdateRestart")]
+    [InlineData("UpdateRestartFailure")]
     public void OwnedSessionHarnessUsesTheFixtureArgumentOnlyAfterCompiledPreflight(string switchName)
     {
         var source = File.ReadAllText(Path.Combine(
@@ -4776,6 +4804,7 @@ public sealed class NativeSmokeRuntimeTests
             "LateTermination" => NativeSmokeRuntime.LateTerminationArgument,
             "ConsentPreview" => NativeSmokeRuntime.ConsentPreviewArgument,
             "UpdateRestart" => NativeSmokeRuntime.UpdateRestartArgument,
+            "UpdateRestartFailure" => NativeSmokeRuntime.UpdateRestartFailureArgument,
             _ => throw new ArgumentOutOfRangeException(nameof(switchName)),
         };
         var argument = $"$startInfo.Arguments = '{constant}'";
@@ -5138,6 +5167,27 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task UpdateRestartFailureFakesUpdateFlowAndRefusesApplyExactlyOnce()
+    {
+        var diagnostic = new List<string>();
+        var fake = NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.UpdateRestartFailureArgument], diagnostic.Add);
+
+        Assert.True(fake.ConsentPreview);
+        Assert.True(fake.IsInstalled);
+        Assert.Equal("1.2.3", await fake.CheckAsync(CancellationToken.None));
+        await fake.DownloadAsync(new Progress<int>(), CancellationToken.None);
+        fake.VerifyBeforeRestart();
+        Assert.Throws<IOException>(fake.ApplyOnExit);
+
+        var updates = fake.Trace.Split(',').Where(entry =>
+            entry.StartsWith("update:", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(["update:check", "update:download", "update:verify", "update:apply-refused"], updates);
+        Assert.Equal([NativeSmokeRuntime.UpdateApplyRefusedMarker], diagnostic);
+        Assert.DoesNotContain(NativeSmokeRuntime.UpdateApplyMarker, diagnostic);
+    }
+
+    [Fact]
     public void ConsentPreviewStartupReportsDisabledAndCannotWrite()
     {
         var startup = new NativeSmokeStartup(true);
@@ -5203,6 +5253,35 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("UpdateRestartFailed;", body, StringComparison.Ordinal);
         Assert.DoesNotContain("CloseMainWindow()", body, StringComparison.Ordinal);
         Assert.DoesNotContain("Send-Chord", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void UpdateRestartFailureHarnessProvesDarkDialogAndRefusedApplyExit()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        Assert.Contains(
+            "[Parameter(ParameterSetName = 'UpdateRestartFailure')]\n    [switch] $UpdateRestartFailure,",
+            source, StringComparison.Ordinal);
+        Assert.Contains("if ($UpdateRestartFailure -and $Maximize)", source, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($UpdateRestartFailure) { $startInfo.Arguments = '--native-smoke-update-restart-failure' }",
+            source, StringComparison.Ordinal);
+
+        var body = FunctionBody(source, "function Assert-UpdateRestartFailureJourney {");
+        Assert.Contains("Set-DialogAppearance 'Dark'", body, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'ShellUpdateRestartFailedTitle'", body, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'ShellUpdateRestartFailedMessage'", body, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'ShellUpdateRestartFailedClose'", body, StringComparison.Ordinal);
+        Assert.Contains("Invoke-Button 'CloseButton'", body, StringComparison.Ordinal);
+        Assert.Contains("if ($process.HasExited)", body, StringComparison.Ordinal);
+        Assert.Contains("Save-DetailsScreenshot 'update-restart-failed-dark'", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("Assert-Calls 0 $refusedTrace", body, StringComparison.Ordinal);
+        Assert.Contains("$refusalMarkers.Count -ne 1", body, StringComparison.Ordinal);
+        Assert.Contains("$applyMarkers.Count -ne 0", body, StringComparison.Ordinal);
+        Assert.Contains($"'{NativeSmokeRuntime.UpdateApplyRefusedMarker}'", body, StringComparison.Ordinal);
+        Assert.Contains($"'{NativeSmokeRuntime.UpdateApplyMarker}'", body, StringComparison.Ordinal);
+        Assert.Contains("UpdateRestartFailureFailed;", body, StringComparison.Ordinal);
     }
 
     [Fact]

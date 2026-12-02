@@ -16,6 +16,7 @@ public sealed class MaintenanceWorkflowContractTests
     [InlineData("-RetainedReusableClose")]
     [InlineData("-RetainedStorage")]
     [InlineData("-UpdateRestart")]
+    [InlineData("-UpdateRestartFailure")]
     [InlineData("-AgentSandboxKill")]
     [InlineData("-OwnedSession")]
     [InlineData("-OwnedStartFailure")]
@@ -359,6 +360,7 @@ public sealed class MaintenanceWorkflowContractTests
                      "-RetainedReusableClose",
                      "-RetainedStorage",
                      "-UpdateRestart",
+                     "-UpdateRestartFailure",
                      "-AgentSandboxKill",
                      "-OwnedSession",
                      "-OwnedStartFailure",
