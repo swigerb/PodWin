@@ -197,20 +197,24 @@ volumes. The command builder produces exact-name ``volume remove`` argv with
 ``--session`` first and no force flag. A Core executor rechecks and re-plans
 each exact volume immediately before dispatch, returns a sanitized result for
 each volume, and stops after the first failed or unknown result. Consent names
-the exact session and ordered volume names; no consent UI or application caller
-is wired yet. Cancellation during dispatch leaves the outcome unknown
+the exact session and ordered volume names. The Volumes page routes deletion
+through ``MainWindow``, which shows a caution dialog naming the volume, session,
+and referencing containers before the executor dispatches ``volume remove``.
+Cancellation during dispatch leaves the outcome unknown
 and triggers a bounded inventory refresh; callers must refresh before
 continuing. The WSLc inventory echoes the requested session name, so a
 same-name session recreation cannot be distinguished. Because CLI observations
 are sequential rather than atomic, a preview is never a deletion-safety proof.
 WSLc must refuse deletion of an in-use volume, and the executor reports that
-it did not confirm removal without retrying with force. It is unverified
-whether WSLc 3.0.3 or 3.0.4 refuses
-removal when a volume is referenced only by stopped containers. Owner-run
-native qualification on a disposable session is still required. The pinned
+it did not confirm removal without retrying with force. Owner-approved native
+qualification on disposable sessions showed
+that WSLc 3.0.5 refuses removal of a volume referenced only by stopped
+containers on x64 Windows builds 26100, 26200 and 26300. Volume removal is
+enabled only for CLI 3.0.5 on those x64 builds and remains unavailable for
+3.0.3/3.0.4, ARM64, 3.0.6+, and other builds. The pinned
 prune command does not provide an exact-name preview boundary, so execution
-removes only the exact names in the confirmed preview and never invokes
-blanket ``volume prune``. Consent collection and UI remain later work.
+removes only the exact names in the confirmed preview and never invokes blanket
+``volume prune``. Consent collection and UI are wired for volume removal.
 
 If discovery reports **No existing sessions**, advanced connect has nothing to
 select. Follow `official WSLc setup`_ for runtime prerequisites, then use

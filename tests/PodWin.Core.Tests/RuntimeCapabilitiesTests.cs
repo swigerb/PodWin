@@ -522,6 +522,27 @@ public sealed class RuntimeCapabilitiesTests
             capability.UnavailableReasons);
     }
 
+    [Fact]
+    public void Patch5CliReadsUseASpecificReasonOnUnreviewedBuild()
+    {
+        var context = Known with
+        {
+            ClientVersion = "3.0.5",
+            WindowsBuild = 22631,
+            Architecture = RuntimeArchitecture.X64
+        };
+
+        foreach (var operation in new[] { RuntimeOperation.Inventory, RuntimeOperation.NetworkInventory })
+        {
+            var capability = RuntimeCapabilities.Evaluate(context, operation);
+
+            Assert.False(capability.IsAvailable);
+            Assert.Equal(
+                ["WSLc 3.0.5 CLI reads are unverified on this OS build; only builds 26100, 26200 and 26300 have reviewed evidence."],
+                capability.UnavailableReasons);
+        }
+    }
+
     [Theory]
     [InlineData(26100, RuntimeChannel.Direct)]
     [InlineData(26200, RuntimeChannel.Direct)]

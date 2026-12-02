@@ -119,6 +119,7 @@ public sealed class MutationFailClosedMatrixTests
     [InlineData("build-null")]
     [InlineData("arm64")]
     [InlineData("unknown-arch")]
+    [InlineData("client-3.0.5")]
     [InlineData("client-null")]
     [InlineData("package-3.0.4")]
     [InlineData("package-null")]
