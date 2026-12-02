@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using PodWin.App;
 using PodWin.Core;
 using PodWin.Presentation;
 
@@ -564,6 +565,30 @@ public sealed class SessionFlyoutStateTests
         Assert.Contains("sessionFlow.PropertyChanged -= SessionFlow_PropertyChanged;", presenter,
             StringComparison.Ordinal);
         Assert.Contains("sessionFlyout.Dispose();", window, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AwaitingConsentPropertyReactionReappliesSessionStatus()
+    {
+        Assert.Equal(
+            SessionFlowPropertyReaction.ApplySessionStatus,
+            SessionFlyoutPresenterPolicy.ReactionFor(
+                nameof(SessionLaunchFlowViewModel.IsAwaitingConsent)));
+    }
+
+    [Theory]
+    [InlineData(nameof(SessionLaunchFlowViewModel.IsBusy))]
+    [InlineData(nameof(SessionLaunchFlowViewModel.FlowState))]
+    [InlineData(nameof(SessionLaunchFlowViewModel.State))]
+    [InlineData(nameof(SessionLaunchFlowViewModel.StatusText))]
+    [InlineData(nameof(SessionLaunchFlowViewModel.RecoveryText))]
+    [InlineData(null)]
+    [InlineData("Unknown")]
+    public void OtherSessionPropertiesKeepTheControlUpdateReaction(string? propertyName)
+    {
+        Assert.Equal(
+            SessionFlowPropertyReaction.UpdateControls,
+            SessionFlyoutPresenterPolicy.ReactionFor(propertyName));
     }
 
     [Fact]

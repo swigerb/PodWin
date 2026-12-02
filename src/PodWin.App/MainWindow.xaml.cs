@@ -1261,20 +1261,22 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     ? FirstRunStorageState.CheckFailed
                     : FirstRunStorageState.Checking
                 : FirstRunStorageState.Ready;
-        var session = FirstRunSetupViewModel.SessionStateFrom(
-            connectedSession is not null,
-            sessionFlow.IsAwaitingConsent,
-            sessionFlow.IsBusy,
-            sessionFlow.FlowState is
+        var session = FirstRunSetupViewModel.SessionStateFrom(new()
+        {
+            IsConnected = connectedSession is not null,
+            IsAwaitingConsent = sessionFlow.IsAwaitingConsent,
+            IsBusy = sessionFlow.IsBusy,
+            IsLaunchingOrObserving = sessionFlow.FlowState is
                 SessionLaunchFlowState.Launching or SessionLaunchFlowState.Observing,
-            sessionFlow.Target is not null,
-            RunningOwnerTarget() is not null,
-            sessionFlow.State == SessionState.Stopped,
-            sessionFlow.FlowState is
+            HasTarget = sessionFlow.Target is not null,
+            IsRunning = RunningOwnerTarget() is not null,
+            IsStopped = sessionFlow.State == SessionState.Stopped,
+            HasFailedOrUnknownOutcome = sessionFlow.FlowState is
                 SessionLaunchFlowState.Failed or SessionLaunchFlowState.OutcomeUnknown,
-            retained,
-            sessionFlyout.IsRetainedSessionProbeInFlight,
-            retainedProbeExhausted);
+            Retained = retained,
+            IsRetainedProbeInFlight = sessionFlyout.IsRetainedSessionProbeInFlight,
+            IsRetainedProbeExhausted = retainedProbeExhausted
+        });
         firstRun.Update(new(
             prerequisites,
             storage,

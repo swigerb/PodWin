@@ -17,7 +17,7 @@ public sealed class UiSourceContractTests
             .ToDictionary(element => (string)element.Attribute("name")!, element => (string)element.Element("value")!);
 
     [Fact]
-    public void MainWindowPassesAwaitingConsentIntoFirstRunSessionMapping()
+    public void MainWindowNamesEachInputToFirstRunSessionMapping()
     {
         var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs")
             .ReplaceLineEndings("\n");
@@ -26,7 +26,10 @@ public sealed class UiSourceContractTests
             Regex.Matches(source, @"private void ApplyFirstRunSetup\(\).*?(?=\n    private )", RegexOptions.Singleline)
                 .Cast<Match>());
         Assert.Contains("FirstRunSetupViewModel.SessionStateFrom(", apply.Value, StringComparison.Ordinal);
-        Assert.Contains("sessionFlow.IsAwaitingConsent,", apply.Value, StringComparison.Ordinal);
+        Assert.Contains(
+            "IsAwaitingConsent = sessionFlow.IsAwaitingConsent,", apply.Value,
+            StringComparison.Ordinal);
+        Assert.Contains("IsBusy = sessionFlow.IsBusy,", apply.Value, StringComparison.Ordinal);
         Assert.DoesNotContain("sessionFlow.FlowState == SessionLaunchFlowState.AwaitingConsent",
             apply.Value, StringComparison.Ordinal);
     }

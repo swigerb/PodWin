@@ -215,9 +215,18 @@ public sealed class FirstRunSetupViewModelTests
     [Fact]
     public void ConnectedWinsOverAwaitingConsent()
     {
-        var state = FirstRunSetupViewModel.SessionStateFrom(
-            true, true, true, true, true, true, false, true,
-            RetainedSessionProbeResult.Reusable);
+        var state = FirstRunSetupViewModel.SessionStateFrom(new()
+        {
+            IsConnected = true,
+            IsAwaitingConsent = true,
+            IsBusy = true,
+            IsLaunchingOrObserving = true,
+            HasTarget = true,
+            IsRunning = true,
+            IsStopped = false,
+            HasFailedOrUnknownOutcome = true,
+            Retained = RetainedSessionProbeResult.Reusable
+        });
 
         Assert.Equal(FirstRunSessionSetupState.Connected, state);
     }
@@ -225,9 +234,18 @@ public sealed class FirstRunSetupViewModelTests
     [Fact]
     public void AwaitingConsentWinsOverBusyLaunchingAndObserving()
     {
-        var state = FirstRunSetupViewModel.SessionStateFrom(
-            false, true, true, true, true, true, false, false,
-            RetainedSessionProbeResult.Reusable);
+        var state = FirstRunSetupViewModel.SessionStateFrom(new()
+        {
+            IsConnected = false,
+            IsAwaitingConsent = true,
+            IsBusy = true,
+            IsLaunchingOrObserving = true,
+            HasTarget = true,
+            IsRunning = true,
+            IsStopped = false,
+            HasFailedOrUnknownOutcome = false,
+            Retained = RetainedSessionProbeResult.Reusable
+        });
 
         Assert.Equal(FirstRunSessionSetupState.AwaitingConsent, state);
     }
@@ -238,16 +256,19 @@ public sealed class FirstRunSetupViewModelTests
     [InlineData(SessionLaunchFlowState.Stopped)]
     public void AwaitingConsentOverridesEveryPreservedFlowState(SessionLaunchFlowState priorFlow)
     {
-        var state = FirstRunSetupViewModel.SessionStateFrom(
-            false,
-            true,
-            true,
-            false,
-            priorFlow != SessionLaunchFlowState.Failed,
-            false,
-            priorFlow == SessionLaunchFlowState.Stopped,
-            priorFlow is SessionLaunchFlowState.Failed or SessionLaunchFlowState.OutcomeUnknown,
-            RetainedSessionProbeResult.None);
+        var state = FirstRunSetupViewModel.SessionStateFrom(new()
+        {
+            IsConnected = false,
+            IsAwaitingConsent = true,
+            IsBusy = true,
+            IsLaunchingOrObserving = false,
+            HasTarget = priorFlow != SessionLaunchFlowState.Failed,
+            IsRunning = false,
+            IsStopped = priorFlow == SessionLaunchFlowState.Stopped,
+            HasFailedOrUnknownOutcome =
+                priorFlow is SessionLaunchFlowState.Failed or SessionLaunchFlowState.OutcomeUnknown,
+            Retained = RetainedSessionProbeResult.None
+        });
 
         Assert.Equal(FirstRunSessionSetupState.AwaitingConsent, state);
     }
@@ -281,11 +302,26 @@ public sealed class FirstRunSetupViewModelTests
         RetainedSessionProbeResult retained,
         FirstRunSessionSetupState expected)
     {
-        var state = FirstRunSetupViewModel.SessionStateFrom(
-            false, false, isBusy, isLaunchingOrObserving, hasTarget, isRunning, isStopped,
-            failedOrOutcomeUnknown, retained);
+        var state = FirstRunSetupViewModel.SessionStateFrom(new()
+        {
+            IsConnected = false,
+            IsAwaitingConsent = false,
+            IsBusy = isBusy,
+            IsLaunchingOrObserving = isLaunchingOrObserving,
+            HasTarget = hasTarget,
+            IsRunning = isRunning,
+            IsStopped = isStopped,
+            HasFailedOrUnknownOutcome = failedOrOutcomeUnknown,
+            Retained = retained
+        });
 
         Assert.Equal(expected, state);
+    }
+
+    [Fact]
+    public void DefaultSessionSetupStateRemainsChecking()
+    {
+        Assert.Equal(FirstRunSessionSetupState.Checking, default(FirstRunSessionSetupState));
     }
 
     [Theory]

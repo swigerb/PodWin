@@ -20,7 +20,6 @@ public enum FirstRunStorageState
 
 public enum FirstRunSessionSetupState
 {
-    AwaitingConsent,
     Checking,
     CheckFailed,
     Creating,
@@ -31,7 +30,8 @@ public enum FirstRunSessionSetupState
     Started,
     Running,
     Stopped,
-    Connected
+    Connected,
+    AwaitingConsent
 }
 
 public enum FirstRunSetupAction
@@ -63,6 +63,21 @@ public sealed record FirstRunSetupProjection(
     FirstRunSetupAction SessionAction,
     string ConnectedStatus,
     bool IsVisible);
+
+public sealed record FirstRunSessionInput
+{
+    public required bool IsConnected { get; init; }
+    public required bool IsAwaitingConsent { get; init; }
+    public required bool IsBusy { get; init; }
+    public required bool IsLaunchingOrObserving { get; init; }
+    public required bool HasTarget { get; init; }
+    public required bool IsRunning { get; init; }
+    public required bool IsStopped { get; init; }
+    public required bool HasFailedOrUnknownOutcome { get; init; }
+    public required RetainedSessionProbeResult Retained { get; init; }
+    public bool IsRetainedProbeInFlight { get; init; }
+    public bool IsRetainedProbeExhausted { get; init; }
+}
 
 public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : ObservableObject
 {
@@ -212,34 +227,25 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
             : FirstRunSessionSetupState.Checking
     };
 
-    public static FirstRunSessionSetupState SessionStateFrom(
-        bool connected,
-        bool awaitingConsent,
-        bool isBusy,
-        bool isLaunchingOrObserving,
-        bool hasTarget,
-        bool isRunning,
-        bool isStopped,
-        bool failedOrOutcomeUnknown,
-        RetainedSessionProbeResult retained,
-        bool retainedProbeInFlight = false,
-        bool retainedProbeExhausted = false)
+    public static FirstRunSessionSetupState SessionStateFrom(FirstRunSessionInput input)
     {
-        if (connected)
+        ArgumentNullException.ThrowIfNull(input);
+        if (input.IsConnected)
             return FirstRunSessionSetupState.Connected;
-        if (awaitingConsent)
+        if (input.IsAwaitingConsent)
             return FirstRunSessionSetupState.AwaitingConsent;
-        if (isBusy || isLaunchingOrObserving)
+        if (input.IsBusy || input.IsLaunchingOrObserving)
             return FirstRunSessionSetupState.Creating;
-        if (hasTarget)
+        if (input.HasTarget)
         {
-            return isRunning
+            return input.IsRunning
                 ? FirstRunSessionSetupState.Running
-                : isStopped && !failedOrOutcomeUnknown
+                : input.IsStopped && !input.HasFailedOrUnknownOutcome
                     ? FirstRunSessionSetupState.Stopped
                     : FirstRunSessionSetupState.Started;
         }
-        return FromRetainedProbe(retained, retainedProbeInFlight, retainedProbeExhausted);
+        return FromRetainedProbe(
+            input.Retained, input.IsRetainedProbeInFlight, input.IsRetainedProbeExhausted);
     }
 
     private string ActionLabel(FirstRunSetupAction action) => action switch

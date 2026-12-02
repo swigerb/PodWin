@@ -228,6 +228,27 @@ public sealed class ShellAccessibilityTests
     }
 
     [Fact]
+    public void AwaitingConsentPropertyChangeDispatchesTheSessionStatusReaction()
+    {
+        var presenter = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs")
+            .ReplaceLineEndings("\n");
+        var handler = Regex.Match(presenter,
+            @"(?ms)^    private void SessionFlow_PropertyChanged\(.*?^    \}");
+        Assert.True(handler.Success);
+        Assert.Contains(
+            "switch (SessionFlyoutPresenterPolicy.ReactionFor(args.PropertyName))",
+            handler.Value);
+        Assert.Contains(
+            "case SessionFlowPropertyReaction.ApplySessionStatus:\n" +
+            "                callbacks.ApplySessionStatus();",
+            handler.Value);
+        Assert.Contains(
+            "case SessionFlowPropertyReaction.UpdateControls:\n" +
+            "                callbacks.UpdateControls();",
+            handler.Value);
+    }
+
+    [Fact]
     public void DiscoveryNameTracksEveryVisibleLabelAndInitialNoticeIsDiscoveryOnly()
     {
         var shell = Shell();
