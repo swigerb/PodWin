@@ -2368,6 +2368,47 @@ public sealed class NativeSmokeRuntimeTests
             """,
             "Get-Echo",
             "Write-Host (Get-Echo $Value)"
+        },
+        {
+            "nested function reads foreach-object input",
+            """
+            Get-FocusNestedForEach | ForEach-Object {
+                function Show-NestedForEach { Write-Host $_ }
+                Show-NestedForEach
+            }
+            function Get-FocusNestedForEach {
+                return [System.Windows.Automation.AutomationElement]::FocusedElement
+            }
+            """,
+            "Show-NestedForEach",
+            "Write-Host $_"
+        },
+        {
+            "uncalled nested function reads late return summary",
+            """
+            Write-Host (& {
+                function Hide-UncalledNestedSummary { Get-FocusUncalledNestedSummary }
+            })
+            function Get-FocusUncalledNestedSummary {
+                return [System.Windows.Automation.AutomationElement]::FocusedElement
+            }
+            """,
+            "<script>",
+            "Write-Host (& {"
+        },
+        {
+            "called nested function reads late return summary",
+            """
+            Write-Host (& {
+                function Hide-CalledNestedSummary { Get-FocusCalledNestedSummary }
+                Hide-CalledNestedSummary
+            })
+            function Get-FocusCalledNestedSummary {
+                return [System.Windows.Automation.AutomationElement]::FocusedElement
+            }
+            """,
+            "<script>",
+            "Write-Host (& {"
         }
     };
 
@@ -2492,6 +2533,29 @@ public sealed class NativeSmokeRuntimeTests
                     finding.Contains(mutation.Sink, StringComparison.Ordinal)),
                 $"{mutation.Name}: the audit did not report {mutation.Scope} through {mutation.Sink}. " +
                 $"Findings: {string.Join(Environment.NewLine, findings)}");
+        }
+
+        var crossScopeMutations = mutations.Where(mutation =>
+            mutation.Name is
+                "nested function reads foreach-object input" or
+                "uncalled nested function reads late return summary" or
+                "called nested function reads late return summary");
+        foreach (var mutation in crossScopeMutations)
+        {
+            run = await RunFocusedElementDiagnosticAuditAsync(mutation.Source);
+            Assert.True(run.ExitCode == 0,
+                $"{mutation.Name}: isolated audit failed: {run.Output}\n{run.Error}");
+            using var isolatedDocument = JsonDocument.Parse(run.Output.Trim());
+            var isolatedFindings = isolatedDocument.RootElement.EnumerateArray()
+                .Select(finding => finding.GetString()!)
+                .ToArray();
+            Assert.Contains(isolatedFindings, finding =>
+                finding.StartsWith(
+                    mutation.Scope == "Show-NestedForEach"
+                        ? "Show-NestedForEach:2: "
+                        : "<script>:1: ",
+                    StringComparison.Ordinal) &&
+                finding.Contains(mutation.Sink, StringComparison.Ordinal));
         }
     }
 
