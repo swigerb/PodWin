@@ -37,7 +37,7 @@ internal sealed class UpdateRestartRefusedException : InvalidOperationException;
 
 public sealed partial class UpdateViewModel(
     IUiStrings strings, IUpdateBackend backend, IUpdateConsent consent,
-    Func<CancellationToken, Task> shutdownAsync, Action exit) : ObservableObject
+    Func<CancellationToken, Task> shutdownAsync, Action exit, Func<bool>? canRestart = null) : ObservableObject
 {
     private bool busy;
     private UpdateOpener? declined;
@@ -75,7 +75,7 @@ public sealed partial class UpdateViewModel(
     public bool IsBusy => busy;
     private bool CanCheck => !busy && backend.IsInstalled;
     private bool CanDownload => CanCheck && AvailableVersion is not null && !Downloaded;
-    private bool CanRestart => !busy && Downloaded;
+    private bool CanRestart => !busy && Downloaded && (canRestart?.Invoke() ?? true);
 
     [RelayCommand(CanExecute = nameof(CanCheck), IncludeCancelCommand = true)]
     private Task CheckAsync(CancellationToken cancellationToken) => RunAsync(async () =>

@@ -649,6 +649,57 @@ public sealed class UpdateTests
         Assert.Equal(expected, actual);
     }
 
+    [Fact]
+    public void UpdateRestartRefusalsGateEveryEntryWhileASessionOperationIsRunning()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs").ReplaceLineEndings("\n");
+        var confirm = Slice(source,
+            "async Task<bool> DirectUpdates.IUpdateConsent.ConfirmRestartAsync",
+            "async Task<DirectUpdates.ConsentOutcome> DirectUpdates.IUpdateConsent.RequestDownloadAsync");
+        var request = Slice(source,
+            "async Task<DirectUpdates.ConsentOutcome> DirectUpdates.IUpdateConsent.RequestRestartAsync",
+            "async Task DirectUpdates.IUpdateConsent.ReportRestartFailedAsync");
+        var prepare = Slice(source,
+            "private async Task PrepareUpdateRestartAsync",
+            "#endif");
+
+        Assert.Contains("sessionFlow.IsBusy", confirm);
+        Assert.Contains("sessionFlow.IsBusy", request);
+        Assert.Contains("sessionFlow.IsBusy", prepare);
+        Assert.Contains("token.IsCancellationRequested", prepare);
+    }
+
+    [Fact]
+    public async Task RestartCommandCanExecuteTracksSessionAvailability()
+    {
+        var canRestart = true;
+        var fixture = new Fixture(canRestart: () => canRestart);
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+        Assert.True(fixture.Model.RestartCommand.CanExecute(null));
+
+        canRestart = false;
+        fixture.Model.RestartCommand.NotifyCanExecuteChanged();
+        Assert.False(fixture.Model.RestartCommand.CanExecute(null));
+
+        canRestart = true;
+        fixture.Model.RestartCommand.NotifyCanExecuteChanged();
+        Assert.True(fixture.Model.RestartCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void MainWindowRefreshesRestartAvailabilityWhenSessionFlowChanges()
+    {
+        var window = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs").ReplaceLineEndings("\n");
+        var controls = Slice(window, "private void UpdateControls()", "private bool CanUseRuntime()");
+        var presenter = SourceTree.Read(
+            @"src\PodWin.App\Shell\SessionFlyoutPresenter.cs").ReplaceLineEndings("\n");
+
+        Assert.Contains("Close, () => !sessionFlow.IsBusy", window);
+        Assert.Contains("pages.Updates.RestartCommand.NotifyCanExecuteChanged();", controls);
+        Assert.Contains("callbacks.UpdateControls();", presenter);
+    }
+
     // The expected English values are the removed UpdateViewModel literals, copied verbatim.
     [Fact]
     public async Task StatusTextKeepsItsEnglishWording() => Assert.Equal(
@@ -705,6 +756,15 @@ public sealed class UpdateTests
         fixture.PendingCheck.SetResult();
         await checking;
         return [.. text];
+    }
+
+    private static string Slice(string source, string start, string end)
+    {
+        var startIndex = source.IndexOf(start, StringComparison.Ordinal);
+        Assert.True(startIndex >= 0, $"Missing start marker: {start}");
+        var endIndex = source.IndexOf(end, startIndex + start.Length, StringComparison.Ordinal);
+        Assert.True(endIndex >= 0, $"Missing end marker: {end}");
+        return source[startIndex..endIndex];
     }
 
     [Fact]
@@ -972,7 +1032,7 @@ public sealed class UpdateTests
         public bool ConsentPending { get; set; }
         public Func<CancellationToken, Task>? ShutdownBehavior { get; set; }
         public bool RestartFailureDialogThrows { get; set; }
-        public Fixture(IUiStrings? strings = null, bool installed = true)
+        public Fixture(IUiStrings? strings = null, bool installed = true, Func<bool>? canRestart = null)
         {
             Installed = installed;
             Model = new(strings ?? LocalizationTests.English, this, this,
@@ -981,7 +1041,7 @@ public sealed class UpdateTests
                     Step("shutdown");
                     if (ShutdownBehavior is not null)
                         await ShutdownBehavior(token);
-                }, () => Step("exit"));
+                }, () => Step("exit"), canRestart);
         }
 
         private void Step(string step)

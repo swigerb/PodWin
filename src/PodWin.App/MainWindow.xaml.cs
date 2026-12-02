@@ -133,7 +133,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 #else
                 new DirectUpdates.VelopackUpdateBackend(),
 #endif
-                this, PrepareUpdateRestartAsync, Close),
+                this, PrepareUpdateRestartAsync, Close, () => !sessionFlow.IsBusy),
             CreateStartupViewModel = confirmation => new(strings, startupRegistration, startupCommands, confirmation)
         };
         pages.Updates.PropertyChanged += (_, args) =>
@@ -1147,6 +1147,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     private void UpdateControls()
     {
+#if PODWIN_DIRECT
+        pages.Updates.RestartCommand.NotifyCanExecuteChanged();
+#endif
         var canUseRuntime = CanUseRuntime();
         DiscoverButton.IsEnabled = canUseRuntime;
         PrerequisiteCheckAgain.IsEnabled = DiscoverButton.IsEnabled;
@@ -1347,7 +1350,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     async Task<bool> DirectUpdates.IUpdateConsent.ConfirmRestartAsync(string version, CancellationToken cancellationToken)
     {
-        if (busy || closing || closePending)
+        if (busy || closing || closePending || sessionFlow.IsBusy)
             return false;
         var target = ownedSession.Lifecycle?.Target;
         var confirmed = await ContentDialogPresenter.ConfirmAsync(
@@ -1369,7 +1372,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     async Task<DirectUpdates.ConsentOutcome> DirectUpdates.IUpdateConsent.RequestRestartAsync(
         string version, CancellationToken cancellationToken)
     {
-        if (busy || closing || closePending || Root.XamlRoot is null)
+        if (busy || closing || closePending || sessionFlow.IsBusy || Root.XamlRoot is null)
             return DirectUpdates.ConsentOutcome.Refused;
         return await ((DirectUpdates.IUpdateConsent)this).ConfirmRestartAsync(version, cancellationToken)
             ? DirectUpdates.ConsentOutcome.Accepted : DirectUpdates.ConsentOutcome.Declined;
@@ -1395,7 +1398,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     private async Task PrepareUpdateRestartAsync(CancellationToken token)
     {
-        if (busy || closing || closePending || ownedSession.Lifecycle?.Target != updateConfirmedTarget)
+        if (busy || closing || closePending || sessionFlow.IsBusy || token.IsCancellationRequested ||
+            ownedSession.Lifecycle?.Target != updateConfirmedTarget)
             throw new DirectUpdates.UpdateRestartRefusedException();
         // Teardown can mutate the runtime before PrepareAsync returns, so any failure after this guard is unrecoverable.
         await DirectUpdates.UpdateRestartPreparation.PrepareAsync(ownedSession.Lifecycle, updateConfirmedTarget,
