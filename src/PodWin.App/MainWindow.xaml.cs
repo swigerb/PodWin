@@ -1169,8 +1169,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         CreateOwnedSessionButton.IsEnabled = launchable;
         RemoveEmptySessionRootButton.IsEnabled = launchable;
         ReconnectOwnedSessionButton.IsEnabled = launchable;
-        CheckAgainButton.IsEnabled = canUseRuntime &&
-            !sessionFlyout.IsRetainedSessionProbeInFlight;
+        CheckAgainButton.IsEnabled = canUseRuntime;
         var hasTarget = flowIdle && sessionFlow.Target is not null;
         ObserveOwnedSessionButton.IsEnabled = hasTarget;
         TerminateOwnedSessionButton.IsEnabled = hasTarget && sessionFlow.State != SessionState.Stopped;

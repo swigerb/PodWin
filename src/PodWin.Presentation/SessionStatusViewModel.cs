@@ -194,7 +194,7 @@ public sealed partial class SessionStatusViewModel(IUiStrings strings) : Observa
 
         if (CanPresentRetainedState(input) &&
             input.RetainedSession == RetainedSessionProbeResult.Unknown)
-            return input.RetainedSessionProbeInFlight
+            return input.RetainedSessionProbeInFlight || !input.RetainedSessionProbeFailed
                 ? Create(strings.GetString("FirstRunSessionChecking"),
                     SessionStatusTone.Neutral, busyGlyph, SessionStatusPrimaryAction.None, strings)
                 : Create(strings.GetString("FirstRunSessionCheckFailed"),

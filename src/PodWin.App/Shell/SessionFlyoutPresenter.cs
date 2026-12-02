@@ -87,15 +87,18 @@ internal sealed class SessionFlyoutPresenter : IDisposable
     private readonly SettingsViewModel settings;
     private readonly SessionFlyoutCallbacks callbacks;
     private readonly double primaryRowSpacing;
+    private readonly RetainedSessionProbeCoordinator retainedSessionProbeCoordinator;
     private bool isSelectingSession;
     private bool disposed;
-    private int retainedSessionProbeInFlight;
 
-    public RetainedSessionProbeResult RetainedSessionState { get; private set; } =
-        RetainedSessionProbeResult.Unknown;
-    public bool IsRetainedSessionProbeInFlight { get; private set; } = true;
-    public bool RetainedSessionProbeExhausted { get; private set; }
-    public string? RetainedSessionRepairPath { get; private set; }
+    public RetainedSessionProbeResult RetainedSessionState =>
+        retainedSessionProbeCoordinator.State;
+    public bool IsRetainedSessionProbeInFlight =>
+        retainedSessionProbeCoordinator.IsInFlight;
+    public bool RetainedSessionProbeExhausted =>
+        retainedSessionProbeCoordinator.Exhausted;
+    public string? RetainedSessionRepairPath =>
+        retainedSessionProbeCoordinator.RepairPath;
 
     public SessionFlyoutPresenter(
         SessionFlyoutParts parts,
@@ -116,6 +119,18 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         this.settings = settings;
         this.callbacks = callbacks;
         primaryRowSpacing = parts.PrimaryActions.RowSpacing;
+        retainedSessionProbeCoordinator = new(
+            token => Task.Run(() =>
+            {
+                var request = RetainedSessionRequestResolver.Resolve(
+                    sessionStorage, settings, requestDefaults.LegacyRequest);
+                return RetainedSessionProbePolicy.Probe(sessionStorage, request);
+            }, token),
+            ApplyRetainedProbeStatus,
+            () => disposed || callbacks.IsClosing(),
+            action => parts.Root.DispatcherQueue.TryEnqueue(() => action()),
+            () => RetainedSessionProbePolicy.ShouldProbe(
+                sessionFlow.IsBusy, sessionFlow.Target is not null));
         AutomationProperties.SetName(parts.Scroll, parts.Heading.Text);
         ToolTipService.SetToolTip(parts.DisconnectButton, strings.GetString("ShellDisconnectHelp"));
         parts.Flyout.Opened += Flyout_Opened;
@@ -345,77 +360,14 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         }
     }
 
-    public async Task RefreshRetainedSessionAsync(CancellationToken cancellationToken)
+    public Task RefreshRetainedSessionAsync(CancellationToken cancellationToken) =>
+        retainedSessionProbeCoordinator.RefreshAsync(cancellationToken);
+
+    private void ApplyRetainedProbeStatus()
     {
-        if (disposed || callbacks.IsClosing() ||
-            !RetainedSessionProbePolicy.ShouldProbe(sessionFlow.IsBusy, sessionFlow.Target is not null) ||
-            Interlocked.CompareExchange(ref retainedSessionProbeInFlight, 1, 0) != 0)
-            return;
-
-        IsRetainedSessionProbeInFlight = true;
-        RetainedSessionProbeExhausted = false;
-        RetainedSessionRepairPath = null;
         callbacks.ApplySessionStatus();
-        try
-        {
-            RetainedSessionProbeOutcome probe;
-            try
-            {
-                probe = await RetainedSessionProbePolicy.ProbeWithBackoffAsync(
-                    token => Task.Run(() =>
-                    {
-                        var request = RetainedSessionRequestResolver.Resolve(
-                            sessionStorage, settings, requestDefaults.LegacyRequest);
-                        return RetainedSessionProbePolicy.Probe(sessionStorage, request);
-                    }, token),
-                    cancellationToken);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                IsRetainedSessionProbeInFlight = false;
-                if (!RetainedSessionProbePolicy.ShouldApplyStatusAfterCancellation(
-                        callbacks.IsClosing()))
-                    return;
-                callbacks.ApplySessionStatus();
-                return;
-            }
-            catch (Exception exception) when (exception is not OutOfMemoryException and
-                not AccessViolationException and not StackOverflowException)
-            {
-                probe = new(RetainedSessionProbeResult.Unknown, null);
-            }
-
-            if (disposed || callbacks.IsClosing() || !parts.Root.DispatcherQueue.TryEnqueue(() =>
-            {
-                if (disposed || callbacks.IsClosing())
-                    return;
-                IsRetainedSessionProbeInFlight = false;
-                RetainedSessionProbeExhausted =
-                    probe.State == RetainedSessionProbeResult.Unknown;
-                RetainedSessionRepairPath = probe.State == RetainedSessionProbeResult.Unknown
-                    ? probe.RepairPath
-                    : null;
-                if (!RetainedSessionProbePolicy.ShouldProbe(
-                        sessionFlow.IsBusy, sessionFlow.Target is not null))
-                {
-                    callbacks.ApplySessionStatus();
-                    return;
-                }
-                var next = RetainedSessionProbePolicy.KeepLastOnUnknown(
-                    RetainedSessionState, probe.State);
-                RetainedSessionState = next;
-                callbacks.ApplySessionStatus();
-                ApplyAccent();
-                KeepFocus();
-            }))
-            {
-                return;
-            }
-        }
-        finally
-        {
-            Volatile.Write(ref retainedSessionProbeInFlight, 0);
-        }
+        ApplyAccent();
+        KeepFocus();
     }
 
     private async Task<SessionCreationRequest?> ConfigureOwnedSessionAsync()

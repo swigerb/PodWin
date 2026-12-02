@@ -255,6 +255,7 @@
                                             <Button x:Name="CheckAgainButton" x:Uid="SessionFlyoutCheckAgain"
                                                     HorizontalAlignment="Stretch" Visibility="Collapsed"
                                                     IsEnabled="False"
+                                                    AccessKey="1"
                                                     AutomationProperties.AutomationId="CheckAgainButton" />
                                             <Button x:Name="DiscoverButton" x:Uid="ShellDiscoverButton"
                                                     HorizontalAlignment="Stretch"

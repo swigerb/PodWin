@@ -62,7 +62,7 @@ public sealed record SessionFlyoutActions(
             }
             if (ready && !input.HasOwnedTarget &&
                 input.RetainedSession == RetainedSessionProbeResult.Unknown &&
-                input.RetainedSessionProbeFailed)
+                input.RetainedSessionProbeFailed && !input.RetainedSessionProbeInFlight)
                 primary.Add(SessionFlyoutAction.CheckAgain);
             primary.Add(SessionFlyoutAction.Discover);
         }
@@ -105,10 +105,11 @@ public sealed record SessionFlyoutState(
                     strings.GetString("SessionStorageRetainedSessionUnusable"),
                 RetainedSessionProbeResult.EmptyPrivateRoot =>
                     strings.GetString("SessionStorageEmptyPrivateRoot"),
-                RetainedSessionProbeResult.Unknown when input.RetainedSessionProbeInFlight =>
-                    strings.GetString("FirstRunSessionChecking"),
                 RetainedSessionProbeResult.Unknown =>
-                    strings.GetString("FirstRunSessionCheckFailed"),
+                    strings.GetString(input.RetainedSessionProbeInFlight ||
+                        !input.RetainedSessionProbeFailed
+                            ? "FirstRunSessionChecking"
+                            : "FirstRunSessionCheckFailed"),
                 _ => null
             }
             : null;
@@ -236,7 +237,7 @@ public sealed record SessionFlyoutState(
 
         if (SessionStatusViewModel.CanPresentRetainedState(input) &&
             input.RetainedSession == RetainedSessionProbeResult.Unknown)
-            return input.RetainedSessionProbeInFlight
+            return input.RetainedSessionProbeInFlight || !input.RetainedSessionProbeFailed
                 ? new(strings.GetString("FirstRunSessionChecking"),
                     SessionStatusTone.Neutral, busyGlyph)
                 : new(strings.GetString("FirstRunSessionCheckFailed"),
