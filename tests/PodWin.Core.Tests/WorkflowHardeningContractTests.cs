@@ -124,6 +124,26 @@ public sealed class WorkflowHardeningContractTests
     }
 
     [Fact]
+    public void HostedForegroundIntruderScriptTargetsExplicitAllowlistAndLogsRealProcessName()
+    {
+        var script = SourceTree.Read(@"tools\Stop-HostedForegroundIntruders.ps1")
+            .ReplaceLineEndings("\n");
+        Assert.Contains(
+            "Get-Process -Name 'WWAHost','SearchHost' -ErrorAction SilentlyContinue",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "$Process.ProcessName -ceq 'WWAHost' -or\n            $Process.ProcessName -ceq 'SearchHost'",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains("$processName = $process.ProcessName", script, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "HostedForegroundIntruder; Process=WWAHost; Pid=",
+            script,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task HostedForegroundIntruderSweepSkipsOutsideGitHubHostedRunners()
     {
         PowerShellResult result = await RunHostedForegroundSweepAsync(
@@ -166,6 +186,33 @@ public sealed class WorkflowHardeningContractTests
             result.Output,
             StringComparison.Ordinal);
         Assert.Contains("StoppedId=7101", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task HostedForegroundIntruderSweepStopsSearchHostByIdAndLogsIt()
+    {
+        PowerShellResult result = await RunHostedForegroundSweepAsync(
+            hosted: true,
+            """
+            & $args[0] -Once `
+                -ProcessSource { [pscustomobject]@{
+                    Id = 7121
+                    ProcessName = 'SearchHost'
+                    MainWindowHandle = 0
+                    MainWindowTitle = 'Search foreground window'
+                } } `
+                -StopAction {
+                    param($Process)
+                    Write-Output "StoppedId=$($Process.Id)"
+                }
+            """);
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        Assert.Contains(
+            "HostedForegroundIntruder; Process=SearchHost; Pid=7121; MainWindow=None; Title=Search foreground window",
+            result.Output,
+            StringComparison.Ordinal);
+        Assert.Contains("StoppedId=7121", result.Output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -232,18 +279,23 @@ public sealed class WorkflowHardeningContractTests
     }
 
     [Fact]
-    public async Task HostedForegroundIntruderSweepNeverStopsNonWwaHostProcesses()
+    public async Task HostedForegroundIntruderSweepNeverStopsProcessesOutsideTheAllowlist()
     {
         PowerShellResult result = await RunHostedForegroundSweepAsync(
             hosted: true,
             """
             & $args[0] -Once `
-                -ProcessSource { [pscustomobject]@{
-                    Id = 7301
-                    ProcessName = 'pwsh'
-                    MainWindowHandle = 1
-                    MainWindowTitle = 'Not an intruder'
-                } } `
+                -ProcessSource {
+                    @('searchhost', 'SearchHostX', 'StartMenuExperienceHost', 'explorer', 'pwsh') |
+                        ForEach-Object -Begin { $id = 7301 } -Process {
+                            [pscustomobject]@{
+                                Id = $id++
+                                ProcessName = $_
+                                MainWindowHandle = 1
+                                MainWindowTitle = 'Not an intruder'
+                            }
+                        }
+                } `
                 -StopAction {
                     param($Process)
                     throw "Unexpected stop for $($Process.ProcessName) $($Process.Id)"
@@ -251,7 +303,7 @@ public sealed class WorkflowHardeningContractTests
             """);
 
         Assert.True(result.ExitCode == 0, result.Output);
-        Assert.DoesNotContain("HostedForegroundIntruder; Process=WWAHost", result.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("HostedForegroundIntruder; Process=", result.Output, StringComparison.Ordinal);
         Assert.DoesNotContain("StopFailed", result.Output, StringComparison.Ordinal);
     }
 

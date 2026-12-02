@@ -8,12 +8,13 @@ param(
     [int] $WatchSeconds,
 
     [scriptblock] $ProcessSource = {
-        Get-Process -Name 'WWAHost' -ErrorAction SilentlyContinue
+        Get-Process -Name 'WWAHost','SearchHost' -ErrorAction SilentlyContinue
     },
 
     [scriptblock] $ProcessFilter = {
         param($Process)
-        $Process.ProcessName -ceq 'WWAHost'
+        $Process.ProcessName -ceq 'WWAHost' -or
+            $Process.ProcessName -ceq 'SearchHost'
     },
 
     [scriptblock] $StopAction = {
@@ -45,6 +46,7 @@ function Invoke-Sweep {
                 continue
             }
 
+            $processName = $process.ProcessName
             $processId = $process.Id
             $mainWindow = if ([int64] $process.MainWindowHandle -eq 0) { 'None' } else { 'Present' }
             $title = [string] $process.MainWindowTitle
@@ -55,7 +57,7 @@ function Invoke-Sweep {
             continue
         }
 
-        Write-Output "HostedForegroundIntruder; Process=WWAHost; Pid=$processId; MainWindow=$mainWindow; Title=$title"
+        Write-Output "HostedForegroundIntruder; Process=$processName; Pid=$processId; MainWindow=$mainWindow; Title=$title"
         try {
             & $StopAction $process
         }
