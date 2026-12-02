@@ -469,9 +469,9 @@ public sealed class PrivateSessionStorageTests
         var parent = NewStorageParent();
         var root = Path.Combine(parent, "direct");
         var target = Path.Combine(parent, "target");
-        Directory.CreateDirectory(target);
         try
         {
+            CreateEmptyPrivateRoot(target);
             CreatePrivateJunction(root, target);
             var deleteReached = false;
             var storage = new PrivateSessionStorage(
@@ -482,6 +482,9 @@ public sealed class PrivateSessionStorageTests
             Assert.ThrowsAny<IOException>(() => storage.RemoveEmptyPrivateSessionRoot());
             Assert.False(deleteReached);
             Assert.True(Directory.Exists(root));
+            Assert.True((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0);
+            Assert.True(Directory.Exists(target));
+            Assert.Empty(Directory.GetFileSystemEntries(target));
         }
         finally { Directory.Delete(parent, true); }
     }
@@ -604,6 +607,7 @@ public sealed class PrivateSessionStorageTests
         {
             CreateEmptyPrivateRoot(root);
             Directory.CreateDirectory(target);
+            File.WriteAllText(Path.Combine(target, "sentinel.txt"), "preserve");
             var storage = new PrivateSessionStorage(root,
                 beforeRemoveEmptyRoot: () =>
                 {
@@ -625,7 +629,8 @@ public sealed class PrivateSessionStorageTests
                 Assert.True((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0);
             else
                 Assert.Equal("preserve", File.ReadAllText(Path.Combine(root, "preserve.txt")));
-            Assert.Empty(Directory.EnumerateFileSystemEntries(target));
+            Assert.Equal("preserve",
+                File.ReadAllText(Path.Combine(target, "sentinel.txt")));
         }
         finally { Directory.Delete(parent, true); }
     }

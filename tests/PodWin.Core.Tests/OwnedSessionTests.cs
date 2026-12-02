@@ -388,6 +388,41 @@ public sealed class OwnedSessionTests
         Assert.Empty(factory.Owner.Calls);
     }
 
+    [Fact]
+    public async Task FailedCreateWithEmptyPrivateRootSurfacesSpecificOperationAndSanitizedLaunchOutcome()
+    {
+        const string message =
+            "The empty private session root must be removed before creating a session.";
+        var storage = new Storage
+        {
+            CreateError = new IOException("failed create"),
+            ProbeResult = RetainedSessionProbeResult.EmptyPrivateRoot
+        };
+        var factory = new Factory();
+        await using var service = new OwnedSessionService(storage, factory, new(factory.Discovery));
+
+        var exception = await Assert.ThrowsAsync<SessionStorageOperationException>(
+            () => service.CreateAsync(Request, Request, CancellationToken.None));
+        Assert.Equal(message, exception.Message);
+        Assert.Empty(factory.Owner.Calls);
+
+        var launchStorage = new Storage
+        {
+            CreateError = new IOException("failed create"),
+            ProbeResult = RetainedSessionProbeResult.EmptyPrivateRoot
+        };
+        var launchFactory = new Factory();
+        await using var launchService = new OwnedSessionService(
+            launchStorage, launchFactory, new(launchFactory.Discovery));
+        var outcome = await new SessionLaunchCoordinator(launchService)
+            .CreateAsync(Request, Request, CancellationToken.None);
+
+        Assert.Equal(SessionLaunchFailureKind.StorageUnavailable, outcome.FailureKind);
+        Assert.Empty(outcome.Message);
+        Assert.DoesNotContain(message, outcome.Message, StringComparison.Ordinal);
+        Assert.Empty(launchFactory.Owner.Calls);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
