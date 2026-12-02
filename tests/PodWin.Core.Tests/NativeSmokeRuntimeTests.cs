@@ -4893,6 +4893,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.False(fake.IsInstalled);
         await Assert.ThrowsAsync<NotSupportedException>(() => fake.CheckAsync(CancellationToken.None));
         await Assert.ThrowsAsync<NotSupportedException>(() => fake.DownloadAsync(new Progress<int>(), CancellationToken.None));
+        Assert.Throws<NotSupportedException>(fake.VerifyBeforeRestart);
         Assert.Throws<NotSupportedException>(fake.ApplyOnExit);
     }
 
@@ -4903,10 +4904,12 @@ public sealed class NativeSmokeRuntimeTests
         Assert.True(fake.IsInstalled);
         Assert.Equal("1.2.3", await fake.CheckAsync(CancellationToken.None));
         await fake.DownloadAsync(new Progress<int>(), CancellationToken.None);
+        fake.VerifyBeforeRestart();
         var updates = fake.Trace.Split(',').Where(entry => entry.StartsWith("update:", StringComparison.Ordinal)).ToArray();
-        Assert.Equal(2, updates.Length);
+        Assert.Equal(3, updates.Length);
         Assert.Equal("update:check", updates[0]);
         Assert.Equal("update:download", updates[1]);
+        Assert.Equal("update:verify", updates[2]);
         Assert.Throws<NotSupportedException>(fake.ApplyOnExit);
     }
 
@@ -4920,11 +4923,12 @@ public sealed class NativeSmokeRuntimeTests
         Assert.True(fake.IsInstalled);
         Assert.Equal("1.2.3", await fake.CheckAsync(CancellationToken.None));
         await fake.DownloadAsync(new Progress<int>(), CancellationToken.None);
+        fake.VerifyBeforeRestart();
         fake.ApplyOnExit();
 
         var updates = fake.Trace.Split(',').Where(entry =>
             entry.StartsWith("update:", StringComparison.Ordinal)).ToArray();
-        Assert.Equal(["update:check", "update:download", "update:apply"], updates);
+        Assert.Equal(["update:check", "update:download", "update:verify", "update:apply"], updates);
         Assert.Equal([NativeSmokeRuntime.UpdateApplyMarker], diagnostic);
     }
 

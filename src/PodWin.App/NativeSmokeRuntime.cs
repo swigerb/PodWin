@@ -777,6 +777,13 @@ internal sealed class NativeSmokeRuntime(
         return Task.CompletedTask;
     }
 
+    public void VerifyBeforeRestart()
+    {
+        if (!ConsentPreview)
+            throw new NotSupportedException("Native smoke cannot verify downloaded updates.");
+        Record("update:verify");
+    }
+
     public void ApplyOnExit()
     {
         if (!updateRestart)

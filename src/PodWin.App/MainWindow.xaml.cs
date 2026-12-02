@@ -1370,6 +1370,24 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             ? DirectUpdates.ConsentOutcome.Accepted : DirectUpdates.ConsentOutcome.Declined;
     }
 
+    async Task DirectUpdates.IUpdateConsent.ReportRestartFailedAsync(CancellationToken cancellationToken)
+    {
+        if (Root.XamlRoot is not { } root)
+            return;
+        await ContentDialogPresenter.ShowAsync(new ContentDialog
+        {
+            XamlRoot = root,
+            Title = strings.GetString("ShellUpdateRestartFailedTitle"),
+            Content = new TextBlock
+            {
+                Text = strings.GetString("ShellUpdateRestartFailedMessage"),
+                TextWrapping = TextWrapping.Wrap
+            },
+            CloseButtonText = strings.GetString("ShellUpdateRestartFailedClose"),
+            DefaultButton = ContentDialogButton.Close
+        }, cancellationToken);
+    }
+
     private async Task PrepareUpdateRestartAsync(CancellationToken token)
     {
         if (busy || closing || closePending || ownedSession.Lifecycle?.Target != updateConfirmedTarget)

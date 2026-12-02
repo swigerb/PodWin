@@ -10,6 +10,7 @@ public interface IUpdateBackend
     bool IsInstalled { get; }
     Task<string?> CheckAsync(CancellationToken cancellationToken);
     Task DownloadAsync(IProgress<int> progress, CancellationToken cancellationToken);
+    void VerifyBeforeRestart();
     void ApplyOnExit();
 }
 
@@ -24,6 +25,8 @@ public interface IUpdateConsent
 
     async Task<ConsentOutcome> RequestRestartAsync(string version, CancellationToken cancellationToken) =>
         await ConfirmRestartAsync(version, cancellationToken) ? ConsentOutcome.Accepted : ConsentOutcome.Declined;
+
+    Task ReportRestartFailedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
 public enum ConsentOutcome { Accepted, Declined, Refused }
@@ -137,10 +140,29 @@ public sealed partial class UpdateViewModel(
             return;
         }
         cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            backend.VerifyBeforeRestart();
+        }
+        catch (IOException)
+        {
+            Downloaded = false;
+            Status = strings.GetString("UpdatesVerificationFailed");
+            return;
+        }
         Status = strings.GetString("UpdatesPreparingRestart");
         await shutdownAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        backend.ApplyOnExit();
+        try
+        {
+            backend.ApplyOnExit();
+        }
+        catch
+        {
+            try { await consent.ReportRestartFailedAsync(cancellationToken); }
+            finally { exit(); }
+            return;
+        }
         exit();
     }, cancellationToken);
 

@@ -200,7 +200,7 @@ public sealed class UpdateTests
     }
 
     [Fact]
-    public async Task ConsentDownloadShutdownApplyAndExitAreOrdered()
+    public async Task ConsentDownloadVerifyShutdownApplyAndExitAreOrdered()
     {
         var fixture = new Fixture();
         await fixture.Model.CheckCommand.ExecuteAsync(null);
@@ -212,7 +212,52 @@ public sealed class UpdateTests
         Assert.DoesNotContain("apply", fixture.Events);
         await fixture.Model.RestartCommand.ExecuteAsync(null);
         Assert.Equal(["check", "consent-download:1.2.3", "download",
-            "consent-restart:1.2.3", "shutdown", "apply", "exit"], fixture.Events);
+            "consent-restart:1.2.3", "verify", "shutdown", "apply", "exit"], fixture.Events);
+    }
+
+    [Fact]
+    public async Task VerificationFailureBeforeTeardownLeavesUpdateDownloadableAndRetryable()
+    {
+        var fixture = new Fixture();
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+        fixture.FailingStep = "verify";
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.Equal("1.2.3", fixture.Model.AvailableVersion);
+        Assert.False(fixture.Model.Downloaded);
+        Assert.True(fixture.Model.DownloadCommand.CanExecute(null));
+        Assert.False(fixture.Model.RestartCommand.CanExecute(null));
+        Assert.Equal(LocalizationTests.English.GetString("UpdatesVerificationFailed"), fixture.Model.Status);
+        Assert.DoesNotContain("shutdown", fixture.Events);
+        Assert.DoesNotContain("apply", fixture.Events);
+        Assert.DoesNotContain("exit", fixture.Events);
+
+        fixture.FailingStep = null;
+        fixture.Events.Clear();
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+        Assert.Equal(["consent-download:1.2.3", "download"], fixture.Events);
+        Assert.True(fixture.Model.Downloaded);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+        Assert.Equal(["consent-download:1.2.3", "download",
+            "consent-restart:1.2.3", "verify", "shutdown", "apply", "exit"], fixture.Events);
+    }
+
+    [Fact]
+    public async Task ApplyFailureAfterTeardownReportsFailureAndExits()
+    {
+        var fixture = new Fixture { FailingStep = "apply" };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.Equal(["check", "consent-download:1.2.3", "download",
+            "consent-restart:1.2.3", "verify", "shutdown", "apply", "report-restart-failed", "exit"],
+            fixture.Events);
+        Assert.False(fixture.Model.IsBusy);
     }
 
     [Theory]
@@ -308,7 +353,6 @@ public sealed class UpdateTests
     [InlineData("check")]
     [InlineData("download")]
     [InlineData("shutdown")]
-    [InlineData("apply")]
     public async Task FailureIsVisibleAndNeverExits(string failingStep)
     {
         var fixture = new Fixture { FailingStep = failingStep };
@@ -639,6 +683,7 @@ public sealed class UpdateTests
         Assert.Contains("AssemblyMetadataAttribute", adapter);
         Assert.DoesNotContain("https://github.com/swigerb/PodWin", adapter);
         Assert.Contains("MaximumDeltasBeforeFallback = -1", adapter);
+        Assert.Equal(2, Regex.Count(adapter, "ReverifyPackageBeforeApply"));
         Assert.True(
             adapter.IndexOf("ReverifyPackageBeforeApply", StringComparison.Ordinal) <
             adapter.IndexOf("WaitExitThenApplyUpdates", StringComparison.Ordinal));
@@ -843,6 +888,7 @@ public sealed class UpdateTests
             if (PendingDownload is not null)
                 await PendingDownload.Task.WaitAsync(cancellationToken);
         }
+        public void VerifyBeforeRestart() => Step("verify");
         public void ApplyOnExit() => Step("apply");
         public Task<bool> ConfirmDownloadAsync(string version, CancellationToken cancellationToken)
         {
@@ -864,6 +910,11 @@ public sealed class UpdateTests
         {
             if (OutcomeOverride is { } outcome) return outcome;
             return await ConfirmRestartAsync(version, cancellationToken) ? ConsentOutcome.Accepted : ConsentOutcome.Declined;
+        }
+        public Task ReportRestartFailedAsync(CancellationToken cancellationToken)
+        {
+            Step("report-restart-failed");
+            return Task.CompletedTask;
         }
     }
 
@@ -890,6 +941,7 @@ public sealed class UpdateTests
         public Task DownloadAsync(IProgress<int> progress, CancellationToken cancellationToken) =>
             Task.CompletedTask;
 
+        public void VerifyBeforeRestart() { }
         public void ApplyOnExit() { }
     }
 

@@ -584,6 +584,9 @@
   <data name="ShellUpdateRestartTitle" xml:space="preserve"><value>Restart and apply PodWin {0}?</value></data>
   <data name="ShellUpdateRestartMessage" xml:space="preserve"><value>PodWin will close, apply the downloaded update, and restart. This is not a container-by-container graceful shutdown.</value></data>
   <data name="ShellUpdateRestartConfirm" xml:space="preserve"><value>Restart and apply</value></data>
+  <data name="ShellUpdateRestartFailedTitle" xml:space="preserve"><value>PodWin couldn't apply the update</value></data>
+  <data name="ShellUpdateRestartFailedMessage" xml:space="preserve"><value>Nothing was changed. PodWin will close; reopen it to download the update again.</value></data>
+  <data name="ShellUpdateRestartFailedClose" xml:space="preserve"><value>Close PodWin</value></data>
   <data name="ShellDescriptionContainers" xml:space="preserve"><value>Inspect containers and logs.</value></data>
   <data name="ShellDescriptionImages" xml:space="preserve"><value>Inspect images in the connected session.</value></data>
   <data name="ShellDescriptionVolumes" xml:space="preserve"><value>Browse read-only volume inventory and details in the connected session.</value></data>
@@ -1128,6 +1131,9 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   </data>
   <data name="UpdatesPreparingRestart" xml:space="preserve">
     <value>Preparing to restart...</value>
+  </data>
+  <data name="UpdatesVerificationFailed" xml:space="preserve">
+    <value>The downloaded update didn't pass verification and was removed. Download it again.</value>
   </data>
   <data name="UpdatesCanceled" xml:space="preserve">
     <value>Update operation canceled. No restart was requested.</value>

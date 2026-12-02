@@ -46,6 +46,19 @@ internal sealed class VelopackUpdateBackend : IUpdateBackend
         RunAsync(() => manager.DownloadUpdatesAsync(update ?? throw new InvalidOperationException("Check for updates first."),
             progress.Report, cancellationToken));
 
+    public void VerifyBeforeRestart()
+    {
+        try
+        {
+            manager.ReverifyPackageBeforeApply(update?.TargetFullRelease ??
+                throw new InvalidOperationException("No selected update."));
+        }
+        catch (Exception ex) when (IsUpdateFailure(ex))
+        {
+            throw new IOException("The downloaded update could not be verified.", ex);
+        }
+    }
+
     public void ApplyOnExit()
     {
         try
