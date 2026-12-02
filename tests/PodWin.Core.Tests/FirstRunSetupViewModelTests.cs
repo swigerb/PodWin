@@ -6,6 +6,35 @@ namespace PodWin.Core.Tests;
 public sealed class FirstRunSetupViewModelTests
 {
     [Fact]
+    public void NonRetryablePrerequisiteHidesFirstRunCardAndOmitsRetry()
+    {
+        var projection = FirstRunSetupViewModel.Project(
+            new(
+                FirstRunPrerequisiteState.NeedsAttention,
+                FirstRunStorageState.Ready,
+                FirstRunSessionSetupState.None,
+                false,
+                false,
+                PrerequisitesCanRetry: false),
+            LocalizationTests.English);
+
+        Assert.Equal(FirstRunSetupAction.None, projection.PrerequisiteAction);
+        Assert.False(projection.IsVisible);
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(-1, 0)]
+    [InlineData(double.NaN, 0)]
+    [InlineData(double.PositiveInfinity, 0)]
+    [InlineData(600, 300)]
+    public void FirstRunCardHeightIsCappedToHalfTheAvailableContent(
+        double availableHeight, double expected)
+    {
+        Assert.Equal(expected, FirstRunCardLayout.MaxCardHeight(availableHeight));
+    }
+
+    [Fact]
     public void UnknownRetainedProbeOffersNoCreateAction()
     {
         var state = FirstRunSetupViewModel.FromRetainedProbe(RetainedSessionProbeResult.Unknown);

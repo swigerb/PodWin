@@ -561,7 +561,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             settingsItem.KeyTipPlacementMode = placement;
     }
 
-    private void Root_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyTitleBarLayout();
+    private void Root_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        ApplyTitleBarLayout();
+        UpdateFirstRunFrameMargin();
+    }
 
     private void ApplyTitleBarLayout()
     {
@@ -1282,7 +1286,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             storage,
             session,
             connectedSession is not null,
-            busy || sessionFlow.IsBusy));
+            busy || sessionFlow.IsBusy,
+            viewModel.Discovery.CanRetryPrerequisites));
         FirstRunSetupCard.Visibility =
             firstRun.IsVisible && navigation.Current == NavigationDestination.Containers
                 ? Visibility.Visible
@@ -1293,7 +1298,12 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private void FirstRunSetupCard_SizeChanged(object sender, SizeChangedEventArgs e) =>
         UpdateFirstRunFrameMargin();
 
-    private void UpdateFirstRunFrameMargin() =>
+    private void PageContentHost_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateFirstRunFrameMargin();
+
+    private void UpdateFirstRunFrameMargin()
+    {
+        FirstRunSetupCard.MaxHeight = FirstRunCardLayout.MaxCardHeight(PageContentHost.ActualHeight);
         ContentFrame.Margin = new Thickness(
             0,
             FirstRunSetupCard.Visibility == Visibility.Visible
@@ -1301,6 +1311,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 : 0,
             0,
             0);
+    }
 
     // The caption appears only for a version a successful discovery actually read; otherwise it stays collapsed.
     private void SetRuntimeVersion(string? version)

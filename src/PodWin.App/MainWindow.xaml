@@ -441,10 +441,14 @@
                                 </InfoBar.Content>
                             </InfoBar>
                 </StackPanel>
-                <Border x:Name="FirstRunSetupCard" Grid.Row="2" Visibility="Collapsed"
+                <Grid x:Name="PageContentHost" Grid.Row="2"
+                      SizeChanged="PageContentHost_SizeChanged">
+                <Border x:Name="FirstRunSetupCard" Visibility="Collapsed"
                         VerticalAlignment="Top" SizeChanged="FirstRunSetupCard_SizeChanged"
                         Style="{StaticResource PodWinCardStyle}"
                         AutomationProperties.AutomationId="FirstRunSetupCard">
+                  <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
                         <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
                             <Grid.ColumnDefinitions>
@@ -486,6 +490,7 @@
                             </StackPanel>
                             <Button Grid.Column="2"
                                     Content="{x:Bind firstRun.PrerequisiteActionLabel, Mode=OneWay}"
+                                    Visibility="{x:Bind firstRun.PrerequisiteActionVisible, Mode=OneWay}"
                                     IsEnabled="{x:Bind firstRun.PrerequisiteActionEnabled, Mode=OneWay}"
                                     Click="FirstRunCheckAgain_Click"
                                     AutomationProperties.Name="{x:Bind firstRun.PrerequisiteActionLabel, Mode=OneWay}"
@@ -539,10 +544,12 @@
                             </StackPanel>
                         </Grid>
                     </StackPanel>
+                  </ScrollViewer>
                 </Border>
-                <Frame x:Name="ContentFrame" Grid.Row="2" IsNavigationStackEnabled="False"
+                <Frame x:Name="ContentFrame" IsNavigationStackEnabled="False"
                        AutomationProperties.AutomationId="PageContent"
                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                </Grid>
                 <Grid Grid.Row="3" Style="{StaticResource PodWinCommandLayoutStyle}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />

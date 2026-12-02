@@ -52,7 +52,16 @@ public sealed record FirstRunSetupInput(
     FirstRunStorageState Storage,
     FirstRunSessionSetupState Session,
     bool Connected,
-    bool IsBusy);
+    bool IsBusy,
+    bool PrerequisitesCanRetry = true);
+
+public static class FirstRunCardLayout
+{
+    public static double MaxCardHeight(double availableHeight) =>
+        double.IsFinite(availableHeight) && availableHeight > 0
+            ? availableHeight / 2
+            : 0;
+}
 
 public sealed record FirstRunSetupProjection(
     string PrerequisiteStatus,
@@ -163,7 +172,11 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
                 strings.GetString("FirstRunPrerequisitesReady"), FirstRunSetupAction.CheckAgain),
             FirstRunPrerequisiteState.Checking => (
                 strings.GetString("FirstRunPrerequisitesChecking"), FirstRunSetupAction.CheckAgain),
-            _ => (strings.GetString("FirstRunPrerequisitesBlocked"), FirstRunSetupAction.CheckAgain)
+            _ => (
+                strings.GetString("FirstRunPrerequisitesBlocked"),
+                input.PrerequisitesCanRetry
+                    ? FirstRunSetupAction.CheckAgain
+                    : FirstRunSetupAction.None)
         };
         var storage = input.Storage switch
         {
@@ -204,11 +217,13 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
         var connected = input.Connected
             ? strings.GetString("FirstRunConnected")
             : strings.GetString("FirstRunConnectedPending");
+        var canContinueSetup = input.Prerequisites != FirstRunPrerequisiteState.NeedsAttention ||
+            input.PrerequisitesCanRetry;
         return new(
             prerequisite.Item1, prerequisite.Item2,
             storage.Item1, storage.Item2,
             session.Item1, session.Item2,
-            connected, !input.Connected);
+            connected, !input.Connected && canContinueSetup);
     }
 
     public static FirstRunSessionSetupState FromRetainedProbe(

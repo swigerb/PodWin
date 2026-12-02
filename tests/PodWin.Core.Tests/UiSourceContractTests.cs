@@ -29,9 +29,37 @@ public sealed class UiSourceContractTests
         Assert.Contains(
             "IsAwaitingConsent = sessionFlow.IsAwaitingConsent,", apply.Value,
             StringComparison.Ordinal);
+        Assert.Contains("viewModel.Discovery.CanRetryPrerequisites", apply.Value, StringComparison.Ordinal);
         Assert.Contains("IsBusy = sessionFlow.IsBusy,", apply.Value, StringComparison.Ordinal);
         Assert.DoesNotContain("sessionFlow.FlowState == SessionLaunchFlowState.AwaitingConsent",
             apply.Value, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MainWindowKeepsFrameUsableBelowScrollableBoundedFirstRunCard()
+    {
+        var shell = LoadSources()["MainWindow.xaml"];
+        var host = Named(shell, "PageContentHost")!;
+        var card = host.Descendants()
+            .Single(element => (string?)element.Attribute(xaml + "Name") == "FirstRunSetupCard");
+        var frame = host.Descendants()
+            .Single(element => (string?)element.Attribute(xaml + "Name") == "ContentFrame");
+        var scroll = Assert.Single(card.Descendants(presentation + "ScrollViewer"));
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+
+        Assert.Equal("2", (string?)host.Attribute("Grid.Row"));
+        Assert.Equal("Auto", (string?)scroll.Attribute("VerticalScrollBarVisibility"));
+        Assert.Equal("Disabled", (string?)scroll.Attribute("HorizontalScrollBarVisibility"));
+        Assert.NotEqual("2", (string?)card.Attribute("Grid.Row"));
+        Assert.NotEqual("2", (string?)frame.Attribute("Grid.Row"));
+        Assert.Contains(
+            "FirstRunSetupCard.MaxHeight = FirstRunCardLayout.MaxCardHeight(PageContentHost.ActualHeight);",
+            source,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "? FirstRunSetupCard.ActualHeight",
+            source,
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -150,7 +178,7 @@ public sealed class UiSourceContractTests
                 Named(shell, "SessionStatusSuccessGlyph")!.SetAttributeValue("Foreground", "#00AA00");
                 break;
             case "page-fourth-row":
-                Named(shell, "ContentFrame")!.Parent!.Element(presentation + "Grid.RowDefinitions")!
+                Named(shell, "PageContentHost")!.Parent!.Element(presentation + "Grid.RowDefinitions")!
                     .Add(new XElement(presentation + "RowDefinition", new XAttribute("Height", "Auto")));
                 break;
             case "frame-row":
@@ -540,7 +568,11 @@ public sealed class UiSourceContractTests
             notices.Descendants(presentation + "InfoBar")
                 .Any(bar => (string?)bar.Attribute(xaml + "Uid") == "ShellSettingsNotice"),
             "MainWindow.xaml: ShellActionNotices holds the notice and settings InfoBars in page row 1");
-        Require(frame?.Parent == pageGrid && (string?)frame?.Attribute("Grid.Row") == "2",
+        var contentHost = Named(shell, "PageContentHost");
+        Require(contentHost?.Parent == pageGrid &&
+                (string?)contentHost?.Attribute("Grid.Row") == "2" &&
+                frame?.Parent == contentHost &&
+                (string?)frame?.Attribute("Grid.Row") is null or "0",
             "MainWindow.xaml: ContentFrame is page row 2");
         Require(pageGrid!.Elements(presentation + "Grid")
                 .Any(grid => (string?)grid.Attribute("Style") == "{StaticResource PodWinCommandLayoutStyle}" &&
