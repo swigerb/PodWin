@@ -733,6 +733,48 @@ public sealed class RetainedSandboxStoreTests
         Assert.True(Directory.Exists(direct.Root(directId)));
     }
 
+    [Fact]
+    public async Task DeleteTreeRetriesUntilATransientFileSharingViolationClears()
+    {
+        var workspace = NewFixtureWorkspace();
+        Directory.CreateDirectory(workspace);
+        var path = Path.Combine(workspace, "held.txt");
+        File.WriteAllText(path, "held");
+        using var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var deletion = Task.Run(() => DeleteTree(workspace));
+
+        var release = Task.Run(async () =>
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(200));
+            held.Dispose();
+        });
+        await Task.WhenAll(deletion, release).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.False(Directory.Exists(workspace));
+    }
+
+    [Fact]
+    public void DeleteTreeFailsAfterRetryBudgetForPersistentFileSharingViolation()
+    {
+        var workspace = NewFixtureWorkspace();
+        Directory.CreateDirectory(workspace);
+        var path = Path.Combine(workspace, "held.txt");
+        File.WriteAllText(path, "held");
+        var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        try
+        {
+            var error = Assert.Throws<IOException>(() => DeleteTree(workspace));
+
+            Assert.True(IsSharingViolation(error));
+            Assert.True(Directory.Exists(workspace));
+        }
+        finally
+        {
+            held.Dispose();
+            DeleteTree(workspace);
+        }
+    }
+
     private static string Acl(string path) =>
         Directory.Exists(NativePath(path))
             ? new DirectoryInfo(NativePath(path)).GetAccessControl().GetSecurityDescriptorSddlForm(AccessControlSections.All)
@@ -774,7 +816,7 @@ public sealed class RetainedSandboxStoreTests
             if (File.Exists(native))
             {
                 File.SetAttributes(native, FileAttributes.Normal);
-                File.Delete(native);
+                DeleteWithRetry(() => File.Delete(native));
             }
             return;
         }
@@ -784,20 +826,40 @@ public sealed class RetainedSandboxStoreTests
             if ((attributes & FileAttributes.ReparsePoint) != 0)
             {
                 if ((attributes & FileAttributes.Directory) != 0)
-                    Directory.Delete(child);
+                    DeleteWithRetry(() => Directory.Delete(child));
                 else
-                    File.Delete(child);
+                    DeleteWithRetry(() => File.Delete(child));
             }
             else if ((attributes & FileAttributes.Directory) != 0)
                 DeleteTree(child);
             else
             {
                 File.SetAttributes(child, FileAttributes.Normal);
-                File.Delete(child);
+                DeleteWithRetry(() => File.Delete(child));
             }
         }
-        Directory.Delete(native);
+        DeleteWithRetry(() => Directory.Delete(native));
     }
+
+    private static void DeleteWithRetry(Action delete)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                delete();
+                return;
+            }
+            catch (IOException exception) when (
+                IsSharingViolation(exception) && attempt < 4)
+            {
+                Thread.Sleep(100);
+            }
+        }
+    }
+
+    private static bool IsSharingViolation(IOException exception) =>
+        (exception.HResult & 0xffff) is 32 or 33;
 
     private static RetainedSandboxStorageEntry Entry(Guid id, params string[] paths) =>
         new(id, RetainedSandboxStorageState.Removable, RetainedSandboxStorageIssue.None,
