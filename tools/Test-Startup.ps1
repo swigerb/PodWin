@@ -6030,25 +6030,58 @@ function Wait-ContainersToolbarScrollState([bool] $Expected) {
     } "the Containers controls viewport scroll state $Expected"
 }
 
+function Get-HeightOnlyResizePlan(
+    [double] $WorkAreaTop, [double] $WorkAreaBottom, [double] $WindowTop,
+    [double] $OriginalHeight, [double] $Growth) {
+    $workAreaHeight = $WorkAreaBottom - $WorkAreaTop
+    $requiredHeight = $OriginalHeight + $Growth
+    $requiredBottom = $WindowTop + $requiredHeight
+    $canResize = $workAreaHeight -gt 0 -and $WindowTop -ge $WorkAreaTop -and
+        $requiredBottom -le $WorkAreaBottom
+    $skipMessage = $null
+    if (-not $canResize) {
+        $skipMessage = ("SKIP: Containers height-only resize does not fit in the monitor work area; " +
+            "work-area height={0:F0}px; window top={1:F0}px; original height={2:F0}px; required height={3:F0}px." -f
+                $workAreaHeight, $WindowTop, $OriginalHeight, $requiredHeight)
+    }
+    [pscustomobject]@{
+        CanResize = $canResize
+        WorkAreaHeight = $workAreaHeight
+        WindowTop = $WindowTop
+        OriginalHeight = $OriginalHeight
+        RequiredHeight = $requiredHeight
+        TargetHeight = $requiredHeight
+        RequiredBottom = $requiredBottom
+        SkipMessage = $skipMessage
+    }
+}
+
 function Assert-ContainersToolbarHeightResize {
     $script:phase = 'Containers toolbar height-only resize baseline'
     $original = $window.Current.BoundingRectangle
-    $baselineViewport = Wait-ContainersToolbarScrollState $true
+    $null = Wait-ContainersToolbarScrollState $true
     $emptyState = Wait-ForUi { By-Id 'ContainersEmptyStateTitle' } 'the Containers empty-state title'
     Assert-VisibleBounds $emptyState $window.Current.BoundingRectangle 'Containers empty-state title before resize'
     Write-Host "PASS: Containers controls viewport is vertically scrollable at the minimum height; empty-state title is visible."
 
+    $work = Get-WindowMonitorWorkRectangle $process.MainWindowHandle
+    $resizePlan = Get-HeightOnlyResizePlan $work.Top $work.Bottom $original.Top $original.Height 200
+    if (-not $resizePlan.CanResize) {
+        Write-Host $resizePlan.SkipMessage
+        return
+    }
+
     $script:phase = 'Containers toolbar height-only resize expanded'
     $transform = $window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
     if (-not $transform.Current.CanResize) { throw 'The window cannot be resized for the Containers toolbar check.' }
-    $expandedHeight = $original.Height + 200
+    $expandedHeight = $resizePlan.TargetHeight
     $transform.Resize($original.Width, $expandedHeight)
     $expanded = Wait-ForUi {
         $bounds = $window.Current.BoundingRectangle
         if ([Math]::Abs($bounds.Width - $original.Width) -le 1 -and
             [Math]::Abs($bounds.Height - $expandedHeight) -le 1) { $bounds }
     } 'the Containers window height-only expansion'
-    $expandedViewport = Wait-ContainersToolbarScrollState $false
+    $null = Wait-ContainersToolbarScrollState $false
     Write-Host ('PASS: Containers controls viewport uncapped after height-only growth to {0:F0}px; width stayed {1:F0}px; VerticallyScrollable=False.' -f $expanded.Height, $expanded.Width)
 
     $script:phase = 'Containers toolbar height-only resize restored'
@@ -6058,7 +6091,7 @@ function Assert-ContainersToolbarHeightResize {
         if ([Math]::Abs($bounds.Width - $original.Width) -le 1 -and
             [Math]::Abs($bounds.Height - $original.Height) -le 1) { $bounds }
     } 'the Containers window height restoration'
-    $restoredViewport = Wait-ContainersToolbarScrollState $true
+    $null = Wait-ContainersToolbarScrollState $true
     Write-Host ('PASS: Containers controls viewport capped again after height restoration to {0:F0}px; VerticallyScrollable=True.' -f $restored.Height)
 }
 
