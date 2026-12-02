@@ -2,7 +2,7 @@ Getting help with PodWin
 ========================
 
 Start with the `user guide <docs/user-guide.rst>`_ and
-`troubleshooting guide <docs/troubleshooting.rst>`_. They describe PodWin 1.0
+`troubleshooting guide <docs/troubleshooting.rst>`_. They describe PodWin
 behavior and limits. Check their stated scope before treating an unavailable
 feature as a regression.
 
