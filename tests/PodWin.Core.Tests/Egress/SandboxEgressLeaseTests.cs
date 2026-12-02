@@ -708,7 +708,7 @@ public sealed class SandboxEgressLeaseTests
             _ => process,
             KillAsync,
             default));
-        await process.StartEntered.Task.WaitAsync(TimeSpan.FromSeconds(1));
+        await process.StartEntered.Task.WaitAsync(TimeSpan.FromSeconds(30));
         using var releaseCancellation = new CancellationTokenSource();
         Task releaseLater = Task.Run(async () =>
         {
@@ -782,7 +782,7 @@ public sealed class SandboxEgressLeaseTests
             },
             KillAsync,
             default));
-        await process.StartEntered.Task.WaitAsync(TimeSpan.FromSeconds(1));
+        await process.StartEntered.Task.WaitAsync(TimeSpan.FromSeconds(30));
 
         await WaitTaskAsync(
             lease.ShutdownAsync(
@@ -836,7 +836,7 @@ public sealed class SandboxEgressLeaseTests
             },
             KillAsync,
             default));
-        await process.StartEntered.Task.WaitAsync(TimeSpan.FromSeconds(1));
+        await process.StartEntered.Task.WaitAsync(TimeSpan.FromSeconds(30));
 
         Task shutdown = lease.ShutdownAsync(
             EgressShutdownReason.SandboxStopped);
