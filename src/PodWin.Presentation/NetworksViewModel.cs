@@ -130,6 +130,7 @@ public sealed partial class NetworksViewModel(
     [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
     [NotifyPropertyChangedFor(nameof(EmptyStateLinkText))]
     [NotifyPropertyChangedFor(nameof(IsEmptyStateVisible))]
+    [NotifyPropertyChangedFor(nameof(IsInventoryToolbarVisible))]
     public partial RuntimeAvailability RuntimeAvailability { get; set; }
 
     [ObservableProperty]
@@ -141,6 +142,7 @@ public sealed partial class NetworksViewModel(
     [NotifyPropertyChangedFor(nameof(EmptyStateAction))]
     [NotifyPropertyChangedFor(nameof(IsEmptyStateActionVisible))]
     [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
+    [NotifyPropertyChangedFor(nameof(IsInventoryToolbarVisible))]
     public partial NetworkInventoryState State { get; private set; } = NetworkInventoryState.NotConnected;
 
     public string EmptyStateTitle => RuntimeAvailability != RuntimeAvailability.Available
@@ -169,6 +171,9 @@ public sealed partial class NetworksViewModel(
     public string EmptyStateLinkText => RuntimeAvailabilityText.GuideLink(strings, RuntimeAvailability);
     public bool IsEmptyStateVisible =>
         IsEmpty && RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc;
+    public bool IsInventoryToolbarVisible =>
+        RuntimeAvailability == RuntimeAvailability.Available &&
+        State != NetworkInventoryState.NotConnected;
     public bool IsConnectActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
     public bool IsOpenSessionControlsVisible => State == NetworkInventoryState.ExternalSession;
     private bool HasNoMatches => State == NetworkInventoryState.Ready &&

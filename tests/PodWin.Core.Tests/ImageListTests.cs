@@ -10,6 +10,23 @@ public sealed class ImageListTests
     private static readonly ImageSummary tagged = new(digest, "example/web", "stable", "24 MB");
     private static readonly ImageSummary dangling = new(otherDigest, "<none>", "<none>", "12 MB");
 
+    [Theory]
+    [InlineData(RuntimeAvailability.PrerequisitesBlocked)]
+    [InlineData(RuntimeAvailability.UnavailableOnThisPc)]
+    public void InventoryToolbarVisibilityFollowsConnectionAndRuntimeAvailability(
+        RuntimeAvailability unavailable)
+    {
+        var model = NewModel();
+
+        Assert.False(model.IsInventoryToolbarVisible);
+        model.RuntimeAvailability = unavailable;
+        model.Apply([]);
+        Assert.False(model.IsInventoryToolbarVisible);
+
+        model.RuntimeAvailability = RuntimeAvailability.Available;
+        Assert.True(model.IsInventoryToolbarVisible);
+    }
+
     [Fact]
     public void UsageIncludesStoppedContainersAndResolvesTagsDigestsAndShortIds()
     {

@@ -106,7 +106,7 @@ public sealed class ResourcePageToolbarContractTests
         Assert.Equal("Refresh_Click", (string?)refresh.Attribute("Click"));
         Assert.Equal("{x:Bind ViewModel.CanRefresh, Mode=OneWay}",
             (string?)refresh.Attribute("IsEnabled"));
-        Assert.Equal("VolumesPageReady",
+        Assert.Equal("VolumesRefreshButton",
             (string?)refresh.Attribute("AutomationProperties.AutomationId"));
     }
 
@@ -233,7 +233,7 @@ public sealed class ResourcePageToolbarContractTests
 
         var refresh = page.Descendants(presentation + "Button").Single(element =>
             (string?)element.Attribute(xaml + "Name") == "RefreshButton");
-        Assert.Equal("ImagesPageReady", (string?)refresh.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("ImagesRefreshButton", (string?)refresh.Attribute("AutomationProperties.AutomationId"));
         Assert.Equal("Refresh_Click", (string?)refresh.Attribute("Click"));
         Assert.Equal("R", (string?)refresh.Attribute("AccessKey"));
         Assert.Equal("Refresh", resources["ImagesRefresh.Content"]);

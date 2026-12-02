@@ -12,7 +12,8 @@
         <GridLength x:Key="PodWinContainerPortsColumnWidth">2*</GridLength>
         <GridLength x:Key="PodWinContainerActionsColumnWidth">Auto</GridLength>
     </Page.Resources>
-    <Grid x:Name="ContainersLayout" Style="{StaticResource PodWinInventoryLayoutStyle}">
+    <Grid x:Name="ContainersLayout" Style="{StaticResource PodWinInventoryLayoutStyle}"
+          AutomationProperties.AutomationId="ContainersPageReady">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -49,7 +50,8 @@
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
-        <Grid x:Name="ContainerToolbar" Style="{StaticResource PodWinCommandLayoutStyle}" RowSpacing="0">
+        <Grid x:Name="ContainerToolbar" Style="{StaticResource PodWinCommandLayoutStyle}" RowSpacing="0"
+              Visibility="{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -61,7 +63,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <AutoSuggestBox x:Name="ContainerFilter" x:Uid="ContainerFilter" VerticalAlignment="Center"
-                            AutomationProperties.AutomationId="ContainersPageReady"
+                            AutomationProperties.AutomationId="ContainerFilter"
                             IsEnabled="{x:Bind ViewModel.IsCountVisible, Mode=OneWay}"
                             Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
                 <AutoSuggestBox.QueryIcon>
@@ -277,7 +279,7 @@
             <controls:EmptyStateView x:Name="ContainersEmptyStateView"
                                      AutomationProperties.AutomationId="ContainersEmptyState"
                                      TitleAutomationId="ContainersEmptyStateTitle"
-                                     Visibility="{x:Bind ViewModel.IsEmptyStateVisible, Mode=OneWay}"
+                                     Visibility="{x:Bind ViewModel.IsDisconnectedEmptyStateVisible, Mode=OneWay}"
                                      Glyph="&#xE7B8;"
                                      Title="{x:Bind ViewModel.EmptyStateTitle, Mode=OneWay}"
                                      Subtitle="{x:Bind ViewModel.EmptyStateSubtitle, Mode=OneWay}"

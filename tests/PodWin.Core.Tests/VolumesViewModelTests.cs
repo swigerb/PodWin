@@ -10,6 +10,22 @@ public sealed class VolumesViewModelTests
     private static readonly RuntimeCapabilityContext capableVolumeDelete = new(
         "3.0.4", null, null, 26100, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
+    [Theory]
+    [InlineData(RuntimeAvailability.PrerequisitesBlocked)]
+    [InlineData(RuntimeAvailability.UnavailableOnThisPc)]
+    public void InventoryToolbarVisibilityFollowsConnectionAndRuntimeAvailability(
+        RuntimeAvailability unavailable)
+    {
+        var model = new VolumesViewModel(LocalizationTests.English);
+
+        Assert.False(model.IsInventoryToolbarVisible);
+        model.SetSessionConnected(true);
+        Assert.True(model.IsInventoryToolbarVisible);
+
+        model.RuntimeAvailability = unavailable;
+        Assert.False(model.IsInventoryToolbarVisible);
+    }
+
     [Fact]
     public async Task DisconnectedReadNeverDispatchesAndConnectedStateWaitsForRefresh()
     {

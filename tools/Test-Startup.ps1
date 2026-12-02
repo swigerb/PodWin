@@ -1911,6 +1911,19 @@ function Assert-Arm64Journey {
         foreach ($page in $pages) {
             Select-Navigation $page[0] "Arm64 $($page[0]) destination in $theme"
             $null = Wait-ForUi { By-Id $page[1] } "Arm64 $($page[1]) page ready in $theme"
+            if ($page[0] -in 'NavigateContainers', 'NavigateImages', 'NavigateVolumes', 'NavigateNetworks') {
+                $toolbarIds = switch ($page[0]) {
+                    'NavigateContainers' { @('ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') }
+                    'NavigateImages' { @('ImagesSearch', 'ImagesRefreshButton', 'ImagesSort', 'ImagesDangling', 'ImagesDetails') }
+                    'NavigateVolumes' { @('VolumesSearch', 'VolumesSort', 'VolumesRefreshButton', 'VolumesDetails') }
+                    'NavigateNetworks' { @('NetworksSearch', 'NetworksSort', 'NetworksRead') }
+                }
+                foreach ($toolbarId in $toolbarIds) {
+                    if (By-Id $toolbarId) {
+                        throw "Arm64 exposed toolbar control $toolbarId in $theme."
+                    }
+                }
+            }
             Assert-ButtonAbsentOrDisabled $page[2] "Arm64 exposed $($page[2]) in $theme."
             if (By-Id $page[2]) { throw "Arm64 still exposed $($page[2]) in $theme." }
             if ($page[0] -eq 'NavigateAgentSandboxes' -and
@@ -3392,7 +3405,7 @@ function Assert-ImagePullJourney {
     Assert-Calls 2 $cancelTrace
     if (By-Name $completed) { throw 'A canceled pull reported completion.' }
 
-    Invoke-Button 'ImagesPageReady'
+    Invoke-Button 'ImagesRefreshButton'
     Assert-Calls 2 $finalTrace
     $null = Assert-InventoryViewport 'ImageInventory'
     if ((By-Name 'example.invalid/podwin/failing') -or (By-Name 'example.invalid/podwin/cancelable')) {
@@ -5755,7 +5768,7 @@ function Assert-LargeInventory {
 
     $script:phase = 'large inventory filter timing'
     $filter = Wait-ForUi {
-        $filterHost = By-Id 'ContainersPageReady'
+        $filterHost = By-Id 'ContainerFilter'
         if (-not $filterHost) { return }
         if ($filterHost.GetSupportedPatterns() -contains [System.Windows.Automation.ValuePattern]::Pattern) { return $filterHost }
         $editCondition = [System.Windows.Automation.PropertyCondition]::new(
@@ -5923,7 +5936,7 @@ function Assert-LargeInventory {
     $null = Assert-InventoryViewport 'ImageInventory'
     Assert-PinnedInventory 'Images' 'ImageInventoryHeader' 'ImageInventory'
     Assert-CompactUnknownImageUsage (By-Id 'ImageInventory')
-    Assert-RefreshRetention 'Images' 'ImageInventory' '^smoke-\d{4}$' { By-Id 'ImagesPageReady' } `
+    Assert-RefreshRetention 'Images' 'ImageInventory' '^smoke-\d{4}$' { By-Id 'ImagesRefreshButton' } `
         8 "$connectedTrace,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images" $null $null
 }
 
@@ -6282,7 +6295,7 @@ function Measure-PageLayout([string] $Destination, [string] $Sentinel, [switch] 
 }
 
 function Assert-ContainerToolbarAlignment([string] $Theme) {
-    $filter = Wait-ForUi { By-Id 'ContainersPageReady' } "$Theme container filter"
+    $filter = Wait-ForUi { By-Id 'ContainerFilter' } "$Theme container filter"
     $running = Wait-ForUi { By-Id 'ContainerOnlyRunning' } "$Theme Running only check box"
     $sort = Wait-ForUi { By-Id 'ContainerSort' } "$Theme container sort"
     $refresh = Wait-ForUi { By-Id 'RefreshButton' } "$Theme container refresh"
@@ -7200,7 +7213,7 @@ function Assert-VolumesJourney {
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $null = Wait-ForUi {
         $title = By-Id 'PageTitle'
-        $refresh = By-Id 'VolumesPageReady'
+        $refresh = By-Id 'VolumesRefreshButton'
         $title -and $title.Current.Name -eq 'Volumes' -and $refresh -and
             $refresh.Current.IsEnabled -and -not $refresh.Current.IsOffscreen
     } 'connected Volumes page with explicit Refresh enabled'
@@ -7375,8 +7388,9 @@ function Assert-VolumesJourney {
     $null = Wait-ForUi {
         $empty = By-Name 'Connect a WSLc session'
         $connect = By-Id 'VolumesConnectSession'
-        $details = By-Id 'VolumesDetails'
-        if ($empty -and $connect -and $details -and -not $details.Current.IsEnabled -and
+        if ($empty -and $connect -and -not (By-Id 'VolumesToolbar') -and
+            -not (By-Id 'VolumesSearch') -and -not (By-Id 'VolumesSort') -and
+            -not (By-Id 'VolumesRefreshButton') -and -not (By-Id 'VolumesDetails') -and
             -not (By-Id 'VolumeInventory')) { $true }
     } 'disconnected Volumes page with no rows or enabled details'
     Assert-Calls 3 $rowInspectTrace
@@ -9813,7 +9827,7 @@ function Assert-DialogGeometryJourney {
             $title = By-Id 'PageTitle'
             -not (By-Id 'ImageDetailsTabs') -and $title -and $title.Current.Name -eq 'Containers'
         } 'Containers after View in Containers'
-        $containerFilter = Wait-ForUi { By-Id 'ContainersPageReady' } 'the selected container filter'
+        $containerFilter = Wait-ForUi { By-Id 'ContainerFilter' } 'the selected container filter'
         $filterInput = $containerFilter.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
             [System.Windows.Automation.PropertyCondition]::new(
                 [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
@@ -10374,6 +10388,18 @@ try {
             $content = By-Id $destinations[$destination]
             Assert-VisibleBounds $content $window.Current.BoundingRectangle "$destination page sentinel"
             Assert-InventoryHeaderHidden $destination
+            $disconnectedToolbarIds = switch ($destination) {
+                'Containers' { @('ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') }
+                'Images' { @('ImagesSearch', 'ImagesRefreshButton', 'ImagesSort', 'ImagesDangling', 'ImagesDetails') }
+                'Volumes' { @('VolumesSearch', 'VolumesSort', 'VolumesRefreshButton', 'VolumesDetails') }
+                'Networks' { @('NetworksSearch', 'NetworksSort', 'NetworksRead') }
+                default { @() }
+            }
+            foreach ($toolbarId in $disconnectedToolbarIds) {
+                if (By-Id $toolbarId) {
+                    throw "Disconnected $destination exposed toolbar control $toolbarId."
+                }
+            }
             if ($destination -eq 'Containers') {
                 $null = Assert-InventoryOrEmptyState 'ContainerInventory' 'ContainersEmptyStateTitle'
             }
@@ -10455,19 +10481,12 @@ try {
                         throw "$readId must be absent before an owned session target exists."
                     }
                 }
-                $networkSearch = Wait-ForUi { By-Id 'NetworksSearch' } 'Networks search at the minimum size'
-                $networkSort = Wait-ForUi { By-Id 'NetworksSort' } 'Networks sort at the minimum size'
-                if ($networkSearch.Current.IsEnabled -or $networkSort.Current.IsEnabled) {
-                    throw 'Networks filter and sort must be disabled before a successful network read.'
-                }
-                if ($networkSort.Current.BoundingRectangle.Top -ge $networkSearch.Current.BoundingRectangle.Bottom) {
-                    $leadingDelta = [Math]::Abs(
-                        $networkSearch.Current.BoundingRectangle.Left - $networkSort.Current.BoundingRectangle.Left)
-                    if ($leadingDelta -gt 1) {
-                        throw "Networks wrapped toolbar row begins $leadingDelta DIP after the filter row."
+                foreach ($toolbarId in 'NetworksSearch', 'NetworksSort') {
+                    if (By-Id $toolbarId) {
+                        throw "Disconnected Networks exposed $toolbarId at the minimum size."
                     }
                 }
-                Write-Host 'PASS: NetworksRead and NetworksEmptyStateRead are absent before an owned session target exists at the minimum size.'
+                Write-Host 'PASS: the disconnected Networks toolbar and read actions are absent at the minimum size.'
             }
             if ($MinimumSize) { Measure-PageLayout $destination $destinations[$destination] }
             if ($MinimumSize -and $destination -eq 'Containers') {
@@ -10741,7 +10760,7 @@ try {
     # Wide toolbar: the filter, page filter, sort, and refresh controls share one row with no header band.
     $toolbarScale = Get-NativeScale
     $toolbarCenters = @{}
-    foreach ($id in 'ContainerOnlyRunning', 'ContainerSort', 'ContainersPageReady', 'RefreshButton') {
+    foreach ($id in 'ContainerOnlyRunning', 'ContainerSort', 'ContainerFilter', 'RefreshButton') {
         $toolbarElement = Wait-ForUi { By-Id $id } "toolbar control $id"
         $toolbarRect = $toolbarElement.Current.BoundingRectangle
         $toolbarCenters[$id] = ($toolbarRect.Top + $toolbarRect.Height / 2) / $toolbarScale.Rasterization

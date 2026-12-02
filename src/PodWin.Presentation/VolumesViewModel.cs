@@ -23,6 +23,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
     private HashSet<string> uniqueNames = new(StringComparer.Ordinal);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInventoryToolbarVisible))]
     public partial bool IsSessionConnected { get; private set; }
 
     [ObservableProperty]
@@ -33,6 +34,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
     [NotifyPropertyChangedFor(nameof(EmptyStateTitle))]
     [NotifyPropertyChangedFor(nameof(EmptyStateSubtitle))]
     [NotifyPropertyChangedFor(nameof(EmptyStateLinkText))]
+    [NotifyPropertyChangedFor(nameof(IsInventoryToolbarVisible))]
     public partial RuntimeAvailability RuntimeAvailability { get; set; }
 
     [ObservableProperty]
@@ -91,6 +93,8 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
     public bool IsEmptyStateActionVisible => EmptyStateAction is
         EmptyStateActionKind.Connect or EmptyStateActionKind.Read or EmptyStateActionKind.OpenSessionControls;
     public bool IsConnectActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
+    public bool IsInventoryToolbarVisible =>
+        RuntimeAvailability == RuntimeAvailability.Available && IsSessionConnected;
     public string EmptyStateLinkText => RuntimeAvailabilityText.GuideLink(strings, RuntimeAvailability);
     public bool IsEmptyStateVisible =>
         Items.Count == 0 && RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc;

@@ -6834,7 +6834,7 @@ public sealed class NativeSmokeRuntimeTests
         var canceledShot = Step("Save-DetailsScreenshot 'image-pull-canceled'", cancelAbsent);
         var cancelCalls = Step("Assert-Calls 2 $cancelTrace", canceledShot);
         var cancelNoCompletion = Step("if (By-Name $completed) { throw 'A canceled pull reported completion.' }", cancelCalls);
-        var finalRefresh = Step("Invoke-Button 'ImagesPageReady'", cancelNoCompletion);
+        var finalRefresh = Step("Invoke-Button 'ImagesRefreshButton'", cancelNoCompletion);
         var finalCalls = Step("Assert-Calls 2 $finalTrace", finalRefresh);
         var notListed = Step("if ((By-Name 'example.invalid/podwin/failing') -or (By-Name 'example.invalid/podwin/cancelable')) {", finalCalls);
         var shown = Step("Write-Host \"PASS: failed pull showed the honest error", notListed);

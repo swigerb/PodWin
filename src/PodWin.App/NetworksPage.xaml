@@ -31,7 +31,8 @@
                       AutomationProperties.AutomationId="NetworksPageReady">
             <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
                 <Grid x:Name="NetworksToolbar" Style="{StaticResource PodWinCommandLayoutStyle}"
-                      RowSpacing="{StaticResource PodWinSpaceNone}">
+                      RowSpacing="{StaticResource PodWinSpaceNone}"
+                      Visibility="{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />

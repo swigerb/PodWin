@@ -19,6 +19,11 @@ public sealed partial class ContainersViewModel : ObservableObject
     }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInventoryToolbarVisible))]
+    [NotifyPropertyChangedFor(nameof(IsDisconnectedEmptyStateVisible))]
+    public partial bool SuppressDisconnectedEmptyState { get; set; }
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsStale))]
     [NotifyPropertyChangedFor(nameof(IsStatusVisible))]
     public partial ContainerInventoryState InventoryState { get; private set; }
@@ -73,6 +78,8 @@ public sealed partial class ContainersViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(EmptyStateSubtitle))]
     [NotifyPropertyChangedFor(nameof(EmptyStateLinkText))]
     [NotifyPropertyChangedFor(nameof(IsEmptyStateVisible))]
+    [NotifyPropertyChangedFor(nameof(IsInventoryToolbarVisible))]
+    [NotifyPropertyChangedFor(nameof(IsDisconnectedEmptyStateVisible))]
     public partial RuntimeAvailability RuntimeAvailability { get; set; }
 
     [ObservableProperty]
@@ -81,6 +88,8 @@ public sealed partial class ContainersViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsEmptyStateActionVisible))]
     [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
     [NotifyPropertyChangedFor(nameof(IsStatusVisible))]
+    [NotifyPropertyChangedFor(nameof(IsInventoryToolbarVisible))]
+    [NotifyPropertyChangedFor(nameof(IsDisconnectedEmptyStateVisible))]
     public partial InventoryEmptyKind EmptyStateKind { get; private set; }
 
     [ObservableProperty]
@@ -101,6 +110,13 @@ public sealed partial class ContainersViewModel : ObservableObject
         _ => ""
     };
     public bool IsEmptyStateActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
+    public bool IsInventoryToolbarVisible =>
+        !SuppressDisconnectedEmptyState &&
+        RuntimeAvailability == RuntimeAvailability.Available &&
+        EmptyStateKind != InventoryEmptyKind.NotConnected;
+    public bool IsDisconnectedEmptyStateVisible =>
+        IsEmptyStateVisible &&
+        !(SuppressDisconnectedEmptyState && IsConnectActionVisible);
     public string EmptyStateLinkText => RuntimeAvailabilityText.GuideLink(strings, RuntimeAvailability);
     public bool IsEmptyStateVisible =>
         Items.Count == 0 && RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc;

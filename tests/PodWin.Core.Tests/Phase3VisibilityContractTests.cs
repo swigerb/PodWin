@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using PodWin.Core;
 using PodWin.Presentation;
 
@@ -5,6 +6,47 @@ namespace PodWin.Core.Tests;
 
 public sealed class Phase3VisibilityContractTests
 {
+    [Theory]
+    [InlineData("ContainersPage.xaml", "ContainerToolbar")]
+    [InlineData("ImagesPage.xaml", "ImagesToolbar")]
+    [InlineData("ImagesPage.xaml", "ImagesInventoryToolbar")]
+    [InlineData("VolumesPage.xaml", "VolumesToolbar")]
+    [InlineData("NetworksPage.xaml", "NetworksToolbar")]
+    public void InventoryToolbarsBindToThePresentationVisibilityProperty(string page, string name)
+    {
+        var toolbar = Assert.Single(LoadPage(page).Descendants(), element =>
+            (string?)element.Attribute(XName.Get("Name", "http://schemas.microsoft.com/winfx/2006/xaml")) == name);
+
+        Assert.Equal("{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}",
+            (string?)toolbar.Attribute("Visibility"));
+    }
+
+    [Theory]
+    [InlineData("ContainersPage.xaml", "ContainersPageReady")]
+    [InlineData("ImagesPage.xaml", "ImagesPageReady")]
+    [InlineData("VolumesPage.xaml", "VolumesPageReady")]
+    public void PageReadyAutomationIdsLiveOutsideCollapsibleToolbars(string page, string automationId)
+    {
+        var document = LoadPage(page);
+        var marker = Assert.Single(document.Root!.DescendantsAndSelf(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == automationId);
+
+        Assert.Equal("Grid", marker.Name.LocalName);
+        Assert.DoesNotContain(marker.Ancestors(), element =>
+            (string?)element.Attribute("Visibility") is
+                "{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}");
+    }
+
+    [Fact]
+    public void ContainersDisconnectedEmptyStateUsesSetupCardSuppression()
+    {
+        var page = LoadPage("ContainersPage.xaml");
+        var host = Assert.Single(page.Descendants(), element => element.Name.LocalName == "EmptyStateView");
+
+        Assert.Equal("{x:Bind ViewModel.IsDisconnectedEmptyStateVisible, Mode=OneWay}",
+            (string?)host.Attribute("Visibility"));
+    }
+
     [Fact]
     public void VolumeConnectActionFlipsWithSessionConnectionAndNotifies()
     {
@@ -141,5 +183,13 @@ public sealed class Phase3VisibilityContractTests
             @"new MicaBackdrop\s*\{\s*Kind\s*=\s*(Microsoft\.UI\.Composition\.SystemBackdrops\.)?MicaKind\.BaseAlt\s*\}",
             code);
         Assert.DoesNotMatch(@"MicaKind\.Base(?!Alt)\b", code);
+    }
+
+    private static XDocument LoadPage(string page)
+    {
+        using var stream = typeof(Phase3VisibilityContractTests).Assembly.GetManifestResourceStream(
+            "PodWin.UiSource." + page);
+        Assert.NotNull(stream);
+        return XDocument.Load(stream!);
     }
 }

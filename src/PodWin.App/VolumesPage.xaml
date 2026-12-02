@@ -13,7 +13,8 @@
         <GridLength x:Key="PodWinVolumeSizeColumnWidth">.8*</GridLength>
         <GridLength x:Key="PodWinVolumeActionsColumnWidth">180</GridLength>
     </Page.Resources>
-    <Grid x:Name="VolumesLayout" Style="{StaticResource PodWinInventoryLayoutStyle}">
+    <Grid x:Name="VolumesLayout" Style="{StaticResource PodWinInventoryLayoutStyle}"
+          AutomationProperties.AutomationId="VolumesPageReady">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -39,7 +40,8 @@
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
-                <Grid x:Name="VolumesToolbar" Style="{StaticResource PodWinCommandLayoutStyle}">
+                <Grid x:Name="VolumesToolbar" Style="{StaticResource PodWinCommandLayoutStyle}"
+                      Visibility="{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
@@ -70,7 +72,7 @@
                     </ComboBox>
                     <Button x:Name="RefreshButton" Grid.Column="2" x:Uid="VolumesRefresh"
                             VerticalAlignment="Center"
-                            AutomationProperties.AutomationId="VolumesPageReady"
+                            AutomationProperties.AutomationId="VolumesRefreshButton"
                             IsEnabled="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
                             Click="Refresh_Click" />
                     <Button x:Name="VolumesDetails" Grid.Column="3" x:Uid="VolumesDetails" VerticalAlignment="Center"

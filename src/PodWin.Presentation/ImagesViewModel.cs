@@ -66,6 +66,7 @@ public sealed partial class ImagesViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(EmptyStateSubtitle))]
     [NotifyPropertyChangedFor(nameof(EmptyStateLinkText))]
     [NotifyPropertyChangedFor(nameof(IsEmptyStateVisible))]
+    [NotifyPropertyChangedFor(nameof(IsInventoryToolbarVisible))]
     public partial RuntimeAvailability RuntimeAvailability { get; set; }
 
     [ObservableProperty]
@@ -74,6 +75,7 @@ public sealed partial class ImagesViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsEmptyStateActionVisible))]
     [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
     [NotifyPropertyChangedFor(nameof(IsStatusVisible))]
+    [NotifyPropertyChangedFor(nameof(IsInventoryToolbarVisible))]
     public partial InventoryEmptyKind EmptyStateKind { get; private set; }
 
     [ObservableProperty]
@@ -94,6 +96,9 @@ public sealed partial class ImagesViewModel : ObservableObject
         _ => ""
     };
     public bool IsEmptyStateActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
+    public bool IsInventoryToolbarVisible =>
+        RuntimeAvailability == RuntimeAvailability.Available &&
+        EmptyStateKind != InventoryEmptyKind.NotConnected;
     public string EmptyStateLinkText => RuntimeAvailabilityText.GuideLink(strings, RuntimeAvailability);
     public bool IsEmptyStateVisible =>
         Items.Count == 0 && RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc;

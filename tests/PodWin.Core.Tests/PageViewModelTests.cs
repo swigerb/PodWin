@@ -27,6 +27,39 @@ public sealed class PageViewModelTests
         System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
+    [Theory]
+    [InlineData(RuntimeAvailability.PrerequisitesBlocked)]
+    [InlineData(RuntimeAvailability.UnavailableOnThisPc)]
+    public void InventoryToolbarVisibilityFollowsConnectionAndRuntimeAvailability(
+        RuntimeAvailability unavailable)
+    {
+        var model = new ContainersViewModel(LocalizationTests.English);
+
+        Assert.False(model.IsInventoryToolbarVisible);
+        model.RuntimeAvailability = unavailable;
+        model.Apply([]);
+        Assert.False(model.IsInventoryToolbarVisible);
+
+        model.RuntimeAvailability = RuntimeAvailability.Available;
+        Assert.True(model.IsInventoryToolbarVisible);
+    }
+
+    [Fact]
+    public void SetupCardSuppressionHidesOnlyTheDisconnectedEmptyStateAndToolbar()
+    {
+        var model = new ContainersViewModel(LocalizationTests.English);
+        Assert.True(model.IsDisconnectedEmptyStateVisible);
+
+        model.SuppressDisconnectedEmptyState = true;
+
+        Assert.False(model.IsDisconnectedEmptyStateVisible);
+        Assert.False(model.IsInventoryToolbarVisible);
+
+        model.Apply([]);
+        Assert.True(model.IsDisconnectedEmptyStateVisible);
+        Assert.False(model.IsInventoryToolbarVisible);
+    }
+
     [Fact]
     public void FilterUsesNameAndImageAndInvalidatesHiddenSelection()
     {

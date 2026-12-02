@@ -12,6 +12,22 @@ public sealed class NetworksViewModelTests
         "3.0.4", null, null, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
     private static readonly RuntimeSession target = new(51, "owned synthetic");
 
+    [Theory]
+    [InlineData(RuntimeAvailability.PrerequisitesBlocked)]
+    [InlineData(RuntimeAvailability.UnavailableOnThisPc)]
+    public void InventoryToolbarVisibilityFollowsConnectionAndRuntimeAvailability(
+        RuntimeAvailability unavailable)
+    {
+        var model = new NetworksViewModel(LocalizationTests.English, new Reader());
+
+        Assert.False(model.IsInventoryToolbarVisible);
+        model.UpdateAvailability();
+        Assert.True(model.IsInventoryToolbarVisible);
+
+        model.RuntimeAvailability = unavailable;
+        Assert.False(model.IsInventoryToolbarVisible);
+    }
+
     [Fact]
     public async Task NavigationAndUnavailableOwnerNeverReadOrAskForConsent()
     {
