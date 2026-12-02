@@ -1,9 +1,145 @@
+using PodWin.App;
 using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
 
 public sealed class FirstRunSetupViewModelTests
 {
+    [Fact]
+    public void NonRetryablePrerequisiteHidesFirstRunCardAndOmitsRetry()
+    {
+        var projection = FirstRunSetupViewModel.Project(
+            new(
+                FirstRunPrerequisiteState.NeedsAttention,
+                FirstRunStorageState.Ready,
+                FirstRunSessionSetupState.None,
+                false,
+                false,
+                PrerequisitesCanRetry: false),
+            LocalizationTests.English);
+
+        Assert.Equal(FirstRunSetupAction.None, projection.PrerequisiteAction);
+        Assert.False(projection.IsVisible);
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(-1, 0)]
+    [InlineData(double.NaN, 0)]
+    [InlineData(double.PositiveInfinity, 0)]
+    [InlineData(600, 300)]
+    public void FirstRunCardHeightIsCappedToHalfTheAvailableContent(
+        double availableHeight, double expected)
+    {
+        Assert.Equal(expected, FirstRunCardLayout.MaxCardHeight(availableHeight));
+    }
+
+    [Fact]
+    public void UnknownRetainedProbeOffersNoCreateAction()
+    {
+        var state = FirstRunSetupViewModel.FromRetainedProbe(RetainedSessionProbeResult.Unknown);
+        var projection = FirstRunSetupViewModel.Project(
+            new(
+                FirstRunPrerequisiteState.Ready,
+                FirstRunStorageState.Checking,
+                state,
+                false,
+                false),
+            LocalizationTests.English);
+
+        Assert.Equal(FirstRunSessionSetupState.Checking, state);
+        Assert.Equal(FirstRunSetupAction.None, projection.SessionAction);
+        Assert.Equal(
+            LocalizationTests.English.GetString("FirstRunSessionChecking"),
+            projection.SessionStatus);
+    }
+
+    [Fact]
+    public void ExhaustedUnknownRetainedProbeOffersCheckAgainInsteadOfCreate()
+    {
+        var state = FirstRunSetupViewModel.FromRetainedProbe(
+            RetainedSessionProbeResult.Unknown, retriesExhausted: true);
+        var projection = FirstRunSetupViewModel.Project(
+            new(
+                FirstRunPrerequisiteState.Ready,
+                FirstRunStorageState.CheckFailed,
+                state,
+                false,
+                false),
+            LocalizationTests.English);
+
+        Assert.Equal(FirstRunSessionSetupState.CheckFailed, state);
+        Assert.Equal(FirstRunSetupAction.CheckAgain, projection.SessionAction);
+        Assert.NotEqual(FirstRunSetupAction.Create, projection.SessionAction);
+        Assert.Equal(
+            LocalizationTests.English.GetString("FirstRunSessionCheckFailed"),
+            projection.SessionStatus);
+    }
+
+    [Fact]
+    public void InFlightRetainedProbeShowsCheckingWithoutAction()
+    {
+        var state = FirstRunSetupViewModel.FromRetainedProbe(
+            RetainedSessionProbeResult.Unknown,
+            probeInFlight: true,
+            retriesExhausted: true);
+        var projection = FirstRunSetupViewModel.Project(
+            new(
+                FirstRunPrerequisiteState.Ready,
+                FirstRunStorageState.Checking,
+                state,
+                false,
+                false),
+            LocalizationTests.English);
+
+        Assert.Equal(FirstRunSessionSetupState.Checking, state);
+        Assert.Equal(FirstRunSetupAction.None, projection.SessionAction);
+    }
+
+    [Fact]
+    public void CheckAgainReturnsToCheckingAndReconnectsForReusableProbe()
+    {
+        var failed = FirstRunSetupViewModel.Project(
+            new(
+                FirstRunPrerequisiteState.Ready,
+                FirstRunStorageState.CheckFailed,
+                FirstRunSetupViewModel.FromRetainedProbe(
+                    RetainedSessionProbeResult.Unknown, retriesExhausted: true),
+                false,
+                false),
+            LocalizationTests.English);
+        var checking = FirstRunSetupViewModel.Project(
+            new(
+                FirstRunPrerequisiteState.Ready,
+                FirstRunStorageState.Checking,
+                FirstRunSetupViewModel.FromRetainedProbe(
+                    RetainedSessionProbeResult.Unknown, probeInFlight: true),
+                false,
+                false),
+            LocalizationTests.English);
+        var reusable = FirstRunSetupViewModel.Project(
+            new(
+                FirstRunPrerequisiteState.Ready,
+                FirstRunStorageState.Ready,
+                FirstRunSetupViewModel.FromRetainedProbe(
+                    RetainedSessionProbeResult.Reusable),
+                false,
+                false),
+            LocalizationTests.English);
+
+        Assert.Equal(FirstRunSetupAction.CheckAgain, failed.SessionAction);
+        Assert.Equal(FirstRunSetupAction.None, checking.SessionAction);
+        Assert.Equal(FirstRunSetupAction.Reconnect, reusable.SessionAction);
+
+        var handler = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs")
+            .Replace("\r", "", StringComparison.Ordinal)
+            .Replace("\n", "", StringComparison.Ordinal)
+            .Replace(" ", "", StringComparison.Ordinal);
+        Assert.Contains(
+            "caseFirstRunSetupAction.CheckAgain:awaitsessionFlyout.RefreshRetainedSessionAsync(lifetime.Token);",
+            handler, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ReadyPrerequisitesAndNewStorageLeadToCreate()
     {
@@ -24,6 +160,7 @@ public sealed class FirstRunSetupViewModelTests
 
     [Theory]
     [InlineData(FirstRunSessionSetupState.Retained, FirstRunSetupAction.Reconnect)]
+    [InlineData(FirstRunSessionSetupState.EmptyPrivateRoot, FirstRunSetupAction.RemoveEmptyRoot)]
     [InlineData(FirstRunSessionSetupState.Unusable, FirstRunSetupAction.Guide)]
     public void RetainedStorageSelectsReconnectOrGuide(
         FirstRunSessionSetupState session, FirstRunSetupAction expected)
@@ -38,6 +175,25 @@ public sealed class FirstRunSetupViewModelTests
             LocalizationTests.English);
 
         Assert.Equal(expected, projection.SessionAction);
+    }
+
+    [Fact]
+    public void EmptyPrivateRootOffersOnlyConsentfulRemovalAction()
+    {
+        var viewModel = new FirstRunSetupViewModel(LocalizationTests.English);
+        var state = FirstRunSetupViewModel.FromRetainedProbe(
+            RetainedSessionProbeResult.EmptyPrivateRoot);
+
+        viewModel.Update(new(
+            FirstRunPrerequisiteState.Ready,
+            FirstRunStorageState.Ready,
+            state,
+            false,
+            false));
+
+        Assert.Equal(FirstRunSessionSetupState.EmptyPrivateRoot, state);
+        Assert.Equal(FirstRunSetupAction.RemoveEmptyRoot, viewModel.SessionAction);
+        Assert.Equal("Remove empty folder", viewModel.SessionActionLabel);
     }
 
     [Fact]
@@ -71,6 +227,130 @@ public sealed class FirstRunSetupViewModelTests
         Assert.Equal(
             LocalizationTests.English.GetString("FirstRunSessionStopped"),
             projection.SessionStatus);
+    }
+
+    [Fact]
+    public void AwaitingConsentUsesHonestStatusAndOffersNoCompetingAction()
+    {
+        var projection = Project(FirstRunSessionSetupState.AwaitingConsent);
+
+        Assert.Equal(FirstRunSetupAction.None, projection.SessionAction);
+        Assert.Equal(
+            LocalizationTests.English.GetString("FirstRunSessionAwaitingConsent"),
+            projection.SessionStatus);
+        Assert.Equal("Waiting for your confirmation.", projection.SessionStatus);
+    }
+
+    [Fact]
+    public void ConnectedWinsOverAwaitingConsent()
+    {
+        var state = FirstRunSetupViewModel.SessionStateFrom(new()
+        {
+            IsConnected = true,
+            IsAwaitingConsent = true,
+            IsBusy = true,
+            IsLaunchingOrObserving = true,
+            HasTarget = true,
+            IsRunning = true,
+            IsStopped = false,
+            HasFailedOrUnknownOutcome = true,
+            Retained = RetainedSessionProbeResult.Reusable
+        });
+
+        Assert.Equal(FirstRunSessionSetupState.Connected, state);
+    }
+
+    [Fact]
+    public void AwaitingConsentWinsOverBusyLaunchingAndObserving()
+    {
+        var state = FirstRunSetupViewModel.SessionStateFrom(new()
+        {
+            IsConnected = false,
+            IsAwaitingConsent = true,
+            IsBusy = true,
+            IsLaunchingOrObserving = true,
+            HasTarget = true,
+            IsRunning = true,
+            IsStopped = false,
+            HasFailedOrUnknownOutcome = false,
+            Retained = RetainedSessionProbeResult.Reusable
+        });
+
+        Assert.Equal(FirstRunSessionSetupState.AwaitingConsent, state);
+    }
+
+    [Theory]
+    [InlineData(SessionLaunchFlowState.Failed)]
+    [InlineData(SessionLaunchFlowState.OutcomeUnknown)]
+    [InlineData(SessionLaunchFlowState.Stopped)]
+    public void AwaitingConsentOverridesEveryPreservedFlowState(SessionLaunchFlowState priorFlow)
+    {
+        var state = FirstRunSetupViewModel.SessionStateFrom(new()
+        {
+            IsConnected = false,
+            IsAwaitingConsent = true,
+            IsBusy = true,
+            IsLaunchingOrObserving = false,
+            HasTarget = priorFlow != SessionLaunchFlowState.Failed,
+            IsRunning = false,
+            IsStopped = priorFlow == SessionLaunchFlowState.Stopped,
+            HasFailedOrUnknownOutcome =
+                priorFlow is SessionLaunchFlowState.Failed or SessionLaunchFlowState.OutcomeUnknown,
+            Retained = RetainedSessionProbeResult.None
+        });
+
+        Assert.Equal(FirstRunSessionSetupState.AwaitingConsent, state);
+    }
+
+    [Theory]
+    [InlineData(true, false, true, false, false, false, RetainedSessionProbeResult.None,
+        FirstRunSessionSetupState.Creating)]
+    [InlineData(false, true, true, false, false, false, RetainedSessionProbeResult.None,
+        FirstRunSessionSetupState.Creating)]
+    [InlineData(false, false, true, true, false, false, RetainedSessionProbeResult.None,
+        FirstRunSessionSetupState.Running)]
+    [InlineData(false, false, true, false, true, false, RetainedSessionProbeResult.None,
+        FirstRunSessionSetupState.Stopped)]
+    [InlineData(false, false, true, false, false, true, RetainedSessionProbeResult.None,
+        FirstRunSessionSetupState.Started)]
+    [InlineData(false, false, false, false, false, false, RetainedSessionProbeResult.None,
+        FirstRunSessionSetupState.None)]
+    [InlineData(false, false, false, false, false, false, RetainedSessionProbeResult.Reusable,
+        FirstRunSessionSetupState.Retained)]
+    [InlineData(false, false, false, false, false, false, RetainedSessionProbeResult.EmptyPrivateRoot,
+        FirstRunSessionSetupState.EmptyPrivateRoot)]
+    [InlineData(false, false, false, false, false, false, RetainedSessionProbeResult.Unusable,
+        FirstRunSessionSetupState.Unusable)]
+    public void SessionStateMappingIsUnchangedOutsideAwaitingConsent(
+        bool isBusy,
+        bool isLaunchingOrObserving,
+        bool hasTarget,
+        bool isRunning,
+        bool isStopped,
+        bool failedOrOutcomeUnknown,
+        RetainedSessionProbeResult retained,
+        FirstRunSessionSetupState expected)
+    {
+        var state = FirstRunSetupViewModel.SessionStateFrom(new()
+        {
+            IsConnected = false,
+            IsAwaitingConsent = false,
+            IsBusy = isBusy,
+            IsLaunchingOrObserving = isLaunchingOrObserving,
+            HasTarget = hasTarget,
+            IsRunning = isRunning,
+            IsStopped = isStopped,
+            HasFailedOrUnknownOutcome = failedOrOutcomeUnknown,
+            Retained = retained
+        });
+
+        Assert.Equal(expected, state);
+    }
+
+    [Fact]
+    public void DefaultSessionSetupStateRemainsChecking()
+    {
+        Assert.Equal(FirstRunSessionSetupState.Checking, default(FirstRunSessionSetupState));
     }
 
     [Theory]

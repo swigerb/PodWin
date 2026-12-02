@@ -133,7 +133,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 #else
                 new DirectUpdates.VelopackUpdateBackend(),
 #endif
-                this, PrepareUpdateRestartAsync, Close),
+                this, PrepareUpdateRestartAsync, Close, () => !sessionFlow.IsBusy),
             CreateStartupViewModel = confirmation => new(strings, startupRegistration, startupCommands, confirmation)
         };
         pages.Updates.PropertyChanged += (_, args) =>
@@ -215,7 +215,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 ObserveOwnedSessionButton,
                 DisconnectButton,
                 CreateOwnedSessionButton,
+                RemoveEmptySessionRootButton,
                 ReconnectOwnedSessionButton,
+                CheckAgainButton,
                 DiscoverButton,
                 TerminateOwnedSessionButton),
             new SessionFlyoutCallbacks(
@@ -560,7 +562,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             settingsItem.KeyTipPlacementMode = placement;
     }
 
-    private void Root_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyTitleBarLayout();
+    private void Root_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        ApplyTitleBarLayout();
+        UpdateFirstRunFrameMargin();
+    }
 
     private void ApplyTitleBarLayout()
     {
@@ -1048,9 +1054,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private async void NoticeRepairAccess_Click(object sender, RoutedEventArgs e) =>
         await RepairStorageAccessAsync();
 
-    private async Task RepairStorageAccessAsync()
+    private async Task RepairStorageAccessAsync(string? repairPath = null)
     {
-        var path = sessionFlow.RepairableStoragePath;
+        var path = repairPath ?? sessionFlow.RepairableStoragePath;
         if (path is null || closing)
             return;
         var accepted = await ContentDialogPresenter.ConfirmAsync(
@@ -1078,6 +1084,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             var (title, message) = StorageRepairFailureText(path, result);
             SetNotice(InfoBarSeverity.Warning, title, message);
         });
+        await sessionFlyout.RefreshRetainedSessionAsync(lifetime.Token);
     }
 
     private async void FirstRunCheckAgain_Click(object sender, RoutedEventArgs e) =>
@@ -1086,7 +1093,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private async void FirstRunStorageAction_Click(object sender, RoutedEventArgs e)
     {
         if (firstRun.StorageAction == FirstRunSetupAction.Repair)
-            await RepairStorageAccessAsync();
+            await RepairStorageAccessAsync(
+                sessionFlyout.RetainedSessionRepairPath ?? sessionFlow.RepairableStoragePath);
     }
 
     private async void FirstRunSessionAction_Click(object sender, RoutedEventArgs e)
@@ -1095,6 +1103,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         {
             case FirstRunSetupAction.Create:
                 await sessionFlyout.CreateOwnedSessionAsync();
+                break;
+            case FirstRunSetupAction.RemoveEmptyRoot:
+                await sessionFlyout.RemoveEmptySessionRootAsync();
                 break;
             case FirstRunSetupAction.Reconnect:
                 await sessionFlyout.ReconnectOwnedSessionAsync();
@@ -1107,6 +1118,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 break;
             case FirstRunSetupAction.Guide:
                 await OpenUserGuideAsync();
+                break;
+            case FirstRunSetupAction.CheckAgain:
+                await sessionFlyout.RefreshRetainedSessionAsync(lifetime.Token);
                 break;
         }
     }
@@ -1138,6 +1152,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     private void UpdateControls()
     {
+#if PODWIN_DIRECT
+        pages.Updates.RestartCommand.NotifyCanExecuteChanged();
+#endif
         var canUseRuntime = CanUseRuntime();
         DiscoverButton.IsEnabled = canUseRuntime;
         PrerequisiteCheckAgain.IsEnabled = DiscoverButton.IsEnabled;
@@ -1150,7 +1167,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         var launchable = channelCapabilities.SupportsOwnedSessions && flowIdle &&
             sessionFlow.Target is null && viewModel.Environment?.MeetsBaseline == true;
         CreateOwnedSessionButton.IsEnabled = launchable;
+        RemoveEmptySessionRootButton.IsEnabled = launchable;
         ReconnectOwnedSessionButton.IsEnabled = launchable;
+        CheckAgainButton.IsEnabled = canUseRuntime;
         var hasTarget = flowIdle && sessionFlow.Target is not null;
         ObserveOwnedSessionButton.IsEnabled = hasTarget;
         TerminateOwnedSessionButton.IsEnabled = hasTarget && sessionFlow.State != SessionState.Stopped;
@@ -1203,7 +1222,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             viewModel.Environment is not null,
             channelCapabilities.SupportsOwnedSessions,
             sessionFlyout.RetainedSessionState,
-            HasPendingSessionSwitch);
+            HasPendingSessionSwitch,
+            sessionFlyout.IsRetainedSessionProbeInFlight,
+            sessionFlyout.RetainedSessionProbeExhausted);
         sessionStatus.Update(input);
         sessionFlyout.ApplyState(input);
         viewModel.EnvironmentPage.ApplySessionActions(
@@ -1237,37 +1258,40 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 ? FirstRunPrerequisiteState.Ready
                 : FirstRunPrerequisiteState.NeedsAttention;
         var retained = sessionFlyout.RetainedSessionState;
-        var storage = sessionFlow.RepairableStoragePath is not null
+        var retainedProbeUnknown = retained == RetainedSessionProbeResult.Unknown;
+        var retainedProbeExhausted =
+            retainedProbeUnknown && sessionFlyout.RetainedSessionProbeExhausted;
+        var storage = sessionFlow.RepairableStoragePath is not null ||
+            retainedProbeExhausted && sessionFlyout.RetainedSessionRepairPath is not null
             ? FirstRunStorageState.NeedsRepair
-            : retained == RetainedSessionProbeResult.Unknown
-                ? FirstRunStorageState.Checking
+            : retainedProbeUnknown
+                ? retainedProbeExhausted
+                    ? FirstRunStorageState.CheckFailed
+                    : FirstRunStorageState.Checking
                 : FirstRunStorageState.Ready;
-        var session = connectedSession is not null
-            ? FirstRunSessionSetupState.Connected
-            : sessionFlow.IsBusy || sessionFlow.FlowState is
-                SessionLaunchFlowState.Launching or SessionLaunchFlowState.Observing
-                or SessionLaunchFlowState.AwaitingConsent
-                ? FirstRunSessionSetupState.Creating
-                : sessionFlow.Target is not null
-                    ? RunningOwnerTarget() is not null
-                        ? FirstRunSessionSetupState.Running
-                        : sessionFlow.State == SessionState.Stopped &&
-                            sessionFlow.FlowState is not
-                                (SessionLaunchFlowState.Failed or SessionLaunchFlowState.OutcomeUnknown)
-                            ? FirstRunSessionSetupState.Stopped
-                            : FirstRunSessionSetupState.Started
-                    : retained switch
-                    {
-                        RetainedSessionProbeResult.Reusable => FirstRunSessionSetupState.Retained,
-                        RetainedSessionProbeResult.Unusable => FirstRunSessionSetupState.Unusable,
-                        _ => FirstRunSessionSetupState.None
-                    };
+        var session = FirstRunSetupViewModel.SessionStateFrom(new()
+        {
+            IsConnected = connectedSession is not null,
+            IsAwaitingConsent = sessionFlow.IsAwaitingConsent,
+            IsBusy = sessionFlow.IsBusy,
+            IsLaunchingOrObserving = sessionFlow.FlowState is
+                SessionLaunchFlowState.Launching or SessionLaunchFlowState.Observing,
+            HasTarget = sessionFlow.Target is not null,
+            IsRunning = RunningOwnerTarget() is not null,
+            IsStopped = sessionFlow.State == SessionState.Stopped,
+            HasFailedOrUnknownOutcome = sessionFlow.FlowState is
+                SessionLaunchFlowState.Failed or SessionLaunchFlowState.OutcomeUnknown,
+            Retained = retained,
+            IsRetainedProbeInFlight = sessionFlyout.IsRetainedSessionProbeInFlight,
+            IsRetainedProbeExhausted = retainedProbeExhausted
+        });
         firstRun.Update(new(
             prerequisites,
             storage,
             session,
             connectedSession is not null,
-            busy || sessionFlow.IsBusy));
+            busy || sessionFlow.IsBusy,
+            viewModel.Discovery.CanRetryPrerequisites));
         FirstRunSetupCard.Visibility =
             firstRun.IsVisible && navigation.Current == NavigationDestination.Containers
                 ? Visibility.Visible
@@ -1278,7 +1302,12 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private void FirstRunSetupCard_SizeChanged(object sender, SizeChangedEventArgs e) =>
         UpdateFirstRunFrameMargin();
 
-    private void UpdateFirstRunFrameMargin() =>
+    private void PageContentHost_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateFirstRunFrameMargin();
+
+    private void UpdateFirstRunFrameMargin()
+    {
+        FirstRunSetupCard.MaxHeight = FirstRunCardLayout.MaxCardHeight(PageContentHost.ActualHeight);
         ContentFrame.Margin = new Thickness(
             0,
             FirstRunSetupCard.Visibility == Visibility.Visible
@@ -1286,6 +1315,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 : 0,
             0,
             0);
+    }
 
     // The caption appears only for a version a successful discovery actually read; otherwise it stays collapsed.
     private void SetRuntimeVersion(string? version)
@@ -1333,7 +1363,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     async Task<bool> DirectUpdates.IUpdateConsent.ConfirmRestartAsync(string version, CancellationToken cancellationToken)
     {
-        if (busy || closing || closePending)
+        if (busy || closing || closePending || sessionFlow.IsBusy)
             return false;
         var target = ownedSession.Lifecycle?.Target;
         var confirmed = await ContentDialogPresenter.ConfirmAsync(
@@ -1355,16 +1385,40 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     async Task<DirectUpdates.ConsentOutcome> DirectUpdates.IUpdateConsent.RequestRestartAsync(
         string version, CancellationToken cancellationToken)
     {
-        if (busy || closing || closePending || Root.XamlRoot is null)
+        if (busy || closing || closePending || sessionFlow.IsBusy || Root.XamlRoot is null)
             return DirectUpdates.ConsentOutcome.Refused;
         return await ((DirectUpdates.IUpdateConsent)this).ConfirmRestartAsync(version, cancellationToken)
             ? DirectUpdates.ConsentOutcome.Accepted : DirectUpdates.ConsentOutcome.Declined;
     }
 
+    async Task DirectUpdates.IUpdateConsent.ReportRestartFailedAsync(CancellationToken cancellationToken)
+    {
+        if (Root.XamlRoot is not { } root)
+            return;
+        await ContentDialogPresenter.ShowAsync(new ContentDialog
+        {
+            XamlRoot = root,
+            Title = strings.GetString("ShellUpdateRestartFailedTitle"),
+            Content = new TextBlock
+            {
+                Text = strings.GetString("ShellUpdateRestartFailedMessage"),
+                TextWrapping = TextWrapping.Wrap
+            },
+            CloseButtonText = strings.GetString("ShellUpdateRestartFailedClose"),
+            DefaultButton = ContentDialogButton.Close
+        }, cancellationToken);
+    }
+
     private async Task PrepareUpdateRestartAsync(CancellationToken token)
     {
-        if (busy || closing || closePending || ownedSession.Lifecycle?.Target != updateConfirmedTarget)
-            throw new InvalidOperationException("The owned session or active operation changed. Confirm restart again.");
+        if (sessionFlow.IsBusy)
+            throw new DirectUpdates.UpdateRestartRefusedException(
+                DirectUpdates.UpdateRestartRefusalReason.SessionBusy);
+        if (busy || closing || closePending || token.IsCancellationRequested ||
+            ownedSession.Lifecycle?.Target != updateConfirmedTarget)
+            throw new DirectUpdates.UpdateRestartRefusedException(
+                DirectUpdates.UpdateRestartRefusalReason.NotReady);
+        // Failures after teardown dispatch are unrecoverable; a busy rejection before dispatch keeps the app open.
         await DirectUpdates.UpdateRestartPreparation.PrepareAsync(ownedSession.Lifecycle, updateConfirmedTarget,
             async cancellation =>
             {

@@ -253,9 +253,14 @@ public sealed class UserGuideTests
         Assert.Contains("GuideTextScroll.ChangeView", code);
         Assert.Contains("SectionList.ScrollIntoView(ViewModel.SelectedSection)", code);
         Assert.Contains("item.TransformToVisual(SectionList)", code);
+        Assert.Contains("item.StartBringIntoView(new BringIntoViewOptions", code);
         Assert.True(code.IndexOf("SectionList.ScrollIntoView(ViewModel.SelectedSection)",
             StringComparison.Ordinal) < code.IndexOf("item.Focus(FocusState.Programmatic)",
             StringComparison.Ordinal));
+        Assert.True(code.IndexOf("item.StartBringIntoView", StringComparison.Ordinal)
+            < code.IndexOf("item.Focus(FocusState.Programmatic)", StringComparison.Ordinal));
+        Assert.True(code.IndexOf("item.Focus(FocusState.Programmatic)", StringComparison.Ordinal)
+            < code.IndexOf("var fullyVisible", StringComparison.Ordinal));
         var design = XDocument.Parse(Read("AppSource", Path.Combine("Styles", "DesignResources.xaml")));
         var monospace = Assert.Single(design.Descendants(), e =>
             (string?)e.Attribute(xaml + "Key") == "PodWinMonospaceFont");

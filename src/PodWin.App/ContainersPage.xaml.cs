@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using Microsoft.UI.Dispatching;
 using Windows.Foundation;
@@ -21,14 +22,22 @@ public sealed partial class ContainersPage : Page
     internal const double WideContentWidth = 880;
     internal const double NarrowPaneShare = 0.4;
     // One three-line row (about 84 epx) plus selection margin; the pane yields before the list drops below it.
-    internal const double MinListHeight = 96;
+    internal const double MinListHeight = ResponsiveToolbar.MinListHeight;
+    // A compact empty title remains readable while its icon and explanation stay reachable by scrolling.
+    internal const double MinEmptyStateHeight = ResponsiveToolbar.MinEmptyStateHeight;
     // Below one line of body text the details viewport collapses instead of showing a strip.
     internal const double MinViewportHeight = 20;
     private readonly UISettings uiSettings = new();
     private readonly double paneColumnSpacing;
     private ShellPages pages = null!;
     private bool synchronizingSelection;
+    private bool refreshRestorePending;
+    private bool refreshUserInteracted;
     private Size lastLayoutSize;
+    private StackPanel? emptyStateRoot;
+    private FontIcon? emptyStateIcon;
+    private Thickness emptyStatePadding;
+    private double emptyStateSpacing;
     private readonly ResettableObservableCollection<ContainerSummary> displayedRows = [];
     public ContainersViewModel ViewModel { get; private set; } = null!;
     public ContainersPage()
@@ -36,16 +45,22 @@ public sealed partial class ContainersPage : Page
         InitializeComponent();
         NavigationCacheMode = NavigationCacheMode.Required;
         paneColumnSpacing = ContainerContentLayout.ColumnSpacing;
-        BoundedViewport.Attach(ContainersControlsViewport, ContainersLayout);
         ContainerList.ItemsSource = displayedRows;
         InventoryColumnHeaders.Attach(ContainerInventoryHeader, ContainerList);
         RefreshFocusReturn.Attach(RefreshButton);
+        ContainersLayout.SizeChanged += (_, args) => UpdateToolbarLayout(args.NewSize.Height);
+        ContainerToolbar.SizeChanged += (_, _) => UpdateToolbarLayout(ContainersLayout.ActualHeight);
+        ContainerStatusPanel.SizeChanged += (_, _) => UpdateToolbarLayout(ContainersLayout.ActualHeight);
         ContainerContentLayout.SizeChanged += (_, args) => UpdateContentLayout(args.NewSize);
         ContainerInventoryHeader.SizeChanged += (_, _) => UpdateContentLayout(lastLayoutSize);
         ContainerSelectionActions.SizeChanged += (_, _) => UpdateContentLayout(lastLayoutSize);
         ContainerSelectionStack.SizeChanged += (_, _) => UpdateContentLayout(lastLayoutSize);
         ContainerInspectorActions.SizeChanged += (_, _) => UpdateContentLayout(lastLayoutSize);
         ContainerSelectionHeading.SizeChanged += (_, _) => UpdateContentLayout(lastLayoutSize);
+        ContainersEmptyStateView.SizeChanged += (_, _) => UpdateEmptyStateAnatomy();
+        AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(MarkRefreshInteraction), true);
+        AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(MarkRefreshInteraction), true);
+        AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(MarkRefreshInteraction), true);
     }
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -57,6 +72,8 @@ public sealed partial class ContainersPage : Page
         Bindings.Update();
         SynchronizeRows();
         UpdateContentLayout(new Size(ContainerContentLayout.ActualWidth, ContainerContentLayout.ActualHeight));
+        UpdateToolbarLayout(ContainersLayout.ActualHeight);
+        UpdateEmptyStateAnatomy();
     }
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
@@ -66,14 +83,55 @@ public sealed partial class ContainersPage : Page
     }
 
     private void TextScaleFactor_Changed(UISettings sender, object args) =>
-        DispatcherQueue.TryEnqueue(() => UpdateContentLayout(
-            new Size(ContainerContentLayout.ActualWidth, ContainerContentLayout.ActualHeight)));
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            UpdateContentLayout(
+                new Size(ContainerContentLayout.ActualWidth, ContainerContentLayout.ActualHeight));
+            UpdateToolbarLayout(ContainersLayout.ActualHeight);
+        });
+
+    private void UpdateToolbarLayout(double hostHeight)
+    {
+        var naturalHeight = Math.Max(ContainerToolbar.ActualHeight, ContainerToolbar.DesiredSize.Height);
+        var minimumContentHeight = ResponsiveToolbar.CalculateMinimumContentHeight(
+            ContainerStatusPanel.ActualHeight,
+            ContainersLayout.RowSpacing,
+            ViewModel is { IsEmptyStateVisible: true });
+        var cap = ResponsiveToolbar.CalculateMaxHeight(
+            hostHeight,
+            naturalHeight,
+            minimumContentHeight);
+        if (ContainersControlsViewport.MaxHeight != cap)
+            ContainersControlsViewport.MaxHeight = cap;
+        UpdateEmptyStateAnatomy();
+    }
+
+    private void UpdateEmptyStateAnatomy()
+    {
+        if (ContainersEmptyStateView.Visibility != Visibility.Visible)
+            return;
+        emptyStateRoot ??= FindDescendant<StackPanel>(ContainersEmptyStateView);
+        if (emptyStateRoot is null)
+            return;
+        if (emptyStateIcon is null)
+        {
+            emptyStateIcon = FindDescendant<FontIcon>(ContainersEmptyStateView);
+            emptyStatePadding = emptyStateRoot.Padding;
+            emptyStateSpacing = emptyStateRoot.Spacing;
+        }
+        if (emptyStateIcon is null)
+            return;
+        var compact = ContainersEmptyStateView.ActualHeight < MinListHeight;
+        emptyStateRoot.VerticalAlignment = compact ? VerticalAlignment.Top : VerticalAlignment.Center;
+        emptyStateRoot.Padding = compact ? new Thickness(0) : emptyStatePadding;
+        emptyStateRoot.Spacing = compact ? 0 : emptyStateSpacing;
+        emptyStateIcon.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     private void UpdateContentLayout(Size size)
     {
         if (ContainerContentLayout.ActualWidth > 0 && ContainerContentLayout.ActualHeight > 0)
             size = new Size(ContainerContentLayout.ActualWidth, ContainerContentLayout.ActualHeight);
-        ContainersControlsViewport.MaxHeight = BoundedViewport.Cap(ContainersLayout.ActualHeight);
         var wide = size.Width >= WideContentWidth * Math.Max(1, uiSettings.TextScaleFactor);
         VisualStateManager.GoToState(this, wide ? "WideContainers" : "NarrowContainers", false);
         lastLayoutSize = size;
@@ -111,7 +169,10 @@ public sealed partial class ContainersPage : Page
         if (e.PropertyName is nameof(ViewModel.HasRows) or nameof(ViewModel.HasSelection) or
             nameof(ViewModel.SelectionPaneText) or nameof(ViewModel.HasSingleSelection) or
             nameof(ViewModel.Items))
+        {
             UpdateContentLayout(lastLayoutSize);
+            UpdateToolbarLayout(ContainersLayout.ActualHeight);
+        }
         if (e.PropertyName == nameof(ViewModel.ItemCountText) &&
             ViewModel.InventoryState == ContainerInventoryState.Ready)
             ScheduleStatusAnnouncement(ItemCount);
@@ -123,7 +184,10 @@ public sealed partial class ContainersPage : Page
         else if (e.PropertyName == nameof(ViewModel.SelectedContainers))
             SynchronizeSelection();
         if (e.PropertyName is nameof(ViewModel.Items) or nameof(ViewModel.InventoryState))
+        {
             SetActionStatus("");
+            UpdateEmptyStateAnatomy();
+        }
     }
 
     private void QueueFilteredListPositionReset() =>
@@ -327,9 +391,70 @@ public sealed partial class ContainersPage : Page
     private async void Refresh_Click(object sender, RoutedEventArgs e)
     {
         var focusedRow = GetFocusedRow();
+        var anchorRow = focusedRow ?? ContainerList.SelectedItems.OfType<ContainerSummary>().FirstOrDefault();
+        var viewport = FindDescendant<ScrollViewer>(ContainerList);
+        var offset = viewport?.VerticalOffset;
+        var anchorViewportTop = GetRowViewportTop(anchorRow, viewport);
+        refreshRestorePending = true;
+        refreshUserInteracted = false;
+        void ViewChanged(object? sender, ScrollViewerViewChangedEventArgs args)
+        {
+            if (refreshRestorePending && args.IsIntermediate)
+                refreshUserInteracted = true;
+        }
+        if (viewport is not null)
+            viewport.ViewChanged += ViewChanged;
         await pages.RefreshAsync();
-        if (focusedRow is not null)
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => RestoreFocusedRow(focusedRow));
+        if (anchorRow is not null || (viewport is not null && offset is not null))
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                // The first pass realizes the collection; the second runs after container recycling settles.
+                RestoreRefreshContext(anchorRow, anchorViewportTop, viewport, offset);
+                DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+                {
+                    RestoreRefreshContext(anchorRow, anchorViewportTop, viewport, offset);
+                    if (viewport is not null)
+                        viewport.ViewChanged -= ViewChanged;
+                    refreshRestorePending = false;
+                });
+            });
+        else
+        {
+            if (viewport is not null)
+                viewport.ViewChanged -= ViewChanged;
+            refreshRestorePending = false;
+        }
+    }
+
+    private void RestoreRefreshContext(
+        ContainerSummary? anchorRow,
+        double? anchorViewportTop,
+        ScrollViewer? viewport,
+        double? offset)
+    {
+        if (!IsLoaded || viewport is null || offset is null)
+            return;
+
+        var targetRow = anchorRow is null ? null : FindItemByIdentity(anchorRow.Id);
+        ContainerList.UpdateLayout();
+        double? anchorContentTop = null;
+        // Virtualization may leave the anchor unrealized; in that case CalculateTarget keeps the raw offset.
+        if (targetRow is not null && ContainerList.ContainerFromItem(targetRow) is UIElement container)
+        {
+            var currentViewportTop = container.TransformToVisual(viewport).TransformPoint(new Point());
+            anchorContentTop = viewport.VerticalOffset + currentViewportTop.Y;
+        }
+        var target = RefreshScrollRestore.CalculateTarget(
+            offset.Value,
+            viewport.ScrollableHeight,
+            anchorViewportTop,
+            anchorContentTop,
+            refreshUserInteracted);
+        if (target is null)
+            return;
+        if (targetRow is not null)
+            RestoreFocusedRow(targetRow);
+        viewport.ChangeView(null, target.Value, null, true);
     }
 
     private ContainerSummary? GetFocusedRow()
@@ -341,6 +466,27 @@ public sealed partial class ContainersPage : Page
             ContainerList.SelectedItems.Contains(row)
                 ? row
                 : null;
+    }
+
+    private ContainerSummary? FindItemByIdentity(string? id) =>
+        id is { Length: > 0 }
+            ? ViewModel.Items.FirstOrDefault(item =>
+                string.Equals(item.Id, id, StringComparison.Ordinal))
+            : null;
+
+    private double? GetRowViewportTop(ContainerSummary? row, ScrollViewer? viewport)
+    {
+        if (row is null || viewport is null ||
+            !ViewModel.Items.Any(item => ReferenceEquals(item, row)) ||
+            ContainerList.ContainerFromItem(row) is not UIElement container)
+            return null;
+        return container.TransformToVisual(viewport).TransformPoint(new Point()).Y;
+    }
+
+    private void MarkRefreshInteraction(object sender, RoutedEventArgs e)
+    {
+        if (refreshRestorePending)
+            refreshUserInteracted = true;
     }
 
     private void RestoreFocusedRow(ContainerSummary row)
@@ -358,5 +504,18 @@ public sealed partial class ContainersPage : Page
             ContainerList.SelectedItems.Contains(focusedRow))
             return;
         target.Focus(FocusState.Programmatic);
+    }
+
+    private static T? FindDescendant<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            var child = VisualTreeHelper.GetChild(root, index);
+            if (child is T match)
+                return match;
+            if (FindDescendant<T>(child) is { } descendant)
+                return descendant;
+        }
+        return null;
     }
 }

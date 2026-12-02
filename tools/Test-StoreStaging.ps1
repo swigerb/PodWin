@@ -42,7 +42,7 @@ try {
          xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
          IgnorableNamespaces="uap3 uap5 desktop rescap">
-  <Identity Name="MightyB.PodWin" Publisher="CN=6B570D4D-EF69-4FE4-A790-CF092F7A9166" Version="1.2.1.0" ProcessorArchitecture="{0}" />
+  <Identity Name="MightyB.PodWin" Publisher="CN=6B570D4D-EF69-4FE4-A790-CF092F7A9166" Version="1.2.2.0" ProcessorArchitecture="{0}" />
   <Dependencies>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.26100.0" MaxVersionTested="10.0.26300.0" />
   </Dependencies>
@@ -157,15 +157,15 @@ try {
     }
     function New-Bundle([string]$Path, [string[]]$Architectures, [switch]$IncludeResourcePackage) {
         $packageElements = @($Architectures | ForEach-Object {
-            '      <Package Type="application" Architecture="{0}" Version="1.2.1.0" ResourceId="" FileName="{0}.msix" Offset="0" Size="1" />' -f $_
+            '      <Package Type="application" Architecture="{0}" Version="1.2.2.0" ResourceId="" FileName="{0}.msix" Offset="0" Size="1" />' -f $_
         })
         if ($IncludeResourcePackage) {
-            $packageElements += '      <Package Type="resource" Architecture="neutral" Version="1.2.1.0" ResourceId="en-US" FileName="resources.msix" Offset="0" Size="1" />'
+            $packageElements += '      <Package Type="resource" Architecture="neutral" Version="1.2.2.0" ResourceId="en-US" FileName="resources.msix" Offset="0" Size="1" />'
         }
         $packages = $packageElements -join "`n"
         $manifest = @"
 <Bundle xmlns="http://schemas.microsoft.com/appx/2013/bundle">
-  <Identity Name="MightyB.PodWin" Publisher="CN=6B570D4D-EF69-4FE4-A790-CF092F7A9166" Version="1.2.1.0" />
+  <Identity Name="MightyB.PodWin" Publisher="CN=6B570D4D-EF69-4FE4-A790-CF092F7A9166" Version="1.2.2.0" />
   <Packages>
 $packages
   </Packages>

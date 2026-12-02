@@ -1,8 +1,8 @@
 Troubleshooting PodWin
 ======================
 
-This page accompanies the `User guide <user-guide.rst>`_ for the PodWin 1.0
-scope. Errors do not establish an empty inventory, stopped VM,
+This page accompanies the `User guide <user-guide.rst>`_.
+Errors do not establish an empty inventory, stopped VM,
 or permission to change runtime state.
 
 Discovery and prerequisites
@@ -513,6 +513,10 @@ available, the dialog reports that the entry was saved and points to
 **Settings > Privacy and diagnostics > Open logs folder**. If the entry could
 not be saved, check disk space and folder permissions for local app data, then
 restart PodWin.
+
+This is a standard Windows dialog, not part of PodWin's window, because it must
+work even when PodWin's interface has already stopped. Windows draws it in the
+light style even when Windows or PodWin uses **Dark**.
 
 Failures before PodWin resolves its storage cannot be recorded. This includes a
 build whose channel does not match its package identity, such as Direct files

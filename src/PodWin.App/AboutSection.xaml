@@ -61,32 +61,7 @@
         <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto"
               ColumnSpacing="{StaticResource PodWinSpaceSmall}"
               RowSpacing="{StaticResource PodWinSpaceXSmall}">
-            <HyperlinkButton x:Name="StoreLink" x:Uid="AboutStoreLink"
-                             NavigateUri="ms-windows-store://pdp/?productid=9P48Q1CXZ8KH"
-                             ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
-                             HorizontalAlignment="Stretch"
-                             AutomationProperties.AutomationId="AboutStoreLink" />
-            <HyperlinkButton x:Name="StoreWebLink" x:Uid="AboutStoreWebLink" Grid.Column="1"
-                             NavigateUri="https://apps.microsoft.com/detail/9P48Q1CXZ8KH"
-                             ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
-                             HorizontalAlignment="Stretch"
-                             AutomationProperties.AutomationId="AboutStoreWebLink" />
-            <HyperlinkButton x:Name="ReviewLink" x:Uid="AboutReviewLink" Grid.Row="1"
-                             NavigateUri="ms-windows-store://review/?ProductId=9P48Q1CXZ8KH"
-                             ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
-                             HorizontalAlignment="Stretch"
-                             AutomationProperties.AutomationId="AboutReviewLink" />
-            <HyperlinkButton x:Name="WebsiteLink" x:Uid="AboutWebsiteLink" Grid.Row="1" Grid.Column="1"
-                             NavigateUri="https://podwin.app"
-                             ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
-                             HorizontalAlignment="Stretch"
-                             AutomationProperties.AutomationId="AboutWebsiteLink" />
-            <HyperlinkButton x:Name="SupportLink" x:Uid="AboutSupportLink" Grid.Row="2" Grid.ColumnSpan="2"
-                             NavigateUri="https://podwin.app/privacy#support"
-                             ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
-                             HorizontalAlignment="Left"
-                             AutomationProperties.AutomationId="AboutSupportLink" />
-            <HyperlinkButton x:Name="UserGuideButton" x:Uid="AboutUserGuideLink" Grid.Row="3"
+            <HyperlinkButton x:Name="UserGuideButton" x:Uid="AboutUserGuideLink"
                              HorizontalAlignment="Left" Click="UserGuide_Click"
                              AutomationProperties.AutomationId="AboutUserGuideLink">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
@@ -96,10 +71,35 @@
                 </StackPanel>
             </HyperlinkButton>
             <HyperlinkButton x:Name="WslcSetupLink" x:Uid="AboutWslcSetupLink"
-                             Grid.Row="3" Grid.Column="1" HorizontalAlignment="Left"
+                             Grid.Column="1" HorizontalAlignment="Left"
                              NavigateUri="{x:Bind presentation:DiscoveryNotice.SetupUri}"
                              ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
                              AutomationProperties.AutomationId="AboutWslcSetupLink" />
+            <HyperlinkButton x:Name="StoreLink" x:Uid="AboutStoreLink" Grid.Row="1"
+                             NavigateUri="ms-windows-store://pdp/?productid=9P48Q1CXZ8KH"
+                             ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                             HorizontalAlignment="Stretch"
+                             AutomationProperties.AutomationId="AboutStoreLink" />
+            <HyperlinkButton x:Name="StoreWebLink" x:Uid="AboutStoreWebLink" Grid.Row="1" Grid.Column="1"
+                             NavigateUri="https://apps.microsoft.com/detail/9P48Q1CXZ8KH"
+                             ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                             HorizontalAlignment="Stretch"
+                             AutomationProperties.AutomationId="AboutStoreWebLink" />
+            <HyperlinkButton x:Name="ReviewLink" x:Uid="AboutReviewLink" Grid.Row="2"
+                             NavigateUri="ms-windows-store://review/?ProductId=9P48Q1CXZ8KH"
+                             ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                             HorizontalAlignment="Stretch"
+                             AutomationProperties.AutomationId="AboutReviewLink" />
+            <HyperlinkButton x:Name="WebsiteLink" x:Uid="AboutWebsiteLink" Grid.Row="2" Grid.Column="1"
+                             NavigateUri="https://podwin.app"
+                             ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                             HorizontalAlignment="Stretch"
+                             AutomationProperties.AutomationId="AboutWebsiteLink" />
+            <HyperlinkButton x:Name="SupportLink" x:Uid="AboutSupportLink" Grid.Row="3" Grid.ColumnSpan="2"
+                             NavigateUri="https://podwin.app/privacy#support"
+                             ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                             HorizontalAlignment="Left"
+                             AutomationProperties.AutomationId="AboutSupportLink" />
             <HyperlinkButton x:Name="FeedbackLink" x:Uid="AboutFeedbackLink" Grid.Row="4"
                              Grid.ColumnSpan="2" HorizontalAlignment="Left"
                              NavigateUri="https://github.com/swigerb/PodWin/issues/new/choose"

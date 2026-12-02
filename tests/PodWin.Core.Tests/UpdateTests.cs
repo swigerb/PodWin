@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using PodWin.App;
@@ -97,8 +98,16 @@ public sealed class UpdateTests
     [Fact]
     public async Task ManifestTimeoutFromFakeHttpHandlerIsReportedAsConnectionFailure()
     {
-        using var client = new HttpClient(new TaskCanceledHandler());
-        var backend = new HttpCheckBackend(client);
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var trust = UpdateTrustRoot.FromBase64(
+            Convert.ToBase64String(key.ExportSubjectPublicKeyInfo()));
+        using var client = new HttpClient(new BlockingHandler());
+        var feed = new VerifiedUpdateFeed(
+            client,
+            new Uri("https://updates.example.test"),
+            trust,
+            manifestTimeout: TimeSpan.FromMilliseconds(20));
+        var backend = new ManifestFeedCheckBackend(feed);
         var model = new UpdateViewModel(
             LocalizationTests.English, backend, new AcceptConsent(),
             _ => Task.CompletedTask, static () => { });
@@ -113,8 +122,16 @@ public sealed class UpdateTests
     [Fact]
     public async Task CallerCancellationDuringManifestCheckIsReportedAsCanceled()
     {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var trust = UpdateTrustRoot.FromBase64(
+            Convert.ToBase64String(key.ExportSubjectPublicKeyInfo()));
         using var client = new HttpClient(new BlockingHandler());
-        var backend = new HttpCheckBackend(client);
+        var feed = new VerifiedUpdateFeed(
+            client,
+            new Uri("https://updates.example.test"),
+            trust,
+            manifestTimeout: TimeSpan.FromMinutes(1));
+        var backend = new ManifestFeedCheckBackend(feed);
         var model = new UpdateViewModel(
             LocalizationTests.English, backend, new AcceptConsent(),
             _ => Task.CompletedTask, static () => { });
@@ -183,7 +200,7 @@ public sealed class UpdateTests
     }
 
     [Fact]
-    public async Task ConsentDownloadShutdownApplyAndExitAreOrdered()
+    public async Task ConsentDownloadVerifyShutdownApplyAndExitAreOrdered()
     {
         var fixture = new Fixture();
         await fixture.Model.CheckCommand.ExecuteAsync(null);
@@ -195,7 +212,273 @@ public sealed class UpdateTests
         Assert.DoesNotContain("apply", fixture.Events);
         await fixture.Model.RestartCommand.ExecuteAsync(null);
         Assert.Equal(["check", "consent-download:1.2.3", "download",
-            "consent-restart:1.2.3", "shutdown", "apply", "exit"], fixture.Events);
+            "consent-restart:1.2.3", "verify", "shutdown", "apply", "exit"], fixture.Events);
+    }
+
+    [Fact]
+    public async Task VerificationFailureBeforeTeardownLeavesUpdateDownloadableAndRetryable()
+    {
+        var fixture = new Fixture();
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+        fixture.FailingStep = "verify";
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.Equal("1.2.3", fixture.Model.AvailableVersion);
+        Assert.False(fixture.Model.Downloaded);
+        Assert.True(fixture.Model.DownloadCommand.CanExecute(null));
+        Assert.False(fixture.Model.RestartCommand.CanExecute(null));
+        Assert.Equal(LocalizationTests.English.GetString("UpdatesVerificationFailed"), fixture.Model.Status);
+        Assert.DoesNotContain("shutdown", fixture.Events);
+        Assert.DoesNotContain("apply", fixture.Events);
+        Assert.DoesNotContain("exit", fixture.Events);
+
+        fixture.FailingStep = null;
+        fixture.Events.Clear();
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+        Assert.Equal(["consent-download:1.2.3", "download"], fixture.Events);
+        Assert.True(fixture.Model.Downloaded);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+        Assert.Equal(["consent-download:1.2.3", "download",
+            "consent-restart:1.2.3", "verify", "shutdown", "apply", "exit"], fixture.Events);
+    }
+
+    [Fact]
+    public async Task ApplyFailureAfterTeardownReportsFailureAndExits()
+    {
+        var fixture = new Fixture { FailingStep = "apply" };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.Equal(["check", "consent-download:1.2.3", "download",
+            "consent-restart:1.2.3", "verify", "shutdown", "apply", "report-restart-failed", "exit"],
+            fixture.Events);
+        Assert.False(fixture.Model.IsBusy);
+    }
+
+    [Fact]
+    public async Task ShutdownFailureAfterTeardownReportsFailureWithoutApplyingAndExits()
+    {
+        var fixture = new Fixture { FailingStep = "shutdown" };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.Equal(["check", "consent-download:1.2.3", "download",
+            "consent-restart:1.2.3", "verify", "shutdown", "report-restart-failed", "exit"],
+            fixture.Events);
+        Assert.DoesNotContain("apply", fixture.Events);
+        Assert.False(fixture.Model.IsBusy);
+    }
+
+    [Fact]
+    public async Task ShutdownRefusalBeforeTeardownRemainsDownloadableAndRetryable()
+    {
+        var fixture = new Fixture { FailingStep = "shutdown-refused" };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.True(fixture.Model.Downloaded);
+        Assert.True(fixture.Model.RestartCommand.CanExecute(null));
+        Assert.Equal(LocalizationTests.English.GetString("UpdatesRestartRefused"), fixture.Model.Status);
+        Assert.DoesNotContain("report-restart-failed", fixture.Events);
+        Assert.DoesNotContain("apply", fixture.Events);
+        Assert.DoesNotContain("exit", fixture.Events);
+
+        fixture.FailingStep = null;
+        fixture.Events.Clear();
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+        Assert.Equal(["consent-restart:1.2.3", "verify", "shutdown", "apply", "exit"], fixture.Events);
+    }
+
+    [Fact]
+    public async Task OwnerBusyRestartIsRefusedBeforeTeardownAndCanBeRetried()
+    {
+        var runtime = new BusyOnceOwnedRuntime();
+        var lifecycle = new SessionLifecycle(runtime);
+        var released = 0;
+        var fixture = new Fixture
+        {
+            ShutdownBehavior = token => UpdateRestartPreparation.PrepareAsync(
+                lifecycle, runtime.Target, _ =>
+                {
+                    released++;
+                    return Task.CompletedTask;
+                }, token),
+        };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.Equal(0, released);
+        Assert.Equal(0, runtime.Terminations);
+        Assert.True(fixture.Model.Downloaded);
+        Assert.Equal(LocalizationTests.English.GetString("UpdatesRestartRefused"), fixture.Model.Status);
+        Assert.DoesNotContain("report-restart-failed", fixture.Events);
+        Assert.DoesNotContain("apply", fixture.Events);
+        Assert.DoesNotContain("exit", fixture.Events);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, released);
+        Assert.Equal(1, runtime.Terminations);
+        Assert.Contains("exit", fixture.Events);
+    }
+
+    [Theory]
+    [InlineData(typeof(InvalidOperationException))]
+    [InlineData(typeof(SessionOwnerException))]
+    [InlineData(typeof(IOException))]
+    public async Task FailureAfterRestartTeardownBeginsStillReportsFailureAndExits(Type failureType)
+    {
+        var runtime = new FailingTerminationOwnedRuntime(failureType);
+        var lifecycle = new SessionLifecycle(runtime);
+        var fixture = new Fixture
+        {
+            ShutdownBehavior = token => UpdateRestartPreparation.PrepareAsync(
+                lifecycle, runtime.Target, _ => Task.CompletedTask, token),
+        };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, runtime.Terminations);
+        Assert.Contains("report-restart-failed", fixture.Events);
+        Assert.Contains("exit", fixture.Events);
+        Assert.DoesNotContain("apply", fixture.Events);
+    }
+
+    [Fact]
+    public async Task RestartTeardownWithoutConfirmedStoppedStateStillReportsFailureAndExits()
+    {
+        var runtime = new FakeOwnedRuntime { Result = SessionState.Unknown };
+        var lifecycle = new SessionLifecycle(runtime);
+        var fixture = new Fixture
+        {
+            ShutdownBehavior = token => UpdateRestartPreparation.PrepareAsync(
+                lifecycle, runtime.Target, _ => Task.CompletedTask, token),
+        };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.True(runtime.Terminated);
+        Assert.Contains("report-restart-failed", fixture.Events);
+        Assert.Contains("exit", fixture.Events);
+        Assert.DoesNotContain("apply", fixture.Events);
+    }
+
+    [Fact]
+    public async Task BusyReleaseOwnerAfterSuccessfulTerminationStillReportsFailureAndExits()
+    {
+        var runtime = new FakeOwnedRuntime { Result = SessionState.Stopped };
+        var lifecycle = new SessionLifecycle(runtime);
+        var fixture = new Fixture
+        {
+            ShutdownBehavior = token => UpdateRestartPreparation.PrepareAsync(
+                lifecycle, runtime.Target,
+                _ => Task.FromException(new SessionOperationBusyException()), token),
+        };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.True(runtime.Terminated);
+        Assert.Contains("report-restart-failed", fixture.Events);
+        Assert.Contains("exit", fixture.Events);
+        Assert.DoesNotContain("apply", fixture.Events);
+    }
+
+    [Theory]
+    [InlineData(SessionState.Stopped)]
+    [InlineData(SessionState.Unknown)]
+    public async Task BusyRestartRefusalRestoresPreviousLifecycleState(SessionState previousState)
+    {
+        var runtime = new BusyTerminationOwnedRuntime();
+        var lifecycle = new SessionLifecycle(runtime);
+        if (previousState == SessionState.Stopped)
+            await lifecycle.ObserveAsync(CancellationToken.None);
+        Assert.Equal(previousState, lifecycle.State);
+
+        await Assert.ThrowsAsync<UpdateRestartRefusedException>(() =>
+            UpdateRestartPreparation.PrepareAsync(
+                lifecycle, runtime.Target, _ => Task.CompletedTask, CancellationToken.None));
+
+        Assert.Equal(previousState, lifecycle.State);
+    }
+
+    [Theory]
+    [InlineData("SessionBusy", "UpdatesRestartRefused")]
+    [InlineData("NotReady", "UpdatesRestartNotReady")]
+    public async Task RestartRefusalReasonUsesHonestStatus(
+        string reasonName, string expectedKey)
+    {
+        var reason = Enum.Parse<UpdateRestartRefusalReason>(reasonName);
+        var fixture = new Fixture
+        {
+            ShutdownBehavior = _ => Task.FromException(new UpdateRestartRefusedException(reason)),
+        };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.Equal(LocalizationTests.English.GetString(expectedKey), fixture.Model.Status);
+        Assert.True(fixture.Model.Downloaded);
+        Assert.DoesNotContain("report-restart-failed", fixture.Events);
+        Assert.DoesNotContain("exit", fixture.Events);
+    }
+
+    [Fact]
+    public async Task RestartFailureDialogExceptionStillExitsAfterTeardownFailure()
+    {
+        var fixture = new Fixture
+        {
+            FailingStep = "shutdown",
+            RestartFailureDialogThrows = true,
+        };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.Equal(["check", "consent-download:1.2.3", "download",
+            "consent-restart:1.2.3", "verify", "shutdown", "report-restart-failed", "exit"],
+            fixture.Events);
+        Assert.DoesNotContain("apply", fixture.Events);
+        Assert.False(fixture.Model.IsBusy);
+    }
+
+    [Fact]
+    public async Task CancellationAfterTeardownReportsFailureWithoutApplyingAndExits()
+    {
+        var fixture = new Fixture();
+        fixture.ShutdownBehavior = _ =>
+        {
+            fixture.Model.RestartCommand.Cancel();
+            return Task.CompletedTask;
+        };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.Equal(["check", "consent-download:1.2.3", "download",
+            "consent-restart:1.2.3", "verify", "shutdown", "report-restart-failed", "exit"],
+            fixture.Events);
+        Assert.DoesNotContain("apply", fixture.Events);
+        Assert.False(fixture.Model.IsBusy);
     }
 
     [Theory]
@@ -290,17 +573,16 @@ public sealed class UpdateTests
     [Theory]
     [InlineData("check")]
     [InlineData("download")]
-    [InlineData("shutdown")]
-    [InlineData("apply")]
+    [InlineData("shutdown-refused")]
     public async Task FailureIsVisibleAndNeverExits(string failingStep)
     {
         var fixture = new Fixture { FailingStep = failingStep };
         await fixture.Model.CheckCommand.ExecuteAsync(null);
         if (failingStep != "check")
             await fixture.Model.DownloadCommand.ExecuteAsync(null);
-        if (failingStep is "shutdown" or "apply")
+        if (failingStep == "shutdown-refused")
             await fixture.Model.RestartCommand.ExecuteAsync(null);
-        Assert.Contains("Update failed", fixture.Model.Status);
+        Assert.Contains(failingStep == "shutdown-refused" ? "couldn't restart" : "Update failed", fixture.Model.Status);
         Assert.DoesNotContain("exit", fixture.Events);
         if (failingStep != "apply")
             Assert.DoesNotContain("apply", fixture.Events);
@@ -509,6 +791,83 @@ public sealed class UpdateTests
         Assert.Equal(expected, actual);
     }
 
+    [Fact]
+    public void UpdateRestartRefusalsGateEveryEntryWhileASessionOperationIsRunning()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs").ReplaceLineEndings("\n");
+        var confirm = Slice(source,
+            "async Task<bool> DirectUpdates.IUpdateConsent.ConfirmRestartAsync",
+            "async Task<DirectUpdates.ConsentOutcome> DirectUpdates.IUpdateConsent.RequestDownloadAsync");
+        var request = Slice(source,
+            "async Task<DirectUpdates.ConsentOutcome> DirectUpdates.IUpdateConsent.RequestRestartAsync",
+            "async Task DirectUpdates.IUpdateConsent.ReportRestartFailedAsync");
+        var prepare = Slice(source,
+            "private async Task PrepareUpdateRestartAsync",
+            "#endif");
+
+        Assert.Contains("sessionFlow.IsBusy", confirm);
+        Assert.Contains("sessionFlow.IsBusy", request);
+        Assert.Contains("sessionFlow.IsBusy", prepare);
+        Assert.Contains("token.IsCancellationRequested", prepare);
+    }
+
+    [Fact]
+    public void MainWindowPinsUpdateRestartRefusalReasonToEachGuard()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs").ReplaceLineEndings("\n");
+        var prepare = Slice(source, "private async Task PrepareUpdateRestartAsync", "#endif");
+        var guards = Regex.Matches(prepare,
+            @"if\s*\((?<condition>[^)]*)\)\s*throw\s+new\s+DirectUpdates\.UpdateRestartRefusedException\(\s*DirectUpdates\.UpdateRestartRefusalReason\.(?<reason>\w+)\s*\)\s*;");
+        var busyGuard = Assert.Single(guards.Cast<Match>(), guard =>
+            guard.Groups["condition"].Value.Contains("sessionFlow.IsBusy", StringComparison.Ordinal));
+        var readyGuard = Assert.Single(guards.Cast<Match>(), guard =>
+            guard.Groups["condition"].Value.Contains("busy", StringComparison.Ordinal)
+            && guard.Groups["condition"].Value.Contains("closing", StringComparison.Ordinal)
+            && guard.Groups["condition"].Value.Contains("closePending", StringComparison.Ordinal)
+            && guard.Groups["condition"].Value.Contains("token.IsCancellationRequested", StringComparison.Ordinal)
+            && Regex.IsMatch(guard.Groups["condition"].Value,
+                @"Lifecycle\?\.\s*Target\s*!=\s*updateConfirmedTarget"));
+        Assert.Equal("SessionBusy", busyGuard.Groups["reason"].Value);
+        Assert.DoesNotContain("NotReady", busyGuard.Value);
+        Assert.Equal("NotReady", readyGuard.Groups["reason"].Value);
+        Assert.DoesNotContain("SessionBusy", readyGuard.Value);
+        var preparation = prepare.IndexOf(
+            "DirectUpdates.UpdateRestartPreparation.PrepareAsync(", StringComparison.Ordinal);
+        Assert.True(preparation > busyGuard.Index && preparation > readyGuard.Index,
+            "Every refusal guard must precede restart teardown dispatch.");
+    }
+
+    [Fact]
+    public async Task RestartCommandCanExecuteTracksSessionAvailability()
+    {
+        var canRestart = true;
+        var fixture = new Fixture(canRestart: () => canRestart);
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+        Assert.True(fixture.Model.RestartCommand.CanExecute(null));
+
+        canRestart = false;
+        fixture.Model.RestartCommand.NotifyCanExecuteChanged();
+        Assert.False(fixture.Model.RestartCommand.CanExecute(null));
+
+        canRestart = true;
+        fixture.Model.RestartCommand.NotifyCanExecuteChanged();
+        Assert.True(fixture.Model.RestartCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void MainWindowRefreshesRestartAvailabilityWhenSessionFlowChanges()
+    {
+        var window = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs").ReplaceLineEndings("\n");
+        var controls = Slice(window, "private void UpdateControls()", "private bool CanUseRuntime()");
+        var presenter = SourceTree.Read(
+            @"src\PodWin.App\Shell\SessionFlyoutPresenter.cs").ReplaceLineEndings("\n");
+
+        Assert.Contains("Close, () => !sessionFlow.IsBusy", window);
+        Assert.Contains("pages.Updates.RestartCommand.NotifyCanExecuteChanged();", controls);
+        Assert.Contains("callbacks.UpdateControls();", presenter);
+    }
+
     // The expected English values are the removed UpdateViewModel literals, copied verbatim.
     [Fact]
     public async Task StatusTextKeepsItsEnglishWording() => Assert.Equal(
@@ -520,7 +879,7 @@ public sealed class UpdateTests
         "Downloading 1.2.3...",
         "Version 1.2.3 is ready. Restart requires separate approval; closing normally will not apply it.",
         "Preparing to restart...",
-        "Update failed (0x80131620). Nothing will be applied automatically. Retry the action.",
+        "Update couldn't restart because a session operation is still running. Try again when it finishes.",
         "Checking GitHub Releases...",
         "No newer stable release is available.",
         "Checking GitHub Releases...",
@@ -536,7 +895,8 @@ public sealed class UpdateTests
         [
             Pseudo("UpdatesNotInstalled"), Pseudo("UpdatesIdle"), Pseudo("UpdatesChecking"), P("UpdatesAvailable", "1.2.3"),
             P("UpdatesDownloading", "1.2.3"), P("UpdatesReady", "1.2.3"), Pseudo("UpdatesPreparingRestart"),
-            P("UpdatesFailed", new IOException().HResult), Pseudo("UpdatesChecking"), Pseudo("UpdatesNoNewerRelease"),
+            Pseudo("UpdatesRestartRefused"),
+            Pseudo("UpdatesChecking"), Pseudo("UpdatesNoNewerRelease"),
             Pseudo("UpdatesChecking"), Pseudo("UpdatesCanceled")
         ], await WalkStatusText(new ResourceStrings(Pseudo)));
     }
@@ -553,7 +913,7 @@ public sealed class UpdateTests
         };
         await fixture.Model.CheckCommand.ExecuteAsync(null);
         await fixture.Model.DownloadCommand.ExecuteAsync(null);
-        fixture.FailingStep = "shutdown";
+        fixture.FailingStep = "shutdown-refused";
         await fixture.Model.RestartCommand.ExecuteAsync(null);
         fixture.FailingStep = null;
         fixture.Version = null;
@@ -564,6 +924,15 @@ public sealed class UpdateTests
         fixture.PendingCheck.SetResult();
         await checking;
         return [.. text];
+    }
+
+    private static string Slice(string source, string start, string end)
+    {
+        var startIndex = source.IndexOf(start, StringComparison.Ordinal);
+        Assert.True(startIndex >= 0, $"Missing start marker: {start}");
+        var endIndex = source.IndexOf(end, startIndex + start.Length, StringComparison.Ordinal);
+        Assert.True(endIndex >= 0, $"Missing end marker: {end}");
+        return source[startIndex..endIndex];
     }
 
     [Fact]
@@ -622,9 +991,17 @@ public sealed class UpdateTests
         Assert.Contains("AssemblyMetadataAttribute", adapter);
         Assert.DoesNotContain("https://github.com/swigerb/PodWin", adapter);
         Assert.Contains("MaximumDeltasBeforeFallback = -1", adapter);
+        int reverificationCallCount = Regex.Count(adapter, "ReverifyPackageBeforeApply");
+        Assert.True(reverificationCallCount == 2,
+            $"Expected ReverifyPackageBeforeApply in both VerifyBeforeRestart and ApplyOnExit; found {reverificationCallCount} call(s).");
+        string applyOnExit = ExtractMethodBody(adapter, "public void ApplyOnExit()");
+        Assert.Contains("ReverifyPackageBeforeApply(selected)", applyOnExit);
         Assert.True(
-            adapter.IndexOf("ReverifyPackageBeforeApply", StringComparison.Ordinal) <
-            adapter.IndexOf("WaitExitThenApplyUpdates", StringComparison.Ordinal));
+            applyOnExit.IndexOf("ReverifyPackageBeforeApply", StringComparison.Ordinal) <
+            applyOnExit.IndexOf("WaitExitThenApplyUpdates", StringComparison.Ordinal),
+            "ApplyOnExit must re-verify the cached package before it calls WaitExitThenApplyUpdates.");
+        string verifyBeforeRestart = ExtractMethodBody(adapter, "public void VerifyBeforeRestart()");
+        Assert.Contains("ReverifyPackageBeforeApply", verifyBeforeRestart);
         Assert.Contains("WaitExitThenApplyUpdates", adapter);
         Assert.Contains("silent: false, restart: true", adapter);
         Assert.DoesNotContain("ApplyUpdatesAndRestart", adapter);
@@ -727,6 +1104,33 @@ public sealed class UpdateTests
         Assert.Contains("--delta None", workflow);
     }
 
+    private static string ExtractMethodBody(string source, string signature)
+    {
+        int signatureIndex = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(signatureIndex >= 0,
+            $"Expected to find the '{signature}' method signature in VelopackUpdateBackend.cs.");
+
+        int openingBrace = source.IndexOf('{', signatureIndex);
+        Assert.True(openingBrace >= 0,
+            $"Expected to find the opening brace for '{signature}' in VelopackUpdateBackend.cs.");
+
+        int depth = 0;
+        for (int index = openingBrace; index < source.Length; index++)
+        {
+            if (source[index] == '{')
+            {
+                depth++;
+            }
+            else if (source[index] == '}' && --depth == 0)
+            {
+                return source[(openingBrace + 1)..index];
+            }
+        }
+
+        Assert.Fail($"Expected to find the closing brace for '{signature}' in VelopackUpdateBackend.cs.");
+        return string.Empty;
+    }
+
     private sealed class FakeOwnedRuntime : IOwnedSessionRuntime
     {
         public RuntimeSession Target { get; } = new(1, "owned");
@@ -739,6 +1143,54 @@ public sealed class UpdateTests
             Terminated = true;
             return Task.FromResult(Result);
         }
+    }
+
+    private sealed class BusyOnceOwnedRuntime : IOwnedSessionRuntime
+    {
+        public RuntimeSession Target { get; } = new(1, "owned");
+        public int Terminations { get; private set; }
+        private bool refused;
+        public Task<SessionState> ObserveAsync(CancellationToken token) => throw new NotSupportedException();
+        public Task<SessionState> StartAsync(CancellationToken token) => throw new NotSupportedException();
+        public Task<SessionState> TerminateAsync(CancellationToken token)
+        {
+            if (!refused)
+            {
+                refused = true;
+                throw new SessionOperationBusyException();
+            }
+            Terminations++;
+            return Task.FromResult(SessionState.Stopped);
+        }
+    }
+
+    private sealed class FailingTerminationOwnedRuntime(Type failureType) : IOwnedSessionRuntime
+    {
+        public RuntimeSession Target { get; } = new(1, "owned");
+        public int Terminations { get; private set; }
+        public Task<SessionState> ObserveAsync(CancellationToken token) => throw new NotSupportedException();
+        public Task<SessionState> StartAsync(CancellationToken token) => throw new NotSupportedException();
+        public Task<SessionState> TerminateAsync(CancellationToken token)
+        {
+            Terminations++;
+            if (failureType == typeof(InvalidOperationException))
+                return Task.FromException<SessionState>(
+                    new InvalidOperationException("Synthetic post-teardown failure."));
+            Exception failure = failureType == typeof(SessionOwnerException)
+                ? new SessionOwnerException("terminate", new IOException("Synthetic SDK failure."))
+                : new IOException("Synthetic post-teardown failure.");
+            return Task.FromException<SessionState>(failure);
+        }
+    }
+
+    private sealed class BusyTerminationOwnedRuntime : IOwnedSessionRuntime
+    {
+        public RuntimeSession Target { get; } = new(1, "owned");
+        public Task<SessionState> ObserveAsync(CancellationToken token) =>
+            Task.FromResult(SessionState.Stopped);
+        public Task<SessionState> StartAsync(CancellationToken token) => throw new NotSupportedException();
+        public Task<SessionState> TerminateAsync(CancellationToken token) =>
+            Task.FromException<SessionState>(new SessionOperationBusyException());
     }
 
     [Fact]
@@ -794,18 +1246,30 @@ public sealed class UpdateTests
         public Func<IProgress<int>, CancellationToken, Task>? DownloadBehavior { get; set; }
         public ConsentOutcome? OutcomeOverride { get; set; }
         public bool ConsentPending { get; set; }
-        public Fixture(IUiStrings? strings = null, bool installed = true)
+        public Func<CancellationToken, Task>? ShutdownBehavior { get; set; }
+        public bool RestartFailureDialogThrows { get; set; }
+        public Fixture(IUiStrings? strings = null, bool installed = true, Func<bool>? canRestart = null)
         {
             Installed = installed;
             Model = new(strings ?? LocalizationTests.English, this, this,
-                _ => { Step("shutdown"); return Task.CompletedTask; }, () => Step("exit"));
+                async token =>
+                {
+                    Step("shutdown");
+                    if (ShutdownBehavior is not null)
+                        await ShutdownBehavior(token);
+                }, () => Step("exit"), canRestart);
         }
 
         private void Step(string step)
         {
             Events.Add(step);
-            if (step == FailingStep)
+            if (step == FailingStep ||
+                (step == "shutdown" && FailingStep == "shutdown-refused"))
+            {
+                if (FailingStep == "shutdown-refused")
+                    throw new UpdateRestartRefusedException(UpdateRestartRefusalReason.SessionBusy);
                 throw new IOException("Synthetic failure");
+            }
         }
         public async Task<string?> CheckAsync(CancellationToken cancellationToken)
         {
@@ -826,6 +1290,7 @@ public sealed class UpdateTests
             if (PendingDownload is not null)
                 await PendingDownload.Task.WaitAsync(cancellationToken);
         }
+        public void VerifyBeforeRestart() => Step("verify");
         public void ApplyOnExit() => Step("apply");
         public Task<bool> ConfirmDownloadAsync(string version, CancellationToken cancellationToken)
         {
@@ -848,14 +1313,13 @@ public sealed class UpdateTests
             if (OutcomeOverride is { } outcome) return outcome;
             return await ConfirmRestartAsync(version, cancellationToken) ? ConsentOutcome.Accepted : ConsentOutcome.Declined;
         }
-    }
-
-    private sealed class TaskCanceledHandler : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromException<HttpResponseMessage>(
-                new TaskCanceledException("The manifest request timed out."));
+        public Task ReportRestartFailedAsync(CancellationToken cancellationToken)
+        {
+            Step("report-restart-failed");
+            return RestartFailureDialogThrows
+                ? Task.FromException(new OperationCanceledException(cancellationToken))
+                : Task.CompletedTask;
+        }
     }
 
     private sealed class BlockingHandler : HttpMessageHandler
@@ -868,20 +1332,20 @@ public sealed class UpdateTests
         }
     }
 
-    private sealed class HttpCheckBackend(HttpClient client) : IUpdateBackend
+    private sealed class ManifestFeedCheckBackend(VerifiedUpdateFeed feed) : IUpdateBackend
     {
         public bool IsInstalled => true;
 
         public async Task<string?> CheckAsync(CancellationToken cancellationToken)
         {
-            using var response = await client.GetAsync("https://updates.example.test/manifest.json",
-                cancellationToken);
-            return response.IsSuccessStatusCode ? "1.2.1" : null;
+            var manifest = await feed.FetchManifestAsync("win-x64", cancellationToken);
+            return manifest.Version;
         }
 
         public Task DownloadAsync(IProgress<int> progress, CancellationToken cancellationToken) =>
             Task.CompletedTask;
 
+        public void VerifyBeforeRestart() { }
         public void ApplyOnExit() { }
     }
 

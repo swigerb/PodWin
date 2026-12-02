@@ -10,6 +10,7 @@ public interface IUpdateBackend
     bool IsInstalled { get; }
     Task<string?> CheckAsync(CancellationToken cancellationToken);
     Task DownloadAsync(IProgress<int> progress, CancellationToken cancellationToken);
+    void VerifyBeforeRestart();
     void ApplyOnExit();
 }
 
@@ -24,15 +25,25 @@ public interface IUpdateConsent
 
     async Task<ConsentOutcome> RequestRestartAsync(string version, CancellationToken cancellationToken) =>
         await ConfirmRestartAsync(version, cancellationToken) ? ConsentOutcome.Accepted : ConsentOutcome.Declined;
+
+    Task ReportRestartFailedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
 public enum ConsentOutcome { Accepted, Declined, Refused }
 
 public enum UpdateOpener { Download, Restart }
 
+internal enum UpdateRestartRefusalReason { SessionBusy, NotReady }
+
+internal sealed class UpdateRestartRefusedException(
+    UpdateRestartRefusalReason reason) : InvalidOperationException
+{
+    public UpdateRestartRefusalReason Reason { get; } = reason;
+}
+
 public sealed partial class UpdateViewModel(
     IUiStrings strings, IUpdateBackend backend, IUpdateConsent consent,
-    Func<CancellationToken, Task> shutdownAsync, Action exit) : ObservableObject
+    Func<CancellationToken, Task> shutdownAsync, Action exit, Func<bool>? canRestart = null) : ObservableObject
 {
     private bool busy;
     private UpdateOpener? declined;
@@ -70,7 +81,7 @@ public sealed partial class UpdateViewModel(
     public bool IsBusy => busy;
     private bool CanCheck => !busy && backend.IsInstalled;
     private bool CanDownload => CanCheck && AvailableVersion is not null && !Downloaded;
-    private bool CanRestart => !busy && Downloaded;
+    private bool CanRestart => !busy && Downloaded && (canRestart?.Invoke() ?? true);
 
     [RelayCommand(CanExecute = nameof(CanCheck), IncludeCancelCommand = true)]
     private Task CheckAsync(CancellationToken cancellationToken) => RunAsync(async () =>
@@ -137,12 +148,53 @@ public sealed partial class UpdateViewModel(
             return;
         }
         cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            backend.VerifyBeforeRestart();
+        }
+        catch (IOException)
+        {
+            Downloaded = false;
+            Status = strings.GetString("UpdatesVerificationFailed");
+            return;
+        }
         Status = strings.GetString("UpdatesPreparingRestart");
-        await shutdownAsync(cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
-        backend.ApplyOnExit();
+        try
+        {
+            await shutdownAsync(cancellationToken);
+        }
+        catch (UpdateRestartRefusedException)
+        {
+            throw;
+        }
+        catch
+        {
+            await ReportRestartFailedAndExitAsync();
+            return;
+        }
+        if (cancellationToken.IsCancellationRequested)
+        {
+            await ReportRestartFailedAndExitAsync();
+            return;
+        }
+        try
+        {
+            backend.ApplyOnExit();
+        }
+        catch
+        {
+            await ReportRestartFailedAndExitAsync();
+            return;
+        }
         exit();
     }, cancellationToken);
+
+    private async Task ReportRestartFailedAndExitAsync()
+    {
+        try { await consent.ReportRestartFailedAsync(CancellationToken.None); }
+        catch { }
+        finally { exit(); }
+    }
 
     public void Cancel()
     {
@@ -166,6 +218,12 @@ public sealed partial class UpdateViewModel(
         catch (OperationCanceledException)
         {
             Status = strings.GetString("UpdatesConnectionFailed");
+        }
+        catch (UpdateRestartRefusedException ex)
+        {
+            Status = strings.GetString(ex.Reason == UpdateRestartRefusalReason.NotReady
+                ? "UpdatesRestartNotReady"
+                : "UpdatesRestartRefused");
         }
         catch (Exception ex) when (ex is IOException or HttpRequestException or
             UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)

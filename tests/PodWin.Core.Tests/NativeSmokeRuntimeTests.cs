@@ -47,6 +47,45 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task MissingEvidenceDirectoryFailsBeforeLaunchingPodWin()
+    {
+        var harness = Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+        var executable = Path.Combine(AppContext.BaseDirectory, $"does-not-exist-{Guid.NewGuid():N}.exe");
+        var evidenceDirectory = Path.Combine(
+            AppContext.BaseDirectory, $"missing-evidence-{Guid.NewGuid():N}");
+        var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(
+            Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        foreach (var argument in new[]
+                 {
+                     "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", harness,
+                     "-Executable", executable, "-EvidenceDirectory", evidenceDirectory
+                 })
+            start.ArgumentList.Add(argument);
+
+        using var process = System.Diagnostics.Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        var standardOutput = await output;
+        var standardError = await error;
+        var combinedOutput = standardOutput + standardError;
+
+        Assert.NotEqual(0, process.ExitCode);
+        Assert.Contains(
+            $"-EvidenceDirectory '{evidenceDirectory}' does not exist; create it before running the harness.",
+            combinedOutput,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("Started PodWin PID", combinedOutput, StringComparison.Ordinal);
+        Assert.DoesNotContain("SmokeScriptLine=", combinedOutput, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void CrashPreviewHarnessUsesTaskDialogNamesAndSafeDismissal()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
@@ -989,11 +1028,60 @@ public sealed class NativeSmokeRuntimeTests
         Assert.DoesNotContain("ScrollIntoView", visible, StringComparison.Ordinal);
         Assert.DoesNotContain("SetFocus", visible, StringComparison.Ordinal);
 
+        var top = FunctionBody(source, "function Set-SettingsScrollTop {");
+        Assert.Contains("Get-SettingsScrollPattern", top, StringComparison.Ordinal);
+        Assert.Contains("Get-SettingsScrollPercent (Get-SettingsScrollPattern)", top,
+            StringComparison.Ordinal);
+        Assert.Contains("-lt 0.1", top, StringComparison.Ordinal);
+        var competing = FunctionBody(
+            source, "function Assert-AboutRevealHasNoCompetingAnimation {");
+        Assert.Contains("StartBringIntoView", competing, StringComparison.Ordinal);
+        Assert.Contains("bringExpandedAboutIntoView", competing, StringComparison.Ordinal);
+        Assert.Contains("AboutContent_SizeChanged", competing, StringComparison.Ordinal);
+        Assert.Contains("must bypass the generic animated bring-into-view path",
+            competing, StringComparison.Ordinal);
+        var resize = FunctionBody(source, "function Assert-SettingsScrollUnchangedAfterResize {");
+        Assert.Contains("$beforePercent", resize, StringComparison.Ordinal);
+        Assert.Contains("$transform.Resize", resize, StringComparison.Ordinal);
+        Assert.Contains("$afterPercent - $beforePercent", resize, StringComparison.Ordinal);
         var sections = FunctionBody(source, "function Assert-SecondarySections(");
         Assert.Contains("'AboutWslcSetupLink'", sections, StringComparison.Ordinal);
+        Assert.Contains("Assert-AboutRevealHasNoCompetingAnimation", sections,
+            StringComparison.Ordinal);
+        Assert.Contains("Assert-AboutSetupVisibleWithoutScroll 'Light first'", sections,
+            StringComparison.Ordinal);
+        Assert.Contains("Assert-AboutSetupVisibleWithReleaseNotesOpen", sections,
+            StringComparison.Ordinal);
+        Assert.Contains("Set-SettingsScrollTop", sections, StringComparison.Ordinal);
         Assert.Contains("foreach ($theme in 'Light', 'Dark')", sections, StringComparison.Ordinal);
         Assert.Contains("Assert-AboutSetupVisibleWithoutScroll $theme", sections, StringComparison.Ordinal);
+        Assert.Contains("Assert-SettingsScrollUnchangedAfterResize", sections,
+            StringComparison.Ordinal);
         Assert.Contains("settings-about-expanded-$theme", sections, StringComparison.Ordinal);
+        var releaseNotes = FunctionBody(source,
+            "function Assert-AboutSetupVisibleWithReleaseNotesOpen {");
+        Assert.Contains("By-Id 'AboutReleaseNotes'", releaseNotes, StringComparison.Ordinal);
+        Assert.Contains("$notesPattern.Expand()", releaseNotes, StringComparison.Ordinal);
+        Assert.Contains("$sectionPattern.Collapse()", releaseNotes, StringComparison.Ordinal);
+        Assert.Contains("Set-SettingsScrollTop", releaseNotes, StringComparison.Ordinal);
+        Assert.Contains("$sectionPattern.Expand()", releaseNotes, StringComparison.Ordinal);
+        Assert.Contains("Assert-AboutSetupVisibleWithoutScroll 'S4 Release notes open'",
+            releaseNotes, StringComparison.Ordinal);
+        Assert.Contains("$notesPattern.Collapse()", releaseNotes, StringComparison.Ordinal);
+        var userScroll = FunctionBody(source,
+            "function Assert-AboutRevealHonorsUserScrollWithinOneSecond {");
+        Assert.Contains("$sectionPattern.Expand()", userScroll, StringComparison.Ordinal);
+        Assert.Contains("Start-Sleep -Milliseconds 750", userScroll, StringComparison.Ordinal);
+        Assert.Contains(".SetScrollPercent(", userScroll, StringComparison.Ordinal);
+        Assert.Contains("$stableUntil = $timer.ElapsedMilliseconds + 2000", userScroll,
+            StringComparison.Ordinal);
+        Assert.Contains("Settings honored user scroll within 1 s of About expansion", userScroll,
+            StringComparison.Ordinal);
+        var releaseNotesCall = sections.IndexOf(
+            "Assert-AboutSetupVisibleWithReleaseNotesOpen", StringComparison.Ordinal);
+        var userScrollCall = sections.IndexOf(
+            "Assert-AboutRevealHonorsUserScrollWithinOneSecond", StringComparison.Ordinal);
+        Assert.True(releaseNotesCall >= 0 && userScrollCall > releaseNotesCall);
     }
 
     [Fact]
@@ -1720,7 +1808,7 @@ public sealed class NativeSmokeRuntimeTests
         var realize = body.IndexOf(
             "if (-not $retainedRow) { return }", retainedRow, StringComparison.Ordinal);
         var compare = body.IndexOf(
-            "$sameOffset = $null -ne $actual -and $null -ne $expected", realize,
+            "$sameOffset = $null -ne $offsetDelta -and $offsetDelta -le 1.0", realize,
             StringComparison.Ordinal);
         Assert.True(wait >= 0 && pattern > wait,
             "refresh retention must reacquire the inventory list before reading its ScrollPattern");
@@ -2456,19 +2544,19 @@ public sealed class NativeSmokeRuntimeTests
             RetainedSessionProbeResult.Reusable,
             fake.ProbeRetainedSession(NativeSmokeRuntime.OwnedRequest));
         Assert.Equal(
-            RetainedSessionProbeResult.Unknown,
+            RetainedSessionProbeResult.Unusable,
             fake.ProbeRetainedSession(new("Other", 2, 2048)));
         Assert.Equal(
-            RetainedSessionProbeResult.Unknown,
+            RetainedSessionProbeResult.Unusable,
             fake.ProbeRetainedSession(new("PodWin", 4, 2048)));
         Assert.Equal(
-            RetainedSessionProbeResult.Unknown,
+            RetainedSessionProbeResult.Unusable,
             fake.ProbeRetainedSession(new("PodWin", 2, 4096)));
         Assert.Equal(trace, fake.Trace);
         Assert.Throws<NotSupportedException>(
             () => fake.OpenExisting(NativeSmokeRuntime.OwnedRequest));
         Assert.Equal(
-            RetainedSessionProbeResult.Unknown,
+            RetainedSessionProbeResult.None,
             NativeSmokeRuntime.FromArguments([]).ProbeRetainedSession(
                 NativeSmokeRuntime.OwnedRequest));
     }
@@ -4420,6 +4508,102 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("InfoBar-Message 'AgentMcpState' 'NativeSmoke: listener unavailable (fake only).'",
             journey, StringComparison.Ordinal);
         Assert.Contains("PseudoKeyControlFailed;", journey, StringComparison.Ordinal);
+
+        var resize = FunctionBody(script, "function Assert-ContainersToolbarHeightResize");
+        Assert.Contains("Wait-ContainersToolbarScrollState $false", resize, StringComparison.Ordinal);
+        Assert.DoesNotContain("Wait-ContainersToolbarScrollState $true", resize, StringComparison.Ordinal);
+        Assert.Contains("Assert-VisibleBounds $emptyState", resize, StringComparison.Ordinal);
+        Assert.Contains("Get-WindowMonitorWorkRectangle $process.MainWindowHandle", resize, StringComparison.Ordinal);
+        Assert.Contains(
+            "Get-HeightOnlyResizePlan $work.Top $work.Bottom $original.Top $original.Height 200",
+            resize, StringComparison.Ordinal);
+        Assert.Contains("if (-not $resizePlan.CanResize)", resize, StringComparison.Ordinal);
+        Assert.Contains("Write-Host $resizePlan.SkipMessage", resize, StringComparison.Ordinal);
+        var skipMessage = resize.IndexOf("Write-Host $resizePlan.SkipMessage", StringComparison.Ordinal);
+        Assert.True(skipMessage >= 0 &&
+            resize.IndexOf("\n        return", skipMessage, StringComparison.Ordinal) == skipMessage +
+                "Write-Host $resizePlan.SkipMessage".Length,
+            "the height-only resize skip branch must return immediately after reporting the skip");
+        var expandedResize = resize.IndexOf(
+            "$transform.Resize($original.Width, $expandedHeight)", StringComparison.Ordinal);
+        Assert.True(
+            resize.IndexOf("Get-WindowMonitorWorkRectangle $process.MainWindowHandle",
+            StringComparison.Ordinal) < expandedResize,
+            "the monitor work-area guard must run before the height-only resize");
+        Assert.True(
+            resize.IndexOf(
+                "Get-HeightOnlyResizePlan $work.Top $work.Bottom $original.Top $original.Height 200",
+                StringComparison.Ordinal) < expandedResize &&
+            skipMessage < expandedResize,
+            "the height-only resize plan and skip guard must run before the resize");
+        var plan = FunctionBody(script, "function Get-HeightOnlyResizePlan(");
+        Assert.Contains("SKIP: Containers height-only resize does not fit in the monitor work area;",
+            plan, StringComparison.Ordinal);
+        Assert.Contains("$expandedHeight = $resizePlan.TargetHeight", resize, StringComparison.Ordinal);
+        Assert.True(expandedResize >= 0, "the height-only resize must use the planned target height");
+        Assert.Contains("$transform.Resize($original.Width, $original.Height)", resize, StringComparison.Ordinal);
+        Assert.Contains(
+            "PASS: Containers controls viewport is not capped at the minimum height beside the first-run card; empty-state title is visible.",
+            resize, StringComparison.Ordinal);
+        Assert.Contains(
+            "Containers controls viewport uncapped after height-only growth to {0:F0}px; width stayed {1:F0}px; VerticallyScrollable=False.",
+            resize, StringComparison.Ordinal);
+        Assert.Contains(
+            "PASS: Containers controls viewport stays uncapped after height restoration to {0:F0}px; empty-state title is visible; VerticallyScrollable=False.",
+            resize, StringComparison.Ordinal);
+        var restoration = resize.IndexOf(
+            "$transform.Resize($original.Width, $original.Height)", StringComparison.Ordinal);
+        Assert.True(
+            resize.IndexOf("By-Id 'ContainersEmptyStateTitle'", restoration,
+            StringComparison.Ordinal) > restoration &&
+            resize.IndexOf("Assert-VisibleBounds $restoredEmptyState", restoration,
+            StringComparison.Ordinal) > restoration,
+            "the restored window must re-check that the Containers empty-state title is visible");
+        Assert.Contains("Assert-ContainersToolbarHeightResize", journey, StringComparison.Ordinal);
+        Assert.DoesNotContain("$baselineViewport", resize, StringComparison.Ordinal);
+        Assert.DoesNotContain("$expandedViewport", resize, StringComparison.Ordinal);
+        Assert.DoesNotContain("$restoredViewport", resize, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(0, 1032, 36, 960, 200, false)]
+    [InlineData(0, 2160, 36, 960, 200, true)]
+    [InlineData(0, 1196, 36, 960, 200, true)]
+    [InlineData(0, 2160, -10, 960, 200, false)]
+    [InlineData(0, 2160, 36, 960, 50, true)]
+    [InlineData(-1080, -48, -1044, 960, 200, false)]
+    public async Task ContainersHeightOnlyResizePlanFitsTheCurrentMonitorWorkArea(
+        int workTop, int workBottom, int windowTop, int originalHeight, int growth, bool canResize)
+    {
+        var body = $"""
+            Get-HeightOnlyResizePlan {workTop} {workBottom} {windowTop} {originalHeight} {growth} |
+                ConvertTo-Json -Compress
+            """;
+        var run = await RunExtractedHarnessFunctionsAsync(["Get-HeightOnlyResizePlan"], body);
+
+        Assert.True(run.ExitCode == 0, $"Height-only resize plan failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal(canResize, document.RootElement.GetProperty("CanResize").GetBoolean());
+        Assert.Equal(originalHeight + growth,
+            document.RootElement.GetProperty("RequiredHeight").GetDouble());
+        Assert.Equal(originalHeight + growth,
+            document.RootElement.GetProperty("TargetHeight").GetDouble());
+        Assert.Equal(workBottom - workTop,
+            document.RootElement.GetProperty("WorkAreaHeight").GetDouble());
+        if (canResize)
+            Assert.Equal(JsonValueKind.Null, document.RootElement.GetProperty("SkipMessage").ValueKind);
+        else
+        {
+            var skipMessage = document.RootElement.GetProperty("SkipMessage").GetString();
+            var workAreaHeight = workBottom - workTop;
+            var requiredHeight = originalHeight + growth;
+            var expected = $"SKIP: Containers height-only resize does not fit in the monitor work area; " +
+                $"work-area top={workTop:F0}px; bottom={workBottom:F0}px; height={workAreaHeight:F0}px; " +
+                $"window top={windowTop:F0}px; original height={originalHeight:F0}px; " +
+                $"required height={requiredHeight:F0}px.";
+            Assert.Equal(expected, skipMessage);
+            Assert.DoesNotContain("{", skipMessage);
+        }
     }
 
     [Fact]
@@ -4522,6 +4706,17 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Assert-Calls 0 $startupTrace", body, StringComparison.Ordinal);
         Assert.Contains("ForegroundDeclinedSecondInstance;", body,
             StringComparison.Ordinal);
+        Assert.Matches(
+            @"\(\s*""ForegroundDeclinedSecondInstance;\s*Expected=\$\(\$process\.MainWindowHandle\);\s*" +
+            @"Foreground=\$foreground;\s*""\s*\+\s*\r?\n\s*\$foregroundDiagnostics\)",
+            body);
+        Assert.Contains("DescribeForeground($foreground)", body, StringComparison.Ordinal);
+        Assert.Contains("ForegroundPid=", body, StringComparison.Ordinal);
+        Assert.Contains("ForegroundProcess=", body, StringComparison.Ordinal);
+        Assert.Contains("ForegroundClass=", body, StringComparison.Ordinal);
+        Assert.Contains(
+            "'ForegroundPid=<unavailable>; ForegroundProcess=<unavailable>; ForegroundClass=<unavailable>'",
+            body, StringComparison.Ordinal);
         Assert.Contains("throw 'The second launch did not make the existing PodWin window foreground.'", body,
             StringComparison.Ordinal);
         Assert.DoesNotContain("SecondInstanceForegroundUnavailable;", body, StringComparison.Ordinal);
@@ -4839,12 +5034,22 @@ public sealed class NativeSmokeRuntimeTests
         Assert.True(functionEnd > functionStart);
         var body = source[functionStart..functionEnd];
         Assert.Contains("$actual = Wait-ForStableOffset $ListId", body, StringComparison.Ordinal);
-        Assert.Contains("$retainedRow = if ($currentList) { Find-RowByText $currentList $rowText }",
+        Assert.Contains("$rowAutomationId = [string]$row.Current.AutomationId", body, StringComparison.Ordinal);
+        Assert.Contains("$clippedRefreshAnchor = $MinimumSize -and $ListId -eq 'ContainerInventory'",
+            body, StringComparison.Ordinal);
+        Assert.Contains("Set-RefreshAnchorClippedAtBottom $ListId $rowAutomationId $rowText 0.50",
+            body, StringComparison.Ordinal);
+        Assert.Contains("$rowHeightDip = $state.Extent / 1000", source, StringComparison.Ordinal);
+        Assert.Contains("-not $clippedRefreshAnchor", body, StringComparison.Ordinal);
+        Assert.Contains("[switch] $FocusRefreshButton", body, StringComparison.Ordinal);
+        Assert.Contains("if ($FocusRefreshButton)", body, StringComparison.Ordinal);
+        Assert.Contains("$refresh.SetFocus()", body, StringComparison.Ordinal);
+        Assert.Contains("$retainedRow = if ($currentList -and $rowAutomationId) { By-Id $rowAutomationId }",
             body, StringComparison.Ordinal);
         Assert.Contains("if (-not $retainedRow) { return }", body, StringComparison.Ordinal);
         Assert.Contains("$focusOk = Test-FocusOnRow $rowText", body, StringComparison.Ordinal);
         Assert.Contains("$selected = $retainedState.Selected", body, StringComparison.Ordinal);
-        Assert.Contains("$sameOffset = $null -ne $actual -and $null -ne $expected -and [single]$actual -eq [single]$expected",
+        Assert.Contains("$sameOffset = $null -ne $offsetDelta -and $offsetDelta -le 1.0",
             body, StringComparison.Ordinal);
         Assert.Contains("if (-not $sameOffset -or -not $focusOk -or -not $selected -or -not $selectionVisible) {",
             body, StringComparison.Ordinal);
@@ -4893,6 +5098,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.False(fake.IsInstalled);
         await Assert.ThrowsAsync<NotSupportedException>(() => fake.CheckAsync(CancellationToken.None));
         await Assert.ThrowsAsync<NotSupportedException>(() => fake.DownloadAsync(new Progress<int>(), CancellationToken.None));
+        Assert.Throws<NotSupportedException>(fake.VerifyBeforeRestart);
         Assert.Throws<NotSupportedException>(fake.ApplyOnExit);
     }
 
@@ -4903,10 +5109,12 @@ public sealed class NativeSmokeRuntimeTests
         Assert.True(fake.IsInstalled);
         Assert.Equal("1.2.3", await fake.CheckAsync(CancellationToken.None));
         await fake.DownloadAsync(new Progress<int>(), CancellationToken.None);
+        fake.VerifyBeforeRestart();
         var updates = fake.Trace.Split(',').Where(entry => entry.StartsWith("update:", StringComparison.Ordinal)).ToArray();
-        Assert.Equal(2, updates.Length);
+        Assert.Equal(3, updates.Length);
         Assert.Equal("update:check", updates[0]);
         Assert.Equal("update:download", updates[1]);
+        Assert.Equal("update:verify", updates[2]);
         Assert.Throws<NotSupportedException>(fake.ApplyOnExit);
     }
 
@@ -4920,11 +5128,12 @@ public sealed class NativeSmokeRuntimeTests
         Assert.True(fake.IsInstalled);
         Assert.Equal("1.2.3", await fake.CheckAsync(CancellationToken.None));
         await fake.DownloadAsync(new Progress<int>(), CancellationToken.None);
+        fake.VerifyBeforeRestart();
         fake.ApplyOnExit();
 
         var updates = fake.Trace.Split(',').Where(entry =>
             entry.StartsWith("update:", StringComparison.Ordinal)).ToArray();
-        Assert.Equal(["update:check", "update:download", "update:apply"], updates);
+        Assert.Equal(["update:check", "update:download", "update:verify", "update:apply"], updates);
         Assert.Equal([NativeSmokeRuntime.UpdateApplyMarker], diagnostic);
     }
 
@@ -5440,10 +5649,30 @@ public sealed class NativeSmokeRuntimeTests
 
         var foreground = FunctionBody(source, "function Assert-ForegroundWindow {");
         Assert.Contains("$process.MainWindowHandle", foreground, StringComparison.Ordinal);
+        Assert.Contains("[PodWinSmoke.ForegroundDiagnostics]::DescribeForeground($foreground)", foreground,
+            StringComparison.Ordinal);
         Assert.Contains(
-            "[Console]::Error.WriteLine(\"ForegroundDeclined; Expected=$handle; Foreground=$foreground\")",
+            "\"ForegroundDeclined; Expected=$handle; Foreground=$foreground; $foregroundDiagnostics\"",
+            foreground, StringComparison.Ordinal);
+        Assert.Contains("ForegroundPid=", foreground, StringComparison.Ordinal);
+        Assert.Contains("ForegroundProcess=", foreground, StringComparison.Ordinal);
+        Assert.Contains("ForegroundClass=", foreground, StringComparison.Ordinal);
+        Assert.Contains(
+            "'ForegroundPid=<unavailable>; ForegroundProcess=<unavailable>; ForegroundClass=<unavailable>'",
             foreground, StringComparison.Ordinal);
         Assert.Contains("throw 'Windows declined the foreground request", foreground, StringComparison.Ordinal);
+        var diagnostics = FunctionBody(source, "function Initialize-ForegroundDiagnostics {");
+        Assert.Contains("if (handle == System.IntPtr.Zero)", diagnostics, StringComparison.Ordinal);
+        Assert.Contains(
+            "\"ForegroundPid=0; ForegroundProcess=<none>; ForegroundClass=<none>\"",
+            diagnostics, StringComparison.Ordinal);
+        Assert.Contains(
+            "var processIdText = processId == 0\n        ? \"<unavailable>\"\n        : processId.ToString(",
+            diagnostics, StringComparison.Ordinal);
+        Assert.Equal(3, diagnostics.Split("Sanitize(", StringSplitOptions.None).Length - 1);
+        Assert.Contains("processName = Sanitize(", diagnostics, StringComparison.Ordinal);
+        Assert.Contains("className = Sanitize(buffer.ToString(), \"<unavailable>\")", diagnostics,
+            StringComparison.Ordinal);
         var sendChord = FunctionBody(source, "function Send-Chord(");
         var sendText = FunctionBody(source, "function Send-Text(");
         Assert.Contains("Assert-ForegroundWindow", sendChord, StringComparison.Ordinal);

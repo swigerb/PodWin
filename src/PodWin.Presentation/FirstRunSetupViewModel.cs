@@ -14,19 +14,24 @@ public enum FirstRunStorageState
 {
     Checking,
     Ready,
-    NeedsRepair
+    NeedsRepair,
+    CheckFailed
 }
 
 public enum FirstRunSessionSetupState
 {
+    Checking,
+    CheckFailed,
     Creating,
     None,
     Retained,
+    EmptyPrivateRoot,
     Unusable,
     Started,
     Running,
     Stopped,
-    Connected
+    Connected,
+    AwaitingConsent
 }
 
 public enum FirstRunSetupAction
@@ -35,6 +40,7 @@ public enum FirstRunSetupAction
     CheckAgain,
     Repair,
     Create,
+    RemoveEmptyRoot,
     Reconnect,
     CheckState,
     Connect,
@@ -46,7 +52,16 @@ public sealed record FirstRunSetupInput(
     FirstRunStorageState Storage,
     FirstRunSessionSetupState Session,
     bool Connected,
-    bool IsBusy);
+    bool IsBusy,
+    bool PrerequisitesCanRetry = true);
+
+public static class FirstRunCardLayout
+{
+    public static double MaxCardHeight(double availableHeight) =>
+        double.IsFinite(availableHeight) && availableHeight > 0
+            ? availableHeight / 2
+            : 0;
+}
 
 public sealed record FirstRunSetupProjection(
     string PrerequisiteStatus,
@@ -57,6 +72,21 @@ public sealed record FirstRunSetupProjection(
     FirstRunSetupAction SessionAction,
     string ConnectedStatus,
     bool IsVisible);
+
+public sealed record FirstRunSessionInput
+{
+    public required bool IsConnected { get; init; }
+    public required bool IsAwaitingConsent { get; init; }
+    public required bool IsBusy { get; init; }
+    public required bool IsLaunchingOrObserving { get; init; }
+    public required bool HasTarget { get; init; }
+    public required bool IsRunning { get; init; }
+    public required bool IsStopped { get; init; }
+    public required bool HasFailedOrUnknownOutcome { get; init; }
+    public required RetainedSessionProbeResult Retained { get; init; }
+    public bool IsRetainedProbeInFlight { get; init; }
+    public bool IsRetainedProbeExhausted { get; init; }
+}
 
 public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : ObservableObject
 {
@@ -127,7 +157,8 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
         StorageActionEnabled = !input.IsBusy;
         SessionActionEnabled = !input.IsBusy &&
             input.Prerequisites == FirstRunPrerequisiteState.Ready &&
-            input.Storage != FirstRunStorageState.NeedsRepair;
+            (input.Storage != FirstRunStorageState.NeedsRepair ||
+             SessionAction == FirstRunSetupAction.CheckAgain);
     }
 
     public static FirstRunSetupProjection Project(
@@ -141,7 +172,11 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
                 strings.GetString("FirstRunPrerequisitesReady"), FirstRunSetupAction.CheckAgain),
             FirstRunPrerequisiteState.Checking => (
                 strings.GetString("FirstRunPrerequisitesChecking"), FirstRunSetupAction.CheckAgain),
-            _ => (strings.GetString("FirstRunPrerequisitesBlocked"), FirstRunSetupAction.CheckAgain)
+            _ => (
+                strings.GetString("FirstRunPrerequisitesBlocked"),
+                input.PrerequisitesCanRetry
+                    ? FirstRunSetupAction.CheckAgain
+                    : FirstRunSetupAction.None)
         };
         var storage = input.Storage switch
         {
@@ -149,16 +184,26 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
                 strings.GetString("FirstRunStorageReady"), FirstRunSetupAction.None),
             FirstRunStorageState.NeedsRepair => (
                 strings.GetString("FirstRunStorageRepair"), FirstRunSetupAction.Repair),
+            FirstRunStorageState.CheckFailed => (
+                strings.GetString("FirstRunStorageCheckFailed"), FirstRunSetupAction.None),
             _ => (strings.GetString("FirstRunStorageChecking"), FirstRunSetupAction.None)
         };
         var session = input.Session switch
         {
             FirstRunSessionSetupState.Connected => (
                 strings.GetString("FirstRunSessionConnected"), FirstRunSetupAction.None),
+            FirstRunSessionSetupState.AwaitingConsent => (
+                strings.GetString("FirstRunSessionAwaitingConsent"), FirstRunSetupAction.None),
+            FirstRunSessionSetupState.Checking => (
+                strings.GetString("FirstRunSessionChecking"), FirstRunSetupAction.None),
+            FirstRunSessionSetupState.CheckFailed => (
+                strings.GetString("FirstRunSessionCheckFailed"), FirstRunSetupAction.CheckAgain),
             FirstRunSessionSetupState.Creating => (
                 strings.GetString("FirstRunSessionWorking"), FirstRunSetupAction.None),
             FirstRunSessionSetupState.Retained => (
                 strings.GetString("FirstRunSessionRetained"), FirstRunSetupAction.Reconnect),
+            FirstRunSessionSetupState.EmptyPrivateRoot => (
+                strings.GetString("FirstRunSessionEmptyPrivateRoot"), FirstRunSetupAction.RemoveEmptyRoot),
             FirstRunSessionSetupState.Unusable => (
                 strings.GetString("FirstRunSessionUnusable"), FirstRunSetupAction.Guide),
             FirstRunSessionSetupState.Started => (
@@ -172,11 +217,50 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
         var connected = input.Connected
             ? strings.GetString("FirstRunConnected")
             : strings.GetString("FirstRunConnectedPending");
+        var canContinueSetup = input.Prerequisites != FirstRunPrerequisiteState.NeedsAttention ||
+            input.PrerequisitesCanRetry;
         return new(
             prerequisite.Item1, prerequisite.Item2,
             storage.Item1, storage.Item2,
             session.Item1, session.Item2,
-            connected, !input.Connected);
+            connected, !input.Connected && canContinueSetup);
+    }
+
+    public static FirstRunSessionSetupState FromRetainedProbe(
+        RetainedSessionProbeResult result, bool probeInFlight = false,
+        bool retriesExhausted = false) =>
+        probeInFlight
+            ? FirstRunSessionSetupState.Checking
+            : result switch
+    {
+        RetainedSessionProbeResult.Reusable => FirstRunSessionSetupState.Retained,
+        RetainedSessionProbeResult.EmptyPrivateRoot => FirstRunSessionSetupState.EmptyPrivateRoot,
+        RetainedSessionProbeResult.Unusable => FirstRunSessionSetupState.Unusable,
+        RetainedSessionProbeResult.None => FirstRunSessionSetupState.None,
+        _ => retriesExhausted
+            ? FirstRunSessionSetupState.CheckFailed
+            : FirstRunSessionSetupState.Checking
+    };
+
+    public static FirstRunSessionSetupState SessionStateFrom(FirstRunSessionInput input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        if (input.IsConnected)
+            return FirstRunSessionSetupState.Connected;
+        if (input.IsAwaitingConsent)
+            return FirstRunSessionSetupState.AwaitingConsent;
+        if (input.IsBusy || input.IsLaunchingOrObserving)
+            return FirstRunSessionSetupState.Creating;
+        if (input.HasTarget)
+        {
+            return input.IsRunning
+                ? FirstRunSessionSetupState.Running
+                : input.IsStopped && !input.HasFailedOrUnknownOutcome
+                    ? FirstRunSessionSetupState.Stopped
+                    : FirstRunSessionSetupState.Started;
+        }
+        return FromRetainedProbe(
+            input.Retained, input.IsRetainedProbeInFlight, input.IsRetainedProbeExhausted);
     }
 
     private string ActionLabel(FirstRunSetupAction action) => action switch
@@ -185,6 +269,7 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
         FirstRunSetupAction.CheckAgain => strings.GetString("FirstRunActionCheckAgain"),
         FirstRunSetupAction.Repair => strings.GetString("SessionStorageRepairActionLabel"),
         FirstRunSetupAction.Create => strings.GetString("FirstRunActionCreate"),
+        FirstRunSetupAction.RemoveEmptyRoot => strings.GetString("FirstRunActionRemoveEmptyRoot"),
         FirstRunSetupAction.Reconnect => strings.GetString("FirstRunActionReconnect"),
         FirstRunSetupAction.CheckState => strings.GetString("FirstRunActionCheckState"),
         FirstRunSetupAction.Connect => strings.GetString("FirstRunActionConnect"),

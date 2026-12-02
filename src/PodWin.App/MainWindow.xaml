@@ -242,11 +242,21 @@
                                                     AccessKey="M"
                                                     IsEnabled="False"
                                                     AutomationProperties.AutomationId="CreateOwnedSessionButton" />
+                                            <Button x:Name="RemoveEmptySessionRootButton" x:Uid="SessionStorageRemoveEmptyAction"
+                                                    HorizontalAlignment="Stretch" Visibility="Collapsed"
+                                                    AccessKey="2"
+                                                    IsEnabled="False"
+                                                    AutomationProperties.AutomationId="RemoveEmptySessionRoot" />
                                             <Button x:Name="ReconnectOwnedSessionButton" x:Uid="SessionLaunchReconnectButton"
                                                     HorizontalAlignment="Stretch" Visibility="Collapsed"
                                                     AccessKey="F"
                                                     IsEnabled="False"
                                                     AutomationProperties.AutomationId="ReconnectOwnedSessionButton" />
+                                            <Button x:Name="CheckAgainButton" x:Uid="SessionFlyoutCheckAgain"
+                                                    HorizontalAlignment="Stretch" Visibility="Collapsed"
+                                                    IsEnabled="False"
+                                                    AccessKey="1"
+                                                    AutomationProperties.AutomationId="CheckAgainButton" />
                                             <Button x:Name="DiscoverButton" x:Uid="ShellDiscoverButton"
                                                     HorizontalAlignment="Stretch"
                                                     Content="{x:Bind viewModel.Discovery.ActionLabel, Mode=OneWay}"
@@ -436,10 +446,14 @@
                                 </InfoBar.Content>
                             </InfoBar>
                 </StackPanel>
-                <Border x:Name="FirstRunSetupCard" Grid.Row="2" Visibility="Collapsed"
+                <Grid x:Name="PageContentHost" Grid.Row="2"
+                      SizeChanged="PageContentHost_SizeChanged">
+                <Border x:Name="FirstRunSetupCard" Visibility="Collapsed"
                         VerticalAlignment="Top" SizeChanged="FirstRunSetupCard_SizeChanged"
                         Style="{StaticResource PodWinCardStyle}"
                         AutomationProperties.AutomationId="FirstRunSetupCard">
+                  <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
                         <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
                             <Grid.ColumnDefinitions>
@@ -481,6 +495,7 @@
                             </StackPanel>
                             <Button Grid.Column="2"
                                     Content="{x:Bind firstRun.PrerequisiteActionLabel, Mode=OneWay}"
+                                    Visibility="{x:Bind firstRun.PrerequisiteActionVisible, Mode=OneWay}"
                                     IsEnabled="{x:Bind firstRun.PrerequisiteActionEnabled, Mode=OneWay}"
                                     Click="FirstRunCheckAgain_Click"
                                     AutomationProperties.Name="{x:Bind firstRun.PrerequisiteActionLabel, Mode=OneWay}"
@@ -534,10 +549,12 @@
                             </StackPanel>
                         </Grid>
                     </StackPanel>
+                  </ScrollViewer>
                 </Border>
-                <Frame x:Name="ContentFrame" Grid.Row="2" IsNavigationStackEnabled="False"
+                <Frame x:Name="ContentFrame" IsNavigationStackEnabled="False"
                        AutomationProperties.AutomationId="PageContent"
                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                </Grid>
                 <Grid Grid.Row="3" Style="{StaticResource PodWinCommandLayoutStyle}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />

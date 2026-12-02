@@ -8,6 +8,7 @@ public enum RetainedSessionProbeResult
 {
     None,
     Reusable,
+    EmptyPrivateRoot,
     Unusable,
     Unknown
 }
@@ -73,8 +74,9 @@ public sealed class RetainedSessionStorageExistsException(string message) : IOEx
 public sealed class RetainedSessionStorageUnusableException(Exception innerException)
     : IOException("Retained session storage could not be reused.", innerException);
 
-public sealed class SessionStorageOperationException(Exception innerException)
-    : IOException("The session storage operation failed.", innerException);
+public sealed class SessionStorageOperationException(
+    Exception innerException, string? message = null)
+    : IOException(message ?? "The session storage operation failed.", innerException);
 
 public sealed class SessionOperationBusyException()
     : InvalidOperationException("An owner operation is already in progress.");
@@ -481,6 +483,10 @@ public sealed class OwnedSessionService(
 
             if (probe == RetainedSessionProbeResult.Unusable)
                 throw new RetainedSessionStorageUnusableException(exception);
+            if (probe == RetainedSessionProbeResult.EmptyPrivateRoot)
+                throw new SessionStorageOperationException(
+                    exception,
+                    "The empty private session root must be removed before creating a session.");
             throw new SessionStorageOperationException(exception);
         }
     }
@@ -502,7 +508,7 @@ public sealed class OwnedSessionService(
         string context, Action<ISessionOwner>? operation, CancellationToken token)
     {
         if (!await gate.WaitAsync(0, token).ConfigureAwait(false))
-            throw new InvalidOperationException("An owner operation is already in progress.");
+            throw new SessionOperationBusyException();
         try
         {
             ObjectDisposedException.ThrowIf(disposed || shuttingDown, this);

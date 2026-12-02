@@ -1482,7 +1482,8 @@ public sealed class LocalizationTests
             "SessionFlyoutStatusBadge", "SessionCapabilityText", "SessionPicker", "RuntimeText",
             "SessionFlyoutGuidance", "RetainedSessionStatusText", "OwnedSessionStatusText",
             "OwnedSessionRecoveryText", "ConnectButton", "SwitchSessionButton",
-            "ObserveOwnedSessionButton", "DisconnectButton", "CreateOwnedSessionButton", "ReconnectOwnedSessionButton",
+            "ObserveOwnedSessionButton", "DisconnectButton", "CreateOwnedSessionButton", "RemoveEmptySessionRoot",
+            "ReconnectOwnedSessionButton", "CheckAgainButton",
             "DiscoverButton", "TerminateOwnedSessionButton",
             "ShellNavigation", "NavigateContainers", "NavigateImages", "NavigateVolumes", "NavigateNetworks",
             "NavigateCompose", "NavigateEnvironment", "NavigateAgentSandboxes", "NavigateHelp",
@@ -1765,6 +1766,15 @@ public sealed class LocalizationTests
             resources["AboutWslcSetupLink.AutomationProperties.Name"], StringComparison.Ordinal);
         Assert.Equal("https", DiscoveryNotice.SetupUri.Scheme);
         Assert.True(DiscoveryNotice.SetupUri.Host is "microsoft.com" || DiscoveryNotice.SetupUri.Host.EndsWith(".microsoft.com", StringComparison.Ordinal));
+
+        var linkOrder = page.Descendants(presentation + "HyperlinkButton")
+            .Select(link => (string?)link.Attribute("AutomationProperties.AutomationId"))
+            .Where(id => id is not null)
+            .ToArray();
+        var userGuideIndex = Array.IndexOf(linkOrder, "AboutUserGuideLink");
+        var setupIndex = Array.IndexOf(linkOrder, "AboutWslcSetupLink");
+        var storeIndex = Array.IndexOf(linkOrder, "AboutStoreLink");
+        Assert.True(userGuideIndex >= 0 && userGuideIndex < setupIndex && setupIndex < storeIndex);
 
         var releaseNotes = page.Descendants(presentation + "Expander").Single(element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AboutReleaseNotes");

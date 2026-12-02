@@ -97,6 +97,7 @@ public sealed class ShellAccessibilityTests
             ("SwitchSessionButton", "Switch session: connect to the selected session", "J"),
             ("CreateOwnedSessionButton", "Create session owned by PodWin", "M"),
             ("ReconnectOwnedSessionButton", "Reconnect to the retained PodWin-owned session", "F"),
+            ("CheckAgainButton", "Check again for a retained PodWin session", "1"),
             ("ObserveOwnedSessionButton", "Check state of the PodWin-owned session", "H"),
             ("TerminateOwnedSessionButton", "Terminate the PodWin-owned session", "Y")
         })
@@ -123,7 +124,7 @@ public sealed class ShellAccessibilityTests
         Assert.All(ids, id => Assert.False(string.IsNullOrWhiteSpace(id)));
         Assert.Equal(ids.Length, ids.Distinct(StringComparer.Ordinal).Count());
         var accessKeys = shell.Descendants().Attributes("AccessKey").Select(attribute => attribute.Value).Append("S").ToArray();
-        Assert.Equal(19, accessKeys.Length);
+        Assert.Equal(21, accessKeys.Length);
         Assert.Equal(accessKeys.Length, accessKeys.Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }
 
@@ -225,6 +226,27 @@ public sealed class ShellAccessibilityTests
         var source = File.ReadAllText(SourcePath("MainWindow.xaml.cs"));
         Assert.Contains("OwnedSessionStateNotice", ShellMethod(
             source, "private void ReportSessionFlow(SessionLaunchFlowState state)"));
+    }
+
+    [Fact]
+    public void AwaitingConsentPropertyChangeDispatchesTheSessionStatusReaction()
+    {
+        var presenter = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs")
+            .ReplaceLineEndings("\n");
+        var handler = Regex.Match(presenter,
+            @"(?ms)^    private void SessionFlow_PropertyChanged\(.*?^    \}");
+        Assert.True(handler.Success);
+        Assert.Contains(
+            "switch (SessionFlyoutPresenterPolicy.ReactionFor(args.PropertyName))",
+            handler.Value);
+        Assert.Contains(
+            "case SessionFlowPropertyReaction.ApplySessionStatus:\n" +
+            "                callbacks.ApplySessionStatus();",
+            handler.Value);
+        Assert.Contains(
+            "case SessionFlowPropertyReaction.UpdateControls:\n" +
+            "                callbacks.UpdateControls();",
+            handler.Value);
     }
 
     [Fact]
@@ -629,7 +651,7 @@ public sealed class ShellAccessibilityTests
 
         Assert.Contains("channelCapabilities.SupportsOwnedSessions && flowIdle", store);
         Assert.Contains(
-            "viewModel.Environment is not null,\n            channelCapabilities.SupportsOwnedSessions,\n            sessionFlyout.RetainedSessionState,\n            HasPendingSessionSwitch);",
+            "viewModel.Environment is not null,\n            channelCapabilities.SupportsOwnedSessions,\n            sessionFlyout.RetainedSessionState,\n            HasPendingSessionSwitch,\n            sessionFlyout.IsRetainedSessionProbeInFlight,\n            sessionFlyout.RetainedSessionProbeExhausted);",
             store);
         Assert.DoesNotContain("launchable = false;", store);
         Assert.Contains("viewModel.Images.Pull.IsOwnerRunning = channelCapabilities.SupportsImagePull", store);
@@ -637,7 +659,7 @@ public sealed class ShellAccessibilityTests
 
         var direct = StoreStartupContractTests.ChannelView(source, "PODWIN_DIRECT");
         Assert.Contains(
-            "viewModel.Environment is not null,\n            channelCapabilities.SupportsOwnedSessions,\n            sessionFlyout.RetainedSessionState,\n            HasPendingSessionSwitch);",
+            "viewModel.Environment is not null,\n            channelCapabilities.SupportsOwnedSessions,\n            sessionFlyout.RetainedSessionState,\n            HasPendingSessionSwitch,\n            sessionFlyout.IsRetainedSessionProbeInFlight,\n            sessionFlyout.RetainedSessionProbeExhausted);",
             direct);
         Assert.DoesNotContain("launchable = false;", direct);
     }

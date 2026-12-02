@@ -71,7 +71,7 @@ commit is on ``main``:
 
 .. code-block:: powershell
 
-   $version = '1.2.1'
+   $version = '1.2.2'
    $root = Join-Path (Get-Location).Path "artifacts\release-$version"
    @(
        Get-Content "$root\release-notes-win-x64.md"
@@ -132,7 +132,7 @@ hash:
 
 .. code-block:: powershell
 
-   $version = '1.2.1'
+   $version = '1.2.2'
    $repository = (Get-Location).Path
    $download = Join-Path (Get-Location).Path "artifacts\download-$version"
    New-Item -ItemType Directory -Force $download | Out-Null
@@ -185,6 +185,18 @@ attempt was run with ``winget validate --manifest``. The exact result was:
    Manifest Warning: Unknown field. [MSStoreProductIdentifier]
    Manifest Error: Field value is not supported. [InstallerType] Value: msstore
 
+WinGet can already install the Microsoft Store build through WinGet's built-in
+``msstore`` source, without a community manifest:
+
+.. code-block:: powershell
+
+   winget install --id 9P48Q1CXZ8KH --source msstore
+
+``winget search PodWin --source msstore`` lists ``PodWin 9P48Q1CXZ8KH``, and
+``winget show --id 9P48Q1CXZ8KH --source msstore`` shows publisher MightyB.
+This route serves the current Store-certified version. The community manifest
+(``MightyB.PodWin``) is still needed for the Direct (Velopack) build.
+
 Use the owner-approved fallback: the public GitHub Release Velopack
 ``Setup.exe`` files for x64 and ARM64. The checked-in ``1.1.0`` manifests
 record the pre-reset private release; that release does not exist in the
@@ -234,17 +246,30 @@ the exact value ``true`` and adding the ``WINGET_TOKEN`` secret. The workflow's
 owner-switch job writes only an enabled/disabled output; when either gate is
 missing, the publish job skips cleanly without exposing the token. Leave the
 variable unset or change it to any other value to disable automatic submission.
-Agents do not set the variable, add the secret, or submit.
+Agents do not set the variable, add the secret, or submit. The workflow forks
+``microsoft/winget-pkgs`` under the repository owner, ``swigerb``, by default.
+The owner's account (``swigerb``) is a member of organizations that enforce
+SAML SSO. GitHub requires an SSO session for members to open pull requests in
+``microsoft/winget-pkgs``, and the enterprise limits classic tokens to 8 days.
+Community submissions therefore come from a dedicated MightyB machine account,
+not from ``swigerb``. GitHub's Terms of Service allow one machine account per
+person, in addition to a personal account, for use only with automated tasks.
+A second personal account is not allowed. The machine account joins no
+organizations and has 2FA enabled. Its classic token has the ``public_repo``
+scope. Set the repository variable ``WINGET_FORK_USER`` to the machine account's
+login and the ``WINGET_TOKEN`` secret to that account's token. The first manual
+submission (``wingetcreate submit``) also uses the machine account's token, not
+the owner's.
 
-Microsoft Store 1.2.1
+Microsoft Store 1.2.2
 ---------------------
 
 The Store remains a separate channel and its 1.0.0 listing is already live
-under Store ID ``9P48Q1CXZ8KH``. The next submission uses ``1.2.1.0`` in
-``Package.appxmanifest`` and a product ``Version`` of ``1.2.1``. Build x64 and
+under Store ID ``9P48Q1CXZ8KH``. The next submission uses ``1.2.2.0`` in
+``Package.appxmanifest`` and a product ``Version`` of ``1.2.2``. Build x64 and
 ARM64 Store packages, gate them, rerun WACK on the final package architectures,
 bundle and wrap them as ``PodWin.msixupload``, and follow
-``store-submission-runbook.rst``. In Partner Center, create the 1.2.1 submission,
+``store-submission-runbook.rst``. In Partner Center, create the 1.2.2 submission,
 replace the package, review the listing and release notes, and submit manually.
 Microsoft signs the Store package after certification; this is not the Direct
 signing decision.

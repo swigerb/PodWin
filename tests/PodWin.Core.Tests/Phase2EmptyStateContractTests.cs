@@ -53,11 +53,11 @@ public sealed class Phase2EmptyStateContractTests
             .ToList();
 
         Assert.Equal(
-            ["ConnectButton", "SwitchSessionButton", "CreateOwnedSessionButton", "DiscoverButton",
-                "ReconnectOwnedSessionButton", "ObserveOwnedSessionButton"],
+            ["ConnectButton", "SwitchSessionButton", "CreateOwnedSessionButton", "RemoveEmptySessionRootButton", "DiscoverButton",
+                "ReconnectOwnedSessionButton", "CheckAgainButton", "ObserveOwnedSessionButton"],
             calls.Select(call => call.Button).ToArray());
-        Assert.Equal(["false", "false"],
-            calls.Where(call => call.Button is "DiscoverButton" or "ObserveOwnedSessionButton")
+        Assert.Equal(["false", "false", "false"],
+            calls.Where(call => call.Button is "DiscoverButton" or "CheckAgainButton" or "ObserveOwnedSessionButton")
                 .Select(call => call.Value).ToArray());
 
         // The one summary primary action drives all accent-capable session actions.
@@ -65,10 +65,12 @@ public sealed class Phase2EmptyStateContractTests
         Assert.Contains("primary==SessionStatusPrimaryAction.Connect", Compact(body), StringComparison.Ordinal);
         Assert.Contains("primary==SessionStatusPrimaryAction.Switch", Compact(body), StringComparison.Ordinal);
         Assert.Contains("primary==SessionStatusPrimaryAction.Create", Compact(body), StringComparison.Ordinal);
+        Assert.Contains("primary==SessionStatusPrimaryAction.RemoveEmptyRoot", Compact(body), StringComparison.Ordinal);
         Assert.Contains("primary==SessionStatusPrimaryAction.Reconnect", Compact(body), StringComparison.Ordinal);
-        Assert.Equal(["connectAccent", "switchAccent", "createAccent", "reconnectAccent"],
+        Assert.Equal(["connectAccent", "switchAccent", "createAccent", "removeAccent", "reconnectAccent"],
             calls.Where(call => call.Button is "ConnectButton" or "SwitchSessionButton" or
-                "CreateOwnedSessionButton" or "ReconnectOwnedSessionButton").Select(call => call.Value).ToArray());
+                "CreateOwnedSessionButton" or "RemoveEmptySessionRootButton" or
+                "ReconnectOwnedSessionButton").Select(call => call.Value).ToArray());
     }
 
     [Fact]

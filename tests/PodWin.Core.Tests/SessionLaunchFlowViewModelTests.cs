@@ -559,6 +559,105 @@ public sealed class SessionLaunchFlowViewModelTests
     }
 
     [Theory]
+    [InlineData(SessionLaunchFlowState.Failed, "approve")]
+    [InlineData(SessionLaunchFlowState.Failed, "cancel")]
+    [InlineData(SessionLaunchFlowState.Failed, "throw")]
+    [InlineData(SessionLaunchFlowState.OutcomeUnknown, "approve")]
+    [InlineData(SessionLaunchFlowState.OutcomeUnknown, "cancel")]
+    [InlineData(SessionLaunchFlowState.OutcomeUnknown, "throw")]
+    [InlineData(SessionLaunchFlowState.Stopped, "approve")]
+    [InlineData(SessionLaunchFlowState.Stopped, "cancel")]
+    [InlineData(SessionLaunchFlowState.Stopped, "throw")]
+    public async Task PendingConsentIsIndependentOfPreservedFlowAndAlwaysClears(
+        SessionLaunchFlowState priorFlow, string completion)
+    {
+        var actions = new FakeActions
+        {
+            Target = target,
+            State = priorFlow == SessionLaunchFlowState.Stopped
+                ? SessionState.Stopped
+                : SessionState.Running,
+            LaunchOutcome = new(
+                priorFlow == SessionLaunchFlowState.OutcomeUnknown
+                    ? SessionLaunchFailureKind.OutcomeUnknown
+                    : SessionLaunchFailureKind.Failed,
+                null,
+                "not displayed")
+        };
+        var viewModel = CreateViewModel(actions);
+        if (priorFlow != SessionLaunchFlowState.Stopped)
+            Assert.Equal(priorFlow, await viewModel.CreateAsync(
+                request, (_, _) => Task.FromResult(true), default));
+        Assert.Equal(priorFlow, viewModel.FlowState);
+
+        var awaitingNotifications = 0;
+        viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(viewModel.IsAwaitingConsent))
+                awaitingNotifications++;
+        };
+        var dialog = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pending = viewModel.CreateAsync(request, (_, _) => dialog.Task, default);
+
+        Assert.True(viewModel.IsAwaitingConsent);
+        Assert.Equal(priorFlow, viewModel.FlowState);
+        Assert.Equal(1, awaitingNotifications);
+
+        switch (completion)
+        {
+            case "approve":
+                dialog.SetResult(true);
+                await pending;
+                break;
+            case "cancel":
+                dialog.SetResult(false);
+                Assert.Equal(SessionLaunchFlowState.ConsentDeclined, await pending);
+                break;
+            case "throw":
+                dialog.SetException(new InvalidOperationException("dialog failed"));
+                await Assert.ThrowsAsync<InvalidOperationException>(() => pending);
+                break;
+            default:
+                throw new InvalidOperationException("Unknown test completion.");
+        }
+
+        Assert.False(viewModel.IsAwaitingConsent);
+        Assert.Equal(2, awaitingNotifications);
+    }
+
+    [Theory]
+    [InlineData(SessionLaunchAction.Observe)]
+    [InlineData(SessionLaunchAction.Terminate)]
+    public async Task ObserveAndTerminateRaiseAndClearPendingConsent(
+        SessionLaunchAction action)
+    {
+        var actions = new FakeActions { Target = target, State = SessionState.Running };
+        var viewModel = CreateViewModel(actions);
+        var awaitingNotifications = 0;
+        viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(viewModel.IsAwaitingConsent))
+                awaitingNotifications++;
+        };
+        var dialog = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var pending = action == SessionLaunchAction.Observe
+            ? viewModel.ObserveAsync((_, _) => dialog.Task, default)
+            : viewModel.TerminateAsync((_, _) => dialog.Task, default);
+
+        Assert.True(viewModel.IsAwaitingConsent);
+        Assert.Equal(SessionLaunchFlowState.AwaitingConsent, viewModel.FlowState);
+        Assert.Equal(1, awaitingNotifications);
+        Assert.Empty(actions.Calls);
+
+        dialog.SetResult(false);
+        Assert.Equal(SessionLaunchFlowState.ConsentDeclined, await pending);
+        Assert.False(viewModel.IsAwaitingConsent);
+        Assert.Equal(2, awaitingNotifications);
+        Assert.Empty(actions.Calls);
+    }
+
+    [Theory]
     [InlineData(SessionState.Running, SessionLaunchFlowState.Running, SessionStatusTone.Success)]
     [InlineData(SessionState.Unknown, SessionLaunchFlowState.OutcomeUnknown, SessionStatusTone.Caution)]
     public async Task PendingOwnedReadProjectsNeutralUntilItResolves(

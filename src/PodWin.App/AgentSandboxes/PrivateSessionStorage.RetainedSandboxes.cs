@@ -522,6 +522,38 @@ internal sealed partial class PrivateSessionStorage
     }
     [StructLayout(LayoutKind.Sequential)]
     private struct FileDispositionInformation { public byte DeleteFile; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FileDispositionInformationEx { public uint Flags; }
+
+    private void DeleteDirectoryThroughHandle(SafeFileHandle handle)
+    {
+        // FILE_INFO_BY_HANDLE_CLASS.FileDispositionInfoEx.
+        const int fileDispositionInfoExClass = 21;
+        const uint delete = 1;
+        const uint posixSemantics = 2;
+        const int unsupportedParameter = 87;
+        var extended = new FileDispositionInformationEx { Flags = delete | posixSemantics };
+        observeRootDeletionDisposition?.Invoke("extended");
+        var extendedSucceeded = setExtendedDisposition is null
+            ? SetFileInformationByHandle(
+                handle, fileDispositionInfoExClass, ref extended,
+                Marshal.SizeOf<FileDispositionInformationEx>())
+            : setExtendedDisposition(handle);
+        if (extendedSucceeded)
+            return;
+
+        // The injected seam simulates ERROR_INVALID_PARAMETER from FileDispositionInfoEx.
+        var error = setExtendedDisposition is null ? Marshal.GetLastWin32Error() : unsupportedParameter;
+        if (error is not (1 or 50 or 87 or 120))
+            throw new Win32Exception(error, "The empty private session root could not be removed.");
+        observeRootDeletionDisposition?.Invoke("fallback");
+        var disposition = new FileDispositionInformation { DeleteFile = 1 };
+        var fallbackSucceeded = SetFileInformationByHandle(
+            handle, 4, ref disposition, Marshal.SizeOf<FileDispositionInformation>());
+        if (!fallbackSucceeded)
+            throw new Win32Exception(Marshal.GetLastWin32Error(),
+                "The empty private session root could not be removed.");
+    }
 
     [DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx", SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -534,4 +566,11 @@ internal sealed partial class PrivateSessionStorage
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetFileInformationByHandle(
         SafeFileHandle handle, int informationClass, ref FileDispositionInformation information, int bufferSize);
+
+    [DllImport("kernel32.dll", EntryPoint = "SetFileInformationByHandle", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetFileInformationByHandle(
+        SafeFileHandle handle, int informationClass,
+        ref FileDispositionInformationEx information, int bufferSize);
 }

@@ -1,7 +1,7 @@
 PodWin user guide
 =================
 
-PodWin 1.0 is a native Windows 11 app for inspecting WSLc containers and images. It
+PodWin is a native Windows 11 app for inspecting WSLc containers and images. It
 can also create or check a PodWin-owned WSLc session, but only with your consent.
 The supported scope is described on each page; unavailable workflows are not
 started.
@@ -246,6 +246,10 @@ user guide and **Official Microsoft WSLc setup** links are in **Settings > About
   **Reusable** retained ownership data is opened. Upgrades with no saved request
   use the legacy Direct ``PodWin`` or Store ``PodWinStore`` name with 2 CPUs and
   2048 MiB so a retained 1.x session remains reconnectable.
+* **Remove empty folder** (2) appears only when the channel's session root is an
+  empty, current-user-owned private directory. It asks before removing only that
+  folder and then checks the retained-session state again. A failed removal is
+  reported without claiming the folder is gone.
 * **Check state** (H) names the exact session and ID and warns that checking may start its
   VM and consume system resources.
 * **Terminate** (Y) names the exact session and ID. While the owner is Running or its
@@ -273,6 +277,8 @@ their final state:
 * **Reusable** hides Create session, keeps Reconnect as the accent, and displays a
   retained-session notice. PodWin validates the exact saved request under the
   channel root. Store never adopts an external ``PodWin`` session.
+* **Empty private root** offers Remove empty folder so Create session can proceed
+  after you confirm removal of the verified empty folder.
 * **Unusable** hides both Create session and Reconnect, shows a caution with the
   exact Install channels removal guidance, and does not offer an accent launch action.
 * **Unknown** preserves the last known state. A sharing violation or another transient
@@ -498,7 +504,10 @@ Settings, navigation and keyboard
 **Settings** keeps **Appearance** visible and groups the other choices into collapsed,
 keyboard-accessible sections:
 
-* **Appearance**: **Use Windows setting**, **Light**, or **Dark**.
+* **Appearance**: **Use Windows setting**, **Light**, or **Dark**. The dialog shown when
+  PodWin must close after an unexpected error is a standard Windows dialog and always
+  uses the light style. See `Startup errors and recovery
+  <troubleshooting.rst#startup-errors-and-recovery>`_.
 * **Updates and startup**: `Direct updates`_ or the Store-managed update message, plus the
   channel's **Start at sign-in** switch. Windows owns that choice.
 * **Agent sandbox defaults** (Direct and Store): **Sandbox CPUs**, **Sandbox memory (MiB)**,
@@ -545,7 +554,8 @@ Keyboard shortcuts:
   collapses the pane.
 * Press Alt to reveal access keys: O for command palette search; C, I, V, N, E, 8, and S
   for the visible destinations; W for the session picker; D for discovery; T for connection;
-  and J for switching after another session is picked. Navigation alone does not connect.
+  2 for removing a verified empty session root; and J for switching after another session
+  is picked. Navigation alone does not connect.
 
 Agent Sandboxes and opt-in MCP
 ------------------------------

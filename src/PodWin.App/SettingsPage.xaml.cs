@@ -1,17 +1,34 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 using PodWin.Presentation;
+using System.Diagnostics;
 
 namespace PodWin.App;
 
 public sealed partial class SettingsPage : Page
 {
+    private DispatcherTimer? aboutRevealTimer;
+    private Stopwatch? aboutRevealClock;
+    private double? aboutRequestedOffset;
+    private double? previousAboutTop;
+    private double? previousAboutBottom;
+    private double? previousAboutScrollableHeight;
+    private int aboutStableChecks;
+    private bool aboutRevealHandlersAttached;
+    private int aboutRevealGeneration;
+    private long? aboutExpansionPropertyToken;
     private ShellPages pages = null!;
     private bool ready;
     public SettingsViewModel ViewModel { get; private set; } = null!;
-    public SettingsPage() { InitializeComponent(); NavigationCacheMode = NavigationCacheMode.Required; }
+    public SettingsPage()
+    {
+        InitializeComponent();
+        NavigationCacheMode = NavigationCacheMode.Required;
+        Unloaded += SettingsPage_Unloaded;
+    }
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         ready = false;
@@ -33,7 +50,11 @@ public sealed partial class SettingsPage : Page
         Bindings.Update();
         ready = true;
     }
-    protected override void OnNavigatedFrom(NavigationEventArgs e) => ready = false;
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        ready = false;
+        CancelAboutExpansionReveal();
+    }
     private async void OpenLogsFolder_Click(object sender, RoutedEventArgs e) => await pages.OpenLogsFolderAsync();
     private async void Theme_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -62,7 +83,226 @@ public sealed partial class SettingsPage : Page
     {
         if (sender is not Expander section)
             return;
+        if (ReferenceEquals(section, SettingsAboutDetails))
+        {
+            QueueAboutExpansionTargetIntoView();
+            return;
+        }
         QueueExpandedSectionIntoView(section, 4);
+    }
+
+    private void QueueAboutExpansionTargetIntoView()
+    {
+        CancelAboutExpansionReveal();
+        var generation = aboutRevealGeneration;
+        AttachAboutRevealInputHandlers();
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            if (generation != aboutRevealGeneration)
+                return;
+            if (!ready || !SettingsAboutDetails.IsLoaded)
+            {
+                CancelAboutExpansionReveal();
+                return;
+            }
+
+            aboutExpansionPropertyToken = SettingsAboutDetails.RegisterPropertyChangedCallback(
+                Expander.IsExpandedProperty, (_, _) =>
+                {
+                    if (!SettingsAboutDetails.IsExpanded)
+                    {
+                        CancelAboutExpansionReveal();
+                        return;
+                    }
+                    if (aboutRevealTimer is null)
+                        StartAboutExpansionReveal();
+                });
+            if (SettingsAboutDetails.IsExpanded)
+                StartAboutExpansionReveal();
+        });
+    }
+
+    private void StartAboutExpansionReveal()
+    {
+        if (!ready || !SettingsAboutDetails.IsLoaded || !SettingsAboutDetails.IsExpanded ||
+            AboutContent.Content is not AboutSection)
+            return;
+
+        aboutRevealClock = Stopwatch.StartNew();
+        aboutRevealTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+        aboutRevealTimer.Tick += AboutRevealTimer_Tick;
+        AttachAboutRevealInputHandlers();
+        aboutRevealTimer.Start();
+        RevealAboutExpansionTarget();
+    }
+
+    private void RevealAboutExpansionTarget()
+    {
+        if (aboutRevealClock is null || !AboutRevealDecision.ShouldContinue(
+                aboutRevealClock.Elapsed, false, aboutStableChecks, false))
+        {
+            CancelAboutExpansionReveal();
+            return;
+        }
+        if (!ready || !SettingsAboutDetails.IsLoaded || !SettingsAboutDetails.IsExpanded)
+        {
+            CancelAboutExpansionReveal();
+            return;
+        }
+        if (AboutContent.Content is not AboutSection about ||
+            about.GetExpansionTargetBounds(SettingsScrollViewer) is not { } bounds ||
+            SettingsScrollViewer.ViewportHeight <= 0)
+            return;
+
+        var requestedOffset = ScrollRevealOffset.Calculate(
+            bounds.Top,
+            bounds.Bottom,
+            SettingsScrollViewer.VerticalOffset,
+            SettingsScrollViewer.ViewportHeight,
+            SettingsScrollViewer.ScrollableHeight);
+        var revealed = requestedOffset is null;
+        if (revealed)
+        {
+            if (AreClose(previousAboutTop, bounds.Top) &&
+                AreClose(previousAboutBottom, bounds.Bottom) &&
+                AreClose(previousAboutScrollableHeight, SettingsScrollViewer.ScrollableHeight))
+                aboutStableChecks++;
+            else
+                aboutStableChecks = 1;
+
+            previousAboutTop = bounds.Top;
+            previousAboutBottom = bounds.Bottom;
+            previousAboutScrollableHeight = SettingsScrollViewer.ScrollableHeight;
+            if (!AboutRevealDecision.ShouldContinue(
+                    aboutRevealClock.Elapsed, true, aboutStableChecks, false))
+            {
+                CancelAboutExpansionReveal();
+                return;
+            }
+        }
+        else
+        {
+            aboutStableChecks = 0;
+            previousAboutTop = previousAboutBottom = previousAboutScrollableHeight = null;
+        }
+
+        if (!AboutRevealDecision.TryGetScrollTarget(
+                requestedOffset, SettingsScrollViewer.VerticalOffset, out var offset))
+            return;
+
+        aboutRequestedOffset = offset;
+        if (!SettingsScrollViewer.ChangeView(null, offset, null, true))
+            aboutRequestedOffset = null;
+    }
+
+    private static bool AreClose(double? previous, double current)
+    {
+        return previous is { } value && Math.Abs(value - current) < 0.25;
+    }
+
+    private void AboutRevealTimer_Tick(object? sender, object e)
+    {
+        RevealAboutExpansionTarget();
+    }
+
+    private void AboutRevealUserInput(object sender, object args)
+    {
+        CancelAboutExpansionReveal();
+    }
+
+    private void AboutRevealKeyInput(object sender, KeyRoutedEventArgs args)
+    {
+        if (args.Key is Windows.System.VirtualKey.Up or Windows.System.VirtualKey.Down or
+            Windows.System.VirtualKey.PageUp or Windows.System.VirtualKey.PageDown or
+            Windows.System.VirtualKey.Home or Windows.System.VirtualKey.End or
+            Windows.System.VirtualKey.Space)
+            CancelAboutExpansionReveal();
+    }
+
+    private void AboutRevealViewChanging(object? sender, ScrollViewerViewChangingEventArgs args)
+    {
+        if (aboutRequestedOffset is not { } requested ||
+            Math.Abs(args.NextView.VerticalOffset - requested) >= 0.75)
+            CancelAboutExpansionReveal();
+    }
+
+    private void AboutRevealViewChanged(object? sender, ScrollViewerViewChangedEventArgs args)
+    {
+        if (aboutRequestedOffset is not { } requested)
+        {
+            CancelAboutExpansionReveal();
+            return;
+        }
+        if (Math.Abs(SettingsScrollViewer.VerticalOffset - requested) >= 0.75)
+        {
+            CancelAboutExpansionReveal();
+            return;
+        }
+        aboutRequestedOffset = null;
+    }
+
+    private void AttachAboutRevealInputHandlers()
+    {
+        if (aboutRevealHandlersAttached)
+            return;
+        aboutRevealHandlersAttached = true;
+        SettingsScrollViewer.AddHandler(
+            UIElement.PointerWheelChangedEvent, new PointerEventHandler(AboutRevealUserInput), true);
+        SettingsScrollViewer.AddHandler(
+            UIElement.PointerPressedEvent, new PointerEventHandler(AboutRevealUserInput), true);
+        SettingsScrollViewer.AddHandler(
+            UIElement.ManipulationStartedEvent,
+            new ManipulationStartedEventHandler(AboutRevealUserInput), true);
+        SettingsScrollViewer.AddHandler(
+            UIElement.KeyDownEvent, new KeyEventHandler(AboutRevealKeyInput), true);
+        SettingsScrollViewer.ViewChanging += AboutRevealViewChanging;
+        SettingsScrollViewer.ViewChanged += AboutRevealViewChanged;
+    }
+
+    private void DetachAboutRevealInputHandlers()
+    {
+        if (!aboutRevealHandlersAttached)
+            return;
+        aboutRevealHandlersAttached = false;
+        SettingsScrollViewer.RemoveHandler(
+            UIElement.PointerWheelChangedEvent, new PointerEventHandler(AboutRevealUserInput));
+        SettingsScrollViewer.RemoveHandler(
+            UIElement.PointerPressedEvent, new PointerEventHandler(AboutRevealUserInput));
+        SettingsScrollViewer.RemoveHandler(
+            UIElement.ManipulationStartedEvent,
+            new ManipulationStartedEventHandler(AboutRevealUserInput));
+        SettingsScrollViewer.RemoveHandler(
+            UIElement.KeyDownEvent, new KeyEventHandler(AboutRevealKeyInput));
+        SettingsScrollViewer.ViewChanging -= AboutRevealViewChanging;
+        SettingsScrollViewer.ViewChanged -= AboutRevealViewChanged;
+    }
+
+    private void SettingsPage_Unloaded(object sender, RoutedEventArgs e)
+    {
+        CancelAboutExpansionReveal();
+    }
+
+    private void CancelAboutExpansionReveal()
+    {
+        aboutRevealGeneration++;
+        if (aboutExpansionPropertyToken is { } token)
+        {
+            aboutExpansionPropertyToken = null;
+            SettingsAboutDetails.UnregisterPropertyChangedCallback(
+                Expander.IsExpandedProperty, token);
+        }
+
+        if (aboutRevealTimer is not null)
+        {
+            aboutRevealTimer.Stop();
+            aboutRevealTimer.Tick -= AboutRevealTimer_Tick;
+            aboutRevealTimer = null;
+        }
+        aboutRevealClock = null;
+        aboutRequestedOffset = null;
+        previousAboutTop = previousAboutBottom = previousAboutScrollableHeight = null;
+        aboutStableChecks = 0;
+        DetachAboutRevealInputHandlers();
     }
 
     private void QueueExpandedSectionIntoView(Expander section, int remainingAttempts)
@@ -78,12 +318,6 @@ public sealed partial class SettingsPage : Page
                 return;
             }
             section.UpdateLayout();
-            if (ReferenceEquals(section, SettingsAboutDetails) &&
-                AboutContent.Content is AboutSection about)
-            {
-                about.BringExpansionTargetIntoView();
-                return;
-            }
             section.StartBringIntoView(new BringIntoViewOptions
             {
                 AnimationDesired = true,

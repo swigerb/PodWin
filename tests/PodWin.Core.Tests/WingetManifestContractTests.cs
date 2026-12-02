@@ -54,6 +54,8 @@ public sealed class WingetManifestContractTests
             workflow);
         Assert.Contains("secrets.WINGET_TOKEN", workflow);
         Assert.Contains(
+            "fork-user: ${{ vars.WINGET_FORK_USER || github.repository_owner }}", workflow);
+        Assert.Contains(
             "[string]::IsNullOrWhiteSpace($env:WINGET_TOKEN)", workflow);
         Assert.Contains("identifier: MightyB.PodWin", workflow);
 
@@ -62,6 +64,7 @@ public sealed class WingetManifestContractTests
         Assert.Contains("already has one accepted MightyB.PodWin version", runbook);
         Assert.Contains("PODWIN_WINGET_AUTOPUBLISH", runbook);
         Assert.Contains("WINGET_TOKEN", runbook);
+        Assert.Contains("WINGET_FORK_USER", runbook);
         Assert.Contains("publish job skips cleanly", runbook);
         Assert.Contains(
             "Manifest Warning: Unknown field. [MSStoreProductIdentifier]", runbook);

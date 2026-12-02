@@ -75,6 +75,11 @@
   <data name="SessionStorageRepairTitle" xml:space="preserve"><value>Repair private session storage access?</value></data>
   <data name="SessionStorageRepairExplanation" xml:space="preserve"><value>PodWin will open {0}, remove inherited permissions, and give only {1} full control. Nothing is deleted.</value></data>
   <data name="SessionStorageRepairConfirm" xml:space="preserve"><value>Repair access</value></data>
+  <data name="SessionStorageRemoveEmptyTitle" xml:space="preserve"><value>Remove empty private session folder?</value></data>
+  <data name="SessionStorageRemoveEmptyExplanation" xml:space="preserve"><value>PodWin will remove only the empty folder at {0}. Nothing else will be deleted. If the folder is no longer empty, PodWin will leave it unchanged.</value></data>
+  <data name="SessionStorageRemoveEmptyConfirm" xml:space="preserve"><value>Remove empty folder</value></data>
+  <data name="SessionStorageRemoveEmptyAction.Content" xml:space="preserve"><value>Remove empty folder</value></data>
+  <data name="SessionStorageRemoveEmptyAction.AutomationProperties.Name" xml:space="preserve"><value>Remove empty folder from private session storage</value></data>
   <data name="SessionStorageRepairAction.Content" xml:space="preserve"><value>Repair access</value></data>
   <data name="SessionStorageRepairActionLabel" xml:space="preserve"><value>Repair access</value></data>
   <data name="SessionStorageRepairAction.AutomationProperties.Name" xml:space="preserve"><value>Repair access to private session storage</value></data>
@@ -93,9 +98,12 @@
   <data name="SessionStorageRetainedSessionExists" xml:space="preserve"><value>A retained PodWin session already exists on this PC. Choose Reconnect to use it. To start a new session instead, first remove the retained session; see the Install channels section of the user guide.</value></data>
   <data name="SessionStorageUnavailable" xml:space="preserve"><value>PodWin could not create or open its private session storage. The session action did not start a session.</value></data>
   <data name="SessionStorageRetainedSessionUnusable" xml:space="preserve"><value>PodWin found retained session data or an incomplete session folder on this PC that it can't reuse. PodWin never deletes it. To start over, close PodWin and follow the Install channels section of the user guide for removal steps.</value></data>
+  <data name="SessionStorageEmptyPrivateRoot" xml:space="preserve"><value>An empty private session folder is blocking creation. Remove the empty folder, then choose Create session.</value></data>
   <data name="SessionStatusRetained" xml:space="preserve"><value>Retained PodWin session available</value></data>
   <data name="SessionStatusRetainedUnusable" xml:space="preserve"><value>Retained PodWin session data cannot be reused</value></data>
+  <data name="SessionStatusEmptyPrivateRoot" xml:space="preserve"><value>Empty private session folder</value></data>
   <data name="SessionFlyoutRetainedSession" xml:space="preserve"><value>A retained PodWin session exists on this PC. Choose Reconnect to use it, or follow the Install channels section of the user guide to remove it before creating a new session.</value></data>
+  <data name="SessionFlyoutGuidanceExternalEmptyPrivateRoot" xml:space="preserve"><value>PodWin found an empty private session folder owned by your account. Remove only that empty folder before creating a PodWin session.</value></data>
   <data name="SessionLaunchCreateTitle" xml:space="preserve"><value>Create PodWin session '{0}'?</value></data>
   <data name="SessionLaunchCreateExplanation" xml:space="preserve"><value>PodWin will create a new private WSLc session with these settings and start its VM. This uses CPU, memory, and disk space on this PC. The VHDX disk and ownership record are kept at %LOCALAPPDATA%\PodWin.Sessions.Direct after PodWin is uninstalled. PodWin never deletes the retained disk or ownership record. See the Install channels section of the user guide for removal steps. Creating does not prove the session is running. The default and external sessions are not used.</value></data>
   <data name="SessionLaunchCreateExplanationStore" xml:space="preserve"><value>PodWin will create a new private WSLc session with these settings and start its VM. This uses CPU, memory, and disk space on this PC. The VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sessions.Store after PodWin is uninstalled or Reset. PodWin never deletes the retained disk or ownership record. See the Install channels section of the user guide for removal steps. Creating does not prove the session is running. The default and external sessions are not used.</value></data>
@@ -345,10 +353,15 @@
   <data name="FirstRunStorageReady" xml:space="preserve"><value>Private session storage is ready.</value></data>
   <data name="FirstRunStorageRepair" xml:space="preserve"><value>Private session storage needs its access policy repaired.</value></data>
   <data name="FirstRunStorageChecking" xml:space="preserve"><value>Waiting for the storage check.</value></data>
+  <data name="FirstRunStorageCheckFailed" xml:space="preserve"><value>PodWin couldn't check private session storage. Check the session again.</value></data>
   <data name="FirstRunSessionCreate" xml:space="preserve"><value>Choose a name and resources, then review the consent.</value></data>
+  <data name="FirstRunSessionChecking" xml:space="preserve"><value>Checking for a retained PodWin session...</value></data>
+  <data name="FirstRunSessionCheckFailed" xml:space="preserve"><value>PodWin couldn't check for a retained PodWin session.</value></data>
   <data name="FirstRunSessionRetained" xml:space="preserve"><value>A retained PodWin session is available.</value></data>
+  <data name="FirstRunSessionEmptyPrivateRoot" xml:space="preserve"><value>An empty private session folder is blocking setup. Remove it before creating the session.</value></data>
   <data name="FirstRunSessionUnusable" xml:space="preserve"><value>Retained session data needs manual attention.</value></data>
   <data name="FirstRunSessionWorking" xml:space="preserve"><value>The confirmed session action is in progress.</value></data>
+  <data name="FirstRunSessionAwaitingConsent" xml:space="preserve"><value>Waiting for your confirmation.</value></data>
   <data name="FirstRunSessionStarted" xml:space="preserve"><value>Your PodWin session started. Check its state to continue.</value></data>
   <data name="FirstRunSessionRunning" xml:space="preserve"><value>Your PodWin session is running. Connect to manage its containers.</value></data>
   <data name="FirstRunSessionStopped" xml:space="preserve"><value>Your PodWin session stopped. Restart PodWin, then choose Reconnect.</value></data>
@@ -356,7 +369,10 @@
   <data name="FirstRunConnected" xml:space="preserve"><value>PodWin is connected.</value></data>
   <data name="FirstRunConnectedPending" xml:space="preserve"><value>Connect after the PodWin session is ready.</value></data>
   <data name="FirstRunActionCheckAgain" xml:space="preserve"><value>Check again</value></data>
+  <data name="SessionFlyoutCheckAgain.Content" xml:space="preserve"><value>Check again</value></data>
+  <data name="SessionFlyoutCheckAgain.AutomationProperties.Name" xml:space="preserve"><value>Check again for a retained PodWin session</value></data>
   <data name="FirstRunActionCreate" xml:space="preserve"><value>Create session</value></data>
+  <data name="FirstRunActionRemoveEmptyRoot" xml:space="preserve"><value>Remove empty folder</value></data>
   <data name="FirstRunActionReconnect" xml:space="preserve"><value>Reconnect</value></data>
   <data name="FirstRunActionCheckState" xml:space="preserve"><value>Check state</value></data>
   <data name="FirstRunActionConnect" xml:space="preserve"><value>Connect</value></data>
@@ -581,6 +597,9 @@
   <data name="ShellUpdateRestartTitle" xml:space="preserve"><value>Restart and apply PodWin {0}?</value></data>
   <data name="ShellUpdateRestartMessage" xml:space="preserve"><value>PodWin will close, apply the downloaded update, and restart. This is not a container-by-container graceful shutdown.</value></data>
   <data name="ShellUpdateRestartConfirm" xml:space="preserve"><value>Restart and apply</value></data>
+  <data name="ShellUpdateRestartFailedTitle" xml:space="preserve"><value>PodWin couldn't apply the update</value></data>
+  <data name="ShellUpdateRestartFailedMessage" xml:space="preserve"><value>Nothing was changed. PodWin will close; reopen it to download the update again.</value></data>
+  <data name="ShellUpdateRestartFailedClose" xml:space="preserve"><value>Close PodWin</value></data>
   <data name="ShellDescriptionContainers" xml:space="preserve"><value>Inspect containers and logs.</value></data>
   <data name="ShellDescriptionImages" xml:space="preserve"><value>Inspect images in the connected session.</value></data>
   <data name="ShellDescriptionVolumes" xml:space="preserve"><value>Browse read-only volume inventory and details in the connected session.</value></data>
@@ -1125,6 +1144,15 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   </data>
   <data name="UpdatesPreparingRestart" xml:space="preserve">
     <value>Preparing to restart...</value>
+  </data>
+  <data name="UpdatesRestartRefused" xml:space="preserve">
+    <value>Update couldn't restart because a session operation is still running. Try again when it finishes.</value>
+  </data>
+  <data name="UpdatesRestartNotReady" xml:space="preserve">
+    <value>Update couldn't restart right now. Try again.</value>
+  </data>
+  <data name="UpdatesVerificationFailed" xml:space="preserve">
+    <value>The downloaded update didn't pass verification and was removed. Download it again.</value>
   </data>
   <data name="UpdatesCanceled" xml:space="preserve">
     <value>Update operation canceled. No restart was requested.</value>

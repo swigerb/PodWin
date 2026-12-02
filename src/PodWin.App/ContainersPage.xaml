@@ -44,6 +44,7 @@
             </VisualStateGroup>
         </VisualStateManager.VisualStateGroups>
         <ScrollViewer x:Name="ContainersControlsViewport" Grid.Row="0"
+                      AutomationProperties.AutomationId="ContainersControlsViewport"
                       HorizontalContentAlignment="Stretch" HorizontalScrollMode="Disabled"
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
@@ -273,7 +274,8 @@
                 </ListView.ItemTemplate>
             </ListView>
         </Grid>
-            <controls:EmptyStateView AutomationProperties.AutomationId="ContainersEmptyState"
+            <controls:EmptyStateView x:Name="ContainersEmptyStateView"
+                                     AutomationProperties.AutomationId="ContainersEmptyState"
                                      TitleAutomationId="ContainersEmptyStateTitle"
                                      Visibility="{x:Bind ViewModel.IsEmptyStateVisible, Mode=OneWay}"
                                      Glyph="&#xE7B8;"

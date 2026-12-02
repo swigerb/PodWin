@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using PodWin.App;
 using PodWin.Core;
 using PodWin.Presentation;
 
@@ -60,9 +61,9 @@ public sealed class SessionFlyoutStateTests
             Array.Empty<SessionFlyoutAction>(),
         ];
         yield return [
-            "not connected with a picked session offers Connect, Create, Reconnect and Discover",
-            Input(selectedSessionName: "dev"),
-            new[] { SessionFlyoutAction.Connect, SessionFlyoutAction.Create, SessionFlyoutAction.Reconnect, SessionFlyoutAction.Discover },
+            "not connected with a picked session and unknown retained state offers only Connect and Discover",
+            Input(selectedSessionName: "dev", retainedSession: RetainedSessionProbeResult.Unknown),
+            new[] { SessionFlyoutAction.Connect, SessionFlyoutAction.Discover },
             Array.Empty<SessionFlyoutAction>(),
         ];
         yield return [
@@ -96,9 +97,15 @@ public sealed class SessionFlyoutStateTests
             new[] { SessionFlyoutAction.Terminate },
         ];
         yield return [
-            "nothing picked and no owner offers Create, Reconnect and Discover",
-            Input(),
-            new[] { SessionFlyoutAction.Create, SessionFlyoutAction.Reconnect, SessionFlyoutAction.Discover },
+            "nothing picked and no owner with unknown retained state offers only Discover",
+            Input(retainedSession: RetainedSessionProbeResult.Unknown),
+            new[] { SessionFlyoutAction.Discover },
+            Array.Empty<SessionFlyoutAction>(),
+        ];
+        yield return [
+            "an exhausted retained probe offers CheckAgain before Discover",
+            Input(retainedSession: RetainedSessionProbeResult.Unknown, retainedSessionProbeFailed: true),
+            new[] { SessionFlyoutAction.CheckAgain, SessionFlyoutAction.Discover },
             Array.Empty<SessionFlyoutAction>(),
         ];
         yield return [
@@ -163,8 +170,8 @@ public sealed class SessionFlyoutStateTests
     [Theory]
     [InlineData(RetainedSessionProbeResult.None, true, true, SessionStatusPrimaryAction.Create,
         "SessionStatusNone", null)]
-    [InlineData(RetainedSessionProbeResult.Unknown, true, true, SessionStatusPrimaryAction.Create,
-        "SessionStatusNone", null)]
+    [InlineData(RetainedSessionProbeResult.Unknown, false, false, SessionStatusPrimaryAction.None,
+        "FirstRunSessionCheckFailed", "FirstRunSessionCheckFailed")]
     [InlineData(RetainedSessionProbeResult.Reusable, false, true, SessionStatusPrimaryAction.Reconnect,
         "SessionStatusRetained", "SessionFlyoutRetainedSession")]
     [InlineData(RetainedSessionProbeResult.Unusable, false, false, SessionStatusPrimaryAction.None,
@@ -173,7 +180,9 @@ public sealed class SessionFlyoutStateTests
         RetainedSessionProbeResult retainedSession, bool createVisible, bool reconnectVisible,
         SessionStatusPrimaryAction primaryAction, string statusKey, string? noticeKey)
     {
-        var input = Input(retainedSession: retainedSession);
+        var input = Input(
+            retainedSession: retainedSession,
+            retainedSessionProbeFailed: retainedSession == RetainedSessionProbeResult.Unknown);
 
         var state = SessionFlyoutState.Calculate(input, LocalizationTests.English);
         var summary = SessionStatusViewModel.Calculate(input, LocalizationTests.English);
@@ -186,6 +195,74 @@ public sealed class SessionFlyoutStateTests
         Assert.Equal(LocalizationTests.English.GetString(statusKey), summary.Text);
         if (retainedSession is RetainedSessionProbeResult.Reusable or RetainedSessionProbeResult.Unusable)
             Assert.Equal(summary.Text, state.Badge.Text);
+    }
+
+    [Fact]
+    public void RetainedProbeCheckingAndFailedStatesNeverOfferCreate()
+    {
+        var checking = Input(
+            retainedSession: RetainedSessionProbeResult.Unknown,
+            retainedSessionProbeInFlight: true);
+        var failed = Input(
+            retainedSession: RetainedSessionProbeResult.Unknown,
+            retainedSessionProbeFailed: true);
+
+        var checkingSummary = SessionStatusViewModel.Calculate(checking, LocalizationTests.English);
+        var failedSummary = SessionStatusViewModel.Calculate(failed, LocalizationTests.English);
+        var checkingState = SessionFlyoutState.Calculate(checking, LocalizationTests.English);
+        var failedState = SessionFlyoutState.Calculate(failed, LocalizationTests.English);
+
+        Assert.Equal(LocalizationTests.English.GetString("FirstRunSessionChecking"), checkingSummary.Text);
+        Assert.Equal(LocalizationTests.English.GetString("FirstRunSessionCheckFailed"), failedSummary.Text);
+        Assert.Equal(SessionStatusPrimaryAction.None, checkingSummary.PrimaryAction);
+        Assert.Equal(SessionStatusPrimaryAction.None, failedSummary.PrimaryAction);
+        Assert.False(checkingState.Actions.IsVisible(SessionFlyoutAction.CheckAgain));
+        Assert.True(failedState.Actions.IsVisible(SessionFlyoutAction.CheckAgain));
+        Assert.False(checkingState.Actions.IsVisible(SessionFlyoutAction.Create));
+        Assert.False(failedState.Actions.IsVisible(SessionFlyoutAction.Create));
+        Assert.False(checkingState.Actions.IsVisible(SessionFlyoutAction.Reconnect));
+        Assert.False(failedState.Actions.IsVisible(SessionFlyoutAction.Reconnect));
+    }
+
+    [Theory]
+    [InlineData(RetainedSessionProbeResult.Reusable, true, false)]
+    [InlineData(RetainedSessionProbeResult.None, true, true)]
+    public void RetainedProbeRecoveredStateReplacesUnknown(
+        RetainedSessionProbeResult recovered, bool reconnectVisible, bool createVisible)
+    {
+        var unknown = SessionFlyoutState.Calculate(
+            Input(
+                retainedSession: RetainedSessionProbeResult.Unknown,
+                retainedSessionProbeFailed: true),
+            LocalizationTests.English);
+        var result = SessionFlyoutState.Calculate(
+            Input(retainedSession: recovered), LocalizationTests.English);
+
+        Assert.True(unknown.Actions.IsVisible(SessionFlyoutAction.CheckAgain));
+        Assert.False(result.Actions.IsVisible(SessionFlyoutAction.CheckAgain));
+        Assert.Equal(reconnectVisible, result.Actions.IsVisible(SessionFlyoutAction.Reconnect));
+        Assert.Equal(createVisible, result.Actions.IsVisible(SessionFlyoutAction.Create));
+    }
+
+    [Fact]
+    public void EmptyPrivateRootShowsRemovalAsTheOnlySessionAction()
+    {
+        var input = Input(retainedSession: RetainedSessionProbeResult.EmptyPrivateRoot);
+
+        var state = SessionFlyoutState.Calculate(input, LocalizationTests.English);
+        var summary = SessionStatusViewModel.Calculate(input, LocalizationTests.English);
+
+        Assert.Equal(
+            [SessionFlyoutAction.RemoveEmptyRoot],
+            state.Actions.Primary);
+        Assert.Empty(state.Actions.Secondary);
+        Assert.Equal(SessionStatusPrimaryAction.RemoveEmptyRoot, summary.PrimaryAction);
+        Assert.Equal(
+            LocalizationTests.English.GetString("SessionStatusEmptyPrivateRoot"),
+            state.Badge.Text);
+        Assert.Equal(
+            LocalizationTests.English.GetString("SessionStorageEmptyPrivateRoot"),
+            state.StatusText);
     }
 
     [Theory]
@@ -237,28 +314,103 @@ public sealed class SessionFlyoutStateTests
                 state, RetainedSessionProbeResult.Unknown));
     }
 
-    [Fact]
-    public void RetainedProbeRunsOffThreadWithBusyGuardAndDispatcherApply()
+    [Theory]
+    [InlineData(RetainedSessionProbeResult.Reusable)]
+    [InlineData(RetainedSessionProbeResult.Unusable)]
+    [InlineData(RetainedSessionProbeResult.None)]
+    public async Task RetainedProbeBackoffStopsOnTerminalState(
+        RetainedSessionProbeResult terminal)
     {
-        var source = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
-        var method = MethodBody(
-            source, "public async Task RefreshRetainedSessionAsync(CancellationToken cancellationToken)");
+        var results = new Queue<RetainedSessionProbeResult>(
+            [RetainedSessionProbeResult.Unknown, terminal]);
+        var probes = 0;
+        var delays = 0;
 
-        Assert.Contains(
-            "RetainedSessionProbePolicy.ShouldProbe(sessionFlow.IsBusy, sessionFlow.Target is not null)",
-            method, StringComparison.Ordinal);
-        Assert.Contains("await Task.Run(", method, StringComparison.Ordinal);
-        Assert.Contains("parts.Root.DispatcherQueue.TryEnqueue", method, StringComparison.Ordinal);
-        Assert.Contains("KeepLastOnUnknown", method, StringComparison.Ordinal);
-        Assert.True(method.IndexOf("await Task.Run(", StringComparison.Ordinal) <
-            method.IndexOf("sessionStorage.ProbeRetainedSession", StringComparison.Ordinal));
+        var result = await RetainedSessionProbePolicy.ProbeWithBackoffAsync(
+            _ =>
+            {
+                probes++;
+                return Task.FromResult(results.Dequeue());
+            },
+            CancellationToken.None,
+            (_, _) =>
+            {
+                delays++;
+                return Task.CompletedTask;
+            });
 
-        var compact = CompactSource(method);
-        var recheck =
-            "RetainedSessionProbePolicy.ShouldProbe(sessionFlow.IsBusy,sessionFlow.Targetisnotnull)";
-        Assert.Equal(2, Regex.Count(compact, Regex.Escape(recheck)));
-        Assert.True(compact.LastIndexOf(recheck, StringComparison.Ordinal) >
-            compact.IndexOf("parts.Root.DispatcherQueue.TryEnqueue", StringComparison.Ordinal));
+        Assert.Equal(terminal, result);
+        Assert.Equal(2, probes);
+        Assert.Equal(1, delays);
+    }
+
+    [Fact]
+    public async Task RetainedProbeBackoffStopsOnCancellation()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var probes = 0;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            RetainedSessionProbePolicy.ProbeWithBackoffAsync(
+                _ =>
+                {
+                    probes++;
+                    return Task.FromResult(RetainedSessionProbeResult.Unknown);
+                },
+                cancellation.Token,
+                (_, token) =>
+                {
+                    cancellation.Cancel();
+                    return Task.Delay(Timeout.InfiniteTimeSpan, token);
+                }));
+
+        Assert.Equal(1, probes);
+    }
+
+    [Fact]
+    public void RetainedProbeUsesProviderOutcomeAndRepairPath()
+    {
+        var storage = new ProviderProbeStorage();
+        var request = new SessionCreationRequest("PodWin", 2, 2048);
+
+        var result = RetainedSessionProbePolicy.Probe(storage, request);
+
+        Assert.Equal(RetainedSessionProbeResult.Unusable, result.State);
+        Assert.Equal("repair.json", result.RepairPath);
+        Assert.Equal(1, storage.ProviderCalls);
+        Assert.Equal(0, storage.FallbackCalls);
+    }
+
+    [Fact]
+    public async Task RetainedProbeOutcomeBackoffStopsOnlyWhenKnown()
+    {
+        var outcomes = new Queue<RetainedSessionProbeOutcome>(
+        [
+            new(RetainedSessionProbeResult.Unknown, null),
+            new(RetainedSessionProbeResult.Reusable, "ignored.json")
+        ]);
+        var delays = 0;
+
+        var result = await RetainedSessionProbePolicy.ProbeWithBackoffAsync(
+            _ => Task.FromResult(outcomes.Dequeue()),
+            CancellationToken.None,
+            (_, _) =>
+            {
+                delays++;
+                return Task.CompletedTask;
+            });
+
+        Assert.Equal(RetainedSessionProbeResult.Reusable, result.State);
+        Assert.Equal(1, delays);
+    }
+
+    [Fact]
+    public void CancellationAppliesStatusOnlyWhileWindowRemainsOpen()
+    {
+        Assert.True(RetainedSessionProbePolicy.ShouldApplyStatusAfterCancellation(
+            isClosing: false));
+        Assert.False(RetainedSessionProbePolicy.ShouldApplyStatusAfterCancellation(
+            isClosing: true));
     }
 
     [Fact]
@@ -388,6 +540,116 @@ public sealed class SessionFlyoutStateTests
     }
 
     [Fact]
+    public void RetainedProbeCheckAgainIsLocalizedAndAccessible()
+    {
+        var shell = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\MainWindow.xaml"));
+        var button = shell.Descendants().Single(element =>
+            (string?)element.Attribute(xaml + "Name") == "CheckAgainButton");
+
+        Assert.Equal("CheckAgainButton",
+            (string?)button.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("SessionFlyoutCheckAgain", (string?)button.Attribute(xaml + "Uid"));
+        Assert.Equal("1", (string?)button.Attribute("AccessKey"));
+        Assert.Equal("Check again",
+            LocalizationTests.English.GetString("SessionFlyoutCheckAgain.Content"));
+        Assert.Equal("Check again for a retained PodWin session",
+            LocalizationTests.English.GetString(
+                "SessionFlyoutCheckAgain.AutomationProperties.Name"));
+    }
+
+    [Fact]
+    public void PresenterRetainedProbeUsesTheRealShouldProbeDelegate()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+
+        Assert.Matches(
+            @"\(\)\s*=>\s*RetainedSessionProbePolicy\.ShouldProbe\(\s*" +
+            @"sessionFlow\.IsBusy,\s*sessionFlow\.Target\s+is\s+not\s+null\s*\)\);",
+            source);
+    }
+
+    [Fact]
+    public void PresenterRetainedProbeUsesTheRealClosingDelegate()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+
+        Assert.Matches(
+            @"\(\)\s*=>\s*disposed\s*\|\|\s*callbacks\.IsClosing\(\),\s*" +
+            @"action\s*=>\s*parts\.Root\.DispatcherQueue",
+            source);
+    }
+
+    [Fact]
+    public void PresenterRetainedProbeDispatchesStatusOnTheDispatcherQueue()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+
+        Assert.Matches(
+            @"action\s*=>\s*parts\.Root\.DispatcherQueue\.TryEnqueue\(\(\)\s*=>\s*action\(\)\),\s*" +
+            @"\(\)\s*=>\s*RetainedSessionProbePolicy\.ShouldProbe",
+            source);
+    }
+
+    [Fact]
+    public void PresenterRetainedProbeRunsStorageWorkOnATask()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+
+        Assert.Matches(
+            @"retainedSessionProbeCoordinator\s*=\s*new\(\s*" +
+            @"token\s*=>\s*Task\.Run\(\(\)\s*=>\s*\{",
+            source);
+    }
+
+    [Fact]
+    public void PresenterMapsCheckAgainActionToItsButton()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+        var apply = MethodBody(source, "public void ApplyState(");
+
+        Assert.Matches(
+            @"\(\s*SessionFlyoutAction\.CheckAgain,\s*parts\.CheckAgainButton\s*\)",
+            apply);
+    }
+
+    [Fact]
+    public void EmptyRootRemovalFailuresReachBoundaryAndAlwaysRefresh()
+    {
+        var presenterSource = SourceTree.Read(
+            @"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+        var windowSource = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var remove = MethodBody(presenterSource,
+            "public async Task RemoveEmptySessionRootAsync()");
+        var firstRun = MethodBody(windowSource,
+            "private async void FirstRunSessionAction_Click(");
+        var operation = MethodBody(windowSource,
+            "private async Task RunOperationAsync(");
+
+        Assert.DoesNotMatch(@"\bcatch\b", remove);
+        Assert.Contains("await callbacks.RunOperationAsync(token =>", remove,
+            StringComparison.Ordinal);
+        var removalOperation = MethodBody(remove, "await callbacks.RunOperationAsync(token =>");
+        Assert.Contains("remover.RemoveEmptyPrivateSessionRoot();", removalOperation,
+            StringComparison.Ordinal);
+        var finallyAt = remove.IndexOf("finally", StringComparison.Ordinal);
+        var removalAt = remove.IndexOf("remover.RemoveEmptyPrivateSessionRoot();",
+            StringComparison.Ordinal);
+        var refreshAt = remove.IndexOf(
+            "await RefreshRetainedSessionAsync(callbacks.LifetimeToken);",
+            StringComparison.Ordinal);
+        Assert.True(finallyAt >= 0, "Removal must use a finally block.");
+        Assert.True(removalAt < finallyAt,
+            "Removal must run inside the guarded operation before finally.");
+        Assert.True(refreshAt > finallyAt, "Refresh must run from the removal finally block.");
+        Assert.Matches(
+            @"private async void RemoveEmptySessionRoot_Click\([^)]*\)\s*=>\s*await RemoveEmptySessionRootAsync\(\);",
+            presenterSource);
+        Assert.Contains("await sessionFlyout.RemoveEmptySessionRootAsync();", firstRun);
+        Assert.Contains("operation => RunOperationAsync(operation),", windowSource);
+        Assert.Contains("OperationErrorBoundary.RunAsync", operation);
+    }
+
+    [Fact]
     public void DisconnectClickOnlyClearsTheLocalConnection()
     {
         var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
@@ -429,7 +691,7 @@ public sealed class SessionFlyoutStateTests
         {
             "SessionPicker", "ConnectButton", "SwitchSessionButton", "ObserveOwnedSessionButton",
             "DisconnectButton", "CreateOwnedSessionButton", "ReconnectOwnedSessionButton",
-            "DiscoverButton", "TerminateOwnedSessionButton"
+            "CheckAgainButton", "DiscoverButton", "TerminateOwnedSessionButton"
         })
         {
             var control = shell.Descendants().Single(element =>
@@ -451,7 +713,81 @@ public sealed class SessionFlyoutStateTests
             StringComparison.Ordinal);
         Assert.Contains("sessionFlow.PropertyChanged -= SessionFlow_PropertyChanged;", presenter,
             StringComparison.Ordinal);
+        Assert.Contains("parts.CheckAgainButton.Click += CheckAgain_Click;", presenter,
+            StringComparison.Ordinal);
+        Assert.Contains("parts.CheckAgainButton.Click -= CheckAgain_Click;", presenter,
+            StringComparison.Ordinal);
+        Assert.Matches(
+            @"private async void CheckAgain_Click\([^)]*\)\s*=>\s*" +
+            @"await RefreshRetainedSessionAsync\(callbacks\.LifetimeToken\);",
+            presenter);
         Assert.Contains("sessionFlyout.Dispose();", window, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AwaitingConsentPropertyReactionReappliesSessionStatus()
+    {
+        Assert.Equal(
+            SessionFlowPropertyReaction.ApplySessionStatus,
+            SessionFlyoutPresenterPolicy.ReactionFor(
+                nameof(SessionLaunchFlowViewModel.IsAwaitingConsent)));
+    }
+
+    [Theory]
+    [InlineData(nameof(SessionLaunchFlowViewModel.IsBusy))]
+    [InlineData(nameof(SessionLaunchFlowViewModel.FlowState))]
+    [InlineData(nameof(SessionLaunchFlowViewModel.State))]
+    [InlineData(nameof(SessionLaunchFlowViewModel.StatusText))]
+    [InlineData(nameof(SessionLaunchFlowViewModel.RecoveryText))]
+    [InlineData(null)]
+    [InlineData("Unknown")]
+    public void OtherSessionPropertiesKeepTheControlUpdateReaction(string? propertyName)
+    {
+        Assert.Equal(
+            SessionFlowPropertyReaction.UpdateControls,
+            SessionFlyoutPresenterPolicy.ReactionFor(propertyName));
+    }
+
+    [Fact]
+    public void ApplicableCheckAgainCanNeverBeVisibleAndDisabled()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var update = MethodBody(source, "private void UpdateControls()");
+
+        Assert.Contains("CheckAgainButton.IsEnabled = canUseRuntime;", update,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "CheckAgainButton.IsEnabled = canUseRuntime &&",
+            update,
+            StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true, false, "FirstRunSessionChecking", FirstRunSessionSetupState.Checking)]
+    [InlineData(false, true, "FirstRunSessionCheckFailed", FirstRunSessionSetupState.CheckFailed)]
+    [InlineData(false, false, "FirstRunSessionChecking", FirstRunSessionSetupState.Checking)]
+    [InlineData(true, true, "FirstRunSessionChecking", FirstRunSessionSetupState.Checking)]
+    public void FlyoutAndFirstRunAgreeOnUnknownRetainedProbeState(
+        bool inFlight, bool failed, string resourceKey, FirstRunSessionSetupState expectedFirstRun)
+    {
+        var input = Input(
+            retainedSession: RetainedSessionProbeResult.Unknown,
+            retainedSessionProbeInFlight: inFlight,
+            retainedSessionProbeFailed: failed);
+        var expected = LocalizationTests.English.GetString(resourceKey);
+
+        var summary = SessionStatusViewModel.Calculate(input, LocalizationTests.English);
+        var state = SessionFlyoutState.Calculate(input, LocalizationTests.English);
+        var firstRun = FirstRunSetupViewModel.FromRetainedProbe(
+            RetainedSessionProbeResult.Unknown, inFlight, failed);
+
+        Assert.Equal(expected, summary.Text);
+        Assert.Equal(expected, state.Badge.Text);
+        Assert.Equal(expected, state.StatusText);
+        Assert.Equal(expectedFirstRun, firstRun);
+        Assert.Equal(failed && !inFlight,
+            state.Actions.IsVisible(SessionFlyoutAction.CheckAgain));
+        Assert.False(state.Actions.IsVisible(SessionFlyoutAction.Create));
     }
 
     [Fact]
@@ -654,7 +990,9 @@ public sealed class SessionFlyoutStateTests
         bool hasSuccessfulDiscovery = true,
         bool ownedSessionsSupported = true,
         RetainedSessionProbeResult retainedSession = RetainedSessionProbeResult.None,
-        bool hasPendingSessionSwitch = false) =>
+        bool hasPendingSessionSwitch = false,
+        bool retainedSessionProbeInFlight = false,
+        bool retainedSessionProbeFailed = false) =>
         new(
             connectedName,
             connectedIsOwned,
@@ -671,5 +1009,32 @@ public sealed class SessionFlyoutStateTests
             hasSuccessfulDiscovery,
             ownedSessionsSupported,
             retainedSession,
-            hasPendingSessionSwitch);
+            hasPendingSessionSwitch,
+            retainedSessionProbeInFlight,
+            retainedSessionProbeFailed);
+
+    private sealed class ProviderProbeStorage : ISessionStorage, IRetainedSessionProbeProvider
+    {
+        public int ProviderCalls { get; private set; }
+        public int FallbackCalls { get; private set; }
+
+        public ISessionStorageLease CreateNew(SessionCreationRequest request) =>
+            throw new NotSupportedException();
+
+        public ISessionStorageLease OpenExisting(SessionCreationRequest request) =>
+            throw new NotSupportedException();
+
+        public RetainedSessionProbeResult ProbeRetainedSession(SessionCreationRequest request)
+        {
+            FallbackCalls++;
+            return RetainedSessionProbeResult.None;
+        }
+
+        public RetainedSessionProbeOutcome ProbeRetainedSessionWithRepairPath(
+            SessionCreationRequest request)
+        {
+            ProviderCalls++;
+            return new(RetainedSessionProbeResult.Unusable, "repair.json");
+        }
+    }
 }

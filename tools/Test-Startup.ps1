@@ -53,7 +53,8 @@ LargeInventory serves 1,000 synthetic containers and images on every read. It
 times three filters as a UIA-observed upper bound, proves the pinned headers and
 column bounds, checks compact unknown image usage, and verifies that an unchanged
 refresh keeps the list scroll offset, keyboard focus, and selection on Containers
-and Images. It runs alone and starts and stops only the process it launched.
+and Images. With -MinimumSize, the same retention check runs at the effective
+900 x 640 minimum. It starts and stops only the process it launched.
 SecondInstance launches the payload twice with the fixed smoke key and requires the
 second process to exit without a visible window while the first window is restored,
 ready, and foreground.
@@ -77,7 +78,7 @@ Resizes the window to the app minimum (the app clamps the request) and, on every
 destination, measures the page region from the bottom of the page header (PageDescription, or an open ShellActionNotices block) to the top of the status row (the Frame is not exposed to UIA). The session controls are in the title-bar **WSLc session** flyout, so the page region is measured with the flyout closed and must exceed half the window height. The script then opens the flyout and requires its bounds to lie inside the window and its picker and Connect button to fit. With the flyout closed, it also enumerates every enabled Button, ComboBox, Edit, CheckBox, Hyperlink, ListItem, DataItem andRadioButton (toggle buttons and switches surface as Button/CheckBox) and requires each to have nonzero bounds fully inside the window and every ancestor scroll viewport (an unreadable control or an enumeration above 5000 fails),
 trying ScrollItemPattern.ScrollIntoView (no focus, no input) first; every failure prints its AutomationId, Name, ControlType and rectangles. -PseudoLocale runs the same check.
 It uses the default fake runtime, passes no launch
-argument, and cannot be combined with Maximize.
+argument, and can be combined with -LargeInventory but not with Maximize.
 .PARAMETER DialogGeometry
 Resizes the window to the app minimum, then in Light and again in Dark (chosen through Settings) opens every dialog the default fake runtime
 reaches without mutation consent: the command palette (Ctrl+K, SendInput only after the launched window is verified foreground), the user guide three times per theme (initial selected-item focus, 500 ms stability, Tab, Shift+Tab, and Down),
@@ -283,12 +284,14 @@ param(
     [Parameter(ParameterSetName = 'RetainedReusableCancelRaceClose')]
     [switch] $RetainedReusableCancelRaceClose,
     [Parameter(ParameterSetName = 'LargeInventory')]
+    [Parameter(ParameterSetName = 'LargeInventoryMinimumSize', Mandatory)]
     [switch] $LargeInventory,
     [Parameter(ParameterSetName = 'LongSessionName')]
     [switch] $LongSessionName,
     [Parameter(ParameterSetName = 'SecondInstance')]
     [switch] $SecondInstance,
     [Parameter(ParameterSetName = 'MinimumSize')]
+    [Parameter(ParameterSetName = 'LargeInventoryMinimumSize', Mandatory)]
     [switch] $MinimumSize,
     [Parameter(ParameterSetName = 'CommandPalette')]
     [switch] $CommandPalette,
@@ -318,6 +321,11 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+if ($EvidenceDirectory -and -not [IO.Directory]::Exists($EvidenceDirectory)) {
+    [Console]::Error.WriteLine(
+        "-EvidenceDirectory '$EvidenceDirectory' does not exist; create it before running the harness.")
+    exit 1
+}
 . (Join-Path $PSScriptRoot 'StartupDiagnostics.ps1')
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 
@@ -521,7 +529,7 @@ $SessionFlyoutControlIds = @(
     'SessionPicker', 'DiscoverButton', 'ConnectButton', 'SwitchSessionButton', 'DisconnectButton', 'SessionFlyoutStatusBadge',
     'SessionCapabilityText', 'SessionFlyoutGuidance', 'OwnedSessionStatusText', 'OwnedSessionRecoveryText',
     'CreateOwnedSessionButton', 'ReconnectOwnedSessionButton',
-    'ObserveOwnedSessionButton', 'TerminateOwnedSessionButton', 'RuntimeText'
+    'ObserveOwnedSessionButton', 'TerminateOwnedSessionButton', 'RemoveEmptySessionRoot', 'RuntimeText'
 )
 
 function By-Id([string] $Id) {
@@ -1028,6 +1036,26 @@ function Get-InventoryOffset([string] $ItemStatus, [string] $Id) {
     return $null
 }
 
+function Get-InventoryScrollableHeight([string] $ItemStatus, [string] $Id) {
+    $pattern = "$([regex]::Escape($Id))/ScrollViewer:[^|;]*?,Offset=[^x,]+x[^,]+,Scrollable=[^x,]+x(?<V>[^|;]+)"
+    $match = [regex]::Match($ItemStatus, $pattern, [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+    if (-not $match.Success) { return $null }
+    $scrollable = 0.0
+    if ([double]::TryParse($match.Groups['V'].Value, [Globalization.NumberStyles]::Float,
+            [Globalization.CultureInfo]::InvariantCulture, [ref] $scrollable)) { return $scrollable }
+    return $null
+}
+
+function Get-InventoryExtentHeight([string] $ItemStatus, [string] $Id) {
+    $pattern = "$([regex]::Escape($Id))/ScrollViewer:Viewport=[^,]+,Extent=[^x,]+x(?<V>[^,]+),Offset="
+    $match = [regex]::Match($ItemStatus, $pattern, [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+    if (-not $match.Success) { return $null }
+    $extent = 0.0
+    if ([double]::TryParse($match.Groups['V'].Value, [Globalization.NumberStyles]::Float,
+            [Globalization.CultureInfo]::InvariantCulture, [ref] $extent)) { return $extent }
+    return $null
+}
+
 function Assert-InventoryViewport([string] $Id) {
     $list = Wait-ForUi { By-Id $Id } "$Id inventory list"
     Assert-VisibleBounds $list $window.Current.BoundingRectangle "$Id list"
@@ -1280,6 +1308,161 @@ function Assert-AboutSetupVisibleWithoutScroll([string] $Theme) {
     Write-Host "PASS: $Theme About expansion brought $linkId wholly into view without scrolling it."
 }
 
+function Assert-AboutSetupVisibleWithReleaseNotesOpen {
+    $section = Wait-ForUi { By-Id 'SettingsAboutDetails' } 'Settings About expander for S4'
+    $sectionPattern = $section.GetCurrentPattern(
+        [System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+    $notes = Wait-ForUi { By-Id 'AboutReleaseNotes' } 'About Release notes expander for S4'
+    $notesPattern = $notes.GetCurrentPattern(
+        [System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+    try {
+        $notesPattern.Expand()
+        $null = Wait-ForUi {
+            $notesPattern.Current.ExpandCollapseState -eq
+                [System.Windows.Automation.ExpandCollapseState]::Expanded
+        } 'About Release notes expanded for S4'
+        $sectionPattern.Collapse()
+        $null = Wait-ForUi {
+            $sectionPattern.Current.ExpandCollapseState -eq
+                [System.Windows.Automation.ExpandCollapseState]::Collapsed
+        } 'Settings About collapsed for S4'
+        Set-SettingsScrollTop
+        $sectionPattern.Expand()
+        $null = Wait-ForUi {
+            $sectionPattern.Current.ExpandCollapseState -eq
+                [System.Windows.Automation.ExpandCollapseState]::Expanded
+        } 'Settings About re-expanded for S4'
+        Assert-AboutSetupVisibleWithoutScroll 'S4 Release notes open'
+    }
+    finally {
+        if ($notesPattern.Current.ExpandCollapseState -eq
+            [System.Windows.Automation.ExpandCollapseState]::Expanded) {
+            $notesPattern.Collapse()
+            $null = Wait-ForUi {
+                $notesPattern.Current.ExpandCollapseState -eq
+                    [System.Windows.Automation.ExpandCollapseState]::Collapsed
+            } 'About Release notes collapsed after S4'
+        }
+    }
+}
+
+function Assert-AboutRevealHonorsUserScrollWithinOneSecond {
+    $section = Wait-ForUi { By-Id 'SettingsAboutDetails' } 'Settings About expander for user-scroll check'
+    $sectionPattern = $section.GetCurrentPattern(
+        [System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+    if ($sectionPattern.Current.ExpandCollapseState -ne
+        [System.Windows.Automation.ExpandCollapseState]::Collapsed) {
+        $sectionPattern.Collapse()
+        $null = Wait-ForUi {
+            $sectionPattern.Current.ExpandCollapseState -eq
+                [System.Windows.Automation.ExpandCollapseState]::Collapsed
+        } 'Settings About collapsed for user-scroll check'
+    }
+    Set-SettingsScrollTop
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $sectionPattern.Expand()
+    Start-Sleep -Milliseconds 750
+    $from = Get-SettingsScrollPercent (Get-SettingsScrollPattern)
+    if ($from -lt 0.1) {
+        throw "Settings About expansion did not scroll enough for the user-scroll check; percent=$from%."
+    }
+    $scroll = Get-SettingsScrollPattern
+    $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+    $null = Wait-ForUi {
+        $percent = Get-SettingsScrollPercent (Get-SettingsScrollPattern)
+        $percent -lt $from - 0.1
+    } 'the Settings scroller to move up during About expansion'
+    $to = Get-SettingsScrollPercent (Get-SettingsScrollPattern)
+    $stableUntil = $timer.ElapsedMilliseconds + 2000
+    while ($timer.ElapsedMilliseconds -lt $stableUntil) {
+        $percent = Get-SettingsScrollPercent (Get-SettingsScrollPattern)
+        if ([Math]::Abs($percent - $to) -gt 0.25) {
+            throw "Settings reveal snapped back after user scroll: from=$from%; to=$to%; later=$percent%."
+        }
+        Start-Sleep -Milliseconds 50
+    }
+    Write-Host ("PASS: Settings honored user scroll within 1 s of About expansion " +
+        ('({0:F2}% -> {1:F2}%, stable).' -f $from, $to))
+}
+
+function Get-SettingsScrollPattern {
+    $section = Wait-ForUi { By-Id 'SettingsAboutDetails' } 'Settings About expander'
+    foreach ($viewer in (Get-ViewportChain $section).Viewers) {
+        $scroll = $null
+        if ($viewer.TryGetCurrentPattern(
+            [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll)) {
+            return $scroll
+        }
+    }
+    throw 'Settings About expander has no ScrollViewer ancestor.'
+}
+
+function Get-SettingsScrollPercent($Scroll) {
+    if ($Scroll.Current.VerticallyScrollable) {
+        return $Scroll.Current.VerticalScrollPercent
+    }
+    return 0
+}
+
+function Assert-AboutRevealHasNoCompetingAnimation {
+    $settingsPath = Join-Path $PSScriptRoot '..\src\PodWin.App\SettingsPage.xaml.cs'
+    $settings = Get-Content -LiteralPath $settingsPath -Raw
+    $aboutBranch = $settings.IndexOf(
+        'if (ReferenceEquals(section, SettingsAboutDetails))', [StringComparison]::Ordinal)
+    $genericQueue = $settings.IndexOf(
+        'QueueExpandedSectionIntoView(section, 4);', $aboutBranch, [StringComparison]::Ordinal)
+    if ($aboutBranch -lt 0 -or $genericQueue -le $aboutBranch -or
+        $settings.Substring($aboutBranch, $genericQueue - $aboutBranch).Contains('StartBringIntoView')) {
+        throw 'The About expander reveal competes with StartBringIntoView.'
+    }
+    if ($settings.Contains('bringExpandedAboutIntoView') -or
+        $settings.Contains('AboutContent_SizeChanged')) {
+        throw 'The About expander reveal retained a stale SizeChanged flag.'
+    }
+    if (-not $settings.Substring(
+        $aboutBranch, $genericQueue - $aboutBranch).Contains('return;')) {
+        throw 'The About expander reveal must bypass the generic animated bring-into-view path.'
+    }
+    $aboutRevealStart = $settings.IndexOf(
+        'private void QueueAboutExpansionTargetIntoView', [StringComparison]::Ordinal)
+    $genericMethod = $settings.IndexOf(
+        'private void QueueExpandedSectionIntoView', $aboutRevealStart, [StringComparison]::Ordinal)
+    if ($aboutRevealStart -lt 0 -or $genericMethod -le $aboutRevealStart -or
+        $settings.Substring($aboutRevealStart, $genericMethod - $aboutRevealStart).
+            Contains('StartBringIntoView')) {
+        throw 'The About reveal contains a competing StartBringIntoView call.'
+    }
+}
+
+function Set-SettingsScrollTop {
+    $scroll = Get-SettingsScrollPattern
+    if ($scroll.Current.VerticallyScrollable) {
+        $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+    }
+    $null = Wait-ForUi {
+        [Math]::Abs((Get-SettingsScrollPercent (Get-SettingsScrollPattern))) -lt 0.1
+    } 'the Settings scroller at 0%'
+}
+
+function Assert-SettingsScrollUnchangedAfterResize {
+    $before = Get-SettingsScrollPattern
+    $beforePercent = Get-SettingsScrollPercent $before
+    $bounds = $window.Current.BoundingRectangle
+    $transform = $window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
+    $transform.Resize($bounds.Width + 96, $bounds.Height + 32)
+    $null = Wait-ForUi {
+        $now = $window.Current.BoundingRectangle
+        $now.Width -ge $bounds.Width + 95 -and $now.Height -ge $bounds.Height + 31
+    } 'the Settings window to grow after About collapse'
+    Start-Sleep -Milliseconds 500
+    $afterPercent = Get-SettingsScrollPercent (Get-SettingsScrollPattern)
+    if ([Math]::Abs($afterPercent - $beforePercent) -ge 0.1) {
+        throw "Settings scrolled after resize: before=$beforePercent%; after=$afterPercent%."
+    }
+    Write-Host ('PASS: Settings scroll stayed at {0:F2}% after resizing with About collapsed.' -f
+        $afterPercent)
+}
+
 function Assert-SecondarySections([string] $Destination) {
     $sections = switch ($Destination) {
         'Settings' { @('SettingsDistributionDetails', 'SettingsSandboxDetails', 'SettingsPrivacyDetails', 'SettingsAboutDetails') }
@@ -1299,6 +1482,14 @@ function Assert-SecondarySections([string] $Destination) {
             throw "$id did not start collapsed."
         }
         if ([string]::IsNullOrWhiteSpace($section.Current.Name)) { throw "$id has no accessible name." }
+        if ($id -eq 'SettingsAboutDetails' -and $MinimumSize) {
+            Assert-AboutRevealHasNoCompetingAnimation
+            Set-DialogAppearance 'Light'
+            $section = Wait-ForUi { By-Id $id } "$id expander before first expand"
+            $pattern = $section.GetCurrentPattern(
+                [System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+            Set-SettingsScrollTop
+        }
         $pattern.Expand()
         try {
             $null = Wait-ForUi {
@@ -1311,6 +1502,10 @@ function Assert-SecondarySections([string] $Destination) {
                 }
             }
             if ($id -eq 'SettingsAboutDetails' -and $MinimumSize) {
+                Assert-AboutSetupVisibleWithoutScroll 'Light first'
+                Save-DetailsScreenshot 'settings-about-expanded-Light-first'
+                Assert-AboutSetupVisibleWithReleaseNotesOpen
+                Assert-AboutRevealHonorsUserScrollWithinOneSecond
                 foreach ($theme in 'Light', 'Dark') {
                     Set-DialogAppearance $theme
                     $section = Wait-ForUi { By-Id $id } "$id expander in $theme"
@@ -1324,6 +1519,7 @@ function Assert-SecondarySections([string] $Destination) {
                                 [System.Windows.Automation.ExpandCollapseState]::Collapsed
                         } "$id collapsed before $theme bring-into-view check"
                     }
+                    Set-SettingsScrollTop
                     $pattern.Expand()
                     $null = Wait-ForUi {
                         $pattern.Current.ExpandCollapseState -eq
@@ -1336,6 +1532,25 @@ function Assert-SecondarySections([string] $Destination) {
                 $section = Wait-ForUi { By-Id $id } "$id expander after minimum-size theme checks"
                 $pattern = $section.GetCurrentPattern(
                     [System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+                if ($pattern.Current.ExpandCollapseState -ne
+                    [System.Windows.Automation.ExpandCollapseState]::Collapsed) {
+                    $pattern.Collapse()
+                    $null = Wait-ForUi {
+                        $pattern.Current.ExpandCollapseState -eq
+                            [System.Windows.Automation.ExpandCollapseState]::Collapsed
+                    } "$id collapsed before resize stability check"
+                }
+                Set-SettingsScrollTop
+                Assert-SettingsScrollUnchangedAfterResize
+                Set-MinimumWindow
+                $section = Wait-ForUi { By-Id $id } "$id expander after resize stability check"
+                $pattern = $section.GetCurrentPattern(
+                    [System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+                $pattern.Expand()
+                $null = Wait-ForUi {
+                    $pattern.Current.ExpandCollapseState -eq
+                        [System.Windows.Automation.ExpandCollapseState]::Expanded
+                } "$id re-expanded after resize stability check"
             }
             Start-Sleep -Milliseconds 300
             Assert-ControlReachability $Destination "$id expanded" $section
@@ -2929,6 +3144,67 @@ function Assert-ImagePullJourney {
     }
 }
 
+function Initialize-ForegroundDiagnostics {
+    if ('PodWinSmoke.ForegroundDiagnostics' -as [type]) { return }
+    Add-Type -Namespace PodWinSmoke -Name ForegroundDiagnostics -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("user32.dll")]
+public static extern System.IntPtr GetForegroundWindow();
+[System.Runtime.InteropServices.DllImport("user32.dll")]
+public static extern uint GetWindowThreadProcessId(System.IntPtr hWnd, out uint processId);
+[System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+public static extern int GetClassName(System.IntPtr hWnd, System.Text.StringBuilder className, int maxCount);
+
+private static string Sanitize(string value, string unavailable) {
+    if (string.IsNullOrWhiteSpace(value)) { return unavailable; }
+    var chars = value.ToCharArray();
+    for (var i = 0; i < chars.Length; i++) {
+        if (chars[i] <= 0x1f || chars[i] == 0x7f || chars[i] == ';') { chars[i] = '_'; }
+    }
+    var sanitized = new string(chars).Trim();
+    return string.IsNullOrEmpty(sanitized) ? unavailable : sanitized;
+}
+
+public static string DescribeForeground(System.IntPtr handle) {
+    if (handle == System.IntPtr.Zero) {
+        return "ForegroundPid=0; ForegroundProcess=<none>; ForegroundClass=<none>";
+    }
+    uint processId = 0;
+    var processName = "<unavailable>";
+    var className = "<unavailable>";
+    try {
+        GetWindowThreadProcessId(handle, out processId);
+    } catch {
+        processId = 0;
+    }
+    if (processId != 0) {
+        try {
+            processName = Sanitize(
+                System.Diagnostics.Process.GetProcessById((int)processId).ProcessName,
+                "<unavailable>");
+        } catch {
+            processName = "<unavailable>";
+        }
+    } else {
+        processName = "<unavailable>";
+    }
+    try {
+        var buffer = new System.Text.StringBuilder(512);
+        if (GetClassName(handle, buffer, buffer.Capacity) > 0) {
+            className = Sanitize(buffer.ToString(), "<unavailable>");
+        }
+    } catch {
+        className = "<unavailable>";
+    }
+    var processIdText = processId == 0
+        ? "<unavailable>"
+        : processId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    return "ForegroundPid=" + processIdText +
+        "; ForegroundProcess=" + processName +
+        "; ForegroundClass=" + className;
+}
+'@
+}
+
 function Initialize-WindowOwnershipProbe {
     if ('PodWinSmoke.WindowOwnership' -as [type]) { return }
     Add-Type -Namespace PodWinSmoke -Name WindowOwnership -MemberDefinition @'
@@ -3022,16 +3298,19 @@ function Assert-SecondInstance {
     if ($instances.Count -ne 1) { throw "Expected exactly one PodWin process for $path; found $($instances.Count)." }
     Assert-Calls 0 $startupTrace
 
-    Add-Type -Namespace PodWinSmoke -Name Foreground -MemberDefinition @'
-[System.Runtime.InteropServices.DllImport("user32.dll")]
-public static extern System.IntPtr GetForegroundWindow();
-'@
-    $foreground = [PodWinSmoke.Foreground]::GetForegroundWindow()
+    Initialize-ForegroundDiagnostics
+    $foreground = [PodWinSmoke.ForegroundDiagnostics]::GetForegroundWindow()
     $foregroundIsPrimary = $foreground -eq $process.MainWindowHandle
     Write-Host "SecondInstanceForeground=$foregroundIsPrimary"
     if (-not $foregroundIsPrimary) {
+        $foregroundDiagnostics = try {
+            [PodWinSmoke.ForegroundDiagnostics]::DescribeForeground($foreground)
+        } catch {
+            'ForegroundPid=<unavailable>; ForegroundProcess=<unavailable>; ForegroundClass=<unavailable>'
+        }
         [Console]::Error.WriteLine(
-            "ForegroundDeclinedSecondInstance; Expected=$($process.MainWindowHandle); Foreground=$foreground")
+            ("ForegroundDeclinedSecondInstance; Expected=$($process.MainWindowHandle); Foreground=$foreground; " +
+                $foregroundDiagnostics))
         throw 'The second launch did not make the existing PodWin window foreground.'
     }
     $secondStderrText = $secondStderr.Result
@@ -4797,6 +5076,56 @@ function Wait-ForStableOffset([string] $ListId) {
     $stableState.Offset
 }
 
+function Set-RefreshAnchorClippedAtBottom(
+        [string] $ListId, [string] $RowAutomationId, [string] $RowText, [double] $ClippedFraction) {
+    $null = Wait-ForStableOffset $ListId
+    $state = Wait-ForUi {
+        $currentList = By-Id $ListId
+        $currentRow = if ($currentList) { Find-RowByText $currentList $RowText } else { $null }
+        if (-not $currentRow -and $currentList -and $RowAutomationId) { $currentRow = By-Id $RowAutomationId }
+        $title = By-Id 'PageTitle'
+        $viewport = if ($title) { Get-InventoryViewport $title.Current.ItemStatus $ListId }
+        $scrollable = if ($title) { Get-InventoryScrollableHeight $title.Current.ItemStatus $ListId }
+        $extent = if ($title) { Get-InventoryExtentHeight $title.Current.ItemStatus $ListId }
+        if ($currentList -and $currentRow -and $viewport -and $null -ne $scrollable -and $scrollable -gt 0 -and
+            $null -ne $extent -and $extent -gt 0) {
+            [pscustomobject]@{
+                List = $currentList; ViewportHeight = $viewport.Height; Scrollable = $scrollable; Extent = $extent
+            }
+        }
+    } "$ListId clipped refresh anchor geometry"
+    $visibleFraction = 1.0 - $ClippedFraction
+    $indexMatch = [regex]::Match($RowText, '\d{4}$', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+    if (-not $indexMatch.Success) { throw "$ListId clipped anchor '$RowText' has no synthetic row index." }
+    $rowIndex = [int]$indexMatch.Value
+    $rowHeightDip = $state.Extent / 1000
+    $desiredOffset = [Math]::Max([double]0, [Math]::Min(
+        [double]$state.Scrollable,
+        [double](($rowIndex * $rowHeightDip) - $state.ViewportHeight + ($visibleFraction * $rowHeightDip))))
+    Write-Host "MEASURED: $ListId clipped target row=$RowText, viewport=$($state.ViewportHeight) DIP, targetOffset=$desiredOffset."
+    $scroll = $state.List.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+    $scroll.SetScrollPercent(
+        [System.Windows.Automation.ScrollPattern]::NoScroll,
+        100.0 * $desiredOffset / $state.Scrollable)
+    $settled = Wait-ForStableOffset $ListId
+    $clipped = Wait-ForUi {
+        $currentList = By-Id $ListId
+        $currentRow = if ($currentList) { Find-RowByText $currentList $RowText } else { $null }
+        if (-not $currentRow -and $currentList -and $RowAutomationId) { $currentRow = By-Id $RowAutomationId }
+        if (-not $currentList -or -not $currentRow) { return }
+        $currentBounds = $currentRow.Current.BoundingRectangle
+        $fullRowHeight = $rowHeightDip * (Get-NativeScale).Rasterization
+        $fraction = [Math]::Max([double]0, [Math]::Min(
+            [double]1,
+            [double](($currentList.Current.BoundingRectangle.Bottom - $currentBounds.Top) / $fullRowHeight)))
+        if ([Math]::Abs($fraction - $visibleFraction) -le 0.15) {
+            [pscustomobject]@{ VisibleFraction = $fraction }
+        }
+    } "$ListId row clipped at the bottom by $([int]($ClippedFraction * 100)) percent"
+    Write-Host "MEASURED: $ListId clipped anchor visible=$([Math]::Round($clipped.VisibleFraction * 100, 1)) percent; offset=$settled."
+    $settled
+}
+
 function Test-ContainerCaptionText([string] $Actual, [string] $CountText, [switch] $LastKnown) {
     $expected = 'Snapshot · ' + $CountText
     if ($LastKnown) { $expected += ' (last known)' }
@@ -4841,7 +5170,7 @@ function Assert-FilterStep($List, $Filter, $Count, [string] $Query, [string] $Co
 }
 
 function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $RowPattern, [scriptblock] $FindRefresh,
-        [int] $Calls, [string] $Trace, [string] $SelectionText, [string] $ReadyText) {
+        [int] $Calls, [string] $Trace, [string] $SelectionText, [string] $ReadyText, [switch] $FocusRefreshButton) {
     $list = Wait-ForUi { By-Id $ListId } "$ListId inventory list before refresh retention"
     $scroll = $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
     $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 50)
@@ -4855,7 +5184,13 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
     $rowText = Get-RowTexts $row | Where-Object { $_ -match $RowPattern } | Select-Object -First 1
     if (-not $rowText) { throw "$Label middle row has no text matching $RowPattern." }
     if ($rowText -match '^smoke-(web-)?0000$') { throw "$Label list did not scroll; the middle row is the first row." }
+    $rowAutomationId = [string]$row.Current.AutomationId
     $row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $clippedRefreshAnchor = $MinimumSize -and $ListId -eq 'ContainerInventory'
+    if (-not $clippedRefreshAnchor -and
+            $row.GetSupportedPatterns() -contains [System.Windows.Automation.ScrollItemPattern]::Pattern) {
+        $row.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+    }
     $row.SetFocus()
     $null = Wait-ForUi {
         $current = Find-RowByText $list $rowText
@@ -4863,14 +5198,27 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
             (Test-FocusOnRow $rowText)
     } "$Label row $rowText selected and focused"
     if ($SelectionText) { $null = Wait-ForUi { Visible-Name $SelectionText } "$Label selection count '$SelectionText'" }
-    $expected = Wait-ForStableOffset $ListId
+    $expected = if ($clippedRefreshAnchor) {
+        Set-RefreshAnchorClippedAtBottom $ListId $rowAutomationId $rowText 0.50
+    }
+    else {
+        Wait-ForStableOffset $ListId
+    }
 
     $refresh = Wait-ForUi { $element = & $FindRefresh; if ($element -and $element.Current.IsEnabled) { $element } } "$Label refresh button"
     if ($refresh.GetSupportedPatterns() -contains [System.Windows.Automation.ScrollItemPattern]::Pattern) {
         $refresh.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
     }
     $null = Wait-ForUi { Test-VisibleBounds (& $FindRefresh) $window.Current.BoundingRectangle } "$Label refresh button visible"
-    # Invoke without SetFocus so a focus change cannot be mistaken for retention.
+    if ($FocusRefreshButton) {
+        $refresh.SetFocus()
+        $null = Wait-ForUi {
+            $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+            $focused -and $focused.Current.AutomationId -eq 'RefreshButton'
+        } `
+            "$Label refresh button focused before invoke"
+    }
+    # The default path invokes without SetFocus; the explicit variant covers the mouse path.
     $refresh.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Assert-Calls $Calls $Trace
     $null = Wait-ForUi { $element = & $FindRefresh; $element -and $element.Current.IsEnabled } "$Label refresh to finish"
@@ -4888,7 +5236,8 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
         $retainedState = Wait-ForUi {
             try {
                 $currentList = By-Id $ListId
-                $retainedRow = if ($currentList) { Find-RowByText $currentList $rowText }
+                $retainedRow = if ($currentList -and $rowAutomationId) { By-Id $rowAutomationId }
+                if (-not $retainedRow -and $currentList) { $retainedRow = Find-RowByText $currentList $rowText }
                 if (-not $retainedRow) { return }
                 $retainedSelection = [bool]$retainedRow -and $retainedRow.GetCurrentPattern(
                     [System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected
@@ -4912,8 +5261,11 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
     $selected = $retainedState.Selected
     $focusOk = Test-FocusOnRow $rowText
     $selectionVisible = -not $SelectionText -or [bool](Visible-Name $SelectionText)
-    # XAML stores scroll offsets as single precision; at large offsets a re-layout returns the float-quantized value.
-    $sameOffset = $null -ne $actual -and $null -ne $expected -and [single]$actual -eq [single]$expected
+    # Account for WinUI's single-precision offset storage while enforcing the user's visible retention tolerance.
+    $offsetDelta = if ($null -ne $actual -and $null -ne $expected) {
+        [Math]::Abs($actual - $expected)
+    }
+    $sameOffset = $null -ne $offsetDelta -and $offsetDelta -le 1.0
     if (-not $sameOffset -or -not $focusOk -or -not $selected -or -not $selectionVisible) {
         $focused = try { [System.Windows.Automation.AutomationElement]::FocusedElement } catch { $null }
         $focusedDetails = Format-FocusedElementFailureDetails $focused -IncludeControlType
@@ -5292,6 +5644,11 @@ function Assert-LargeInventory {
     Assert-RefreshRetention 'Containers' 'ContainerInventory' '^smoke-web-\d{4}$' { By-Id 'RefreshButton' } `
         4 "$connectedTrace,gate:Inventory,info,containers,images" '1 selected' '1,000 of 1,000 containers'
 
+    $script:phase = 'containers mouse refresh retention'
+    Assert-RefreshRetention 'Containers mouse' 'ContainerInventory' '^smoke-web-\d{4}$' { By-Id 'RefreshButton' } `
+        6 "$connectedTrace,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images" `
+        '1 selected' '1,000 of 1,000 containers' -FocusRefreshButton
+
     $script:phase = 'images unchanged refresh retention'
     Select-Navigation 'NavigateImages' 'Images navigation after containers refresh retention'
     $null = Wait-ForUi { $title = By-Id 'PageTitle'; $title -and $title.Current.Name -eq 'Images' } 'the Images page'
@@ -5299,7 +5656,7 @@ function Assert-LargeInventory {
     Assert-PinnedInventory 'Images' 'ImageInventoryHeader' 'ImageInventory'
     Assert-CompactUnknownImageUsage (By-Id 'ImageInventory')
     Assert-RefreshRetention 'Images' 'ImageInventory' '^smoke-\d{4}$' { By-Id 'ImagesPageReady' } `
-        6 "$connectedTrace,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images" $null $null
+        8 "$connectedTrace,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images" $null $null
 }
 
 function Wait-ForStableHeight([scriptblock] $Measure, [string] $Description, [scriptblock] $Extra = { $true }) {
@@ -5741,6 +6098,84 @@ function Get-PseudoText([string] $Text) {
     & (Join-Path $PSScriptRoot 'New-PseudoLocale.ps1') -Text $Text
 }
 
+function Wait-ContainersToolbarScrollState([bool] $Expected) {
+    Wait-ForUi {
+        $candidate = By-Id 'ContainersControlsViewport'
+        if (-not $candidate) { return }
+        $pattern = $null
+        if (-not $candidate.TryGetCurrentPattern(
+            [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $pattern)) { return }
+        if ($pattern.Current.VerticallyScrollable -eq $Expected) { $candidate }
+    } "the Containers controls viewport scroll state $Expected"
+}
+
+function Get-HeightOnlyResizePlan(
+    [double] $WorkAreaTop, [double] $WorkAreaBottom, [double] $WindowTop,
+    [double] $OriginalHeight, [double] $Growth) {
+    $workAreaHeight = $WorkAreaBottom - $WorkAreaTop
+    $requiredHeight = $OriginalHeight + $Growth
+    $requiredBottom = $WindowTop + $requiredHeight
+    $canResize = $workAreaHeight -gt 0 -and $WindowTop -ge $WorkAreaTop -and
+        $requiredBottom -le $WorkAreaBottom
+    $skipMessage = $null
+    if (-not $canResize) {
+        $skipMessage = "SKIP: Containers height-only resize does not fit in the monitor work area; work-area top={0:F0}px; bottom={1:F0}px; height={2:F0}px; window top={3:F0}px; original height={4:F0}px; required height={5:F0}px." -f
+            $WorkAreaTop, $WorkAreaBottom, $workAreaHeight, $WindowTop, $OriginalHeight, $requiredHeight
+    }
+    [pscustomobject]@{
+        CanResize = $canResize
+        WorkAreaHeight = $workAreaHeight
+        WindowTop = $WindowTop
+        OriginalHeight = $OriginalHeight
+        RequiredHeight = $requiredHeight
+        TargetHeight = $requiredHeight
+        RequiredBottom = $requiredBottom
+        SkipMessage = $skipMessage
+    }
+}
+
+function Assert-ContainersToolbarHeightResize {
+    $script:phase = 'Containers toolbar height-only resize baseline'
+    $original = $window.Current.BoundingRectangle
+    # #89 caps the first-run card at half the page row; the capped transition is covered by ResponsiveToolbarTests and ResponsivePageSourceContractTests.
+    $null = Wait-ContainersToolbarScrollState $false
+    $emptyState = Wait-ForUi { By-Id 'ContainersEmptyStateTitle' } 'the Containers empty-state title'
+    Assert-VisibleBounds $emptyState $window.Current.BoundingRectangle 'Containers empty-state title before resize'
+    Write-Host "PASS: Containers controls viewport is not capped at the minimum height beside the first-run card; empty-state title is visible."
+
+    $work = Get-WindowMonitorWorkRectangle $process.MainWindowHandle
+    $resizePlan = Get-HeightOnlyResizePlan $work.Top $work.Bottom $original.Top $original.Height 200
+    if (-not $resizePlan.CanResize) {
+        Write-Host $resizePlan.SkipMessage
+        return
+    }
+
+    $script:phase = 'Containers toolbar height-only resize expanded'
+    $transform = $window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
+    if (-not $transform.Current.CanResize) { throw 'The window cannot be resized for the Containers toolbar check.' }
+    $expandedHeight = $resizePlan.TargetHeight
+    $transform.Resize($original.Width, $expandedHeight)
+    $expanded = Wait-ForUi {
+        $bounds = $window.Current.BoundingRectangle
+        if ([Math]::Abs($bounds.Width - $original.Width) -le 1 -and
+            [Math]::Abs($bounds.Height - $expandedHeight) -le 1) { $bounds }
+    } 'the Containers window height-only expansion'
+    $null = Wait-ContainersToolbarScrollState $false
+    Write-Host ('PASS: Containers controls viewport uncapped after height-only growth to {0:F0}px; width stayed {1:F0}px; VerticallyScrollable=False.' -f $expanded.Height, $expanded.Width)
+
+    $script:phase = 'Containers toolbar height-only resize restored'
+    $transform.Resize($original.Width, $original.Height)
+    $restored = Wait-ForUi {
+        $bounds = $window.Current.BoundingRectangle
+        if ([Math]::Abs($bounds.Width - $original.Width) -le 1 -and
+            [Math]::Abs($bounds.Height - $original.Height) -le 1) { $bounds }
+    } 'the Containers window height restoration'
+    $null = Wait-ContainersToolbarScrollState $false
+    $restoredEmptyState = Wait-ForUi { By-Id 'ContainersEmptyStateTitle' } 'the restored Containers empty-state title'
+    Assert-VisibleBounds $restoredEmptyState $window.Current.BoundingRectangle 'Containers empty-state title after restoration'
+    Write-Host ('PASS: Containers controls viewport stays uncapped after height restoration to {0:F0}px; empty-state title is visible; VerticallyScrollable=False.' -f $restored.Height)
+}
+
 function Assert-PseudoLocaleJourney($Destinations, $Labels) {
     # Resources the generator rewrote are bracketed; an unapplied language override leaves plain en-US names.
     $marker = '^\[.+~\]$'
@@ -5798,6 +6233,9 @@ function Assert-PseudoLocaleJourney($Destinations, $Labels) {
             if ($destination -ne 'AgentSandboxes' -and $control.Current.Name -notmatch $marker) {
                 [Console]::Error.WriteLine("PseudoKeyControlFailed; Destination=$destination; Id=$($control.Current.AutomationId); Name=$($control.Current.Name); Bounds=$($control.Current.BoundingRectangle)")
                 throw "$destination key control $($keyControls[$destination]) did not load the pseudo-localized resources."
+            }
+            if ($destination -eq 'Containers') {
+                Assert-ContainersToolbarHeightResize
             }
         }
         if ($destination -eq 'AgentSandboxes') {
@@ -5907,7 +6345,14 @@ function Assert-ForegroundWindow {
     }
     $foreground = [PodWinSmoke.Keyboard]::GetForegroundWindow()
     if ($foreground -ne $handle) {
-        [Console]::Error.WriteLine("ForegroundDeclined; Expected=$handle; Foreground=$foreground")
+        $foregroundDiagnostics = try {
+            if (-not ('PodWinSmoke.ForegroundDiagnostics' -as [type])) { Initialize-ForegroundDiagnostics }
+            [PodWinSmoke.ForegroundDiagnostics]::DescribeForeground($foreground)
+        } catch {
+            'ForegroundPid=<unavailable>; ForegroundProcess=<unavailable>; ForegroundClass=<unavailable>'
+        }
+        [Console]::Error.WriteLine(
+            "ForegroundDeclined; Expected=$handle; Foreground=$foreground; $foregroundDiagnostics")
         throw 'Windows declined the foreground request; keyboard injection would be unreliable, so the scenario stops.'
     }
 }

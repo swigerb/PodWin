@@ -91,7 +91,8 @@ public sealed class SessionLifecycleTests
         var lifecycle = new SessionLifecycle(runtime);
         var pending = lifecycle.StartAsync(lifecycle.Target, cancellation.Token);
         Assert.Equal(SessionState.Unknown, lifecycle.State);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => lifecycle.TerminateAsync(lifecycle.Target, CancellationToken.None));
+        await Assert.ThrowsAsync<SessionOperationBusyException>(
+            () => lifecycle.TerminateAsync(lifecycle.Target, CancellationToken.None));
         cancellation.Cancel();
         completion.SetResult(SessionState.Running);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);

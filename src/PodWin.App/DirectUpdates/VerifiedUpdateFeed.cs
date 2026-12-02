@@ -7,16 +7,21 @@ internal sealed class VerifiedUpdateFeed
     private readonly HttpClient httpClient;
     private readonly Uri repositoryUri;
     private readonly UpdateManifestVerifier verifier;
+    private readonly TimeSpan manifestTimeout;
 
     public VerifiedUpdateFeed(
         HttpClient httpClient,
         Uri repositoryUri,
         UpdateTrustRoot trustRoot,
         TimeProvider? timeProvider = null,
-        System.Runtime.InteropServices.Architecture? architecture = null)
+        System.Runtime.InteropServices.Architecture? architecture = null,
+        TimeSpan? manifestTimeout = null)
     {
+        if (manifestTimeout is { } timeout && timeout <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(manifestTimeout));
         this.httpClient = httpClient;
         this.repositoryUri = repositoryUri;
+        this.manifestTimeout = manifestTimeout ?? TimeSpan.FromSeconds(30);
         verifier = new(trustRoot, timeProvider, architecture);
     }
 
@@ -27,7 +32,7 @@ internal sealed class VerifiedUpdateFeed
             $"releases/latest/download/podwin-update.{Uri.EscapeDataString(channel)}.json");
         using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        timeout.CancelAfter(manifestTimeout);
         using HttpResponseMessage response = await httpClient.SendAsync(
             request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();

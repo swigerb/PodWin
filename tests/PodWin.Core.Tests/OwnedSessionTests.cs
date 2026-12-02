@@ -388,6 +388,41 @@ public sealed class OwnedSessionTests
         Assert.Empty(factory.Owner.Calls);
     }
 
+    [Fact]
+    public async Task FailedCreateWithEmptyPrivateRootSurfacesSpecificOperationAndSanitizedLaunchOutcome()
+    {
+        const string message =
+            "The empty private session root must be removed before creating a session.";
+        var storage = new Storage
+        {
+            CreateError = new IOException("failed create"),
+            ProbeResult = RetainedSessionProbeResult.EmptyPrivateRoot
+        };
+        var factory = new Factory();
+        await using var service = new OwnedSessionService(storage, factory, new(factory.Discovery));
+
+        var exception = await Assert.ThrowsAsync<SessionStorageOperationException>(
+            () => service.CreateAsync(Request, Request, CancellationToken.None));
+        Assert.Equal(message, exception.Message);
+        Assert.Empty(factory.Owner.Calls);
+
+        var launchStorage = new Storage
+        {
+            CreateError = new IOException("failed create"),
+            ProbeResult = RetainedSessionProbeResult.EmptyPrivateRoot
+        };
+        var launchFactory = new Factory();
+        await using var launchService = new OwnedSessionService(
+            launchStorage, launchFactory, new(launchFactory.Discovery));
+        var outcome = await new SessionLaunchCoordinator(launchService)
+            .CreateAsync(Request, Request, CancellationToken.None);
+
+        Assert.Equal(SessionLaunchFailureKind.StorageUnavailable, outcome.FailureKind);
+        Assert.Empty(outcome.Message);
+        Assert.DoesNotContain(message, outcome.Message, StringComparison.Ordinal);
+        Assert.Empty(launchFactory.Owner.Calls);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -1268,7 +1303,7 @@ public sealed class OwnedSessionTests
         {
             await pullEntered.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
-            var blockedMutation = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            var blockedMutation = await Assert.ThrowsAsync<SessionOperationBusyException>(() =>
                 lifecycle.TerminateAsync(lifecycle.Target, CancellationToken.None));
             Assert.Equal("An owner operation is already in progress.", blockedMutation.Message);
             Assert.Equal(["start", "pull"], factory.Owner.Calls);
@@ -1316,7 +1351,7 @@ public sealed class OwnedSessionTests
             cancellation.Cancel();
             Assert.False(pendingPull.IsCompleted);
 
-            var blockedMutation = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            var blockedMutation = await Assert.ThrowsAsync<SessionOperationBusyException>(() =>
                 lifecycle.TerminateAsync(lifecycle.Target, CancellationToken.None));
             Assert.Equal("An owner operation is already in progress.", blockedMutation.Message);
             Assert.Equal(["start", "pull"], factory.Owner.Calls);
@@ -1328,6 +1363,50 @@ public sealed class OwnedSessionTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pendingPull.WaitAsync(TimeSpan.FromSeconds(10)));
         Assert.Equal(SessionState.Unknown, await lifecycle.TerminateAsync(lifecycle.Target, CancellationToken.None));
         Assert.Equal(["start", "pull", "terminate"], factory.Owner.Calls);
+    }
+
+    [Fact]
+    public async Task HelperReadBusyRefusalIsTypedAndLeavesSessionUntouchedUntilRetry()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var factory = new Factory();
+        factory.Owner.ObservedState = SessionState.Running;
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery))
+        {
+            TerminationConfirmationTimeout = shortTerminationConfirmation,
+        };
+        var lifecycle = await service.CreateAsync(Request, Request, CancellationToken.None);
+        Assert.Equal(SessionState.Running, await lifecycle.ObserveAsync(CancellationToken.None));
+        await using var helper = await service.AcquireHelperLeaseAsync(lifecycle.Target, CancellationToken.None);
+        factory.Discovery.OnRunAsync = async arguments =>
+        {
+            if (arguments[0] == "--session" && arguments[2] == "container")
+            {
+                entered.TrySetResult();
+                await release.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            }
+        };
+
+        var pendingRead = helper.ReadInventoryAsync(CancellationToken.None);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        try
+        {
+            await Assert.ThrowsAsync<SessionOperationBusyException>(() =>
+                lifecycle.TerminateAsync(lifecycle.Target, CancellationToken.None));
+            Assert.Equal(["start"], factory.Owner.Calls);
+            Assert.Equal(SessionState.Running, lifecycle.State);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+
+        await pendingRead.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(SessionState.Running, lifecycle.State);
+        Assert.Equal(SessionState.Unknown,
+            await lifecycle.TerminateAsync(lifecycle.Target, CancellationToken.None));
+        Assert.Equal(["start", "terminate"], factory.Owner.Calls);
     }
 
     [Fact]
@@ -2401,7 +2480,7 @@ public sealed class OwnedSessionTests
         var disposal = service.DisposeAsync().AsTask();
         try
         {
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<SessionOperationBusyException>(() =>
                 lifecycle.TerminateAsync(lifecycle.Target, CancellationToken.None));
             Assert.False(disposal.IsCompleted);
             Assert.False(factory.Owner.Disposed);

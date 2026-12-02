@@ -632,11 +632,14 @@ internal sealed class NativeSmokeRuntime(
     public SessionCreationRequest? ReadRetainedSessionRequest() =>
         retainedReusable ? OwnedRequest : null;
 
-    // Fake Reusable probe only: nothing is opened. OpenExisting still refuses, so an accepted Reconnect cannot touch storage.
+    // Mirrors real storage: None when nothing is retained, Reusable only for the retained owned request; never opens anything.
     public RetainedSessionProbeResult ProbeRetainedSession(SessionCreationRequest request) =>
-        retainedReusable && request == OwnedRequest
-            ? RetainedSessionProbeResult.Reusable
-            : RetainedSessionProbeResult.Unknown;
+        !retainedReusable
+            ? RetainedSessionProbeResult.None
+            : request == OwnedRequest
+                ? RetainedSessionProbeResult.Reusable
+                // An existing root with a request mismatch fails ownership validation.
+                : RetainedSessionProbeResult.Unusable;
 
     public ISessionOwner Create(SessionCreationRequest request, string storagePath)
     {
@@ -775,6 +778,13 @@ internal sealed class NativeSmokeRuntime(
         Record("update:download");
         progress.Report(100);
         return Task.CompletedTask;
+    }
+
+    public void VerifyBeforeRestart()
+    {
+        if (!ConsentPreview)
+            throw new NotSupportedException("Native smoke cannot verify downloaded updates.");
+        Record("update:verify");
     }
 
     public void ApplyOnExit()

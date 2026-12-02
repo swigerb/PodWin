@@ -84,11 +84,22 @@ public sealed class ResponsivePageSourceContractTests
         var code = SourceTree.Read($@"src\PodWin.App\{pageName}Page.xaml.cs");
         if (pageName == "Containers")
         {
-            Assert.Contains($"BoundedViewport.Attach({viewportName}, {layoutName});", code,
+            Assert.DoesNotContain($"BoundedViewport.Attach({viewportName}, {layoutName});", code,
                 StringComparison.Ordinal);
-            Assert.Contains($"BoundedViewport.Cap({layoutName}.ActualHeight);", code,
+            Assert.DoesNotContain($"BoundedViewport.Cap({layoutName}.ActualHeight);", code,
                 StringComparison.Ordinal);
             Assert.DoesNotContain("ControlsShareOfHost", code, StringComparison.Ordinal);
+            Assert.DoesNotContain("ContainersControlsViewport.MaxHeight = BoundedViewport.Cap", code,
+                StringComparison.Ordinal);
+            Assert.Contains("ResponsiveToolbar.CalculateMaxHeight(", code, StringComparison.Ordinal);
+            Assert.Contains("ResponsiveToolbar.CalculateMinimumContentHeight(", code,
+                StringComparison.Ordinal);
+            Assert.Contains("ContainerStatusPanel.ActualHeight,", code, StringComparison.Ordinal);
+            Assert.Contains("ContainersLayout.RowSpacing,", code, StringComparison.Ordinal);
+            Assert.Contains("ViewModel is { IsEmptyStateVisible: true }", code,
+                StringComparison.Ordinal);
+            Assert.Contains("ContainersLayout.SizeChanged += (_, args) => " +
+                "UpdateToolbarLayout(args.NewSize.Height);", code, StringComparison.Ordinal);
         }
         else
             Assert.Contains($"BoundedViewport.Attach({viewportName}, {layoutName});", code,
@@ -123,6 +134,8 @@ public sealed class ResponsivePageSourceContractTests
 
         var viewport = Named(page, "ContainersControlsViewport");
         Assert.Equal("0", (string?)viewport.Attribute("Grid.Row"));
+        Assert.Equal("ContainersControlsViewport",
+            (string?)viewport.Attribute("AutomationProperties.AutomationId"));
         Assert.DoesNotContain(viewport.Descendants(), element =>
             (string?)element.Attribute(xaml + "Name") is "ItemCount" or "InventoryStatus" or "ActionStatus");
 
@@ -404,6 +417,20 @@ public sealed class ResponsivePageSourceContractTests
             "size.Height - MinListHeight - ContainerInventoryHeader.ActualHeight -",
             code, StringComparison.Ordinal);
         Assert.Contains("ContainerContentLayout.RowSpacing - paneChrome", code, StringComparison.Ordinal);
+        Assert.Contains("var viewport = FindDescendant<ScrollViewer>(ContainerList);", code, StringComparison.Ordinal);
+        Assert.Contains("var offset = viewport?.VerticalOffset;", code, StringComparison.Ordinal);
+        Assert.Contains("ContainerList.SelectedItems.OfType<ContainerSummary>().FirstOrDefault()", code,
+            StringComparison.Ordinal);
+        Assert.Contains("RefreshScrollRestore.CalculateTarget(", code, StringComparison.Ordinal);
+        Assert.Matches(
+            @"RefreshScrollRestore\.CalculateTarget\s*\([^;]*?,\s*refreshUserInteracted\s*\);",
+            code);
+        Assert.Contains("TransformToVisual(viewport)", code, StringComparison.Ordinal);
+        Assert.Contains("args.IsIntermediate", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("ContainerList.ScrollIntoView(targetRow);", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("if (!IsLoaded || refreshUserInteracted || viewport is null", code,
+            StringComparison.Ordinal);
+        Assert.Contains("viewport.ChangeView(null, target.Value, null, true);", code, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -477,12 +504,28 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Contains("section.IsExpanded", code, StringComparison.Ordinal);
         Assert.Contains("QueueExpandedSectionIntoView(section, remainingAttempts - 1)", code,
             StringComparison.Ordinal);
-        Assert.Contains("about.BringExpansionTargetIntoView()", code, StringComparison.Ordinal);
+        Assert.Contains("DispatcherQueuePriority.Low,", code, StringComparison.Ordinal);
+        Assert.Contains("QueueAboutExpansionTargetIntoView()", code, StringComparison.Ordinal);
+        Assert.Contains("Stopwatch.StartNew()", code, StringComparison.Ordinal);
+        Assert.Contains("DispatcherTimer", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("CompositionTarget.Rendering", code, StringComparison.Ordinal);
+        Assert.Contains("CancelAboutExpansionReveal()", code, StringComparison.Ordinal);
+        Assert.Contains("AboutRevealDecision.ShouldContinue", code, StringComparison.Ordinal);
+        Assert.Contains("SettingsScrollViewer.ChangeView", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("bringExpandedAboutIntoView", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("AboutContent_SizeChanged", code, StringComparison.Ordinal);
+        Assert.Contains("ReferenceEquals(section, SettingsAboutDetails)", code,
+            StringComparison.Ordinal);
         Assert.Contains("VerticalAlignmentRatio = 0", code, StringComparison.Ordinal);
+        var settingsScroller = page.Descendants(ui + "ScrollViewer").Single();
+        Assert.Equal("SettingsScrollViewer",
+            (string?)settingsScroller.Attribute(xaml + "Name"));
         var about = SourceTree.Read(@"src\PodWin.App\AboutSection.xaml.cs");
-        Assert.Contains("ThirdPartyNoticesButton.UpdateLayout()", about, StringComparison.Ordinal);
-        Assert.Contains("ThirdPartyNoticesButton.StartBringIntoView", about, StringComparison.Ordinal);
-        Assert.Contains("VerticalAlignmentRatio = 0.5", about, StringComparison.Ordinal);
+        Assert.Contains("GetExpansionTargetBounds(ScrollViewer scrollViewer)", about,
+            StringComparison.Ordinal);
+        Assert.Contains("WslcSetupLink.TransformToVisual(content)", about, StringComparison.Ordinal);
+        Assert.DoesNotContain("scrollViewer.ChangeView", about, StringComparison.Ordinal);
+        Assert.DoesNotContain("StartBringIntoView", about, StringComparison.Ordinal);
     }
 
     [Fact]

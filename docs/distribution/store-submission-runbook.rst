@@ -40,7 +40,7 @@ only together with ``StoreManifestAssetContractTests``,
      - ``PodWin``
    * - Version
      - Numeric prefix of ``<Version>`` in ``Directory.Build.props`` plus a
-       Revision of ``0`` (``1.2.1.0`` for product version ``1.2.1``). The Store requires
+       Revision of ``0`` (``1.2.2.0`` for product version ``1.2.2``). The Store requires
        Revision 0, and every update needs a higher version.
    * - Target device family
      - ``Windows.Desktop``, with ``MinVersion`` ``10.0.26100.0`` and
@@ -208,13 +208,13 @@ setup:
    ``AZURE_AD_APPLICATION_CLIENT_ID``, and ``AZURE_AD_APPLICATION_SECRET``.
 
 Both ``tools\Test-StorePayload.ps1`` and ``tools\New-StoreUpload.ps1`` pin
-the product identity version to ``1.2.1.0``. The
-``$identity.Version -cne '1.2.1.0'`` guard is in both scripts.
+the product identity version to ``1.2.2.0``. The
+``$identity.Version -cne '1.2.2.0'`` guard is in both scripts.
 
-The complete 1.2.1.0 pin set is:
+The complete 1.2.2.0 pin set is:
 
-* ``Directory.Build.props`` — ``<Version>1.2.1``
-* ``src\PodWin.App\Package.appxmanifest`` — ``Identity/Version="1.2.1.0"``
+* ``Directory.Build.props`` — ``<Version>1.2.2``
+* ``src\PodWin.App\Package.appxmanifest`` — ``Identity/Version="1.2.2.0"``
 * ``tools\Test-StorePayload.ps1``
 * ``tools\New-StoreUpload.ps1``
 * ``tools\Test-StoreStaging.ps1``
@@ -229,7 +229,7 @@ Change every pin together. For every update:
 * bump ``<Version>`` in ``Directory.Build.props``;
 * set ``Identity/Version`` to the matching ``Major.Minor.Build.0`` value in
   ``src\PodWin.App\Package.appxmanifest``;
-* replace both ``1.2.1.0`` script pins together;
+* replace both ``1.2.2.0`` script pins together;
 * update the test fixtures, assertions, and
   ``docs\distribution\store-listing.md`` field map;
 * rerun WACK on both final package architectures, then dispatch

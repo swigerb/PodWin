@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
+
+PackageIdentifier: MightyB.PodWin
+PackageVersion: 1.2.1
+PackageLocale: en-US
+Publisher: MightyB
+PublisherUrl: https://mightybs.com
+PublisherSupportUrl: https://podwin.app
+PrivacyUrl: https://podwin.app/privacy
+PackageName: PodWin
+PackageUrl: https://podwin.app
+License: Apache-2.0
+LicenseUrl: https://github.com/swigerb/podwin/blob/main/LICENSE
+ShortDescription: Native Windows 11 desktop app for WSLc container management and local AI sandboxes
+Description: PodWin manages isolated WSLc Linux container sessions and consent-gated local AI sandboxes from a native Windows 11 desktop application.
+Moniker: podwin
+Tags: [wsl, wslc, containers, winui3, fluent, mcp, ai-sandbox]
+ManifestType: defaultLocale
+ManifestVersion: 1.28.0

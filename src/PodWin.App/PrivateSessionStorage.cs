@@ -11,12 +11,15 @@ using PodWin.Presentation;
 namespace PodWin.App;
 
 [SupportedOSPlatform("windows")]
-internal sealed partial class PrivateSessionStorage : ISessionStorage
+internal sealed partial class PrivateSessionStorage :
+    ISessionStorage, IRetainedSessionProbeProvider, IEmptyPrivateSessionRootRemover
 {
     // The 14-field version-2 record is normally well under 1 KiB; 4 KiB bounds path/name variation.
     private const int maximumOwnershipRecordBytes = 4 * 1024;
     private const int fileStreamInfoClass = 7;
+    private const int fileIdBothDirectoryInformationClass = 37;
     private const int maximumStreamInfoBytes = 64 * 1024;
+    private const int maximumDirectoryInfoBytes = 64 * 1024;
     private const string runtimeDiskName = "storage.vhdx";
     private const string runtimeSwapName = "swap.vhdx";
     private const string accessPolicyPathKey = "PodWin.PrivateSessionStorage.AccessPolicyPath";
@@ -32,18 +35,36 @@ internal sealed partial class PrivateSessionStorage : ISessionStorage
     private readonly string? unavailableMessage;
     private readonly Func<string, string?>? privatePathUnavailableMessage;
     private readonly string retainedSessionExistsMessage;
+    private readonly Action<string, SecurityIdentifier>? validateEmptyRoot;
+    private readonly Func<string, SecurityIdentifier, bool>? emptyRootOwnedByCurrentUser;
+    private readonly Action? beforeRemoveEmptyRoot;
+    private readonly Func<SafeFileHandle, bool>? setExtendedDisposition;
+    private readonly Action<string>? observeRootDeletionDisposition;
+    private readonly Func<string, IEnumerable<string>> enumerateRoot;
     private readonly object storageAccessGate = new();
 
     public PrivateSessionStorage(
         string rootPath, IReadOnlyList<string>? privateAncestorPaths = null, string? unavailableMessage = null,
         Func<string, string?>? privatePathUnavailableMessage = null,
-        string? retainedSessionExistsMessage = null)
+        string? retainedSessionExistsMessage = null,
+        Action<string, SecurityIdentifier>? validateEmptyRoot = null,
+        Func<string, SecurityIdentifier, bool>? emptyRootOwnedByCurrentUser = null,
+        Action? beforeRemoveEmptyRoot = null,
+        Func<SafeFileHandle, bool>? setExtendedDisposition = null,
+        Action<string>? observeRootDeletionDisposition = null,
+        Func<string, IEnumerable<string>>? enumerateRoot = null)
     {
         this.rootPath = rootPath;
         this.privateAncestorPaths = privateAncestorPaths?.ToArray() ?? [];
         this.unavailableMessage = unavailableMessage;
         this.privatePathUnavailableMessage = privatePathUnavailableMessage;
         this.retainedSessionExistsMessage = retainedSessionExistsMessage ?? defaultRetainedSessionExistsMessage;
+        this.validateEmptyRoot = validateEmptyRoot;
+        this.emptyRootOwnedByCurrentUser = emptyRootOwnedByCurrentUser;
+        this.beforeRemoveEmptyRoot = beforeRemoveEmptyRoot;
+        this.setExtendedDisposition = setExtendedDisposition;
+        this.observeRootDeletionDisposition = observeRootDeletionDisposition;
+        this.enumerateRoot = enumerateRoot ?? Directory.EnumerateFileSystemEntries;
     }
 
     public ISessionStorageLease CreateNew(SessionCreationRequest request)
@@ -205,61 +226,177 @@ internal sealed partial class PrivateSessionStorage : ISessionStorage
     }
 
     public RetainedSessionProbeResult ProbeRetainedSession(SessionCreationRequest request)
+        => ProbeRetainedSessionWithRepairPath(request).State;
+
+    public RetainedSessionProbeOutcome ProbeRetainedSessionWithRepairPath(
+        SessionCreationRequest request)
     {
         lock (storageAccessGate)
         {
-            string root;
+            string root = string.Empty;
             try
             {
                 root = GetRootPath();
-                if ((File.GetAttributes(root) & FileAttributes.Directory) == 0)
-                    return RetainedSessionProbeResult.Unusable;
-                if (!Directory.EnumerateFileSystemEntries(root).Any())
-                    return RetainedSessionProbeResult.Unusable;
+                var attributes = File.GetAttributes(root);
+                if ((attributes & FileAttributes.Directory) == 0 ||
+                    (attributes & FileAttributes.ReparsePoint) != 0)
+                    return new(RetainedSessionProbeResult.Unusable, null);
+                if (!enumerateRoot(root).Any())
+                    return new(
+                        ApplyAccessRepairMessage(() => ProbeEmptyPrivateRoot(root)),
+                        null);
             }
             catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
             {
-                return RetainedSessionProbeResult.None;
+                return new(RetainedSessionProbeResult.None, null);
             }
-            catch (SessionStorageUnavailableException)
+            catch (SessionStorageUnavailableException exception)
             {
-                return RetainedSessionProbeResult.Unknown;
+                return new(RetainedSessionProbeResult.Unknown, exception.RepairablePath);
+            }
+            catch (UnauthorizedAccessException exception)
+            {
+                var accessException = AccessPolicyException(root, exception.Message);
+                return TryGetAccessRepairMessage(
+                    accessException, out _, out var repairPath)
+                    ? new(RetainedSessionProbeResult.Unknown, repairPath)
+                    : new(RetainedSessionProbeResult.Unknown, null);
+            }
+            catch (IOException exception) when (IsAccessPolicyException(exception))
+            {
+                return new(RetainedSessionProbeResult.Unusable, null);
             }
             catch (Exception exception) when (IsNonFatal(exception))
             {
-                return RetainedSessionProbeResult.Unknown;
+                return new(RetainedSessionProbeResult.Unknown, null);
             }
 
             try
             {
                 using var lease = ApplyAccessRepairMessage(
                     () => OpenExistingCore(request, bindPendingDiskIdentity: false));
-                return lease.ExpectedSession is not null
+                return new(lease.ExpectedSession is not null
                     ? RetainedSessionProbeResult.Reusable
-                    : RetainedSessionProbeResult.Unusable;
+                    : RetainedSessionProbeResult.Unusable, null);
             }
-            catch (SessionStorageUnavailableException)
+            catch (SessionStorageUnavailableException exception)
             {
-                return RetainedSessionProbeResult.Unknown;
+                return new(RetainedSessionProbeResult.Unknown, exception.RepairablePath);
             }
             catch (IOException exception) when (IsAccessPolicyException(exception))
             {
-                return RetainedSessionProbeResult.Unknown;
+                return new(RetainedSessionProbeResult.Unknown, null);
             }
             catch (Win32Exception exception) when (exception.NativeErrorCode is 32 or 33)
             {
-                return RetainedSessionProbeResult.Unknown;
+                return new(RetainedSessionProbeResult.Unknown, null);
             }
             catch (Exception exception) when (
                 exception is IOException or UnauthorizedAccessException or
                 Win32Exception or ArgumentException or NotSupportedException)
             {
-                return RetainedSessionProbeResult.Unusable;
+                return new(RetainedSessionProbeResult.Unusable, null);
             }
             catch (Exception exception) when (IsNonFatal(exception))
             {
-                return RetainedSessionProbeResult.Unknown;
+                return new(RetainedSessionProbeResult.Unknown, null);
             }
+        }
+    }
+
+    public string GetEmptyPrivateSessionRootPath() => Path.GetFullPath(GetRootPath());
+
+    public void RemoveEmptyPrivateSessionRoot()
+    {
+        lock (storageAccessGate)
+        {
+            var root = GetRootPath();
+            using var identity = WindowsIdentity.GetCurrent();
+            var user = identity.User ?? throw new IOException("A user identity is required.");
+            var handles = PinAncestors(root, user, createMissingPrivateAncestors: false);
+            try
+            {
+                using (var handle = OpenEmptyRootForDeletion(root))
+                {
+                    if (!GetFileInformationByHandle(handle, out var information) ||
+                        (information.Attributes &
+                            ((uint)FileAttributes.ReparsePoint | (uint)FileAttributes.Directory)) !=
+                            (uint)FileAttributes.Directory ||
+                        !RequireEmptyDirectory(handle))
+                        throw new IOException("The private session root is no longer a private empty directory.");
+                    var security = ReadDirectorySecurity(handle);
+                    if (!(emptyRootOwnedByCurrentUser is null
+                            ? security.Owner?.Equals(user) == true
+                            : emptyRootOwnedByCurrentUser(root, user)))
+                        throw new IOException("The private session root is no longer owned by the current user.");
+                    if (validateEmptyRoot is null)
+                        ValidatePrivateDirectory(security, root, user);
+                    else
+                        validateEmptyRoot(root, user);
+                    beforeRemoveEmptyRoot?.Invoke();
+                    DeleteDirectoryThroughHandle(handle);
+                }
+            }
+            finally
+            {
+                DisposeReverse(handles);
+            }
+        }
+    }
+
+    private RetainedSessionProbeResult ProbeEmptyPrivateRoot(string root)
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        var user = identity.User ?? throw new IOException("A user identity is required.");
+        var handles = PinAncestors(root, user, createMissingPrivateAncestors: false);
+        try
+        {
+            try
+            {
+                handles.Add(PinDirectory(root));
+                (validateEmptyRoot ?? ValidatePrivateDirectory)(root, user);
+                if (!(emptyRootOwnedByCurrentUser ?? IsDirectoryOwnedBy)(root, user) ||
+                    Directory.EnumerateFileSystemEntries(root).Any())
+                    return RetainedSessionProbeResult.Unusable;
+            }
+            catch (IOException exception) when (
+                IsAccessPolicyException(exception) &&
+                !(emptyRootOwnedByCurrentUser ?? IsDirectoryOwnedBy)(root, user))
+            {
+                return RetainedSessionProbeResult.Unusable;
+            }
+            return RetainedSessionProbeResult.EmptyPrivateRoot;
+        }
+        finally
+        {
+            DisposeReverse(handles);
+        }
+    }
+
+    private static bool IsDirectoryOwnedBy(string path, SecurityIdentifier user) =>
+        user.Equals(new DirectoryInfo(path).GetAccessControl().GetOwner(typeof(SecurityIdentifier)));
+
+    private static RawSecurityDescriptor ReadDirectorySecurity(SafeFileHandle handle)
+    {
+        const int ownerSecurityInformation = 1;
+        const int daclSecurityInformation = 4;
+        var result = GetSecurityInfo(
+            handle, 1, ownerSecurityInformation | daclSecurityInformation,
+            out _, out _, out _, out _, out var securityDescriptor);
+        if (result != 0)
+            throw new Win32Exception(result, "The private session root security could not be verified.");
+        try
+        {
+            var length = GetSecurityDescriptorLength(securityDescriptor);
+            if (length == 0 || length > maximumDirectoryInfoBytes)
+                throw new IOException("The private session root security descriptor is invalid.");
+            var bytes = new byte[length];
+            Marshal.Copy(securityDescriptor, bytes, 0, bytes.Length);
+            return new RawSecurityDescriptor(bytes, 0);
+        }
+        finally
+        {
+            LocalFree(securityDescriptor);
         }
     }
 
@@ -643,6 +780,21 @@ internal sealed partial class PrivateSessionStorage : ISessionStorage
                 path, "Session storage does not have the required private access policy.");
     }
 
+    private static void ValidatePrivateDirectory(
+        RawSecurityDescriptor security, string path, SecurityIdentifier user)
+    {
+        if (security.Owner?.Equals(user) != true ||
+            (security.ControlFlags & ControlFlags.DiscretionaryAclProtected) == 0 ||
+            security.DiscretionaryAcl is not { Count: 1 } rules ||
+            rules[0] is not CommonAce rule ||
+            !user.Equals(rule.SecurityIdentifier) ||
+            rule.AceType != AceType.AccessAllowed ||
+            rule.AccessMask != (int)FileSystemRights.FullControl ||
+            rule.AceFlags != (AceFlags.ContainerInherit | AceFlags.ObjectInherit))
+            throw AccessPolicyException(
+                path, "Session storage does not have the required private access policy.");
+    }
+
     private static void ValidatePrivateFile(string path, SecurityIdentifier user)
     {
         var security = new FileInfo(path).GetAccessControl();
@@ -685,6 +837,69 @@ internal sealed partial class PrivateSessionStorage : ISessionStorage
                 invalidPrivateAncestorHResult);
         }
         return handle;
+    }
+
+    private static SafeFileHandle OpenEmptyRootForDeletion(string path)
+    {
+        const uint delete = 0x00010000;
+        const uint readControl = 0x00020000;
+        const uint fileListDirectory = 1;
+        var handle = CreateFile(
+            path, delete | readControl | fileListDirectory,
+            FileShare.Read | FileShare.Write | FileShare.Delete,
+            IntPtr.Zero, FileMode.Open, 0x02200000, IntPtr.Zero);
+        if (handle.IsInvalid)
+        {
+            var error = Marshal.GetLastWin32Error();
+            handle.Dispose();
+            throw new Win32Exception(error, "The empty private session root could not be opened safely.");
+        }
+        return handle;
+    }
+
+    private static bool RequireEmptyDirectory(SafeFileHandle handle)
+    {
+        var buffer = Marshal.AllocHGlobal(maximumDirectoryInfoBytes);
+        try
+        {
+            var status = NtQueryDirectoryFile(
+                handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, out var ioStatus,
+                buffer, maximumDirectoryInfoBytes, fileIdBothDirectoryInformationClass,
+                0, IntPtr.Zero, 1);
+            if (status == unchecked((int)0x80000006u))
+                return true;
+            if (status < 0)
+                throw new Win32Exception(
+                    status, "The private session root contents could not be verified.");
+            var populated = Math.Min(
+                checked((int)ioStatus.Information.ToUInt64()), maximumDirectoryInfoBytes);
+            var offset = 0;
+            while (offset < populated)
+            {
+                if (offset > populated - 104)
+                    throw new IOException("The private session root directory list is invalid.");
+                var nextOffset = Marshal.ReadInt32(buffer, offset);
+                var nameLength = Marshal.ReadInt32(buffer, offset + 60);
+                if (nameLength < 0 || nameLength > populated - offset - 104 ||
+                    (nameLength & 1) != 0)
+                    throw new IOException("The private session root directory list is invalid.");
+                var name = Marshal.PtrToStringUni(
+                    IntPtr.Add(buffer, offset + 104), nameLength / 2);
+                if (name is not "." and not "..")
+                    return false;
+                if (nextOffset == 0)
+                    break;
+                if (nextOffset < 104 + nameLength ||
+                    nextOffset > populated - offset)
+                    throw new IOException("The private session root directory list is invalid.");
+                offset += nextOffset;
+            }
+            return true;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
     }
 
     private static SafeFileHandle PinFile(string path, FileShare share)
@@ -936,6 +1151,36 @@ internal sealed partial class PrivateSessionStorage : ISessionStorage
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool CreateDirectoryW(string path, ref SecurityAttributes attributes);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern int GetSecurityInfo(
+        SafeFileHandle handle, int objectType, int securityInfo,
+        out IntPtr owner, out IntPtr group, out IntPtr dacl, out IntPtr sacl,
+        out IntPtr securityDescriptor);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern int GetSecurityDescriptorLength(IntPtr securityDescriptor);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern IntPtr LocalFree(IntPtr memory);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct IoStatusBlock
+    {
+        public int Status;
+        private int padding;
+        public UIntPtr Information;
+    }
+
+    [DllImport("ntdll.dll", EntryPoint = "NtQueryDirectoryFile")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern int NtQueryDirectoryFile(
+        SafeFileHandle handle, IntPtr eventHandle, IntPtr apcRoutine, IntPtr apcContext,
+        out IoStatusBlock ioStatus, IntPtr information, int length, int informationClass,
+        byte returnSingleEntry, IntPtr fileName, byte restartScan);
 
     [DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode, SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
