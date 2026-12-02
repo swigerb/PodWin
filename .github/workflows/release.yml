@@ -482,30 +482,8 @@ jobs:
             ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" }
           $storeSums | Set-Content (Join-Path $root 'SHA256SUMS-store.txt') -Encoding ascii
 
-          function Get-TagRelease {
-            $json = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[] | @json'
-            if ($LASTEXITCODE -ne 0) { throw 'Release-state discovery failed.' }
-            $found = @($json | ForEach-Object { $_ | ConvertFrom-Json } |
-              Where-Object { $_.tag_name -ceq $env:GITHUB_REF_NAME })
-            if ($found.Count -gt 1) { throw 'Ambiguous release state.' }
-            if ($found.Count -and -not $found[0].draft) { throw 'Refusing to modify a published release.' }
-            if ($found.Count) { return $found[0] }
-          }
-          $release = Get-TagRelease
-          if (-not $release) {
-            $releaseArgs = @('release', 'create', $env:GITHUB_REF_NAME, '--repo', $env:GITHUB_REPOSITORY,
-              '--verify-tag', '--draft', '--title', "PodWin $env:GITHUB_REF_NAME",
-              '--notes-file', "$root\release-notes-win-x64.md")
-            if ($env:GITHUB_REF_NAME.Split('+')[0].Contains('-')) { $releaseArgs += '--prerelease' }
-            gh @releaseArgs
-            if ($LASTEXITCODE -ne 0) { throw 'Draft creation failed.' }
-            # The release list can lag behind creation; wait a bounded time, then fail closed below.
-            for ($attempt = 1; $attempt -le 12 -and -not (Get-TagRelease); $attempt++) { Start-Sleep -Seconds 5 }
-          }
-          foreach ($file in Get-ChildItem $root -File | Sort-Object Name) {
-            $release = Get-TagRelease
-            if (-not $release) { throw 'The expected draft disappeared.' }
-            gh release upload $env:GITHUB_REF_NAME $file.FullName --repo $env:GITHUB_REPOSITORY --clobber
-            if ($LASTEXITCODE -ne 0) { throw "Draft asset upload failed: $($file.Name)" }
-          }
-          if (-not (Get-TagRelease)) { throw 'The expected draft disappeared.' }
+          & .\tools\Publish-GuardedDraft.ps1 `
+            -Repository $env:GITHUB_REPOSITORY `
+            -Tag $env:GITHUB_REF_NAME `
+            -AssetDirectory $root `
+            -NotesFile (Join-Path $root 'release-notes-win-x64.md')
