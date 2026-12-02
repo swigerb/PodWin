@@ -2,23 +2,28 @@ namespace PodWin.Presentation;
 
 public static class NavigationShortcutMap
 {
-    private static readonly NavigationDestination[] ordered =
+    public const int CommaKeyCode = 188;
+
+    private static readonly NavigationDestination[] numbered =
     [
         NavigationDestination.Containers,
         NavigationDestination.Images,
         NavigationDestination.Volumes,
         NavigationDestination.Networks,
-        NavigationDestination.Compose,
         NavigationDestination.Environment,
-        NavigationDestination.Settings,
         NavigationDestination.AgentSandboxes
     ];
 
-    public static bool TryGetDestination(int number, out NavigationDestination destination)
+    public static bool TryGetDestination(int shortcut, out NavigationDestination destination)
     {
-        if (number >= 1 && number <= ordered.Length)
+        if (shortcut >= 1 && shortcut <= numbered.Length)
         {
-            destination = ordered[number - 1];
+            destination = numbered[shortcut - 1];
+            return true;
+        }
+        if (shortcut == CommaKeyCode)
+        {
+            destination = NavigationDestination.Settings;
             return true;
         }
         destination = default;
@@ -27,7 +32,10 @@ public static class NavigationShortcutMap
 
     public static int? NumberFor(NavigationDestination destination)
     {
-        var index = Array.IndexOf(ordered, destination);
-        return index < 0 ? null : index + 1;
+        var index = Array.IndexOf(numbered, destination);
+        if (index >= 0)
+            return index + 1;
+        return destination == NavigationDestination.Settings ? CommaKeyCode : null;
     }
+
 }

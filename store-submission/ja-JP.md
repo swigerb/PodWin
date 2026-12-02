@@ -30,7 +30,7 @@ AGENT SANDBOXES
 組み込みのローカルMCPサーバーは、ローカルAIコーディングエージェント向けの4つのツールを公開します。Agent Sandboxesは、ネットワークを無効にしたプライベートなWSLcセッションコンテナーを使用します。MCPリスナーは既定でオフです。Enable MCP for this launchを選択すると、PodWinは"Enable agent MCP for this launch?"と確認し、"Enable for this launch"を要求します。有効化はこの起動時のみです。作成、実行、破棄の各要求には、毎回新しい確認が必要です。PodWinはエージェントの要求をユーザーの同意として扱わず、バックグラウンドポーリングも実行しません。異なるWindowsアカウントまたは権限レベルで実行されたsidecarは、"PodWin refused this MCP sidecar."として拒否されます。Kill Switchは確認ダイアログなしで、1回の操作から正確に1つのサンドボックスを停止します。独立した検証によるセキュアな隔離や回収済みバイト数は主張しません。
 
 インターフェイスとプライバシー
-Ctrl+Kはメインウィンドウ内の任意の場所からコマンドパレットを開きます。ページ移動にはCtrl+1–Ctrl+8を使用し、Ctrl+5は割り当てられていません。キーボード操作とスクリーンリーダーに対応しています。Light、Dark、Use Windows settingから選択でき、インターフェイスはFluent 2とMicaを使用します。Settings > Updates and startupでStart at sign-inを有効または無効にします。
+Ctrl+Kはメインウィンドウ内の任意の場所からコマンドパレットを開きます。ページ移動にはCtrl+1–Ctrl+6とCtrl+,を使用し、キーボード操作とスクリーンリーダーに対応しています。Light、Dark、Use Windows settingから選択でき、インターフェイスはFluent 2とMicaを使用します。Settings > Updates and startupでStart at sign-inを有効または無効にします。
 
 PodWinはテレメトリーを送信しません。診断情報はローカルに保持され、マスキングされ、サイズも制限されます。所有セッションのディスクと所有記録、およびAgent Sandboxesのディスクと所有記録はパッケージ外に保存されます。所有セッションデータはセッション終了、アンインストール、Reset後も保持されます。サンドボックスデータはDestroy、アンインストール、Reset後も保持されます。PodWinがこれらを削除することはなく、WSLc登録が残る場合があります。削除手順はアプリ内のUser GuideとPodWinのWebサイトに記載されています。
 
@@ -56,7 +56,7 @@ WSLc 3.0.5を含む範囲を制限したコンテナーログをFollowで表示
 ネットワークを無効にしたプライベートなAgent Sandboxes向けのMCPツール4つを公開
 MCPリスナーを既定でオフにし、同意を要求
 MCP create、execute、destroyには毎回新しい確認を要求し、エージェントの要求が許可を与えることはない
-Ctrl+K、Ctrl+1–Ctrl+8で移動
+Ctrl+K、Ctrl+1–Ctrl+6とCtrl+,で移動
 Light、Dark、Windows settingテーマでキーボード操作とスクリーンリーダーをサポート
 Windows UIでFluent 2とMicaを使用
 テレメトリーを送信せず、診断情報をローカルに保持し、マスキングしてサイズを制限

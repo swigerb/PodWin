@@ -1290,7 +1290,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             input, viewModel.Discovery.ActionLabel, CanUseRuntime(), owner);
         var status = sessionStatus.Summary;
         var changed = !string.Equals(AutomationProperties.GetName(SessionStatusButton), status.AutomationName, StringComparison.Ordinal);
-        SessionStatusText.Text = status.Text;
+        var compactStatus = status.Text == strings.GetString("SessionStatusRetainedUnusable")
+            ? strings.GetString("SessionStatusRetainedUnusableCompact")
+            : status.Text;
+        SessionStatusText.Text = compactStatus;
         SnapshotText.Text = ShellFooterText.Compose(
             status, inventory, viewModel.Containers.InventoryState, strings,
             viewModel.Containers.StaleReason);
@@ -1666,6 +1669,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         var control = IsKeyDown(VirtualKey.Control);
         var menu = IsKeyDown(VirtualKey.Menu);
         var shift = IsKeyDown(VirtualKey.Shift);
+        if (args.Key == (VirtualKey)188 && control && !menu && !shift)
+        {
+            args.Handled = paletteHost.TryNavigateShortcut(NavigationShortcutMap.CommaKeyCode);
+            return;
+        }
         if (!NavigationShortcuts.IsCommandPalette(args.Key == VirtualKey.K, control, menu, shift))
             return;
 

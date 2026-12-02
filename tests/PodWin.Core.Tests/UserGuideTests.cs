@@ -719,14 +719,18 @@ public sealed class UserGuideTests
 
         Assert.Contains("**Ctrl+K** opens the command palette.", guide, StringComparison.Ordinal);
         Assert.Contains("title-bar **Search or jump to** button", guide, StringComparison.Ordinal);
-        Assert.Contains("Below 1000 effective pixels, the button becomes icon-only", guide,
+        Assert.Contains("Below 1140 effective pixels, the button becomes icon-only", guide,
             StringComparison.Ordinal);
         Assert.Contains("J for switching after another session is picked",
             Regex.Replace(guide, @"\s+", " "), StringComparison.Ordinal);
         Assert.DoesNotContain("**Compose** shows", guide, StringComparison.Ordinal);
         Assert.DoesNotContain("compose-light.png", guide, StringComparison.Ordinal);
         Assert.Contains(
-            "**Ctrl+5** is unassigned. **Ctrl+6** selects Environment, **Ctrl+7** opens Settings",
+            "**Ctrl+1** through **Ctrl+6** select Containers, Images, Volumes, Networks,",
+            guide,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "**Ctrl+,** opens Settings. **Ctrl+7** and **Ctrl+8**",
             guide,
             StringComparison.Ordinal);
         var flattened = Regex.Replace(guide, @"\s+", " ");

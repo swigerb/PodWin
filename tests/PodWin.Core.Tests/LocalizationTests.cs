@@ -1398,9 +1398,8 @@ public sealed class LocalizationTests
             ("ShellNavCompose.AutomationProperties.HelpText", "Not available in PodWin 1.0"),
             ("ShellNavEnvironment.Content", "Environment"),
             ("ShellNavEnvironment.AutomationProperties.Name", "Environment"),
-            ("ShellNavEnvironment.AutomationProperties.HelpText", "Ctrl+6"),
-            ("AgentSandboxesNavigation.AutomationProperties.HelpText", "Ctrl+8"),
-            ("ShellPaneFooterRuntime.Text", "Not a Docker Engine client"),
+            ("ShellNavEnvironment.AutomationProperties.HelpText", "Ctrl+5"),
+            ("AgentSandboxesNavigation.AutomationProperties.HelpText", "Ctrl+6"),
             ("ShellPaneFooterFree.Text", "Direct"),
             ("ShellPageTitle.Text", "Containers"),
             ("ShellPageDescription.Text", "Your WSLc environment."),
@@ -1420,7 +1419,6 @@ public sealed class LocalizationTests
             ("ShellSettingsNotice.Title", "Settings"),
             ("ShellDiscoveryNotice.Title", "Discovery only"),
             ("ShellDiscoveryNotice.Message", "Discover checks WSLc without opening a session. No inventory has been read."),
-            ("ShellSnapshotText.Text", "Not connected. No inventory has been read."),
             ("ShellBusyRing.AutomationProperties.Name", "WSLc operation in progress"),
         };
         foreach (var (key, english) in expected)
@@ -1441,7 +1439,6 @@ public sealed class LocalizationTests
             ("ShellNavCompose", ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText"]),
             ("ShellNavEnvironment", ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText"]),
             ("AgentSandboxesNavigation", ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText"]),
-            ("ShellPaneFooterRuntime", ["Text"]),
             ("ShellPaneFooterFree", ["Text"]),
             ("ShellPageTitle", ["Text"]),
             ("ShellPageDescription", ["Text"]),
@@ -1454,7 +1451,6 @@ public sealed class LocalizationTests
             ("ShellDisconnectButton", ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText", "AccessKey"]),
             ("ShellSettingsNotice", ["Title"]),
             ("ShellDiscoveryNotice", ["Title", "Message"]),
-            ("ShellSnapshotText", ["Text"]),
             ("ShellBusyRing", ["AutomationProperties.Name"]),
         };
         foreach (var (uid, keys) in expectedKeySets)
@@ -1525,7 +1521,7 @@ public sealed class LocalizationTests
         var expected = new (string Key, string English)[]
         {
             ("ShellNavSettingsName", "Settings"),
-            ("ShellNavSettingsHelpText", "Ctrl+7"),
+            ("ShellNavSettingsHelpText", "Ctrl+,"),
             ("ShellNavigationPaneOpened", "Navigation pane opened"),
             ("ShellNavigationPaneClosed", "Navigation pane closed"),
             ("ShellRuntimeVersion", "WSLc {0}"),

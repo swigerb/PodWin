@@ -27,10 +27,10 @@ public sealed class TitleBarLayoutTests
 
     [Theory]
     [InlineData(899.9, false)]
-    [InlineData(999.9, false)]
-    [InlineData(1000, true)]
+    [InlineData(1139.9, false)]
+    [InlineData(1140, true)]
     [InlineData(3840, true)]
-    public void SearchLabelUsesTheOneThousandDipResponsiveThreshold(double widthDip, bool expected) =>
+    public void SearchLabelUsesTheElevenFortyDipResponsiveThreshold(double widthDip, bool expected) =>
         Assert.Equal(expected, TitleBarLayout.ShowsSearchLabel(widthDip));
 
     [Theory]

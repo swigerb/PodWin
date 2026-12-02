@@ -12,9 +12,11 @@ public static class ShellFooterText
         IUiStrings strings,
         InventoryStaleReason? staleReason = null)
     {
+        if (inventory is null)
+            return string.Empty;
         var detail = SnapshotDetail(inventory, state, strings, staleReason);
         if (detail is null)
-            return status.Text;
+            return string.Empty;
         if (status.Tone == SessionStatusTone.Success && state == ContainerInventoryState.Ready)
             return detail;
         return status.Text + strings.GetString("ShellStatusSeparator") + detail;

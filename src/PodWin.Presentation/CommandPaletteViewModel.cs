@@ -95,8 +95,10 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
             .Select(item =>
         {
             var title = strings.GetString($"CommandPalette{item.Destination}");
-            var shortcut = string.Format(
-                CultureInfo.CurrentCulture, strings.GetString("CommandPaletteShortcut"), item.Number);
+            var shortcut = item.Number == NavigationShortcutMap.CommaKeyCode
+                ? strings.GetString("CommandPaletteShortcutComma")
+                : string.Format(
+                    CultureInfo.CurrentCulture, strings.GetString("CommandPaletteShortcut"), item.Number);
             return new CommandPaletteResult(
                 CommandPaletteResultKind.Navigation,
                 title,
@@ -267,10 +269,12 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 
     private static IEnumerable<(NavigationDestination Destination, int Number)> NavigationDestinations()
     {
-        for (var number = 1;
-             NavigationShortcutMap.TryGetDestination(number, out var destination);
-             number++)
+        for (var number = 1; number <= 6; number++)
+        {
+            NavigationShortcutMap.TryGetDestination(number, out var destination);
             yield return (destination, number);
+        }
+        yield return (NavigationDestination.Settings, NavigationShortcutMap.CommaKeyCode);
     }
 
     private CommandPaletteResult ActionResult(CommandPaletteAction action, string resourceKey)

@@ -266,7 +266,7 @@ Store channel:
   registration is released and Reconnect can re-register the retained disk.
 * [ ] Create ``PodWinStore``, confirm it Running with **Check state**, pull an
   image, and verify network reads only while that exact owned session is
-  confirmed Running. Create a consented MCP sandbox, then verify Ctrl+8, Kill
+  confirmed Running. Create a consented MCP sandbox, then verify Ctrl+6, Kill
   Switch, TTL, and Destroy behavior. Terminate and close the owned session with
   the normal confirmations. Perform these WSLc operations on qualified x64
   hardware, not ARM64.

@@ -32,11 +32,13 @@ public sealed class StoreReadinessTests
             Assert.Equal(expectedDestination, mappedDestination);
         }
 
-        Assert.True(NavigationShortcutMap.TryGetDestination(5, out var compose));
-        Assert.Equal(NavigationDestination.Compose, compose);
+        Assert.False(NavigationShortcutMap.TryGetDestination(7, out _));
+        Assert.False(NavigationShortcutMap.TryGetDestination(8, out _));
         using var unassigned = new NavigationViewModel(new NavigationService(), capabilities);
         Assert.False(NavigationShortcuts.TryNavigate(
-            unassigned, 5, capabilities.IsNavigationAvailable));
+            unassigned, 7, capabilities.IsNavigationAvailable));
+        Assert.False(NavigationShortcuts.TryNavigate(
+            unassigned, 8, capabilities.IsNavigationAvailable));
         Assert.Equal(NavigationDestination.Containers, unassigned.Current);
     }
 
@@ -63,8 +65,9 @@ public sealed class StoreReadinessTests
             using var navigation = new NavigationViewModel(new NavigationService(), capabilities);
             navigation.NavigateCommand.Execute(NavigationDestination.Compose);
             Assert.Equal(NavigationDestination.Containers, navigation.Current);
+            Assert.Null(NavigationShortcutMap.NumberFor(NavigationDestination.Compose));
             Assert.False(NavigationShortcuts.TryNavigate(
-                navigation, 5, capabilities.IsNavigationAvailable));
+                navigation, 7, capabilities.IsNavigationAvailable));
         }
 
         var shell = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml");
@@ -79,7 +82,7 @@ public sealed class StoreReadinessTests
         Assert.DoesNotContain("Compose = 'ComposePageReady'", startup, StringComparison.Ordinal);
         Assert.DoesNotContain("Compose = 'ComposePageReady'", capture, StringComparison.Ordinal);
         Assert.Contains("$rows.Count -eq 9", startup, StringComparison.Ordinal);
-        Assert.Contains("([uint16] 0x35)", startup, StringComparison.Ordinal);
+        Assert.Contains("Send-Chord @($control) ([uint16] 0x35)", startup, StringComparison.Ordinal);
         Assert.Contains("NavigateCompose must be absent", startup, StringComparison.Ordinal);
     }
 
@@ -337,8 +340,8 @@ public sealed class StoreReadinessTests
         Assert.Equal(
             LocalizationTests.English.GetString("AgentSandboxesMcpBadgeOff"),
             viewModel.McpBadgeText);
-        Assert.Equal(8, NavigationShortcutMap.NumberFor(NavigationDestination.AgentSandboxes));
-        Assert.True(NavigationShortcutMap.TryGetDestination(8, out var destination));
+        Assert.Equal(6, NavigationShortcutMap.NumberFor(NavigationDestination.AgentSandboxes));
+        Assert.True(NavigationShortcutMap.TryGetDestination(6, out var destination));
         Assert.Equal(NavigationDestination.AgentSandboxes, destination);
         Assert.Contains(
             "if (!pages.ChannelCapabilities.ShowsAgentSandboxSettings)",

@@ -65,7 +65,7 @@ Run with Windows PowerShell in a coordinator-approved exclusive desktop slot.
 Drives the command palette by keyboard only, using SendInput into the PodWin window this script launched after verifying it is foreground
 (if Windows declines the foreground request the scenario fails instead of injecting). Ctrl+K opens the palette, typing narrows
 the seven available page results, Enter navigates to Volumes, then Ctrl+K and Escape close it and restore focus to the prior element. It also checks the
-hidden Compose destination and verifies that Ctrl+5 leaves Containers selected before checking the
+hidden Compose destination and verifies that Ctrl+5 selects Environment before checking the
 Pages group header, the Ctrl+1 shortcut name on the first page result, the Ctrl+3 shortcut name on the filtered Volumes result, and that Down
 moves keyboard focus to the Images result after reopening. The runtime trace must stay at the
 startup trace with zero dispatch. It uses the default fake runtime, passes no launch argument, and cannot be combined with other scenarios.
@@ -6988,7 +6988,7 @@ function Assert-AccessKeyNavigation {
         NavigateVolumes = @('Volumes', 0x56)
         NavigateNetworks = @('Networks', 0x4E)
         NavigateEnvironment = @('Environment', 0x45)
-        NavigateAgentSandboxes = @('Agent Sandboxes', 0x38)
+        NavigateAgentSandboxes = @('Agent Sandboxes', 0x41)
         NavigateSettings = @('Settings', 0x53)
     }
     foreach ($id in $routes.Keys) {
@@ -7041,18 +7041,22 @@ function Assert-CommandPalette {
     $before = $startingTitle.Current.Name
     if ($before -ne 'Containers') { throw "Expected the palette journey to start on Containers; found $before." }
 
-    $script:phase = 'unassigned Ctrl+5'
+    $script:phase = 'Ctrl+5 Environment shortcut'
     $anchor.SetFocus()
-    Assert-FocusedId 'SessionStatusButton' 'focus on PodWin before checking the unassigned Ctrl+5 shortcut'
+    Assert-FocusedId 'SessionStatusButton' 'focus on PodWin before checking the Ctrl+5 Environment shortcut'
     Send-Chord @($control) ([uint16] 0x35)
-    Start-Sleep -Milliseconds 250
-    $afterUnassigned = Wait-ForUi { By-Id 'PageTitle' } 'the page title after Ctrl+5'
-    if ($afterUnassigned.Current.Name -ne $before) {
-        throw "Ctrl+5 must be unassigned; destination changed from $before to $($afterUnassigned.Current.Name)."
-    }
+    $null = Wait-ForUi {
+        $title = By-Id 'PageTitle'
+        if ($title -and $title.Current.Name -eq 'Environment') { $title }
+    } 'Environment after Ctrl+5'
     Assert-Calls 0 $startupTrace
-    Write-Host 'PASS: Ctrl+5 left Containers selected and performed no runtime dispatch.'
-
+    Send-Chord @($control) ([uint16] 0x31)
+    $null = Wait-ForUi {
+        $title = By-Id 'PageTitle'
+        if ($title -and $title.Current.Name -eq 'Containers') { $title }
+    } 'Containers restored after Ctrl+5'
+    Assert-Calls 0 $startupTrace
+    Write-Host 'PASS: Ctrl+5 selected Environment and performed no runtime dispatch.'
     $script:phase = 'command palette open'
     $anchor.SetFocus()
     Assert-FocusedId 'SessionStatusButton' 'keyboard focus on the anchor before Ctrl+K'
@@ -8475,10 +8479,13 @@ function Assert-TitleBarCaptionAlignment([string] $Label) {
         $deltas[$part] = $delta
         if ($delta -gt 3) { $failures += "$part center is $delta px from the title bar center" }
     }
+    if ($r.Session.Height -gt $r.Bar.Height + 1) {
+        $failures += "session status pill is $($r.Session.Height) px tall inside a $($r.Bar.Height) px title bar and is not single-line"
+    }
     $searchDipWidth = $r.Search.Width / $scale.Rasterization
-    if ($titleBarDipWidth -lt 1000) {
+    if ($titleBarDipWidth -lt 1140) {
         if ([Math]::Abs($searchDipWidth - 40) -gt 1) {
-            $failures += "search pill is $searchDipWidth DIP wide below 1000 DIP; expected 40 DIP"
+            $failures += "search pill is $searchDipWidth DIP wide below 1140 DIP; expected 40 DIP"
         }
     }
     elseif ($searchDipWidth -lt 239 -or $searchDipWidth -gt 361) {

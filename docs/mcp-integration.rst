@@ -281,7 +281,7 @@ Current limitations
 * Live App and sidecar qualification is not complete.
 * Native isolation is not complete.
 * Native ARM64 is not available.
-* Direct and Store expose the same Agent Sandboxes page, Ctrl+8 route, consent
+* Direct and Store expose the same Agent Sandboxes page, Ctrl+6 route, consent
   model, four MCP tools, and WSLc sandbox lifecycle.
 * Network allowlisting beyond deny-all, token metering, and VHDX compaction
   aren't available yet.

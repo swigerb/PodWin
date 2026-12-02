@@ -62,6 +62,25 @@ public sealed class XamlSharedStyleContractTests
     }
 
     [Fact]
+    public void SessionStatusUsesTheSharedSingleLineTitleBarPillStyle()
+    {
+        var resources = XDocument.Load(Path.Combine(SourceTree.Root(), designResourcesPath));
+        var style = Assert.Single(resources.Descendants(), element =>
+            (string?)element.Attribute(xamlNs + "Key") == "PodWinTitleBarPillTextStyle");
+        var setters = style.Elements().ToDictionary(
+            element => (string)element.Attribute("Property")!,
+            element => (string)element.Attribute("Value")!);
+        Assert.Equal("NoWrap", setters["TextWrapping"]);
+        Assert.Equal("1", setters["MaxLines"]);
+        Assert.Equal("CharacterEllipsis", setters["TextTrimming"]);
+
+        var shell = XDocument.Load(Path.Combine(SourceTree.Root(), "src", "PodWin.App", "MainWindow.xaml"));
+        var statusText = Assert.Single(shell.Descendants(), element =>
+            (string?)element.Attribute(xamlNs + "Name") == "SessionStatusText");
+        Assert.Equal("{StaticResource PodWinTitleBarPillTextStyle}", (string?)statusText.Attribute("Style"));
+    }
+
+    [Fact]
     public void CappedPageLayoutsFillAStarColumnInsteadOfUsingLeftDesiredWidthAlignment()
     {
         var resources = XDocument.Load(Path.Combine(SourceTree.Root(), designResourcesPath)).Root!;

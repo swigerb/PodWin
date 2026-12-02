@@ -407,11 +407,11 @@
   <data name="CommandPaletteDialog.AutomationProperties.Name" xml:space="preserve"><value>Command palette</value></data>
   <data name="CommandPaletteKeyboardHint.Text" xml:space="preserve"><value>Use the arrow keys to move, Enter to open, and Esc to close.</value></data>
   <data name="ShellNavigation.AutomationProperties.Name" xml:space="preserve"><value>Main navigation</value></data>
-  <data name="ShellNavigation.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+K opens the command palette. Ctrl+1 through Ctrl+4 and Ctrl+6 select menu pages. Ctrl+5 is unassigned. Ctrl+7 opens Settings. Ctrl+8 opens Agent Sandboxes. Alt+Left goes back.</value></data>
+  <data name="ShellNavigation.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+K opens the command palette. Ctrl+1 through Ctrl+6 select Containers, Images, Volumes, Networks, Environment, and Agent Sandboxes. Ctrl+, opens Settings. Ctrl+7 and Ctrl+8 are unassigned. Alt+Left goes back.</value></data>
   <data name="ShellNavHelp.Content" xml:space="preserve"><value>Help</value></data>
   <data name="ShellNavHelp.AutomationProperties.Name" xml:space="preserve"><value>Help — User guide</value></data>
   <data name="ShellNavHelp.AutomationProperties.HelpText" xml:space="preserve"><value>Open the PodWin user guide (F1).</value></data>
-  <data name="ShellNavHelp.AccessKey" xml:space="preserve"><value>9</value></data>
+  <data name="ShellNavHelp.AccessKey" xml:space="preserve"><value>G</value></data>
   <data name="ShellTitleBar.Subtitle" xml:space="preserve"><value>WSLc container manager</value></data>
   <data name="ShellCommandPaletteButton.AutomationProperties.Name" xml:space="preserve"><value>Search or jump to</value></data>
   <data name="ShellCommandPaletteButton.AutomationProperties.AcceleratorKey" xml:space="preserve"><value>Control+K</value></data>
@@ -436,8 +436,8 @@
   <data name="ShellNavCompose.AutomationProperties.HelpText" xml:space="preserve"><value>Not available in PodWin 1.0</value></data>
   <data name="ShellNavEnvironment.Content" xml:space="preserve"><value>Environment</value></data>
   <data name="ShellNavEnvironment.AutomationProperties.Name" xml:space="preserve"><value>Environment</value></data>
-  <data name="ShellNavEnvironment.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+6</value></data>
-  <data name="AgentSandboxesNavigation.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+8</value></data>
+  <data name="ShellNavEnvironment.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+5</value></data>
+  <data name="AgentSandboxesNavigation.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+6</value></data>
   <data name="ShellPaneFooterRuntime.Text" xml:space="preserve"><value>Not a Docker Engine client</value></data>
   <data name="ShellPaneFooterFree.Text" xml:space="preserve"><value>Direct</value></data>
   <data name="ShellPaneFooterChannelDirect" xml:space="preserve"><value>Direct</value></data>
@@ -538,7 +538,7 @@
   <data name="ShellSnapshotText.Text" xml:space="preserve"><value>Not connected. No inventory has been read.</value></data>
   <data name="ShellBusyRing.AutomationProperties.Name" xml:space="preserve"><value>WSLc operation in progress</value></data>
   <data name="ShellNavSettingsName" xml:space="preserve"><value>Settings</value></data>
-  <data name="ShellNavSettingsHelpText" xml:space="preserve"><value>Ctrl+7</value></data>
+  <data name="ShellNavSettingsHelpText" xml:space="preserve"><value>Ctrl+,</value></data>
   <data name="ShellNavigationPaneOpened" xml:space="preserve"><value>Navigation pane opened</value></data>
   <data name="ShellNavigationPaneClosed" xml:space="preserve"><value>Navigation pane closed</value></data>
   <data name="ShellSessionsNone" xml:space="preserve"><value>No existing sessions</value></data>
@@ -820,7 +820,7 @@
   <data name="AgentSandboxPolicy" xml:space="preserve"><value>Requested allowlist: {0}. Production enforcement is not qualified; no secure-network claim.</value></data>
   <data name="AgentSandboxKillName" xml:space="preserve"><value>Kill Switch - stop only, sandbox {0}; no disk deletion.</value></data>
   <data name="AgentSandboxSettingsTitle.Text" xml:space="preserve"><value>Agent sandboxes</value></data>
-  <data name="AgentSandboxSettingsDisclosure.Text" xml:space="preserve"><value>Enable MCP for each launch in Agent Sandboxes (Ctrl+8). Saved preferences never start a listener or grant consent, and sandboxes run with networking disabled.</value></data>
+  <data name="AgentSandboxSettingsDisclosure.Text" xml:space="preserve"><value>Enable MCP for each launch in Agent Sandboxes (Ctrl+6). Saved preferences never start a listener or grant consent, and sandboxes run with networking disabled.</value></data>
   <data name="CommandPaletteContainerTitle" xml:space="preserve"><value>Container: {0}</value></data>
   <data name="CommandPaletteContainerDetails" xml:space="preserve"><value>{0} | Image: {1} | ID: {2}</value></data>
   <data name="CommandPaletteImageTitle" xml:space="preserve"><value>Image: {0}</value></data>
@@ -1044,7 +1044,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
     <value>Appearance</value>
   </data>
   <data name="SettingsAppearancePicker.AccessKey" xml:space="preserve">
-    <value>A</value>
+    <value>3</value>
   </data>
   <data name="SettingsAppearanceWindows.Content" xml:space="preserve">
     <value>Use Windows setting</value>
@@ -1071,7 +1071,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
     <value>Open logs folder for local diagnostics</value>
   </data>
   <data name="SettingsOpenLogsFolder.AccessKey" xml:space="preserve">
-    <value>G</value>
+    <value>4</value>
   </data>
   <data name="SettingsDistributionTitle.Text" xml:space="preserve">
     <value>Distribution</value>
@@ -1840,4 +1840,7 @@ Metadata:
   <data name="ImagePullOpenSessionControls.Content" xml:space="preserve"><value>Open session controls</value></data>
   <data name="ImagePullOpenSessionControls.AutomationProperties.Name" xml:space="preserve"><value>Open session controls in the title bar</value></data>
   <data name="ImagePullOpenSessionControls.ToolTipService.ToolTip" xml:space="preserve"><value>Open the session controls in the title bar</value></data>
+  <!-- AUD-02 (Track 2) -->
+  <data name="CommandPaletteShortcutComma" xml:space="preserve"><value>Ctrl+,</value></data>
+  <data name="SessionStatusRetainedUnusableCompact" xml:space="preserve"><value>Session data needs attention</value></data>
 </root>

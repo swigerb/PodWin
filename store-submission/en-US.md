@@ -30,7 +30,7 @@ AGENT SANDBOXES
 A built-in local MCP server exposes four tools for local AI coding agents. Agent Sandboxes use private WSLc session containers with networking disabled. The MCP listener is off by default. Select Enable MCP for this launch; PodWin then asks "Enable agent MCP for this launch?" and requires "Enable for this launch"; enablement applies only to that launch. Each create, execute, and destroy request requires fresh confirmation. PodWin never treats an agent request as user consent and performs no background polling. A sidecar running under a different Windows account or elevation is refused with "PodWin refused this MCP sidecar." Kill Switch stops one exact sandbox with one click and no confirmation dialog. Isolation has not been independently qualified; no secure isolation or reclaimed bytes are claimed.
 
 INTERFACE AND PRIVACY
-Ctrl+K opens the Command Palette from anywhere in the main window. Use Ctrl+1 through Ctrl+4 and Ctrl+6 through Ctrl+8 for page navigation; Ctrl+5 is unassigned. Keyboard navigation and screen-reader support are included. Choose Light, Dark, or Use Windows setting; the interface uses Fluent 2 and Mica. Turn Start at sign-in on or off in Settings > Updates and startup.
+Ctrl+K opens the Command Palette from anywhere in the main window. Use Ctrl+1 through Ctrl+6 for page navigation and Ctrl+, for Settings; Ctrl+7 and Ctrl+8 are unassigned. Keyboard navigation and screen-reader support are included. Choose Light, Dark, or Use Windows setting; the interface uses Fluent 2 and Mica. Turn Start at sign-in on or off in Settings > Updates and startup.
 
 PodWin sends zero telemetry. Diagnostics remain local, redacted, and size-bounded. The owned-session disk and ownership record and Agent Sandboxes disks and ownership records are kept outside the package. Owned-session data survives session termination, uninstall, and Reset; sandbox data survives Destroy, uninstall, and Reset. PodWin never deletes them, and WSLc registrations can remain. The removal steps are in the app's User Guide and on the PodWin website.
 
@@ -56,7 +56,7 @@ Keep volume creation, in-use removal, force removal, pruning and reclamation una
 Expose four MCP tools for private, network-disabled Agent Sandboxes
 Keep the MCP listener off by default and require consent
 Require fresh confirmation for MCP create, execute and destroy; agent requests never grant permission
-Navigate with Ctrl+K, Ctrl+1 through Ctrl+4, and Ctrl+6 through Ctrl+8
+Navigate with Ctrl+K, Ctrl+1 through Ctrl+6, and Ctrl+,
 Support keyboard and screen-reader use with Light, Dark and Windows setting themes
 Use Fluent 2 and Mica in a Windows UI
 Send zero telemetry and keep diagnostics local, redacted and size-bounded

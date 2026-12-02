@@ -30,7 +30,7 @@ AGENT SANDBOXES
 Un servidor MCP local integrado expone cuatro herramientas para agentes locales de programación con inteligencia artificial. Agent Sandboxes utiliza contenedores privados de sesiones WSLc con la red desactivada. El servidor MCP está desactivado de forma predeterminada. Selecciona Enable MCP for this launch; PodWin pregunta "Enable agent MCP for this launch?" y requiere "Enable for this launch"; la habilitación solo se aplica a esa ejecución. Cada solicitud de creación, ejecución o destrucción requiere una confirmación nueva. PodWin nunca considera que una solicitud de agente sea consentimiento del usuario y no realiza sondeos en segundo plano. Se rechaza un sidecar que se ejecute con una cuenta o elevación de Windows diferente y devuelve "PodWin refused this MCP sidecar." Kill Switch detiene una sandbox exacta con un solo clic y sin cuadro de diálogo de confirmación. El aislamiento no ha sido cualificado de forma independiente; no se declara un aislamiento seguro ni bytes reclamados.
 
 INTERFAZ Y PRIVACIDAD
-Ctrl+K abre la paleta de comandos desde cualquier lugar de la ventana principal. Usa Ctrl+1–Ctrl+8 para navegar entre páginas; Ctrl+5 no está asignada. Se incluyen la navegación por teclado y la compatibilidad con lectores de pantalla. Elige Light, Dark o Use Windows setting; la interfaz utiliza Fluent 2 y Mica. Activa o desactiva Start at sign-in en Settings > Updates and startup.
+Ctrl+K abre la paleta de comandos desde cualquier lugar de la ventana principal. Usa Ctrl+1–Ctrl+6 y Ctrl+, para navegar entre páginas; Se incluyen la navegación por teclado y la compatibilidad con lectores de pantalla. Elige Light, Dark o Use Windows setting; la interfaz utiliza Fluent 2 y Mica. Activa o desactiva Start at sign-in en Settings > Updates and startup.
 
 PodWin no envía telemetría. Los diagnósticos permanecen locales, redactados y limitados en tamaño. El disco y el registro de propiedad de la sesión propia y los discos y registros de propiedad de Agent Sandboxes se mantienen fuera del paquete. Los datos de la sesión propia sobreviven a la terminación de la sesión, a la desinstalación y a Reset; los datos de sandbox sobreviven a Destroy, a la desinstalación y a Reset. PodWin nunca los elimina y pueden conservarse los registros de WSLc. Los pasos de eliminación están en la User Guide de la aplicación y en el sitio web de PodWin.
 
@@ -56,7 +56,7 @@ Mantiene intacto el inventario de volúmenes en solo lectura
 Expone cuatro herramientas MCP para Agent Sandboxes privados sin acceso a red
 Mantiene el servidor MCP desactivado y exige consentimiento
 Exige confirmación nueva para crear, ejecutar y destruir con MCP; las solicitudes de agentes nunca otorgan permiso
-Navega con Ctrl+K, Ctrl+1–Ctrl+8
+Navega con Ctrl+K, Ctrl+1–Ctrl+6 y Ctrl+,
 Admite navegación con teclado y lectores de pantalla con los temas Claro, Oscuro y Configuración de Windows
 Usa Fluent 2 y Mica en una interfaz de Windows
 No envía telemetría y mantiene diagnósticos locales, redactados y limitados

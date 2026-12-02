@@ -572,14 +572,14 @@ to the primary display. The preferred minimum window size is 900 by 640 effectiv
 
 Keyboard shortcuts:
 
-* **Ctrl+1** through **Ctrl+4** select Containers, Images, Volumes, and Networks.
-  **Ctrl+5** is unassigned. **Ctrl+6** selects Environment, **Ctrl+7** opens Settings,
-  and **Ctrl+8** opens Agent Sandboxes.
+* **Ctrl+1** through **Ctrl+6** select Containers, Images, Volumes, Networks,
+  Environment, and Agent Sandboxes. **Ctrl+,** opens Settings. **Ctrl+7** and **Ctrl+8**
+  are unassigned.
 * **Ctrl+K** opens the command palette. The title-bar **Search or jump to** button opens
   the same palette.
 * **Alt+Left** or the title bar's back button goes back. The navigation button expands or
   collapses the pane.
-* Press Alt to reveal access keys: O for command palette search; C, I, V, N, E, 8, and S
+* Press Alt to reveal access keys: O for command palette search; C, I, V, N, E, A, and S
   for the visible destinations; W for the session picker; D for discovery; T for connection;
   2 for removing a verified empty session root; and J for switching after another session
   is picked. Navigation alone does not connect.
@@ -587,9 +587,9 @@ Keyboard shortcuts:
 Agent Sandboxes and opt-in MCP
 ------------------------------
 
-Open **Agent Sandboxes** (Ctrl+8, access key 8). Only app-owned sandboxes appear here.
+Open **Agent Sandboxes** (Ctrl+6, access key A). Only app-owned sandboxes appear here.
 Direct and Store builds expose the same page, controls, and local MCP workflow.
-Ctrl+8 selects the page in either channel without enabling the listener.
+Ctrl+6 selects the page in either channel without enabling the listener.
 **Refresh registry** reads the cached registry of PodWin-owned sandbox records held by
 the shared manager. It does not read the runtime or native WSLc inventory.
 Navigation never enables MCP, reads native inventory, or starts a VM. The panel and the MCP
@@ -799,7 +799,7 @@ grouped under **Pages**, **Actions**, **Containers**, and **Images**. **Open ses
 cancel. Canceling returns focus to the control that opened the palette. Choosing a container or
 image opens its inventory page, filters it by full ID, and focuses that page's search field.
 Focusing the title-bar **Search or jump to** button and pressing Space opens the same palette.
-Below 1000 effective pixels, the button becomes icon-only but keeps its accessible name and
+Below 1140 effective pixels, the button becomes icon-only but keeps its accessible name and
 shortcut.
 
 The palette searches only the current in-memory inventory snapshot. It never connects,

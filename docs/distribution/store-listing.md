@@ -77,7 +77,7 @@ AGENT SANDBOXES
 A built-in local MCP server exposes four tools for local AI coding agents. Agent Sandboxes use private WSLc session containers with networking disabled. The MCP listener is off by default. Select Enable MCP for this launch; PodWin then asks "Enable agent MCP for this launch?" and requires "Enable for this launch"; enablement applies only to that launch. Each create, execute, and destroy request requires fresh confirmation. PodWin never treats an agent request as user consent and performs no background polling. A sidecar running under a different Windows account or elevation is refused with "PodWin refused this MCP sidecar." Kill Switch stops one exact sandbox with one click and no confirmation dialog. Isolation has not been independently qualified; no secure isolation or reclaimed bytes are claimed.
 
 INTERFACE AND PRIVACY
-Ctrl+K opens the Command Palette from anywhere in the main window. Use Ctrl+1 through Ctrl+4 and Ctrl+6 through Ctrl+8 for page navigation; Ctrl+5 is unassigned. Keyboard navigation and screen-reader support are included. Choose Light, Dark, or Use Windows setting; the interface uses Fluent 2 and Mica. Turn Start at sign-in on or off in Settings > Updates and startup.
+Ctrl+K opens the Command Palette from anywhere in the main window. Use Ctrl+1 through Ctrl+6 for page navigation and Ctrl+, for Settings; Ctrl+7 and Ctrl+8 are unassigned. Keyboard navigation and screen-reader support are included. Choose Light, Dark, or Use Windows setting; the interface uses Fluent 2 and Mica. Turn Start at sign-in on or off in Settings > Updates and startup.
 
 PodWin sends zero telemetry. Diagnostics remain local, redacted, and size-bounded. The owned-session disk and ownership record and Agent Sandboxes disks and ownership records are kept outside the package. Owned-session data survives session termination, uninstall, and Reset; sandbox data survives Destroy, uninstall, and Reset. PodWin never deletes them, and WSLc registrations can remain. The removal steps are in the app's User Guide and on the PodWin website.
 
@@ -87,7 +87,7 @@ PodWin is developed by Brian Swiger and published by MightyB. This is not a Dock
 Microsoft Store manages updates.
 ```
 
-**Character count:** 4041. **Limit:** 10,000 characters.
+**Character count:** 4051. **Limit:** 10,000 characters.
 
 ### Product features
 
@@ -105,7 +105,7 @@ Keep volume creation, in-use removal, force removal, pruning and reclamation una
 Expose four MCP tools for private, network-disabled Agent Sandboxes
 Keep the MCP listener off by default and require consent
 Require fresh confirmation for MCP create, execute and destroy; agent requests never grant permission
-Navigate with Ctrl+K, Ctrl+1 through Ctrl+4, and Ctrl+6 through Ctrl+8
+Navigate with Ctrl+K, Ctrl+1 through Ctrl+6, and Ctrl+,
 Support keyboard and screen-reader use with Light, Dark and Windows setting themes
 Use Fluent 2 and Mica in a Windows UI
 Send zero telemetry and keep diagnostics local, redacted and size-bounded
@@ -114,7 +114,7 @@ Find retained-data removal steps in the User Guide and on the PodWin website
 Use clear, WSLc-focused session, inventory and container workflows
 ```
 
-**Character counts:** 20 entries; 1,420 characters total without newlines; each
+**Character counts:** 20 entries; 1,405 characters total without newlines; each
 entry is 200 characters or fewer.
 **Limit:** 20 entries; 200 characters per entry.
 
@@ -133,7 +133,7 @@ entry is 200 characters or fewer.
 | Expose four MCP tools for private, network-disabled Agent Sandboxes | 67 |
 | Keep the MCP listener off by default and require consent | 56 |
 | Require fresh confirmation for MCP create, execute and destroy; agent requests never grant permission | 101 |
-| Navigate with Ctrl+K, Ctrl+1 through Ctrl+4, and Ctrl+6 through Ctrl+8 | 70 |
+| Navigate with Ctrl+K, Ctrl+1 through Ctrl+6, and Ctrl+, | 55 |
 | Support keyboard and screen-reader use with Light, Dark and Windows setting themes | 82 |
 | Use Fluent 2 and Mica in a Windows UI | 37 |
 | Send zero telemetry and keep diagnostics local, redacted and size-bounded | 73 |
@@ -215,7 +215,7 @@ On a host without a qualified WSLc runtime, launch PodWin and verify that it sho
 
 On a qualified host, use session discovery. Connect to an existing session only after confirming consent, or create the PodWin-owned session with consent. Verify reconnect, check state and terminate. Browse, filter and sort containers; inspect details; view bounded logs, including WSLc 3.0.5; and open published loopback ports. Verify image inventory and pull consent, read-only networks in the running PodWin-owned session, and the redacted Volumes inventory. Verify unused-volume Delete with WSLc 3.0.3/3.0.4 on x64 build 22621+, or 3.0.5 on x64 builds 26100, 26200 or 26300; cancel or confirm. It stays unavailable on Arm64. Use Ctrl+K from anywhere in the main window to open the Command Palette.
 
-No account or login is required. Most user-initiated operations that change state ask for confirmation. Kill Switch is the deliberate exception: one click stops the exact owned sandbox with no second dialog and no disk deletion. An agent request is never user consent. The MCP listener is off by default. On the top-level Agent Sandboxes page (Ctrl+8), select Enable MCP for this launch. PodWin then asks "Enable agent MCP for this launch?" and requires "Enable for this launch". Enablement applies only to that launch. Use a stdio MCP client with the configuration produced by Copy client config, which uses the podwin-mcp.exe alias. If the sidecar runs under a different Windows account or elevation, it reports "PodWin refused this MCP sidecar (it must run as the same Windows user and at the same elevation as PodWin)" and sends no MCP data.
+No account or login is required. Most user-initiated operations that change state ask for confirmation. Kill Switch is the deliberate exception: one click stops the exact owned sandbox with no second dialog and no disk deletion. An agent request is never user consent. The MCP listener is off by default. On the top-level Agent Sandboxes page (Ctrl+6), select Enable MCP for this launch. PodWin then asks "Enable agent MCP for this launch?" and requires "Enable for this launch". Enablement applies only to that launch. Use a stdio MCP client with the configuration produced by Copy client config, which uses the podwin-mcp.exe alias. If the sidecar runs under a different Windows account or elevation, it reports "PodWin refused this MCP sidecar (it must run as the same Windows user and at the same elevation as PodWin)" and sends no MCP data.
 
 Exercise the four MCP tools. Each create, execute, and destroy request still requires fresh, specific confirmation in PodWin. The create confirmation says, "Create pulls this image from its registry into a new private WSLc session and starts one container with networking disabled."
 
@@ -236,10 +236,11 @@ The shortcut names correspond to the existing PodWin pages:
 - Ctrl+2: Images
 - Ctrl+3: Volumes
 - Ctrl+4: Networks
-- Ctrl+5: Unassigned
-- Ctrl+6: Environment
-- Ctrl+7: Settings
-- Ctrl+8: Agent Sandboxes
+- Ctrl+5: Environment
+- Ctrl+6: Agent Sandboxes
+- Ctrl+7: Unassigned
+- Ctrl+8: Unassigned
+- Ctrl+,: Settings
 
 Ctrl+K opens the Command Palette.
 
@@ -365,8 +366,8 @@ This document assigns no regional age rating.
 | Paste-ready block | Characters | Limit |
 |---|---:|---:|
 | Short description | 243 | 270 recommended; 1,000 allowed |
-| Description | 4041 | 10,000 |
-| Product features | 20 entries; 1,420 characters without newlines | 20 entries; 200 per entry |
+| Description | 4051 | 10,000 |
+| Product features | 20 entries; 1,405 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
 | What's new | 898 | 1,500 characters |
 | Website | 18 | Exact field value |
@@ -391,7 +392,7 @@ This document assigns no regional age rating.
 | Volume inventory and Delete | Reads: Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64; reviewed WSLc 3.0.3 and 3.0.4 read-only use also works on later x64 builds; unavailable on Arm64. Delete: WSLc 3.0.3 and 3.0.4 on x64 Windows 11 build 22621 or later, or WSLc 3.0.5 on x64 builds 26100, 26200 and 26300; unavailable on Arm64 | State redacted values, unused-volume consent and confirmation, and no create, in-use removal, force removal, pruning or reclamation |
 | MCP server and Agent Sandboxes | Available in Store 1.0 only on Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64; builds 26100 and 26200 require installed WSLc 3.0.5; unavailable on Arm64 | State four tools, private containers with networking disabled, the independent-isolation caveat, per-operation confirmation and an off-by-default per-launch listener |
 | Compose files | No top-level destination; not loaded or run | State the limitation in About and keep Compose out of paste-ready feature copy |
-| Page shortcuts | Ctrl+1 through Ctrl+4 and Ctrl+6 through Ctrl+8 are assigned; Ctrl+5 is unassigned | List Ctrl+K, the assigned ranges, and the unassigned gap in the paste copy and shortcut map |
+| Page shortcuts | Ctrl+1 through Ctrl+6 and Ctrl+, are assigned; Ctrl+7 and Ctrl+8 are unassigned | List Ctrl+K, the assigned shortcuts, and the two inert keys in the paste copy and shortcut map |
 | Keyboard and screen-reader support | Accurate | Describe support, not certification |
 | Light, Dark and Windows setting | Accurate | State all three choices |
 | Fluent 2 and Mica | Accurate | State both |
@@ -427,7 +428,7 @@ Local AI Agent Sandboxes (MCP)
 - Consent-Gated Safety: The MCP listener is disabled by default, no background polling runs, and PodWin asks before starting any session VM, changing state, or using the network.
 
 Native Windows 11 Experience & Privacy
-- Fluent 2 & Keyboard-First Design: Navigate effortlessly with the Command Palette (Ctrl+K), quick page shortcuts (Ctrl+1 to Ctrl+8), screen-reader accessibility support, and Light/Dark Fluent 2 themes.
+- Fluent 2 & Keyboard-First Design: Navigate effortlessly with the Command Palette (Ctrl+K), quick page shortcuts (Ctrl+1 to Ctrl+6 and Ctrl+,), screen-reader accessibility support, and Light/Dark Fluent 2 themes.
 - Zero Telemetry: PodWin sends no usage or personal data. Diagnostic logs remain strictly local on your machine, automatically redacted and size-bounded.
 - Built-In Documentation: Includes an in-app User Guide accessible anytime from Settings > About PodWin.
 
@@ -446,7 +447,7 @@ Launch published container loopback ports directly in your browser
 Browse local OCI image inventories, inspect usage details, and pull images with consent
 Inspect session network endpoints with full keyboard navigation
 Run consent-gated, deny-all network sandboxes for AI coding agents via a local MCP server
-Navigate rapidly using the Command Palette (Ctrl+K) and shortcuts (Ctrl+1 to Ctrl+8)
+Navigate rapidly using the Command Palette (Ctrl+K) and shortcuts (Ctrl+1 to Ctrl+6 and Ctrl+,)
 Native Windows 11 WinUI 3 and Fluent 2 interface with Light and Dark themes
 Zero telemetry with local, redacted, size-bounded diagnostic logs and an in-app User Guide
 

@@ -504,23 +504,24 @@ public sealed class CommandPaletteTests
         Assert.Equal(ShortcutDestinations(capabilities),
             navigationResults.Select(result => result.Destination).ToArray());
         Assert.Equal(
-            ["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+6", "Ctrl+7", "Ctrl+8"],
+            ["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5", "Ctrl+6", "Ctrl+,"],
             navigationResults.Select(result => result.Shortcut));
         Assert.DoesNotContain(navigationResults, result =>
             result.Destination == NavigationDestination.Compose);
 
         foreach (var result in navigationResults)
         {
-            var number = int.Parse(result.Shortcut.AsSpan("Ctrl+".Length), CultureInfo.InvariantCulture);
+            var shortcut = NavigationShortcutMap.NumberFor(result.Destination!.Value);
+            Assert.NotNull(shortcut);
             using var navigation = new NavigationViewModel(new NavigationService(), capabilities);
 
             Assert.True(NavigationShortcuts.TryNavigate(
-                navigation, number, capabilities.IsNavigationAvailable));
+                navigation, shortcut.Value, capabilities.IsNavigationAvailable));
             Assert.Equal(result.Destination, navigation.Current);
             Assert.Empty(result.Detail);
             Assert.False(string.IsNullOrWhiteSpace(result.Glyph));
             Assert.StartsWith(result.Title, result.AccessibleName);
-            Assert.EndsWith($"Shortcut: Ctrl+{number}", result.AccessibleName);
+            Assert.EndsWith($"Shortcut: {result.Shortcut}", result.AccessibleName);
         }
     }
 
@@ -624,12 +625,16 @@ public sealed class CommandPaletteTests
         var shell = XDocument.Load(SourcePath("MainWindow.xaml"));
         var accelerators = shell.Descendants(presentation + "KeyboardAccelerator").ToArray();
 
-        for (var number = 1; number <= 8; number++)
+        for (var number = 1; number <= 6; number++)
         {
             var accelerator = Assert.Single(accelerators, element => (string?)element.Attribute("Key") == $"Number{number}");
             Assert.Equal("Control", (string?)accelerator.Attribute("Modifiers"));
             Assert.Equal("NavigationAccelerator_Invoked", (string?)accelerator.Attribute("Invoked"));
         }
+        Assert.DoesNotContain(accelerators, element =>
+            (string?)element.Attribute("Key") is "Number7" or "Number8");
+        var code = File.ReadAllText(SourcePath("MainWindow.xaml.cs"));
+        Assert.Contains("args.Key == (VirtualKey)188", code, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -769,10 +774,12 @@ public sealed class CommandPaletteTests
     {
         capabilities ??= PodWinChannelCapabilities.Direct;
         var destinations = new List<NavigationDestination?>();
-        for (var number = 1;
-             NavigationShortcutMap.TryGetDestination(number, out var destination);
-             number++)
+        foreach (var shortcut in new[]
+                 {
+                     1, 2, 3, 4, 5, 6, NavigationShortcutMap.CommaKeyCode
+                 })
         {
+            NavigationShortcutMap.TryGetDestination(shortcut, out var destination);
             if (capabilities.IsNavigationAvailable(destination))
                 destinations.Add(destination);
         }

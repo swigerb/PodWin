@@ -2,7 +2,7 @@ namespace PodWin.Presentation;
 
 public static class TitleBarLayout
 {
-    public const double SearchLabelMinimumWindowWidth = 1000;
+    public const double SearchLabelMinimumWindowWidth = 1140;
     public const double SearchExpandedMinimumWidth = 240;
     public const double SearchExpandedMaximumWidth = 360;
     public const double SearchCompactWidth = 40;

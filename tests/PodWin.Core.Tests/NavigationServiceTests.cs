@@ -10,9 +10,9 @@ public sealed class NavigationServiceTests
     [InlineData(2, "Images")]
     [InlineData(3, "Volumes")]
     [InlineData(4, "Networks")]
-    [InlineData(6, "Environment")]
-    [InlineData(7, "Settings")]
-    [InlineData(8, "AgentSandboxes")]
+    [InlineData(5, "Environment")]
+    [InlineData(6, "AgentSandboxes")]
+    [InlineData(NavigationShortcutMap.CommaKeyCode, "Settings")]
     public void NumericShortcutSelectsExactDestination(int number, string expected)
     {
         var capabilities = PodWinChannelCapabilities.Direct;
@@ -23,14 +23,16 @@ public sealed class NavigationServiceTests
     }
 
     [Fact]
-    public void NumericShortcutFiveIsUnassigned()
+    public void NumericShortcutsSevenAndEightAreUnassigned()
     {
         var capabilities = PodWinChannelCapabilities.Direct;
-        using var navigation = new NavigationViewModel(new NavigationService(), capabilities);
-
-        Assert.False(NavigationShortcuts.TryNavigate(
-            navigation, 5, capabilities.IsNavigationAvailable));
-        Assert.Equal(NavigationDestination.Containers, navigation.Current);
+        foreach (var shortcut in new[] { 7, 8 })
+        {
+            using var navigation = new NavigationViewModel(new NavigationService(), capabilities);
+            Assert.False(NavigationShortcuts.TryNavigate(
+                navigation, shortcut, capabilities.IsNavigationAvailable));
+            Assert.Equal(NavigationDestination.Containers, navigation.Current);
+        }
     }
 
     [Theory]
@@ -65,7 +67,7 @@ public sealed class NavigationServiceTests
         using var navigation = new NavigationViewModel(service, capabilities);
         var notifications = 0;
         service.Changed += (_, _) => notifications++;
-        foreach (var number in new[] { 1, 2, 2, 7, 7 })
+        foreach (var number in new[] { 1, 2, 2, NavigationShortcutMap.CommaKeyCode, NavigationShortcutMap.CommaKeyCode })
             Assert.True(NavigationShortcuts.TryNavigate(
                 navigation, number, capabilities.IsNavigationAvailable));
         Assert.True(service.GoBack());

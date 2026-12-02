@@ -51,8 +51,8 @@ Features
   Each sandbox has a cumulative output budget counted in bytes of returned
   output (not tokens); see `Agent sandboxes and MCP integration
   <docs/mcp-integration.rst>`_.
-* Command palette (Ctrl+K) and keyboard navigation (Ctrl+1 through Ctrl+4 and
-  Ctrl+6 through Ctrl+8). Ctrl+5 is unassigned.
+* Command palette (Ctrl+K) and keyboard navigation (Ctrl+1 through Ctrl+6 and
+  Ctrl+, for Settings). Ctrl+7 and Ctrl+8 are unassigned.
 * Settings for appearance, start at sign-in, Direct updates, and privacy and
   local logs.
 * An in-app user guide, opened from Settings > About PodWin.

@@ -96,10 +96,10 @@ public sealed class ShellFooterTextTests
     }
 
     [Fact]
-    public void FailedInventoryWithoutSnapshotUsesTheLocalizedFailureDetail()
+    public void FailedInventoryWithoutSnapshotLeavesTheFooterBlank()
     {
         Assert.Equal(
-            "Connection failed · No inventory result was applied.",
+            string.Empty,
             ShellFooterText.Compose(
                 Status(SessionStatusTone.Critical, "Connection failed"),
                 null,
@@ -108,12 +108,12 @@ public sealed class ShellFooterTextTests
     }
 
     [Fact]
-    public void NoDetailLeavesTheStatusUnchanged()
+    public void NoSnapshotLeavesTheFooterBlank()
     {
         var status = Status(SessionStatusTone.Neutral, "Not connected");
 
         Assert.Equal(
-            status.Text,
+            string.Empty,
             ShellFooterText.Compose(status, null, ContainerInventoryState.Unknown, LocalizationTests.English));
     }
 

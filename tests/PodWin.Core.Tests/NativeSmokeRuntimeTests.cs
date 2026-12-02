@@ -5890,7 +5890,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal(4, programmaticFocusChecks.Length);
         Assert.Contains(
             "$anchor.SetFocus()\n    Assert-FocusedId 'SessionStatusButton' " +
-            "'focus on PodWin before checking the unassigned Ctrl+5 shortcut'",
+            "'focus on PodWin before checking the Ctrl+5 Environment shortcut'",
             body, StringComparison.Ordinal);
         foreach (var focus in programmaticFocusChecks.Skip(1))
         {
@@ -5899,9 +5899,9 @@ public sealed class NativeSmokeRuntimeTests
             Assert.True(wait > focus.Index && tooltip > wait,
                 "each programmatic focus must be followed by a 1.5-second stray-tooltip check");
         }
-        var unassigned = body.IndexOf(
+        var environmentShortcut = body.IndexOf(
             "Send-Chord @($control) ([uint16] 0x35)", StringComparison.Ordinal);
-        var unassignedMessage = body.IndexOf("Ctrl+5 must be unassigned", StringComparison.Ordinal);
+        var environmentTitle = body.IndexOf("'Environment after Ctrl+5'", StringComparison.Ordinal);
         var open = body.IndexOf("Send-Chord @($control) $keyK", StringComparison.Ordinal);
         var filter = body.IndexOf("Send-Text 'Volumes'", StringComparison.Ordinal);
         var enter = body.IndexOf("Send-Chord @() $enter", StringComparison.Ordinal);
@@ -5918,7 +5918,7 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         var restoredWait = body.IndexOf("Start-Sleep -Milliseconds 1500", restored, StringComparison.Ordinal);
         var restoredTooltip = body.IndexOf("Find-PodWinToolTip 'Ctrl+1'", restoredWait, StringComparison.Ordinal);
-        Assert.True(unassigned >= 0 && unassignedMessage > unassigned && open > unassignedMessage &&
+        Assert.True(environmentShortcut >= 0 && environmentTitle > environmentShortcut && open > environmentTitle &&
             actionsHeader > open && filter > actionsHeader && enter > filter &&
             navigated > enter && actionFilter > navigated && guide > actionFilter && guideClosed > guide &&
             titleBarButton > guideClosed && space > titleBarButton && escape > space &&
@@ -5928,7 +5928,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("$pageRows.Count -ne 7", body, StringComparison.Ordinal);
         Assert.Contains("$actionRows.Count -ne 2", body, StringComparison.Ordinal);
         Assert.Contains("The command palette must not contain a Compose destination.", body, StringComparison.Ordinal);
-        Assert.Equal(4, body.Split("Assert-Calls 0 $startupTrace").Length - 1);
+        Assert.Equal(5, body.Split("Assert-Calls 0 $startupTrace").Length - 1);
         Assert.DoesNotContain("InvokePattern", body, StringComparison.Ordinal);
 
         var missingGuide = FunctionBody(source, "function Assert-MissingGuideJourney {");
@@ -6406,6 +6406,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(
             "$nativePartRegions.Search.IntersectsWith($nativePartRegions.Session)",
             alignment, StringComparison.Ordinal);
+        Assert.Contains("session status pill is", alignment, StringComparison.Ordinal);
+        Assert.Contains("$r.Session.Height -gt $r.Bar.Height + 1", alignment, StringComparison.Ordinal);
 
         Assert.Equal("--native-smoke-rtl", NativeSmokeRuntime.RightToLeftArgument);
         var window = File.ReadAllText(RepoFile("src", "PodWin.App", "MainWindow.xaml.cs")).ReplaceLineEndings("\n");
