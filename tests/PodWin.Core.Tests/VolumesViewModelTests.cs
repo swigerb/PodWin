@@ -6,6 +6,10 @@ namespace PodWin.Core.Tests;
 
 public sealed class VolumesViewModelTests
 {
+    private static readonly RuntimeSession mutationSession = new(69, "UI smoke");
+    private static readonly RuntimeCapabilityContext capableVolumeDelete = new(
+        "3.0.4", null, null, 26100, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+
     [Fact]
     public async Task DisconnectedReadNeverDispatchesAndConnectedStateWaitsForRefresh()
     {
@@ -425,6 +429,105 @@ public sealed class VolumesViewModelTests
         Assert.Empty(mismatched.OverviewRows);
     }
 
+    [Fact]
+    public void DeleteIsUnavailableWithAReasonWhenVolumeIsInUse()
+    {
+        var model = MutationModel(1);
+
+        var row = Assert.Single(model.Items);
+
+        Assert.False(model.CanDelete(row));
+        Assert.Contains("1", row.DeleteUnavailableReason, StringComparison.Ordinal);
+        Assert.Contains("container", row.DeleteUnavailableReason,
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void DeleteIsUnavailableWhenCapabilityIsUnavailable()
+    {
+        var model = MutationModel(0,
+            capableVolumeDelete with { Architecture = RuntimeArchitecture.Arm64 });
+
+        var row = Assert.Single(model.Items);
+
+        Assert.False(model.CanDelete(row));
+        Assert.Contains("capability", row.DeleteUnavailableReason,
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task DecliningDeleteDoesNotDispatchAMutation()
+    {
+        var model = MutationModel(0);
+        var mutations = 0;
+
+        var deleted = await model.DeleteAsync(
+            Assert.Single(model.Items),
+            (_, _) => Task.FromResult(false),
+            (_, _, _) =>
+            {
+                mutations++;
+                return Task.FromResult(new VolumeMutationExecutionResult([], false));
+            },
+            _ => Task.FromResult(MutationInventory(0)),
+            capableVolumeDelete, default);
+
+        Assert.False(deleted);
+        Assert.Equal(0, mutations);
+    }
+
+    [Fact]
+    public async Task FailedDeleteIsNotReportedAsSuccess()
+    {
+        var model = MutationModel(0);
+        var reads = 0;
+
+        var deleted = await model.DeleteAsync(
+            Assert.Single(model.Items),
+            (_, _) => Task.FromResult(true),
+            (plan, consent, _) =>
+            {
+                Assert.Equal(plan.Session, consent.Session);
+                return Task.FromResult(new VolumeMutationExecutionResult(
+                    [new("data", VolumeMutationItemStatus.Failed, "refused")], false));
+            },
+            _ =>
+            {
+                reads++;
+                return Task.FromResult(MutationInventory(0));
+            },
+            capableVolumeDelete, default);
+
+        Assert.False(deleted);
+        Assert.Equal(1, reads);
+        Assert.Equal("Volume deletion failed. The inventory was refreshed.", model.DeleteStatus);
+    }
+
+    [Fact]
+    public async Task SuccessfulDeleteRereadsInventory()
+    {
+        var model = MutationModel(0);
+        var reads = 0;
+
+        var deleted = await model.DeleteAsync(
+            Assert.Single(model.Items),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new VolumeMutationExecutionResult(
+                [new("data", VolumeMutationItemStatus.Succeeded, "removed")], false)),
+            _ =>
+            {
+                reads++;
+                return Task.FromResult(new VolumeInventory(
+                    mutationSession, [], DateTimeOffset.UtcNow, null));
+            },
+            capableVolumeDelete, default);
+
+        Assert.True(deleted);
+        Assert.Equal(1, reads);
+        Assert.Empty(model.Items);
+        Assert.Equal("Volume deleted. The inventory was refreshed.", model.DeleteStatus);
+    }
+
     private static VolumeSummary Volume(
         string name, string driver = "local", string scope = "local",
         string mountpoint = "/data", string size = "1 GB") => new()
@@ -440,6 +543,22 @@ public sealed class VolumesViewModelTests
             Size = size,
             Status = "N/A"
         };
+
+    private static VolumesViewModel MutationModel(
+        int references, RuntimeCapabilityContext? capabilities = null)
+    {
+        var model = new VolumesViewModel(LocalizationTests.English);
+        model.SetSessionConnected(true);
+        model.CanRefresh = true;
+        model.Apply(MutationInventory(references), capabilities ?? capableVolumeDelete);
+        return model;
+    }
+
+    private static VolumeInventory MutationInventory(int references) => new(
+        mutationSession,
+        [new(Volume("data"), references)],
+        DateTimeOffset.UtcNow,
+        null);
 
     private static void AssertOverviewRow(PropertyRow row, string key, string label, string value)
     {

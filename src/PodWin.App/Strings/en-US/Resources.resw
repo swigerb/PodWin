@@ -205,6 +205,27 @@
   <data name="VolumesRowDetails.Content" xml:space="preserve"><value>Details</value></data>
   <data name="VolumesRowDetails.AutomationProperties.Name" xml:space="preserve"><value>Details</value></data>
   <data name="VolumesRowDetailsName" xml:space="preserve"><value>Details for volume {0}</value></data>
+  <data name="VolumesRowActions.AutomationProperties.Name" xml:space="preserve"><value>Volume actions</value></data>
+  <data name="VolumesRowActions.ToolTipService.ToolTip" xml:space="preserve"><value>Volume actions</value></data>
+  <data name="VolumesRowActions.AccessKey" xml:space="preserve"><value>M</value></data>
+  <data name="VolumesRowActionsCell.AutomationProperties.Name" xml:space="preserve"><value>Volume actions</value></data>
+  <data name="VolumesRowDelete.Text" xml:space="preserve"><value>Delete</value></data>
+  <data name="VolumesRowDelete.AutomationProperties.Name" xml:space="preserve"><value>Delete volume</value></data>
+  <data name="VolumesRowDelete.AccessKey" xml:space="preserve"><value>D</value></data>
+  <data name="VolumesDeleteTitle" xml:space="preserve"><value>Delete volume {0}?</value></data>
+  <data name="VolumesDeleteFieldVolume" xml:space="preserve"><value>Volume</value></data>
+  <data name="VolumesDeleteFieldDriver" xml:space="preserve"><value>Driver</value></data>
+  <data name="VolumesDeleteFieldContainers" xml:space="preserve"><value>Containers using it</value></data>
+  <data name="VolumesDeleteExplanation" xml:space="preserve"><value>Delete volume {0}? Its data will be permanently deleted and cannot be undone.</value></data>
+  <data name="VolumesDeleteConfirm" xml:space="preserve"><value>Delete volume</value></data>
+  <data name="VolumesDeleteUnavailable" xml:space="preserve"><value>Volume deletion is unavailable.</value></data>
+  <data name="VolumesDeleteUnavailableInUse" xml:space="preserve"><value>Delete is unavailable because {0:N0} container(s) use this volume.</value></data>
+  <data name="VolumesDeleteUnavailableUsage" xml:space="preserve"><value>Delete is unavailable because volume usage could not be verified.</value></data>
+  <data name="VolumesDeleteUnavailableCapability" xml:space="preserve"><value>Delete is unavailable for the current device or WSLc capability.</value></data>
+  <data name="VolumesDeleteSucceeded" xml:space="preserve"><value>Volume deleted. The inventory was refreshed.</value></data>
+  <data name="VolumesDeleteFailed" xml:space="preserve"><value>Volume deletion failed. The inventory was refreshed.</value></data>
+  <data name="VolumesDeleteOutcomeUnknown" xml:space="preserve"><value>Volume deletion outcome is unknown. Review the refreshed inventory before continuing.</value></data>
+  <data name="VolumesDeleteRefreshUnknown" xml:space="preserve"><value>Volume deletion succeeded, but the inventory refresh failed. Current inventory is unknown.</value></data>
   <data name="VolumesNotConnected" xml:space="preserve"><value>Not connected. Volume inventory is unknown.</value></data>
   <data name="VolumesNotRead" xml:space="preserve"><value>Connected. Volume inventory hasn't been read.</value></data>
   <data name="VolumesLoadingInitial" xml:space="preserve"><value>Reading volume inventory...</value></data>
@@ -266,6 +287,9 @@
   <data name="VolumeDetailsRevealed" xml:space="preserve"><value>Sensitive values are revealed for this dialog only.</value></data>
   <data name="VolumeDetailsNotReported" xml:space="preserve"><value>Not reported</value></data>
   <data name="VolumeDetailsRedactedValue" xml:space="preserve"><value>&lt;redacted&gt;</value></data>
+  <data name="VolumeDetailsDelete.Content" xml:space="preserve"><value>Delete volume</value></data>
+  <data name="VolumeDetailsDelete.AutomationProperties.Name" xml:space="preserve"><value>Delete volume permanently</value></data>
+  <data name="VolumeDetailsDelete.AccessKey" xml:space="preserve"><value>D</value></data>
   <data name="EnvironmentRuntimeHeading.Text" xml:space="preserve"><value>Runtime versions</value></data>
   <data name="EnvironmentInventoryHeading.Text" xml:space="preserve"><value>Session and inventory</value></data>
   <data name="EnvironmentInventoryLimits.Header" xml:space="preserve"><value>What this inventory does not include</value></data>
@@ -602,7 +626,7 @@
   <data name="ShellUpdateRestartFailedClose" xml:space="preserve"><value>Close PodWin</value></data>
   <data name="ShellDescriptionContainers" xml:space="preserve"><value>Inspect containers and logs.</value></data>
   <data name="ShellDescriptionImages" xml:space="preserve"><value>Inspect images in the connected session.</value></data>
-  <data name="ShellDescriptionVolumes" xml:space="preserve"><value>Browse read-only volume inventory and details in the connected session.</value></data>
+  <data name="ShellDescriptionVolumes" xml:space="preserve"><value>Browse volume inventory and details, and delete unused volumes in the connected session.</value></data>
   <data name="ShellDescriptionNetworks" xml:space="preserve"><value>Inspect networks in an owned session.</value></data>
   <data name="ShellDescriptionCompose" xml:space="preserve"><value>Review PodWin's Compose file support.</value></data>
   <data name="ShellDescriptionEnvironment" xml:space="preserve"><value>Discovered runtime versions, sessions, and last-known inventory.</value></data>
