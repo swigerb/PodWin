@@ -184,6 +184,10 @@ jobs:
         run: .\tools\Set-HostedDisplay.ps1 -Width 1920 -Height 1080
       - name: Smoke native navigation themes consent prerequisites and failure
         timeout-minutes: 18
+        # Local 2026-12-02 x64 wall times: Maximize 63.3s; LargeInventory 15.1s;
+        # AltF4 16.5s; Prerequisite 24.3s; retained races/close 6.0s/6.0s; retained storage 49.5s;
+        # update 7.5s; kill 7.7s; owned/session 35.9s/8.5s; image pull 46.7s; local x64 Arm64 fixture 35.8s (timed out);
+        # LargeInventory minimum 16.2s. Total 339s, comfortably below 12m with hosted-runner overhead.
         run: |
           New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-evidence' -Force | Out-Null
           $scenarios = @(

@@ -14,7 +14,7 @@ public sealed class RefreshScrollRestoreTests
     }
 
     [Fact]
-    public void RemovedAnchorFallsBackToClampedOffset()
+    public void UnrealizedAnchorFallsBackToClampedOffset()
     {
         Assert.Equal(100, RefreshScrollRestore.CalculateTarget(
             140, 100, 20, null, false));

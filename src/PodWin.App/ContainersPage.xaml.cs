@@ -432,14 +432,13 @@ public sealed partial class ContainersPage : Page
         ScrollViewer? viewport,
         double? offset)
     {
-        if (!IsLoaded || refreshUserInteracted || viewport is null || offset is null)
+        if (!IsLoaded || viewport is null || offset is null)
             return;
 
         var targetRow = anchorRow is null ? null : FindItemByIdentity(anchorRow.Id);
-        if (targetRow is not null && ViewModel.Items.Any(item => ReferenceEquals(item, targetRow)))
-            ContainerList.ScrollIntoView(targetRow);
         ContainerList.UpdateLayout();
         double? anchorContentTop = null;
+        // Virtualization may leave the anchor unrealized; in that case CalculateTarget keeps the raw offset.
         if (targetRow is not null && ContainerList.ContainerFromItem(targetRow) is UIElement container)
         {
             var currentViewportTop = container.TransformToVisual(viewport).TransformPoint(new Point());

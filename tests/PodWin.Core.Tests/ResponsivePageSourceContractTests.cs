@@ -424,6 +424,9 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Contains("RefreshScrollRestore.CalculateTarget(", code, StringComparison.Ordinal);
         Assert.Contains("TransformToVisual(viewport)", code, StringComparison.Ordinal);
         Assert.Contains("args.IsIntermediate", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("ContainerList.ScrollIntoView(targetRow);", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("if (!IsLoaded || refreshUserInteracted || viewport is null", code,
+            StringComparison.Ordinal);
         Assert.Contains("viewport.ChangeView(null, target.Value, null, true);", code, StringComparison.Ordinal);
     }
 
