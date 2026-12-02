@@ -51,7 +51,9 @@ Open **Help** in the navigation footer or press **F1** to view this document ins
 PodWin in both Direct and Store builds. It is also available from **Settings > About
 PodWin > User guide**. The first-run card on the default page links to this guide and
 shows four live steps: prerequisites, session storage, the owned PodWin session, and
-the connected state. It uses no browser, network request, or external file association.
+the connected state. The owned-session step advances from **Create session** or
+**Reconnect** to **Check state**, then **Connect**. It uses no browser, network request,
+or external file association.
 Links and images are not interactive in this view. A missing or unreadable guide shows
 an error in the dialog and does not change discovery or inventory state.
 

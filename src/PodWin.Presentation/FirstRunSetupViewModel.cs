@@ -23,6 +23,9 @@ public enum FirstRunSessionSetupState
     None,
     Retained,
     Unusable,
+    Started,
+    Running,
+    Stopped,
     Connected
 }
 
@@ -33,6 +36,8 @@ public enum FirstRunSetupAction
     Repair,
     Create,
     Reconnect,
+    CheckState,
+    Connect,
     Guide
 }
 
@@ -156,6 +161,12 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
                 strings.GetString("FirstRunSessionRetained"), FirstRunSetupAction.Reconnect),
             FirstRunSessionSetupState.Unusable => (
                 strings.GetString("FirstRunSessionUnusable"), FirstRunSetupAction.Guide),
+            FirstRunSessionSetupState.Started => (
+                strings.GetString("FirstRunSessionStarted"), FirstRunSetupAction.CheckState),
+            FirstRunSessionSetupState.Running => (
+                strings.GetString("FirstRunSessionRunning"), FirstRunSetupAction.Connect),
+            FirstRunSessionSetupState.Stopped => (
+                strings.GetString("FirstRunSessionStopped"), FirstRunSetupAction.None),
             _ => (strings.GetString("FirstRunSessionCreate"), FirstRunSetupAction.Create)
         };
         var connected = input.Connected
@@ -175,6 +186,8 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
         FirstRunSetupAction.Repair => strings.GetString("SessionStorageRepairActionLabel"),
         FirstRunSetupAction.Create => strings.GetString("FirstRunActionCreate"),
         FirstRunSetupAction.Reconnect => strings.GetString("FirstRunActionReconnect"),
+        FirstRunSetupAction.CheckState => strings.GetString("FirstRunActionCheckState"),
+        FirstRunSetupAction.Connect => strings.GetString("FirstRunActionConnect"),
         FirstRunSetupAction.Guide => strings.GetString("FirstRunActionGuide"),
         _ => throw new InvalidOperationException("Unknown first-run setup action.")
     };

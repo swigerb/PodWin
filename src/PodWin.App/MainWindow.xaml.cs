@@ -1099,6 +1099,12 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             case FirstRunSetupAction.Reconnect:
                 await sessionFlyout.ReconnectOwnedSessionAsync();
                 break;
+            case FirstRunSetupAction.CheckState:
+                await sessionFlyout.ObserveOwnedSessionAsync();
+                break;
+            case FirstRunSetupAction.Connect:
+                await ConnectSessionAsync();
+                break;
             case FirstRunSetupAction.Guide:
                 await OpenUserGuideAsync();
                 break;
@@ -1243,7 +1249,13 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 or SessionLaunchFlowState.AwaitingConsent
                 ? FirstRunSessionSetupState.Creating
                 : sessionFlow.Target is not null
-                    ? FirstRunSessionSetupState.Connected
+                    ? RunningOwnerTarget() is not null
+                        ? FirstRunSessionSetupState.Running
+                        : sessionFlow.State == SessionState.Stopped &&
+                            sessionFlow.FlowState is not
+                                (SessionLaunchFlowState.Failed or SessionLaunchFlowState.OutcomeUnknown)
+                            ? FirstRunSessionSetupState.Stopped
+                            : FirstRunSessionSetupState.Started
                     : retained switch
                     {
                         RetainedSessionProbeResult.Reusable => FirstRunSessionSetupState.Retained,

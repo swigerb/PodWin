@@ -41,6 +41,57 @@ public sealed class FirstRunSetupViewModelTests
     }
 
     [Fact]
+    public void StartedSessionOffersCheckState()
+    {
+        var projection = Project(FirstRunSessionSetupState.Started);
+
+        Assert.Equal(FirstRunSetupAction.CheckState, projection.SessionAction);
+        Assert.Equal(
+            LocalizationTests.English.GetString("FirstRunSessionStarted"),
+            projection.SessionStatus);
+    }
+
+    [Fact]
+    public void RunningSessionOffersConnect()
+    {
+        var projection = Project(FirstRunSessionSetupState.Running);
+
+        Assert.Equal(FirstRunSetupAction.Connect, projection.SessionAction);
+        Assert.Equal(
+            LocalizationTests.English.GetString("FirstRunSessionRunning"),
+            projection.SessionStatus);
+    }
+
+    [Fact]
+    public void StoppedSessionOffersNoAction()
+    {
+        var projection = Project(FirstRunSessionSetupState.Stopped);
+
+        Assert.Equal(FirstRunSetupAction.None, projection.SessionAction);
+        Assert.Equal(
+            LocalizationTests.English.GetString("FirstRunSessionStopped"),
+            projection.SessionStatus);
+    }
+
+    [Theory]
+    [InlineData(FirstRunSessionSetupState.Started)]
+    [InlineData(FirstRunSessionSetupState.Running)]
+    public void ContinuingSessionSetupIsDisabledWhileBusy(
+        FirstRunSessionSetupState session)
+    {
+        var viewModel = new FirstRunSetupViewModel(LocalizationTests.English);
+
+        viewModel.Update(new(
+            FirstRunPrerequisiteState.Ready,
+            FirstRunStorageState.Ready,
+            session,
+            false,
+            true));
+
+        Assert.False(viewModel.SessionActionEnabled);
+    }
+
+    [Fact]
     public void RepairableStorageOffersRepairAndConnectedStateHidesCard()
     {
         var viewModel = new FirstRunSetupViewModel(LocalizationTests.English);
@@ -66,4 +117,15 @@ public sealed class FirstRunSetupViewModelTests
             LocalizationTests.English.GetString("FirstRunConnected"),
             viewModel.ConnectedStatus);
     }
+
+    private static FirstRunSetupProjection Project(
+        FirstRunSessionSetupState session) =>
+        FirstRunSetupViewModel.Project(
+            new(
+                FirstRunPrerequisiteState.Ready,
+                FirstRunStorageState.Ready,
+                session,
+                false,
+                false),
+            LocalizationTests.English);
 }
