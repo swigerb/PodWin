@@ -525,23 +525,31 @@ internal sealed partial class PrivateSessionStorage
     [StructLayout(LayoutKind.Sequential)]
     private struct FileDispositionInformationEx { public uint Flags; }
 
-    private static void DeleteDirectoryThroughHandle(SafeFileHandle handle)
+    private void DeleteDirectoryThroughHandle(SafeFileHandle handle)
     {
         const int fileDispositionInfoExClass = 20;
         const uint delete = 1;
         const uint posixSemantics = 2;
+        const int unsupportedParameter = 87;
         var extended = new FileDispositionInformationEx { Flags = delete | posixSemantics };
-        if (SetFileInformationByHandle(
+        var extendedSucceeded = setExtendedDisposition is null
+            ? SetFileInformationByHandle(
                 handle, fileDispositionInfoExClass, ref extended,
-                Marshal.SizeOf<FileDispositionInformationEx>()))
+                Marshal.SizeOf<FileDispositionInformationEx>())
+            : setExtendedDisposition(handle);
+        if (extendedSucceeded)
             return;
 
-        var error = Marshal.GetLastWin32Error();
+        // The injected seam simulates ERROR_INVALID_PARAMETER from FileDispositionInfoEx.
+        var error = setExtendedDisposition is null ? Marshal.GetLastWin32Error() : unsupportedParameter;
         if (error is not (1 or 50 or 87 or 120))
             throw new Win32Exception(error, "The empty private session root could not be removed.");
         var disposition = new FileDispositionInformation { DeleteFile = 1 };
-        if (!SetFileInformationByHandle(
-                handle, 4, ref disposition, Marshal.SizeOf<FileDispositionInformation>()))
+        var fallbackSucceeded = setFallbackDisposition is null
+            ? SetFileInformationByHandle(
+                handle, 4, ref disposition, Marshal.SizeOf<FileDispositionInformation>())
+            : setFallbackDisposition(handle);
+        if (!fallbackSucceeded)
             throw new Win32Exception(Marshal.GetLastWin32Error(),
                 "The empty private session root could not be removed.");
     }

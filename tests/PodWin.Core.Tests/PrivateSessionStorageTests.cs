@@ -419,7 +419,8 @@ public sealed class PrivateSessionStorageTests
         try
         {
             CreateEmptyPrivateRoot(root);
-            var storage = new PrivateSessionStorage(root);
+            var storage = new PrivateSessionStorage(
+                root, setExtendedDisposition: _ => false);
 
             Assert.Equal(RetainedSessionProbeResult.EmptyPrivateRoot,
                 storage.ProbeRetainedSession(Request));
@@ -451,7 +452,8 @@ public sealed class PrivateSessionStorageTests
                 Directory.CreateDirectory(entry);
             var deleteReached = false;
             var storage = new PrivateSessionStorage(
-                root, beforeRemoveEmptyRoot: () => deleteReached = true);
+                root, beforeRemoveEmptyRoot: () => deleteReached = true,
+                setExtendedDisposition: _ => false);
 
             Assert.Equal(RetainedSessionProbeResult.Unusable,
                 storage.ProbeRetainedSession(Request));
@@ -517,7 +519,8 @@ public sealed class PrivateSessionStorageTests
         {
             CreateEmptyPrivateRoot(root);
             AddUnexpectedAccessRule(root);
-            var storage = new PrivateSessionStorage(root);
+            var storage = new PrivateSessionStorage(
+                root, setExtendedDisposition: _ => false);
 
             Assert.Equal(RetainedSessionProbeResult.Unusable,
                 storage.ProbeRetainedSession(Request));
@@ -525,6 +528,69 @@ public sealed class PrivateSessionStorageTests
             Assert.True(Directory.Exists(root));
         }
         finally { Directory.Delete(parent, true); }
+    }
+
+    [Fact]
+    public void UnprotectedEmptyRootIsNeverRemoved()
+    {
+        var parent = NewStorageParent();
+        var root = Path.Combine(parent, "direct");
+        try
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            var user = identity.User ?? throw new IOException("A user identity is required.");
+            var parentSecurity = new DirectorySecurity();
+            parentSecurity.SetOwner(user);
+            parentSecurity.SetAccessRuleProtection(true, false);
+            parentSecurity.AddAccessRule(new FileSystemAccessRule(
+                user, FileSystemRights.FullControl,
+                InheritanceFlags.None,
+                PropagationFlags.None, AccessControlType.Allow));
+            new DirectoryInfo(parent).SetAccessControl(parentSecurity);
+            CreateEmptyPrivateRoot(root);
+            var directorySecurity = new DirectorySecurity();
+            directorySecurity.SetOwner(user);
+            directorySecurity.SetAccessRuleProtection(false, false);
+            directorySecurity.AddAccessRule(new FileSystemAccessRule(
+                user, FileSystemRights.FullControl,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                PropagationFlags.None, AccessControlType.Allow));
+            new DirectoryInfo(root).SetAccessControl(directorySecurity);
+            var security = new DirectoryInfo(root).GetAccessControl();
+            Assert.False(security.AreAccessRulesProtected);
+            Assert.Equal(user, security.GetOwner(typeof(SecurityIdentifier)));
+            var rules = security.GetAccessRules(true, true, typeof(SecurityIdentifier))
+                .Cast<FileSystemAccessRule>()
+                .ToArray();
+            var rule = Assert.Single(rules);
+            Assert.False(rule.IsInherited);
+            Assert.Equal(user, rule.IdentityReference);
+            Assert.Equal(AccessControlType.Allow, rule.AccessControlType);
+            Assert.Equal(FileSystemRights.FullControl, rule.FileSystemRights);
+            Assert.Equal(InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                rule.InheritanceFlags);
+            Assert.Equal(PropagationFlags.None, rule.PropagationFlags);
+
+            var deleteReached = false;
+            var storage = new PrivateSessionStorage(
+                root, beforeRemoveEmptyRoot: () => deleteReached = true);
+
+            Assert.Equal(RetainedSessionProbeResult.Unusable,
+                storage.ProbeRetainedSession(Request));
+            Assert.Throws<IOException>(() => storage.RemoveEmptyPrivateSessionRoot());
+            Assert.False(deleteReached);
+            Assert.True(Directory.Exists(root));
+        }
+        finally
+        {
+            if (Directory.Exists(parent))
+            {
+                var cleanup = new DirectoryInfo(parent).GetAccessControl();
+                cleanup.SetAccessRuleProtection(false, false);
+                new DirectoryInfo(parent).SetAccessControl(cleanup);
+            }
+            Directory.Delete(parent, true);
+        }
     }
 
     [Fact]
@@ -619,7 +685,8 @@ public sealed class PrivateSessionStorageTests
                         Directory.CreateDirectory(root);
                         File.WriteAllText(Path.Combine(root, "preserve.txt"), "preserve");
                     }
-                });
+                },
+                setExtendedDisposition: _ => false);
 
             storage.RemoveEmptyPrivateSessionRoot();
 
