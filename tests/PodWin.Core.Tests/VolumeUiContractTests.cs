@@ -19,12 +19,14 @@ public sealed class VolumeUiContractTests
         Assert.Equal("Single", (string?)list.Attribute("SelectionMode"));
         Assert.Equal("{x:Bind ViewModel.IsListVisible, Mode=OneWay}",
             (string?)list.Attribute("Visibility"));
-        string[] mutationVerbs = ["Create", "Prune", "Remove", "Delete"];
+        var remove = Assert.Single(page.Descendants(), element =>
+            element.Name.LocalName == "MenuFlyoutItem" &&
+            (string?)element.Attribute(xaml + "Uid") == "VolumesRowDelete");
+        Assert.Equal("Delete_Click", (string?)remove.Attribute("Click"));
         Assert.DoesNotContain(page.Descendants(), element =>
             element.Name.LocalName is "Button" or "MenuFlyoutItem" &&
-            mutationVerbs.Any(verb =>
-                ((string?)element.Attribute("Click") ?? "").Contains(
-                    verb, StringComparison.OrdinalIgnoreCase)));
+            new[] { "Create_Click", "Prune_Click", "Remove_Click" }
+                .Contains((string?)element.Attribute("Click"), StringComparer.Ordinal));
     }
 
     [Fact]
@@ -62,7 +64,7 @@ public sealed class VolumeUiContractTests
         var shell = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs").ReplaceLineEndings("\n");
         var refresh = MethodBody(shell, "private async Task RefreshVolumesAsync()");
         var guard = refresh.IndexOf("connectedSession is not", StringComparison.Ordinal);
-        var read = refresh.IndexOf("ReadInventoryAsync", StringComparison.Ordinal);
+        var read = refresh.IndexOf("ReadMutationInventoryAsync", StringComparison.Ordinal);
         Assert.True(guard >= 0 && read > guard);
     }
 

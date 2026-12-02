@@ -461,7 +461,7 @@ to the location you choose. Canceling the picker writes nothing.
 Volumes and networks
 --------------------
 
-**Volumes** is a read-only inventory for the connected WSLc session. Visiting the page does
+**Volumes** is an inventory for the connected WSLc session. Visiting the page does
 not read the runtime. Choose **Read volume inventory** from the empty state to list volumes
 after connecting; later reads use **Refresh**. PodWin shows the name, driver, scope,
 mountpoint, and reported size with filter, sort, and a single snapshot caption. Choose a
@@ -474,9 +474,31 @@ discards the details.
 
 Refresh and inspect errors are shown as failures, never as successful empty inventories.
 If a refresh fails after a successful read, PodWin keeps the last snapshot visibly marked as
-stale and disables details until another successful refresh. PodWin still cannot create,
-remove, or reclaim a volume from this page. Stopping a sandbox does not delete its disk or
-prove that any volume is unused or safe to remove.
+stale and disables details until another successful refresh.
+
+**Delete an unused volume**
+
+Each volume row has an actions menu with **Delete**, and the volume details dialog
+has a **Delete volume** button. Delete is offered only for an unused volume. PodWin
+disables it with a reason when containers use the volume (``Delete is unavailable
+because N container(s) use this volume.``), when usage cannot be verified, or when
+the device or WSLc capability does not allow it.
+
+Delete is available only on x64, Windows 11 build 22621 or later, and with WSLc
+3.0.3 or 3.0.4. It remains unavailable on Arm64 and with WSLc 3.0.5. This limit
+applies only to Delete; it does not change where volume reads are available.
+
+Before anything runs, PodWin shows **Delete volume {name}?** with the volume,
+driver, session, and **Containers using it** (0). The dialog states that the data
+will be permanently deleted and cannot be undone. **Cancel** is the default
+button. Right before removal, PodWin re-reads a fresh volume inventory and refuses
+to remove the volume if it is now in use or usage cannot be verified. It then runs
+``wslc --session <exact session> volume remove <name>`` without force removal. After
+removal, PodWin refreshes the inventory. The result is deleted, failed, outcome
+unknown, or deleted but refresh failed. PodWin never creates volumes or removes
+in-use volumes. Force removal, pruning, and VHDX or disk reclamation are unavailable.
+Stopping a sandbox does not delete its disk or prove that a volume is unused or safe
+to remove.
 
 **Networks** is read-only. **Read networks** needs an exact PodWin-owned session confirmed
 Running (after **Create session** or **Reconnect**, then a consented **Check state**) and a
@@ -837,8 +859,11 @@ Limits
 
 * PodWin is not a Docker Engine client and provides no Docker API, Kubernetes, or Compose
   compatibility. It does not load or run Compose files.
-* Volumes are read-only: list and inspect are available, but create, remove, and
-  reclamation are unavailable. Networks are read-only and separately gated.
+* Volumes support listing and inspection. Delete is available only for unused
+  volumes on x64 with Windows 11 build 22621 or later and WSLc 3.0.3 or 3.0.4;
+  it is unavailable on Arm64 and with WSLc 3.0.5. Creating volumes, removing
+  in-use volumes, force removal, pruning, and VHDX or disk reclamation are
+  unavailable. Networks are read-only and separately gated.
 * WSLc client 3.0.5 CLI reads require Windows 11 24H2, 25H2 or 26H2 (builds
   26100, 26200 or 26300), x64. On builds 26100 and 26200, owned-session,
   image-pull, and agent-sandbox SDK routes require the installed WSLc 3.0.5

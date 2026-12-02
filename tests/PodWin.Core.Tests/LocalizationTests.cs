@@ -1562,7 +1562,7 @@ public sealed class LocalizationTests
             ("ShellUpdateRestartConfirm", "Restart and apply"),
             ("ShellDescriptionContainers", "Inspect containers and logs."),
             ("ShellDescriptionImages", "Inspect images in the connected session."),
-            ("ShellDescriptionVolumes", "Browse read-only volume inventory and details in the connected session."),
+            ("ShellDescriptionVolumes", "Browse volume inventory and details, and delete unused volumes in the connected session."),
             ("ShellDescriptionNetworks", "Inspect networks in an owned session."),
             ("ShellDescriptionCompose", "Review PodWin's Compose file support."),
             ("ShellDescriptionEnvironment", "Discovered runtime versions, sessions, and last-known inventory."),

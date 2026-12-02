@@ -18,10 +18,19 @@ public sealed partial class VolumeDetailsDialog : ContentDialog, IAsyncDisposabl
     }
 
     public VolumeDetailsViewModel ViewModel { get; }
+    internal bool DeleteRequested { get; private set; }
 
     DialogViewport IDialogViewport.Viewport => viewport;
 
     private void HeaderClose_Click(object sender, RoutedEventArgs e) => Hide();
+
+    private void Delete_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ViewModel.CanDelete)
+            return;
+        DeleteRequested = true;
+        Hide();
+    }
 
     private async void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
     {

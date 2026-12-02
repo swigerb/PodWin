@@ -227,7 +227,7 @@ public sealed class NativeSmokeRuntimeTests
             reveal, StringComparison.Ordinal);
         var firstClosed = journey.IndexOf(
             "$inspectTrace += ',volume-details:closed'", firstClose, StringComparison.Ordinal);
-        var firstCalls = journey.IndexOf("Assert-Calls 2 $inspectTrace", firstClosed, StringComparison.Ordinal);
+        var firstCalls = journey.IndexOf("Assert-Calls 3 $inspectTrace", firstClosed, StringComparison.Ordinal);
         var reopen = journey.IndexOf("reopened volume details", StringComparison.Ordinal);
         var secondClose = journey.IndexOf(
             "Close-Dialog 'Volume details' 'VolumesDetails' -GoneId 'VolumeDetailsStatus'",
@@ -235,7 +235,7 @@ public sealed class NativeSmokeRuntimeTests
         var secondClosed = journey.IndexOf(
             "$reopenedInspectTrace += ',volume-details:closed'", secondClose, StringComparison.Ordinal);
         var secondCalls = journey.IndexOf(
-            "Assert-Calls 2 $reopenedInspectTrace", secondClosed, StringComparison.Ordinal);
+            "Assert-Calls 3 $reopenedInspectTrace", secondClosed, StringComparison.Ordinal);
         var rowOpen = journey.IndexOf(
             "Invoke-Button 'VolumesRowDetails_' -Prefix", secondCalls, StringComparison.Ordinal);
         var rowClose = journey.IndexOf(
@@ -244,7 +244,7 @@ public sealed class NativeSmokeRuntimeTests
         var rowClosed = journey.IndexOf(
             "$rowInspectTrace += ',volume-details:closed'", rowClose, StringComparison.Ordinal);
         var rowCalls = journey.IndexOf(
-            "Assert-Calls 2 $rowInspectTrace", rowClosed, StringComparison.Ordinal);
+            "Assert-Calls 3 $rowInspectTrace", rowClosed, StringComparison.Ordinal);
         var disconnect = journey.IndexOf("Invoke-Button 'DisconnectButton'", StringComparison.Ordinal);
         var reconnect = journey.IndexOf("$reconnectedTrace", StringComparison.Ordinal);
 
@@ -254,7 +254,7 @@ public sealed class NativeSmokeRuntimeTests
             rowOpen > secondCalls && rowClose > rowOpen && rowClosed > rowClose &&
             rowCalls > rowClosed && disconnect > rowCalls && reconnect > disconnect,
             "each volume close token must be awaited before the journey continues");
-        Assert.Equal(3, Regex.Count(journey, @"\bvolume-details:closed\b"));
+        Assert.Equal(4, Regex.Count(journey, @"\bvolume-details:closed\b"));
         Assert.DoesNotContain("\n    $phase =", journey, StringComparison.Ordinal);
         Assert.Contains("$script:phase = 'reopened volume details remain redacted'", journey,
             StringComparison.Ordinal);
@@ -269,6 +269,12 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Invoke-Button 'VolumesReadInventory'", journey, StringComparison.Ordinal);
         Assert.Contains("Assert-FocusedId 'VolumeInventory'", journey, StringComparison.Ordinal);
         Assert.Contains("40 of 40 volumes", journey, StringComparison.Ordinal);
+        Assert.Contains("in-use volume deletion guard", journey, StringComparison.Ordinal);
+        Assert.Contains("dark volume delete confirmation", journey, StringComparison.Ordinal);
+        Assert.Contains("Delete volume smoke-volume?", journey, StringComparison.Ordinal);
+        Assert.Contains("Assert-FocusedId 'CloseButton'", journey, StringComparison.Ordinal);
+        Assert.Contains("volume-delete-confirm-dark", journey, StringComparison.Ordinal);
+        Assert.Contains("Assert-Calls 3 $volumeTrace", journey, StringComparison.Ordinal);
         Assert.Contains("Assert-PinnedInventory 'Volumes' 'VolumeInventoryHeader' 'VolumeInventory'",
             journey, StringComparison.Ordinal);
         Assert.Contains("VolumesRowDetails_' -Prefix", journey, StringComparison.Ordinal);
@@ -278,7 +284,7 @@ public sealed class NativeSmokeRuntimeTests
         var noRows = reconnectBlock.IndexOf(
             "not (By-Id 'VolumeInventory')", StringComparison.Ordinal);
         var calls = reconnectBlock.IndexOf(
-            "Assert-Calls 4 $reconnectedTrace", StringComparison.Ordinal);
+            "Assert-Calls 5 $reconnectedTrace", StringComparison.Ordinal);
         Assert.True(noRows >= 0 && calls > noRows);
         Assert.Contains(
             "if ($Volumes) { $startInfo.Arguments = '--native-smoke-volumes' }",
@@ -298,6 +304,25 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal(NativeSmokeRuntime.SmokeVolumeName, rows[0].Name);
         Assert.All(rows.Skip(1), row => Assert.StartsWith(NativeSmokeRuntime.SmokeVolumeName + "-", row.Name));
         Assert.Equal("info,volumes", fake.Trace);
+    }
+
+    [Fact]
+    public async Task VolumesScenarioProvidesUsageEvidenceAndRefusesNoSyntheticMutation()
+    {
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.VolumesArgument]);
+        var client = new WslcClient(fake);
+        var session = Assert.Single((await client.DiscoverAsync(default)).Sessions);
+        var context = new RuntimeCapabilityContext(
+            "3.0.4", null, null, 26100, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+
+        var inventory = await client.ReadVolumeInventoryAsync(session, context, default);
+
+        Assert.Equal(0, inventory.Items.Single(item =>
+            item.Volume.Name == NativeSmokeRuntime.SmokeVolumeName).ReferencingContainerCount);
+        Assert.Equal(1, inventory.Items.Single(item =>
+            item.Volume.Name == NativeSmokeRuntime.SmokeInUseVolumeName).ReferencingContainerCount);
+        Assert.Equal(0, fake.VolumeMutations);
+        Assert.Equal("info,volumes,containers,inspect", fake.Trace);
     }
 
     [Theory]

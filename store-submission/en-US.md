@@ -24,7 +24,7 @@ Browse, filter, and sort containers, inspect container details, and view bounded
 Browse the local image inventory and image details. Pull an image into the PodWin-owned session only after explicit consent.
 
 NETWORKS AND VOLUMES
-List and inspect networks read-only in a running PodWin-owned session. Browse volume inventory and details read-only, with values redacted by default. PodWin cannot create, remove, or reclaim volumes.
+List and inspect networks read-only in a running PodWin-owned session. Browse volume inventory and details, and delete unused volumes, with values redacted by default. Delete requires x64, Windows 11 build 22621 or later, and WSLc 3.0.3 or 3.0.4; it stays unavailable on Arm64 and with WSLc 3.0.5. PodWin cannot create volumes, remove in-use volumes, force-remove volumes, prune volumes, or reclaim VHDX or disk space.
 
 AGENT SANDBOXES
 A built-in local MCP server exposes four tools for local AI coding agents. Agent Sandboxes use private WSLc session containers with networking disabled. The MCP listener is off by default. Select Enable MCP for this launch; PodWin then asks "Enable agent MCP for this launch?" and requires "Enable for this launch"; enablement applies only to that launch. Each create, execute, and destroy request requires fresh confirmation. PodWin never treats an agent request as user consent and performs no background polling. A sidecar running under a different Windows account or elevation is refused with "PodWin refused this MCP sidecar." Kill Switch stops one exact sandbox with one click and no confirmation dialog. Isolation has not been independently qualified; no secure isolation or reclaimed bytes are claimed.
@@ -51,8 +51,8 @@ View bounded container logs with Follow, including WSLc 3.0.5
 Open published loopback ports in the default browser
 Browse local OCI image inventories and details, then pull with consent
 List and inspect networks read-only in a running PodWin-owned session
-Browse read-only volume inventory and details with values redacted by default
-Keep volume inventory read-only and intact
+Browse volume inventory and details, and delete unused volumes with consent
+Keep volume creation, in-use removal, force removal, pruning and reclamation unavailable
 Expose four MCP tools for private, network-disabled Agent Sandboxes
 Keep the MCP listener off by default and require consent
 Require fresh confirmation for MCP create, execute and destroy; agent requests never grant permission

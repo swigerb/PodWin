@@ -21,6 +21,7 @@ public sealed class MaintenanceWorkflowContractTests
     [InlineData("-OwnedSession")]
     [InlineData("-OwnedStartFailure")]
     [InlineData("-ImagePull")]
+    [InlineData("-Volumes")]
     public void NativeSmokeJourneyContractRejectsMissingCommandOrFailureCheck(string scenario)
     {
         var workflow = ReadBuildWorkflow();
@@ -365,6 +366,7 @@ public sealed class MaintenanceWorkflowContractTests
                      "-OwnedSession",
                      "-OwnedStartFailure",
                      "-ImagePull",
+                     "-Volumes",
                  })
         {
             Assert.Contains($"'{scenario}'", scenarioList, StringComparison.Ordinal);

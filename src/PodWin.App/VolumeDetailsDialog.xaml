@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:PodWin.App.Controls"
+    xmlns:local="using:PodWin.App"
     Opened="Dialog_Opened">
     <Grid x:Name="DialogBody" MinWidth="560" MinHeight="560" MaxHeight="820"
           RowSpacing="{StaticResource PodWinSpaceSmall}">
@@ -43,6 +44,16 @@
                 <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
                            AutomationProperties.AutomationId="VolumeDetailsStatus"
                            AutomationProperties.LiveSetting="Polite" />
+                <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                    <Button x:Uid="VolumeDetailsDelete" Click="Delete_Click"
+                            Style="{ThemeResource SubtleButtonStyle}"
+                            IsEnabled="{x:Bind ViewModel.CanDelete}"
+                            AutomationProperties.AutomationId="VolumeDetailsDelete" />
+                    <TextBlock Text="{x:Bind ViewModel.DeleteUnavailableReason}" TextWrapping="Wrap"
+                               Visibility="{x:Bind local:VolumesPage.ReasonVisibility(ViewModel.CanDelete)}"
+                               Style="{StaticResource PodWinDescriptionStyle}"
+                               AutomationProperties.AutomationId="VolumeDetailsDeleteReason" />
+                </StackPanel>
                 <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
                     <TextBlock x:Uid="VolumeDetailsOverviewLabel" Style="{StaticResource PodWinCaptionStyle}" />
                     <controls:PropertyGridControl

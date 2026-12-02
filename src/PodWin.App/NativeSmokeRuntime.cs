@@ -360,6 +360,7 @@ internal sealed class NativeSmokeRuntime(
     // Synthetic full digest so the real Image Details dialog accepts the default UI smoke image row.
     internal const string SmokeImageId = "sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
     internal const string SmokeVolumeName = "smoke-volume";
+    internal const string SmokeInUseVolumeName = SmokeVolumeName + "-001";
     internal const string SmokeLogStdout = "smoke-web ready: needle";
     internal const string SmokeLogStderr = "smoke-web diagnostic: needle";
 
@@ -382,7 +383,8 @@ internal sealed class NativeSmokeRuntime(
           "Config":{"Image":"example.invalid/podwin/smoke:fixture","User":"synthetic-user","WorkingDir":"/synthetic",
             "Env":["SMOKE_TOKEN=synthetic-inspect-secret","SMOKE_MODE=synthetic-demo"],"Labels":{}},
           "Ports":{"5432/tcp":[],"80/tcp":[{"HostIp":"127.0.0.1","HostPort":"8080"}]},
-          "Mounts":[],"Labels":{},"NetworkSettings":{"Networks":{}}}]
+          "Mounts":[{"Type":"volume","Name":"smoke-volume-001","Source":"/synthetic/volumes/smoke-volume-001","Destination":"/data","ReadWrite":true}],
+          "Labels":{},"NetworkSettings":{"Networks":{}}}]
         """;
 
     private const string volumeListJson =
@@ -397,6 +399,9 @@ internal sealed class NativeSmokeRuntime(
             return FormattableString.Invariant(
                 $$"""{"Availability":"N/A","Driver":"local","Group":"N/A","Labels":"","Links":"N/A","Mountpoint":"/synthetic/volumes/{{name}}","Name":"{{name}}","Scope":"local","Size":"4 GB","Status":"N/A"}""");
         }));
+
+    private int volumeMutations;
+    internal int VolumeMutations => Volatile.Read(ref volumeMutations);
 
     private const string volumeInspectJson = """
         [{"Name":"smoke-volume","Driver":"local","CreatedAt":"2026-01-01T00:00:00Z",
@@ -521,6 +526,13 @@ internal sealed class NativeSmokeRuntime(
         {
             Record("volume-inspect");
             return Task.FromResult(new CommandResult(0, volumeInspectJson, ""));
+        }
+        if (arguments.SequenceEqual(
+            ["--session", "UI smoke", "volume", "remove", SmokeVolumeName]))
+        {
+            Interlocked.Increment(ref volumeMutations);
+            Record("volume-remove");
+            return Task.FromResult(new CommandResult(0, "", ""));
         }
         var containers = arguments.SequenceEqual(
             ["--session", "UI smoke", "container", "list", "--all", "--no-trunc", "--format", "json"]);

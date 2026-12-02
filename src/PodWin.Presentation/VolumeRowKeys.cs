@@ -8,6 +8,9 @@ public static class VolumeRowKeys
 {
     public const string RowPrefix = "VolumesRow_";
     public const string DetailsPrefix = "VolumesRowDetails_";
+    public const string ActionsPrefix = "VolumesRowActions_";
+    public const string DeletePrefix = "VolumesRowDelete_";
+    public const string ActionsCellPrefix = "VolumesRowActionsCell_";
 
     public static string Row(string key) => RowPrefix + key;
 

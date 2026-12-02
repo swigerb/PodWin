@@ -37,8 +37,10 @@ Features
   and open published loopback ports.
 * Images: browse the inventory, view details, and pull images into the
   PodWin-owned session.
-* Volumes: filter and sort the connected session's read-only inventory and
-  inspect one volume with sensitive map values redacted by default.
+* Volumes: filter, sort, inspect, and delete unused volumes in the connected
+  session. Delete requires consent and is available on x64 with WSLc 3.0.3 or
+  3.0.4 and Windows 11 build 22621 or later; it is unavailable on Arm64 and
+  with WSLc 3.0.5. Values stay redacted by default.
 * Create, reconnect to, check, and terminate the PodWin-owned session.
 * Read networks for the PodWin-owned session.
 * View an environment overview.

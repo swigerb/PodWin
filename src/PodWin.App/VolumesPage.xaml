@@ -11,7 +11,7 @@
         <GridLength x:Key="PodWinVolumeScopeColumnWidth">.8*</GridLength>
         <GridLength x:Key="PodWinVolumeMountpointColumnWidth">1.8*</GridLength>
         <GridLength x:Key="PodWinVolumeSizeColumnWidth">.8*</GridLength>
-        <GridLength x:Key="PodWinVolumeActionsColumnWidth">Auto</GridLength>
+        <GridLength x:Key="PodWinVolumeActionsColumnWidth">180</GridLength>
     </Page.Resources>
     <Grid x:Name="VolumesLayout" Style="{StaticResource PodWinInventoryLayoutStyle}">
         <Grid.RowDefinitions>
@@ -81,10 +81,14 @@
                 <ProgressBar x:Uid="VolumesProgress" IsIndeterminate="True"
                              AutomationProperties.AutomationId="VolumesProgress"
                              Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+                <TextBlock Text="{x:Bind ViewModel.DeleteStatus, Mode=OneWay}" TextWrapping="Wrap"
+                           Style="{StaticResource PodWinDescriptionStyle}"
+                           AutomationProperties.AutomationId="VolumesDeleteStatus"
+                           AutomationProperties.LiveSetting="Polite" />
                 <Grid x:Name="VolumesInventoryCaption" ColumnSpacing="{StaticResource PodWinSpaceXSmall}"
                       Visibility="{x:Bind ViewModel.IsStatusVisible, Mode=OneWay}">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
@@ -176,10 +180,42 @@
                                    Style="{ThemeResource CaptionTextBlockStyle}" />
                         <TextBlock Grid.Column="4" Text="{x:Bind Size}" TextWrapping="Wrap"
                                    Typography.NumeralAlignment="Tabular" />
-                        <Button Grid.Column="5" x:Uid="VolumesRowDetails" Click="RowDetails_Click"
-                                AutomationProperties.AutomationId="{x:Bind DetailsAutomationId}"
-                                AutomationProperties.Name="{x:Bind DetailsAccessibleName}"
-                                Tag="{x:Bind}" />
+                        <Grid Grid.Column="5" ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                              x:Uid="VolumesRowActionsCell"
+                              AutomationProperties.AutomationId="{x:Bind ActionsCellAutomationId}"
+                              AutomationProperties.AccessibilityView="Content">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Button x:Uid="VolumesRowDetails" Click="RowDetails_Click"
+                                    AutomationProperties.AutomationId="{x:Bind DetailsAutomationId}"
+                                    AutomationProperties.Name="{x:Bind DetailsAccessibleName}"
+                                    Tag="{x:Bind}" />
+                            <Button Grid.Column="1" x:Uid="VolumesRowActions" Tag="{x:Bind}"
+                                    HorizontalAlignment="Right"
+                                    Style="{ThemeResource SubtleButtonStyle}"
+                                    AutomationProperties.AutomationId="{x:Bind ActionsAutomationId}">
+                                <FontIcon Glyph="&#xE712;" FontFamily="Segoe Fluent Icons"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                                <Button.Flyout>
+                                    <MenuFlyout Opening="RowActions_Opening">
+                                        <MenuFlyoutItem x:Uid="VolumesRowDelete" Tag="{x:Bind}"
+                                                        AutomationProperties.AutomationId="{x:Bind DeleteAutomationId}"
+                                                        AutomationProperties.HelpText="{x:Bind DeleteUnavailableReason}"
+                                                        Click="Delete_Click">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE74D;" FontFamily="Segoe Fluent Icons"
+                                                          AutomationProperties.AccessibilityView="Raw" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem Text="{x:Bind DeleteUnavailableReason}" IsEnabled="False"
+                                                        Visibility="{x:Bind local:VolumesPage.ReasonVisibility(CanDelete)}"
+                                                        AutomationProperties.AutomationId="{x:Bind DeleteReasonAutomationId}" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
+                        </Grid>
                     </Grid>
                 </DataTemplate>
             </ListView.ItemTemplate>

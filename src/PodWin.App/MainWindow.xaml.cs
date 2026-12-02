@@ -116,6 +116,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             GetWindowId = () => AppWindow.Id,
             RefreshVolumesAsync = RefreshVolumesAsync,
             InspectVolumeAsync = InspectVolumeAsync,
+            DeleteVolumeAsync = DeleteVolumeAsync,
             PodWinVersion = CurrentPodWinVersion(channelCapabilities.Channel),
             DiagnosticsChannel = channelCapabilities.Channel,
             DiscoverAsync = DiscoverAsync,
@@ -810,10 +811,37 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         }
         await RunOperationAsync(async token =>
         {
-            await viewModel.Volumes.ReadInventoryAsync(
-                readToken => connection.ReadVolumesAsync(session, readToken), token);
+            var context = VolumeCapabilityContext();
+            await viewModel.Volumes.ReadMutationInventoryAsync(
+                readToken => connection.ReadVolumeInventoryAsync(session, context, readToken),
+                context, token);
         });
     }
+
+    private Task DeleteVolumeAsync(VolumeListItem row, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            var context = VolumeCapabilityContext();
+            await viewModel.Volumes.DeleteAsync(
+                row,
+                (content, cancellation) =>
+                    ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
+                (plan, consent, cancellation) =>
+                    connection.RemoveVolumeAsync(plan, consent, context, cancellation),
+                readToken =>
+                {
+                    if (connectedSession is not { } session ||
+                        !viewModel.Volumes.IsSessionConnected)
+                        throw new InvalidOperationException();
+                    return connection.ReadVolumeInventoryAsync(session, context, readToken);
+                },
+                context, token);
+        });
+
+    private RuntimeCapabilityContext VolumeCapabilityContext() => new(
+        viewModel.Environment?.ClientVersion, null, null,
+        Environment.OSVersion.Version.Build, HostArchitecture.Current(),
+        AppServices.DistributionChannel);
 
     private async Task PullImageAsync()
     {
