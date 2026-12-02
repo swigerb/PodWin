@@ -361,6 +361,7 @@
   <data name="FirstRunSessionEmptyPrivateRoot" xml:space="preserve"><value>An empty private session folder is blocking setup. Remove it before creating the session.</value></data>
   <data name="FirstRunSessionUnusable" xml:space="preserve"><value>Retained session data needs manual attention.</value></data>
   <data name="FirstRunSessionWorking" xml:space="preserve"><value>The confirmed session action is in progress.</value></data>
+  <data name="FirstRunSessionAwaitingConsent" xml:space="preserve"><value>Waiting for your confirmation.</value></data>
   <data name="FirstRunSessionStarted" xml:space="preserve"><value>Your PodWin session started. Check its state to continue.</value></data>
   <data name="FirstRunSessionRunning" xml:space="preserve"><value>Your PodWin session is running. Connect to manage its containers.</value></data>
   <data name="FirstRunSessionStopped" xml:space="preserve"><value>Your PodWin session stopped. Restart PodWin, then choose Reconnect.</value></data>

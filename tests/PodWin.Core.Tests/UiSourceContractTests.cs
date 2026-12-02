@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using PodWin.Presentation;
 
@@ -14,6 +15,21 @@ public sealed class UiSourceContractTests
         XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Localization", "Resources.resw"))
             .Root!.Elements("data")
             .ToDictionary(element => (string)element.Attribute("name")!, element => (string)element.Element("value")!);
+
+    [Fact]
+    public void MainWindowPassesAwaitingConsentIntoFirstRunSessionMapping()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs")
+            .ReplaceLineEndings("\n");
+
+        var apply = Assert.Single(
+            Regex.Matches(source, @"private void ApplyFirstRunSetup\(\).*?(?=\n    private )", RegexOptions.Singleline)
+                .Cast<Match>());
+        Assert.Contains("FirstRunSetupViewModel.SessionStateFrom(", apply.Value, StringComparison.Ordinal);
+        Assert.Contains("sessionFlow.IsAwaitingConsent,", apply.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("sessionFlow.FlowState == SessionLaunchFlowState.AwaitingConsent",
+            apply.Value, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void EmbeddedProductionXamlPreservesSmokePrerequisites()

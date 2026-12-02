@@ -328,7 +328,10 @@ internal sealed class SessionFlyoutPresenter : IDisposable
             callbacks.NotifyCloseIdle();
         }
 
-        callbacks.UpdateControls();
+        if (args.PropertyName == nameof(SessionLaunchFlowViewModel.IsAwaitingConsent))
+            callbacks.ApplySessionStatus();
+        else
+            callbacks.UpdateControls();
     }
 
     public async Task RefreshRetainedSessionAsync(CancellationToken cancellationToken)

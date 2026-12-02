@@ -1,3 +1,4 @@
+using PodWin.App;
 using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
@@ -197,6 +198,94 @@ public sealed class FirstRunSetupViewModelTests
         Assert.Equal(
             LocalizationTests.English.GetString("FirstRunSessionStopped"),
             projection.SessionStatus);
+    }
+
+    [Fact]
+    public void AwaitingConsentUsesHonestStatusAndOffersNoCompetingAction()
+    {
+        var projection = Project(FirstRunSessionSetupState.AwaitingConsent);
+
+        Assert.Equal(FirstRunSetupAction.None, projection.SessionAction);
+        Assert.Equal(
+            LocalizationTests.English.GetString("FirstRunSessionAwaitingConsent"),
+            projection.SessionStatus);
+        Assert.Equal("Waiting for your confirmation.", projection.SessionStatus);
+    }
+
+    [Fact]
+    public void ConnectedWinsOverAwaitingConsent()
+    {
+        var state = FirstRunSetupViewModel.SessionStateFrom(
+            true, true, true, true, true, true, false, true,
+            RetainedSessionProbeResult.Reusable);
+
+        Assert.Equal(FirstRunSessionSetupState.Connected, state);
+    }
+
+    [Fact]
+    public void AwaitingConsentWinsOverBusyLaunchingAndObserving()
+    {
+        var state = FirstRunSetupViewModel.SessionStateFrom(
+            false, true, true, true, true, true, false, false,
+            RetainedSessionProbeResult.Reusable);
+
+        Assert.Equal(FirstRunSessionSetupState.AwaitingConsent, state);
+    }
+
+    [Theory]
+    [InlineData(SessionLaunchFlowState.Failed)]
+    [InlineData(SessionLaunchFlowState.OutcomeUnknown)]
+    [InlineData(SessionLaunchFlowState.Stopped)]
+    public void AwaitingConsentOverridesEveryPreservedFlowState(SessionLaunchFlowState priorFlow)
+    {
+        var state = FirstRunSetupViewModel.SessionStateFrom(
+            false,
+            true,
+            true,
+            false,
+            priorFlow != SessionLaunchFlowState.Failed,
+            false,
+            priorFlow == SessionLaunchFlowState.Stopped,
+            priorFlow is SessionLaunchFlowState.Failed or SessionLaunchFlowState.OutcomeUnknown,
+            RetainedSessionProbeResult.None);
+
+        Assert.Equal(FirstRunSessionSetupState.AwaitingConsent, state);
+    }
+
+    [Theory]
+    [InlineData(true, false, true, false, false, false, RetainedSessionProbeResult.None,
+        FirstRunSessionSetupState.Creating)]
+    [InlineData(false, true, true, false, false, false, RetainedSessionProbeResult.None,
+        FirstRunSessionSetupState.Creating)]
+    [InlineData(false, false, true, true, false, false, RetainedSessionProbeResult.None,
+        FirstRunSessionSetupState.Running)]
+    [InlineData(false, false, true, false, true, false, RetainedSessionProbeResult.None,
+        FirstRunSessionSetupState.Stopped)]
+    [InlineData(false, false, true, false, false, true, RetainedSessionProbeResult.None,
+        FirstRunSessionSetupState.Started)]
+    [InlineData(false, false, false, false, false, false, RetainedSessionProbeResult.None,
+        FirstRunSessionSetupState.None)]
+    [InlineData(false, false, false, false, false, false, RetainedSessionProbeResult.Reusable,
+        FirstRunSessionSetupState.Retained)]
+    [InlineData(false, false, false, false, false, false, RetainedSessionProbeResult.EmptyPrivateRoot,
+        FirstRunSessionSetupState.EmptyPrivateRoot)]
+    [InlineData(false, false, false, false, false, false, RetainedSessionProbeResult.Unusable,
+        FirstRunSessionSetupState.Unusable)]
+    public void SessionStateMappingIsUnchangedOutsideAwaitingConsent(
+        bool isBusy,
+        bool isLaunchingOrObserving,
+        bool hasTarget,
+        bool isRunning,
+        bool isStopped,
+        bool failedOrOutcomeUnknown,
+        RetainedSessionProbeResult retained,
+        FirstRunSessionSetupState expected)
+    {
+        var state = FirstRunSetupViewModel.SessionStateFrom(
+            false, false, isBusy, isLaunchingOrObserving, hasTarget, isRunning, isStopped,
+            failedOrOutcomeUnknown, retained);
+
+        Assert.Equal(expected, state);
     }
 
     [Theory]

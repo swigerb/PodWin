@@ -20,6 +20,7 @@ public enum FirstRunStorageState
 
 public enum FirstRunSessionSetupState
 {
+    AwaitingConsent,
     Checking,
     CheckFailed,
     Creating,
@@ -163,6 +164,8 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
         {
             FirstRunSessionSetupState.Connected => (
                 strings.GetString("FirstRunSessionConnected"), FirstRunSetupAction.None),
+            FirstRunSessionSetupState.AwaitingConsent => (
+                strings.GetString("FirstRunSessionAwaitingConsent"), FirstRunSetupAction.None),
             FirstRunSessionSetupState.Checking => (
                 strings.GetString("FirstRunSessionChecking"), FirstRunSetupAction.None),
             FirstRunSessionSetupState.CheckFailed => (
@@ -208,6 +211,36 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
             ? FirstRunSessionSetupState.CheckFailed
             : FirstRunSessionSetupState.Checking
     };
+
+    public static FirstRunSessionSetupState SessionStateFrom(
+        bool connected,
+        bool awaitingConsent,
+        bool isBusy,
+        bool isLaunchingOrObserving,
+        bool hasTarget,
+        bool isRunning,
+        bool isStopped,
+        bool failedOrOutcomeUnknown,
+        RetainedSessionProbeResult retained,
+        bool retainedProbeInFlight = false,
+        bool retainedProbeExhausted = false)
+    {
+        if (connected)
+            return FirstRunSessionSetupState.Connected;
+        if (awaitingConsent)
+            return FirstRunSessionSetupState.AwaitingConsent;
+        if (isBusy || isLaunchingOrObserving)
+            return FirstRunSessionSetupState.Creating;
+        if (hasTarget)
+        {
+            return isRunning
+                ? FirstRunSessionSetupState.Running
+                : isStopped && !failedOrOutcomeUnknown
+                    ? FirstRunSessionSetupState.Stopped
+                    : FirstRunSessionSetupState.Started;
+        }
+        return FromRetainedProbe(retained, retainedProbeInFlight, retainedProbeExhausted);
+    }
 
     private string ActionLabel(FirstRunSetupAction action) => action switch
     {

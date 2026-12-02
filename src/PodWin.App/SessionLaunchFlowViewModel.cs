@@ -146,6 +146,9 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     public partial bool IsBusy { get; private set; }
 
     [ObservableProperty]
+    public partial bool IsAwaitingConsent { get; private set; }
+
+    [ObservableProperty]
     public partial SessionLaunchFlowState FlowState { get; private set; }
 
     public Task<SessionLaunchFlowState> CreateAsync(
@@ -178,7 +181,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
             if (cancellationToken.IsCancellationRequested)
                 return SetFlowState(SessionLaunchFlowState.Canceled);
             SetFlowState(SessionLaunchFlowState.AwaitingConsent);
-            if (!await confirm(CreateConfirmation(request, reconnect), cancellationToken))
+            if (!await ConfirmAsync(confirm, CreateConfirmation(request, reconnect), cancellationToken))
                 return SetFlowState(SessionLaunchFlowState.ConsentDeclined);
             if (cancellationToken.IsCancellationRequested)
                 return SetFlowState(SessionLaunchFlowState.Canceled);
@@ -258,7 +261,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                 return SetFlowState(SessionLaunchFlowState.Canceled);
             SetFlowState(SessionLaunchFlowState.AwaitingConsent);
             bool accepted;
-            try { accepted = await confirm(CreateConfirmation(action, target), cancellationToken); }
+            try { accepted = await ConfirmAsync(confirm, CreateConfirmation(action, target), cancellationToken); }
             catch (OperationCanceledException) { return SetFlowState(SessionLaunchFlowState.Canceled); }
             if (!accepted)
                 return SetFlowState(SessionLaunchFlowState.ConsentDeclined);
@@ -319,6 +322,22 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
             SessionLaunchAction.Terminate => SessionConsentText.Terminate(strings, target),
             _ => throw new ArgumentOutOfRangeException(nameof(action))
         }, null, target);
+
+    private async Task<bool> ConfirmAsync(
+        Func<SessionLaunchConfirmation, CancellationToken, Task<bool>> confirm,
+        SessionLaunchConfirmation confirmation,
+        CancellationToken cancellationToken)
+    {
+        IsAwaitingConsent = true;
+        try
+        {
+            return await confirm(confirmation, cancellationToken);
+        }
+        finally
+        {
+            IsAwaitingConsent = false;
+        }
+    }
 
     private void OnActionsStateChanged(SessionState changedState)
     {

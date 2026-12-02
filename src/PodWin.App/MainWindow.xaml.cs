@@ -1261,24 +1261,20 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     ? FirstRunStorageState.CheckFailed
                     : FirstRunStorageState.Checking
                 : FirstRunStorageState.Ready;
-        var session = connectedSession is not null
-            ? FirstRunSessionSetupState.Connected
-            : sessionFlow.IsBusy || sessionFlow.FlowState is
-                SessionLaunchFlowState.Launching or SessionLaunchFlowState.Observing
-                or SessionLaunchFlowState.AwaitingConsent
-                ? FirstRunSessionSetupState.Creating
-                : sessionFlow.Target is not null
-                    ? RunningOwnerTarget() is not null
-                        ? FirstRunSessionSetupState.Running
-                        : sessionFlow.State == SessionState.Stopped &&
-                            sessionFlow.FlowState is not
-                                (SessionLaunchFlowState.Failed or SessionLaunchFlowState.OutcomeUnknown)
-                            ? FirstRunSessionSetupState.Stopped
-                            : FirstRunSessionSetupState.Started
-                    : FirstRunSetupViewModel.FromRetainedProbe(
-                        retained,
-                        sessionFlyout.IsRetainedSessionProbeInFlight,
-                        retainedProbeExhausted);
+        var session = FirstRunSetupViewModel.SessionStateFrom(
+            connectedSession is not null,
+            sessionFlow.IsAwaitingConsent,
+            sessionFlow.IsBusy,
+            sessionFlow.FlowState is
+                SessionLaunchFlowState.Launching or SessionLaunchFlowState.Observing,
+            sessionFlow.Target is not null,
+            RunningOwnerTarget() is not null,
+            sessionFlow.State == SessionState.Stopped,
+            sessionFlow.FlowState is
+                SessionLaunchFlowState.Failed or SessionLaunchFlowState.OutcomeUnknown,
+            retained,
+            sessionFlyout.IsRetainedSessionProbeInFlight,
+            retainedProbeExhausted);
         firstRun.Update(new(
             prerequisites,
             storage,
