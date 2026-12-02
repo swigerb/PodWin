@@ -506,6 +506,10 @@ public sealed class ResponsivePageSourceContractTests
             StringComparison.Ordinal);
         Assert.Contains("DispatcherQueuePriority.Low,", code, StringComparison.Ordinal);
         Assert.Contains("QueueAboutExpansionTargetIntoView(4)", code, StringComparison.Ordinal);
+        Assert.Contains("checkedFrames < aboutRevealMinimumFrames", code, StringComparison.Ordinal);
+        Assert.Contains("checkedFrames < aboutRevealMaximumFrames", code, StringComparison.Ordinal);
+        Assert.Contains("CompositionTarget.Rendering +=", code, StringComparison.Ordinal);
+        Assert.Contains("CancelAboutExpansionReveal()", code, StringComparison.Ordinal);
         Assert.Contains("about.BringExpansionTargetIntoView(SettingsScrollViewer)", code,
             StringComparison.Ordinal);
         Assert.DoesNotContain("bringExpandedAboutIntoView", code, StringComparison.Ordinal);
@@ -517,7 +521,7 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Equal("SettingsScrollViewer",
             (string?)settingsScroller.Attribute(xaml + "Name"));
         var about = SourceTree.Read(@"src\PodWin.App\AboutSection.xaml.cs");
-        Assert.Contains("WslcSetupLink.UpdateLayout()", about, StringComparison.Ordinal);
+        Assert.Contains("GetExpansionTargetBounds(scrollViewer)", about, StringComparison.Ordinal);
         Assert.Contains("scrollViewer.ScrollableHeight", about, StringComparison.Ordinal);
         Assert.Contains("scrollViewer.ChangeView", about, StringComparison.Ordinal);
         Assert.DoesNotContain("StartBringIntoView", about, StringComparison.Ordinal);

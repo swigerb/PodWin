@@ -54,13 +54,31 @@ public sealed partial class AboutSection : UserControl
 
     internal bool BringExpansionTargetIntoView(ScrollViewer scrollViewer)
     {
-        WslcSetupLink.UpdateLayout();
-        if (WslcSetupLink.ActualHeight <= 0 || scrollViewer.ViewportHeight <= 0)
+        if (GetExpansionTargetBounds(scrollViewer) is not { } linkBounds ||
+            scrollViewer.ViewportHeight <= 0)
             return false;
 
-        var requestedOffset = scrollViewer.ScrollableHeight;
-        return Math.Abs(requestedOffset - scrollViewer.VerticalOffset) < 0.5 ||
-            scrollViewer.ChangeView(null, requestedOffset, null, true);
+        var requestedOffset = ScrollRevealOffset.Calculate(
+            linkBounds.Top,
+            linkBounds.Bottom,
+            scrollViewer.VerticalOffset,
+            scrollViewer.ViewportHeight,
+            scrollViewer.ScrollableHeight);
+        if (requestedOffset is null)
+            return true;
+
+        return Math.Abs(requestedOffset.Value - scrollViewer.VerticalOffset) < 0.5 ||
+            scrollViewer.ChangeView(null, requestedOffset.Value, null, true);
+    }
+
+    internal Rect? GetExpansionTargetBounds(ScrollViewer scrollViewer)
+    {
+        if (WslcSetupLink.ActualWidth <= 0 || WslcSetupLink.ActualHeight <= 0 ||
+            scrollViewer.Content is not UIElement content)
+            return null;
+
+        return WslcSetupLink.TransformToVisual(content).TransformBounds(
+            new Rect(0, 0, WslcSetupLink.ActualWidth, WslcSetupLink.ActualHeight));
     }
 
     // Same dialog and presenter as the shell's guide link: the presenter's per-root gate means this can

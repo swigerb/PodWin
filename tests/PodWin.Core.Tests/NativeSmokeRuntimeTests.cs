@@ -1050,12 +1050,24 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("Assert-AboutSetupVisibleWithoutScroll 'Light first'", sections,
             StringComparison.Ordinal);
+        Assert.Contains("Assert-AboutSetupVisibleWithReleaseNotesOpen", sections,
+            StringComparison.Ordinal);
         Assert.Contains("Set-SettingsScrollTop", sections, StringComparison.Ordinal);
         Assert.Contains("foreach ($theme in 'Light', 'Dark')", sections, StringComparison.Ordinal);
         Assert.Contains("Assert-AboutSetupVisibleWithoutScroll $theme", sections, StringComparison.Ordinal);
         Assert.Contains("Assert-SettingsScrollUnchangedAfterResize", sections,
             StringComparison.Ordinal);
         Assert.Contains("settings-about-expanded-$theme", sections, StringComparison.Ordinal);
+        var releaseNotes = FunctionBody(source,
+            "function Assert-AboutSetupVisibleWithReleaseNotesOpen {");
+        Assert.Contains("By-Id 'AboutReleaseNotes'", releaseNotes, StringComparison.Ordinal);
+        Assert.Contains("$notesPattern.Expand()", releaseNotes, StringComparison.Ordinal);
+        Assert.Contains("$sectionPattern.Collapse()", releaseNotes, StringComparison.Ordinal);
+        Assert.Contains("Set-SettingsScrollTop", releaseNotes, StringComparison.Ordinal);
+        Assert.Contains("$sectionPattern.Expand()", releaseNotes, StringComparison.Ordinal);
+        Assert.Contains("Assert-AboutSetupVisibleWithoutScroll 'S4 Release notes open'",
+            releaseNotes, StringComparison.Ordinal);
+        Assert.Contains("$notesPattern.Collapse()", releaseNotes, StringComparison.Ordinal);
     }
 
     [Fact]

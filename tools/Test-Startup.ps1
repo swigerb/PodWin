@@ -1308,6 +1308,44 @@ function Assert-AboutSetupVisibleWithoutScroll([string] $Theme) {
     Write-Host "PASS: $Theme About expansion brought $linkId wholly into view without scrolling it."
 }
 
+function Assert-AboutSetupVisibleWithReleaseNotesOpen {
+    $section = Wait-ForUi { By-Id 'SettingsAboutDetails' } 'Settings About expander for S4'
+    $sectionPattern = $section.GetCurrentPattern(
+        [System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+    $notes = Wait-ForUi { By-Id 'AboutReleaseNotes' } 'About Release notes expander for S4'
+    $notesPattern = $notes.GetCurrentPattern(
+        [System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+    try {
+        $notesPattern.Expand()
+        $null = Wait-ForUi {
+            $notesPattern.Current.ExpandCollapseState -eq
+                [System.Windows.Automation.ExpandCollapseState]::Expanded
+        } 'About Release notes expanded for S4'
+        $sectionPattern.Collapse()
+        $null = Wait-ForUi {
+            $sectionPattern.Current.ExpandCollapseState -eq
+                [System.Windows.Automation.ExpandCollapseState]::Collapsed
+        } 'Settings About collapsed for S4'
+        Set-SettingsScrollTop
+        $sectionPattern.Expand()
+        $null = Wait-ForUi {
+            $sectionPattern.Current.ExpandCollapseState -eq
+                [System.Windows.Automation.ExpandCollapseState]::Expanded
+        } 'Settings About re-expanded for S4'
+        Assert-AboutSetupVisibleWithoutScroll 'S4 Release notes open'
+    }
+    finally {
+        if ($notesPattern.Current.ExpandCollapseState -eq
+            [System.Windows.Automation.ExpandCollapseState]::Expanded) {
+            $notesPattern.Collapse()
+            $null = Wait-ForUi {
+                $notesPattern.Current.ExpandCollapseState -eq
+                    [System.Windows.Automation.ExpandCollapseState]::Collapsed
+            } 'About Release notes collapsed after S4'
+        }
+    }
+}
+
 function Get-SettingsScrollPattern {
     $section = Wait-ForUi { By-Id 'SettingsAboutDetails' } 'Settings About expander'
     foreach ($viewer in (Get-ViewportChain $section).Viewers) {
@@ -1427,6 +1465,7 @@ function Assert-SecondarySections([string] $Destination) {
             if ($id -eq 'SettingsAboutDetails' -and $MinimumSize) {
                 Assert-AboutSetupVisibleWithoutScroll 'Light first'
                 Save-DetailsScreenshot 'settings-about-expanded-Light-first'
+                Assert-AboutSetupVisibleWithReleaseNotesOpen
                 foreach ($theme in 'Light', 'Dark') {
                     Set-DialogAppearance $theme
                     $section = Wait-ForUi { By-Id $id } "$id expander in $theme"

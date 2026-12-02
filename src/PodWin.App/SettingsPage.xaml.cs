@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using PodWin.Presentation;
 
@@ -8,6 +9,10 @@ namespace PodWin.App;
 
 public sealed partial class SettingsPage : Page
 {
+    private const int aboutRevealMinimumFrames = 24;
+    private const int aboutRevealMaximumFrames = 180;
+    private EventHandler<object>? aboutRevealRendering;
+    private long? aboutExpansionPropertyToken;
     private ShellPages pages = null!;
     private bool ready;
     public SettingsViewModel ViewModel { get; private set; } = null!;
@@ -33,7 +38,11 @@ public sealed partial class SettingsPage : Page
         Bindings.Update();
         ready = true;
     }
-    protected override void OnNavigatedFrom(NavigationEventArgs e) => ready = false;
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        ready = false;
+        CancelAboutExpansionReveal();
+    }
     private async void OpenLogsFolder_Click(object sender, RoutedEventArgs e) => await pages.OpenLogsFolderAsync();
     private async void Theme_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -74,49 +83,77 @@ public sealed partial class SettingsPage : Page
     {
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
+            CancelAboutExpansionReveal();
             if (!ready || !SettingsAboutDetails.IsLoaded)
                 return;
             if (!SettingsAboutDetails.IsExpanded)
             {
-                var token = 0L;
-                token = SettingsAboutDetails.RegisterPropertyChangedCallback(
+                aboutExpansionPropertyToken = SettingsAboutDetails.RegisterPropertyChangedCallback(
                     Expander.IsExpandedProperty, (_, _) =>
                     {
+                        var token = aboutExpansionPropertyToken;
+                        aboutExpansionPropertyToken = null;
+                        if (token is not null)
+                            SettingsAboutDetails.UnregisterPropertyChangedCallback(
+                                Expander.IsExpandedProperty, token.Value);
                         if (!SettingsAboutDetails.IsExpanded)
                             return;
-                        SettingsAboutDetails.UnregisterPropertyChangedCallback(
-                            Expander.IsExpandedProperty, token);
                         QueueAboutExpansionTargetIntoView(remainingAttempts);
                     });
                 return;
             }
 
+            var checkedFrames = 0;
+
             void RevealAfterLayout(object? sender, object args)
             {
-                SettingsScrollViewer.LayoutUpdated -= RevealAfterLayout;
-                if (!ready || !SettingsAboutDetails.IsLoaded)
+                if (!ready || !SettingsAboutDetails.IsLoaded ||
+                    AboutContent.Content is not AboutSection about)
+                {
+                    CancelAboutExpansionReveal();
                     return;
+                }
                 if (!SettingsAboutDetails.IsExpanded)
                 {
+                    CancelAboutExpansionReveal();
                     return;
                 }
 
-                SettingsScrollViewer.UpdateLayout();
-                if (AboutContent.Content is AboutSection about &&
-                    about.BringExpansionTargetIntoView(SettingsScrollViewer))
+                checkedFrames++;
+                if (checkedFrames < aboutRevealMinimumFrames)
                     return;
 
-                RetryAfterLayout();
+                var revealed = about.BringExpansionTargetIntoView(SettingsScrollViewer);
+                if (checkedFrames < aboutRevealMaximumFrames)
+                    return;
+
+                CancelAboutExpansionReveal();
+                if (revealed)
+                    return;
+
+                if (remainingAttempts > 0)
+                    QueueAboutExpansionTargetIntoView(remainingAttempts - 1);
             }
 
-            void RetryAfterLayout()
-            {
-                if (remainingAttempts-- > 0)
-                    SettingsScrollViewer.LayoutUpdated += RevealAfterLayout;
-            }
-
-            RevealAfterLayout(null, EventArgs.Empty);
+            aboutRevealRendering = RevealAfterLayout;
+            CompositionTarget.Rendering += aboutRevealRendering;
         });
+    }
+
+    private void CancelAboutExpansionReveal()
+    {
+        if (aboutExpansionPropertyToken is { } token)
+        {
+            aboutExpansionPropertyToken = null;
+            SettingsAboutDetails.UnregisterPropertyChangedCallback(
+                Expander.IsExpandedProperty, token);
+        }
+
+        if (aboutRevealRendering is null)
+            return;
+
+        CompositionTarget.Rendering -= aboutRevealRendering;
+        aboutRevealRendering = null;
     }
 
     private void QueueExpandedSectionIntoView(Expander section, int remainingAttempts)
