@@ -149,6 +149,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
 
     public void SetSessionConnected(bool connected)
     {
+        DeleteStatus = "";
         if (IsSessionConnected == connected)
             return;
         IsSessionConnected = connected;
@@ -220,6 +221,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
         RuntimeCapabilityContext capabilities,
         CancellationToken cancellationToken)
     {
+        DeleteStatus = "";
         ArgumentNullException.ThrowIfNull(confirm);
         ArgumentNullException.ThrowIfNull(execute);
         ArgumentNullException.ThrowIfNull(read);
@@ -374,14 +376,20 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
             var detail = mutationInventory?.Items.FirstOrDefault(item =>
                 string.Equals(item.Volume.Name, entry.Row.Name, StringComparison.Ordinal));
             VolumeMutationPlan? plan = detail is not null && mutationCapabilities is not null
-                ? VolumeMutationPlanner.CreateRemovePlan(
-                    mutationInventory!, [detail.Volume.Name], mutationCapabilities)
+                ? TryCreateRemovePlan(detail.Volume.Name)
                 : null;
+            var hasSafeIdentity = !string.IsNullOrWhiteSpace(entry.Row.Name) &&
+                !entry.Row.Name.StartsWith('-') &&
+                !entry.Row.Name.Any(character =>
+                    char.IsWhiteSpace(character) || char.IsControl(character)) &&
+                uniqueNames.Contains(entry.Row.Name);
+            var canDelete = CanUseRows && hasSafeIdentity && plan?.IsExecutable == true;
             var item = new VolumeListItem(entry.Row, keys[entry.Index])
             {
                 ReferencingContainerCount = detail?.ReferencingContainerCount,
-                CanDelete = plan?.IsExecutable == true,
-                DeleteUnavailableReason = DeleteUnavailableReason(plan, detail)
+                CanDelete = canDelete,
+                DeleteUnavailableReason = DeleteUnavailableReason(
+                    plan, detail, CanUseRows, hasSafeIdentity)
             };
             return item with { DetailsAccessibleName = RowDetailsName(item, strings) };
         });
@@ -480,10 +488,14 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
     }
 
     private string DeleteUnavailableReason(
-        VolumeMutationPlan? plan, VolumeInventoryItem? item)
+        VolumeMutationPlan? plan, VolumeInventoryItem? item, bool canUseRows, bool hasSafeIdentity)
     {
-        if (plan?.IsExecutable == true)
+        if (canUseRows && hasSafeIdentity && plan?.IsExecutable == true)
             return "";
+        if (!hasSafeIdentity)
+            return strings.GetString("VolumesDeleteUnavailableUsage");
+        if (!canUseRows && plan?.IsExecutable == true)
+            return strings.GetString("VolumesDeleteUnavailable");
         if (plan?.BlockedReasons.Any(reason =>
                 reason.Code == VolumeMutationBlockCode.InUse) == true)
             return Format("VolumesDeleteUnavailableInUse",
@@ -495,6 +507,19 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
                     VolumeMutationBlockCode.UsageUnavailable)
                 ? "VolumesDeleteUnavailableUsage"
                 : "VolumesDeleteUnavailableCapability");
+    }
+
+    private VolumeMutationPlan? TryCreateRemovePlan(string name)
+    {
+        try
+        {
+            return VolumeMutationPlanner.CreateRemovePlan(
+                mutationInventory!, [name], mutationCapabilities!);
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
     }
 
     private string Format(string key, params object?[] values) =>

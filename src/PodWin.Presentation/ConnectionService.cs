@@ -113,12 +113,15 @@ public sealed class ConnectionService(WslcClient client, IConnectionDialogs dial
         return await client.ReadVolumeInventoryAsync(session, context, cancellationToken);
     }
 
-    public Task<VolumeMutationExecutionResult> RemoveVolumeAsync(
+    public async Task<VolumeMutationExecutionResult> RemoveVolumeAsync(
         VolumeMutationPlan plan, VolumeMutationConsent consent, RuntimeCapabilityContext context,
         CancellationToken cancellationToken)
     {
-        RequireConnection(plan.Session);
-        return new VolumeMutationService(client).ExecuteAsync(
+        var currentGeneration = RequireConnection(plan.Session);
+        await ConfirmSessionAsync(
+            plan.Session, RuntimeOperation.VolumeRemove, cancellationToken, currentGeneration);
+        RequireConnection(plan.Session, currentGeneration);
+        return await new VolumeMutationService(client).ExecuteAsync(
             plan, consent, context, cancellationToken);
     }
 
