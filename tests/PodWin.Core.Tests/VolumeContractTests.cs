@@ -55,6 +55,18 @@ public sealed class VolumeContractTests
         await Assert.ThrowsAsync<FormatException>(() => client.InspectVolumeAsync(new(1, "test"), "fixture", CancellationToken.None));
     }
 
+    [Fact]
+    public void Patch5VolumeListNdjsonSupportsThePostRemoveRead()
+    {
+        const string output =
+            """{"Availability":"N/A","Driver":"guest","Group":"N/A","Labels":"","Links":"N/A","Mountpoint":"/var/lib/docker/volumes/qual105-busy/_data","Name":"qual105-busy","Scope":"local","Size":"N/A","Status":"N/A"}""";
+
+        var volume = Assert.Single(WslcJson.ParseVolumes(output));
+        Assert.Equal("qual105-busy", volume.Name);
+        Assert.Equal("guest", volume.Driver);
+        Assert.Equal("/var/lib/docker/volumes/qual105-busy/_data", volume.Mountpoint);
+    }
+
     [Theory]
     [InlineData("[]")]
     [InlineData("{}")]

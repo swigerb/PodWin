@@ -23,8 +23,9 @@ Direct and Store builds. Stats and events are Core-only and are not shown in
 the UI. Both builds can manage their PodWin-owned session (create, reconnect,
 check state, terminate, and close), pull images, and use the qualified
 agent-sandbox route. Network list and inspect reads are supported in either
-build after that channel-owned session is confirmed Running. On 3.0.5, volume
-removal and ordinary container actions stay unavailable. This baseline reflects
+build after that channel-owned session is confirmed Running. On WSLc 3.0.5,
+volume removal works only on the qualified x64 builds 26100, 26200 and 26300;
+ordinary container actions stay unavailable. This baseline reflects
 reviewed output contracts, not a claim that every feature requires that runtime
 version. On builds 26100 and 26200, owned-session, image-pull, and agent-sandbox
 SDK routes require the installed WSLc 3.0.5 runtime. Installed runtimes 3.0.3
@@ -43,8 +44,9 @@ known Direct or Store channel. Installed runtime 3.0.5 is allowlisted for Direct
 and Store-owned environment management and image pull on those hosts. On
 builds 26100 and 26200, SDK-owner operations that require an installed runtime
 accept only 3.0.5; installed 3.0.3 and 3.0.4 remain SDK-qualified only on build
-26300. Other operations, including volume removal, keep the
-3.0.3/3.0.4 gate. SDK routes require both the installed-runtime and package gates,
+26300. Volume removal additionally accepts client 3.0.5 only on those three
+reviewed x64 builds; network removal and other operations keep the 3.0.3/3.0.4
+gate. SDK routes require both the installed-runtime and package gates,
 not CLI presence; CLI routes require the client gate, not SDK/runtime knowledge.
 Callers supply ``InstalledRuntimeVersion`` from independently established installed
 service/runtime version evidence (for example, previously obtained session-manager

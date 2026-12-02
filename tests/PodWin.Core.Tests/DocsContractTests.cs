@@ -1796,8 +1796,9 @@ public sealed class DocsContractTests
             Flat(HeadingSection(raw, "## Accuracy review")), StringComparison.Ordinal);
         Assert.Contains(
             "| Volume inventory and Delete | Reads: Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64; " +
-            "reviewed WSLc 3.0.3 and 3.0.4 read-only use also works on later x64 builds; unavailable on Arm64. Delete: only x64, " +
-            "Windows 11 build 22621 or later, and WSLc 3.0.3 or 3.0.4; unavailable on Arm64 and with WSLc 3.0.5 | State " +
+            "reviewed WSLc 3.0.3 and 3.0.4 read-only use also works on later x64 builds; unavailable on Arm64. Delete: WSLc " +
+            "3.0.3 and 3.0.4 on x64 Windows 11 build 22621 or later, or WSLc 3.0.5 on x64 builds 26100, 26200 and 26300; " +
+            "unavailable on Arm64 | State " +
             "redacted values, unused-volume consent and confirmation, and no create, in-use removal, force removal, pruning or reclamation |",
             Flat(HeadingSection(raw, "## Accuracy review")), StringComparison.Ordinal);
 
@@ -2645,7 +2646,7 @@ public sealed class DocsContractTests
         const string reads = "With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. Stats and events are Core-only and are not shown in the UI.";
         const string networks = "Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running.";
         const string ownership = "Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route.";
-        const string unavailable = "On 3.0.5, volume removal and ordinary container actions stay unavailable.";
+        const string unavailable = "On WSLc 3.0.5, volume removal works only on the qualified x64 builds 26100, 26200 and 26300; ordinary container actions stay unavailable.";
         foreach (var text in new[] {
                      Flat(Read("README.rst")),
                      Flat(Read("docs", "troubleshooting.rst")),

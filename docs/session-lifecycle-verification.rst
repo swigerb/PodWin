@@ -47,7 +47,8 @@ Prerequisites
   reconnect, check state, terminate, and close), pull images, and use the
   qualified agent-sandbox route. Network list and inspect reads are supported
   in either build after that channel-owned session is confirmed Running. On
-  3.0.5, volume removal and ordinary container actions stay unavailable. The
+  WSLc 3.0.5, volume removal works only on the qualified x64 builds 26100,
+  26200 and 26300; ordinary container actions stay unavailable. The
   SDK is pinned at 3.0.3. Any other client, runtime, or build combination blocks
   the owned-session path.
 * Either a Direct build (unpackaged, Velopack) or a Store build (MSIX). The

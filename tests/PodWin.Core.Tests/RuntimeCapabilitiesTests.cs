@@ -94,11 +94,10 @@ public sealed class RuntimeCapabilitiesTests
     [InlineData("3.0.5.0", false)]
     [InlineData("3.0.5.1", false)]
     [InlineData("3.0.6", false)]
-    public void CliMutationsRemainBoundAtPatch4(string version, bool available)
+    public void NetworkRemovalRemainsBoundAtPatch4(string version, bool available)
     {
-        foreach (var operation in new[] { RuntimeOperation.VolumeRemove, RuntimeOperation.NetworkRemove })
-            Assert.Equal(available, RuntimeCapabilities.Evaluate(
-                Known with { ClientVersion = version }, operation).IsAvailable);
+        Assert.Equal(available, RuntimeCapabilities.Evaluate(
+            Known with { ClientVersion = version }, RuntimeOperation.NetworkRemove).IsAvailable);
     }
 
     [Theory]
@@ -332,7 +331,7 @@ public sealed class RuntimeCapabilitiesTests
     [Theory]
     [InlineData("3.0.5")]
     [InlineData("3.0.5.0")]
-    public void Patch5ClientIsAcceptedForCliReadsButNotVolumeRemoval(string version)
+    public void Patch5ClientIsAcceptedForCliReadsAndVolumeRemoval(string version)
     {
         var context = Known with { ClientVersion = version };
         foreach (var operation in cliReadOperations)
@@ -341,7 +340,7 @@ public sealed class RuntimeCapabilitiesTests
             Assert.True(result.IsAvailable);
             Assert.Equal(RuntimeRoute.Cli, result.Route);
         }
-        Assert.False(RuntimeCapabilities.Evaluate(context, RuntimeOperation.VolumeRemove).IsAvailable);
+        Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.VolumeRemove).IsAvailable);
         Assert.False(RuntimeCapabilities.Evaluate(context, RuntimeOperation.NetworkRemove).IsAvailable);
     }
 
@@ -510,6 +509,37 @@ public sealed class RuntimeCapabilitiesTests
         }
     }
 
+    [Fact]
+    public void Patch5VolumeRemovalUsesASpecificReasonOnUnreviewedBuild()
+    {
+        var capability = RuntimeCapabilities.Evaluate(
+            Known with { ClientVersion = "3.0.5", WindowsBuild = 22631 },
+            RuntimeOperation.VolumeRemove);
+
+        Assert.False(capability.IsAvailable);
+        Assert.Equal(
+            ["WSLc 3.0.5 volume removal is unverified on this OS build; only builds 26100, 26200 and 26300 have reviewed evidence."],
+            capability.UnavailableReasons);
+    }
+
+    [Theory]
+    [InlineData(26100, RuntimeChannel.Direct)]
+    [InlineData(26200, RuntimeChannel.Direct)]
+    [InlineData(26300, RuntimeChannel.Direct)]
+    [InlineData(26100, RuntimeChannel.Store)]
+    [InlineData(26200, RuntimeChannel.Store)]
+    [InlineData(26300, RuntimeChannel.Store)]
+    public void Patch5VolumeRemovalIsAvailableOnlyOnReviewedX64Builds(
+        int build, RuntimeChannel channel)
+    {
+        var context = Known with
+        {
+            ClientVersion = "3.0.5", WindowsBuild = build, Channel = channel
+        };
+
+        Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.VolumeRemove).IsAvailable);
+    }
+
     [Theory]
     [InlineData(26100)]
     [InlineData(26200)]
@@ -525,7 +555,7 @@ public sealed class RuntimeCapabilitiesTests
             };
             Assert.All(cliReadOperations,
                 operation => Assert.True(RuntimeCapabilities.Evaluate(context, operation).IsAvailable));
-            Assert.False(RuntimeCapabilities.Evaluate(context, RuntimeOperation.VolumeRemove).IsAvailable);
+            Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.VolumeRemove).IsAvailable);
             Assert.False(RuntimeCapabilities.Evaluate(context, RuntimeOperation.NetworkRemove).IsAvailable);
             Assert.All(new[] { RuntimeOperation.Gpu, RuntimeOperation.VhdVolumes,
                 RuntimeOperation.ContainerCreateStartStopDelete, RuntimeOperation.NonTtyProcess },

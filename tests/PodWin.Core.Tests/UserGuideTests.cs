@@ -360,7 +360,7 @@ public sealed class UserGuideTests
             Assert.Single(Regex.Matches(source, Regex.Escape("Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route.")));
             Assert.Single(Regex.Matches(source, Regex.Escape("Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running.")));
             Assert.Contains("Create session and Reconnect are shown in both Direct and Store builds", source);
-            Assert.Single(Regex.Matches(source, Regex.Escape("On 3.0.5, volume removal and ordinary container actions stay unavailable.")));
+            Assert.Single(Regex.Matches(source, Regex.Escape("On WSLc 3.0.5, volume removal works only on the qualified x64 builds 26100, 26200 and 26300; ordinary container actions stay unavailable.")));
             Assert.Single(Regex.Matches(source, Regex.Escape("On Windows 11 24H2 and 25H2 (builds 26100 and 26200), owned-session, image-pull, and agent-sandbox SDK routes require the installed WSLc 3.0.5 runtime; installed runtimes 3.0.3 and 3.0.4 remain qualified for those SDK routes only on build 26300.")));
             Assert.Contains("CLI reads remain independent of the installed runtime.", source);
     }

@@ -119,7 +119,6 @@ public sealed class MutationFailClosedMatrixTests
     [InlineData("build-null")]
     [InlineData("arm64")]
     [InlineData("unknown-arch")]
-    [InlineData("client-3.0.5")]
     [InlineData("client-null")]
     [InlineData("package-3.0.4")]
     [InlineData("package-null")]
@@ -163,7 +162,6 @@ public sealed class MutationFailClosedMatrixTests
     [InlineData("build-null")]
     [InlineData("arm64")]
     [InlineData("unknown-arch")]
-    [InlineData("client-3.0.5")]
     [InlineData("client-null")]
     public void VolumeRemoveIsRefusedOnEveryUnqualifiedCliCell(string cell) =>
         Assert.All(new Action[]
@@ -172,6 +170,18 @@ public sealed class MutationFailClosedMatrixTests
             () => NetworkMutationCommandBuilder.BuildRemove(
                 session, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Cell(cell))
         }, action => Assert.Throws<NotSupportedException>(action));
+
+    [Fact]
+    public void Patch5VolumeRemovalIsScopedSeparatelyFromNetworkRemoval()
+    {
+        var context = Cell("client-3.0.5");
+
+        Assert.Equal(["--session", "owned", "volume", "remove", "data"],
+            VolumeMutationCommandBuilder.BuildRemove(session, "data", context));
+        Assert.Throws<NotSupportedException>(() =>
+            NetworkMutationCommandBuilder.BuildRemove(
+                session, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", context));
+    }
 
     [Fact]
     public void VolumeRemoveUsesTheCliCellNotTheSdkOwnerCell() =>

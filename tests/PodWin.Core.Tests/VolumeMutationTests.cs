@@ -243,6 +243,36 @@ public sealed class VolumeMutationTests
             VolumeMutationCommandBuilder.BuildRemove(session, "db-data", unavailable));
     }
 
+    [Fact]
+    public void Patch5QualifiedBuildReachesPlannerAndBuilderWithoutForce()
+    {
+        var context = capable with
+        {
+            ClientVersion = "3.0.5", WindowsBuild = 26200, Channel = RuntimeChannel.Store
+        };
+        var plan = VolumeMutationPlanner.CreateRemovePlan(Inventory(("db-data", 0)), ["db-data"], context);
+
+        Assert.True(plan.IsExecutable);
+        Assert.Equal(
+            ["--session", "Dev & Test", "volume", "remove", "db-data"],
+            VolumeMutationCommandBuilder.BuildRemove(session, "db-data", context));
+    }
+
+    [Fact]
+    public void Patch5UnreviewedBuildBlocksPlannerAndBuilder()
+    {
+        var context = capable with { ClientVersion = "3.0.5", WindowsBuild = 22631 };
+        var plan = VolumeMutationPlanner.CreateRemovePlan(Inventory(("db-data", 0)), ["db-data"], context);
+        const string reason =
+            "WSLc 3.0.5 volume removal is unverified on this OS build; only builds 26100, 26200 and 26300 have reviewed evidence.";
+
+        Assert.False(plan.IsExecutable);
+        Assert.Contains(plan.BlockedReasons, block => block.Message == reason);
+        var error = Assert.Throws<NotSupportedException>(() =>
+            VolumeMutationCommandBuilder.BuildRemove(session, "db-data", context));
+        Assert.Equal(reason, error.Message);
+    }
+
     private static VolumeInventory Inventory(params (string Name, int? References)[] entries) =>
         new(session, entries.Select(entry => new VolumeInventoryItem(new VolumeSummary
         {

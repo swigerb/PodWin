@@ -258,8 +258,8 @@ Client 3.0.5 uses the same architecture and channel axes but requires Windows
 channel gate does not lower the Store package's install floor: the MSIX manifest
 requires Windows 11 24H2 (build 26100). These
 reads never activate the SDK, so the Store build can
-use that qualified 3.0.5 read cell. CLI volume removal remains reviewed only
-through 3.0.4. A missing runtime component surfaces through the CLI's own
+use that qualified 3.0.5 read cell. CLI volume removal also accepts 3.0.5 only
+on qualified x64 builds 26100, 26200 and 26300. A missing runtime component surfaces through the CLI's own
 nonzero exit and typed error mapping, never as an empty successful inventory.
 SDK-owner operations (environment creation, pull, container
 create/start/stop/delete, non-TTY process, GPU, VHD volumes) keep every gate:

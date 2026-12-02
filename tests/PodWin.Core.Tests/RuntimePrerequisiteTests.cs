@@ -485,14 +485,14 @@ public sealed class RuntimePrerequisiteTests
     }
 
     [Fact]
-    public async Task Patch5VolumeRemovalRemainsRefused()
+    public async Task Patch5VolumeRemovalReachesTheProbeWhileNetworkRemovalRemainsRefused()
     {
         var direct = Patch5Client;
         var volumeWsl = new FakeWsl();
         var volume = await new RuntimePrerequisites(() => direct, volumeWsl, new FakeSdk())
             .CheckAsync(RuntimeOperation.VolumeRemove, default);
-        Assert.False(volume.IsReady);
-        Assert.Empty(volumeWsl.Calls);
+        Assert.True(volume.IsReady);
+        Assert.Equal(["--version"], Assert.Single(volumeWsl.Calls));
         var networkWsl = new FakeWsl();
         var network = await new RuntimePrerequisites(() => direct, networkWsl, new FakeSdk())
             .CheckAsync(RuntimeOperation.NetworkRemove, default);
