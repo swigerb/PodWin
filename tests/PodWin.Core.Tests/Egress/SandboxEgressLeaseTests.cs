@@ -1036,11 +1036,17 @@ public sealed class SandboxEgressLeaseTests
         await stalled.SendAsync(RelayProtocol.Open(1, 80, "example.test"));
         await stalled.InputStream.WriteStarted.Task.WaitAsync(TimeSpan.FromSeconds(1));
         await AdvanceAsync(clock, EgressLimits.PipeStallTimeout);
-        await AdvanceAsync(clock, EgressLimits.LoopDrainTimeout);
         await WaitForAsync(
             () => stalledLease.ShutdownReason is not null,
             TimeSpan.FromSeconds(1),
             "The 60 second pipe stall did not trigger teardown.");
+        await WaitForAsync(
+            () => stalledLease.PendingLoopCount == 1,
+            TimeSpan.FromSeconds(1),
+            "Teardown did not leave only the stalled write loop pending.");
+        await AdvanceAsync(clock, EgressLimits.LoopDrainTimeout);
+        await stalledLease.WaitForShutdownAsync()
+            .WaitAsync(TimeSpan.FromSeconds(1));
         Assert.Equal(EgressShutdownReason.RelayStalled, stalledLease.ShutdownReason);
         Assert.Equal(1, stalledLease.PendingLoopCount);
 
