@@ -287,7 +287,7 @@ public sealed class UpdateTests
 
         Assert.True(fixture.Model.Downloaded);
         Assert.True(fixture.Model.RestartCommand.CanExecute(null));
-        Assert.Contains("Update failed", fixture.Model.Status);
+        Assert.Equal(LocalizationTests.English.GetString("UpdatesRestartRefused"), fixture.Model.Status);
         Assert.DoesNotContain("report-restart-failed", fixture.Events);
         Assert.DoesNotContain("apply", fixture.Events);
         Assert.DoesNotContain("exit", fixture.Events);
@@ -296,6 +296,62 @@ public sealed class UpdateTests
         fixture.Events.Clear();
         await fixture.Model.RestartCommand.ExecuteAsync(null);
         Assert.Equal(["consent-restart:1.2.3", "verify", "shutdown", "apply", "exit"], fixture.Events);
+    }
+
+    [Fact]
+    public async Task OwnerBusyRestartIsRefusedBeforeTeardownAndCanBeRetried()
+    {
+        var runtime = new BusyOnceOwnedRuntime();
+        var lifecycle = new SessionLifecycle(runtime);
+        var released = 0;
+        var fixture = new Fixture
+        {
+            ShutdownBehavior = token => UpdateRestartPreparation.PrepareAsync(
+                lifecycle, runtime.Target, _ =>
+                {
+                    released++;
+                    return Task.CompletedTask;
+                }, token),
+        };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.Equal(0, released);
+        Assert.Equal(0, runtime.Terminations);
+        Assert.True(fixture.Model.Downloaded);
+        Assert.Equal(LocalizationTests.English.GetString("UpdatesRestartRefused"), fixture.Model.Status);
+        Assert.DoesNotContain("report-restart-failed", fixture.Events);
+        Assert.DoesNotContain("apply", fixture.Events);
+        Assert.DoesNotContain("exit", fixture.Events);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, released);
+        Assert.Equal(1, runtime.Terminations);
+        Assert.Contains("exit", fixture.Events);
+    }
+
+    [Fact]
+    public async Task FailureAfterRestartTeardownBeginsStillReportsFailureAndExits()
+    {
+        var runtime = new FailingTerminationOwnedRuntime();
+        var lifecycle = new SessionLifecycle(runtime);
+        var fixture = new Fixture
+        {
+            ShutdownBehavior = token => UpdateRestartPreparation.PrepareAsync(
+                lifecycle, runtime.Target, _ => Task.CompletedTask, token),
+        };
+        await fixture.Model.CheckCommand.ExecuteAsync(null);
+        await fixture.Model.DownloadCommand.ExecuteAsync(null);
+
+        await fixture.Model.RestartCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, runtime.Terminations);
+        Assert.Contains("report-restart-failed", fixture.Events);
+        Assert.Contains("exit", fixture.Events);
+        Assert.DoesNotContain("apply", fixture.Events);
     }
 
     [Fact]
@@ -440,7 +496,7 @@ public sealed class UpdateTests
             await fixture.Model.DownloadCommand.ExecuteAsync(null);
         if (failingStep == "shutdown-refused")
             await fixture.Model.RestartCommand.ExecuteAsync(null);
-        Assert.Contains("Update failed", fixture.Model.Status);
+        Assert.Contains(failingStep == "shutdown-refused" ? "couldn't restart" : "Update failed", fixture.Model.Status);
         Assert.DoesNotContain("exit", fixture.Events);
         if (failingStep != "apply")
             Assert.DoesNotContain("apply", fixture.Events);
@@ -711,7 +767,7 @@ public sealed class UpdateTests
         "Downloading 1.2.3...",
         "Version 1.2.3 is ready. Restart requires separate approval; closing normally will not apply it.",
         "Preparing to restart...",
-        "Update failed (0x80131509). Nothing will be applied automatically. Retry the action.",
+        "Update couldn't restart because a session operation is still running. Try again when it finishes.",
         "Checking GitHub Releases...",
         "No newer stable release is available.",
         "Checking GitHub Releases...",
@@ -727,7 +783,7 @@ public sealed class UpdateTests
         [
             Pseudo("UpdatesNotInstalled"), Pseudo("UpdatesIdle"), Pseudo("UpdatesChecking"), P("UpdatesAvailable", "1.2.3"),
             P("UpdatesDownloading", "1.2.3"), P("UpdatesReady", "1.2.3"), Pseudo("UpdatesPreparingRestart"),
-            P("UpdatesFailed", new UpdateRestartRefusedException().HResult),
+            Pseudo("UpdatesRestartRefused"),
             Pseudo("UpdatesChecking"), Pseudo("UpdatesNoNewerRelease"),
             Pseudo("UpdatesChecking"), Pseudo("UpdatesCanceled")
         ], await WalkStatusText(new ResourceStrings(Pseudo)));
@@ -974,6 +1030,38 @@ public sealed class UpdateTests
         {
             Terminated = true;
             return Task.FromResult(Result);
+        }
+    }
+
+    private sealed class BusyOnceOwnedRuntime : IOwnedSessionRuntime
+    {
+        public RuntimeSession Target { get; } = new(1, "owned");
+        public int Terminations { get; private set; }
+        private bool refused;
+        public Task<SessionState> ObserveAsync(CancellationToken token) => throw new NotSupportedException();
+        public Task<SessionState> StartAsync(CancellationToken token) => throw new NotSupportedException();
+        public Task<SessionState> TerminateAsync(CancellationToken token)
+        {
+            if (!refused)
+            {
+                refused = true;
+                throw new SessionOperationBusyException();
+            }
+            Terminations++;
+            return Task.FromResult(SessionState.Stopped);
+        }
+    }
+
+    private sealed class FailingTerminationOwnedRuntime : IOwnedSessionRuntime
+    {
+        public RuntimeSession Target { get; } = new(1, "owned");
+        public int Terminations { get; private set; }
+        public Task<SessionState> ObserveAsync(CancellationToken token) => throw new NotSupportedException();
+        public Task<SessionState> StartAsync(CancellationToken token) => throw new NotSupportedException();
+        public Task<SessionState> TerminateAsync(CancellationToken token)
+        {
+            Terminations++;
+            throw new IOException("Synthetic post-teardown failure.");
         }
     }
 

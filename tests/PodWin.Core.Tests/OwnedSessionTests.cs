@@ -1303,7 +1303,7 @@ public sealed class OwnedSessionTests
         {
             await pullEntered.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
-            var blockedMutation = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            var blockedMutation = await Assert.ThrowsAsync<SessionOperationBusyException>(() =>
                 lifecycle.TerminateAsync(lifecycle.Target, CancellationToken.None));
             Assert.Equal("An owner operation is already in progress.", blockedMutation.Message);
             Assert.Equal(["start", "pull"], factory.Owner.Calls);
@@ -1351,7 +1351,7 @@ public sealed class OwnedSessionTests
             cancellation.Cancel();
             Assert.False(pendingPull.IsCompleted);
 
-            var blockedMutation = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            var blockedMutation = await Assert.ThrowsAsync<SessionOperationBusyException>(() =>
                 lifecycle.TerminateAsync(lifecycle.Target, CancellationToken.None));
             Assert.Equal("An owner operation is already in progress.", blockedMutation.Message);
             Assert.Equal(["start", "pull"], factory.Owner.Calls);
@@ -1363,6 +1363,50 @@ public sealed class OwnedSessionTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pendingPull.WaitAsync(TimeSpan.FromSeconds(10)));
         Assert.Equal(SessionState.Unknown, await lifecycle.TerminateAsync(lifecycle.Target, CancellationToken.None));
         Assert.Equal(["start", "pull", "terminate"], factory.Owner.Calls);
+    }
+
+    [Fact]
+    public async Task HelperReadBusyRefusalIsTypedAndLeavesSessionUntouchedUntilRetry()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var factory = new Factory();
+        factory.Owner.ObservedState = SessionState.Running;
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery))
+        {
+            TerminationConfirmationTimeout = shortTerminationConfirmation,
+        };
+        var lifecycle = await service.CreateAsync(Request, Request, CancellationToken.None);
+        Assert.Equal(SessionState.Running, await lifecycle.ObserveAsync(CancellationToken.None));
+        await using var helper = await service.AcquireHelperLeaseAsync(lifecycle.Target, CancellationToken.None);
+        factory.Discovery.OnRunAsync = async arguments =>
+        {
+            if (arguments[0] == "--session" && arguments[2] == "container")
+            {
+                entered.TrySetResult();
+                await release.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            }
+        };
+
+        var pendingRead = helper.ReadInventoryAsync(CancellationToken.None);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        try
+        {
+            await Assert.ThrowsAsync<SessionOperationBusyException>(() =>
+                lifecycle.TerminateAsync(lifecycle.Target, CancellationToken.None));
+            Assert.Equal(["start"], factory.Owner.Calls);
+            Assert.Equal(SessionState.Running, lifecycle.State);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+
+        await pendingRead.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(SessionState.Running, lifecycle.State);
+        Assert.Equal(SessionState.Unknown,
+            await lifecycle.TerminateAsync(lifecycle.Target, CancellationToken.None));
+        Assert.Equal(["start", "terminate"], factory.Owner.Calls);
     }
 
     [Fact]

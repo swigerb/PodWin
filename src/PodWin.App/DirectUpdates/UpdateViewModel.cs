@@ -213,6 +213,10 @@ public sealed partial class UpdateViewModel(
         {
             Status = strings.GetString("UpdatesConnectionFailed");
         }
+        catch (UpdateRestartRefusedException)
+        {
+            Status = strings.GetString("UpdatesRestartRefused");
+        }
         catch (Exception ex) when (ex is IOException or HttpRequestException or
             UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {

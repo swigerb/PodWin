@@ -113,12 +113,22 @@ public sealed class SessionLifecycle
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
+            var previousState = State;
             if (runtime.Target != Target)
             {
                 State = SessionState.Unknown;
                 throw new InvalidOperationException("The owned session target changed.");
             }
-            var observed = await operation(() => State = SessionState.Unknown, cancellationToken).ConfigureAwait(false);
+            SessionState observed;
+            try
+            {
+                observed = await operation(() => State = SessionState.Unknown, cancellationToken).ConfigureAwait(false);
+            }
+            catch (SessionOperationBusyException)
+            {
+                State = previousState;
+                throw;
+            }
             // A cancellation after dispatch cannot prove that the remote operation did not happen.
             cancellationToken.ThrowIfCancellationRequested();
             if (runtime.Target != Target)
