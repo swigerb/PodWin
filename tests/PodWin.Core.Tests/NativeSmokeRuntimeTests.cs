@@ -4484,7 +4484,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("PseudoKeyControlFailed;", journey, StringComparison.Ordinal);
 
         var resize = FunctionBody(script, "function Assert-ContainersToolbarHeightResize");
-        Assert.Contains("Wait-ContainersToolbarScrollState $true", resize, StringComparison.Ordinal);
+        Assert.Contains("Wait-ContainersToolbarScrollState $false", resize, StringComparison.Ordinal);
+        Assert.DoesNotContain("Wait-ContainersToolbarScrollState $true", resize, StringComparison.Ordinal);
         Assert.Contains("Assert-VisibleBounds $emptyState", resize, StringComparison.Ordinal);
         Assert.Contains("Get-WindowMonitorWorkRectangle $process.MainWindowHandle", resize, StringComparison.Ordinal);
         Assert.Contains(
@@ -4497,17 +4498,41 @@ public sealed class NativeSmokeRuntimeTests
             resize.IndexOf("\n        return", skipMessage, StringComparison.Ordinal) == skipMessage +
                 "Write-Host $resizePlan.SkipMessage".Length,
             "the height-only resize skip branch must return immediately after reporting the skip");
+        var expandedResize = resize.IndexOf(
+            "$transform.Resize($original.Width, $expandedHeight)", StringComparison.Ordinal);
+        Assert.True(
+            resize.IndexOf("Get-WindowMonitorWorkRectangle $process.MainWindowHandle",
+            StringComparison.Ordinal) < expandedResize,
+            "the monitor work-area guard must run before the height-only resize");
+        Assert.True(
+            resize.IndexOf(
+                "Get-HeightOnlyResizePlan $work.Top $work.Bottom $original.Top $original.Height 200",
+                StringComparison.Ordinal) < expandedResize &&
+            skipMessage < expandedResize,
+            "the height-only resize plan and skip guard must run before the resize");
         var plan = FunctionBody(script, "function Get-HeightOnlyResizePlan(");
         Assert.Contains("SKIP: Containers height-only resize does not fit in the monitor work area;",
             plan, StringComparison.Ordinal);
         Assert.Contains("$expandedHeight = $resizePlan.TargetHeight", resize, StringComparison.Ordinal);
-        Assert.Contains("$transform.Resize($original.Width, $expandedHeight)", resize, StringComparison.Ordinal);
-        Assert.Contains("Wait-ContainersToolbarScrollState $false", resize, StringComparison.Ordinal);
+        Assert.True(expandedResize >= 0, "the height-only resize must use the planned target height");
         Assert.Contains("$transform.Resize($original.Width, $original.Height)", resize, StringComparison.Ordinal);
-        Assert.Contains("Containers controls viewport uncapped after height-only growth",
+        Assert.Contains(
+            "PASS: Containers controls viewport is not capped at the minimum height beside the first-run card; empty-state title is visible.",
             resize, StringComparison.Ordinal);
-        Assert.Contains("Containers controls viewport capped again after height restoration",
+        Assert.Contains(
+            "Containers controls viewport uncapped after height-only growth to {0:F0}px; width stayed {1:F0}px; VerticallyScrollable=False.",
             resize, StringComparison.Ordinal);
+        Assert.Contains(
+            "PASS: Containers controls viewport stays uncapped after height restoration to {0:F0}px; empty-state title is visible; VerticallyScrollable=False.",
+            resize, StringComparison.Ordinal);
+        var restoration = resize.IndexOf(
+            "$transform.Resize($original.Width, $original.Height)", StringComparison.Ordinal);
+        Assert.True(
+            resize.IndexOf("By-Id 'ContainersEmptyStateTitle'", restoration,
+            StringComparison.Ordinal) > restoration &&
+            resize.IndexOf("Assert-VisibleBounds $restoredEmptyState", restoration,
+            StringComparison.Ordinal) > restoration,
+            "the restored window must re-check that the Containers empty-state title is visible");
         Assert.Contains("Assert-ContainersToolbarHeightResize", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("$baselineViewport", resize, StringComparison.Ordinal);
         Assert.DoesNotContain("$expandedViewport", resize, StringComparison.Ordinal);

@@ -6058,10 +6058,11 @@ function Get-HeightOnlyResizePlan(
 function Assert-ContainersToolbarHeightResize {
     $script:phase = 'Containers toolbar height-only resize baseline'
     $original = $window.Current.BoundingRectangle
-    $null = Wait-ContainersToolbarScrollState $true
+    # #89 caps the first-run card at half the page row; the capped transition is covered by ResponsiveToolbarTests and ResponsivePageSourceContractTests.
+    $null = Wait-ContainersToolbarScrollState $false
     $emptyState = Wait-ForUi { By-Id 'ContainersEmptyStateTitle' } 'the Containers empty-state title'
     Assert-VisibleBounds $emptyState $window.Current.BoundingRectangle 'Containers empty-state title before resize'
-    Write-Host "PASS: Containers controls viewport is vertically scrollable at the minimum height; empty-state title is visible."
+    Write-Host "PASS: Containers controls viewport is not capped at the minimum height beside the first-run card; empty-state title is visible."
 
     $work = Get-WindowMonitorWorkRectangle $process.MainWindowHandle
     $resizePlan = Get-HeightOnlyResizePlan $work.Top $work.Bottom $original.Top $original.Height 200
@@ -6090,8 +6091,10 @@ function Assert-ContainersToolbarHeightResize {
         if ([Math]::Abs($bounds.Width - $original.Width) -le 1 -and
             [Math]::Abs($bounds.Height - $original.Height) -le 1) { $bounds }
     } 'the Containers window height restoration'
-    $null = Wait-ContainersToolbarScrollState $true
-    Write-Host ('PASS: Containers controls viewport capped again after height restoration to {0:F0}px; VerticallyScrollable=True.' -f $restored.Height)
+    $null = Wait-ContainersToolbarScrollState $false
+    $restoredEmptyState = Wait-ForUi { By-Id 'ContainersEmptyStateTitle' } 'the restored Containers empty-state title'
+    Assert-VisibleBounds $restoredEmptyState $window.Current.BoundingRectangle 'Containers empty-state title after restoration'
+    Write-Host ('PASS: Containers controls viewport stays uncapped after height restoration to {0:F0}px; empty-state title is visible; VerticallyScrollable=False.' -f $restored.Height)
 }
 
 function Assert-PseudoLocaleJourney($Destinations, $Labels) {
