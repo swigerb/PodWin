@@ -1048,9 +1048,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private async void NoticeRepairAccess_Click(object sender, RoutedEventArgs e) =>
         await RepairStorageAccessAsync();
 
-    private async Task RepairStorageAccessAsync()
+    private async Task RepairStorageAccessAsync(string? repairPath = null)
     {
-        var path = sessionFlow.RepairableStoragePath;
+        var path = repairPath ?? sessionFlow.RepairableStoragePath;
         if (path is null || closing)
             return;
         var accepted = await ContentDialogPresenter.ConfirmAsync(
@@ -1078,6 +1078,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             var (title, message) = StorageRepairFailureText(path, result);
             SetNotice(InfoBarSeverity.Warning, title, message);
         });
+        await sessionFlyout.RefreshRetainedSessionAsync(lifetime.Token);
     }
 
     private async void FirstRunCheckAgain_Click(object sender, RoutedEventArgs e) =>
@@ -1086,7 +1087,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private async void FirstRunStorageAction_Click(object sender, RoutedEventArgs e)
     {
         if (firstRun.StorageAction == FirstRunSetupAction.Repair)
-            await RepairStorageAccessAsync();
+            await RepairStorageAccessAsync(
+                sessionFlyout.RetainedSessionRepairPath ?? sessionFlow.RepairableStoragePath);
     }
 
     private async void FirstRunSessionAction_Click(object sender, RoutedEventArgs e)
@@ -1107,6 +1109,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 break;
             case FirstRunSetupAction.Guide:
                 await OpenUserGuideAsync();
+                break;
+            case FirstRunSetupAction.CheckAgain:
+                await sessionFlyout.RefreshRetainedSessionAsync(lifetime.Token);
                 break;
         }
     }
@@ -1237,10 +1242,16 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 ? FirstRunPrerequisiteState.Ready
                 : FirstRunPrerequisiteState.NeedsAttention;
         var retained = sessionFlyout.RetainedSessionState;
-        var storage = sessionFlow.RepairableStoragePath is not null
+        var retainedProbeUnknown = retained == RetainedSessionProbeResult.Unknown;
+        var retainedProbeExhausted =
+            retainedProbeUnknown && sessionFlyout.RetainedSessionProbeExhausted;
+        var storage = sessionFlow.RepairableStoragePath is not null ||
+            retainedProbeExhausted && sessionFlyout.RetainedSessionRepairPath is not null
             ? FirstRunStorageState.NeedsRepair
-            : retained == RetainedSessionProbeResult.Unknown
-                ? FirstRunStorageState.Checking
+            : retainedProbeUnknown
+                ? retainedProbeExhausted
+                    ? FirstRunStorageState.CheckFailed
+                    : FirstRunStorageState.Checking
                 : FirstRunStorageState.Ready;
         var session = connectedSession is not null
             ? FirstRunSessionSetupState.Connected
@@ -1256,7 +1267,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                                 (SessionLaunchFlowState.Failed or SessionLaunchFlowState.OutcomeUnknown)
                             ? FirstRunSessionSetupState.Stopped
                             : FirstRunSessionSetupState.Started
-                    : FirstRunSetupViewModel.FromRetainedProbe(retained);
+                    : FirstRunSetupViewModel.FromRetainedProbe(
+                        retained,
+                        sessionFlyout.IsRetainedSessionProbeInFlight,
+                        retainedProbeExhausted);
         firstRun.Update(new(
             prerequisites,
             storage,

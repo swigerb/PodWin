@@ -14,12 +14,14 @@ public enum FirstRunStorageState
 {
     Checking,
     Ready,
-    NeedsRepair
+    NeedsRepair,
+    CheckFailed
 }
 
 public enum FirstRunSessionSetupState
 {
     Checking,
+    CheckFailed,
     Creating,
     None,
     Retained,
@@ -128,7 +130,8 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
         StorageActionEnabled = !input.IsBusy;
         SessionActionEnabled = !input.IsBusy &&
             input.Prerequisites == FirstRunPrerequisiteState.Ready &&
-            input.Storage != FirstRunStorageState.NeedsRepair;
+            (input.Storage != FirstRunStorageState.NeedsRepair ||
+             SessionAction == FirstRunSetupAction.CheckAgain);
     }
 
     public static FirstRunSetupProjection Project(
@@ -150,6 +153,8 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
                 strings.GetString("FirstRunStorageReady"), FirstRunSetupAction.None),
             FirstRunStorageState.NeedsRepair => (
                 strings.GetString("FirstRunStorageRepair"), FirstRunSetupAction.Repair),
+            FirstRunStorageState.CheckFailed => (
+                strings.GetString("FirstRunStorageCheckFailed"), FirstRunSetupAction.None),
             _ => (strings.GetString("FirstRunStorageChecking"), FirstRunSetupAction.None)
         };
         var session = input.Session switch
@@ -158,6 +163,8 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
                 strings.GetString("FirstRunSessionConnected"), FirstRunSetupAction.None),
             FirstRunSessionSetupState.Checking => (
                 strings.GetString("FirstRunSessionChecking"), FirstRunSetupAction.None),
+            FirstRunSessionSetupState.CheckFailed => (
+                strings.GetString("FirstRunSessionCheckFailed"), FirstRunSetupAction.CheckAgain),
             FirstRunSessionSetupState.Creating => (
                 strings.GetString("FirstRunSessionWorking"), FirstRunSetupAction.None),
             FirstRunSessionSetupState.Retained => (
@@ -183,12 +190,18 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
     }
 
     public static FirstRunSessionSetupState FromRetainedProbe(
-        RetainedSessionProbeResult result) => result switch
+        RetainedSessionProbeResult result, bool probeInFlight = false,
+        bool retriesExhausted = false) =>
+        probeInFlight
+            ? FirstRunSessionSetupState.Checking
+            : result switch
     {
         RetainedSessionProbeResult.Reusable => FirstRunSessionSetupState.Retained,
         RetainedSessionProbeResult.Unusable => FirstRunSessionSetupState.Unusable,
         RetainedSessionProbeResult.None => FirstRunSessionSetupState.None,
-        _ => FirstRunSessionSetupState.Checking
+        _ => retriesExhausted
+            ? FirstRunSessionSetupState.CheckFailed
+            : FirstRunSessionSetupState.Checking
     };
 
     private string ActionLabel(FirstRunSetupAction action) => action switch

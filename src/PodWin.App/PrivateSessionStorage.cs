@@ -33,6 +33,7 @@ internal sealed partial class PrivateSessionStorage : ISessionStorage
     private readonly Func<string, string?>? privatePathUnavailableMessage;
     private readonly string retainedSessionExistsMessage;
     private readonly object storageAccessGate = new();
+    private string? retainedSessionRepairPath;
 
     public PrivateSessionStorage(
         string rootPath, IReadOnlyList<string>? privateAncestorPaths = null, string? unavailableMessage = null,
@@ -208,6 +209,7 @@ internal sealed partial class PrivateSessionStorage : ISessionStorage
     {
         lock (storageAccessGate)
         {
+            retainedSessionRepairPath = null;
             string root;
             try
             {
@@ -221,8 +223,9 @@ internal sealed partial class PrivateSessionStorage : ISessionStorage
             {
                 return RetainedSessionProbeResult.None;
             }
-            catch (SessionStorageUnavailableException)
+            catch (SessionStorageUnavailableException exception)
             {
+                retainedSessionRepairPath = exception.RepairablePath;
                 return RetainedSessionProbeResult.Unknown;
             }
             catch (Exception exception) when (IsNonFatal(exception))
@@ -238,8 +241,9 @@ internal sealed partial class PrivateSessionStorage : ISessionStorage
                     ? RetainedSessionProbeResult.Reusable
                     : RetainedSessionProbeResult.Unusable;
             }
-            catch (SessionStorageUnavailableException)
+            catch (SessionStorageUnavailableException exception)
             {
+                retainedSessionRepairPath = exception.RepairablePath;
                 return RetainedSessionProbeResult.Unknown;
             }
             catch (IOException exception) when (IsAccessPolicyException(exception))
@@ -261,6 +265,12 @@ internal sealed partial class PrivateSessionStorage : ISessionStorage
                 return RetainedSessionProbeResult.Unknown;
             }
         }
+    }
+
+    public string? GetRetainedSessionRepairPath()
+    {
+        lock (storageAccessGate)
+            return retainedSessionRepairPath;
     }
 
     private static bool IsNonFatal(Exception exception) =>

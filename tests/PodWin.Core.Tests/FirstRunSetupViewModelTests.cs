@@ -25,6 +25,92 @@ public sealed class FirstRunSetupViewModelTests
     }
 
     [Fact]
+    public void ExhaustedUnknownRetainedProbeOffersCheckAgainInsteadOfCreate()
+    {
+        var state = FirstRunSetupViewModel.FromRetainedProbe(
+            RetainedSessionProbeResult.Unknown, retriesExhausted: true);
+        var projection = FirstRunSetupViewModel.Project(
+            new(
+                FirstRunPrerequisiteState.Ready,
+                FirstRunStorageState.CheckFailed,
+                state,
+                false,
+                false),
+            LocalizationTests.English);
+
+        Assert.Equal(FirstRunSessionSetupState.CheckFailed, state);
+        Assert.Equal(FirstRunSetupAction.CheckAgain, projection.SessionAction);
+        Assert.NotEqual(FirstRunSetupAction.Create, projection.SessionAction);
+        Assert.Equal(
+            LocalizationTests.English.GetString("FirstRunSessionCheckFailed"),
+            projection.SessionStatus);
+    }
+
+    [Fact]
+    public void InFlightRetainedProbeShowsCheckingWithoutAction()
+    {
+        var state = FirstRunSetupViewModel.FromRetainedProbe(
+            RetainedSessionProbeResult.Unknown,
+            probeInFlight: true,
+            retriesExhausted: true);
+        var projection = FirstRunSetupViewModel.Project(
+            new(
+                FirstRunPrerequisiteState.Ready,
+                FirstRunStorageState.Checking,
+                state,
+                false,
+                false),
+            LocalizationTests.English);
+
+        Assert.Equal(FirstRunSessionSetupState.Checking, state);
+        Assert.Equal(FirstRunSetupAction.None, projection.SessionAction);
+    }
+
+    [Fact]
+    public void CheckAgainReturnsToCheckingAndReconnectsForReusableProbe()
+    {
+        var failed = FirstRunSetupViewModel.Project(
+            new(
+                FirstRunPrerequisiteState.Ready,
+                FirstRunStorageState.CheckFailed,
+                FirstRunSetupViewModel.FromRetainedProbe(
+                    RetainedSessionProbeResult.Unknown, retriesExhausted: true),
+                false,
+                false),
+            LocalizationTests.English);
+        var checking = FirstRunSetupViewModel.Project(
+            new(
+                FirstRunPrerequisiteState.Ready,
+                FirstRunStorageState.Checking,
+                FirstRunSetupViewModel.FromRetainedProbe(
+                    RetainedSessionProbeResult.Unknown, probeInFlight: true),
+                false,
+                false),
+            LocalizationTests.English);
+        var reusable = FirstRunSetupViewModel.Project(
+            new(
+                FirstRunPrerequisiteState.Ready,
+                FirstRunStorageState.Ready,
+                FirstRunSetupViewModel.FromRetainedProbe(
+                    RetainedSessionProbeResult.Reusable),
+                false,
+                false),
+            LocalizationTests.English);
+
+        Assert.Equal(FirstRunSetupAction.CheckAgain, failed.SessionAction);
+        Assert.Equal(FirstRunSetupAction.None, checking.SessionAction);
+        Assert.Equal(FirstRunSetupAction.Reconnect, reusable.SessionAction);
+
+        var handler = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs")
+            .Replace("\r", "", StringComparison.Ordinal)
+            .Replace("\n", "", StringComparison.Ordinal)
+            .Replace(" ", "", StringComparison.Ordinal);
+        Assert.Contains(
+            "caseFirstRunSetupAction.CheckAgain:awaitsessionFlyout.RefreshRetainedSessionAsync(lifetime.Token);",
+            handler, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ReadyPrerequisitesAndNewStorageLeadToCreate()
     {
         var projection = FirstRunSetupViewModel.Project(

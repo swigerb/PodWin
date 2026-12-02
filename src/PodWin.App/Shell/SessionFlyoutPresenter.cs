@@ -91,6 +91,9 @@ internal sealed class SessionFlyoutPresenter : IDisposable
 
     public RetainedSessionProbeResult RetainedSessionState { get; private set; } =
         RetainedSessionProbeResult.Unknown;
+    public bool IsRetainedSessionProbeInFlight { get; private set; } = true;
+    public bool RetainedSessionProbeExhausted { get; private set; }
+    public string? RetainedSessionRepairPath { get; private set; }
 
     public SessionFlyoutPresenter(
         SessionFlyoutParts parts,
@@ -299,6 +302,10 @@ internal sealed class SessionFlyoutPresenter : IDisposable
             Interlocked.CompareExchange(ref retainedSessionProbeInFlight, 1, 0) != 0)
             return;
 
+        IsRetainedSessionProbeInFlight = true;
+        RetainedSessionProbeExhausted = false;
+        RetainedSessionRepairPath = null;
+        callbacks.ApplySessionStatus();
         try
         {
             RetainedSessionProbeResult probe;
@@ -314,6 +321,8 @@ internal sealed class SessionFlyoutPresenter : IDisposable
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
+                IsRetainedSessionProbeInFlight = false;
+                callbacks.ApplySessionStatus();
                 return;
             }
             catch (Exception exception) when (exception is not OutOfMemoryException and
@@ -324,13 +333,21 @@ internal sealed class SessionFlyoutPresenter : IDisposable
 
             if (disposed || callbacks.IsClosing() || !parts.Root.DispatcherQueue.TryEnqueue(() =>
             {
-                if (disposed || callbacks.IsClosing() ||
-                    !RetainedSessionProbePolicy.ShouldProbe(
+                if (disposed || callbacks.IsClosing())
+                    return;
+                IsRetainedSessionProbeInFlight = false;
+                RetainedSessionProbeExhausted = probe == RetainedSessionProbeResult.Unknown;
+                RetainedSessionRepairPath = probe == RetainedSessionProbeResult.Unknown &&
+                    sessionStorage is PrivateSessionStorage privateStorage
+                        ? privateStorage.GetRetainedSessionRepairPath()
+                        : null;
+                if (!RetainedSessionProbePolicy.ShouldProbe(
                         sessionFlow.IsBusy, sessionFlow.Target is not null))
+                {
+                    callbacks.ApplySessionStatus();
                     return;
+                }
                 var next = RetainedSessionProbePolicy.KeepLastOnUnknown(RetainedSessionState, probe);
-                if (next == RetainedSessionState)
-                    return;
                 RetainedSessionState = next;
                 callbacks.ApplySessionStatus();
                 ApplyAccent();
