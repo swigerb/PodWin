@@ -1795,9 +1795,10 @@ public sealed class DocsContractTests
             "Ctrl+5 is unassigned | List Ctrl+K, the assigned ranges, and the unassigned gap in the paste copy and shortcut map |",
             Flat(HeadingSection(raw, "## Accuracy review")), StringComparison.Ordinal);
         Assert.Contains(
-            "| Read-only volumes | Available on Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64; " +
-            "reviewed WSLc 3.0.3 and 3.0.4 read-only use also works on later x64 builds; unavailable on Arm64 | State " +
-            "redacted by default and no create, remove or reclaim |",
+            "| Volume inventory and Delete | Reads: Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64; " +
+            "reviewed WSLc 3.0.3 and 3.0.4 read-only use also works on later x64 builds; unavailable on Arm64. Delete: only x64, " +
+            "Windows 11 build 22621 or later, and WSLc 3.0.3 or 3.0.4; unavailable on Arm64 and with WSLc 3.0.5 | State " +
+            "redacted values, unused-volume consent and confirmation, and no create, in-use removal, force removal, pruning or reclamation |",
             Flat(HeadingSection(raw, "## Accuracy review")), StringComparison.Ordinal);
 
         Assert.Contains("consent", Flat(defaultCopy), StringComparison.OrdinalIgnoreCase);
