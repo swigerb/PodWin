@@ -89,6 +89,13 @@ public sealed class ResponsivePageSourceContractTests
             Assert.DoesNotContain($"BoundedViewport.Cap({layoutName}.ActualHeight);", code,
                 StringComparison.Ordinal);
             Assert.DoesNotContain("ControlsShareOfHost", code, StringComparison.Ordinal);
+            Assert.DoesNotContain("ContainersControlsViewport.MaxHeight = BoundedViewport.Cap", code,
+                StringComparison.Ordinal);
+            Assert.Contains("ResponsiveToolbar.CalculateMaxHeight(", code, StringComparison.Ordinal);
+            Assert.Contains("MinEmptyStateHeight : MinListHeight", code,
+                StringComparison.Ordinal);
+            Assert.Contains("(2 * ContainersLayout.RowSpacing)", code,
+                StringComparison.Ordinal);
         }
         else
             Assert.Contains($"BoundedViewport.Attach({viewportName}, {layoutName});", code,

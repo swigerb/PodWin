@@ -23,6 +23,8 @@ public sealed partial class ContainersPage : Page
     internal const double NarrowPaneShare = 0.4;
     // One three-line row (about 84 epx) plus selection margin; the pane yields before the list drops below it.
     internal const double MinListHeight = 96;
+    // A compact empty title remains readable while its icon and explanation stay reachable by scrolling.
+    internal const double MinEmptyStateHeight = 32;
     // Below one line of body text the details viewport collapses instead of showing a strip.
     internal const double MinViewportHeight = 20;
     private readonly UISettings uiSettings = new();
@@ -32,6 +34,10 @@ public sealed partial class ContainersPage : Page
     private bool refreshRestorePending;
     private bool refreshUserInteracted;
     private Size lastLayoutSize;
+    private StackPanel? emptyStateRoot;
+    private FontIcon? emptyStateIcon;
+    private Thickness emptyStatePadding;
+    private double emptyStateSpacing;
     private readonly ResettableObservableCollection<ContainerSummary> displayedRows = [];
     public ContainersViewModel ViewModel { get; private set; } = null!;
     public ContainersPage()
@@ -42,12 +48,16 @@ public sealed partial class ContainersPage : Page
         ContainerList.ItemsSource = displayedRows;
         InventoryColumnHeaders.Attach(ContainerInventoryHeader, ContainerList);
         RefreshFocusReturn.Attach(RefreshButton);
+        ContainersLayout.SizeChanged += (_, args) => UpdateToolbarLayout(args.NewSize.Height);
+        ContainerToolbar.SizeChanged += (_, _) => UpdateToolbarLayout(ContainersLayout.ActualHeight);
+        ContainerStatusPanel.SizeChanged += (_, _) => UpdateToolbarLayout(ContainersLayout.ActualHeight);
         ContainerContentLayout.SizeChanged += (_, args) => UpdateContentLayout(args.NewSize);
         ContainerInventoryHeader.SizeChanged += (_, _) => UpdateContentLayout(lastLayoutSize);
         ContainerSelectionActions.SizeChanged += (_, _) => UpdateContentLayout(lastLayoutSize);
         ContainerSelectionStack.SizeChanged += (_, _) => UpdateContentLayout(lastLayoutSize);
         ContainerInspectorActions.SizeChanged += (_, _) => UpdateContentLayout(lastLayoutSize);
         ContainerSelectionHeading.SizeChanged += (_, _) => UpdateContentLayout(lastLayoutSize);
+        ContainersEmptyStateView.SizeChanged += (_, _) => UpdateEmptyStateAnatomy();
         AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(MarkRefreshInteraction), true);
         AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(MarkRefreshInteraction), true);
         AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(MarkRefreshInteraction), true);
@@ -62,6 +72,8 @@ public sealed partial class ContainersPage : Page
         Bindings.Update();
         SynchronizeRows();
         UpdateContentLayout(new Size(ContainerContentLayout.ActualWidth, ContainerContentLayout.ActualHeight));
+        UpdateToolbarLayout(ContainersLayout.ActualHeight);
+        UpdateEmptyStateAnatomy();
     }
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
@@ -71,8 +83,50 @@ public sealed partial class ContainersPage : Page
     }
 
     private void TextScaleFactor_Changed(UISettings sender, object args) =>
-        DispatcherQueue.TryEnqueue(() => UpdateContentLayout(
-            new Size(ContainerContentLayout.ActualWidth, ContainerContentLayout.ActualHeight)));
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            UpdateContentLayout(
+                new Size(ContainerContentLayout.ActualWidth, ContainerContentLayout.ActualHeight));
+            UpdateToolbarLayout(ContainersLayout.ActualHeight);
+        });
+
+    private void UpdateToolbarLayout(double hostHeight)
+    {
+        var naturalHeight = Math.Max(ContainerToolbar.ActualHeight, ContainerToolbar.DesiredSize.Height);
+        var minimumPageHeight = ViewModel is { IsEmptyStateVisible: true } ?
+            MinEmptyStateHeight : MinListHeight;
+        var minimumContentHeight = ContainerStatusPanel.ActualHeight +
+            (2 * ContainersLayout.RowSpacing) + minimumPageHeight;
+        var cap = ResponsiveToolbar.CalculateMaxHeight(
+            hostHeight,
+            naturalHeight,
+            minimumContentHeight);
+        if (ContainersControlsViewport.MaxHeight != cap)
+            ContainersControlsViewport.MaxHeight = cap;
+        UpdateEmptyStateAnatomy();
+    }
+
+    private void UpdateEmptyStateAnatomy()
+    {
+        if (ContainersEmptyStateView.Visibility != Visibility.Visible)
+            return;
+        emptyStateRoot ??= FindDescendant<StackPanel>(ContainersEmptyStateView);
+        if (emptyStateRoot is null)
+            return;
+        if (emptyStateIcon is null)
+        {
+            emptyStateIcon = FindDescendant<FontIcon>(ContainersEmptyStateView);
+            emptyStatePadding = emptyStateRoot.Padding;
+            emptyStateSpacing = emptyStateRoot.Spacing;
+        }
+        if (emptyStateIcon is null)
+            return;
+        var compact = ContainersEmptyStateView.ActualHeight < MinListHeight;
+        emptyStateRoot.VerticalAlignment = compact ? VerticalAlignment.Top : VerticalAlignment.Center;
+        emptyStateRoot.Padding = compact ? new Thickness(0) : emptyStatePadding;
+        emptyStateRoot.Spacing = compact ? 0 : emptyStateSpacing;
+        emptyStateIcon.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     private void UpdateContentLayout(Size size)
     {
@@ -115,7 +169,10 @@ public sealed partial class ContainersPage : Page
         if (e.PropertyName is nameof(ViewModel.HasRows) or nameof(ViewModel.HasSelection) or
             nameof(ViewModel.SelectionPaneText) or nameof(ViewModel.HasSingleSelection) or
             nameof(ViewModel.Items))
+        {
             UpdateContentLayout(lastLayoutSize);
+            UpdateToolbarLayout(ContainersLayout.ActualHeight);
+        }
         if (e.PropertyName == nameof(ViewModel.ItemCountText) &&
             ViewModel.InventoryState == ContainerInventoryState.Ready)
             ScheduleStatusAnnouncement(ItemCount);
@@ -127,7 +184,10 @@ public sealed partial class ContainersPage : Page
         else if (e.PropertyName == nameof(ViewModel.SelectedContainers))
             SynchronizeSelection();
         if (e.PropertyName is nameof(ViewModel.Items) or nameof(ViewModel.InventoryState))
+        {
             SetActionStatus("");
+            UpdateEmptyStateAnatomy();
+        }
     }
 
     private void QueueFilteredListPositionReset() =>
