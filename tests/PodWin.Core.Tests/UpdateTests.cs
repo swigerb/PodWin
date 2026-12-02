@@ -683,10 +683,17 @@ public sealed class UpdateTests
         Assert.Contains("AssemblyMetadataAttribute", adapter);
         Assert.DoesNotContain("https://github.com/swigerb/PodWin", adapter);
         Assert.Contains("MaximumDeltasBeforeFallback = -1", adapter);
-        Assert.Equal(2, Regex.Count(adapter, "ReverifyPackageBeforeApply"));
+        int reverificationCallCount = Regex.Count(adapter, "ReverifyPackageBeforeApply");
+        Assert.True(reverificationCallCount == 2,
+            $"Expected ReverifyPackageBeforeApply in both VerifyBeforeRestart and ApplyOnExit; found {reverificationCallCount} call(s).");
+        string applyOnExit = ExtractMethodBody(adapter, "public void ApplyOnExit()");
+        Assert.Contains("ReverifyPackageBeforeApply(selected)", applyOnExit);
         Assert.True(
-            adapter.IndexOf("ReverifyPackageBeforeApply", StringComparison.Ordinal) <
-            adapter.IndexOf("WaitExitThenApplyUpdates", StringComparison.Ordinal));
+            applyOnExit.IndexOf("ReverifyPackageBeforeApply", StringComparison.Ordinal) <
+            applyOnExit.IndexOf("WaitExitThenApplyUpdates", StringComparison.Ordinal),
+            "ApplyOnExit must re-verify the cached package before it calls WaitExitThenApplyUpdates.");
+        string verifyBeforeRestart = ExtractMethodBody(adapter, "public void VerifyBeforeRestart()");
+        Assert.Contains("ReverifyPackageBeforeApply", verifyBeforeRestart);
         Assert.Contains("WaitExitThenApplyUpdates", adapter);
         Assert.Contains("silent: false, restart: true", adapter);
         Assert.DoesNotContain("ApplyUpdatesAndRestart", adapter);
@@ -787,6 +794,33 @@ public sealed class UpdateTests
         Assert.Contains("name: update-manifests", workflow);
         Assert.Contains("needs: [validate, direct]", signingJob);
         Assert.Contains("--delta None", workflow);
+    }
+
+    private static string ExtractMethodBody(string source, string signature)
+    {
+        int signatureIndex = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(signatureIndex >= 0,
+            $"Expected to find the '{signature}' method signature in VelopackUpdateBackend.cs.");
+
+        int openingBrace = source.IndexOf('{', signatureIndex);
+        Assert.True(openingBrace >= 0,
+            $"Expected to find the opening brace for '{signature}' in VelopackUpdateBackend.cs.");
+
+        int depth = 0;
+        for (int index = openingBrace; index < source.Length; index++)
+        {
+            if (source[index] == '{')
+            {
+                depth++;
+            }
+            else if (source[index] == '}' && --depth == 0)
+            {
+                return source[(openingBrace + 1)..index];
+            }
+        }
+
+        Assert.Fail($"Expected to find the closing brace for '{signature}' in VelopackUpdateBackend.cs.");
+        return string.Empty;
     }
 
     private sealed class FakeOwnedRuntime : IOwnedSessionRuntime
