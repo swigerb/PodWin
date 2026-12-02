@@ -9,7 +9,7 @@ public enum NetworkMutationBlockCode
 public sealed record NetworkMutationBlock(NetworkMutationBlockCode Code, string Message);
 
 public sealed record NetworkMutationInventoryItem(
-    NetworkInspect Network, bool IsRemovable, int? AttachedContainerCount);
+    NetworkInspect Network, int? AttachedContainerCount);
 
 public sealed record NetworkMutationInventory(
     RuntimeSession Session, IReadOnlyList<NetworkMutationInventoryItem> Items);

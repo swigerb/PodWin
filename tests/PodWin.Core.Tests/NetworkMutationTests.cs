@@ -51,7 +51,7 @@ public sealed class NetworkMutationTests
     [InlineData("none")]
     public void PlannerRefusesBuiltInNetworks(string name)
     {
-        var plan = Plan(Inventory(Item(name, firstId, true, 0)), name);
+        var plan = Plan(Inventory(Item(name, firstId, 0)), name);
 
         Assert.False(plan.IsExecutable);
         Assert.Contains(plan.BlockedReasons, block => block.Code == NetworkMutationBlockCode.BuiltIn);
@@ -60,22 +60,20 @@ public sealed class NetworkMutationTests
     }
 
     [Fact]
-    public void PlannerRefusesAttachedUnverifiableAndReaderNonRemovableNetworks()
+    public void PlannerRefusesAttachedAndUnverifiableNetworks()
     {
-        var attached = Plan(Inventory(Item("data", firstId, true, 2)), "data");
-        var unknown = Plan(Inventory(Item("data", firstId, true, null)), "data");
-        var unmanaged = Plan(Inventory(Item("data", firstId, false, 0)), "data");
+        var attached = Plan(Inventory(Item("data", firstId, 2)), "data");
+        var unknown = Plan(Inventory(Item("data", firstId, null)), "data");
 
         Assert.Contains(attached.BlockedReasons, block => block.Code == NetworkMutationBlockCode.Attached);
         Assert.Contains(unknown.BlockedReasons, block => block.Code == NetworkMutationBlockCode.AttachmentUnknown);
-        Assert.Contains(unmanaged.BlockedReasons, block => block.Code == NetworkMutationBlockCode.NotRemovable);
     }
 
     [Fact]
     public void PlannerRequiresAnExactUniqueNameOrFullIdAndNeverUsesAnIdPrefix()
     {
         var inventory = Inventory(
-            Item("data", firstId, true, 0), Item("data", secondId, true, 0));
+            Item("data", firstId, 0), Item("data", secondId, 0));
         var ambiguous = Plan(inventory, "data");
         var unknown = Plan(inventory, firstId[..12]);
 
@@ -91,8 +89,8 @@ public sealed class NetworkMutationTests
     [Fact]
     public async Task ExecutorRefusesWhenTheExactNameChangesIdentityBeforeDispatch()
     {
-        var initial = Inventory(Item("data", firstId, true, 0));
-        var changed = Inventory(Item("data", secondId, true, 0));
+        var initial = Inventory(Item("data", firstId, 0));
+        var changed = Inventory(Item("data", secondId, 0));
         var plan = Plan(initial, "data");
         var port = new FakePort(changed);
 
@@ -107,7 +105,7 @@ public sealed class NetworkMutationTests
     [Fact]
     public async Task ExecutorRequiresConsentForTheExactSessionAndTargetBeforeReading()
     {
-        var plan = Plan(Inventory(Item("data", firstId, true, 0)), "data");
+        var plan = Plan(Inventory(Item("data", firstId, 0)), "data");
         var port = new FakePort();
 
         await Assert.ThrowsAsync<NetworkMutationConsentRequiredException>(() =>
@@ -127,7 +125,7 @@ public sealed class NetworkMutationTests
     public async Task ExecutorMapsTheVerifiedCliOutcome(
         NetworkMutationPortStatus portStatus, NetworkMutationStatus expected)
     {
-        var inventory = Inventory(Item("data", firstId, true, 0));
+        var inventory = Inventory(Item("data", firstId, 0));
         var port = new FakePort(inventory) { RemoveStatus = portStatus };
 
         var result = await new NetworkMutationService(port).ExecuteAsync(
@@ -141,7 +139,7 @@ public sealed class NetworkMutationTests
     [Fact]
     public async Task CancellationAfterStartAndTimeoutStayUnknown()
     {
-        var inventory = Inventory(Item("data", firstId, true, 0));
+        var inventory = Inventory(Item("data", firstId, 0));
         using var cancellation = new CancellationTokenSource();
         var canceled = new FakePort(inventory)
         {
@@ -189,7 +187,7 @@ public sealed class NetworkMutationTests
         new(session, items);
 
     private static NetworkMutationInventoryItem Item(
-        string name, string id, bool removable, int? attached) =>
+        string name, string id, int? attached) =>
         new(new NetworkInspect
         {
             Id = id,
@@ -209,7 +207,7 @@ public sealed class NetworkMutationTests
             Labels = [],
             Containers = [],
             Status = JsonSerializer.SerializeToElement(new { })
-        }, removable, attached);
+        }, attached);
 
     private sealed class FakePort(params NetworkMutationInventory[] inventories) : INetworkMutationPort
     {

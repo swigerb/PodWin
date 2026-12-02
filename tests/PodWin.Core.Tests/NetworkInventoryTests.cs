@@ -1,0 +1,203 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using PodWin.Core;
+
+namespace PodWin.Core.Tests;
+
+public sealed class NetworkInventoryTests
+{
+    private const string networkId =
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    private const string containerId = "container-id";
+    private static readonly RuntimeSession session = new(7, "Dev & Test");
+    private static readonly RuntimeCapabilityContext capable = new(
+        "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+
+    [Theory]
+    [InlineData("mode-name")]
+    [InlineData("networks-name")]
+    [InlineData("mode-id")]
+    [InlineData("networks-id")]
+    public async Task StoppedContainerReferencesBlockDelete(string reference)
+    {
+        var runner = new ScriptedRunner(
+            Success(NetworkList("data")),
+            Success(NetworkInspect("data")),
+            Success(ContainerList(containerId)),
+            Success(ContainerInspect(reference)));
+
+        var inventory = await new WslcClient(runner).ReadNetworkInventoryAsync(
+            session, capable, CancellationToken.None);
+        var plan = NetworkMutationPlanner.CreateRemovePlan(inventory, "data", capable);
+
+        Assert.Equal(1, Assert.Single(inventory.Items).AttachedContainerCount);
+        Assert.Contains(plan.BlockedReasons, block => block.Code == NetworkMutationBlockCode.Attached);
+        Assert.False(plan.IsExecutable);
+    }
+
+    [Theory]
+    [InlineData("list-failure")]
+    [InlineData("list-malformed")]
+    [InlineData("inspect-failure")]
+    [InlineData("inspect-malformed")]
+    public async Task UnverifiableContainerInventoryBlocksDelete(string failure)
+    {
+        var lastTwo = failure switch
+        {
+            "list-failure" =>
+                new[] { new CommandResult(5, "private list output", "private list error") },
+            "list-malformed" =>
+                new[] { Success("{\"sensitive-list-payload\":") },
+            "inspect-failure" =>
+                new[] { Success(ContainerList(containerId)),
+                    new CommandResult(5, "private inspect output", "private inspect error") },
+            "inspect-malformed" =>
+                new[] { Success(ContainerList(containerId)), Success("{\"sensitive-inspect-payload\":") },
+            _ => throw new ArgumentOutOfRangeException(nameof(failure))
+        };
+        var runner = new ScriptedRunner(
+            [Success(NetworkList("data")), Success(NetworkInspect("data")), .. lastTwo]);
+
+        var inventory = await new WslcClient(runner).ReadNetworkInventoryAsync(
+            session, capable, CancellationToken.None);
+        var plan = NetworkMutationPlanner.CreateRemovePlan(inventory, "data", capable);
+
+        Assert.Null(Assert.Single(inventory.Items).AttachedContainerCount);
+        Assert.Contains(plan.BlockedReasons,
+            block => block.Code == NetworkMutationBlockCode.AttachmentUnknown);
+        Assert.False(plan.IsExecutable);
+    }
+
+    [Fact]
+    public async Task ContainerNetworkModeBlocksEveryNetworkAsUnknown()
+    {
+        var runner = new ScriptedRunner(
+            Success(NetworkList("data")),
+            Success(NetworkInspect("data")),
+            Success(ContainerList(containerId)),
+            Success(ContainerInspect("container-mode")));
+
+        var inventory = await new WslcClient(runner).ReadNetworkInventoryAsync(
+            session, capable, CancellationToken.None);
+        var plan = NetworkMutationPlanner.CreateRemovePlan(inventory, "data", capable);
+
+        Assert.Null(Assert.Single(inventory.Items).AttachedContainerCount);
+        Assert.Contains(plan.BlockedReasons,
+            block => block.Code == NetworkMutationBlockCode.AttachmentUnknown);
+        Assert.Equal(
+        [
+            "--session|Dev & Test|network|list|--no-trunc|--format|json",
+            "--session|Dev & Test|network|inspect|--format|json|" + networkId,
+            "--session|Dev & Test|container|list|--all|--no-trunc|--format|json",
+            "--session|Dev & Test|container|inspect|--format|json|" + containerId
+        ], runner.Calls.Select(call => string.Join('|', call)));
+    }
+
+    [Fact]
+    public async Task RealShapedNetworkWithoutManagedLabelIsPlannableWhenUnattached()
+    {
+        var runner = new ScriptedRunner(
+            Success(NetworkList("data")), Success(NetworkInspect("data")), Success(""));
+
+        var inventory = await new WslcClient(runner).ReadNetworkInventoryAsync(
+            session, capable, CancellationToken.None);
+        var item = Assert.Single(inventory.Items);
+        var plan = NetworkMutationPlanner.CreateRemovePlan(inventory, "data", capable);
+
+        Assert.DoesNotContain(
+            "com.microsoft.wsl.network.managed", item.Network.Labels.Keys, StringComparer.Ordinal);
+        Assert.Equal(0, item.AttachedContainerCount);
+        Assert.True(plan.IsExecutable);
+    }
+
+    [Theory]
+    [InlineData("bridge")]
+    [InlineData("host")]
+    [InlineData("none")]
+    public async Task ReservedNetworkNamesAreRefusedByTheReader(string name)
+    {
+        var runner = new ScriptedRunner(
+            Success(NetworkList(name)), Success(NetworkInspect(name)), Success(""));
+
+        var inventory = await new WslcClient(runner).ReadNetworkInventoryAsync(
+            session, capable, CancellationToken.None);
+        var plan = NetworkMutationPlanner.CreateRemovePlan(inventory, name, capable);
+
+        Assert.False(plan.IsExecutable);
+        Assert.Contains(plan.BlockedReasons, block => block.Code == NetworkMutationBlockCode.BuiltIn);
+    }
+
+    private static CommandResult Success(string output) => new(0, output, "");
+
+    private static string NetworkList(string name)
+    {
+        var row = JsonNode.Parse(Fixture("network-list"))!.AsObject();
+        row["ID"] = networkId;
+        row["Name"] = name;
+        return row.ToJsonString();
+    }
+
+    private static string NetworkInspect(string name)
+    {
+        var row = JsonNode.Parse(Fixture("network-inspect"))![0]!.AsObject();
+        row["Id"] = networkId;
+        row["Name"] = name;
+        row["Labels"] = new JsonObject();
+        row["Containers"] = new JsonObject();
+        return new JsonArray(row.DeepClone()).ToJsonString();
+    }
+
+    private static string ContainerList(params string[] ids) => string.Join('\n', ids.Select(id =>
+        JsonSerializer.Serialize(new
+        {
+            ID = id, Names = id, Image = "fixture",
+            State = "exited", Status = "", Ports = ""
+        })));
+
+    private static string ContainerInspect(string reference)
+    {
+        var row = JsonNode.Parse(Fixture("container-inspect"))![0]!.AsObject();
+        row["Id"] = containerId;
+        row["State"]!["Running"] = false;
+        row["State"]!["Status"] = "exited";
+        row["HostConfig"]!["NetworkMode"] = reference switch
+        {
+            "mode-name" => "data",
+            "mode-id" => networkId,
+            "container-mode" => "container:other-container",
+            _ => "none"
+        };
+        var networks = new JsonObject();
+        if (reference is "networks-name" or "networks-id")
+        {
+            var endpoint = JsonSerializer.SerializeToNode(new
+            {
+                IPAddress = "192.0.2.2", Gateway = "192.0.2.1", MacAddress = "",
+                IPPrefixLen = 24, Aliases = Array.Empty<string>(), Links = Array.Empty<string>(),
+                DriverOpts = new Dictionary<string, string>()
+            });
+            networks[reference == "networks-name" ? "data" : networkId] = endpoint;
+        }
+        row["NetworkSettings"]!["Networks"] = networks;
+        return new JsonArray(row.DeepClone()).ToJsonString();
+    }
+
+    private static string Fixture(string name) => File.ReadAllText(Path.Combine(
+        AppContext.BaseDirectory, "Fixtures", name + ".json"));
+
+    private sealed class ScriptedRunner : ICommandRunner
+    {
+        private readonly CommandResult[] results;
+        public List<string[]> Calls { get; } = [];
+
+        public ScriptedRunner(params CommandResult[] results) => this.results = results;
+
+        public Task<CommandResult> RunAsync(
+            IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Calls.Add(arguments.ToArray());
+            return Task.FromResult(results[Calls.Count - 1]);
+        }
+    }
+}

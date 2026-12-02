@@ -136,28 +136,6 @@ public sealed partial class WslcClient(ICommandRunner runner) :
         return result.ExitCode == 0;
     }
 
-    public async Task<NetworkMutationInventory> ReadNetworkInventoryAsync(
-        RuntimeSession session, RuntimeCapabilityContext context, CancellationToken cancellationToken)
-    {
-        var summaries = await ReadNetworksAsync(session, context, cancellationToken).ConfigureAwait(false);
-        if (summaries.Select(network => network.ID).Distinct(StringComparer.Ordinal).Count() != summaries.Count ||
-            summaries.Select(network => network.Name).Distinct(StringComparer.Ordinal).Count() != summaries.Count)
-            throw new FormatException("WSLc returned ambiguous network identities; no result was applied.");
-        List<NetworkMutationInventoryItem> items = [];
-        foreach (var summary in summaries)
-        {
-            var network = await InspectNetworkAsync(
-                session, summary.ID, context, cancellationToken).ConfigureAwait(false);
-            if (network.Name != summary.Name || network.Driver != summary.Driver || network.Scope != summary.Scope)
-                throw new FormatException("The network changed during inspection; no result was applied.");
-            var removable = network.Labels.TryGetValue(
-                "com.microsoft.wsl.network.managed", out var managed) &&
-                string.Equals(managed, "true", StringComparison.Ordinal);
-            items.Add(new(network, removable, network.Containers.Count));
-        }
-        return new(session, items);
-    }
-
     public async Task<NetworkMutationPortStatus> RemoveNetworkAsync(
         RuntimeSession session, string exactFullNetworkId, RuntimeCapabilityContext context,
         CancellationToken cancellationToken)

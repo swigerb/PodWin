@@ -1,5 +1,11 @@
 namespace PodWin.Core;
 
+internal static class NetworkNames
+{
+    public static bool IsReserved(string name) =>
+        name is "bridge" or "host" or "none";
+}
+
 public static class NetworkMutationPlanner
 {
     /// <summary>
@@ -60,11 +66,8 @@ public static class NetworkMutationPlanner
         }
 
         var match = matches[0];
-        if (match.Network.Name is "bridge" or "host" or "none")
+        if (NetworkNames.IsReserved(match.Network.Name))
             blocks.Add(new(NetworkMutationBlockCode.BuiltIn, "Built-in networks cannot be removed."));
-        if (!match.IsRemovable)
-            blocks.Add(new(NetworkMutationBlockCode.NotRemovable,
-                "The network is not marked removable by the verified reader."));
         if (match.AttachedContainerCount is null)
             blocks.Add(new(NetworkMutationBlockCode.AttachmentUnknown,
                 "Network attachment state could not be verified."));
