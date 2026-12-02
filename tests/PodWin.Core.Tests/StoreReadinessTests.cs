@@ -149,7 +149,8 @@ public sealed class StoreReadinessTests
         var ownedState = SessionFlyoutState.Calculate(owned, LocalizationTests.English);
         Assert.True(ownedState.Actions.IsVisible(SessionFlyoutAction.CheckState));
         Assert.True(ownedState.Actions.IsVisible(SessionFlyoutAction.Terminate));
-        Assert.Contains("args.Cancel = close.RequestCloseFromWindow();", source, StringComparison.Ordinal);
+        Assert.Contains("args.Cancel = close.RequestCloseFromWindow();",
+            SourceTree.Read(@"src\PodWin.App\MainWindow.Lifecycle.cs"), StringComparison.Ordinal);
         var coordinator = SourceTree.Read(@"src\PodWin.App\WindowCloseCoordinator.cs");
         Assert.Contains(
             "confirmedTarget, CancellationToken.None, confirmedUnknownRequest",

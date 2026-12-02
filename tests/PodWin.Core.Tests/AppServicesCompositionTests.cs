@@ -578,6 +578,77 @@ public sealed class AppServicesCompositionTests
     }
 
     [Fact]
+    public async Task WindowCloseWithActiveDialogCancelsHidesAwaitsAndReentersOnce()
+    {
+        using var log = new DiagnosticScope();
+        var edges = new Edges();
+        await using var provider = edges.Build(log.Diagnostics);
+        var hidden = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var host = new FakeCloseHost
+        {
+            ActiveDialog = true,
+            DialogHidden = hidden.Task
+        };
+        var close = new WindowCloseCoordinator(host,
+            provider.GetRequiredService<OwnedSessionService>(),
+            provider.GetRequiredService<AppServiceLifetime>(), log.Diagnostics);
+
+        Assert.True(close.RequestCloseFromWindow());
+        Assert.Equal(["hide-dialog"], host.Calls);
+        Assert.False(close.Completion.IsCompleted);
+        Assert.True(close.IsActive);
+
+        Assert.True(close.RequestCloseFromWindow());
+        Assert.Single(host.Calls, call => call == "hide-dialog");
+        Assert.Empty(host.Posted);
+
+        host.ActiveDialog = false;
+        hidden.SetResult();
+        await close.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Single(host.Posted);
+
+        host.RunPosted();
+        await close.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(["hide-dialog", "begin-teardown", "close-window"], host.Calls);
+        Assert.Single(host.Calls, call => call == "hide-dialog");
+        Assert.Single(host.Calls, call => call == "begin-teardown");
+        Assert.Single(host.Calls, call => call == "close-window");
+        Assert.False(close.IsActive);
+    }
+
+    [Fact]
+    public async Task WindowCloseWithActiveDialogStillShowsOwnedSessionExitConsent()
+    {
+        using var log = new DiagnosticScope();
+        var edges = new Edges();
+        await using var provider = edges.Build(log.Diagnostics);
+        await provider.GetRequiredService<OwnedSessionService>().CreateAsync(Request, Request, default);
+        var hidden = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var host = new FakeCloseHost
+        {
+            ActiveDialog = true,
+            DialogHidden = hidden.Task,
+            ExitConfirmation = false
+        };
+        var close = new WindowCloseCoordinator(host,
+            provider.GetRequiredService<OwnedSessionService>(),
+            provider.GetRequiredService<AppServiceLifetime>(), log.Diagnostics);
+
+        Assert.True(close.RequestCloseFromWindow());
+        host.ActiveDialog = false;
+        hidden.SetResult();
+        await close.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+        host.RunPosted();
+        await close.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(["hide-dialog", $"confirm-exit:{Target.Id}", "notice:Cleared"], host.Calls);
+        Assert.DoesNotContain("begin-teardown", host.Calls);
+        Assert.DoesNotContain("close-window", host.Calls);
+        Assert.Contains("ShutdownDeclined", log.Events());
+    }
+
+    [Fact]
     public async Task DeferredCloseStartingDirectlyClearsResumeStateBeforeConsentCompletes()
     {
         using var log = new DiagnosticScope();
@@ -1191,6 +1262,8 @@ public sealed class AppServicesCompositionTests
     private sealed class FakeCloseHost : IWindowCloseHost
     {
         public bool Busy { get; set; }
+        public bool ActiveDialog { get; set; }
+        public Task DialogHidden { get; set; } = Task.CompletedTask;
         public bool InvokePostsInline { get; set; }
         public bool PostsSucceed { get; set; } = true;
         public bool? ExitConfirmation { get; set; } = true;
@@ -1203,6 +1276,13 @@ public sealed class AppServicesCompositionTests
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public bool IsBusy => Busy;
+        public bool HasActiveDialog => ActiveDialog;
+
+        public async Task HideActiveDialogAndWaitAsync()
+        {
+            Calls.Add("hide-dialog");
+            await DialogHidden;
+        }
 
         public Task<bool?> ConfirmExitAsync(RuntimeSession target)
         {

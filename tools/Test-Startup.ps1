@@ -140,6 +140,11 @@ Escape, then closes with SendInput Alt+F4 and requires a clean exit. It relaunch
 with the owned-session fixture, drives it to Stopped, proves Alt+F4 opens the
 release consent, cancels once while PodWin remains running, then accepts a
 second Alt+F4 close and requires a clean exit.
+.PARAMETER CloseWithDialog
+Opens UserGuideDialog, ContainerDetailsDialog, and CommandPaletteDialog, then
+closes the window through WM_CLOSE, Alt+F4, or the UIA title-bar Close action.
+-CloseDialog and -CloseDialogPath select one case or All; -CloseDialogRepeatCount
+defaults to 1 and is set to 10 by the serialized acceptance gate.
 .PARAMETER ImagePull
 Drives the shipped Images pull journey against the owned-session fixture (it reuses the owned-session launch argument). It creates and observes the owner,
 rediscovers and connects to the exact PodWin session, then on Images enters one synthetic reference and declines the pull confirmation with no dispatch. It confirms
@@ -270,6 +275,17 @@ param(
     [switch] $OwnedSession,
     [Parameter(ParameterSetName = 'AltF4Close')]
     [switch] $AltF4Close,
+    [Parameter(ParameterSetName = 'CloseWithDialog', Mandatory)]
+    [switch] $CloseWithDialog,
+    [Parameter(ParameterSetName = 'CloseWithDialog')]
+    [ValidateSet('UserGuideDialog', 'ContainerDetailsDialog', 'CommandPaletteDialog', 'All')]
+    [string] $CloseDialog = 'All',
+    [Parameter(ParameterSetName = 'CloseWithDialog')]
+    [ValidateSet('WmClose', 'AltF4', 'TitleBar', 'All')]
+    [string] $CloseDialogPath = 'All',
+    [Parameter(ParameterSetName = 'CloseWithDialog')]
+    [ValidateRange(1, 100)]
+    [int] $CloseDialogRepeatCount = 1,
     [Parameter(ParameterSetName = 'ImagePull')]
     [switch] $ImagePull,
     [Parameter(ParameterSetName = 'Volumes')]
@@ -2045,6 +2061,99 @@ function Assert-ImagesUsageInfo([string] $Theme, [int] $Calls, [string] $Trace) 
     ) "$Theme image usage counts"
     Assert-Calls $Calls $Trace
     Write-Host "PASS: $Theme About image usage counts opened by Enter and preserved the runtime trace."
+}
+
+function Open-CloseWithDialog([string] $DialogKind) {
+    Initialize-KeyboardInput
+    switch ($DialogKind) {
+        'UserGuideDialog' {
+            Open-AboutUserGuide
+            $null = Wait-ForUi { By-Id 'UserGuideSections' } 'UserGuideDialog for close-with-dialog'
+        }
+        'ContainerDetailsDialog' {
+            $containersItem = Wait-ForUi { By-Id 'NavigateContainers' } 'Containers before close-with-dialog'
+            $containersItem.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            (Open-SessionPickerReady).GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+            (Wait-ForUi { By-Name 'UI smoke' } 'close-with-dialog fake session').
+                GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            Invoke-Button 'ConnectButton'
+            Invoke-Button 'PrimaryButton'
+            $null = Wait-ForUi { By-IdPrefix 'ContainerDetails_' } 'container details opener'
+            Invoke-Button 'ContainerDetails_' -Prefix
+            $null = Wait-ForUi { By-Id 'ContainerDetailsTabs' } 'ContainerDetailsDialog for close-with-dialog'
+        }
+        'CommandPaletteDialog' {
+            $anchor = Wait-ForUi { By-Id 'SessionStatusButton' } 'close-with-dialog focus anchor'
+            $anchor.SetFocus()
+            Send-Chord @([uint16] 0x11) ([uint16] 0x4B)
+            $null = Wait-ForUi { By-Id 'CommandPaletteSearch' } 'CommandPaletteDialog for close-with-dialog'
+        }
+        default { throw "Unknown close-with-dialog kind '$DialogKind'." }
+    }
+}
+
+function Restart-CloseWithDialogProcess {
+    if ($script:stderr) { $null = $script:stderr.GetAwaiter().GetResult() }
+    if ($script:process) { $script:process.Dispose() }
+    $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
+    $startInfo.FileName = $path
+    $startInfo.WorkingDirectory = Split-Path -Parent $path
+    $startInfo.UseShellExecute = $false
+    $startInfo.RedirectStandardError = $true
+    $script:process = Invoke-StartupProcess $startInfo
+    $script:stderr = $script:process.StandardError.ReadToEndAsync()
+    $script:window = Wait-ForUi {
+        $process.Refresh()
+        if ($process.MainWindowHandle -ne [IntPtr]::Zero) {
+            [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+        }
+    } 'close-with-dialog native window'
+    $null = Wait-ForInitialShellReadiness
+}
+
+function Request-CloseWithDialog([string] $ClosePath) {
+    switch ($ClosePath) {
+        'WmClose' {
+            if (-not $process.CloseMainWindow()) {
+                throw 'Native smoke could not send WM_CLOSE while a dialog was open.'
+            }
+        }
+        'AltF4' { Send-Chord @([uint16] 0x12) ([uint16] 0x73) }
+        'TitleBar' {
+            $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+        }
+        default { throw "Unknown close-with-dialog path '$ClosePath'." }
+    }
+}
+
+function Assert-CloseWithDialogJourney {
+    $dialogs = if ($CloseDialog -eq 'All') {
+        @('UserGuideDialog', 'ContainerDetailsDialog', 'CommandPaletteDialog')
+    } else { @($CloseDialog) }
+    $closePaths = if ($CloseDialogPath -eq 'All') {
+        @('WmClose', 'AltF4', 'TitleBar')
+    } else { @($CloseDialogPath) }
+    $first = $true
+    foreach ($dialogKind in $dialogs) {
+        foreach ($closePath in $closePaths) {
+            for ($run = 1; $run -le $CloseDialogRepeatCount; $run++) {
+                if (-not $first) { Restart-CloseWithDialogProcess }
+                $first = $false
+                $script:phase = "$dialogKind $closePath close-with-dialog run $run"
+                Open-CloseWithDialog $dialogKind
+                Request-CloseWithDialog $closePath
+                $null = $process.WaitForExit($TimeoutSeconds * 1000)
+                $hasExited = $process.HasExited
+                $exitCode = if ($hasExited) { $process.ExitCode } else { $null }
+                $remainingWindows = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+                    [System.Windows.Automation.TreeScope]::Children,
+                    [System.Windows.Automation.PropertyCondition]::new(
+                        [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)).Count
+                Assert-NativeSmokeExit -HasExited $hasExited -ExitCode $exitCode -RemainingWindows $remainingWindows
+                Write-Host "PASS: $dialogKind closed by $closePath with exit code 0 (run $run/$CloseDialogRepeatCount)."
+            }
+        }
+    }
 }
 
 function Assert-AltF4CloseJourney {
@@ -9828,6 +9937,7 @@ try {
     if ($RetainedReusableSettingsClose -and $Maximize) { throw 'RetainedReusableSettingsClose cannot be combined with Maximize.' }
     if ($RetainedReusableCancelRaceClose -and $Maximize) { throw 'RetainedReusableCancelRaceClose cannot be combined with Maximize.' }
     if ($AltF4Close -and $Maximize) { throw 'AltF4Close cannot be combined with Maximize.' }
+    if ($CloseWithDialog -and $Maximize) { throw 'CloseWithDialog cannot be combined with Maximize.' }
     if ($CrashPreview -eq 'Saved') {
         if (Acquire-CrashPreviewFixture $crashPreviewDirectory) { $crashPreviewOwned = $true }
     }
@@ -9960,6 +10070,12 @@ try {
     if ($RetainedReusableCancelRaceClose) {
         $phase = 'retained reusable cancel-race close'
         Assert-RetainedReusableClose 'CancelRace'
+        return
+    }
+
+    if ($CloseWithDialog) {
+        $phase = 'close with active ContentDialog'
+        Assert-CloseWithDialogJourney
         return
     }
 

@@ -143,7 +143,9 @@ public sealed class ShellAccessibilityTests
         Assert.Contains($"privateasyncvoid{handlerName}", compact);
         Assert.Contains("callbacks.RunOperationAsync", compact);
         Assert.Contains(flowCall, compact);
-        Assert.Contains("Root.DispatcherQueue.TryEnqueue(() => dialog.Hide())", source);
+        var dialogPresenter = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        Assert.Contains("current.DispatcherQueue.TryEnqueue", dialogPresenter);
+        Assert.Contains("IsAttached(current, lifetime.XamlRoot)", dialogPresenter);
         Assert.DoesNotMatch(@"ownedSession\w*\.(Create|Reconnect|Shutdown|Terminate)Async", source);
     }
 

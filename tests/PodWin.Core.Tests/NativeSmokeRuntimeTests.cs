@@ -5091,6 +5091,37 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void CloseWithDialogHarnessPinsAllDialogsPathsAndRepeatCount()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains(
+            "[Parameter(ParameterSetName = 'CloseWithDialog', Mandatory)]\n" +
+            "    [switch] $CloseWithDialog,",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            "@('UserGuideDialog', 'ContainerDetailsDialog', 'CommandPaletteDialog')",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            "@('WmClose', 'AltF4', 'TitleBar')",
+            source, StringComparison.Ordinal);
+        Assert.Contains("[ValidateRange(1, 100)]", source, StringComparison.Ordinal);
+        Assert.Contains("[int] $CloseDialogRepeatCount = 1", source, StringComparison.Ordinal);
+        Assert.Contains(
+            "for ($run = 1; $run -le $CloseDialogRepeatCount; $run++)",
+            source, StringComparison.Ordinal);
+        Assert.Contains("Assert-CloseWithDialogJourney\n        return", source,
+            StringComparison.Ordinal);
+
+        var journey = FunctionBody(source, "function Assert-CloseWithDialogJourney {");
+        Assert.Contains("Open-CloseWithDialog $dialogKind", journey, StringComparison.Ordinal);
+        Assert.Contains("Request-CloseWithDialog $closePath", journey, StringComparison.Ordinal);
+        Assert.Contains("Assert-NativeSmokeExit", journey, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void OwnedSessionJourneyChecksTheNetworkReadConsentDialogInLightAndDarkBeforeEachDecision()
     {
         var source = File.ReadAllText(Path.Combine(

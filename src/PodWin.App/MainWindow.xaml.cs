@@ -501,10 +501,6 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     bool IWindowCloseHost.Post(Action action) =>
         DispatcherQueue.TryEnqueue(() => action());
 
-    private void Window_Closing(Microsoft.UI.Windowing.AppWindow sender,
-        Microsoft.UI.Windowing.AppWindowClosingEventArgs args) =>
-        args.Cancel = close.RequestCloseFromWindow();
-
     private void Window_Activated(object sender, Microsoft.UI.Xaml.WindowActivatedEventArgs args)
     {
         titleBarInsets.ApplyActivationState(
@@ -516,7 +512,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private async void Root_Loaded(object sender, RoutedEventArgs e)
     {
         if (Root.XamlRoot is { } root)
+        {
             ContentDialogPresenter.RegisterBeforeShow(root, sessionFlyout.DismissAsync);
+            ContentDialogPresenter.RegisterWindowLifecycle(root, () =>
+                !closing && Root.XamlRoot is not null);
+        }
         _ = sessionFlyout.RefreshRetainedSessionAsync(lifetime.Token);
         ApplyTitleBarLayout();
         titleBarInsets.Apply();
@@ -890,7 +890,6 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 CloseButtonText = model.CancelButton,
                 DefaultButton = ContentDialogButton.Close
             };
-            using var registration = token.Register(() => Root.DispatcherQueue.TryEnqueue(() => dialog.Hide()));
             if (await ContentDialogPresenter.ShowAsync(dialog, token) != ContentDialogResult.Primary)
                 return;
             token.ThrowIfCancellationRequested();

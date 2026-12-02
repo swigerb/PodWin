@@ -8,6 +8,8 @@ internal enum WindowCloseNotice { Deferred, Closing, ConsentUnavailable, Failed,
 internal interface IWindowCloseHost
 {
     bool IsBusy { get; }
+    bool HasActiveDialog { get; }
+    Task HideActiveDialogAndWaitAsync();
     Task<bool?> ConfirmExitAsync(RuntimeSession target);
     Task<bool?> ConfirmUnknownExitAsync(SessionCreationRequest request);
     Task BeginTeardownAsync();
@@ -27,6 +29,7 @@ internal sealed class WindowCloseCoordinator(IWindowCloseHost host, OwnedSession
     private bool tearingDown;
     private bool complete;
     private bool closeDispatchPending;
+    private bool dialogClosePending;
     private bool closeConsentActive;
     private bool closeConsentClosing;
     private RuntimeSession? confirmedTarget;
@@ -52,7 +55,7 @@ internal sealed class WindowCloseCoordinator(IWindowCloseHost host, OwnedSession
 #endif
 
     internal bool IsActive =>
-        running || deferred || tearingDown || closeDispatchPending;
+        !complete && (running || deferred || tearingDown || closeDispatchPending || dialogClosePending);
     internal Task Completion { get; private set; } = Task.CompletedTask;
 
     internal bool RequestClose()
@@ -72,6 +75,8 @@ internal sealed class WindowCloseCoordinator(IWindowCloseHost host, OwnedSession
             if (closeConsentActive && closeConsentClosing)
                 QueueCloseAfterConsent();
         }
+        else if (host.HasActiveDialog)
+            HideDialogAndScheduleClose();
         else
             ScheduleClose();
         return true;
@@ -287,6 +292,43 @@ internal sealed class WindowCloseCoordinator(IWindowCloseHost host, OwnedSession
 #if PODWIN_UI_SMOKE
         NotifyNativeSmokeStateChanged();
 #endif
+    }
+
+    private void HideDialogAndScheduleClose()
+    {
+        if (complete || running || dialogClosePending)
+            return;
+        dialogClosePending = true;
+#if PODWIN_UI_SMOKE
+        NotifyNativeSmokeStateChanged();
+#endif
+        Completion = HideDialogThenCloseAsync();
+    }
+
+    private async Task HideDialogThenCloseAsync()
+    {
+        try
+        {
+            await host.HideActiveDialogAndWaitAsync();
+        }
+        catch (Exception ex)
+        {
+#if PODWIN_UI_SMOKE
+            RecordNativeSmokeShutdownEvent(DiagnosticEvent.ShutdownFailed);
+#endif
+            diagnostics.Record(DiagnosticEvent.ShutdownFailed, ex.HResult);
+            host.ShowNotice(WindowCloseNotice.ConsentUnavailable);
+            return;
+        }
+        finally
+        {
+            dialogClosePending = false;
+#if PODWIN_UI_SMOKE
+            NotifyNativeSmokeStateChanged();
+#endif
+        }
+
+        ScheduleClose();
     }
 
     private void PostPendingClose()
