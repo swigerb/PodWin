@@ -497,6 +497,57 @@ public sealed class NetworksViewModelTests
     }
 
     [Fact]
+    public async Task RefreshThroughNetworkInventoryReaderEnablesDelete()
+    {
+        var source = new Reader();
+        var model = new NetworksViewModel(LocalizationTests.English, source, () => true);
+        model.SetSessionConnected(target);
+        model.UpdateAvailability();
+
+        await model.RefreshAsync(
+            context, new Consent(true),
+            (_, _, _) => Task.FromResult(DeleteInventory()),
+            default);
+
+        var row = Assert.Single(model.Items);
+        Assert.True(row.CanDelete);
+        Assert.True(model.CanDelete(row));
+        Assert.Equal("", row.DeleteUnavailableReason);
+        Assert.Equal(0, source.Calls);
+        Assert.Equal(NetworkInventoryState.Ready, model.State);
+    }
+
+    [Fact]
+    public async Task NetworkInventoryReaderFailureClearsDeleteAuthority()
+    {
+        var source = new Reader();
+        var model = new NetworksViewModel(LocalizationTests.English, source, () => true);
+        model.SetSessionConnected(target);
+        model.UpdateAvailability();
+        await model.RefreshAsync(
+            context, new Consent(true),
+            (_, _, _) => Task.FromResult(DeleteInventory()),
+            default);
+        var staleRow = Assert.Single(model.Items);
+
+        await model.RefreshAsync(
+            context, new Consent(true),
+            (_, _, _) => throw new IOException("private mutation inventory failure"),
+            default);
+
+        Assert.Empty(model.Items);
+        Assert.False(model.CanDelete(staleRow));
+        Assert.False(model.HasInventory);
+        Assert.Equal(NetworkInventoryState.Failed, model.State);
+        Assert.Equal(
+            "Network read failed or is unavailable. No current network inventory is available; " +
+            "confirm the owner state and runtime capabilities before retrying.",
+            model.Status);
+        Assert.DoesNotContain("private mutation inventory failure", model.Status);
+        Assert.Equal(0, source.Calls);
+    }
+
+    [Fact]
     public async Task ConsentNamesNetworkShortIdDriverAndExactSession()
     {
         var (model, row) = await DeleteModelAsync();
