@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
@@ -741,14 +742,8 @@ public sealed class RetainedSandboxStoreTests
         var path = Path.Combine(workspace, "held.txt");
         File.WriteAllText(path, "held");
         using var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var deletion = Task.Run(() => DeleteTree(workspace));
-
-        var release = Task.Run(async () =>
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(200));
-            held.Dispose();
-        });
-        await Task.WhenAll(deletion, release).WaitAsync(TimeSpan.FromSeconds(5));
+        var deletion = Task.Run(() => DeleteTree(workspace, held.Dispose));
+        await deletion.WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.False(Directory.Exists(workspace));
     }
@@ -763,7 +758,8 @@ public sealed class RetainedSandboxStoreTests
         var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         try
         {
-            var error = Assert.Throws<IOException>(() => DeleteTree(workspace));
+            var error = Assert.Throws<IOException>(() =>
+                DeleteTree(workspace, retryBudget: TimeSpan.FromMilliseconds(350)));
 
             Assert.True(IsSharingViolation(error));
             Assert.True(Directory.Exists(workspace));
@@ -808,7 +804,10 @@ public sealed class RetainedSandboxStoreTests
     private static string NativePath(string path) =>
         path.StartsWith(@"\\?\", StringComparison.Ordinal) ? path : @"\\?\" + Path.GetFullPath(path);
 
-    private static void DeleteTree(string path)
+    private static void DeleteTree(
+        string path,
+        Action? onSharingViolationRetry = null,
+        TimeSpan? retryBudget = null)
     {
         var native = NativePath(path);
         if (!Directory.Exists(native))
@@ -816,7 +815,7 @@ public sealed class RetainedSandboxStoreTests
             if (File.Exists(native))
             {
                 File.SetAttributes(native, FileAttributes.Normal);
-                DeleteWithRetry(() => File.Delete(native));
+                DeleteWithRetry(() => File.Delete(native), onSharingViolationRetry, retryBudget);
             }
             return;
         }
@@ -826,40 +825,60 @@ public sealed class RetainedSandboxStoreTests
             if ((attributes & FileAttributes.ReparsePoint) != 0)
             {
                 if ((attributes & FileAttributes.Directory) != 0)
-                    DeleteWithRetry(() => Directory.Delete(child));
+                    DeleteWithRetry(() => Directory.Delete(child), onSharingViolationRetry, retryBudget,
+                        directoryDelete: true);
                 else
-                    DeleteWithRetry(() => File.Delete(child));
+                    DeleteWithRetry(() => File.Delete(child), onSharingViolationRetry, retryBudget);
             }
             else if ((attributes & FileAttributes.Directory) != 0)
-                DeleteTree(child);
+                DeleteTree(child, onSharingViolationRetry, retryBudget);
             else
             {
                 File.SetAttributes(child, FileAttributes.Normal);
-                DeleteWithRetry(() => File.Delete(child));
+                DeleteWithRetry(() => File.Delete(child), onSharingViolationRetry, retryBudget);
             }
         }
-        DeleteWithRetry(() => Directory.Delete(native));
+        DeleteWithRetry(() => Directory.Delete(native), onSharingViolationRetry, retryBudget,
+            directoryDelete: true);
     }
 
-    private static void DeleteWithRetry(Action delete)
+    private static void DeleteWithRetry(
+        Action delete,
+        Action? onSharingViolationRetry = null,
+        TimeSpan? retryBudget = null,
+        bool directoryDelete = false)
     {
-        for (var attempt = 0; ; attempt++)
+        var started = Stopwatch.GetTimestamp();
+        var budget = retryBudget ?? TimeSpan.FromSeconds(5);
+        var delay = TimeSpan.FromMilliseconds(50);
+        while (true)
         {
             try
             {
                 delete();
                 return;
             }
-            catch (IOException exception) when (
-                IsSharingViolation(exception) && attempt < 4)
+            catch (IOException exception) when (IsSharingViolation(exception) ||
+                directoryDelete && IsDirectoryNotEmpty(exception))
             {
-                Thread.Sleep(100);
+                if (Stopwatch.GetElapsedTime(started) >= budget)
+                    throw;
+                if (IsSharingViolation(exception))
+                    onSharingViolationRetry?.Invoke();
+                var remaining = budget - Stopwatch.GetElapsedTime(started);
+                Thread.Sleep(delay < remaining ? delay : remaining);
+                delay = delay < TimeSpan.FromSeconds(1)
+                    ? TimeSpan.FromMilliseconds(Math.Min(delay.TotalMilliseconds * 2, 1000))
+                    : delay;
             }
         }
     }
 
     private static bool IsSharingViolation(IOException exception) =>
         (exception.HResult & 0xffff) is 32 or 33;
+
+    private static bool IsDirectoryNotEmpty(IOException exception) =>
+        (exception.HResult & 0xffff) == 145;
 
     private static RetainedSandboxStorageEntry Entry(Guid id, params string[] paths) =>
         new(id, RetainedSandboxStorageState.Removable, RetainedSandboxStorageIssue.None,
