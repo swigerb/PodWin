@@ -1935,6 +1935,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="RetainedSandboxPathCopied" xml:space="preserve"><value>Retained sandbox folder path copied.</value></data>
   <data name="RetainedSandboxPathCopyFailed" xml:space="preserve"><value>The clipboard is unavailable. The folder path wasn't copied.</value></data>
   <!-- AUD-05 (Track 2A) -->
+  <data name="ContainersSessionStoppedNoRows" xml:space="preserve"><value>Session stopped — no container rows are available to display.</value></data>
   <data name="ContainersSnapshotTimeUnknown" xml:space="preserve"><value>an unknown time</value></data>
   <data name="ContainersStaleSnapshotAfterPull" xml:space="preserve"><value>An image pull may have changed this inventory — showing last-known snapshot from {0}. Refresh to update container states.</value></data>
   <data name="ContainersStaleSnapshotNotice" xml:space="preserve"><value>Last refresh failed — showing last-known snapshot from {0}. Container states may have changed.</value></data>

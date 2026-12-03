@@ -263,6 +263,70 @@ public sealed class ContainersRefreshReuseTests
     }
 
     [Fact]
+    public async Task StoppingDuringRefreshHidesTheBlankedStatusUntilTheReadCompletes()
+    {
+        var model = new ContainersViewModel(LocalizationTests.English);
+        model.Apply([web], DateTimeOffset.UtcNow);
+        var pending = new TaskCompletionSource<Inventory>();
+
+        var read = model.ReadInventoryAsync(_ => pending.Task, default);
+
+        Assert.True(model.IsLoading);
+        Assert.NotEmpty(model.InventoryStatus);
+        Assert.True(model.IsStatusVisible);
+
+        var changedProperties = new List<string?>();
+        model.PropertyChanged += OnPropertyChanged;
+        model.MarkSessionStopped(DateTimeOffset.UtcNow);
+        model.PropertyChanged -= OnPropertyChanged;
+
+        Assert.True(model.IsSnapshotStale);
+        Assert.Empty(model.InventoryStatus);
+        Assert.Contains(nameof(model.IsStatusVisible), changedProperties);
+        Assert.False(model.IsStatusVisible);
+
+        pending.SetResult(new Inventory([web with { }], [], DateTimeOffset.UtcNow));
+        await read;
+
+        Assert.Equal(ContainerInventoryState.Ready, model.InventoryState);
+        Assert.False(model.IsSessionStopped);
+        Assert.False(model.IsSnapshotStale);
+        Assert.Equal(model.ItemCountText, model.InventoryStatus);
+        Assert.False(model.IsStatusVisible);
+
+        void OnPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args) =>
+            changedProperties.Add(args.PropertyName);
+    }
+
+    [Fact]
+    public async Task StoppingAfterInitialReadFailurePreservesTheFailureStatus()
+    {
+        var model = new ContainersViewModel(LocalizationTests.English);
+        var pending = new TaskCompletionSource<Inventory>();
+
+        var read = model.ReadInventoryAsync(_ => pending.Task, default);
+        pending.SetException(new InvalidOperationException("synthetic read failure"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => read);
+
+        Assert.Equal(ContainerInventoryState.Failed, model.InventoryState);
+        Assert.Null(model.InventoryItems);
+        Assert.Empty(model.Items);
+        var failureStatus = LocalizationTests.English.GetString("ContainersReadFailed");
+        Assert.Equal(failureStatus, model.InventoryStatus);
+        Assert.True(model.IsStatusVisible);
+
+        model.MarkSessionStopped(DateTimeOffset.UtcNow);
+
+        Assert.True(model.IsSessionStopped);
+        Assert.True(model.IsSnapshotStale);
+        Assert.Equal(failureStatus, model.InventoryStatus);
+        Assert.True(model.IsStatusVisible);
+        Assert.Equal(LocalizationTests.English.GetString("ContainersSessionStoppedNoRows"),
+            model.StaleSnapshotMessage);
+        Assert.DoesNotContain("last-known snapshot", model.StaleSnapshotMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ImagePullShowsAnImagePullSnapshotWarning()
     {
         var capturedAt = new DateTimeOffset(2026, 12, 2, 18, 30, 0, TimeSpan.Zero);
