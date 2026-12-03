@@ -1986,6 +1986,19 @@ public sealed class NativeSmokeRuntimeTests
             """
             Add-Type -AssemblyName UIAutomationClient
             $process = [pscustomobject]@{ Id = 42 }
+            function Get-Process {
+                [CmdletBinding()]
+                param([int] $Id)
+                if ($Id -eq 7) {
+                    [pscustomobject]@{
+                        ProcessName = 'HostedShell'
+                        MainWindowTitle = 'Hosted window'
+                    }
+                }
+                elseif ($Id -eq 9) {
+                    throw [System.UnauthorizedAccessException]::new('Denied')
+                }
+            }
             $owned = [pscustomobject]@{
                 Current = [pscustomobject]@{
                     ProcessId = 42; AutomationId = 'OwnedId'; ClassName = 'Button'; Name = 'PodWin control'
@@ -1998,11 +2011,25 @@ public sealed class NativeSmokeRuntimeTests
                     ControlType = [pscustomobject]@{ ProgrammaticName = 'ControlType.Secret' }
                 }
             }
+            $otherExited = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    ProcessId = 8; AutomationId = 'ExitedSecret'; ClassName = 'SecretClass'; Name = 'Exited document'
+                    ControlType = [pscustomobject]@{ ProgrammaticName = 'ControlType.Secret' }
+                }
+            }
+            $otherDenied = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    ProcessId = 9; AutomationId = 'DeniedSecret'; ClassName = 'SecretClass'; Name = 'Denied document'
+                    ControlType = [pscustomobject]@{ ProgrammaticName = 'ControlType.Secret' }
+                }
+            }
             [pscustomobject]@{
                 Owned = Format-FocusedElementFailureDetails $owned
                 OwnedWithControlType = Format-FocusedElementFailureDetails $owned -IncludeControlType
                 Other = Format-FocusedElementFailureDetails $other
                 OtherWithControlType = Format-FocusedElementFailureDetails $other -IncludeControlType
+                OtherExited = Format-FocusedElementFailureDetails $otherExited
+                OtherDenied = Format-FocusedElementFailureDetails $otherDenied
                 Missing = Format-FocusedElementFailureDetails $null
             } | ConvertTo-Json -Compress
             """);
@@ -2013,8 +2040,14 @@ public sealed class NativeSmokeRuntimeTests
             document.RootElement.GetProperty("Owned").GetString());
         Assert.Equal("Id=OwnedId; Class=Button; ControlType=ControlType.Button; Name=PodWin control",
             document.RootElement.GetProperty("OwnedWithControlType").GetString());
-        Assert.Equal("Process=other", document.RootElement.GetProperty("Other").GetString());
-        Assert.Equal("Process=other", document.RootElement.GetProperty("OtherWithControlType").GetString());
+        Assert.Equal("Process=other; OtherProcess=HostedShell; OtherPid=7; OtherTitle=Hosted window",
+            document.RootElement.GetProperty("Other").GetString());
+        Assert.Equal("Process=other; OtherProcess=HostedShell; OtherPid=7; OtherTitle=Hosted window",
+            document.RootElement.GetProperty("OtherWithControlType").GetString());
+        Assert.Equal("Process=other; OtherProcess=unknown; OtherPid=8; OtherTitle=none",
+            document.RootElement.GetProperty("OtherExited").GetString());
+        Assert.Equal("Process=other; OtherProcess=unknown; OtherPid=9; OtherTitle=none",
+            document.RootElement.GetProperty("OtherDenied").GetString());
         Assert.Equal("Process=missing", document.RootElement.GetProperty("Missing").GetString());
         Assert.DoesNotContain("SecretId", run.Output, StringComparison.Ordinal);
         Assert.DoesNotContain("SecretClass", run.Output, StringComparison.Ordinal);

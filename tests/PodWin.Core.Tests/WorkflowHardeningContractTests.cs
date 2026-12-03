@@ -144,6 +144,73 @@ public sealed class WorkflowHardeningContractTests
     }
 
     [Fact]
+    public void FocusOwnerDetailsIncludeProcessNamePidAndTitle()
+    {
+        var script = SourceTree.Read(@"tools\Test-Startup.ps1")
+            .ReplaceLineEndings("\n");
+        Assert.Contains(
+            "Get-Process -Id $otherPid -ErrorAction SilentlyContinue",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Process=other; OtherProcess=$otherProcessName; OtherPid=$otherPid; OtherTitle=$otherTitle",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains("$otherProcessName = 'unknown'", script, StringComparison.Ordinal);
+        Assert.Contains("$otherTitle = 'none'", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FocusOwnerDetailsRejectMutantThatDropsNameAndPid()
+    {
+        var script = SourceTree.Read(@"tools\Test-Startup.ps1")
+            .ReplaceLineEndings("\n");
+        var mutated = script.Replace(
+            "return \"Process=other; OtherProcess=$otherProcessName; OtherPid=$otherPid; OtherTitle=$otherTitle\"",
+            "return 'Process=other'",
+            StringComparison.Ordinal);
+        Assert.NotEqual(script, mutated);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertFocusOwnerDetails(mutated));
+    }
+
+    [Fact]
+    public void StopFailureRecheckIncludesAliveStatus()
+    {
+        var script = SourceTree.Read(@"tools\Stop-HostedForegroundIntruders.ps1")
+            .ReplaceLineEndings("\n");
+        Assert.Contains(
+            "Get-Process -Id $processId -ErrorAction SilentlyContinue",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "StopRecheck; Pid=$processId; Alive=$alive",
+            script,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void StopFailureRecheckRejectsMutantThatDropsIt()
+    {
+        var script = SourceTree.Read(@"tools\Stop-HostedForegroundIntruders.ps1")
+            .ReplaceLineEndings("\n");
+        var mutated = script.Replace(
+            "            try {\n" +
+            "                $recheckProcess = Get-Process -Id $processId -ErrorAction SilentlyContinue\n" +
+            "                $alive = if ($null -ne $recheckProcess) { 'True' } else { 'False' }\n" +
+            "                Write-IntruderLog \"StopRecheck; Pid=$processId; Alive=$alive\"\n" +
+            "            }\n" +
+            "            catch {\n" +
+            "                Write-IntruderLog \"StopRecheck; Pid=$processId; Alive=Unknown\"\n" +
+            "            }\n",
+            "",
+            StringComparison.Ordinal);
+        Assert.NotEqual(script, mutated);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertStopFailureRecheck(mutated));
+    }
+
+    [Fact]
     public void HostedForegroundIntruderScriptTimestampsEveryLogLine()
     {
         var script = SourceTree.Read(@"tools\Stop-HostedForegroundIntruders.ps1")
@@ -286,6 +353,11 @@ public sealed class WorkflowHardeningContractTests
         PowerShellResult result = await RunHostedForegroundSweepAsync(
             hosted: true,
             """
+            function Get-Process {
+                [CmdletBinding()]
+                param([int] $Id)
+                $null
+            }
             & $args[0] -Once `
                 -ProcessSource {
                     [pscustomobject]@{
@@ -312,6 +384,9 @@ public sealed class WorkflowHardeningContractTests
         AssertIntruderLog(
             result.Output,
             "StopFailed; Pid=7201; Reason=RuntimeException");
+        AssertIntruderLog(
+            result.Output,
+            "StopRecheck; Pid=7201; Alive=False");
         Assert.Contains("StoppedId=7202", result.Output, StringComparison.Ordinal);
     }
 
@@ -476,6 +551,30 @@ public sealed class WorkflowHardeningContractTests
         => Assert.Matches(
             $@"(?m)^HostedForegroundIntruder; Utc=\d{{4}}-\d{{2}}-\d{{2}}T\d{{2}}:\d{{2}}:\d{{2}}\.\d{{3}}Z; {Regex.Escape(fields)}\r?$",
             output);
+
+    private static void AssertFocusOwnerDetails(string script)
+    {
+        Assert.Contains(
+            "Get-Process -Id $otherPid -ErrorAction SilentlyContinue",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Process=other; OtherProcess=$otherProcessName; OtherPid=$otherPid; OtherTitle=$otherTitle",
+            script,
+            StringComparison.Ordinal);
+    }
+
+    private static void AssertStopFailureRecheck(string script)
+    {
+        Assert.Contains(
+            "Get-Process -Id $processId -ErrorAction SilentlyContinue",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "StopRecheck; Pid=$processId; Alive=$alive",
+            script,
+            StringComparison.Ordinal);
+    }
 
     private static void AssertNativeSmokeRunsHostedForegroundIntruderSweeps(string workflow)
     {
