@@ -25,13 +25,11 @@
             <VisualStateGroup x:Name="VolumesLayoutStates">
                 <VisualState x:Name="NarrowVolumes">
                     <VisualState.Setters>
-                        <Setter Target="VolumesSearch.(Grid.ColumnSpan)" Value="4" />
+                        <Setter Target="VolumesSearch.(Grid.ColumnSpan)" Value="3" />
                         <Setter Target="VolumesSort.(Grid.Row)" Value="1" />
                         <Setter Target="VolumesSort.(Grid.Column)" Value="0" />
                         <Setter Target="RefreshButton.(Grid.Row)" Value="1" />
                         <Setter Target="RefreshButton.(Grid.Column)" Value="2" />
-                        <Setter Target="VolumesDetails.(Grid.Row)" Value="1" />
-                        <Setter Target="VolumesDetails.(Grid.Column)" Value="3" />
                     </VisualState.Setters>
                 </VisualState>
                 <VisualState x:Name="WideVolumes" />
@@ -52,7 +50,6 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <AutoSuggestBox x:Name="VolumesSearch" x:Uid="VolumesSearch" VerticalAlignment="Center"
                                     AutomationProperties.AutomationId="VolumesSearch"
@@ -71,16 +68,14 @@
                         <ComboBoxItem x:Uid="VolumesSortDriver" />
                         <ComboBoxItem x:Uid="VolumesSortScope" />
                         <ComboBoxItem x:Uid="VolumesSortMountpoint" />
+                        <ComboBoxItem x:Uid="VolumesSortSizeLargest" />
+                        <ComboBoxItem x:Uid="VolumesSortSizeSmallest" />
                     </ComboBox>
                     <Button x:Name="RefreshButton" Grid.Column="2" x:Uid="VolumesRefresh"
                             VerticalAlignment="Center"
                             AutomationProperties.AutomationId="VolumesRefreshButton"
                             IsEnabled="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
                             Click="Refresh_Click" />
-                    <Button x:Name="VolumesDetails" Grid.Column="3" x:Uid="VolumesDetails" VerticalAlignment="Center"
-                            AutomationProperties.AutomationId="VolumesDetails"
-                            IsEnabled="{x:Bind ViewModel.CanInspectSelected, Mode=OneWay}"
-                            Click="Details_Click" />
                 </Grid>
                 <ProgressBar x:Uid="VolumesProgress" IsIndeterminate="True"
                              AutomationProperties.AutomationId="VolumesProgress"
@@ -89,25 +84,21 @@
                            Style="{StaticResource PodWinDescriptionStyle}"
                            AutomationProperties.AutomationId="VolumesDeleteStatus"
                            AutomationProperties.LiveSetting="Polite" />
-                <Grid x:Name="VolumesInventoryCaption" ColumnSpacing="{StaticResource PodWinSpaceXSmall}"
+                <TextBlock Text="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"
+                           TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
+                           AutomationProperties.AutomationId="VolumesInventoryStatus"
+                           AutomationProperties.LiveSetting="Polite"
+                           Visibility="{x:Bind ViewModel.IsInventoryStatusVisible, Mode=OneWay}" />
+                <Grid x:Name="VolumesInventoryCaption"
                       Visibility="{x:Bind ViewModel.IsStatusVisible, Mode=OneWay}">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <FontIcon Glyph="&#xE7BA;" Style="{StaticResource PodWinCautionStatusGlyphStyle}"
                               Visibility="{x:Bind ViewModel.IsStale, Mode=OneWay}"
                               AutomationProperties.AccessibilityView="Raw" />
-                    <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"
-                               TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
-                               AutomationProperties.AutomationId="VolumesInventoryStatus"
-                               AutomationProperties.LiveSetting="Polite" />
-                    <TextBlock Grid.Column="2" x:Uid="VolumesSnapshotSeparator"
-                               Style="{StaticResource PodWinCaptionStyle}"
-                               Visibility="{x:Bind ViewModel.IsCountVisible, Mode=OneWay}" />
-                    <TextBlock Grid.Column="3" Text="{x:Bind ViewModel.ItemCountText, Mode=OneWay}"
+                    <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.InventoryCaption, Mode=OneWay}"
                                TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
                                AutomationProperties.AutomationId="VolumesInventoryCount"
                                Visibility="{x:Bind ViewModel.IsCountVisible, Mode=OneWay}" />

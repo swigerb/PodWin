@@ -11,6 +11,9 @@ internal static class NativeSmokeCrashPreview
 
         using var diagnostics = new LocalDiagnostics(diagnosticsDirectory);
         CrashReporter.Report(
-            diagnostics, DiagnosticEvent.StartupCrash, new InvalidOperationException("Synthetic startup failure."));
+            diagnostics,
+            DiagnosticEvent.StartupCrash,
+            new InvalidOperationException("Synthetic startup failure."),
+            Path.Combine(AppContext.BaseDirectory, "NativeSmokeCrashPreview"));
     }
 }

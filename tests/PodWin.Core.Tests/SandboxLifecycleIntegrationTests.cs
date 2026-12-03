@@ -391,8 +391,13 @@ internal sealed class SandboxTestDialogs : IAgentSandboxDialogs
     public int EnablePrompts { get; private set; }
     public Action? BeforeReturn { get; set; }
     public TaskCompletionSource<bool>? Pending { get; set; }
+    public TaskCompletionSource<bool>? PendingEnable { get; set; }
     public List<(SandboxOperation Operation, SandboxConfig Config, Guid Id, ImmutableArray<string> Argv)> Operations { get; } = [];
-    public Task<bool> ConfirmEnableAsync(CancellationToken token) { EnablePrompts++; return Task.FromResult(Accept); }
+    public Task<bool> ConfirmEnableAsync(CancellationToken token)
+    {
+        EnablePrompts++;
+        return PendingEnable?.Task.WaitAsync(token) ?? Task.FromResult(Accept);
+    }
     public Task<bool> ConfirmOperationAsync(SandboxOperation operation, SandboxConfig config, Guid id, ImmutableArray<string> argv, CancellationToken token)
     {
         Operations.Add((operation, config, id, argv));

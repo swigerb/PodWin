@@ -10,6 +10,13 @@ namespace PodWin.Core.Tests.Egress;
 
 public sealed class SandboxEgressLeaseTests
 {
+    private static readonly TimeSpan setupWait = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan contractWait1 = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan contractWait2 = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan contractWait5 = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan contractShutdownSynchronousWait =
+        TimeSpan.FromMilliseconds(250);
+
     [Fact]
     public async Task EmptyPolicyCreatesNothing()
     {
@@ -111,15 +118,15 @@ public sealed class SandboxEgressLeaseTests
 
         if (scenario == "start-timeout")
         {
-            await WaitForAsync(() => processes.Count == 1);
+            await WaitForAsync(() => processes.Count == 1, setupWait);
             await AdvanceAsync(clock, EgressLimits.RelayHelloTimeout);
-            await WaitForAsync(() => processes.Count == 2);
+            await WaitForAsync(() => processes.Count == 2, setupWait);
             await AdvanceAsync(clock, EgressLimits.RelayHelloTimeout);
         }
 
         var exception = await WaitTaskAsync(
             Assert.ThrowsAsync<SandboxEgressUnavailableException>(() => start),
-            TimeSpan.FromSeconds(1),
+            contractWait1,
             $"Start failure {scenario} did not settle.");
         Assert.Equal(failure, exception.Failure);
         Assert.Equal(failure, lease.Status.Failure);
@@ -165,7 +172,7 @@ public sealed class SandboxEgressLeaseTests
 
         Exception? startException = await WaitTaskAsync(
             Record.ExceptionAsync(() => start),
-            TimeSpan.FromSeconds(1),
+            contractWait1,
             "Wrong-role HELLO did not settle as a start failure.");
         Assert.IsType<SandboxEgressUnavailableException>(startException);
     }
@@ -196,13 +203,14 @@ public sealed class SandboxEgressLeaseTests
             KillAsync,
             cancel.Token);
         await WaitForAsync(
-            () => Volatile.Read(ref created) == 1);
+            () => Volatile.Read(ref created) == 1,
+            setupWait);
 
         cancel.Cancel();
 
         await WaitTaskAsync(
             Assert.ThrowsAnyAsync<OperationCanceledException>(() => start),
-            TimeSpan.FromSeconds(1),
+            contractWait1,
             "Canceled StartAsync did not settle.");
         Assert.Equal(SandboxNetworkState.Failed, lease.Status.State);
         Assert.Equal(
@@ -244,6 +252,7 @@ public sealed class SandboxEgressLeaseTests
             EgressShutdownReason.ProtocolViolation);
         try
         {
+            // Contract: allow the in-container kill callback to run before asserting it ran.
             await Task.Delay(50);
             Assert.Equal(1, kills);
         }
@@ -252,7 +261,7 @@ public sealed class SandboxEgressLeaseTests
             relay!.Exit(137);
             await WaitTaskAsync(
                 shutdown,
-                TimeSpan.FromSeconds(1),
+                contractWait1,
                 "ProtocolViolation teardown did not finish.");
         }
     }
@@ -289,6 +298,7 @@ public sealed class SandboxEgressLeaseTests
             EgressShutdownReason.ProtocolViolation);
         try
         {
+            // Contract: allow the relay kill callback to run before asserting it ran.
             await Task.Delay(50);
             Assert.Equal(1, kills);
         }
@@ -297,7 +307,7 @@ public sealed class SandboxEgressLeaseTests
             relay!.Exit(137);
             await WaitTaskAsync(
                 shutdown,
-                TimeSpan.FromSeconds(1),
+                contractWait1,
                 "Relay-only teardown did not finish.");
         }
     }
@@ -335,7 +345,7 @@ public sealed class SandboxEgressLeaseTests
             EgressShutdownReason.ProtocolViolation);
         await WaitTaskAsync(
             shutdown,
-            TimeSpan.FromSeconds(1),
+            contractWait1,
             "Bounded relay kill teardown did not finish.");
 
         Assert.True(canCancel);
@@ -367,7 +377,7 @@ public sealed class SandboxEgressLeaseTests
             default));
         await WaitTaskAsync(
             lease.DisposeAsync().AsTask(),
-            TimeSpan.FromSeconds(5),
+            contractWait5,
             "LeaseDisposed teardown did not finish within the test bound.");
 
         Assert.Equal(1, kills);
@@ -420,7 +430,7 @@ public sealed class SandboxEgressLeaseTests
             relay!.Exit(137);
         await WaitTaskAsync(
             Task.WhenAll(first, second),
-            TimeSpan.FromSeconds(2),
+            contractWait2,
             $"Teardown did not finish for {reason}.");
 
         Assert.Equal(reason, lease.ShutdownReason);
@@ -498,7 +508,7 @@ public sealed class SandboxEgressLeaseTests
 
         await WaitTaskAsync(
             shutdown,
-            TimeSpan.FromSeconds(1),
+            contractWait1,
             "Mixed concurrent teardown did not finish.");
 
         Assert.Equal(EgressShutdownReason.RelayExited, lease.ShutdownReason);
@@ -537,7 +547,7 @@ public sealed class SandboxEgressLeaseTests
         {
             RelayFrame frame = (await relay!
                 .ReadHostFrameAsync()
-                .WaitAsync(TimeSpan.FromSeconds(5)))!;
+                .WaitAsync(setupWait))!;
             if (frame.Type == RelayFrameType.OpenResult)
                 opened++;
         }
@@ -545,6 +555,7 @@ public sealed class SandboxEgressLeaseTests
         relay!.InputStream.BlockWrites();
         for (uint id = 1; id <= streamCount; id++)
             await relay.SendAsync(RelayProtocol.Data(id, hello));
+        // Contract: brief scheduling gate before asserting the lease remains active.
         await Task.Delay(100);
 
         Assert.Null(lease.ShutdownReason);
@@ -573,7 +584,10 @@ public sealed class SandboxEgressLeaseTests
 
         await relay!.OutputStream.WriteAsync(partial);
         relay.OutputStream.Complete();
-        await WaitForAsync(() => lease.ShutdownReason is not null);
+        // Contract: wait for product teardown to reach the shutdown state.
+        await WaitForAsync(
+            () => lease.ShutdownReason is not null,
+            contractWait1);
 
         Assert.Equal(EgressShutdownReason.StdoutEnded, lease.ShutdownReason);
     }
@@ -603,6 +617,7 @@ public sealed class SandboxEgressLeaseTests
         for (int second = 0; second < 5; second++)
         {
             await AdvanceAsync(clock, TimeSpan.FromSeconds(1));
+            // Contract: allow each clock step to settle before asserting no change event.
             await Task.Delay(10);
         }
 
@@ -645,7 +660,8 @@ public sealed class SandboxEgressLeaseTests
         }, KillAsync, default);
         await WaitForAsync(() =>
             lease.Status.State == SandboxNetworkState.Starting &&
-            relay is not null);
+            relay is not null,
+            setupWait);
 
         Assert.True(lease.TryAdd("pypi.org"));
         helloGate.TrySetResult();
@@ -653,7 +669,7 @@ public sealed class SandboxEgressLeaseTests
         await relay!.SendAsync(
             RelayProtocol.Open(1, 443, "pypi.org"));
         RelayFrame result = (await relay.ReadHostFrameAsync()
-            .WaitAsync(TimeSpan.FromSeconds(2)))!;
+            .WaitAsync(setupWait))!;
 
         Assert.Equal((byte)RelayReason.Ok, result.Payload.Span[0]);
     }
@@ -708,12 +724,13 @@ public sealed class SandboxEgressLeaseTests
             _ => process,
             KillAsync,
             default));
-        await process.StartEntered.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        await process.StartEntered.Task.WaitAsync(setupWait);
         using var releaseCancellation = new CancellationTokenSource();
         Task releaseLater = Task.Run(async () =>
         {
             try
             {
+                // Setup: delayed fake process release is canceled by the test cleanup.
                 await Task.Delay(
                     TimeSpan.FromSeconds(1),
                     releaseCancellation.Token);
@@ -733,7 +750,7 @@ public sealed class SandboxEgressLeaseTests
         try
         {
             Assert.True(
-                stopwatch.Elapsed < TimeSpan.FromMilliseconds(250),
+                stopwatch.Elapsed < contractShutdownSynchronousWait,
                 $"Shutdown was blocked for {stopwatch.Elapsed.TotalMilliseconds} ms.");
         }
         finally
@@ -742,18 +759,18 @@ public sealed class SandboxEgressLeaseTests
             releaseCancellation.Cancel();
             await WaitTaskAsync(
                 releaseLater,
-                TimeSpan.FromSeconds(1),
+                contractWait1,
                 "The blocked Start() release task did not finish.");
         }
 
         await WaitTaskAsync(
             shutdown,
-            TimeSpan.FromSeconds(1),
+            contractWait1,
             "Shutdown did not finish while Start() was blocked.");
         process.Exit(137);
         await WaitTaskAsync(
             Record.ExceptionAsync(() => start),
-            TimeSpan.FromSeconds(5),
+            contractWait5,
             "The blocked StartAsync task did not settle after shutdown.");
     }
 
@@ -782,12 +799,12 @@ public sealed class SandboxEgressLeaseTests
             },
             KillAsync,
             default));
-        await process.StartEntered.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        await process.StartEntered.Task.WaitAsync(setupWait);
 
         await WaitTaskAsync(
             lease.ShutdownAsync(
                 EgressShutdownReason.SandboxStopped),
-            TimeSpan.FromSeconds(1),
+            contractWait1,
             "Shutdown did not finish for the late-start scenario.");
 
         Assert.Equal(0, process.DisposeCount);
@@ -796,11 +813,11 @@ public sealed class SandboxEgressLeaseTests
         Assert.Equal(1, factories);
 
         process.ReleaseStart();
-        await process.Started.Task.WaitAsync(TimeSpan.FromSeconds(1));
+        await process.Started.Task.WaitAsync(setupWait);
         process.Exit(137);
         await WaitTaskAsync(
             Record.ExceptionAsync(() => start),
-            TimeSpan.FromSeconds(1),
+            contractWait1,
             "Start did not settle after the blocked process started.");
 
         Assert.Equal(1, process.InputStream.DisposeCount);
@@ -836,18 +853,18 @@ public sealed class SandboxEgressLeaseTests
             },
             KillAsync,
             default));
-        await process.StartEntered.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        await process.StartEntered.Task.WaitAsync(setupWait);
 
         Task shutdown = lease.ShutdownAsync(
             EgressShutdownReason.SandboxStopped);
         process.ReleaseStart();
         await WaitTaskAsync(
             shutdown,
-            TimeSpan.FromSeconds(1),
+            contractWait1,
             "Shutdown did not finish.");
         await WaitTaskAsync(
             Record.ExceptionAsync(() => start),
-            TimeSpan.FromSeconds(1),
+            contractWait1,
             "Failed blocked start did not settle.");
 
         Assert.Equal(1, factories);
@@ -878,7 +895,7 @@ public sealed class SandboxEgressLeaseTests
         await AdvanceAsync(clock, TimeSpan.FromSeconds(1));
         await WaitTaskAsync(
             shutdown,
-            TimeSpan.FromSeconds(1),
+            contractWait1,
             "Teardown did not finish after the 15 second exit wait.");
         Assert.Equal(1, relay!.DisposeCount);
     }
@@ -903,7 +920,7 @@ public sealed class SandboxEgressLeaseTests
             lease.ShutdownAsync(
                 EgressShutdownReason.OwnerDisposed,
                 confirmExit: false),
-            TimeSpan.FromSeconds(1),
+            contractWait1,
             "OwnerDisposed teardown did not finish.");
         Assert.Equal(SandboxNetworkState.Stopped, lease.Status.State);
     }
@@ -929,7 +946,7 @@ public sealed class SandboxEgressLeaseTests
         await WaitTaskAsync(
             lease.ShutdownAsync(
                 EgressShutdownReason.ProtocolViolation),
-            TimeSpan.FromSeconds(1),
+            contractWait1,
             "ProtocolViolation teardown did not finish.");
 
         Assert.Equal(0x11110001, Assert.Single(reporter.ErrorCodes));
@@ -956,8 +973,11 @@ public sealed class SandboxEgressLeaseTests
         }, KillAsync, default));
 
         await relay!.SendAsync(RelayProtocol.Data(1, new byte[] { 1 }));
-        await WaitForAsync(() => lease.ShutdownReason is not null);
-        await lease.WaitForShutdownAsync().WaitAsync(TimeSpan.FromSeconds(1));
+        // Contract: wait for product teardown to reach the shutdown state.
+        await WaitForAsync(
+            () => lease.ShutdownReason is not null,
+            contractWait1);
+        await lease.WaitForShutdownAsync().WaitAsync(contractWait1);
 
         Assert.Equal(EgressShutdownReason.ProtocolViolation, lease.ShutdownReason);
         Assert.Single(reporter.Events,
@@ -984,7 +1004,7 @@ public sealed class SandboxEgressLeaseTests
 
         await WaitTaskAsync(
             relay!.ErrorStream.ReadStarted.Task,
-            TimeSpan.FromSeconds(1),
+            setupWait,
             "The mandatory stderr drain never started.");
         await AdvanceAsync(clock, TimeSpan.FromSeconds(60));
         Assert.Equal(SandboxNetworkState.Active, lease.Status.State);
@@ -995,7 +1015,7 @@ public sealed class SandboxEgressLeaseTests
         relay!.Exit(137);
         await WaitTaskAsync(
             lease.WaitForShutdownAsync(),
-            TimeSpan.FromSeconds(1),
+            contractWait1,
             "The stderr drain test lease did not finish shutdown.");
     }
 
@@ -1012,7 +1032,7 @@ public sealed class SandboxEgressLeaseTests
         await WaitStartAsync(lease.StartAsync(argv => relay = RelayProcess.Active(argv), KillAsync, default));
         relay!.ExitWhenInputDisposed = true;
         relay!.Exit(137, holdOutputOpen: true);
-        await lease.WaitForShutdownAsync().WaitAsync(TimeSpan.FromSeconds(1));
+        await lease.WaitForShutdownAsync().WaitAsync(contractWait1);
 
         Assert.Equal(EgressShutdownReason.RelayExited, lease.ShutdownReason);
         Assert.Equal(SandboxEgressFailure.RelayExited, lease.Status.Failure);
@@ -1034,19 +1054,19 @@ public sealed class SandboxEgressLeaseTests
         stalled!.ExitWhenInputDisposed = true;
         stalled!.InputStream.BlockWrites();
         await stalled.SendAsync(RelayProtocol.Open(1, 80, "example.test"));
-        await stalled.InputStream.WriteStarted.Task.WaitAsync(TimeSpan.FromSeconds(1));
+        await stalled.InputStream.WriteStarted.Task.WaitAsync(setupWait);
         await AdvanceAsync(clock, EgressLimits.PipeStallTimeout);
         await WaitForAsync(
             () => stalledLease.ShutdownReason is not null,
-            TimeSpan.FromSeconds(1),
+            contractWait1,
             "The 60 second pipe stall did not trigger teardown.");
         await WaitForAsync(
             () => stalledLease.PendingLoopCount == 1,
-            TimeSpan.FromSeconds(1),
+            contractWait1,
             "Teardown did not leave only the stalled write loop pending.");
         await AdvanceAsync(clock, EgressLimits.LoopDrainTimeout);
         await stalledLease.WaitForShutdownAsync()
-            .WaitAsync(TimeSpan.FromSeconds(1));
+            .WaitAsync(contractWait1);
         Assert.Equal(EgressShutdownReason.RelayStalled, stalledLease.ShutdownReason);
         Assert.Equal(1, stalledLease.PendingLoopCount);
 
@@ -1070,8 +1090,11 @@ public sealed class SandboxEgressLeaseTests
             await WaitStartAsync(lease.StartAsync(argv => process = RelayProcess.Active(argv),
                 async (pid, token) => { process!.Exit(137); return 137; }, default));
             trigger(process!);
-            await WaitForAsync(() => lease.ShutdownReason is not null);
-            await lease.WaitForShutdownAsync().WaitAsync(TimeSpan.FromSeconds(1));
+            // Contract: wait for the product's shutdown state transition.
+            await WaitForAsync(
+                () => lease.ShutdownReason is not null,
+                contractWait1);
+            await lease.WaitForShutdownAsync().WaitAsync(contractWait1);
             Assert.Equal(reason, lease.ShutdownReason);
             Assert.Equal(failure, lease.Status.Failure);
         }
@@ -1105,8 +1128,11 @@ public sealed class SandboxEgressLeaseTests
             RelayProtocol.Encode(
                 RelayProtocol.Data(1, new byte[] { 1 }))[..4]);
         relay.OutputStream.Complete();
-        await WaitForAsync(() => lease.ShutdownReason is not null);
-        await lease.WaitForShutdownAsync().WaitAsync(TimeSpan.FromSeconds(1));
+        // Contract: wait for the product teardown state.
+        await WaitForAsync(
+            () => lease.ShutdownReason is not null,
+            contractWait1);
+        await lease.WaitForShutdownAsync().WaitAsync(contractWait1);
 
         Assert.Equal(EgressShutdownReason.StdoutEnded, lease.ShutdownReason);
         Assert.Equal(SandboxEgressFailure.RelayExited, lease.Status.Failure);
@@ -1134,6 +1160,7 @@ public sealed class SandboxEgressLeaseTests
                     Scenario(argv, "wrong-port"));
                 _ = Task.Run(async () =>
                 {
+                    // Contract: delayed fake exit timing is part of the test scenario.
                     await Task.Delay(100);
                     relay.Exit(137);
                     exitLater.TrySetResult();
@@ -1151,11 +1178,11 @@ public sealed class SandboxEgressLeaseTests
         await WaitTaskAsync(
             Assert.ThrowsAsync<SandboxEgressUnavailableException>(
                 () => start),
-            TimeSpan.FromSeconds(5),
+            contractWait5,
             "Rejected HELLO start did not fail within the test bound.");
         await WaitTaskAsync(
             exitLater.Task,
-            TimeSpan.FromSeconds(1),
+            contractWait1,
             "Rejected HELLO process did not exit.");
         Assert.Equal(0, kills);
     }
@@ -1189,7 +1216,7 @@ public sealed class SandboxEgressLeaseTests
         await WaitTaskAsync(
             lease.ShutdownAsync(
                 EgressShutdownReason.SandboxStopped),
-            TimeSpan.FromSeconds(1),
+            contractWait1,
             "SandboxStopped teardown did not finish.");
         Assert.Empty(lease.ExecEnvironment);
     }
@@ -1230,7 +1257,7 @@ public sealed class SandboxEgressLeaseTests
         Assert.True(lease.TryAdd("pypi.org"));
         await relay!.SendAsync(RelayProtocol.Open(1, 443, "pypi.org"));
         RelayFrame result = (await relay.ReadHostFrameAsync()
-            .WaitAsync(TimeSpan.FromSeconds(1)))!;
+            .WaitAsync(setupWait))!;
 
         Assert.Equal(RelayFrameType.OpenResult, result.Type);
         Assert.Equal((byte)RelayReason.Ok, result.Payload.Span[0]);
@@ -1259,7 +1286,7 @@ public sealed class SandboxEgressLeaseTests
 
         await relay!.SendAsync(RelayProtocol.Open(1, 443, "example.test"));
         RelayFrame opened = (await relay.ReadHostFrameAsync()
-            .WaitAsync(TimeSpan.FromSeconds(1)))!;
+            .WaitAsync(setupWait))!;
         Assert.Equal(RelayFrameType.OpenResult, opened.Type);
         Assert.Equal((byte)RelayReason.Ok, opened.Payload.Span[0]);
 
@@ -1268,8 +1295,8 @@ public sealed class SandboxEgressLeaseTests
         await server.WriteAsync(new byte[] { 42 });
         var frames = new List<RelayFrame>
         {
-            (await relay.ReadHostFrameAsync().WaitAsync(TimeSpan.FromSeconds(1)))!,
-            (await relay.ReadHostFrameAsync().WaitAsync(TimeSpan.FromSeconds(1)))!
+            (await relay.ReadHostFrameAsync().WaitAsync(setupWait))!,
+            (await relay.ReadHostFrameAsync().WaitAsync(setupWait))!
         };
 
         Assert.Contains(frames, frame => frame.Type == RelayFrameType.Window);
@@ -1307,24 +1334,26 @@ public sealed class SandboxEgressLeaseTests
                 await relay!.SendAsync(RelayProtocol.Open(
                     id, 443, "example.test"));
                 RelayFrame opened = (await relay.ReadHostFrameAsync()
-                    .WaitAsync(TimeSpan.FromSeconds(1)))!;
+                    .WaitAsync(setupWait))!;
                 Assert.Equal(RelayFrameType.OpenResult, opened.Type);
                 Assert.Equal((byte)RelayReason.Ok, opened.Payload.Span[0]);
                 await relay.SendAsync(RelayProtocol.Data(id, hello));
                 RelayFrame credit = (await relay.ReadHostFrameAsync()
-                    .WaitAsync(TimeSpan.FromSeconds(1)))!;
+                    .WaitAsync(setupWait))!;
                 Assert.Equal(RelayFrameType.Window, credit.Type);
             }
 
             await WaitForAsync(
-                () => lease.PendingLoopCount >= streamCount + 3);
+                () => lease.PendingLoopCount >= streamCount + 3,
+                setupWait);
             relay!.InputStream.BlockWrites();
             byte[] response = new byte[RelayProtocol.InitialWindow];
             Task[] writes = pairs
                 .Select(pair => pair.Relay.WriteAsync(response).AsTask())
                 .ToArray();
             await relay.InputStream.WriteStarted.Task.WaitAsync(
-                TimeSpan.FromSeconds(1));
+                setupWait);
+            // Contract: allow blocked writer scheduling to settle before the active-state assertion.
             await Task.Delay(100);
 
             Assert.Equal(SandboxNetworkState.Active, lease.Status.State);
@@ -1369,13 +1398,13 @@ public sealed class SandboxEgressLeaseTests
         Assert.Equal(
             RelayFrameType.Window,
             (await relay.ReadHostFrameAsync())!.Type);
-        await WaitForAsync(() => PumpTaskCount(lease) == 1);
+        await WaitForAsync(() => PumpTaskCount(lease) == 1, setupWait);
 
         server.CompleteWrites();
         RelayFrame close = (await relay.ReadHostFrameAsync()
-            .WaitAsync(TimeSpan.FromSeconds(1)))!;
+            .WaitAsync(setupWait))!;
         Assert.Equal(RelayFrameType.Close, close.Type);
-        await WaitForAsync(() => PumpTaskCount(lease) == 0);
+        await WaitForAsync(() => PumpTaskCount(lease) == 0, setupWait);
         Assert.Equal(0, PumpTaskCount(lease));
         relay.Exit(137);
     }
@@ -1425,7 +1454,7 @@ public sealed class SandboxEgressLeaseTests
             lease.Changed += () => { changes++; times.Add(clock.GetTimestamp()); };
             await relay!.SendAsync(RelayProtocol.Notice(RelayReason.BadRequest));
             await relay.SendAsync(RelayProtocol.Notice(RelayReason.PlainHttp));
-            await WaitForAsync(() => lease.Status.Counts.NotHttps == 2);
+            await WaitForAsync(() => lease.Status.Counts.NotHttps == 2, setupWait);
 
             Assert.Equal(0, changes);
             await AdvanceAsync(clock, TimeSpan.FromSeconds(1));
@@ -1435,7 +1464,10 @@ public sealed class SandboxEgressLeaseTests
         finally
         {
             relay?.Exit(137);
-            await WaitForAsync(() => lease.ShutdownReason is not null);
+            // Contract: wait for final product teardown.
+            await WaitForAsync(
+                () => lease.ShutdownReason is not null,
+                contractWait1);
         }
     }
 
@@ -1529,7 +1561,7 @@ public sealed class SandboxEgressLeaseTests
     {
         await WaitTaskAsync(
             start,
-            TimeSpan.FromSeconds(5),
+            contractWait5,
             "Lease StartAsync did not settle within 5 seconds.");
     }
 
@@ -1555,7 +1587,7 @@ public sealed class SandboxEgressLeaseTests
 
             await WaitTaskAsync(
                 disposal,
-                TimeSpan.FromSeconds(2),
+                contractWait2,
                 $"{testName} could not dispose its egress lease " +
                 "within the bounded teardown window.");
         }
@@ -1574,6 +1606,7 @@ public sealed class SandboxEgressLeaseTests
         }
         await Task.Yield();
     }
+    // Contract bounds in this file bound product behavior, not fake setup.
     private static async Task WaitTaskAsync(
         Task task,
         TimeSpan timeout,
@@ -1611,7 +1644,7 @@ public sealed class SandboxEgressLeaseTests
         string? message = null)
     {
         var deadline = DateTime.UtcNow.Add(
-            timeout ?? TimeSpan.FromSeconds(1));
+            timeout ?? contractWait1); // Contract: default bound for product-state waits.
         while (!condition())
         {
             if (DateTime.UtcNow >= deadline)

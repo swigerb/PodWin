@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -19,6 +20,8 @@ namespace PodWin.App;
 
 public sealed partial class ContainersPage : Page
 {
+    private const string containerStatePillTag = "ContainerStatePill";
+    private const string staleContainerStatePillStyle = "ContainerStalePillStyle";
     internal const double WideContentWidth = 880;
     internal const double NarrowPaneShare = 0.4;
     // One three-line row (about 84 epx) plus selection margin; the pane yields before the list drops below it.
@@ -39,6 +42,7 @@ public sealed partial class ContainersPage : Page
     private Thickness emptyStatePadding;
     private double emptyStateSpacing;
     private readonly ResettableObservableCollection<ContainerSummary> displayedRows = [];
+    private readonly ConditionalWeakTable<Border, Microsoft.UI.Xaml.Style> statePillStyles = new();
     public ContainersViewModel ViewModel { get; private set; } = null!;
     public ContainersPage()
     {
@@ -71,6 +75,7 @@ public sealed partial class ContainersPage : Page
         uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
         Bindings.Update();
         SynchronizeRows();
+        ApplyStatePillAppearances();
         UpdateContentLayout(new Size(ContainerContentLayout.ActualWidth, ContainerContentLayout.ActualHeight));
         UpdateToolbarLayout(ContainersLayout.ActualHeight);
         UpdateEmptyStateAnatomy();
@@ -183,6 +188,8 @@ public sealed partial class ContainersPage : Page
             SynchronizeRows();
         else if (e.PropertyName == nameof(ViewModel.SelectedContainers))
             SynchronizeSelection();
+        if (e.PropertyName == nameof(ViewModel.IsSnapshotStale))
+            ApplyStatePillAppearances();
         if (e.PropertyName is nameof(ViewModel.Items) or nameof(ViewModel.InventoryState))
         {
             SetActionStatus("");
@@ -239,6 +246,39 @@ public sealed partial class ContainersPage : Page
             !args.InRecycleQueue && args.Item is ContainerSummary row
                 ? ContainerRowText.ItemId(row.Id)
                 : "");
+        if (!args.InRecycleQueue)
+            ApplyStatePillAppearances(args.ItemContainer.ContentTemplateRoot);
+    }
+
+    public static Visibility StateStatusVisibility(string? state, string? status) =>
+        ContainersViewModel.IsSecondaryStatusDistinct(
+            ContainerRowText.StateLabel(state), ContainerRowText.StateStatus(status))
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+    private void ApplyStatePillAppearances()
+    {
+        ApplyStatePillAppearances(ContainerSelectionPane);
+        for (var index = 0; index < ContainerList.Items.Count; index++)
+            if (ContainerList.ContainerFromIndex(index) is DependencyObject container)
+                ApplyStatePillAppearances(container);
+    }
+
+    private void ApplyStatePillAppearances(DependencyObject? root)
+    {
+        if (root is null)
+            return;
+        if (root is Border { Tag: string tag } pill && tag == containerStatePillTag)
+        {
+            var liveStyle = statePillStyles.GetValue(pill, static element => element.Style);
+            if (ViewModel.IsSnapshotStale && Resources.TryGetValue(
+                    staleContainerStatePillStyle, out var staleStyle))
+                pill.Style = (Microsoft.UI.Xaml.Style)staleStyle;
+            else
+                pill.Style = liveStyle;
+        }
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+            ApplyStatePillAppearances(VisualTreeHelper.GetChild(root, index));
     }
 
     private void Containers_SelectionChanged(object sender, SelectionChangedEventArgs e)

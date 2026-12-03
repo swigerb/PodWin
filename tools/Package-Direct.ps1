@@ -3,7 +3,7 @@ param(
     [ValidateSet('win-x64', 'win-arm64')]
     [string]$Runtime = 'win-x64',
     [ValidatePattern('^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$')]
-    [string]$Version = '1.2.2',
+    [string]$Version = '1.3.0',
     [string]$NuGetSource = 'https://api.nuget.org/v3/index.json',
     [switch]$AllowUnsignedPreview
 )

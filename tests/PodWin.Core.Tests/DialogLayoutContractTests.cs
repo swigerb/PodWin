@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using PodWin.Presentation;
@@ -26,9 +26,21 @@ public sealed class DialogLayoutContractTests
     private static XElement Content(XElement element) =>
         element.Elements().First(e => !e.Name.LocalName.Contains('.', StringComparison.Ordinal));
 
-    private static double Size(XElement element, string attribute, string context) =>
-        double.Parse((string?)element.Attribute(attribute)
-            ?? throw new Xunit.Sdk.XunitException($"{context} has no {attribute}"), CultureInfo.InvariantCulture);
+    private static double Size(XElement element, string attribute, string context)
+    {
+        var value = (string?)element.Attribute(attribute)
+            ?? throw new Xunit.Sdk.XunitException($"{context} has no {attribute}");
+        var resource = Regex.Match(value, @"^\{StaticResource (?<key>[A-Za-z0-9_]+)\}$");
+        if (resource.Success)
+        {
+            var design = XDocument.Load(
+                Path.Combine(AppContext.BaseDirectory, "AppSource", "Styles", "DesignResources.xaml"));
+            var resourceElement = design.Descendants()
+                .Single(e => (string?)e.Attribute(XName.Get("Key", xamlNamespace)) == resource.Groups["key"].Value);
+            value = resourceElement.Value;
+        }
+        return double.Parse(value, CultureInfo.InvariantCulture);
+    }
 
     private const string xamlNamespace = "http://schemas.microsoft.com/winfx/2006/xaml";
     private static readonly string[] detailDialogs =
@@ -273,6 +285,16 @@ public sealed class DialogLayoutContractTests
         Assert.Contains("TransformToVisual(rootContent)", source);
         Assert.Contains("DialogCardLeft=", source);
         Assert.Contains("AutomationProperties.SetItemStatus(closeButton, status);", source);
+    }
+
+    [Fact]
+    public void DialogNativeSmokeGeometryPublishesVisualCardBounds()
+    {
+        var source = Source("src", "PodWin.App", "DialogTheme.cs");
+
+        Assert.Contains("var bounds = transform.TransformBounds(new Rect(0, 0, backgroundElement.ActualWidth, backgroundElement.ActualHeight));", source);
+        Assert.Contains("DialogCardLeft={bounds.X};DialogCardTop={bounds.Y}", source);
+        Assert.DoesNotContain("TransformPoint(new Point(0, 0))", source);
     }
 
     [Fact]

@@ -17,7 +17,7 @@ public sealed class EnvironmentViewModelTests
         };
 
         Assert.Equal(
-            ["Not reported in this snapshot.", "Not read yet", "Not read yet",
+            ["Not reported", "Not read yet", "Not read yet",
                 "Not read yet", "Not connected", "Not read yet", "Not read yet",
                 "Unknown; live CPU, memory, network, and disk statistics are not available."],
             values);
@@ -37,8 +37,45 @@ public sealed class EnvironmentViewModelTests
         Assert.Contains("no session is connected", model.StatusMessage);
 
         model.ApplyDiscovery(new RuntimeEnvironment("", "", []));
-        Assert.Equal(["Not reported", "Not reported", "No existing sessions were discovered."],
+        Assert.Equal(["Not reported", "Not reported", "No external WSLc sessions found."],
             [model.ClientVersion, model.ManagerVersion, model.SessionsText]);
+    }
+
+    [Fact]
+    public void ConnectedOwnedSessionDoesNotContradictAnEmptyExternalInventory()
+    {
+        var model = NewModel();
+        var owner = new RuntimeSession(70, "PodWin");
+        model.ApplyDiscovery(new RuntimeEnvironment("3.0.4", "3.0.4", [owner]));
+        model.ApplyInventory(owner, new Inventory([], [], DateTimeOffset.UnixEpoch),
+            ContainerInventoryState.Ready);
+        model.ApplySessionActions(Input(ConnectedSessionName: owner.Name), "Discover",
+            runtimeAvailable: true, owner);
+
+        Assert.False(model.HasSessions);
+        Assert.Empty(model.Sessions);
+        Assert.Equal(
+            "No external WSLc sessions found. PodWin's managed session is shown above.",
+            model.SessionsText);
+        Assert.True(model.IsDiscoverVisible);
+        Assert.False(model.IsDiscoverEnabled);
+        Assert.Equal("Retry discovery", model.DiscoveryActionLabel);
+        Assert.Equal("Disconnect before re-running discovery", model.DiscoveryHelpText);
+        Assert.DoesNotContain("No existing sessions", model.SessionsText, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void DisconnectedDiscoveryStaysVisibleAndEnabledAsRetry()
+    {
+        var model = NewModel();
+        model.ApplyDiscovery(new RuntimeEnvironment("3.0.4", "3.0.4", []));
+        model.ApplySessionActions(Input(), "Discover", runtimeAvailable: true, ownedTarget: null);
+
+        Assert.Equal("No external WSLc sessions found.", model.SessionsText);
+        Assert.True(model.IsDiscoverVisible);
+        Assert.True(model.IsDiscoverEnabled);
+        Assert.Equal("Retry discovery", model.DiscoveryActionLabel);
+        Assert.Null(model.DiscoveryHelpText);
     }
 
     [Fact]
@@ -75,7 +112,7 @@ public sealed class EnvironmentViewModelTests
         model.ApplyDiscovery(null, failed: true, [PrerequisiteFailure.UnsupportedArchitecture]);
         model.ApplyInventory(null, null, ContainerInventoryState.Unknown);
 
-        const string unavailable = "Unavailable on Arm64 PCs in this version";
+        const string unavailable = "Unavailable (Arm64)";
         Assert.Equal(unavailable, model.WslVersion);
         Assert.Equal(unavailable, model.ClientVersion);
         Assert.Equal(unavailable, model.ManagerVersion);
@@ -85,6 +122,10 @@ public sealed class EnvironmentViewModelTests
         Assert.Equal(unavailable, model.ImageCount);
         Assert.Equal(unavailable, model.VolumeStatus);
         Assert.Equal(unavailable, model.NetworkStatus);
+        model.ApplySessionActions(Input(RuntimeReady: false, HasSuccessfulDiscovery: false),
+            "Discover", runtimeAvailable: false, ownedTarget: null);
+        Assert.True(model.IsDiscoverVisible);
+        Assert.False(model.IsDiscoverEnabled);
         Assert.False(model.IsStatusVisible);
         Assert.DoesNotContain("failed", model.StatusMessage, StringComparison.OrdinalIgnoreCase);
     }
@@ -102,6 +143,26 @@ public sealed class EnvironmentViewModelTests
     }
 
     private static EnvironmentViewModel NewModel() => new(LocalizationTests.English);
+
+    private static SessionStatusInput Input(
+        string? ConnectedSessionName = null,
+        bool RuntimeReady = true,
+        bool HasSuccessfulDiscovery = true) =>
+        new(
+            ConnectedSessionName,
+            ConnectedIsOwned: ConnectedSessionName is not null,
+            Inventory: ContainerInventoryState.Ready,
+            SelectedSessionName: null,
+            HasOwnedTarget: true,
+            OwnedState: SessionState.Running,
+            OwnedOperation: SessionStatusOperation.None,
+            OwnedOutcomeUnknown: false,
+            OwnedFlowFailed: false,
+            DiscoveryInProgress: false,
+            DiscoveryFailed: false,
+            RuntimeReady,
+            HasSuccessfulDiscovery,
+            OwnedSessionsSupported: true);
 
     [Fact]
     public void InitialAndFailedDiscoveryHaveNoMeasuredValues()

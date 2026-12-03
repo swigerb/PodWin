@@ -70,6 +70,7 @@ public sealed class DirectStartupUiContractTests
         Assert.Equal("OnToggled", (string?)toggle.Attribute("Toggled"));
         var status = Assert.Single(root.Descendants(), element => (string?)element.Attribute("AutomationProperties.AutomationId") == "DirectStartupStatus");
         Assert.Equal("{x:Bind ViewModel.Status, Mode=OneWay}", (string?)status.Attribute("Text"));
+        Assert.Equal("{x:Bind ViewModel.HasStatus, Mode=OneWay}", (string?)status.Attribute("Visibility"));
         Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
         var notice = Assert.Single(root.Descendants(), element => element.Name.LocalName == "InfoBar");
         Assert.Equal("{x:Bind ViewModel.HasNotice, Mode=OneWay}", (string?)notice.Attribute("IsOpen"));

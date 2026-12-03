@@ -6,9 +6,11 @@
     x:Uid="CommandPaletteDialog"
     AutomationProperties.AutomationId="CommandPaletteDialog"
     DefaultButton="Primary"
+    IsPrimaryButtonEnabled="{x:Bind ViewModel.CanOpen, Mode=OneWay}"
     Opened="CommandPalette_Opened" PrimaryButtonClick="PrimaryButton_Click">
     <ContentDialog.Resources>
         <CollectionViewSource x:Key="GroupedResults" IsSourceGrouped="True" ItemsPath="Items" />
+        <x:Double x:Key="PodWinCommandPaletteResultsMaxHeight">444</x:Double>
         <Style x:Key="PodWinCompactListHeaderItemStyle" TargetType="ListViewHeaderItem">
             <Setter Property="MinHeight" Value="32" />
             <Setter Property="Padding" Value="0" />
@@ -18,7 +20,8 @@
             <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
         </Style>
     </ContentDialog.Resources>
-    <Grid MinWidth="500" MaxWidth="620" MaxHeight="560" RowSpacing="{StaticResource PodWinSpaceMedium}">
+    <Grid MinWidth="500" MaxWidth="620" MaxHeight="600"
+          RowSpacing="{StaticResource PodWinSpaceMedium}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -42,7 +45,8 @@
                   AutomationProperties.AutomationId="CommandPaletteResults"
                   ItemsSource="{Binding Source={StaticResource GroupedResults}}"
                   SelectionMode="Single" SelectionChanged="Results_SelectionChanged"
-                  KeyDown="Results_KeyDown" MaxHeight="400">
+                  KeyDown="Results_KeyDown"
+                  MaxHeight="{StaticResource PodWinCommandPaletteResultsMaxHeight}">
             <ListView.GroupStyle>
                 <GroupStyle HeaderContainerStyle="{StaticResource PodWinCompactListHeaderItemStyle}">
                     <GroupStyle.HeaderTemplate>

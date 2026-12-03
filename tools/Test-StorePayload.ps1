@@ -71,7 +71,7 @@ try {
         throw 'Store package identity must match the reserved Partner Center identity.'
     }
     if ($identity.Version -notmatch '^\d+\.\d+\.\d+\.0$') { throw 'Store package version must be Major.Minor.Build.0.' }
-    if ($identity.Version -cne '1.2.2.0') { throw 'Store package version must match the 1.2.2 product version as 1.2.2.0.' }
+    if ($identity.Version -cne '1.3.0.0') { throw 'Store package version must match the 1.3.0 product version as 1.3.0.0.' }
     $families = @($manifest.SelectNodes("/*[local-name()='Package']/*[local-name()='Dependencies']/*[local-name()='TargetDeviceFamily']"))
     if ($families.Count -ne 1 -or $families[0].GetAttribute('Name') -cne 'Windows.Desktop' -or
         $families[0].GetAttribute('MinVersion') -cne '10.0.26100.0' -or

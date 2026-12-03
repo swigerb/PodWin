@@ -28,6 +28,12 @@ public sealed partial class PropertyGridControl : UserControl
         typeof(PropertyGridControl),
         new PropertyMetadata(""));
 
+    public static readonly DependencyProperty CollapseLongValuesProperty = DependencyProperty.Register(
+        nameof(CollapseLongValues),
+        typeof(bool),
+        typeof(PropertyGridControl),
+        new PropertyMetadata(false));
+
     public PropertyGridControl()
     {
         InitializeComponent();
@@ -53,6 +59,12 @@ public sealed partial class PropertyGridControl : UserControl
         set => SetValue(CopyAutomationIdPrefixProperty, value);
     }
 
+    public bool CollapseLongValues
+    {
+        get => (bool)GetValue(CollapseLongValuesProperty);
+        set => SetValue(CollapseLongValuesProperty, value);
+    }
+
     private void PropertyRows_ElementPrepared(
         ItemsRepeater sender,
         ItemsRepeaterElementPreparedEventArgs args)
@@ -64,7 +76,11 @@ public sealed partial class PropertyGridControl : UserControl
         var row = ItemsSource[args.Index];
         if (root.FindName("PropertyLabel") is not TextBlock label ||
             root.FindName("PropertyValue") is not TextBlock value ||
-            root.FindName("PropertyCopy") is not Button copy)
+            root.FindName("PropertyCopy") is not Button copy ||
+            root.FindName(TemplateName("longPropertyValueExpander")) is not Expander expander ||
+            root.FindName(TemplateName("longPropertyValuePreview")) is not TextBlock preview ||
+            root.FindName(TemplateName("longPropertyValue")) is not TextBlock longValue ||
+            root.FindName(TemplateName("longPropertyCopy")) is not Button longCopy)
             return;
 
         value.Style = (Style)Resources[row.IsMonospace
@@ -80,9 +96,28 @@ public sealed partial class PropertyGridControl : UserControl
         AutomationProperties.SetName(copy, row.CopyName ?? "");
         ToolTipService.SetToolTip(copy, row.CopyName);
         copy.Tag = row;
-        copy.Visibility = string.IsNullOrWhiteSpace(row.CopyName)
-            ? Visibility.Collapsed
-            : Visibility.Visible;
+        var copyVisible = !string.IsNullOrWhiteSpace(row.CopyName);
+        var isLongValue = CollapseLongValues && row.Value.Length > PropertyRow.LongValueThreshold;
+        copy.Visibility = copyVisible && !isLongValue
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        expander.IsExpanded = false;
+        expander.Visibility = isLongValue ? Visibility.Visible : Visibility.Collapsed;
+        value.Visibility = isLongValue ? Visibility.Collapsed : Visibility.Visible;
+        preview.Text = row.Value;
+        longValue.Text = row.Value;
+        AutomationProperties.SetName(longValue, row.Value);
+        AutomationProperties.SetLabeledBy(longValue, label);
+        AutomationProperties.SetName(expander, row.Label);
+        AutomationProperties.SetAutomationId(expander, AutomationIdPrefix + "expander_" + row.Key);
+        AutomationProperties.SetAutomationId(longValue, AutomationIdPrefix + "longValue_" + row.Key);
+        AutomationProperties.SetAutomationId(longCopy, string.IsNullOrEmpty(CopyAutomationIdPrefix)
+            ? AutomationIdPrefix + "Copy_" + row.Key
+            : CopyAutomationIdPrefix + row.Key);
+        AutomationProperties.SetName(longCopy, row.CopyName ?? "");
+        ToolTipService.SetToolTip(longCopy, row.CopyName);
+        longCopy.Tag = row;
+        longCopy.Visibility = copyVisible ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void Copy_Click(object sender, RoutedEventArgs e)
@@ -90,4 +125,7 @@ public sealed partial class PropertyGridControl : UserControl
         if (sender is Button { Tag: PropertyRow row })
             CopyRequested?.Invoke(this, row);
     }
+
+    private static string TemplateName(string name) =>
+        char.ToUpperInvariant(name[0]) + name[1..];
 }

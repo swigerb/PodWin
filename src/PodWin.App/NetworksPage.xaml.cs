@@ -25,6 +25,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     {
         pages = (ShellPages)e.Parameter;
         ViewModel = pages.Main.Networks;
+        ViewModel.UpdateContainerInventory(pages.Main.Containers.InventoryItems);
         ViewModel.UpdateAvailability();
         uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
         Bindings.Update();
@@ -90,6 +91,18 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     {
         if (sender is FrameworkElement { Tag: NetworkListItem row })
             ViewModel.CopyId(row, WindowsClipboardWriter.Instance);
+    }
+
+    private void CopyEndpointId_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: NetworkEndpointListItem endpoint })
+            ViewModel.CopyEndpointId(endpoint, WindowsClipboardWriter.Instance);
+    }
+
+    private void ViewEndpointInContainers_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: NetworkEndpointListItem endpoint })
+            ViewModel.ViewEndpointInContainers(endpoint, pages.ShowContainer);
     }
 
     private void RowActions_Opening(object sender, object e)

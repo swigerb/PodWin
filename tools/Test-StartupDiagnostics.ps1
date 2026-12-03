@@ -231,6 +231,7 @@ try {
         [void][IO.Directory]::CreateDirectory($owned)
         [IO.File]::WriteAllText((Join-Path $owned 'diagnostics.log'), 'x')
         [IO.File]::WriteAllText((Join-Path $owned '.writer.lock'), '')
+        [IO.File]::WriteAllText((Join-Path $owned 'settings.json'), '{}')
         Remove-OwnedCrashPreviewFixture $owned
         Assert (-not (Test-Path -LiteralPath $owned)) 'Owned expected fixture is removed'
 
@@ -265,7 +266,7 @@ try {
         }
         finally { [IO.Directory]::Delete($junction) }
 
-        # Unavailable mode must never reach acquisition, ownership, or cleanup.
+        # Both preview modes must acquire isolated settings; only Saved reports to diagnostics.log.
         $acquireCalls = @($smokeAst.FindAll({
             param($node)
             $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Acquire-CrashPreviewFixture'
@@ -273,15 +274,15 @@ try {
         Assert ($acquireCalls.Count -eq 1) 'Exactly one acquisition call'
         $guard = $acquireCalls[0].Parent
         while ($guard -and -not ($guard -is [Management.Automation.Language.IfStatementAst] -and
-                $guard.Clauses[0].Item1.Extent.Text -ceq "`$CrashPreview -eq 'Saved'")) { $guard = $guard.Parent }
-        Assert ([bool]$guard) 'Acquisition is guarded by CrashPreview Saved'
+                $guard.Clauses[0].Item1.Extent.Text -ceq '$CrashPreview')) { $guard = $guard.Parent }
+        Assert ([bool]$guard) 'Acquisition is guarded by a CrashPreview selection'
         $ownedSets = @($smokeAst.FindAll({
             param($node)
             $node -is [Management.Automation.Language.AssignmentStatementAst] -and
                 $node.Left.Extent.Text -eq '$crashPreviewOwned' -and $node.Right.Extent.Text -eq '$true'
         }, $true))
         Assert ([bool]($ownedSets.Count -eq 1 -and $ownedSets[0].Extent.StartOffset -gt $guard.Extent.StartOffset -and
-            $ownedSets[0].Extent.EndOffset -lt $guard.Extent.EndOffset)) 'Ownership is only set inside the Saved guard'
+            $ownedSets[0].Extent.EndOffset -lt $guard.Extent.EndOffset)) 'Ownership is only set inside the preview guard'
         $removeCalls = @($smokeAst.FindAll({
             param($node)
             $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Remove-OwnedCrashPreviewFixture'
@@ -519,10 +520,10 @@ try {
 
     $script:environmentContentNames = @(
         'Inventory connection',
-        'Discovered sessions',
+        'External WSLc sessions',
         'Session manager version',
         'WSL version',
-        'Not reported in this snapshot.',
+        'Not reported',
         'WSLc version',
         '3.0.4'
     )

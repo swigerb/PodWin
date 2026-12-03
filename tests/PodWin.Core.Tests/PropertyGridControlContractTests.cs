@@ -21,8 +21,17 @@ public sealed class PropertyGridControlContractTests
         var label = control.Descendants(presentation + "TextBlock").Single(element =>
             (string?)element.Attribute(xaml + "Name") == "PropertyLabel");
         Assert.Equal("{StaticResource PodWinCaptionStyle}", (string?)label.Attribute("Style"));
-        Assert.Equal("{StaticResource PodWinPropertyLabelMaxWidth}", (string?)label.Attribute("MaxWidth"));
         Assert.Equal("Wrap", (string?)label.Attribute("TextWrapping"));
+        Assert.Equal("{StaticResource PodWinPropertyGridLabelColumnWidth}",
+            (string?)control.Descendants(presentation + "ColumnDefinition")
+            .First().Attribute("Width"));
+        Assert.DoesNotContain("Width=\"164\"", control.ToString(), StringComparison.Ordinal);
+        var resources = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "Styles", "DesignResources.xaml"));
+        var labelWidth = Assert.Single(resources.Descendants(), element =>
+            element.Name.LocalName == "GridLength" &&
+            (string?)element.Attribute(xaml + "Key") == "PodWinPropertyGridLabelColumnWidth");
+        Assert.Equal("164", labelWidth.Value.Trim());
 
         var value = control.Descendants(presentation + "TextBlock").Single(element =>
             (string?)element.Attribute(xaml + "Name") == "PropertyValue");
@@ -41,6 +50,52 @@ public sealed class PropertyGridControlContractTests
         Assert.Contains("CopyAutomationIdPrefix + row.Key", code);
         Assert.Contains("CopyRequested?.Invoke(this, row)", code);
         Assert.DoesNotContain("Clipboard", code, StringComparison.Ordinal);
+        Assert.Contains("new PropertyMetadata(false)", code);
+        Assert.Contains("CollapseLongValues && row.Value.Length > PropertyRow.LongValueThreshold", code);
+        Assert.DoesNotContain("public const int LongValueThreshold = 120", code);
+        var rowCode = SourceTree.Read(@"src\PodWin.Presentation\PropertyRow.cs");
+        Assert.Contains("public const int LongValueThreshold = 120", rowCode);
+
+        var expander = control.Descendants(presentation + "Expander").Single(element =>
+            (string?)element.Attribute(xaml + "Name") == "LongPropertyValueExpander");
+        Assert.Equal("False", (string?)expander.Attribute("IsExpanded"));
+        Assert.Equal("Collapsed", (string?)expander.Attribute("Visibility"));
+        var longValue = control.Descendants(presentation + "TextBlock").Single(element =>
+            (string?)element.Attribute(xaml + "Name") == "LongPropertyValue");
+        Assert.Equal("{StaticResource PodWinMonospaceFont}",
+            (string?)control.Descendants(presentation + "Style").Single(element =>
+                (string?)element.Attribute(xaml + "Key") == "PropertyGridMonospaceValueStyle")
+                .Element(presentation + "Setter")!.Attribute("Value"));
+        Assert.Equal("{StaticResource PropertyGridMonospaceValueStyle}", (string?)longValue.Attribute("Style"));
+
+        foreach (var file in new[]
+                 {
+                     @"src\PodWin.App\ContainerDetailsDialog.xaml",
+                     @"src\PodWin.App\VolumeDetailsDialog.xaml"
+                 })
+        {
+            var consumer = XDocument.Load(Path.Combine(SourceTree.Root(), file));
+            var grids = consumer.Descendants(
+                XName.Get("{using:PodWin.App.Controls}PropertyGridControl")).ToArray();
+            Assert.NotEmpty(grids);
+            Assert.All(grids, grid => Assert.Null(grid.Attribute("CollapseLongValues")));
+        }
+    }
+
+    [Fact]
+    public void ContainerDetailsKeepsItsExistingPropertyGridAutomationIds()
+    {
+        var container = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "ContainerDetailsDialog.xaml"));
+        var controls = container.Descendants(
+            XName.Get("{using:PodWin.App.Controls}PropertyGridControl")).ToArray();
+
+        Assert.Equal(
+            ["ContainerDetailsRuntimeImage", "ContainerDetailsNetworkingMounts"],
+            controls.Select(control => (string?)control.Attribute("AutomationIdPrefix")));
+        Assert.Equal(
+            ["ContainerDetailsRuntimeImage", "ContainerDetailsNetworkingMounts"],
+            controls.Select(control => (string?)control.Attribute("AutomationProperties.AutomationId")));
     }
 
     [Fact]

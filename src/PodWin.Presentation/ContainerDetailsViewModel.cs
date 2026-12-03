@@ -30,9 +30,15 @@ public sealed partial class ContainerDetailsViewModel(
     public partial bool IsLoading { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanReveal))]
+    [NotifyPropertyChangedFor(nameof(CanCopyEnvironmentVariable))]
     public partial bool HasInspect { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanReveal))]
+    [NotifyPropertyChangedFor(nameof(IsSensitiveNoticeVisible))]
+    [NotifyPropertyChangedFor(nameof(RevealLabel))]
+    [NotifyPropertyChangedFor(nameof(RevealAccessibleName))]
     public partial bool EnvironmentValuesRevealed { get; private set; }
 
     [ObservableProperty]
@@ -51,13 +57,25 @@ public sealed partial class ContainerDetailsViewModel(
     public partial IReadOnlyList<PropertyRow> NetworkingMountRows { get; private set; } = [];
 
     [ObservableProperty]
-    public partial string SelectedEnvironmentVariable { get; set; } = "";
+    [NotifyPropertyChangedFor(nameof(CanCopyEnvironmentVariable))]
+    public partial string? SelectedEnvironmentVariable { get; set; } = "";
 
     [ObservableProperty]
     public partial string ActionStatus { get; private set; } = "";
 
     [ObservableProperty]
     public partial IReadOnlyList<string> EnvironmentVariables { get; private set; } = [];
+
+    public bool CanReveal => HasInspect && !EnvironmentValuesRevealed;
+    public bool CanCopyEnvironmentVariable =>
+        HasInspect && !string.IsNullOrEmpty(SelectedEnvironmentVariable);
+    public bool IsSensitiveNoticeVisible => !EnvironmentValuesRevealed;
+    public string RevealLabel => strings.GetString(EnvironmentValuesRevealed
+        ? "ContainerDetailsValuesRevealedLabel"
+        : "ContainerDetailsRevealText");
+    public string RevealAccessibleName => strings.GetString(EnvironmentValuesRevealed
+        ? "ContainerDetailsValuesRevealedAccessibleName"
+        : "ContainerDetailsRevealAccessibleName");
 
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
@@ -81,13 +99,8 @@ public sealed partial class ContainerDetailsViewModel(
             Json = nextRedactor.Json;
             Overview = CreateOverview(parsedInspect);
             (RuntimeImageRows, NetworkingMountRows) = CreateOverviewRows(parsedInspect);
-            EnvironmentVariables = (parsedInspect.Config.Env ?? [])
-                .Select(value => value.Split('=', 2)[0])
-                .Where(name => !string.IsNullOrWhiteSpace(name))
-                .Distinct(StringComparer.Ordinal)
-                .ToArray();
-            SelectedEnvironmentVariable = EnvironmentVariables.Count > 0 ? EnvironmentVariables[0] : "";
             HasInspect = true;
+            RenderEnvironmentVariables();
             if (!string.IsNullOrWhiteSpace(parsedInspect.State.Status))
             {
                 HeaderState = ContainerStateText.Display(parsedInspect.State.Status, strings);
@@ -132,9 +145,12 @@ public sealed partial class ContainerDetailsViewModel(
 
     public void RevealEnvironmentValues()
     {
+        if (!CanReveal)
+            return;
         redactor = RequireRedactor().RevealEnvironmentValues();
         Json = redactor.Json;
         EnvironmentValuesRevealed = true;
+        RenderEnvironmentVariables();
         Status = strings.GetString("ContainerDetailsRevealed");
     }
 
@@ -144,6 +160,14 @@ public sealed partial class ContainerDetailsViewModel(
         RequireRedactor().CopyEnvironmentVariable(SelectedEnvironmentVariable);
 
     public string CopyAllEnvironmentVariables() => RequireRedactor().CopyAllEnvironmentVariables();
+
+    public static string CopyOverviewValue(PropertyRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return string.Equals(row.Key, "Id", StringComparison.Ordinal)
+            ? row.ValueTooltip ?? row.Value
+            : row.Value;
+    }
 
     public void LoadPublishedPortLinks(PublishedPortLinksViewModel portLinks)
     {
@@ -196,7 +220,11 @@ public sealed partial class ContainerDetailsViewModel(
         {
             new("Name", strings.GetString("ContainerDetailsPropertyName"), DisplayName(inspect.Name, strings)),
             new("Id", strings.GetString("ContainerDetailsPropertyId"),
-                Display(inspect.Id, missing), true, strings.GetString("ContainerDetailsCopyContainerId")),
+                Display(ContainersViewModel.ShortId(inspect.Id), missing), true,
+                strings.GetString("ContainerDetailsCopyContainerId"))
+            {
+                ValueTooltip = string.IsNullOrWhiteSpace(inspect.Id) ? null : inspect.Id
+            },
             new("Image", strings.GetString("ContainerDetailsPropertyImage"),
                 Display(inspect.Config.Image, missing), CopyName: strings.GetString("ContainerDetailsCopyImage")),
             new("Created", strings.GetString("ContainerDetailsPropertyCreated"),
@@ -223,6 +251,21 @@ public sealed partial class ContainerDetailsViewModel(
             new("Networks", strings.GetString("ContainerDetailsPropertyNetworks"), Display(networks, missing)),
         };
         return (runtimeImage, networkingMounts);
+    }
+
+    private void RenderEnvironmentVariables()
+    {
+        var selectedEntry = SelectedEnvironmentVariable;
+        var selectedName = selectedEntry?.Split('=', 2)[0];
+        EnvironmentVariables = RequireRedactor().EnvironmentEntries;
+        if (selectedEntry is null)
+        {
+            SelectedEnvironmentVariable = null;
+            return;
+        }
+        SelectedEnvironmentVariable = EnvironmentVariables.FirstOrDefault(entry =>
+            string.Equals(entry.Split('=', 2)[0], selectedName, StringComparison.Ordinal))
+            ?? (EnvironmentVariables.Count > 0 ? EnvironmentVariables[0] : "");
     }
 
     private static string Display(string? value, string missing) =>

@@ -6,16 +6,17 @@ namespace PodWin.Core.Tests;
 public sealed class EnvironmentActionsTests
 {
     [Fact]
-    public void DiscoverVisibilityMatchesTheSessionFlyoutForEveryStatusCombination()
+    public void DiscoverIsStableWhileConnectedAndOtherwiseMatchesTheSessionFlyout()
     {
         foreach (var input in Inputs())
         {
-            var discoverVisible = SessionFlyoutActions.For(input).IsVisible(SessionFlyoutAction.Discover);
+            var connected = input.ConnectedSessionName is not null;
+            var discoverAvailable = SessionFlyoutActions.For(input).IsVisible(SessionFlyoutAction.Discover);
             foreach (var runtimeAvailable in new[] { false, true })
             {
                 var actions = EnvironmentActions.For(input, runtimeAvailable);
-                Assert.Equal(discoverVisible, actions.IsDiscoverVisible);
-                Assert.Equal(discoverVisible && runtimeAvailable, actions.IsDiscoverEnabled);
+                Assert.Equal(connected || discoverAvailable, actions.IsDiscoverVisible);
+                Assert.Equal(!connected && discoverAvailable && runtimeAvailable, actions.IsDiscoverEnabled);
             }
         }
     }
@@ -32,16 +33,13 @@ public sealed class EnvironmentActionsTests
 
         Assert.True(model.HasSessions);
         var disconnected = model.Sessions.ToArray();
-        Assert.All(disconnected, row =>
-        {
-            Assert.True(row.IsConnectVisible);
-            Assert.True(row.IsConnectEnabled);
-            Assert.False(row.IsDisconnectVisible);
-        });
-        Assert.True(disconnected[0].IsOwned);
-        Assert.False(disconnected[1].IsOwned);
-        Assert.Equal("ID 69", disconnected[0].IdText);
-        Assert.Equal("Connect to PodWin-owned", disconnected[0].ConnectAccessibleName);
+        Assert.Single(disconnected);
+        Assert.True(disconnected[0].IsConnectVisible);
+        Assert.True(disconnected[0].IsConnectEnabled);
+        Assert.False(disconnected[0].IsDisconnectVisible);
+        Assert.False(disconnected[0].IsOwned);
+        Assert.Equal("ID 71", disconnected[0].IdText);
+        Assert.Equal("Connect to UI smoke", disconnected[0].ConnectAccessibleName);
 
         var inventory = new Inventory([], [], DateTimeOffset.UnixEpoch);
         model.ApplyInventory(external, inventory, ContainerInventoryState.Ready);
@@ -49,19 +47,22 @@ public sealed class EnvironmentActionsTests
             Input(ConnectedSessionName: external.Name), "Retry discovery", runtimeAvailable: true, owner);
 
         var connected = model.Sessions.ToArray();
+        Assert.Single(connected);
         Assert.False(connected[0].IsConnectVisible);
-        Assert.False(connected[0].IsDisconnectVisible);
-        Assert.True(connected[1].IsConnected);
-        Assert.True(connected[1].IsDisconnectVisible);
-        Assert.True(connected[1].IsDisconnectEnabled);
-        Assert.Equal("Connected", connected[1].ConnectedText);
-        Assert.Equal("Disconnect from UI smoke", connected[1].DisconnectAccessibleName);
-        Assert.False(model.IsDiscoverVisible);
+        Assert.True(connected[0].IsConnected);
+        Assert.True(connected[0].IsDisconnectVisible);
+        Assert.True(connected[0].IsDisconnectEnabled);
+        Assert.Equal("Connected", connected[0].ConnectedText);
+        Assert.Equal("Disconnect from UI smoke", connected[0].DisconnectAccessibleName);
+        Assert.True(model.IsDiscoverVisible);
+        Assert.False(model.IsDiscoverEnabled);
+        Assert.Equal("Disconnect before re-running discovery", model.DiscoveryHelpText);
 
         model.ApplySessionActions(
             Input(ConnectedSessionName: external.Name, DiscoveryFailed: true),
             "Retry discovery", runtimeAvailable: true, owner);
         Assert.True(model.IsDiscoverVisible);
+        Assert.False(model.IsDiscoverEnabled);
         Assert.Equal("Retry discovery", model.DiscoveryActionLabel);
     }
 

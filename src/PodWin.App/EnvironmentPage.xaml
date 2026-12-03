@@ -7,6 +7,9 @@
     <Page.Resources>
         <StaticResource x:Key="EnvironmentMetricValueStyle" ResourceKey="PodWinMetricValueStyle" />
         <StaticResource x:Key="EnvironmentUnknownValueStyle" ResourceKey="PodWinUnknownValueStyle" />
+        <Style x:Key="EnvironmentMetricValueContainerStyle" TargetType="Border">
+            <Setter Property="MinHeight" Value="{StaticResource PodWinEnvironmentMetricMinHeight}" />
+        </Style>
     </Page.Resources>
     <ScrollViewer HorizontalContentAlignment="Stretch"
                   HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
@@ -93,21 +96,27 @@
                             <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
                                 <TextBlock x:Uid="EnvironmentSessionLabel"
                                            Style="{StaticResource PodWinCaptionStyle}" />
-                                <TextBlock Text="{x:Bind ViewModel.SessionState, Mode=OneWay}"
-                                           Style="{x:Bind MetricStyle(ViewModel.IsSessionStateMeasured), Mode=OneWay}" />
+                                <Border Style="{StaticResource EnvironmentMetricValueContainerStyle}">
+                                    <TextBlock Text="{x:Bind ViewModel.SessionState, Mode=OneWay}"
+                                               Style="{x:Bind MetricStyle(ViewModel.IsSessionStateMeasured), Mode=OneWay}" />
+                                </Border>
                             </StackPanel>
                             <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
                                 <TextBlock x:Uid="EnvironmentContainersLabel"
                                            Style="{StaticResource PodWinCaptionStyle}"
                                            AutomationProperties.AutomationId="EnvironmentPageReady" />
-                                <TextBlock Text="{x:Bind ViewModel.ContainerCount, Mode=OneWay}"
-                                           Style="{x:Bind MetricStyle(ViewModel.IsInventoryMeasured), Mode=OneWay}" />
+                                <Border Style="{StaticResource EnvironmentMetricValueContainerStyle}">
+                                    <TextBlock Text="{x:Bind ViewModel.ContainerCount, Mode=OneWay}"
+                                               Style="{x:Bind MetricStyle(ViewModel.IsInventoryMeasured), Mode=OneWay}" />
+                                </Border>
                             </StackPanel>
                             <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
                                 <TextBlock x:Uid="EnvironmentImagesLabel"
                                            Style="{StaticResource PodWinCaptionStyle}" />
-                                <TextBlock Text="{x:Bind ViewModel.ImageCount, Mode=OneWay}"
-                                           Style="{x:Bind MetricStyle(ViewModel.IsInventoryMeasured), Mode=OneWay}" />
+                                <Border Style="{StaticResource EnvironmentMetricValueContainerStyle}">
+                                    <TextBlock Text="{x:Bind ViewModel.ImageCount, Mode=OneWay}"
+                                               Style="{x:Bind MetricStyle(ViewModel.IsInventoryMeasured), Mode=OneWay}" />
+                                </Border>
                             </StackPanel>
                             <TextBlock x:Uid="EnvironmentInventorySnapshotCaption"
                                        Style="{StaticResource PodWinCaptionStyle}" />
@@ -129,22 +138,27 @@
                                     <TextBlock x:Uid="EnvironmentSessionsLabel"
                                                Style="{StaticResource PodWinSectionTitleStyle}" />
                                 </StackPanel>
-                                <Button x:Name="EnvironmentDiscoverButton" Grid.Column="1"
-                                        Click="Discover_Click"
-                                        Style="{StaticResource SubtleButtonStyle}"
-                                        IsEnabled="{x:Bind ViewModel.IsDiscoverEnabled, Mode=OneWay}"
-                                        Visibility="{x:Bind local:EnvironmentPage.StatusVisibility(ViewModel.IsDiscoverVisible), Mode=OneWay}"
-                                        AutomationProperties.AutomationId="EnvironmentDiscoverButton"
-                                        AutomationProperties.Name="{x:Bind ViewModel.DiscoveryActionLabel, Mode=OneWay}"
-                                        AccessKey="{x:Bind ViewModel.DiscoveryAccessKey}">
-                                    <StackPanel Orientation="Horizontal"
-                                                Spacing="{StaticResource PodWinSpaceSmall}">
-                                        <FontIcon Glyph="&#xE72C;"
-                                                  Style="{StaticResource PodWinCardHeaderIconStyle}"
-                                                  AutomationProperties.AccessibilityView="Raw" />
-                                        <TextBlock Text="{x:Bind ViewModel.DiscoveryActionLabel, Mode=OneWay}" />
-                                    </StackPanel>
-                                </Button>
+                                <Border Grid.Column="1"
+                                        Background="{ThemeResource SubtleFillColorTransparentBrush}"
+                                        ToolTipService.ToolTip="{x:Bind ViewModel.DiscoveryHelpText, Mode=OneWay}">
+                                    <Button x:Name="EnvironmentDiscoverButton"
+                                            Click="Discover_Click"
+                                            Style="{StaticResource SubtleButtonStyle}"
+                                            IsEnabled="{x:Bind ViewModel.IsDiscoverEnabled, Mode=OneWay}"
+                                            Visibility="{x:Bind local:EnvironmentPage.StatusVisibility(ViewModel.IsDiscoverVisible), Mode=OneWay}"
+                                            AutomationProperties.AutomationId="EnvironmentDiscoverButton"
+                                            AutomationProperties.Name="{x:Bind ViewModel.DiscoveryActionLabel, Mode=OneWay}"
+                                            AutomationProperties.HelpText="{x:Bind ViewModel.DiscoveryHelpText, Mode=OneWay}"
+                                            AccessKey="{x:Bind ViewModel.DiscoveryAccessKey}">
+                                        <StackPanel Orientation="Horizontal"
+                                                    Spacing="{StaticResource PodWinSpaceSmall}">
+                                            <FontIcon Glyph="&#xE72C;"
+                                                      Style="{StaticResource PodWinCardHeaderIconStyle}"
+                                                      AutomationProperties.AccessibilityView="Raw" />
+                                            <TextBlock Text="{x:Bind ViewModel.DiscoveryActionLabel, Mode=OneWay}" />
+                                        </StackPanel>
+                                    </Button>
+                                </Border>
                             </Grid>
                             <TextBlock Text="{x:Bind ViewModel.SessionsText, Mode=OneWay}"
                                        Style="{x:Bind MetricStyle(ViewModel.IsSessionListMeasured), Mode=OneWay}"

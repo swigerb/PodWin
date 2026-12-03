@@ -88,6 +88,7 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
         OnPropertyChanged(nameof(MatchCountText));
         OnPropertyChanged(nameof(MatchCountVisibility));
         OnPropertyChanged(nameof(BufferText));
+        UpdateExportTooltips();
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs args)
@@ -97,7 +98,18 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
             if (ViewModel.NeedsPolling)
                 refreshTimer.Start();
             else
+            {
                 refreshTimer.Stop();
+                if (StopButton.FocusState != FocusState.Unfocused)
+                {
+                    DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+                    {
+                        if (!ViewModel.NeedsPolling && FollowButton.IsEnabled &&
+                            FollowButton.Visibility == Visibility.Visible)
+                            FollowButton.Focus(FocusState.Programmatic);
+                    });
+                }
+            }
         }
 #if PODWIN_UI_SMOKE
         if (args.PropertyName == nameof(ViewModel.NeedsPolling))
@@ -120,6 +132,10 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
         }
         if (args.PropertyName is nameof(ViewModel.Lines) or nameof(ViewModel.Search))
             RefreshOutput();
+        if (args.PropertyName == nameof(ViewModel.ExportErrorMessage))
+            SetStatus(ActionStatus, ExportGroup, ViewModel.ExportErrorMessage);
+        if (args.PropertyName == nameof(ViewModel.SecretsAcknowledged))
+            UpdateExportTooltips();
         if (args.PropertyName == nameof(ViewModel.Wrap))
             Output.TextWrapping = ViewModel.Wrap ? TextWrapping.Wrap : TextWrapping.NoWrap;
     }
@@ -233,6 +249,7 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
 
     private async void Follow_Click(object sender, RoutedEventArgs args)
     {
+        bool startedFromPrompt = ReferenceEquals(sender, FollowPromptButton);
         SetOptionsStatus("");
         SetActionStatus("");
         if (!double.IsFinite(TailInput.Value) || TailInput.Value is < 0 or > int.MaxValue ||
@@ -261,6 +278,17 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
             ViewModel.Options = new(true, (int)TailInput.Value, since, TimestampsInput.IsChecked == true);
             await ViewModel.StartAsync(lifetime?.Token ?? CancellationToken.None);
             RefreshOutput();
+            if (startedFromPrompt && ViewModel.State != ContainerLogsState.Idle)
+            {
+                DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+                {
+                    Button target = StopButton.IsEnabled && StopButton.Visibility == Visibility.Visible
+                        ? StopButton
+                        : FollowButton;
+                    if (target.IsEnabled && target.Visibility == Visibility.Visible)
+                        target.Focus(FocusState.Programmatic);
+                });
+            }
         }
         catch (OperationCanceledException) when (lifetime?.IsCancellationRequested == true) { }
         catch (Exception)
@@ -302,6 +330,8 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
             string? path = result?.Path;
             if (string.IsNullOrEmpty(path))
                 return;
+            if (!ViewModel.HasLines)
+                return;
             string text = ViewModel.BuildSaveText(true);
             ContainerLogSaveOutcome outcome = await ContainerLogSave.TrySaveAsync(path, text);
             SetActionStatus(Strings.GetString(ContainerLogSave.StatusResourceName(outcome)));
@@ -314,9 +344,9 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
 
     private bool RequireSecretsAcknowledgment()
     {
-        if (SecretsAcknowledgment.IsChecked == true)
+        if (ViewModel.SecretsAcknowledged)
             return true;
-        SetActionStatus(Strings.GetString("ContainerLogsAcknowledgeWarning"));
+        SetActionStatus(Strings.GetString("ContainerLogsAcknowledgeWarning"), true);
         SecretsAcknowledgment.Focus(FocusState.Programmatic);
         return false;
     }
@@ -324,11 +354,12 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
     private void SetOptionsStatus(string text) =>
         SetStatus(OptionsStatus, OptionsStatus, text);
 
-    private void SetActionStatus(string text) =>
-        SetStatus(ActionStatus, ExportGroup, text);
-    private void SecretsAcknowledgment_CheckedChanged(object sender, RoutedEventArgs args)
+    private void SetActionStatus(string text, bool requiresSecretsAcknowledgment = false) =>
+        ViewModel.SetExportErrorMessage(text, requiresSecretsAcknowledgment);
+
+    private void UpdateExportTooltips()
     {
-        var tooltip = SecretsAcknowledgment.IsChecked == true
+        var tooltip = ViewModel.SecretsAcknowledged
             ? null
             : Strings.GetString("ContainerLogsExportAcknowledgmentTooltip");
         ToolTipService.SetToolTip(CopyLogsButton, tooltip);

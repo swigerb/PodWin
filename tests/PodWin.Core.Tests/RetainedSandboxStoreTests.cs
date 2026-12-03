@@ -341,6 +341,7 @@ public sealed class RetainedSandboxStoreTests
     [Theory]
     [InlineData("swap")]
     [InlineData("disk")]
+    [InlineData("disk-time")]
     [InlineData("record")]
     [InlineData("path")]
     [InlineData("extra")]
@@ -359,10 +360,31 @@ public sealed class RetainedSandboxStoreTests
             File.Delete(swap);
             File.WriteAllBytes(swap, [1, 2, 3]);
         }
-        else if (mutation == "disk")
-            using (var disk = new FileStream(Path.Combine(root, "storage", "storage.vhdx"),
-                FileMode.Append, FileAccess.Write, FileShare.ReadWrite))
-                disk.WriteByte(9);
+        else if (mutation is "disk" or "disk-time")
+        {
+            var disk = Path.Combine(root, "storage", "storage.vhdx");
+            var originalLastWriteTimeUtc = File.GetLastWriteTimeUtc(disk);
+            if (mutation == "disk")
+            {
+                using var stream = new FileStream(disk,
+                    FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+                stream.Write(new byte[256 * 1024]);
+            }
+            else
+            {
+                var bytes = File.ReadAllBytes(disk);
+                File.WriteAllBytes(disk, bytes);
+            }
+            if (mutation == "disk")
+            {
+                File.SetLastWriteTimeUtc(disk, originalLastWriteTimeUtc);
+                Assert.Equal(originalLastWriteTimeUtc, File.GetLastWriteTimeUtc(disk));
+            }
+            else
+            {
+                File.SetLastWriteTimeUtc(disk, originalLastWriteTimeUtc.AddSeconds(-2));
+            }
+        }
         else if (mutation == "record")
         {
             var record = Path.Combine(root, "owner-v2.json");

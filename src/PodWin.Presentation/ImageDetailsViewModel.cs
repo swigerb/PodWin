@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PodWin.Core;
@@ -13,6 +14,11 @@ public sealed partial class ImageDetailsViewModel(
     Func<ContainerSummary, bool>? canUseContainer = null) : ObservableObject
 {
     private const int maximumUsedByItems = 100;
+    private static readonly JsonSerializerOptions indentedJsonOptions = new()
+    {
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
     private (string Name, string Value)[] environment = [];
     private int loadGeneration;
 
@@ -24,6 +30,7 @@ public sealed partial class ImageDetailsViewModel(
     public partial string HeaderBadge { get; private set; } = image is null ? "" : BadgeOf(image.Id, strings);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanReveal))]
     [NotifyPropertyChangedFor(nameof(HasInspect))]
     public partial ImageInspect? Inspect { get; private set; }
 
@@ -31,6 +38,11 @@ public sealed partial class ImageDetailsViewModel(
     public partial bool IsLoading { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanReveal))]
+    [NotifyPropertyChangedFor(nameof(IsSensitiveNoticeVisible))]
+    [NotifyPropertyChangedFor(nameof(RevealLabel))]
+    [NotifyPropertyChangedFor(nameof(RevealAccessibleName))]
+    [NotifyPropertyChangedFor(nameof(EnvironmentNotice))]
     public partial bool EnvironmentValuesRevealed { get; private set; }
 
     [ObservableProperty]
@@ -44,6 +56,9 @@ public sealed partial class ImageDetailsViewModel(
 
     [ObservableProperty]
     public partial string Configuration { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<PropertyRow> ConfigurationRows { get; private set; } = [];
 
     [ObservableProperty]
     public partial IReadOnlyList<string> EnvironmentVariables { get; private set; } = [];
@@ -67,6 +82,17 @@ public sealed partial class ImageDetailsViewModel(
     public partial string LayerCountText { get; private set; } = "";
 
     public bool HasInspect => Inspect is not null;
+    public bool CanReveal => HasInspect && !EnvironmentValuesRevealed;
+    public bool IsSensitiveNoticeVisible => !EnvironmentValuesRevealed;
+    public string RevealLabel => strings.GetString(EnvironmentValuesRevealed
+        ? "VolumeDetailsValuesRevealedLabel"
+        : "VolumeDetailsRevealActionLabel");
+    public string RevealAccessibleName => strings.GetString(EnvironmentValuesRevealed
+        ? "ImageDetailsValuesRevealedAccessibleName"
+        : "ImageDetailsRevealAccessibleName");
+    public string EnvironmentNotice => strings.GetString(EnvironmentValuesRevealed
+        ? "ImageDetailsEnvironmentNoticeRevealed"
+        : "ImageDetailsEnvironmentNoticeRedacted");
 
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
@@ -97,8 +123,11 @@ public sealed partial class ImageDetailsViewModel(
             Overview = CreateOverview(inspect);
             OverviewRows = CreateOverviewRows(inspect);
             Configuration = CreateConfiguration(inspect);
+            ConfigurationRows = CreateConfigurationRows(inspect);
             Layers = layers;
-            LayerRows = layers.Select((digest, index) => new ImageDetailsLayerRow(index + 1, digest)).ToArray();
+            var copyLayerName = strings.GetString("ImageDetailsCopyLayer");
+            LayerRows = layers.Select((digest, index) =>
+                new ImageDetailsLayerRow(index + 1, digest, copyLayerName)).ToArray();
             LayerCountText = string.Format(CultureInfo.CurrentCulture,
                 strings.GetString("ImageDetailsLayerCount"), layers.Length);
             var usedBy = (containers ?? []).Take(maximumUsedByItems).ToArray();
@@ -161,6 +190,7 @@ public sealed partial class ImageDetailsViewModel(
         Overview = "";
         OverviewRows = [];
         Configuration = "";
+        ConfigurationRows = [];
         EnvironmentVariables = [];
         Layers = [];
         LayerRows = [];
@@ -181,7 +211,9 @@ public sealed partial class ImageDetailsViewModel(
 
     private void RenderEnvironment() =>
         EnvironmentVariables = environment
-            .Select(variable => $"{variable.Name}={(EnvironmentValuesRevealed ? variable.Value : "********")}")
+            .Select(variable => $"{variable.Name}={(EnvironmentValuesRevealed
+                ? variable.Value
+                : strings.GetString("VolumeDetailsRedactedValue"))}")
             .ToArray();
 
     private static (string Name, string Value) ParseEnvironment(string value)
@@ -241,6 +273,11 @@ public sealed partial class ImageDetailsViewModel(
             ? "ImageDetailsCopyIdCopied"
             : "ImageDetailsCopyIdFailed");
 
+    public void ReportValueCopy(bool copied) =>
+        Status = strings.GetString(copied
+            ? "ImageDetailsValueCopied"
+            : "ImageDetailsValueCopyFailed");
+
     private string CreateConfiguration(ImageInspect inspect)
     {
         var config = inspect.Config;
@@ -255,6 +292,38 @@ public sealed partial class ImageDetailsViewModel(
             FormatJsonDictionary(config?.Volumes, missing),
             FormatDictionary(config?.Labels, missing),
             FormatDictionary(inspect.Metadata, missing));
+    }
+
+    private IReadOnlyList<PropertyRow> CreateConfigurationRows(ImageInspect inspect)
+    {
+        var config = inspect.Config;
+        var missing = strings.GetString("ImageDetailsNotReported");
+        PropertyRow Row(string key, string labelKey, string value, bool isMonospace = false) =>
+            new(key, strings.GetString(labelKey), value, isMonospace,
+                value.Length > PropertyRow.LongValueThreshold
+                    ? strings.GetString("ImageDetailsCopyConfiguration")
+                    : null);
+
+        return
+        [
+            Row(nameof(ConfigurationField.Command), "ImageDetailsConfigurationCommandLabel",
+                FormatJson(config?.Cmd, missing), true),
+            Row(nameof(ConfigurationField.Entrypoint), "ImageDetailsConfigurationEntrypointLabel",
+                FormatJson(config?.Entrypoint, missing), true),
+            Row(nameof(ConfigurationField.WorkingDirectory), "ImageDetailsConfigurationWorkingDirectoryLabel",
+                Display(config?.WorkingDir, missing), true),
+            Row(nameof(ConfigurationField.User), "ImageDetailsConfigurationUserLabel", Display(config?.User, missing)),
+            Row(nameof(ConfigurationField.StopSignal), "ImageDetailsConfigurationStopSignalLabel",
+                Display(config?.StopSignal, missing)),
+            Row(nameof(ConfigurationField.ExposedPorts), "ImageDetailsConfigurationExposedPortsLabel",
+                FormatJson(config?.ExposedPorts, missing), true),
+            Row(nameof(ConfigurationField.Volumes), "ImageDetailsConfigurationVolumesLabel",
+                FormatJson(config?.Volumes, missing), true),
+            Row(nameof(ConfigurationField.Labels), "ImageDetailsConfigurationLabelsLabel",
+                FormatJsonMap(config?.Labels, missing), true),
+            Row(nameof(ConfigurationField.Metadata), "ImageDetailsConfigurationMetadataLabel",
+                FormatJsonMap(inspect.Metadata, missing), true)
+        ];
     }
 
     private static string Display(string? value, string missing) =>
@@ -292,5 +361,54 @@ public sealed partial class ImageDetailsViewModel(
             ? ""
             : string.Join(Environment.NewLine, values.Select(value => $"{value.Key}: {value.Value}"));
         return string.IsNullOrWhiteSpace(formatted) ? missing : formatted;
+    }
+
+    private static string FormatJson<T>(T? value, string missing) =>
+        value is null || value is string[] strings && strings.Length == 0 ||
+        value is System.Collections.IDictionary dictionary && dictionary.Count == 0
+            ? missing
+            : JsonSerializer.Serialize(value, indentedJsonOptions);
+
+    private static string FormatJsonMap(Dictionary<string, string>? values, string missing)
+    {
+        if (values is null || values.Count == 0)
+            return missing;
+
+        var formatted = new Dictionary<string, object>(StringComparer.Ordinal);
+        foreach (var pair in values)
+        {
+            var trimmed = pair.Value.TrimStart();
+            if (trimmed.StartsWith('{') || trimmed.StartsWith('['))
+            {
+                try
+                {
+                    using var document = JsonDocument.Parse(pair.Value);
+                    formatted[pair.Key] = document.RootElement.Clone();
+                }
+                catch (JsonException)
+                {
+                    formatted[pair.Key] = pair.Value;
+                }
+            }
+            else
+            {
+                formatted[pair.Key] = pair.Value;
+            }
+        }
+
+        return JsonSerializer.Serialize(formatted, indentedJsonOptions);
+    }
+
+    private enum ConfigurationField
+    {
+        Command,
+        Entrypoint,
+        WorkingDirectory,
+        User,
+        StopSignal,
+        ExposedPorts,
+        Volumes,
+        Labels,
+        Metadata
     }
 }

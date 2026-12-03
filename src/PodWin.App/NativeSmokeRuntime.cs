@@ -1,4 +1,4 @@
-﻿using System.Collections.Immutable;
+using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
@@ -273,6 +273,9 @@ internal sealed class NativeSmokeRuntime(
         var populated = PopulatedSnapshot(now);
         var sandboxes = populated.SandboxList.Where(sandbox =>
             sandbox.Id == AgentSandboxKillSuccessId || sandbox.Id == AgentSandboxKillFailureId)
+            .Select(sandbox => sandbox.Id == AgentSandboxKillFailureId
+                ? sandbox with { State = SandboxState.Running }
+                : sandbox)
             .ToImmutableArray();
         return populated with { Sandboxes = sandboxes };
     }
@@ -353,6 +356,11 @@ internal sealed class NativeSmokeRuntime(
         FormattableString.Invariant(
             $$"""{"ID":"{{index:x12}}0000000000000000000000000000000000000000000000000000","Names":"smoke-web-{{index:D4}}","Image":"smoke-image","State":"running","Status":"Up","Ports":""}""")));
 
+    private static readonly string lateTerminationContainers = string.Join('\n',
+        Enumerable.Range(0, LargeInventoryRows).Select(index =>
+            FormattableString.Invariant(
+                $$"""{"ID":"{{index:x12}}0000000000000000000000000000000000000000000000000000","Names":"smoke-web-{{index:D4}}{{(index == 0 ? "-with-a-deliberately-long-name-for-stale-inspector-wrapping" : "")}}","Image":"smoke-image","State":"running","Status":"Up","Ports":""}""")));
+
     private static readonly string largeImages = string.Join('\n', Enumerable.Range(0, LargeInventoryRows).Select(index =>
         FormattableString.Invariant(
             $$"""{"ID":"smoke-image-{{index:D4}}","Repository":"smoke-{{index:D4}}","Tag":"latest","Size":"1 MB"}""")));
@@ -381,7 +389,9 @@ internal sealed class NativeSmokeRuntime(
           "HostConfig":{"NetworkMode":"default","Memory":0,"NanoCpus":0,"Ulimits":[],
             "RestartPolicy":{"Name":"no","MaximumRetryCount":0},"CapAdd":[],"CapDrop":[]},
           "Config":{"Image":"example.invalid/podwin/smoke:fixture","User":"synthetic-user","WorkingDir":"/synthetic",
-            "Env":["SMOKE_TOKEN=synthetic-inspect-secret","SMOKE_MODE=synthetic-demo"],"Labels":{}},
+            "Env":["SMOKE_TOKEN=synthetic-inspect-secret","SMOKE_MODE=synthetic-demo",
+              "SMOKE_ALPHA=synthetic-alpha","SMOKE_BETA=synthetic-beta",
+              "SMOKE_GAMMA=synthetic-gamma","SMOKE_DELTA=synthetic-delta"],"Labels":{}},
           "Ports":{"5432/tcp":[],"80/tcp":[{"HostIp":"127.0.0.1","HostPort":"8080"}]},
           "Mounts":[{"Type":"volume","Name":"smoke-volume-001","Source":"/synthetic/volumes/smoke-volume-001","Destination":"/data","ReadWrite":true}],
           "Labels":{},"NetworkSettings":{"Networks":{}}}]
@@ -396,8 +406,15 @@ internal sealed class NativeSmokeRuntime(
             var name = index == 0
                 ? SmokeVolumeName
                 : FormattableString.Invariant($"{SmokeVolumeName}-{index:D3}");
+            var size = index switch
+            {
+                0 => "8 GB",
+                1 => "512 MB",
+                2 => "N/A",
+                _ => "4 GB"
+            };
             return FormattableString.Invariant(
-                $$"""{"Availability":"N/A","Driver":"local","Group":"N/A","Labels":"","Links":"N/A","Mountpoint":"/synthetic/volumes/{{name}}","Name":"{{name}}","Scope":"local","Size":"4 GB","Status":"N/A"}""");
+                $$"""{"Availability":"N/A","Driver":"local","Group":"N/A","Labels":"","Links":"N/A","Mountpoint":"/synthetic/volumes/{{name}}","Name":"{{name}}","Scope":"local","Size":"{{size}}","Status":"N/A"}""");
         }));
 
     private int volumeMutations;
@@ -593,7 +610,10 @@ internal sealed class NativeSmokeRuntime(
             return ("owned:network-remove", "");
         return arguments.ToArray() is ["--session", "PodWin", .. var command] ? command switch
         {
-            ["container", "list", "--all", "--no-trunc", "--format", "json"] => ("owned:containers", ""),
+            ["container", "list", "--all", "--no-trunc", "--format", "json"] =>
+                ("owned:containers", ownedScenarioMode == NativeSmokeOwnedScenario.LateTermination
+                    ? lateTerminationContainers
+                    : ""),
             ["image", "list", "--all", "--no-trunc", "--format", "json"] => ("owned:images", ownedImagePulled ? pulledImageList : ""),
             ["network", "list", "--no-trunc", "--format", "json"] => ("owned:networks", ownedNetworkList),
             ["network", "inspect", "--format", "json", OwnedNetworkId] => ("owned:network-inspect", ownedNetworkInspect),

@@ -26,6 +26,46 @@ public sealed class ContainerLogsViewModelTests
     }
 
     [Fact]
+    public async Task AcknowledgingSecretsClearsOnlyTheAcknowledgmentExportError()
+    {
+        await using var model = new ContainerLogsViewModel(_ => new FollowingSource());
+
+        model.SetExportErrorMessage("acknowledge secrets", true);
+        model.SecretsAcknowledged = true;
+        Assert.Empty(model.ExportErrorMessage);
+
+        model.SecretsAcknowledged = false;
+        Assert.Empty(model.ExportErrorMessage);
+        model.ExportErrorMessage = "clipboard unavailable";
+        model.SecretsAcknowledged = true;
+        Assert.Equal("clipboard unavailable", model.ExportErrorMessage);
+    }
+
+    [Fact]
+    public async Task CommandsAndExportsStayUnavailableUntilLinesArePresent()
+    {
+        var source = new Source("line\n");
+        await using var model = new ContainerLogsViewModel(_ => source);
+
+        Assert.Equal(ContainerLogsState.Idle, model.State);
+        Assert.Equal(0, model.LineCount);
+        Assert.False(model.HasLines);
+        Assert.True(model.ShowsIdlePrompt);
+        Assert.False(model.ShowsTopBarFollow);
+        Assert.Throws<InvalidOperationException>(() => model.BuildCopyText(true));
+        Assert.Throws<InvalidOperationException>(() => model.BuildSaveText(true));
+
+        await model.StartAsync();
+        await source.Waiting.Task.WaitAsync(deadline);
+        model.Refresh();
+
+        Assert.Equal(1, model.LineCount);
+        Assert.True(model.HasLines);
+        Assert.True(model.ShowsTopBarFollow);
+        Assert.False(model.ShowsIdlePrompt);
+    }
+
+    [Fact]
     public async Task NeedsPollingTracksReadingAndStoppedStates()
     {
         var source = new FollowingSource();

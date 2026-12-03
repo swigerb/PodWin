@@ -93,6 +93,172 @@ public sealed class ContainersRefreshReuseTests
         Assert.Same(database, Assert.Single(model.SelectedContainers));
     }
 
+    [Fact]
+    public void SessionStopMarksTheLastSnapshotStaleUntilASuccessfulRead()
+    {
+        var capturedAt = new DateTimeOffset(2026, 12, 2, 18, 30, 0, TimeSpan.Zero);
+        var stoppedAt = capturedAt.AddMinutes(1);
+        var model = new ContainersViewModel(LocalizationTests.English) { CanRefresh = true };
+        model.Apply([web], capturedAt);
+
+        model.MarkSessionStopped(stoppedAt);
+
+        Assert.True(model.IsSessionStopped);
+        Assert.True(model.IsSnapshotStale);
+        Assert.False(model.CanUseRows);
+        Assert.Contains(
+            capturedAt.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture),
+            model.StaleSnapshotMessage,
+            StringComparison.Ordinal);
+        Assert.Contains("Container states may no longer be active.", model.StaleSnapshotMessage,
+            StringComparison.Ordinal);
+
+        model.Apply([web], stoppedAt.AddMinutes(1));
+
+        Assert.False(model.IsSessionStopped);
+        Assert.False(model.IsSnapshotStale);
+        Assert.True(model.CanUseRows);
+        Assert.Equal("", model.StaleSnapshotMessage);
+    }
+
+    [Fact]
+    public void StaleReadFailureShowsTheSnapshotWarningWithoutSessionStoppedInput()
+    {
+        var capturedAt = new DateTimeOffset(2026, 12, 2, 18, 30, 0, TimeSpan.Zero);
+        var model = new ContainersViewModel(LocalizationTests.English);
+        model.Apply([web], capturedAt);
+
+        model.Invalidate();
+
+        Assert.True(model.IsStale);
+        Assert.True(model.IsSnapshotStale);
+        Assert.Contains("Last refresh failed", model.StaleSnapshotMessage, StringComparison.Ordinal);
+        Assert.DoesNotContain("Session stopped", model.StaleSnapshotMessage, StringComparison.Ordinal);
+        Assert.Contains(capturedAt.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture),
+            model.StaleSnapshotMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RefreshFailureWhileLoadedNotifiesTheFinalStaleMessage()
+    {
+        var capturedAt = new DateTimeOffset(2026, 12, 2, 18, 30, 0, TimeSpan.Zero);
+        var model = new ContainersViewModel(LocalizationTests.English);
+        model.Apply([web], capturedAt);
+        var rows = model.Items;
+        var messages = new List<string>();
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(model.StaleSnapshotMessage))
+                messages.Add(model.StaleSnapshotMessage);
+        };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => model.ReadInventoryAsync(
+            _ => Task.FromException<Inventory>(new InvalidOperationException("synthetic failure")), default));
+
+        Assert.Same(rows, model.Items);
+        Assert.True(model.IsSnapshotStale);
+        Assert.NotEmpty(model.StaleSnapshotMessage);
+        Assert.Contains("Last refresh failed", messages[^1], StringComparison.Ordinal);
+        Assert.Equal(model.StaleSnapshotMessage, messages[^1]);
+        Assert.NotEmpty(messages);
+    }
+
+    [Fact]
+    public async Task RepeatedRefreshFailureWhileLoadedNotifiesTheFinalStaleMessage()
+    {
+        var model = new ContainersViewModel(LocalizationTests.English);
+        model.Apply([web], DateTimeOffset.UtcNow);
+        var messages = new List<string>();
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(model.StaleSnapshotMessage))
+                messages.Add(model.StaleSnapshotMessage);
+        };
+
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            messages.Clear();
+            await Assert.ThrowsAsync<InvalidOperationException>(() => model.ReadInventoryAsync(
+                _ => Task.FromException<Inventory>(new InvalidOperationException("synthetic failure")), default));
+            Assert.NotEmpty(messages);
+            Assert.NotEmpty(messages[^1]);
+            Assert.Contains("Last refresh failed", messages[^1], StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void ImagePullShowsAnImagePullSnapshotWarning()
+    {
+        var capturedAt = new DateTimeOffset(2026, 12, 2, 18, 30, 0, TimeSpan.Zero);
+        var model = new ContainersViewModel(LocalizationTests.English);
+        model.Apply([web], capturedAt);
+        var rows = model.Items;
+        var messages = new List<string>();
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(model.StaleSnapshotMessage))
+                messages.Add(model.StaleSnapshotMessage);
+        };
+
+        model.Invalidate(PodWin.Presentation.InventoryStaleReason.ImagePull);
+
+        Assert.Same(rows, model.Items);
+        Assert.NotEmpty(messages);
+        Assert.NotEmpty(messages[^1]);
+        Assert.Equal(model.StaleSnapshotMessage, messages[^1]);
+        Assert.Contains("An image pull may have changed", model.StaleSnapshotMessage,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("Session stopped", model.StaleSnapshotMessage, StringComparison.Ordinal);
+        Assert.DoesNotContain("Last refresh failed", model.StaleSnapshotMessage, StringComparison.Ordinal);
+        Assert.Contains(capturedAt.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture),
+            model.StaleSnapshotMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MissingSnapshotTimeDoesNotUseTheSessionStopTime()
+    {
+        var stoppedAt = new DateTimeOffset(2026, 12, 2, 18, 30, 0, TimeSpan.Zero);
+        var model = new ContainersViewModel(LocalizationTests.English);
+        model.Apply([web]);
+
+        model.MarkSessionStopped(stoppedAt);
+
+        Assert.Contains("an unknown time", model.StaleSnapshotMessage, StringComparison.Ordinal);
+        Assert.DoesNotContain(stoppedAt.ToLocalTime().ToString(
+            "g", System.Globalization.CultureInfo.CurrentCulture),
+            model.StaleSnapshotMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task StoppedSnapshotSurvivesLoadingAndAThrowingRead()
+    {
+        var model = new ContainersViewModel(LocalizationTests.English) { CanRefresh = true };
+        model.Apply([web], DateTimeOffset.UnixEpoch);
+        model.SetSelection([web]);
+        model.MarkSessionStopped(DateTimeOffset.UtcNow);
+        var pending = new TaskCompletionSource<Inventory>();
+
+        var read = model.ReadInventoryAsync(_ => pending.Task, default);
+
+        Assert.True(model.IsLoading);
+        Assert.True(model.IsSnapshotStale);
+        Assert.True(model.IsSessionStopped);
+        Assert.False(model.CanUseRows);
+        Assert.False(model.CanReadLogs);
+        Assert.False(model.CanCopyIds);
+        Assert.Contains("Session stopped", model.StaleSnapshotMessage, StringComparison.Ordinal);
+
+        pending.SetException(new InvalidOperationException("synthetic read failure"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => read);
+
+        Assert.True(model.IsSnapshotStale);
+        Assert.True(model.IsSessionStopped);
+        Assert.False(model.CanUseRows);
+        Assert.False(model.CanReadLogs);
+        Assert.False(model.CanCopyIds);
+        Assert.Contains("Session stopped", model.StaleSnapshotMessage, StringComparison.Ordinal);
+    }
+
     private static Task<Inventory> Read(ContainersViewModel model, params ContainerSummary[] rows) =>
         model.ReadInventoryAsync(_ => Task.FromResult(new Inventory(rows, [], DateTimeOffset.UtcNow)), default);
 

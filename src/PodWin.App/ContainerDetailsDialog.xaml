@@ -51,7 +51,7 @@
         </SelectorBar>
         <Grid Grid.Row="2">
         <ScrollViewer x:Name="OverviewSection" x:Uid="ContainerDetailsOverview">
-                <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+                <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
                         <FontIcon Glyph="&#xE8A5;" FontFamily="Segoe Fluent Icons" />
                         <TextBlock x:Uid="ContainerDetailsOverviewHeading" Style="{ThemeResource TitleTextBlockStyle}" />
@@ -60,6 +60,7 @@
                                TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                     <Border x:Uid="ContainerDetailsRuntimeImageCard"
                             Style="{StaticResource PodWinCardStyle}"
+                            Padding="{StaticResource PodWinCardPaddingCompact}"
                             AutomationProperties.AutomationId="ContainerDetailsRuntimeImageCard"
                             AutomationProperties.AccessibilityView="Content">
                         <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
@@ -75,6 +76,7 @@
                     </Border>
                     <Border x:Uid="ContainerDetailsNetworkingMountsCard"
                             Style="{StaticResource PodWinCardStyle}"
+                            Padding="{StaticResource PodWinCardPaddingCompact}"
                             AutomationProperties.AutomationId="ContainerDetailsNetworkingMountsCard"
                             AutomationProperties.AccessibilityView="Content">
                         <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
@@ -149,7 +151,8 @@
                       AutomationProperties.AutomationId="ContainerDetailsInspectSection">
             <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
                 <TextBlock x:Uid="ContainerDetailsStatus" Text="{x:Bind ViewModel.Status, Mode=OneWay}"
-                           TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                           TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                           AutomationProperties.AutomationId="ContainerDetailsInspectStatus" />
                 <Border x:Uid="ContainerDetailsEnvironmentVariablesCard"
                         Style="{StaticResource PodWinCardStyle}"
                         AutomationProperties.AutomationId="ContainerDetailsEnvironmentVariablesCard"
@@ -164,12 +167,22 @@
                             <TextBlock x:Uid="ContainerDetailsEnvironmentVariablesHeading"
                                        Style="{ThemeResource SubtitleTextBlockStyle}"
                                        VerticalAlignment="Center" />
-                            <Button Grid.Column="1" x:Uid="ContainerDetailsReveal" Click="Reveal_Click" AccessKey="R"
-                                    IsEnabled="{x:Bind ViewModel.HasInspect, Mode=OneWay}"
+                            <Button Grid.Column="1" x:Name="ContainerDetailsReveal" x:Uid="ContainerDetailsReveal"
+                                    Click="Reveal_Click" AccessKey="R"
+                                    IsEnabled="{x:Bind ViewModel.CanReveal, Mode=OneWay}"
+                                    AutomationProperties.Name="{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}"
                                     AutomationProperties.AutomationId="ContainerDetailsReveal">
                                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceCompact}">
-                                    <FontIcon Glyph="&#xE7B3;" FontFamily="Segoe Fluent Icons" />
-                                    <TextBlock x:Uid="ContainerDetailsRevealLabel" TextWrapping="Wrap" />
+                                    <FontIcon Glyph="&#xE7B3;" FontFamily="Segoe Fluent Icons"
+                                              Visibility="{x:Bind ViewModel.IsSensitiveNoticeVisible, Mode=OneWay}"
+                                              AutomationProperties.AutomationId="ContainerDetailsRevealLockGlyph"
+                                              AutomationProperties.AccessibilityView="Raw" />
+                                    <FontIcon Glyph="&#xE73E;" FontFamily="Segoe Fluent Icons"
+                                              Visibility="{x:Bind ViewModel.EnvironmentValuesRevealed, Mode=OneWay}"
+                                              AutomationProperties.AutomationId="ContainerDetailsRevealCheckGlyph"
+                                              AutomationProperties.AccessibilityView="Raw" />
+                                    <TextBlock Text="{x:Bind ViewModel.RevealLabel, Mode=OneWay}"
+                                               TextWrapping="Wrap" />
                                 </StackPanel>
                             </Button>
                             <Button Grid.Column="2" x:Uid="ContainerDetailsCopyAll" Click="CopyAll_Click" AccessKey="A"
@@ -186,14 +199,24 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <ComboBox x:Uid="ContainerDetailsEnvironment"
+                            <ListView x:Name="EnvironmentVariablesList" x:Uid="ContainerDetailsEnvironment"
+                                      MinHeight="{StaticResource PodWinDetailsListMinHeight}"
+                                      MaxHeight="{StaticResource PodWinDetailsListMaxHeight}"
                                       ItemsSource="{x:Bind ViewModel.EnvironmentVariables, Mode=OneWay}"
                                       SelectedItem="{x:Bind ViewModel.SelectedEnvironmentVariable, Mode=TwoWay}"
+                                      SelectionMode="Single"
                                       IsEnabled="{x:Bind ViewModel.HasInspect, Mode=OneWay}"
-                                      AutomationProperties.AutomationId="ContainerDetailsEnvironment" />
+                                      AutomationProperties.AutomationId="ContainerDetailsEnvironment">
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <TextBlock Text="{x:Bind}" FontFamily="{StaticResource PodWinMonospaceFont}"
+                                                   TextWrapping="Wrap" />
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
                             <Button Grid.Column="1" x:Uid="ContainerDetailsCopyVariable"
                                     Click="CopyVariable_Click" AccessKey="V"
-                                    IsEnabled="{x:Bind ViewModel.HasInspect, Mode=OneWay}"
+                                    IsEnabled="{x:Bind ViewModel.CanCopyEnvironmentVariable, Mode=OneWay}"
                                     AutomationProperties.AutomationId="ContainerDetailsCopyVariable">
                                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceCompact}">
                                     <FontIcon Glyph="&#xE8C8;" FontFamily="Segoe Fluent Icons" />

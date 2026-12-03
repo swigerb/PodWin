@@ -190,12 +190,78 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
                 break;
             case UserGuideBlockKind.Paragraph:
             case UserGuideBlockKind.ListItem:
-                paragraph.Inlines.Add(new Run { Text = block.Text });
+                AppendInlines(paragraph.Inlines, block.Inlines);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(block));
         }
         return paragraph;
+    }
+
+    private void AppendInlines(InlineCollection collection, IReadOnlyList<UserGuideInline> inlines)
+    {
+        foreach (var inline in inlines)
+        {
+            switch (inline.Kind)
+            {
+                case UserGuideInlineKind.Text:
+                    collection.Add(new Run { Text = inline.Text });
+                    break;
+                case UserGuideInlineKind.Literal:
+                    collection.Add(new Run { Text = inline.Text, FontFamily = monospaceFont });
+                    break;
+                case UserGuideInlineKind.Strong:
+                    var strong = new Bold();
+                    strong.Inlines.Add(new Run { Text = inline.Text });
+                    collection.Add(strong);
+                    break;
+                case UserGuideInlineKind.Hyperlink:
+                    if (UserGuideDocument.TryCreateSafeHttpsUri(inline.Target, out var uri))
+                    {
+                        var hyperlink = new Hyperlink
+                        {
+                            UnderlineStyle = UnderlineStyle.Single
+                        };
+                        hyperlink.Inlines.Add(new Run { Text = inline.Text });
+                        hyperlink.Inlines.Add(new Run
+                        {
+                            Text = " " + ViewModel.ExternalLinkGlyph,
+                            FontFamily = UserGuideErrorIcon.FontFamily
+                        });
+                        hyperlink.Click += async (_, _) => await LaunchGuideLinkAsync(uri);
+                        AutomationProperties.SetName(hyperlink, ViewModel.ExternalLinkAccessibleName(inline.Text));
+                        AutomationProperties.SetAccessibilityView(hyperlink, AccessibilityView.Content);
+                        ToolTipService.SetToolTip(hyperlink, uri.AbsoluteUri);
+                        collection.Add(hyperlink);
+                    }
+                    else
+                        collection.Add(new Run { Text = inline.Text });
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(inlines));
+            }
+        }
+    }
+
+    private async Task LaunchGuideLinkAsync(Uri uri)
+    {
+        if (lifetime.IsCancellationRequested ||
+            !UserGuideDocument.TryCreateSafeHttpsUri(uri.AbsoluteUri, out var safeUri))
+            return;
+        try
+        {
+            var operation = Launcher.LaunchUriAsync(safeUri);
+            using var registration = lifetime.Token.Register(operation.Cancel);
+            if (!await operation)
+                ViewModel.ReportExternalLinkFailure(safeUri);
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
+        {
+        }
+        catch (Exception)
+        {
+            ViewModel.ReportExternalLinkFailure(safeUri);
+        }
     }
 
     private bool TryFocusSelectedSectionItem()

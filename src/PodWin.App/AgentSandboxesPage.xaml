@@ -58,9 +58,12 @@
                             </StackPanel>
                             <StackPanel x:Name="AgentConnectionActions" Grid.Column="1" Orientation="Horizontal"
                                         Spacing="{StaticResource PodWinSpaceSmall}" VerticalAlignment="Center">
-                                <Button x:Uid="AgentSandboxesEnable" Command="{x:Bind ViewModel.EnableCommand}"
+                                <Button Command="{x:Bind ViewModel.EnableCommand}"
                                         Style="{StaticResource AccentButtonStyle}"
                                         Visibility="{x:Bind ViewModel.IsEnableActionVisible, Mode=OneWay}"
+                                        Content="{x:Bind ViewModel.EnableActionText, Mode=OneWay}"
+                                        AutomationProperties.Name="{x:Bind ViewModel.EnableActionName, Mode=OneWay}"
+                                        AccessKey="{x:Bind ViewModel.EnableActionAccessKey}"
                                         ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
                                         AutomationProperties.AutomationId="AgentMcpEnable" />
                                 <Button x:Uid="AgentSandboxesDisable" Command="{x:Bind ViewModel.DisableCommand}"
@@ -82,6 +85,9 @@
                         <StackPanel Spacing="{StaticResource PodWinSpaceSmall}"
                                     Visibility="{x:Bind ViewModel.HasClientConfiguration, Mode=OneWay}">
                             <TextBlock x:Uid="AgentSandboxesClientConfigurationHeading" Style="{StaticResource PodWinCaptionStyle}" />
+                            <ToggleSwitch x:Uid="AgentSandboxesRawClientConfiguration"
+                                          IsOn="{x:Bind ViewModel.ShowRawClientConfiguration, Mode=TwoWay}"
+                                          AutomationProperties.AutomationId="AgentMcpRawConfiguration" />
                             <TextBlock x:Uid="AgentSandboxesClientConfiguration" Text="{x:Bind ViewModel.McpEndpointPreview, Mode=OneWay}"
                                        FontFamily="{StaticResource PodWinMonospaceFont}" TextWrapping="Wrap"
                                        IsTextSelectionEnabled="True"
@@ -103,6 +109,7 @@
                 </Grid>
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource PodWinSpaceSmall}">
                     <TextBlock Text="{x:Bind ViewModel.ScopeCaption}" Style="{StaticResource PodWinCaptionStyle}"
+                               TextTrimming="CharacterEllipsis"
                                AutomationProperties.AutomationId="AgentSandboxesPolicyQualifier" />
                     <Button Grid.Column="1" x:Uid="AgentSandboxesScopeHelp"
                             Style="{StaticResource SubtleButtonStyle}" VerticalAlignment="Top"
@@ -128,19 +135,29 @@
                          Message="{x:Bind ViewModel.Notice, Mode=OneWay}" Severity="Warning"
                          AutomationProperties.LiveSetting="Polite"
                          AutomationProperties.AutomationId="AgentSandboxesStaleNotice" />
-                <TextBlock Text="{x:Bind ViewModel.LastAction, Mode=OneWay}" TextWrapping="Wrap"
-                           Visibility="{x:Bind ViewModel.HasLastAction, Mode=OneWay}"
-                           AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="AgentSandboxesLastAction" />
+                <InfoBar IsOpen="{x:Bind ViewModel.HasLastAction, Mode=OneWay}" IsClosable="False"
+                         Severity="{x:Bind local:AgentSandboxesPage.ActionSeverity(ViewModel.HasLastActionError), Mode=OneWay}"
+                         Title="{x:Bind ViewModel.LastActionTitle, Mode=OneWay}"
+                         Message="{x:Bind ViewModel.LastAction, Mode=OneWay}"
+                         AutomationProperties.Name="{x:Bind ViewModel.LastAction, Mode=OneWay}"
+                         AutomationProperties.LiveSetting="Polite"
+                         AutomationProperties.AutomationId="AgentSandboxesLastAction">
+                    <Expander x:Uid="AgentSandboxesActionErrorDetail"
+                              Visibility="{x:Bind ViewModel.HasLastActionError, Mode=OneWay}"
+                              AutomationProperties.AutomationId="AgentSandboxesActionErrorDetail">
+                        <TextBlock Text="{x:Bind ViewModel.LastActionErrorDetail, Mode=OneWay}"
+                                   FontFamily="{StaticResource PodWinMonospaceFont}" TextWrapping="Wrap"
+                                   IsTextSelectionEnabled="True"
+                                   AutomationProperties.AutomationId="AgentSandboxesLastActionDetail" />
+                    </Expander>
+                </InfoBar>
                 <controls:EmptyStateView AutomationProperties.AutomationId="AgentSandboxesEmptyState"
                                          TitleAutomationId="AgentSandboxesEmptyStateTitle"
                                          Visibility="{x:Bind ViewModel.IsEmptyStateVisible, Mode=OneWay}"
                                          Glyph="&#xE7F4;"
                                          Title="{x:Bind ViewModel.EmptyStateTitle, Mode=OneWay}"
                                          Subtitle="{x:Bind ViewModel.EmptyStateSubtitle, Mode=OneWay}"
-                                         IsActionVisible="{x:Bind ViewModel.IsEmptyStateActionVisible, Mode=OneWay}"
-                                         ActionText="{x:Bind ViewModel.EmptyStateActionText, Mode=OneWay}"
-                                         ActionAutomationId="{x:Bind local:AgentSandboxesPage.EmptyStateActionAutomationId(ViewModel.EmptyStateAction), Mode=OneWay}"
-                                         ActionClick="EmptyStateAction_Click"
+                                         IsActionVisible="False"
                                          LinkText="{x:Bind ViewModel.EmptyStateLinkText, Mode=OneWay}"
                                          LinkAutomationId="AgentSandboxesMcpSetupGuideLink"
                                          LinkClick="RuntimeUnavailableGuide_Click" />
@@ -249,6 +266,7 @@
                                             <Button x:Uid="AgentSandboxKill" Command="{x:Bind KillCommand}"
                                                     Style="{StaticResource PodWinStopOnlyButtonStyle}"
                                                     Loading="KillButton_Loading"
+                                                    IsEnabled="{x:Bind local:AgentSandboxesPage.CanKillSandbox(State, KillCommand.IsRunning), Mode=OneWay}"
                                                     AutomationProperties.Name="{x:Bind KillName}"
                                                     AutomationProperties.HelpText="{x:Bind KillHelp, Mode=OneWay}"
                                                     ToolTipService.ToolTip="{x:Bind KillHelp, Mode=OneWay}"
@@ -259,9 +277,20 @@
                                                         <ProgressRing Grid.Column="1" IsActive="{x:Bind KillCommand.IsRunning, Mode=OneWay}"
                                                                       Visibility="{x:Bind KillCommand.IsRunning, Mode=OneWay}"
                                                                       AutomationProperties.Name="{x:Bind KillProgressName}" />
-                                                        <TextBlock x:Uid="AgentSandboxKillLabel" Grid.Column="2" TextWrapping="Wrap" />
+                                                        <TextBlock x:Uid="AgentSandboxKillLabel" Grid.Column="2" TextWrapping="Wrap"
+                                                                   Visibility="{x:Bind local:AgentSandboxesPage.ShowKillLabel(State), Mode=OneWay}" />
+                                                        <TextBlock x:Uid="AgentSandboxKillStoppingLabel" Grid.Column="2" TextWrapping="Wrap"
+                                                                   Visibility="{x:Bind local:AgentSandboxesPage.ShowStoppingLabel(State), Mode=OneWay}" />
                                                     </Grid>
                                                 </Button.Content>
+                                            </Button>
+                                            <Button x:Uid="AgentSandboxLogs" Tag="{x:Bind}" Click="Logs_Click"
+                                                    Loading="LogsButton_Loading"
+                                                    Visibility="Collapsed"
+                                                    Style="{StaticResource SubtleButtonStyle}"
+                                                    AutomationProperties.AutomationId="{x:Bind local:AgentSandboxesPage.LogsAutomationId(Id)}">
+                                                <FontIcon Glyph="&#xE9D5;" FontFamily="Segoe Fluent Icons"
+                                                          AutomationProperties.AccessibilityView="Raw" />
                                             </Button>
                                         </StackPanel>
                                     </Grid>
@@ -332,6 +361,8 @@
                                                 <ProgressRing IsActive="{x:Bind IsWorking, Mode=OneWay}"
                                                               AutomationProperties.Name="{x:Bind PhaseText, Mode=OneWay}" />
                                                 <Button x:Uid="RetainedSandboxRemove" Command="{x:Bind RemoveCommand}"
+                                                        Style="{StaticResource SubtleButtonStyle}"
+                                                        Loading="RetainedRemoveButton_Loading"
                                                         AutomationProperties.Name="{x:Bind RemoveName}"
                                                         AutomationProperties.AutomationId="{x:Bind presentation:RetainedSandboxStorageItemViewModel.RemoveAutomationId(Id)}"
                                                         Visibility="{x:Bind CanRemove, Mode=OneWay}">
@@ -350,10 +381,20 @@
                                             </StackPanel>
                                         </Grid>
                                         <TextBlock Text="{x:Bind Caption, Mode=OneWay}" Style="{StaticResource PodWinCaptionStyle}" />
-                                        <TextBlock Text="{x:Bind FolderText, Mode=OneWay}" FontFamily="{StaticResource PodWinMonospaceFont}"
-                                                   TextWrapping="Wrap" IsTextSelectionEnabled="True"
-                                                   AutomationProperties.Name="{x:Bind FolderName, Mode=OneWay}"
-                                                   AutomationProperties.AutomationId="{x:Bind presentation:RetainedSandboxStorageItemViewModel.FolderAutomationId(Id)}" />
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                                            <TextBlock Text="{x:Bind FolderText, Mode=OneWay}" FontFamily="{StaticResource PodWinMonospaceFont}"
+                                                       TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                                       AutomationProperties.Name="{x:Bind FolderName, Mode=OneWay}"
+                                                       AutomationProperties.AutomationId="{x:Bind presentation:RetainedSandboxStorageItemViewModel.FolderAutomationId(Id)}" />
+                                            <Button Grid.Column="1" Tag="{x:Bind}" Click="CopyRetainedPath_Click"
+                                                    Style="{StaticResource SubtleButtonStyle}"
+                                                    ToolTipService.ToolTip="{x:Bind CopyPathName}"
+                                                    AutomationProperties.Name="{x:Bind CopyPathName}"
+                                                    AutomationProperties.AutomationId="{x:Bind presentation:RetainedSandboxStorageItemViewModel.CopyPathAutomationId(Id)}">
+                                                <FontIcon Glyph="&#xE8C8;" FontFamily="Segoe Fluent Icons"
+                                                          AutomationProperties.AccessibilityView="Raw" />
+                                            </Button>
+                                        </Grid>
                                         <TextBlock Text="{x:Bind Detail, Mode=OneWay}" Style="{StaticResource PodWinCaptionStyle}"
                                                    TextWrapping="Wrap" Visibility="{x:Bind HasDetail, Mode=OneWay}"
                                                    AutomationProperties.AutomationId="{x:Bind presentation:RetainedSandboxStorageItemViewModel.DetailAutomationId(Id)}" />

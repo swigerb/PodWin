@@ -73,6 +73,14 @@ function Invoke-Sweep {
         }
         catch {
             Write-IntruderLog "StopFailed; Pid=$($process.Id); Reason=$($_.Exception.GetType().Name)"
+            try {
+                $recheckProcess = Get-Process -Id $processId -ErrorAction SilentlyContinue
+                $alive = if ($null -ne $recheckProcess) { 'True' } else { 'False' }
+                Write-IntruderLog "StopRecheck; Pid=$processId; Alive=$alive"
+            }
+            catch {
+                Write-IntruderLog "StopRecheck; Pid=$processId; Alive=Unknown"
+            }
         }
     }
 }

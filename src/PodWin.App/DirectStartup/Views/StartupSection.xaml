@@ -21,6 +21,7 @@
                               Toggled="OnToggled" />
             </Grid>
             <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
+                       Visibility="{x:Bind ViewModel.HasStatus, Mode=OneWay}"
                        AutomationProperties.AutomationId="DirectStartupStatus"
                        AutomationProperties.LiveSetting="Polite" />
             <InfoBar AutomationProperties.Name="{x:Bind ViewModel.StatusTitle}"

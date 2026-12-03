@@ -135,8 +135,10 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
     [ObservableProperty]
     public partial string ResultSummary { get; private set; } = "";
 
-    [ObservableProperty]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanOpen))]
     public partial CommandPaletteResult? SelectedResult { get; set; }
+
+    public bool CanOpen => SelectedResult is not null;
 
     public void MoveSelection(int delta)
     {

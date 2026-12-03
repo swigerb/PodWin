@@ -18,10 +18,18 @@ public sealed class LabelInNameContractTests
         ["RetainedSandboxRemove"] = ("{x:Bind RemoveName}", "RetainedSandboxRemoveName"),
         ["ContainerRowActions"] = ("{x:Bind local:ContainerRowText.ActionName(Name, Id)}", "ContainersRowActionName"),
         ["ContainerRowDetails"] = ("{x:Bind local:ContainerRowText.DetailsName(Name, Id)}", "ContainersRowDetailsName"),
+        ["ContainerDetailsReveal"] =
+            ("{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}", "ContainerDetailsRevealAccessibleName"),
         ["NetworksCopyId"] = ("{x:Bind CopyAccessibleName}", "NetworksCopyIdName"),
+        ["NetworksEndpointCopyId"] =
+            ("{x:Bind CopyAccessibleName}", "NetworksEndpointCopyIdName"),
+        ["NetworksEndpointViewContainer"] =
+            ("{x:Bind ViewContainerAccessibleName}", "NetworksEndpointViewContainerName"),
         ["VolumesRowDetails"] = ("{x:Bind DetailsAccessibleName}", "VolumesRowDetailsName"),
         ["VolumeDetailsReveal"] =
-            ("{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}", "VolumeDetailsRevealAccessibleName")
+            ("{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}", "VolumeDetailsRevealAccessibleName"),
+        ["ImageDetailsReveal"] =
+            ("{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}", "ImageDetailsRevealAccessibleName")
     };
     private static readonly Dictionary<string, string> resources =
         XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Localization", "Resources.resw"))
@@ -92,7 +100,8 @@ public sealed class LabelInNameContractTests
                 }
 
                 var labels = VisibleLabels(element, uid, values).ToList();
-                if (labels.Count == 0)
+                var requiresBoundName = boundNames.ContainsKey(uid);
+                if (labels.Count == 0 && !requiresBoundName)
                 {
                     continue;
                 }
@@ -182,14 +191,18 @@ public sealed class LabelInNameContractTests
         }
 
         var attribute = (string?)element.Attribute("AutomationProperties.Name");
+        if (boundNames.TryGetValue(uid, out var expectedBound))
+        {
+            if (attribute != expectedBound.Binding)
+            {
+                unmapped = true;
+                return null;
+            }
+            return values[expectedBound.Resource];
+        }
         if (attribute is null || !attribute.StartsWith('{'))
         {
             return attribute;
-        }
-
-        if (boundNames.TryGetValue(uid, out var bound) && bound.Binding == attribute)
-        {
-            return values[bound.Resource];
         }
 
         unmapped = true;

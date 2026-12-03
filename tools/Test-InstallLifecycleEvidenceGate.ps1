@@ -229,7 +229,7 @@ function New-StoreLifecycle([string]$Dir, [string]$Mutation = '') {
     Invoke-StoreCollector AfterFirstRun $ev $lad $profile $family $packageProbe
 
     if ($Mutation -eq 'VersionUnchanged') { $packageState.Version = '1.0.0.0' }
-    else { $packageState.Version = '1.2.2.0' }
+    else { $packageState.Version = '1.3.0.0' }
     if ($Mutation -eq 'RetainedOnlyAfterUpdate') {
         foreach ($d in $sessionStorage, $sandboxStorage) {
             New-Item $d -ItemType Directory -Force | Out-Null
@@ -293,7 +293,7 @@ try {
     $exeV1 = Join-Path $base 'build\v1\PodWin.exe'
     $exeV2 = Join-Path $base 'build\v2\PodWin.exe'
     New-PeFixture $exeV1 '1.0.0.0'
-    New-PeFixture $exeV2 '1.2.2.0'
+    New-PeFixture $exeV2 '1.3.0.0'
 
     $good = New-Lifecycle (Join-Path $base 'good')
     $goodRun = Invoke-Compare $good.Ev 'VelopackUpdate'

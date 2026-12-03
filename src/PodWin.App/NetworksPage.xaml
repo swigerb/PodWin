@@ -64,8 +64,11 @@
                         <ComboBoxItem x:Uid="NetworksSortDriverAscending" />
                         <ComboBoxItem x:Uid="NetworksSortEndpointsDescending" />
                     </ComboBox>
-                    <Button x:Name="NetworksRead" x:Uid="NetworksRead" Grid.Column="2"
+                    <Button x:Name="NetworksRead" Grid.Column="2"
                             AutomationProperties.AutomationId="NetworksRead"
+                            AutomationProperties.Name="{x:Bind ViewModel.ReadActionName, Mode=OneWay}"
+                            Content="{x:Bind ViewModel.ReadActionText, Mode=OneWay}"
+                            AccessKey="{x:Bind ViewModel.ReadActionAccessKey}"
                             IsEnabled="{x:Bind ViewModel.CanRead, Mode=OneWay}"
                             Visibility="{x:Bind ViewModel.IsReadVisible, Mode=OneWay}"
                             Click="Read_Click" />
@@ -158,9 +161,47 @@
                                         <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
                                             <TextBlock Text="{x:Bind EndpointsTitle}" TextWrapping="Wrap"
                                                        Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                            <TextBlock Text="{x:Bind Endpoints}" TextWrapping="Wrap"
-                                                       IsTextSelectionEnabled="True"
-                                                       Visibility="{x:Bind HasEndpoints}" />
+                                            <ItemsRepeater ItemsSource="{x:Bind Endpoints}"
+                                                           Visibility="{x:Bind HasEndpoints}">
+                                                <ItemsRepeater.ItemTemplate>
+                                                    <DataTemplate x:DataType="presentation:NetworkEndpointListItem">
+                                                        <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <StackPanel Spacing="{StaticResource PodWinSpaceNone}">
+                                                                <TextBlock Text="{x:Bind Name}" MaxLines="1"
+                                                                           TextTrimming="CharacterEllipsis"
+                                                                           ToolTipService.ToolTip="{x:Bind Name}"
+                                                                           Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                                                <TextBlock Text="{x:Bind ShortId}" MaxLines="1"
+                                                                           TextTrimming="CharacterEllipsis"
+                                                                           ToolTipService.ToolTip="{x:Bind Id}"
+                                                                           AutomationProperties.Name="{x:Bind FullIdAccessibleName}"
+                                                                           FontFamily="{StaticResource PodWinMonospaceFont}"
+                                                                           Style="{StaticResource PodWinCaptionStyle}" />
+                                                            </StackPanel>
+                                                            <Button Grid.Column="1" x:Uid="NetworksEndpointCopyId"
+                                                                    Tag="{x:Bind}" Click="CopyEndpointId_Click"
+                                                                    AutomationProperties.Name="{x:Bind CopyAccessibleName}"
+                                                                    AutomationProperties.AutomationId="{x:Bind CopyAutomationId}">
+                                                                <FontIcon Glyph="&#xE8C8;" FontFamily="Segoe Fluent Icons"
+                                                                          AutomationProperties.AccessibilityView="Raw" />
+                                                            </Button>
+                                                            <HyperlinkButton Grid.Column="2"
+                                                                             x:Uid="NetworksEndpointViewContainer"
+                                                                             Tag="{x:Bind}"
+                                                                             IsEnabled="{x:Bind CanViewContainer}"
+                                                                             Click="ViewEndpointInContainers_Click"
+                                                                             ToolTipService.ToolTip="{x:Bind ViewContainerToolTip}"
+                                                                             AutomationProperties.Name="{x:Bind ViewContainerAccessibleName}"
+                                                                             AutomationProperties.AutomationId="{x:Bind ViewContainerAutomationId}" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsRepeater.ItemTemplate>
+                                            </ItemsRepeater>
                                             <TextBlock Text="{x:Bind EndpointsNone}" TextWrapping="Wrap"
                                                        Visibility="{x:Bind HasNoEndpoints}" />
                                             <TextBlock Text="{x:Bind EndpointsHelp}" TextWrapping="Wrap"
