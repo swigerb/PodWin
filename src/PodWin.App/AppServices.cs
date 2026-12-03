@@ -105,10 +105,15 @@ internal static partial class AppServices
         services.AddSingleton<NativeSmokeSandboxServices>();
         services.AddSingleton<Core.Contracts.ISandboxManager>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
         services.AddSingleton<IAgentMcpController>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
-        services.AddSingleton<IAgentSandboxDialogs>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
         services.AddSingleton<IAgentSandboxDispatcher>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
         services.AddSingleton<IRetainedSandboxStore>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
         services.AddSingleton<AgentSandboxSession>();
+        services.AddSingleton(provider => new AgentSandboxes.WinUiSandboxConsent(
+            () => provider.GetRequiredService<Core.Contracts.ISandboxManager>(),
+            provider.GetRequiredService<IUiStrings>(),
+            provider.GetRequiredService<PodWinChannelCapabilities>()));
+        services.AddSingleton<IAgentSandboxDialogs>(provider =>
+            provider.GetRequiredService<AgentSandboxes.WinUiSandboxConsent>());
         services.AddSingleton<AgentSandboxConsent>();
         services.AddSingleton<RetainedSandboxStorageService>();
         services.AddSingleton<RetainedSandboxStorageViewModel>();
