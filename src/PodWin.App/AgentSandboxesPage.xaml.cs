@@ -157,14 +157,8 @@ public sealed partial class AgentSandboxesPage : Page
     }
 
     private ContainerSummary? ResolveContainer(AgentSandboxItemViewModel? item)
-    {
-        if (item is null || string.IsNullOrEmpty(item.ContainerId) ||
-            pages.Main.Containers.InventoryState != ContainerInventoryState.Ready)
-            return null;
-        var matches = pages.Main.Containers.InventoryItems?.Where(row =>
-            string.Equals(row.Id, item.ContainerId, StringComparison.Ordinal)).ToArray();
-        return matches is { Length: 1 } ? matches[0] : null;
-    }
+        => AgentSandboxLogsNavigation.ResolveContainer(
+            pages.Main.Containers, item?.ContainerId);
 
     private void Containers_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -235,6 +229,8 @@ public sealed partial class AgentSandboxesPage : Page
     };
     public static InfoBarSeverity ActionSeverity(bool hasError) =>
         hasError ? InfoBarSeverity.Error : InfoBarSeverity.Informational;
+    public static string ActionSeverityText(bool hasError) =>
+        ActionSeverity(hasError).ToString();
     public static bool CanKillSandbox(string state, bool isRunning) =>
         !isRunning && !string.Equals(state, SandboxState.Stopping.ToString(), StringComparison.Ordinal);
     public static Visibility ShowKillLabel(string state) =>

@@ -140,6 +140,7 @@
                          Title="{x:Bind ViewModel.LastActionTitle, Mode=OneWay}"
                          Message="{x:Bind ViewModel.LastAction, Mode=OneWay}"
                          AutomationProperties.Name="{x:Bind ViewModel.LastAction, Mode=OneWay}"
+                         AutomationProperties.ItemStatus="{x:Bind local:AgentSandboxesPage.ActionSeverityText(ViewModel.HasLastActionError), Mode=OneWay}"
                          AutomationProperties.LiveSetting="Polite"
                          AutomationProperties.AutomationId="AgentSandboxesLastAction">
                     <Expander x:Uid="AgentSandboxesActionErrorDetail"

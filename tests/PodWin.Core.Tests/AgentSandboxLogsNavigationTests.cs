@@ -6,6 +6,23 @@ namespace PodWin.Core.Tests;
 public sealed class AgentSandboxLogsNavigationTests
 {
     [Fact]
+    public void ResolveContainerRequiresOneExactReadyInventoryMatch()
+    {
+        var containers = new ContainersViewModel(LocalizationTests.English);
+        var target = new ContainerSummary("sandbox-container", "sandbox", "ubuntu", "running", "Up", "");
+        var other = new ContainerSummary("other-container", "other", "ubuntu", "exited", "Exited", "");
+
+        Assert.Null(AgentSandboxLogsNavigation.ResolveContainer(containers, target.Id));
+        containers.Apply([target, other]);
+        Assert.Same(target, AgentSandboxLogsNavigation.ResolveContainer(containers, target.Id));
+        Assert.Null(AgentSandboxLogsNavigation.ResolveContainer(containers, "SANDBOX-CONTAINER"));
+        Assert.Null(AgentSandboxLogsNavigation.ResolveContainer(containers, ""));
+
+        containers.Apply([target, target]);
+        Assert.Null(AgentSandboxLogsNavigation.ResolveContainer(containers, target.Id));
+    }
+
+    [Fact]
     public async Task OpenSelectsTheExactContainerAndRestoresContainersFiltersAfterClose()
     {
         var containers = new ContainersViewModel(LocalizationTests.English);

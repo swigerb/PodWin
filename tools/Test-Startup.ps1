@@ -2021,7 +2021,7 @@ function Assert-Arm64Journey {
             'Arm64LearnAboutSupport'),
         @('NavigateNetworks', 'NetworksPageReady', 'NetworksConnectSession',
             'Arm64LearnAboutSupport'),
-        @('NavigateAgentSandboxes', 'AgentSandboxesPageReady', 'AgentMcpConnectSession',
+        @('NavigateAgentSandboxes', 'AgentSandboxesPageReady', 'AgentMcpEnable',
             'Arm64LearnAboutSupport'))
     foreach ($theme in @('Light', 'Dark')) {
         Set-DialogAppearance $theme
@@ -2045,10 +2045,6 @@ function Assert-Arm64Journey {
             }
             Assert-ButtonAbsentOrDisabled $page[2] "Arm64 exposed $($page[2]) in $theme."
             if (By-Id $page[2]) { throw "Arm64 still exposed $($page[2]) in $theme." }
-            if ($page[0] -eq 'NavigateAgentSandboxes' -and
-                (By-Id 'AgentMcpEnable')) {
-                throw "Arm64 exposed AgentMcpEnable in $theme."
-            }
             Assert-RuntimeUnavailableGuide $page[3]
         }
     }
@@ -5458,9 +5454,10 @@ function Assert-AgentSandboxKillJourney {
         ([InvalidOperationException]::new().HResult)
     $stillPresent = By-Id $failureId
     if (-not $failedAction -or -not $detailExpander -or -not $detail -or
-        $detail.Current.Name -cne $expectedDetail -or -not $stillPresent) {
+        $detail.Current.Name -cne $expectedDetail -or
+        $failedAction.Current.ItemStatus -cne 'Error' -or -not $stillPresent) {
         [Console]::Error.WriteLine(
-            "AgentSandboxKillStatusFailed; Step=Failure; ActionPresent=$([bool]$failedAction); DetailPresent=$([bool]$detail); CardPresent=$([bool]$stillPresent)")
+            "AgentSandboxKillStatusFailed; Step=Failure; ActionPresent=$([bool]$failedAction); Severity=$(if ($failedAction) { $failedAction.Current.ItemStatus } else { 'missing' }); DetailPresent=$([bool]$detail); CardPresent=$([bool]$stillPresent)")
         throw 'The synthetic stop failure did not show a human Error InfoBar with expandable raw detail while retaining its card.'
     }
     Assert-Calls 0 $failureTrace
