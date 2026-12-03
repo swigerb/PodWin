@@ -7449,23 +7449,9 @@ function Assert-VolumesJourney {
         }
     }
     Assert-Calls 3 $volumeTrace
-    $smokeVolume.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    $smokeDetails = Wait-ForUi {
-        $details = Find-DescendantByIdPrefix $smokeVolume 'VolumesRowDetails_'
-        if ($details -and $details.Current.IsEnabled) { $details }
-    } 'enabled volume row details'
-    Assert-PinnedInventory 'Volumes' 'VolumeInventoryHeader' 'VolumeInventory'
-    if (By-Name 'synthetic-list-secret') { throw 'Volume list labels leaked through the inventory UI.' }
-    Assert-Calls 3 $volumeTrace
-    Save-DetailsScreenshot 'volumes-inventory'
 
     $script:phase = 'in-use volume deletion guard'
-    $volumeScroll = $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
-    $volumeScroll.SetScrollPercent(
-        [System.Windows.Automation.ScrollPattern]::NoScroll, 0)
-    $null = Wait-ForStableOffset 'VolumeInventory'
-    $usedVolume = Find-RowByText $list 'smoke-volume-001'
-    if (-not $usedVolume) { throw 'The in-use synthetic volume row was not found.' }
+    $usedVolume = $smallestFirst
     $usedActions = Find-DescendantByIdPrefix $usedVolume 'VolumesRowActions_'
     $usedActions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $usedDeleteId = $usedActions.Current.AutomationId.Replace(
@@ -7476,7 +7462,19 @@ function Assert-VolumesJourney {
     if (-not $usedReason.Current.Name.Contains('1 container')) {
         throw "The in-use Delete reason was '$($usedReason.Current.Name)'."
     }
+    Send-Chord @() ([uint16] 0x1B)
+    $null = Wait-ForUi { -not (By-Id $usedDeleteId) } 'in-use volume actions to close after Escape'
     Assert-Calls 3 $volumeTrace
+
+    $smokeVolume.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $smokeDetails = Wait-ForUi {
+        $details = Find-DescendantByIdPrefix $smokeVolume 'VolumesRowDetails_'
+        if ($details -and $details.Current.IsEnabled) { $details }
+    } 'enabled volume row details'
+    Assert-PinnedInventory 'Volumes' 'VolumeInventoryHeader' 'VolumeInventory'
+    if (By-Name 'synthetic-list-secret') { throw 'Volume list labels leaked through the inventory UI.' }
+    Assert-Calls 3 $volumeTrace
+    Save-DetailsScreenshot 'volumes-inventory'
 
     $script:phase = 'dark volume delete confirmation'
     Set-DialogAppearance 'Dark'
