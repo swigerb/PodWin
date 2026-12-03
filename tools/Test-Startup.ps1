@@ -6257,6 +6257,12 @@ function Measure-Reachability($Element, [string] $Destination, [string] $State, 
     # Caption buttons are system chrome owned by the window frame, not by PodWin UI.
     if ($current.ControlType -eq $types::Button -and $current.Name -in 'Minimize', 'Maximize', 'Restore', 'Close' -and
         $current.AutomationId -eq '' -and $current.ClassName -ne 'Button') { return [pscustomobject]@{ Outcome = 'skipped' } }
+    # ScrollBar RepeatButtons are template parts whose reachability is covered by ScrollPattern.
+    if ($current.ControlType -eq $types::Button) {
+        $parent = $null
+        try { $parent = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($Element) } catch { }
+        if ($parent -and $parent.Current.ControlType -eq $types::ScrollBar) { return [pscustomobject]@{ Outcome = 'skipped' } }
+    }
     $windowRect = $window.Current.BoundingRectangle
     $chain = Get-ViewportChain $Element
     $viewportRect = $chain.Rect

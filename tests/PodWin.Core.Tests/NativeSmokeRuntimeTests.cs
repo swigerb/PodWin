@@ -5999,13 +5999,17 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("$Inner.Left -ge $Outer.Left - 1 -and $Inner.Top -ge $Outer.Top - 1 -and", rectInside, StringComparison.Ordinal);
         Assert.Contains("$Inner.Right -le $Outer.Right + 1 -and $Inner.Bottom -le $Outer.Bottom + 1", rectInside, StringComparison.Ordinal);
 
-        // Only disabled and caption buttons are skipped; every other element is measured.
+        // Only disabled, caption, and ScrollBar template buttons are skipped; every other element is measured.
         Assert.Contains("if (-not $current.IsEnabled) { return [pscustomobject]@{ Outcome = 'skipped' } }", element, StringComparison.Ordinal);
         Assert.Contains("if ($current.ControlType -eq $types::Button -and $current.Name -in 'Minimize', 'Maximize', 'Restore', 'Close' -and",
             element, StringComparison.Ordinal);
         Assert.Contains("$current.AutomationId -eq '' -and $current.ClassName -ne 'Button') { return [pscustomobject]@{ Outcome = 'skipped' } }",
             element, StringComparison.Ordinal);
-        Assert.Equal(2, element.Split("Outcome = 'skipped'").Length - 1);
+        Assert.Contains("try { $parent = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($Element) } catch { }",
+            element, StringComparison.Ordinal);
+        Assert.Contains("if ($parent -and $parent.Current.ControlType -eq $types::ScrollBar) { return [pscustomobject]@{ Outcome = 'skipped' } }",
+            element, StringComparison.Ordinal);
+        Assert.Equal(3, element.Split("Outcome = 'skipped'").Length - 1);
 
         // Unreadable elements are retried once and then counted as failures, never swallowed.
         Assert.Contains("for ($attempt = 1; $attempt -le 2 -and -not $result; $attempt++) {", reach, StringComparison.Ordinal);
