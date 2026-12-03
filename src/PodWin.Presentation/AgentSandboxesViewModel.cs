@@ -64,9 +64,6 @@ public sealed partial class AgentSandboxesViewModel(
     [NotifyPropertyChangedFor(nameof(EmptyStateTitle))]
     [NotifyPropertyChangedFor(nameof(EmptyStateSubtitle))]
     [NotifyPropertyChangedFor(nameof(EmptyStateAction))]
-    [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
-    [NotifyPropertyChangedFor(nameof(IsConnectActionVisible))]
-    [NotifyPropertyChangedFor(nameof(IsEmptyStateActionVisible))]
     [NotifyPropertyChangedFor(nameof(EmptyStateLinkText))]
     [NotifyPropertyChangedFor(nameof(IsEnableActionVisible))]
     [NotifyPropertyChangedFor(nameof(IsDisableActionVisible))]
@@ -109,22 +106,13 @@ public sealed partial class AgentSandboxesViewModel(
         _ => "AgentSandboxesMcpBadgeOff"
     });
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsConnectActionVisible))]
     [NotifyPropertyChangedFor(nameof(EmptyStateAction))]
-    [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
-    [NotifyPropertyChangedFor(nameof(IsEmptyStateActionVisible))]
     public partial bool IsSessionConnected { get; set; }
     public EmptyStateActionKind EmptyStateAction => RuntimeAvailability == RuntimeAvailability.Available
         ? EmptyStateActionKind.None
         : EmptyStateActionKind.Unavailable;
-    public bool IsConnectActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
-    public bool IsEmptyStateActionVisible => IsConnectActionVisible;
-    public string EmptyStateActionText => IsConnectActionVisible
-        ? strings.GetString("EmptyStateConnectActionText")
-        : "";
     public bool IsEmptyStateVisible =>
         IsEmpty && RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc;
-    public string ConnectActionText => strings.GetString("EmptyStateConnectActionText");
     // A pending enable keeps the single action as Disable so the request can still be canceled.
     public bool IsEnableActionVisible => RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc &&
         channelCapabilities.SupportsMcp && !IsMcpEnabled;

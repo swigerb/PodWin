@@ -1046,12 +1046,9 @@ public sealed class AgentSandboxesViewModelTests
         vm.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
 
         Assert.False(vm.IsSessionConnected);
-        Assert.False(vm.IsConnectActionVisible);
-        Assert.False(vm.IsEmptyStateActionVisible);
         Assert.Equal(EmptyStateActionKind.None, vm.EmptyStateAction);
 
         vm.RuntimeAvailability = RuntimeAvailability.PrerequisitesBlocked;
-        Assert.False(vm.IsConnectActionVisible);
         Assert.Equal(EmptyStateActionKind.Unavailable, vm.EmptyStateAction);
         Assert.Equal("Can't look for sessions yet", vm.EmptyStateTitle);
         Assert.Equal("PodWin can't look for WSLc sessions until the prerequisites above are met.",
@@ -1060,7 +1057,6 @@ public sealed class AgentSandboxesViewModelTests
         vm.RuntimeAvailability = RuntimeAvailability.Available;
 
         vm.RuntimeAvailability = RuntimeAvailability.UnavailableOnThisPc;
-        Assert.False(vm.IsConnectActionVisible);
         Assert.False(vm.IsEnableActionVisible);
         Assert.False(vm.IsDisableActionVisible);
         Assert.Equal("Container features aren't available on this PC", vm.EmptyStateTitle);
@@ -1071,11 +1067,13 @@ public sealed class AgentSandboxesViewModelTests
         vm.RuntimeAvailability = RuntimeAvailability.Available;
 
         vm.IsSessionConnected = true;
-        Assert.False(vm.IsConnectActionVisible);
-        Assert.Contains(nameof(vm.IsConnectActionVisible), changes);
 
         vm.IsSessionConnected = false;
-        Assert.False(vm.IsConnectActionVisible);
+        var properties = vm.GetType().GetProperties();
+        Assert.DoesNotContain(properties, property => property.Name == "IsConnectActionVisible");
+        Assert.DoesNotContain(properties, property => property.Name == "EmptyStateActionText");
+        Assert.DoesNotContain(properties, property => property.Name == "ConnectActionText");
+        Assert.DoesNotContain(properties, property => property.Name == "IsEmptyStateActionVisible");
     }
 
     private sealed class PhaseGate(string phase)

@@ -3459,7 +3459,7 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
-    public void AgentSandboxesHarnessUsesThePopulatedFixtureAndOnlyKeyboardFocus()
+    public void AgentSandboxesHarnessCoversKeyboardFocusAndTheLogsShortcut()
     {
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
@@ -3513,12 +3513,18 @@ public sealed class NativeSmokeRuntimeTests
         var sandboxFocus = journey.IndexOf("Assert-FocusedId $copySandboxId", StringComparison.Ordinal);
         var containerFocus = journey.IndexOf("Assert-FocusedId $copyContainerId", sandboxFocus, StringComparison.Ordinal);
         var killFocus = journey.IndexOf("Assert-FocusedId $killId", containerFocus, StringComparison.Ordinal);
+        var stoppingBranch = journey.IndexOf("if ($sandbox.Stopping)", containerFocus, StringComparison.Ordinal);
         Assert.True(sandboxFocus >= 0 && containerFocus > sandboxFocus && killFocus > containerFocus,
             "Tab focus must move sandbox copy to container copy to Kill Switch");
+        Assert.True(stoppingBranch > containerFocus,
+            "the first Copy sandbox and Copy container Tab hops must cover the Stopping card");
+        Assert.DoesNotContain("if (-not $sandbox.Stopping)", journey, StringComparison.Ordinal);
+        Assert.Contains("if ($sandbox.Stopping)", journey, StringComparison.Ordinal);
+        Assert.Contains("$focused.Current.AutomationId -ceq $killId", journey, StringComparison.Ordinal);
         Assert.Contains("Assert-Calls 0 $startupTrace", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("Invoke-Button", journey, StringComparison.Ordinal);
-        Assert.DoesNotContain("InvokePattern", journey, StringComparison.Ordinal);
-        Assert.DoesNotContain(".Invoke()", journey, StringComparison.Ordinal);
+        Assert.Contains("AgentSandboxLogsNavigation", SourceTree.Read(
+            @"src\PodWin.App\AgentSandboxesPage.xaml.cs"), StringComparison.Ordinal);
         Assert.DoesNotContain("0x0D", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("0x20", journey, StringComparison.Ordinal);
         Assert.DoesNotMatch(@"(?i)\b0x0d\b", journey);
@@ -3750,6 +3756,7 @@ public sealed class NativeSmokeRuntimeTests
             journey, StringComparison.Ordinal);
         Assert.Contains("$pendingEnable.Current.IsEnabled", journey, StringComparison.Ordinal);
         Assert.Contains("$pendingLabel.Current.Name", journey, StringComparison.Ordinal);
+        Assert.Contains("$pendingBadge.Current.Name -cne $expectedOff", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("Read-ElementText $pendingEnable", journey, StringComparison.Ordinal);
         Assert.Contains("$pendingDisable -or", journey, StringComparison.Ordinal);
         Assert.Contains(
@@ -4875,9 +4882,12 @@ public sealed class NativeSmokeRuntimeTests
         foreach (var action in new[]
         {
             "ContainersConnectSession", "ImagesConnectSession", "VolumesConnectSession",
-            "NetworksConnectSession", "AgentMcpEnable"
+            "NetworksConnectSession", "AgentMcpConnectSession"
         })
             Assert.Contains(action, source, StringComparison.Ordinal);
+        var journey = FunctionBody(source.ReplaceLineEndings("\n"), "function Assert-Arm64Journey {");
+        Assert.Contains("@('NavigateAgentSandboxes', 'AgentSandboxesPageReady', 'AgentMcpConnectSession',",
+            journey, StringComparison.Ordinal);
         Assert.Contains("Limits", source, StringComparison.Ordinal);
         Assert.Contains("prerequisite:UnsupportedArchitecture", source, StringComparison.Ordinal);
     }

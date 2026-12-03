@@ -2021,7 +2021,7 @@ function Assert-Arm64Journey {
             'Arm64LearnAboutSupport'),
         @('NavigateNetworks', 'NetworksPageReady', 'NetworksConnectSession',
             'Arm64LearnAboutSupport'),
-        @('NavigateAgentSandboxes', 'AgentSandboxesPageReady', 'AgentMcpEnable',
+        @('NavigateAgentSandboxes', 'AgentSandboxesPageReady', 'AgentMcpConnectSession',
             'Arm64LearnAboutSupport'))
     foreach ($theme in @('Light', 'Dark')) {
         Set-DialogAppearance $theme
@@ -4958,17 +4958,23 @@ function Assert-AgentSandboxesJourney {
                 throw 'The Copy container ID button is not immediately adjacent to the container ID or overlaps an adjacent action.'
             }
 
-            if (-not $sandbox.Stopping) {
-                Show-Element $copySandbox
-                Assert-FocusedId $copySandboxId "$theme sandbox copy focus before Tab"
+            Show-Element $copySandbox
+            Assert-FocusedId $copySandboxId "$theme sandbox copy focus before Tab"
+            Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+            Assert-FocusedId $copyContainerId "$theme container copy focus after Tab"
+            if ($sandbox.Stopping) {
                 Send-Chord ([uint16[]] @()) ([uint16] 0x09)
-                Assert-FocusedId $copyContainerId "$theme container copy focus after Tab"
+                $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+                if (-not $focused -or $focused.Current.AutomationId -ceq $killId) {
+                    throw 'Tab did not skip the disabled Stopping Kill Switch.'
+                }
+            } else {
                 Send-Chord ([uint16[]] @()) ([uint16] 0x09)
                 Assert-FocusedId $killId "$theme Kill Switch focus after Tab"
             }
         }
         Assert-Calls 0 $startupTrace
-        Write-Host "PASS: $theme Agent Sandboxes exposed three TTL captions and the focus-only sandbox copy, container copy, Kill Switch order; no action was invoked."
+        Write-Host "PASS: $theme Agent Sandboxes exposed three TTL captions and the sandbox copy, container copy, and Kill Switch focus order; Stopping skipped Kill and no action was invoked."
     }
     Write-Host "PASS: populated Agent Sandboxes passed in Light and Dark with zero runtime dispatch."
 }

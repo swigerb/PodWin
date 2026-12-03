@@ -136,8 +136,7 @@ public sealed partial class AgentSandboxesPage : Page
     {
         if (sender is not FrameworkElement { Tag: RetainedSandboxStorageItemViewModel item })
             return;
-        ViewModel.RetainedStorage?.ReportPathCopied(ClipboardCopy.TryCopy(
-            WindowsClipboardWriter.Instance, () => item.FolderText, ClipboardWriteOptions.Private));
+        ViewModel.RetainedStorage?.CopyPath(item, WindowsClipboardWriter.Instance);
     }
 
     private void LogsButton_Loading(FrameworkElement sender, object args)
@@ -153,10 +152,8 @@ public sealed partial class AgentSandboxesPage : Page
         if (sender is not FrameworkElement { Tag: AgentSandboxItemViewModel item } ||
             ResolveContainer(item) is not { } container)
             return;
-        pages.Main.Containers.SearchText = "";
-        pages.Main.Containers.OnlyRunning = false;
-        pages.Main.Containers.SelectedContainer = container;
-        await pages.LogsAsync();
+        await AgentSandboxLogsNavigation.OpenAsync(
+            pages.Main.Containers, container, pages.LogsAsync, pages.AppLifetimeToken);
     }
 
     private ContainerSummary? ResolveContainer(AgentSandboxItemViewModel? item)
