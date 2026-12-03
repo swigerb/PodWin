@@ -6835,7 +6835,27 @@ function Format-FocusedElementFailureDetails($Focused, [switch] $IncludeControlT
             }
             return "Id=$focusedId; Class=$focusedClass; Name=$focusedName"
         }
-        return 'Process=other'
+        $otherPid = $Focused.Current.ProcessId
+        $otherProcessName = 'unknown'
+        $otherTitle = 'none'
+        try {
+            $otherProcess = Get-Process -Id $otherPid -ErrorAction SilentlyContinue
+            if ($null -ne $otherProcess) {
+                if ($otherProcess.ProcessName) {
+                    $otherProcessName = [string] $otherProcess.ProcessName
+                }
+                $otherWindowTitle = [string] $otherProcess.MainWindowTitle
+                if ($otherWindowTitle) {
+                    $otherTitle = $otherWindowTitle -replace "[`r`n]", ' '
+                    $otherTitle = $otherTitle -replace ';', ' '
+                }
+            }
+        }
+        catch {
+            $otherProcessName = 'unknown'
+            $otherTitle = 'none'
+        }
+        return "Process=other; OtherProcess=$otherProcessName; OtherPid=$otherPid; OtherTitle=$otherTitle"
     }
     catch [System.Windows.Automation.ElementNotAvailableException] {
         return 'Process=missing'
