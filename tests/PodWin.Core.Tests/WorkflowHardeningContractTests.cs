@@ -391,6 +391,96 @@ public sealed class WorkflowHardeningContractTests
     }
 
     [Fact]
+    public async Task HostedForegroundIntruderSweepRechecksStillAliveProcessAfterStopFailure()
+    {
+        PowerShellResult result = await RunHostedForegroundSweepAsync(
+            hosted: true,
+            """
+            function Get-Process {
+                [CmdletBinding()]
+                param([int] $Id)
+                [pscustomobject]@{
+                    Id = $Id
+                    ProcessName = 'WWAHost'
+                }
+            }
+            & $args[0] -Once `
+                -ProcessSource {
+                    [pscustomobject]@{
+                        Id = 7211
+                        ProcessName = 'WWAHost'
+                        MainWindowHandle = 1
+                        MainWindowTitle = 'Stubborn process'
+                    }
+                    [pscustomobject]@{
+                        Id = 7212
+                        ProcessName = 'WWAHost'
+                        MainWindowHandle = 2
+                        MainWindowTitle = 'Next process'
+                    }
+                } `
+                -StopAction {
+                    param($Process)
+                    if ($Process.Id -eq 7211) { throw 'Cannot find a process with the process identifier 7211.' }
+                    Write-Output "StoppedId=$($Process.Id)"
+                }
+            """);
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        AssertIntruderLog(
+            result.Output,
+            "StopFailed; Pid=7211; Reason=RuntimeException");
+        AssertIntruderLog(
+            result.Output,
+            "StopRecheck; Pid=7211; Alive=True");
+        Assert.DoesNotContain(
+            "StopRecheck; Pid=7211; Alive=False",
+            result.Output,
+            StringComparison.Ordinal);
+        Assert.Contains("StoppedId=7212", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task HostedForegroundIntruderSweepReportsUnknownRecheckAfterStopFailure()
+    {
+        PowerShellResult result = await RunHostedForegroundSweepAsync(
+            hosted: true,
+            """
+            function Get-Process {
+                [CmdletBinding()]
+                param([int] $Id)
+                throw 'Synthetic Get-Process failure'
+            }
+            & $args[0] -Once `
+                -ProcessSource {
+                    [pscustomobject]@{
+                        Id = 7221
+                        ProcessName = 'WWAHost'
+                        MainWindowHandle = 1
+                        MainWindowTitle = 'Unknown process'
+                    }
+                    [pscustomobject]@{
+                        Id = 7222
+                        ProcessName = 'WWAHost'
+                        MainWindowHandle = 2
+                        MainWindowTitle = 'Next process'
+                    }
+                } `
+                -StopAction {
+                    param($Process)
+                    if ($Process.Id -eq 7221) { throw 'Cannot find a process with the process identifier 7221.' }
+                    Write-Output "StoppedId=$($Process.Id)"
+                }
+            """);
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        AssertIntruderLog(
+            result.Output,
+            "StopRecheck; Pid=7221; Alive=Unknown");
+        Assert.Contains("StoppedId=7222", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task HostedForegroundIntruderSweepNeverStopsProcessesOutsideTheAllowlist()
     {
         PowerShellResult result = await RunHostedForegroundSweepAsync(
