@@ -16,7 +16,7 @@ public sealed class FocusRestoration
         bool targetLoaded,
         bool targetUsable,
         bool otherDialogOpen,
-        bool currentFocusExists,
+        FocusedElementKind currentFocusKind,
         bool currentFocusLoaded,
         bool currentFocusAttachedToRoot,
         bool currentFocusUsable,
@@ -24,9 +24,31 @@ public sealed class FocusRestoration
         targetLoaded &&
         targetUsable &&
         !otherDialogOpen &&
-        (!currentFocusExists ||
-         !currentFocusLoaded ||
-         !currentFocusAttachedToRoot ||
-         !currentFocusUsable ||
+        (!IsCurrentFocusValid(
+             currentFocusKind,
+             currentFocusLoaded,
+             currentFocusAttachedToRoot,
+             currentFocusUsable) ||
          currentFocusIsTarget);
+
+    public static bool IsCurrentFocusValid(
+        FocusedElementKind kind,
+        bool loaded,
+        bool attachedToRoot,
+        bool usable) =>
+        kind switch
+        {
+            FocusedElementKind.None => false,
+            FocusedElementKind.Control => loaded && attachedToRoot && usable,
+            FocusedElementKind.FrameworkElement => loaded && attachedToRoot,
+            _ => true,
+        };
+}
+
+public enum FocusedElementKind
+{
+    None,
+    Control,
+    FrameworkElement,
+    Other,
 }

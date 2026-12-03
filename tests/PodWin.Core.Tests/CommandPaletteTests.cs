@@ -386,13 +386,17 @@ public sealed class CommandPaletteTests
             NavigationShortcuts.IsCommandPalette(isK, controlDown, menuDown, shiftDown));
 
     [Theory]
-    [InlineData(false, true, true, true, true)]
-    [InlineData(true, false, true, true, true)]
-    [InlineData(true, true, false, true, true)]
-    [InlineData(true, true, true, false, true)]
-    [InlineData(true, true, true, true, false)]
+    [InlineData(FocusedElementKind.None, true, true, true, true)]
+    [InlineData(FocusedElementKind.Control, false, true, true, true)]
+    [InlineData(FocusedElementKind.Control, true, false, true, true)]
+    [InlineData(FocusedElementKind.Control, true, true, false, true)]
+    [InlineData(FocusedElementKind.Control, true, true, true, false)]
+    [InlineData(FocusedElementKind.FrameworkElement, true, true, false, false)]
+    [InlineData(FocusedElementKind.FrameworkElement, false, true, true, true)]
+    [InlineData(FocusedElementKind.FrameworkElement, true, false, true, true)]
+    [InlineData(FocusedElementKind.Other, false, false, false, false)]
     public void DialogFocusRestoreAllowsOnlyAnAbsentOrInvalidNewTarget(
-        bool currentFocusExists,
+        FocusedElementKind currentFocusKind,
         bool currentFocusLoaded,
         bool currentFocusAttachedToRoot,
         bool currentFocusUsable,
@@ -402,10 +406,24 @@ public sealed class CommandPaletteTests
             targetLoaded: true,
             targetUsable: true,
             otherDialogOpen: false,
-            currentFocusExists,
-            currentFocusLoaded,
-            currentFocusAttachedToRoot,
-            currentFocusUsable,
+            currentFocusKind: currentFocusKind,
+            currentFocusLoaded: currentFocusLoaded,
+            currentFocusAttachedToRoot: currentFocusAttachedToRoot,
+            currentFocusUsable: currentFocusUsable,
+            currentFocusIsTarget: false));
+    }
+
+    [Fact]
+    public void DialogFocusRestoreTreatsANonTabStopControlAsLost()
+    {
+        Assert.True(FocusRestoration.ShouldRestoreAfterDialog(
+            targetLoaded: true,
+            targetUsable: true,
+            otherDialogOpen: false,
+            currentFocusKind: FocusedElementKind.Control,
+            currentFocusLoaded: true,
+            currentFocusAttachedToRoot: true,
+            currentFocusUsable: false,
             currentFocusIsTarget: false));
     }
 
@@ -416,7 +434,7 @@ public sealed class CommandPaletteTests
             targetLoaded: true,
             targetUsable: true,
             otherDialogOpen: false,
-            currentFocusExists: true,
+            currentFocusKind: FocusedElementKind.Control,
             currentFocusLoaded: true,
             currentFocusAttachedToRoot: true,
             currentFocusUsable: true,
@@ -434,11 +452,46 @@ public sealed class CommandPaletteTests
             targetLoaded,
             targetUsable,
             otherDialogOpen,
-            currentFocusExists: false,
+            currentFocusKind: FocusedElementKind.None,
             currentFocusLoaded: false,
             currentFocusAttachedToRoot: false,
             currentFocusUsable: false,
             currentFocusIsTarget: false));
+    }
+
+    [Fact]
+    public void DialogFocusRestoreProductionWiringGuardsTheOnlyFocusCall()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\FocusRestorer.cs");
+        var method = Regex.Match(source,
+            @"(?ms)^    public static void RestoreAfterDialog\(.*?^    \}");
+        Assert.True(method.Success);
+        var callback = Regex.Match(method.Value,
+            @"(?ms)target\.DispatcherQueue\.TryEnqueue\(DispatcherQueuePriority\.Low, \(\) =>\s*\{.*?^        \}\);");
+        Assert.True(callback.Success);
+
+        Assert.Contains("FocusManager.GetFocusedElement(root);", callback.Value);
+        Assert.Contains("var focusedFrameworkElement = focused as FrameworkElement;", callback.Value);
+        Assert.Contains("Control => FocusedElementKind.Control", callback.Value);
+        Assert.Contains("FrameworkElement => FocusedElementKind.FrameworkElement", callback.Value);
+        Assert.Contains("var dialogOpen = VisualTreeHelper.GetOpenPopupsForXamlRoot(root)",
+            callback.Value);
+        Assert.Contains(".Any(popup => popup.Child is ContentDialog)", callback.Value);
+        Assert.Contains("targetLoaded: targetLoaded", callback.Value);
+        Assert.Contains("targetUsable: targetUsable", callback.Value);
+        Assert.Contains("otherDialogOpen: dialogOpen", callback.Value);
+        Assert.Contains("currentFocusKind: focusedKind", callback.Value);
+        Assert.Contains("currentFocusLoaded: focusedFrameworkElement?.IsLoaded ?? true",
+            callback.Value);
+        Assert.Contains("currentFocusAttachedToRoot: focusedFrameworkElement is null ||",
+            callback.Value);
+        Assert.Contains("focusedFrameworkElement.XamlRoot == root", callback.Value);
+        Assert.Contains("currentFocusUsable: focusedControl is null || IsUsable(focusedControl)",
+            callback.Value);
+        Assert.Contains("currentFocusIsTarget: ReferenceEquals(focused, target)", callback.Value);
+        Assert.Matches(@"if \(restore\)\s*target\.Focus\(FocusState\.Programmatic\);",
+            callback.Value);
+        Assert.Single(Regex.Matches(callback.Value, @"\.Focus\("));
     }
 
     [Fact]
