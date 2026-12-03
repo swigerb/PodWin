@@ -4240,8 +4240,9 @@ public static class PodWinCrashPreviewNative {
             [IntPtr]$button.Current.NativeWindowHandle, $button.Current.Name)
         $buttonWidthPixels = $button.Current.BoundingRectangle.Width *
             [PodWinCrashPreviewNative]::GetDpiForWindow($process.MainWindowHandle) / 96.0
+        $buttonName = $button.Current.Name
         Write-Host ('MEASURED: crash button {0} width={1:F1}px text={2}px' -f
-            $button.Current.Name, $buttonWidthPixels, $measuredTextWidth)
+            $buttonName, $buttonWidthPixels, $measuredTextWidth)
         if ($measuredTextWidth -eq [int]::MaxValue -or
             $buttonWidthPixels -lt $measuredTextWidth + 8) {
             throw "The '$($button.Current.Name)' crash button clips its measured text."
