@@ -1788,7 +1788,7 @@ function Assert-PrerequisiteRetry {
             $discover = By-Id 'DiscoverButton'
             if ($badge -and $badge.Current.Name -eq 'Disconnected' -and
                 $picker -and $picker.Current.IsEnabled -and $picker.Current.Name -eq 'Existing WSLc session' -and
-                $discover -and $discover.Current.IsEnabled -and $discover.Current.Name -eq 'Discover' -and
+                $discover -and $discover.Current.IsEnabled -and $discover.Current.Name -eq 'Retry discovery' -and
                 -not (By-Name $failureTitle)) {
                 [pscustomobject]@{ Badge = $badge; Picker = $picker; Discover = $discover }
             }
@@ -1927,7 +1927,7 @@ function Assert-PrerequisiteRetry {
         $picker = By-Id 'SessionPicker'
         $badge -and $badge.Current.Name -eq 'Disconnected' -and
             $picker -and $picker.Current.IsEnabled -and $picker.Current.Name -eq 'Existing WSLc session' -and
-            $button -and $button.Current.IsEnabled -and $button.Current.Name -eq 'Discover' -and
+            $button -and $button.Current.IsEnabled -and $button.Current.Name -eq 'Retry discovery' -and
             -not (By-Name $failureTitle) -and
             (-not $checkAgain -or $checkAgain.Current.IsOffscreen)
     } 'recovered notice and action replacing the prerequisite checklist'
@@ -2668,6 +2668,7 @@ function Assert-OwnedSessionJourney {
     Assert-Calls 0 $ownedConnectTrace
 
     Invoke-Button 'EnvironmentDiscoverButton'
+    Assert-Calls 0 $rediscoveredTrace
     $null = Wait-ForUi {
         $element = By-Id 'EnvironmentDiscoverButton'
         if ($element -and $element.Current.IsEnabled) { $element }
@@ -2677,7 +2678,6 @@ function Assert-OwnedSessionJourney {
             [System.Windows.Automation.TreeScope]::Descendants, $ownerName)) {
         throw 'Environment listed the managed PodWin session after disconnected re-discovery.'
     }
-    Assert-Calls 0 $rediscoveredTrace
 
     if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq
         [System.Runtime.InteropServices.Architecture]::X64) {

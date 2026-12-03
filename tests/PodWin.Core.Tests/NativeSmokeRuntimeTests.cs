@@ -5832,7 +5832,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.DoesNotContain("(By-Name 'Choose an existing session')", body, StringComparison.Ordinal);
         Assert.Contains("$badge.Current.Name -eq 'Disconnected'", body, StringComparison.Ordinal);
         Assert.Contains("$picker.Current.Name -eq 'Existing WSLc session'", body, StringComparison.Ordinal);
-        Assert.Contains("$discover.Current.Name -eq 'Discover'", body, StringComparison.Ordinal);
+        Assert.Contains("$discover.Current.Name -eq 'Retry discovery'", body, StringComparison.Ordinal);
         Assert.Contains("PrerequisiteReadyFailed;", body, StringComparison.Ordinal);
         Assert.Contains("$badge.Current.Name -eq 'WSLc unavailable'", body, StringComparison.Ordinal);
         Assert.Contains("$button.Current.Name -eq 'Retry discovery'", body, StringComparison.Ordinal);
@@ -5847,6 +5847,8 @@ public sealed class NativeSmokeRuntimeTests
         var press = body.IndexOf("Send-Chord ([uint16[]] @()) ([uint16] 0x20)", StringComparison.Ordinal);
         Assert.True(focus >= 0 && focus < focused && focused < press);
         Assert.DoesNotContain("Invoke-Button 'DiscoverButton'", body.Split("$recoveredTrace = ")[0].Split("$blockedTrace = ")[1], StringComparison.Ordinal);
+        var recovered = body[body.IndexOf("$recoveredTrace = ", StringComparison.Ordinal)..];
+        Assert.Contains("$button.Current.Name -eq 'Retry discovery'", recovered, StringComparison.Ordinal);
     }
 
     [Fact]
