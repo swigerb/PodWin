@@ -26,8 +26,41 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
     private bool startupInProgress;
     private bool stopStartupRequested;
     private volatile bool disposed;
+    private bool secretsAcknowledged;
+    private string exportErrorMessage = "";
+    private bool exportErrorRequiresSecretsAcknowledgment;
     private static readonly TimeSpan stopTimeout = TimeSpan.FromSeconds(5);
     public Task Completion { get; private set; } = Task.CompletedTask;
+    public bool SecretsAcknowledged
+    {
+        get => secretsAcknowledged;
+        set
+        {
+            if (!SetProperty(ref secretsAcknowledged, value)) return;
+            if (value && exportErrorRequiresSecretsAcknowledgment)
+            {
+                exportErrorRequiresSecretsAcknowledgment = false;
+                SetProperty(ref exportErrorMessage, "", nameof(ExportErrorMessage));
+            }
+        }
+    }
+    public string ExportErrorMessage
+    {
+        get => exportErrorMessage;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            exportErrorRequiresSecretsAcknowledgment = false;
+            SetProperty(ref exportErrorMessage, value);
+        }
+    }
+
+    public void SetExportErrorMessage(string message, bool requiresSecretsAcknowledgment = false)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        exportErrorRequiresSecretsAcknowledgment = requiresSecretsAcknowledgment;
+        SetProperty(ref exportErrorMessage, message, nameof(ExportErrorMessage));
+    }
 
     public ContainerLogsViewModel(Func<ContainerLogOptions, IContainerLogSource> factory)
         : this((options, _) => Task.FromResult(factory(options))) { }
@@ -54,11 +87,14 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NeedsPolling))]
     [NotifyPropertyChangedFor(nameof(ShowsIdlePrompt))]
+    [NotifyPropertyChangedFor(nameof(ShowsTopBarFollow))]
     public partial ContainerLogsState State { get; private set; }
     [ObservableProperty]
     public partial ContainerLogsFailure Failure { get; private set; }
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MatchCount))]
+    [NotifyPropertyChangedFor(nameof(LineCount))]
+    [NotifyPropertyChangedFor(nameof(HasLines))]
     [NotifyPropertyChangedFor(nameof(ShowsIdlePrompt))]
     public partial IReadOnlyList<PresentedLogLine> Lines { get; private set; } = [];
     [ObservableProperty]
@@ -67,10 +103,13 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsBufferLimited))]
     public partial long TruncatedLines { get; private set; }
+    public int LineCount => Lines.Count;
+    public bool HasLines => LineCount > 0;
     public int MatchCount => Lines.Sum(line => line.Matches.Count);
     public bool IsBufferLimited => DroppedLines > 0 || TruncatedLines > 0;
     public bool NeedsPolling => State == ContainerLogsState.Reading;
-    public bool ShowsIdlePrompt => State == ContainerLogsState.Idle && Lines.Count == 0;
+    public bool ShowsIdlePrompt => State == ContainerLogsState.Idle && !HasLines;
+    public bool ShowsTopBarFollow => State != ContainerLogsState.Idle;
 
     public static string FormatMatchCount(string search, int count, IUiStrings strings)
     {
@@ -359,6 +398,8 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
         lock (snapshotGate)
         {
             Refresh();
+            if (!HasLines)
+                throw new InvalidOperationException("Log output is required before export.");
             return string.Join(Environment.NewLine, Lines.Select(line =>
                 $"[{(line.Line.Stream == LogOutput.StandardOutput ? "stdout" : "stderr")}] {line.Line.Text}"));
         }

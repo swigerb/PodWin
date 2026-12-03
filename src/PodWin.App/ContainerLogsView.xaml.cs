@@ -120,6 +120,8 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
         }
         if (args.PropertyName is nameof(ViewModel.Lines) or nameof(ViewModel.Search))
             RefreshOutput();
+        if (args.PropertyName == nameof(ViewModel.ExportErrorMessage))
+            SetStatus(ActionStatus, ExportGroup, ViewModel.ExportErrorMessage);
         if (args.PropertyName == nameof(ViewModel.Wrap))
             Output.TextWrapping = ViewModel.Wrap ? TextWrapping.Wrap : TextWrapping.NoWrap;
     }
@@ -314,9 +316,9 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
 
     private bool RequireSecretsAcknowledgment()
     {
-        if (SecretsAcknowledgment.IsChecked == true)
+        if (ViewModel.SecretsAcknowledged)
             return true;
-        SetActionStatus(Strings.GetString("ContainerLogsAcknowledgeWarning"));
+        SetActionStatus(Strings.GetString("ContainerLogsAcknowledgeWarning"), true);
         SecretsAcknowledgment.Focus(FocusState.Programmatic);
         return false;
     }
@@ -324,11 +326,11 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
     private void SetOptionsStatus(string text) =>
         SetStatus(OptionsStatus, OptionsStatus, text);
 
-    private void SetActionStatus(string text) =>
-        SetStatus(ActionStatus, ExportGroup, text);
+    private void SetActionStatus(string text, bool requiresSecretsAcknowledgment = false) =>
+        ViewModel.SetExportErrorMessage(text, requiresSecretsAcknowledgment);
     private void SecretsAcknowledgment_CheckedChanged(object sender, RoutedEventArgs args)
     {
-        var tooltip = SecretsAcknowledgment.IsChecked == true
+        var tooltip = ViewModel.SecretsAcknowledged
             ? null
             : Strings.GetString("ContainerLogsExportAcknowledgmentTooltip");
         ToolTipService.SetToolTip(CopyLogsButton, tooltip);

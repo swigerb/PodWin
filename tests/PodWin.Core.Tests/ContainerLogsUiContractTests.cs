@@ -41,8 +41,9 @@ public sealed class ContainerLogsUiContractTests
     {
         (string AutomationId, string ResourceKey, string Literal, string HarnessFragment)[] controls =
         [
-            ("ContainerLogsFollow", "ContainerLogsFollow.AutomationProperties.Name", "Follow container logs",
-                "$follow.Current.Name -ne 'Follow container logs'"),
+            ("ContainerLogsFollowPrompt", "ContainerLogsFollowPrompt.AutomationProperties.Name",
+                "Start following logs for this container",
+                "$followPrompt.Current.Name -ne 'Start following logs for this container'"),
             ("ContainerLogsTail", "ContainerLogsTail.AutomationProperties.Name", "Tail",
                 "$tail.Current.Name -ne 'Tail'"),
             ("ContainerLogsTimestamps", "ContainerLogsTimestamps.AutomationProperties.Name", "Timestamps",
@@ -112,11 +113,23 @@ public sealed class ContainerLogsUiContractTests
         Assert.Equal("Follow_Click", (string?)prompt.Attribute("Click"));
         Assert.Equal("{StaticResource AccentButtonStyle}", (string?)prompt.Attribute("Style"));
         Assert.Null(prompt.Attribute("AccessKey"));
+        var topBarFollow = Assert.Single(xaml.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ContainerLogsFollow");
+        Assert.Equal("{x:Bind ViewModel.ShowsTopBarFollow, Mode=OneWay}",
+            (string?)topBarFollow.Attribute("Visibility"));
+        Assert.Equal("{x:Bind ViewModel.HasLines, Mode=OneWay}",
+            (string?)FindNamed(xaml, "SearchInput").Attribute("IsEnabled"));
+        Assert.Equal("{x:Bind ViewModel.HasLines, Mode=OneWay}",
+            (string?)FindNamed(xaml, "CopyLogsButton").Attribute("IsEnabled"));
+        Assert.Equal("{x:Bind ViewModel.HasLines, Mode=OneWay}",
+            (string?)FindNamed(xaml, "SaveLogsButton").Attribute("IsEnabled"));
         var code = File.ReadAllText(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml.cs"));
         Assert.DoesNotContain("Application.Current.Resources", code, StringComparison.Ordinal);
         var acknowledgment = MethodBody(
             code, "private bool RequireSecretsAcknowledgment()", "private void SetActionStatus");
         Assert.Contains("SecretsAcknowledgment.Focus(FocusState.Programmatic);", acknowledgment);
+        Assert.Contains("ContainerLogsAcknowledgeWarning", acknowledgment);
+        Assert.Contains(", true);", acknowledgment);
         Assert.Contains("SecretsAcknowledgment_CheckedChanged", code);
         Assert.Contains("ToolTipService.SetToolTip(CopyLogsButton, tooltip);", code);
         Assert.Contains("ToolTipService.SetToolTip(SaveLogsButton, tooltip);", code);
@@ -329,6 +342,27 @@ public sealed class ContainerLogsUiContractTests
         Assert.Contains("ContainerLogsSince", expanderIds);
         Assert.Contains("ContainerLogsWrap", expanderIds);
         Assert.Contains("ContainerLogsPauseAutoScroll", expanderIds);
+
+        string[] rowOneIds = expander.Descendants()
+            .Where(element => element.Attribute("Grid.Column") is not null ||
+                (string?)element.Attribute("AutomationProperties.AutomationId") == "ContainerLogsTail")
+            .Select(element => (string?)element.Attribute("AutomationProperties.AutomationId"))
+            .OfType<string>()
+            .Take(3)
+            .ToArray();
+        Assert.Equal(["ContainerLogsTail", "ContainerLogsSince", "ContainerLogsTimestamps"], rowOneIds);
+
+        var caption = expander.Descendants().Single(element =>
+            (string?)element.Attribute(xamlNamespace + "Uid") ==
+            "ContainerLogsReadOptionsNextFollowNote");
+        var expanderChildren = FindNamed(xaml, "OptionsExpander").Descendants()
+            .ToList();
+        Assert.True(expanderChildren.IndexOf(caption) > expanderChildren.IndexOf(
+            expander.Descendants().Single(element =>
+                (string?)element.Attribute("AutomationProperties.AutomationId") ==
+                "ContainerLogsPauseAutoScroll")));
+        Assert.Equal("Tail, Since (UTC), and Timestamps apply on the next Follow.",
+            resources["ContainerLogsReadOptionsNextFollowNote.Text"]);
     }
 
     [Fact]
@@ -415,7 +449,7 @@ public sealed class ContainerLogsUiContractTests
             "src", "PodWin.App", "ContainerLogsView.xaml.cs"));
         Assert.Contains("SetOptionsStatus(Strings.GetString(\"ContainerLogsInvalidSince\"));", codeBehind);
         Assert.Contains("SetStatus(OptionsStatus, OptionsStatus, text);", codeBehind);
-        Assert.Contains("SetStatus(ActionStatus, ExportGroup, text);", codeBehind);
+        Assert.Contains("SetStatus(ActionStatus, ExportGroup, ViewModel.ExportErrorMessage);", codeBehind);
         var setStatus = MethodBody(
             codeBehind, "private void SetStatus", "public async ValueTask DisposeAsync");
         Assert.Contains("status.Visibility", setStatus);
