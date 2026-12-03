@@ -1514,8 +1514,6 @@ Metadata:
   <data name="ContainersLoadingInitial" xml:space="preserve"><value>Reading container inventory...</value></data>
   <data name="ContainersLoadingRefresh" xml:space="preserve"><value>Refreshing container inventory. Displayed results are last known, not current.</value></data>
   <data name="ContainersReadFailed" xml:space="preserve"><value>Container inventory read failed or was canceled. Inventory and count are unknown.</value></data>
-  <data name="ContainersReadStale" xml:space="preserve"><value>Stale: Container inventory read failed or was canceled. Displayed results are last known, not current.</value></data>
-  <data name="ContainersStaleAfterPull" xml:space="preserve"><value>An image pull may have changed this inventory. Refresh to see current containers.</value></data>
   <data name="ContainersCountUnknown" xml:space="preserve"><value>Container count unknown</value></data>
   <data name="ContainersCount" xml:space="preserve"><value>{0:N0} of {1:N0} containers</value></data>
   <data name="ContainersCountSingular" xml:space="preserve"><value>{0:N0} of {1:N0} container</value></data>

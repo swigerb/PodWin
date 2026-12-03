@@ -39,7 +39,6 @@ public sealed partial class ContainersViewModel
     public string InspectorImage => SelectedContainer is { } row ? Display(row.Image, strings) : "";
     public string InspectorState => SelectedContainer is { } row ? RowSummary(row.State, row.Status, strings) : "";
     public string InspectorStateLabel => SelectedContainer is { } row ? StateLabel(row.State, strings) : "";
-    public string InspectorStateStatus => SelectedContainer is { } row ? Display(row.Status, strings) : "";
     public bool IsInspectorStateRunning => SelectedContainer is { } row && StateTone(row.State) == ContainerStateTone.Running;
     public bool IsInspectorStateAttention => SelectedContainer is { } row && StateTone(row.State) == ContainerStateTone.Attention;
     public bool IsInspectorStateNeutral => SelectedContainer is { } row && StateTone(row.State) == ContainerStateTone.Neutral;
@@ -115,7 +114,6 @@ public sealed partial class ContainersViewModel
         OnPropertyChanged(nameof(InspectorImage));
         OnPropertyChanged(nameof(InspectorState));
         OnPropertyChanged(nameof(InspectorStateLabel));
-        OnPropertyChanged(nameof(InspectorStateStatus));
         OnPropertyChanged(nameof(IsInspectorStateRunning));
         OnPropertyChanged(nameof(IsInspectorStateAttention));
         OnPropertyChanged(nameof(IsInspectorStateNeutral));

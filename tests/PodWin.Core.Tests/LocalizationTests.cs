@@ -493,8 +493,6 @@ public sealed class LocalizationTests
         Assert.Contains("ImagesReadStale", resources.Keys);
         Assert.Equal("An image pull may have changed this inventory. Refresh to see current images.",
             resources["ImagesStaleAfterPull"]);
-        Assert.Equal("An image pull may have changed this inventory. Refresh to see current containers.",
-            resources["ContainersStaleAfterPull"]);
         Assert.All(page.Descendants(presentation + "ComboBoxItem")
             .Select(element => (string?)element.Attribute(xaml + "Uid"))
             .OfType<string>(), uid =>
@@ -834,10 +832,10 @@ public sealed class LocalizationTests
             p("ContainersReadFailed"), p("ContainersEmptyTitleUnavailable"), p("ContainersEmptySubtitleUnavailable"), countUnknown,
             readyEmpty, p("ContainersEmptyTitleNoItems"), p("ContainersEmptySubtitleNoItems"), readyEmpty,
             p("ContainersLoadingRefresh"), p("ContainersEmptyTitleLoading"), p("ContainersEmptySubtitleLoading"), lastKnownEmpty,
-            p("ContainersReadStale"), p("ContainersEmptyTitleStale"), p("ContainersEmptySubtitleStale"), lastKnownEmpty,
+            "", p("ContainersEmptyTitleStale"), p("ContainersEmptySubtitleStale"), lastKnownEmpty,
             filtered, p("ContainersEmptyTitleNoMatches"), p("ContainersEmptySubtitleNoMatches"), filtered,
             p("ContainersLoadingRefresh"), p("ContainersEmptyTitleLoading"), p("ContainersEmptySubtitleLoading"), filteredLastKnown,
-            p("ContainersReadStale"), p("ContainersEmptyTitleStale"), p("ContainersEmptySubtitleStaleFiltered"), filteredLastKnown,
+            "", p("ContainersEmptyTitleStale"), p("ContainersEmptySubtitleStaleFiltered"), filteredLastKnown,
             readySingle, "",
             p("ContainersSummaryFormat", "c1", "web", "nginx", p("ContainersStateRunning"), "Up", p("ContainersNotReported")),
             p("ContainersSummaryFormat", "c1", "web", "nginx", p("ContainersStateRunning"), "Up", p("ContainersNotReported")),

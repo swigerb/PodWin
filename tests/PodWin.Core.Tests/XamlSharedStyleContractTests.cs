@@ -188,6 +188,9 @@ public sealed class XamlSharedStyleContractTests
             "ContainersViewModel.RowAccessibleName(item, pages.Strings, ViewModel.IsSnapshotStale)",
             source, StringComparison.Ordinal);
         Assert.Contains(
+            "ContainersViewModel.RowAccessibleName(row, pages.Strings, ViewModel.IsSnapshotStale)",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
             "RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);",
             source, StringComparison.Ordinal);
     }

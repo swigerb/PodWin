@@ -81,6 +81,8 @@ public sealed partial class ContainersViewModel : ObservableObject
             if (Nullable.Equals(sessionStoppedAt, value))
                 return;
             sessionStoppedAt = value;
+            if (IsSnapshotStale)
+                InventoryStatus = "";
             OnPropertyChanged(nameof(StaleSnapshotMessage));
             OnPropertyChanged();
             OnPropertyChanged(nameof(IsSessionStopped));
@@ -179,7 +181,7 @@ public sealed partial class ContainersViewModel : ObservableObject
     public bool IsEmptyStateVisible =>
         Items.Count == 0 && RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc;
     public bool IsListVisible => Items.Count > 0;
-    public bool IsStatusVisible => InventoryState is ContainerInventoryState.Failed or ContainerInventoryState.Stale ||
+    public bool IsStatusVisible => InventoryState == ContainerInventoryState.Failed ||
         InventoryState == ContainerInventoryState.Loading && containers is not null;
     public bool IsCountVisible => containers is not null;
     public bool IsConnectActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
@@ -383,12 +385,10 @@ public sealed partial class ContainersViewModel : ObservableObject
         InventoryState = state;
         InventoryStatus = state switch
         {
+            ContainerInventoryState.Stale => "",
             ContainerInventoryState.Loading => containers is null ? strings.GetString("ContainersLoadingInitial") :
                 strings.GetString("ContainersLoadingRefresh"),
-            ContainerInventoryState.Failed or ContainerInventoryState.Stale
-                when StaleReason == InventoryStaleReason.ImagePull => strings.GetString("ContainersStaleAfterPull"),
             ContainerInventoryState.Failed => strings.GetString("ContainersReadFailed"),
-            ContainerInventoryState.Stale => strings.GetString("ContainersReadStale"),
             ContainerInventoryState.Ready => "",
             _ => strings.GetString("ContainersNotConnected")
         };

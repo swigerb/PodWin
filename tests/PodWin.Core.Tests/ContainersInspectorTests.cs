@@ -25,7 +25,6 @@ public sealed class ContainersInspectorTests
         Assert.Equal("sha256:synthetic-image", model.InspectorImage);
         Assert.Equal("8080->80/tcp", model.InspectorPorts);
         Assert.Equal("Running", model.InspectorStateLabel);
-        Assert.Equal("Up 2 minutes", model.InspectorStateStatus);
         Assert.True(model.IsInspectorStateRunning);
         Assert.False(model.IsInspectorStateAttention);
         Assert.False(model.IsInspectorStateNeutral);
@@ -35,24 +34,6 @@ public sealed class ContainersInspectorTests
         Assert.Equal("", model.InspectorMounts);
         Assert.True(model.IsInspectorLoadHintVisible);
         Assert.False(model.IsMultiSelection);
-    }
-
-    [Fact]
-    public void InspectorStateStatusTracksAndNotifiesSelectionChanges()
-    {
-        var model = Selected(target);
-        var statuses = new List<string>();
-        model.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName == nameof(model.InspectorStateStatus))
-                statuses.Add(model.InspectorStateStatus);
-        };
-
-        model.SelectedContainer = sibling;
-        Assert.Equal("Exited (0)", model.InspectorStateStatus);
-        model.SetSelection([]);
-        Assert.Equal("", model.InspectorStateStatus);
-        Assert.Equal(["Exited (0)", ""], statuses);
     }
 
     [Fact]

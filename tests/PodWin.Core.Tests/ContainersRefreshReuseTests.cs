@@ -191,28 +191,75 @@ public sealed class ContainersRefreshReuseTests
     {
         var model = new ContainersViewModel(LocalizationTests.English);
         model.Apply([web], DateTimeOffset.UtcNow);
-        var refreshNotifications = new List<string?>();
-        model.PropertyChanged += (_, args) => refreshNotifications.Add(args.PropertyName);
+        var refreshNotifications = new List<(string? PropertyName, string Message)>();
+        model.PropertyChanged += (_, args) =>
+            refreshNotifications.Add((args.PropertyName, model.StaleSnapshotMessage));
 
         model.Invalidate();
 
         Assert.True(model.IsSnapshotStale);
-        Assert.Contains(nameof(model.StaleReason), refreshNotifications);
-        Assert.True(refreshNotifications.LastIndexOf(nameof(model.StaleSnapshotMessage)) <
-            refreshNotifications.IndexOf(nameof(model.IsSnapshotStale)));
-        Assert.True(refreshNotifications.IndexOf(nameof(model.StaleSnapshotMessage)) <
-            refreshNotifications.IndexOf(nameof(model.StaleReason)));
+        var refreshFirstMessageIndex = refreshNotifications.FindIndex(
+            notification => notification.PropertyName == nameof(model.StaleSnapshotMessage));
+        var refreshLastMessageIndex = refreshNotifications.FindLastIndex(
+            notification => notification.PropertyName == nameof(model.StaleSnapshotMessage));
+        var refreshStaleIndex = refreshNotifications.FindIndex(
+            notification => notification.PropertyName == nameof(model.IsSnapshotStale));
+        var refreshReasonIndex = refreshNotifications.FindIndex(
+            notification => notification.PropertyName == nameof(model.StaleReason));
+        Assert.True(refreshFirstMessageIndex >= 0);
+        Assert.True(refreshLastMessageIndex >= 0);
+        Assert.True(refreshStaleIndex >= 0);
+        Assert.True(refreshReasonIndex >= 0);
+        Assert.True(refreshLastMessageIndex < refreshStaleIndex);
+        Assert.True(refreshFirstMessageIndex < refreshReasonIndex);
+        var refreshCaptureBeforeOpen = refreshNotifications.Take(refreshStaleIndex).Last();
+        Assert.NotEmpty(refreshCaptureBeforeOpen.Message);
+        Assert.StartsWith("Last refresh failed", refreshCaptureBeforeOpen.Message, StringComparison.Ordinal);
 
         model.Apply([web], DateTimeOffset.UtcNow);
-        var stopNotifications = new List<string?>();
-        model.PropertyChanged += (_, args) => stopNotifications.Add(args.PropertyName);
+        var stopNotifications = new List<(string? PropertyName, string Message)>();
+        model.PropertyChanged += (_, args) =>
+            stopNotifications.Add((args.PropertyName, model.StaleSnapshotMessage));
         model.MarkSessionStopped(DateTimeOffset.UtcNow);
 
         Assert.True(model.IsSnapshotStale);
-        Assert.True(stopNotifications.IndexOf(nameof(model.StaleSnapshotMessage)) <
-            stopNotifications.IndexOf(nameof(model.IsSnapshotStale)));
-        Assert.True(stopNotifications.IndexOf(nameof(model.StaleSnapshotMessage)) <
-            stopNotifications.IndexOf(nameof(model.SessionStoppedAt)));
+        var stopMessageIndex = stopNotifications.FindIndex(
+            notification => notification.PropertyName == nameof(model.StaleSnapshotMessage));
+        var stopStaleIndex = stopNotifications.FindIndex(
+            notification => notification.PropertyName == nameof(model.IsSnapshotStale));
+        var stopTimestampIndex = stopNotifications.FindIndex(
+            notification => notification.PropertyName == nameof(model.SessionStoppedAt));
+        Assert.True(stopMessageIndex >= 0);
+        Assert.True(stopStaleIndex >= 0);
+        Assert.True(stopTimestampIndex >= 0);
+        Assert.True(stopMessageIndex < stopStaleIndex);
+        Assert.True(stopMessageIndex < stopTimestampIndex);
+        var stopCaptureBeforeOpen = stopNotifications.Take(stopStaleIndex).Last();
+        Assert.NotEmpty(stopCaptureBeforeOpen.Message);
+        Assert.StartsWith("Session stopped", stopCaptureBeforeOpen.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task StaleSnapshotWarningSuppressesDuplicateInventoryStatusForPullAndReadFailure()
+    {
+        var model = new ContainersViewModel(LocalizationTests.English);
+        model.Apply([web], DateTimeOffset.UtcNow);
+
+        model.Invalidate(InventoryStaleReason.ImagePull);
+
+        Assert.NotEmpty(model.StaleSnapshotMessage);
+        Assert.Empty(model.InventoryStatus);
+        Assert.False(model.IsStatusVisible);
+
+        model.Apply([web], DateTimeOffset.UtcNow);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            model.ReadInventoryAsync(
+                _ => Task.FromException<Inventory>(new InvalidOperationException("synthetic failure")),
+                default));
+
+        Assert.NotEmpty(model.StaleSnapshotMessage);
+        Assert.Empty(model.InventoryStatus);
+        Assert.False(model.IsStatusVisible);
     }
 
     [Fact]
