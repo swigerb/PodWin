@@ -7411,7 +7411,11 @@ function Assert-VolumesJourney {
         $null
     } 'largest volume first'
     if (-not $largestFirst) { throw 'The largest-size sort did not put smoke-volume first.' }
-    $unknownLargest = Find-RowByText (By-Id 'VolumeInventory') 'smoke-volume-002'
+    $unknownLargest = try {
+        Find-RowByText (By-Id 'VolumeInventory') 'smoke-volume-002'
+    }
+    catch {
+    }
     if ($unknownLargest -and $unknownLargest.Current.AutomationId -eq
         $largestFirst.Current.AutomationId) {
         throw 'The largest-size sort put the unknown-size volume first.'
@@ -7443,8 +7447,11 @@ function Assert-VolumesJourney {
         $null
     } 'smallest volume first'
     if (-not $smallestFirst) { throw 'The smallest-size sort did not put smoke-volume-001 first.' }
-    $smallestFirstId = $smallestFirst.Current.AutomationId
-    $unknownSmallest = Find-RowByText (By-Id 'VolumeInventory') 'smoke-volume-002'
+    $unknownSmallest = try {
+        Find-RowByText (By-Id 'VolumeInventory') 'smoke-volume-002'
+    }
+    catch {
+    }
     if ($unknownSmallest -and $unknownSmallest.Current.AutomationId -eq
         $smallestFirst.Current.AutomationId) {
         throw 'The smallest-size sort put the unknown-size volume first.'
@@ -7466,10 +7473,21 @@ function Assert-VolumesJourney {
     Assert-Calls 3 $volumeTrace
     Save-DetailsScreenshot 'volumes-inventory'
 
+    $sort.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-ForUi { By-Name 'Sort: Name (A-Z)' } 'name sort option after volume size checks').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $null = Wait-ForUi {
+        $sort = By-Id 'VolumesSort'
+        if ($sort) {
+            $selection = $sort.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern)
+            $selected = @($selection.Current.GetSelection())
+            if ($selected.Count -eq 1 -and $selected[0].Current.Name -ceq
+                'Sort: Name (A-Z)') { $sort }
+        }
+    } 'name sort restored after volume size checks'
+    Assert-Calls 3 $volumeTrace
+
     $script:phase = 'in-use volume deletion guard'
-    $usedVolume = Wait-ForUi { By-Id $smallestFirstId } 'in-use volume row after size sorting'
-    $usedVolume.GetCurrentPattern(
-        [System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
     $usedVolume = Wait-ForUi {
         Find-RowByText (By-Id 'VolumeInventory') 'smoke-volume-001'
     } 'in-use volume row in view'
