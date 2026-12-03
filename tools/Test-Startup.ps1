@@ -7397,15 +7397,18 @@ function Assert-VolumesJourney {
         }
     } 'largest-volume sort selected'
     $largestFirst = Wait-ForUi {
-        $currentList = By-Id 'VolumeInventory'
-        $orderedRows = if ($currentList) { @(Get-ListItems $currentList) } else { @() }
-        $firstName = if ($orderedRows.Count -gt 0) {
-            try { $orderedRows[0].Current.Name } catch { '' }
-        } else { '' }
-        if ($firstName.StartsWith(
-                'smoke-volume, driver local,', [System.StringComparison]::Ordinal)) {
-            $orderedRows[0]
+        try {
+            $currentList = By-Id 'VolumeInventory'
+            $orderedRows = if ($currentList) { @(Get-ListItems $currentList) } else { @() }
+            if ($orderedRows.Count -gt 0 -and
+                $orderedRows[0].Current.Name.StartsWith(
+                    'smoke-volume, driver local,', [System.StringComparison]::Ordinal)) {
+                return $orderedRows[0]
+            }
         }
+        catch {
+        }
+        $null
     } 'largest volume first'
     if (-not $largestFirst) { throw 'The largest-size sort did not put smoke-volume first.' }
     $unknownLargest = Find-RowByText (By-Id 'VolumeInventory') 'smoke-volume-002'
@@ -7426,15 +7429,18 @@ function Assert-VolumesJourney {
         }
     } 'smallest-volume sort selected'
     $smallestFirst = Wait-ForUi {
-        $currentList = By-Id 'VolumeInventory'
-        $orderedRows = if ($currentList) { @(Get-ListItems $currentList) } else { @() }
-        $firstName = if ($orderedRows.Count -gt 0) {
-            try { $orderedRows[0].Current.Name } catch { '' }
-        } else { '' }
-        if ($firstName.StartsWith(
-                'smoke-volume-001, driver local,', [System.StringComparison]::Ordinal)) {
-            $orderedRows[0]
+        try {
+            $currentList = By-Id 'VolumeInventory'
+            $orderedRows = if ($currentList) { @(Get-ListItems $currentList) } else { @() }
+            if ($orderedRows.Count -gt 0 -and
+                $orderedRows[0].Current.Name.StartsWith(
+                    'smoke-volume-001, driver local,', [System.StringComparison]::Ordinal)) {
+                return $orderedRows[0]
+            }
         }
+        catch {
+        }
+        $null
     } 'smallest volume first'
     if (-not $smallestFirst) { throw 'The smallest-size sort did not put smoke-volume-001 first.' }
     $unknownSmallest = Find-RowByText (By-Id 'VolumeInventory') 'smoke-volume-002'
