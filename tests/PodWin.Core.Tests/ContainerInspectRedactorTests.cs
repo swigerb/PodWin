@@ -60,6 +60,21 @@ public sealed class ContainerInspectRedactorTests
     }
 
     [Fact]
+    public void RedactedJsonUsesLiteralRedactionTokenAndProjectedVariableEntries()
+    {
+        var projection = new ContainerInspectRedactor(
+            """[{"Config":{"Env":["PATH=/secret","FLAG","=ignored","PATH=/duplicate","EMPTY="]}}]""");
+
+        Assert.Contains("\"PATH=<redacted>\"", projection.Json, StringComparison.Ordinal);
+        Assert.DoesNotContain("\\u003C", projection.Json, StringComparison.Ordinal);
+        Assert.DoesNotContain("\\u003E", projection.Json, StringComparison.Ordinal);
+        Assert.Equal(["PATH=<redacted>", "FLAG", "EMPTY=<redacted>"], projection.EnvironmentEntries);
+        Assert.Equal(
+            $"PATH=<redacted>{Environment.NewLine}PATH=<redacted>",
+            projection.CopyEnvironmentVariable("PATH=<redacted>"));
+    }
+
+    [Fact]
     public void ExplicitRevealEnablesWholeJsonAndEnvironmentCopiesWithoutChangingOriginal()
     {
         var rawJson = """[{"Config":{"Env":["TOKEN=CANARY","TOKEN=second-secret","FLAG"]}}]"""

@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -4487,9 +4487,14 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("User: synthetic-user", model.Overview, StringComparison.Ordinal);
         Assert.Contains("Ports: 5432/tcp, 80/tcp", model.Overview, StringComparison.Ordinal);
         Assert.Equal("SMOKE_TOKEN=<redacted>", model.CopyEnvironmentVariable());
-        Assert.Equal($"SMOKE_TOKEN=<redacted>{Environment.NewLine}SMOKE_MODE=<redacted>",
+        Assert.Equal(
+            $"SMOKE_TOKEN=<redacted>{Environment.NewLine}SMOKE_MODE=<redacted>{Environment.NewLine}" +
+            $"SMOKE_ALPHA=<redacted>{Environment.NewLine}SMOKE_BETA=<redacted>{Environment.NewLine}" +
+            $"SMOKE_GAMMA=<redacted>{Environment.NewLine}SMOKE_DELTA=<redacted>",
             model.CopyAllEnvironmentVariables());
         Assert.DoesNotContain("synthetic-inspect-secret", model.Json, StringComparison.Ordinal);
+        Assert.Contains("<redacted>", model.CopyJson(), StringComparison.Ordinal);
+        Assert.DoesNotContain("\\u003C", model.CopyJson(), StringComparison.Ordinal);
         fake.CopyInspectText(model.CopyJson());
         fake.CopyInspectText(model.CopyEnvironmentVariable());
         fake.CopyInspectText(model.CopyAllEnvironmentVariables());
@@ -4512,6 +4517,29 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal("SMOKE_TOKEN=<redacted>", model.CopyEnvironmentVariable());
         await Assert.ThrowsAsync<WslcCommandException>(() => client.ReadInventoryAsync(session, default));
         Assert.Equal(3, fake.InventoryReads);
+    }
+
+    [Fact]
+    public void ContainerDetailsHarnessPinsCriticalInspectAssertions()
+    {
+        var harness = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var details = FunctionBody(harness, "function Assert-ContainerDetails {");
+        var dialog = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "ShellSource", "ContainerDetailsDialog.xaml.cs"))
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains(
+            "if ($schemeText -cne 'HTTP') {\n" +
+            "            throw 'Published ports did not default the browser URL scheme to http.'\n" +
+            "        }",
+            details, StringComparison.Ordinal);
+        Assert.Contains(
+            "$hidden.Contains('synthetic-inspect-secret') -or\n" +
+            "            $hidden.Contains('\\u003C') -or $hidden.Contains('\\u003E')",
+            details, StringComparison.Ordinal);
+        Assert.Contains("ToolTipService.SetToolTip(ContainerDetailsReveal, null);",
+            dialog, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -4563,6 +4591,12 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(
             "PASS: published-port rows expose the unbound explanation once and a host binding, with matching UIA names '$($actualPublishedPortNames -join ' / ')'.",
             details, StringComparison.Ordinal);
+        Assert.Contains("[System.Windows.Automation.SelectionPattern]::Pattern, [ref]$selectionPattern",
+            details, StringComparison.Ordinal);
+        Assert.Contains("$selectionPattern.Current.GetSelection()", details, StringComparison.Ordinal);
+        Assert.Contains("$schemePicker.GetCurrentPattern(\n                    [System.Windows.Automation.ExpandCollapsePattern]::Pattern)",
+            details, StringComparison.Ordinal);
+        Assert.Contains("$expandPattern.Collapse()", details, StringComparison.Ordinal);
         Assert.DoesNotContain("$detailsTabs = Wait-ForUi", details, StringComparison.Ordinal);
 
         var strip = FunctionBody(source, "function Assert-DetailTabStrip(");

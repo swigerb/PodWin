@@ -148,8 +148,9 @@ public sealed partial class ContainerDetailsDialog : ContentDialog, IAsyncDispos
 
     private void Reveal_Click(object sender, RoutedEventArgs args)
     {
-        if (!ViewModel.EnvironmentValuesRevealed)
-            ViewModel.RevealEnvironmentValues();
+        ToolTipService.SetToolTip(ContainerDetailsReveal, null);
+        ViewModel.RevealEnvironmentValues();
+        EnvironmentVariablesList.Focus(FocusState.Programmatic);
     }
 
     private void CopyJson_Click(object sender, RoutedEventArgs args) => Copy(ViewModel.CopyJson);
@@ -166,7 +167,8 @@ public sealed partial class ContainerDetailsDialog : ContentDialog, IAsyncDispos
 
     private void CopyAll_Click(object sender, RoutedEventArgs args) => Copy(ViewModel.CopyAllEnvironmentVariables);
 
-    private void Overview_CopyRequested(object? sender, PropertyRow row) => Copy(() => row.Value);
+    private void Overview_CopyRequested(object? sender, PropertyRow row) =>
+        Copy(() => ContainerDetailsViewModel.CopyOverviewValue(row));
 
     private async void OpenPublishedPort_Click(object sender, RoutedEventArgs args)
     {

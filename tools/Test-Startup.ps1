@@ -5472,7 +5472,7 @@ function Assert-ContainerDetails {
         $overview = Wait-ForUi { By-Name 'Structured container configuration' } 'synthetic structured overview'
         $overviewValues = [ordered]@{
             ContainerDetailsRuntimeImageValue_Name = 'smoke-web'
-            ContainerDetailsRuntimeImageValue_Id = 'smoke-container'
+            ContainerDetailsRuntimeImageValue_Id = 'smoke-contai'
             ContainerDetailsRuntimeImageValue_Image = 'example.invalid/podwin/smoke:fixture'
             ContainerDetailsRuntimeImageValue_State = 'Running'
             ContainerDetailsRuntimeImageValue_User = 'synthetic-user'
@@ -5484,6 +5484,35 @@ function Assert-ContainerDetails {
             if ((Read-ElementText $value) -cne $overviewValues[$valueId]) {
                 throw "Incorrect synthetic overview value for $valueId."
             }
+        }
+        $schemePicker = Wait-InViewport { By-Id 'PublishedPortSchemePicker' } 'published port scheme picker'
+        try {
+            $schemeText = Read-ElementText $schemePicker
+        }
+        catch {
+            $selectionPattern = $null
+            if ($schemePicker.TryGetCurrentPattern(
+                    [System.Windows.Automation.SelectionPattern]::Pattern, [ref]$selectionPattern)) {
+                $schemeText = @($selectionPattern.Current.GetSelection() |
+                    ForEach-Object { $_.Current.Name }) -join ''
+            }
+            else {
+                $expandPattern = $schemePicker.GetCurrentPattern(
+                    [System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+                $expandPattern.Expand()
+                try {
+                    $selectionPattern = $schemePicker.GetCurrentPattern(
+                        [System.Windows.Automation.SelectionPattern]::Pattern)
+                    $schemeText = @($selectionPattern.Current.GetSelection() |
+                        ForEach-Object { $_.Current.Name }) -join ''
+                }
+                finally {
+                    $expandPattern.Collapse()
+                }
+            }
+        }
+        if ($schemeText -cne 'HTTP') {
+            throw 'Published ports did not default the browser URL scheme to http.'
         }
         $created = Wait-InViewport {
             By-Id 'ContainerDetailsRuntimeImageValue_Created'
@@ -5794,6 +5823,17 @@ function Assert-ContainerDetails {
         $environmentCard = Wait-ForUi {
             By-Id 'ContainerDetailsEnvironmentVariablesCard'
         } 'environment variables card'
+        $environmentList = Wait-ForUi { By-Id 'ContainerDetailsEnvironment' } 'environment variables list'
+        $visibleEnvironmentRows = @(Get-ListItems $environmentList)
+        if ($visibleEnvironmentRows.Count -lt 5) {
+            throw "Expected at least five on-screen environment variables; found $($visibleEnvironmentRows.Count)."
+        }
+        foreach ($environmentRow in $visibleEnvironmentRows) {
+            if (-not (Test-ElementWithin $environmentRow $environmentCard) -or
+                $environmentRow.Current.IsOffscreen) {
+                throw 'A visible environment variable row is outside the environment card viewport.'
+            }
+        }
         $rawInspectJsonCard = Wait-ForUi {
             By-Id 'ContainerDetailsRawInspectJsonCard'
         } 'raw inspect JSON card'
@@ -5823,15 +5863,61 @@ function Assert-ContainerDetails {
             throw "Inspect JSON is not indented across multiple lines; found $jsonLineCount."
         }
         if ($hidden.Contains('synthetic-inspect-secret') -or
-            (($hidden | ConvertFrom-Json).Config.Env -join ',') -ne 'SMOKE_TOKEN=<redacted>,SMOKE_MODE=<redacted>') {
+            $hidden.Contains('\u003C') -or $hidden.Contains('\u003E') -or
+            (($hidden | ConvertFrom-Json).Config.Env -join ',') -ne
+                'SMOKE_TOKEN=<redacted>,SMOKE_MODE=<redacted>,SMOKE_ALPHA=<redacted>,SMOKE_BETA=<redacted>,SMOKE_GAMMA=<redacted>,SMOKE_DELTA=<redacted>') {
             throw 'Native inspect did not redact synthetic environment values.'
         }
         Write-Host "MEASURED: inspect JSON rendered $jsonLineCount logical lines inside the bounded raw JSON card."
         Save-DetailsScreenshot "details-inspect-$opening-hidden"
         foreach ($mode in $(if ($opening -eq 'initial') { @('hidden', 'revealed') } else { @('hidden') })) {
             if ($mode -eq 'revealed') {
+                $environmentSelection = $environmentList.GetCurrentPattern(
+                    [System.Windows.Automation.SelectionPattern]::Pattern)
+                $selectedEnvironmentRows = @($environmentSelection.Current.GetSelection())
+                if ($selectedEnvironmentRows.Count -ne 1) {
+                    throw "Expected one selected environment row before deselection; found $($selectedEnvironmentRows.Count)."
+                }
+                $selectedEnvironmentRows[0].GetCurrentPattern(
+                    [System.Windows.Automation.SelectionItemPattern]::Pattern).RemoveFromSelection()
+                $null = Wait-ForUi {
+                    if (@($environmentSelection.Current.GetSelection()).Count -eq 0) {
+                        $environmentList
+                    }
+                } 'environment row deselected'
+                $copyVariable = By-Id 'ContainerDetailsCopyVariable'
+                if ($copyVariable.Current.IsEnabled) {
+                    throw 'Copy variable remained enabled after the environment selection was cleared.'
+                }
                 Invoke-Button 'ContainerDetailsReveal'
                 $null = Wait-ForUi { (Read-ElementText $json).Contains('SMOKE_TOKEN=synthetic-inspect-secret') } 'explicit reveal'
+                $null = Wait-ForUi {
+                    $status = By-Id 'ContainerDetailsInspectStatus'
+                    if ($status -and $status.Current.Name -ceq 'Inspect status') {
+                        $status
+                    }
+                } 'sane reveal status'
+                if (-not (By-Id 'ContainerDetailsTabs')) {
+                    throw 'Container details closed or crashed after revealing with no environment selection.'
+                }
+                $firstEnvironmentRow = @(Get-ListItems $environmentList)[0]
+                $firstEnvironmentRow.GetCurrentPattern(
+                    [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+                $null = Wait-ForUi {
+                    if (@($environmentSelection.Current.GetSelection()).Count -eq 1) {
+                        $environmentList
+                    }
+                } 'environment row reselected after reveal'
+                $revealedButton = Wait-ForUi {
+                    $button = By-Id 'ContainerDetailsReveal'
+                    if ($button -and -not $button.Current.IsEnabled -and
+                        $button.Current.Name -ceq 'Values revealed for this container') {
+                        $button
+                    }
+                } 'disabled values-revealed button'
+                if (-not (Wait-ForUi { Visible-Name 'Values revealed' })) {
+                    throw 'The reveal button did not present the Values revealed label.'
+                }
                 Save-DetailsScreenshot 'details-inspect-revealed'
             }
             foreach ($action in @(

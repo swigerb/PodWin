@@ -1,4 +1,4 @@
-﻿using System.Collections.Immutable;
+using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
@@ -389,7 +389,9 @@ internal sealed class NativeSmokeRuntime(
           "HostConfig":{"NetworkMode":"default","Memory":0,"NanoCpus":0,"Ulimits":[],
             "RestartPolicy":{"Name":"no","MaximumRetryCount":0},"CapAdd":[],"CapDrop":[]},
           "Config":{"Image":"example.invalid/podwin/smoke:fixture","User":"synthetic-user","WorkingDir":"/synthetic",
-            "Env":["SMOKE_TOKEN=synthetic-inspect-secret","SMOKE_MODE=synthetic-demo"],"Labels":{}},
+            "Env":["SMOKE_TOKEN=synthetic-inspect-secret","SMOKE_MODE=synthetic-demo",
+              "SMOKE_ALPHA=synthetic-alpha","SMOKE_BETA=synthetic-beta",
+              "SMOKE_GAMMA=synthetic-gamma","SMOKE_DELTA=synthetic-delta"],"Labels":{}},
           "Ports":{"5432/tcp":[],"80/tcp":[{"HostIp":"127.0.0.1","HostPort":"8080"}]},
           "Mounts":[{"Type":"volume","Name":"smoke-volume-001","Source":"/synthetic/volumes/smoke-volume-001","Destination":"/data","ReadWrite":true}],
           "Labels":{},"NetworkSettings":{"Networks":{}}}]
