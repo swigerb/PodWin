@@ -7399,8 +7399,10 @@ function Assert-VolumesJourney {
     $largestFirst = Wait-ForUi {
         $currentList = By-Id 'VolumeInventory'
         $orderedRows = if ($currentList) { @(Get-ListItems $currentList) } else { @() }
-        if ($orderedRows.Count -gt 0 -and
-            $orderedRows[0].Current.Name.StartsWith(
+        $firstName = if ($orderedRows.Count -gt 0) {
+            try { $orderedRows[0].Current.Name } catch { '' }
+        } else { '' }
+        if ($firstName.StartsWith(
                 'smoke-volume, driver local,', [System.StringComparison]::Ordinal)) {
             $orderedRows[0]
         }
@@ -7426,8 +7428,10 @@ function Assert-VolumesJourney {
     $smallestFirst = Wait-ForUi {
         $currentList = By-Id 'VolumeInventory'
         $orderedRows = if ($currentList) { @(Get-ListItems $currentList) } else { @() }
-        if ($orderedRows.Count -gt 0 -and
-            $orderedRows[0].Current.Name.StartsWith(
+        $firstName = if ($orderedRows.Count -gt 0) {
+            try { $orderedRows[0].Current.Name } catch { '' }
+        } else { '' }
+        if ($firstName.StartsWith(
                 'smoke-volume-001, driver local,', [System.StringComparison]::Ordinal)) {
             $orderedRows[0]
         }
@@ -7456,6 +7460,10 @@ function Assert-VolumesJourney {
     Save-DetailsScreenshot 'volumes-inventory'
 
     $script:phase = 'in-use volume deletion guard'
+    $volumeScroll = $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+    $volumeScroll.SetScrollPercent(
+        [System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+    $null = Wait-ForStableOffset 'VolumeInventory'
     $usedVolume = Find-RowByText $list 'smoke-volume-001'
     if (-not $usedVolume) { throw 'The in-use synthetic volume row was not found.' }
     $usedActions = Find-DescendantByIdPrefix $usedVolume 'VolumesRowActions_'
