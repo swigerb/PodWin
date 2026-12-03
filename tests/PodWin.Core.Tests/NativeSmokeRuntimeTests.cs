@@ -5051,6 +5051,15 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("By-Id 'ImageDetailsEnvironmentValue'", imageEnvironment, StringComparison.Ordinal);
         Assert.Contains("Assert-VisibleBounds $masked $list.Current.BoundingRectangle",
             imageEnvironment, StringComparison.Ordinal);
+        Assert.Contains(
+            "\"/root/data[@name='SensitiveValueRedacted']/value\"",
+            imageEnvironment, StringComparison.Ordinal);
+        Assert.Contains(
+            "'PATH=' + (& (Join-Path $PSScriptRoot 'New-PseudoLocale.ps1') -Text $redactedResource)",
+            imageEnvironment, StringComparison.Ordinal);
+        Assert.Contains(
+            "$value.Current.Name -ceq $expectedMaskedName",
+            imageEnvironment, StringComparison.Ordinal);
         Assert.Contains("Assert-VisibleBounds $revealed $list.Current.BoundingRectangle",
             imageEnvironment, StringComparison.Ordinal);
         Assert.Contains("$revealedHeight -le $maskedHeight",
