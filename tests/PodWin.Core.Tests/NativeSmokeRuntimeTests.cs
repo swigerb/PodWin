@@ -7123,6 +7123,60 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task CommandPaletteHarnessScrollsTheLastDefaultResultIntoViewAtTwoHundredPercentText()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-CommandPaletteDefaultResultsFit"],
+            """
+            $script:visible = $false
+            $list = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 0; Width = 600; Height = 300 }
+                }
+            }
+            $row = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    Name = 'Open user guide'
+                    IsOffscreen = $true
+                    BoundingRectangle = [pscustomobject]@{ IsEmpty = $true }
+                }
+            }
+            $scroll = [pscustomobject]@{}
+            $scroll | Add-Member ScriptMethod ScrollIntoView {
+                $script:row.Current.IsOffscreen = $false
+                $script:row.Current.BoundingRectangle =
+                    [pscustomobject]@{ Left = 0; Top = 240; Width = 600; Height = 40 }
+                $script:visible = $true
+            }
+            $row | Add-Member ScriptMethod TryGetCurrentPattern {
+                param($Pattern, [ref] $Value)
+                $Value.Value = $script:scroll
+                $true
+            }
+            function By-Id([string] $Id) { $list }
+            function Get-PaletteResults { @($row) }
+            function Wait-ForUi([scriptblock] $Probe, [string] $Description) {
+                $result = & $Probe
+                if (-not $result) { throw "$Description did not become available." }
+                $result
+            }
+            function Get-UiDiagnosticValue([scriptblock] $Probe) { & $Probe }
+            function Test-RectInside($Inner, $Outer) { $script:visible }
+            function Get-NativeScale {
+                [pscustomobject]@{ Text = 2.0; TextText = '2.00' }
+            }
+
+            Assert-CommandPaletteDefaultResultsFit 'Default'
+            """);
+
+        Assert.True(run.ExitCode == 0, $"200% text fit/reachability failed: {run.Output}\n{run.Error}");
+        Assert.Contains(
+            "became reachable by scrolling at text scale 2.00",
+            run.Output,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void CommandPaletteHarnessRunsTheDefaultFixtureByKeyboardWithZeroDispatch()
     {
         var source = File.ReadAllText(Path.Combine(
@@ -7147,9 +7201,20 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(
             "throw \"$Label command palette's last default result is '$lastName'; expected 'Open user guide'.\"",
             fit, StringComparison.Ordinal);
+        Assert.Contains("if (-not $initiallyVisible -and $scale.Text -gt 1.01)", fit,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "[System.Windows.Automation.ScrollItemPattern]::Pattern, [ref] $scrollIntoView",
+            fit, StringComparison.Ordinal);
+        Assert.Contains("$scrollIntoView.ScrollIntoView()", fit, StringComparison.Ordinal);
+        Assert.Contains(
+            "PASS: $Label command palette's last default result '$lastName' became reachable by scrolling at text scale $($scale.TextText).",
+            fit, StringComparison.Ordinal);
         Assert.Contains("Test-RectInside $lastRow.Current.BoundingRectangle $list.Current.BoundingRectangle",
             fit, StringComparison.Ordinal);
-        Assert.Contains("$lastRow.Current.IsOffscreen -or", fit, StringComparison.Ordinal);
+        Assert.Contains(
+            "$initiallyVisible = -not $lastRow.Current.IsOffscreen -and",
+            fit, StringComparison.Ordinal);
         Assert.Contains("$openButton.Current.IsEnabled", body, StringComparison.Ordinal);
         Assert.Contains("no-such-command-palette-result", body, StringComparison.Ordinal);
         Assert.Contains("'0 results'", body, StringComparison.Ordinal);
