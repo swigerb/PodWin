@@ -195,12 +195,25 @@ public sealed class ReleaseWorkflowContractTests
             "api repos/swigerb/PodWin/releases/701", StringComparison.Ordinal)) >= 3);
     }
 
-    [Theory]
-    [InlineData("lag")]
-    [InlineData("id-mismatch")]
-    public async Task GuardedDraftFailsClosedWhenDiscoverySourcesDisagree(string scenario)
+    [Fact]
+    public async Task GuardedDraftReusesGraphqlDraftWhenRestListLags()
     {
-        using var fixture = await GuardedDraftFixture.CreateAsync(scenario);
+        using var fixture = await GuardedDraftFixture.CreateAsync("lag");
+
+        var result = await fixture.RunAsync();
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.DoesNotContain(fixture.Calls(), call => call.Contains(
+            "-X POST repos/swigerb/PodWin/releases -f", StringComparison.Ordinal));
+        Assert.Equal(2, fixture.Calls().Count(call => call.Contains(
+            "https://uploads.github.com/repos/swigerb/PodWin/releases/701/assets?name=",
+            StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task GuardedDraftFailsClosedWhenDiscoveryIdsDisagree()
+    {
+        using var fixture = await GuardedDraftFixture.CreateAsync("id-mismatch");
 
         var result = await fixture.RunAsync();
 
@@ -359,6 +372,28 @@ public sealed class ReleaseWorkflowContractTests
             "uploads.github.com/repos/swigerb/PodWin/releases/701/assets?name=a.txt",
             StringComparison.Ordinal));
         Assert.True(deleteIndex < firstUploadIndex);
+    }
+
+    [Fact]
+    public async Task GuardedDraftRechecksReleaseByIdAfterAssetDeleteAndBeforeUpload()
+    {
+        using var fixture = await GuardedDraftFixture.CreateAsync("reused-with-assets");
+
+        var result = await fixture.RunAsync();
+
+        Assert.Equal(0, result.ExitCode);
+        var calls = fixture.Calls();
+        var deleteIndex = Array.FindIndex(calls, call => call.Contains(
+            "-X DELETE repos/swigerb/PodWin/releases/assets/9001", StringComparison.Ordinal));
+        var getIndexAfterDelete = Array.FindIndex(calls, deleteIndex + 1, call => call.Equals(
+            "api repos/swigerb/PodWin/releases/701", StringComparison.Ordinal));
+        var uploadIndex = Array.FindIndex(calls, call => call.Contains(
+            "uploads.github.com/repos/swigerb/PodWin/releases/701/assets?name=a.txt",
+            StringComparison.Ordinal));
+
+        Assert.True(deleteIndex >= 0);
+        Assert.True(getIndexAfterDelete > deleteIndex);
+        Assert.True(uploadIndex > getIndexAfterDelete);
     }
 
     [Fact]

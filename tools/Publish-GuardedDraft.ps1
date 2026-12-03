@@ -82,15 +82,18 @@ $graphqlMatches = @($graphqlList | Where-Object { $_.tag_name -ceq $Tag })
 if ($restMatches.Count -gt 1 -or $graphqlMatches.Count -gt 1) {
     throw 'Ambiguous release state.'
 }
-if ($restMatches.Count -ne $graphqlMatches.Count -or
-    ($restMatches.Count -eq 1 -and [long]$restMatches[0].id -ne [long]$graphqlMatches[0].id)) {
+if ($restMatches.Count -eq 1 -and $graphqlMatches.Count -eq 1 -and
+    [long]$restMatches[0].id -ne [long]$graphqlMatches[0].id) {
     throw 'REST and GraphQL release discovery disagree.'
 }
-if ($restMatches.Count -eq 1) {
-    if (-not $restMatches[0].draft -or -not $graphqlMatches[0].draft) {
+
+$discovered = @($restMatches + $graphqlMatches)
+if ($discovered.Count -gt 0) {
+    if (@($discovered | Where-Object { -not $_.draft }).Count -gt 0) {
         throw 'Refusing to modify a published release.'
     }
-    $releaseId = [long]$restMatches[0].id
+    $releaseId = [long]$discovered[0].id
+    $null = Assert-DraftForTag -Id $releaseId
 }
 else {
     $prerelease = $Tag.Split('+')[0].Contains('-')
@@ -107,6 +110,7 @@ foreach ($file in Get-ChildItem -LiteralPath $AssetDirectory -File | Sort-Object
     foreach ($asset in @($release.assets | Where-Object { $_.name -ceq $file.Name })) {
         $null = Invoke-Gh 'api' '-X' 'DELETE' "repos/$Repository/releases/assets/$($asset.id)"
     }
+    $null = Assert-DraftForTag -Id $releaseId
     $encodedName = [uri]::EscapeDataString($file.Name)
     $uploadUrl = "https://uploads.github.com/repos/$Repository/releases/$releaseId/assets?name=$encodedName"
     $null = Invoke-Gh 'api' '-X' 'POST' $uploadUrl `
