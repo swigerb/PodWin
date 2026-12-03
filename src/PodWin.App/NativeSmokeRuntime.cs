@@ -714,6 +714,11 @@ internal sealed class NativeSmokeRuntime(
             : new CommandResult(0, largeInventory ? containers ? largeContainers : largeImages : containers
                 ? containerActions
                     ? $$"""{"ID":"{{ContainerActionsId}}","Names":"smoke-web","Image":"smoke:latest","State":"running","Status":"Up","Ports":""}"""
+                    : agentSandboxScenarioMode == NativeSmokeAgentSandboxScenario.ServingPopulated
+                        ? string.Join('\n',
+                            $$"""{"ID":"{{new string('a', 64)}}","Names":"sandbox-a","Image":"ubuntu:24.04","State":"running","Status":"Up","Ports":""}""",
+                            $$"""{"ID":"{{new string('b', 64)}}","Names":"sandbox-b","Image":"ubuntu:24.04","State":"exited","Status":"Exited","Ports":""}""",
+                            $$"""{"ID":"{{new string('c', 64)}}","Names":"sandbox-c","Image":"ubuntu:24.04","State":"running","Status":"Up","Ports":""}""")
                     : """{"ID":"smoke-container","Names":"smoke-web","Image":"smoke:latest","State":"running","Status":"Up","Ports":""}"""
                 : $$"""{"ID":"{{SmokeImageId}}","Repository":"smoke","Tag":"latest","Size":"1 MB"}""", ""));
     }

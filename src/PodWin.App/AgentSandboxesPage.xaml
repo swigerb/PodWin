@@ -286,7 +286,7 @@
                                                 </Button.Content>
                                             </Button>
                                             <Button x:Uid="AgentSandboxLogs" Tag="{x:Bind}" Click="Logs_Click"
-                                                    Loading="LogsButton_Loading"
+                                                    Loaded="LogsButton_Loaded"
                                                     Visibility="Collapsed"
                                                     Style="{StaticResource SubtleButtonStyle}"
                                                     AutomationProperties.AutomationId="{x:Bind local:AgentSandboxesPage.LogsAutomationId(Id)}">

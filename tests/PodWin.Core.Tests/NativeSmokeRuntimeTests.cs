@@ -3215,10 +3215,11 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
-    public void AgentSandboxPopulatedSnapshotIsServingWithThreeFixedSandboxesInOrder()
+    public async Task AgentSandboxPopulatedSnapshotIsServingWithThreeFixedSandboxesInOrder()
     {
         var serving = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.AgentSandboxesServingArgument]).AgentSandbox;
-        var snapshot = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.AgentSandboxesPopulatedArgument]).AgentSandbox;
+        var runtime = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.AgentSandboxesPopulatedArgument]);
+        var snapshot = runtime.AgentSandbox;
 
         Assert.Equal(AgentMcpState.Serving, snapshot.State);
         Assert.True(snapshot.IsEnabled);
@@ -3243,6 +3244,11 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal(
             [786432L, 0L, 33554432L],
             snapshot.SandboxList.Select(sandbox => snapshot.OutputBytesUsed![sandbox.Id]).ToArray());
+        var client = new WslcClient(runtime);
+        var environment = await client.DiscoverAsync(default);
+        var inventory = await client.ReadInventoryAsync(Assert.Single(environment.Sessions), default);
+        Assert.Equal(snapshot.SandboxList.Select(sandbox => sandbox.ContainerId),
+            inventory.Containers.Select(container => container.Id));
     }
 
     [Fact]
@@ -3550,6 +3556,10 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("did not expose its expected Kill Switch state label", journey,
             StringComparison.Ordinal);
         Assert.Contains("AgentSandboxKillEnabledFailed;", journey, StringComparison.Ordinal);
+        Assert.Contains("Assert-AgentSandboxLogsShortcut", journey, StringComparison.Ordinal);
+        Assert.Contains("$expectedContainerName = \"sandbox-$($Sandbox.ContainerCharacter)\"",
+            source, StringComparison.Ordinal);
+        Assert.Contains("PASS: $Theme Agent Sandboxes Logs shortcut opened", source, StringComparison.Ordinal);
         Assert.Contains("$touchesTtl = $buttonBounds.IntersectsWith($ttlBounds)", journey,
             StringComparison.Ordinal);
         Assert.Contains("$touchesKill = $buttonBounds.IntersectsWith($killBounds)", journey,
