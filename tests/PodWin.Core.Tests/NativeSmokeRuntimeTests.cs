@@ -7140,6 +7140,13 @@ public sealed class NativeSmokeRuntimeTests
         var body = FunctionBody(source, "function Assert-CommandPalette {");
         var fit = FunctionBody(source, "function Assert-CommandPaletteDefaultResultsFit(");
         Assert.Contains("$lastRow = $rows[-1]", fit, StringComparison.Ordinal);
+        Assert.Contains(
+            "$lastName = Get-UiDiagnosticValue { $lastRow.Current.Name }",
+            fit, StringComparison.Ordinal);
+        Assert.Contains("if ($lastName -cne 'Open user guide')", fit, StringComparison.Ordinal);
+        Assert.Contains(
+            "throw \"$Label command palette's last default result is '$lastName'; expected 'Open user guide'.\"",
+            fit, StringComparison.Ordinal);
         Assert.Contains("Test-RectInside $lastRow.Current.BoundingRectangle $list.Current.BoundingRectangle",
             fit, StringComparison.Ordinal);
         Assert.Contains("$lastRow.Current.IsOffscreen -or", fit, StringComparison.Ordinal);

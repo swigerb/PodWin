@@ -8097,13 +8097,16 @@ function Assert-CommandPaletteDefaultResultsFit([string] $Label) {
         if ($results.Count -gt 0) { $results }
     } "$Label command palette default results")
     $lastRow = $rows[-1]
+    $lastName = Get-UiDiagnosticValue { $lastRow.Current.Name }
+    if ($lastName -cne 'Open user guide') {
+        throw "$Label command palette's last default result is '$lastName'; expected 'Open user guide'."
+    }
     if ($lastRow.Current.IsOffscreen -or
         -not (Test-RectInside $lastRow.Current.BoundingRectangle $list.Current.BoundingRectangle)) {
         [Console]::Error.WriteLine(
-                "CommandPaletteResultClipped; Label=$Label; Last=$($lastRow.Current.Name); LastBounds=$($lastRow.Current.BoundingRectangle); List=$($list.Current.BoundingRectangle); IsOffscreen=$($lastRow.Current.IsOffscreen)")
+                "CommandPaletteResultClipped; Label=$Label; Last=$lastName; LastBounds=$($lastRow.Current.BoundingRectangle); List=$($list.Current.BoundingRectangle); IsOffscreen=$($lastRow.Current.IsOffscreen)")
         throw "$Label command palette's last default result is clipped by the results list viewport."
     }
-    $lastName = Get-UiDiagnosticValue { $lastRow.Current.Name }
     Write-Host "PASS: $Label command palette's last default result '$lastName' is fully inside the results list viewport."
 }
 
