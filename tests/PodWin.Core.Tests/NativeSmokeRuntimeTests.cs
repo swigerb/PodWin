@@ -3516,6 +3516,7 @@ public sealed class NativeSmokeRuntimeTests
         var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.AgentSandboxesPopulatedArgument}'";
         Assert.Contains("[Parameter(ParameterSetName = 'AgentSandboxes')]\n" +
             "    [Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]\n" +
+            "    [Parameter(ParameterSetName = 'AgentSandboxesPseudoLocale', Mandatory)]\n" +
             "    [switch] $AgentSandboxes,",
             source, StringComparison.Ordinal);
         Assert.Contains("[Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]\n" +
@@ -3533,9 +3534,22 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal(3, Regex.Count(journey, @"MachineId = '"));
         Assert.Contains("MachineId = '9abcdef0000000000000000000000003'", journey, StringComparison.Ordinal);
         Assert.Contains("foreach ($theme in 'Light', 'Dark')", journey, StringComparison.Ordinal);
-        Assert.Contains("StartsWith('TTL ends '", journey, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'AgentSandboxCaptionDeadline'", journey, StringComparison.Ordinal);
+        Assert.Contains("if ($PseudoLocale) { $captionFormat = Get-PseudoText $captionFormat }",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("$captionFormat.IndexOf('{0}', [StringComparison]::Ordinal)", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("$_.Current.Name.StartsWith($captionPrefix, [StringComparison]::Ordinal)",
+            journey, StringComparison.Ordinal);
         Assert.Contains("[string]::new([char] $sandbox.ContainerCharacter, 64)", journey, StringComparison.Ordinal);
-        Assert.Contains("$expectedName = \"Copy container ID $containerId\"", journey, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'AgentSandboxCopyContainerIdName'", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("$expectedName = $copyContainerNameFormat -f $containerId", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'AgentSandboxContainerIdName'", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("$containerIdTextName = $containerIdTextNameFormat -f $containerId",
+            journey, StringComparison.Ordinal);
         Assert.Contains("Current.IsKeyboardFocusable", journey, StringComparison.Ordinal);
         Assert.Contains("AgentSandboxCopyAdjacencyFailed; Theme=$theme; Id=$($sandbox.MachineId)",
             journey, StringComparison.Ordinal);
@@ -5078,12 +5092,22 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal("qps-ploc", NativeSmokeRuntime.PseudoLocaleTag);
 
         var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
-        var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.PseudoLocaleArgument}'";
+        var argument =
+            $"$startInfo.Arguments = ($startInfo.Arguments + ' {NativeSmokeRuntime.PseudoLocaleArgument}').Trim()";
         var preflight = script.IndexOf("'Test-UiSmokePayload.ps1')", StringComparison.Ordinal);
         var selection = script.IndexOf(argument, StringComparison.Ordinal);
         var launch = script.IndexOf("$process = Invoke-StartupProcess $startInfo", StringComparison.Ordinal);
         Assert.True(preflight >= 0 && preflight < selection && selection < launch);
-        Assert.Contains("[Parameter(ParameterSetName = 'PseudoLocale')]\n    [switch] $PseudoLocale,", script, StringComparison.Ordinal);
+        Assert.Contains(
+            "[Parameter(ParameterSetName = 'PseudoLocale')]\n" +
+            "    [Parameter(ParameterSetName = 'AgentSandboxesPseudoLocale', Mandatory)]\n" +
+            "    [switch] $PseudoLocale,",
+            script, StringComparison.Ordinal);
+        Assert.Contains(
+            "[Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]\n" +
+            "    [Parameter(ParameterSetName = 'AgentSandboxesPseudoLocale', Mandatory)]\n" +
+            "    [switch] $AgentSandboxes,",
+            script, StringComparison.Ordinal);
         Assert.Contains("$marker = '^\\[.+~\\]$'", script, StringComparison.Ordinal);
         Assert.Contains("if ($item.Current.Name -notmatch $marker -or $item.Current.Name -ne $pseudoLabel)", script, StringComparison.Ordinal);
         Assert.Contains("$settledTitle.Current.Name -notmatch $marker", script, StringComparison.Ordinal);
@@ -5122,6 +5146,17 @@ public sealed class NativeSmokeRuntimeTests
             imageEnvironment, StringComparison.Ordinal);
         Assert.DoesNotContain("By-Name 'PATH=", imageEnvironment, StringComparison.Ordinal);
         Assert.DoesNotContain("<redacted>", imageEnvironment, StringComparison.Ordinal);
+
+        var agentSandboxes = FunctionBody(script, "function Assert-AgentSandboxesJourney {");
+        Assert.Contains("Get-ResourceValue 'AgentSandboxCaptionDeadline'", agentSandboxes,
+            StringComparison.Ordinal);
+        Assert.Contains("if ($PseudoLocale) { $captionFormat = Get-PseudoText $captionFormat }",
+            agentSandboxes, StringComparison.Ordinal);
+        Assert.Contains("$captionFormat.IndexOf('{0}', [StringComparison]::Ordinal)",
+            agentSandboxes, StringComparison.Ordinal);
+        Assert.Contains("$_.Current.Name.StartsWith($captionPrefix, [StringComparison]::Ordinal)",
+            agentSandboxes, StringComparison.Ordinal);
+        Assert.DoesNotContain("StartsWith('TTL ends '", agentSandboxes, StringComparison.Ordinal);
 
         var resize = FunctionBody(script, "function Assert-ContainersToolbarHeightResize");
         Assert.Contains("Wait-ContainersToolbarScrollState $false", resize, StringComparison.Ordinal);
