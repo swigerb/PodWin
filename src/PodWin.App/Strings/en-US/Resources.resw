@@ -104,13 +104,6 @@
   <data name="SessionStatusEmptyPrivateRoot" xml:space="preserve"><value>Empty private session folder</value></data>
   <data name="SessionFlyoutRetainedSession" xml:space="preserve"><value>A retained PodWin session exists on this PC. Choose Reconnect to use it, or follow the Install channels section of the user guide to remove it before creating a new session.</value></data>
   <data name="SessionFlyoutGuidanceExternalEmptyPrivateRoot" xml:space="preserve"><value>PodWin found an empty private session folder owned by your account. Remove only that empty folder before creating a PodWin session.</value></data>
-  <data name="SessionLaunchCreateTitle" xml:space="preserve"><value>Create PodWin session '{0}'?</value></data>
-  <data name="SessionLaunchCreateExplanation" xml:space="preserve"><value>PodWin will create a new private WSLc session with these settings and start its VM. This uses CPU, memory, and disk space on this PC. The VHDX disk and ownership record are kept at %LOCALAPPDATA%\PodWin.Sessions.Direct after PodWin is uninstalled. PodWin never deletes the retained disk or ownership record. See the Install channels section of the user guide for removal steps. Creating does not prove the session is running. The default and external sessions are not used.</value></data>
-  <data name="SessionLaunchCreateExplanationStore" xml:space="preserve"><value>PodWin will create a new private WSLc session with these settings and start its VM. This uses CPU, memory, and disk space on this PC. The VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sessions.Store after PodWin is uninstalled or Reset. PodWin never deletes the retained disk or ownership record. See the Install channels section of the user guide for removal steps. Creating does not prove the session is running. The default and external sessions are not used.</value></data>
-  <data name="SessionLaunchCreateConfirm" xml:space="preserve"><value>Create session</value></data>
-  <data name="SessionLaunchReconnectTitle" xml:space="preserve"><value>Reconnect to PodWin session '{0}'?</value></data>
-  <data name="SessionLaunchReconnectExplanation" xml:space="preserve"><value>PodWin will reopen its retained private session with the same settings. This can start its VM and use those resources. The state stays unknown until you check it. The default and external sessions are not touched.</value></data>
-  <data name="SessionLaunchReconnectConfirm" xml:space="preserve"><value>Reconnect</value></data>
   <data name="SessionLaunchTerminateTitle" xml:space="preserve"><value>Terminate {0} (ID {1})?</value></data>
   <data name="SessionLaunchTerminateExplanation" xml:space="preserve"><value>This stops this PodWin-owned session and every container running in it; in-memory data is lost. Disks are retained. No other session is affected, including the default and external sessions.</value></data>
   <data name="SessionLaunchTerminateConfirm" xml:space="preserve"><value>Terminate session</value></data>
@@ -496,7 +489,6 @@
   <data name="PrerequisiteBlockedEmptySubtitle" xml:space="preserve"><value>PodWin can't look for WSLc sessions until the prerequisites above are met.</value></data>
   <data name="RuntimeUnavailableEmptyTitle" xml:space="preserve"><value>Container features aren't available on this PC</value></data>
   <data name="RuntimeUnavailableEmptySubtitle" xml:space="preserve"><value>PodWin runs natively on Arm64, but WSLc runtime features are unavailable on Arm64 in this version.</value></data>
-  <data name="RuntimeUnavailableGuideLink" xml:space="preserve"><value>Learn about Arm64 support</value></data>
   <data name="EnvironmentRuntimeUnavailableValue" xml:space="preserve"><value>Unavailable on Arm64 PCs in this version</value></data>
   <data name="EnvironmentRuntimeUnavailableMessage" xml:space="preserve"><value>Container features are unavailable on this Arm64 PC in this version.</value></data>
   <data name="AgentSandboxesRuntimeUnavailableTitle" xml:space="preserve"><value>Agent sandboxes are unavailable</value></data>
@@ -1845,6 +1837,8 @@ Metadata:
   <data name="Arm64SupportUserGuide.Content" xml:space="preserve"><value>User guide</value></data>
   <data name="Arm64LearnAboutSupport.Content" xml:space="preserve"><value>Learn about Arm64 support</value></data>
   <data name="Arm64LearnAboutSupport.AutomationProperties.Name" xml:space="preserve"><value>Learn about Arm64 support</value></data>
+  <data name="RuntimeUnavailableActions.AutomationProperties.Name" xml:space="preserve"><value>Arm64 support actions</value></data>
+  <data name="FirstRunSetupCard.AutomationProperties.Name" xml:space="preserve"><value>Set up PodWin</value></data>
   <data name="FirstRunCopyPath.Content" xml:space="preserve"><value>Copy path</value></data>
   <data name="FirstRunCopyPath.AutomationProperties.Name" xml:space="preserve"><value>Copy path to clipboard</value></data>
   <data name="FirstRunCopyPath.ToolTipService.ToolTip" xml:space="preserve"><value>Copy path to clipboard</value></data>

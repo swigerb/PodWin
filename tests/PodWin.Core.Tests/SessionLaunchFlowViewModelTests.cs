@@ -15,6 +15,33 @@ public sealed class SessionLaunchFlowViewModelTests
     private const string ownedAttentionSentence = "The PodWin-owned session needs attention; see the session panel.";
 
     [Fact]
+    public async Task FailedConsolidatedConnectRetainsCreatedOwnership()
+    {
+        var calls = new List<string>();
+        var connectFailure = new IOException("connect failed");
+
+        var completion = await OwnedSessionCreateCompletionPolicy.CompleteAsync(
+            SessionLaunchFlowState.ReadyForObservation,
+            shouldConnect: true,
+            persistOwnership: () =>
+            {
+                calls.Add("persist");
+                return Task.FromResult(true);
+            },
+            connect: () =>
+            {
+                calls.Add("connect");
+                throw connectFailure;
+            },
+            connected: () => calls.Add("connected"),
+            CancellationToken.None);
+
+        Assert.Equal(["persist", "connect"], calls);
+        Assert.Same(connectFailure, completion.ConnectionFailure);
+        Assert.Equal(SessionLaunchFlowState.ReadyForObservation, completion.State);
+    }
+
+    [Fact]
     public void ExistingStoppedTargetIsProjectedDuringConstruction()
     {
         var actions = new FakeActions { Target = target, State = SessionState.Stopped };

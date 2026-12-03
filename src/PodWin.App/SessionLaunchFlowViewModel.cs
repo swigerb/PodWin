@@ -31,6 +31,43 @@ public enum SessionLaunchFlowState
     Observing, Terminating, Running, Stopped, OutcomeUnknown, Failed, Canceled, Busy
 }
 
+public readonly record struct OwnedSessionCreateCompletion(
+    SessionLaunchFlowState State, Exception? ConnectionFailure);
+
+public static class OwnedSessionCreateCompletionPolicy
+{
+    public static async Task<OwnedSessionCreateCompletion> CompleteAsync(
+        SessionLaunchFlowState state,
+        bool shouldConnect,
+        Func<Task<bool>> persistOwnership,
+        Func<Task> connect,
+        Action connected,
+        CancellationToken cancellationToken)
+    {
+        if (state is SessionLaunchFlowState.Running or SessionLaunchFlowState.ReadyForObservation or
+                SessionLaunchFlowState.OutcomeUnknown or SessionLaunchFlowState.Stopped)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!await persistOwnership())
+                return new(state, null);
+        }
+
+        if (!shouldConnect)
+            return new(state, null);
+
+        try
+        {
+            await connect();
+            connected();
+            return new(SessionLaunchFlowState.Running, null);
+        }
+        catch (Exception failure) when (failure is not OperationCanceledException)
+        {
+            return new(state, failure);
+        }
+    }
+}
+
 public sealed record SessionLaunchConfirmation(
     SessionLaunchAction Action, ConsentContent Content,
     SessionCreationRequest? Request, RuntimeSession? Target)

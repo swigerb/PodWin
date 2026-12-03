@@ -93,7 +93,7 @@ Record the result of each step as **Pass** or **Fail**, with the observed text.
    in that unusable state.
 
 3. **Decline creation.** Choose **Create session** (Alt+M). The dialog title
-   is "Create PodWin session '{0}'?" and the message names the session, its
+   is "Create & connect '{0}'?" and the message names the session, its
    CPUs, and its memory in MB. It states that creating does not prove the
    session is running, and that the default and external sessions are not
    used. Choose **Cancel**. The status reads "Confirmation declined. PodWin did
@@ -142,7 +142,7 @@ Record the result of each step as **Pass** or **Fail**, with the observed text.
 
 9. **Restart and reconnect.** Restart PodWin. Choose **Discover** (Alt+D).
    Then choose **Reconnect** (Alt+F). **Reconnect** requires the environment
-   to meet the baseline. The title is "Reconnect to PodWin session '{0}'?" and
+   to meet the baseline. The title is "Reconnect & connect to '{0}'?" and
    the message names the retained session with its CPUs and memory. Reconnect
    opens the retained disk and re-registers the channel-owned session. Choose
    **Reconnect**. The state stays unknown until you choose **Check state**.

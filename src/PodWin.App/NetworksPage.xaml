@@ -205,16 +205,13 @@
             </ListView>
         </Grid>
         <controls:EmptyStateView Grid.Row="1" AutomationProperties.AutomationId="NetworksEmptyState"
-                                 Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}"
+                                 Visibility="{x:Bind ViewModel.IsEmptyStateVisible, Mode=OneWay}"
                                  Glyph="&#xE968;"
                                  Title="{x:Bind ViewModel.EmptyStateTitle, Mode=OneWay}"
                                  Subtitle="{x:Bind ViewModel.EmptyStateSubtitle, Mode=OneWay}"
                                  IsActionVisible="{x:Bind ViewModel.IsEmptyStateActionVisible, Mode=OneWay}"
                                  ActionText="{x:Bind ViewModel.EmptyStateActionText, Mode=OneWay}"
                                  ActionAutomationId="{x:Bind local:NetworksPage.EmptyStateActionAutomationId(ViewModel.EmptyStateAction), Mode=OneWay}"
-                                 ActionClick="EmptyStateAction_Click"
-                                 LinkText="{x:Bind ViewModel.EmptyStateLinkText, Mode=OneWay}"
-                                 LinkAutomationId="NetworksRuntimeUnavailableGuideLink"
-                                 LinkClick="RuntimeUnavailableGuide_Click" />
+                                 ActionClick="EmptyStateAction_Click" />
     </Grid>
 </Page>

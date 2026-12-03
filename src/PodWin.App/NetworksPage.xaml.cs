@@ -78,11 +78,6 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     }
 
     private void EmptyStateConnect_Click(object sender, RoutedEventArgs e) => pages.ConnectOrOpenSession();
-    private async void RuntimeUnavailableGuide_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Control opener)
-            await pages.OpenRuntimeUnavailableGuide(opener);
-    }
     private void OpenSessionControls_Click(object sender, RoutedEventArgs e) => pages.OpenSessionControls();
 
     private void CopyId_Click(object sender, RoutedEventArgs e)

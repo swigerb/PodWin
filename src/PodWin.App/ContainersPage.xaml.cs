@@ -387,11 +387,6 @@ public sealed partial class ContainersPage : Page
 
     private void EmptyStateConnect_Click(object sender, RoutedEventArgs e) => pages.ConnectOrOpenSession();
 
-    private async void RuntimeUnavailableGuide_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Control opener)
-            await pages.OpenRuntimeUnavailableGuide(opener);
-    }
     private async void Refresh_Click(object sender, RoutedEventArgs e)
     {
         var focusedRow = GetFocusedRow();

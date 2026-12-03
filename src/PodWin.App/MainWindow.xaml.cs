@@ -249,6 +249,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 DiscoverAsync,
                 operation => RunOperationAsync(operation),
                 ConnectOwnedAfterConsentAsync,
+                ShowOperationFailureNotice,
                 ReportSessionFlow,
                 ApplySessionStatus,
                 UpdateControls,

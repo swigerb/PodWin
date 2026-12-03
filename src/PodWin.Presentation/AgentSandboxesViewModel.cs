@@ -68,6 +68,7 @@ public sealed partial class AgentSandboxesViewModel(
     [NotifyPropertyChangedFor(nameof(McpBadgeText))]
     [NotifyPropertyChangedFor(nameof(McpStateTitle))]
     [NotifyPropertyChangedFor(nameof(HostStatus))]
+    [NotifyPropertyChangedFor(nameof(IsEmptyStateVisible))]
     public partial RuntimeAvailability RuntimeAvailability { get; set; }
     public string EmptyStateTitle => RuntimeAvailability != RuntimeAvailability.Available
         ? RuntimeAvailabilityText.EmptyTitle(strings, RuntimeAvailability)
@@ -117,6 +118,8 @@ public sealed partial class AgentSandboxesViewModel(
     public string EmptyStateActionText => IsConnectActionVisible
         ? strings.GetString("EmptyStateConnectActionText")
         : "";
+    public bool IsEmptyStateVisible =>
+        IsEmpty && RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc;
     public string ConnectActionText => strings.GetString("EmptyStateConnectActionText");
     // A pending enable keeps the single action as Disable so the request can still be canceled.
     public bool IsEnableActionVisible => RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc &&
@@ -138,7 +141,8 @@ public sealed partial class AgentSandboxesViewModel(
         ? AgentMcpState.Disabled
         : AgentMcpState.Unavailable;
     // Off and Serving are communicated by the badge; the bar is only for a listener that is unavailable.
-    public bool IsStatusInfoVisible => RuntimeAvailability == RuntimeAvailability.UnavailableOnThisPc ||
+    public bool IsStatusInfoVisible =>
+        RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc &&
         McpState == AgentMcpState.Unavailable;
     [ObservableProperty]
     public partial string McpStateTitle { get; private set; } = AgentMcpText.StateTitle(

@@ -284,10 +284,7 @@
                                      IsActionVisible="{x:Bind ViewModel.IsEmptyStateActionVisible, Mode=OneWay}"
                                      ActionText="{x:Bind ViewModel.EmptyStateActionText, Mode=OneWay}"
                                      ActionAutomationId="{x:Bind local:ContainersPage.EmptyStateActionAutomationId(ViewModel.EmptyStateAction), Mode=OneWay}"
-                                     ActionClick="EmptyStateAction_Click"
-                                     LinkText="{x:Bind ViewModel.EmptyStateLinkText, Mode=OneWay}"
-                                     LinkAutomationId="ContainersRuntimeUnavailableGuideLink"
-                                     LinkClick="RuntimeUnavailableGuide_Click" />
+                                     ActionClick="EmptyStateAction_Click" />
             <Border x:Name="ContainerSelectionPane" Grid.Row="1" Style="{StaticResource PodWinCardStyle}" VerticalAlignment="Top"
                     Visibility="{x:Bind ViewModel.HasSelection, Mode=OneWay}">
                 <ScrollViewer x:Name="ContainerSelectionViewport"

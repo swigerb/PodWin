@@ -231,9 +231,6 @@
                                  ActionText="{x:Bind ViewModel.EmptyStateActionText, Mode=OneWay}"
                                  ActionAutomationId="{x:Bind local:VolumesPage.EmptyStateActionAutomationId(ViewModel.EmptyStateAction), Mode=OneWay}"
                                  ActionClick="EmptyStateAction_Click"
-                                 LinkText="{x:Bind ViewModel.EmptyStateLinkText, Mode=OneWay}"
-                                 LinkAutomationId="VolumesRuntimeUnavailableGuideLink"
-                                 LinkClick="RuntimeUnavailableGuide_Click"
                                  AutomationProperties.AutomationId="VolumesEmptyState" />
     </Grid>
 </Page>

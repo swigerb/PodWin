@@ -106,12 +106,6 @@ public sealed partial class VolumesPage : Page
     private void EmptyStateConnect_Click(object sender, RoutedEventArgs e) =>
         pages.ConnectOrOpenSession();
 
-    private async void RuntimeUnavailableGuide_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Control opener)
-            await pages.OpenRuntimeUnavailableGuide(opener);
-    }
-
     private void EmptyStateAction_Click(object sender, RoutedEventArgs e)
     {
         switch (ViewModel.EmptyStateAction)

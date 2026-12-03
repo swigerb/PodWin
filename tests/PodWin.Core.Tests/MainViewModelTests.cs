@@ -44,7 +44,12 @@ public sealed class MainViewModelTests
             [model.Containers.EmptyStateLinkText, model.Images.EmptyStateLinkText,
                 model.Volumes.EmptyStateLinkText, model.Networks.EmptyStateLinkText,
                 model.Compose.EmptyStateLinkText],
-            text => Assert.Equal("Learn about Arm64 support", text));
+            Assert.Empty);
+        Assert.All(
+            [model.Containers.IsEmptyStateVisible, model.Images.IsEmptyStateVisible,
+                model.Volumes.IsEmptyStateVisible, model.Networks.IsEmptyStateVisible,
+                model.Compose.IsEmptyStateVisible],
+            visible => Assert.False(visible));
         Assert.Equal("Container features aren't available on this PC", model.Compose.Title);
 
         model.RuntimeAvailability = RuntimeAvailability.Available;

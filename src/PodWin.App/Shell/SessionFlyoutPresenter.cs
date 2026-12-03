@@ -58,6 +58,7 @@ internal sealed record SessionFlyoutCallbacks(
     Func<Task> DiscoverAsync,
     Func<Func<CancellationToken, Task>, Task> RunOperationAsync,
     Func<RuntimeSession, CancellationToken, Task> ConnectOwnedAfterConsentAsync,
+    Action<Exception> ReportOwnedConnectFailure,
     Action<SessionLaunchFlowState> ReportSessionFlow,
     Action ApplySessionStatus,
     Action UpdateControls,
@@ -226,25 +227,29 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         var request = await ConfigureOwnedSessionAsync();
         if (request is null)
             return;
+        Exception? connectFailure = null;
         await RunOwnedOperationAsync(async token =>
         {
             sessionFlow.AuthorizeConsolidatedConnect();
             var state = await sessionFlow.CreateAsync(request, ConfirmOwnedSession, token);
-            if (state == SessionLaunchFlowState.ReadyForObservation &&
-                sessionFlow.State == SessionState.Running && sessionFlow.Target is { } target)
-            {
-                await callbacks.ConnectOwnedAfterConsentAsync(target, token);
-                sessionFlow.ConsentedConnectionCompleted(target);
-                state = SessionLaunchFlowState.Running;
-            }
-            if (state is SessionLaunchFlowState.Running or SessionLaunchFlowState.ReadyForObservation or
-                    SessionLaunchFlowState.OutcomeUnknown or SessionLaunchFlowState.Stopped)
-            {
-                if (!await settings.SetOwnedSessionAsync(request, token))
-                    return state;
-            }
-            return state;
+            var target = sessionFlow.Target;
+            var completion = await OwnedSessionCreateCompletionPolicy.CompleteAsync(
+                state,
+                state == SessionLaunchFlowState.ReadyForObservation &&
+                    sessionFlow.State == SessionState.Running &&
+                    target is not null,
+                () => settings.SetOwnedSessionAsync(request, token),
+                () => callbacks.ConnectOwnedAfterConsentAsync(target!, token),
+                () => sessionFlow.ConsentedConnectionCompleted(target!),
+                token);
+            connectFailure = completion.ConnectionFailure;
+            return completion.State;
         });
+        if (connectFailure is not null)
+        {
+            callbacks.ReportOwnedConnectFailure(connectFailure);
+            callbacks.ApplySessionStatus();
+        }
     }
 
     private async void ReconnectOwnedSession_Click(object sender, RoutedEventArgs e) =>

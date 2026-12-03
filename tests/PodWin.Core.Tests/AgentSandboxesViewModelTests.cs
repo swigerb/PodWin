@@ -987,9 +987,10 @@ public sealed class AgentSandboxesViewModelTests
         Assert.False(vm.IsEnableActionVisible);
         Assert.False(vm.IsDisableActionVisible);
         Assert.Equal("Container features aren't available on this PC", vm.EmptyStateTitle);
-        Assert.Equal("Learn about Arm64 support", vm.McpSetupGuideLinkText);
+        Assert.Empty(vm.McpSetupGuideLinkText);
         Assert.Equal("MCP unavailable", vm.McpBadgeText);
-        Assert.True(vm.IsStatusInfoVisible);
+        Assert.False(vm.IsStatusInfoVisible);
+        Assert.False(vm.IsEmptyStateVisible);
         vm.RuntimeAvailability = RuntimeAvailability.Available;
 
         vm.IsSessionConnected = true;

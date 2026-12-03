@@ -72,6 +72,7 @@ public sealed partial class ContainersViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(EmptyStateTitle))]
     [NotifyPropertyChangedFor(nameof(EmptyStateSubtitle))]
     [NotifyPropertyChangedFor(nameof(EmptyStateLinkText))]
+    [NotifyPropertyChangedFor(nameof(IsEmptyStateVisible))]
     public partial RuntimeAvailability RuntimeAvailability { get; set; }
 
     [ObservableProperty]
@@ -101,7 +102,8 @@ public sealed partial class ContainersViewModel : ObservableObject
     };
     public bool IsEmptyStateActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
     public string EmptyStateLinkText => RuntimeAvailabilityText.GuideLink(strings, RuntimeAvailability);
-    public bool IsEmptyStateVisible => Items.Count == 0;
+    public bool IsEmptyStateVisible =>
+        Items.Count == 0 && RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc;
     public bool IsListVisible => Items.Count > 0;
     public bool IsStatusVisible => InventoryState is ContainerInventoryState.Failed or ContainerInventoryState.Stale ||
         InventoryState == ContainerInventoryState.Loading && containers is not null;

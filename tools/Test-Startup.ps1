@@ -1882,6 +1882,11 @@ function Assert-Arm64Journey {
     if (By-Id 'FirstRunSetupCard') {
         throw 'Arm64 exposed the four-step first-run setup card.'
     }
+    foreach ($setupAction in @('FirstRunSessionAction', 'FirstRunStorageAction', 'FirstRunCheckAgain')) {
+        if (By-Id $setupAction) {
+            throw "Arm64 exposed the first-run action $setupAction."
+        }
+    }
     if (-not $PseudoLocale) {
         $null = Wait-InViewport {
             Visible-Name 'Container features aren''t available on this PC'
@@ -1898,6 +1903,8 @@ function Assert-Arm64Journey {
         @('NavigateVolumes', 'VolumesPageReady', 'VolumesConnectSession',
             'Arm64LearnAboutSupport'),
         @('NavigateNetworks', 'NetworksPageReady', 'NetworksConnectSession',
+            'Arm64LearnAboutSupport'),
+        @('NavigateCompose', 'NavigateCompose', 'ComposeConnectSession',
             'Arm64LearnAboutSupport'),
         @('NavigateAgentSandboxes', 'AgentSandboxesPageReady', 'AgentMcpConnectSession',
             'Arm64LearnAboutSupport'))
@@ -1917,6 +1924,7 @@ function Assert-Arm64Journey {
     }
     Select-Navigation 'NavigateEnvironment' 'Arm64 Environment destination'
     $null = Wait-ForUi { By-Id 'EnvironmentPageReady' } 'Arm64 Environment page ready'
+    Assert-RuntimeUnavailableGuide 'Arm64LearnAboutSupport'
     if (-not $PseudoLocale) {
         $nameCondition = [System.Windows.Automation.PropertyCondition]::new(
             [System.Windows.Automation.AutomationElement]::NameProperty,
@@ -2314,24 +2322,16 @@ function Assert-AltF4CloseJourney {
 
     $script:phase = 'Alt+F4 owned-session create and observe'
     $createTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70"
-    $observeTrace = "$createTrace,info,owned:containers,owned:images,info"
+    $observeTrace = "$createTrace,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images"
     $terminateTrace = "$observeTrace,owner:terminate"
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
     Continue-DefaultSessionSetup 'Alt+F4 create'
-    $null = Wait-ForUi { Visible-Name "Create PodWin session 'PodWin'?" } 'Alt+F4 create consent title'
+    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
+    $null = Wait-ForUi { Visible-Name $createTitle } 'Alt+F4 create and connect consent title'
     Invoke-Button 'PrimaryButton'
-    $null = Read-OwnedStatus `
-        'The session request finished, but PodWin has not read its state. Choose Check state to confirm whether it is running.' `
-        'Alt+F4 created owned session'
-    Assert-Calls 0 $createTrace
-
-    Open-SessionFlyout
-    Invoke-Button 'ObserveOwnedSessionButton'
-    $null = Wait-ForUi { Visible-Name 'Check state of PodWin (ID 70)?' } 'Alt+F4 check-state consent title'
-    Invoke-Button 'PrimaryButton'
-    Assert-RunningOwnedSessionFlyout 'Alt+F4 running owned session'
-    Assert-SessionStatusName 'Session running (detached)'
+    Assert-RunningOwnedSessionFlyout 'Alt+F4 connected owned session' 'Connected · PodWin session'
+    Assert-SessionStatusName 'Connected · PodWin session'
     Assert-Calls 0 $observeTrace
 
     $script:phase = 'Alt+F4 owned-session terminate'
@@ -2462,7 +2462,7 @@ function Assert-OwnedSessionJourney {
     Invoke-Button 'PrimaryButton'
     Assert-SessionStatusName 'Connected · PodWin session'
     Open-SessionFlyout
-    Assert-RunningOwnedSessionFlyout 'created, verified, and connected session'
+    Assert-RunningOwnedSessionFlyout 'created, verified, and connected session' 'Connected · PodWin session'
     $null = Wait-ForUi {
         $element = By-Id 'SnapshotText'
         if ($element -and $element.Current.Name.StartsWith('Connected · PodWin session', [StringComparison]::Ordinal)) { $element }
@@ -2658,16 +2658,15 @@ function Assert-OwnedSessionJourney {
 function Assert-LateTermination {
     $viewport = $window.Current.BoundingRectangle
     $createTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70"
-    $observeTrace = "$createTrace,info,owned:containers,owned:images,info"
+    $observeTrace = "$createTrace,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images"
     $terminateTrace = "$observeTrace,owner:terminate"
     $noticeTitle = Get-ResourceValue 'OwnedSessionStateNotice'
-    $createTitle = (Get-ResourceValue 'SessionLaunchCreateTitle') -f 'PodWin'
+    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
     $observeTitle = (Get-ResourceValue 'OwnedSessionObserveTitle') -f 'PodWin', 70
     $terminateTitle = (Get-ResourceValue 'SessionLaunchTerminateTitle') -f 'PodWin', 70
-    $createConfirm = Get-ResourceValue 'SessionLaunchCreateConfirm'
+    $createConfirm = Get-ResourceValue 'SessionLaunchCreateConnectConfirm'
     $observeConfirm = Get-ResourceValue 'OwnedSessionObserveConfirm'
     $terminateConfirm = Get-ResourceValue 'SessionLaunchTerminateConfirm'
-    $createdText = Get-ResourceValue 'SessionLaunchReadyForObservation'
     $unknownText = Get-ResourceValue 'SessionLaunchOutcomeUnknown'
     $recoveryText = Get-ResourceValue 'SessionLaunchOutcomeUnknownRecovery'
     $stoppedText = Get-ResourceValue 'OwnedSessionStateStopped'
@@ -2682,16 +2681,8 @@ function Assert-LateTermination {
     Continue-DefaultSessionSetup 'Late-termination create'
     $null = Wait-ForUi { Visible-Name $createTitle } 'late-termination create consent title'
     Invoke-NamedButton $createConfirm
-    $created = Read-OwnedStatus $createdText 'late-termination created status'
-    Assert-StatusText $created $viewport 'late-termination created status'
-    Assert-Calls 0 $createTrace
-
-    Open-SessionFlyout
-    Invoke-Button 'ObserveOwnedSessionButton'
-    $null = Wait-ForUi { Visible-Name $observeTitle } 'late-termination check-state consent title'
-    Invoke-NamedButton $observeConfirm
-    Assert-RunningOwnedSessionFlyout 'late-termination running session'
-    Assert-SessionStatusName $runningStatus
+    Assert-RunningOwnedSessionFlyout 'late-termination connected session' 'Connected · PodWin session'
+    Assert-SessionStatusName 'Connected · PodWin session'
     Assert-Calls 0 $observeTrace
 
     Open-SessionFlyout
@@ -2813,7 +2804,8 @@ function Assert-OwnedStartFailure {
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
     Continue-DefaultSessionSetup 'Owned-start failure'
-    $null = Wait-ForUi { Visible-Name "Create PodWin session 'PodWin'?" } 'create consent title'
+    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
+    $null = Wait-ForUi { Visible-Name $createTitle } 'create and connect consent title'
     Invoke-Button 'PrimaryButton'
     $failed = Wait-ForUi { By-Name 'PodWin could not confirm the outcome. The session state is unknown.' } 'start failure status'
     Assert-StatusText $failed $viewport 'start failure status'
@@ -2922,8 +2914,10 @@ function Assert-SessionFlyoutCapability(
     }
 }
 
-function Assert-RunningOwnedSessionFlyout([string] $Description) {
-    Assert-SessionFlyoutBadge 'Detached · Running' $Description
+function Assert-RunningOwnedSessionFlyout(
+    [string] $Description,
+    [string] $ExpectedBadge = 'Detached · Running') {
+    Assert-SessionFlyoutBadge $ExpectedBadge $Description
     if (Find-VisibleSessionFlyoutElement 'OwnedSessionStatusText') {
         throw "$Description repeated the bare Running state below its Detached Running badge."
     }
@@ -3026,7 +3020,7 @@ function Assert-RetainedReusableClose(
             Start-Sleep -Milliseconds 1500
             $createTitle = $null
             try {
-                $createTitle = Visible-Name "Create PodWin session 'PodWin'?"
+                $createTitle = Visible-Name ((Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin')
             }
             catch {
                 if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
@@ -3042,7 +3036,7 @@ function Assert-RetainedReusableClose(
             $failureReason = 'Alt+F reconnect consent did not open'
             Send-Chord @([uint16] 0x12) ([uint16] 0x46)
             $null = Wait-ForUi {
-                Visible-Name "Reconnect to PodWin session 'PodWin'?"
+                Visible-Name ((Get-ResourceValue 'SessionLaunchReconnectConnectTitle') -f 'PodWin')
             } 'retained-session reconnect consent title'
 
             if ($Variant -eq 'CancelRace') {
@@ -3060,7 +3054,7 @@ function Assert-RetainedReusableClose(
                 $failureReason = 'cancel reconnect consent'
                 Invoke-Button 'CloseButton'
                 $null = Wait-ForUi {
-                    -not (Visible-Name "Reconnect to PodWin session 'PodWin'?")
+                    -not (Visible-Name ((Get-ResourceValue 'SessionLaunchReconnectConnectTitle') -f 'PodWin'))
                 } 'retained-session reconnect consent dismissed'
                 $failureReason = 'post-cancel close target integrity'
                 $process.Refresh()
@@ -3127,7 +3121,7 @@ function Open-ImagePullDialog([string]$reference) {
 
 function Assert-ImagePullJourney {
     $viewport = $window.Current.BoundingRectangle
-    $observeTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70,info,owned:containers,owned:images,info"
+    $observeTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images"
     $discoveredTrace = "$observeTrace,gate:Discover,info"
     $externalConnectTrace = "$discoveredTrace,gate:Inventory,info,containers,images"
     $switchTrace = "$externalConnectTrace,gate:Inventory,info,owned:containers,owned:images"
@@ -3140,13 +3134,10 @@ function Assert-ImagePullJourney {
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
     Continue-DefaultSessionSetup 'Image pull create'
-    $null = Wait-ForUi { Visible-Name "Create PodWin session 'PodWin'?" } 'create consent title'
+    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
+    $null = Wait-ForUi { Visible-Name $createTitle } 'create and connect consent title'
     Invoke-Button 'PrimaryButton'
-    $null = Read-OwnedStatus 'The session request finished, but PodWin has not read its state. Choose Check state to confirm whether it is running.' 'created status'
-    Invoke-Button 'ObserveOwnedSessionButton'
-    $null = Wait-ForUi { Visible-Name 'Check state of PodWin (ID 70)?' } 'check-state consent title'
-    Invoke-Button 'PrimaryButton'
-    Assert-RunningOwnedSessionFlyout 'image-pull observed running session'
+    Assert-RunningOwnedSessionFlyout 'image-pull created and connected session' 'Connected · PodWin session'
     Assert-Calls 0 $observeTrace
 
     $script:phase = 'connect to the external session before switching'
@@ -6413,9 +6404,8 @@ function Assert-ContainersToolbarHeightResize {
     $null = Wait-ContainersToolbarScrollState $false
     $setupCard = Wait-ForUi { By-Id 'FirstRunSetupCard' } 'the first-run setup card'
     Assert-VisibleBounds $setupCard $window.Current.BoundingRectangle 'first-run setup card before resize'
-    if (By-Id 'ContainersEmptyStateTitle') {
-        throw 'The Containers disconnected empty state competes with the visible first-run setup card.'
-    }
+    $emptyState = Wait-ForUi { By-Id 'ContainersEmptyStateTitle' } 'the Containers baseline empty state beside setup'
+    Assert-VisibleBounds $emptyState $window.Current.BoundingRectangle 'Containers baseline empty state before resize'
     $accentActions = @('FirstRunCheckAgain', 'FirstRunStorageAction', 'FirstRunSessionAction') |
         ForEach-Object { By-Id $_ } |
         Where-Object { $_ -and -not $_.Current.IsOffscreen -and $_.Current.IsEnabled }
@@ -6454,9 +6444,8 @@ function Assert-ContainersToolbarHeightResize {
     $null = Wait-ContainersToolbarScrollState $false
     $restoredCard = Wait-ForUi { By-Id 'FirstRunSetupCard' } 'the restored first-run setup card'
     Assert-VisibleBounds $restoredCard $window.Current.BoundingRectangle 'first-run setup card after restoration'
-    if (By-Id 'ContainersEmptyStateTitle') {
-        throw 'The Containers disconnected empty state returned beside the setup card after restoration.'
-    }
+    $restoredEmptyState = Wait-ForUi { By-Id 'ContainersEmptyStateTitle' } 'the restored Containers baseline empty state'
+    Assert-VisibleBounds $restoredEmptyState $window.Current.BoundingRectangle 'Containers baseline empty state after restoration'
     Write-Host ('PASS: Containers controls viewport stays uncapped after height restoration to {0:F0}px; the setup card remains the single CTA surface; VerticallyScrollable=False.' -f $restored.Height)
 }
 
@@ -9300,7 +9289,7 @@ function Assert-MissingGuideJourney {
     $tab = [uint16] 0x09; $shift = [uint16] 0x10; $control = [uint16] 0x11
     $enter = [uint16] 0x0D; $keyK = [uint16] 0x4B
     if ($Arm64) {
-        $linkId = 'ContainersRuntimeUnavailableGuideLink'
+        $linkId = 'Arm64LearnAboutSupport'
         Invoke-Button $linkId
         $null = Wait-ForUi { Visible-Name $failedText } 'the Arm64 missing user guide failure'
         Close-Dialog 'Arm64 missing user guide' $linkId -Escape -GoneId 'UserGuideSections'

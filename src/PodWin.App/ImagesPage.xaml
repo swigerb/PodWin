@@ -324,9 +324,6 @@
                                  IsActionVisible="{x:Bind ViewModel.IsEmptyStateActionVisible, Mode=OneWay}"
                                  ActionText="{x:Bind ViewModel.EmptyStateActionText, Mode=OneWay}"
                                  ActionAutomationId="{x:Bind local:ImagesPage.EmptyStateActionAutomationId(ViewModel.EmptyStateAction), Mode=OneWay}"
-                                 ActionClick="EmptyStateAction_Click"
-                                 LinkText="{x:Bind ViewModel.EmptyStateLinkText, Mode=OneWay}"
-                                 LinkAutomationId="ImagesRuntimeUnavailableGuideLink"
-                                 LinkClick="RuntimeUnavailableGuide_Click" />
+                                 ActionClick="EmptyStateAction_Click" />
     </Grid>
 </Page>

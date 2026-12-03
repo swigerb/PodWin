@@ -5,11 +5,9 @@
     xmlns:controls="using:PodWin.App.Controls"
     Style="{StaticResource PodWinPageStyle}">
     <controls:EmptyStateView Glyph="&#xE8A5;"
+                             Visibility="{x:Bind ViewModel.IsEmptyStateVisible, Mode=OneWay}"
                              Title="{x:Bind ViewModel.Title, Mode=OneWay}"
                              Subtitle="{x:Bind ViewModel.Message, Mode=OneWay}"
-                             LinkText="{x:Bind ViewModel.EmptyStateLinkText, Mode=OneWay}"
-                             LinkAutomationId="ComposeRuntimeUnavailableGuideLink"
-                             LinkClick="RuntimeUnavailableGuide_Click"
                              TitleAutomationId="ComposePageReady"
                              AutomationProperties.AutomationId="ComposeEmptyState" />
 </Page>

@@ -178,31 +178,28 @@ public sealed class Phase2EmptyStateContractTests
                 subtitle));
         Assert.All([containers.EmptyStateLinkText, images.EmptyStateLinkText,
                 volumes.EmptyStateLinkText, networks.EmptyStateLinkText, compose.EmptyStateLinkText],
-            text => Assert.Equal("Learn about Arm64 support", text));
+            Assert.Empty);
+        Assert.All([containers.IsEmptyStateVisible, images.IsEmptyStateVisible,
+                volumes.IsEmptyStateVisible, networks.IsEmptyStateVisible, compose.IsEmptyStateVisible],
+            visible => Assert.False(visible));
     }
 
     [Theory]
-    [InlineData("ContainersPage.xaml", "ContainersRuntimeUnavailableGuideLink")]
-    [InlineData("ImagesPage.xaml", "ImagesRuntimeUnavailableGuideLink")]
-    [InlineData("VolumesPage.xaml", "VolumesRuntimeUnavailableGuideLink")]
-    [InlineData("NetworksPage.xaml", "NetworksRuntimeUnavailableGuideLink")]
-    [InlineData("ComposePage.xaml", "ComposeRuntimeUnavailableGuideLink")]
-    [InlineData("AgentSandboxesPage.xaml", "AgentSandboxesMcpSetupGuideLink")]
-    public void EveryPageRoutesRuntimeUnavailableGuidanceToTheOfflineLimitsSection(
-        string page, string automationId)
+    [InlineData("ContainersPage.xaml")]
+    [InlineData("ImagesPage.xaml")]
+    [InlineData("VolumesPage.xaml")]
+    [InlineData("NetworksPage.xaml")]
+    [InlineData("ComposePage.xaml")]
+    public void RuntimeUnavailableGuidanceIsNotRepeatedInPageEmptyStates(string page)
     {
         var host = Assert.Single(LoadPage(page).Descendants(),
-            element => element.Name.LocalName == "EmptyStateView" &&
-                (string?)element.Attribute("LinkAutomationId") == automationId);
+            element => element.Name.LocalName == "EmptyStateView");
 
-        Assert.Equal("{x:Bind ViewModel.EmptyStateLinkText, Mode=OneWay}",
-            (string?)host.Attribute("LinkText"));
-        Assert.Equal(automationId, (string?)host.Attribute("LinkAutomationId"));
-        Assert.Equal("RuntimeUnavailableGuide_Click", (string?)host.Attribute("LinkClick"));
+        Assert.Null(host.Attribute("LinkText"));
+        Assert.Null(host.Attribute("LinkAutomationId"));
+        Assert.Null(host.Attribute("LinkClick"));
         var code = ShellSource(Path.GetFileNameWithoutExtension(page) + ".xaml.cs");
-        Assert.Contains("OpenRuntimeUnavailableGuide", code, StringComparison.Ordinal);
-        Assert.DoesNotContain("ConnectOrOpenSession", code.Split(
-            "RuntimeUnavailableGuide_Click", 2)[1], StringComparison.Ordinal);
+        Assert.DoesNotContain("RuntimeUnavailableGuide_Click", code, StringComparison.Ordinal);
     }
 
     [Theory]

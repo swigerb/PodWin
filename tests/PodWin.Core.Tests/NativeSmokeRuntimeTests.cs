@@ -4737,6 +4737,9 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("SKIP: Containers height-only resize does not fit in the monitor work area;",
             plan, StringComparison.Ordinal);
         Assert.Contains("$expandedHeight = $resizePlan.TargetHeight", resize, StringComparison.Ordinal);
+        Assert.Contains("$emptyState = Wait-ForUi { By-Id 'ContainersEmptyStateTitle' }",
+            resize, StringComparison.Ordinal);
+        Assert.Contains("Assert-VisibleBounds $emptyState", resize, StringComparison.Ordinal);
         Assert.True(expandedResize >= 0, "the height-only resize must use the planned target height");
         Assert.Contains("$transform.Resize($original.Width, $original.Height)", resize, StringComparison.Ordinal);
         Assert.Contains(
@@ -4756,6 +4759,9 @@ public sealed class NativeSmokeRuntimeTests
             resize.IndexOf("Assert-VisibleBounds $restoredCard", restoration,
             StringComparison.Ordinal) > restoration,
             "the restored window must re-check that the first-run card is the single surface");
+        Assert.Contains("$restoredEmptyState = Wait-ForUi { By-Id 'ContainersEmptyStateTitle' }",
+            resize, StringComparison.Ordinal);
+        Assert.Contains("Assert-VisibleBounds $restoredEmptyState", resize, StringComparison.Ordinal);
         Assert.Contains("Assert-ContainersToolbarHeightResize", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("$baselineViewport", resize, StringComparison.Ordinal);
         Assert.DoesNotContain("$expandedViewport", resize, StringComparison.Ordinal);

@@ -105,9 +105,10 @@ public sealed class LocalizationTests
             "SessionStorageRetainedSessionExists", "SessionStorageUnavailable",
             "SessionStorageRetainedSessionUnusable", "SessionStatusRetained",
             "SessionStatusRetainedUnusable", "SessionFlyoutRetainedSession",
-            "SessionLaunchCreateTitle", "SessionLaunchCreateExplanation",
-            "SessionLaunchCreateExplanationStore", "SessionLaunchCreateConfirm",
-            "SessionLaunchReconnectTitle", "SessionLaunchReconnectExplanation", "SessionLaunchReconnectConfirm",
+            "SessionLaunchCreateConnectTitle", "SessionLaunchCreateConnectExplanation",
+            "SessionLaunchCreateConnectExplanationStore", "SessionLaunchCreateConnectConfirm",
+            "SessionLaunchReconnectConnectTitle", "SessionLaunchReconnectConnectExplanation",
+            "SessionLaunchReconnectConnectConfirm",
             "SessionLaunchTerminateTitle", "SessionLaunchTerminateExplanation", "SessionLaunchTerminateConfirm",
             "ConsentFieldCpus", "ConsentFieldMemory", "ConsentValueMemory", "ConsentValueNotConfirmed"
         })
@@ -180,23 +181,23 @@ public sealed class LocalizationTests
     public void SessionLaunchConsentExplanationsNameTheExactTargetAndTheirEffects()
     {
         var culture = System.Globalization.CultureInfo.InvariantCulture;
-        Assert.Equal("Create PodWin session 'PodWin'?",
-            string.Format(culture, resources["SessionLaunchCreateTitle"], "PodWin"));
-        Assert.Contains("disk space", resources["SessionLaunchCreateExplanation"]);
+        Assert.Equal("Create & connect 'PodWin'?",
+            string.Format(culture, resources["SessionLaunchCreateConnectTitle"], "PodWin"));
+        Assert.Contains("disk space", resources["SessionLaunchCreateConnectExplanation"]);
         Assert.Contains(
             @"%LOCALAPPDATA%\PodWin.Sessions.Direct",
-            resources["SessionLaunchCreateExplanation"]);
+            resources["SessionLaunchCreateConnectExplanation"]);
         Assert.DoesNotContain(
             @"%USERPROFILE%\.podwin\PodWin.Sessions.Store",
-            resources["SessionLaunchCreateExplanation"]);
+            resources["SessionLaunchCreateConnectExplanation"]);
         Assert.Contains(
             @"%USERPROFILE%\.podwin\PodWin.Sessions.Store",
-            resources["SessionLaunchCreateExplanationStore"]);
+            resources["SessionLaunchCreateConnectExplanationStore"]);
         Assert.DoesNotContain(
             @"%LOCALAPPDATA%\PodWin.Sessions.Direct",
-            resources["SessionLaunchCreateExplanationStore"]);
-        Assert.Equal("Reconnect to PodWin session 'PodWin'?",
-            string.Format(culture, resources["SessionLaunchReconnectTitle"], "PodWin"));
+            resources["SessionLaunchCreateConnectExplanationStore"]);
+        Assert.Equal("Reconnect & connect to 'PodWin'?",
+            string.Format(culture, resources["SessionLaunchReconnectConnectTitle"], "PodWin"));
         Assert.Equal("Terminate PodWin (ID 29)?",
             string.Format(culture, resources["SessionLaunchTerminateTitle"], "PodWin", 29L));
         Assert.Contains("Disks are retained", resources["SessionLaunchTerminateExplanation"]);
@@ -1455,6 +1456,8 @@ public sealed class LocalizationTests
             ("Arm64LearnAboutSupport", ["Content", "AutomationProperties.Name"]),
             ("Arm64SupportSettings", ["Content"]),
             ("Arm64SupportUserGuide", ["Content"]),
+            ("RuntimeUnavailableActions", ["AutomationProperties.Name"]),
+            ("FirstRunSetupCard", ["AutomationProperties.Name"]),
             ("FirstRunCopyPath", ["Content", "AutomationProperties.Name", "ToolTipService.ToolTip"]),
         };
         foreach (var (uid, keys) in expectedKeySets)

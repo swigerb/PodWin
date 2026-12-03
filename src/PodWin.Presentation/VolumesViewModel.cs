@@ -92,7 +92,8 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
         EmptyStateActionKind.Connect or EmptyStateActionKind.Read or EmptyStateActionKind.OpenSessionControls;
     public bool IsConnectActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
     public string EmptyStateLinkText => RuntimeAvailabilityText.GuideLink(strings, RuntimeAvailability);
-    public bool IsEmptyStateVisible => Items.Count == 0;
+    public bool IsEmptyStateVisible =>
+        Items.Count == 0 && RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc;
     public bool IsListVisible => Items.Count > 0;
     public bool IsLoading => InventoryState == VolumeInventoryState.Loading;
     public bool IsStatusVisible => HasInventory ||

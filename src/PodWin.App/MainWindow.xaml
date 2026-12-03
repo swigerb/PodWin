@@ -431,10 +431,12 @@
                                         <HyperlinkButton x:Name="NoticeUserGuideLink" x:Uid="SessionStorageUserGuideLink"
                                                          Visibility="Collapsed" Click="UserGuide_Click"
                                                          AutomationProperties.AutomationId="SessionStorageUserGuideLink" />
-                                        <StackPanel x:Name="RuntimeUnavailableActions" Visibility="Collapsed"
+                                        <StackPanel x:Name="RuntimeUnavailableActions" x:Uid="RuntimeUnavailableActions"
+                                                    Visibility="Collapsed"
                                                     Orientation="Horizontal"
                                                     Spacing="{StaticResource PodWinSpaceSmall}"
-                                                    AutomationProperties.AutomationId="RuntimeUnavailableActions">
+                                                    AutomationProperties.AutomationId="RuntimeUnavailableActions"
+                                                    AutomationProperties.AccessibilityView="Content">
                                             <HyperlinkButton x:Uid="Arm64LearnAboutSupport"
                                                              Click="RuntimeUnavailableLearn_Click"
                                                              AutomationProperties.AutomationId="Arm64LearnAboutSupport" />
@@ -459,10 +461,11 @@
                 </StackPanel>
                 <Grid x:Name="PageContentHost" Grid.Row="2"
                       SizeChanged="PageContentHost_SizeChanged">
-                <Border x:Name="FirstRunSetupCard" Visibility="Collapsed"
+                <Border x:Name="FirstRunSetupCard" x:Uid="FirstRunSetupCard" Visibility="Collapsed"
                         VerticalAlignment="Top" SizeChanged="FirstRunSetupCard_SizeChanged"
                         Style="{StaticResource PodWinCardStyle}"
-                        AutomationProperties.AutomationId="FirstRunSetupCard">
+                        AutomationProperties.AutomationId="FirstRunSetupCard"
+                        AutomationProperties.AccessibilityView="Content">
                   <ScrollViewer VerticalScrollBarVisibility="Auto"
                                 HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
