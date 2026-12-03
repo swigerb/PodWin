@@ -3602,6 +3602,9 @@ public sealed class NativeSmokeRuntimeTests
             "the MCP journey must decline, confirm, prove enable, then disable in exact order");
         Assert.Contains("& $selectDisabledPage 'Light'", journey, StringComparison.Ordinal);
         Assert.Contains("& $selectDisabledPage 'Dark'", journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "if (-not $currentTitle.Current.ItemStatus.Contains(\";Theme=$Theme;\"))",
+            journey, StringComparison.Ordinal);
         Assert.Contains("Get-ResourceValue 'AgentSandboxesEnableDialogTitle'", journey,
             StringComparison.Ordinal);
         Assert.Contains(

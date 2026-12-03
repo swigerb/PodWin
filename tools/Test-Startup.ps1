@@ -4828,7 +4828,10 @@ function Assert-AgentSandboxMcpEnableJourney {
 
     $selectDisabledPage = {
         param([string] $Theme)
-        Set-DialogAppearance $Theme
+        $currentTitle = Wait-ForUi { By-Id 'PageTitle' } "title before selecting $Theme Agent MCP"
+        if (-not $currentTitle.Current.ItemStatus.Contains(";Theme=$Theme;")) {
+            Set-DialogAppearance $Theme
+        }
         (Wait-ForUi { By-Id 'NavigateAgentSandboxes' } "Agent Sandboxes navigation ($Theme)").
             GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         $enable = Wait-ForUi {
