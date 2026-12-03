@@ -125,4 +125,85 @@ public sealed class TitleBarLayoutTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             NavigationPaneLayout.OpenPaneWidth(double.NaN, 220, 280));
     }
+
+    [Fact]
+    public void HighContrastTitleContractKeepsSystemForegroundInsteadOfRequiringDimming()
+    {
+        var harness = File.ReadAllText(Path.Combine(
+            SourceTree.Root(), "tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+
+        Assert.Contains(
+            "if ($script:highContrast) {",
+            harness, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ([Math]::Abs($inactive - $active) -gt 0.08)",
+            harness, StringComparison.Ordinal);
+        Assert.Contains(
+            "did not retain the system foreground contrast while inactive",
+            harness, StringComparison.Ordinal);
+        Assert.Contains(
+            "high-contrast title text retained system foreground contrast while inactive",
+            harness, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HarnessReportsTheFailureExceptionMessage()
+    {
+        var harness = File.ReadAllText(Path.Combine(
+            SourceTree.Root(), "tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+
+        Assert.Contains(
+            "Exception=$($failure.Exception.Message)",
+            harness, StringComparison.Ordinal);
+        Assert.Contains(
+            "InnerException=$($failure.Exception.InnerException.Message)",
+            harness, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ReachabilityChecksReacquireNamedControlsAndRequireStableAboutBounds()
+    {
+        var harness = File.ReadAllText(Path.Combine(
+            SourceTree.Root(), "tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+
+        Assert.Contains(
+            "$refreshed = Wait-ForUiOptional { By-Id $automationId } 500",
+            harness, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($stable.Count -ge 3) { $candidate }",
+            harness, StringComparison.Ordinal);
+        Assert.Contains(
+            "$picker = Wait-InViewport { By-Id 'SettingsAppearancePicker' } 'appearance picker'",
+            harness, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TitleBarPassthroughRegionsRefreshAfterInteractiveControlResizing()
+    {
+        var code = File.ReadAllText(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "MainWindow.xaml.cs"))
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains(
+            "CommandPaletteButton.SizeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();",
+            code, StringComparison.Ordinal);
+        Assert.Contains(
+            "SessionStatusButton.SizeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();",
+            code, StringComparison.Ordinal);
+        Assert.Contains(
+            "titleBarPassthroughRefresh.IsRepeating = true;",
+            code, StringComparison.Ordinal);
+        Assert.Contains(
+            "titleBarPassthroughRefresh.Start();",
+            code, StringComparison.Ordinal);
+        Assert.Contains(
+            "titleBarInsets.SetInteractiveElements(CommandPaletteButton, SessionStatusButton);",
+            code.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+
+        var correction = File.ReadAllText(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "Shell", "TitleBarInsetCorrection.cs"))
+            .ReplaceLineEndings("\n");
+        Assert.Contains("yield return interactiveContent;", correction, StringComparison.Ordinal);
+        Assert.Contains("yield return interactiveRightHeader;", correction, StringComparison.Ordinal);
+    }
 }

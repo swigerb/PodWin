@@ -1443,15 +1443,23 @@ function Assert-Calls([int] $Count, [string] $Trace) {
 }
 
 function Assert-AboutSetupVisibleWithoutScroll([string] $Theme) {
+    $stable = [pscustomobject]@{ Bounds = $null; Count = 0 }
     $link = Wait-ForUi {
         $candidate = By-Id 'AboutWslcSetupLink'
         if ($candidate) {
             $chain = Get-ViewportChain $candidate
-            if (Test-VisibleBounds $candidate $chain.Rect) { $candidate }
+            if (Test-VisibleBounds $candidate $chain.Rect) {
+                $bounds = $candidate.Current.BoundingRectangle
+                if ($stable.Bounds -and $stable.Bounds.Equals($bounds)) { $stable.Count++ }
+                else { $stable.Bounds = $bounds; $stable.Count = 1 }
+                if ($stable.Count -ge 3) { $candidate }
+            }
+            else {
+                $stable.Bounds = $null
+                $stable.Count = 0
+            }
         }
     } "$Theme About Official Microsoft WSLc setup link visible after expanding"
-    $chain = Get-ViewportChain $link
-    Assert-VisibleBounds $link $chain.Rect "$Theme About Official Microsoft WSLc setup link"
     $linkId = Get-UiDiagnosticValue { $link.Current.AutomationId }
     Write-Host "PASS: $Theme About expansion brought $linkId wholly into view without scrolling it."
 }
@@ -7545,6 +7553,14 @@ function Wait-InViewport([scriptblock] $Find, [string] $Description, [switch] $P
 function Measure-Reachability($Element, [string] $Destination, [string] $State, $Scrolled, [ref] $ScrolledCount) {
     $types = [System.Windows.Automation.ControlType]
     $current = $Element.Current
+    $automationId = [string] $current.AutomationId
+    if ($automationId) {
+        $refreshed = Wait-ForUiOptional { By-Id $automationId } 250
+        if ($refreshed) {
+            $Element = $refreshed
+            $current = $Element.Current
+        }
+    }
     if (-not $current.IsEnabled) { return [pscustomobject]@{ Outcome = 'skipped' } }
     # Caption buttons are system chrome owned by the window frame, not by PodWin UI.
     if ($current.ControlType -eq $types::Button -and $current.Name -in 'Minimize', 'Maximize', 'Restore', 'Close' -and
@@ -7588,6 +7604,10 @@ function Measure-Reachability($Element, [string] $Destination, [string] $State, 
             Start-Sleep -Milliseconds 150
             $ScrolledCount.Value++
             Write-Host ('MEASURED: {0} ({1}) scrolled into view: AutomationId=''{2}''; Name=''{3}''' -f $Destination, $State, $current.AutomationId, $current.Name)
+            if ($automationId) {
+                $refreshed = Wait-ForUiOptional { By-Id $automationId } 500
+                if ($refreshed) { $Element = $refreshed }
+            }
             $chain = Get-ViewportChain $Element
             $viewportRect = $chain.Rect
             $now = $Element.Current
@@ -10122,7 +10142,10 @@ function Set-DialogAppearance([string] $Theme) {
     $script:phase = "$Theme appearance"
     (Wait-ForUi { By-Id 'NavigateSettings' } 'Settings navigation').
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    $picker = Wait-ForUi { By-Id 'SettingsAppearancePicker' } 'appearance picker'
+    $picker = Wait-InViewport { By-Id 'SettingsAppearancePicker' } 'appearance picker'
+    $picker = Wait-ForUi { $element = By-Id 'SettingsAppearancePicker'; if ($element -and
+        (Test-VisibleBounds $element (Get-ViewportChain $element).Rect)) { $element } } `
+        "$Theme appearance picker visible after Settings navigation"
     $picker.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
     (Wait-ForUi { By-Id "SettingsAppearance$Theme" } "$Theme appearance").
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -10298,7 +10321,17 @@ function Assert-TitleBarCaptionAlignment([string] $Label) {
             $Label, $captionGapDip, $searchDipWidth, $searchDipHeight, $titleBarDipWidth)
     }
     $windowRect = $window.Current.BoundingRectangle
-    $regions = Get-NativeTitleBarRegions
+    $regions = Wait-ForUi {
+        $candidate = Get-NativeTitleBarRegions
+        $searchCenterX = $r.Search.Left + $r.Search.Width / 2 - $windowRect.Left
+        $searchCenterY = $r.Search.Top + $r.Search.Height / 2 - $windowRect.Top
+        $sessionCenterX = $r.Session.Left + $r.Session.Width / 2 - $windowRect.Left
+        $sessionCenterY = $r.Session.Top + $r.Session.Height / 2 - $windowRect.Top
+        if (@($candidate.Passthrough | Where-Object { $_.Contains($searchCenterX, $searchCenterY) }).Count -gt 0 -and
+            @($candidate.Passthrough | Where-Object { $_.Contains($sessionCenterX, $sessionCenterY) }).Count -gt 0) {
+            $candidate
+        }
+    } "$Label native passthrough regions to contain the interactive title-bar controls"
     $nativePartRegions = [ordered]@{}
     foreach ($part in 'Search', 'Session') {
         $rect = $r[$part]
@@ -10314,10 +10347,12 @@ function Assert-TitleBarCaptionAlignment([string] $Label) {
             continue
         }
         $nativePartRegions[$part] = $nativeMatches[0]
-        $nativeWidthDelta = [Math]::Abs($nativeMatches[0].Width - $rect.Width)
-        $nativeHeightDelta = [Math]::Abs($nativeMatches[0].Height - $rect.Height)
-        if ($nativeWidthDelta -gt 4 -or $nativeHeightDelta -gt 4) {
-            $failures += "$part native Passthrough size differs by $nativeWidthDelta by $nativeHeightDelta px"
+        $nativeWidthDeficit = [Math]::Max(0, $rect.Width - $nativeMatches[0].Width)
+        $nativeHeightDeficit = [Math]::Max(0, $rect.Height - $nativeMatches[0].Height)
+        # Native title-bar regions may safely include presenter padding around the control; never
+        # require an exact match, but do require the complete control to remain in the hit region.
+        if ($nativeWidthDeficit -gt 4 -or $nativeHeightDeficit -gt 4) {
+            $failures += "$part native Passthrough region misses $nativeWidthDeficit by $nativeHeightDeficit px"
         }
     }
     if ($nativePartRegions.Contains('Search') -and $nativePartRegions.Contains('Session') -and
@@ -10425,12 +10460,20 @@ function Assert-TitleBarDimming {
             throw 'Windows declined the harness helper window foreground request; inactive dimming cannot be proven.'
         }
         if ([PodWinSmoke.Keyboard]::GetForegroundWindow() -eq $process.MainWindowHandle) { throw 'PodWin is still the foreground window.' }
-        $inactive = Measure-TitleContrast 'inactive'
-        Write-Host ('MEASURED: inactive/active title contrast ratio={0:F3}' -f ($inactive / $active))
-        if (-not ($inactive -le $active * 0.85 -and $inactive -le $active - 0.08)) {
-            [Console]::Error.WriteLine("TitleDimming gate failed; active=$active; inactive=$inactive")
-            throw 'The title text did not dim when the window was inactive.'
-        }
+            $inactive = Measure-TitleContrast 'inactive'
+            Write-Host ('MEASURED: inactive/active title contrast ratio={0:F3}' -f ($inactive / $active))
+            if ($script:highContrast) {
+                # High contrast owns the caption palette. Windows may intentionally keep active and
+                # inactive caption text identical; requiring luminance dimming would reduce its contract.
+                if ([Math]::Abs($inactive - $active) -gt 0.08) {
+                    [Console]::Error.WriteLine("TitleDimming gate failed; active=$active; inactive=$inactive; highContrast=True")
+                    throw 'The high-contrast title text did not retain the system foreground contrast while inactive.'
+                }
+            }
+            elseif (-not ($inactive -le $active * 0.85 -and $inactive -le $active - 0.08)) {
+                [Console]::Error.WriteLine("TitleDimming gate failed; active=$active; inactive=$inactive; highContrast=False")
+                throw 'The title text did not dim when the window was inactive.'
+            }
     }
     finally { $helper.Close(); $helper.Dispose() }
 
@@ -10441,7 +10484,12 @@ function Assert-TitleBarDimming {
         [Console]::Error.WriteLine("TitleDimming gate failed; active=$active; reactivated=$restored")
         throw 'The title text did not return to its active look.'
     }
-    Write-Host ('PASS: the title text dimmed when inactive (contrast {0:F3} -> {1:F3}) and returned when reactivated ({2:F3}).' -f $active, $inactive, $restored)
+    if ($script:highContrast) {
+        Write-Host ('PASS: the high-contrast title text retained system foreground contrast while inactive ({0:F3} -> {1:F3}) and reactivated ({2:F3}).' -f $active, $inactive, $restored)
+    }
+    else {
+        Write-Host ('PASS: the title text dimmed when inactive (contrast {0:F3} -> {1:F3}) and returned when reactivated ({2:F3}).' -f $active, $inactive, $restored)
+    }
 }
 
 function Format-TitleRect($Rect) { '{0:F0}..{1:F0}' -f $Rect.Left, $Rect.Right }
@@ -12753,7 +12801,16 @@ catch {
         try { Save-DetailsScreenshot 'details-failure' }
         catch { [Console]::Error.WriteLine('Synthetic window failure capture unavailable.') }
     }
-    [Console]::Error.WriteLine("Startup smoke failed during ${phase}; exception details were withheld.")
+    if ($phase -eq 'launch') {
+        [Console]::Error.WriteLine("Startup smoke failed during ${phase}; exception details were withheld.")
+    }
+    else {
+        [Console]::Error.WriteLine("Startup smoke failed during ${phase}.")
+        [Console]::Error.WriteLine("Exception=$($failure.Exception.Message)")
+        if ($failure.Exception.InnerException) {
+            [Console]::Error.WriteLine("InnerException=$($failure.Exception.InnerException.Message)")
+        }
+    }
     [Console]::Error.WriteLine("SmokeScriptLine=$($failure.InvocationInfo.ScriptLineNumber); HResult=$($failure.Exception.HResult); Type=$($failure.Exception.GetType().Name)")
     exit 1
 }

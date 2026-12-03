@@ -7767,7 +7767,7 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         var alignment = FunctionBody(source,
             "function Assert-TitleBarCaptionAlignment([string] $Label) {");
-        Assert.Contains("$nativeMatches[0].Width - $rect.Width", alignment, StringComparison.Ordinal);
+        Assert.Contains("$rect.Width - $nativeMatches[0].Width", alignment, StringComparison.Ordinal);
         Assert.Contains(
             "$nativePartRegions.Search.IntersectsWith($nativePartRegions.Session)",
             alignment, StringComparison.Ordinal);
@@ -7945,7 +7945,10 @@ public sealed class NativeSmokeRuntimeTests
             "$searchDipWidth -lt 32 -or $searchDipHeight -lt 32",
             alignment, StringComparison.Ordinal);
         Assert.Contains(
-            "native Passthrough size differs by $nativeWidthDelta by $nativeHeightDelta px",
+            "native Passthrough region misses $nativeWidthDeficit by $nativeHeightDeficit px",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "$Label native passthrough regions to contain the interactive title-bar controls",
             alignment, StringComparison.Ordinal);
 
         var titleBarJourney = FunctionBody(harness, "function Assert-TitleBarJourney {");

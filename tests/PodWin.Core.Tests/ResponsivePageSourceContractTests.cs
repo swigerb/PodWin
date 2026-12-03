@@ -127,6 +127,55 @@ public sealed class ResponsivePageSourceContractTests
     }
 
     [Fact]
+    public void AgentSandboxesEmptyStatePrecedesLowerPriorityRegistryControls()
+    {
+        var page = Load("AgentSandboxes");
+        var emptyState = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") ==
+            "AgentSandboxesEmptyState");
+        var registryHeading = Assert.Single(page.Descendants(ui + "TextBlock"), element =>
+            (string?)element.Attribute(xaml + "Uid") == "AgentSandboxesRegistryHeading");
+        var children = emptyState.Parent!.Elements().ToList();
+        var registryContainer = registryHeading.Ancestors().First(
+            ancestor => ancestor.Parent == emptyState.Parent);
+
+        Assert.Equal(emptyState.Parent, registryContainer.Parent);
+        Assert.True(children.IndexOf(emptyState) < children.IndexOf(registryContainer));
+    }
+
+    [Fact]
+    public void AgentSandboxesConnectionHeadingStacksItsStatusAtNarrowWidths()
+    {
+        var page = Load("AgentSandboxes");
+        var narrow = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Name") == "NarrowConnection");
+        var wide = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Name") == "WideConnection");
+        var NarrowSetter = Assert.Single(narrow.Descendants(), element =>
+            (string?)element.Attribute("Target") == "AgentConnectionHeading.Orientation");
+        var WideSetter = Assert.Single(wide.Descendants(), element =>
+            (string?)element.Attribute("Target") == "AgentConnectionHeading.Orientation");
+
+        Assert.Equal("Vertical", (string?)NarrowSetter.Attribute("Value"));
+        Assert.Equal("Horizontal", (string?)WideSetter.Attribute("Value"));
+    }
+
+    [Fact]
+    public void AboutLinksCanWrapWithinTheirColumnAtEnlargedTextScale()
+    {
+        var about = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "AboutSection.xaml"));
+        var links = about.Descendants(ui + "HyperlinkButton").ToArray();
+
+        Assert.NotEmpty(links);
+        Assert.All(links, link =>
+        {
+            Assert.Equal("0", (string?)link.Attribute("MinWidth"));
+            Assert.Equal("Stretch", (string?)link.Attribute("HorizontalAlignment"));
+        });
+    }
+
+    [Fact]
     public void ContainerCountAndStatusesStayOutsideTheBoundedToolbarViewport()
     {
         var page = Load("Containers");

@@ -188,6 +188,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             AppWindow.TitleBar,
             AppWindow.Id,
             WinRT.Interop.WindowNative.GetWindowHandle(this));
+        titleBarInsets.SetInteractiveElements(CommandPaletteButton, SessionStatusButton);
         titleBarActivationRefresh = DispatcherQueue.CreateTimer();
         titleBarActivationRefresh.Interval = TimeSpan.FromMilliseconds(100);
         titleBarActivationRefresh.IsRepeating = true;
@@ -195,12 +196,15 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         titleBarActivationRefresh.Start();
         titleBarPassthroughRefresh = DispatcherQueue.CreateTimer();
         titleBarPassthroughRefresh.Interval = TimeSpan.FromMilliseconds(100);
+        titleBarPassthroughRefresh.IsRepeating = true;
         titleBarPassthroughRefresh.Tick += (_, _) =>
         {
-            titleBarPassthroughRefresh.Stop();
             if (!closing)
                 titleBarInsets.RefreshPassthroughRegions();
         };
+        titleBarPassthroughRefresh.Start();
+        CommandPaletteButton.SizeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();
+        SessionStatusButton.SizeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();
         Activated += Window_Activated;
         sessionFlyout = sessionFlyoutFactory.Create(
             new SessionFlyoutParts(

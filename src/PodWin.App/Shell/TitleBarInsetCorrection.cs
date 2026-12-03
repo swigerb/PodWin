@@ -18,6 +18,8 @@ internal sealed class TitleBarInsetCorrection
     private readonly AppWindowTitleBar captionBar;
     private readonly WindowId windowId;
     private readonly nint windowHandle;
+    private FrameworkElement? interactiveContent;
+    private FrameworkElement? interactiveRightHeader;
     private XamlRoot? xamlRoot;
 
     public TitleBarInsetCorrection(
@@ -35,6 +37,15 @@ internal sealed class TitleBarInsetCorrection
         _ = titleBar.RegisterPropertyChangedCallback(
             FrameworkElement.FlowDirectionProperty,
             (_, _) => Apply());
+    }
+
+    public void SetInteractiveElements(
+        FrameworkElement content,
+        FrameworkElement rightHeader)
+    {
+        interactiveContent = content;
+        interactiveRightHeader = rightHeader;
+        RefreshPassthroughRegions();
     }
 
     public void Apply()
@@ -179,12 +190,12 @@ internal sealed class TitleBarInsetCorrection
             if (layoutRoot.FindName(name) is FrameworkElement element)
                 yield return element;
         }
-        if (titleBar.Content is FrameworkElement content)
-            yield return content;
+        if (interactiveContent is not null)
+            yield return interactiveContent;
         if (titleBar.LeftHeader is FrameworkElement leftHeader)
             yield return leftHeader;
-        if (titleBar.RightHeader is FrameworkElement rightHeader)
-            yield return rightHeader;
+        if (interactiveRightHeader is not null)
+            yield return interactiveRightHeader;
     }
 
     private static RectInt32 ToPhysicalRect(
