@@ -5284,6 +5284,39 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void CloseWithConsentDialogPinsNonPrimaryTraceAndOwnerRecordContract()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains("'ConsentDialog'", source, StringComparison.Ordinal);
+        Assert.Contains("Wait-ConsentPrimaryWithoutSessionFlyout 'ConsentDialog for close-with-dialog'",
+            source, StringComparison.Ordinal);
+        Assert.Contains("Assert-Calls 0 $startupTrace", source, StringComparison.Ordinal);
+        Assert.Contains("no owner:*, storage:*, or session create/terminate dispatch",
+            source, StringComparison.Ordinal);
+        Assert.Contains("Get-CloseConsentOwnerRecordSnapshot", source, StringComparison.Ordinal);
+        Assert.Contains("Assert-CloseConsentOwnerRecordIntact $ownerBefore $ownerAfter",
+            source, StringComparison.Ordinal);
+
+        var openDialog = FunctionBody(source, "function Open-CloseWithDialog");
+        Assert.Contains("'ConsentDialog'", openDialog, StringComparison.Ordinal);
+        Assert.Contains("Invoke-Button 'CreateOwnedSessionButton'", openDialog, StringComparison.Ordinal);
+        Assert.Contains("Wait-ConsentPrimaryWithoutSessionFlyout", openDialog, StringComparison.Ordinal);
+
+        var ownerSnapshot = FunctionBody(source, "function Get-CloseConsentOwnerRecordSnapshot");
+        Assert.Contains("owner-v2.json", ownerSnapshot, StringComparison.Ordinal);
+        Assert.Contains("native in-memory lease", ownerSnapshot, StringComparison.Ordinal);
+
+        var ownerComparison = FunctionBody(source,
+            "function Assert-CloseConsentOwnerRecordIntact");
+        Assert.Contains("Owner record existence changed", ownerComparison, StringComparison.Ordinal);
+        Assert.Contains("Owner record changed while the consent dialog was open",
+            ownerComparison, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void CloseWithDialogHarnessPinsAllDialogsPathsAndRepeatCount()
     {
         var source = File.ReadAllText(Path.Combine(
@@ -5295,10 +5328,13 @@ public sealed class NativeSmokeRuntimeTests
             "    [switch] $CloseWithDialog,",
             source, StringComparison.Ordinal);
         Assert.Contains(
-            "@('UserGuideDialog', 'ContainerDetailsDialog', 'ImageDetailsDialog', 'CommandPaletteDialog')",
+            "@('UserGuideDialog', 'ContainerDetailsDialog', 'ImageDetailsDialog', 'CommandPaletteDialog', 'ConsentDialog')",
             source, StringComparison.Ordinal);
         Assert.Contains(
             "@('WmClose', 'AltF4', 'TitleBar')",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            "'ConsentDialog'",
             source, StringComparison.Ordinal);
         Assert.Contains("[ValidateRange(1, 100)]", source, StringComparison.Ordinal);
         Assert.Contains("[int] $CloseDialogRepeatCount = 1", source, StringComparison.Ordinal);
