@@ -71,18 +71,25 @@ public sealed class ImageDetailsTests
     public async Task EnvironmentIsMaskedUntilRevealedAndDiscardClearsSensitiveData()
     {
         var inspect = CreateInspect(["API_KEY=<secret-value>"]);
-        var viewModel = CreateViewModel(inspect);
+        var viewModel = new ImageDetailsViewModel(LocalizationTests.English,
+            _ => Task.FromResult(inspect), _ => []);
 
         await viewModel.LoadAsync(CancellationToken.None);
 
-        Assert.Contains("API_KEY=********", Assert.Single(viewModel.EnvironmentVariables));
+        Assert.Equal("API_KEY=<redacted>", Assert.Single(viewModel.EnvironmentVariables));
         Assert.DoesNotContain("<secret-value>", Assert.Single(viewModel.EnvironmentVariables));
         Assert.False(viewModel.EnvironmentValuesRevealed);
+        Assert.True(viewModel.CanReveal);
+        Assert.Equal("Reveal values", viewModel.RevealLabel);
 
         viewModel.RevealEnvironmentValues();
 
-        Assert.Contains("API_KEY=<secret-value>", Assert.Single(viewModel.EnvironmentVariables));
+        Assert.Equal("API_KEY=<secret-value>", Assert.Single(viewModel.EnvironmentVariables));
         Assert.True(viewModel.EnvironmentValuesRevealed);
+        Assert.False(viewModel.CanReveal);
+        Assert.Equal("Values revealed", viewModel.RevealLabel);
+        Assert.Equal("Values revealed for this volume", viewModel.RevealAccessibleName);
+        Assert.Contains("re-masked", viewModel.EnvironmentNotice, StringComparison.Ordinal);
 
         viewModel.Discard();
 
@@ -95,6 +102,7 @@ public sealed class ImageDetailsTests
         Assert.Empty(viewModel.OverviewRows);
         Assert.Empty(viewModel.UsedByItems);
         Assert.Empty(viewModel.Configuration);
+        Assert.Empty(viewModel.ConfigurationRows);
     }
 
     [Fact]
@@ -247,7 +255,8 @@ public sealed class ImageDetailsTests
             "ImagesDetails.AutomationProperties.Name", "ImageDetailsEnvironmentNotice.Text",
             "ImageDetailsLayerCount", "ImageDetailsUsedByUnknown", "ImageDetailsUsedByView.Content",
             "ImageDetailsUsedByView.AutomationProperties.Name", "ImageDetailsCopyImageId",
-            "ImageDetailsSizeFormat"
+            "ImageDetailsSizeFormat", "ImageDetailsCopyConfiguration", "ImageDetailsCopyLayer",
+            "ImageDetailsEnvironmentNoticeRevealed"
         })
             Assert.False(string.IsNullOrWhiteSpace(resources.GetValueOrDefault(key)), key);
 
@@ -260,9 +269,25 @@ public sealed class ImageDetailsTests
         Assert.Equal("ImageDetailsOverview", (string?)overview.Attribute("AutomationIdPrefix"));
         Assert.Equal("{x:Bind ViewModel.OverviewRows, Mode=OneWay}", (string?)overview.Attribute("ItemsSource"));
         Assert.Equal("Overview_CopyRequested", (string?)overview.Attribute("CopyRequested"));
+        var configuration = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ImageDetailsConfiguration");
+        Assert.Equal("PropertyGridControl", configuration.Name.LocalName);
+        Assert.Equal("{x:Bind ViewModel.ConfigurationRows, Mode=OneWay}",
+            (string?)configuration.Attribute("ItemsSource"));
+        var environmentValue = Assert.Single(dialog.Descendants(), element =>
+            element.Name.LocalName == "DataTemplate" &&
+            (string?)element.Attribute(xaml + "DataType") == "x:String")
+            .Descendants(Presentation + "TextBlock").Single();
+        Assert.Equal("Wrap", (string?)environmentValue.Attribute("TextWrapping"));
+        Assert.Equal("{StaticResource PodWinMonospaceFont}",
+            (string?)environmentValue.Attribute("FontFamily"));
         var layerList = Assert.Single(dialog.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "ImageDetailsLayerList");
         Assert.Equal("{x:Bind ViewModel.LayerRows, Mode=OneWay}", (string?)layerList.Attribute("ItemsSource"));
+        var layerCopy = Assert.Single(layerList.Descendants(Presentation + "Button"));
+        Assert.Equal("{x:Bind CopyName}", (string?)layerCopy.Attribute("AutomationProperties.Name"));
+        Assert.Equal("{x:Bind CopyAutomationId}",
+            (string?)layerCopy.Attribute("AutomationProperties.AutomationId"));
         var usedByList = Assert.Single(dialog.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "ImageDetailsUsedByList");
         Assert.Equal("{x:Bind ViewModel.UsedByItems, Mode=OneWay}", (string?)usedByList.Attribute("ItemsSource"));
@@ -276,7 +301,9 @@ public sealed class ImageDetailsTests
             StringComparison.Ordinal);
         Assert.Contains("ClipboardCopy.TryCopy(WindowsClipboardWriter.Instance", dialogCode,
             StringComparison.Ordinal);
-        Assert.Contains("NativeSmokeRuntime.Instance.CopyInspectText(row.Value)", dialogCode,
+        Assert.Contains("NativeSmokeRuntime.Instance.CopyInspectText(value)", dialogCode,
+            StringComparison.Ordinal);
+        Assert.Contains("CopyValue(row.Digest)", dialogCode,
             StringComparison.Ordinal);
 
         var detailsButton = Assert.Single(imagesPage.Descendants(), element =>
@@ -329,6 +356,35 @@ public sealed class ImageDetailsTests
 
         Assert.Equal([(1, "sha256:base"), (2, "sha256:next")],
             viewModel.LayerRows.Select(row => (row.Index, row.Digest)));
+        Assert.Equal("sha256:aaaaaaaaaaaa",
+            new ImageDetailsLayerRow(1, digest, "Copy").ShortDigest);
+        Assert.StartsWith("ImageDetailsLayerCopy_", viewModel.LayerRows[0].CopyAutomationId);
+    }
+
+    [Fact]
+    public async Task LongConfigurationValuesArePrettyJsonAndExpandable()
+    {
+        var metadata = $$"""[{"id":"{{new string('x', 130)}}" }]""";
+        var inspect = CreateInspect([], metadata: new()
+        {
+            ["devcontainer.metadata"] = metadata
+        });
+        var viewModel = new ImageDetailsViewModel(LocalizationTests.English,
+            _ => Task.FromResult(inspect), _ => []);
+
+        await viewModel.LoadAsync(CancellationToken.None);
+
+        Assert.Equal(["Command", "Entrypoint", "WorkingDirectory", "User", "StopSignal",
+                "ExposedPorts", "Volumes", "Labels", "Metadata"],
+            viewModel.ConfigurationRows.Select(row => row.Key));
+        var row = viewModel.ConfigurationRows.Single(item => item.Key == "Metadata");
+        Assert.True(row.Value.Length > 120);
+        Assert.Contains(Environment.NewLine, row.Value);
+        Assert.Contains("\"devcontainer.metadata\":", row.Value);
+        Assert.Contains("\"id\":", row.Value);
+        Assert.DoesNotContain("\\\"", row.Value);
+        Assert.Equal("Copy full configuration value", row.CopyName);
+        Assert.True(row.IsMonospace);
     }
 
     [Fact]
@@ -409,7 +465,8 @@ public sealed class ImageDetailsTests
         new(new KeyStrings(), _ => Task.FromResult(inspect), _ => []);
 
     private static ImageInspect CreateInspect(
-        string[] environment, string[]? layers = null, long size = 1024) => new()
+        string[] environment, string[]? layers = null, long size = 1024,
+        Dictionary<string, string>? metadata = null) => new()
     {
         Id = digest,
         RepoTags = ["example:latest"],
@@ -421,6 +478,7 @@ public sealed class ImageDetailsTests
         Architecture = "amd64",
         Os = "linux",
         Size = size,
+        Metadata = metadata,
         Config = new()
         {
             Env = environment,

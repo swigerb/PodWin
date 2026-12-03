@@ -1867,4 +1867,20 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="VolumesPageContent.AutomationProperties.Name" xml:space="preserve"><value>Volumes page</value></data>
   <data name="NetworksPageContent.AutomationProperties.Name" xml:space="preserve"><value>Networks page</value></data>
   <data name="EmptyStateClearFiltersActionText" xml:space="preserve"><value>Clear filters</value></data>
+  <!-- AUD-11 (Track 2E) -->
+  <data name="ImageDetailsConfigurationCommandLabel" xml:space="preserve"><value>Command</value></data>
+  <data name="ImageDetailsConfigurationEntrypointLabel" xml:space="preserve"><value>Entrypoint</value></data>
+  <data name="ImageDetailsConfigurationExposedPortsLabel" xml:space="preserve"><value>Exposed ports</value></data>
+  <data name="ImageDetailsConfigurationLabelsLabel" xml:space="preserve"><value>Labels</value></data>
+  <data name="ImageDetailsConfigurationMetadataLabel" xml:space="preserve"><value>Metadata</value></data>
+  <data name="ImageDetailsConfigurationStopSignalLabel" xml:space="preserve"><value>Stop signal</value></data>
+  <data name="ImageDetailsConfigurationUserLabel" xml:space="preserve"><value>User</value></data>
+  <data name="ImageDetailsConfigurationVolumesLabel" xml:space="preserve"><value>Volumes</value></data>
+  <data name="ImageDetailsConfigurationWorkingDirectoryLabel" xml:space="preserve"><value>Working directory</value></data>
+  <data name="ImageDetailsCopyConfiguration" xml:space="preserve"><value>Copy full configuration value</value></data>
+  <data name="ImageDetailsCopyLayer" xml:space="preserve"><value>Copy full layer digest</value></data>
+  <data name="ImageDetailsEnvironmentNoticeRedacted" xml:space="preserve"><value>Environment values are masked by default. Revealing them displays sensitive values in memory only; values are never copied or saved and are re-masked when this dialog closes.</value></data>
+  <data name="ImageDetailsEnvironmentNoticeRevealed" xml:space="preserve"><value>Environment values are revealed in this dialog. They are re-masked when the dialog closes.</value></data>
+  <data name="ImageDetailsValueCopied" xml:space="preserve"><value>Value copied. It is excluded from clipboard history and not synced to other devices.</value></data>
+  <data name="ImageDetailsValueCopyFailed" xml:space="preserve"><value>The Windows clipboard is unavailable. Nothing was copied.</value></data>
 </root>

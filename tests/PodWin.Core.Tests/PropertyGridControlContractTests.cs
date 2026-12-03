@@ -21,8 +21,9 @@ public sealed class PropertyGridControlContractTests
         var label = control.Descendants(presentation + "TextBlock").Single(element =>
             (string?)element.Attribute(xaml + "Name") == "PropertyLabel");
         Assert.Equal("{StaticResource PodWinCaptionStyle}", (string?)label.Attribute("Style"));
-        Assert.Equal("{StaticResource PodWinPropertyLabelMaxWidth}", (string?)label.Attribute("MaxWidth"));
         Assert.Equal("Wrap", (string?)label.Attribute("TextWrapping"));
+        Assert.Equal("164", (string?)control.Descendants(presentation + "ColumnDefinition")
+            .First().Attribute("Width"));
 
         var value = control.Descendants(presentation + "TextBlock").Single(element =>
             (string?)element.Attribute(xaml + "Name") == "PropertyValue");
@@ -41,6 +42,19 @@ public sealed class PropertyGridControlContractTests
         Assert.Contains("CopyAutomationIdPrefix + row.Key", code);
         Assert.Contains("CopyRequested?.Invoke(this, row)", code);
         Assert.DoesNotContain("Clipboard", code, StringComparison.Ordinal);
+        Assert.Contains("public const int LongValueThreshold = 120", code);
+
+        var expander = control.Descendants(presentation + "Expander").Single(element =>
+            (string?)element.Attribute(xaml + "Name") == "LongPropertyValueExpander");
+        Assert.Equal("False", (string?)expander.Attribute("IsExpanded"));
+        Assert.Equal("Collapsed", (string?)expander.Attribute("Visibility"));
+        var longValue = control.Descendants(presentation + "TextBlock").Single(element =>
+            (string?)element.Attribute(xaml + "Name") == "LongPropertyValue");
+        Assert.Equal("{StaticResource PodWinMonospaceFont}",
+            (string?)control.Descendants(presentation + "Style").Single(element =>
+                (string?)element.Attribute(xaml + "Key") == "PropertyGridMonospaceValueStyle")
+                .Element(presentation + "Setter")!.Attribute("Value"));
+        Assert.Equal("{StaticResource PropertyGridMonospaceValueStyle}", (string?)longValue.Attribute("Style"));
     }
 
     [Fact]
