@@ -34,8 +34,7 @@ internal static class DarkCrashDialog
     private const uint SPI_GETNONCLIENTMETRICS = 0x0029;
     private const uint SWP_NOZORDER = 0x0004;
     private const uint GA_ROOT = 2;
-    private const int WH_MSGFILTER = -1;
-    private const int MSGF_DIALOGBOX = -1;
+    private const int WH_GETMESSAGE = 3;
     // Win32 has no documented dark system color before the crash dialog can initialize WinUI.
     private const uint darkBackgroundColor = 0x00202020;
     private const uint darkForegroundColor = 0x00FFFFFF;
@@ -76,7 +75,7 @@ internal static class DarkCrashDialog
             var threadId = GetCurrentThreadId();
             if (threadId == 0)
                 return false;
-            hook = SetWindowsHookExW(WH_MSGFILTER, messageHookProc, 0, threadId);
+            hook = SetWindowsHookExW(WH_GETMESSAGE, messageHookProc, 0, threadId);
             if (hook == 0)
                 return false;
 
@@ -200,7 +199,7 @@ internal static class DarkCrashDialog
                     SetDlgItemTextW(window, contentControlId, activeText);
                     _ = SendMessageW(window, DM_SETDEFID, closeControlId, 0);
                     _ = SetFocus(GetDlgItem(window, closeControlId));
-                    return 1;
+                    return 0;
                 case WM_CTLCOLORDLG:
                 case WM_CTLCOLORSTATIC:
                     _ = SetTextColor(wParam, darkForegroundColor);
@@ -246,7 +245,7 @@ internal static class DarkCrashDialog
 
     private static nint MessageHookProcedure(int code, nint wParam, nint lParam)
     {
-        if (code == MSGF_DIALOGBOX && lParam != 0 && activeDialogWindow != 0)
+        if (code >= 0 && lParam != 0 && activeDialogWindow != 0)
         {
             var message = Marshal.PtrToStructure<NativeMessage>(lParam);
             if (message.Message == WM_KEYDOWN && message.WParam == (nint)VK_C &&

@@ -4010,8 +4010,26 @@ public static class PodWinCrashPreviewNative {
     public struct Point { public int X, Y; }
     [StructLayout(LayoutKind.Sequential)]
     public struct Size { public int Width, Height; }
+    [StructLayout(LayoutKind.Sequential)]
+    public struct GuiThreadInfo {
+        public uint Size, Flags;
+        public IntPtr Active, Focus, Capture, MenuOwner, MoveSize, Caret;
+        public int CaretLeft, CaretTop, CaretRight, CaretBottom;
+    }
     [DllImport("user32.dll")]
     public static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")]
+    public static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+    [DllImport("user32.dll")]
+    public static extern bool GetGUIThreadInfo(uint threadId, ref GuiThreadInfo info);
+    [DllImport("user32.dll")]
+    public static extern uint GetDpiForWindow(IntPtr window);
+    public static IntPtr GetFocusedWindow(IntPtr window) {
+        uint processId;
+        uint threadId = GetWindowThreadProcessId(window, out processId);
+        var info = new GuiThreadInfo { Size = (uint)Marshal.SizeOf<GuiThreadInfo>() };
+        return threadId != 0 && GetGUIThreadInfo(threadId, ref info) ? info.Focus : IntPtr.Zero;
+    }
     [DllImport("user32.dll")]
     public static extern bool GetClientRect(IntPtr window, out Rect rectangle);
     [DllImport("user32.dll")]
@@ -4212,16 +4230,20 @@ public static class PodWinCrashPreviewNative {
             throw "The crash preview default button was not Close (DM_GETDEFID=$defaultResult)."
         }
     }
-    $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
-    if (-not $focused -or $focused.Current.Name -cne 'Close') {
-        throw 'The crash preview did not initially focus Close.'
+    $focusedWindow = [PodWinCrashPreviewNative]::GetFocusedWindow($process.MainWindowHandle)
+    if ($focusedWindow -ne [IntPtr]$close.Current.NativeWindowHandle) {
+        throw "The crash preview did not initially focus Close (focused HWND=$focusedWindow)."
     }
     foreach ($button in @($openFolder, $close)) {
         if (-not $button) { continue }
         $measuredTextWidth = [PodWinCrashPreviewNative]::MeasureText(
             [IntPtr]$button.Current.NativeWindowHandle, $button.Current.Name)
+        $buttonWidthPixels = $button.Current.BoundingRectangle.Width *
+            [PodWinCrashPreviewNative]::GetDpiForWindow($process.MainWindowHandle) / 96.0
+        Write-Host ('MEASURED: crash button {0} width={1:F1}px text={2}px' -f
+            $button.Current.Name, $buttonWidthPixels, $measuredTextWidth)
         if ($measuredTextWidth -eq [int]::MaxValue -or
-            $button.Current.BoundingRectangle.Width -lt $measuredTextWidth + 8) {
+            $buttonWidthPixels -lt $measuredTextWidth + 8) {
             throw "The '$($button.Current.Name)' crash button clips its measured text."
         }
     }

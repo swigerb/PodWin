@@ -79,7 +79,7 @@ public sealed class CrashReporterContractTests
             StringComparison.Ordinal);
         Assert.Contains("GetCurrentThreadId()", fallback, StringComparison.Ordinal);
         Assert.Contains("if (threadId == 0)", fallback, StringComparison.Ordinal);
-        Assert.Contains("SetWindowsHookExW(WH_MSGFILTER, messageHookProc, 0, threadId)",
+        Assert.Contains("SetWindowsHookExW(WH_GETMESSAGE, messageHookProc, 0, threadId)",
             fallback, StringComparison.Ordinal);
         Assert.Matches(
             new Regex("finally\\s+\\{.*?if \\(hook != 0\\).*?UnhookWindowsHookEx\\(hook\\)",
@@ -89,7 +89,7 @@ public sealed class CrashReporterContractTests
             fallback, StringComparison.Ordinal);
         Assert.Contains("SetFocus(GetDlgItem(window, closeControlId))",
             fallback, StringComparison.Ordinal);
-        Assert.Contains("SetFocus(GetDlgItem(window, closeControlId));\n                    return 1;",
+        Assert.Contains("SetFocus(GetDlgItem(window, closeControlId));\n                    return 0;",
             fallback, StringComparison.Ordinal);
         Assert.Contains("SystemParametersInfoForDpi", fallback, StringComparison.Ordinal);
         Assert.Contains("MeasureButtonWidth(close, \"Close\"", fallback, StringComparison.Ordinal);

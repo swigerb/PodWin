@@ -130,7 +130,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("MeanLuminance", body, StringComparison.Ordinal);
         Assert.Contains("$mean -gt 0.25", body, StringComparison.Ordinal);
         Assert.Contains("0x534B0008", body, StringComparison.Ordinal);
-        Assert.Contains("AutomationElement]::FocusedElement", body, StringComparison.Ordinal);
+        Assert.Contains("GetFocusedWindow($process.MainWindowHandle)", body,
+            StringComparison.Ordinal);
         Assert.Contains("MeasureText", body, StringComparison.Ordinal);
         Assert.Contains("$CrashPreviewAppearance -eq 'Dark'", body, StringComparison.Ordinal);
         Assert.Contains("$_.Current.AutomationId -in @('100', '8')", body, StringComparison.Ordinal);
