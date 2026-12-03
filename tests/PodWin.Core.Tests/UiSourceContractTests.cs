@@ -416,6 +416,22 @@ public sealed class UiSourceContractTests
     }
 
     [Fact]
+    public void ContainerRowActionsMenuPinsVisibleUnavailableReasonItem()
+    {
+        var code = SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs")
+            .ReplaceLineEndings("\n");
+        var opening = Assert.Single(Regex.Matches(code,
+            @"private void RowActions_Opening\([^)]*\).*?(?=\n    private )", RegexOptions.Singleline))
+            .Value;
+
+        Assert.Contains("ViewModel.MutationUnavailableReasonText(row)", opening,
+            StringComparison.Ordinal);
+        Assert.Contains("reasonItem.Text = reason", opening, StringComparison.Ordinal);
+        Assert.Contains("reasonItem.Visibility = reason.Length > 0 ? Visibility.Visible : Visibility.Collapsed",
+            opening, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void PageDescriptionWrapsUnderTheTitleInThePageHeader()
     {
         var shell = LoadSources()["MainWindow.xaml"];
