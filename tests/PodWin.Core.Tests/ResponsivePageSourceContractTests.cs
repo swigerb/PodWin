@@ -213,6 +213,7 @@ public sealed class ResponsivePageSourceContractTests
         var emptyState = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "NetworksEmptyState");
         Assert.Equal("1", (string?)emptyState.Attribute("Grid.Row"));
+        Assert.Equal("NetworksEmptyStateTitle", (string?)emptyState.Attribute("TitleAutomationId"));
     }
 
     [Theory]

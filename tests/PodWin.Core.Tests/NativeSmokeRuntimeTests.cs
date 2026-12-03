@@ -5828,8 +5828,47 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("$leftDeltaDip -gt 1", alignment, StringComparison.Ordinal);
         Assert.Contains("$sortRect.Right - $refreshRect.Right", alignment, StringComparison.Ordinal);
         Assert.Contains("$runningRect.Left - $filterRect.Left", alignment, StringComparison.Ordinal);
-        Assert.Contains("foreach ($toolbarTheme in 'Light', 'Dark')", source, StringComparison.Ordinal);
-        Assert.Contains("Assert-ContainerToolbarAlignment $toolbarTheme", source, StringComparison.Ordinal);
+        var largeInventory = FunctionBody(source, "function Assert-LargeInventory {");
+        Assert.Contains("if ($MinimumSize) {\n        foreach ($toolbarTheme in 'Light', 'Dark') {",
+            largeInventory, StringComparison.Ordinal);
+        Assert.Contains("Assert-ContainerToolbarAlignment $toolbarTheme", largeInventory,
+            StringComparison.Ordinal);
+        Assert.Contains("Set-DialogAppearance 'Light'", largeInventory, StringComparison.Ordinal);
+        Assert.Equal(1, source.Split("Assert-ContainerToolbarAlignment $toolbarTheme").Length - 1);
+    }
+
+    [Fact]
+    public void StartupHarnessUsesDisconnectedPageStateForHiddenToolbars()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var cancelStart = source.IndexOf("$phase = 'connection consent cancel'", StringComparison.Ordinal);
+        var cancelEnd = source.IndexOf("$phase = 'confirmed fake inventory'", cancelStart, StringComparison.Ordinal);
+        Assert.True(cancelStart >= 0 && cancelEnd > cancelStart);
+        var canceled = source[cancelStart..cancelEnd];
+        Assert.Contains("Assert-Calls 0 $startupTrace", canceled, StringComparison.Ordinal);
+        Assert.Contains(
+            "foreach ($toolbarId in 'ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton')",
+            canceled, StringComparison.Ordinal);
+        Assert.Contains("Wait-ForUiOptional { By-Id $toolbarId } 1000", canceled, StringComparison.Ordinal);
+        Assert.DoesNotContain("Wait-ForUi { By-Id 'RefreshButton' }", canceled, StringComparison.Ordinal);
+
+        var minimumStart = source.IndexOf(
+            "if ($MinimumSize -and $destination -eq 'Containers')", StringComparison.Ordinal);
+        var minimumEnd = source.IndexOf("elseif (-not $Maximize", minimumStart, StringComparison.Ordinal);
+        Assert.True(minimumStart >= 0 && minimumEnd > minimumStart);
+        var disconnectedMinimum = source[minimumStart..minimumEnd];
+        Assert.Contains("ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton",
+            disconnectedMinimum, StringComparison.Ordinal);
+        Assert.Contains("Wait-ForUiOptional { By-Id $toolbarId } 1000", disconnectedMinimum,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("Assert-ContainerToolbarAlignment", disconnectedMinimum,
+            StringComparison.Ordinal);
+
+        var pseudo = FunctionBody(source, "function Assert-PseudoLocaleJourney(");
+        Assert.Contains("Volumes = 'VolumesEmptyStateTitle'; Networks = 'NetworksEmptyStateTitle'",
+            pseudo, StringComparison.Ordinal);
+        Assert.DoesNotContain("Networks = 'NetworksSearch'", pseudo, StringComparison.Ordinal);
     }
 
     [Fact]

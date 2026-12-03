@@ -5797,6 +5797,26 @@ function Assert-LargeInventory {
     Assert-FooterSnapshotText 'LargeInventory'
     $list = Assert-InventoryViewport 'ContainerInventory'
 
+    if ($MinimumSize) {
+        foreach ($toolbarTheme in 'Light', 'Dark') {
+            Set-DialogAppearance $toolbarTheme
+            (Wait-ForUi { By-Id 'NavigateContainers' } "$toolbarTheme Containers navigation").
+                GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            $null = Wait-ForUi {
+                $title = By-Id 'PageTitle'
+                $title -and $title.Current.Name -eq 'Containers' -and
+                    $title.Current.ItemStatus.Contains(";Theme=$toolbarTheme;")
+            } "$toolbarTheme connected Containers toolbar"
+            Assert-ContainerToolbarAlignment $toolbarTheme
+            if ($EvidenceDirectory) {
+                Save-DetailsScreenshot "containers-toolbar-$($toolbarTheme.ToLowerInvariant())"
+            }
+        }
+        Set-DialogAppearance 'Light'
+        (Wait-ForUi { By-Id 'NavigateContainers' } 'Containers navigation after toolbar alignment').
+            GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    }
+
     $script:phase = 'large inventory filter timing'
     $filter = Wait-ForUi { Get-FilterEdit 'ContainerFilter' 'Filter containers' } `
         'the container filter edit'
@@ -6507,7 +6527,7 @@ function Assert-PseudoLocaleJourney($Destinations, $Labels) {
     $marker = '^\[.+~\]$'
     $keyControls = [ordered]@{
         Containers = 'ContainersEmptyStateTitle'; Images = 'ImagesEmptyStateTitle';
-        Volumes = 'VolumesEmptyStateTitle'; Networks = 'NetworksSearch'
+        Volumes = 'VolumesEmptyStateTitle'; Networks = 'NetworksEmptyStateTitle'
         Settings = 'SettingsAppearancePicker'
     }
     foreach ($destination in $Destinations.Keys) {
@@ -10558,23 +10578,13 @@ try {
             }
             if ($MinimumSize) { Measure-PageLayout $destination $destinations[$destination] }
             if ($MinimumSize -and $destination -eq 'Containers') {
-                foreach ($toolbarTheme in 'Light', 'Dark') {
-                        Set-DialogAppearance $toolbarTheme
-                        (Wait-ForUi { By-Id 'NavigateContainers' } "$toolbarTheme Containers navigation").
-                            GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-                        $null = Wait-ForUi {
-                            $title = By-Id 'PageTitle'
-                            $title -and $title.Current.Name -eq 'Containers' -and
-                                $title.Current.ItemStatus.Contains(";Theme=$toolbarTheme;")
-                        } "$toolbarTheme Containers toolbar"
-                        Assert-ContainerToolbarAlignment $toolbarTheme
-                        if ($EvidenceDirectory) {
-                            Save-DetailsScreenshot "containers-toolbar-$($toolbarTheme.ToLowerInvariant())"
-                        }
+                foreach ($toolbarId in 'ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') {
+                    $hiddenToolbarControl = Wait-ForUiOptional { By-Id $toolbarId } 1000
+                    if ($hiddenToolbarControl) {
+                        throw "Disconnected Containers exposed $toolbarId at the minimum size."
+                    }
                 }
-                Set-DialogAppearance 'Light'
-                (Wait-ForUi { By-Id 'NavigateContainers' } 'Containers navigation after toolbar alignment').
-                    GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+                Write-Host 'PASS: the disconnected Containers toolbar is absent at the minimum size.'
             }
             elseif (-not $Maximize -and -not $DialogGeometry -and -not $PseudoLocale) {
                 Assert-DefaultPageDescription $destination
@@ -10641,15 +10651,23 @@ try {
     Open-SessionFlyout
     $null = Wait-ForUi { $element = By-Id 'ConnectButton'; $element -and $element.Current.IsEnabled } 'canceled connection'
     Assert-Calls 0 $startupTrace
-    $refresh = Wait-ForUi { By-Id 'RefreshButton' } 'RefreshButton after canceling connection consent'
-    if ($refresh.Current.IsEnabled) { throw 'Cancel enabled inventory refresh.' }
-    Write-Host 'PASS: opening and canceling consent ran no gate, info, or inventory read.'
+    foreach ($toolbarId in 'ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') {
+        $hiddenToolbarControl = Wait-ForUiOptional { By-Id $toolbarId } 1000
+        if ($hiddenToolbarControl) {
+            throw "Canceling connection consent exposed $toolbarId."
+        }
+    }
+    Write-Host 'PASS: opening and canceling consent ran no gate, info, or inventory read; the Containers toolbar is absent.'
 
     $phase = 'confirmed fake inventory'
     Invoke-Button 'ConnectButton'
     $null = Wait-ForUi { Visible-Name 'Connect to UI smoke?' } 'connection consent title'
     Invoke-Button 'PrimaryButton'
     Assert-Calls 2 $connectedTrace
+    $null = Wait-ForUi {
+        $refresh = By-Id 'RefreshButton'
+        if ($refresh -and $refresh.Current.IsEnabled) { $refresh }
+    } 'enabled RefreshButton after confirming connection consent'
     $null = Wait-ContainerCaption '1 of 1 container' 'successful one-container count'
     $script:phase = 'footer snapshot assertion'
     Assert-FooterSnapshotText 'Default'

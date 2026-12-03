@@ -208,6 +208,7 @@
             </ListView>
         </Grid>
         <controls:EmptyStateView Grid.Row="1" AutomationProperties.AutomationId="NetworksEmptyState"
+                                 TitleAutomationId="NetworksEmptyStateTitle"
                                  Visibility="{x:Bind ViewModel.IsEmptyStateVisible, Mode=OneWay}"
                                  Glyph="&#xE968;"
                                  Title="{x:Bind ViewModel.EmptyStateTitle, Mode=OneWay}"
