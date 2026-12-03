@@ -2829,6 +2829,16 @@ function Assert-LateTermination {
     $null = Wait-ForUi { By-Id 'ContainerInspectorName' } 'stale inspector after scrolling'
     foreach ($theme in 'Light', 'Dark') {
         Set-DialogAppearance $theme
+        Select-Navigation 'NavigateContainers' "stale Containers in $theme"
+        $null = Wait-ForUi { By-Id 'ContainersStaleSnapshotWarning' } "stale warning in $theme"
+        $staleList = Wait-ForUi { By-Id 'ContainerInventory' } "stale inventory in $theme"
+        $staleScroll = $staleList.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+        $staleScroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 100)
+        $null = Wait-ForStableOffset 'ContainerInventory'
+        $staleRows = @(Get-RealizedListItems $staleList)
+        if ($staleRows.Count -lt 2) { throw "The $theme stale list did not realize rows after scrolling." }
+        $staleRows[0].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $null = Wait-ForUi { By-Id 'ContainerInspectorName' } "stale inspector in $theme"
         Start-Sleep -Milliseconds 500
         Save-DetailsScreenshot "containers-stale-scrolled-$($theme.ToLowerInvariant())"
     }

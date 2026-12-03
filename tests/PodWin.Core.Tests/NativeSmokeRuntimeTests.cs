@@ -5099,6 +5099,9 @@ public sealed class NativeSmokeRuntimeTests
             body, StringComparison.Ordinal);
         Assert.Contains("By-Id 'ContainersStaleSnapshotWarning'", body, StringComparison.Ordinal);
         Assert.Contains("SetScrollPercent", body, StringComparison.Ordinal);
+        Assert.Contains(
+            "Select-Navigation 'NavigateContainers' \"stale Containers in $theme\"",
+            body, StringComparison.Ordinal);
         Assert.Contains("containers-stale-scrolled-$($theme.ToLowerInvariant())", body,
             StringComparison.Ordinal);
         Assert.Contains(
