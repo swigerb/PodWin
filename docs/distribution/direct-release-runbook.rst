@@ -71,7 +71,7 @@ commit is on ``main``:
 
 .. code-block:: powershell
 
-   $version = '1.2.2'
+   $version = '1.3.0'
    $root = Join-Path (Get-Location).Path "artifacts\release-$version"
    @(
        Get-Content "$root\release-notes-win-x64.md"
@@ -132,7 +132,7 @@ hash:
 
 .. code-block:: powershell
 
-   $version = '1.2.2'
+   $version = '1.3.0'
    $repository = (Get-Location).Path
    $download = Join-Path (Get-Location).Path "artifacts\download-$version"
    New-Item -ItemType Directory -Force $download | Out-Null
@@ -261,15 +261,15 @@ login and the ``WINGET_TOKEN`` secret to that account's token. The first manual
 submission (``wingetcreate submit``) also uses the machine account's token, not
 the owner's.
 
-Microsoft Store 1.2.2
+Microsoft Store 1.3.0
 ---------------------
 
 The Store remains a separate channel and its 1.0.0 listing is already live
-under Store ID ``9P48Q1CXZ8KH``. The next submission uses ``1.2.2.0`` in
-``Package.appxmanifest`` and a product ``Version`` of ``1.2.2``. Build x64 and
+under Store ID ``9P48Q1CXZ8KH``. The next submission uses ``1.3.0.0`` in
+``Package.appxmanifest`` and a product ``Version`` of ``1.3.0``. Build x64 and
 ARM64 Store packages, gate them, rerun WACK on the final package architectures,
 bundle and wrap them as ``PodWin.msixupload``, and follow
-``store-submission-runbook.rst``. In Partner Center, create the 1.2.2 submission,
+``store-submission-runbook.rst``. In Partner Center, create the 1.3.0 submission,
 replace the package, review the listing and release notes, and submit manually.
 Microsoft signs the Store package after certification; this is not the Direct
 signing decision.
