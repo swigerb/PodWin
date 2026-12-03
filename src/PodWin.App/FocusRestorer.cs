@@ -39,35 +39,47 @@ internal static class FocusRestorer
                 root.Content is not FrameworkElement content || content.XamlRoot != root)
                 return;
 
-            var focused = FocusManager.GetFocusedElement(root);
-            var focusedControl = focused as Control;
-            var focusedFrameworkElement = focused as FrameworkElement;
-            // Preserve non-Control focus, including selectable text; unknown kinds are conservative.
-            var focusedKind = focused switch
-            {
-                null => FocusedElementKind.None,
-                Control => FocusedElementKind.Control,
-                FrameworkElement => FocusedElementKind.FrameworkElement,
-                _ => FocusedElementKind.Other,
-            };
-            var dialogOpen = VisualTreeHelper.GetOpenPopupsForXamlRoot(root)
-                .Any(popup => popup.Child is ContentDialog);
-            var targetLoaded = target.IsLoaded && target.XamlRoot == root;
-            var targetUsable = IsUsable(target);
-            var restore = FocusRestoration.ShouldRestoreAfterDialog(
-                targetLoaded: targetLoaded,
-                targetUsable: targetUsable,
-                otherDialogOpen: dialogOpen,
-                currentFocusKind: focusedKind,
-                currentFocusLoaded: focusedFrameworkElement?.IsLoaded ?? true,
-                currentFocusAttachedToRoot: focusedFrameworkElement is null ||
-                    focusedFrameworkElement.XamlRoot == root,
-                currentFocusUsable: focusedControl is null || IsUsable(focusedControl),
-                currentFocusIsTarget: ReferenceEquals(focused, target));
-
-            if (restore)
-                target.Focus(FocusState.Programmatic);
+            TryRestoreAfterDialogNow(target, root, static _ => false, closing);
         });
+    }
+
+    public static bool TryRestoreAfterDialogNow(
+        Control? target,
+        XamlRoot root,
+        Func<object?, bool> isParked,
+        Func<bool> closing)
+    {
+        if (target is null || closing() ||
+            root.Content is not FrameworkElement content || content.XamlRoot != root)
+            return false;
+
+        var focused = FocusManager.GetFocusedElement(root);
+        var focusedControl = focused as Control;
+        var focusedFrameworkElement = focused as FrameworkElement;
+        var focusedKind = focused switch
+        {
+            null => FocusedElementKind.None,
+            Control => FocusedElementKind.Control,
+            FrameworkElement => FocusedElementKind.FrameworkElement,
+            _ => FocusedElementKind.Other,
+        };
+        var dialogOpen = VisualTreeHelper.GetOpenPopupsForXamlRoot(root)
+            .Any(popup => popup.Child is ContentDialog);
+        var restore = FocusRestoration.ShouldRestoreAfterDialog(
+            targetLoaded: target.IsLoaded && target.XamlRoot == root,
+            targetUsable: IsUsable(target),
+            otherDialogOpen: dialogOpen,
+            currentFocusKind: focusedKind,
+            currentFocusLoaded: focusedFrameworkElement?.IsLoaded ?? true,
+            currentFocusAttachedToRoot: focusedFrameworkElement is null ||
+                focusedFrameworkElement.XamlRoot == root,
+            currentFocusUsable: focusedControl is null || IsUsable(focusedControl),
+            currentFocusIsTarget: ReferenceEquals(focused, target),
+            currentFocusIsParked: isParked(focused));
+
+        if (restore)
+            target.Focus(FocusState.Programmatic);
+        return restore;
     }
 
     private static bool IsUsable(Control control) =>

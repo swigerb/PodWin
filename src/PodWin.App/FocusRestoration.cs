@@ -20,7 +20,8 @@ public sealed class FocusRestoration
         bool currentFocusLoaded,
         bool currentFocusAttachedToRoot,
         bool currentFocusUsable,
-        bool currentFocusIsTarget) =>
+        bool currentFocusIsTarget,
+        bool currentFocusIsParked = false) =>
         targetLoaded &&
         targetUsable &&
         !otherDialogOpen &&
@@ -29,7 +30,14 @@ public sealed class FocusRestoration
              currentFocusLoaded,
              currentFocusAttachedToRoot,
              currentFocusUsable) ||
-         currentFocusIsTarget);
+         currentFocusIsTarget ||
+         currentFocusIsParked);
+
+    public static bool ShouldHandoffBeforeDialog(
+        bool targetLoaded,
+        bool targetAttachedToRoot,
+        bool targetUsable) =>
+        targetLoaded && targetAttachedToRoot && targetUsable;
 
     public static bool IsCurrentFocusValid(
         FocusedElementKind kind,

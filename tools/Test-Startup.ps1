@@ -7305,6 +7305,8 @@ function Assert-CommandPalette {
     $anchor.SetFocus()
     Assert-FocusedId 'CommandPaletteButton' 'keyboard focus on the title-bar command palette button before Space'
     Start-Sleep -Milliseconds 1500
+    Assert-FocusedId 'CommandPaletteButton' `
+        'keyboard focus remains on the title-bar command palette button before Space'
     if (Find-PodWinToolTip 'Ctrl+1') {
         $diagnosticPhase = ([string] $script:phase) -replace '[\r\n;]', ' '
         [Console]::Error.WriteLine("UnexpectedKeyboardAcceleratorTooltip; Phase=$diagnosticPhase")

@@ -67,7 +67,21 @@ internal static class ContentDialogPresenter
         return shown;
     }
 
-    public static async Task<ContentDialogResult?> ShowAsync(ContentDialog dialog, CancellationToken cancellationToken = default)
+    public static Task<ContentDialogResult?> ShowAsync(
+        ContentDialog dialog,
+        CancellationToken cancellationToken = default) =>
+        ShowAsyncCore(dialog, beforeShow: null, cancellationToken);
+
+    public static Task<ContentDialogResult?> ShowAsync(
+        ContentDialog dialog,
+        Action beforeShow,
+        CancellationToken cancellationToken = default) =>
+        ShowAsyncCore(dialog, beforeShow, cancellationToken);
+
+    private static async Task<ContentDialogResult?> ShowAsyncCore(
+        ContentDialog dialog,
+        Action? beforeShow,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (dialog.XamlRoot is not { } xamlRoot)
@@ -89,6 +103,8 @@ internal static class ContentDialogPresenter
             await BeforeShowAsync(xamlRoot, cancellationToken);
             DialogTheme.Apply(dialog, xamlRoot);
             ApplyConfirmationButtonResources(dialog);
+            cancellationToken.ThrowIfCancellationRequested();
+            beforeShow?.Invoke();
             cancellationToken.ThrowIfCancellationRequested();
             using var registration = RegisterCancellation(active, cancellationToken);
             if (!active.CanShow)

@@ -2,6 +2,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using PodWin.Core;
 using PodWin.Presentation;
 
@@ -119,19 +120,65 @@ internal sealed class ShellCommandPaletteHost
 
         try
         {
+            var focusParkedByPalette = FocusManager.GetFocusedElement(root);
+            var windowContent = root.Content as FrameworkElement;
+            var windowTitleBar = FindWindowTitleBar(windowContent);
             using var dialog = new UserGuideDialog(strings)
             {
                 XamlRoot = root,
                 RequestedTheme = DialogTheme.Of(root)
             };
-            await ContentDialogPresenter.ShowAsync(dialog, lifetimeToken);
+            Action handoffFocus = () =>
+            {
+                if (previousFocus is not null &&
+                    FocusRestoration.ShouldHandoffBeforeDialog(
+                        targetLoaded: previousFocus.IsLoaded,
+                        targetAttachedToRoot: previousFocus.XamlRoot == root,
+                        targetUsable: previousFocus.IsEnabled &&
+                            previousFocus.IsTabStop &&
+                            previousFocus.Visibility == Visibility.Visible))
+                {
+                    previousFocus.Focus(FocusState.Programmatic);
+                }
+            };
+            void RestoreOnClosed(ContentDialog sender, ContentDialogClosedEventArgs args)
+            {
+                sender.Closed -= RestoreOnClosed;
+                var firstFocusableAtClose = windowContent is null
+                    ? null
+                    : FocusManager.FindFirstFocusableElement(windowContent);
+                FocusRestorer.TryRestoreAfterDialogNow(
+                    previousFocus,
+                    root,
+                    focused => ReferenceEquals(focused, focusParkedByPalette) ||
+                        ReferenceEquals(focused, firstFocusableAtClose) ||
+                        ReferenceEquals(focused, windowTitleBar),
+                    closing);
+            }
+            dialog.Closed += RestoreOnClosed;
+            await ContentDialogPresenter.ShowAsync(dialog, handoffFocus, lifetimeToken);
         }
         catch (OperationCanceledException) when (lifetimeToken.IsCancellationRequested)
         {
             return;
         }
-
-        FocusRestorer.RestoreAfterDialog(previousFocus, xamlRoot, closing);
     }
+    private static TitleBar? FindWindowTitleBar(DependencyObject? element)
+    {
+        if (element is TitleBar titleBar)
+            return titleBar;
+        if (element is null)
+            return null;
+
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(element); index++)
+        {
+            var result = FindWindowTitleBar(VisualTreeHelper.GetChild(element, index));
+            if (result is not null)
+                return result;
+        }
+
+        return null;
+    }
+
     private void ShowContainer(ContainerSummary container) => showContainer(container);
 }
