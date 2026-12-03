@@ -98,7 +98,18 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
             if (ViewModel.NeedsPolling)
                 refreshTimer.Start();
             else
+            {
                 refreshTimer.Stop();
+                if (StopButton.FocusState != FocusState.Unfocused)
+                {
+                    DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+                    {
+                        if (!ViewModel.NeedsPolling && FollowButton.IsEnabled &&
+                            FollowButton.Visibility == Visibility.Visible)
+                            FollowButton.Focus(FocusState.Programmatic);
+                    });
+                }
+            }
         }
 #if PODWIN_UI_SMOKE
         if (args.PropertyName == nameof(ViewModel.NeedsPolling))
@@ -267,11 +278,13 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
             ViewModel.Options = new(true, (int)TailInput.Value, since, TimestampsInput.IsChecked == true);
             await ViewModel.StartAsync(lifetime?.Token ?? CancellationToken.None);
             RefreshOutput();
-            if (startedFromPrompt && ViewModel.State is ContainerLogsState.Reading or ContainerLogsState.Failed)
+            if (startedFromPrompt && ViewModel.State != ContainerLogsState.Idle)
             {
                 DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
                 {
-                    Button target = ViewModel.State == ContainerLogsState.Failed ? FollowButton : StopButton;
+                    Button target = StopButton.IsEnabled && StopButton.Visibility == Visibility.Visible
+                        ? StopButton
+                        : FollowButton;
                     if (target.IsEnabled && target.Visibility == Visibility.Visible)
                         target.Focus(FocusState.Programmatic);
                 });

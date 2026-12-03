@@ -4240,10 +4240,15 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("enabled top-bar Follow after starting logs", details);
         Assert.Contains("enabled Stop after starting logs", details);
         Assert.Contains("cleared secrets acknowledgment export warning", details);
-        int acknowledgment = details.IndexOf("cleared secrets acknowledgment export warning",
-            StringComparison.Ordinal);
-        Assert.Contains("Assert-Calls 2 $trace", details[(acknowledgment + 1)..],
-            StringComparison.Ordinal);
+        Assert.Contains(
+            "'cleared secrets acknowledgment export warning'\n" +
+            "        Assert-Calls 2 $trace",
+            details, StringComparison.Ordinal);
+        int idleFollowPrompt = details.IndexOf(
+            "By-Id 'ContainerLogsFollowPrompt' } 'idle Follow prompt'", StringComparison.Ordinal);
+        int idleFollowAbsence = details.IndexOf(
+            "Idle logs must not expose the redundant top-bar Follow action.", StringComparison.Ordinal);
+        Assert.True(idleFollowPrompt >= 0 && idleFollowAbsence > idleFollowPrompt);
         Assert.Contains(",gate:Logs,info,logs:follow", details, StringComparison.Ordinal);
         Assert.Contains("2 matches", details, StringComparison.Ordinal);
         Assert.Contains("[stdout] smoke-web ready: needle", details, StringComparison.Ordinal);
@@ -4314,13 +4319,20 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(",gate:Logs,info,logs:follow", details, StringComparison.Ordinal);
         Assert.Contains("[stdout] smoke-web ready: needle", details, StringComparison.Ordinal);
         Assert.Contains("[stderr] smoke-web diagnostic: needle", details, StringComparison.Ordinal);
-        Assert.Contains("Invoke-Button 'ContainerLogsStop'", details, StringComparison.Ordinal);
+        Assert.DoesNotContain("Invoke-Button 'ContainerLogsStop'", details, StringComparison.Ordinal);
+        Assert.Contains(
+            "$stop.SetFocus()\n" +
+            "        Assert-FocusedId 'ContainerLogsStop' 'Stop focus before stopping logs'\n" +
+            "        Send-Chord ([uint16[]] @()) ([uint16] 0x20)\n" +
+            "        Assert-FocusedId 'ContainerLogsFollow' 'Follow focus after stopping logs by keyboard'",
+            details, StringComparison.Ordinal);
         Assert.Contains("Start-Sleep -Seconds 3", details, StringComparison.Ordinal);
 
         int overview = details.IndexOf("phase=Overview", StringComparison.Ordinal);
         int follow = details.IndexOf(
             "Send-Chord ([uint16[]] @()) ([uint16] 0x20)", StringComparison.Ordinal);
-        int stop = details.IndexOf("Invoke-Button 'ContainerLogsStop'", StringComparison.Ordinal);
+        int stop = details.IndexOf("Assert-FocusedId 'ContainerLogsFollow' 'Follow focus after stopping logs by keyboard'",
+            StringComparison.Ordinal);
         int stoppedStable = details.IndexOf("phase=Stopped", StringComparison.Ordinal);
         Assert.True(overview >= 0 && follow > overview && stop > follow && stoppedStable > stop);
     }

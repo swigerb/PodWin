@@ -5288,7 +5288,12 @@ function Assert-ContainerDetails {
         if ($matchCount.Current.IsOffscreen) { throw 'The log match count is offscreen.' }
         Assert-Calls 2 $trace
         Save-DetailsScreenshot "details-logs-follow-$opening"
-        Invoke-Button 'ContainerLogsStop'
+        $stop = By-Id 'ContainerLogsStop'
+        if (-not $stop) { throw 'Stop must remain available before keyboard activation.' }
+        $stop.SetFocus()
+        Assert-FocusedId 'ContainerLogsStop' 'Stop focus before stopping logs'
+        Send-Chord ([uint16[]] @()) ([uint16] 0x20)
+        Assert-FocusedId 'ContainerLogsFollow' 'Follow focus after stopping logs by keyboard'
         $null = Wait-ContainerLogStoppedStatus "Stopped-$opening"
         $stoppedTimer = Wait-ContainerLogTimerStatus 'ContainerDetailsHeaderClose' "Stopped-$opening"
         if ($stoppedTimer.Ticks -lt $readingTimer.Ticks -or $stoppedTimer.Running) {

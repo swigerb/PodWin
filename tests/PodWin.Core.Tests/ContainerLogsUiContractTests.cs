@@ -144,9 +144,21 @@ public sealed class ContainerLogsUiContractTests
         Assert.Contains("x:Name=\"FollowButton\"", xaml.ToString());
         Assert.Contains("x:Name=\"StopButton\"", xaml.ToString());
         Assert.Contains("x:Name=\"FollowPromptButton\"", xaml.ToString());
+        string changed = MethodBody(code, "private void ViewModel_PropertyChanged", "private void RefreshOutput");
+        Assert.Matches(
+            @"if \(StopButton\.FocusState != FocusState\.Unfocused\)\s*\{\s*" +
+            @"DispatcherQueue\.TryEnqueue\(Microsoft\.UI\.Dispatching\.DispatcherQueuePriority\.Low, \(\) =>\s*\{\s*" +
+            @"if \(!ViewModel\.NeedsPolling && FollowButton\.IsEnabled &&\s*" +
+            @"FollowButton\.Visibility == Visibility\.Visible\)\s*" +
+            @"FollowButton\.Focus\(FocusState\.Programmatic\);",
+            changed);
         string follow = MethodBody(code, "private async void Follow_Click", "private async void Stop_Click");
         Assert.Contains("ReferenceEquals(sender, FollowPromptButton)", follow);
-        Assert.Contains("target = ViewModel.State == ContainerLogsState.Failed ? FollowButton : StopButton", follow);
+        Assert.Contains("startedFromPrompt && ViewModel.State != ContainerLogsState.Idle", follow);
+        Assert.Matches(
+            @"Button target = StopButton\.IsEnabled && StopButton\.Visibility == Visibility\.Visible\s*" +
+            @"\? StopButton\s*:\s*FollowButton;",
+            follow);
         Assert.Contains("target.Focus(FocusState.Programmatic);", follow);
 
         var resources = XDocument.Load(FindSourceFile(
@@ -255,7 +267,7 @@ public sealed class ContainerLogsUiContractTests
         Assert.Matches(
             @"if \(args\.PropertyName == nameof\(ViewModel\.NeedsPolling\)\)\s*\{\s*" +
             @"if \(ViewModel\.NeedsPolling\)\s*refreshTimer\.Start\(\);\s*" +
-            @"else\s*refreshTimer\.Stop\(\);\s*\}",
+            @"else\s*\{\s*refreshTimer\.Stop\(\);",
             changed);
     }
 
