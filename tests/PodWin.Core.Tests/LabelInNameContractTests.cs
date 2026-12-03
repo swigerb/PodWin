@@ -19,6 +19,10 @@ public sealed class LabelInNameContractTests
         ["ContainerRowActions"] = ("{x:Bind local:ContainerRowText.ActionName(Name, Id)}", "ContainersRowActionName"),
         ["ContainerRowDetails"] = ("{x:Bind local:ContainerRowText.DetailsName(Name, Id)}", "ContainersRowDetailsName"),
         ["NetworksCopyId"] = ("{x:Bind CopyAccessibleName}", "NetworksCopyIdName"),
+        ["NetworksEndpointCopyId"] =
+            ("{x:Bind CopyAccessibleName}", "NetworksEndpointCopyIdName"),
+        ["NetworksEndpointViewContainer"] =
+            ("{x:Bind ViewContainerAccessibleName}", "NetworksEndpointViewContainerName"),
         ["VolumesRowDetails"] = ("{x:Bind DetailsAccessibleName}", "VolumesRowDetailsName"),
         ["VolumeDetailsReveal"] =
             ("{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}", "VolumeDetailsRevealAccessibleName"),

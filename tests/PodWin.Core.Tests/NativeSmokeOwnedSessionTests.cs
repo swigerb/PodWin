@@ -157,9 +157,10 @@ public sealed class NativeSmokeOwnedSessionTests
         Assert.Equal(running + ",owned:networks,owned:network-inspect", fake.Trace);
         Assert.Equal(new[] { owned, owned }, asked);
         var row = Assert.Single(networks.Items);
-        Assert.Equal(("podwin-smoke", OwnedNetworkId, "bridge / local", ""), (row.Name, row.Id, row.Kind, row.Endpoints));
+        Assert.Equal(("podwin-smoke", OwnedNetworkId, "bridge / local"), (row.Name, row.Id, row.Kind));
+        Assert.Empty(row.Endpoints);
         Assert.Equal(OwnedNetworkId[..12], row.ShortId);
-        Assert.Equal("Networks observed in PodWin. Reference completeness remains unknown.", networks.Status);
+        Assert.StartsWith("Snapshot · 1 of 1 network · ", networks.Status, StringComparison.Ordinal);
         Assert.Equal(0, fake.InventoryReads);
         Assert.Equal(0, fake.NetworkMutations);
         await Assert.ThrowsAsync<InvalidOperationException>(() => fake.RunAsync(
