@@ -40,6 +40,9 @@ public sealed partial class AgentSandboxesPage : Page
         }
         uiSettings.TextScaleFactorChanged += TextScaleFactorChanged;
         Bindings.Update();
+#if PODWIN_UI_SMOKE
+        PublishNativeSmokeActionSeverity();
+#endif
         ViewModel.Activate();
         UpdateConnectionLayout(AgentConnectionCard.ActualWidth);
     }
@@ -57,7 +60,17 @@ public sealed partial class AgentSandboxesPage : Page
     {
         if (e.PropertyName == nameof(AgentSandboxesViewModel.ClientConfiguration))
             CopyConfigStatus.Visibility = Visibility.Collapsed;
+#if PODWIN_UI_SMOKE
+        if (e.PropertyName == nameof(AgentSandboxesViewModel.HasLastActionError))
+            PublishNativeSmokeActionSeverity();
+#endif
     }
+
+#if PODWIN_UI_SMOKE
+    private void PublishNativeSmokeActionSeverity() =>
+        AutomationProperties.SetItemStatus(
+            AgentSandboxesLastAction, ActionSeverity(ViewModel.HasLastActionError).ToString());
+#endif
 
     private async void RuntimeUnavailableGuide_Click(object sender, RoutedEventArgs e)
     {
@@ -229,8 +242,6 @@ public sealed partial class AgentSandboxesPage : Page
     };
     public static InfoBarSeverity ActionSeverity(bool hasError) =>
         hasError ? InfoBarSeverity.Error : InfoBarSeverity.Informational;
-    public static string ActionSeverityText(bool hasError) =>
-        ActionSeverity(hasError).ToString();
     public static bool CanKillSandbox(string state, bool isRunning) =>
         !isRunning && !string.Equals(state, SandboxState.Stopping.ToString(), StringComparison.Ordinal);
     public static Visibility ShowKillLabel(string state) =>

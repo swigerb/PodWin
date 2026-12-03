@@ -15,6 +15,8 @@ public sealed class AgentSandboxLogsNavigationTests
         Assert.Null(AgentSandboxLogsNavigation.ResolveContainer(containers, target.Id));
         containers.Apply([target, other]);
         Assert.Same(target, AgentSandboxLogsNavigation.ResolveContainer(containers, target.Id));
+        containers.Invalidate();
+        Assert.Null(AgentSandboxLogsNavigation.ResolveContainer(containers, target.Id));
         Assert.Null(AgentSandboxLogsNavigation.ResolveContainer(containers, "SANDBOX-CONTAINER"));
         Assert.Null(AgentSandboxLogsNavigation.ResolveContainer(containers, ""));
 
