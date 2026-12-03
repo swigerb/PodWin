@@ -10509,12 +10509,12 @@ try {
                 }
             }
             if ($destination -eq 'Containers') {
-                $null = Wait-ForUi {
-                    if (By-Id 'FirstRunSetupCard') { $true }
-                    elseif (By-Id 'ContainerInventory' -or By-Id 'ContainersEmptyStateTitle') { $true }
+                $setupCard = Wait-ForUi {
+                    $card = By-Id 'FirstRunSetupCard'
+                    if ($card) { $card }
+                    elseif ((By-Id 'ContainerInventory') -or (By-Id 'ContainersEmptyStateTitle')) { 'none' }
                 } 'Containers setup card or inventory/empty state'
-                if (By-Id 'FirstRunSetupCard') {
-                    $setupCard = Wait-ForUi { By-Id 'FirstRunSetupCard' } 'the first-run setup card'
+                if ($setupCard -ne 'none') {
                     Assert-VisibleBounds $setupCard $window.Current.BoundingRectangle 'first-run setup card'
                     $null = Wait-ForUi { if (-not (By-Id 'ContainersEmptyStateTitle')) { $true } } 'the first-run setup card hidden the Containers connect empty state'
                     Write-Host "PASS: the first-run setup card is the single Containers CTA; the connect empty state is hidden."
