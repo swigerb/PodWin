@@ -1660,10 +1660,10 @@ function Assert-SecondarySections([string] $Destination) {
 function Assert-EnvironmentContent {
     foreach ($name in @(
         'Inventory connection',
-        'Discovered sessions',
+        'External WSLc sessions',
         'Session manager version',
         'WSL version',
-        'Not reported in this snapshot.',
+        'Not reported',
         'WSLc version',
         '3.0.4'
     )) {
@@ -1673,8 +1673,8 @@ function Assert-EnvironmentContent {
 
 function Assert-EnvironmentActions {
     $discover = Wait-InViewport { By-Id 'EnvironmentDiscoverButton' } 'Environment Discover action'
-    if ($discover.Current.Name -ne 'Discover' -or -not $discover.Current.IsEnabled) {
-        throw "Environment Discover action was '$($discover.Current.Name)' or disabled."
+    if ($discover.Current.Name -ne 'Retry discovery' -or -not $discover.Current.IsEnabled) {
+        throw "Environment Retry discovery action was '$($discover.Current.Name)' or disabled."
     }
     $connect = Wait-InViewport { By-Id 'EnvironmentSessionConnect_69' } 'Environment session Connect action'
     if ($connect.Current.Name -ne 'Connect to UI smoke' -or -not $connect.Current.IsEnabled) {
@@ -2011,7 +2011,7 @@ function Assert-Arm64Journey {
     if (-not $PseudoLocale) {
         $nameCondition = [System.Windows.Automation.PropertyCondition]::new(
             [System.Windows.Automation.AutomationElement]::NameProperty,
-            'Unavailable on Arm64 PCs in this version')
+            'Unavailable (Arm64)')
         $unavailableValues = @(Wait-ForUi {
             try {
                 $values = @($window.FindAll(
@@ -2022,6 +2022,9 @@ function Assert-Arm64Journey {
                 if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
             }
         } 'Arm64 Environment unavailable values')
+        if (Visible-Name 'Unavailable on Arm64 PCs in this version') {
+            throw 'Environment still displayed the verbose Arm64 value.'
+        }
         if (Visible-Name 'Unknown; runtime discovery failed or was canceled.') {
             throw 'Environment still displayed a discovery-failed warning on Arm64.'
         }
@@ -2546,6 +2549,53 @@ function Assert-OwnedSessionJourney {
     Open-SessionFlyout
     Assert-RunningOwnedSessionFlyout 'created, verified, and connected session' 'Connected · PodWin session'
     Assert-FooterSnapshotText 'Owned'
+    Close-SessionFlyout
+    (Wait-ForUi { By-Id 'NavigateEnvironment' } 'Environment navigation while owned session is connected').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $connectedDiscover = Wait-InViewport { By-Id 'EnvironmentDiscoverButton' } 'connected Environment Retry discovery action'
+    if ($connectedDiscover.Current.Name -cne 'Retry discovery' -or $connectedDiscover.Current.IsEnabled) {
+        throw "Connected Environment Retry discovery action was '$($connectedDiscover.Current.Name)', enabled=$($connectedDiscover.Current.IsEnabled)."
+    }
+    if ($connectedDiscover.Current.HelpText -cne 'Disconnect before re-running discovery') {
+        throw "Connected Environment Retry discovery HelpText was '$($connectedDiscover.Current.HelpText)'."
+    }
+    $null = Wait-InViewport { By-Name 'External WSLc sessions' } 'connected external sessions card title'
+    $null = Wait-InViewport { By-Name 'UI smoke' } 'connected external session row'
+    $externalSessions = Wait-ForUi { By-Id 'EnvironmentSessionsList' } 'external sessions list'
+    $ownerName = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::NameProperty, 'PodWin')
+    if ($externalSessions.FindFirst(
+            [System.Windows.Automation.TreeScope]::Descendants, $ownerName)) {
+        throw 'Environment listed the managed PodWin session in external sessions.'
+    }
+    if (Visible-Name 'No existing sessions were discovered.') {
+        throw 'Connected Environment still says that no sessions exist.'
+    }
+    $connectedDiscoverBounds = $connectedDiscover.Current.BoundingRectangle
+    Initialize-KeyboardInput
+    Assert-ForegroundWindow
+    $discoverCenterX = [int]($connectedDiscoverBounds.Left + $connectedDiscoverBounds.Width / 2)
+    $discoverCenterY = [int]($connectedDiscoverBounds.Top + $connectedDiscoverBounds.Height / 2)
+    Set-PointerPosition $discoverCenterX $discoverCenterY
+    $discoverTooltip = Wait-ForUiOptional {
+        Find-PodWinToolTip 'Disconnect before re-running discovery'
+    } 5000
+    if (-not $discoverTooltip) {
+        $reset = Get-WindowPointerResetPoint $process.MainWindowHandle $window.Current.BoundingRectangle
+        Set-PointerPosition $reset.X $reset.Y
+        $null = Wait-ForUi { -not (Find-PodWinToolTip 'Disconnect before re-running discovery') } 'disabled Environment tooltip dismissed before retry'
+        Set-PointerPosition $discoverCenterX $discoverCenterY
+        $discoverTooltip = Wait-ForUiOptional {
+            Find-PodWinToolTip 'Disconnect before re-running discovery'
+        } 5000
+    }
+    if (-not $discoverTooltip) {
+        throw 'The disabled Environment Retry discovery tooltip was not reachable.'
+    }
+    Write-Host 'PASS: connected Environment Retry discovery is present, disabled, and exposes its tooltip.'
+    $tooltipReset = Get-WindowPointerResetPoint $process.MainWindowHandle $window.Current.BoundingRectangle
+    Set-PointerPosition $tooltipReset.X $tooltipReset.Y
+    $null = Wait-ForUi { -not (Find-PodWinToolTip 'Disconnect before re-running discovery') } 'disabled Environment tooltip dismissed'
     Assert-Calls 0 $ownedConnectTrace
     Assert-SessionFlyoutCapability `
         'Connected · PodWin session' `
@@ -2555,6 +2605,20 @@ function Assert-OwnedSessionJourney {
     Open-SessionFlyout
     Invoke-Button 'DisconnectButton'
     Assert-SessionStatusName 'Session running (detached)'
+    $disconnectedDiscover = Wait-ForUi {
+        $element = By-Id 'EnvironmentDiscoverButton'
+        if ($element -and -not $element.Current.IsOffscreen) { $element }
+    } 'disconnected Environment Retry discovery action without changing scroll'
+    if ($disconnectedDiscover.Current.Name -cne 'Retry discovery' -or -not $disconnectedDiscover.Current.IsEnabled) {
+        throw "Disconnected Environment Retry discovery action was '$($disconnectedDiscover.Current.Name)', enabled=$($disconnectedDiscover.Current.IsEnabled)."
+    }
+    $disconnectedDiscoverBounds = $disconnectedDiscover.Current.BoundingRectangle
+    if ([Math]::Abs($connectedDiscoverBounds.X - $disconnectedDiscoverBounds.X) -gt 0.1 -or
+        [Math]::Abs($connectedDiscoverBounds.Y - $disconnectedDiscoverBounds.Y) -gt 0.1 -or
+        [Math]::Abs($connectedDiscoverBounds.Width - $disconnectedDiscoverBounds.Width) -gt 0.1 -or
+        [Math]::Abs($connectedDiscoverBounds.Height - $disconnectedDiscoverBounds.Height) -gt 0.1) {
+        throw "Environment Retry discovery moved after disconnect: connected=$connectedDiscoverBounds disconnected=$disconnectedDiscoverBounds."
+    }
     Assert-Calls 0 $ownedConnectTrace
 
     if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq
@@ -10747,7 +10811,7 @@ try {
                     } "$envTheme theme rendering on Environment"
                     $null = Wait-ForUi { By-Id 'EnvironmentPageReady' } "the $envTheme Environment inventory card is visible"
                     Start-Sleep -Milliseconds 300
-                    foreach ($value in 'Not reported in this snapshot.', '3.0.4', 'Not read yet') {
+                    foreach ($value in 'Not reported', '3.0.4', 'Not read yet') {
                         Assert-VisibleBounds (Visible-Name $value) $window.Current.BoundingRectangle "Environment value '$value' ($envTheme)"
                     }
                     Save-DetailsScreenshot "environment-disconnected-$envTheme"

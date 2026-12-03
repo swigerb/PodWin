@@ -192,4 +192,6 @@
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
     <GridLength x:Key="PodWinPropertyGridLabelColumnWidth">164</GridLength>
+    <!-- AUD-14 -->
+    <x:Double x:Key="PodWinEnvironmentMetricMinHeight">32</x:Double>
 </ResourceDictionary>

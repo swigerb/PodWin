@@ -20,9 +20,9 @@
   <data name="EnvironmentStatusTitle" xml:space="preserve"><value>Environment status</value></data>
   <data name="EnvironmentNotReadYet" xml:space="preserve"><value>Not read yet</value></data>
   <data name="EnvironmentDiscoveryFailedValue" xml:space="preserve"><value>Unknown; runtime discovery failed or was canceled.</value></data>
-  <data name="EnvironmentWslVersionUnknown" xml:space="preserve"><value>Not reported in this snapshot.</value></data>
+  <data name="EnvironmentWslVersionUnknown" xml:space="preserve"><value>Not reported</value></data>
   <data name="EnvironmentNotReported" xml:space="preserve"><value>Not reported</value></data>
-  <data name="EnvironmentNoSessions" xml:space="preserve"><value>No existing sessions were discovered.</value></data>
+  <data name="EnvironmentNoSessions" xml:space="preserve"><value>No external WSLc sessions found.</value></data>
   <data name="EnvironmentSessionRow" xml:space="preserve"><value>{0} (ID {1})</value></data>
   <data name="EnvironmentDiscoverySucceeded" xml:space="preserve"><value>Runtime discovery succeeded. Only existing session names are listed; no session is connected.</value></data>
   <data name="EnvironmentDiscoveryFailed" xml:space="preserve"><value>Runtime discovery failed or was canceled. Runtime versions and session inventory are unknown.</value></data>
@@ -121,8 +121,8 @@
   <data name="EnvironmentVolumesLabel.Text" xml:space="preserve"><value>Volumes</value></data>
   <data name="EnvironmentNetworksLabel.Text" xml:space="preserve"><value>Networks</value></data>
   <data name="EnvironmentUsageLabel.Text" xml:space="preserve"><value>Usage</value></data>
-  <data name="EnvironmentSessionsLabel.Text" xml:space="preserve"><value>Discovered sessions</value></data>
-  <data name="EnvironmentSessionsList.AutomationProperties.Name" xml:space="preserve"><value>Discovered WSLc sessions</value></data>
+  <data name="EnvironmentSessionsLabel.Text" xml:space="preserve"><value>External WSLc sessions</value></data>
+  <data name="EnvironmentSessionsList.AutomationProperties.Name" xml:space="preserve"><value>External WSLc sessions</value></data>
   <data name="EnvironmentDiscoverAccessKey" xml:space="preserve"><value>D</value></data>
   <data name="EnvironmentSessionId" xml:space="preserve"><value>ID {0}</value></data>
   <data name="EnvironmentSessionConnected" xml:space="preserve"><value>Connected</value></data>
@@ -489,7 +489,7 @@
   <data name="PrerequisiteBlockedEmptySubtitle" xml:space="preserve"><value>PodWin can't look for WSLc sessions until the prerequisites above are met.</value></data>
   <data name="RuntimeUnavailableEmptyTitle" xml:space="preserve"><value>Container features aren't available on this PC</value></data>
   <data name="RuntimeUnavailableEmptySubtitle" xml:space="preserve"><value>PodWin runs natively on Arm64, but WSLc runtime features are unavailable on Arm64 in this version.</value></data>
-  <data name="EnvironmentRuntimeUnavailableValue" xml:space="preserve"><value>Unavailable on Arm64 PCs in this version</value></data>
+  <data name="EnvironmentRuntimeUnavailableValue" xml:space="preserve"><value>Unavailable (Arm64)</value></data>
   <data name="EnvironmentRuntimeUnavailableMessage" xml:space="preserve"><value>Container features are unavailable on this Arm64 PC in this version.</value></data>
   <data name="AgentSandboxesRuntimeUnavailableTitle" xml:space="preserve"><value>Agent sandboxes are unavailable</value></data>
   <data name="AgentSandboxesRuntimeUnavailableMessage" xml:space="preserve"><value>Agent sandboxes are unavailable on Arm64 PCs in this version.</value></data>
@@ -1886,4 +1886,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <!-- AUD-11 image-specific accessibility names. -->
   <data name="ImageDetailsRevealAccessibleName" xml:space="preserve"><value>Reveal environment values for this image</value></data>
   <data name="ImageDetailsValuesRevealedAccessibleName" xml:space="preserve"><value>Environment values revealed for this image</value></data>
+  <!-- AUD-14: Environment session copy -->
+  <data name="EnvironmentDiscoverDisabledHelp" xml:space="preserve"><value>Disconnect before re-running discovery</value></data>
+  <data name="EnvironmentNoExternalSessionsConnected" xml:space="preserve"><value>No external WSLc sessions found. PodWin's managed session is shown above.</value></data>
 </root>

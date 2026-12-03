@@ -519,10 +519,10 @@ try {
 
     $script:environmentContentNames = @(
         'Inventory connection',
-        'Discovered sessions',
+        'External WSLc sessions',
         'Session manager version',
         'WSL version',
-        'Not reported in this snapshot.',
+        'Not reported',
         'WSLc version',
         '3.0.4'
     )
