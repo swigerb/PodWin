@@ -369,15 +369,29 @@ public sealed class UserGuideTests
     public void ParseFlattensHardWrappedHttpsSetupLinkAndRelativeGuideLinksToReadableText()
     {
         var source = Read("docs", "user-guide.rst");
+        Assert.DoesNotMatch(@"\bPodWin\s+1(?:\.\d+)*\b", source);
         var link = Regex.Match(source, @"`official WSLc setup guide\s+<(?<target>[^>\s]+)>`_");
         Assert.True(link.Success);
         var target = link.Groups["target"].Value;
         Assert.True(Uri.TryCreate(target, UriKind.Absolute, out var uri));
         Assert.Equal(Uri.UriSchemeHttps, uri.Scheme);
         Assert.Equal("learn.microsoft.com", uri.Host);
+        Assert.Contains("`Official PodWin website <https://podwin.app>`_", source, StringComparison.Ordinal);
+        Assert.Contains("`Microsoft Store listing <https://apps.microsoft.com/detail/9P48Q1CXZ8KH>`_", source,
+            StringComparison.Ordinal);
         var sections = UserGuideDocument.Parse(source, "Untitled guide", "Warning");
         var related = Assert.Single(sections, s => s.Title == "Source and related guides").Text;
-        Assert.Contains("See Runtime architecture and trade-offs for separate-runtime inventories and VM boundaries, and Troubleshooting for actual error messages and recovery.", related, StringComparison.Ordinal);
+        Assert.Contains("Documentation index", related, StringComparison.Ordinal);
+        Assert.Contains("Troubleshooting", related, StringComparison.Ordinal);
+        Assert.Contains("Runtime architecture and trade-offs", related, StringComparison.Ordinal);
+        Assert.Contains("Agent sandboxes and MCP integration", related, StringComparison.Ordinal);
+        Assert.Contains("Official PodWin website", related, StringComparison.Ordinal);
+        Assert.Contains("Microsoft Store listing", related, StringComparison.Ordinal);
+        Assert.Contains("Support", related, StringComparison.Ordinal);
+        var gettingStarted = Assert.Single(sections, s => s.Title == "Getting started");
+        Assert.Contains(gettingStarted.Blocks, block => block.Kind == UserGuideBlockKind.ListItem);
+        var agentSandboxes = Assert.Single(sections, s => s.Title == "Agent Sandboxes and opt-in MCP");
+        Assert.Contains(agentSandboxes.Blocks, block => block.Kind == UserGuideBlockKind.ListItem);
     }
 
     [Fact]

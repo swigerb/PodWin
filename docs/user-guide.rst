@@ -19,43 +19,32 @@ test runtime, not real WSLc output. Each image has a dark-theme variant
 Getting started
 ---------------
 
-Direct installs require Windows 11 22H2 (build 22621) or later on x64. The
-Microsoft Store bundle contains native x64 and Arm64 packages and requires
-Windows 11 24H2 (build 26100) or later on both architectures. You
-also need the separately installed Microsoft WSLc client. Follow the
-`official WSLc setup guide
-<https://learn.microsoft.com/windows/wsl/wsl-container>`_ for prerequisites. PodWin
-does not bundle, install, or update WSL or WSLc, and it does not elevate permissions.
+* **Platform:** Direct installs require Windows 11 22H2 (build 22621) or later on x64.
+  The Microsoft Store bundle contains native x64 and Arm64 packages and requires
+  Windows 11 24H2 (build 26100) or later on both architectures.
+* **WSLc setup:** The separately installed Microsoft WSLc client is required. Follow the
+  `official WSLc setup guide
+  <https://learn.microsoft.com/windows/wsl/wsl-container>`_ for prerequisites. PodWin
+  does not bundle, install, or update WSL or WSLc, and it does not elevate permissions.
+* **Supported WSLc clients:** This version supports WSLc clients 3.0.3 and 3.0.4.
+* **Qualified WSLc 3.0.5:** With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. Stats and events are Core-only and are not shown in the UI.
+* **PodWin-owned sessions and SDK routes:** Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route. Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running.
+* **Volume and SDK limits:** On WSLc 3.0.5, volume removal works only on the qualified x64 builds 26100, 26200 and 26300; ordinary container actions stay unavailable. On Windows 11 24H2 and 25H2 (builds 26100 and 26200), owned-session, image-pull, and agent-sandbox SDK routes require the installed WSLc 3.0.5 runtime; installed runtimes 3.0.3 and 3.0.4 remain qualified for those SDK routes only on build 26300. CLI reads remain independent of the installed runtime.
+* **Other client versions:** With another client version, PodWin explains the mismatch and does not create the owned session or pull images.
+* **Runtime requirements:** Read-only discovery and inventory use the supported WSLc client. Owned-session operations (create, reconnect, check state, and terminate) also require the pinned SDK 3.0.3. Microsoft WSL 2.9.3 or later is a separate minimum. A supported environment is not proof that the runtime is healthy.
 
-This version supports WSLc clients 3.0.3 and 3.0.4. With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. Stats and events are Core-only and are not shown in the UI. Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route. Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running. On WSLc 3.0.5, volume removal works only on the qualified x64 builds 26100, 26200 and 26300; ordinary container actions stay unavailable. On Windows 11 24H2 and 25H2 (builds 26100 and 26200), owned-session, image-pull, and agent-sandbox SDK routes require the installed WSLc 3.0.5 runtime; installed runtimes 3.0.3 and 3.0.4 remain qualified for those SDK routes only on build 26300. CLI reads remain independent of the installed runtime. With another client version, PodWin explains the mismatch and does not create the owned session or pull images.
+* **Discovery starts:** Open PodWin to start discovery. Before it runs, **Discovery only** explains that no session has been opened and no inventory has been read. **Checking WSLc** replaces it while discovery runs, including retries.
+* **Discovery failures:** Each failure has a title and a next step. Checklist rows for fixable prerequisites normally link to Microsoft documentation.
+* **Arm64:** The architecture-specific row for Arm64 PCs has no help link and hides **Check again**. On Arm64, runtime pages replace session and MCP setup actions with an unavailable state; **Learn about Arm64 support** opens the offline **Limits** section.
+* **Retry:** For the other prerequisite failures, **Retry discovery** (Alt+D) repeats the read-only checks. It does not install, repair, update, or elevate dependencies, create a session, or start a VM.
+* **While discovery is blocked:** While that checklist is shown, inventory pages wait for the listed prerequisites instead of offering **Connect WSLc session**.
+* **Recovery:** If discovery fails, see `Troubleshooting <troubleshooting.rst>`_.
 
-Read-only discovery and inventory use the supported WSLc client. Owned-session
-operations (create, reconnect, check state, and terminate) also require the pinned
-SDK 3.0.3. Microsoft WSL 2.9.3 or later is a separate minimum. A supported environment
-is not proof that the runtime is healthy.
-
-Open PodWin to start discovery. Before it runs, **Discovery only** explains that no
-session has been opened and no inventory has been read. **Checking WSLc** replaces it
-while discovery runs, including retries. Each failure has a title and a next step.
-Checklist rows for fixable prerequisites normally link to Microsoft documentation.
-The architecture-specific row for Arm64 PCs has no help link and hides **Check again**.
-On Arm64, runtime pages replace session and MCP setup actions with an unavailable
-state; **Learn about Arm64 support** opens the offline **Limits** section.
-For the other prerequisite failures, **Retry discovery** (Alt+D) repeats the read-only
-checks. It does not install, repair, update, or elevate dependencies, create a session,
-or start a VM. While that checklist is shown, inventory pages wait for the listed
-prerequisites instead of offering **Connect WSLc session**. If discovery fails, see
-`Troubleshooting <troubleshooting.rst>`_.
-
-Open **Help** in the navigation footer or press **F1** to view this document inside
-PodWin in both Direct and Store builds. It is also available from **Settings > About
-PodWin > User guide**. The first-run card on the default page links to this guide and
-shows four live steps: prerequisites, session storage, the owned PodWin session, and
-the connected state. The owned-session step advances from **Create session** or
-**Reconnect** to **Check state**, then **Connect**. It uses no browser, network request,
-or external file association.
-Links and images are not interactive in this view. A missing or unreadable guide shows
-an error in the dialog and does not change discovery or inventory state.
+* **Open the guide:** Open **Help** in the navigation footer or press **F1** to view this document inside PodWin in both Direct and Store builds.
+* **Settings location:** It is also available from **Settings > About PodWin > User guide**.
+* **First-run setup:** The first-run card on the default page links to this guide and shows four live steps: prerequisites, session storage, the owned PodWin session, and the connected state.
+* **Owned-session steps:** The owned-session step advances from **Create session** or **Reconnect** to **Check state**, then **Connect**. It uses no browser, network request, or external file association.
+* **Offline behavior:** Links and images are not interactive in this view. A missing or unreadable guide shows an error in the dialog and does not change discovery or inventory state.
 
 Install channels
 ~~~~~~~~~~~~~~~~
@@ -587,49 +576,54 @@ Keyboard shortcuts:
 Agent Sandboxes and opt-in MCP
 ------------------------------
 
-Open **Agent Sandboxes** (Ctrl+6, access key A). Only app-owned sandboxes appear here.
-Direct and Store builds expose the same page, controls, and local MCP workflow.
-Ctrl+6 selects the page in either channel without enabling the listener.
-**Refresh registry** reads the cached registry of PodWin-owned sandbox records held by
-the shared manager. It does not read the runtime or native WSLc inventory.
-Navigation never enables MCP, reads native inventory, or starts a VM. The panel and the MCP
-tools share one retained manager. A page-level caption says that Kill Switch stops the sandbox container and keeps its storage.
-Each sandbox card labels the short **Sandbox** ID (the first eight hex digits of the sandbox
-GUID), followed by its copy-sandbox-ID button, then labels the short **Container** ID and its copy-container-ID button.
-The state badge uses a dot and semantic success or attention colors. The TTL countdown uses
-attention styling at five minutes or less and updates every second. It is measured in minutes
-(or hours once at least 60 minutes remain). The caption starts with the local TTL deadline in visible text,
-using the short time for today and the general date for another day, then shows any available
-command activity, the allowlist, output, and tokens. A production card shows
-**Allowlist: none (deny all) (requested; enforcement not qualified)** and never shows raw JSON.
-Token usage appears only when a meter reports it; otherwise it is omitted. When present, it uses
-a culture-aware group separator. The caption also shows cumulative output usage and limit when both are known—
-for example, **Output 768 KB of 4 MB used**. When only usage is unknown, it says
-**Output usage unavailable; limit 4 MB**. When only the limit is unknown, it says
-**Output 768 KB used; limit unavailable**. When both are unknown, it says
-**Output usage and limit unavailable**. A failed refresh keeps the last snapshot with a
-stale or error notice.
+* Open **Agent Sandboxes** (Ctrl+6, access key A). Only app-owned sandboxes appear here.
+  Direct and Store builds expose the same page, controls, and local MCP workflow.
+  Ctrl+6 selects the page in either channel without enabling the listener.
+* **Refresh registry** reads the cached registry of PodWin-owned sandbox records held by
+  the shared manager. It does not read the runtime or native WSLc inventory.
+* Navigation never enables MCP, reads native inventory, or starts a VM. The panel and the MCP
+  tools share one retained manager. A page-level caption says that Kill Switch stops the sandbox container and keeps its storage.
+* Each sandbox card labels the short **Sandbox** ID (the first eight hex digits of the sandbox
+  GUID), followed by its copy-sandbox-ID button, then labels the short **Container** ID and its copy-container-ID button.
+* The state badge uses a dot and semantic success or attention colors.
+* The TTL countdown uses attention styling at five minutes or less and updates every second.
+  It is measured in minutes (or hours once at least 60 minutes remain). The caption starts with
+  the local TTL deadline in visible text, using the short time for today and the general date
+  for another day, then shows any available command activity, the allowlist, output, and tokens.
+* A production card shows **Allowlist: none (deny all) (requested; enforcement not qualified)**
+  and never shows raw JSON.
+* Token usage appears only when a meter reports it; otherwise it is omitted. When present, it uses
+  a culture-aware group separator.
+* The caption also shows cumulative output usage and limit when both are known—for example,
+  **Output 768 KB of 4 MB used**.
+* When only usage is unknown, it says **Output usage unavailable; limit 4 MB**.
+* When only the limit is unknown, it says **Output 768 KB used; limit unavailable**.
+* When both are unknown, it says **Output usage and limit unavailable**.
+* A failed refresh keeps the last snapshot with a stale or error notice.
 
 .. figure:: images/synthetic/agentsandboxes-light.png
    :alt: PodWin title bar reading "WSLc container manager"; Agent Sandboxes page in light theme. The description is Local agents, sandboxes, and MCP. MCP is off. The warning says MCP is unavailable with NativeSmoke: listener unavailable (fake only). The Enable MCP for this launch action is visible. The Preview scope message says Kill Switch stops the sandbox container without deleting disk storage. This panel does not destroy sandboxes or reclaim storage. No agent sandboxes are active.
    :width: 100%
 
-The MCP listener is off by default. **Enable MCP for this launch** requires a disclosure and
-your confirmation. A saved preference never opens the pipe at startup. While the listener is
-serving, the compact client configuration box shows the command and arguments; **Copy client config** copies the
-full JSON. In the Store install, the copied command is the absolute
-``%LOCALAPPDATA%\Microsoft\WindowsApps\MightyB.PodWin_d0y5j9g26c5nc\podwin-mcp.exe`` alias
-path. In the Direct build, use ``PodWin.McpServer.exe`` from the Direct distribution;
-its client command is unchanged. Use the exact ``--pipe`` and ``--app-executable`` arguments
-that PodWin shows while serving. Run the MCP client as the same Windows user and at the
-same elevation as PodWin. If PodWin runs as administrator, start the MCP client as
-administrator too. Otherwise, PodWin refuses the sidecar before any MCP bytes are sent.
-This identity requirement never replaces consent. An agent request is not user consent.
-When no WSLc session is connected, the **Connect WSLc session** action
-appears in the empty state of the owned sandbox list, not in the MCP panel. Closing
-PodWin makes the sidecar return ``AppUnavailable``. It never launches PodWin automatically.
-The **MCP setup guide** link below that empty-state action opens this section of the
-offline user guide without changing MCP or the runtime. **Disable MCP** cancels pending requests.
+* The MCP listener is off by default. **Enable MCP for this launch** requires a disclosure and
+  your confirmation. A saved preference never opens the pipe at startup.
+* While the listener is serving, the compact client configuration box shows the command and
+  arguments; **Copy client config** copies the full JSON.
+* In the Store install, the copied command is the absolute
+  ``%LOCALAPPDATA%\Microsoft\WindowsApps\MightyB.PodWin_d0y5j9g26c5nc\podwin-mcp.exe`` alias
+  path. In the Direct build, use ``PodWin.McpServer.exe`` from the Direct distribution;
+  its client command is unchanged.
+* Use the exact ``--pipe`` and ``--app-executable`` arguments that PodWin shows while serving.
+* Run the MCP client as the same Windows user and at the same elevation as PodWin. If PodWin
+  runs as administrator, start the MCP client as administrator too. Otherwise, PodWin refuses
+  the sidecar before any MCP bytes are sent.
+* This identity requirement never replaces consent. An agent request is not user consent.
+* When no WSLc session is connected, the **Connect WSLc session** action appears in the empty
+  state of the owned sandbox list, not in the MCP panel.
+* Closing PodWin makes the sidecar return ``AppUnavailable``. It never launches PodWin
+  automatically. The **MCP setup guide** link below that empty-state action opens this
+  section of the offline user guide without changing MCP or the runtime.
+* **Disable MCP** cancels pending requests.
 
 If a tool call returns ``AppUnavailable``, read the sidecar's stderr:
 
@@ -643,19 +637,20 @@ If a tool call returns ``AppUnavailable``, read the sidecar's stderr:
   means the listener is unavailable or the endpoint is stale. Open PodWin,
   enable MCP for this launch, and copy fresh client configuration.
 
-Create, execute, and destroy requests each need a fresh confirmation in the UI for their
-exact request. A canceled dialog, a missing window, a canceled request, or a changed listener
-refuses the operation. Creation discloses automatic TTL and budget stopping. The create-sandbox
-consent dialog lists the **Cumulative output budget** before you confirm. When
-the output budget is spent, later commands are refused; the sandbox keeps
-running until TTL, Kill Switch, or Destroy.
-**Kill Switch** is a one-click row action that stops that exact
-owned workload without a second dialog. It works during execution and while MCP
-is disabled or faulted, and it never deletes disks. A stopping row shows
-**Stopping** until PodWin observes the stop. The button stays available while
-stopping so you can retry and recheck; a request alone is not proof of
-completion. Destroy is a separate consent-gated MCP action. MCP exposes no
-reclaim or removal tool, and VHDX compaction is unavailable.
+* Create, execute, and destroy requests each need a fresh confirmation in the UI for their
+  exact request. A canceled dialog, a missing window, a canceled request, or a changed listener
+  refuses the operation.
+* Creation discloses automatic TTL and budget stopping. The create-sandbox consent dialog
+  lists the **Cumulative output budget** before you confirm.
+* When the output budget is spent, later commands are refused; the sandbox keeps running until
+  TTL, Kill Switch, or Destroy.
+* **Kill Switch** is a one-click row action that stops that exact owned workload without a
+  second dialog. It works during execution and while MCP is disabled or faulted, and it never
+  deletes disks.
+* A stopping row shows **Stopping** until PodWin observes the stop. The button stays available
+  while stopping so you can retry and recheck; a request alone is not proof of completion.
+* Destroy is a separate consent-gated MCP action. MCP exposes no reclaim or removal tool, and
+  VHDX compaction is unavailable.
 
 After confirmation, **Create** pulls the requested image into a new private WSLc session and
 starts one container with networking disabled. Execute preserves the exact argv within the
@@ -674,41 +669,41 @@ operations, a minimal lifecycle wrapper uses one of two modes:
 * **PID-only mode:** no usable ``setsid`` is available. The wrapper records the PID
   and start identity and uses ``exec "$@"``. The kill addresses only the tracked process.
 
-A missing command exits with status 127, and PodWin reports that status unchanged.
-For a script file without a shebang, an ``exec "$@"`` result of ``ENOEXEC`` follows
-POSIX shell rules: the shell runs the file under the sandbox's ``/bin/sh``.
-
-The wrapper writes the relevant PID and start identity to a unique file under a
-mode-0700 private in-container temporary directory. The probe rejects a symlinked
-or differently owned directory, and the temporary PID write uses atomic rename
-and noclobber semantics.
-In every mode, user-supplied values remain positional arguments and are never
-interpolated into a shell program. PodWin does not use the wrapper when the executable
-begins with ``-``, because the POSIX ``exec`` builtin can interpret that value as an
-option.
-On request cancellation or timeout, PodWin starts a fresh in-container shell that validates
-that recorded identity and uses the shell's ``kill`` builtin for the process group, then the
-PID. In process-group mode, the kill script requires the current group ID to equal the
-tracked PID before sending SIGKILL to that group, then falls back to the tracked PID.
-PID-only mode addresses only the PID. PodWin reports cancellation or timeout only after the
-tracked process exits, and it removes the per-command file afterward. A confirmed stop means
-that the tracked process exited. It is a best-effort stop for well-behaved commands, not
-containment against a hostile workload, and it does not prove that every group member
-stopped. A child that leaves the group can remain; PID-only mode confirms nothing beyond the
-tracked process. For immediate containment, only Kill Switch or Destroy contain the sandbox
-workload on demand. TTL expiry also stops survivors when it stops the sandbox container. If the
-image lacks the wrapper prerequisites, PodWin runs the original argv directly. If the
-in-container kill cannot be issued or confirmed, PodWin reports an unconfirmed failure rather
-than claiming the tracked process stopped. It does not silently stop the whole container for
-this path.
-Only an empty allowlist (deny all) is accepted. Token metering and VHDX compaction are
-unavailable.
-Destroy deletes the container, then releases the retained sandbox owner; it does
-not delete the sandbox directory, ownership record, or VHDX. TTL expiry and Kill
-Switch stop the container without deleting storage. Closing PodWin releases the
-manager's retained owners and clears the in-memory registry, but it does not
-delete sandbox storage or prove that native cleanup happened. The next launch
-does not scan, reconnect, or remove those stale per-sandbox directories.
+* A missing command exits with status 127, and PodWin reports that status unchanged.
+* For a script file without a shebang, an ``exec "$@"`` result of ``ENOEXEC`` follows
+  POSIX shell rules: the shell runs the file under the sandbox's ``/bin/sh``.
+* The wrapper writes the relevant PID and start identity to a unique file under a
+  mode-0700 private in-container temporary directory.
+* The probe rejects a symlinked or differently owned directory, and the temporary PID write
+  uses atomic rename and noclobber semantics.
+* In every mode, user-supplied values remain positional arguments and are never interpolated
+  into a shell program.
+* PodWin does not use the wrapper when the executable begins with ``-``, because the POSIX
+  ``exec`` builtin can interpret that value as an option.
+* On request cancellation or timeout, PodWin starts a fresh in-container shell that validates
+  that recorded identity and uses the shell's ``kill`` builtin for the process group, then the PID.
+* In process-group mode, the kill script requires the current group ID to equal the tracked PID
+  before sending SIGKILL to that group, then falls back to the tracked PID.
+* PID-only mode addresses only the PID. PodWin reports cancellation or timeout only after the
+  tracked process exits, and it removes the per-command file afterward.
+* A confirmed stop means that the tracked process exited. It is a best-effort stop for
+  well-behaved commands, not containment against a hostile workload, and it does not prove that
+  every group member stopped.
+* A child that leaves the group can remain; PID-only mode confirms nothing beyond the tracked
+  process.
+* For immediate containment, only Kill Switch or Destroy contain the sandbox workload on demand.
+  TTL expiry also stops survivors when it stops the sandbox container.
+* If the image lacks the wrapper prerequisites, PodWin runs the original argv directly.
+* If the in-container kill cannot be issued or confirmed, PodWin reports an unconfirmed failure
+  rather than claiming the tracked process stopped. It does not silently stop the whole container
+  for this path.
+* Only an empty allowlist (deny all) is accepted. Token metering and VHDX compaction are unavailable.
+* Destroy deletes the container, then releases the retained sandbox owner; it does not delete the
+  sandbox directory, ownership record, or VHDX.
+* TTL expiry and Kill Switch stop the container without deleting storage.
+* Closing PodWin releases the manager's retained owners and clears the in-memory registry, but it
+  does not delete sandbox storage or prove that native cleanup happened. The next launch does not
+  scan, reconnect, or remove those stale per-sandbox directories.
 
 Sandbox storage is channel-specific:
 ``%LOCALAPPDATA%\PodWin.Sandboxes.Direct`` for Direct and
@@ -890,6 +885,12 @@ For planned features, see the README roadmap.
 Source and related guides
 -------------------------
 
-See `Runtime architecture and trade-offs <runtime-architecture.rst>`_ for
-separate-runtime inventories and VM boundaries, and
-`Troubleshooting <troubleshooting.rst>`_ for actual error messages and recovery.
+Use these resources for setup, recovery, and deeper implementation information:
+
+* `Documentation index <README.rst>`_: every guide and reference shipped with PodWin.
+* `Troubleshooting <troubleshooting.rst>`_: error messages, setup recovery, diagnostics, and storage guidance.
+* `Runtime architecture and trade-offs <runtime-architecture.rst>`_: separate-runtime inventories and VM boundaries.
+* `Agent sandboxes and MCP integration <mcp-integration.rst>`_: the opt-in local MCP server and sandbox workflow.
+* `Official PodWin website <https://podwin.app>`_: current product information.
+* `Microsoft Store listing <https://apps.microsoft.com/detail/9P48Q1CXZ8KH>`_: the canonical Store package.
+* `Support <../SUPPORT.rst>`_: safe reporting and support guidance.
