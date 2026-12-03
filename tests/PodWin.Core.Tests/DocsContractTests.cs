@@ -126,6 +126,20 @@ public sealed class DocsContractTests
     }
 
     [Fact]
+    public void UserGuideImageAndFigurePathsExist()
+    {
+        var guide = Read("docs", "user-guide.rst");
+        var docsFolder = Path.Combine(Root(), "docs");
+
+        Assert.Contains(".. figure:: images/synthetic/volumes-light.png", guide);
+        foreach (Match directive in Regex.Matches(guide, @"^\.\. (?:image|figure):: ([^\s]+)", RegexOptions.Multiline))
+        {
+            var relative = directive.Groups[1].Value;
+            Assert.True(File.Exists(Path.Combine(docsFolder, relative)), $"{relative} does not exist.");
+        }
+    }
+
+    [Fact]
     public void SettingsAboutDocumentationMatchesTheShippedGroupsAndActions()
     {
         var guide = Flat(Read("docs", "user-guide.rst"));
