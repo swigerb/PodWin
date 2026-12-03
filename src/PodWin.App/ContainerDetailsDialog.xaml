@@ -180,8 +180,7 @@
                                               Visibility="{x:Bind ViewModel.EnvironmentValuesRevealed, Mode=OneWay}"
                                               AutomationProperties.AutomationId="ContainerDetailsRevealCheckGlyph"
                                               AutomationProperties.AccessibilityView="Raw" />
-                                    <TextBlock x:Uid="ContainerDetailsRevealLabel"
-                                               Text="{x:Bind ViewModel.RevealLabel, Mode=OneWay}"
+                                    <TextBlock Text="{x:Bind ViewModel.RevealLabel, Mode=OneWay}"
                                                TextWrapping="Wrap" />
                                 </StackPanel>
                             </Button>
@@ -216,7 +215,7 @@
                             </ListView>
                             <Button Grid.Column="1" x:Uid="ContainerDetailsCopyVariable"
                                     Click="CopyVariable_Click" AccessKey="V"
-                                    IsEnabled="{x:Bind ViewModel.HasInspect, Mode=OneWay}"
+                                    IsEnabled="{x:Bind ViewModel.CanCopyEnvironmentVariable, Mode=OneWay}"
                                     AutomationProperties.AutomationId="ContainerDetailsCopyVariable">
                                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceCompact}">
                                     <FontIcon Glyph="&#xE8C8;" FontFamily="Segoe Fluent Icons" />

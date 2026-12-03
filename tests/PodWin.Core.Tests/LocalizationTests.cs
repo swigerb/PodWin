@@ -242,10 +242,10 @@ public sealed class LocalizationTests
     {
         string[] sourceFiles = ["ContainerDetailsViewModel.cs", "ContainerDetailsDialog.xaml.cs"];
         var keys = sourceFiles
-            .SelectMany(file => Regex.Matches(
-                File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ShellSource", file)),
-                """GetString\("(ContainerDetails[^"]+)"\)""")
-                .Select(match => match.Groups[1].Value))
+            .SelectMany(file => GetStringLiteralKeys(
+                File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ShellSource", file)))
+                .Select(literal => literal.Key))
+            .Where(key => key.StartsWith("ContainerDetails", StringComparison.Ordinal))
             .Distinct().Order().ToArray();
 
         string[] expectedKeys =
@@ -260,7 +260,9 @@ public sealed class LocalizationTests
             "ContainerDetailsPropertyNetworks", "ContainerDetailsPropertyPorts",
             "ContainerDetailsPropertyState", "ContainerDetailsPropertyUser",
             "ContainerDetailsPropertyWorkingDirectory", "ContainerDetailsReady",
-            "ContainerDetailsRevealed"
+            "ContainerDetailsRevealAccessibleName", "ContainerDetailsRevealed",
+            "ContainerDetailsRevealText", "ContainerDetailsValuesRevealedAccessibleName",
+            "ContainerDetailsValuesRevealedLabel"
         ];
         Assert.Equal(expectedKeys, keys);
         Assert.All(keys, key => Assert.True(
@@ -346,7 +348,10 @@ public sealed class LocalizationTests
                     Assert.True(resources.TryGetValue(uid + ".Text", out var label) &&
                         !string.IsNullOrWhiteSpace(label), uid);
             }
-            if (element.Name.LocalName is "Button" or "ComboBox" or "TextBox" or "SelectorBarItem")
+            var hasBoundName = ((string?)element.Attribute("AutomationProperties.Name"))
+                ?.StartsWith("{x:Bind", StringComparison.Ordinal) == true;
+            if (!hasBoundName &&
+                element.Name.LocalName is "Button" or "ComboBox" or "TextBox" or "SelectorBarItem")
                 Assert.True(resources.TryGetValue(uid + ".AutomationProperties.Name", out var name) &&
                     !string.IsNullOrWhiteSpace(name), uid);
             if (element.Name.LocalName == "SelectorBarItem")
@@ -1905,14 +1910,19 @@ public sealed class LocalizationTests
     public void GetStringLiteralKeysAreResourceLoaderSafeAndExistInEnglishResources()
     {
         var root = RepositoryRoot();
-        var keyPattern = new Regex("""GetString\(\s*"((?:[^"\\]|\\.)*)"\s*\)""");
         var usages = scannedProjects
             .SelectMany(project => new DirectoryInfo(Path.Combine(root, "src", project))
                 .EnumerateFiles("*.cs", SearchOption.AllDirectories))
             .Where(file => !file.FullName.Split(Path.DirectorySeparatorChar).Any(s => s is "obj" or "bin"))
-            .SelectMany(file => keyPattern.Matches(File.ReadAllText(file.FullName))
-                .Select(match => (Location: $"{Path.GetRelativePath(root, file.FullName)}:{match.Groups[1].Value}",
-                    Key: match.Groups[1].Value)))
+            .SelectMany(file =>
+            {
+                var source = File.ReadAllText(file.FullName);
+                var relativePath = Path.GetRelativePath(root, file.FullName);
+                return GetStringLiteralKeys(source)
+                    .Select(literal => (
+                        Location: $"{relativePath}:{source[..literal.Offset].Count(character => character == '\n') + 1}:{literal.Key}",
+                        literal.Key));
+            })
             .ToArray();
 
         var distinctKeys = usages.Select(usage => usage.Key).Distinct(StringComparer.Ordinal).ToArray();
@@ -1933,6 +1943,157 @@ public sealed class LocalizationTests
             .Select(usage => usage.Location).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
         Assert.True(missing.Length == 0,
             "GetString keys missing from Strings\\en-US\\Resources.resw: " + string.Join(", ", missing));
+    }
+
+    [Fact]
+    public void GetStringLiteralKeysDetectConditionalBranches()
+    {
+        var literals = GetStringLiteralKeys("""strings.GetString(x ? "Ok" : "Foo.Text")""");
+
+        Assert.Equal(["Ok", "Foo.Text"], literals.Select(literal => literal.Key));
+    }
+
+    private static List<(int Offset, string Key)> GetStringLiteralKeys(string source)
+    {
+        var literals = new List<(int Offset, string Key)>();
+        for (var index = 0; index < source.Length; index++)
+        {
+            if (!source.AsSpan(index).StartsWith("GetString", StringComparison.Ordinal) ||
+                (index > 0 && (char.IsLetterOrDigit(source[index - 1]) || source[index - 1] == '_')))
+                continue;
+
+            var open = index + "GetString".Length;
+            while (open < source.Length && char.IsWhiteSpace(source[open]))
+                open++;
+            if (open >= source.Length || source[open] != '(')
+                continue;
+
+            var close = ScanGetStringArgument(source, open, literals);
+            if (close > index)
+                index = close;
+        }
+        return literals;
+    }
+
+    private static int ScanGetStringArgument(
+        string source,
+        int open,
+        List<(int Offset, string Key)> literals)
+    {
+        var depth = 1;
+        for (var index = open + 1; index < source.Length && depth > 0; index++)
+        {
+            if (TrySkipTriviaOrString(source, ref index, depth == 1, out var literal))
+            {
+                if (literal.HasValue)
+                    literals.Add(literal.Value);
+                continue;
+            }
+
+            if (source[index] == '(')
+                depth++;
+            else if (source[index] == ')' && --depth == 0)
+                return index;
+        }
+        return open;
+    }
+
+    private static bool TrySkipTriviaOrString(
+        string source,
+        ref int index,
+        bool captureLiteral,
+        out (int Offset, string Key)? literal)
+    {
+        literal = null;
+        if (index + 1 < source.Length && source[index] == '/' && source[index + 1] == '/')
+        {
+            var lineEnd = source.IndexOf('\n', index + 2);
+            index = lineEnd < 0 ? source.Length - 1 : lineEnd;
+            return true;
+        }
+        if (index + 1 < source.Length && source[index] == '/' && source[index + 1] == '*')
+        {
+            var commentEnd = source.IndexOf("*/", index + 2, StringComparison.Ordinal);
+            index = commentEnd < 0 ? source.Length - 1 : commentEnd + 1;
+            return true;
+        }
+        if (source[index] == '\'')
+        {
+            index = SkipQuoted(source, index, '\'');
+            return true;
+        }
+
+        var quote = index;
+        var interpolated = source[index] is '$' && index + 1 < source.Length && source[index + 1] == '"';
+        var verbatim = !interpolated && source[index] == '@' &&
+            quote + 1 < source.Length && source[quote + 1] == '"';
+        if (interpolated)
+        {
+            index = SkipQuoted(source, index + 1, '"');
+            return true;
+        }
+        if (verbatim)
+            quote++;
+        else if (source[index] != '"')
+            return false;
+
+        var end = verbatim
+            ? SkipVerbatimString(source, quote)
+            : SkipQuoted(source, quote, '"');
+        var raw = source.Substring(quote + 1, Math.Max(0, end - quote - 1));
+        var expressionPrefix = source[..quote];
+        var lastArm = Math.Max(
+            expressionPrefix.LastIndexOf("=>", StringComparison.Ordinal),
+            expressionPrefix.LastIndexOf('\n'));
+        var armPrefix = expressionPrefix[(lastArm + 1)..];
+        var next = end + 1;
+        while (next < source.Length && char.IsWhiteSpace(source[next]))
+            next++;
+        var concatenated = next < source.Length && source[next] == '+';
+        var previous = quote - 1;
+        while (previous >= 0 && char.IsWhiteSpace(source[previous]))
+            previous--;
+        concatenated |= previous >= 0 && source[previous] == '+';
+        if (captureLiteral && !concatenated && !armPrefix.Contains("throw ", StringComparison.Ordinal))
+            literal = (quote, verbatim ? raw.Replace("\"\"", "\"", StringComparison.Ordinal) : Regex.Unescape(raw));
+        index = end;
+        return true;
+    }
+
+    private static int SkipQuoted(string source, int quote, char delimiter)
+    {
+        var index = quote + 1;
+        while (index < source.Length)
+        {
+            if (source[index] == '\\')
+            {
+                index += 2;
+                continue;
+            }
+            if (source[index++] == delimiter)
+                return index - 1;
+        }
+        return source.Length - 1;
+    }
+
+    private static int SkipVerbatimString(string source, int quote)
+    {
+        var index = quote + 1;
+        while (index < source.Length)
+        {
+            if (source[index] != '"')
+            {
+                index++;
+                continue;
+            }
+            if (index + 1 < source.Length && source[index + 1] == '"')
+            {
+                index += 2;
+                continue;
+            }
+            return index;
+        }
+        return source.Length - 1;
     }
 
     private static readonly string[] scannedProjects = ["PodWin.App", "PodWin.Presentation"];

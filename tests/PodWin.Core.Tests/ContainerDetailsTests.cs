@@ -145,6 +145,32 @@ public sealed class ContainerDetailsTests
     }
 
     [Fact]
+    public async Task RevealWithNoEnvironmentSelectionIsSafe()
+    {
+        var viewModel = CreateViewModel(_ => Task.FromResult(InspectJson));
+        await viewModel.LoadAsync(CancellationToken.None);
+        viewModel.SelectedEnvironmentVariable = null;
+
+        viewModel.RevealEnvironmentValues();
+
+        Assert.True(viewModel.EnvironmentValuesRevealed);
+        Assert.Null(viewModel.SelectedEnvironmentVariable);
+        Assert.False(viewModel.CanCopyEnvironmentVariable);
+        Assert.Equal("FIXTURE=secret-value", Assert.Single(viewModel.EnvironmentVariables));
+    }
+
+    [Fact]
+    public async Task CopyWithNoEnvironmentSelectionIsSafe()
+    {
+        var viewModel = CreateViewModel(_ => Task.FromResult(InspectJson));
+        await viewModel.LoadAsync(CancellationToken.None);
+        viewModel.SelectedEnvironmentVariable = null;
+
+        Assert.Equal("", viewModel.CopyEnvironmentVariable());
+        Assert.False(viewModel.CanCopyEnvironmentVariable);
+    }
+
+    [Fact]
     public async Task EnvironmentListUsesRedactorProjectionForNameOnlyEmptyAndDuplicateEntries()
     {
         var rawJson = InspectJson.Replace(

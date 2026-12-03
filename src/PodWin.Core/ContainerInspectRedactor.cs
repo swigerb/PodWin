@@ -54,9 +54,10 @@ public sealed class ContainerInspectRedactor
             .Select(ProjectEnvironmentEntry)
             .ToArray();
 
-    public string CopyEnvironmentVariable(string selectedEntry)
+    public string CopyEnvironmentVariable(string? selectedEntry)
     {
-        ArgumentNullException.ThrowIfNull(selectedEntry);
+        if (string.IsNullOrEmpty(selectedEntry))
+            return "";
         var separator = selectedEntry.IndexOf('=');
         var name = separator < 0 ? selectedEntry : selectedEntry[..separator];
         return string.Join(

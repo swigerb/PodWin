@@ -31,6 +31,7 @@ public sealed partial class ContainerDetailsViewModel(
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanReveal))]
+    [NotifyPropertyChangedFor(nameof(CanCopyEnvironmentVariable))]
     public partial bool HasInspect { get; private set; }
 
     [ObservableProperty]
@@ -56,7 +57,8 @@ public sealed partial class ContainerDetailsViewModel(
     public partial IReadOnlyList<PropertyRow> NetworkingMountRows { get; private set; } = [];
 
     [ObservableProperty]
-    public partial string SelectedEnvironmentVariable { get; set; } = "";
+    [NotifyPropertyChangedFor(nameof(CanCopyEnvironmentVariable))]
+    public partial string? SelectedEnvironmentVariable { get; set; } = "";
 
     [ObservableProperty]
     public partial string ActionStatus { get; private set; } = "";
@@ -65,6 +67,8 @@ public sealed partial class ContainerDetailsViewModel(
     public partial IReadOnlyList<string> EnvironmentVariables { get; private set; } = [];
 
     public bool CanReveal => HasInspect && !EnvironmentValuesRevealed;
+    public bool CanCopyEnvironmentVariable =>
+        HasInspect && !string.IsNullOrEmpty(SelectedEnvironmentVariable);
     public bool IsSensitiveNoticeVisible => !EnvironmentValuesRevealed;
     public string RevealLabel => strings.GetString(EnvironmentValuesRevealed
         ? "ContainerDetailsValuesRevealedLabel"
@@ -252,8 +256,13 @@ public sealed partial class ContainerDetailsViewModel(
     private void RenderEnvironmentVariables()
     {
         var selectedEntry = SelectedEnvironmentVariable;
-        var selectedName = selectedEntry.Split('=', 2)[0];
+        var selectedName = selectedEntry?.Split('=', 2)[0];
         EnvironmentVariables = RequireRedactor().EnvironmentEntries;
+        if (selectedEntry is null)
+        {
+            SelectedEnvironmentVariable = null;
+            return;
+        }
         SelectedEnvironmentVariable = EnvironmentVariables.FirstOrDefault(entry =>
             string.Equals(entry.Split('=', 2)[0], selectedName, StringComparison.Ordinal))
             ?? (EnvironmentVariables.Count > 0 ? EnvironmentVariables[0] : "");

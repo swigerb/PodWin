@@ -1356,10 +1356,8 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerDetailsRuntimeImageCard.AutomationProperties.Name" xml:space="preserve"><value>Runtime and image details</value></data>
   <data name="ContainerDetailsNetworkingMountsCard.AutomationProperties.Name" xml:space="preserve"><value>Networking and mounts</value></data>
   <data name="ContainerDetailsPublishedPortsCard.AutomationProperties.Name" xml:space="preserve"><value>Published ports</value></data>
-  <data name="ContainerDetailsReveal.AutomationProperties.Name" xml:space="preserve"><value>Reveal environment values in inspect data</value></data>
   <data name="ContainerDetailsReveal.AccessKey" xml:space="preserve"><value>R</value></data>
   <data name="ContainerDetailsReveal.ToolTipService.ToolTip" xml:space="preserve"><value>Reveal environment values in the variable list and raw inspect JSON for this dialog only.</value></data>
-  <data name="ContainerDetailsRevealLabel.Text" xml:space="preserve"><value>Reveal environment values</value></data>
   <data name="ContainerDetailsCopyJson.AutomationProperties.Name" xml:space="preserve"><value>Copy JSON of the inspect data</value></data>
   <data name="ContainerDetailsCopyJson.AccessKey" xml:space="preserve"><value>J</value></data>
   <data name="ContainerDetailsCopyJsonLabel.Text" xml:space="preserve"><value>Copy JSON</value></data>

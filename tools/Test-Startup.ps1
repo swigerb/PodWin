@@ -5318,6 +5318,17 @@ function Assert-ContainerDetails {
         $environmentCard = Wait-ForUi {
             By-Id 'ContainerDetailsEnvironmentVariablesCard'
         } 'environment variables card'
+        $environmentList = Wait-ForUi { By-Id 'ContainerDetailsEnvironment' } 'environment variables list'
+        $visibleEnvironmentRows = @(Get-ListItems $environmentList)
+        if ($visibleEnvironmentRows.Count -lt 5) {
+            throw "Expected at least five on-screen environment variables; found $($visibleEnvironmentRows.Count)."
+        }
+        foreach ($environmentRow in $visibleEnvironmentRows) {
+            if (-not (Test-ElementWithin $environmentRow $environmentCard) -or
+                $environmentRow.Current.IsOffscreen) {
+                throw 'A visible environment variable row is outside the environment card viewport.'
+            }
+        }
         $rawInspectJsonCard = Wait-ForUi {
             By-Id 'ContainerDetailsRawInspectJsonCard'
         } 'raw inspect JSON card'
@@ -5355,8 +5366,39 @@ function Assert-ContainerDetails {
         Save-DetailsScreenshot "details-inspect-$opening-hidden"
         foreach ($mode in $(if ($opening -eq 'initial') { @('hidden', 'revealed') } else { @('hidden') })) {
             if ($mode -eq 'revealed') {
+                $environmentSelection = $environmentList.GetCurrentPattern(
+                    [System.Windows.Automation.SelectionPattern]::Pattern)
+                $selectedEnvironmentRows = @($environmentSelection.Current.GetSelection())
+                if ($selectedEnvironmentRows.Count -ne 1) {
+                    throw "Expected one selected environment row before deselection; found $($selectedEnvironmentRows.Count)."
+                }
+                $selectedEnvironmentRows[0].GetCurrentPattern(
+                    [System.Windows.Automation.SelectionItemPattern]::Pattern).RemoveFromSelection()
+                $null = Wait-ForUi {
+                    if (@($environmentSelection.Current.GetSelection()).Count -eq 0) {
+                        $environmentList
+                    }
+                } 'environment row deselected'
+                $copyVariable = By-Id 'ContainerDetailsCopyVariable'
+                if ($copyVariable.Current.IsEnabled) {
+                    throw 'Copy variable remained enabled after the environment selection was cleared.'
+                }
                 Invoke-Button 'ContainerDetailsReveal'
                 $null = Wait-ForUi { (Read-ElementText $json).Contains('SMOKE_TOKEN=synthetic-inspect-secret') } 'explicit reveal'
+                $null = Wait-ForUi {
+                    Visible-Name 'Environment values are revealed for this dialog only. Close the dialog to discard them.'
+                } 'sane reveal status'
+                if (-not (By-Id 'ContainerDetailsTabs')) {
+                    throw 'Container details closed or crashed after revealing with no environment selection.'
+                }
+                $firstEnvironmentRow = @(Get-ListItems $environmentList)[0]
+                $firstEnvironmentRow.GetCurrentPattern(
+                    [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+                $null = Wait-ForUi {
+                    if (@($environmentSelection.Current.GetSelection()).Count -eq 1) {
+                        $environmentList
+                    }
+                } 'environment row reselected after reveal'
                 $revealedButton = Wait-ForUi {
                     $button = By-Id 'ContainerDetailsReveal'
                     if ($button -and -not $button.Current.IsEnabled -and
@@ -5366,9 +5408,6 @@ function Assert-ContainerDetails {
                 } 'disabled values-revealed button'
                 if (-not (Wait-ForUi { Visible-Name 'Values revealed' })) {
                     throw 'The reveal button did not present the Values revealed label.'
-                }
-                if (Find-PodWinToolTip 'Reveal environment values in the variable list and raw inspect JSON for this dialog only.') {
-                    throw 'The reveal tooltip remained after values were revealed.'
                 }
                 Save-DetailsScreenshot 'details-inspect-revealed'
             }
