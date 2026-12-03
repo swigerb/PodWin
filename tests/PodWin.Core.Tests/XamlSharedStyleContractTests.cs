@@ -112,14 +112,29 @@ public sealed class XamlSharedStyleContractTests
             (string?)element.Attribute("AutomationProperties.AutomationId") == "ContainerSelectionCount");
         Assert.Equal("{x:Bind ViewModel.IsMultiSelection, Mode=OneWay}",
             (string?)countPanel.Parent!.Attribute("Visibility"));
+        var warning = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") ==
+                "ContainersStaleSnapshotWarning");
+        Assert.Equal("Polite", (string?)warning.Attribute("AutomationProperties.LiveSetting"));
         var source = SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs").ReplaceLineEndings("\n");
         Assert.Contains(
-            """nameof(ViewModel.IsSnapshotStale)""", source, StringComparison.Ordinal);
-        Assert.Contains(
-            "ApplyStatePillAppearances(args.ItemContainer.ContentTemplateRoot);",
+            "if (e.PropertyName == nameof(ViewModel.IsSnapshotStale))\n" +
+            "            ApplyStatePillAppearances();",
             source, StringComparison.Ordinal);
         Assert.Contains(
-            "tag == containerStatePillTag", source, StringComparison.Ordinal);
+            "if (!args.InRecycleQueue)\n" +
+            "            ApplyStatePillAppearances(args.ItemContainer.ContentTemplateRoot);",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            "if (root is Border { Tag: string tag } pill && tag == containerStatePillTag)",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            "if (ViewModel.IsSnapshotStale && Resources.TryGetValue(\n" +
+            "                    staleContainerStatePillStyle, out var staleStyle))",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            "pill.Style = (Microsoft.UI.Xaml.Style)staleStyle;",
+            source, StringComparison.Ordinal);
     }
 
     [Fact]

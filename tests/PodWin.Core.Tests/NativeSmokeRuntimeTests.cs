@@ -5094,6 +5094,9 @@ public sealed class NativeSmokeRuntimeTests
             "Status=$statusStopped; TerminateVisible=$terminateVisible; Recovery=$recoveryPresent",
             body, StringComparison.Ordinal);
         Assert.Contains("Assert-Calls 0 $terminateTrace", body, StringComparison.Ordinal);
+        Assert.Contains("Close-SessionFlyout", body, StringComparison.Ordinal);
+        Assert.Contains("Find-RowByText $staleList $longStaleName", body, StringComparison.Ordinal);
+        Assert.Contains("$inspectorName.Current.Name -cne $longStaleName", body, StringComparison.Ordinal);
         Assert.Contains(
             "Select-Navigation 'NavigateContainers' 'Containers after late owned-session termination'",
             body, StringComparison.Ordinal);
@@ -5153,7 +5156,8 @@ public sealed class NativeSmokeRuntimeTests
         var body = FunctionBody(source, "function Assert-LargeInventory {");
         Assert.Contains(".AddToSelection()", body, StringComparison.Ordinal);
         Assert.Contains(
-            "$selectionCount.Current.Name -cne '2 selected'", body, StringComparison.Ordinal);
+            "if ($selectionCount.Current.Name -cne '2 selected') {",
+            body, StringComparison.Ordinal);
         Assert.Contains("By-Id 'ContainerSelectionCount'", body, StringComparison.Ordinal);
     }
 
@@ -5171,7 +5175,27 @@ public sealed class NativeSmokeRuntimeTests
             "$pullStaleWarning.Current.Name.Contains('An image pull may have changed this inventory')",
             body, StringComparison.Ordinal);
         Assert.Contains(
-            "$pullStaleWarning.Current.Name.StartsWith('Session stopped'",
+            "if ($pullStaleWarning.Current.Name.StartsWith('Session stopped', " +
+            "[StringComparison]::Ordinal) -or",
+            body, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ([string]::IsNullOrWhiteSpace($pullStaleWarning.Current.Name))",
+            body, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "Select-Navigation 'NavigateContainers' 'Containers after owned image pull'\n" +
+            "    Select-Navigation",
+            body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DialogGeometryHarnessPinsTheSelectedContainerName()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var body = FunctionBody(source, "function Assert-DialogGeometryJourney {");
+        Assert.Contains(
+            "if (-not (Visible-Name 'Selected: smoke-web')) {",
             body, StringComparison.Ordinal);
     }
 

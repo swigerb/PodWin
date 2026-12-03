@@ -98,7 +98,8 @@
                      IsOpen="{x:Bind ViewModel.IsSnapshotStale, Mode=OneWay}"
                      Message="{x:Bind ViewModel.StaleSnapshotMessage, Mode=OneWay}"
                      AutomationProperties.AutomationId="ContainersStaleSnapshotWarning"
-                     AutomationProperties.Name="{x:Bind ViewModel.StaleSnapshotMessage, Mode=OneWay}" />
+                     AutomationProperties.Name="{x:Bind ViewModel.StaleSnapshotMessage, Mode=OneWay}"
+                     AutomationProperties.LiveSetting="Polite" />
             <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}"
                   Visibility="{x:Bind ViewModel.IsCountVisible, Mode=OneWay}">
                 <Grid.ColumnDefinitions>

@@ -2806,6 +2806,8 @@ function Assert-LateTermination {
         throw
     }
 
+    Close-SessionFlyout
+    $longStaleName = 'smoke-web-0000-with-a-deliberately-long-name-for-stale-inspector-wrapping'
     Select-Navigation 'NavigateContainers' 'Containers after late owned-session termination'
     $staleWarning = Wait-ForUi {
         $warning = By-Id 'ContainersStaleSnapshotWarning'
@@ -2821,24 +2823,34 @@ function Assert-LateTermination {
     } 'stale Containers snapshot warning after late owned-session termination'
     $staleList = Wait-ForUi { By-Id 'ContainerInventory' } 'populated stale container inventory'
     $staleScroll = $staleList.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
-    $staleScroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 100)
+    $staleScroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
     $null = Wait-ForStableOffset 'ContainerInventory'
-    $staleRows = @(Get-RealizedListItems $staleList)
-    if ($staleRows.Count -lt 2) { throw 'Late termination did not realize stale rows after scrolling.' }
-    $staleRows[0].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    $null = Wait-ForUi { By-Id 'ContainerInspectorName' } 'stale inspector after scrolling'
+    $longStaleRow = Wait-ForUi { Find-RowByText $staleList $longStaleName } 'long stale container row'
+    $longStaleRow.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $inspectorName = Wait-ForUi {
+        $name = By-Id 'ContainerInspectorName'
+        if ($name -and $name.Current.Name -ceq $longStaleName) { $name }
+    } 'long stale inspector name'
+    if ($inspectorName.Current.Name -cne $longStaleName) {
+        throw "The stale inspector name was '$($inspectorName.Current.Name)' instead of '$longStaleName'."
+    }
     foreach ($theme in 'Light', 'Dark') {
         Set-DialogAppearance $theme
         Select-Navigation 'NavigateContainers' "stale Containers in $theme"
         $null = Wait-ForUi { By-Id 'ContainersStaleSnapshotWarning' } "stale warning in $theme"
         $staleList = Wait-ForUi { By-Id 'ContainerInventory' } "stale inventory in $theme"
         $staleScroll = $staleList.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
-        $staleScroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 100)
+        $staleScroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
         $null = Wait-ForStableOffset 'ContainerInventory'
-        $staleRows = @(Get-RealizedListItems $staleList)
-        if ($staleRows.Count -lt 2) { throw "The $theme stale list did not realize rows after scrolling." }
-        $staleRows[0].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-        $null = Wait-ForUi { By-Id 'ContainerInspectorName' } "stale inspector in $theme"
+        $longStaleRow = Wait-ForUi { Find-RowByText $staleList $longStaleName } "long stale row in $theme"
+        $longStaleRow.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $inspectorName = Wait-ForUi {
+            $name = By-Id 'ContainerInspectorName'
+            if ($name -and $name.Current.Name -ceq $longStaleName) { $name }
+        } "long stale inspector in $theme"
+        if ($inspectorName.Current.Name -cne $longStaleName) {
+            throw "The $theme stale inspector name did not retain the long container name."
+        }
         Start-Sleep -Milliseconds 500
         Save-DetailsScreenshot "containers-stale-scrolled-$($theme.ToLowerInvariant())"
     }
@@ -3413,6 +3425,9 @@ function Assert-ImagePullJourney {
     if (By-Name 'example.invalid/podwin/pulled') { throw 'The pulled image appeared before inventory was refreshed.' }
     Select-Navigation 'NavigateContainers' 'Containers after owned image pull'
     $pullStaleWarning = Wait-ForUi { By-Id 'ContainersStaleSnapshotWarning' } 'stale Containers warning after image pull'
+    if ([string]::IsNullOrWhiteSpace($pullStaleWarning.Current.Name)) {
+        throw 'The Containers warning became stale with an empty accessible message after image pull.'
+    }
     if ($pullStaleWarning.Current.Name.StartsWith('Session stopped', [StringComparison]::Ordinal) -or
         -not $pullStaleWarning.Current.Name.Contains('An image pull may have changed this inventory')) {
         throw "Image pull used an untruthful stale Containers warning: '$($pullStaleWarning.Current.Name)'."

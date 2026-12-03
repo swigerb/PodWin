@@ -28,6 +28,7 @@ public sealed partial class ContainersViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsStale))]
     [NotifyPropertyChangedFor(nameof(IsSnapshotStale))]
     [NotifyPropertyChangedFor(nameof(IsStatusVisible))]
+    [NotifyPropertyChangedFor(nameof(StaleSnapshotMessage))]
     public partial ContainerInventoryState InventoryState { get; private set; }
 
     [ObservableProperty]

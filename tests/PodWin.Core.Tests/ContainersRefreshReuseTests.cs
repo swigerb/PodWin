@@ -139,14 +139,73 @@ public sealed class ContainersRefreshReuseTests
     }
 
     [Fact]
+    public async Task RefreshFailureWhileLoadedNotifiesTheFinalStaleMessage()
+    {
+        var capturedAt = new DateTimeOffset(2026, 12, 2, 18, 30, 0, TimeSpan.Zero);
+        var model = new ContainersViewModel(LocalizationTests.English);
+        model.Apply([web], capturedAt);
+        var rows = model.Items;
+        var messages = new List<string>();
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(model.StaleSnapshotMessage))
+                messages.Add(model.StaleSnapshotMessage);
+        };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => model.ReadInventoryAsync(
+            _ => Task.FromException<Inventory>(new InvalidOperationException("synthetic failure")), default));
+
+        Assert.Same(rows, model.Items);
+        Assert.True(model.IsSnapshotStale);
+        Assert.NotEmpty(model.StaleSnapshotMessage);
+        Assert.Contains("Last refresh failed", messages[^1], StringComparison.Ordinal);
+        Assert.Equal(model.StaleSnapshotMessage, messages[^1]);
+        Assert.NotEmpty(messages);
+    }
+
+    [Fact]
+    public async Task RepeatedRefreshFailureWhileLoadedNotifiesTheFinalStaleMessage()
+    {
+        var model = new ContainersViewModel(LocalizationTests.English);
+        model.Apply([web], DateTimeOffset.UtcNow);
+        var messages = new List<string>();
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(model.StaleSnapshotMessage))
+                messages.Add(model.StaleSnapshotMessage);
+        };
+
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            messages.Clear();
+            await Assert.ThrowsAsync<InvalidOperationException>(() => model.ReadInventoryAsync(
+                _ => Task.FromException<Inventory>(new InvalidOperationException("synthetic failure")), default));
+            Assert.NotEmpty(messages);
+            Assert.NotEmpty(messages[^1]);
+            Assert.Contains("Last refresh failed", messages[^1], StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void ImagePullShowsAnImagePullSnapshotWarning()
     {
         var capturedAt = new DateTimeOffset(2026, 12, 2, 18, 30, 0, TimeSpan.Zero);
         var model = new ContainersViewModel(LocalizationTests.English);
         model.Apply([web], capturedAt);
+        var rows = model.Items;
+        var messages = new List<string>();
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(model.StaleSnapshotMessage))
+                messages.Add(model.StaleSnapshotMessage);
+        };
 
         model.Invalidate(PodWin.Presentation.InventoryStaleReason.ImagePull);
 
+        Assert.Same(rows, model.Items);
+        Assert.NotEmpty(messages);
+        Assert.NotEmpty(messages[^1]);
+        Assert.Equal(model.StaleSnapshotMessage, messages[^1]);
         Assert.Contains("An image pull may have changed", model.StaleSnapshotMessage,
             StringComparison.Ordinal);
         Assert.DoesNotContain("Session stopped", model.StaleSnapshotMessage, StringComparison.Ordinal);
