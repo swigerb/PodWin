@@ -2553,7 +2553,9 @@ function Assert-OwnedSessionJourney {
     $refreshLabel = Find-DescendantByExactName $networkRead 'Refresh'
     if (-not $refreshLabel -or
         $networkRead.Current.Name -cne 'Refresh networks of the owned session') {
-        throw "The populated Networks toolbar did not expose Refresh with the refreshed accessible name; Name=[$($networkRead.Current.Name)]; Label=$([bool]$refreshLabel)."
+        [Console]::Error.WriteLine(
+            "NetworkRefreshLabelFailed; Name=[$($networkRead.Current.Name)]; Label=$([bool]$refreshLabel)")
+        throw 'The populated Networks toolbar did not expose Refresh with the refreshed accessible name.'
     }
     $null = Wait-ForUi {
         $status = By-Id 'NetworksStatus'
