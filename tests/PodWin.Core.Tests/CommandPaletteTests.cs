@@ -350,6 +350,7 @@ public sealed class CommandPaletteTests
         var restoreOnClosed = Regex.Match(guideMethod.Value,
             @"(?ms)^            void RestoreOnClosed\(ContentDialog sender, ContentDialogClosedEventArgs args\)\s*\{.*?^            \}");
         Assert.True(restoreOnClosed.Success);
+        Assert.DoesNotContain(".Focus(", restoreOnClosed.Value);
         Assert.DoesNotMatch(@"previousFocus\??\.Focus\(", restoreOnClosed.Value);
         var restoreOnClosedNormalized = Regex.Replace(restoreOnClosed.Value, @"\s+", " ");
         Assert.Contains(
@@ -376,6 +377,8 @@ public sealed class CommandPaletteTests
             guideMethod.Value.IndexOf("dialog.Closed +=",
                 StringComparison.Ordinal),
             "the synchronous handoff must be bound before the guide opens");
+        Assert.Single(Regex.Matches(
+            guideMethod.Value, @"previousFocus\.Focus\(FocusState\.Programmatic\);"));
         Assert.Single(Regex.Matches(guideMethod.Value, @"\.Focus\("));
         Assert.DoesNotContain("await Task.Yield();", guideMethod.Value);
         Assert.DoesNotContain("TryEnqueue", guideMethod.Value);
