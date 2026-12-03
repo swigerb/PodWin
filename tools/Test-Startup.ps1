@@ -2038,7 +2038,7 @@ function Assert-Arm64Journey {
             if ($page[0] -in 'NavigateContainers', 'NavigateImages', 'NavigateVolumes', 'NavigateNetworks') {
                 $toolbarIds = switch ($page[0]) {
                     'NavigateContainers' { @('ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') }
-                    'NavigateImages' { @('ImagesSearch', 'ImagesRefreshButton', 'ImagesSort', 'ImagesDangling', 'ImagesDetails') }
+                    'NavigateImages' { @('ImagesSearch', 'ImagesRefreshButton', 'ImagesSort', 'ImagesDangling') }
                     'NavigateVolumes' { @('VolumesSearch', 'VolumesSort', 'VolumesRefreshButton', 'VolumesDetails') }
                     'NavigateNetworks' { @('NetworksSearch', 'NetworksSort', 'NetworksRead') }
                 }
@@ -2309,11 +2309,11 @@ function Open-CloseWithDialog([string] $DialogKind, [switch] $Fast, [switch] $Ow
                 Invoke-Button 'ConnectButton'
                 Invoke-Button 'PrimaryButton'
             }
-            (Wait-ForUi { By-Id 'NavigateImages' } 'Images before close-with-dialog').
-                GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            Select-Navigation 'NavigateImages' 'Images before close-with-dialog'
             $smokeImage = Wait-ForUi { By-Name 'smoke' } 'smoke image before close-with-dialog'
             (Get-SelectionItemFromAncestor $smokeImage 'The smoke image row').Select()
-            Invoke-Button 'ImagesDetails'
+            Invoke-Button 'ImagesRowActions_' -Prefix
+            Invoke-Button 'ImageDetailsAction_' -Prefix -Popup
             if (-not $Fast) {
                 $null = Wait-ForUi { By-Id 'ImageDetailsTabs' } 'ImageDetailsDialog for close-with-dialog'
             }
@@ -3833,8 +3833,8 @@ function Assert-ImagePullJourney {
     $pullTrace = "$connectTrace,owned:image-pull"
     $refreshTrace = "$pullTrace,gate:Inventory,info,owned:containers,owned:images"
     $reference = 'example.invalid/podwin/pulled:fixture'
-    $afterPullImages = 'An image pull may have changed this inventory. Refresh to see current images.'
-
+    $idlePullName = Get-ResourceValue 'ImagesPullOpenIdleLabel'
+    $pullingPullName = Get-ResourceValue 'ImagesPullOpenPullingLabel'
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
     Continue-DefaultSessionSetup 'Image pull create'
@@ -3942,9 +3942,11 @@ function Assert-ImagePullJourney {
     $script:phase = 'owned image pull'
     Set-DialogAppearance 'Light'
     (Wait-ForUi { By-Id 'SessionStatusButton' } 'the focus anchor').SetFocus()
-    (Wait-ForUi { By-Id 'NavigateImages' } 'Images navigation').
-        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    $null = Wait-ForUi { By-Id 'ImagesPullOpenButton' } 'the Pull image button'
+    Select-Navigation 'NavigateImages' 'Images navigation for owned image pull'
+    $null = Wait-ForUi {
+        $open = By-Id 'ImagesPullOpenButton'
+        if ($open -and $open.Current.Name -ceq $idlePullName) { $open }
+    } "the Pull image button named '$idlePullName' while idle"
     $lightAccentFill = Measure-CommandPaletteAccentFill 'Light'
     if (By-Id 'ImagePullReference') {
         throw 'The Pull image dialog must stay closed until the Pull image button is invoked.'
@@ -3998,8 +4000,8 @@ function Assert-ImagePullJourney {
     $null = Wait-InViewport { By-Id 'ImagePullRefresh' } 'the inline refresh in the completed result'
     $null = Wait-ForUi {
         $status = By-Id 'ImagesInventoryStatus'
-        $status -and $status.Current.Name -eq $afterPullImages
-    } 'the images inventory marked stale after the completed pull'
+        -not $status -or $status.Current.IsOffscreen
+    } 'the duplicate stale inventory sentence hidden behind the completed pull outcome'
     $null = Wait-ForUi {
         $snapshot = By-Id 'SnapshotText'
         $snapshot -and $snapshot.Current.Name -like '*Refresh to include changes from the image pull.*' -and
@@ -4033,6 +4035,10 @@ function Assert-ImagePullJourney {
     Save-DetailsScreenshot 'containers-stale-after-image-pull'
     Assert-Calls 2 $pullTrace
     Select-Navigation 'NavigateImages' 'Images after stale container warning check'
+    $null = Wait-ForUi {
+        $open = By-Id 'ImagesPullOpenButton'
+        if ($open -and $open.Current.IsEnabled -and $open.Current.Name -ceq $idlePullName) { $open }
+    } "the cached Pull image button restored its '$idlePullName' name"
 
     # The result refresh is explicit and uses the same one-read path as the Images toolbar.
     Invoke-Button 'ImagePullRefresh'
@@ -4057,29 +4063,30 @@ function Assert-ImagePullJourney {
     Invoke-Button 'ImagePullStart'
     $null = Wait-ForUi { Visible-Name 'Pull this image?' } 'pull consent title (failure)'
     Invoke-Button 'PrimaryButton'
-    $null = Wait-ForUi { Visible-Name 'Operation failed' } 'visible failure notice'
+    $null = Wait-ForUi { By-Id 'ImagePullOutcome' } 'visible failure outcome'
+    $null = Wait-ForUi { Visible-Name 'Operation failed' } 'visible failure outcome title'
     $null = Wait-ForUi { By-Name $failedNotice } 'the honest image pull failure message'
-    $null = Wait-ForUi { -not (By-Id 'ImagePullOutcome') -and -not (Visible-Name 'Pull failed') } 'the failed pull has no page outcome banner'
+    $null = Wait-InViewport { By-Id 'ImagePullRefresh' } 'the failed pull refresh action'
     $null = Wait-ForUi {
         $status = By-Id 'ImagesInventoryStatus'
-        $status -and $status.Current.Name -eq $afterPullImages
-    } 'the images inventory marked stale after the failed pull'
+        -not $status -or $status.Current.IsOffscreen
+    } 'the duplicate stale inventory sentence hidden behind the failed pull outcome'
     Save-DetailsScreenshot 'image-pull-failed'
     Assert-Calls 2 $failTrace
     if (By-Name $completed) { throw 'A failed pull reported completion.' }
 
     $script:phase = 'owned image pull cancellation'
     Set-DialogAppearance 'Dark'
-    (Wait-ForUi { By-Id 'NavigateImages' } 'Images navigation for Dark pull consent').
-        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Select-Navigation 'NavigateImages' 'Images navigation for Dark pull consent'
     $darkAccentFill = Measure-CommandPaletteAccentFill 'Dark'
     $null = Open-ImagePullDialog 'example.invalid/podwin/cancelable:fixture'
     Invoke-Button 'ImagePullStart'
     $null = Wait-ForUi { Visible-Name 'Pull this image?' } 'pull consent title (decline before cancel)'
     Assert-ConfirmationCloseIsNeutral 'Image pull consent' 'Dark' $darkAccentFill
     Invoke-Button 'CloseButton'
-    $null = Wait-ForUi { Visible-Name 'Operation failed' } 'the failure notice kept after a declined retry'
-    $null = Wait-ForUi { By-Name $failedNotice } 'the failure message kept after a declined retry'
+    $null = Wait-ForUi {
+        -not (By-Id 'ImagePullOutcome') -and -not (By-Name $failedNotice)
+    } 'the declined new pull draft leaves no stale outcome'
     Assert-Calls 2 $failTrace
     $null = Open-ImagePullDialog 'example.invalid/podwin/cancelable:fixture'
     Invoke-Button 'ImagePullStart'
@@ -4089,7 +4096,10 @@ function Assert-ImagePullJourney {
     $null = Wait-InViewport { By-Id 'ImagePullProgress' } 'the in-flight image pull progress bar'
     $null = Wait-ForUi { -not (By-Name $failedNotice) -and -not (Visible-Name 'Operation failed') } 'the previous pull failure notice cleared on the confirmed retry'
     Save-DetailsScreenshot 'image-pull-in-progress'
-    $null = Wait-ForUi { $open = By-Id 'ImagesPullOpenButton'; $open -and -not $open.Current.IsEnabled } 'Pull image disabled while a pull is in flight'
+    $null = Wait-ForUi {
+        $open = By-Id 'ImagesPullOpenButton'
+        $open -and -not $open.Current.IsEnabled -and $open.Current.Name -ceq $pullingPullName
+    } "Pull image disabled and named '$pullingPullName' while a pull is in flight"
     Invoke-Button 'ImagePullCancel'
     # The fake settles as soon as its token is cancelled and the activity strip then collapses Cancel, so the
     # one-request waiting state is pinned by unit tests rather than polled here.
@@ -4098,8 +4108,8 @@ function Assert-ImagePullJourney {
     Assert-OutcomeText 'Cancellation finished' $canceledStatus 'canceled pull'
     $null = Wait-ForUi {
         $status = By-Id 'ImagesInventoryStatus'
-        $status -and $status.Current.Name -eq $afterPullImages
-    } 'the images inventory marked stale after the canceled pull'
+        -not $status -or $status.Current.IsOffscreen
+    } 'the duplicate stale inventory sentence hidden behind the canceled pull outcome'
     if ((Visible-Name 'Operation failed') -or (By-Name $failedNotice)) {
         throw 'The previous pull failure notice reappeared after the cancellation settled.'
     }
@@ -4118,8 +4128,7 @@ function Assert-ImagePullJourney {
     $script:phase = 'themed canceled image pull result'
     foreach ($theme in 'Light', 'Dark') {
         Set-DialogAppearance $theme
-        (Wait-ForUi { By-Id 'NavigateImages' } "Images navigation ($($theme.ToLowerInvariant()))").
-            GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        Select-Navigation 'NavigateImages' "Images navigation ($($theme.ToLowerInvariant()))"
         $null = Wait-ForUi { By-Id 'ImagesPullOpenButton' } "the Pull image button ($($theme.ToLowerInvariant()))"
         $null = Wait-InViewport { By-Id 'ImagePullOutcome' } "the canceled result notice ($theme)"
         Save-DetailsScreenshot "image-pull-canceled-$($theme.ToLowerInvariant())"
@@ -6956,6 +6965,11 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
             throw "$($column.Label) header and row differ by left=$leftDelta and right=$rightDelta DIP."
         }
 
+        if ($HeaderId -ceq 'ImageInventoryHeader') {
+            if (-not $script:imageHeaderLineHeights) { $script:imageHeaderLineHeights = @{} }
+            $script:imageHeaderLineHeights[$column.Header] = $headerBounds.Height
+        }
+
         if ($column.ContainsKey('DetailsCell')) {
             if (-not $column.DetailsCell -or -not $column.MoreCell) {
                 throw "$($column.Label) inventory row actions were not realized."
@@ -6974,6 +6988,17 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
             }
             Write-Host "MEASURED: Inventory actions; Header=$HeaderId; HeaderBounds=$headerBounds; CellBounds=$cellBounds; DetailsBounds=$detailsBounds; MoreBounds=$moreBounds"
         }
+    }
+
+    if ($HeaderId -ceq 'ImageInventoryHeader') {
+        $oneLineHeight = ($script:imageHeaderLineHeights.Values | Measure-Object -Minimum).Minimum
+        $wrapped = @($script:imageHeaderLineHeights.GetEnumerator() |
+            Where-Object { $_.Value -gt $oneLineHeight + 1 } |
+            ForEach-Object { "$($_.Key)=$($_.Value)" })
+        if ($wrapped.Count -gt 0) {
+            throw "Images headers did not stay on one caption line: $($wrapped -join ', '); baseline=$oneLineHeight."
+        }
+        $script:imageHeaderLineHeights = $null
     }
 }
 
@@ -7834,7 +7859,8 @@ function Assert-PseudoLocaleImageEnvironmentFit {
     $null = Wait-ForUi { By-Id 'ImagesPageReady' } 'pseudo image inventory'
     $smokeImage = Wait-ForUi { By-Name 'smoke' } 'pseudo image details image row'
     (Get-SelectionItemFromAncestor $smokeImage 'The pseudo image row').Select()
-    Invoke-Button 'ImagesDetails'
+    Invoke-Button 'ImagesRowActions_' -Prefix
+    Invoke-Button 'ImageDetailsAction_' -Prefix -Popup
     $null = Wait-ForUi { By-Id 'ImageDetailsTabs' } 'pseudo image details tabs'
     Select-DialogTab 'ImageDetailsEnvironmentTab'
     $list = Wait-ForUi { By-Id 'ImageDetailsEnvironmentList' } 'pseudo image environment list'
@@ -10958,18 +10984,21 @@ function Assert-ImagePullUnavailable([string] $Theme, [int] $Calls, [string] $Tr
     $warning = Wait-ForUiOptional { By-Id 'ImagePullUnavailable' } ($TimeoutSeconds * 1000)
     $title = if ($warning) { Find-DescendantByExactName $warning $titleText } else { $null }
     $message = if ($warning) { Find-DescendantByExactName $warning $messageText } else { $null }
-    $start = Wait-ForUiOptional { By-Id 'ImagePullStart' } ($TimeoutSeconds * 1000)
+    $start = By-Id 'ImagePullStart'
+    $reference = By-Id 'ImagePullReference'
+    $signpost = By-Id 'ImagePullSignpost'
     $windowRect = $window.Current.BoundingRectangle
     if (-not $warning -or -not $title -or -not (Test-VisibleBounds $title $windowRect) -or
         -not $message -or -not (Test-VisibleBounds $message $windowRect) -or
-        -not $start -or -not (Test-VisibleBounds $start $windowRect) -or $start.Current.IsEnabled) {
+        ($start -and -not $start.Current.IsOffscreen) -or
+        ($reference -and -not $reference.Current.IsOffscreen) -or
+        ($signpost -and -not $signpost.Current.IsOffscreen)) {
         $titleFound = [bool] $title
         $messageFound = [bool] $message
-        $startEnabled = if ($start) { $start.Current.IsEnabled } else { '<missing>' }
-        [Console]::Error.WriteLine("ImagePullUnavailableFailed; Theme=$Theme; TitleFound=$titleFound; MessageFound=$messageFound; StartEnabled=$startEnabled")
-        throw 'The pull-unavailable warning did not expose its title and message with a disabled Pull button.'
+        [Console]::Error.WriteLine("ImagePullUnavailableFailed; Theme=$Theme; TitleFound=$titleFound; MessageFound=$messageFound; StartVisible=$($start -and -not $start.Current.IsOffscreen); ReferenceVisible=$($reference -and -not $reference.Current.IsOffscreen); SignpostVisible=$($signpost -and -not $signpost.Current.IsOffscreen)")
+        throw 'The pull-unavailable warning did not expose only its title, message, action and Close button.'
     }
-    Write-Host "PASS: $Theme pull-unavailable warning exposed '$titleText', its complete message, and disabled ImagePullStart."
+    Write-Host "PASS: $Theme pull-unavailable warning exposed '$titleText' and its complete message without a reference or review button."
     Close-Dialog 'Pull unavailable' 'ImagesPullOpenButton' -GoneId 'ImagePullUnavailable'
     Assert-Calls $Calls $Trace
     Invoke-Button 'ImagesPullOpenButton'
@@ -11532,7 +11561,8 @@ function Assert-DialogGeometryJourney {
         } 'smoke image row for details'
         (Get-SelectionItemFromAncestor $smokeImage 'The smoke image row').Select()
         $inspectBefore = Get-ImageInspectCount
-        Invoke-Button 'ImagesDetails'
+        Invoke-Button 'ImagesRowActions_' -Prefix
+        Invoke-Button 'ImageDetailsAction_' -Prefix -Popup
         $null = Wait-ForUi { By-Id 'ImageDetailsTabs' } 'the image details tabs'
         $imageTabIds = @('ImageDetailsOverviewTab', 'ImageDetailsConfigurationTab', 'ImageDetailsEnvironmentTab', 'ImageDetailsLayersTab', 'ImageDetailsUsedByTab')
         Assert-DialogGeometry "Image details/Overview" $theme `
@@ -12200,7 +12230,7 @@ try {
             Assert-InventoryHeaderHidden $destination
             $disconnectedToolbarIds = switch ($destination) {
                 'Containers' { @('ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') }
-                'Images' { @('ImagesSearch', 'ImagesRefreshButton', 'ImagesSort', 'ImagesDangling', 'ImagesDetails') }
+                'Images' { @('ImagesSearch', 'ImagesRefreshButton', 'ImagesSort', 'ImagesDangling') }
                 'Volumes' { @('VolumesSearch', 'VolumesSort', 'VolumesRefreshButton', 'VolumesDetails') }
                 'Networks' { @('NetworksSearch', 'NetworksSort', 'NetworksRead') }
                 default { @() }
@@ -12447,6 +12477,7 @@ try {
     } 'smoke image row inside the image inventory'
     Assert-VisibleBounds $imageRow $imageList.Current.BoundingRectangle 'smoke image row'
     Assert-RowAccessibleName $imageList 'smoke' 'smoke:latest, 1 MB, In use by 1 container' 'ImageListItem' 'smoke image row'
+    Assert-InventoryHeaderColumnsAligned 'ImageInventoryHeader' $imageList $imageRow
     $shortId = Wait-ForUi { By-Name 'fedcba987654' } 'the image row twelve-character digest ID'
     Assert-VisibleBounds $shortId $imageList.Current.BoundingRectangle 'image row short ID'
     $rowActions = Wait-ForUi { $element = By-IdPrefix 'ImagesRowActions_'; if ($element -and $element.Current.IsEnabled) { $element } } 'smoke image row actions'

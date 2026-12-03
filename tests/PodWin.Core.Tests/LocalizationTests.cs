@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -21,6 +21,50 @@ public sealed class LocalizationTests
 
     internal static IUiStrings English { get; } = new ResourceStrings(key =>
         resources.TryGetValue(key, out var value) ? value : "");
+
+    [Fact]
+    public void ImagesUiResourcePropertiesExistOnTheirXamlElements()
+    {
+        var propertiesByType = new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["AutoSuggestBox"] = ["PlaceholderText", "AutomationProperties.Name",
+                "AutomationProperties.HelpText", "ToolTipService.ToolTip"],
+            ["Border"] = ["AutomationProperties.Name"],
+            ["Button"] = ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText",
+                "AccessKey", "ToolTipService.ToolTip"],
+            ["CheckBox"] = ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText"],
+            ["ComboBox"] = ["PlaceholderText", "AutomationProperties.Name", "AutomationProperties.HelpText"],
+            ["ComboBoxItem"] = ["Content"],
+            ["ContentDialog"] = ["Title", "PrimaryButtonText", "CloseButtonText"],
+            ["Grid"] = ["AutomationProperties.Name"],
+            ["InfoBar"] = ["Title", "Message", "AutomationProperties.Name"],
+            ["MenuFlyoutItem"] = ["Text", "AutomationProperties.Name"],
+            ["ProgressBar"] = ["AutomationProperties.Name"],
+            ["TextBlock"] = ["Text", "AutomationProperties.Name", "AutomationProperties.HelpText"],
+            ["TextBox"] = ["Header", "PlaceholderText", "AutomationProperties.Name",
+                "AutomationProperties.HelpText"],
+            ["ListView"] = ["AutomationProperties.Name"],
+        };
+        var failures = new List<string>();
+        foreach (var file in new[] { "ImagesPage.xaml", "ImagePullDialog.xaml" })
+        {
+            var document = XDocument.Load(SourcePath(file));
+            foreach (var element in document.Descendants().Where(element =>
+                         element.Attribute(xaml + "Uid") is not null))
+            {
+                var uid = (string)element.Attribute(xaml + "Uid")!;
+                var properties = propertiesByType.GetValueOrDefault(element.Name.LocalName, []);
+                foreach (var key in resources.Keys.Where(key =>
+                             key.StartsWith(uid + ".", StringComparison.Ordinal)))
+                {
+                    var property = key[(uid.Length + 1)..];
+                    if (!properties.Contains(property, StringComparer.Ordinal))
+                        failures.Add($"{file}: {key} targets {element.Name.LocalName}.{property}");
+                }
+            }
+        }
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
 
     [Fact]
     public void ComposeSourceHasCompleteResourceContracts()
@@ -601,14 +645,15 @@ public sealed class LocalizationTests
         var cancel = Assert.Single(page.Descendants(), element => (string?)element.Attribute(xaml + "Uid") == "ImagePullCancel");
         Assert.Equal("ImagePullCancel", (string?)cancel.Attribute("AutomationProperties.AutomationId"));
         Assert.False(string.IsNullOrWhiteSpace(resources["ImagePullCancel.AutomationProperties.Name"]));
-        foreach (var uid in new[] { "ImagePullReference", "ImagePullAllTags" })
-        {
-            var control = Assert.Single(dialog.Descendants(), element => (string?)element.Attribute(xaml + "Uid") == uid);
-            Assert.Equal(uid, (string?)control.Attribute("AutomationProperties.AutomationId"));
-            Assert.False(string.IsNullOrWhiteSpace(resources[uid + ".AutomationProperties.Name"]));
-        }
-        var allTags = Assert.Single(dialog.Descendants(), element => (string?)element.Attribute(xaml + "Uid") == "ImagePullAllTags");
-        Assert.Equal("False", (string?)allTags.Attribute("IsEnabled"));
+        var referenceControl = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "ImagePullReference");
+        Assert.Equal("ImagePullReference",
+            (string?)referenceControl.Attribute("AutomationProperties.AutomationId"));
+        Assert.False(string.IsNullOrWhiteSpace(resources["ImagePullReference.AutomationProperties.Name"]));
+        Assert.Equal("{x:Bind ViewModel.HasRunningOwner, Mode=OneWay}",
+            (string?)referenceControl.Attribute("Visibility"));
+        Assert.DoesNotContain(dialog.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "ImagePullAllTags");
         var dialogCode = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ShellSource", "ImagePullDialog.xaml.cs"));
         Assert.Contains("\"ImagePullStart\"", dialogCode, StringComparison.Ordinal);
         Assert.Equal("Review pull…", resources["ImagePullDialog.PrimaryButtonText"]);
@@ -620,6 +665,11 @@ public sealed class LocalizationTests
         Assert.Equal("Refresh inventory", resources["ImagePullRefresh.Content"]);
         Assert.Equal("Refresh inventory from this pull result",
             resources["ImagePullRefresh.AutomationProperties.Name"]);
+        Assert.Equal("Pulling…", resources["ImagesPullOpenPullingLabel"]);
+        Assert.Equal("{0}: latest layer {1} / {2} (not overall progress)",
+            resources["ImagePullProgressKnownFormatted"]);
+        Assert.Equal("{0}: latest layer {1}; total unknown",
+            resources["ImagePullProgressUnknownFormatted"]);
         Assert.DoesNotContain(dialog.Descendants(), element =>
             (string?)element.Attribute(xaml + "Uid") == "ImagePullDialogIntro");
         var reference = Assert.Single(dialog.Descendants(), element =>
@@ -628,6 +678,9 @@ public sealed class LocalizationTests
             (string?)element.Attribute(xaml + "Uid") == "ImagePullSignpost");
         Assert.Equal("ImagePullReference", (string?)reference.Attribute(xaml + "Uid"));
         Assert.Equal(reference.ElementsAfterSelf().First(), signpost);
+        Assert.Equal("{x:Bind ViewModel.HasRunningOwner, Mode=OneWay}",
+            (string?)signpost.Attribute("Visibility"));
+        Assert.Equal("Close", (string?)dialog.Root!.Attribute("DefaultButton"));
         Assert.Equal("Next, you'll confirm the image and the PodWin-owned session. Nothing downloads until you confirm.",
             resources["ImagePullSignpost.Text"]);
         Assert.Equal(resources["ImagePullSignpost.Text"],

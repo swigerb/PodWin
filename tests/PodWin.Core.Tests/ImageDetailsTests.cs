@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using PodWin.Core;
@@ -256,8 +256,7 @@ public sealed class ImageDetailsTests
         foreach (var key in new[]
         {
             "ImageDetailsDialog.Title", "ImageDetailsDialog.CloseButtonText",
-            "ImageDetailsReveal.AccessKey", "ImagesDetails.AccessKey",
-            "ImagesDetails.AutomationProperties.Name", "ImageDetailsEnvironmentNotice.Text",
+            "ImageDetailsReveal.AccessKey", "ImageDetailsEnvironmentNotice.Text",
             "ImageDetailsLayerCount", "ImageDetailsUsedByUnknown", "ImageDetailsUsedByView.Content",
             "ImageDetailsUsedByView.AutomationProperties.Name", "ImageDetailsCopyImageId",
             "ImageDetailsSizeFormat", "ImageDetailsCopyConfiguration", "ImageDetailsCopyLayer",
@@ -266,7 +265,6 @@ public sealed class ImageDetailsTests
         })
             Assert.False(string.IsNullOrWhiteSpace(resources.GetValueOrDefault(key)), key);
 
-        Assert.Equal("K", resources["ImagesDetails.AccessKey"]);
         Assert.Equal("M", resources["ImageDetailsReveal.AccessKey"]);
         Assert.Contains("ImageDetailsLayerList", File.ReadAllText(AppSource("ImageDetailsDialog.xaml")));
         var overview = Assert.Single(dialog.Descendants(), element =>
@@ -333,11 +331,10 @@ public sealed class ImageDetailsTests
             StringComparison.Ordinal);
         Assert.Contains("=> CopyValue(row.Value);", dialogCode, StringComparison.Ordinal);
 
-        var detailsButton = Assert.Single(imagesPage.Descendants(), element =>
+        Assert.DoesNotContain(imagesPage.Descendants(), element =>
             (string?)element.Attribute(xaml + "Uid") == "ImagesDetails");
-        Assert.Equal("{x:Bind ViewModel.CanInspectSelected, Mode=OneWay}",
-            (string?)detailsButton.Attribute("IsEnabled"));
-        Assert.True(resources.ContainsKey("ImagesDetails.Content"));
+        Assert.Contains(imagesPage.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "ImageDetailsAction");
         Assert.False(resources.ContainsKey("ImageDetailsRevealLabel.Text"));
     }
 
@@ -372,6 +369,22 @@ public sealed class ImageDetailsTests
         {
             CultureInfo.CurrentCulture = prior;
         }
+    }
+
+    [Fact]
+    public async Task TableAndDetailsUseTheSameReadableImageSize()
+    {
+        const long sizeBytes = 1_048_576;
+        var inspect = CreateInspect([], size: sizeBytes);
+        var viewModel = new ImageDetailsViewModel(LocalizationTests.English,
+            _ => Task.FromResult(inspect), _ => []);
+
+        await viewModel.LoadAsync(CancellationToken.None);
+
+        var tableSize = ImagesViewModel.FormatSize(sizeBytes.ToString(CultureInfo.InvariantCulture) + " B");
+        var detailsSize = viewModel.OverviewRows.Single(row => row.Key == "Size").Value;
+        Assert.Equal("1 MB", tableSize);
+        Assert.StartsWith(tableSize + " (", detailsSize, StringComparison.Ordinal);
     }
 
     [Fact]
