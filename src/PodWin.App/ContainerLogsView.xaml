@@ -17,7 +17,7 @@
         <FontIcon x:Name="SearchMatchBrush" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                   Visibility="Collapsed" />
         <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
-            <Button x:Uid="ContainerLogsFollow" Click="Follow_Click" AccessKey="F"
+            <Button x:Name="FollowButton" x:Uid="ContainerLogsFollow" Click="Follow_Click" AccessKey="F"
                     Visibility="{x:Bind ViewModel.ShowsTopBarFollow, Mode=OneWay}"
                     AutomationProperties.AutomationId="ContainerLogsFollow">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceCompact}">
@@ -25,7 +25,8 @@
                     <TextBlock x:Uid="ContainerLogsFollowLabel" />
                 </StackPanel>
             </Button>
-            <Button x:Uid="ContainerLogsStop" Click="Stop_Click" AccessKey="X"
+            <Button x:Name="StopButton" x:Uid="ContainerLogsStop" Click="Stop_Click" AccessKey="X"
+                    IsEnabled="{x:Bind ViewModel.NeedsPolling, Mode=OneWay}"
                     AutomationProperties.AutomationId="ContainerLogsStop">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceCompact}">
                     <FontIcon Glyph="&#xE71A;" FontFamily="Segoe Fluent Icons" />
@@ -107,7 +108,7 @@
                           AutomationProperties.AccessibilityView="Raw" />
                 <TextBlock x:Uid="ContainerLogsIdlePromptText" Style="{StaticResource PodWinDescriptionStyle}"
                            TextAlignment="Center" />
-                <Button x:Uid="ContainerLogsFollowPrompt" Click="Follow_Click"
+                <Button x:Name="FollowPromptButton" x:Uid="ContainerLogsFollowPrompt" Click="Follow_Click"
                         Style="{StaticResource AccentButtonStyle}"
                         HorizontalAlignment="Center"
                         AutomationProperties.AutomationId="ContainerLogsFollowPrompt" />
@@ -139,8 +140,6 @@
                             <TextBlock x:Uid="ContainerLogsSecretsWarning" TextWrapping="Wrap" />
                             <CheckBox x:Name="SecretsAcknowledgment" x:Uid="ContainerLogsSecretsAcknowledgment"
                                       IsChecked="{x:Bind ViewModel.SecretsAcknowledged, Mode=TwoWay}"
-                                      Checked="SecretsAcknowledgment_CheckedChanged"
-                                      Unchecked="SecretsAcknowledgment_CheckedChanged"
                                       AutomationProperties.AutomationId="ContainerLogsSecretsAcknowledgment" />
                         </StackPanel>
                     </Grid>

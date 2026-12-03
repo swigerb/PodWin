@@ -123,6 +123,8 @@ public sealed class ContainerLogsUiContractTests
             (string?)FindNamed(xaml, "CopyLogsButton").Attribute("IsEnabled"));
         Assert.Equal("{x:Bind ViewModel.HasLines, Mode=OneWay}",
             (string?)FindNamed(xaml, "SaveLogsButton").Attribute("IsEnabled"));
+        Assert.Equal("{x:Bind ViewModel.NeedsPolling, Mode=OneWay}",
+            (string?)FindNamed(xaml, "StopButton").Attribute("IsEnabled"));
         var code = File.ReadAllText(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml.cs"));
         Assert.DoesNotContain("Application.Current.Resources", code, StringComparison.Ordinal);
         var acknowledgment = MethodBody(
@@ -130,9 +132,22 @@ public sealed class ContainerLogsUiContractTests
         Assert.Contains("SecretsAcknowledgment.Focus(FocusState.Programmatic);", acknowledgment);
         Assert.Contains("ContainerLogsAcknowledgeWarning", acknowledgment);
         Assert.Contains(", true);", acknowledgment);
-        Assert.Contains("SecretsAcknowledgment_CheckedChanged", code);
+        Assert.DoesNotContain("SecretsAcknowledgment_CheckedChanged", code);
+        Assert.Matches(
+            @"if \(args\.PropertyName == nameof\(ViewModel\.SecretsAcknowledged\)\)\s*" +
+            @"UpdateExportTooltips\(\);",
+            MethodBody(code, "private void ViewModel_PropertyChanged", "private void RefreshOutput"));
+        Assert.Contains("UpdateExportTooltips();", MethodBody(
+            code, "public void Initialize(", "private void ViewModel_PropertyChanged"));
         Assert.Contains("ToolTipService.SetToolTip(CopyLogsButton, tooltip);", code);
         Assert.Contains("ToolTipService.SetToolTip(SaveLogsButton, tooltip);", code);
+        Assert.Contains("x:Name=\"FollowButton\"", xaml.ToString());
+        Assert.Contains("x:Name=\"StopButton\"", xaml.ToString());
+        Assert.Contains("x:Name=\"FollowPromptButton\"", xaml.ToString());
+        string follow = MethodBody(code, "private async void Follow_Click", "private async void Stop_Click");
+        Assert.Contains("ReferenceEquals(sender, FollowPromptButton)", follow);
+        Assert.Contains("target = ViewModel.State == ContainerLogsState.Failed ? FollowButton : StopButton", follow);
+        Assert.Contains("target.Focus(FocusState.Programmatic);", follow);
 
         var resources = XDocument.Load(FindSourceFile(
                 "src", "PodWin.App", "Strings", "en-US", "Resources.resw"))
@@ -343,14 +358,29 @@ public sealed class ContainerLogsUiContractTests
         Assert.Contains("ContainerLogsWrap", expanderIds);
         Assert.Contains("ContainerLogsPauseAutoScroll", expanderIds);
 
-        string[] rowOneIds = expander.Descendants()
-            .Where(element => element.Attribute("Grid.Column") is not null ||
-                (string?)element.Attribute("AutomationProperties.AutomationId") == "ContainerLogsTail")
-            .Select(element => (string?)element.Attribute("AutomationProperties.AutomationId"))
-            .OfType<string>()
-            .Take(3)
-            .ToArray();
-        Assert.Equal(["ContainerLogsTail", "ContainerLogsSince", "ContainerLogsTimestamps"], rowOneIds);
+        XElement tail = expander.Descendants().Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ContainerLogsTail");
+        XElement since = expander.Descendants().Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ContainerLogsSince");
+        XElement timestamps = expander.Descendants().Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ContainerLogsTimestamps");
+        Assert.Same(tail.Parent, since.Parent);
+        Assert.Same(tail.Parent, timestamps.Parent);
+        Assert.Null(tail.Attribute("Grid.Column"));
+        Assert.Equal("1", (string?)since.Attribute("Grid.Column"));
+        Assert.Equal("2", (string?)timestamps.Attribute("Grid.Column"));
+
+        XElement wrapPause = expander.Descendants().Single(element =>
+            (string?)element.Descendants().FirstOrDefault()?.Attribute("AutomationProperties.AutomationId") ==
+                "ContainerLogsWrap" &&
+            element.Descendants().Any(child =>
+                (string?)child.Attribute("AutomationProperties.AutomationId") ==
+                "ContainerLogsPauseAutoScroll"));
+        Assert.Same(tail.Parent!.Parent, wrapPause.Parent);
+        Assert.True(
+            wrapPause.Parent!.Elements().ToList().IndexOf(wrapPause) >
+            wrapPause.Parent.Elements().ToList().IndexOf(tail.Parent),
+            "Wrap and Pause must follow the Tail/Since/Timestamps Grid.");
 
         var caption = expander.Descendants().Single(element =>
             (string?)element.Attribute(xamlNamespace + "Uid") ==

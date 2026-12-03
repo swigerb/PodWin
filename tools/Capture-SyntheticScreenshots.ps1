@@ -463,7 +463,7 @@ try {
         Open-Destination 'Containers' $destinations['Containers']
         Invoke-EnabledByPrefix 'ContainerDetails_'
         Select-Item (Wait-ForUi { By-Id 'ContainerDetailsLogsTab' } 'Logs tab')
-        $null = Wait-ForUi { $e = By-Id 'ContainerLogsFollow'; if ($e -and -not $e.Current.IsOffscreen) { $e } } 'logs view'
+        $null = Wait-ForUi { $e = By-Id 'ContainerLogsFollowPrompt'; if ($e -and -not $e.Current.IsOffscreen) { $e } } 'logs view'
         Save-Shot "container-logs-$($theme.ToLowerInvariant())"
         $tabs = Wait-ForUi { By-Id 'ContainerDetailsTabs' } 'details tabs'
         $closeCondition = [System.Windows.Automation.PropertyCondition]::new(

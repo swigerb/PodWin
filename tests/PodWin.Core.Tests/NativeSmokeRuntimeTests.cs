@@ -4225,17 +4225,38 @@ public sealed class NativeSmokeRuntimeTests
     public void ContainerDetailsHarnessExercisesTheIdlePromptAndSyntheticStreams()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         var details = FunctionBody(source, "function Assert-ContainerDetails {");
         var geometry = FunctionBody(source, "function Assert-DialogGeometryJourney {");
 
         Assert.Contains("By-Id 'ContainerLogsFollowPrompt'", details, StringComparison.Ordinal);
-        Assert.Contains("Invoke-Button 'ContainerLogsFollowPrompt'", details, StringComparison.Ordinal);
+        Assert.Contains("Idle logs must not expose the redundant top-bar Follow action.", details);
+        Assert.Contains("Container logs search must be disabled with zero lines.", details);
+        Assert.Contains("Container logs Copy must be disabled with zero lines.", details);
+        Assert.Contains("Container logs Save must be disabled with zero lines.", details);
+        Assert.DoesNotContain("Invoke-Button 'ContainerLogsFollowPrompt'", details, StringComparison.Ordinal);
+        Assert.Contains("Send-Chord ([uint16[]] @()) ([uint16] 0x20)", details);
+        Assert.Contains("Assert-FocusedId 'ContainerLogsStop'", details);
+        Assert.Contains("enabled top-bar Follow after starting logs", details);
+        Assert.Contains("enabled Stop after starting logs", details);
+        Assert.Contains("cleared secrets acknowledgment export warning", details);
+        int acknowledgment = details.IndexOf("cleared secrets acknowledgment export warning",
+            StringComparison.Ordinal);
+        Assert.Contains("Assert-Calls 2 $trace", details[(acknowledgment + 1)..],
+            StringComparison.Ordinal);
         Assert.Contains(",gate:Logs,info,logs:follow", details, StringComparison.Ordinal);
         Assert.Contains("2 matches", details, StringComparison.Ordinal);
         Assert.Contains("[stdout] smoke-web ready: needle", details, StringComparison.Ordinal);
         Assert.Contains("[stderr] smoke-web diagnostic: needle", details, StringComparison.Ordinal);
         Assert.Contains("Invoke-Button 'ContainerLogsFollowPrompt'", geometry, StringComparison.Ordinal);
+        Assert.Contains(
+            "$element = By-Id 'ContainerLogsSearch'\n" +
+            "                    if ($element -and $element.Current.IsEnabled) { $element }",
+            geometry, StringComparison.Ordinal);
+        Assert.Contains(
+            "$element = By-Id 'ContainerLogsSearch'\n" +
+            "            if ($element -and $element.Current.IsEnabled) { $element }",
+            details, StringComparison.Ordinal);
         Assert.Contains("container-details-logs-stream-$($theme.ToLowerInvariant())",
             geometry, StringComparison.Ordinal);
     }
@@ -4289,7 +4310,7 @@ public sealed class NativeSmokeRuntimeTests
             details, StringComparison.Ordinal);
         Assert.Contains("Start-Sleep -Seconds 10", details, StringComparison.Ordinal);
         Assert.Contains("SetValue('2026-01-01T00:00:00Z')", details, StringComparison.Ordinal);
-        Assert.Contains("Invoke-Button 'ContainerLogsFollowPrompt'", details, StringComparison.Ordinal);
+        Assert.Contains("Send-Chord ([uint16[]] @()) ([uint16] 0x20)", details, StringComparison.Ordinal);
         Assert.Contains(",gate:Logs,info,logs:follow", details, StringComparison.Ordinal);
         Assert.Contains("[stdout] smoke-web ready: needle", details, StringComparison.Ordinal);
         Assert.Contains("[stderr] smoke-web diagnostic: needle", details, StringComparison.Ordinal);
@@ -4297,7 +4318,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Start-Sleep -Seconds 3", details, StringComparison.Ordinal);
 
         int overview = details.IndexOf("phase=Overview", StringComparison.Ordinal);
-        int follow = details.IndexOf("Invoke-Button 'ContainerLogsFollowPrompt'", StringComparison.Ordinal);
+        int follow = details.IndexOf(
+            "Send-Chord ([uint16[]] @()) ([uint16] 0x20)", StringComparison.Ordinal);
         int stop = details.IndexOf("Invoke-Button 'ContainerLogsStop'", StringComparison.Ordinal);
         int stoppedStable = details.IndexOf("phase=Stopped", StringComparison.Ordinal);
         Assert.True(overview >= 0 && follow > overview && stop > follow && stoppedStable > stop);

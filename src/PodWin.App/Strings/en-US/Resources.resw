@@ -1239,7 +1239,6 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerLogsOptions.Header" xml:space="preserve"><value>Options</value></data>
   <data name="ContainerLogsOptions.AutomationProperties.Name" xml:space="preserve"><value>Log stream and display options</value></data>
   <data name="ContainerLogsOptions.AccessKey" xml:space="preserve"><value>O</value></data>
-  <data name="ContainerLogsReadOptionsNote.Text" xml:space="preserve"><value>Configure Tail, Since (UTC), and Timestamps for the next Follow.</value></data>
   <data name="ContainerLogsExportHeading.Text" xml:space="preserve"><value>Export</value></data>
   <data name="ContainerLogsPauseAutoScroll.AutomationProperties.Name" xml:space="preserve"><value>Pause automatic scrolling of log output</value></data>
   <data name="ContainerLogsActionStatus.AutomationProperties.Name" xml:space="preserve"><value>Log action status</value></data>

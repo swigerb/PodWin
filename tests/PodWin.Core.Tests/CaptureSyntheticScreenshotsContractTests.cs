@@ -22,6 +22,10 @@ public sealed class CaptureSyntheticScreenshotsContractTests
         Assert.Contains("[math]::Round($WindowWidth * $dpi / 96)", script);
         Assert.Contains("[math]::Round($WindowHeight * $dpi / 96)", script);
         Assert.Contains("Save-Shot \"container-logs-", script);
+        Assert.Contains("Wait-ForUi { $e = By-Id 'ContainerLogsFollowPrompt'", script);
+        Assert.DoesNotContain(
+            "Wait-ForUi { $e = By-Id 'ContainerLogsFollow'; if ($e -and -not $e.Current.IsOffscreen)",
+            script);
         Assert.Contains("Save-Shot \"session-flyout-", script);
     }
 
