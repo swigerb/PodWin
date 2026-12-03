@@ -342,7 +342,7 @@ public sealed class MainViewModelTests
         Assert.NotNull(model.Environment);
         Assert.Equal("Choose an existing session", model.Discovery.Title);
         Assert.False(model.Discovery.IsError);
-        Assert.Equal("Discover", model.Discovery.ActionLabel);
+        Assert.Equal("Retry discovery", model.Discovery.ActionLabel);
         Assert.Equal(2, runner.Calls.Count);
         Assert.All(runner.Calls, arguments => Assert.Equal(["info", "--format", "json"], arguments));
     }

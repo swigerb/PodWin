@@ -4785,7 +4785,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal(new RuntimeSession(69, "UI smoke"), Assert.Single(startupEnvironment.Sessions));
         const string startup = "gate:Discover,info";
         Assert.Equal(startup, fake.Trace);
-        Assert.Equal("Discover", model.Discovery.ActionLabel);
+        Assert.Equal("Retry discovery", model.Discovery.ActionLabel);
         Assert.False(model.Discovery.HasHelpLink);
 
         var failure = await Assert.ThrowsAsync<RuntimePrerequisiteException>(
@@ -4811,7 +4811,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal(new RuntimeSession(69, "UI smoke"), Assert.Single(model.Environment.Sessions));
         Assert.False(model.Discovery.IsError);
         Assert.Equal("Choose an existing session", model.Discovery.Title);
-        Assert.Equal("Discover", model.Discovery.ActionLabel);
+        Assert.Equal("Retry discovery", model.Discovery.ActionLabel);
         Assert.False(model.Discovery.HasHelpLink);
         Assert.Equal(blocked + ",gate:Discover,info", fake.Trace);
         Assert.Equal(0, fake.InventoryReads);
@@ -5513,7 +5513,10 @@ public sealed class NativeSmokeRuntimeTests
             "$ownedConnectTrace = \"$observeTrace,gate:Inventory,info,owned:containers,owned:images\"",
             source, StringComparison.Ordinal);
         Assert.Contains(
-            "$detachedNetworkTrace = \"$ownedConnectTrace,owned:networks,owned:network-inspect\"",
+            "$rediscoveredTrace = \"$ownedConnectTrace,gate:Discover,info\"",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            "$detachedNetworkTrace = \"$rediscoveredTrace,owned:networks,owned:network-inspect\"",
             source, StringComparison.Ordinal);
         Assert.Contains(
             "$ownedReconnectTrace = \"$detachedNetworkTrace,gate:Inventory,info,owned:containers,owned:images\"",
@@ -5522,6 +5525,10 @@ public sealed class NativeSmokeRuntimeTests
             "$networkTrace = \"$ownedReconnectTrace,gate:NetworkInspect,info,owned:networks,owned:network-inspect,owned:containers\"",
             source, StringComparison.Ordinal);
         Assert.Contains("$terminateTrace = \"$networkTrace,owner:terminate\"", source, StringComparison.Ordinal);
+        Assert.Contains(
+            "Invoke-Button 'EnvironmentDiscoverButton'", source, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-Calls 0 $rediscoveredTrace", source, StringComparison.Ordinal);
 
         var journey = FunctionBody(source, "function Assert-OwnedSessionJourney {");
         Assert.Contains(

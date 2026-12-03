@@ -126,7 +126,6 @@
   <data name="EnvironmentDiscoverAccessKey" xml:space="preserve"><value>D</value></data>
   <data name="EnvironmentSessionId" xml:space="preserve"><value>ID {0}</value></data>
   <data name="EnvironmentSessionConnected" xml:space="preserve"><value>Connected</value></data>
-  <data name="EnvironmentSessionOwned" xml:space="preserve"><value>PodWin-owned</value></data>
   <data name="EnvironmentSessionConnectAction" xml:space="preserve"><value>Connect</value></data>
   <data name="EnvironmentSessionConnectAccessibleName" xml:space="preserve"><value>Connect to {0}</value></data>
   <data name="EnvironmentSessionDisconnectAction" xml:space="preserve"><value>Disconnect</value></data>
@@ -1873,6 +1872,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ImageDetailsValuesRevealedAccessibleName" xml:space="preserve"><value>Environment values revealed for this image</value></data>
   <!-- AUD-14: Environment session copy -->
   <data name="EnvironmentDiscoverDisabledHelp" xml:space="preserve"><value>Disconnect before re-running discovery</value></data>
+  <data name="EnvironmentDiscoverConnectedCaption.Text" xml:space="preserve"><value>Disconnect before re-running discovery.</value></data>
   <data name="EnvironmentNoExternalSessionsConnected" xml:space="preserve"><value>No external WSLc sessions found. PodWin's managed session is shown above.</value></data>
   <!-- AUD-15 (Track 3D) -->
   <data name="AgentSandboxKillStoppingLabel.Text" xml:space="preserve"><value>Stopping…</value></data>

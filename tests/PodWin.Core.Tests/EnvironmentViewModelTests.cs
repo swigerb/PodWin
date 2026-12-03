@@ -49,7 +49,7 @@ public sealed class EnvironmentViewModelTests
         model.ApplyDiscovery(new RuntimeEnvironment("3.0.4", "3.0.4", [owner]));
         model.ApplyInventory(owner, new Inventory([], [], DateTimeOffset.UnixEpoch),
             ContainerInventoryState.Ready);
-        model.ApplySessionActions(Input(ConnectedSessionName: owner.Name), "Discover",
+        model.ApplySessionActions(Input(ConnectedSessionName: owner.Name), "Retry discovery",
             runtimeAvailable: true, owner);
 
         Assert.False(model.HasSessions);
@@ -69,12 +69,13 @@ public sealed class EnvironmentViewModelTests
     {
         var model = NewModel();
         model.ApplyDiscovery(new RuntimeEnvironment("3.0.4", "3.0.4", []));
-        model.ApplySessionActions(Input(), "Discover", runtimeAvailable: true, ownedTarget: null);
+        model.ApplySessionActions(Input(), "Retry discovery", runtimeAvailable: true, ownedTarget: null);
 
         Assert.Equal("No external WSLc sessions found.", model.SessionsText);
         Assert.True(model.IsDiscoverVisible);
         Assert.True(model.IsDiscoverEnabled);
         Assert.Equal("Retry discovery", model.DiscoveryActionLabel);
+        Assert.False(model.IsDiscoveryHelpVisible);
         Assert.Null(model.DiscoveryHelpText);
     }
 
