@@ -464,6 +464,10 @@ Option, label, and status values are redacted by default. **Reveal values** expo
 only in that open dialog; the action then reads **Values revealed**. Closing the dialog
 discards the details.
 
+.. figure:: images/synthetic/volumes-light.png
+   :alt: PodWin title bar reading "WSLc container manager"; Volumes page in light theme showing the Filter volumes field, Sort: Name (A-Z), Refresh, and centered Volume inventory not read empty state with a Read volume inventory action.
+   :width: 100%
+
 Refresh and inspect errors are shown as failures, never as successful empty inventories.
 If a refresh fails after a successful read, PodWin keeps the last snapshot visibly marked as
 stale and disables details until another successful refresh.
