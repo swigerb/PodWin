@@ -169,7 +169,10 @@ public sealed class MutationFailClosedMatrixTests
         {
             () => VolumeMutationCommandBuilder.BuildRemove(session, "data", Cell(cell)),
             () => NetworkMutationCommandBuilder.BuildRemove(
-                session, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Cell(cell))
+                session, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Cell(cell)),
+            () => ImageMutationCommandBuilder.BuildRemove(
+                session, "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                false, Cell(cell))
         }, action => Assert.Throws<NotSupportedException>(action));
 
     [Fact]
@@ -182,6 +185,10 @@ public sealed class MutationFailClosedMatrixTests
         Assert.Throws<NotSupportedException>(() =>
             NetworkMutationCommandBuilder.BuildRemove(
                 session, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", context));
+        Assert.Throws<NotSupportedException>(() =>
+            ImageMutationCommandBuilder.BuildRemove(
+                session, "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                false, context));
     }
 
     [Fact]
@@ -198,7 +205,10 @@ public sealed class MutationFailClosedMatrixTests
         argvs.Add(VolumeMutationCommandBuilder.BuildRemove(session, "data", qualified));
         argvs.Add(NetworkMutationCommandBuilder.BuildRemove(
             session, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", qualified));
-        Assert.Equal(7, argvs.Count);
+        argvs.Add(ImageMutationCommandBuilder.BuildRemove(
+            session, "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            false, qualified));
+        Assert.Equal(8, argvs.Count);
         Assert.All(argvs, argv =>
         {
             Assert.Equal("--session", argv[0]);

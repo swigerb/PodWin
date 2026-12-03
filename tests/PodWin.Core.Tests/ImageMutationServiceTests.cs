@@ -114,6 +114,31 @@ public sealed class ImageMutationServiceTests
     }
 
     [Fact]
+    public async Task PruneExecutesOnlyTheExactPreviewedImageIdsWithoutForce()
+    {
+        var secondDanglingId = Digest('d');
+        var inventory = Inventory(
+            [
+                Image(usedId, "example/web", "stable"),
+                Image(danglingId, "<none>", "<none>"),
+                Image(secondDanglingId, "<none>", "<none>"),
+                Image(taggedUnusedId, "example/web", "unused")
+            ],
+            [Container("stopped", usedId, "exited")]);
+        var plan = ImageMutationPlanner.CreatePrunePreview(inventory);
+        var port = new FakePort(inventory);
+        var service = new ImageMutationService(port);
+
+        var result = await service.ExecuteAsync(
+            plan, service.Confirm(plan), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([danglingId, secondDanglingId],
+            port.Mutations.Select(mutation => mutation.ImageId));
+        Assert.All(port.Mutations, mutation => Assert.False(mutation.Force));
+    }
+
+    [Fact]
     public async Task PruneFingerprintIgnoresInventoryOrderButTracksTagsAndContainerReferences()
     {
         var first = Inventory(

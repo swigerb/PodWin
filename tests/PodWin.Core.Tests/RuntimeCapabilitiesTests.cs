@@ -102,6 +102,14 @@ public sealed class RuntimeCapabilitiesTests
 
     [Theory]
     [InlineData("3.0.3", true)]
+    [InlineData("3.0.4", true)]
+    [InlineData("3.0.5", false)]
+    public void ImageRemovalUsesTheReviewedPatch4CliGate(string version, bool available) =>
+        Assert.Equal(available, RuntimeCapabilities.Evaluate(
+            Known with { ClientVersion = version }, RuntimeOperation.ImageRemove).IsAvailable);
+
+    [Theory]
+    [InlineData("3.0.3", true)]
     [InlineData("3.0.3.0", true)]
     [InlineData("3.0.4", false)]
     [InlineData("4.0.0", false)]
@@ -229,6 +237,7 @@ public sealed class RuntimeCapabilitiesTests
     [InlineData(RuntimeOperation.VhdVolumes)]
     [InlineData(RuntimeOperation.VolumeRemove)]
     [InlineData(RuntimeOperation.NetworkRemove)]
+    [InlineData(RuntimeOperation.ImageRemove)]
     [InlineData(RuntimeOperation.Discover)]
     public void SandboxRouteRejectsOperationsOutsideItsExactSdkSet(RuntimeOperation operation)
     {
