@@ -100,8 +100,9 @@ public sealed class NetworksViewModelTests
             Assert.Equal(NetworkInventoryState.Ready, model.State);
             Assert.Equal(EmptyStateActionKind.None, model.EmptyStateAction);
             Assert.Contains(nameof(model.IsEmpty), changes);
-            Assert.Contains("fixture-container (synthetic-container)", row.Endpoints);
-            Assert.Contains("unknown", model.Status);
+            var endpoint = Assert.Single(row.Endpoints);
+            Assert.Equal(("fixture-container", "synthetic-container"), (endpoint.Name, endpoint.Id));
+            Assert.StartsWith("Snapshot · 1 of 1 network · ", model.Status, StringComparison.Ordinal);
         }
         else
         {
@@ -178,12 +179,12 @@ public sealed class NetworksViewModelTests
         Assert.Empty(model.Items);
         Assert.True(model.IsEmpty);
         Assert.True(model.HasInventory);
-        Assert.Contains("No networks observed", model.Status);
+        Assert.StartsWith("Snapshot · 0 of 0 networks · ", model.Status, StringComparison.Ordinal);
         source.Rows = [Detail()];
         source.Rows[0].Containers.Clear();
         await model.RefreshAsync(context, new Consent(true), default);
         var row = Assert.Single(model.Items);
-        Assert.Equal("", row.Endpoints);
+        Assert.Empty(row.Endpoints);
         Assert.Equal("0 endpoints", row.EndpointsBadge);
     }
 
@@ -456,6 +457,15 @@ public sealed class NetworksViewModelTests
             {
                 Assert.False(string.IsNullOrWhiteSpace(
                     resources["NetworksRowActions.AutomationProperties.Name"]));
+                continue;
+            }
+            if (uid == "NetworksEndpointCopyId")
+            {
+                Assert.Equal("CopyEndpointId_Click", (string?)control.Attribute("Click"));
+                Assert.Equal("{x:Bind CopyAccessibleName}",
+                    (string?)control.Attribute("AutomationProperties.Name"));
+                Assert.False(string.IsNullOrWhiteSpace(
+                    resources["NetworksEndpointCopyId.AutomationProperties.Name"]));
                 continue;
             }
             Assert.False(string.IsNullOrWhiteSpace(resources[uid + ".AutomationProperties.Name"]));
@@ -845,6 +855,88 @@ public sealed class NetworksViewModelTests
         Assert.DoesNotContain(longId, model.CopyStatus);
     }
 
+    [Fact]
+    public async Task ReadActionCaptionAndEndpointIdentityFollowSnapshotState()
+    {
+        var captured = new DateTimeOffset(2026, 6, 7, 18, 5, 0, TimeSpan.Zero);
+        var source = new Reader
+        {
+            Rows = [WithId("network-id-a", "alpha"), WithId("network-id-b", "beta")]
+        };
+        var model = new NetworksViewModel(LocalizationTests.English, source, utcNow: () => captured);
+
+        Assert.Equal("Read networks", model.ReadActionText);
+        await model.RefreshAsync(context, new Consent(true), default);
+
+        var expectedTime = captured.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
+        Assert.Equal("Refresh", model.ReadActionText);
+        Assert.Equal($"Snapshot · 2 of 2 networks · {expectedTime}", model.Status);
+        model.SearchText = "alpha";
+        Assert.Equal($"Snapshot · 1 of 2 networks · {expectedTime}", model.Status);
+        model.SearchText = "";
+        var endpoint = model.Items.Single(row => row.Name == "alpha").Endpoints.Single();
+        Assert.Equal(12, endpoint.ShortId.Length);
+        Assert.Equal(endpoint.Id[..12], endpoint.ShortId);
+        Assert.Contains(endpoint.Id, endpoint.FullIdAccessibleName, StringComparison.Ordinal);
+        Assert.Contains(endpoint.Id, endpoint.CopyAccessibleName, StringComparison.Ordinal);
+        Assert.Contains(endpoint.Id, endpoint.ViewContainerAccessibleName, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EndpointCopyWritesTheFullContainerIdWithoutRuntimeDispatch()
+    {
+        var source = new Reader();
+        var model = new NetworksViewModel(LocalizationTests.English, source);
+        await model.RefreshAsync(context, new Consent(true), default);
+        var endpoint = Assert.Single(Assert.Single(model.Items).Endpoints);
+        var clipboard = new RecordingClipboard();
+
+        model.CopyEndpointId(endpoint, clipboard);
+
+        Assert.Equal(("synthetic-container", ClipboardWriteOptions.Private), Assert.Single(clipboard.Writes));
+        Assert.Equal(1, source.Calls);
+        Assert.Contains("fixture-container", model.CopyStatus, StringComparison.Ordinal);
+        Assert.DoesNotContain("synthetic-container", model.CopyStatus, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EndpointNavigationUsesMemorySnapshotAndDispatchesNoRuntimeCall()
+    {
+        var source = new Reader();
+        var model = new NetworksViewModel(LocalizationTests.English, source);
+        var targetContainer = new ContainerSummary(
+            "synthetic-container", "fixture-container", "example:latest", "running", "Up", "");
+        model.UpdateContainerInventory([targetContainer]);
+        await model.RefreshAsync(context, new Consent(true), default);
+        var endpoint = Assert.Single(Assert.Single(model.Items).Endpoints);
+        ContainerSummary? shown = null;
+
+        var navigated = model.ViewEndpointInContainers(endpoint, container => shown = container);
+
+        Assert.True(navigated);
+        Assert.Same(targetContainer, shown);
+        Assert.Same(targetContainer, model.ResolveEndpointContainer(endpoint));
+        Assert.Equal(1, source.Calls);
+    }
+
+    [Fact]
+    public async Task MissingEndpointContainerDisablesNavigationAndNeverReads()
+    {
+        var source = new Reader();
+        var model = new NetworksViewModel(LocalizationTests.English, source);
+        model.UpdateContainerInventory([]);
+        await model.RefreshAsync(context, new Consent(true), default);
+        var endpoint = Assert.Single(Assert.Single(model.Items).Endpoints);
+        var navigationCalls = 0;
+
+        var navigated = model.ViewEndpointInContainers(endpoint, _ => navigationCalls++);
+
+        Assert.False(endpoint.CanViewContainer);
+        Assert.False(navigated);
+        Assert.Equal(0, navigationCalls);
+        Assert.Equal(1, source.Calls);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
@@ -877,10 +969,13 @@ public sealed class NetworksViewModelTests
         Assert.DoesNotContain("fixture", row.EndpointsHelp, StringComparison.Ordinal);
         Assert.Equal(observed > 0, row.HasEndpoints);
         Assert.Equal(observed == 0, row.HasNoEndpoints);
-        var endpointLines = row.Endpoints.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
-        Assert.Equal(observed, endpointLines.Length);
+        Assert.Equal(observed, row.Endpoints.Count);
         for (var index = 0; index < observed; index++)
-            Assert.Equal(1, endpointLines.Count(line => line == $"c{index} (c{index})"));
+        {
+            var endpoint = row.Endpoints[index];
+            Assert.Equal(($"c{index}", $"c{index}"), (endpoint.Name, endpoint.Id));
+            Assert.Equal($"c{index}", endpoint.ShortId);
+        }
         Assert.Equal(LocalizationTests.English.GetString("NetworksEndpointsNone"), row.EndpointsNone);
     }
 
@@ -915,8 +1010,8 @@ public sealed class NetworksViewModelTests
     public void ShortIdNeverSplitsASurrogatePair()
     {
         var id = new string('a', 11) + "\uD83D\uDE00" + "bbbb";
-        Assert.Equal(new string('a', 11), new NetworkListItem("n", id, "k", "").ShortId);
-        Assert.Equal(longId[..12], new NetworkListItem("n", longId, "k", "").ShortId);
+        Assert.Equal(new string('a', 11), new NetworkListItem("n", id, "k", []).ShortId);
+        Assert.Equal(longId[..12], new NetworkListItem("n", longId, "k", []).ShortId);
     }
 
     private static NetworkInspect WithId(string id, string name)
@@ -971,7 +1066,7 @@ public sealed class NetworksViewModelTests
     [Fact]
     public void NetworkRowAccessibleNameIsNameThenKind()
     {
-        var item = new NetworkListItem("podwin-smoke", "net-id", "bridge / local", "");
+        var item = new NetworkListItem("podwin-smoke", "net-id", "bridge / local", []);
         Assert.Equal("podwin-smoke, bridge / local", NetworksViewModel.RowAccessibleName(item, LocalizationTests.English));
     }
 

@@ -22,11 +22,28 @@ public enum NetworkInventoryState
     ExternalSession
 }
 
+/// <summary>One endpoint observed on a network row.</summary>
+public sealed record NetworkEndpointListItem(string Name, string Id)
+{
+    private const int shortIdLength = 12;
+
+    public string ShortId => Id.Length <= shortIdLength ? Id :
+        Id[..(char.IsHighSurrogate(Id[shortIdLength - 1]) ? shortIdLength - 1 : shortIdLength)];
+    public string FullIdAccessibleName { get; init; } = "";
+    public string CopyAutomationId { get; init; } = "";
+    public string CopyAccessibleName { get; init; } = "";
+    public string ViewContainerAutomationId { get; init; } = "";
+    public string ViewContainerAccessibleName { get; init; } = "";
+    public bool CanViewContainer { get; init; }
+    public string ViewContainerToolTip { get; init; } = "";
+}
+
 /// <summary>
-/// One observed network row. <see cref="Endpoints"/> lists the observed attached endpoints and is empty when none were
-/// observed; the remaining text is localized when the read completes and stays in memory only.
+/// One observed network row. <see cref="Endpoints"/> contains the attached endpoints from this read; text is localized
+/// when the read completes and stays in memory only.
 /// </summary>
-public sealed record NetworkListItem(string Name, string Id, string Kind, string Endpoints)
+public sealed record NetworkListItem(string Name, string Id, string Kind,
+    IReadOnlyList<NetworkEndpointListItem> Endpoints)
 {
     private const int shortIdLength = 12;
 
@@ -46,7 +63,7 @@ public sealed record NetworkListItem(string Name, string Id, string Kind, string
     public string DeleteAutomationId { get; init; } = "";
     public string DeleteReasonAutomationId { get; init; } = "";
     public int EndpointCount { get; init; }
-    public bool HasEndpoints => Endpoints.Length > 0;
+    public bool HasEndpoints => Endpoints.Count > 0;
     public bool HasNoEndpoints => !HasEndpoints;
 
     /// <summary>The first 12 characters of <see cref="Id"/>; the full ID is only shown in tooltips and copied.</summary>
@@ -55,13 +72,19 @@ public sealed record NetworkListItem(string Name, string Id, string Kind, string
 }
 
 public sealed partial class NetworksViewModel(
-    IUiStrings strings, INetworkReader? reader = null, Func<bool>? isSessionConnected = null) : ObservableObject
+    IUiStrings strings, INetworkReader? reader = null, Func<bool>? isSessionConnected = null,
+    Func<DateTimeOffset>? utcNow = null) : ObservableObject
 {
     private const string copyAutomationIdPrefix = "NetworkCopyId_";
+    private const string endpointCopyAutomationIdPrefix = "NetworkEndpointCopyId_";
+    private const string endpointViewContainerAutomationIdPrefix = "NetworkEndpointViewContainer_";
     private const string endpointsAutomationIdPrefix = "NetworkEndpoints_";
     private const string actionsAutomationIdPrefix = "NetworkActions_";
     private const string deleteAutomationIdPrefix = "NetworkDelete_";
+    private readonly Func<DateTimeOffset> now = utcNow ?? (() => DateTimeOffset.UtcNow);
     private NetworkListItem[]? observedItems;
+    private IReadOnlyList<ContainerSummary>? containerInventory;
+    private DateTimeOffset? capturedAt;
     private NetworkMutationInventory? mutationInventory;
     private RuntimeCapabilityContext? mutationCapabilities;
     private RuntimeSession? connectedSession;
@@ -76,6 +99,8 @@ public sealed partial class NetworksViewModel(
     [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
     [NotifyPropertyChangedFor(nameof(EmptyStateTitle))]
     [NotifyPropertyChangedFor(nameof(EmptyStateSubtitle))]
+    [NotifyPropertyChangedFor(nameof(ReadActionText))]
+    [NotifyPropertyChangedFor(nameof(ReadActionName))]
     public partial IReadOnlyList<NetworkListItem> Items { get; private set; } = [];
 
     // Copy feedback describes the rows that were on screen, so any new or cleared list resets it.
@@ -198,13 +223,60 @@ public sealed partial class NetworksViewModel(
     public partial string Status { get; private set; } = strings.GetString("NetworksOwnerRequired");
 
     public bool CanRead => !IsBusy && reader?.Target is not null;
+    public string ReadActionText => observedItems is { Length: > 0 }
+        ? strings.GetString("NetworksRefreshActionText")
+        : strings.GetString("NetworksReadActionText");
+    public string ReadActionName => observedItems is { Length: > 0 }
+        ? strings.GetString("NetworksRefreshActionName")
+        : strings.GetString("NetworksReadActionName");
 
     [RelayCommand]
     private void ClearFilters() => SearchText = "";
 
     public bool IsReadVisible => reader?.Target is not null;
+    public void CopyEndpointId(NetworkEndpointListItem endpoint, IClipboardTextWriter clipboard)
+    {
+        ArgumentNullException.ThrowIfNull(endpoint);
+        ArgumentNullException.ThrowIfNull(clipboard);
+        if (!Items.SelectMany(row => row.Endpoints).Any(item => ReferenceEquals(item, endpoint)))
+        {
+            CopyStatus = strings.GetString("NetworksEndpointCopyIdStale");
+            return;
+        }
+        CopyStatus = ClipboardCopy.TryCopy(clipboard, () => endpoint.Id, ClipboardWriteOptions.Private)
+            ? string.Format(CultureInfo.CurrentCulture,
+                strings.GetString("NetworksEndpointCopyIdCopied"), endpoint.Name)
+            : strings.GetString("NetworksEndpointCopyIdFailed");
+    }
+
     public bool CanDelete(NetworkListItem row) =>
         Items.Contains(row, ReferenceEqualityComparer.Instance) && row.CanDelete;
+
+    public void UpdateContainerInventory(IReadOnlyList<ContainerSummary>? rows)
+    {
+        containerInventory = rows;
+        Filter();
+    }
+
+    public ContainerSummary? ResolveEndpointContainer(NetworkEndpointListItem endpoint)
+    {
+        ArgumentNullException.ThrowIfNull(endpoint);
+        if (!Items.SelectMany(row => row.Endpoints).Any(item => ReferenceEquals(item, endpoint)))
+            return null;
+        return ResolveContainerById(endpoint.Id);
+    }
+
+    public bool ViewEndpointInContainers(
+        NetworkEndpointListItem endpoint, Action<ContainerSummary> showContainer)
+    {
+        ArgumentNullException.ThrowIfNull(endpoint);
+        ArgumentNullException.ThrowIfNull(showContainer);
+        var container = ResolveEndpointContainer(endpoint);
+        if (container is null)
+            return false;
+        showContainer(container);
+        return true;
+    }
 
     public void SetSessionConnected(RuntimeSession? session)
     {
@@ -303,7 +375,7 @@ public sealed partial class NetworksViewModel(
                 cancellationToken.ThrowIfCancellationRequested();
                 if (snapshot.Session != target || reader.Target != target)
                     throw new InvalidOperationException("The connected session changed during reading.");
-                ApplyMutation(snapshot, context, refresh: false);
+                ApplyMutation(snapshot, context);
                 networks = snapshot.Items.Select(item => item.Network).ToArray();
             }
             else
@@ -319,9 +391,9 @@ public sealed partial class NetworksViewModel(
                 Filter();
             }
             OnPropertyChanged(nameof(HasInventory));
+            capturedAt = now();
             State = NetworkInventoryState.Ready;
-            Status = string.Format(CultureInfo.CurrentCulture, strings.GetString(
-                networks.Count == 0 ? "NetworksEmpty" : "NetworksObserved"), target.Name);
+            Status = SnapshotCaption();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -346,7 +418,7 @@ public sealed partial class NetworksViewModel(
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(capabilities);
-        ApplyMutation(snapshot, capabilities, refresh: false);
+        ApplyMutation(snapshot, capabilities);
     }
 
     partial void OnSearchTextChanged(string value) => Filter();
@@ -413,7 +485,7 @@ public sealed partial class NetworksViewModel(
             if (refreshed.Session != plan.Session ||
                 connectedSession != plan.Session || reader?.Target != plan.Session)
                 throw new InvalidOperationException("The connected session changed during refresh.");
-            ApplyMutation(refreshed, capabilities, refresh: true);
+            ApplyMutation(refreshed, capabilities);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -442,6 +514,7 @@ public sealed partial class NetworksViewModel(
     private void ClearInventory()
     {
         observedItems = null;
+        capturedAt = null;
         mutationInventory = null;
         mutationCapabilities = null;
         OnPropertyChanged(nameof(HasInventory));
@@ -465,7 +538,14 @@ public sealed partial class NetworksViewModel(
             {
                 CanDelete = executable,
                 DeleteUnavailableReason = DeleteUnavailableReason(
-                    plan, row, canUseIdentity, executable)
+                    plan, row, canUseIdentity, executable),
+                Endpoints = row.Endpoints.Select(endpoint => endpoint with
+                {
+                    CanViewContainer = ResolveContainerById(endpoint.Id) is not null,
+                    ViewContainerToolTip = ResolveContainerById(endpoint.Id) is null
+                        ? strings.GetString("NetworksEndpointViewContainerUnavailable")
+                        : strings.GetString("NetworksEndpointViewContainerTooltip")
+                }).ToArray()
             };
         }).ToArray();
         var matches = prepared.Where(row =>
@@ -486,21 +566,21 @@ public sealed partial class NetworksViewModel(
             .ToArray();
         if (!sorted.SequenceEqual(Items, ReferenceEqualityComparer.Instance))
             Items = sorted;
+        if (State == NetworkInventoryState.Ready && observedItems is not null)
+            Status = SnapshotCaption();
     }
 
     private void ApplyMutation(
-        NetworkMutationInventory snapshot, RuntimeCapabilityContext capabilities, bool refresh)
+        NetworkMutationInventory snapshot, RuntimeCapabilityContext capabilities)
     {
         mutationInventory = snapshot;
         mutationCapabilities = capabilities;
         availableTarget = snapshot.Session;
+        capturedAt = now();
         observedItems = ToItems(snapshot.Items);
         OnPropertyChanged(nameof(HasInventory));
         State = NetworkInventoryState.Ready;
-        if (refresh)
-            Status = string.Format(CultureInfo.CurrentCulture,
-                strings.GetString(snapshot.Items.Count == 0 ? "NetworksEmpty" : "NetworksObserved"),
-                snapshot.Session.Name);
+        Status = SnapshotCaption();
         Filter();
     }
 
@@ -515,17 +595,41 @@ public sealed partial class NetworksViewModel(
         return items.Select(item =>
         {
             var network = item.Network;
-            var endpoints = string.Join(Environment.NewLine,
-                network.Containers.Select(endpoint => $"{endpoint.Value.Name} ({endpoint.Key})"));
             var row = new NetworkListItem(
-                network.Name, network.Id, $"{network.Driver} / {network.Scope}", endpoints);
+                network.Name, network.Id, $"{network.Driver} / {network.Scope}", []);
             var idSuffix = row.ShortId;
             for (var suffix = 2; !automationIds.Add(idSuffix); suffix++)
                 idSuffix = $"{row.ShortId}_{suffix}";
+            var endpointAutomationIds = new HashSet<string>(StringComparer.Ordinal);
+            var endpoints = network.Containers.Select(container =>
+            {
+                var endpoint = new NetworkEndpointListItem(container.Value.Name, container.Key);
+                var endpointSuffix = endpoint.ShortId;
+                for (var suffix = 2; !endpointAutomationIds.Add(endpointSuffix); suffix++)
+                    endpointSuffix = $"{endpoint.ShortId}_{suffix}";
+                var canView = ResolveContainerById(endpoint.Id) is not null;
+                return endpoint with
+                {
+                    FullIdAccessibleName = string.Format(CultureInfo.CurrentCulture,
+                        strings.GetString("NetworksEndpointIdName"), endpoint.Id),
+                    CopyAutomationId = endpointCopyAutomationIdPrefix + idSuffix + "_" + endpointSuffix,
+                    CopyAccessibleName = string.Format(CultureInfo.CurrentCulture,
+                        strings.GetString("NetworksEndpointCopyIdName"), endpoint.Name, endpoint.Id),
+                    ViewContainerAutomationId =
+                        endpointViewContainerAutomationIdPrefix + idSuffix + "_" + endpointSuffix,
+                    ViewContainerAccessibleName = string.Format(CultureInfo.CurrentCulture,
+                        strings.GetString("NetworksEndpointViewContainerName"), endpoint.Name, endpoint.Id),
+                    CanViewContainer = canView,
+                    ViewContainerToolTip = canView
+                        ? strings.GetString("NetworksEndpointViewContainerTooltip")
+                        : strings.GetString("NetworksEndpointViewContainerUnavailable")
+                };
+            }).ToArray();
             var badge = EndpointCountText(network.Containers.Count);
             return row with
             {
                 Driver = network.Driver,
+                Endpoints = endpoints,
                 CopyAutomationId = copyAutomationIdPrefix + idSuffix,
                 CopyAccessibleName = string.Format(
                     CultureInfo.CurrentCulture, strings.GetString("NetworksCopyIdName"), network.Name),
@@ -543,6 +647,33 @@ public sealed partial class NetworksViewModel(
                 DeleteReasonAutomationId = deleteAutomationIdPrefix + idSuffix + "_Reason",
             };
         }).ToArray();
+    }
+
+    private ContainerSummary? ResolveContainerById(string id)
+    {
+        ContainerSummary? result = null;
+        foreach (var container in containerInventory ?? [])
+        {
+            if (!string.Equals(container.Id, id, StringComparison.Ordinal))
+                continue;
+            if (result is not null)
+                return null;
+            result = container;
+        }
+        return result;
+    }
+
+    private string SnapshotCaption()
+    {
+        var total = observedItems?.Length ?? 0;
+        var count = string.Format(CultureInfo.CurrentCulture,
+            strings.GetString(total == 1 ? "NetworksCountSingular" : "NetworksCount"), Items.Count, total);
+        var caption = string.Format(CultureInfo.CurrentCulture,
+            strings.GetString("NetworksSnapshotCaption"), count);
+        return capturedAt is { } time
+            ? string.Format(CultureInfo.CurrentCulture, strings.GetString("NetworksSnapshotCaptionTimed"),
+                caption, time.ToLocalTime().ToString("t", CultureInfo.CurrentCulture))
+            : caption;
     }
 
     private NetworkMutationPlan? TryCreateRemovePlan(string id)

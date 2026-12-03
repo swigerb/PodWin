@@ -46,10 +46,29 @@ public sealed class KeyboardReachableDetailsSourceContractTests
         Assert.Contains(flyout.Descendants(ui + "TextBlock"), element =>
             (string?)element.Attribute("Text") == "{x:Bind EndpointsTitle}" &&
             (string?)element.Attribute("Style") == "{ThemeResource BodyStrongTextBlockStyle}");
-        Assert.Contains(flyout.Descendants(ui + "TextBlock"), element =>
-            (string?)element.Attribute("Text") == "{x:Bind Endpoints}" &&
-            (string?)element.Attribute("TextWrapping") == "Wrap" &&
-            (string?)element.Attribute("IsTextSelectionEnabled") == "True");
+        var repeater = Assert.Single(flyout.Descendants(ui + "ItemsRepeater"));
+        Assert.Equal("{x:Bind Endpoints}", (string?)repeater.Attribute("ItemsSource"));
+        Assert.Equal("{x:Bind HasEndpoints}", (string?)repeater.Attribute("Visibility"));
+        var endpointTemplate = Assert.Single(repeater.Descendants(ui + "DataTemplate"));
+        Assert.Equal("presentation:NetworkEndpointListItem",
+            (string?)endpointTemplate.Attribute(xaml + "DataType"));
+        var endpointId = endpointTemplate.Descendants(ui + "TextBlock").Single(element =>
+            (string?)element.Attribute("Text") == "{x:Bind ShortId}");
+        Assert.Equal("{StaticResource PodWinMonospaceFont}",
+            (string?)endpointId.Attribute("FontFamily"));
+        Assert.Equal("{x:Bind Id}", (string?)endpointId.Attribute("ToolTipService.ToolTip"));
+        Assert.Equal("{x:Bind FullIdAccessibleName}",
+            (string?)endpointId.Attribute("AutomationProperties.Name"));
+        var copy = Assert.Single(endpointTemplate.Descendants(ui + "Button"));
+        Assert.Equal("NetworksEndpointCopyId", (string?)copy.Attribute(xaml + "Uid"));
+        Assert.Equal("{x:Bind CopyAutomationId}",
+            (string?)copy.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("CopyEndpointId_Click", (string?)copy.Attribute("Click"));
+        var view = Assert.Single(endpointTemplate.Descendants(ui + "HyperlinkButton"));
+        Assert.Equal("NetworksEndpointViewContainer", (string?)view.Attribute(xaml + "Uid"));
+        Assert.Equal("{x:Bind ViewContainerAutomationId}",
+            (string?)view.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("ViewEndpointInContainers_Click", (string?)view.Attribute("Click"));
         Assert.Contains(flyout.Descendants(ui + "TextBlock"), element =>
             (string?)element.Attribute("Text") == "{x:Bind EndpointsNone}" &&
             (string?)element.Attribute("Visibility") == "{x:Bind HasNoEndpoints}");

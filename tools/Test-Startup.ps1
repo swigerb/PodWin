@@ -2071,6 +2071,11 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
         (Get-ResourceValue 'NetworksEndpointsNone'),
         (Get-ResourceValue 'NetworksEndpointsHelp')
     ) "$Theme network endpoints"
+    foreach ($endpointActionPrefix in 'NetworkEndpointCopyId_', 'NetworkEndpointViewContainer_') {
+        if (By-IdPrefix $endpointActionPrefix) {
+            throw "The empty $Theme endpoint flyout exposed $endpointActionPrefix."
+        }
+    }
     Assert-Calls 0 $Trace
     Write-Host "PASS: $Theme network endpoints is list-contained, keyboard-focusable, Tab-adjacent to Copy ID, and dispatch-free."
 }
@@ -2544,11 +2549,23 @@ function Assert-OwnedSessionJourney {
     Assert-DialogGeometry 'Network read consent' 'Dark' -Ids @('ConsentFieldValue0', 'ConsentExplanation') `
         -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
     Invoke-Button 'PrimaryButton'
-    $null = Wait-ForUi { By-Name 'Networks observed in PodWin. Reference completeness remains unknown.' } 'network observed status'
+    $networkRead = Wait-ForUi { By-Id 'NetworksRead' } 'the populated Networks Refresh button'
+    if (-not (Find-DescendantByExactName $networkRead 'Refresh') -or
+        $networkRead.Current.Name -cne 'Refresh networks of the owned session') {
+        throw 'The populated Networks toolbar did not expose Refresh with the refreshed accessible name.'
+    }
+    $null = Wait-ForUi {
+        $status = By-Id 'NetworksStatus'
+        if ($status -and $status.Current.Name -match '^Snapshot · 1 of 1 network · ') { $status }
+    } 'the singular network snapshot caption with time'
     $networkFilter = Wait-ForUi { Get-FilterEdit 'NetworksSearch' 'Filter networks' } `
         'the Networks filter edit for Clear filters'
     $networkFilter.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue(
         'no-network-matches-this')
+    $null = Wait-ForUi {
+        $status = By-Id 'NetworksStatus'
+        if ($status -and $status.Current.Name -match '^Snapshot · 0 of 1 network · ') { $status }
+    } 'the network snapshot caption after filtering out the only row'
     $null = Wait-ForUi { By-Id 'NetworksClearFilters' } 'the Networks Clear filters action'
     Invoke-Button 'NetworksClearFilters'
     $null = Wait-ForUi { By-Id 'NetworkInventory' } 'network rows after Clear filters'
@@ -2622,11 +2639,14 @@ function Assert-OwnedSessionJourney {
     Invoke-Button 'PrimaryButton'
     Assert-Calls 0 $ownedReconnectTrace
     Assert-SessionStatusName 'Connected · PodWin session'
-    Invoke-NamedButton 'Read networks of the owned session'
+    Invoke-NamedButton 'Refresh networks of the owned session'
     $null = Wait-ForUi { Visible-Name 'Read owned session networks?' } 'connected network re-read consent title'
     $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Connected network re-read consent'
     Invoke-Button 'PrimaryButton'
-    $null = Wait-ForUi { By-Name 'Networks observed in PodWin. Reference completeness remains unknown.' } 'connected network re-read status'
+    $null = Wait-ForUi {
+        $status = By-Id 'NetworksStatus'
+        if ($status -and $status.Current.Name -match '^Snapshot · 1 of 1 network · ') { $status }
+    } 'connected network re-read snapshot caption'
     Assert-Calls 0 $networkTrace
 
     $script:phase = 'network delete confirmation'

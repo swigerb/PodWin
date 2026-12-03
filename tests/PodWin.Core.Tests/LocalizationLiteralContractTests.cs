@@ -175,6 +175,8 @@ public sealed class LocalizationLiteralContractTests
             @"src\PodWin.Presentation\ContainersViewModel.cs|Containers",
             @"src\PodWin.Presentation\ImagesViewModel.cs|Images",
             @"src\PodWin.Presentation\NetworksViewModel.cs|NetworkCopyId_",
+            @"src\PodWin.Presentation\NetworksViewModel.cs|NetworkEndpointCopyId_",
+            @"src\PodWin.Presentation\NetworksViewModel.cs|NetworkEndpointViewContainer_",
             @"src\PodWin.Presentation\NetworksViewModel.cs|NetworkEndpoints_",
             @"src\PodWin.Presentation\NetworksViewModel.cs|NetworkActions_",
             @"src\PodWin.Presentation\NetworksViewModel.cs|NetworkDelete_",

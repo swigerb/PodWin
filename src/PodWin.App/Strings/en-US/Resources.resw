@@ -1867,4 +1867,26 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="VolumesPageContent.AutomationProperties.Name" xml:space="preserve"><value>Volumes page</value></data>
   <data name="NetworksPageContent.AutomationProperties.Name" xml:space="preserve"><value>Networks page</value></data>
   <data name="EmptyStateClearFiltersActionText" xml:space="preserve"><value>Clear filters</value></data>
+  <!-- AUD-13: Networks refresh, snapshot caption, and endpoint navigation -->
+  <data name="NetworksCount" xml:space="preserve"><value>{0:N0} of {1:N0} networks</value><comment>Filtered and total network counts in the snapshot caption.</comment></data>
+  <data name="NetworksCountSingular" xml:space="preserve"><value>{0:N0} of {1:N0} network</value><comment>Filtered and total network counts when the snapshot contains exactly one network.</comment></data>
+  <data name="NetworksEndpointCopyId.AutomationProperties.Name" xml:space="preserve"><value>Copy container ID</value></data>
+  <data name="NetworksEndpointCopyId.ToolTipService.ToolTip" xml:space="preserve"><value>Copy container ID</value></data>
+  <data name="NetworksEndpointCopyIdCopied" xml:space="preserve"><value>Full ID of container {0} copied. It is excluded from clipboard history and not synced to other devices.</value></data>
+  <data name="NetworksEndpointCopyIdFailed" xml:space="preserve"><value>The Windows clipboard is unavailable. No container ID was copied; try again.</value></data>
+  <data name="NetworksEndpointCopyIdName" xml:space="preserve"><value>Copy ID of container {0}, full ID {1}</value><comment>Accessible name of an endpoint Copy ID button.</comment></data>
+  <data name="NetworksEndpointCopyIdStale" xml:space="preserve"><value>That endpoint is no longer in the current list. No ID was copied; read networks again.</value></data>
+  <data name="NetworksEndpointIdName" xml:space="preserve"><value>Full container ID {0}</value><comment>Accessible name of the compact endpoint ID text.</comment></data>
+  <data name="NetworksEndpointViewContainer.Content" xml:space="preserve"><value>View in Containers</value></data>
+  <data name="NetworksEndpointViewContainer.ToolTipService.ToolTip" xml:space="preserve"><value>Show this container in Containers</value></data>
+  <data name="NetworksEndpointViewContainerName" xml:space="preserve"><value>View in Containers: container {0}, full ID {1}</value><comment>Accessible name for the endpoint navigation link.</comment></data>
+  <data name="NetworksEndpointViewContainerTooltip" xml:space="preserve"><value>Show this container in Containers</value></data>
+  <data name="NetworksEndpointViewContainerUnavailable" xml:space="preserve"><value>This container is not in the current Containers snapshot.</value></data>
+  <data name="NetworksReadActionName" xml:space="preserve"><value>Read networks of the owned session</value></data>
+  <data name="NetworksRefresh.AutomationProperties.Name" xml:space="preserve"><value>Refresh networks of the owned session</value></data>
+  <data name="NetworksRefresh.Content" xml:space="preserve"><value>Refresh</value></data>
+  <data name="NetworksRefreshActionName" xml:space="preserve"><value>Refresh networks of the owned session</value></data>
+  <data name="NetworksRefreshActionText" xml:space="preserve"><value>Refresh</value></data>
+  <data name="NetworksSnapshotCaption" xml:space="preserve"><value>Snapshot · {0}</value></data>
+  <data name="NetworksSnapshotCaptionTimed" xml:space="preserve"><value>{0} · {1}</value></data>
 </root>

@@ -3306,10 +3306,18 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("NetworkEndpointsTabFailed; Theme=$Theme; Step=EndpointsToCopy", network,
             StringComparison.Ordinal);
+        Assert.Contains("foreach ($endpointActionPrefix in 'NetworkEndpointCopyId_', " +
+            "'NetworkEndpointViewContainer_')", network, StringComparison.Ordinal);
         Assert.Contains("'0 endpoints on network podwin-smoke'", network, StringComparison.Ordinal);
         Assert.DoesNotContain("Invoke-Button", network, StringComparison.Ordinal);
 
         var ownedJourney = FunctionBody(source, "function Assert-OwnedSessionJourney {");
+        Assert.Contains("-not (Find-DescendantByExactName $networkRead 'Refresh')", ownedJourney,
+            StringComparison.Ordinal);
+        Assert.Contains("$networkRead.Current.Name -cne 'Refresh networks of the owned session'",
+            ownedJourney, StringComparison.Ordinal);
+        Assert.Contains("^Snapshot · 1 of 1 network · ", ownedJourney, StringComparison.Ordinal);
+        Assert.Contains("^Snapshot · 0 of 1 network · ", ownedJourney, StringComparison.Ordinal);
         var confirmedNetwork = ownedJourney.IndexOf("$networkList = & $networkViewport $networkResults[0]",
             StringComparison.Ordinal);
         var endpointAssertion = ownedJourney.IndexOf("Assert-OwnedNetworkEndpoints $networkList 'Dark' $detachedNetworkTrace",
