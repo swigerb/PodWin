@@ -37,7 +37,7 @@ else {
     if (-not $fake) { throw 'Refusing native launch: test-only runtime is absent.' }
     foreach ($type in 'CommandRunner', 'SdkSessionOwnerFactory', 'PrivateSessionStorage', 'JsonSettingsStore', 'VelopackUpdateBackend', 'VerifiedUpdateSource', 'VerifiedUpdateManager', 'VelopackApp',
         'SdkPrerequisiteProbe', 'RuntimePrerequisites', 'WslcService',
-        'AgentMcpHost', 'AgentMcpController', 'WinUiSandboxConsent', 'WinUiSandboxDispatcher',
+        'AgentMcpHost', 'AgentMcpController',
         'SdkSandboxOwnerFactory', 'SdkRelayProcess', 'SystemEgressResolver', 'SocketEgressConnector',
         'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore') {
         if ($types -ccontains $type) { throw "Production adapter found in native smoke: $type" }

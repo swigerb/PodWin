@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
 Runs native UIA checks against a compiled, fake-only NativeSmoke payload.
 .DESCRIPTION
@@ -36,6 +36,8 @@ alone at the minimum window size.
 AgentSandboxKill drives the shipped row stop authority, its observable failure,
 and its stop-only dispatch. AgentSandboxMcpEnable drives the shipped listener
 consent dialog through decline, confirmation, serving, and disable.
+AgentOperationConsent drives synthetic Create, Execute, and Destroy requests
+through the shipped per-operation dialog and records only an accepted fake operation.
 OwnedStartFailure drives the same fixture with a failing start and asserts the
 unknown-state status, recovery text, and disabled follow-up controls, then that
 declining the unknown-outcome close keeps PodWin running with no owner release.
@@ -183,6 +185,12 @@ Uses a fresh Disabled Agent Sandboxes listener snapshot. Light declines the
 per-launch enable dialog without dispatch. Dark confirms it, requires the
 synthetic client configuration, and then disables the listener again. A fresh
 process always starts Disabled because this fake stores no consent across launches.
+.PARAMETER AgentOperationConsent
+Dispatches synthetic Create, Execute, and Destroy requests through the shipped
+AgentSandboxConsent and WinUiSandboxConsent path. It cancels every request,
+checks the exact command and sandbox summary, proves Close is the safe default,
+then confirms one Create and requires exactly one fake operation. No sandbox,
+listener, WSLc session, or network is created.
 .PARAMETER OwnedStartFailure
 Opts into the owned-session fixture with a failing start in an already
 compiled NativeSmoke payload. The argument cannot enable the fixture in a
@@ -310,6 +318,8 @@ param(
     [switch] $AgentSandboxKill,
     [Parameter(ParameterSetName = 'AgentSandboxMcpEnable')]
     [switch] $AgentSandboxMcpEnable,
+    [Parameter(ParameterSetName = 'AgentOperationConsent')]
+    [switch] $AgentOperationConsent,
     [Parameter(ParameterSetName = 'OwnedStartFailure')]
     [switch] $OwnedStartFailure,
     [Parameter(ParameterSetName = 'LateTermination')]
@@ -5126,6 +5136,103 @@ function Assert-RetainedStorageJourney {
     Assert-Calls 0 $partialTrace
     Write-Host 'PASS: retained B reported verified 512 KB removed, 4.00 KB remaining, and stayed Partially removed.'
     Write-Host "PASS: retained storage finished with the exact fake dispatch and no other runtime trace: $partialTrace"
+}
+
+function Get-AgentOperationCount {
+    $status = (Wait-ForUi { By-Id 'PageTitle' } 'PageTitle for the agent operation count').Current.ItemStatus
+    if ($status -notmatch 'Trace=([^;]*)') {
+        throw "Agent operation status has no trace: $status"
+    }
+    @($Matches[1].Split(',') | Where-Object {
+        $_.StartsWith('agent:sandbox:', [StringComparison]::Ordinal)
+    }).Count
+}
+
+function Assert-AgentOperationDialog(
+    [string] $Title, [string] $Id, [string] $ContainerId, [string] $Primary,
+    [string] $Command = '') {
+    $null = Wait-ForUi { Visible-Name $Title } "$Title consent"
+    $expected = @(
+        'A local agent over MCP',
+        $Id,
+        $ContainerId,
+        'ubuntu:24.04',
+        '2',
+        '1024 MiB',
+        '["api.github.com"]',
+        '600 seconds',
+        '30 seconds',
+        '1024 bytes',
+        '2 KB',
+        'disabled (usage unavailable)'
+    )
+    if ($Command) { $expected += $Command }
+    for ($index = 0; $index -lt $expected.Count; $index++) {
+        $value = Wait-ForUi { By-Id "ConsentFieldValue$index" } "$Title field $index"
+        if ($value.Current.Name -cne $expected[$index]) {
+            [Console]::Error.WriteLine(
+                "AgentOperationConsentContentFailed; Title=$Title; Field=$index; Expected=$($expected[$index]); Actual=$($value.Current.Name)")
+            throw "$Title field $index did not show the exact synthetic sandbox request."
+        }
+    }
+    $primaryButton = Wait-ForUi { By-Id 'PrimaryButton' } "$Title primary action"
+    if ($primaryButton.Current.Name -cne $Primary) {
+        throw "$Title primary action was '$($primaryButton.Current.Name)', not '$Primary'."
+    }
+    $closeButton = Wait-ForUi { By-Id 'CloseButton' } "$Title default Close button"
+    $null = Wait-ForUi {
+        $candidate = By-Id 'CloseButton'
+        if ($candidate -and $candidate.Current.HasKeyboardFocus) { $candidate }
+    } "$Title Close button to receive default focus"
+    if (-not $closeButton.Current.IsEnabled) {
+        throw "$Title Cancel is not enabled."
+    }
+    Write-Host "PASS: $Title showed the exact synthetic sandbox summary and focused the Cancel default."
+}
+
+function Assert-AgentOperationConsentJourney {
+    Initialize-KeyboardInput
+    $createId = '95a95a95-0000-0000-0000-000000000001'
+    $existingId = '95a95a95-0000-0000-0000-000000000002'
+    $containerId = [string]::new([char] 'd', 64)
+    $argv = '["/usr/bin/printf","%s","native-smoke-execute"]'
+    Assert-AgentOperationDialog `
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreateTitle') $createId 'not created' `
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary')
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+
+    Assert-AgentOperationDialog `
+        (Get-ResourceValue 'AgentSandboxAuthorizeExecuteTitle') $existingId $containerId `
+        (Get-ResourceValue 'AgentSandboxAuthorizeExecutePrimary') $argv
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+
+    Assert-AgentOperationDialog `
+        (Get-ResourceValue 'AgentSandboxAuthorizeDestroyTitle') $existingId $containerId `
+        (Get-ResourceValue 'AgentSandboxAuthorizeDestroyPrimary')
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+
+    Assert-AgentOperationDialog `
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreateTitle') $createId 'not created' `
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary')
+    if ((Get-AgentOperationCount) -ne 0) {
+        throw 'A canceled synthetic agent operation was recorded.'
+    }
+    Save-DetailsScreenshot 'agent-operation-consent'
+    (Wait-ForUi { By-Id 'PrimaryButton' } 'accepted Create primary action').
+        GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $null = Wait-ForUi { -not (By-Id 'PrimaryButton') } 'accepted Create consent to close'
+    $count = Wait-ForUi {
+        $candidate = Get-AgentOperationCount
+        if ($candidate -eq 1) { $candidate }
+    } 'exactly one recorded agent operation'
+    if ($count -ne 1) { throw "Expected one recorded agent operation, observed $count." }
+    $status = (Wait-ForUi { By-Id 'PageTitle' } 'PageTitle after accepted Create').Current.ItemStatus
+    if ($status -notmatch 'Trace=([^;]*)') { throw "Agent operation status has no trace: $status" }
+    $operations = @($Matches[1].Split(',') | Where-Object { $_.StartsWith('agent:sandbox:', [StringComparison]::Ordinal) })
+    if ($operations.Count -ne 1 -or $operations[0] -cne 'agent:sandbox:create') {
+        throw "Expected only one fake Create operation, observed: $($operations -join ',')"
+    }
+    Write-Host 'PASS: canceled Create, Execute, and Destroy recorded zero operations; accepted Create recorded exactly one fake operation.'
 }
 
 function Assert-AgentSandboxKillJourney {
@@ -11009,6 +11116,7 @@ try {
     if ($AgentSandboxes -and $Maximize) { throw 'AgentSandboxes cannot be combined with Maximize.' }
     if ($AgentSandboxKill -and $Maximize) { throw 'AgentSandboxKill cannot be combined with Maximize.' }
     if ($AgentSandboxMcpEnable -and $Maximize) { throw 'AgentSandboxMcpEnable cannot be combined with Maximize.' }
+    if ($AgentOperationConsent -and $Maximize) { throw 'AgentOperationConsent cannot be combined with Maximize.' }
     if ($RetainedStorage -and $Maximize) { throw 'RetainedStorage cannot be combined with Maximize.' }
     if ($RetainedReusablePlainClose -and $Maximize) { throw 'RetainedReusablePlainClose cannot be combined with Maximize.' }
     if ($RetainedReusableClose -and $Maximize) { throw 'RetainedReusableClose cannot be combined with Maximize.' }
@@ -11040,6 +11148,7 @@ try {
     if ($AgentSandboxes) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-populated' }
     if ($AgentSandboxKill) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-kill' }
     if ($AgentSandboxMcpEnable) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-mcp-enable' }
+    if ($AgentOperationConsent) { $startInfo.Arguments = '--native-smoke-agent-operation-consent' }
     if ($RetainedStorage) { $startInfo.Arguments = '--native-smoke-retained-sandbox-storage' }
     if ($OwnedStartFailure) { $startInfo.Arguments = '--native-smoke-owned-start-failure' }
     if ($LateTermination) { $startInfo.Arguments = '--native-smoke-late-termination' }
@@ -11234,6 +11343,12 @@ try {
     if ($AgentSandboxMcpEnable) {
         $phase = 'Agent Sandboxes MCP enable consent journey'
         Assert-AgentSandboxMcpEnableJourney
+        return
+    }
+
+    if ($AgentOperationConsent) {
+        $phase = 'Agent sandbox operation consent journey'
+        Assert-AgentOperationConsentJourney
         return
     }
 

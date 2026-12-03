@@ -79,10 +79,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         AppServiceLifetime serviceLifetime, ConnectionService connection, ConnectionDialogsHost connectionDialogs,
         AgentSandboxesViewModel agentSandboxes, IPrivateStorageRepairer storageRepairer
 #if PODWIN_UI_SMOKE
-        , NativeSmokeSandboxServices sandboxDialogs
-#else
-        , AgentSandboxes.WinUiSandboxConsent sandboxDialogs
+        , NativeSmokeSandboxServices agentOperationConsent
+        , AgentSandboxConsent agentSandboxConsent
 #endif
+        , AgentSandboxes.WinUiSandboxConsent sandboxDialogs
 #if PODWIN_DIRECT
         , SessionShutdownCoordinator shutdown
         , DirectStartup.DirectStartupRegistrationFacade startupRegistration
@@ -271,6 +271,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         SetRuntimeVersion(null);
         sandboxDialogs.Attach(() => closing ? null : Root.XamlRoot);
 #if PODWIN_UI_SMOKE
+        Root.Loaded += async (_, _) =>
+        {
+            try { await agentOperationConsent.RunOperationConsentAsync(agentSandboxConsent, lifetime.Token); }
+            catch (OperationCanceledException) when (lifetime.Token.IsCancellationRequested) { }
+        };
         // Mirrors the whole window content as a right-to-left app would.
         if (Environment.GetCommandLineArgs().Contains(NativeSmokeRuntime.RightToLeftArgument, StringComparer.Ordinal))
             Root.FlowDirection = FlowDirection.RightToLeft;

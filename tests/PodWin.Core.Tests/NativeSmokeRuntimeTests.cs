@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -3677,9 +3678,9 @@ public sealed class NativeSmokeRuntimeTests
             "public Task KillAsync(Guid id, CancellationToken token) => " +
             "runtime.StopAgentSandboxAsync(id, token);",
             fixture, StringComparison.Ordinal);
-        Assert.Contains(
-            "public Task DestroyAsync(Guid id, CancellationToken token) => Task.FromException(Refused());",
-            fixture, StringComparison.Ordinal);
+        Assert.Contains("if (!runtime.IsAgentOperationConsent || id !=", fixture, StringComparison.Ordinal);
+        Assert.Contains("runtime.RecordAgentSandboxOperation(SandboxOperation.Destroy);", fixture,
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -3779,19 +3780,16 @@ public sealed class NativeSmokeRuntimeTests
 
         var fixture = SourceTree.Read(@"src\PodWin.App\NativeSmokeSandboxServices.cs")
             .ReplaceLineEndings("\n");
-        Assert.Contains("internal void Attach(Func<XamlRoot?> getRoot)", fixture,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "ContentDialogPresenter.ConfirmAsync(\n            xamlRoot, AgentMcpText.Enable(strings), token)",
-            fixture, StringComparison.Ordinal);
         Assert.Contains("runtime.EnableAgentMcpAsync(token)", fixture,
             StringComparison.Ordinal);
         Assert.Contains("runtime.DisableAgentMcpAsync(token)", fixture,
             StringComparison.Ordinal);
+        var services = SourceTree.Read(@"src\PodWin.App\AppServices.cs").ReplaceLineEndings("\n");
+        Assert.Contains("new AgentSandboxes.WinUiSandboxConsent(", services, StringComparison.Ordinal);
         var mainWindow = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs")
             .ReplaceLineEndings("\n");
         Assert.Contains(
-            "#if PODWIN_UI_SMOKE\n        , NativeSmokeSandboxServices sandboxDialogs",
+            ", AgentSandboxes.WinUiSandboxConsent sandboxDialogs",
             mainWindow, StringComparison.Ordinal);
         Assert.Contains(
             "sandboxDialogs.Attach(() => closing ? null : Root.XamlRoot);",
@@ -7345,6 +7343,81 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("ImagePullException => \"OperationFailedImagePull\"", boundary, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void AgentOperationConsentArgumentSelectsOneNativeSmokeOnlyScenario()
+    {
+        var runtime = NativeSmokeRuntime.FromArguments(
+            ["PodWin.exe", NativeSmokeRuntime.AgentOperationConsentArgument]);
+        Assert.True(runtime.IsAgentOperationConsent);
+        Assert.Equal(AgentMcpState.Serving, runtime.AgentSandbox.State);
+        Assert.Equal(0, runtime.AgentSandboxOperations);
+        Assert.Contains(runtime.AgentSandbox.SandboxList,
+            sandbox => sandbox.Id == NativeSmokeRuntime.AgentOperationExistingId);
+        Assert.True(runtime.AgentSandbox.Configurations!.ContainsKey(
+            NativeSmokeRuntime.AgentOperationExistingId));
+        Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.AgentOperationConsentArgument, NativeSmokeRuntime.VolumesArgument]));
+        Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.AgentOperationConsentArgument, NativeSmokeRuntime.AgentSandboxesKillArgument]));
+    }
+
+    [Fact]
+    public async Task AgentOperationConsentRecordsOnlyTheOperationWhoseConsentWasAccepted()
+    {
+        var runtime = NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.AgentOperationConsentArgument]);
+        var session = new AgentSandboxSession();
+        var dialogs = new AgentOperationDialogs([false, false, false, true]);
+        var manager = new AgentOperationManager();
+        var consent = new AgentSandboxConsent(session, dialogs, new InlineAgentDispatcher());
+        var scenario = new NativeSmokeAgentOperationConsentScenario(session, consent, manager, runtime);
+
+        await scenario.RunAsync(default);
+
+        Assert.Equal(
+            [SandboxOperation.Create, SandboxOperation.Execute,
+                SandboxOperation.Destroy, SandboxOperation.Create],
+            dialogs.RequestedOperations.ToArray());
+        Assert.Equal([SandboxOperation.Create], manager.RecordedOperations.ToArray());
+        Assert.True(NativeSmokeRuntime.AgentOperationArgv.SequenceEqual(dialogs.Requests[1].Argv));
+        Assert.True(session.IsEnabled);
+    }
+
+    [Fact]
+    public void AgentOperationConsentUsesTheRealWinUiPathAndStaysOutOfRelease()
+    {
+        var project = XDocument.Load(RepoFile("src", "PodWin.App", "PodWin.App.csproj"));
+        var nativeGroup = Assert.Single(project.Descendants("ItemGroup"),
+            group => (string?)group.Attribute("Condition") == "'$(Configuration)' == 'NativeSmoke'" &&
+                group.Elements("Compile").Any(element =>
+                    (string?)element.Attribute("Include") == @"AgentSandboxes\WinUiSandboxConsent.cs"));
+        Assert.Contains(nativeGroup.Elements("Compile"), element =>
+            (string?)element.Attribute("Remove") == @"AgentSandboxes\*.cs");
+        var payloadGate = File.ReadAllText(RepoFile("tools", "Test-UiSmokePayload.ps1"));
+        Assert.DoesNotMatch(@"'AgentMcpHost', 'AgentMcpController', 'WinUiSandboxConsent'", payloadGate);
+        Assert.DoesNotContain("'WinUiSandboxDispatcher'", payloadGate, StringComparison.Ordinal);
+        var services = SourceTree.Read(@"src\PodWin.App\AppServices.cs").ReplaceLineEndings("\n");
+        Assert.Contains("new AgentSandboxes.WinUiSandboxConsent(", services, StringComparison.Ordinal);
+        Assert.DoesNotContain("IAgentSandboxDialogs>(p => p.GetRequiredService<NativeSmokeSandboxServices>())",
+            services, StringComparison.Ordinal);
+        var runtime = SourceTree.Read(@"src\PodWin.App\NativeSmokeRuntime.cs");
+        Assert.Contains("AgentOperationConsentArgument", runtime, StringComparison.Ordinal);
+        Assert.Contains("NativeSmokeAgentOperationConsentScenario", runtime, StringComparison.Ordinal);
+
+        var harness = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var journey = FunctionBody(harness, "function Assert-AgentOperationConsentJourney {");
+        Assert.Contains("Assert-AgentOperationDialog", journey, StringComparison.Ordinal);
+        Assert.Contains("HasKeyboardFocus", FunctionBody(harness, "function Assert-AgentOperationDialog("),
+            StringComparison.Ordinal);
+        Assert.Contains("$argv = '[\"/usr/bin/printf\",\"%s\",\"native-smoke-execute\"]'", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("Get-AgentOperationCount) -ne 0", journey, StringComparison.Ordinal);
+        Assert.Contains("Save-DetailsScreenshot 'agent-operation-consent'", journey, StringComparison.Ordinal);
+        Assert.Contains("agent:sandbox:create", journey, StringComparison.Ordinal);
+        Assert.Contains(NativeSmokeRuntime.AgentOperationConsentArgument, harness, StringComparison.Ordinal);
+    }
+
     private static string ResourceValue(XDocument document, string name) =>
         Assert.Single(
             document.Descendants(),
@@ -7353,6 +7426,59 @@ public sealed class NativeSmokeRuntimeTests
                 (string?)element.Attribute("name") == name)
             .Element("value")!
             .Value.Trim();
+
+    private sealed class InlineAgentDispatcher : IAgentSandboxDispatcher
+    {
+        public bool TryEnqueue(Action action)
+        {
+            action();
+            return true;
+        }
+    }
+
+    private sealed class AgentOperationDialogs(IEnumerable<bool> decisions) : IAgentSandboxDialogs
+    {
+        private readonly Queue<bool> decisions = new(decisions);
+        internal List<(SandboxOperation Operation, SandboxConfig Config, Guid Id,
+            ImmutableArray<string> Argv)> Requests { get; } = [];
+        internal ImmutableArray<SandboxOperation> RequestedOperations =>
+            Requests.Select(request => request.Operation).ToImmutableArray();
+        public Task<bool> ConfirmEnableAsync(CancellationToken token) => Task.FromResult(false);
+        public Task<bool> ConfirmOperationAsync(SandboxOperation operation, SandboxConfig config, Guid id,
+            ImmutableArray<string> argv, CancellationToken token)
+        {
+            Requests.Add((operation, config, id, argv));
+            return Task.FromResult(decisions.Dequeue());
+        }
+    }
+
+    private sealed class AgentOperationManager : ISandboxManager
+    {
+#pragma warning disable CS0067
+        public event EventHandler? Changed;
+#pragma warning restore CS0067
+        internal List<SandboxOperation> RecordedOperations { get; } = [];
+        public Task<SandboxInstance> CreateAsync(SandboxConfig config, CancellationToken token)
+        {
+            RecordedOperations.Add(SandboxOperation.Create);
+            return Task.FromResult(new SandboxInstance(
+                NativeSmokeRuntime.AgentOperationCreateId, "", SandboxState.Running,
+                DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddMinutes(1), null));
+        }
+        public Task<ExecResult> ExecuteAsync(Guid id, ImmutableArray<string> command, CancellationToken token)
+        {
+            RecordedOperations.Add(SandboxOperation.Execute);
+            return Task.FromResult(new ExecResult(0, "", "", false));
+        }
+        public Task<ImmutableArray<SandboxInstance>> ListAsync(CancellationToken token) => Task.FromResult<ImmutableArray<SandboxInstance>>([]);
+        public Task KillAsync(Guid id, CancellationToken token) => throw new NotSupportedException();
+        public Task DestroyAsync(Guid id, CancellationToken token)
+        {
+            RecordedOperations.Add(SandboxOperation.Destroy);
+            return Task.CompletedTask;
+        }
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
 
     private static string RepoFile(params string[] relative)
     {
