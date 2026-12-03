@@ -67,6 +67,8 @@
                                 <VisualState.Setters>
                                     <Setter Target="CommandPaletteButton.MinWidth"
                                             Value="{StaticResource PodWinTitleBarSearchCompactWidth}" />
+                                    <Setter Target="CommandPaletteButton.MinHeight"
+                                            Value="{StaticResource PodWinTitleBarSearchCompactMinHeight}" />
                                     <Setter Target="CommandPaletteButton.MaxWidth"
                                             Value="{StaticResource PodWinTitleBarSearchMaxWidth}" />
                                     <Setter Target="CommandPaletteButton.Padding"

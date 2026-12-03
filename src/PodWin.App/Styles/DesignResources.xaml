@@ -28,6 +28,7 @@
     <x:Double x:Key="PodWinTitleBarSearchMinWidth">240</x:Double>
     <x:Double x:Key="PodWinTitleBarSearchMaxWidth">360</x:Double>
     <x:Double x:Key="PodWinTitleBarSearchCompactWidth">40</x:Double>
+    <x:Double x:Key="PodWinTitleBarSearchCompactMinHeight">40</x:Double>
     <!-- WinUI TitleBar lightweight-style override: reserve the 16-DIP gap before caption buttons. -->
     <StaticResource x:Key="TitleBarMinDragRegionWidth" ResourceKey="PodWinSpaceLarge" />
     <Thickness x:Key="PodWinPagePadding">24,16,24,24</Thickness>

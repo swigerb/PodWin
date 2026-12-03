@@ -594,6 +594,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private void ApplyTitleBarLayout()
     {
         var compact = !TitleBarLayout.ShowsSearchLabel(Root.ActualWidth);
+        var resources = CommandPaletteButton.Resources;
         var state = compact
             ? "CommandPaletteCompact"
             : "CommandPaletteExpanded";
@@ -604,10 +605,15 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         CommandPaletteButton.MaxWidth = TitleBarLayout.SearchExpandedMaximumWidth;
         CommandPaletteButton.Width = double.NaN;
         if (compact)
+        {
             CommandPaletteButton.Padding = new Thickness(0);
+            CommandPaletteButton.MinHeight = TitleBarLayout.SearchCompactWidth;
+        }
         else
+        {
             CommandPaletteButton.ClearValue(Control.PaddingProperty);
-        var resources = CommandPaletteButton.Resources;
+            CommandPaletteButton.ClearValue(FrameworkElement.MinHeightProperty);
+        }
         var visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         CommandPaletteButtonLabel.Visibility = visibility;
         CommandPaletteButtonShortcut.Visibility = visibility;
