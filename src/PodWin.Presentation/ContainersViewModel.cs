@@ -58,6 +58,7 @@ public sealed partial class ContainersViewModel : ObservableObject
     }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStatusVisible))]
     public partial string InventoryStatus { get; private set; } = "";
 
     public DateTimeOffset? CapturedAt
@@ -81,7 +82,7 @@ public sealed partial class ContainersViewModel : ObservableObject
             if (Nullable.Equals(sessionStoppedAt, value))
                 return;
             sessionStoppedAt = value;
-            if (IsSnapshotStale)
+            if (IsSnapshotStale && containers is { Count: > 0 })
                 InventoryStatus = "";
             OnPropertyChanged(nameof(StaleSnapshotMessage));
             OnPropertyChanged();
@@ -181,8 +182,10 @@ public sealed partial class ContainersViewModel : ObservableObject
     public bool IsEmptyStateVisible =>
         Items.Count == 0 && RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc;
     public bool IsListVisible => Items.Count > 0;
-    public bool IsStatusVisible => InventoryState == ContainerInventoryState.Failed ||
-        InventoryState == ContainerInventoryState.Loading && containers is not null;
+    public bool IsStatusVisible =>
+        !string.IsNullOrEmpty(InventoryStatus) &&
+        (InventoryState == ContainerInventoryState.Failed ||
+            InventoryState == ContainerInventoryState.Loading && containers is not null);
     public bool IsCountVisible => containers is not null;
     public bool IsConnectActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
     public bool IsStale => InventoryState == ContainerInventoryState.Stale;
