@@ -485,6 +485,8 @@ internal sealed class NativeSmokeRuntime(
 
     // Synthetic full digest so the real Image Details dialog accepts the default UI smoke image row.
     internal const string SmokeImageId = "sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+    internal const string SmokeImageEnvironment =
+        "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/podwin/tools:/home/smoke/.local/bin";
     internal const string SmokeVolumeName = "smoke-volume";
     internal const string SmokeInUseVolumeName = SmokeVolumeName + "-001";
     internal const string SmokeLogStdout = "smoke-web ready: needle";
@@ -495,7 +497,7 @@ internal sealed class NativeSmokeRuntime(
         [{"Id":"{{{SmokeImageId}}}","RepoTags":["smoke:latest"],"RepoDigests":[],"Parent":"",
           "Comment":"Synthetic fixture","Created":"2026-01-01T00:00:00Z","Author":"synthetic-author",
           "Architecture":"amd64","Os":"linux","Size":1048576,"Metadata":{"LastTagTime":"2026-01-01T00:00:00Z"},
-          "Config":{"Cmd":["/bin/sh"],"Entrypoint":[],"Env":["PATH=/usr/bin"],"Labels":{"purpose":"synthetic"},
+          "Config":{"Cmd":["/bin/sh"],"Entrypoint":[],"Env":["{{{SmokeImageEnvironment}}}"],"Labels":{"purpose":"synthetic"},
             "StopSignal":"SIGTERM","User":"synthetic-user","WorkingDir":"/synthetic"},
           "RootFS":{"Type":"layers","Layers":["sha256:1111111111111111111111111111111111111111111111111111111111111111",
             "sha256:2222222222222222222222222222222222222222222222222222222222222222"]}}]

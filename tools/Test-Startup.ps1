@@ -7452,6 +7452,53 @@ function Assert-ContainersToolbarHeightResize {
     Write-Host ('PASS: Containers controls viewport stays uncapped after height restoration to {0:F0}px; the setup card remains the single CTA surface; VerticallyScrollable=False.' -f $restored.Height)
 }
 
+function Assert-PseudoLocaleImageEnvironmentFit {
+    $script:phase = 'pseudo image details connection'
+    (Open-SessionPickerReady).GetCurrentPattern(
+        [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-ForUi { By-Name 'UI smoke' } 'pseudo image details fake session').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Invoke-Button 'ConnectButton'
+    $null = Wait-ConsentPrimaryWithoutSessionFlyout 'pseudo image details connection consent'
+    Invoke-Button 'PrimaryButton'
+
+    $script:phase = 'pseudo image details environment'
+    Select-Navigation 'NavigateImages' 'pseudo-localized Images navigation'
+    $null = Wait-ForUi { By-Id 'ImagesPageReady' } 'pseudo image inventory'
+    $smokeImage = Wait-ForUi { By-Name 'smoke' } 'pseudo image details image row'
+    (Get-SelectionItemFromAncestor $smokeImage 'The pseudo image row').Select()
+    Invoke-Button 'ImagesDetails'
+    $null = Wait-ForUi { By-Id 'ImageDetailsTabs' } 'pseudo image details tabs'
+    Select-DialogTab 'ImageDetailsEnvironmentTab'
+    $list = Wait-ForUi { By-Id 'ImageDetailsEnvironmentList' } 'pseudo image environment list'
+    $masked = Wait-ForUi {
+        $value = By-Id 'ImageDetailsEnvironmentValue'
+        if ($value -and -not [string]::IsNullOrWhiteSpace($value.Current.Name)) { $value }
+    } 'the structurally selected masked image environment value'
+    Assert-VisibleBounds $masked $list.Current.BoundingRectangle `
+        'the masked image environment value in qps-ploc'
+    $maskedHeight = $masked.Current.BoundingRectangle.Height
+
+    Invoke-Button 'ImageDetailsReveal'
+    $revealed = Wait-ForUi {
+        $value = By-Id 'ImageDetailsEnvironmentValue'
+        if ($value -and $value.Current.Name -ceq
+            'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/podwin/tools:/home/smoke/.local/bin') {
+            $value
+        }
+    } 'the structurally selected revealed image environment value'
+    Assert-VisibleBounds $revealed $list.Current.BoundingRectangle `
+        'the revealed image environment value in qps-ploc'
+    $revealedHeight = $revealed.Current.BoundingRectangle.Height
+    if ($revealedHeight -le $maskedHeight) {
+        throw 'The long revealed image environment value did not wrap to more than one line in qps-ploc.'
+    }
+    Write-Host ("PASS: qps-ploc masked and revealed Image details environment values are fully inside ImageDetailsEnvironmentList; " +
+        "the revealed long value wraps from {0:F0}px to {1:F0}px." -f
+        $maskedHeight, $revealedHeight)
+    Close-Dialog 'pseudo image details' 'ImagesDetails' -GoneId 'ImageDetailsTabs'
+}
+
 function Assert-PseudoLocaleJourney($Destinations, $Labels) {
     # Resources the generator rewrote are bracketed; an unapplied language override leaves plain en-US names.
     $marker = '^\[.+~\]$'
@@ -7534,6 +7581,7 @@ function Assert-PseudoLocaleJourney($Destinations, $Labels) {
     $script:phase = 'pseudo-localized zero dispatch'
     Assert-Calls 0 $startupTrace
     Write-Host "PASS: pseudo-localized resources loaded on all destinations at the minimum window size; zero inventory reads."
+    Assert-PseudoLocaleImageEnvironmentFit
 }
 
 function Initialize-KeyboardInput {
@@ -11079,7 +11127,9 @@ function Assert-DialogGeometryJourney {
                     }
                 } 'the visible image values-revealed label and state'
                 $null = Wait-ForUi { By-Name 'Values revealed' } 'the visible image values-revealed text'
-                $null = Wait-ForUi { By-Name 'PATH=/usr/bin' } 'the revealed image environment value'
+                $null = Wait-ForUi {
+                    By-Name 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/podwin/tools:/home/smoke/.local/bin'
+                } 'the revealed image environment value'
             } elseif ($listId -eq 'ImageDetailsLayerList') {
                 $null = Wait-ForUi { By-Name '1' } 'the first numbered image layer'
                 $null = Wait-ForUi { By-Name '2' } 'the second numbered image layer'

@@ -71,7 +71,7 @@ public sealed partial class ContainerDetailsViewModel(
         HasInspect && !string.IsNullOrEmpty(SelectedEnvironmentVariable);
     public bool IsSensitiveNoticeVisible => !EnvironmentValuesRevealed;
     public string RevealLabel => strings.GetString(EnvironmentValuesRevealed
-        ? "ContainerDetailsValuesRevealedLabel"
+        ? "SensitiveValuesRevealedLabel"
         : "ContainerDetailsRevealText");
     public string RevealAccessibleName => strings.GetString(EnvironmentValuesRevealed
         ? "ContainerDetailsValuesRevealedAccessibleName"
