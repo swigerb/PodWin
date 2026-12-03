@@ -550,6 +550,33 @@ public sealed class ResponsivePageSourceContractTests
     }
 
     [Fact]
+    public void SettingsAboutRevealPinsStableCheckCall()
+    {
+        var code = SourceTree.ReadCode(@"src\PodWin.App\SettingsPage.xaml.cs");
+        var method = ExtractMethodBody(code, "private bool ObserveSettledAboutLayout");
+        var normalized = NormalizeWhitespace(method);
+
+        Assert.True(
+            normalized.Contains(
+                "aboutStableChecks=AboutRevealDecision.NextStableChecks(aboutStableChecks,settled,countStableCheck);",
+                StringComparison.Ordinal),
+            "Settings About reveal must call NextStableChecks with countStableCheck.");
+    }
+
+    [Fact]
+    public void SettingsAboutRevealTimerCountsStableChecks()
+    {
+        var code = SourceTree.ReadCode(@"src\PodWin.App\SettingsPage.xaml.cs");
+        var tickHandler = ExtractMethodBody(code, "private void AboutRevealTimer_Tick");
+        var normalized = NormalizeWhitespace(tickHandler);
+
+        Assert.True(normalized.Contains(
+                "RevealAboutExpansionTarget(countStableCheck:true);",
+                StringComparison.Ordinal),
+            "AboutRevealTimer_Tick must count stable checks with named argument countStableCheck: true; positional arguments are not accepted.");
+    }
+
+    [Fact]
     public void AboutLinksUseBalancedGroupsAndWrappingControls()
     {
         var page = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\AboutSection.xaml"));
@@ -756,4 +783,33 @@ public sealed class ResponsivePageSourceContractTests
 
     private static XElement Named(XDocument page, string name) =>
         page.Descendants().Single(element => (string?)element.Attribute(xaml + "Name") == name);
+
+    private static string ExtractMethodBody(string source, string signature)
+    {
+        var start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"Settings About reveal must contain the {signature} method.");
+        var method = source[start..];
+        var expression = method.IndexOf("=>", StringComparison.Ordinal);
+        var brace = method.IndexOf('{', StringComparison.Ordinal);
+        if (expression >= 0 && (brace < 0 || expression < brace))
+        {
+            var end = method.IndexOf(';', expression + 2);
+            Assert.True(end >= 0, $"The {signature} expression body must end with a semicolon.");
+            return method[(expression + 2)..(end + 1)];
+        }
+
+        Assert.True(brace >= 0, $"The {signature} method must contain a block or expression body.");
+        var depth = 0;
+        for (var index = brace; index < method.Length; index++)
+        {
+            if (method[index] == '{')
+                depth++;
+            else if (method[index] == '}' && --depth == 0)
+                return method[(brace + 1)..index];
+        }
+        throw new InvalidOperationException($"Unterminated method body: {signature}");
+    }
+
+    private static string NormalizeWhitespace(string source) =>
+        Regex.Replace(source, @"\s+", "").Trim();
 }
