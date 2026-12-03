@@ -58,6 +58,7 @@ public sealed class UiSourceContractTests
         Assert.Equal("2", (string?)host.Attribute("Grid.Row"));
         Assert.Equal("Auto", (string?)scroll.Attribute("VerticalScrollBarVisibility"));
         Assert.Equal("Disabled", (string?)scroll.Attribute("HorizontalScrollBarVisibility"));
+        Assert.Equal("True", (string?)scroll.Attribute("BringIntoViewOnFocusChange"));
         Assert.NotEqual("2", (string?)card.Attribute("Grid.Row"));
         Assert.NotEqual("2", (string?)frame.Attribute("Grid.Row"));
         Assert.Contains(
