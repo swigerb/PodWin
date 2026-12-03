@@ -647,7 +647,7 @@ public sealed class WslcProcessStreamTests
     }
 
     private static string ProcessTreeScript() => """
-        $child = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList '-NoProfile','-NonInteractive','-Command','Start-Sleep -Seconds 60' -PassThru
+        $child = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList '-NoProfile','-NonInteractive','-Command','Start-Sleep -Seconds 60' -WindowStyle Hidden -PassThru
         [Console]::WriteLine(('{"pids":"' + $PID + ' ' + $child.Id + '"}'))
         Start-Sleep -Seconds 60
         """;
