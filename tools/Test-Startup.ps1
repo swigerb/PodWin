@@ -10388,22 +10388,30 @@ function Assert-DialogGeometryJourney {
         $connectedFitRestore = $null
         $connectedFitTarget = $null
         if ($theme -eq 'Dark' -and $connected) {
-            $connectedFitRestore = $window.Current.BoundingRectangle
+            $fitOriginal = $window.Current.BoundingRectangle
             $work = Get-WindowMonitorWorkRectangle $process.MainWindowHandle
-            $connectedFitTarget = Get-DialogGeometryResizeTarget `
-                $connectedFitRestore $work (Get-NativeScale).Rasterization
-            if (-not $connectedFitTarget.CanExpand) {
-                throw 'The connected command palette fit check requires room to expand the window.'
+            $fitTarget = Get-DialogGeometryResizeTarget `
+                $fitOriginal $work (Get-NativeScale).Rasterization
+            if (-not $fitTarget.CanExpand) {
+                [Console]::Error.WriteLine("DialogResizeSkipped; Reason=NoLargerTarget; Label=Dark connected; Minimum=$fitOriginal; Work=($($work.Left),$($work.Top))..($($work.Right),$($work.Bottom)); Target=$($fitTarget.Width)x$($fitTarget.Height)")
             }
-            Resize-DialogGeometryWindow 'Expanded' $connectedFitRestore $connectedFitTarget
+            else {
+                $connectedFitRestore = $fitOriginal
+                $connectedFitTarget = $fitTarget
+                Resize-DialogGeometryWindow 'Expanded' $connectedFitRestore $connectedFitTarget
+                $anchor = Wait-ForUi { By-Id 'SessionStatusButton' } 'the focus anchor'
+                $anchor.SetFocus()
+                Assert-FocusedId 'SessionStatusButton' 'focus on the anchor before Ctrl+K'
+                Send-Chord @([uint16] 0x11) ([uint16] 0x4B)
+                Assert-CommandPaletteDefaultResultsFit 'Dark connected'
+                Close-Dialog 'Command palette' 'SessionStatusButton' -Escape -GoneId 'CommandPaletteSearch'
+                Resize-DialogGeometryWindow 'Minimum' $connectedFitRestore $connectedFitTarget
+            }
         }
         $anchor = Wait-ForUi { By-Id 'SessionStatusButton' } 'the focus anchor'
         $anchor.SetFocus()
         Assert-FocusedId 'SessionStatusButton' 'focus on the anchor before Ctrl+K'
         Send-Chord @([uint16] 0x11) ([uint16] 0x4B)
-        if ($connectedFitRestore) {
-            Assert-CommandPaletteDefaultResultsFit 'Dark connected'
-        }
         Assert-DialogGeometry 'Command palette' $theme -Ids @('CommandPaletteSearch', 'CommandPaletteResults') `
             -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
         $openButton = Wait-ForUi { By-Id 'PrimaryButton' } "$theme command palette Primary Open button"

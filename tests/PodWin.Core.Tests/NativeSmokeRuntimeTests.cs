@@ -6503,14 +6503,25 @@ public sealed class NativeSmokeRuntimeTests
         var connectedFit = dialogGeometry.IndexOf(
             "Assert-CommandPaletteDefaultResultsFit 'Dark connected'",
             StringComparison.Ordinal);
-        var paletteGeometry = dialogGeometry.IndexOf(
-            "Assert-DialogGeometry 'Command palette'", StringComparison.Ordinal);
-        var smokeWebFilter = dialogGeometry.IndexOf("Send-Text 'smoke-web'", StringComparison.Ordinal);
-        Assert.True(connectedExpand >= 0 && connectedFit > connectedExpand &&
-            paletteGeometry > connectedFit && smokeWebFilter > paletteGeometry,
-            "the connected command palette must expand and prove first-open fit before geometry traversal and smoke-web filtering");
-        Assert.Contains(
+        var connectedClose = dialogGeometry.IndexOf(
+            "Close-Dialog 'Command palette' 'SessionStatusButton' -Escape -GoneId 'CommandPaletteSearch'",
+            connectedFit, StringComparison.Ordinal);
+        var minimumRestore = dialogGeometry.IndexOf(
             "Resize-DialogGeometryWindow 'Minimum' $connectedFitRestore $connectedFitTarget",
+            connectedClose, StringComparison.Ordinal);
+        var paletteReopen = dialogGeometry.IndexOf(
+            "Send-Chord @([uint16] 0x11) ([uint16] 0x4B)", minimumRestore, StringComparison.Ordinal);
+        var paletteGeometry = dialogGeometry.IndexOf(
+            "Assert-DialogGeometry 'Command palette'", paletteReopen, StringComparison.Ordinal);
+        var smokeWebFilter = dialogGeometry.IndexOf("Send-Text 'smoke-web'", StringComparison.Ordinal);
+        Assert.True(connectedExpand >= 0 && connectedFit > connectedExpand && connectedClose > connectedFit &&
+            minimumRestore > connectedClose && paletteReopen > minimumRestore &&
+            paletteGeometry > paletteReopen && smokeWebFilter > paletteGeometry,
+            "the connected command palette must prove expanded first-open fit, close, restore Minimum, reopen, and then run geometry traversal and smoke-web filtering");
+        Assert.Contains("DialogResizeSkipped; Reason=NoLargerTarget; Label=Dark connected",
+            dialogGeometry, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "throw 'The connected command palette fit check requires room to expand the window.'",
             dialogGeometry, StringComparison.Ordinal);
 
         var missingGuide = FunctionBody(source, "function Assert-MissingGuideJourney {");
