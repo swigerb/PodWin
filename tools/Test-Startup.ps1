@@ -2239,7 +2239,7 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
         [Console]::Error.WriteLine("NetworkEndpointMissingContainerFailed; Theme=$Theme; CopyEnabled=$($missingCopy.Current.IsEnabled); ViewEnabled=$($missingView.Current.IsEnabled)")
         throw "$Theme missing-container endpoint did not keep Copy ID enabled and View in Containers disabled."
     }
-    try { $missingView.SetFocus() } catch [System.Windows.Automation.ElementNotAvailableException] { }
+    try { $missingView.SetFocus() } catch { }
     if ($missingView.Current.HasKeyboardFocus) {
         throw "$Theme disabled missing-container endpoint unexpectedly accepted keyboard focus."
     }
