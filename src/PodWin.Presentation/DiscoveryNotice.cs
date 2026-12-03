@@ -80,7 +80,7 @@ public sealed record DiscoveryNotice(string Title, string Message, bool IsError,
             ? Notice(strings, "DiscoveryNoticeUnreviewedTitle", "DiscoveryNoticeUnreviewedMessage", retry: true)
             : environment.Sessions.Count == 0
                 ? Notice(strings, "DiscoveryNoticeNoSessionsTitle", "DiscoveryNoticeNoSessionsMessage", retry: true)
-                : Notice(strings, "DiscoveryNoticeChooseSessionTitle", "DiscoveryNoticeChooseSessionMessage");
+                : Notice(strings, "DiscoveryNoticeChooseSessionTitle", "DiscoveryNoticeChooseSessionMessage", retry: true);
 
     public static DiscoveryNotice FromFailure(IUiStrings strings, Exception error)
     {

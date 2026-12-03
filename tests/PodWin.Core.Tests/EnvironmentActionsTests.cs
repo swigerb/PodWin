@@ -37,7 +37,6 @@ public sealed class EnvironmentActionsTests
         Assert.True(disconnected[0].IsConnectVisible);
         Assert.True(disconnected[0].IsConnectEnabled);
         Assert.False(disconnected[0].IsDisconnectVisible);
-        Assert.False(disconnected[0].IsOwned);
         Assert.Equal("ID 71", disconnected[0].IdText);
         Assert.Equal("Connect to UI smoke", disconnected[0].ConnectAccessibleName);
 
@@ -64,6 +63,52 @@ public sealed class EnvironmentActionsTests
         Assert.True(model.IsDiscoverVisible);
         Assert.False(model.IsDiscoverEnabled);
         Assert.Equal("Retry discovery", model.DiscoveryActionLabel);
+    }
+
+    [Theory]
+    [InlineData("PodWin")]
+    [InlineData("podwin")]
+    [InlineData("PodWin-2")]
+    public void SimilarlyNamedExternalSessionsRemainListed(string name)
+    {
+        var owner = new RuntimeSession(69, "PodWin");
+        var external = new RuntimeSession(72, name);
+        var model = new EnvironmentViewModel(LocalizationTests.English);
+        model.ApplyDiscovery(new RuntimeEnvironment("3.0.4", "3.0.4", [owner, external]));
+
+        model.ApplySessionActions(Input(), "Retry discovery", runtimeAvailable: true, owner);
+
+        var row = Assert.Single(model.Sessions);
+        Assert.Equal(external, row.Session);
+        Assert.Equal("ID 72", row.IdText);
+    }
+
+    [Fact]
+    public void ConnectedDiscoveryCaptionIsLocalizedAndShellOwnsItsActionLabel()
+    {
+        var model = new EnvironmentViewModel(LocalizationTests.English);
+        model.ApplySessionActions(
+            Input(ConnectedSessionName: "PodWin"), "Shell retry label",
+            runtimeAvailable: true, ownedTarget: new(70, "PodWin"));
+
+        Assert.Equal("Shell retry label", model.DiscoveryActionLabel);
+        Assert.True(model.IsDiscoveryHelpVisible);
+
+        var xaml = SourceTree.Read(@"src\PodWin.App\EnvironmentPage.xaml");
+        var resources = SourceTree.Read(@"src\PodWin.App\Strings\en-US\Resources.resw");
+        Assert.Contains(
+            "x:Uid=\"EnvironmentDiscoverConnectedCaption\"", xaml, StringComparison.Ordinal);
+        Assert.Contains(
+            "Style=\"{StaticResource PodWinCaptionStyle}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains(
+            "AutomationProperties.AutomationId=\"EnvironmentDiscoverConnectedCaption\"",
+            xaml, StringComparison.Ordinal);
+        Assert.Contains(
+            "Visibility=\"{x:Bind local:EnvironmentPage.StatusVisibility(ViewModel.IsDiscoveryHelpVisible), Mode=OneWay}\"",
+            xaml, StringComparison.Ordinal);
+        Assert.Contains(
+            "name=\"EnvironmentDiscoverConnectedCaption.Text\"",
+            resources, StringComparison.Ordinal);
     }
 
     [Fact]

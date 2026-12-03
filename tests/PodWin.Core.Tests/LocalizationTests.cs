@@ -1234,7 +1234,7 @@ public sealed class LocalizationTests
         Assert.Equal(N("Canceled", false, true), DiscoveryNotice.Canceled(strings));
         Assert.Equal(N("Unreviewed", false, true), DiscoveryNotice.FromEnvironment(strings, new("3.0.6", "3.0.6", [])));
         Assert.Equal(N("NoSessions", false, true), DiscoveryNotice.FromEnvironment(strings, new("3.0.4", "3.0.4", [])));
-        Assert.Equal(N("ChooseSession", false, false),
+        Assert.Equal(N("ChooseSession", false, true),
             DiscoveryNotice.FromEnvironment(strings, new("3.0.4", "3.0.4", [new(1, "existing")])));
         foreach (var (error, stem) in new (Exception, string)[]
         {

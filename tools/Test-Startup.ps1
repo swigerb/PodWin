@@ -1801,7 +1801,7 @@ function Assert-PrerequisiteRetry {
             $discover = By-Id 'DiscoverButton'
             if ($badge -and $badge.Current.Name -eq 'Disconnected' -and
                 $picker -and $picker.Current.IsEnabled -and $picker.Current.Name -eq 'Existing WSLc session' -and
-                $discover -and $discover.Current.IsEnabled -and $discover.Current.Name -eq 'Discover' -and
+                $discover -and $discover.Current.IsEnabled -and $discover.Current.Name -eq 'Retry discovery' -and
                 -not (By-Name $failureTitle)) {
                 [pscustomobject]@{ Badge = $badge; Picker = $picker; Discover = $discover }
             }
@@ -1940,7 +1940,7 @@ function Assert-PrerequisiteRetry {
         $picker = By-Id 'SessionPicker'
         $badge -and $badge.Current.Name -eq 'Disconnected' -and
             $picker -and $picker.Current.IsEnabled -and $picker.Current.Name -eq 'Existing WSLc session' -and
-            $button -and $button.Current.IsEnabled -and $button.Current.Name -eq 'Discover' -and
+            $button -and $button.Current.IsEnabled -and $button.Current.Name -eq 'Retry discovery' -and
             -not (By-Name $failureTitle) -and
             (-not $checkAgain -or $checkAgain.Current.IsOffscreen)
     } 'recovered notice and action replacing the prerequisite checklist'
@@ -2605,7 +2605,8 @@ function Assert-OwnedSessionJourney {
     $createTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70"
     $observeTrace = "$createTrace,info,owned:containers,owned:images,info"
     $ownedConnectTrace = "$observeTrace,gate:Inventory,info,owned:containers,owned:images"
-    $detachedNetworkTrace = "$ownedConnectTrace,owned:networks,owned:network-inspect"
+    $rediscoveredTrace = "$ownedConnectTrace,gate:Discover,info"
+    $detachedNetworkTrace = "$rediscoveredTrace,owned:networks,owned:network-inspect"
     $ownedReconnectTrace = "$detachedNetworkTrace,gate:Inventory,info,owned:containers,owned:images"
     $networkTrace = "$ownedReconnectTrace,gate:NetworkInspect,info,owned:networks,owned:network-inspect,owned:containers"
     $terminateTrace = "$networkTrace,owner:terminate"
@@ -2695,6 +2696,12 @@ function Assert-OwnedSessionJourney {
     if ($connectedDiscover.Current.HelpText -cne 'Disconnect before re-running discovery') {
         throw "Connected Environment Retry discovery HelpText was '$($connectedDiscover.Current.HelpText)'."
     }
+    $connectedCaption = Wait-InViewport {
+        By-Id 'EnvironmentDiscoverConnectedCaption'
+    } 'connected Environment Retry explanation'
+    if ((Read-ElementText $connectedCaption) -cne 'Disconnect before re-running discovery.') {
+        throw "Connected Environment Retry explanation was '$(Read-ElementText $connectedCaption)'."
+    }
     $null = Wait-InViewport { By-Name 'External WSLc sessions' } 'connected external sessions card title'
     $null = Wait-InViewport { By-Name 'UI smoke' } 'connected external session row'
     $externalSessions = Wait-ForUi { By-Id 'EnvironmentSessionsList' } 'external sessions list'
@@ -2757,6 +2764,18 @@ function Assert-OwnedSessionJourney {
     }
     Assert-Calls 0 $ownedConnectTrace
 
+    Invoke-Button 'EnvironmentDiscoverButton'
+    Assert-Calls 0 $rediscoveredTrace
+    $null = Wait-ForUi {
+        $element = By-Id 'EnvironmentDiscoverButton'
+        if ($element -and $element.Current.IsEnabled) { $element }
+    } 'Environment Retry discovery completed'
+    $externalSessions = Wait-ForUi { By-Id 'EnvironmentSessionsList' } 're-discovered external sessions list'
+    if ($externalSessions.FindFirst(
+            [System.Windows.Automation.TreeScope]::Descendants, $ownerName)) {
+        throw 'Environment listed the managed PodWin session after disconnected re-discovery.'
+    }
+
     if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq
         [System.Runtime.InteropServices.Architecture]::X64) {
     $script:phase = 'owned network read'
@@ -2773,7 +2792,7 @@ function Assert-OwnedSessionJourney {
             $filter = Wait-ForUi { By-Id $filterId } "$filterId before a successful network read"
             if ($filter.Current.IsEnabled) { throw "$filterId is enabled before a successful network read." }
         }
-        Assert-Calls 0 $ownedConnectTrace
+        Assert-Calls 0 $rediscoveredTrace
     }
     # Light declines and Dark confirms, so each appearance's dialog is measured without changing the dispatch sequence.
     & $showNetworks 'Light'
@@ -2785,7 +2804,7 @@ function Assert-OwnedSessionJourney {
         -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { By-Name 'Network read canceled. No current network inventory is available.' } 'network read canceled status'
-    Assert-Calls 0 $ownedConnectTrace
+    Assert-Calls 0 $rediscoveredTrace
     & $showNetworks 'Dark'
     Invoke-NamedButton 'Read networks of the owned session'
     $null = Wait-ForUi { Visible-Name 'Read owned session networks?' } 'network read consent title (confirm)'
@@ -2932,8 +2951,8 @@ function Assert-OwnedSessionJourney {
     }
     else {
         Write-Host 'SKIP: owned network read and Delete dialog are x64-only on this host.'
-        $networkTrace = $ownedConnectTrace
-        $terminateTrace = "$ownedConnectTrace,owner:terminate"
+        $networkTrace = $rediscoveredTrace
+        $terminateTrace = "$rediscoveredTrace,owner:terminate"
     }
     $script:phase = 'owned-session terminate'
 
