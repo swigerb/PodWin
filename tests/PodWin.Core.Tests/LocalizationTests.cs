@@ -1693,7 +1693,7 @@ public sealed class LocalizationTests
         var expectedKeys = new[]
         {
             "AboutAppName", "AboutVersionLine", "AboutVersionNotReported",
-            "AboutLicenseName", "AboutLicenseAction", "AboutNoticeAction",
+            "AboutLicenseName", "AboutPublisherAttribution.Text", "AboutLicenseAction", "AboutNoticeAction",
             "AboutThirdPartyNoticesAction", "AboutLicenseAccessKey", "AboutNoticeAccessKey",
             "AboutThirdPartyNoticesAccessKey", "AboutStatusTitle",
             "AboutDocumentMissing",
@@ -1741,6 +1741,31 @@ public sealed class LocalizationTests
             && !attribute.Value.StartsWith('{'));
         _ = new AboutViewModel(English, new NoOpLegalDocumentLauncher(),
             AboutVersionChannel.Direct, null, null);
+    }
+
+    [Fact]
+    public void AboutPublisherAttributionMatchesReadmeAndIsAccessible()
+    {
+        const string sentence =
+            "MightyB is the Microsoft Store publisher handle for Brian Swiger (mightybs.com).";
+        var readmeLine = Assert.Single(
+            File.ReadLines(Path.Combine(SourceTree.Root(), "README.rst")),
+            line => line.Trim() == sentence);
+        var sourceResources = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "Strings", "en-US", "Resources.resw"));
+        var attributionResource = sourceResources.Root!.Elements("data").Single(element =>
+            (string?)element.Attribute("name") == "AboutPublisherAttribution.Text")
+            .Element("value")!.Value;
+        var page = XDocument.Load(SourcePath("AboutSection.xaml"));
+        var attribution = page.Descendants(presentation + "TextBlock").Single(element =>
+            (string?)element.Attribute(xaml + "Uid") == "AboutPublisherAttribution");
+
+        Assert.Equal(sentence, readmeLine);
+        Assert.Equal(readmeLine, attributionResource);
+        Assert.Equal("AboutPublisherAttribution",
+            (string?)attribution.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("{StaticResource PodWinCaptionStyle}", (string?)attribution.Attribute("Style"));
+        Assert.Equal("Wrap", (string?)attribution.Attribute("TextWrapping"));
     }
 
     [Fact]

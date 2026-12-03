@@ -1446,18 +1446,78 @@ function Assert-Calls([int] $Count, [string] $Trace) {
     }
 }
 
-function Assert-AboutSetupVisibleWithoutScroll([string] $Theme) {
-    $link = Wait-ForUi {
-        $candidate = By-Id 'AboutWslcSetupLink'
+function Wait-ForAboutRevealElement(
+    [string] $Id,
+    [Diagnostics.Stopwatch] $ExpandedObserved,
+    [string] $Description,
+    [int] $MaximumMilliseconds = 1000) {
+    $candidate = $null
+    do {
+        Assert-Running
+        $candidate = By-Id $Id
         if ($candidate) {
             $chain = Get-ViewportChain $candidate
-            if (Test-VisibleBounds $candidate $chain.Rect) { $candidate }
+            if ((Test-VisibleBounds $candidate $chain.Rect) -and
+                ($ExpandedObserved.ElapsedMilliseconds -le $MaximumMilliseconds)) {
+                return $candidate
+            }
         }
-    } "$Theme About Official Microsoft WSLc setup link visible after expanding"
+        $remaining = $MaximumMilliseconds - $ExpandedObserved.ElapsedMilliseconds
+        if ($remaining -le 0) { break }
+        Start-Sleep -Milliseconds ([int][Math]::Min(50, $remaining))
+    } while ($ExpandedObserved.ElapsedMilliseconds -le $MaximumMilliseconds)
+    throw "$Description was not visible within $MaximumMilliseconds ms of Expanded being observed " +
+        "(elapsed=$($ExpandedObserved.ElapsedMilliseconds) ms)."
+}
+
+function Save-AboutScreenshotAtHead([string] $Name) {
+    if (-not $EvidenceDirectory) { return }
+    Push-Location -LiteralPath (Join-Path $PSScriptRoot '..')
+    try {
+        $headSha = (& git.exe rev-parse --short=12 HEAD).Trim()
+        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($headSha)) {
+            throw 'Could not identify the committed head for the About screenshot.'
+        }
+    }
+    finally { Pop-Location }
+    Save-DetailsScreenshot "settings-about-expanded-$headSha-$Name"
+}
+
+function Assert-AboutPublisherAttributionVisible(
+    [Diagnostics.Stopwatch] $ExpandedObserved,
+    [int] $MaximumMilliseconds = 1000) {
+    $attribution = Wait-ForAboutRevealElement 'AboutPublisherAttribution' `
+        $ExpandedObserved 'About MightyB publisher attribution' $MaximumMilliseconds
+    $chain = Get-ViewportChain $attribution
+    Assert-VisibleBounds $attribution $chain.Rect 'About MightyB publisher attribution'
+    $resourcePath = Join-Path $PSScriptRoot '..\src\PodWin.App\Strings\en-US\Resources.resw'
+    $resources = [xml](Get-Content -LiteralPath $resourcePath -Raw)
+    $expectedText = $resources.SelectSingleNode(
+        "/root/data[@name='AboutPublisherAttribution.Text']/value").InnerText
+    $actualText = $attribution.Current.Name
+    if ([string]::IsNullOrWhiteSpace($expectedText)) {
+        throw 'About publisher attribution resource text is empty.'
+    }
+    if (-not [string]::Equals($actualText, $expectedText, [StringComparison]::Ordinal)) {
+        throw "About publisher attribution text was '$actualText'; expected '$expectedText'."
+    }
+    Write-Host ("PASS: AboutPublisherAttribution is visible within the Settings viewport: " +
+        "'$actualText' ($($ExpandedObserved.ElapsedMilliseconds) ms after Expanded observed).")
+}
+
+function Assert-AboutSetupVisibleWithoutScroll(
+    [string] $Theme,
+    [Diagnostics.Stopwatch] $ExpandedObserved,
+    [int] $MaximumMilliseconds = 1000) {
+    if (-not $ExpandedObserved) { $ExpandedObserved = [Diagnostics.Stopwatch]::StartNew() }
+    $link = Wait-ForAboutRevealElement 'AboutWslcSetupLink' $ExpandedObserved `
+        "$Theme About Official Microsoft WSLc setup link" $MaximumMilliseconds
     $chain = Get-ViewportChain $link
     Assert-VisibleBounds $link $chain.Rect "$Theme About Official Microsoft WSLc setup link"
     $linkId = Get-UiDiagnosticValue { $link.Current.AutomationId }
-    Write-Host "PASS: $Theme About expansion brought $linkId wholly into view without scrolling it."
+    Write-Host ("PASS: $Theme About expansion brought $linkId wholly into view without scrolling it " +
+        "in $($ExpandedObserved.ElapsedMilliseconds) ms after Expanded observed " +
+        "(bound=$MaximumMilliseconds ms).")
 }
 
 function Assert-AboutSetupVisibleWithReleaseNotesOpen {
@@ -1484,7 +1544,8 @@ function Assert-AboutSetupVisibleWithReleaseNotesOpen {
             $sectionPattern.Current.ExpandCollapseState -eq
                 [System.Windows.Automation.ExpandCollapseState]::Expanded
         } 'Settings About re-expanded for S4'
-        Assert-AboutSetupVisibleWithoutScroll 'S4 Release notes open'
+        $expandedObserved = [Diagnostics.Stopwatch]::StartNew()
+        Assert-AboutSetupVisibleWithoutScroll 'S4 Release notes open' $expandedObserved 2000
     }
     finally {
         if ($notesPattern.Current.ExpandCollapseState -eq
@@ -1648,6 +1709,10 @@ function Assert-SecondarySections([string] $Destination) {
             $null = Wait-ForUi {
                 $pattern.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Expanded
             } "$id expanded"
+            $aboutExpandedObserved = $null
+            if ($id -eq 'SettingsAboutDetails' -and $MinimumSize) {
+                $aboutExpandedObserved = [Diagnostics.Stopwatch]::StartNew()
+            }
             if ($requiredChildren.ContainsKey($id)) {
                 foreach ($childId in $requiredChildren[$id]) {
                     $child = Wait-ForUi { By-Id $childId } "$id child $childId"
@@ -1655,8 +1720,9 @@ function Assert-SecondarySections([string] $Destination) {
                 }
             }
             if ($id -eq 'SettingsAboutDetails' -and $MinimumSize) {
-                Assert-AboutSetupVisibleWithoutScroll 'Light first'
-                Save-DetailsScreenshot 'settings-about-expanded-Light-first'
+                Assert-AboutSetupVisibleWithoutScroll 'Light first' $aboutExpandedObserved
+                Assert-AboutPublisherAttributionVisible $aboutExpandedObserved
+                Save-AboutScreenshotAtHead 'Light-first'
                 Assert-AboutSetupVisibleWithReleaseNotesOpen
                 Assert-AboutRevealHonorsUserScrollWithinOneSecond
                 foreach ($theme in 'Light', 'Dark') {
@@ -1678,7 +1744,8 @@ function Assert-SecondarySections([string] $Destination) {
                         $pattern.Current.ExpandCollapseState -eq
                             [System.Windows.Automation.ExpandCollapseState]::Expanded
                     } "$id expanded in $theme"
-                    Assert-AboutSetupVisibleWithoutScroll $theme
+                    $expandedObserved = [Diagnostics.Stopwatch]::StartNew()
+                    Assert-AboutSetupVisibleWithoutScroll $theme $expandedObserved
                     Save-DetailsScreenshot "settings-about-expanded-$theme"
                 }
                 Set-DialogAppearance 'Light'
@@ -1704,6 +1771,10 @@ function Assert-SecondarySections([string] $Destination) {
                     $pattern.Current.ExpandCollapseState -eq
                         [System.Windows.Automation.ExpandCollapseState]::Expanded
                 } "$id re-expanded after resize stability check"
+                $postResizeExpandedObserved = [Diagnostics.Stopwatch]::StartNew()
+            }
+            if ($id -eq 'SettingsAboutDetails' -and $MinimumSize) {
+                Assert-AboutSetupVisibleWithoutScroll 'post-resize' $postResizeExpandedObserved
             }
             Start-Sleep -Milliseconds 300
             Assert-ControlReachability $Destination "$id expanded" $section

@@ -878,6 +878,9 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="AboutLicenseName" xml:space="preserve">
     <value>Apache License 2.0</value>
   </data>
+  <data name="AboutPublisherAttribution.Text" xml:space="preserve">
+    <value>MightyB is the Microsoft Store publisher handle for Brian Swiger (mightybs.com).</value>
+  </data>
   <data name="AboutLicenseAction" xml:space="preserve">
     <value>License</value>
   </data>

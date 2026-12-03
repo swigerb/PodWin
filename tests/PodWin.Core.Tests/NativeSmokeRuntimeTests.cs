@@ -1189,12 +1189,23 @@ public sealed class NativeSmokeRuntimeTests
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         var visible = FunctionBody(source,
-            "function Assert-AboutSetupVisibleWithoutScroll([string] $Theme) {");
-        Assert.Contains("By-Id 'AboutWslcSetupLink'", visible, StringComparison.Ordinal);
-        Assert.Contains("Get-ViewportChain $candidate", visible, StringComparison.Ordinal);
-        Assert.Contains("Test-VisibleBounds $candidate $chain.Rect", visible, StringComparison.Ordinal);
+            "function Assert-AboutSetupVisibleWithoutScroll(");
+        Assert.Contains("Wait-ForAboutRevealElement 'AboutWslcSetupLink'", visible,
+            StringComparison.Ordinal);
         Assert.DoesNotContain("ScrollIntoView", visible, StringComparison.Ordinal);
         Assert.DoesNotContain("SetFocus", visible, StringComparison.Ordinal);
+        var wait = FunctionBody(source, "function Wait-ForAboutRevealElement(");
+        Assert.Contains("By-Id $Id", wait, StringComparison.Ordinal);
+        Assert.Contains("Get-ViewportChain $candidate", wait, StringComparison.Ordinal);
+        Assert.Contains("Test-VisibleBounds $candidate $chain.Rect", wait, StringComparison.Ordinal);
+        Assert.Contains("[int] $MaximumMilliseconds = 1000", wait, StringComparison.Ordinal);
+        Assert.Contains("$ExpandedObserved.ElapsedMilliseconds", wait,
+            StringComparison.Ordinal);
+        var attribution = FunctionBody(
+            source, "function Assert-AboutPublisherAttributionVisible(");
+        Assert.Contains("'AboutPublisherAttribution'", attribution, StringComparison.Ordinal);
+        Assert.Contains("AboutPublisherAttribution.Text", attribution, StringComparison.Ordinal);
+        Assert.Contains("PASS: AboutPublisherAttribution", attribution, StringComparison.Ordinal);
 
         var top = FunctionBody(source, "function Set-SettingsScrollTop {");
         Assert.Contains("Get-SettingsScrollPattern", top, StringComparison.Ordinal);
@@ -1220,7 +1231,14 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("'AboutWslcSetupLink'", sections, StringComparison.Ordinal);
         Assert.Contains("Assert-AboutRevealHasNoCompetingAnimation", sections,
             StringComparison.Ordinal);
-        Assert.Contains("Assert-AboutSetupVisibleWithoutScroll 'Light first'", sections,
+        Assert.Contains(
+            "Assert-AboutSetupVisibleWithoutScroll 'Light first' $aboutExpandedObserved",
+            sections, StringComparison.Ordinal);
+        Assert.Contains("Assert-AboutSetupVisibleWithoutScroll 'post-resize' " +
+            "$postResizeExpandedObserved", sections, StringComparison.Ordinal);
+        Assert.Contains("Assert-AboutPublisherAttributionVisible $aboutExpandedObserved",
+            sections, StringComparison.Ordinal);
+        Assert.Contains("Save-AboutScreenshotAtHead 'Light-first'", sections,
             StringComparison.Ordinal);
         Assert.Contains("Assert-AboutSetupVisibleWithReleaseNotesOpen", sections,
             StringComparison.Ordinal);
