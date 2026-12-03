@@ -5506,7 +5506,8 @@ function Assert-FilterStep($List, $Filter, $Count, [string] $Query, [string] $Co
 }
 
 function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $RowPattern, [scriptblock] $FindRefresh,
-        [int] $Calls, [string] $Trace, [string] $SelectionText, [string] $ReadyText, [switch] $FocusRefreshButton) {
+        [int] $Calls, [string] $Trace, [string] $SelectionAutomationId, [string] $ReadyText,
+        [switch] $FocusRefreshButton) {
     $list = Wait-ForUi { By-Id $ListId } "$ListId inventory list before refresh retention"
     $scroll = $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
     $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 50)
@@ -5533,7 +5534,12 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
         $current -and $current.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected -and
             (Test-FocusOnRow $rowText)
     } "$Label row $rowText selected and focused"
-    if ($SelectionText) { $null = Wait-ForUi { Visible-Name $SelectionText } "$Label selection count '$SelectionText'" }
+    if ($SelectionAutomationId) {
+        $null = Wait-ForUi { By-Id $SelectionAutomationId } "$Label selection marker '$SelectionAutomationId'"
+        if ($ListId -eq 'ContainerInventory' -and (By-Id 'ContainerSelectionCount')) {
+            throw 'ContainerSelectionCount must stay absent for a single selection.'
+        }
+    }
     $expected = if ($clippedRefreshAnchor) {
         Set-RefreshAnchorClippedAtBottom $ListId $rowAutomationId $rowText 0.50
     }
@@ -5596,7 +5602,7 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
     $current = $retainedState.Row
     $selected = $retainedState.Selected
     $focusOk = Test-FocusOnRow $rowText
-    $selectionVisible = -not $SelectionText -or [bool](Visible-Name $SelectionText)
+    $selectionVisible = -not $SelectionAutomationId -or [bool](By-Id $SelectionAutomationId)
     # Account for WinUI's single-precision offset storage while enforcing the user's visible retention tolerance.
     $offsetDelta = if ($null -ne $actual -and $null -ne $expected) {
         [Math]::Abs($actual - $expected)
@@ -5605,7 +5611,7 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
     if (-not $sameOffset -or -not $focusOk -or -not $selected -or -not $selectionVisible) {
         $focused = try { [System.Windows.Automation.AutomationElement]::FocusedElement } catch { $null }
         $focusedDetails = Format-FocusedElementFailureDetails $focused -IncludeControlType
-        [Console]::Error.WriteLine("$Label retention failed; Expected offset=$expected; Actual offset=$actual; Row=$rowText; Selected=$selected; SelectionTextVisible=$selectionVisible")
+        [Console]::Error.WriteLine("$Label retention failed; Expected offset=$expected; Actual offset=$actual; Row=$rowText; Selected=$selected; SelectionMarkerVisible=$selectionVisible")
         [Console]::Error.WriteLine("RefreshRetentionFailed; Label=$Label; Focused=$focusedDetails; FocusOnRow=$focusOk")
         throw "$Label unchanged refresh lost scroll offset, focus, or selection."
     }
@@ -5999,12 +6005,12 @@ function Assert-LargeInventory {
 
     $script:phase = 'containers unchanged refresh retention'
     Assert-RefreshRetention 'Containers' 'ContainerInventory' '^smoke-web-\d{4}$' { By-Id 'RefreshButton' } `
-        4 "$connectedTrace,gate:Inventory,info,containers,images" '1 selected' '1,000 of 1,000 containers'
+        4 "$connectedTrace,gate:Inventory,info,containers,images" 'ContainerInspectorName' '1,000 of 1,000 containers'
 
     $script:phase = 'containers mouse refresh retention'
     Assert-RefreshRetention 'Containers mouse' 'ContainerInventory' '^smoke-web-\d{4}$' { By-Id 'RefreshButton' } `
         6 "$connectedTrace,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images" `
-        '1 selected' '1,000 of 1,000 containers' -FocusRefreshButton
+        'ContainerInspectorName' '1,000 of 1,000 containers' -FocusRefreshButton
 
     $script:phase = 'images unchanged refresh retention'
     Select-Navigation 'NavigateImages' 'Images navigation after containers refresh retention'
@@ -9984,9 +9990,9 @@ function Assert-DialogGeometryJourney {
 
         # The first row must fit its viewport before any selection, then again once a row is selected.
         $script:phase = "$theme container row fit unselected"
-        if (Visible-Name '1 selected') {
+        if (By-Id 'ContainerInspectorName') {
             Invoke-Button 'ContainerClearSelection'
-            $null = Wait-ForUi { -not (Visible-Name '1 selected') } 'cleared View in Containers selection'
+            $null = Wait-ForUi { -not (By-Id 'ContainerInspectorName') } 'cleared View in Containers selection'
         }
         $null = & $assertContainerRowFit 'Unselected' $theme
         Save-DetailsScreenshot "containers-row-unselected-$($theme.ToLowerInvariant())"
@@ -9998,7 +10004,8 @@ function Assert-DialogGeometryJourney {
         $rows[0].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         $rows[0].SetFocus()
         # Capture before the viewport assertions move focus, so the compact pane shows the target beside the count.
-        $null = Wait-ForUi { (Visible-Name '1 selected') -and (Visible-Name 'Selected: smoke-web') } 'the compact selection target'
+        $null = Wait-ForUi { (By-Id 'ContainerInspectorName') -and
+            (By-Id 'ContainerSelectionTarget') } 'the compact selection inspector'
         Start-Sleep -Milliseconds 500
         Save-DetailsScreenshot "containers-selection-$($theme.ToLowerInvariant())"
         $selectionArrangement = & $assertSelectionBesideList 'Narrow'
@@ -10031,7 +10038,8 @@ function Assert-DialogGeometryJourney {
         $listBeforeClear = $beforeClear
         $paneWasBeside = $selectionArrangement -eq 'Wide'
         Invoke-Button 'ContainerClearSelection'
-        $null = Wait-ForUi { -not (Visible-Name '1 selected') -and -not (By-Id 'ContainerSelectionCount') } 'selection pane collapsed after clear'
+        $null = Wait-ForUi { -not (By-Id 'ContainerInspectorName') -and
+            -not (By-Id 'ContainerSelectionCount') } 'selection pane collapsed after clear'
         foreach ($id in 'ContainerInspectorId', 'ContainerInspectorCopyId', 'ContainerInspectorLogs', 'ContainerInspectorInspect', 'ContainerInspectorLoadHint') {
             if (By-Id $id) { throw "Inspector control $id must not be present after the selection is cleared." }
         }
@@ -10074,7 +10082,7 @@ $assertSelectionBesideList = {
     $layout = Wait-ForUiOptional {
         try {
             $candidateList = By-Id 'ContainerInventory'
-            $candidatePane = By-Id 'ContainerSelectionCount'
+            $candidatePane = By-Id 'ContainerInspectorName'
             if (-not $candidateList -or -not $candidatePane) { return }
             $candidateListRect = $candidateList.Current.BoundingRectangle
             $candidatePaneRect = $candidatePane.Current.BoundingRectangle
@@ -10106,7 +10114,7 @@ $assertSelectionBesideList = {
         $paneRect = [System.Windows.Rect]::Empty
         try {
             $list = By-Id 'ContainerInventory'
-            $pane = By-Id 'ContainerSelectionCount'
+            $pane = By-Id 'ContainerInspectorName'
             if ($list) { $listRect = $list.Current.BoundingRectangle }
             if ($pane) { $paneRect = $pane.Current.BoundingRectangle }
         }
@@ -10121,9 +10129,12 @@ $assertSelectionBesideList = {
     if ($Expected -and $arrangement -ne $Expected) {
         throw "The container selection pane must sit $Expected beside the container inventory."
     }
-    $null = Wait-ForUi { Visible-Name '1 selected' } 'one selected container'
+    $null = Wait-ForUi { By-Id 'ContainerInspectorName' } 'one selected container'
+    if (By-Id 'ContainerSelectionCount') {
+        throw 'ContainerSelectionCount must stay absent for a single selection.'
+    }
     # Single selection shows the inspector snapshot; the multi-select summary stays collapsed.
-    $ids = @('ContainerSelectionCount', 'ContainerClearSelection', 'ContainerInspectorName', 'ContainerInspectorId', 'ContainerInspectorCopyId',
+    $ids = @('ContainerClearSelection', 'ContainerInspectorName', 'ContainerInspectorId', 'ContainerInspectorCopyId',
         'ContainerInspectorLogs', 'ContainerInspectorInspect', 'ContainerInspectorLoadHint')
     if ($arrangement -eq 'Wide') { $ids += 'ContainerSelectionHeading' }
     else { $ids += 'ContainerSelectionTarget' }

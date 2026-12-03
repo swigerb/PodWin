@@ -529,6 +529,30 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void ContainerSelectionSmokeUsesInspectorMarkersInsteadOfSingleSelectionCount()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+
+        Assert.DoesNotContain("'1 selected'", source, StringComparison.Ordinal);
+        var journey = FunctionBody(source, "function Assert-DialogGeometryJourney {");
+        Assert.Contains("(By-Id 'ContainerInspectorName') -and", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("-not (By-Id 'ContainerInspectorName')", journey,
+            StringComparison.Ordinal);
+        var selectionLayout = Regex.Match(source,
+            @"(?ms)^\$assertSelectionBesideList = \{.*?^\}");
+        Assert.True(selectionLayout.Success);
+        Assert.Contains("$candidatePane = By-Id 'ContainerInspectorName'",
+            selectionLayout.Value, StringComparison.Ordinal);
+        Assert.Contains("ContainerSelectionCount must stay absent for a single selection",
+            selectionLayout.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("'ContainerSelectionCount', 'ContainerClearSelection'",
+            selectionLayout.Value, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ContainerRowHeightGuardScalesTextWithoutAllowing100PercentRegression()
     {
         var run = await RunExtractedHarnessFunctionsAsync(
@@ -5462,6 +5486,10 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("if (-not $retainedRow) { return }", body, StringComparison.Ordinal);
         Assert.Contains("$focusOk = Test-FocusOnRow $rowText", body, StringComparison.Ordinal);
         Assert.Contains("$selected = $retainedState.Selected", body, StringComparison.Ordinal);
+        Assert.Contains("$null = Wait-ForUi { By-Id $SelectionAutomationId }",
+            body, StringComparison.Ordinal);
+        Assert.Contains("ContainerSelectionCount must stay absent for a single selection",
+            body, StringComparison.Ordinal);
         Assert.Contains("$sameOffset = $null -ne $offsetDelta -and $offsetDelta -le 1.0",
             body, StringComparison.Ordinal);
         Assert.Contains("if (-not $sameOffset -or -not $focusOk -or -not $selected -or -not $selectionVisible) {",
@@ -5473,6 +5501,10 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Assert-PinnedInventory 'Images' 'ImageInventoryHeader' 'ImageInventory'",
             journey, StringComparison.Ordinal);
         Assert.Contains("Assert-CompactUnknownImageUsage", journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "'ContainerInspectorName' '1,000 of 1,000 containers'",
+            journey, StringComparison.Ordinal);
+        Assert.DoesNotContain("'1 selected'", journey, StringComparison.Ordinal);
     }
 
     [Fact]
