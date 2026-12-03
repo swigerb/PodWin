@@ -4924,8 +4924,9 @@ function Assert-AgentSandboxMcpEnableJourney {
         }
     }
     $endpointNameMatches = $endpoint -and $endpoint.Current.Name -ceq $expectedEndpointName
+    $endpointText = if ($endpoint) { ConvertTo-LfText (Read-ElementText $endpoint) } else { $null }
     $endpointTextMatches = $endpoint -and
-        (Read-ElementText $endpoint) -ceq $expectedEndpointText
+        $endpointText -ceq $expectedEndpointText
     $badge = Wait-ForUiOptional {
         $element = By-Id 'AgentMcpBadge'
         if ($element -and $element.Current.Name -ceq $expectedOn) { $element }
@@ -4948,7 +4949,7 @@ function Assert-AgentSandboxMcpEnableJourney {
             'Expected'
         }
         else {
-            "Other:$((Read-ElementText $endpoint).Length)"
+            "Other:$($endpointText.Length)"
         }
         [Console]::Error.WriteLine(
             "AgentSandboxMcpStateFailed; Step=Confirmed; EndpointPresent=$([bool]$endpoint); " +

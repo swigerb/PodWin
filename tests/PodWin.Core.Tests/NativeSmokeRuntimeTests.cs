@@ -3630,7 +3630,10 @@ public sealed class NativeSmokeRuntimeTests
             "$endpoint.Current.Name -ceq $expectedEndpointName",
             journey, StringComparison.Ordinal);
         Assert.Contains(
-            "(Read-ElementText $endpoint) -ceq $expectedEndpointText",
+            "$endpointText -ceq $expectedEndpointText",
+            journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "$endpointText = if ($endpoint) { ConvertTo-LfText (Read-ElementText $endpoint) } else { $null }",
             journey, StringComparison.Ordinal);
         Assert.Contains("Assert-VisibleBounds $endpoint $window.Current.BoundingRectangle",
             journey, StringComparison.Ordinal);
