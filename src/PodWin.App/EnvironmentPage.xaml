@@ -243,6 +243,53 @@
                         </StackPanel>
                     </Border>
                 </Grid>
+                <Border Style="{StaticResource PodWinCardStyle}"
+                        AutomationProperties.AutomationId="EnvironmentCapabilitiesCard">
+                    <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
+                            <FontIcon Glyph="&#xE8A1;" Style="{StaticResource PodWinCardHeaderIconStyle}"
+                                      AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Uid="EnvironmentCapabilitiesHeading"
+                                       Style="{StaticResource PodWinSectionTitleStyle}" />
+                        </StackPanel>
+                        <TextBlock x:Uid="EnvironmentCapabilitiesCaption"
+                                   Style="{StaticResource PodWinCaptionStyle}" />
+                        <ItemsControl x:Name="EnvironmentCapabilitiesList"
+                                      x:Uid="EnvironmentCapabilitiesList"
+                                      IsTabStop="False"
+                                      ItemsSource="{x:Bind ViewModel.Capabilities, Mode=OneWay}"
+                                      AutomationProperties.AutomationId="EnvironmentCapabilitiesList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="presentation:EnvironmentCapabilityRow">
+                                    <Grid Padding="{StaticResource PodWinListRowPadding}"
+                                          ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                                          RowSpacing="{StaticResource PodWinSpaceXSmall}"
+                                          IsTabStop="True"
+                                          AutomationProperties.AutomationId="{x:Bind AutomationId}"
+                                          AutomationProperties.Name="{x:Bind AutomationName}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Glyph="{x:Bind Glyph}"
+                                                  AutomationProperties.AccessibilityView="Raw" />
+                                        <StackPanel Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
+                                            <TextBlock Text="{x:Bind ActionText}"
+                                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                            <TextBlock Text="{x:Bind ReasonText}"
+                                                       Style="{StaticResource PodWinCaptionStyle}"
+                                                       TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Text="{x:Bind StatusText}"
+                                                   Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                   TextWrapping="Wrap" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </Grid>
     </ScrollViewer>

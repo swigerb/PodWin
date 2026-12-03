@@ -1799,6 +1799,20 @@ function Assert-EnvironmentContent {
 }
 
 function Assert-EnvironmentActions {
+    $capabilityExpectations = @(
+        @('EnvironmentCapability_DiscoveryInventory', 'Discovery and inventory. Supported on this PC.'),
+        @('EnvironmentCapability_Logs', 'Container logs. Supported on this PC.'),
+        @('EnvironmentCapability_OwnedImagePull', 'Owned-session image pull. Needs a confirmed running owner.'),
+        @('EnvironmentCapability_OrdinaryContainerActions', 'Ordinary container actions. Supported on this PC.'),
+        @('EnvironmentCapability_AgentSandboxCreation', 'Agent sandbox creation. Supported on this PC.'))
+    foreach ($expectation in $capabilityExpectations) {
+        $row = Wait-InViewport { By-Id $expectation[0] } "$($expectation[0]) capability row"
+        if (-not $row.Current.Name.StartsWith($expectation[1], [System.StringComparison]::Ordinal)) {
+            throw "$($expectation[0]) exposed '$($row.Current.Name)' instead of '$($expectation[1])'."
+        }
+    }
+    Invoke-Button 'EnvironmentCopyDiagnosticsButton'
+    Assert-Calls 0 $startupTrace
     $discover = Wait-InViewport { By-Id 'EnvironmentDiscoverButton' } 'Environment Discover action'
     if ($discover.Current.Name -ne 'Retry discovery' -or -not $discover.Current.IsEnabled) {
         throw "Environment Retry discovery action was '$($discover.Current.Name)' or disabled."
@@ -1820,6 +1834,7 @@ function Assert-EnvironmentActions {
         if ($button -and $button.Current.IsEnabled) { $button }
     } 'Environment Connect action after declining consent'
     Assert-Calls 0 $startupTrace
+    Write-Host 'PASS: Environment capability rows and Copy diagnostics use existing observations; opening/copying dispatches nothing.'
     Write-Host 'PASS: Environment Discover and per-session Connect are explicit; declining consent dispatches nothing.'
 }
 
