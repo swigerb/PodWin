@@ -297,6 +297,7 @@ param(
     [Parameter(ParameterSetName = 'Volumes')]
     [switch] $Volumes,
     [Parameter(ParameterSetName = 'AgentSandboxes')]
+    [Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]
     [switch] $AgentSandboxes,
     [Parameter(ParameterSetName = 'RetainedStorage')]
     [switch] $RetainedStorage,
@@ -324,6 +325,7 @@ param(
     [Parameter(ParameterSetName = 'SecondInstance')]
     [switch] $SecondInstance,
     [Parameter(ParameterSetName = 'MinimumSize')]
+    [Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]
     [Parameter(ParameterSetName = 'LargeInventoryMinimumSize', Mandatory)]
     [switch] $MinimumSize,
     [Parameter(ParameterSetName = 'CommandPalette')]
@@ -4576,7 +4578,10 @@ function Assert-RetainedStorageJourney {
             "RetainedSandboxStatus_$($ids.B)", "RetainedSandboxStatus_$($ids.D)", "RetainedSandboxStatus_$($ids.E)",
             "RetainedSandboxRemove_$($ids.C)", "RetainedSandboxRemove_$($ids.A)", "RetainedSandboxRemove_$($ids.B)",
             "RetainedSandboxFolder_$($ids.C)", "RetainedSandboxFolder_$($ids.A)",
-            "RetainedSandboxFolder_$($ids.B)", "RetainedSandboxFolder_$($ids.D)", "RetainedSandboxFolder_$($ids.E)")) {
+            "RetainedSandboxFolder_$($ids.B)", "RetainedSandboxFolder_$($ids.D)", "RetainedSandboxFolder_$($ids.E)",
+            "RetainedSandboxCopyPath_$($ids.C)", "RetainedSandboxCopyPath_$($ids.A)",
+            "RetainedSandboxCopyPath_$($ids.B)", "RetainedSandboxCopyPath_$($ids.D)",
+            "RetainedSandboxCopyPath_$($ids.E)")) {
             $element = Wait-InViewport { By-Id $control } "$Theme retained control $control"
             Assert-VisibleBounds $element $window.Current.BoundingRectangle "$Theme retained control $control"
             if ($element.Current.BoundingRectangle.Left -lt $window.Current.BoundingRectangle.Left -or
@@ -4590,6 +4595,8 @@ function Assert-RetainedStorageJourney {
         foreach ($entry in @('C', 'A', 'B')) {
             Send-Chord ([uint16[]] @()) ([uint16] 0x09)
             Assert-FocusedId "RetainedSandboxRemove_$($ids[$entry])" "$Theme retained Remove $entry"
+            Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+            Assert-FocusedId "RetainedSandboxCopyPath_$($ids[$entry])" "$Theme retained Copy path $entry"
         }
         Show-Element $refresh
         Save-DetailsScreenshot "retained-storage-$Theme"

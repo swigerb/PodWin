@@ -3337,7 +3337,13 @@ public sealed class NativeSmokeRuntimeTests
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.AgentSandboxesPopulatedArgument}'";
-        Assert.Contains("[Parameter(ParameterSetName = 'AgentSandboxes')]\n    [switch] $AgentSandboxes,",
+        Assert.Contains("[Parameter(ParameterSetName = 'AgentSandboxes')]\n" +
+            "    [Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]\n" +
+            "    [switch] $AgentSandboxes,",
+            source, StringComparison.Ordinal);
+        Assert.Contains("[Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]\n" +
+            "    [Parameter(ParameterSetName = 'LargeInventoryMinimumSize', Mandatory)]\n" +
+            "    [switch] $MinimumSize,",
             source, StringComparison.Ordinal);
         var preflight = source.IndexOf("'Test-UiSmokePayload.ps1')", StringComparison.Ordinal);
         var selection = source.IndexOf(argument, StringComparison.Ordinal);
@@ -3737,6 +3743,7 @@ public sealed class NativeSmokeRuntimeTests
             journey, StringComparison.Ordinal);
         Assert.DoesNotContain(".Current.BoundingRectangle.Top", journey, StringComparison.Ordinal);
         Assert.Contains("RetainedStorageOrderFailed;", journey, StringComparison.Ordinal);
+        Assert.Contains("$Theme retained Copy path $entry", journey, StringComparison.Ordinal);
         Assert.Contains(
             "ObservedOrder=$observedOrder; CardCount=$observedCount",
             journey, StringComparison.Ordinal);
