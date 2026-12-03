@@ -127,7 +127,8 @@
                             <TextBlock Text="{x:Bind}" TextWrapping="Wrap"
                                        FontFamily="{StaticResource PodWinMonospaceFont}"
                                        IsTextSelectionEnabled="True"
-                                       AutomationProperties.Name="{x:Bind}" />
+                                       AutomationProperties.Name="{x:Bind}"
+                                       AutomationProperties.AutomationId="ImageDetailsEnvironmentValue" />
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>

@@ -261,8 +261,7 @@ public sealed class LocalizationTests
             "ContainerDetailsPropertyState", "ContainerDetailsPropertyUser",
             "ContainerDetailsPropertyWorkingDirectory", "ContainerDetailsReady",
             "ContainerDetailsRevealAccessibleName", "ContainerDetailsRevealed",
-            "ContainerDetailsRevealText", "ContainerDetailsValuesRevealedAccessibleName",
-            "ContainerDetailsValuesRevealedLabel"
+            "ContainerDetailsRevealText", "ContainerDetailsValuesRevealedAccessibleName"
         ];
         Assert.Equal(expectedKeys, keys);
         Assert.All(keys, key => Assert.True(
@@ -1959,6 +1958,52 @@ public sealed class LocalizationTests
             .Select(usage => usage.Location).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
         Assert.True(missing.Length == 0,
             "GetString keys missing from Strings\\en-US\\Resources.resw: " + string.Join(", ", missing));
+    }
+
+    [Fact]
+    public void DetailsDialogsUseNeutralSharedSensitiveValueResources()
+    {
+        var root = RepositoryRoot();
+        var image = File.ReadAllText(Path.Combine(root, "src", "PodWin.Presentation", "ImageDetailsViewModel.cs"));
+        var volume = File.ReadAllText(Path.Combine(root, "src", "PodWin.Presentation", "VolumeDetailsViewModel.cs"));
+        var container = File.ReadAllText(Path.Combine(
+            root, "src", "PodWin.Presentation", "ContainerDetailsViewModel.cs"));
+        string[] sources = [image, volume, container];
+        string[] dialogs =
+        [
+            File.ReadAllText(Path.Combine(root, "src", "PodWin.App", "ImageDetailsDialog.xaml")),
+            File.ReadAllText(Path.Combine(root, "src", "PodWin.App", "VolumeDetailsDialog.xaml")),
+            File.ReadAllText(Path.Combine(root, "src", "PodWin.App", "ContainerDetailsDialog.xaml"))
+        ];
+
+        Assert.All(sources, source =>
+            Assert.Contains("\"SensitiveValuesRevealedLabel\"", source, StringComparison.Ordinal));
+        Assert.Contains("\"SensitiveValueRedacted\"", image, StringComparison.Ordinal);
+        Assert.Contains("\"SensitiveValueRedacted\"", volume, StringComparison.Ordinal);
+        Assert.All(sources, source =>
+        {
+            Assert.DoesNotContain("\"VolumeDetailsValuesRevealedLabel\"", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("\"ContainerDetailsValuesRevealedLabel\"", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("\"VolumeDetailsRedactedValue\"", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("\"<redacted>\"", source, StringComparison.Ordinal);
+        });
+        Assert.All(dialogs, source =>
+        {
+            Assert.DoesNotContain("VolumeDetailsValuesRevealedLabel", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("ContainerDetailsValuesRevealedLabel", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("VolumeDetailsRedactedValue", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("<redacted>", source, StringComparison.Ordinal);
+        });
+
+        var resourceFile = XDocument.Load(Path.Combine(
+            root, "src", "PodWin.App", "Strings", "en-US", "Resources.resw"));
+        var resources = resourceFile.Root!.Elements("data").ToDictionary(
+            element => (string)element.Attribute("name")!, element => (string?)element.Element("value"));
+        Assert.Equal("<redacted>", resources["SensitiveValueRedacted"]);
+        Assert.Equal("Values revealed", resources["SensitiveValuesRevealedLabel"]);
+        Assert.DoesNotContain("VolumeDetailsRedactedValue", resources.Keys);
+        Assert.DoesNotContain("VolumeDetailsValuesRevealedLabel", resources.Keys);
+        Assert.DoesNotContain("ContainerDetailsValuesRevealedLabel", resources.Keys);
     }
 
     [Fact]

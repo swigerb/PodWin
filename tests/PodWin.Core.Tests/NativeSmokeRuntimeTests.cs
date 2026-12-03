@@ -4314,7 +4314,8 @@ public sealed class NativeSmokeRuntimeTests
         var image = await client.InspectImageAsync(session, NativeSmokeRuntime.SmokeImageId, default);
         Assert.Equal(NativeSmokeRuntime.SmokeImageId, image.Id);
         Assert.Equal(2, image.RootFS?.Layers?.Length);
-        Assert.Equal("PATH=/usr/bin", Assert.Single(image.Config?.Env ?? []));
+        Assert.Equal(NativeSmokeRuntime.SmokeImageEnvironment, Assert.Single(image.Config?.Env ?? []));
+        Assert.True(NativeSmokeRuntime.SmokeImageEnvironment.Length > 80);
         Assert.Equal(1, fake.Trace.Split(',').Count(entry => entry == "image-inspect"));
     }
 
@@ -5041,6 +5042,19 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("InfoBar-Message 'AgentMcpState' 'NativeSmoke: listener unavailable (fake only).'",
             journey, StringComparison.Ordinal);
         Assert.Contains("PseudoKeyControlFailed;", journey, StringComparison.Ordinal);
+        Assert.Contains("Assert-PseudoLocaleImageEnvironmentFit", journey, StringComparison.Ordinal);
+
+        var imageEnvironment = FunctionBody(script, "function Assert-PseudoLocaleImageEnvironmentFit {");
+        Assert.Contains("By-Id 'ImageDetailsEnvironmentList'", imageEnvironment, StringComparison.Ordinal);
+        Assert.Contains("By-Id 'ImageDetailsEnvironmentValue'", imageEnvironment, StringComparison.Ordinal);
+        Assert.Contains("Assert-VisibleBounds $masked $list.Current.BoundingRectangle",
+            imageEnvironment, StringComparison.Ordinal);
+        Assert.Contains("Assert-VisibleBounds $revealed $list.Current.BoundingRectangle",
+            imageEnvironment, StringComparison.Ordinal);
+        Assert.Contains("$revealedHeight -le $maskedHeight",
+            imageEnvironment, StringComparison.Ordinal);
+        Assert.DoesNotContain("By-Name 'PATH=", imageEnvironment, StringComparison.Ordinal);
+        Assert.DoesNotContain("<redacted>", imageEnvironment, StringComparison.Ordinal);
 
         var resize = FunctionBody(script, "function Assert-ContainersToolbarHeightResize");
         Assert.Contains("Wait-ContainersToolbarScrollState $false", resize, StringComparison.Ordinal);
@@ -6947,7 +6961,9 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Environment values revealed for this image", journey, StringComparison.Ordinal);
         Assert.Contains("the visible image values-revealed label and state", journey, StringComparison.Ordinal);
         Assert.Contains("By-Name 'Values revealed'", journey, StringComparison.Ordinal);
-        Assert.Contains("By-Name 'PATH=/usr/bin'", journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/podwin/tools:/home/smoke/.local/bin",
+            journey, StringComparison.Ordinal);
         Assert.Contains("By-Id 'ImageDetailsLayerCopy_1'", journey, StringComparison.Ordinal);
         Assert.Contains("Copy layer 1 digest", journey, StringComparison.Ordinal);
         Assert.Contains("UserGuideInitialFocusFailed;", journey, StringComparison.Ordinal);

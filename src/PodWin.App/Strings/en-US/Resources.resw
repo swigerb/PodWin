@@ -255,7 +255,7 @@
   <data name="VolumeDetailsRevealLabel.Text" xml:space="preserve"><value>Reveal values</value></data>
   <data name="VolumeDetailsRevealActionLabel" xml:space="preserve"><value>Reveal values</value></data>
   <data name="VolumeDetailsRevealAccessibleName" xml:space="preserve"><value>Reveal values for this volume</value></data>
-  <data name="VolumeDetailsValuesRevealedLabel" xml:space="preserve"><value>Values revealed</value></data>
+  <data name="SensitiveValuesRevealedLabel" xml:space="preserve"><value>Values revealed</value></data>
   <data name="VolumeDetailsValuesRevealedAccessibleName" xml:space="preserve"><value>Values revealed for this volume</value></data>
   <data name="VolumeDetailsOverviewLabel.Text" xml:space="preserve"><value>Overview</value></data>
   <data name="VolumeDetailsPropertyName" xml:space="preserve"><value>Name</value></data>
@@ -275,7 +275,7 @@
   <data name="VolumeDetailsFailed" xml:space="preserve"><value>Volume inspect failed or was canceled. No details were applied.</value></data>
   <data name="VolumeDetailsRevealed" xml:space="preserve"><value>Sensitive values are revealed for this dialog only.</value></data>
   <data name="VolumeDetailsNotReported" xml:space="preserve"><value>Not reported</value></data>
-  <data name="VolumeDetailsRedactedValue" xml:space="preserve"><value>&lt;redacted&gt;</value></data>
+  <data name="SensitiveValueRedacted" xml:space="preserve"><value>&lt;redacted&gt;</value></data>
   <data name="VolumeDetailsDelete.Content" xml:space="preserve"><value>Delete volume</value></data>
   <data name="VolumeDetailsDelete.AutomationProperties.Name" xml:space="preserve"><value>Delete volume permanently</value></data>
   <data name="VolumeDetailsDelete.AccessKey" xml:space="preserve"><value>D</value></data>
@@ -1938,7 +1938,6 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerDetailsRevealAccessibleName" xml:space="preserve"><value>Reveal environment values in inspect data</value></data>
   <data name="ContainerDetailsRevealText" xml:space="preserve"><value>Reveal environment values</value></data>
   <data name="ContainerDetailsValuesRevealedAccessibleName" xml:space="preserve"><value>Values revealed for this container</value></data>
-  <data name="ContainerDetailsValuesRevealedLabel" xml:space="preserve"><value>Values revealed</value></data>
   <!-- AUD-16: Settings startup, updates, and About -->
   <data name="AboutVersionCopied" xml:space="preserve"><value>Version copied</value></data>
   <data name="AboutVersionCopyFailed" xml:space="preserve"><value>Couldn't copy version</value></data>

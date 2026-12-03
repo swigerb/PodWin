@@ -85,7 +85,7 @@ public sealed partial class ImageDetailsViewModel(
     public bool CanReveal => HasInspect && !EnvironmentValuesRevealed;
     public bool IsSensitiveNoticeVisible => !EnvironmentValuesRevealed;
     public string RevealLabel => strings.GetString(EnvironmentValuesRevealed
-        ? "VolumeDetailsValuesRevealedLabel"
+        ? "SensitiveValuesRevealedLabel"
         : "VolumeDetailsRevealActionLabel");
     public string RevealAccessibleName => strings.GetString(EnvironmentValuesRevealed
         ? "ImageDetailsValuesRevealedAccessibleName"
@@ -216,7 +216,7 @@ public sealed partial class ImageDetailsViewModel(
         EnvironmentVariables = environment
             .Select(variable => $"{variable.Name}={(EnvironmentValuesRevealed
                 ? variable.Value
-                : strings.GetString("VolumeDetailsRedactedValue"))}")
+                : strings.GetString("SensitiveValueRedacted"))}")
             .ToArray();
 
     private static (string Name, string Value) ParseEnvironment(string value)

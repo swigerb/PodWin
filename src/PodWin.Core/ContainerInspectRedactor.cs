@@ -7,7 +7,7 @@ namespace PodWin.Core;
 // Inspect data is sensitive, in-memory-only data. Reveal state is never persisted or logged.
 public sealed class ContainerInspectRedactor
 {
-    private const string redactedValue = "<redacted>";
+    internal const string RedactedValue = "<redacted>";
     private const string invalidJsonMessage = "Container inspect JSON is invalid; no data was projected.";
     private static readonly JsonWriterOptions indentedWriterOptions = new()
     {
@@ -156,7 +156,7 @@ public sealed class ContainerInspectRedactor
     {
         if (element.ValueKind != JsonValueKind.Object)
         {
-            redactedWriter.WriteStringValue(redactedValue);
+            redactedWriter.WriteStringValue(RedactedValue);
             return;
         }
 
@@ -204,7 +204,7 @@ public sealed class ContainerInspectRedactor
     private static EnvironmentEntry CreateEnvironmentEntry(JsonElement element)
     {
         if (element.ValueKind != JsonValueKind.String)
-            return new EnvironmentEntry(null, redactedValue, element.GetRawText());
+            return new EnvironmentEntry(null, RedactedValue, element.GetRawText());
 
         var value = element.GetString()!;
         var separator = value.IndexOf('=');
@@ -212,7 +212,7 @@ public sealed class ContainerInspectRedactor
             return new EnvironmentEntry(value, value, value);
 
         var name = value[..separator];
-        return new EnvironmentEntry(name, $"{name}={redactedValue}", value);
+        return new EnvironmentEntry(name, $"{name}={RedactedValue}", value);
     }
 
     private sealed record Projection(

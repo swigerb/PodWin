@@ -62,7 +62,7 @@ public sealed partial class VolumeDetailsViewModel(
     public bool CanReveal => HasInspect && !ValuesRevealed;
     public bool IsSensitiveNoticeVisible => !ValuesRevealed;
     public string RevealLabel => strings.GetString(ValuesRevealed
-        ? "VolumeDetailsValuesRevealedLabel"
+        ? "SensitiveValuesRevealedLabel"
         : "VolumeDetailsRevealActionLabel");
     public string RevealAccessibleName => strings.GetString(ValuesRevealed
         ? "VolumeDetailsValuesRevealedAccessibleName"
@@ -167,7 +167,7 @@ public sealed partial class VolumeDetailsViewModel(
         if (values is null || values.Count == 0)
             return [new("0", "", strings.GetString("VolumeDetailsNotReported"),
                 IsMonospace: true)];
-        var redacted = strings.GetString("VolumeDetailsRedactedValue");
+        var redacted = strings.GetString("SensitiveValueRedacted");
         return values
             .OrderBy(pair => pair.Key, StringComparer.Ordinal)
             .Select((pair, index) => new PropertyRow(
