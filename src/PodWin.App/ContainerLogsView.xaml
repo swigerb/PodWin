@@ -93,6 +93,7 @@
                        AutomationProperties.LiveSetting="Polite" />
             <ScrollViewer x:Name="OutputScroll" Grid.Row="1" MaxHeight="360"
                           HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                          Visibility="{x:Bind ViewModel.HasLines, Mode=OneWay}"
                           AutomationProperties.AutomationId="ContainerLogsOutput">
                 <RichTextBlock x:Name="Output" x:Uid="ContainerLogsOutput"
                                IsTextSelectionEnabled="True" TextWrapping="Wrap"
