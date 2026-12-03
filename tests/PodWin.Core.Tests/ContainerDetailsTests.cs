@@ -47,6 +47,10 @@ public sealed class ContainerDetailsTests
             runtime.Select(row => row.Key));
         Assert.Equal("synthetic", runtime.Single(row => row.Key == "Name").Value);
         Assert.True(runtime.Single(row => row.Key == "Id").IsMonospace);
+        var id = runtime.Single(row => row.Key == "Id");
+        Assert.Equal("synthetic-co", id.Value);
+        Assert.Equal("synthetic-container", id.ValueTooltip);
+        Assert.Equal("synthetic-container", ContainerDetailsViewModel.CopyOverviewValue(id));
         Assert.Equal("Copy container ID", runtime.Single(row => row.Key == "Id").CopyName);
         Assert.Equal("Copy image", runtime.Single(row => row.Key == "Image").CopyName);
         var created = runtime.Single(row => row.Key == "Created");
@@ -75,8 +79,15 @@ public sealed class ContainerDetailsTests
         Assert.True(viewModel.HasInspect);
         Assert.False(viewModel.EnvironmentValuesRevealed);
         Assert.Equal("FIXTURE=<redacted>", GetEnvironmentValue(viewModel.Json));
+        Assert.Contains("\"FIXTURE=<redacted>\"", viewModel.Json);
+        Assert.DoesNotContain("\\u003C", viewModel.Json);
+        Assert.DoesNotContain("\\u003E", viewModel.Json);
         Assert.DoesNotContain("secret-value", viewModel.Json);
         Assert.DoesNotContain("secret-value", viewModel.CopyJson());
+        Assert.Contains("\"FIXTURE=<redacted>\"", viewModel.CopyJson());
+        Assert.DoesNotContain("\\u003C", viewModel.CopyJson());
+        Assert.DoesNotContain("\\u003E", viewModel.CopyJson());
+        Assert.Equal("FIXTURE=<redacted>", Assert.Single(viewModel.EnvironmentVariables));
         Assert.DoesNotContain("secret-value", viewModel.CopyEnvironmentVariable());
         Assert.DoesNotContain("secret-value", viewModel.CopyAllEnvironmentVariables());
         Assert.Contains("<redacted>", viewModel.CopyEnvironmentVariable());
@@ -88,6 +99,49 @@ public sealed class ContainerDetailsTests
         Assert.Contains("secret-value", viewModel.CopyJson());
         Assert.Contains("secret-value", viewModel.CopyEnvironmentVariable());
         Assert.Contains("secret-value", viewModel.CopyAllEnvironmentVariables());
+    }
+
+    [Fact]
+    public async Task OverviewIdUsesTwelveCharactersAndCopiesTheFullIdentifier()
+    {
+        var fullId = new string('a', 64);
+        var viewModel = CreateViewModel(_ => Task.FromResult(
+            InspectJson.Replace("synthetic-container", fullId, StringComparison.Ordinal)));
+        await viewModel.LoadAsync(CancellationToken.None);
+
+        var id = Assert.Single(viewModel.RuntimeImageRows, row => row.Key == "Id");
+
+        Assert.Equal(fullId[..12], id.Value);
+        Assert.Equal(12, id.Value.Length);
+        Assert.Equal(fullId, id.ValueTooltip);
+        Assert.Equal(fullId, ContainerDetailsViewModel.CopyOverviewValue(id));
+    }
+
+    [Fact]
+    public async Task RevealUpdatesButtonStateAndResetAfterDiscard()
+    {
+        var viewModel = CreateViewModel(_ => Task.FromResult(InspectJson));
+        await viewModel.LoadAsync(CancellationToken.None);
+
+        Assert.True(viewModel.CanReveal);
+        Assert.True(viewModel.IsSensitiveNoticeVisible);
+        Assert.Equal("ContainerDetailsRevealLabel.Text", viewModel.RevealLabel);
+        Assert.Equal("ContainerDetailsReveal.AutomationProperties.Name", viewModel.RevealAccessibleName);
+
+        viewModel.RevealEnvironmentValues();
+
+        Assert.True(viewModel.EnvironmentValuesRevealed);
+        Assert.False(viewModel.CanReveal);
+        Assert.False(viewModel.IsSensitiveNoticeVisible);
+        Assert.Equal("ContainerDetailsValuesRevealedLabel", viewModel.RevealLabel);
+        Assert.Equal("ContainerDetailsValuesRevealedAccessibleName", viewModel.RevealAccessibleName);
+        Assert.Equal("FIXTURE=secret-value", Assert.Single(viewModel.EnvironmentVariables));
+
+        viewModel.Discard();
+
+        Assert.False(viewModel.EnvironmentValuesRevealed);
+        Assert.False(viewModel.CanReveal);
+        Assert.True(viewModel.IsSensitiveNoticeVisible);
     }
 
     [Theory]
@@ -391,7 +445,7 @@ public sealed class ContainerDetailsTests
     }
 
     [Fact]
-    public void DialogKeepsTheSchemeExplicitAndCollapsesEmptyPortOutput()
+    public void DialogBindsTheDefaultSchemePickerAndCollapsesEmptyPortOutput()
     {
         XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
         XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
@@ -404,6 +458,8 @@ public sealed class ContainerDetailsTests
         Assert.Contains("CanChooseScheme(", (string?)picker.Attribute("IsEnabled"));
         Assert.Contains("ViewModel.HasInspect", (string?)picker.Attribute("IsEnabled"));
         Assert.Contains("PortLinks.CanChooseScheme", (string?)picker.Attribute("IsEnabled"));
+        Assert.Equal("{x:Bind PortLinks.SelectedSchemeIndex, Mode=TwoWay}",
+            (string?)picker.Attribute("SelectedIndex"));
 
         foreach (var uid in new[] { "PublishedPortSelectedUrl", "PublishedPortStatus" })
         {
@@ -421,6 +477,8 @@ public sealed class ContainerDetailsTests
     [Fact]
     public void DialogPresentsStructuredOverviewCardsAndAPortCard()
     {
+        XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
         var dialog = XDocument.Load(Path.Combine(
             SourceTree.Root(), "src", "PodWin.App", "ContainerDetailsDialog.xaml"));
         var controls = dialog.Descendants(
@@ -446,9 +504,21 @@ public sealed class ContainerDetailsTests
             == "ContainerDetailsOverview"
             && element.Name.LocalName == "TextBlock");
         Assert.Contains(
-            "Overview_CopyRequested(object? sender, PropertyRow row) => Copy(() => row.Value);",
+            "Copy(() => ContainerDetailsViewModel.CopyOverviewValue(row))",
             File.ReadAllText(Path.Combine(
                 SourceTree.Root(), "src", "PodWin.App", "ContainerDetailsDialog.xaml.cs")));
+        var runtimeCard = Assert.Single(dialog.Descendants(presentation + "Border"),
+            element => (string?)element.Attribute("AutomationProperties.AutomationId")
+                == "ContainerDetailsRuntimeImageCard");
+        var networkingCard = Assert.Single(dialog.Descendants(presentation + "Border"),
+            element => (string?)element.Attribute("AutomationProperties.AutomationId")
+                == "ContainerDetailsNetworkingMountsCard");
+        Assert.Equal("{StaticResource PodWinSpaceSmall}", (string?)runtimeCard.Attribute("Padding"));
+        Assert.Equal("{StaticResource PodWinSpaceSmall}", (string?)networkingCard.Attribute("Padding"));
+        var overview = Assert.Single(dialog.Descendants(presentation + "ScrollViewer"),
+            element => (string?)element.Attribute(xaml + "Name") == "OverviewSection");
+        Assert.Equal("{StaticResource PodWinSpaceSmall}",
+            (string?)Assert.Single(overview.Elements(presentation + "StackPanel")).Attribute("Spacing"));
     }
 
     [Fact]
@@ -486,6 +556,22 @@ public sealed class ContainerDetailsTests
         Assert.DoesNotContain(environment.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId")
                 == "ContainerDetailsCopyJson");
+        var variables = Assert.Single(environment.Descendants(presentation + "ListView"),
+            element => (string?)element.Attribute("AutomationProperties.AutomationId")
+                == "ContainerDetailsEnvironment");
+        Assert.Equal("140", (string?)variables.Attribute("MinHeight"));
+        Assert.Equal("220", (string?)variables.Attribute("MaxHeight"));
+        Assert.Equal("Single", (string?)variables.Attribute("SelectionMode"));
+        var variableText = Assert.Single(variables.Descendants(presentation + "TextBlock"));
+        Assert.Equal("{StaticResource PodWinMonospaceFont}", (string?)variableText.Attribute("FontFamily"));
+        var reveal = Assert.Single(environment.Descendants(presentation + "Button"),
+            element => (string?)element.Attribute("AutomationProperties.AutomationId")
+                == "ContainerDetailsReveal");
+        Assert.Equal("{x:Bind ViewModel.CanReveal, Mode=OneWay}", (string?)reveal.Attribute("IsEnabled"));
+        Assert.Contains("ContainerDetailsRevealCheckGlyph", (string?)environment.ToString());
+        Assert.Equal(
+            "Values revealed",
+            LocalizationTests.English.GetString("ContainerDetailsValuesRevealedLabel"));
         Assert.Equal(
             "Environment variables",
             LocalizationTests.English.GetString("ContainerDetailsEnvironmentVariablesHeading.Text"));

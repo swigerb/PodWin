@@ -144,24 +144,24 @@ public sealed class PublishedPortLinksViewModelTests
         viewModel.Load(ParseInspect(container => container["Ports"] = new JsonObject()));
 
         Assert.Empty(viewModel.Candidates);
+        Assert.Null(viewModel.SelectedScheme);
+        Assert.Equal(-1, viewModel.SelectedSchemeIndex);
         Assert.False(viewModel.CanOpenInBrowser);
         Assert.Equal(LocalizationTests.English.GetString("PublishedPortNoMappings"), viewModel.Status);
         Assert.Equal(0, launcher.CallCount);
     }
 
     [Fact]
-    public void SchemeMustBeSelectedBeforeLaunchIsEnabled()
+    public void PublishedPortsDefaultToHttpAndCanBeOpenedExplicitly()
     {
         var viewModel = CreateViewModel(new FakeLauncher());
         viewModel.Load(ParseInspect(_ => { }));
 
-        Assert.False(viewModel.CanOpenInBrowser);
-        Assert.Equal(LocalizationTests.English.GetString("PublishedPortChooseScheme"), viewModel.SelectedMessage);
-
-        viewModel.SelectedScheme = PortLinkScheme.Http;
-
+        Assert.Equal(PortLinkScheme.Http, viewModel.SelectedScheme);
+        Assert.Equal(0, viewModel.SelectedSchemeIndex);
         Assert.True(viewModel.CanOpenInBrowser);
         Assert.Equal("http://127.0.0.1:8080", viewModel.SelectedUrl);
+        Assert.Empty(viewModel.SelectedMessage);
     }
 
     [Fact]

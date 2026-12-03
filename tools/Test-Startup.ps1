@@ -5005,7 +5005,7 @@ function Assert-ContainerDetails {
         $overview = Wait-ForUi { By-Name 'Structured container configuration' } 'synthetic structured overview'
         $overviewValues = [ordered]@{
             ContainerDetailsRuntimeImageValue_Name = 'smoke-web'
-            ContainerDetailsRuntimeImageValue_Id = 'smoke-container'
+            ContainerDetailsRuntimeImageValue_Id = 'smoke-contai'
             ContainerDetailsRuntimeImageValue_Image = 'example.invalid/podwin/smoke:fixture'
             ContainerDetailsRuntimeImageValue_State = 'Running'
             ContainerDetailsRuntimeImageValue_User = 'synthetic-user'
@@ -5017,6 +5017,10 @@ function Assert-ContainerDetails {
             if ((Read-ElementText $value) -cne $overviewValues[$valueId]) {
                 throw "Incorrect synthetic overview value for $valueId."
             }
+        }
+        $schemePicker = Wait-InViewport { By-Id 'PublishedPortSchemePicker' } 'published port scheme picker'
+        if ((Read-ElementText $schemePicker) -cne 'HTTP') {
+            throw 'Published ports did not default the browser URL scheme to http.'
         }
         $created = Wait-InViewport {
             By-Id 'ContainerDetailsRuntimeImageValue_Created'
@@ -5318,6 +5322,7 @@ function Assert-ContainerDetails {
             throw "Inspect JSON is not indented across multiple lines; found $jsonLineCount."
         }
         if ($hidden.Contains('synthetic-inspect-secret') -or
+            $hidden.Contains('\u003C') -or $hidden.Contains('\u003E') -or
             (($hidden | ConvertFrom-Json).Config.Env -join ',') -ne 'SMOKE_TOKEN=<redacted>,SMOKE_MODE=<redacted>') {
             throw 'Native inspect did not redact synthetic environment values.'
         }
@@ -5327,6 +5332,16 @@ function Assert-ContainerDetails {
             if ($mode -eq 'revealed') {
                 Invoke-Button 'ContainerDetailsReveal'
                 $null = Wait-ForUi { (Read-ElementText $json).Contains('SMOKE_TOKEN=synthetic-inspect-secret') } 'explicit reveal'
+                $revealedButton = Wait-ForUi {
+                    $button = By-Id 'ContainerDetailsReveal'
+                    if ($button -and -not $button.Current.IsEnabled -and
+                        $button.Current.Name -ceq 'Values revealed for this container') {
+                        $button
+                    }
+                } 'disabled values-revealed button'
+                if (-not (Wait-ForUi { Visible-Name 'Values revealed' })) {
+                    throw 'The reveal button did not present the Values revealed label.'
+                }
                 Save-DetailsScreenshot 'details-inspect-revealed'
             }
             foreach ($action in @(

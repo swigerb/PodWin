@@ -1867,4 +1867,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="VolumesPageContent.AutomationProperties.Name" xml:space="preserve"><value>Volumes page</value></data>
   <data name="NetworksPageContent.AutomationProperties.Name" xml:space="preserve"><value>Networks page</value></data>
   <data name="EmptyStateClearFiltersActionText" xml:space="preserve"><value>Clear filters</value></data>
+  <!-- AUD-06/07 (Track 2B) -->
+  <data name="ContainerDetailsValuesRevealedAccessibleName" xml:space="preserve"><value>Values revealed for this container</value></data>
+  <data name="ContainerDetailsValuesRevealedLabel" xml:space="preserve"><value>Values revealed</value></data>
 </root>

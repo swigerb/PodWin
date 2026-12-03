@@ -164,7 +164,7 @@ public sealed partial class PublishedPortLinksViewModel(
     {
         ArgumentNullException.ThrowIfNull(container);
         inspect = container;
-        SelectedScheme = null;
+        SelectedScheme = container.Ports.Count > 0 ? PortLinkScheme.Http : null;
         RebuildCandidates();
     }
 

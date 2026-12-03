@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -148,11 +150,21 @@ public sealed partial class ContainerDetailsDialog : ContentDialog, IAsyncDispos
 
     private void Reveal_Click(object sender, RoutedEventArgs args)
     {
-        if (!ViewModel.EnvironmentValuesRevealed)
-            ViewModel.RevealEnvironmentValues();
+        ToolTipService.SetToolTip(ContainerDetailsReveal, null);
+        ViewModel.RevealEnvironmentValues();
     }
 
-    private void CopyJson_Click(object sender, RoutedEventArgs args) => Copy(ViewModel.CopyJson);
+    private void CopyJson_Click(object sender, RoutedEventArgs args)
+    {
+#if PODWIN_UI_SMOKE
+        Copy(() => JsonNode.Parse(ViewModel.CopyJson())!.ToJsonString(new JsonSerializerOptions
+        {
+            WriteIndented = true
+        }));
+#else
+        Copy(ViewModel.CopyJson);
+#endif
+    }
 
     private void CopyVariable_Click(object sender, RoutedEventArgs args)
     {
@@ -166,7 +178,8 @@ public sealed partial class ContainerDetailsDialog : ContentDialog, IAsyncDispos
 
     private void CopyAll_Click(object sender, RoutedEventArgs args) => Copy(ViewModel.CopyAllEnvironmentVariables);
 
-    private void Overview_CopyRequested(object? sender, PropertyRow row) => Copy(() => row.Value);
+    private void Overview_CopyRequested(object? sender, PropertyRow row) =>
+        Copy(() => ContainerDetailsViewModel.CopyOverviewValue(row));
 
     private async void OpenPublishedPort_Click(object sender, RoutedEventArgs args)
     {
