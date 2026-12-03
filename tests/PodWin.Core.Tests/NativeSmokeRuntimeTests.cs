@@ -287,6 +287,11 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("40 of 40 volumes", journey, StringComparison.Ordinal);
         Assert.Contains("Sort: Size (largest)", journey, StringComparison.Ordinal);
         Assert.Contains("Sort: Size (smallest)", journey, StringComparison.Ordinal);
+        Assert.Contains("$largestFirst", journey, StringComparison.Ordinal);
+        Assert.Contains("$smallestFirst", journey, StringComparison.Ordinal);
+        Assert.Contains("'smoke-volume-002'", journey, StringComparison.Ordinal);
+        Assert.Contains("$captionEdgeDelta", journey, StringComparison.Ordinal);
+        Assert.Contains("'VolumesInventoryStatus'", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("Invoke-Button 'VolumesDetails'", journey, StringComparison.Ordinal);
         Assert.Contains("in-use volume deletion guard", journey, StringComparison.Ordinal);
         Assert.Contains("dark volume delete confirmation", journey, StringComparison.Ordinal);
@@ -321,6 +326,9 @@ public sealed class NativeSmokeRuntimeTests
 
         Assert.Equal(40, rows.Count);
         Assert.Equal(NativeSmokeRuntime.SmokeVolumeName, rows[0].Name);
+        Assert.Equal("8 GB", rows[0].Size);
+        Assert.Equal("512 MB", rows[1].Size);
+        Assert.Equal("N/A", rows[2].Size);
         Assert.All(rows.Skip(1), row => Assert.StartsWith(NativeSmokeRuntime.SmokeVolumeName + "-", row.Name));
         Assert.Equal("info,volumes", fake.Trace);
     }

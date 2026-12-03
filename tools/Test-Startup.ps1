@@ -7348,7 +7348,7 @@ function Assert-VolumesJourney {
     } 'volume rows after Clear filters'
     Assert-FocusWithin 'VolumesSearch' 'focus returned to the Volumes filter after Clear filters'
     Assert-Calls 3 $volumeTrace
-    $expectedRowName = 'smoke-volume, driver local, scope local, mountpoint /synthetic/volumes/smoke-volume, size 4 GB'
+    $expectedRowName = 'smoke-volume, driver local, scope local, mountpoint /synthetic/volumes/smoke-volume, size 8 GB'
     $smokeVolume = Find-RowByText $list 'smoke-volume'
     if (-not $smokeVolume -or $smokeVolume.Current.Name -ne $expectedRowName) {
         throw "The volume row accessible name was '$($smokeVolume.Current.Name)', expected '$expectedRowName'."
@@ -7357,6 +7357,28 @@ function Assert-VolumesJourney {
     $captionText = Read-ElementText $captionCount
     if ($captionText -notmatch '^Snapshot · 40 of 40 volumes · .+$') {
         throw 'The volume snapshot caption did not merge state and count.'
+    }
+    $captionSearch = Wait-ForUi { By-Id 'VolumesSearch' } 'Volumes content alignment anchor'
+    if ($captionCount.Current.IsOffscreen -or $captionCount.Current.BoundingRectangle.IsEmpty) {
+        throw 'The volume snapshot caption was not visible in Ready.'
+    }
+    $captionStatus = By-Id 'VolumesInventoryStatus'
+    if ($captionStatus -and -not $captionStatus.Current.IsOffscreen) {
+        throw 'Volumes Ready exposed both the snapshot caption and inventory status.'
+    }
+    $alignmentTolerance = 2 * (Get-NativeScale).Rasterization
+    $captionEdgeDelta = if ($RightToLeft) {
+        [Math]::Abs(
+            $captionCount.Current.BoundingRectangle.Right -
+            $captionSearch.Current.BoundingRectangle.Right)
+    } else {
+        [Math]::Abs(
+            $captionCount.Current.BoundingRectangle.Left -
+            $captionSearch.Current.BoundingRectangle.Left)
+    }
+    if ($captionEdgeDelta -gt $alignmentTolerance) {
+        $captionEdgeDeltaDip = $captionEdgeDelta / (Get-NativeScale).Rasterization
+        throw "The volume snapshot caption leading edge is misaligned by $captionEdgeDeltaDip DIP."
     }
     $sort = Wait-ForUi { By-Id 'VolumesSort' } 'enabled volume size sorting'
     $sort.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
@@ -7374,6 +7396,21 @@ function Assert-VolumesJourney {
                 'Sort: Size (largest)') { $sort }
         }
     } 'largest-volume sort selected'
+    $largestFirst = Wait-ForUi {
+        $currentList = By-Id 'VolumeInventory'
+        $orderedRows = if ($currentList) { @(Get-ListItems $currentList) } else { @() }
+        if ($orderedRows.Count -gt 0 -and
+            $orderedRows[0].Current.Name.StartsWith(
+                'smoke-volume, driver local,', [System.StringComparison]::Ordinal)) {
+            $orderedRows[0]
+        }
+    } 'largest volume first'
+    if (-not $largestFirst) { throw 'The largest-size sort did not put smoke-volume first.' }
+    $unknownLargest = Find-RowByText (By-Id 'VolumeInventory') 'smoke-volume-002'
+    if ($unknownLargest -and $unknownLargest.Current.AutomationId -eq
+        $largestFirst.Current.AutomationId) {
+        throw 'The largest-size sort put the unknown-size volume first.'
+    }
     $sort.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
     (Wait-ForUi { By-Name 'Sort: Size (smallest)' } 'smallest-volume sort option').
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -7386,6 +7423,27 @@ function Assert-VolumesJourney {
                 'Sort: Size (smallest)') { $sort }
         }
     } 'smallest-volume sort selected'
+    $smallestFirst = Wait-ForUi {
+        $currentList = By-Id 'VolumeInventory'
+        $orderedRows = if ($currentList) { @(Get-ListItems $currentList) } else { @() }
+        if ($orderedRows.Count -gt 0 -and
+            $orderedRows[0].Current.Name.StartsWith(
+                'smoke-volume-001, driver local,', [System.StringComparison]::Ordinal)) {
+            $orderedRows[0]
+        }
+    } 'smallest volume first'
+    if (-not $smallestFirst) { throw 'The smallest-size sort did not put smoke-volume-001 first.' }
+    $unknownSmallest = Find-RowByText (By-Id 'VolumeInventory') 'smoke-volume-002'
+    if ($unknownSmallest -and $unknownSmallest.Current.AutomationId -eq
+        $smallestFirst.Current.AutomationId) {
+        throw 'The smallest-size sort put the unknown-size volume first.'
+    }
+    if ($unknownSmallest -and -not $unknownSmallest.Current.IsOffscreen) {
+        $orderedRows = @(Get-ListItems (By-Id 'VolumeInventory'))
+        if ($orderedRows[-1].Current.AutomationId -ne $unknownSmallest.Current.AutomationId) {
+            throw 'The visible unknown-size volume was not last in smallest-size order.'
+        }
+    }
     Assert-Calls 3 $volumeTrace
     $smokeVolume.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $smokeDetails = Wait-ForUi {

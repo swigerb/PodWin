@@ -180,6 +180,90 @@ public sealed class VolumesViewModelTests
             model.Items.Select(row => row.Name));
     }
 
+    [Theory]
+    [InlineData("de-DE")]
+    [InlineData("ar-SA")]
+    public void SizeSortUsesInvariantParserSemanticsInEveryCulture(string cultureName)
+    {
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(cultureName);
+            var model = new VolumesViewModel(LocalizationTests.English);
+            model.SetSessionConnected(true);
+            model.CanRefresh = true;
+            model.Apply(
+            [
+                Volume("two", size: "2 GB"),
+                Volume("fractional", size: "1.5 GB"),
+                Volume("one", size: "1 GB"),
+                Volume("decimal", size: "1000 KB"),
+                Volume("binary", size: "1 KiB"),
+                Volume("negative", size: "-5 GB"),
+                Volume("comma", size: "1,5 GB"),
+                Volume("grouped", size: "1,500 GB"),
+                Volume("overflow", size: "999999999999999999999999999999 PB")
+            ]);
+
+            model.SortIndex = 5;
+            Assert.Equal(
+                ["two", "fractional", "one", "decimal", "binary", "comma", "grouped",
+                    "negative", "overflow"],
+                model.Items.Select(row => row.Name));
+
+            model.SortIndex = 6;
+            Assert.Equal(
+                ["binary", "decimal", "one", "fractional", "two", "comma", "grouped",
+                    "negative", "overflow"],
+                model.Items.Select(row => row.Name));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
+    [Fact]
+    public async Task InventoryStatusVisibilityTracksReadyStaleFailedAndLoadingSnapshots()
+    {
+        var model = new VolumesViewModel(LocalizationTests.English);
+        model.SetSessionConnected(true);
+        model.CanRefresh = true;
+
+        var initialPending = new TaskCompletionSource<IReadOnlyList<VolumeSummary>>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var initialRead = model.ReadInventoryAsync(_ => initialPending.Task, default);
+        Assert.Equal(VolumeInventoryState.Loading, model.InventoryState);
+        Assert.False(model.IsInventoryStatusVisible);
+        initialPending.SetResult([]);
+        await initialRead;
+
+        model.Apply([Volume("ready")]);
+        Assert.False(model.IsInventoryStatusVisible);
+
+        var pending = new TaskCompletionSource<IReadOnlyList<VolumeSummary>>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var read = model.ReadInventoryAsync(_ => pending.Task, default);
+        Assert.Equal(VolumeInventoryState.Loading, model.InventoryState);
+        Assert.True(model.IsInventoryStatusVisible);
+
+        pending.SetResult([Volume("ready")]);
+        await read;
+        await Assert.ThrowsAsync<IOException>(() =>
+            model.ReadInventoryAsync(
+                _ => Task.FromException<IReadOnlyList<VolumeSummary>>(new IOException()), default));
+        Assert.Equal(VolumeInventoryState.Stale, model.InventoryState);
+        Assert.True(model.IsInventoryStatusVisible);
+
+        model.SetSessionConnected(false);
+        model.SetSessionConnected(true);
+        await Assert.ThrowsAsync<IOException>(() =>
+            model.ReadInventoryAsync(
+                _ => Task.FromException<IReadOnlyList<VolumeSummary>>(new IOException()), default));
+        Assert.Equal(VolumeInventoryState.Failed, model.InventoryState);
+        Assert.True(model.IsInventoryStatusVisible);
+    }
+
     [Fact]
     public async Task InitialFailureIsNotEmptyAndFailedRefreshKeepsOnlyALabeledStaleSnapshot()
     {

@@ -180,6 +180,7 @@ public sealed class VolumeUiContractTests
         Assert.Equal("VolumesSortSizeSmallest", sortItems[^1]);
         var caption = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute(xaml + "Name") == "VolumesInventoryCaption");
+        Assert.Null(caption.Attribute("ColumnSpacing"));
         var status = Assert.Single(caption.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "VolumesInventoryCount");
         Assert.Equal("{x:Bind ViewModel.InventoryCaption, Mode=OneWay}",
@@ -188,6 +189,12 @@ public sealed class VolumeUiContractTests
         Assert.Equal("1", (string?)status.Attribute("Grid.Column"));
         Assert.All(caption.Descendants().Attributes("Grid.Column"),
             attribute => Assert.Equal("1", attribute.Value));
+        var inventoryStatus = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "VolumesInventoryStatus");
+        Assert.Equal("Polite",
+            (string?)inventoryStatus.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("{x:Bind ViewModel.IsInventoryStatusVisible, Mode=OneWay}",
+            (string?)inventoryStatus.Attribute("Visibility"));
 
         var list = Assert.Single(page.Descendants(presentation + "ListView"));
         Assert.Equal("VolumeList_DoubleTapped", (string?)list.Attribute("DoubleTapped"));

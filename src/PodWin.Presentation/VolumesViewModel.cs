@@ -564,7 +564,8 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
     {
         var parts = size.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length is < 1 or > 2 ||
-            !decimal.TryParse(parts[0], NumberStyles.Number, CultureInfo.InvariantCulture, out var value) ||
+            !decimal.TryParse(parts[0], NumberStyles.AllowDecimalPoint,
+                CultureInfo.InvariantCulture, out var value) ||
             value < 0)
             return null;
         if (parts.Length == 1)

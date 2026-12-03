@@ -89,7 +89,7 @@
                            AutomationProperties.AutomationId="VolumesInventoryStatus"
                            AutomationProperties.LiveSetting="Polite"
                            Visibility="{x:Bind ViewModel.IsInventoryStatusVisible, Mode=OneWay}" />
-                <Grid x:Name="VolumesInventoryCaption" ColumnSpacing="{StaticResource PodWinSpaceXSmall}"
+                <Grid x:Name="VolumesInventoryCaption"
                       Visibility="{x:Bind ViewModel.IsStatusVisible, Mode=OneWay}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
