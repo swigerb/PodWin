@@ -3718,6 +3718,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("AgentSandboxesActionErrorDetail", journey, StringComparison.Ordinal);
         Assert.Contains("AgentSandboxesStopFailedDetail", journey, StringComparison.Ordinal);
         Assert.Contains("$detail.Current.Name", journey, StringComparison.Ordinal);
+        Assert.Contains("$failedAction.Current.ItemStatus -cne 'Error'",
+            journey, StringComparison.Ordinal);
         Assert.DoesNotContain("Read-ElementText $detail", journey, StringComparison.Ordinal);
         Assert.Contains("AgentSandboxKillStateFailed;", journey, StringComparison.Ordinal);
         Assert.Contains("AgentSandboxKillStatusFailed;", journey, StringComparison.Ordinal);
@@ -4977,12 +4979,13 @@ public sealed class NativeSmokeRuntimeTests
         foreach (var action in new[]
         {
             "ContainersConnectSession", "ImagesConnectSession", "VolumesConnectSession",
-            "NetworksConnectSession", "AgentMcpConnectSession"
+            "NetworksConnectSession", "AgentMcpEnable"
         })
             Assert.Contains(action, source, StringComparison.Ordinal);
         var journey = FunctionBody(source.ReplaceLineEndings("\n"), "function Assert-Arm64Journey {");
-        Assert.Contains("@('NavigateAgentSandboxes', 'AgentSandboxesPageReady', 'AgentMcpConnectSession',",
+        Assert.Contains("@('NavigateAgentSandboxes', 'AgentSandboxesPageReady', 'AgentMcpEnable',",
             journey, StringComparison.Ordinal);
+        Assert.DoesNotContain("AgentMcpConnectSession", journey, StringComparison.Ordinal);
         Assert.Contains("Limits", source, StringComparison.Ordinal);
         Assert.Contains("prerequisite:UnsupportedArchitecture", source, StringComparison.Ordinal);
     }

@@ -135,7 +135,8 @@
                          Message="{x:Bind ViewModel.Notice, Mode=OneWay}" Severity="Warning"
                          AutomationProperties.LiveSetting="Polite"
                          AutomationProperties.AutomationId="AgentSandboxesStaleNotice" />
-                <InfoBar IsOpen="{x:Bind ViewModel.HasLastAction, Mode=OneWay}" IsClosable="False"
+                <InfoBar x:Name="AgentSandboxesLastAction"
+                         IsOpen="{x:Bind ViewModel.HasLastAction, Mode=OneWay}" IsClosable="False"
                          Severity="{x:Bind local:AgentSandboxesPage.ActionSeverity(ViewModel.HasLastActionError), Mode=OneWay}"
                          Title="{x:Bind ViewModel.LastActionTitle, Mode=OneWay}"
                          Message="{x:Bind ViewModel.LastAction, Mode=OneWay}"

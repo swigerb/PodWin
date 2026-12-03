@@ -40,6 +40,9 @@ public sealed partial class AgentSandboxesPage : Page
         }
         uiSettings.TextScaleFactorChanged += TextScaleFactorChanged;
         Bindings.Update();
+#if PODWIN_UI_SMOKE
+        PublishNativeSmokeActionSeverity();
+#endif
         ViewModel.Activate();
         UpdateConnectionLayout(AgentConnectionCard.ActualWidth);
     }
@@ -57,7 +60,17 @@ public sealed partial class AgentSandboxesPage : Page
     {
         if (e.PropertyName == nameof(AgentSandboxesViewModel.ClientConfiguration))
             CopyConfigStatus.Visibility = Visibility.Collapsed;
+#if PODWIN_UI_SMOKE
+        if (e.PropertyName == nameof(AgentSandboxesViewModel.HasLastActionError))
+            PublishNativeSmokeActionSeverity();
+#endif
     }
+
+#if PODWIN_UI_SMOKE
+    private void PublishNativeSmokeActionSeverity() =>
+        AutomationProperties.SetItemStatus(
+            AgentSandboxesLastAction, ActionSeverity(ViewModel.HasLastActionError).ToString());
+#endif
 
     private async void RuntimeUnavailableGuide_Click(object sender, RoutedEventArgs e)
     {
@@ -157,14 +170,8 @@ public sealed partial class AgentSandboxesPage : Page
     }
 
     private ContainerSummary? ResolveContainer(AgentSandboxItemViewModel? item)
-    {
-        if (item is null || string.IsNullOrEmpty(item.ContainerId) ||
-            pages.Main.Containers.InventoryState != ContainerInventoryState.Ready)
-            return null;
-        var matches = pages.Main.Containers.InventoryItems?.Where(row =>
-            string.Equals(row.Id, item.ContainerId, StringComparison.Ordinal)).ToArray();
-        return matches is { Length: 1 } ? matches[0] : null;
-    }
+        => AgentSandboxLogsNavigation.ResolveContainer(
+            pages.Main.Containers, item?.ContainerId);
 
     private void Containers_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
