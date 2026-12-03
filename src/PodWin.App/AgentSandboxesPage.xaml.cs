@@ -5,6 +5,8 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
+using PodWin.Core;
+using PodWin.Core.Contracts;
 using PodWin.Presentation;
 using Windows.UI.ViewManagement;
 
@@ -30,6 +32,7 @@ public sealed partial class AgentSandboxesPage : Page
         pages = (ShellPages)e.Parameter;
         ViewModel = pages.AgentSandboxes;
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+        pages.Main.Containers.PropertyChanged += Containers_PropertyChanged;
         if (ViewModel.RetainedStorage is { } retained)
         {
             retained.AttachConfirmation(new RetainedStorageConfirmation(this));
@@ -55,21 +58,6 @@ public sealed partial class AgentSandboxesPage : Page
         if (e.PropertyName == nameof(AgentSandboxesViewModel.ClientConfiguration))
             CopyConfigStatus.Visibility = Visibility.Collapsed;
     }
-
-    public static string EmptyStateActionAutomationId(EmptyStateActionKind action) => action switch
-    {
-        EmptyStateActionKind.Connect => "AgentMcpConnectSession",
-        EmptyStateActionKind.Unavailable or EmptyStateActionKind.None => "",
-        _ => ""
-    };
-
-    private void EmptyStateAction_Click(object sender, RoutedEventArgs e)
-    {
-        if (ViewModel.EmptyStateAction == EmptyStateActionKind.Connect)
-            Connect_Click(sender, e);
-    }
-
-    private void Connect_Click(object sender, RoutedEventArgs e) => pages.ConnectOrOpenSession();
 
     private async void RuntimeUnavailableGuide_Click(object sender, RoutedEventArgs e)
     {
@@ -126,7 +114,13 @@ public sealed partial class AgentSandboxesPage : Page
             WindowsClipboardWriter.Instance, () => item.ContainerId, ClipboardWriteOptions.Private));
     }
 
-    private void KillButton_Loading(FrameworkElement sender, object args)
+    private void KillButton_Loading(FrameworkElement sender, object args) =>
+        AddCriticalButtonResources(sender);
+
+    private void RetainedRemoveButton_Loading(FrameworkElement sender, object args) =>
+        AddCriticalButtonResources(sender);
+
+    private void AddCriticalButtonResources(FrameworkElement sender)
     {
         if (sender is not Button button ||
             button.Resources.MergedDictionaries.Any(dictionary =>
@@ -136,6 +130,71 @@ public sealed partial class AgentSandboxesPage : Page
         {
             Source = criticalButtonResources
         });
+    }
+
+    private void CopyRetainedPath_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: RetainedSandboxStorageItemViewModel item })
+            return;
+        ViewModel.RetainedStorage?.ReportPathCopied(ClipboardCopy.TryCopy(
+            WindowsClipboardWriter.Instance, () => item.FolderText, ClipboardWriteOptions.Private));
+    }
+
+    private void LogsButton_Loading(FrameworkElement sender, object args)
+    {
+        if (sender is Button button)
+            button.Visibility = ResolveContainer(button.Tag as AgentSandboxItemViewModel) is null
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+    }
+
+    private async void Logs_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: AgentSandboxItemViewModel item } ||
+            ResolveContainer(item) is not { } container)
+            return;
+        pages.Main.Containers.SearchText = "";
+        pages.Main.Containers.OnlyRunning = false;
+        pages.Main.Containers.SelectedContainer = container;
+        await pages.LogsAsync();
+    }
+
+    private ContainerSummary? ResolveContainer(AgentSandboxItemViewModel? item)
+    {
+        if (item is null || string.IsNullOrEmpty(item.ContainerId) ||
+            pages.Main.Containers.InventoryState != ContainerInventoryState.Ready)
+            return null;
+        var matches = pages.Main.Containers.InventoryItems?.Where(row =>
+            string.Equals(row.Id, item.ContainerId, StringComparison.Ordinal)).ToArray();
+        return matches is { Length: 1 } ? matches[0] : null;
+    }
+
+    private void Containers_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ContainersViewModel.InventoryItems) or
+            nameof(ContainersViewModel.InventoryState))
+            DispatcherQueue.TryEnqueue(UpdateLogsButtons);
+    }
+
+    private void UpdateLogsButtons()
+    {
+        if (!IsLoaded)
+            return;
+        UpdateLogsButtons(this);
+    }
+
+    private void UpdateLogsButtons(DependencyObject parent)
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is Button { Tag: AgentSandboxItemViewModel item } button &&
+                AutomationProperties.GetAutomationId(button).StartsWith("AgentSandboxLogs_", StringComparison.Ordinal))
+                button.Visibility = ResolveContainer(item) is null
+                    ? Visibility.Collapsed
+                    : Visibility.Visible;
+            UpdateLogsButtons(child);
+        }
     }
 
     private void RetainedStorage_OperationEnded(Guid id)
@@ -177,6 +236,19 @@ public sealed partial class AgentSandboxesPage : Page
         AgentMcpState.Unavailable => InfoBarSeverity.Warning,
         _ => InfoBarSeverity.Informational
     };
+    public static InfoBarSeverity ActionSeverity(bool hasError) =>
+        hasError ? InfoBarSeverity.Error : InfoBarSeverity.Informational;
+    public static bool CanKillSandbox(string state, bool isRunning) =>
+        !isRunning && !string.Equals(state, SandboxState.Stopping.ToString(), StringComparison.Ordinal);
+    public static Visibility ShowKillLabel(string state) =>
+        string.Equals(state, SandboxState.Stopping.ToString(), StringComparison.Ordinal)
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+    public static Visibility ShowStoppingLabel(string state) =>
+        string.Equals(state, SandboxState.Stopping.ToString(), StringComparison.Ordinal)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    public static string LogsAutomationId(Guid id) => "AgentSandboxLogs_" + id.ToString("N");
     public static InfoBarSeverity RetainedSeverity(RetainedStorageNoticeKind kind) => kind switch
     {
         RetainedStorageNoticeKind.Success => InfoBarSeverity.Success,
@@ -190,6 +262,7 @@ public sealed partial class AgentSandboxesPage : Page
         retainedFocus.Cancel();
         uiSettings.TextScaleFactorChanged -= TextScaleFactorChanged;
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
+        pages.Main.Containers.PropertyChanged -= Containers_PropertyChanged;
         if (ViewModel.RetainedStorage is { } retained)
         {
             retained.OperationEnded -= RetainedStorage_OperationEnded;

@@ -329,7 +329,9 @@ public sealed class LocalizationTests
         Assert.DoesNotContain("until native safety is qualified",
             resources["AgentSandboxesScopeInfoMessage.Text"], StringComparison.OrdinalIgnoreCase);
         Assert.Contains("keeps its storage", resources["AgentSandboxesScopeCaption"], StringComparison.Ordinal);
-        Assert.Contains("enforcement isn't qualified", resources["AgentSandboxesScopeCaption"], StringComparison.Ordinal);
+        Assert.DoesNotContain("enforcement isn't qualified", resources["AgentSandboxesScopeCaption"], StringComparison.Ordinal);
+        Assert.Contains("not qualified",
+            resources["AgentSandboxQualifier"], StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

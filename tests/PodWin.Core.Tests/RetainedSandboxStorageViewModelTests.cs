@@ -94,6 +94,7 @@ public sealed class RetainedSandboxStorageViewModelTests
         Assert.Equal($"Permanently remove retained data for sandbox {id.ToString("N")[..8]}?", consent.Title);
         Assert.Equal("Remove permanently", consent.PrimaryButton);
         Assert.Equal("Cancel", consent.CloseButton);
+        Assert.Equal(ConsentTone.Caution, consent.Tone);
         Assert.Equal(
             [
                 ("Sandbox ID", id.ToString("D")),
@@ -108,6 +109,24 @@ public sealed class RetainedSandboxStorageViewModelTests
         Assert.Contains("Agents can't request this action", consent.Explanation, StringComparison.Ordinal);
         Assert.Equal(0, h.Store.AcquireCalls);
         Assert.Equal("Removal canceled. Nothing was removed.", h.View.Notice);
+    }
+
+    [Fact]
+    public async Task RowCanCopyItsFolderWithoutDispatchingRuntimeWork()
+    {
+        using var h = CreateHarness([Entry(id)]);
+        await h.View.RefreshAsync(default);
+        var item = Assert.Single(h.View.Items);
+
+        Assert.Equal("RetainedSandboxCopyPath_" + id.ToString("N"),
+            RetainedSandboxStorageItemViewModel.CopyPathAutomationId(id));
+        Assert.Equal("Copy retained sandbox folder path " + item.FolderText, item.CopyPathName);
+
+        h.View.ReportPathCopied(true);
+        Assert.Equal("Retained sandbox folder path copied.", h.View.Notice);
+        Assert.Equal(RetainedStorageNoticeKind.Success, h.View.NoticeKind);
+        Assert.Equal(1, h.Store.ReadCalls);
+        Assert.Equal(0, h.Runner.Calls);
     }
 
     [Fact]

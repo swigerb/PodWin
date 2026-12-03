@@ -3367,9 +3367,12 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Get-ResourceValue 'AgentSandboxTtlHoursMinutes'", journey, StringComparison.Ordinal);
         Assert.Contains("if ($_.Current.IsOffscreen) { return $false }", journey, StringComparison.Ordinal);
         Assert.Contains("$name -match $pattern", journey, StringComparison.Ordinal);
-        Assert.Contains("Get-ResourceValue 'AgentSandboxKillLabel.Text'", journey, StringComparison.Ordinal);
+        Assert.Contains("'AgentSandboxKillStoppingLabel.Text'", journey, StringComparison.Ordinal);
+        Assert.Contains("'AgentSandboxKillLabel.Text'", journey, StringComparison.Ordinal);
         Assert.Contains("Wait-InViewport { By-Id $killId }", journey, StringComparison.Ordinal);
-        Assert.Contains("did not expose the short Kill Switch label", journey, StringComparison.Ordinal);
+        Assert.Contains("did not expose its expected Kill Switch state label", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("AgentSandboxKillEnabledFailed;", journey, StringComparison.Ordinal);
         Assert.Contains("$touchesTtl = $buttonBounds.IntersectsWith($ttlBounds)", journey,
             StringComparison.Ordinal);
         Assert.Contains("$touchesKill = $buttonBounds.IntersectsWith($killBounds)", journey,
@@ -3512,20 +3515,19 @@ public sealed class NativeSmokeRuntimeTests
             declineTrace, StringComparison.Ordinal);
         var successTrace = journey.IndexOf("Assert-Calls 0 $successTrace", confirm,
             StringComparison.Ordinal);
-        var failureTrace = journey.IndexOf("Assert-Calls 0 $failureTrace", successTrace,
-            StringComparison.Ordinal);
         Assert.True(
             decline >= 0 && declineTrace > decline && confirm > declineTrace &&
-            successTrace > confirm && failureTrace > successTrace,
-            "the journey must cancel, confirm one stop, then prove the exact failure trace");
+            successTrace > confirm,
+            "the journey must cancel, confirm one stop, and prove only the exact success trace");
         Assert.Contains("$phase = 'Agent Sandbox Kill Switch action journey'",
             source, StringComparison.Ordinal);
         Assert.DoesNotContain("$phase = 'Agent Sandbox Kill Switch consent journey'",
             source, StringComparison.Ordinal);
         Assert.Contains("& $selectPage 'Light'", journey, StringComparison.Ordinal);
         Assert.Contains("& $selectPage 'Dark'", journey, StringComparison.Ordinal);
-        Assert.Contains("$expectedFailure = (Get-ResourceValue 'AgentSandboxesStopFailed')",
+        Assert.Contains("$failure.Current.IsEnabled -or $failure.Current.IsKeyboardFocusable",
             journey, StringComparison.Ordinal);
+        Assert.Contains("'AgentSandboxKillStoppingLabel.Text'", source, StringComparison.Ordinal);
         Assert.Contains("AgentSandboxKillStateFailed;", journey, StringComparison.Ordinal);
         Assert.Contains("AgentSandboxKillStatusFailed;", journey, StringComparison.Ordinal);
         Assert.Contains("dispatched no Destroy", journey, StringComparison.Ordinal);
@@ -3602,9 +3604,10 @@ public sealed class NativeSmokeRuntimeTests
             "$endpoint = Wait-InViewport { By-Id 'AgentMcpEndpoint' }",
             journey, StringComparison.Ordinal);
         Assert.Contains(
-            "$expectedEndpointText = 'PodWin.McpServer.exe " +
-            "--pipe podwin-nativesmoke-synthetic-pipe ' +",
+            "\"command\": \"PodWin.McpServer.exe\"",
             journey, StringComparison.Ordinal);
+        Assert.Contains("$pendingEnable.Current.IsEnabled", journey, StringComparison.Ordinal);
+        Assert.Contains("$pendingDisable -or", journey, StringComparison.Ordinal);
         Assert.Contains(
             "$endpoint.Current.Name -ceq $expectedEndpointName",
             journey, StringComparison.Ordinal);
@@ -4655,7 +4658,7 @@ public sealed class NativeSmokeRuntimeTests
         foreach (var action in new[]
         {
             "ContainersConnectSession", "ImagesConnectSession", "VolumesConnectSession",
-            "NetworksConnectSession", "AgentMcpConnectSession", "AgentMcpEnable"
+            "NetworksConnectSession", "AgentMcpEnable"
         })
             Assert.Contains(action, source, StringComparison.Ordinal);
         Assert.Contains("Limits", source, StringComparison.Ordinal);

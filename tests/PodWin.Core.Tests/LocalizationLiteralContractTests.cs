@@ -199,7 +199,7 @@ public sealed class LocalizationLiteralContractTests
                 .Select(property => $@"src\PodWin.Presentation\ContainerDetailsViewModel.cs|{property}"),
             @"src\PodWin.App\AgentSandboxesPage.xaml.cs|WideConnection",
             @"src\PodWin.App\AgentSandboxesPage.xaml.cs|NarrowConnection",
-            @"src\PodWin.App\AgentSandboxesPage.xaml.cs|AgentMcpConnectSession",
+            @"src\PodWin.App\AgentSandboxesPage.xaml.cs|AgentSandboxLogs_",
             @"src\PodWin.App\ContainersPage.xaml.cs|WideContainers",
             @"src\PodWin.App\ContainersPage.xaml.cs|NarrowContainers",
             @"src\PodWin.App\ContainersPage.xaml.cs|ContainersConnectSession",

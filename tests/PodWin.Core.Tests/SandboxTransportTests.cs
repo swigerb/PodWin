@@ -377,9 +377,10 @@ public sealed class SandboxTransportTests
             SourceTree.Root(), @"src\PodWin.App\AgentSandboxes\AgentMcpController.cs"));
 
         Assert.Contains(
-            "McpClientLaunch.CommandFor(channelCapabilities.Channel)",
+            "BuildClientConfiguration(channelCapabilities.Channel, endpoint.PipeName, endpoint.AppExecutable)",
             source,
             StringComparison.Ordinal);
+        Assert.Contains("McpClientLaunch.CommandFor(channel)", source, StringComparison.Ordinal);
         Assert.DoesNotContain("AppServices.DistributionChannel", source, StringComparison.Ordinal);
     }
 
