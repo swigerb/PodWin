@@ -264,8 +264,9 @@ public sealed class UserGuideTests
         Assert.Contains("AppendInlines", code);
         Assert.Contains("ViewModel.ExternalLinkAccessibleName(inline.Text)", code);
         Assert.Contains("ToolTipService.SetToolTip(hyperlink, uri.AbsoluteUri)", code);
-        Assert.Contains("Glyph = \"\\uE8A7\"", code);
-        Assert.Contains("hyperlink.Inlines.Add(new InlineUIContainer { Child = externalLinkGlyph })", code);
+        Assert.Contains("Text = \" \" + ViewModel.ExternalLinkGlyph", code);
+        Assert.Contains("FontFamily = UserGuideErrorIcon.FontFamily", code);
+        Assert.Equal("\uE8A7", LocalizationTests.English.GetString("UserGuideExternalLinkGlyph"));
         Assert.Contains("ReportExternalLinkFailure(safeUri)", code);
         Assert.Contains("if (!await operation)", code);
         Assert.Contains("InlineUIContainer", code);

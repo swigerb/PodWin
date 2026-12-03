@@ -17,6 +17,9 @@ public sealed partial class UserGuideViewModel(
         string.Format(CultureInfo.CurrentCulture,
             strings.GetString("UserGuideExternalLinkName"), label);
 
+    public string ExternalLinkGlyph { get; } =
+        strings.GetString("UserGuideExternalLinkGlyph");
+
     [ObservableProperty]
     public partial string Content { get; private set; } = "";
 

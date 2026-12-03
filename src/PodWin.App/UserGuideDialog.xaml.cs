@@ -223,10 +223,11 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
                             UnderlineStyle = UnderlineStyle.Single
                         };
                         hyperlink.Inlines.Add(new Run { Text = inline.Text });
-                        hyperlink.Inlines.Add(new Run { Text = " " });
-                        var externalLinkGlyph = new FontIcon { Glyph = "\uE8A7", FontSize = GuideText.FontSize };
-                        AutomationProperties.SetAccessibilityView(externalLinkGlyph, AccessibilityView.Raw);
-                        hyperlink.Inlines.Add(new InlineUIContainer { Child = externalLinkGlyph });
+                        hyperlink.Inlines.Add(new Run
+                        {
+                            Text = " " + ViewModel.ExternalLinkGlyph,
+                            FontFamily = UserGuideErrorIcon.FontFamily
+                        });
                         hyperlink.Click += async (_, _) => await LaunchGuideLinkAsync(uri);
                         AutomationProperties.SetName(hyperlink, ViewModel.ExternalLinkAccessibleName(inline.Text));
                         AutomationProperties.SetAccessibilityView(hyperlink, AccessibilityView.Content);

@@ -1870,6 +1870,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <!-- AUD-18 (Track 4B part 2) -->
   <data name="UserGuideErrorIcon.AutomationProperties.Name" xml:space="preserve"><value>User guide could not be loaded</value></data>
   <data name="UserGuideExternalLinkFailed" xml:space="preserve"><value>PodWin could not open {0} in your browser. Copy the address from the link tooltip and try again.</value></data>
+  <data name="UserGuideExternalLinkGlyph" xml:space="preserve"><value>&#xE8A7;</value></data>
   <data name="UserGuideExternalLinkName" xml:space="preserve"><value>{0}, opens in your browser</value></data>
   <data name="UserGuideStatus.AutomationProperties.Name" xml:space="preserve"><value>User guide status</value></data>
 </root>

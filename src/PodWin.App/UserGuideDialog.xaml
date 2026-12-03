@@ -28,7 +28,8 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <FontIcon x:Uid="UserGuideErrorIcon"
+            <FontIcon x:Name="UserGuideErrorIcon"
+                      x:Uid="UserGuideErrorIcon"
                       AutomationProperties.AutomationId="UserGuideErrorIcon"
                       Glyph="&#xEA39;"
                       FontFamily="Segoe Fluent Icons"
