@@ -2510,9 +2510,10 @@ function Assert-OwnedSessionJourney {
         throw "Connected Environment Retry discovery HelpText was '$($connectedDiscover.Current.HelpText)'."
     }
     $null = Wait-InViewport { By-Name 'External WSLc sessions' } 'connected external sessions card title'
-    $null = Wait-InViewport {
-        By-Name "No external WSLc sessions found. PodWin's managed session is shown above."
-    } 'connected empty external sessions copy'
+    $null = Wait-InViewport { By-Name 'UI smoke' } 'connected external session row'
+    if (By-Name 'PodWin') {
+        throw 'Environment listed the managed PodWin session in external sessions.'
+    }
     if (Visible-Name 'No existing sessions were discovered.') {
         throw 'Connected Environment still says that no sessions exist.'
     }
