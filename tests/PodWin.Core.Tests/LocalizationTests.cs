@@ -1396,7 +1396,7 @@ public sealed class LocalizationTests
             ("ShellNavNetworks.AutomationProperties.HelpText", "Ctrl+4"),
             ("ShellNavCompose.Content", "Compose"),
             ("ShellNavCompose.AutomationProperties.Name", "Compose"),
-            ("ShellNavCompose.AutomationProperties.HelpText", "Not available in PodWin 1.0"),
+            ("ShellNavCompose.AutomationProperties.HelpText", "Not available in this version of PodWin"),
             ("ShellNavEnvironment.Content", "Environment"),
             ("ShellNavEnvironment.AutomationProperties.Name", "Environment"),
             ("ShellNavEnvironment.AutomationProperties.HelpText", "Ctrl+5"),

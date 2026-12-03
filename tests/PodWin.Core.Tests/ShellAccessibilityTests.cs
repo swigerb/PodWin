@@ -49,7 +49,7 @@ public sealed class ShellAccessibilityTests
             Assert.Equal("Right", (string?)item.Attribute("KeyTipPlacementMode"));
             var helpText = index switch
             {
-                4 => "Not available in PodWin 1.0",
+                4 => "Not available in this version of PodWin",
                 5 => "Ctrl+5",
                 6 => "Ctrl+6",
                 _ => $"Ctrl+{index + 1}"

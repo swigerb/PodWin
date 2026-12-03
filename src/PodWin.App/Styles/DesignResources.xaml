@@ -191,4 +191,10 @@
         <Setter Property="MaxLines" Value="1" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
+
+    <!-- AUD-18 -->
+    <x:Double x:Key="PodWinUserGuideLineHeight">22</x:Double>
+    <x:Double x:Key="PodWinUserGuideMaxHeight">480</x:Double>
+    <GridLength x:Key="PodWinUserGuideSectionPaneWidth">200</GridLength>
+    <Thickness x:Key="PodWinUserGuideStatusPadding">8</Thickness>
 </ResourceDictionary>

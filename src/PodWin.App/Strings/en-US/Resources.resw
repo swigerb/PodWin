@@ -14,7 +14,7 @@
   <data name="UserGuideWarningLabel" xml:space="preserve"><value>Warning</value></data>
   <data name="UserGuideDefaultSectionTitle" xml:space="preserve"><value>PodWin user guide</value></data>
   <data name="UserGuideLoading" xml:space="preserve"><value>Loading the packaged user guide...</value></data>
-  <data name="UserGuideReady" xml:space="preserve"><value>Choose a section to read. Images are omitted, and links are shown as plain text.</value></data>
+  <data name="UserGuideReady" xml:space="preserve"><value>Choose a section to read. Images are omitted; HTTPS links open in your browser.</value></data>
   <data name="UserGuideNoTopicsMatch" xml:space="preserve"><value>No topics match "{0}".</value></data>
   <data name="UserGuideFailed" xml:space="preserve"><value>The packaged user guide could not be read. Keep the full PodWin installation together or reinstall it from your trusted source. Official Microsoft setup links remain available in the main window.</value></data>
   <data name="EnvironmentStatusTitle" xml:space="preserve"><value>Environment status</value></data>
@@ -426,7 +426,7 @@
   <data name="ShellNavNetworks.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+4</value></data>
   <data name="ShellNavCompose.Content" xml:space="preserve"><value>Compose</value></data>
   <data name="ShellNavCompose.AutomationProperties.Name" xml:space="preserve"><value>Compose</value></data>
-  <data name="ShellNavCompose.AutomationProperties.HelpText" xml:space="preserve"><value>Not available in PodWin 1.0</value></data>
+  <data name="ShellNavCompose.AutomationProperties.HelpText" xml:space="preserve"><value>Not available in this version of PodWin</value></data>
   <data name="ShellNavEnvironment.Content" xml:space="preserve"><value>Environment</value></data>
   <data name="ShellNavEnvironment.AutomationProperties.Name" xml:space="preserve"><value>Environment</value></data>
   <data name="ShellNavEnvironment.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+5</value></data>
@@ -1867,4 +1867,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="VolumesPageContent.AutomationProperties.Name" xml:space="preserve"><value>Volumes page</value></data>
   <data name="NetworksPageContent.AutomationProperties.Name" xml:space="preserve"><value>Networks page</value></data>
   <data name="EmptyStateClearFiltersActionText" xml:space="preserve"><value>Clear filters</value></data>
+  <!-- AUD-18 (Track 4B part 2) -->
+  <data name="UserGuideErrorIcon.AutomationProperties.Name" xml:space="preserve"><value>User guide could not be loaded</value></data>
+  <data name="UserGuideStatus.AutomationProperties.Name" xml:space="preserve"><value>User guide status</value></data>
 </root>

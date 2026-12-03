@@ -32,6 +32,9 @@ public sealed partial class UserGuideViewModel(
 
     public string SelectedSectionText => SelectedSection?.Text ?? "";
 
+    [ObservableProperty]
+    public partial bool IsLoadFailed { get; private set; }
+
     public string Filter
     {
         get;
@@ -52,6 +55,7 @@ public sealed partial class UserGuideViewModel(
         Content = "";
         ClearSections();
         Filter = "";
+        IsLoadFailed = false;
         Status = strings.GetString("UserGuideLoading");
         try
         {
@@ -71,6 +75,7 @@ public sealed partial class UserGuideViewModel(
         {
             cancellationToken.ThrowIfCancellationRequested();
             ClearSections();
+            IsLoadFailed = true;
             Status = strings.GetString("UserGuideFailed");
         }
     }

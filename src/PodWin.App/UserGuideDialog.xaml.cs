@@ -190,12 +190,82 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
                 break;
             case UserGuideBlockKind.Paragraph:
             case UserGuideBlockKind.ListItem:
-                paragraph.Inlines.Add(new Run { Text = block.Text });
+                AppendInlines(paragraph.Inlines, block.Inlines);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(block));
         }
         return paragraph;
+    }
+
+    private void AppendInlines(InlineCollection collection, IReadOnlyList<UserGuideInline> inlines)
+    {
+        foreach (var inline in inlines)
+        {
+            switch (inline.Kind)
+            {
+                case UserGuideInlineKind.Text:
+                    collection.Add(new Run { Text = inline.Text });
+                    break;
+                case UserGuideInlineKind.Literal:
+                    collection.Add(new Run { Text = inline.Text, FontFamily = monospaceFont });
+                    break;
+                case UserGuideInlineKind.Strong:
+                    var strong = new Bold();
+                    strong.Inlines.Add(new Run { Text = inline.Text });
+                    collection.Add(strong);
+                    break;
+                case UserGuideInlineKind.Hyperlink:
+                    if (TryCreateHttpsUri(inline.Target, out var uri))
+                    {
+                        var hyperlink = new Hyperlink
+                        {
+                            UnderlineStyle = UnderlineStyle.Single
+                        };
+                        hyperlink.Inlines.Add(new Run { Text = inline.Text });
+                        hyperlink.Click += async (_, _) => await LaunchGuideLinkAsync(uri);
+                        AutomationProperties.SetName(hyperlink, inline.Text);
+                        AutomationProperties.SetAccessibilityView(hyperlink, AccessibilityView.Content);
+                        collection.Add(hyperlink);
+                    }
+                    else
+                        collection.Add(new Run { Text = inline.Text });
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(inlines));
+            }
+        }
+    }
+
+    private async Task LaunchGuideLinkAsync(Uri uri)
+    {
+        if (lifetime.IsCancellationRequested || !TryCreateHttpsUri(uri.AbsoluteUri, out var safeUri))
+            return;
+        try
+        {
+            var operation = Launcher.LaunchUriAsync(safeUri);
+            using var registration = lifetime.Token.Register(operation.Cancel);
+            await operation;
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
+        {
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private static bool TryCreateHttpsUri(string? value, out Uri uri)
+    {
+        if (Uri.TryCreate(value, UriKind.Absolute, out var candidate)
+            && string.Equals(candidate.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrWhiteSpace(candidate.Host))
+        {
+            uri = candidate;
+            return true;
+        }
+        uri = null!;
+        return false;
     }
 
     private bool TryFocusSelectedSectionItem()
