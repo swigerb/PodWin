@@ -512,11 +512,24 @@ public sealed class ResponsivePageSourceContractTests
         Assert.DoesNotContain("CompositionTarget.Rendering", code, StringComparison.Ordinal);
         Assert.Contains("SettingsScrollViewer.LayoutUpdated += AboutRevealLayoutUpdated",
             code, StringComparison.Ordinal);
+        Assert.Contains("SettingsScrollViewer.LayoutUpdated -= AboutRevealLayoutUpdated",
+            code, StringComparison.Ordinal);
+        Assert.Contains(
+            "private void AboutRevealLayoutUpdated(object? sender, object e)\n" +
+            "    {\n" +
+            "        if (aboutRevealClock is null)\n" +
+            "            return;\n" +
+            "        RevealAboutExpansionTarget();\n" +
+            "    }",
+            code.ReplaceLineEndings("\n"),
+            StringComparison.Ordinal);
         Assert.Contains("SettingsScrollViewer.ExtentHeight", code, StringComparison.Ordinal);
         Assert.Contains("AboutRevealDecision.RequiredStableChecks", code,
             StringComparison.Ordinal);
         Assert.Contains("CancelAboutExpansionReveal()", code, StringComparison.Ordinal);
         Assert.Contains("AboutRevealDecision.ShouldContinue", code, StringComparison.Ordinal);
+        Assert.Contains("AboutRevealDecision.ShouldScrollAtDeadline",
+            code, StringComparison.Ordinal);
         Assert.Contains("SettingsScrollViewer.ChangeView", code, StringComparison.Ordinal);
         Assert.DoesNotContain("bringExpandedAboutIntoView", code, StringComparison.Ordinal);
         Assert.DoesNotContain("AboutContent_SizeChanged", code, StringComparison.Ordinal);

@@ -24,4 +24,13 @@ public static class AboutRevealDecision
         target = requestedOffset ?? currentOffset;
         return requestedOffset is { } offset && Math.Abs(offset - currentOffset) >= 0.5;
     }
+
+    public static bool ShouldScrollAtDeadline(
+        TimeSpan elapsed,
+        double? requestedOffset,
+        double currentOffset)
+    {
+        return elapsed >= MaximumDuration &&
+            TryGetScrollTarget(requestedOffset, currentOffset, out _);
+    }
 }

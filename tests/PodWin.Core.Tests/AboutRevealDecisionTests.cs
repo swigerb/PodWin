@@ -53,4 +53,31 @@ public sealed class AboutRevealDecisionTests
     {
         Assert.False(AboutRevealDecision.TryGetScrollTarget(42.1, 42, out _));
     }
+
+    [Fact]
+    public void DeadlineRequestsOneBestEffortScrollForAnUnrevealedTarget()
+    {
+        Assert.True(AboutRevealDecision.ShouldScrollAtDeadline(
+            AboutRevealDecision.MaximumDuration,
+            requestedOffset: 240,
+            currentOffset: 80));
+    }
+
+    [Fact]
+    public void DeadlineDoesNotRequestAnotherScrollForARevealedTarget()
+    {
+        Assert.False(AboutRevealDecision.ShouldScrollAtDeadline(
+            AboutRevealDecision.MaximumDuration,
+            requestedOffset: null,
+            currentOffset: 80));
+    }
+
+    [Fact]
+    public void UnexpiredRevealDoesNotRequestADeadlineScroll()
+    {
+        Assert.False(AboutRevealDecision.ShouldScrollAtDeadline(
+            AboutRevealDecision.MaximumDuration - TimeSpan.FromMilliseconds(1),
+            requestedOffset: 240,
+            currentOffset: 80));
+    }
 }

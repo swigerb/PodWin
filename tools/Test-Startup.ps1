@@ -1658,6 +1658,9 @@ function Assert-SecondarySections([string] $Destination) {
                 } "$id re-expanded after resize stability check"
             }
             Start-Sleep -Milliseconds 300
+            if ($id -eq 'SettingsAboutDetails' -and $MinimumSize) {
+                Assert-AboutSetupVisibleWithoutScroll 'post-resize'
+            }
             Assert-ControlReachability $Destination "$id expanded" $section
         }
         finally { $pattern.Collapse() }

@@ -134,15 +134,13 @@ public sealed partial class SettingsPage : Page
         aboutRevealTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
         aboutRevealTimer.Tick += AboutRevealTimer_Tick;
         AttachAboutRevealInputHandlers();
-        SettingsScrollViewer.LayoutUpdated += AboutRevealLayoutUpdated;
         aboutRevealTimer.Start();
         RevealAboutExpansionTarget();
     }
 
-    private void RevealAboutExpansionTarget()
+    private void RevealAboutExpansionTarget(bool countStableCheck = false)
     {
-        if (aboutRevealClock is null || !AboutRevealDecision.ShouldContinue(
-                aboutRevealClock.Elapsed, false, aboutStableChecks, false))
+        if (aboutRevealClock is null)
         {
             CancelAboutExpansionReveal();
             return;
@@ -155,10 +153,11 @@ public sealed partial class SettingsPage : Page
         if (AboutContent.Content is not AboutSection about ||
             about.GetExpansionTargetBounds(SettingsScrollViewer) is not { } bounds ||
             SettingsScrollViewer.ViewportHeight <= 0)
+        {
+            if (aboutRevealClock.Elapsed >= AboutRevealDecision.MaximumDuration)
+                CancelAboutExpansionReveal();
             return;
-
-        if (!ObserveSettledAboutLayout(bounds))
-            return;
+        }
 
         var requestedOffset = ScrollRevealOffset.Calculate(
             bounds.Top,
@@ -166,6 +165,26 @@ public sealed partial class SettingsPage : Page
             SettingsScrollViewer.VerticalOffset,
             SettingsScrollViewer.ViewportHeight,
             SettingsScrollViewer.ScrollableHeight);
+        if (AboutRevealDecision.ShouldScrollAtDeadline(
+                aboutRevealClock.Elapsed,
+                requestedOffset,
+                SettingsScrollViewer.VerticalOffset))
+        {
+            AboutRevealDecision.TryGetScrollTarget(
+                requestedOffset, SettingsScrollViewer.VerticalOffset, out var deadlineOffset);
+            SettingsScrollViewer.ChangeView(null, deadlineOffset, null, true);
+            CancelAboutExpansionReveal();
+            return;
+        }
+        if (aboutRevealClock.Elapsed >= AboutRevealDecision.MaximumDuration)
+        {
+            CancelAboutExpansionReveal();
+            return;
+        }
+
+        if (!ObserveSettledAboutLayout(bounds, countStableCheck))
+            return;
+
         var revealed = requestedOffset is null;
         if (revealed)
         {
@@ -188,7 +207,9 @@ public sealed partial class SettingsPage : Page
             aboutRequestedOffset = null;
     }
 
-    private bool ObserveSettledAboutLayout(Windows.Foundation.Rect bounds)
+    private bool ObserveSettledAboutLayout(
+        Windows.Foundation.Rect bounds,
+        bool countStableCheck)
     {
         var settled = AreClose(previousAboutTop, bounds.Top) &&
             AreClose(previousAboutBottom, bounds.Bottom) &&
@@ -201,7 +222,9 @@ public sealed partial class SettingsPage : Page
         previousAboutExtentHeight = SettingsScrollViewer.ExtentHeight;
         previousAboutScrollableHeight = SettingsScrollViewer.ScrollableHeight;
         previousAboutViewportHeight = SettingsScrollViewer.ViewportHeight;
-        aboutStableChecks = settled ? aboutStableChecks + 1 : 1;
+        aboutStableChecks = settled
+            ? aboutStableChecks + (countStableCheck ? 1 : 0)
+            : 1;
         return aboutStableChecks >= AboutRevealDecision.RequiredStableChecks;
     }
 
@@ -219,12 +242,13 @@ public sealed partial class SettingsPage : Page
 
     private void AboutRevealTimer_Tick(object? sender, object e)
     {
-        RevealAboutExpansionTarget();
+        RevealAboutExpansionTarget(countStableCheck: true);
     }
 
     private void AboutRevealLayoutUpdated(object? sender, object e)
     {
-        ResetAboutRevealLayoutStability();
+        if (aboutRevealClock is null)
+            return;
         RevealAboutExpansionTarget();
     }
 
@@ -280,6 +304,7 @@ public sealed partial class SettingsPage : Page
             UIElement.KeyDownEvent, new KeyEventHandler(AboutRevealKeyInput), true);
         SettingsScrollViewer.ViewChanging += AboutRevealViewChanging;
         SettingsScrollViewer.ViewChanged += AboutRevealViewChanged;
+        SettingsScrollViewer.LayoutUpdated += AboutRevealLayoutUpdated;
     }
 
     private void DetachAboutRevealInputHandlers()
