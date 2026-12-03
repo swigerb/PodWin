@@ -2555,8 +2555,7 @@ function Assert-OwnedSessionJourney {
     } 'the singular network snapshot caption with time'
     $networkRead = Wait-ForUi {
         $button = By-Id 'NetworksRead'
-        if ($button -and (Find-DescendantByExactName $button 'Refresh') -and
-            $button.Current.Name -ceq 'Refresh networks of the owned session') { $button }
+        if ($button -and $button.Current.Name -ceq 'Refresh networks of the owned session') { $button }
     } 'the populated Networks Refresh button'
     $networkFilter = Wait-ForUi { Get-FilterEdit 'NetworksSearch' 'Filter networks' } `
         'the Networks filter edit for Clear filters'

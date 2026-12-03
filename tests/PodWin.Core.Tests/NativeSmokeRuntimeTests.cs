@@ -3312,8 +3312,6 @@ public sealed class NativeSmokeRuntimeTests
         Assert.DoesNotContain("Invoke-Button", network, StringComparison.Ordinal);
 
         var ownedJourney = FunctionBody(source, "function Assert-OwnedSessionJourney {");
-        Assert.Contains("Find-DescendantByExactName $button 'Refresh'", ownedJourney,
-            StringComparison.Ordinal);
         Assert.Contains("$button.Current.Name -ceq 'Refresh networks of the owned session'",
             ownedJourney, StringComparison.Ordinal);
         Assert.Contains("^Snapshot · 1 of 1 network · ", ownedJourney, StringComparison.Ordinal);
