@@ -375,7 +375,15 @@ public sealed class RetainedSandboxStoreTests
                 var bytes = File.ReadAllBytes(disk);
                 File.WriteAllBytes(disk, bytes);
             }
-            File.SetLastWriteTimeUtc(disk, originalLastWriteTimeUtc.AddSeconds(-2));
+            if (mutation == "disk")
+            {
+                File.SetLastWriteTimeUtc(disk, originalLastWriteTimeUtc);
+                Assert.Equal(originalLastWriteTimeUtc, File.GetLastWriteTimeUtc(disk));
+            }
+            else
+            {
+                File.SetLastWriteTimeUtc(disk, originalLastWriteTimeUtc.AddSeconds(-2));
+            }
         }
         else if (mutation == "record")
         {
