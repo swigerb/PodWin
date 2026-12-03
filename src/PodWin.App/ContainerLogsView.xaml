@@ -104,9 +104,6 @@
                         Spacing="{StaticResource PodWinSpaceSmall}"
                         Visibility="{x:Bind ViewModel.ShowsIdlePrompt, Mode=OneWay}"
                         AutomationProperties.AutomationId="ContainerLogsIdlePrompt">
-                <FontIcon Glyph="&#xE768;" Style="{StaticResource PodWinStatusGlyphStyle}"
-                          HorizontalAlignment="Center"
-                          AutomationProperties.AccessibilityView="Raw" />
                 <TextBlock x:Uid="ContainerLogsIdlePromptText" Style="{StaticResource PodWinDescriptionStyle}"
                            TextAlignment="Center" />
                 <Button x:Name="FollowPromptButton" x:Uid="ContainerLogsFollowPrompt" Click="Follow_Click"
