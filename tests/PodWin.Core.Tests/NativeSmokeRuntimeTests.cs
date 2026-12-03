@@ -6699,12 +6699,16 @@ public sealed class NativeSmokeRuntimeTests
 
         var body = FunctionBody(source, "function Assert-CommandPalette {");
         var fit = FunctionBody(source, "function Assert-CommandPaletteDefaultResultsFit(");
+        Assert.Contains("$lastRow = $rows[-1]", fit, StringComparison.Ordinal);
         Assert.Contains("Test-RectInside $lastRow.Current.BoundingRectangle $list.Current.BoundingRectangle",
             fit, StringComparison.Ordinal);
         Assert.Contains("$lastRow.Current.IsOffscreen -or", fit, StringComparison.Ordinal);
         Assert.Contains("$openButton.Current.IsEnabled", body, StringComparison.Ordinal);
         Assert.Contains("no-such-command-palette-result", body, StringComparison.Ordinal);
         Assert.Contains("'0 results'", body, StringComparison.Ordinal);
+        Assert.Contains(
+            "throw 'Enter must keep the command palette open when there are zero results.'",
+            body, StringComparison.Ordinal);
         Assert.Contains("Assert-CommandPaletteDefaultResultsFit 'Default'", body, StringComparison.Ordinal);
         Assert.Equal(4, Regex.Count(body, @"Start-Sleep -Milliseconds 1500"));
         Assert.Equal(4, Regex.Count(body, @"Find-PodWinToolTip 'Ctrl\+1'"));
@@ -6756,6 +6760,36 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("The command palette must not contain a Compose destination.", body, StringComparison.Ordinal);
         Assert.Equal(6, body.Split("Assert-Calls 0 $startupTrace").Length - 1);
         Assert.DoesNotContain("InvokePattern", body, StringComparison.Ordinal);
+
+        var dialogGeometry = FunctionBody(source, "function Assert-DialogGeometryJourney {");
+        var connectedExpand = dialogGeometry.IndexOf(
+            "Resize-DialogGeometryWindow 'Expanded' $connectedFitRestore $connectedFitTarget",
+            StringComparison.Ordinal);
+        var connectedFit = dialogGeometry.IndexOf(
+            "Assert-CommandPaletteDefaultResultsFit 'Dark connected'",
+            StringComparison.Ordinal);
+        var connectedClose = dialogGeometry.IndexOf(
+            "Close-Dialog 'Command palette' 'SessionStatusButton' -Escape -GoneId 'CommandPaletteSearch'",
+            connectedFit, StringComparison.Ordinal);
+        var minimumRestore = dialogGeometry.IndexOf(
+            "Resize-DialogGeometryWindow 'Minimum' $connectedFitRestore $connectedFitTarget",
+            connectedClose, StringComparison.Ordinal);
+        var paletteReopen = dialogGeometry.IndexOf(
+            "Send-Chord @([uint16] 0x11) ([uint16] 0x4B)", minimumRestore, StringComparison.Ordinal);
+        var paletteGeometry = dialogGeometry.IndexOf(
+            "Assert-DialogGeometry 'Command palette'", paletteReopen, StringComparison.Ordinal);
+        var smokeWebFilter = dialogGeometry.IndexOf("Send-Text 'smoke-web'", StringComparison.Ordinal);
+        Assert.True(connectedExpand >= 0 && connectedFit > connectedExpand && connectedClose > connectedFit &&
+            minimumRestore > connectedClose && paletteReopen > minimumRestore &&
+            paletteGeometry > paletteReopen && smokeWebFilter > paletteGeometry,
+            "the connected command palette must prove expanded first-open fit, close, restore Minimum, reopen, and then run geometry traversal and smoke-web filtering");
+        Assert.Equal(1, Regex.Count(dialogGeometry,
+            @"Resize-DialogGeometryWindow 'Minimum' \$connectedFitRestore \$connectedFitTarget"));
+        Assert.Contains("DialogResizeSkipped; Reason=NoLargerTarget; Label=Dark connected",
+            dialogGeometry, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "throw 'The connected command palette fit check requires room to expand the window.'",
+            dialogGeometry, StringComparison.Ordinal);
 
         var missingGuide = FunctionBody(source, "function Assert-MissingGuideJourney {");
         Assert.Contains("$errorIcon = By-Id 'UserGuideErrorIcon'", missingGuide, StringComparison.Ordinal);
