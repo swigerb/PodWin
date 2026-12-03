@@ -5238,9 +5238,14 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
 
         var ownedSetup = FunctionBody(source, "function Prepare-CloseWithDialogOwnedSession {");
-        Assert.Contains("Invoke-Button 'ObserveOwnedSessionButton'", ownedSetup, StringComparison.Ordinal);
-        Assert.Contains("Check state of PodWin (ID 70)?", ownedSetup, StringComparison.Ordinal);
-        Assert.Contains("Invoke-Button 'DiscoverButton'", ownedSetup, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'SessionLaunchCreateConnectTitle'", ownedSetup,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("ObserveOwnedSessionButton", ownedSetup, StringComparison.Ordinal);
+        Assert.True(
+            ownedSetup.IndexOf("Invoke-Button 'DisconnectButton'", StringComparison.Ordinal) is var disconnect &&
+            disconnect >= 0 &&
+            disconnect < ownedSetup.IndexOf("Invoke-Button 'DiscoverButton'", StringComparison.Ordinal),
+            "The owned fixture must detach the consolidated owned connection before Discover.");
         Assert.Contains("Connect to UI smoke?", ownedSetup, StringComparison.Ordinal);
         Assert.Contains("Connected · UI smoke", ownedSetup, StringComparison.Ordinal);
 

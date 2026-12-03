@@ -2093,16 +2093,15 @@ function Prepare-CloseWithDialogOwnedSession {
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
     Continue-DefaultSessionSetup 'close with owned dialog create'
-    $null = Wait-ForUi { Visible-Name "Create PodWin session 'PodWin'?" } 'close with owned dialog create consent'
+    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
+    $null = Wait-ForUi { Visible-Name $createTitle } 'close with owned dialog create consent'
     Invoke-Button 'PrimaryButton'
-    $null = Read-OwnedStatus `
-        'The session request finished, but PodWin has not read its state. Choose Check state to confirm whether it is running.' `
-        'close with owned dialog created session'
-    Invoke-Button 'ObserveOwnedSessionButton'
-    $null = Wait-ForUi { Visible-Name 'Check state of PodWin (ID 70)?' } 'close with owned dialog check-state consent'
-    Invoke-Button 'PrimaryButton'
-    Assert-RunningOwnedSessionFlyout 'close with owned dialog observed running session'
+    Assert-RunningOwnedSessionFlyout 'close with owned dialog created and connected session' `
+        'Connected · PodWin session'
 
+    Open-SessionFlyout
+    Invoke-Button 'DisconnectButton'
+    Assert-SessionStatusName 'Session running (detached)'
     Open-SessionFlyout
     Invoke-Button 'DiscoverButton'
     Open-SessionFlyout
