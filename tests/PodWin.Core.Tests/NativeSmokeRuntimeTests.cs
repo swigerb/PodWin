@@ -3539,6 +3539,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("'AgentSandboxKillStoppingLabel.Text'", source, StringComparison.Ordinal);
         Assert.Contains("AgentSandboxesActionErrorDetail", journey, StringComparison.Ordinal);
         Assert.Contains("AgentSandboxesStopFailedDetail", journey, StringComparison.Ordinal);
+        Assert.Contains("$detail.Current.Name", journey, StringComparison.Ordinal);
+        Assert.DoesNotContain("Read-ElementText $detail", journey, StringComparison.Ordinal);
         Assert.Contains("AgentSandboxKillStateFailed;", journey, StringComparison.Ordinal);
         Assert.Contains("AgentSandboxKillStatusFailed;", journey, StringComparison.Ordinal);
         Assert.Contains("dispatched no Destroy", journey, StringComparison.Ordinal);
@@ -3621,6 +3623,8 @@ public sealed class NativeSmokeRuntimeTests
             "\"command\": \"PodWin.McpServer.exe\"",
             journey, StringComparison.Ordinal);
         Assert.Contains("$pendingEnable.Current.IsEnabled", journey, StringComparison.Ordinal);
+        Assert.Contains("$pendingLabel.Current.Name", journey, StringComparison.Ordinal);
+        Assert.DoesNotContain("Read-ElementText $pendingEnable", journey, StringComparison.Ordinal);
         Assert.Contains("$pendingDisable -or", journey, StringComparison.Ordinal);
         Assert.Contains(
             "$endpoint.Current.Name -ceq $expectedEndpointName",

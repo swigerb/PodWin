@@ -4796,7 +4796,7 @@ function Assert-AgentSandboxKillJourney {
         ([InvalidOperationException]::new().HResult)
     $stillPresent = By-Id $failureId
     if (-not $failedAction -or -not $detailExpander -or -not $detail -or
-        (Read-ElementText $detail) -cne $expectedDetail -or -not $stillPresent) {
+        $detail.Current.Name -cne $expectedDetail -or -not $stillPresent) {
         [Console]::Error.WriteLine(
             "AgentSandboxKillStatusFailed; Step=Failure; ActionPresent=$([bool]$failedAction); DetailPresent=$([bool]$detail); CardPresent=$([bool]$stillPresent)")
         throw 'The synthetic stop failure did not show a human Error InfoBar with expandable raw detail while retaining its card.'
@@ -4863,8 +4863,15 @@ function Assert-AgentSandboxMcpEnableJourney {
     $pendingEnable = By-Id 'AgentMcpEnable'
     $pendingDisable = By-Id 'AgentMcpDisable'
     $pendingBadge = By-Id 'AgentMcpBadge'
+    $textCondition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Text)
+    $pendingLabel = if ($pendingEnable) {
+        $pendingEnable.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $textCondition)
+    } else { $null }
     if (-not $pendingEnable -or $pendingEnable.Current.IsEnabled -or
-        (Read-ElementText $pendingEnable) -cne (Get-ResourceValue 'AgentSandboxesEnabling') -or
+        -not $pendingLabel -or
+        $pendingLabel.Current.Name -cne (Get-ResourceValue 'AgentSandboxesEnabling') -or
         $pendingDisable -or -not $pendingBadge -or $pendingBadge.Current.Name -cne $expectedOff) {
         [Console]::Error.WriteLine(
             "AgentSandboxMcpConsentFailed; Step=Pending; EnablePresent=$([bool]$pendingEnable); DisablePresent=$([bool]$pendingDisable); BadgeState=$(if ($pendingBadge) { $pendingBadge.Current.Name } else { 'missing' })")
