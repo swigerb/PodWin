@@ -6416,6 +6416,24 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void MinimumSizeHarnessProvesEveryConnectedToolbarControlFitsItsViewport()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var alignment = FunctionBody(source, "function Assert-ContainerToolbarAlignment([string] $Theme) {");
+        Assert.Contains("$viewport = Wait-ForUi { By-Id 'ContainersControlsViewport' }",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains("Assert-VisibleBounds $control.Element $viewport.Current.BoundingRectangle",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains("Assert-VisibleBounds $control.Element $window.Current.BoundingRectangle",
+            alignment, StringComparison.Ordinal);
+        var minimum = FunctionBody(source, "function Assert-MinimumSizeContainerToolbar {");
+        Assert.Contains("Assert-Calls 2 $connectedTrace", minimum, StringComparison.Ordinal);
+        Assert.Contains("Assert-ContainerToolbarAlignment 'Light'", minimum, StringComparison.Ordinal);
+        Assert.Contains("Assert-MinimumSizeContainerToolbar", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void PrerequisiteRetryRevealsChecklistAndCheckAgainBeforeItsVisibilityCheck()
     {
         var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
@@ -6848,11 +6866,13 @@ public sealed class NativeSmokeRuntimeTests
 
         var measure = source.IndexOf("if ($MinimumSize) { Measure-PageLayout $destination $destinations[$destination] }",
             StringComparison.Ordinal);
+        var connectedToolbar = source.IndexOf("Assert-MinimumSizeContainerToolbar", measure, StringComparison.Ordinal);
         var passReturn = source.IndexOf(
-            "if ($MinimumSize) { Write-Host 'PASS: minimum-size layout measured on all destinations.'; return }",
-            StringComparison.Ordinal);
+            "Write-Host 'PASS: minimum-size layout measured on all destinations and the connected Containers toolbar.'",
+            connectedToolbar, StringComparison.Ordinal);
         var themes = source.IndexOf("foreach ($theme in 'Light', 'Dark') {", passReturn, StringComparison.Ordinal);
-        Assert.True(measure >= 0 && measure < passReturn && passReturn >= 0 && passReturn < themes);
+        Assert.True(measure >= 0 && measure < connectedToolbar &&
+            connectedToolbar < passReturn && passReturn < themes);
     }
 
     [Fact]
