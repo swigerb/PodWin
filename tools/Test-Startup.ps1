@@ -2069,6 +2069,49 @@ function Assert-ImagesUsageInfo([string] $Theme, [int] $Calls, [string] $Trace) 
     Write-Host "PASS: $Theme About image usage counts opened by Enter and preserved the runtime trace."
 }
 
+function Get-SelectionItemFromAncestor(
+    [System.Windows.Automation.AutomationElement] $Element,
+    [string] $Description) {
+    $selectionItem = $null
+    while ($Element -and -not $Element.TryGetCurrentPattern(
+        [System.Windows.Automation.SelectionItemPattern]::Pattern, [ref] $selectionItem)) {
+        $Element = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($Element)
+    }
+    if (-not $selectionItem) { throw "$Description does not expose a selectable ancestor." }
+    return $selectionItem
+}
+
+function Prepare-CloseWithDialogOwnedSession {
+    $script:phase = 'close-with-owned-dialog fixture setup'
+    Open-SessionFlyout
+    Invoke-Button 'CreateOwnedSessionButton'
+    Continue-DefaultSessionSetup 'close with owned dialog create'
+    $null = Wait-ForUi { Visible-Name "Create PodWin session 'PodWin'?" } 'close with owned dialog create consent'
+    Invoke-Button 'PrimaryButton'
+    $null = Read-OwnedStatus `
+        'The session request finished, but PodWin has not read its state. Choose Check state to confirm whether it is running.' `
+        'close with owned dialog created session'
+    Invoke-Button 'ObserveOwnedSessionButton'
+    $null = Wait-ForUi { Visible-Name 'Check state of PodWin (ID 70)?' } 'close with owned dialog check-state consent'
+    Invoke-Button 'PrimaryButton'
+    Assert-RunningOwnedSessionFlyout 'close with owned dialog observed running session'
+
+    Open-SessionFlyout
+    Invoke-Button 'DiscoverButton'
+    Open-SessionFlyout
+    $picker = Wait-ForUi {
+        $element = By-Id 'SessionPicker'
+        if ($element -and $element.Current.IsEnabled) { $element }
+    } 'close with owned dialog session picker after Discover'
+    $picker.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-ForUi { By-Name 'UI smoke' } 'close with owned dialog external UI smoke session').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Invoke-Button 'ConnectButton'
+    $null = Wait-ForUi { Visible-Name 'Connect to UI smoke?' } 'close with owned dialog external connection consent'
+    Invoke-Button 'PrimaryButton'
+    Assert-SessionStatusName 'Connected · UI smoke'
+}
+
 function Open-CloseWithDialog([string] $DialogKind, [switch] $Fast, [switch] $OwnedSession) {
     Initialize-KeyboardInput
     switch ($DialogKind) {
@@ -2108,8 +2151,8 @@ function Open-CloseWithDialog([string] $DialogKind, [switch] $Fast, [switch] $Ow
             }
             (Wait-ForUi { By-Id 'NavigateImages' } 'Images before close-with-dialog').
                 GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-            (Wait-ForUi { By-Name 'smoke' } 'smoke image before close-with-dialog').
-                GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            $smokeImage = Wait-ForUi { By-Name 'smoke' } 'smoke image before close-with-dialog'
+            (Get-SelectionItemFromAncestor $smokeImage 'The smoke image row').Select()
             Invoke-Button 'ImagesDetails'
             if (-not $Fast) {
                 $null = Wait-ForUi { By-Id 'ImageDetailsTabs' } 'ImageDetailsDialog for close-with-dialog'
@@ -2163,7 +2206,13 @@ function Request-CloseWithDialog([string] $ClosePath) {
 }
 
 function Assert-CloseWithDialogJourney {
-    $dialogs = if ($CloseDialog -eq 'All') {
+    $connectDependentDialogs = @('ContainerDetailsDialog', 'ImageDetailsDialog')
+    if ($Arm64 -and $CloseDialog -ne 'All' -and $CloseDialog -in $connectDependentDialogs) {
+        throw "CloseDialog '$CloseDialog' requires session connection and is not supported with -Arm64."
+    }
+    $dialogs = if ($CloseDialog -eq 'All' -and $Arm64) {
+        @('UserGuideDialog', 'CommandPaletteDialog')
+    } elseif ($CloseDialog -eq 'All') {
         @('UserGuideDialog', 'ContainerDetailsDialog', 'ImageDetailsDialog', 'CommandPaletteDialog')
     } else { @($CloseDialog) }
     $closePaths = if ($CloseDialogPath -eq 'All') {
@@ -2176,15 +2225,7 @@ function Assert-CloseWithDialogJourney {
                 if (-not $first) { Restart-CloseWithDialogProcess }
                 $first = $false
                 if ($CloseDialogOwnedSession) {
-                    $script:phase = 'close-with-owned-dialog fixture setup'
-                    Open-SessionFlyout
-                    Invoke-Button 'CreateOwnedSessionButton'
-                    Continue-DefaultSessionSetup 'close with owned dialog create'
-                    $null = Wait-ForUi { Visible-Name "Create PodWin session 'PodWin'?" } 'close with owned dialog create consent'
-                    Invoke-Button 'PrimaryButton'
-                    $null = Read-OwnedStatus `
-                        'The session request finished, but PodWin has not read its state. Choose Check state to confirm whether it is running.' `
-                        'close with owned dialog created session'
+                    Prepare-CloseWithDialogOwnedSession
                 }
                 $script:phase = "$dialogKind $closePath close-with-dialog run $run"
                 Open-CloseWithDialog $dialogKind -Fast:$CloseDialogFast -OwnedSession:$CloseDialogOwnedSession
@@ -9719,12 +9760,7 @@ function Assert-DialogGeometryJourney {
             $element = By-Name 'smoke'
             if ($element -and (Test-VisibleBounds $element $imageList.Current.BoundingRectangle)) { $element }
         } 'smoke image row for details'
-        $selectionItem = $null
-        while ($smokeImage -and -not $smokeImage.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref] $selectionItem)) {
-            $smokeImage = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($smokeImage)
-        }
-        if (-not $selectionItem) { throw 'The smoke image row does not expose a selectable list item.' }
-        $selectionItem.Select()
+        (Get-SelectionItemFromAncestor $smokeImage 'The smoke image row').Select()
         $inspectBefore = Get-ImageInspectCount
         Invoke-Button 'ImagesDetails'
         $null = Wait-ForUi { By-Id 'ImageDetailsTabs' } 'the image details tabs'

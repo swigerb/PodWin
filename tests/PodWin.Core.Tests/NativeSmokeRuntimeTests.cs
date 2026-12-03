@@ -5118,7 +5118,14 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
 
         var journey = FunctionBody(source, "function Assert-CloseWithDialogJourney {");
+        Assert.Contains(
+            "if ($Arm64 -and $CloseDialog -ne 'All' -and $CloseDialog -in $connectDependentDialogs)",
+            journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($CloseDialog -eq 'All' -and $Arm64) {\n        @('UserGuideDialog', 'CommandPaletteDialog')",
+            journey, StringComparison.Ordinal);
         Assert.Contains("Open-CloseWithDialog $dialogKind", journey, StringComparison.Ordinal);
+        Assert.Contains("Prepare-CloseWithDialogOwnedSession", journey, StringComparison.Ordinal);
         Assert.Contains("Start-Sleep -Milliseconds 10", journey, StringComparison.Ordinal);
         Assert.Contains("Request-CloseWithDialog $closePath", journey, StringComparison.Ordinal);
         Assert.Contains("owned-session close-with-dialog after Cancel", journey, StringComparison.Ordinal);
@@ -5128,6 +5135,18 @@ public sealed class NativeSmokeRuntimeTests
         var restart = FunctionBody(source, "function Restart-CloseWithDialogProcess {");
         Assert.Contains("$startInfo.Arguments = $script:closeWithDialogArguments", restart,
             StringComparison.Ordinal);
+
+        var ownedSetup = FunctionBody(source, "function Prepare-CloseWithDialogOwnedSession {");
+        Assert.Contains("Invoke-Button 'ObserveOwnedSessionButton'", ownedSetup, StringComparison.Ordinal);
+        Assert.Contains("Check state of PodWin (ID 70)?", ownedSetup, StringComparison.Ordinal);
+        Assert.Contains("Invoke-Button 'DiscoverButton'", ownedSetup, StringComparison.Ordinal);
+        Assert.Contains("Connect to UI smoke?", ownedSetup, StringComparison.Ordinal);
+        Assert.Contains("Connected · UI smoke", ownedSetup, StringComparison.Ordinal);
+
+        var openDialog = FunctionBody(source, "function Open-CloseWithDialog");
+        Assert.Contains("Get-SelectionItemFromAncestor $smokeImage 'The smoke image row'", openDialog,
+            StringComparison.Ordinal);
+        Assert.Contains("CommandPaletteSearch", openDialog, StringComparison.Ordinal);
     }
 
     [Fact]
