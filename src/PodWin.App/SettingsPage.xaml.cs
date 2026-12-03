@@ -165,13 +165,12 @@ public sealed partial class SettingsPage : Page
             SettingsScrollViewer.VerticalOffset,
             SettingsScrollViewer.ViewportHeight,
             SettingsScrollViewer.ScrollableHeight);
-        if (AboutRevealDecision.ShouldScrollAtDeadline(
+        if (AboutRevealDecision.TryGetDeadlineScrollTarget(
                 aboutRevealClock.Elapsed,
                 requestedOffset,
-                SettingsScrollViewer.VerticalOffset))
+                SettingsScrollViewer.VerticalOffset,
+                out var deadlineOffset))
         {
-            AboutRevealDecision.TryGetScrollTarget(
-                requestedOffset, SettingsScrollViewer.VerticalOffset, out var deadlineOffset);
             SettingsScrollViewer.ChangeView(null, deadlineOffset, null, true);
             CancelAboutExpansionReveal();
             return;
@@ -222,9 +221,8 @@ public sealed partial class SettingsPage : Page
         previousAboutExtentHeight = SettingsScrollViewer.ExtentHeight;
         previousAboutScrollableHeight = SettingsScrollViewer.ScrollableHeight;
         previousAboutViewportHeight = SettingsScrollViewer.ViewportHeight;
-        aboutStableChecks = settled
-            ? aboutStableChecks + (countStableCheck ? 1 : 0)
-            : 1;
+        aboutStableChecks = AboutRevealDecision.NextStableChecks(
+            aboutStableChecks, settled, countStableCheck);
         return aboutStableChecks >= AboutRevealDecision.RequiredStableChecks;
     }
 

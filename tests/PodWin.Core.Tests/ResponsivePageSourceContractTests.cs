@@ -528,7 +528,9 @@ public sealed class ResponsivePageSourceContractTests
             StringComparison.Ordinal);
         Assert.Contains("CancelAboutExpansionReveal()", code, StringComparison.Ordinal);
         Assert.Contains("AboutRevealDecision.ShouldContinue", code, StringComparison.Ordinal);
-        Assert.Contains("AboutRevealDecision.ShouldScrollAtDeadline",
+        Assert.Contains("AboutRevealDecision.TryGetDeadlineScrollTarget",
+            code, StringComparison.Ordinal);
+        Assert.Contains("SettingsScrollViewer.ChangeView(null, deadlineOffset, null, true);",
             code, StringComparison.Ordinal);
         Assert.Contains("SettingsScrollViewer.ChangeView", code, StringComparison.Ordinal);
         Assert.DoesNotContain("bringExpandedAboutIntoView", code, StringComparison.Ordinal);

@@ -25,12 +25,33 @@ public static class AboutRevealDecision
         return requestedOffset is { } offset && Math.Abs(offset - currentOffset) >= 0.5;
     }
 
+    public static int NextStableChecks(int current, bool settled, bool timerTick)
+    {
+        return settled
+            ? current + (timerTick ? 1 : 0)
+            : 1;
+    }
+
+    public static bool TryGetDeadlineScrollTarget(
+        TimeSpan elapsed,
+        double? requestedOffset,
+        double currentOffset,
+        out double target)
+    {
+        if (elapsed < MaximumDuration)
+        {
+            target = currentOffset;
+            return false;
+        }
+
+        return TryGetScrollTarget(requestedOffset, currentOffset, out target);
+    }
+
     public static bool ShouldScrollAtDeadline(
         TimeSpan elapsed,
         double? requestedOffset,
         double currentOffset)
     {
-        return elapsed >= MaximumDuration &&
-            TryGetScrollTarget(requestedOffset, currentOffset, out _);
+        return TryGetDeadlineScrollTarget(elapsed, requestedOffset, currentOffset, out _);
     }
 }
