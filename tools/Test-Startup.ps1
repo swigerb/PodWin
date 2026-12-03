@@ -4720,6 +4720,7 @@ function Assert-AgentSandboxKillJourney {
     $successId = 'AgentSandboxKill_12345678000000000000000000000001'
     $failureId = 'AgentSandboxKill_12345678000000000000000000000002'
     $successTrace = "$startupTrace,agent:sandbox:stop:12345678-0000-0000-0000-000000000001"
+    $failureTrace = "$successTrace,agent:sandbox:stop-fail:12345678-0000-0000-0000-000000000002"
 
     $selectPage = {
         param([string] $Theme)
@@ -4737,10 +4738,10 @@ function Assert-AgentSandboxKillJourney {
     $success = Wait-ForUiOptional { By-Id $successId } 5000
     $failure = Wait-ForUiOptional { By-Id $failureId } 5000
     if (-not $success -or -not $failure -or -not $success.Current.IsKeyboardFocusable -or
-        $failure.Current.IsEnabled -or $failure.Current.IsKeyboardFocusable) {
+        -not $failure.Current.IsEnabled -or -not $failure.Current.IsKeyboardFocusable) {
         [Console]::Error.WriteLine(
-            "AgentSandboxKillStateFailed; Step=Initial; SuccessPresent=$([bool]$success); StoppingPresent=$([bool]$failure); StoppingEnabled=$(if ($failure) { $failure.Current.IsEnabled } else { 'missing' })")
-        throw 'The kill fixture did not expose one runnable Kill Switch and one disabled Stopping card.'
+            "AgentSandboxKillStateFailed; Step=Initial; SuccessPresent=$([bool]$success); FailurePresent=$([bool]$failure)")
+        throw 'The kill fixture did not expose both exact, keyboard-focusable Kill Switch rows.'
     }
     Show-Element $success
     Assert-FocusedId $successId 'Light Kill Switch focus before cancel'
@@ -4777,14 +4778,31 @@ function Assert-AgentSandboxKillJourney {
     Assert-Calls 0 $successTrace
     Write-Host "PASS: Agent Sandbox Kill Switch confirmed one exact stop-only dispatch, removed its card, and dispatched no Destroy; $successTrace"
 
-    $stopping = By-Id $failureId
-    if (-not $remaining -or -not $stopping -or $stopping.Current.IsEnabled) {
-        [Console]::Error.WriteLine(
-            "AgentSandboxKillStatusFailed; Step=Stopping; CardPresent=$([bool]$stopping); Enabled=$(if ($stopping) { $stopping.Current.IsEnabled } else { 'missing' })")
-        throw 'The synthetic Stopping card became enabled or disappeared after the successful stop.'
+    Show-Element $remaining
+    Assert-FocusedId $failureId 'Dark failing Kill Switch focus'
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+    $expectedFailure = Get-ResourceValue 'AgentSandboxesStopFailed'
+    $failedAction = Wait-ForUiOptional {
+        $element = By-Id 'AgentSandboxesLastAction'
+        if ($element -and $element.Current.Name -ceq $expectedFailure) { $element }
+    } 5000
+    $detailExpander = Wait-ForUiOptional { By-Id 'AgentSandboxesActionErrorDetail' } 5000
+    if ($detailExpander) {
+        $detailExpander.GetCurrentPattern(
+            [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
     }
-    Assert-Calls 0 $successTrace
-    Write-Host "PASS: Agent Sandbox Kill Switch stopped one card and kept the Stopping card disabled; $successTrace"
+    $detail = Wait-ForUiOptional { By-Id 'AgentSandboxesLastActionDetail' } 5000
+    $expectedDetail = (Get-ResourceValue 'AgentSandboxesStopFailedDetail') -f `
+        ([InvalidOperationException]::new().HResult)
+    $stillPresent = By-Id $failureId
+    if (-not $failedAction -or -not $detailExpander -or -not $detail -or
+        (Read-ElementText $detail) -cne $expectedDetail -or -not $stillPresent) {
+        [Console]::Error.WriteLine(
+            "AgentSandboxKillStatusFailed; Step=Failure; ActionPresent=$([bool]$failedAction); DetailPresent=$([bool]$detail); CardPresent=$([bool]$stillPresent)")
+        throw 'The synthetic stop failure did not show a human Error InfoBar with expandable raw detail while retaining its card.'
+    }
+    Assert-Calls 0 $failureTrace
+    Write-Host "PASS: Agent Sandbox Kill Switch failure used the Error InfoBar detail, retained its card, and dispatched no Destroy; $failureTrace"
 }
 
 function Assert-AgentSandboxMcpEnableJourney {

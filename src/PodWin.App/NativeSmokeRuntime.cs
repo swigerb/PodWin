@@ -273,6 +273,9 @@ internal sealed class NativeSmokeRuntime(
         var populated = PopulatedSnapshot(now);
         var sandboxes = populated.SandboxList.Where(sandbox =>
             sandbox.Id == AgentSandboxKillSuccessId || sandbox.Id == AgentSandboxKillFailureId)
+            .Select(sandbox => sandbox.Id == AgentSandboxKillFailureId
+                ? sandbox with { State = SandboxState.Running }
+                : sandbox)
             .ToImmutableArray();
         return populated with { Sandboxes = sandboxes };
     }

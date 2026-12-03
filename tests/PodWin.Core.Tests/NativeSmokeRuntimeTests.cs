@@ -3095,6 +3095,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal(
             [NativeSmokeRuntime.AgentSandboxKillSuccessId, NativeSmokeRuntime.AgentSandboxKillFailureId],
             before.SandboxList.Select(sandbox => sandbox.Id).ToArray());
+        Assert.All(before.SandboxList, sandbox => Assert.Equal(SandboxState.Running, sandbox.State));
         Assert.Equal("", fake.Trace);
         Assert.Equal(0, changes);
 
@@ -3521,19 +3522,23 @@ public sealed class NativeSmokeRuntimeTests
             declineTrace, StringComparison.Ordinal);
         var successTrace = journey.IndexOf("Assert-Calls 0 $successTrace", confirm,
             StringComparison.Ordinal);
+        var failureTrace = journey.IndexOf("Assert-Calls 0 $failureTrace", successTrace,
+            StringComparison.Ordinal);
         Assert.True(
             decline >= 0 && declineTrace > decline && confirm > declineTrace &&
-            successTrace > confirm,
-            "the journey must cancel, confirm one stop, and prove only the exact success trace");
+            successTrace > confirm && failureTrace > successTrace,
+            "the journey must cancel, confirm one stop, then prove the exact failure trace");
         Assert.Contains("$phase = 'Agent Sandbox Kill Switch action journey'",
             source, StringComparison.Ordinal);
         Assert.DoesNotContain("$phase = 'Agent Sandbox Kill Switch consent journey'",
             source, StringComparison.Ordinal);
         Assert.Contains("& $selectPage 'Light'", journey, StringComparison.Ordinal);
         Assert.Contains("& $selectPage 'Dark'", journey, StringComparison.Ordinal);
-        Assert.Contains("$failure.Current.IsEnabled -or $failure.Current.IsKeyboardFocusable",
+        Assert.Contains("-not $failure.Current.IsEnabled -or -not $failure.Current.IsKeyboardFocusable",
             journey, StringComparison.Ordinal);
         Assert.Contains("'AgentSandboxKillStoppingLabel.Text'", source, StringComparison.Ordinal);
+        Assert.Contains("AgentSandboxesActionErrorDetail", journey, StringComparison.Ordinal);
+        Assert.Contains("AgentSandboxesStopFailedDetail", journey, StringComparison.Ordinal);
         Assert.Contains("AgentSandboxKillStateFailed;", journey, StringComparison.Ordinal);
         Assert.Contains("AgentSandboxKillStatusFailed;", journey, StringComparison.Ordinal);
         Assert.Contains("dispatched no Destroy", journey, StringComparison.Ordinal);
