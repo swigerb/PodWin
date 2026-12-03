@@ -295,6 +295,23 @@ public sealed class ImageDetailsTests
         Assert.Equal("{x:Bind CopyName}", (string?)layerCopy.Attribute("AutomationProperties.Name"));
         Assert.Equal("{x:Bind CopyAutomationId}",
             (string?)layerCopy.Attribute("AutomationProperties.AutomationId"));
+        var layerBorder = Assert.Single(layerList.Descendants(Presentation + "Border"));
+        Assert.Equal("{StaticResource PodWinCardStyle}", (string?)layerBorder.Attribute("Style"));
+        var layerDigest = Assert.Single(layerList.Descendants(Presentation + "TextBlock"),
+            element => (string?)element.Attribute("Text") == "{x:Bind ShortDigest}");
+        Assert.Equal("{x:Bind Digest}", (string?)layerDigest.Attribute("ToolTipService.ToolTip"));
+        var revealLabel = Assert.Single(dialog.Descendants(Presentation + "TextBlock"),
+            element => (string?)element.Attribute("Text") ==
+                "{x:Bind ViewModel.RevealLabel, Mode=OneWay}");
+        Assert.Null(revealLabel.Attribute(xaml + "Uid"));
+        var revealCheckGlyph = Assert.Single(dialog.Descendants(Presentation + "FontIcon"),
+            element => (string?)element.Attribute("AutomationProperties.AutomationId") ==
+                "ImageDetailsRevealCheckGlyph");
+        Assert.Equal("{x:Bind ViewModel.EnvironmentValuesRevealed, Mode=OneWay}",
+            (string?)revealCheckGlyph.Attribute("Visibility"));
+        Assert.NotNull(dialog.Descendants(Presentation + "TextBlock")
+            .Single(element => (string?)element.Attribute("AutomationProperties.AutomationId") ==
+                "ImageDetailsEnvironmentStatus"));
         var usedByList = Assert.Single(dialog.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "ImageDetailsUsedByList");
         Assert.Equal("{x:Bind ViewModel.UsedByItems, Mode=OneWay}", (string?)usedByList.Attribute("ItemsSource"));
@@ -321,7 +338,7 @@ public sealed class ImageDetailsTests
         Assert.Equal("{x:Bind ViewModel.CanInspectSelected, Mode=OneWay}",
             (string?)detailsButton.Attribute("IsEnabled"));
         Assert.True(resources.ContainsKey("ImagesDetails.Content"));
-        Assert.True(resources.ContainsKey("ImageDetailsRevealLabel.Text"));
+        Assert.False(resources.ContainsKey("ImageDetailsRevealLabel.Text"));
     }
 
     [Fact]
@@ -360,7 +377,8 @@ public sealed class ImageDetailsTests
     [Fact]
     public async Task LayerRowsAreNumberedInRootFsOrderWithoutInventedSizes()
     {
-        var viewModel = CreateViewModel(CreateInspect([], ["sha256:base", "sha256:next"]));
+        var viewModel = new ImageDetailsViewModel(LocalizationTests.English,
+            _ => Task.FromResult(CreateInspect([], ["sha256:base", "sha256:next"])), _ => []);
 
         await viewModel.LoadAsync(CancellationToken.None);
 
@@ -369,6 +387,26 @@ public sealed class ImageDetailsTests
         Assert.Equal("sha256:aaaaaaaaaaaa",
             new ImageDetailsLayerRow(1, digest, "Copy").ShortDigest);
         Assert.StartsWith("ImageDetailsLayerCopy_", viewModel.LayerRows[0].CopyAutomationId);
+        Assert.Equal("Copy layer 1 digest", viewModel.LayerRows[0].CopyName);
+        Assert.Equal("Copy layer 2 digest", viewModel.LayerRows[1].CopyName);
+    }
+
+    [Fact]
+    public async Task ConfigurationLabelsKeepJsonLookingStringsQuoted()
+    {
+        var viewModel = CreateViewModel(CreateInspect([], labels: new()
+        {
+            ["n"] = "123",
+            ["b"] = "true",
+            ["z"] = "null"
+        }));
+
+        await viewModel.LoadAsync(CancellationToken.None);
+
+        var labels = viewModel.ConfigurationRows.Single(row => row.Key == "Labels").Value;
+        Assert.Contains("\"n\": \"123\"", labels, StringComparison.Ordinal);
+        Assert.Contains("\"b\": \"true\"", labels, StringComparison.Ordinal);
+        Assert.Contains("\"z\": \"null\"", labels, StringComparison.Ordinal);
     }
 
     [Fact]

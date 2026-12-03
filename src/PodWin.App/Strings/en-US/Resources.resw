@@ -1483,7 +1483,6 @@ Metadata:
 {8}</value></data>
   <data name="ImageDetailsEnvironmentNotice.Text" xml:space="preserve"><value>Environment values are masked by default. Revealing them displays sensitive values in memory only. PodWin does not copy these values automatically or save them, and they are re-masked when this dialog closes.</value></data>
   <data name="ImageDetailsReveal.AccessKey" xml:space="preserve"><value>M</value></data>
-  <data name="ImageDetailsRevealLabel.Text" xml:space="preserve"><value>Reveal environment values</value></data>
   <data name="ImageDetailsEnvironmentList.AutomationProperties.Name" xml:space="preserve"><value>Image environment variable names and masked values</value></data>
   <data name="ImageDetailsLayerList.AutomationProperties.Name" xml:space="preserve"><value>Image filesystem layers</value></data>
   <data name="ImageDetailsLayerCount" xml:space="preserve"><value>{0:N0} layers</value></data>
@@ -1863,7 +1862,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ImageDetailsConfigurationVolumesLabel" xml:space="preserve"><value>Volumes</value></data>
   <data name="ImageDetailsConfigurationWorkingDirectoryLabel" xml:space="preserve"><value>Working directory</value></data>
   <data name="ImageDetailsCopyConfiguration" xml:space="preserve"><value>Copy full configuration value</value></data>
-  <data name="ImageDetailsCopyLayer" xml:space="preserve"><value>Copy full layer digest</value></data>
+  <data name="ImageDetailsCopyLayer" xml:space="preserve"><value>Copy layer {0:N0} digest</value></data>
   <data name="ImageDetailsEnvironmentNoticeRedacted" xml:space="preserve"><value>Environment values are masked by default. Revealing them displays sensitive values in memory only. PodWin does not copy these values automatically or save them, and they are re-masked when this dialog closes.</value></data>
   <data name="ImageDetailsEnvironmentNoticeRevealed" xml:space="preserve"><value>Environment values are revealed in this dialog. They are re-masked when the dialog closes.</value></data>
   <data name="ImageDetailsValueCopied" xml:space="preserve"><value>Value copied. It is excluded from clipboard history and not synced to other devices.</value></data>

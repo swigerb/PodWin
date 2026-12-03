@@ -54,7 +54,7 @@ public sealed class XamlSharedStyleContractTests
         var propertyLabelWidth = resources.Elements()
             .Single(e => e.Name.LocalName == "Double" &&
                 (string?)e.Attribute(xamlNs + "Key") == "PodWinPropertyLabelMaxWidth");
-        Assert.Equal("160", propertyLabelWidth.Value.Trim());
+        Assert.Equal("164", propertyLabelWidth.Value.Trim());
         var monospace = resources.Elements()
             .Single(e => e.Name.LocalName == "FontFamily" &&
                 (string?)e.Attribute(xamlNs + "Key") == "PodWinMonospaceFont");

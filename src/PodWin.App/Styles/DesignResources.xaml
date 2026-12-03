@@ -22,7 +22,7 @@
     <x:Double x:Key="PodWinSpaceLarge">16</x:Double>
     <x:Double x:Key="PodWinShellMaxWidth">1728</x:Double>
     <x:Double x:Key="PodWinReadingMaxWidth">1072</x:Double>
-    <x:Double x:Key="PodWinPropertyLabelMaxWidth">160</x:Double>
+    <x:Double x:Key="PodWinPropertyLabelMaxWidth">164</x:Double>
     <x:Double x:Key="PodWinSettingsIconSize">20</x:Double>
     <x:Double x:Key="PodWinAboutIconSize">32</x:Double>
     <x:Double x:Key="PodWinTitleBarSearchMinWidth">240</x:Double>

@@ -89,6 +89,7 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
                 <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
+                           AutomationProperties.AutomationId="ImageDetailsEnvironmentStatus"
                            AutomationProperties.LiveSetting="Polite" />
                 <TextBlock Grid.Row="1" x:Uid="ImageDetailsEnvironmentNotice"
                            Text="{x:Bind ViewModel.EnvironmentNotice, Mode=OneWay}"
@@ -106,8 +107,7 @@
                                   Visibility="{x:Bind ViewModel.EnvironmentValuesRevealed, Mode=OneWay}"
                                   AutomationProperties.AutomationId="ImageDetailsRevealCheckGlyph"
                                   AutomationProperties.AccessibilityView="Raw" />
-                        <TextBlock x:Uid="ImageDetailsRevealLabel"
-                                   Text="{x:Bind ViewModel.RevealLabel, Mode=OneWay}" />
+                        <TextBlock Text="{x:Bind ViewModel.RevealLabel, Mode=OneWay}" />
                     </StackPanel>
                 </Button>
                 <ListView Grid.Row="3" x:Uid="ImageDetailsEnvironmentList" ItemsSource="{x:Bind ViewModel.EnvironmentVariables, Mode=OneWay}"

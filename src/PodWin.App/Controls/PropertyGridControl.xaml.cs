@@ -77,10 +77,10 @@ public sealed partial class PropertyGridControl : UserControl
         if (root.FindName("PropertyLabel") is not TextBlock label ||
             root.FindName("PropertyValue") is not TextBlock value ||
             root.FindName("PropertyCopy") is not Button copy ||
-            root.FindName(TemplateName("longPropertyValueExpander")) is not Expander expander ||
-            root.FindName(TemplateName("longPropertyValuePreview")) is not TextBlock preview ||
-            root.FindName(TemplateName("longPropertyValue")) is not TextBlock longValue ||
-            root.FindName(TemplateName("longPropertyCopy")) is not Button longCopy)
+            root.FindName("LongPropertyValueExpander") is not Expander expander ||
+            root.FindName("LongPropertyValuePreview") is not TextBlock preview ||
+            root.FindName("LongPropertyValue") is not TextBlock longValue ||
+            root.FindName("LongPropertyCopy") is not Button longCopy)
             return;
 
         value.Style = (Style)Resources[row.IsMonospace
@@ -109,11 +109,11 @@ public sealed partial class PropertyGridControl : UserControl
         AutomationProperties.SetName(longValue, row.Value);
         AutomationProperties.SetLabeledBy(longValue, label);
         AutomationProperties.SetName(expander, row.Label);
-        AutomationProperties.SetAutomationId(expander, AutomationIdPrefix + "expander_" + row.Key);
-        AutomationProperties.SetAutomationId(longValue, AutomationIdPrefix + "longValue_" + row.Key);
+        AutomationProperties.SetAutomationId(expander, AutomationIdPrefix + "Expander_" + row.Key);
+        AutomationProperties.SetAutomationId(longValue, AutomationIdPrefix + "LongValue_" + row.Key);
         AutomationProperties.SetAutomationId(longCopy, string.IsNullOrEmpty(CopyAutomationIdPrefix)
-            ? AutomationIdPrefix + "Copy_" + row.Key
-            : CopyAutomationIdPrefix + row.Key);
+            ? AutomationIdPrefix + "LongCopy_" + row.Key
+            : CopyAutomationIdPrefix + "LongCopy" + row.Key);
         AutomationProperties.SetName(longCopy, row.CopyName ?? "");
         ToolTipService.SetToolTip(longCopy, row.CopyName);
         longCopy.Tag = row;
@@ -126,6 +126,4 @@ public sealed partial class PropertyGridControl : UserControl
             CopyRequested?.Invoke(this, row);
     }
 
-    private static string TemplateName(string name) =>
-        char.ToUpperInvariant(name[0]) + name[1..];
 }

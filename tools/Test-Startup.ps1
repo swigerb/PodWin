@@ -10982,6 +10982,7 @@ function Assert-DialogGeometryJourney {
                         $reveal
                     }
                 } 'the visible image values-revealed label and state'
+                $null = Wait-ForUi { By-Name 'Values revealed' } 'the visible image values-revealed text'
                 $null = Wait-ForUi { By-Name 'PATH=/usr/bin' } 'the revealed image environment value'
             } elseif ($listId -eq 'ImageDetailsLayerList') {
                 $null = Wait-ForUi { By-Name '1' } 'the first numbered image layer'
@@ -10989,7 +10990,7 @@ function Assert-DialogGeometryJourney {
                 $null = Wait-ForUi {
                     $copy = By-Id 'ImageDetailsLayerCopy_1'
                     if ($copy -and $copy.Current.IsKeyboardFocusable -and
-                        $copy.Current.Name -ceq 'Copy full layer digest') {
+                        $copy.Current.Name -ceq 'Copy layer 1 digest') {
                         $copy
                     }
                 } 'the accessible inline image layer Copy button'
