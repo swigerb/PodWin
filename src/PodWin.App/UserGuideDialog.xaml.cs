@@ -220,15 +220,13 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
                     {
                         var hyperlink = new Hyperlink
                         {
-                            UnderlineStyle = UnderlineStyle.Single,
-                            Foreground = UserGuideLinkBrush.Foreground
+                            UnderlineStyle = UnderlineStyle.Single
                         };
                         hyperlink.Inlines.Add(new Run { Text = inline.Text });
                         hyperlink.Inlines.Add(new Run
                         {
                             Text = " " + UserGuideViewModel.ExternalLinkGlyph,
-                            FontFamily = UserGuideErrorIcon.FontFamily,
-                            Foreground = UserGuideLinkBrush.Foreground
+                            FontFamily = UserGuideErrorIcon.FontFamily
                         });
                         hyperlink.Click += async (_, _) => await LaunchGuideLinkAsync(uri);
                         AutomationProperties.SetName(hyperlink, ViewModel.ExternalLinkAccessibleName(inline.Text));

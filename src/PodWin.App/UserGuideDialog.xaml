@@ -37,8 +37,6 @@
                       Visibility="{x:Bind ViewModel.IsLoadFailed, Mode=OneWay}" />
             <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
                        AutomationProperties.LiveSetting="Polite" />
-            <TextBlock x:Name="UserGuideLinkBrush" Visibility="Collapsed"
-                       Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
         </Grid>
         <TextBox Grid.Row="1" x:Name="FilterBox" x:Uid="UserGuideFilter"
                  AutomationProperties.AutomationId="UserGuideFilter"

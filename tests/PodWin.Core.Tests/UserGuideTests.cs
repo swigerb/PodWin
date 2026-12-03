@@ -266,7 +266,8 @@ public sealed class UserGuideTests
         Assert.Contains("ToolTipService.SetToolTip(hyperlink, uri.AbsoluteUri)", code);
         Assert.Contains("Text = \" \" + UserGuideViewModel.ExternalLinkGlyph", code);
         Assert.Contains("FontFamily = UserGuideErrorIcon.FontFamily", code);
-        Assert.Contains("Foreground = UserGuideLinkBrush.Foreground", code);
+        Assert.DoesNotContain("Foreground = UserGuideLinkBrush.Foreground", code,
+            StringComparison.Ordinal);
         Assert.Equal("\uE8A7", UserGuideViewModel.ExternalLinkGlyph);
         Assert.DoesNotContain(LocalizationTests.resources.Keys,
             key => key == "UserGuideExternalLinkGlyph");
@@ -280,8 +281,10 @@ public sealed class UserGuideTests
         Assert.Contains("UserGuideDocument.TryCreateSafeHttpsUri(uri.AbsoluteUri, out var safeUri)", launch);
         Assert.Contains("AutomationProperties.SetAutomationId(hyperlink, \"UserGuideExternalLink\")", append);
         var xamlSource = Read("AppSource", "UserGuideDialog.xaml");
-        Assert.Contains("x:Name=\"UserGuideLinkBrush\"", xamlSource);
-        Assert.Contains("Foreground=\"{ThemeResource AccentTextFillColorPrimaryBrush}\"", xamlSource);
+        Assert.DoesNotContain("x:Name=\"UserGuideLinkBrush\"", xamlSource, StringComparison.Ordinal);
+        Assert.DoesNotContain("Foreground=\"{ThemeResource AccentTextFillColorPrimaryBrush}\"",
+            xamlSource, StringComparison.Ordinal);
+        Assert.DoesNotContain("Foreground =", append, StringComparison.Ordinal);
         Assert.Contains("Foreground=\"{ThemeResource SystemFillColorCriticalBrush}\"", xamlSource);
         Assert.Contains("InlineUIContainer", code);
         Assert.Contains("GuideTextScroll.ChangeView", code);
