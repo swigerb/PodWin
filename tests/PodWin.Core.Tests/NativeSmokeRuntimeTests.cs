@@ -1583,11 +1583,12 @@ public sealed class NativeSmokeRuntimeTests
 
         var geometry = FunctionBody(source, "function Assert-DialogGeometryJourney {");
         Assert.Contains("$guideBody = By-Id 'UserGuideText'", geometry, StringComparison.Ordinal);
-        Assert.Contains(        "$text = if ($guideBody) { (Read-ElementText $guideBody) -join '' } else { '' }",
+        Assert.Contains("$text = if ($guideBody) { (Read-ElementText $guideBody) -join '' } else { '' }",
             geometry, StringComparison.Ordinal);
         Assert.Contains(
-            "$text.StartsWith('Direct installs require Windows 11 22H2', [StringComparison]::Ordinal)",
+            "$text.StartsWith('• Platform: Direct installs require Windows 11 22H2'",
             geometry, StringComparison.Ordinal);
+        Assert.Contains("[StringComparison]::Ordinal)", geometry, StringComparison.Ordinal);
         Assert.Contains(
             "$guideSecondText = Wait-ForUi {",
             geometry, StringComparison.Ordinal);
@@ -6406,6 +6407,10 @@ public sealed class NativeSmokeRuntimeTests
         Assert.DoesNotContain("InvokePattern", body, StringComparison.Ordinal);
 
         var missingGuide = FunctionBody(source, "function Assert-MissingGuideJourney {");
+        Assert.Contains("$errorIcon = By-Id 'UserGuideErrorIcon'", missingGuide, StringComparison.Ordinal);
+        Assert.Contains("The user guide read-failure icon is not visible inside the dialog",
+            missingGuide, StringComparison.Ordinal);
+        Assert.Contains("By-Id 'UserGuideStatus'", missingGuide, StringComparison.Ordinal);
         Assert.Contains("Get-PaletteGroupHeader 'Actions'", body, StringComparison.Ordinal);
         Assert.Contains("Send-Text 'user guide'", missingGuide, StringComparison.Ordinal);
         Assert.Contains("'the missing user guide opened from the palette action'", missingGuide, StringComparison.Ordinal);

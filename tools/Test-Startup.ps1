@@ -9983,9 +9983,16 @@ function Assert-MissingGuideJourney {
         $script:phase = "$theme missing user guide"
         Open-AboutUserGuide
         $status = Wait-ForUi { Visible-Name $failedText } 'the user guide read-failure status'
+        $errorIcon = By-Id 'UserGuideErrorIcon'
         Assert-DialogGeometry 'Missing user guide' $theme -CheckTheme
         $parts = Get-DialogParts
         if (-not $parts -or -not (Test-ElementWithin $status $parts.Root)) { throw 'The user guide read-failure status is not inside the dialog.' }
+        if (-not $errorIcon -or -not (Test-ElementWithin $errorIcon $parts.Root)) {
+            throw "The user guide read-failure icon is not visible inside the dialog [$theme]."
+        }
+        if (-not (By-Id 'UserGuideStatus')) {
+            throw "The accessible user guide status is missing [$theme]."
+        }
         foreach ($text in $transientTexts) {
             if (Visible-Name $text) { throw "The failed user guide still shows '$text'." }
         }
@@ -10054,7 +10061,7 @@ function Assert-MissingGuideJourney {
     }
     Close-Dialog 'Missing user guide from palette' 'SessionStatusButton' -Escape -GoneId 'UserGuideText'
     Assert-Calls 0 $startupTrace
-    Write-Host 'PASS: missing user guide showed its failure status, focused Close, kept Tab and Shift+Tab inside the dialog off the empty panes, and Esc restored focus to the opener in Light and Dark with no runtime dispatch.'
+    Write-Host 'PASS: missing user guide showed its failure status and error icon, focused Close, kept Tab and Shift+Tab inside the dialog off the empty panes, and Esc restored focus to the opener in Light and Dark with no runtime dispatch.'
 }
 
 function Assert-DialogGeometryJourney {
@@ -10250,7 +10257,8 @@ function Assert-DialogGeometryJourney {
                     if ($focused -and $focused.Current.ProcessId -eq $process.Id -and
                         $focused.Current.ClassName -eq 'ListViewItem' -and
                         $focused.Current.Name -eq 'Getting started' -and
-                        $text.StartsWith('Direct installs require Windows 11 22H2', [StringComparison]::Ordinal)) { $focused }
+                        $text.StartsWith('• Platform: Direct installs require Windows 11 22H2',
+                            [StringComparison]::Ordinal)) { $focused }
                 }
                 catch {
                     if (-not (Test-UiElementUnavailable $_.Exception)) { throw }

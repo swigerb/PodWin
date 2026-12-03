@@ -173,8 +173,12 @@ public sealed class UserGuideTests
         Assert.Contains("Path.Combine(AppContext.BaseDirectory, \"docs\", \"user-guide.rst\"), token)", dialog);
         Assert.Contains("await ViewModel.LoadAsync(token)", dialog);
         Assert.Contains("lifetime.Cancel();", dialog);
-        Assert.DoesNotMatch("Launcher|Process|https?://", dialog);
-        Assert.DoesNotMatch("Launcher|Process|https?:|\"https\"", Read("ShellSource", "UserGuideDocument.cs"));
+        Assert.DoesNotMatch("Process|https?://", dialog);
+        Assert.Contains("Launcher.LaunchUriAsync", dialog);
+        Assert.Contains("UserGuideDocument.TryCreateSafeHttpsUri", dialog);
+        Assert.Contains("Uri.UriSchemeHttps", Read("ShellSource", "UserGuideDocument.cs"));
+        Assert.DoesNotMatch("Process|ms-settings:|javascript:|file:",
+            Read("ShellSource", "UserGuideDocument.cs"));
     }
 
     [Fact]
@@ -196,7 +200,7 @@ public sealed class UserGuideTests
         Assert.Equal("UserGuideDialog", (string?)dialog.Root.Attribute(xaml + "Uid"));
         Assert.Equal("Dialog_Opened", (string?)dialog.Root.Attribute("Opened"));
         var grid = Assert.Single(dialog.Descendants(), e => e.Name.LocalName == "Grid" && e.Attribute("MaxHeight") is not null);
-        Assert.Equal("480", (string?)grid.Attribute("MaxHeight"));
+        Assert.Equal("{StaticResource PodWinUserGuideMaxHeight}", (string?)grid.Attribute("MaxHeight"));
         Assert.DoesNotContain(dialog.Descendants(), e => (string?)e.Attribute(xaml + "Key") == "ContentDialogMaxWidth");
         var filter = Assert.Single(dialog.Descendants(), e =>
             (string?)e.Attribute("AutomationProperties.AutomationId") == "UserGuideFilter");
@@ -219,7 +223,7 @@ public sealed class UserGuideTests
         Assert.Equal("True", (string?)text.Attribute("IsTextSelectionEnabled"));
         Assert.Equal("True", (string?)text.Attribute("IsTabStop"));
         Assert.Equal("Wrap", (string?)text.Attribute("TextWrapping"));
-        Assert.Equal("22", (string?)text.Attribute("LineHeight"));
+        Assert.Equal("{StaticResource PodWinUserGuideLineHeight}", (string?)text.Attribute("LineHeight"));
         Assert.Null(text.Attribute("Style"));
         Assert.Equal("{ThemeResource ContentControlThemeFontFamily}", (string?)text.Attribute("FontFamily"));
         Assert.Null(text.Attribute("Text"));
@@ -236,6 +240,14 @@ public sealed class UserGuideTests
         var status = Assert.Single(dialog.Descendants(), e => e.Name.LocalName == "TextBlock"
             && (string?)e.Attribute("Text") == "{x:Bind ViewModel.Status, Mode=OneWay}");
         Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
+        var statusPanel = Assert.Single(dialog.Descendants(), e =>
+            (string?)e.Attribute("AutomationProperties.AutomationId") == "UserGuideStatus");
+        Assert.Equal("UserGuideStatus", (string?)statusPanel.Attribute(xaml + "Uid"));
+        var errorIcon = Assert.Single(dialog.Descendants(), e =>
+            (string?)e.Attribute("AutomationProperties.AutomationId") == "UserGuideErrorIcon");
+        Assert.Equal("\uEA39", (string?)errorIcon.Attribute("Glyph"));
+        Assert.Equal("{x:Bind ViewModel.IsLoadFailed, Mode=OneWay}",
+            (string?)errorIcon.Attribute("Visibility"));
         foreach (var key in new[] { "UserGuideDialog.Title", "UserGuideDialog.CloseButtonText", "UserGuideDefaultSectionTitle",
             "UserGuideDialog.AutomationProperties.Name", "UserGuideText.AutomationProperties.Name",
             "UserGuideSections.AutomationProperties.Name", "UserGuideFilter.PlaceholderText",
@@ -249,6 +261,14 @@ public sealed class UserGuideTests
         Assert.Contains("UserGuideBlockKind.Literal", code);
         Assert.Contains("monospaceFont = GuideTextScroll.FontFamily", code);
         Assert.Contains("FontFamily = monospaceFont", code);
+        Assert.Contains("AppendInlines", code);
+        Assert.Contains("ViewModel.ExternalLinkAccessibleName(inline.Text)", code);
+        Assert.Contains("ToolTipService.SetToolTip(hyperlink, uri.AbsoluteUri)", code);
+        Assert.Contains("Text = \" \" + ViewModel.ExternalLinkGlyph", code);
+        Assert.Contains("FontFamily = UserGuideErrorIcon.FontFamily", code);
+        Assert.Equal("\uE8A7", LocalizationTests.English.GetString("UserGuideExternalLinkGlyph"));
+        Assert.Contains("ReportExternalLinkFailure(safeUri)", code);
+        Assert.Contains("if (!await operation)", code);
         Assert.Contains("InlineUIContainer", code);
         Assert.Contains("GuideTextScroll.ChangeView", code);
         Assert.Contains("SectionList.ScrollIntoView(ViewModel.SelectedSection)", code);
@@ -265,6 +285,12 @@ public sealed class UserGuideTests
         var monospace = Assert.Single(design.Descendants(), e =>
             (string?)e.Attribute(xaml + "Key") == "PodWinMonospaceFont");
         Assert.Equal("Cascadia Mono, Consolas", monospace.Value);
+        Assert.Equal("480", (string?)Assert.Single(design.Descendants(), e =>
+            (string?)e.Attribute(xaml + "Key") == "PodWinUserGuideMaxHeight"));
+        Assert.Equal("200", (string?)Assert.Single(design.Descendants(), e =>
+            (string?)e.Attribute(xaml + "Key") == "PodWinUserGuideSectionPaneWidth"));
+        Assert.Equal("22", (string?)Assert.Single(design.Descendants(), e =>
+            (string?)e.Attribute(xaml + "Key") == "PodWinUserGuideLineHeight"));
     }
 
     [Fact]
@@ -366,18 +392,47 @@ public sealed class UserGuideTests
     }
 
     [Fact]
-    public void ParseFlattensHardWrappedHttpsSetupLinkAndRelativeGuideLinksToReadableText()
+    public void PackagedGuideKeepsTheRelatedResourcesSectionUsefulOffline()
     {
         var source = Read("docs", "user-guide.rst");
+        Assert.DoesNotMatch(@"\bPodWin\s+1(?:\.\d+)*\b", source);
         var link = Regex.Match(source, @"`official WSLc setup guide\s+<(?<target>[^>\s]+)>`_");
         Assert.True(link.Success);
         var target = link.Groups["target"].Value;
         Assert.True(Uri.TryCreate(target, UriKind.Absolute, out var uri));
         Assert.Equal(Uri.UriSchemeHttps, uri.Scheme);
         Assert.Equal("learn.microsoft.com", uri.Host);
+        Assert.Contains("`Official PodWin website <https://podwin.app>`_", source, StringComparison.Ordinal);
+        Assert.Contains("`Microsoft Store listing <https://apps.microsoft.com/detail/9P48Q1CXZ8KH>`_", source,
+            StringComparison.Ordinal);
+        var relatedSource = Regex.Match(source,
+            @"(?ms)^Source and related guides\r?\n-+\r?\n(?<body>.*)\z").Groups["body"].Value;
+        Assert.NotEmpty(relatedSource);
+        Assert.DoesNotContain("every guide and reference shipped with PodWin",
+            relatedSource, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Setup troubleshooting", relatedSource, StringComparison.Ordinal);
+        Assert.Contains("Session troubleshooting", relatedSource, StringComparison.Ordinal);
+        Assert.Contains("Support information", relatedSource, StringComparison.Ordinal);
+        var relatedTargets = Regex.Matches(relatedSource, @"<(?<target>[^>\r\n]+)>")
+            .Select(match => match.Groups["target"].Value)
+            .ToArray();
+        Assert.Equal(2, relatedTargets.Length);
+        Assert.All(relatedTargets, target =>
+        {
+            Assert.True(UserGuideDocument.TryCreateSafeHttpsUri(target, out _), target);
+            Assert.StartsWith("https://", target, StringComparison.Ordinal);
+        });
         var sections = UserGuideDocument.Parse(source, "Untitled guide", "Warning");
         var related = Assert.Single(sections, s => s.Title == "Source and related guides").Text;
-        Assert.Contains("See Runtime architecture and trade-offs for separate-runtime inventories and VM boundaries, and Troubleshooting for actual error messages and recovery.", related, StringComparison.Ordinal);
+        Assert.Contains("Setup troubleshooting", related, StringComparison.Ordinal);
+        Assert.Contains("Session troubleshooting", related, StringComparison.Ordinal);
+        Assert.Contains("Support information", related, StringComparison.Ordinal);
+        Assert.Contains("Official PodWin website", related, StringComparison.Ordinal);
+        Assert.Contains("Microsoft Store listing", related, StringComparison.Ordinal);
+        var gettingStarted = Assert.Single(sections, s => s.Title == "Getting started");
+        Assert.Contains(gettingStarted.Blocks, block => block.Kind == UserGuideBlockKind.ListItem);
+        var agentSandboxes = Assert.Single(sections, s => s.Title == "Agent Sandboxes and opt-in MCP");
+        Assert.Contains(agentSandboxes.Blocks, block => block.Kind == UserGuideBlockKind.ListItem);
     }
 
     [Fact]
@@ -437,6 +492,122 @@ public sealed class UserGuideTests
         var positions = fragments.Select(f => section.Text.IndexOf(f, StringComparison.Ordinal)).ToArray();
         Assert.DoesNotContain(-1, positions);
         Assert.Equal(positions.Order().ToArray(), positions);
+    }
+
+    [Fact]
+    public void ParsePreservesLiteralAndStrongInlineRuns()
+    {
+        var section = Assert.Single(UserGuideDocument.Parse(
+            """
+            Guide
+            =====
+
+            Run ``podwin sandbox create`` and choose **Continue**.
+            """, "Guide", "Warning"));
+
+        var block = Assert.Single(section.Blocks);
+        Assert.Equal("Run podwin sandbox create and choose Continue.", block.Text);
+        Assert.Collection(block.Inlines,
+            inline => Assert.Equal(new(UserGuideInlineKind.Text, "Run "), inline),
+            inline => Assert.Equal(new(UserGuideInlineKind.Literal, "podwin sandbox create"), inline),
+            inline => Assert.Equal(new(UserGuideInlineKind.Text, " and choose "), inline),
+            inline => Assert.Equal(new(UserGuideInlineKind.Strong, "Continue"), inline),
+            inline => Assert.Equal(new(UserGuideInlineKind.Text, "."), inline));
+    }
+
+    [Fact]
+    public void ParseRetainsOnlyAbsoluteHttpsHyperlinks()
+    {
+        var section = Assert.Single(UserGuideDocument.Parse(
+            """
+            Guide
+            =====
+
+            Read `Official site <https://podwin.app/guide>`_, `Plain HTTP <http://podwin.app>`_,
+            `Local guide <../guide.rst>`_, and `Script <javascript:alert(1)>`_.
+            """, "Guide", "Warning"));
+        var inlines = Assert.Single(section.Blocks).Inlines;
+
+        var hyperlink = Assert.Single(inlines, inline => inline.Kind == UserGuideInlineKind.Hyperlink);
+        Assert.Equal("Official site", hyperlink.Text);
+        Assert.Equal("https://podwin.app/guide", hyperlink.Target);
+        Assert.All(inlines.Where(inline => inline.Target is not null),
+            inline => Assert.StartsWith("https://", inline.Target, StringComparison.Ordinal));
+        Assert.Contains(inlines, inline => inline.Kind == UserGuideInlineKind.Text && inline.Text == "Plain HTTP");
+        Assert.Contains(inlines, inline => inline.Kind == UserGuideInlineKind.Text && inline.Text == "Local guide");
+        Assert.Contains(inlines, inline => inline.Kind == UserGuideInlineKind.Text && inline.Text == "Script");
+        Assert.Equal("Read Official site, Plain HTTP, Local guide, and Script.", section.Text);
+    }
+
+    [Theory]
+    [InlineData("https://podwin.app/guide", true)]
+    [InlineData("HTTPS://PODWIN.APP/guide", true)]
+    [InlineData("https://apps.microsoft.com:443/detail/9P48Q1CXZ8KH", true)]
+    [InlineData("http://podwin.app/guide", false)]
+    [InlineData("https://a@podwin.app/guide", false)]
+    [InlineData("https://user:pass@podwin.app/guide", false)]
+    [InlineData("https://xn--80ak6aa92e.com/guide", false)]
+    [InlineData("https://пример.com/guide", false)]
+    [InlineData(" https://podwin.app/guide", false)]
+    [InlineData("https://podwin.app/guide ", false)]
+    [InlineData("\thttps://podwin.app/guide", false)]
+    [InlineData("https:\\evil.example/guide", false)]
+    [InlineData("https://127.0.0.1/guide", false)]
+    [InlineData("https://[::1]/guide", false)]
+    [InlineData("javascript:alert(1)", false)]
+    [InlineData("file:///C:/guide.txt", false)]
+    [InlineData("ms-settings:network", false)]
+    [InlineData("vscode://file/example", false)]
+    [InlineData(@"\\server\share\guide.rst", false)]
+    [InlineData("../guide.rst", false)]
+    [InlineData("//podwin.app/guide", false)]
+    [InlineData("https:podwin.app/guide", false)]
+    [InlineData("https:///guide", false)]
+    [InlineData("https://podwin_app.example/guide", false)]
+    public void LinkGateAndParserAgreeOnStrictHttpsDnsTargets(string target, bool expected)
+    {
+        Assert.Equal(expected, UserGuideDocument.TryCreateSafeHttpsUri(target, out _));
+
+        var section = Assert.Single(UserGuideDocument.Parse(
+            $"Guide\n=====\n\nRead `Target <{target}>`_.", "Guide", "Warning"));
+        var inline = Assert.Single(section.Blocks[0].Inlines, inline => inline.Text == "Target");
+        Assert.Equal(expected
+            ? UserGuideInlineKind.Hyperlink
+            : UserGuideInlineKind.Text, inline.Kind);
+        Assert.Equal(expected ? target : null, inline.Target);
+    }
+
+    [Fact]
+    public void ExternalLinkFeedbackIsLocalizedAndAccessible()
+    {
+        var model = new UserGuideViewModel(
+            LocalizationTests.English, _ => Task.FromResult("Guide\n=====\n\nBody."));
+
+        Assert.Equal("Official site, opens in your browser",
+            model.ExternalLinkAccessibleName("Official site"));
+
+        var uri = new Uri("https://podwin.app/guide");
+        model.ReportExternalLinkFailure(uri);
+        Assert.Contains(uri.AbsoluteUri, model.Status, StringComparison.Ordinal);
+        Assert.Contains("could not open", model.Status, StringComparison.OrdinalIgnoreCase);
+        Assert.False(model.IsLoadFailed);
+    }
+
+    [Theory]
+    [InlineData("Before ``unterminated")]
+    [InlineData("Before **unterminated")]
+    [InlineData("Before *unterminated")]
+    [InlineData("Before `link <https://podwin.app>")]
+    public void MalformedInlineMarkupDegradesToUnchangedText(string sourceText)
+    {
+        var section = Assert.Single(UserGuideDocument.Parse(
+            $"Guide\n=====\n\n{sourceText}", "Guide", "Warning"));
+
+        var block = Assert.Single(section.Blocks);
+        Assert.Equal(sourceText, block.Text);
+        var inline = Assert.Single(block.Inlines);
+        Assert.Equal(UserGuideInlineKind.Text, inline.Kind);
+        Assert.Equal(sourceText, inline.Text);
     }
 
     [Fact]
@@ -580,6 +751,7 @@ public sealed class UserGuideTests
         Assert.Null(model.SelectedSection);
         Assert.Equal(0, model.SelectedSectionIndex);
         Assert.Equal("", model.SelectedSectionText);
+        Assert.True(model.IsLoadFailed);
     }
 
     [Fact]

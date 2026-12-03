@@ -13,6 +13,13 @@ public sealed partial class UserGuideViewModel(
 
     public static string RowAccessibleName(UserGuideSection item) => item.Title;
 
+    public string ExternalLinkAccessibleName(string label) =>
+        string.Format(CultureInfo.CurrentCulture,
+            strings.GetString("UserGuideExternalLinkName"), label);
+
+    public string ExternalLinkGlyph { get; } =
+        strings.GetString("UserGuideExternalLinkGlyph");
+
     [ObservableProperty]
     public partial string Content { get; private set; } = "";
 
@@ -31,6 +38,9 @@ public sealed partial class UserGuideViewModel(
     public bool HasSections => Sections.Count > 0;
 
     public string SelectedSectionText => SelectedSection?.Text ?? "";
+
+    [ObservableProperty]
+    public partial bool IsLoadFailed { get; private set; }
 
     public string Filter
     {
@@ -52,6 +62,7 @@ public sealed partial class UserGuideViewModel(
         Content = "";
         ClearSections();
         Filter = "";
+        IsLoadFailed = false;
         Status = strings.GetString("UserGuideLoading");
         try
         {
@@ -71,8 +82,16 @@ public sealed partial class UserGuideViewModel(
         {
             cancellationToken.ThrowIfCancellationRequested();
             ClearSections();
+            IsLoadFailed = true;
             Status = strings.GetString("UserGuideFailed");
         }
+    }
+
+    public void ReportExternalLinkFailure(Uri uri)
+    {
+        ArgumentNullException.ThrowIfNull(uri);
+        Status = string.Format(CultureInfo.CurrentCulture,
+            strings.GetString("UserGuideExternalLinkFailed"), uri.AbsoluteUri);
     }
 
     partial void OnSelectedSectionChanged(UserGuideSection? value)

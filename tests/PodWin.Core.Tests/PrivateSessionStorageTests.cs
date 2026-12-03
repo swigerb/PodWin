@@ -1009,11 +1009,6 @@ public sealed class PrivateSessionStorageTests
                     @"var lines = source.Replace(""\r\n"", ""\n"", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');",
                     "Replace")] =
                     (2, "Both receivers are source text; Replace normalizes line endings."),
-                [CallKey(
-                    "src/PodWin.Presentation/UserGuideDocument.cs",
-                    "private static string Inline(string text) => InlineRegex().Replace(text, match =>",
-                    "Replace")] =
-                    (1, "The receiver is a regular expression replacing document markup."),
             };
 
         var root = SourceTree.Root();

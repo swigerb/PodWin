@@ -14,7 +14,7 @@
   <data name="UserGuideWarningLabel" xml:space="preserve"><value>Warning</value></data>
   <data name="UserGuideDefaultSectionTitle" xml:space="preserve"><value>PodWin user guide</value></data>
   <data name="UserGuideLoading" xml:space="preserve"><value>Loading the packaged user guide...</value></data>
-  <data name="UserGuideReady" xml:space="preserve"><value>Choose a section to read. Images are omitted, and links are shown as plain text.</value></data>
+  <data name="UserGuideReady" xml:space="preserve"><value>Choose a section to read. Images are omitted; HTTPS links open in your browser.</value></data>
   <data name="UserGuideNoTopicsMatch" xml:space="preserve"><value>No topics match "{0}".</value></data>
   <data name="UserGuideFailed" xml:space="preserve"><value>The packaged user guide could not be read. Keep the full PodWin installation together or reinstall it from your trusted source. Official Microsoft setup links remain available in the main window.</value></data>
   <data name="EnvironmentStatusTitle" xml:space="preserve"><value>Environment status</value></data>
@@ -426,7 +426,7 @@
   <data name="ShellNavNetworks.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+4</value></data>
   <data name="ShellNavCompose.Content" xml:space="preserve"><value>Compose</value></data>
   <data name="ShellNavCompose.AutomationProperties.Name" xml:space="preserve"><value>Compose</value></data>
-  <data name="ShellNavCompose.AutomationProperties.HelpText" xml:space="preserve"><value>Not available in PodWin 1.0</value></data>
+  <data name="ShellNavCompose.AutomationProperties.HelpText" xml:space="preserve"><value>Not available in this version of PodWin</value></data>
   <data name="ShellNavEnvironment.Content" xml:space="preserve"><value>Environment</value></data>
   <data name="ShellNavEnvironment.AutomationProperties.Name" xml:space="preserve"><value>Environment</value></data>
   <data name="ShellNavEnvironment.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+5</value></data>
@@ -1916,4 +1916,10 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainersStaleSnapshotAfterPull" xml:space="preserve"><value>An image pull may have changed this inventory — showing last-known snapshot from {0}. Refresh to update container states.</value></data>
   <data name="ContainersStaleSnapshotNotice" xml:space="preserve"><value>Last refresh failed — showing last-known snapshot from {0}. Container states may have changed.</value></data>
   <data name="ContainersStaleSnapshotWarning" xml:space="preserve"><value>Session stopped — showing last-known snapshot from {0}. Container states may no longer be active.</value></data>
+  <!-- AUD-18 (Track 4B part 2) -->
+  <data name="UserGuideErrorIcon.AutomationProperties.Name" xml:space="preserve"><value>User guide could not be loaded</value></data>
+  <data name="UserGuideExternalLinkFailed" xml:space="preserve"><value>PodWin could not open {0} in your browser. Copy the address from the link tooltip and try again.</value></data>
+  <data name="UserGuideExternalLinkGlyph" xml:space="preserve"><value>&#xE8A7;</value></data>
+  <data name="UserGuideExternalLinkName" xml:space="preserve"><value>{0}, opens in your browser</value></data>
+  <data name="UserGuideStatus.AutomationProperties.Name" xml:space="preserve"><value>User guide status</value></data>
 </root>

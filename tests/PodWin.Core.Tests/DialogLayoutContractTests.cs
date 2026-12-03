@@ -26,9 +26,21 @@ public sealed class DialogLayoutContractTests
     private static XElement Content(XElement element) =>
         element.Elements().First(e => !e.Name.LocalName.Contains('.', StringComparison.Ordinal));
 
-    private static double Size(XElement element, string attribute, string context) =>
-        double.Parse((string?)element.Attribute(attribute)
-            ?? throw new Xunit.Sdk.XunitException($"{context} has no {attribute}"), CultureInfo.InvariantCulture);
+    private static double Size(XElement element, string attribute, string context)
+    {
+        var value = (string?)element.Attribute(attribute)
+            ?? throw new Xunit.Sdk.XunitException($"{context} has no {attribute}");
+        var resource = Regex.Match(value, @"^\{StaticResource (?<key>[A-Za-z0-9_]+)\}$");
+        if (resource.Success)
+        {
+            var design = XDocument.Load(
+                Path.Combine(AppContext.BaseDirectory, "AppSource", "Styles", "DesignResources.xaml"));
+            var resourceElement = design.Descendants()
+                .Single(e => (string?)e.Attribute(XName.Get("Key", xamlNamespace)) == resource.Groups["key"].Value);
+            value = resourceElement.Value;
+        }
+        return double.Parse(value, CultureInfo.InvariantCulture);
+    }
 
     private const string xamlNamespace = "http://schemas.microsoft.com/winfx/2006/xaml";
     private static readonly string[] detailDialogs =

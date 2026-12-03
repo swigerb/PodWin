@@ -7,10 +7,11 @@
     AutomationProperties.AutomationId="UserGuideDialog"
     Opened="Dialog_Opened"
     Closed="Dialog_Closed">
-    <Grid x:Name="GuideLayout" MaxHeight="480" ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+    <Grid x:Name="GuideLayout" MaxHeight="{StaticResource PodWinUserGuideMaxHeight}"
+          ColumnSpacing="{StaticResource PodWinSpaceMedium}"
           RowSpacing="{StaticResource PodWinSpaceSmall}">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="200" />
+            <ColumnDefinition Width="{StaticResource PodWinUserGuideSectionPaneWidth}" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
@@ -18,8 +19,25 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <TextBlock Grid.ColumnSpan="2" Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
-                   AutomationProperties.LiveSetting="Polite" />
+        <Grid x:Name="UserGuideStatusPanel" Grid.ColumnSpan="2"
+              x:Uid="UserGuideStatus"
+              AutomationProperties.AutomationId="UserGuideStatus"
+              Padding="{StaticResource PodWinUserGuideStatusPadding}"
+              ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <FontIcon x:Name="UserGuideErrorIcon"
+                      x:Uid="UserGuideErrorIcon"
+                      AutomationProperties.AutomationId="UserGuideErrorIcon"
+                      Glyph="&#xEA39;"
+                      FontFamily="Segoe Fluent Icons"
+                      Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                      Visibility="{x:Bind ViewModel.IsLoadFailed, Mode=OneWay}" />
+            <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Polite" />
+        </Grid>
         <TextBox Grid.Row="1" x:Name="FilterBox" x:Uid="UserGuideFilter"
                  AutomationProperties.AutomationId="UserGuideFilter"
                  Text="{x:Bind ViewModel.Filter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -50,7 +68,7 @@
                            IsTabStop="True"
                            IsTextSelectionEnabled="True"
                            TextWrapping="Wrap"
-                           LineHeight="22"
+                           LineHeight="{StaticResource PodWinUserGuideLineHeight}"
                            KeyDown="GuideText_KeyDown" />
         </ScrollViewer>
     </Grid>
