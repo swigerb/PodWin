@@ -10426,9 +10426,6 @@ function Assert-DialogGeometryJourney {
             Save-DetailsScreenshot 'command-palette-groups-Dark'
         }
         Close-Dialog 'Command palette' 'SessionStatusButton' -Escape -GoneId 'CommandPaletteSearch'
-        if ($connectedFitRestore) {
-            Resize-DialogGeometryWindow 'Minimum' $connectedFitRestore $connectedFitTarget
-        }
         Assert-Calls $(if ($connected) { 2 } else { 0 }) $trace
 
         # User guide.

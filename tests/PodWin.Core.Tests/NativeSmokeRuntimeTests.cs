@@ -6518,6 +6518,8 @@ public sealed class NativeSmokeRuntimeTests
             minimumRestore > connectedClose && paletteReopen > minimumRestore &&
             paletteGeometry > paletteReopen && smokeWebFilter > paletteGeometry,
             "the connected command palette must prove expanded first-open fit, close, restore Minimum, reopen, and then run geometry traversal and smoke-web filtering");
+        Assert.Equal(1, Regex.Count(dialogGeometry,
+            @"Resize-DialogGeometryWindow 'Minimum' \$connectedFitRestore \$connectedFitTarget"));
         Assert.Contains("DialogResizeSkipped; Reason=NoLargerTarget; Label=Dark connected",
             dialogGeometry, StringComparison.Ordinal);
         Assert.DoesNotContain(
