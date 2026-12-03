@@ -105,12 +105,6 @@ public sealed partial class NetworksViewModel(
     partial void OnItemsChanged(IReadOnlyList<NetworkListItem> value)
     {
         CopyStatus = "";
-        ReadActionText = observedItems is { Length: > 0 }
-            ? strings.GetString("NetworksRefreshActionText")
-            : strings.GetString("NetworksReadActionText");
-        ReadActionName = observedItems is { Length: > 0 }
-            ? strings.GetString("NetworksRefreshActionName")
-            : strings.GetString("NetworksReadActionName");
     }
 
     [ObservableProperty]
@@ -229,11 +223,13 @@ public sealed partial class NetworksViewModel(
     [ObservableProperty]
     public partial string Status { get; private set; } = strings.GetString("NetworksOwnerRequired");
 
-    [ObservableProperty]
-    public partial string ReadActionText { get; private set; } = strings.GetString("NetworksReadActionText");
+    public string ReadActionText => observedItems is { Length: > 0 }
+        ? strings.GetString("NetworksRefreshActionText")
+        : strings.GetString("NetworksReadActionText");
 
-    [ObservableProperty]
-    public partial string ReadActionName { get; private set; } = strings.GetString("NetworksReadActionName");
+    public string ReadActionName => observedItems is { Length: > 0 }
+        ? strings.GetString("NetworksRefreshActionName")
+        : strings.GetString("NetworksReadActionName");
 
     public bool CanRead => !IsBusy && reader?.Target is not null;
     public string ReadActionAccessKey => strings.GetString("NetworksReadActionAccessKey");
@@ -396,6 +392,7 @@ public sealed partial class NetworksViewModel(
                 mutationCapabilities = null;
                 availableTarget = target;
                 observedItems = ToItems(networks);
+                NotifyReadActionChanged();
                 Filter();
             }
             OnPropertyChanged(nameof(HasInventory));
@@ -527,6 +524,7 @@ public sealed partial class NetworksViewModel(
         mutationCapabilities = null;
         OnPropertyChanged(nameof(HasInventory));
         Items = [];
+        NotifyReadActionChanged();
     }
 
     private void Filter()
@@ -578,6 +576,12 @@ public sealed partial class NetworksViewModel(
             Status = SnapshotCaption();
     }
 
+    private void NotifyReadActionChanged()
+    {
+        OnPropertyChanged(nameof(ReadActionText));
+        OnPropertyChanged(nameof(ReadActionName));
+    }
+
     private void ApplyMutation(
         NetworkMutationInventory snapshot, RuntimeCapabilityContext capabilities)
     {
@@ -586,6 +590,7 @@ public sealed partial class NetworksViewModel(
         availableTarget = snapshot.Session;
         capturedAt = now();
         observedItems = ToItems(snapshot.Items);
+        NotifyReadActionChanged();
         OnPropertyChanged(nameof(HasInventory));
         State = NetworkInventoryState.Ready;
         Status = SnapshotCaption();

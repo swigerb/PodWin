@@ -66,6 +66,9 @@ public sealed class KeyboardReachableDetailsSourceContractTests
         Assert.Equal("CopyEndpointId_Click", (string?)copy.Attribute("Click"));
         var view = Assert.Single(endpointTemplate.Descendants(ui + "HyperlinkButton"));
         Assert.Equal("NetworksEndpointViewContainer", (string?)view.Attribute(xaml + "Uid"));
+        Assert.Equal("{x:Bind CanViewContainer}", (string?)view.Attribute("IsEnabled"));
+        Assert.Equal("{x:Bind ViewContainerToolTip}",
+            (string?)view.Attribute("ToolTipService.ToolTip"));
         Assert.Equal("{x:Bind ViewContainerAutomationId}",
             (string?)view.Attribute("AutomationProperties.AutomationId"));
         Assert.Equal("ViewEndpointInContainers_Click", (string?)view.Attribute("Click"));
