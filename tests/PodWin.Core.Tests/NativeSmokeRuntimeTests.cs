@@ -5284,36 +5284,69 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
-    public void CloseWithConsentDialogPinsNonPrimaryTraceAndOwnerRecordContract()
+    public void CloseWithConsentDialogPinsVisibleNonPrimaryOwnerTraceContract()
     {
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
             .ReplaceLineEndings("\n");
 
-        Assert.Contains("'ConsentDialog'", source, StringComparison.Ordinal);
-        Assert.Contains("Wait-ConsentPrimaryWithoutSessionFlyout 'ConsentDialog for close-with-dialog'",
-            source, StringComparison.Ordinal);
-        Assert.Contains("Assert-Calls 0 $startupTrace", source, StringComparison.Ordinal);
-        Assert.Contains("no owner:*, storage:*, or session create/terminate dispatch",
-            source, StringComparison.Ordinal);
-        Assert.Contains("Get-CloseConsentOwnerRecordSnapshot", source, StringComparison.Ordinal);
-        Assert.Contains("Assert-CloseConsentOwnerRecordIntact $ownerBefore $ownerAfter",
-            source, StringComparison.Ordinal);
+        var journey = FunctionBody(source, "function Assert-CloseWithDialogJourney {");
+        Assert.Contains("Prepare-CloseWithDialogOwnedSession", journey, StringComparison.Ordinal);
+        Assert.Contains("Prepare-CloseWithDialogConsentOwner", journey, StringComparison.Ordinal);
+        Assert.Contains("Assert-CloseConsentWhileVisible $closePath", journey, StringComparison.Ordinal);
+        Assert.Contains("else {\n                    Request-CloseWithDialog $closePath", journey,
+            StringComparison.Ordinal);
+
+        var consentOwner = FunctionBody(source, "function Prepare-CloseWithDialogConsentOwner");
+        Assert.Contains("Invoke-Button 'PrimaryButton'", consentOwner, StringComparison.Ordinal);
+        Assert.Contains("Connected · PodWin session", consentOwner, StringComparison.Ordinal);
 
         var openDialog = FunctionBody(source, "function Open-CloseWithDialog");
-        Assert.Contains("'ConsentDialog'", openDialog, StringComparison.Ordinal);
-        Assert.Contains("Invoke-Button 'CreateOwnedSessionButton'", openDialog, StringComparison.Ordinal);
-        Assert.Contains("Wait-ConsentPrimaryWithoutSessionFlyout", openDialog, StringComparison.Ordinal);
+        var consentOpen = openDialog.IndexOf("        'ConsentDialog' {", StringComparison.Ordinal);
+        Assert.True(consentOpen >= 0, "The close-with-dialog harness must open a ConsentDialog case.");
+        var consentBranchEnd = openDialog.IndexOf("        default {", consentOpen, StringComparison.Ordinal);
+        var consentBranch = openDialog[consentOpen..consentBranchEnd];
+        Assert.Contains("Invoke-Button 'TerminateOwnedSessionButton'", consentBranch,
+            StringComparison.Ordinal);
+        Assert.Contains("Visible-Name 'Terminate PodWin (ID 70)?'", consentBranch,
+            StringComparison.Ordinal);
+        Assert.Contains("Wait-ConsentPrimaryWithoutSessionFlyout", consentBranch,
+            StringComparison.Ordinal);
 
-        var ownerSnapshot = FunctionBody(source, "function Get-CloseConsentOwnerRecordSnapshot");
-        Assert.Contains("owner-v2.json", ownerSnapshot, StringComparison.Ordinal);
-        Assert.Contains("native in-memory lease", ownerSnapshot, StringComparison.Ordinal);
+        var closeConsent = FunctionBody(source, "function Assert-CloseConsentWhileVisible");
+        Assert.DoesNotContain("CloseButton", closeConsent, StringComparison.Ordinal);
+        Assert.Contains("ConsentDialog still visible at close time", closeConsent,
+            StringComparison.Ordinal);
+        Assert.Contains("Get-CloseConsentOwnerTrace", closeConsent, StringComparison.Ordinal);
+        Assert.Contains("Assert-CloseConsentOwnerExists $ownerSnapshot.Trace", closeConsent,
+            StringComparison.Ordinal);
+        Assert.Contains("Assert-Calls $ownerSnapshot.Reads $ownerSnapshot.Trace", closeConsent, StringComparison.Ordinal);
+        Assert.Contains("owner trace unchanged", closeConsent, StringComparison.Ordinal);
+        Assert.Contains("Invoke-NamedButton 'Release and close'", closeConsent,
+            StringComparison.Ordinal);
+        var visible = closeConsent.IndexOf("$consent.Current.IsOffscreen", StringComparison.Ordinal);
+        var request = closeConsent.IndexOf("Request-CloseWithDialog $ClosePath", StringComparison.Ordinal);
+        var unchanged = closeConsent.IndexOf("Assert-Calls $ownerSnapshot.Reads $ownerSnapshot.Trace", StringComparison.Ordinal);
+        var release = closeConsent.IndexOf("Invoke-NamedButton 'Release and close'", StringComparison.Ordinal);
+        Assert.True(visible >= 0 && visible < request && request < unchanged && unchanged < release,
+            "The consent must remain visible at close, be proven unchanged before exit, then close explicitly.");
 
-        var ownerComparison = FunctionBody(source,
-            "function Assert-CloseConsentOwnerRecordIntact");
-        Assert.Contains("Owner record existence changed", ownerComparison, StringComparison.Ordinal);
-        Assert.Contains("Owner record changed while the consent dialog was open",
-            ownerComparison, StringComparison.Ordinal);
+        var trace = FunctionBody(source, "function Get-CloseConsentOwnerTrace");
+        Assert.Contains("NativeSmoke;Reads=(?<Reads>\\d+);Trace=(?<Trace>.*);Theme=", trace,
+            StringComparison.Ordinal);
+        Assert.Contains("Native smoke did not expose the owned-session trace", trace,
+            StringComparison.Ordinal);
+        Assert.Contains("Reads = [int] $match.Groups['Reads'].Value", trace,
+            StringComparison.Ordinal);
+        Assert.Contains("Trace = $match.Groups['Trace'].Value", trace, StringComparison.Ordinal);
+
+        var ownerExists = FunctionBody(source, "function Assert-CloseConsentOwnerExists");
+        Assert.Contains("@('storage:create', 'owner:create', 'owner:start')", ownerExists,
+            StringComparison.Ordinal);
+        Assert.Contains("@('owner:terminate', 'owner:release', 'storage:release')", ownerExists,
+            StringComparison.Ordinal);
+        Assert.Contains("if ($Trace.IndexOf($token, [StringComparison]::Ordinal) -lt 0", ownerExists, StringComparison.Ordinal);
+        Assert.Contains("if ($Trace.IndexOf($token, [StringComparison]::Ordinal) -ge 0", ownerExists, StringComparison.Ordinal);
     }
 
     [Fact]

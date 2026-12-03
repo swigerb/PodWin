@@ -146,10 +146,10 @@ ConsentDialog, then closes the window through WM_CLOSE, Alt+F4, or the UIA title
 -CloseDialog and -CloseDialogPath select one case or All; -CloseDialogRepeatCount
 defaults to 1 and is set to 10 by the serialized acceptance gate. -CloseDialogOwnedSession
 creates an owned session before the close. -CloseDialogFast closes before waiting for the
-opened dialog to become fully observable. ConsentDialog uses the owned-session Create consent
-and proves that it is non-primary and dispatch-free before closure. NativeSmoke has no host
-owner-v2.json; when one exists, the harness captures it byte-for-byte and asserts the close
-does not change it.
+opened dialog to become fully observable. ConsentDialog first creates a PodWin-owned session,
+then opens its Terminate consent and closes PodWin while that consent is still visible. The
+harness captures the fake runtime trace and proves that closing the pending consent dispatches
+no new owner termination, owner release, or storage mutation.
 .PARAMETER ImagePull
 Drives the shipped Images pull journey against the owned-session fixture (it reuses the owned-session launch argument). It creates and observes the owner,
 rediscovers and connects to the exact PodWin session, then on Images enters one synthetic reference and declines the pull confirmation with no dispatch. It confirms
@@ -2206,6 +2206,19 @@ function Prepare-CloseWithDialogOwnedSession {
     Assert-SessionStatusName 'Connected · UI smoke'
 }
 
+function Prepare-CloseWithDialogConsentOwner {
+    $script:phase = 'close-with-consent owner fixture setup'
+    Open-SessionFlyout
+    Invoke-Button 'CreateOwnedSessionButton'
+    Continue-DefaultSessionSetup 'close with consent owner create'
+    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
+    $null = Wait-ForUi { Visible-Name $createTitle } 'close with consent owner create consent'
+    Invoke-Button 'PrimaryButton'
+    Assert-RunningOwnedSessionFlyout 'close with consent owner created and connected session' `
+        'Connected · PodWin session'
+    Assert-SessionStatusName 'Connected · PodWin session'
+}
+
 function Open-CloseWithDialog([string] $DialogKind, [switch] $Fast, [switch] $OwnedSession) {
     Initialize-KeyboardInput
     switch ($DialogKind) {
@@ -2265,10 +2278,8 @@ function Open-CloseWithDialog([string] $DialogKind, [switch] $Fast, [switch] $Ow
                 throw 'ConsentDialog requires -CloseDialogOwnedSession.'
             }
             Open-SessionFlyout
-            Invoke-Button 'CreateOwnedSessionButton'
-            Continue-DefaultSessionSetup 'close with consent dialog create'
-            $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
-            $null = Wait-ForUi { Visible-Name $createTitle } 'ConsentDialog for close-with-dialog'
+            Invoke-Button 'TerminateOwnedSessionButton'
+            $null = Wait-ForUi { Visible-Name 'Terminate PodWin (ID 70)?' } 'ConsentDialog for close-with-dialog'
             $null = Wait-ConsentPrimaryWithoutSessionFlyout 'ConsentDialog for close-with-dialog'
         }
         default { throw "Unknown close-with-dialog kind '$DialogKind'." }
@@ -2310,31 +2321,54 @@ function Request-CloseWithDialog([string] $ClosePath) {
     }
 }
 
-function Get-CloseConsentOwnerRecordSnapshot {
-    $record = Join-Path $env:LOCALAPPDATA 'PodWin.Sessions.Direct\PodWin\owner-v2.json'
-    if (-not (Test-Path -LiteralPath $record -PathType Leaf)) {
-        # NativeSmoke has one native in-memory lease and intentionally has no host owner-v2.json.
-        return [pscustomobject]@{ Exists = $false; RecordPath = $record; Bytes = $null; Hash = $null }
+function Get-CloseConsentOwnerTrace {
+    $title = Wait-ForUi { By-Id 'PageTitle' } 'native fake trace for pending consent close'
+    $match = [regex]::Match(
+        $title.Current.ItemStatus,
+        '^NativeSmoke;Reads=(?<Reads>\d+);Trace=(?<Trace>.*);Theme=',
+        [Text.RegularExpressions.RegexOptions]::CultureInvariant)
+    if (-not $match.Success) {
+        throw "Native smoke did not expose the owned-session trace: $($title.Current.ItemStatus)"
     }
-    $bytes = [System.IO.File]::ReadAllBytes($record)
     return [pscustomobject]@{
-        Exists = $true
-        RecordPath = $record
-        Bytes = $bytes
-        Hash = [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData($bytes))
+        Reads = [int] $match.Groups['Reads'].Value
+        Trace = $match.Groups['Trace'].Value
     }
 }
 
-function Assert-CloseConsentOwnerRecordIntact([object] $Before, [object] $After) {
-    if ($Before.Exists -ne $After.Exists) {
-        throw "Owner record existence changed: before=$($Before.Exists), after=$($After.Exists), path=$($Before.RecordPath)"
+function Assert-CloseConsentOwnerExists([string] $Trace) {
+    foreach ($token in @('storage:create', 'owner:create', 'owner:start')) {
+        if ($Trace.IndexOf($token, [StringComparison]::Ordinal) -lt 0) {
+            throw "The pending-consent close fixture has no synthetic owned-session $token call: $Trace"
+        }
     }
-    if ($Before.Exists -and (
-        $Before.Hash -cne $After.Hash -or
-        [System.Linq.Enumerable]::SequenceEqual([byte[]] $Before.Bytes, [byte[]] $After.Bytes) -eq $false)) {
-        throw "Owner record changed while the consent dialog was open: path=$($Before.RecordPath)"
+    foreach ($token in @('owner:terminate', 'owner:release', 'storage:release')) {
+        if ($Trace.IndexOf($token, [StringComparison]::Ordinal) -ge 0) {
+            throw "The pending-consent close fixture was already mutated by ${token}: $Trace"
+        }
     }
-    Write-Host "PASS: owner record intact (Exists=$($Before.Exists); Path=$($Before.RecordPath))."
+}
+
+function Assert-CloseConsentWhileVisible([string] $ClosePath) {
+    $consentTitle = 'Terminate PodWin (ID 70)?'
+    $consent = Wait-ForUi { Visible-Name $consentTitle } 'ConsentDialog still visible at close time'
+    if ($consent.Current.IsOffscreen) {
+        throw 'ConsentDialog was not visible immediately before the main-window close request.'
+    }
+    $ownerSnapshot = Get-CloseConsentOwnerTrace
+    Assert-CloseConsentOwnerExists $ownerSnapshot.Trace
+    Write-Host "PASS: ConsentDialog is VISIBLE immediately before the $ClosePath close request; owner exists; Trace=$($ownerSnapshot.Trace)"
+    Request-CloseWithDialog $ClosePath
+
+    $exitConsent = 'Close PodWin and release its session?'
+    $null = Wait-ForUi { Visible-Name $exitConsent } 'exit consent after closing the pending ConsentDialog'
+    Assert-Running
+    Assert-Calls $ownerSnapshot.Reads $ownerSnapshot.Trace
+    if (Visible-Name $consentTitle) {
+        throw 'The action consent remained open after the main-window close request.'
+    }
+    Write-Host "PASS: closing the visible ConsentDialog performed no consent dispatch; owner trace unchanged: $($ownerSnapshot.Trace)"
+    Invoke-NamedButton 'Release and close'
 }
 
 function Assert-CloseWithDialogJourney {
@@ -2344,8 +2378,10 @@ function Assert-CloseWithDialogJourney {
     }
     $dialogs = if ($CloseDialog -eq 'All' -and $Arm64) {
         @('UserGuideDialog', 'CommandPaletteDialog')
-    } elseif ($CloseDialog -eq 'All') {
+    } elseif ($CloseDialog -eq 'All' -and $CloseDialogOwnedSession) {
         @('UserGuideDialog', 'ContainerDetailsDialog', 'ImageDetailsDialog', 'CommandPaletteDialog', 'ConsentDialog')
+    } elseif ($CloseDialog -eq 'All') {
+        @('UserGuideDialog', 'ContainerDetailsDialog', 'ImageDetailsDialog', 'CommandPaletteDialog')
     } else { @($CloseDialog) }
     $closePaths = if ($CloseDialogPath -eq 'All') {
         @('WmClose', 'AltF4', 'TitleBar')
@@ -2356,25 +2392,25 @@ function Assert-CloseWithDialogJourney {
             for ($run = 1; $run -le $CloseDialogRepeatCount; $run++) {
                 if (-not $first) { Restart-CloseWithDialogProcess }
                 $first = $false
-                if ($CloseDialogOwnedSession -and $dialogKind -ne 'ConsentDialog') {
-                    Prepare-CloseWithDialogOwnedSession
+                if ($CloseDialogOwnedSession) {
+                    if ($dialogKind -eq 'ConsentDialog') {
+                        Prepare-CloseWithDialogConsentOwner
+                    }
+                    else {
+                        Prepare-CloseWithDialogOwnedSession
+                    }
                 }
                 $script:phase = "$dialogKind $closePath close-with-dialog run $run"
-                $ownerBefore = if ($dialogKind -eq 'ConsentDialog') {
-                    Get-CloseConsentOwnerRecordSnapshot
-                } else { $null }
                 Open-CloseWithDialog $dialogKind -Fast:$CloseDialogFast -OwnedSession:$CloseDialogOwnedSession
                 if ($CloseDialogFast) {
                     Start-Sleep -Milliseconds 10
                 }
                 if ($dialogKind -eq 'ConsentDialog') {
-                    Assert-Calls 0 $startupTrace
-                    Write-Host "PASS: ConsentDialog is not-Primary and no owner:*, storage:*, or session create/terminate dispatch occurred."
-                    Invoke-Button 'CloseButton'
-                    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
-                    $null = Wait-ForUi { -not (Visible-Name $createTitle) } 'ConsentDialog dismissed before close'
+                    Assert-CloseConsentWhileVisible $closePath
                 }
-                Request-CloseWithDialog $closePath
+                else {
+                    Request-CloseWithDialog $closePath
+                }
                 if ($CloseDialogOwnedSession -and $dialogKind -ne 'ConsentDialog') {
                     $exitConsent = 'Close PodWin and release its session?'
                     $null = Wait-ForUi { Visible-Name $exitConsent } 'owned-session close-with-dialog exit consent'
@@ -2393,10 +2429,6 @@ function Assert-CloseWithDialogJourney {
                     [System.Windows.Automation.PropertyCondition]::new(
                         [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)).Count
                 Assert-NativeSmokeExit -HasExited $hasExited -ExitCode $exitCode -RemainingWindows $remainingWindows
-                if ($dialogKind -eq 'ConsentDialog') {
-                    $ownerAfter = Get-CloseConsentOwnerRecordSnapshot
-                    Assert-CloseConsentOwnerRecordIntact $ownerBefore $ownerAfter
-                }
                 Write-Host "PASS: $dialogKind closed by $closePath with exit code 0 (run $run/$CloseDialogRepeatCount)."
             }
         }
