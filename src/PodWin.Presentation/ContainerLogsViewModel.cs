@@ -14,6 +14,7 @@ public sealed record PresentedLogLine(LogLine Line, IReadOnlyList<LogMatch> Matc
 public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDisposable
 {
     private readonly Func<ContainerLogOptions, CancellationToken, Task<IContainerLogSource>> factory;
+    private readonly SynchronizationContext? synchronizationContext;
     private readonly SemaphoreSlim lifecycle = new(1);
     private readonly object endingGate = new();
     private readonly object snapshotGate = new();
@@ -66,8 +67,11 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
         : this((options, _) => Task.FromResult(factory(options))) { }
 
     public ContainerLogsViewModel(
-        Func<ContainerLogOptions, CancellationToken, Task<IContainerLogSource>> factory) =>
+        Func<ContainerLogOptions, CancellationToken, Task<IContainerLogSource>> factory)
+    {
         this.factory = factory ?? throw new ArgumentNullException(nameof(factory));
+        synchronizationContext = SynchronizationContext.Current;
+    }
 
     [ObservableProperty]
     public partial ContainerLogOptions Options { get; set; } = new();
@@ -219,21 +223,23 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
         {
             var stopping = started.DisposeAsync().AsTask();
             _ = ObserveAsync(stopping);
+            bool failed = false;
             try { await stopping.ConfigureAwait(false); }
-            catch (Exception)
+            catch (Exception) { failed = true; }
+            await CompleteStartupStopOnCapturedContextAsync(() =>
             {
                 lock (snapshotGate)
                 {
-                    State = ContainerLogsState.Failed;
-                    Failure = ContainerLogsFailure.SourceFailed;
+                    if (failed)
+                    {
+                        State = ContainerLogsState.Failed;
+                        Failure = ContainerLogsFailure.SourceFailed;
+                    }
+                    Refresh();
+                    if (ReferenceEquals(subscription, started)) subscription = null;
+                    if (State != ContainerLogsState.Failed) State = ContainerLogsState.Stopped;
                 }
-            }
-            lock (snapshotGate)
-            {
-                Refresh();
-                if (ReferenceEquals(subscription, started)) subscription = null;
-                if (State != ContainerLogsState.Failed) State = ContainerLogsState.Stopped;
-            }
+            });
         }
         finally
         {
@@ -243,6 +249,30 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
                 stopStartupRequested = false;
             }
         }
+    }
+
+    private Task CompleteStartupStopOnCapturedContextAsync(Action action)
+    {
+        if (synchronizationContext is null || ReferenceEquals(SynchronizationContext.Current, synchronizationContext))
+        {
+            action();
+            return Task.CompletedTask;
+        }
+
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        synchronizationContext.Post(_ =>
+        {
+            try
+            {
+                action();
+                completion.TrySetResult();
+            }
+            catch (Exception ex)
+            {
+                completion.TrySetException(ex);
+            }
+        }, null);
+        return completion.Task;
     }
 
     // Observe the external failure without exposing its untrusted message or leaving an unobserved task.

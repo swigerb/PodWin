@@ -5831,6 +5831,34 @@ function Assert-ContainerDetails {
         }
         Assert-Calls 2 $trace
         Write-Host "MEASURED: LogTimer phase=Stopped opening=$opening ticks=$($stoppedTimer.Ticks)->$($stoppedStableTimer.Ticks); running=$($stoppedStableTimer.Running)"
+        $optionsPattern.Expand()
+        $null = Wait-ForUi { $optionsPattern.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Expanded } 'expanded container log options for natural stream end'
+        $naturalEndSince = Wait-InViewport { By-Id 'ContainerLogsSince' } 'Container logs Since for natural stream end'
+        $naturalEndSince.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('2030-01-02T03:04:05Z')
+        $optionsPattern.Collapse()
+        $null = Wait-ForUi { $optionsPattern.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Collapsed } 'collapsed container log options for natural stream end'
+        Invoke-Button 'ContainerLogsFollow'
+        $trace += ',gate:Logs,info,logs:follow'
+        Assert-Calls 2 $trace
+        $naturalEndStop = Wait-ForUi {
+            $element = By-Id 'ContainerLogsStop'
+            if ($element -and $element.Current.IsEnabled) { $element }
+        } 'enabled Stop before natural stream end'
+        $naturalEndStop.SetFocus()
+        Assert-FocusedId 'ContainerLogsStop' 'Stop focus before natural stream end'
+        $null = Wait-ForUi {
+            $status = By-Name 'Log stream status'
+            if ($status -and -not $status.Current.IsOffscreen -and
+                (Read-ElementText $status).Trim() -ceq 'Log stream ended') { $status }
+        } 'completed status after natural stream end'
+        Assert-FocusedId 'ContainerLogsFollow' 'Follow focus after natural stream end'
+        $naturalEndTimer = Wait-ContainerLogTimerStatus 'ContainerDetailsHeaderClose' "NaturalEnd-$opening"
+        if ($naturalEndTimer.Ticks -le $stoppedStableTimer.Ticks -or $naturalEndTimer.Running) {
+            Throw-LogTimerFailure "NaturalEnd-$opening" 'NaturalEndTimerDidNotStop' `
+                ($stoppedStableTimer.Ticks + 1) $naturalEndTimer.Ticks 'False' ([string] $naturalEndTimer.Running)
+        }
+        Assert-Calls 2 $trace
+        Write-Host "PASS: focused Stop reached Completed and handed focus to Follow when the stream ended naturally ($opening)."
         foreach ($beforeInspectId in 'ContainerInspectorCommand', 'ContainerInspectorMounts') {
             $beforeInspect = By-Id $beforeInspectId
             if ($beforeInspect -and -not $beforeInspect.Current.IsOffscreen) {

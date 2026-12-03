@@ -371,6 +371,7 @@ internal sealed class NativeSmokeRuntime(
     internal const string SmokeInUseVolumeName = SmokeVolumeName + "-001";
     internal const string SmokeLogStdout = "smoke-web ready: needle";
     internal const string SmokeLogStderr = "smoke-web diagnostic: needle";
+    internal static readonly DateTimeOffset NaturalLogEndSince = new(2030, 1, 2, 3, 4, 5, TimeSpan.Zero);
 
     private const string imageInspectJson = $$$"""
         [{"Id":"{{{SmokeImageId}}}","RepoTags":["smoke:latest"],"RepoDigests":[],"Parent":"",
@@ -434,7 +435,7 @@ internal sealed class NativeSmokeRuntime(
     {
         ArgumentNullException.ThrowIfNull(options);
         Record("logs:follow");
-        return new SmokeLogSource();
+        return new SmokeLogSource(options.Since == NaturalLogEndSince);
     }
 
     internal void CopyInspectText(string text)
@@ -647,7 +648,7 @@ internal sealed class NativeSmokeRuntime(
         return Task.FromResult(new SettingsLoadResult(settings));
     }
 
-    private sealed class SmokeLogSource : IContainerLogSource
+    private sealed class SmokeLogSource(bool naturalEnd) : IContainerLogSource
     {
         public async IAsyncEnumerable<LogChunk> ReadAsync(
             [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -658,7 +659,10 @@ internal sealed class NativeSmokeRuntime(
             yield return new(
                 LogOutput.StandardError,
                 Encoding.UTF8.GetBytes(SmokeLogStderr + Environment.NewLine));
-            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            if (!naturalEnd)
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            else
+                await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
         }
     }
 
