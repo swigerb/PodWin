@@ -27,6 +27,36 @@ public sealed class ImageMutationCommandTests
     }
 
     [Theory]
+    [InlineData("aaaaaaaaaaaa")]
+    [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [InlineData("sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [InlineData("sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [InlineData("sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")]
+    [InlineData("--all")]
+    [InlineData("-f")]
+    [InlineData("")]
+    [InlineData("example/web:stable")]
+    public void BuilderRejectsAnythingOtherThanOneExactFullImageId(string invalidImageId)
+    {
+        Assert.Throws<ArgumentException>(() =>
+            ImageMutationCommandBuilder.BuildRemove(
+                session, invalidImageId, false, capable));
+    }
+
+    [Theory]
+    [InlineData("-x")]
+    [InlineData(" ")]
+    [InlineData("line\nbreak")]
+    public void BuilderRejectsUnsafeSessionNames(string sessionName)
+    {
+        var invalidSession = session with { Name = sessionName };
+
+        Assert.Throws<ArgumentException>(() =>
+            ImageMutationCommandBuilder.BuildRemove(
+                invalidSession, imageId, false, capable));
+    }
+
+    [Theory]
     [InlineData("3.0.3", 26300, RuntimeArchitecture.X64, true)]
     [InlineData("3.0.4", 22621, RuntimeArchitecture.X64, true)]
     [InlineData("3.0.5", 26300, RuntimeArchitecture.X64, false)]

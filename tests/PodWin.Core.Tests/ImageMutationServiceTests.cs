@@ -139,6 +139,47 @@ public sealed class ImageMutationServiceTests
     }
 
     [Fact]
+    public async Task InUseResultMidwayPreservesCompletedAndReportsUnattemptedItems()
+    {
+        var secondDanglingId = Digest('d');
+        var thirdDanglingId = Digest('e');
+        var inventory = Inventory(
+            [
+                Image(danglingId, "<none>", "<none>"),
+                Image(secondDanglingId, "<none>", "<none>"),
+                Image(thirdDanglingId, "<none>", "<none>")
+            ],
+            []);
+        var plan = ImageMutationPlanner.CreatePrunePreview(inventory);
+        var port = new FakePort(inventory)
+        {
+            OnRemove = (_, index) =>
+            {
+                if (index == 1)
+                    throw new ImageMutationInUseException();
+            }
+        };
+        var service = new ImageMutationService(port);
+
+        var result = await service.ExecuteAsync(
+            plan, service.Confirm(plan), CancellationToken.None);
+
+        Assert.Equal(
+            [
+                ImageMutationItemStatus.Succeeded,
+                ImageMutationItemStatus.Failed,
+                ImageMutationItemStatus.NotAttempted
+            ],
+            result.Items.Select(item => item.Status));
+        Assert.Equal([null, "ImageInUse", null],
+            result.Items.Select(item => item.ErrorCode));
+        Assert.Equal([danglingId, secondDanglingId, thirdDanglingId],
+            result.Items.Select(item => item.ImageId));
+        Assert.Equal(2, port.Mutations.Count);
+        Assert.False(result.IsSuccess);
+    }
+
+    [Fact]
     public async Task PruneFingerprintIgnoresInventoryOrderButTracksTagsAndContainerReferences()
     {
         var first = Inventory(
