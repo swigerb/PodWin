@@ -2510,6 +2510,9 @@ function Assert-OwnedSessionJourney {
         throw "Connected Environment Retry discovery HelpText was '$($connectedDiscover.Current.HelpText)'."
     }
     $null = Wait-InViewport { By-Name 'External WSLc sessions' } 'connected external sessions card title'
+    $null = Wait-InViewport {
+        By-Name "No external WSLc sessions found. PodWin's managed session is shown above."
+    } 'connected empty external sessions copy'
     if (Visible-Name 'No existing sessions were discovered.') {
         throw 'Connected Environment still says that no sessions exist.'
     }
@@ -2547,13 +2550,14 @@ function Assert-OwnedSessionJourney {
     Open-SessionFlyout
     Invoke-Button 'DisconnectButton'
     Assert-SessionStatusName 'Session running (detached)'
-    $disconnectedDiscover = Wait-InViewport { By-Id 'EnvironmentDiscoverButton' } 'disconnected Environment Retry discovery action'
+    $disconnectedDiscover = Wait-ForUi {
+        $element = By-Id 'EnvironmentDiscoverButton'
+        if ($element -and -not $element.Current.IsOffscreen) { $element }
+    } 'disconnected Environment Retry discovery action without changing scroll'
     if ($disconnectedDiscover.Current.Name -cne 'Retry discovery' -or -not $disconnectedDiscover.Current.IsEnabled) {
         throw "Disconnected Environment Retry discovery action was '$($disconnectedDiscover.Current.Name)', enabled=$($disconnectedDiscover.Current.IsEnabled)."
     }
     $disconnectedDiscoverBounds = $disconnectedDiscover.Current.BoundingRectangle
-    [Console]::Error.WriteLine(
-        "Environment discover bounds: connected=$connectedDiscoverBounds; disconnected=$disconnectedDiscoverBounds.")
     if ([Math]::Abs($connectedDiscoverBounds.X - $disconnectedDiscoverBounds.X) -gt 0.1 -or
         [Math]::Abs($connectedDiscoverBounds.Y - $disconnectedDiscoverBounds.Y) -gt 0.1 -or
         [Math]::Abs($connectedDiscoverBounds.Width - $disconnectedDiscoverBounds.Width) -gt 0.1 -or
