@@ -59,10 +59,16 @@ public sealed record FirstRunSetupInput(
 
 public static class FirstRunCardLayout
 {
-    public static double MaxCardHeight(double availableHeight) =>
-        double.IsFinite(availableHeight) && availableHeight > 0
-            ? availableHeight / 2
-            : 0;
+    public const double ReservedFrameHeight = 160;
+
+    public static double MaxCardHeight(double availableHeight)
+    {
+        if (!double.IsFinite(availableHeight) || availableHeight <= 0)
+            return 0;
+
+        var reservedFrameHeight = Math.Min(ReservedFrameHeight, availableHeight / 2);
+        return availableHeight - reservedFrameHeight;
+    }
 }
 
 public sealed record FirstRunSetupProjection(
