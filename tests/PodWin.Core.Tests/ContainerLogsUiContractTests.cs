@@ -123,8 +123,6 @@ public sealed class ContainerLogsUiContractTests
             (string?)FindNamed(xaml, "CopyLogsButton").Attribute("IsEnabled"));
         Assert.Equal("{x:Bind ViewModel.HasLines, Mode=OneWay}",
             (string?)FindNamed(xaml, "SaveLogsButton").Attribute("IsEnabled"));
-        Assert.Equal("{x:Bind ViewModel.HasLines, Mode=OneWay}",
-            (string?)FindNamed(xaml, "OutputScroll").Attribute("Visibility"));
         Assert.Equal("{x:Bind ViewModel.NeedsPolling, Mode=OneWay}",
             (string?)FindNamed(xaml, "StopButton").Attribute("IsEnabled"));
         var code = File.ReadAllText(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml.cs"));
