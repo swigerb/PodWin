@@ -5359,7 +5359,8 @@ function Assert-ContainerDetails {
         }
         if ($hidden.Contains('synthetic-inspect-secret') -or
             $hidden.Contains('\u003C') -or $hidden.Contains('\u003E') -or
-            (($hidden | ConvertFrom-Json).Config.Env -join ',') -ne 'SMOKE_TOKEN=<redacted>,SMOKE_MODE=<redacted>') {
+            (($hidden | ConvertFrom-Json).Config.Env -join ',') -ne
+                'SMOKE_TOKEN=<redacted>,SMOKE_MODE=<redacted>,SMOKE_ALPHA=<redacted>,SMOKE_BETA=<redacted>,SMOKE_GAMMA=<redacted>,SMOKE_DELTA=<redacted>') {
             throw 'Native inspect did not redact synthetic environment values.'
         }
         Write-Host "MEASURED: inspect JSON rendered $jsonLineCount logical lines inside the bounded raw JSON card."
