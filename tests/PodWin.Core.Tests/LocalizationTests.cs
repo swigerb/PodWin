@@ -1953,6 +1953,14 @@ public sealed class LocalizationTests
         Assert.Equal(["Ok", "Foo.Text"], literals.Select(literal => literal.Key));
     }
 
+    [Fact]
+    public void GetStringLiteralKeysDetectThrowLine()
+    {
+        var literals = GetStringLiteralKeys("""throw new IOException(strings.GetString("Foo.Text"));""");
+
+        Assert.Equal(["Foo.Text"], literals.Select(literal => literal.Key));
+    }
+
     private static List<(int Offset, string Key)> GetStringLiteralKeys(string source)
     {
         var literals = new List<(int Offset, string Key)>();
@@ -2054,7 +2062,7 @@ public sealed class LocalizationTests
         while (previous >= 0 && char.IsWhiteSpace(source[previous]))
             previous--;
         concatenated |= previous >= 0 && source[previous] == '+';
-        if (captureLiteral && !concatenated && !armPrefix.Contains("throw ", StringComparison.Ordinal))
+        if (captureLiteral && !concatenated)
             literal = (quote, verbatim ? raw.Replace("\"\"", "\"", StringComparison.Ordinal) : Regex.Unescape(raw));
         index = end;
         return true;
