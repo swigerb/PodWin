@@ -2387,7 +2387,7 @@ function Assert-AltF4CloseJourney {
     Invoke-NamedButton 'Cancel'
     $null = Wait-ForUi { -not (Visible-Name $exitConsent) } 'owned-session Alt+F4 exit consent after Cancel'
     Assert-Running
-    Assert-SessionStatusName 'Session stopped'
+    Assert-SessionStatusName 'Session stopped (connection stale)'
     Assert-FocusedId 'SessionStatusButton' 'focus restored inside PodWin after canceling Alt+F4'
     Assert-ForegroundWindow
 
@@ -2495,7 +2495,7 @@ function Assert-OwnedSessionJourney {
     Assert-SessionStatusName 'Connected · PodWin session'
     Open-SessionFlyout
     Assert-RunningOwnedSessionFlyout 'created, verified, and connected session' 'Connected · PodWin session'
-    Assert-FooterSnapshotText 'Default'
+    Assert-FooterSnapshotText 'Owned'
     Assert-Calls 0 $ownedConnectTrace
     Assert-SessionFlyoutCapability `
         'Connected · PodWin session' `
@@ -2688,7 +2688,7 @@ function Assert-OwnedSessionJourney {
     $null = Wait-ForUi { Visible-Name 'Terminate PodWin (ID 70)?' } 'terminate consent title (confirm)'
     $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Terminate consent (confirm)'
     Invoke-Button 'PrimaryButton'
-    Assert-StoppedOwnedSessionFlyout 'confirmed stopped owned session' $true
+    Assert-StoppedOwnedSessionFlyout 'confirmed stopped owned session'
     Assert-Calls 0 $terminateTrace
     Write-Host "PASS: owned-session create/observe/terminate consent journeys with exact dispatch; $terminateTrace"
 }
@@ -2712,6 +2712,7 @@ function Assert-LateTermination {
     $unknownStatus = (Get-ResourceValue 'SessionStatusConnectedUnknown') -f 'PodWin session'
     $stoppedStatus = Get-ResourceValue 'SessionStatusStoppedStale'
     $stoppedBadge = Get-ResourceValue 'SessionStatusStoppedStale'
+    $stoppedBadgeName = (Get-ResourceValue 'SessionCapabilityBadgeName') -f $stoppedBadge, (Get-ResourceValue 'SessionCapabilityOwned')
 
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
@@ -2781,11 +2782,11 @@ function Assert-LateTermination {
         } 'late-termination closed warning, Stopped state, and cleared recovery hint'
         $badge = Wait-ForUi {
             $element = Find-VisibleSessionFlyoutElement 'SessionFlyoutStatusBadge'
-            if ($element -and $element.Current.Name -ceq $stoppedBadge) { $element }
-        } 'late-termination Detached Stopped flyout badge'
+            if ($element -and $element.Current.Name -ceq $stoppedBadgeName) { $element }
+        } 'late-termination connected-stale Stopped flyout badge'
         Assert-StatusText $lateStopped $viewport 'late-termination Stopped status'
         Assert-SessionStatusName $stoppedStatus
-        Assert-StatusText $badge $viewport 'late-termination Detached Stopped badge'
+        Assert-StatusText $badge $viewport 'late-termination connected-stale Stopped badge'
         if (By-Id 'TerminateOwnedSessionButton') {
             throw 'Terminate remained in the flyout after the late stop.'
         }
@@ -2977,10 +2978,18 @@ function Assert-StoppedOwnedSessionFlyout(
         if ($element -and $element.Current.Name -ceq $expected) { $element }
     } "$Description stopped-session guidance"
     Assert-VisibleBounds $guidance $window.Current.BoundingRectangle "$Description stopped-session guidance"
-    Assert-SessionFlyoutActions `
-        -Present 'ObserveOwnedSessionButton', 'DiscoverButton' `
-        -Absent 'TerminateOwnedSessionButton' `
-        $Description
+    if ($ConnectedStale) {
+        Assert-SessionFlyoutActions `
+            -Present 'ObserveOwnedSessionButton', 'DisconnectButton' `
+            -Absent 'TerminateOwnedSessionButton', 'DiscoverButton' `
+            $Description
+    }
+    else {
+        Assert-SessionFlyoutActions `
+            -Present 'ObserveOwnedSessionButton', 'DiscoverButton' `
+            -Absent 'TerminateOwnedSessionButton' `
+            $Description
+    }
 }
 
 function Initialize-WindowProbe {
@@ -5594,14 +5603,20 @@ function Assert-FooterSnapshotText([string] $Scenario) {
     elseif ($Scenario -eq 'Default') {
         '^1 container · 1 image · Read (?<Time>.+)$'
     }
+    elseif ($Scenario -eq 'Owned') {
+        '^0 containers · 0 images · Read (?<Time>.+)$'
+    }
     else {
         throw "Unknown footer snapshot scenario '$Scenario'."
     }
     $expected = if ($Scenario -eq 'LargeInventory') {
         '1,000 containers · 1,000 images · Read …'
     }
-    else {
+    elseif ($Scenario -eq 'Default') {
         '1 container · 1 image · Read …'
+    }
+    else {
+        '0 containers · 0 images · Read …'
     }
 
     $element = By-Id 'SnapshotText'
@@ -6481,10 +6496,17 @@ function Assert-ContainersToolbarHeightResize {
     Assert-VisibleBounds $emptyState $window.Current.BoundingRectangle 'Containers baseline empty state before resize'
     $accentActions = @(@('FirstRunCheckAgain', 'FirstRunStorageAction', 'FirstRunSessionAction') |
         ForEach-Object { By-Id $_ } |
-        Where-Object { $_ -and -not $_.Current.IsOffscreen -and $_.Current.IsEnabled })
+        Where-Object { $_ -and $_.Current.IsEnabled })
     if ($accentActions.Count -ne 1) {
         throw "The first-run setup card exposed $($accentActions.Count) actions; expected exactly one accent action."
     }
+    $action = $accentActions[0]
+    $scrollPattern = $null
+    if ($action.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern, [ref]$scrollPattern)) {
+        $scrollPattern.ScrollIntoView()
+    }
+    $null = Wait-ForUi { Test-VisibleBounds $action $window.Current.BoundingRectangle } 'visible first-run setup accent action'
+    Assert-VisibleBounds $action $window.Current.BoundingRectangle 'first-run setup accent action'
     Write-Host "PASS: Containers controls viewport is not capped at the minimum height; the setup card is the single CTA surface."
 
     $work = Get-WindowMonitorWorkRectangle $process.MainWindowHandle

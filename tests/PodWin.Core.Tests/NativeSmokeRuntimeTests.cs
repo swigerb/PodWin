@@ -679,6 +679,8 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("^1 container · 1 image · Read (?<Time>.+)$", assertion,
             StringComparison.Ordinal);
+        Assert.Contains("^0 containers · 0 images · Read (?<Time>.+)$", assertion,
+            StringComparison.Ordinal);
         Assert.Contains("[System.DateTimeOffset]::TryParse", assertion, StringComparison.Ordinal);
         Assert.Contains("Get-UiDiagnosticValue", assertion, StringComparison.Ordinal);
         Assert.Contains(
@@ -2930,7 +2932,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal(4,
             journey.Split("$exitConsent").Length - 1);
         Assert.Contains("Close PodWin and release its session?", journey, StringComparison.Ordinal);
-        Assert.Contains("Assert-SessionStatusName 'Session stopped'", journey, StringComparison.Ordinal);
+        Assert.Contains("Assert-SessionStatusName 'Session stopped (connection stale)'", journey, StringComparison.Ordinal);
         Assert.Contains("Assert-Calls 0 $terminateTrace", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("CloseMainWindow()", journey, StringComparison.Ordinal);
     }
@@ -4784,6 +4786,11 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Assert-VisibleBounds $restoredEmptyState", resize, StringComparison.Ordinal);
         Assert.Contains("Assert-ContainersToolbarHeightResize", journey, StringComparison.Ordinal);
         Assert.Contains("$accentActions = @(@(", resize, StringComparison.Ordinal);
+        Assert.Contains("Where-Object { $_ -and $_.Current.IsEnabled }", resize, StringComparison.Ordinal);
+        Assert.DoesNotContain("-not $_.Current.IsOffscreen", resize, StringComparison.Ordinal);
+        Assert.Contains("ScrollIntoView()", resize, StringComparison.Ordinal);
+        Assert.Contains("Assert-VisibleBounds $action $window.Current.BoundingRectangle 'first-run setup accent action'",
+            resize, StringComparison.Ordinal);
         Assert.DoesNotContain("$baselineViewport", resize, StringComparison.Ordinal);
         Assert.DoesNotContain("$expandedViewport", resize, StringComparison.Ordinal);
         Assert.DoesNotContain("$restoredViewport", resize, StringComparison.Ordinal);
@@ -5054,7 +5061,9 @@ public sealed class NativeSmokeRuntimeTests
             body, StringComparison.Ordinal);
         Assert.Contains("$stoppedBadge = Get-ResourceValue 'SessionStatusStoppedStale'",
             body, StringComparison.Ordinal);
-        Assert.Contains("$element -and $element.Current.Name -ceq $stoppedBadge", body,
+        Assert.Contains("$stoppedBadgeName = (Get-ResourceValue 'SessionCapabilityBadgeName') -f $stoppedBadge, (Get-ResourceValue 'SessionCapabilityOwned')",
+            body, StringComparison.Ordinal);
+        Assert.Contains("$element -and $element.Current.Name -ceq $stoppedBadgeName", body,
             StringComparison.Ordinal);
         Assert.Contains(
             "LateTerminationStoppedFailed; NoticeOpen=$noticeOpen; NoticeSeverity=$noticeSeverity; " +
@@ -5071,9 +5080,13 @@ public sealed class NativeSmokeRuntimeTests
         var owned = FunctionBody(source, "function Assert-OwnedSessionJourney {");
         var altF4 = FunctionBody(source, "function Assert-AltF4CloseJourney {");
 
-        Assert.Contains("Assert-FooterSnapshotText 'Default'", owned, StringComparison.Ordinal);
+        Assert.Contains("Assert-FooterSnapshotText 'Owned'", owned, StringComparison.Ordinal);
+        Assert.DoesNotContain("Assert-FooterSnapshotText 'Default'", owned, StringComparison.Ordinal);
         Assert.DoesNotContain("footer snapshot reads connected", owned, StringComparison.Ordinal);
         Assert.Contains(
+            "Assert-StoppedOwnedSessionFlyout 'confirmed stopped owned session'",
+            owned, StringComparison.Ordinal);
+        Assert.DoesNotContain(
             "Assert-StoppedOwnedSessionFlyout 'confirmed stopped owned session' $true",
             owned, StringComparison.Ordinal);
         Assert.Contains(
@@ -5081,6 +5094,11 @@ public sealed class NativeSmokeRuntimeTests
             altF4, StringComparison.Ordinal);
         Assert.Contains("Assert-SessionStatusName 'Session stopped (connection stale)'",
             altF4, StringComparison.Ordinal);
+        var stoppedFlyout = FunctionBody(source, "function Assert-StoppedOwnedSessionFlyout(");
+        Assert.Contains("-Present 'ObserveOwnedSessionButton', 'DisconnectButton'",
+            stoppedFlyout, StringComparison.Ordinal);
+        Assert.Contains("-Absent 'TerminateOwnedSessionButton', 'DiscoverButton'",
+            stoppedFlyout, StringComparison.Ordinal);
     }
 
     [Fact]
