@@ -85,6 +85,28 @@ public sealed partial class ImageDetailsDialog : ContentDialog, IAsyncDisposable
         ViewModel.ReportCopy(copied);
     }
 
+    private void Configuration_CopyRequested(object? sender, PropertyRow row)
+        => CopyValue(row.Value);
+
+    private void LayerCopy_Click(object sender, RoutedEventArgs args)
+    {
+        if (sender is Button { Tag: ImageDetailsLayerRow row })
+            CopyValue(row.Digest);
+    }
+
+    private void CopyValue(string value)
+    {
+        bool copied;
+#if PODWIN_UI_SMOKE
+        NativeSmokeRuntime.Instance.CopyInspectText(value);
+        copied = true;
+#else
+        copied = ClipboardCopy.TryCopy(WindowsClipboardWriter.Instance,
+            () => value, ClipboardCopy.ForInspect());
+#endif
+        ViewModel.ReportValueCopy(copied);
+    }
+
     private void ViewInContainers_Click(object sender, RoutedEventArgs args)
     {
         if (sender is not HyperlinkButton { Tag: ImageDetailsUsedByItem item } ||

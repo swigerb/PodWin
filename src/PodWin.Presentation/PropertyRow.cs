@@ -7,5 +7,7 @@ public sealed record PropertyRow(
     bool IsMonospace = false,
     string? CopyName = null)
 {
+    public const int LongValueThreshold = 120;
+
     public string? ValueTooltip { get; init; }
 }

@@ -73,32 +73,63 @@
                 <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
                     <TextBlock x:Uid="ImageDetailsStatus" Text="{x:Bind ViewModel.Status, Mode=OneWay}"
                                TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-                    <TextBlock Text="{x:Bind ViewModel.Configuration, Mode=OneWay}"
-                               IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    <controls:PropertyGridControl
+                        AutomationProperties.AutomationId="ImageDetailsConfiguration"
+                        AutomationIdPrefix="ImageDetailsConfiguration"
+                        CollapseLongValues="True"
+                        ItemsSource="{x:Bind ViewModel.ConfigurationRows, Mode=OneWay}"
+                        CopyRequested="Configuration_CopyRequested" />
                 </StackPanel>
         </ScrollViewer>
         <Grid x:Name="EnvironmentSection" Visibility="Collapsed" RowSpacing="{StaticResource PodWinSpaceSmall}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <TextBlock x:Uid="ImageDetailsEnvironmentNotice" Style="{StaticResource PodWinDescriptionStyle}" />
-                <Button Grid.Row="1" x:Uid="ImageDetailsReveal" Click="Reveal_Click"
-                        IsEnabled="{x:Bind ViewModel.HasInspect, Mode=OneWay}"
+                <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Polite" />
+                <TextBlock Grid.Row="1" x:Uid="ImageDetailsEnvironmentNotice"
+                           Text="{x:Bind ViewModel.EnvironmentNotice, Mode=OneWay}"
+                           Style="{StaticResource PodWinDescriptionStyle}" />
+                <Button Grid.Row="2" x:Uid="ImageDetailsReveal" Click="Reveal_Click"
+                        IsEnabled="{x:Bind ViewModel.CanReveal, Mode=OneWay}"
+                        AutomationProperties.Name="{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}"
                         AutomationProperties.AutomationId="ImageDetailsReveal">
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceCompact}">
-                        <FontIcon Glyph="&#xE72E;" FontFamily="Segoe Fluent Icons" />
-                        <TextBlock x:Uid="ImageDetailsRevealLabel" />
+                        <FontIcon Glyph="&#xE72E;" FontFamily="Segoe Fluent Icons"
+                                  Visibility="{x:Bind ViewModel.IsSensitiveNoticeVisible, Mode=OneWay}"
+                                  AutomationProperties.AutomationId="ImageDetailsRevealLockGlyph"
+                                  AutomationProperties.AccessibilityView="Raw" />
+                        <FontIcon Glyph="&#xE73E;" FontFamily="Segoe Fluent Icons"
+                                  Visibility="{x:Bind ViewModel.EnvironmentValuesRevealed, Mode=OneWay}"
+                                  AutomationProperties.AutomationId="ImageDetailsRevealCheckGlyph"
+                                  AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock x:Uid="ImageDetailsRevealLabel"
+                                   Text="{x:Bind ViewModel.RevealLabel, Mode=OneWay}" />
                     </StackPanel>
                 </Button>
-                <ListView Grid.Row="2" x:Uid="ImageDetailsEnvironmentList" ItemsSource="{x:Bind ViewModel.EnvironmentVariables, Mode=OneWay}"
+                <ListView Grid.Row="3" x:Uid="ImageDetailsEnvironmentList" ItemsSource="{x:Bind ViewModel.EnvironmentVariables, Mode=OneWay}"
                           AutomationProperties.AutomationId="ImageDetailsEnvironmentList">
                     <ListView.ItemsPanel>
                         <ItemsPanelTemplate>
                             <ItemsStackPanel />
                         </ItemsPanelTemplate>
                     </ListView.ItemsPanel>
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <TextBlock Text="{x:Bind}" TextWrapping="Wrap"
+                                       FontFamily="{StaticResource PodWinMonospaceFont}"
+                                       IsTextSelectionEnabled="True"
+                                       AutomationProperties.Name="{x:Bind}" />
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
                 </ListView>
         </Grid>
         <Grid x:Name="LayersSection" Visibility="Collapsed" RowSpacing="{StaticResource PodWinSpaceSmall}">
@@ -115,22 +146,37 @@
                             <ItemsStackPanel />
                         </ItemsPanelTemplate>
                     </ListView.ItemsPanel>
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="presentation:ImageDetailsLayerRow">
-                            <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="{x:Bind IndexText}"
-                                           AutomationProperties.Name="{x:Bind IndexText}"
-                                           Style="{StaticResource PodWinCaptionStyle}" />
-                                <TextBlock Grid.Column="1" Text="{x:Bind Digest}"
-                                           FontFamily="{StaticResource PodWinMonospaceFont}"
-                                           ToolTipService.ToolTip="{x:Bind Digest}"
-                                           MaxLines="1" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
-                                           Style="{StaticResource PodWinCaptionStyle}" />
-                            </Grid>
+                            <Border Style="{StaticResource PodWinCardStyle}">
+                                <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind IndexText}"
+                                               AutomationProperties.Name="{x:Bind IndexText}"
+                                               Style="{StaticResource PodWinCaptionStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{x:Bind ShortDigest}"
+                                               FontFamily="{StaticResource PodWinMonospaceFont}"
+                                               ToolTipService.ToolTip="{x:Bind Digest}"
+                                               MaxLines="1" TextTrimming="CharacterEllipsis"
+                                               Style="{StaticResource PodWinCaptionStyle}" />
+                                    <Button Grid.Column="2" Style="{ThemeResource SubtleButtonStyle}"
+                                            Click="LayerCopy_Click" Tag="{x:Bind}"
+                                            AutomationProperties.Name="{x:Bind CopyName}"
+                                            AutomationProperties.AutomationId="{x:Bind CopyAutomationId}"
+                                            ToolTipService.ToolTip="{x:Bind CopyName}">
+                                        <FontIcon Glyph="&#xE8C8;" FontFamily="Segoe Fluent Icons" FontSize="16" />
+                                    </Button>
+                                </Grid>
+                            </Border>
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>

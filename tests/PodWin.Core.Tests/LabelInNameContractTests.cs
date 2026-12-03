@@ -21,7 +21,9 @@ public sealed class LabelInNameContractTests
         ["NetworksCopyId"] = ("{x:Bind CopyAccessibleName}", "NetworksCopyIdName"),
         ["VolumesRowDetails"] = ("{x:Bind DetailsAccessibleName}", "VolumesRowDetailsName"),
         ["VolumeDetailsReveal"] =
-            ("{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}", "VolumeDetailsRevealAccessibleName")
+            ("{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}", "VolumeDetailsRevealAccessibleName"),
+        ["ImageDetailsReveal"] =
+            ("{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}", "ImageDetailsRevealAccessibleName")
     };
     private static readonly Dictionary<string, string> resources =
         XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Localization", "Resources.resw"))

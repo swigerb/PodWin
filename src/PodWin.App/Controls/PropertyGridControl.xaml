@@ -21,11 +21,10 @@
             <DataTemplate x:DataType="presentation:PropertyRow">
                 <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="{StaticResource PodWinPropertyGridLabelColumnWidth}" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="PropertyLabel" MaxWidth="{StaticResource PodWinPropertyLabelMaxWidth}"
-                               Style="{StaticResource PodWinCaptionStyle}" Text="{x:Bind Label}"
+                    <TextBlock x:Name="PropertyLabel" Style="{StaticResource PodWinCaptionStyle}" Text="{x:Bind Label}"
                                TextWrapping="Wrap" VerticalAlignment="Top" />
                     <Grid Grid.Column="1" ColumnSpacing="{StaticResource PodWinSpaceSmall}">
                         <Grid.ColumnDefinitions>
@@ -42,6 +41,31 @@
                                 ToolTipService.ToolTip="{x:Bind CopyName}">
                             <FontIcon Glyph="&#xE8C8;" FontFamily="Segoe Fluent Icons" FontSize="16" />
                         </Button>
+                        <Expander x:Name="LongPropertyValueExpander" Grid.ColumnSpan="2"
+                                  IsExpanded="False" Visibility="Collapsed"
+                                  AutomationProperties.AutomationId="LongPropertyValueExpander">
+                            <Expander.Header>
+                                <TextBlock x:Name="LongPropertyValuePreview"
+                                           Style="{StaticResource PropertyGridValueStyle}"
+                                           MaxLines="1" TextTrimming="CharacterEllipsis" />
+                            </Expander.Header>
+                            <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LongPropertyValue"
+                                           Style="{StaticResource PropertyGridMonospaceValueStyle}"
+                                           IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                                <Button x:Name="LongPropertyCopy" Grid.Column="1"
+                                        Style="{ThemeResource SubtleButtonStyle}" Click="Copy_Click"
+                                        VerticalAlignment="Top"
+                                        AutomationProperties.Name="{x:Bind CopyName}"
+                                        ToolTipService.ToolTip="{x:Bind CopyName}">
+                                    <FontIcon Glyph="&#xE8C8;" FontFamily="Segoe Fluent Icons" FontSize="16" />
+                                </Button>
+                            </Grid>
+                        </Expander>
                     </Grid>
                 </Grid>
             </DataTemplate>
