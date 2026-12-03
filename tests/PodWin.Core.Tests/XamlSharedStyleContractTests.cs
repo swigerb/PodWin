@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
 
@@ -109,6 +110,12 @@ public sealed class XamlSharedStyleContractTests
             element => (string)element.Attribute("Value")!);
         Assert.Equal("{ThemeResource ControlFillColorSecondaryBrush}", setters["Background"]);
         Assert.Equal("{ThemeResource PodWinStalePillOpacity}", setters["Opacity"]);
+        var staleDotStyle = Assert.Single(resources.Elements(), element =>
+            (string?)element.Attribute(xamlNs + "Key") == "PodWinStaleContainerStateDotStyle");
+        var staleDotSetters = staleDotStyle.Elements().ToDictionary(
+            element => (string)element.Attribute("Property")!,
+            element => (string)element.Attribute("Value")!);
+        Assert.Equal("{ThemeResource SystemFillColorCautionBrush}", staleDotSetters["Fill"]);
 
         var page = XDocument.Load(Path.Combine(
             SourceTree.Root(), "src", "PodWin.App", "ContainersPage.xaml"));
@@ -121,6 +128,12 @@ public sealed class XamlSharedStyleContractTests
         var warning = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") ==
                 "ContainersStaleSnapshotWarning");
+        Assert.Equal("{x:Bind ViewModel.IsSnapshotStale, Mode=OneWay}",
+            (string?)warning.Attribute("IsOpen"));
+        Assert.Equal("{x:Bind ViewModel.StaleSnapshotMessage, Mode=OneWay}",
+            (string?)warning.Attribute("Message"));
+        Assert.Equal("{x:Bind ViewModel.StaleSnapshotMessage, Mode=OneWay}",
+            (string?)warning.Attribute("AutomationProperties.Name"));
         Assert.Equal("Polite", (string?)warning.Attribute("AutomationProperties.LiveSetting"));
         var source = SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs").ReplaceLineEndings("\n");
         Assert.Contains(
@@ -132,14 +145,39 @@ public sealed class XamlSharedStyleContractTests
             "            ApplyStatePillAppearances(args.ItemContainer.ContentTemplateRoot);",
             source, StringComparison.Ordinal);
         Assert.Contains(
-            "if (root is Border { Tag: string tag } pill && tag == containerStatePillTag)",
+            "if (root is Border { Tag: string tag } pill && ContainersViewModel.IsContainerStatePillTag(tag))",
             source, StringComparison.Ordinal);
+        Assert.Contains(
+            "for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)\n" +
+            "            ApplyStatePillAppearances(VisualTreeHelper.GetChild(root, index));",
+            source, StringComparison.Ordinal);
+        var tagConstant = Regex.Match(source,
+            @"internal const string ContainerStatePillTag = ""([^""]+)"";");
+        Assert.True(tagConstant.Success);
+        Assert.True(ContainersViewModel.IsContainerStatePillTag(tagConstant.Groups[1].Value));
+        var taggedPills = page.Descendants().Where(element =>
+            (string?)element.Attribute("Tag") == tagConstant.Groups[1].Value);
+        Assert.Equal(6, taggedPills.Count());
+        Assert.All(page.Descendants().Where(element =>
+            element.Name.LocalName == "Border" &&
+            element.Attribute("Style")?.Value.Contains("State", StringComparison.Ordinal) == true),
+            element => Assert.Equal(tagConstant.Groups[1].Value, (string?)element.Attribute("Tag")));
+        Assert.All(page.Descendants().Where(element =>
+            element.Name.LocalName == "Ellipse" &&
+            element.Attribute("Style")?.Value.Contains("State", StringComparison.Ordinal) == true),
+            element => Assert.Equal("ContainerStateDot", (string?)element.Attribute("Tag")));
         Assert.Contains(
             "if (ViewModel.IsSnapshotStale && Resources.TryGetValue(\n" +
             "                    staleContainerStatePillStyle, out var staleStyle))",
             source, StringComparison.Ordinal);
         Assert.Contains(
             "pill.Style = (Microsoft.UI.Xaml.Style)staleStyle;",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            "if (root is Ellipse { Tag: ContainerStateDotTag } dot)",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            "dot.Style = (Microsoft.UI.Xaml.Style)staleStyle;",
             source, StringComparison.Ordinal);
     }
 

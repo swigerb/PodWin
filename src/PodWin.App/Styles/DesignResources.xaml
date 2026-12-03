@@ -146,6 +146,10 @@
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Fill" Value="{ThemeResource TextFillColorTertiaryBrush}" />
     </Style>
+    <Style x:Key="PodWinStaleContainerStateDotStyle" TargetType="Ellipse"
+           BasedOn="{StaticResource PodWinStateNeutralDotStyle}">
+        <Setter Property="Fill" Value="{ThemeResource SystemFillColorCautionBrush}" />
+    </Style>
     <!-- Compact status badge: secondary control fill with a card stroke, as the MCP on/off badge. -->
     <Style x:Key="PodWinPillStyle" TargetType="Border">
         <Setter Property="Padding" Value="{StaticResource PodWinPillContentPadding}" />

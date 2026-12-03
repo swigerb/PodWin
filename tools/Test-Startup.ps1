@@ -3106,7 +3106,10 @@ function Assert-LateTermination {
             throw "The $theme stale inspector name did not retain the long container name."
         }
         Start-Sleep -Milliseconds 500
-        Save-DetailsScreenshot "containers-stale-scrolled-$($theme.ToLowerInvariant())"
+        Save-DetailsScreenshot "containers-stale-selected-$($theme.ToLowerInvariant())"
+        $staleScroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 100)
+        $null = Wait-ForStableOffset 'ContainerInventory'
+        Save-DetailsScreenshot "containers-stale-recycled-$($theme.ToLowerInvariant())"
     }
     Set-DialogAppearance 'Light'
     Assert-Calls 0 $terminateTrace
@@ -11885,6 +11888,20 @@ try {
     $phase = 'failed refresh retains stale inventory'
     Invoke-Button 'RefreshButton'
     Assert-Calls 3 $failedTrace
+    $null = Wait-ForUi {
+        $title = By-Id 'PageTitle'
+        $title -and $title.Current.Name -eq 'Containers'
+    } 'Containers page after the on-page refresh failure'
+    $failedWarning = Wait-ForUi {
+        $warning = By-Id 'ContainersStaleSnapshotWarning'
+        if ($warning -and -not $warning.Current.IsOffscreen -and
+            -not [string]::IsNullOrWhiteSpace($warning.Current.Name) -and
+            $warning.Current.Name.StartsWith(
+                'Last refresh failed',
+                [StringComparison]::Ordinal)) {
+            $warning
+        }
+    } 'named stale snapshot InfoBar after the on-page refresh failure'
     $null = Wait-ContainerCaption '1 of 1 container' 'stale retained count' -LastKnown
     $null = Wait-ForUi { Visible-Name 'Operation failed' } 'visible failure notice'
     Assert-VisibleBounds (By-Name 'Operation failed') $window.Current.BoundingRectangle 'failure notice'

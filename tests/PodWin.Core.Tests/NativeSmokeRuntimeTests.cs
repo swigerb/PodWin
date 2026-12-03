@@ -5340,10 +5340,37 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(
             "Select-Navigation 'NavigateContainers' \"stale Containers in $theme\"",
             body, StringComparison.Ordinal);
-        Assert.Contains("containers-stale-scrolled-$($theme.ToLowerInvariant())", body,
+        Assert.Contains("containers-stale-selected-$($theme.ToLowerInvariant())", body,
+            StringComparison.Ordinal);
+        Assert.Contains("containers-stale-recycled-$($theme.ToLowerInvariant())", body,
             StringComparison.Ordinal);
         Assert.Contains(
             "'Container states may no longer be active.'",
+            body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DefaultHarnessPinsTheOnPageRefreshFailureInfoBarName()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var failedRefresh = source.IndexOf(
+            "$phase = 'failed refresh retains stale inventory'", StringComparison.Ordinal);
+        var retainedRows = source.IndexOf(
+            "Write-Host 'PASS: failed refresh is visible, retains stale rows, and disables logs.'",
+            failedRefresh, StringComparison.Ordinal);
+
+        Assert.True(failedRefresh >= 0);
+        Assert.True(retainedRows > failedRefresh);
+        var body = source[failedRefresh..retainedRows];
+        Assert.Contains(
+            "$title -and $title.Current.Name -eq 'Containers'",
+            body, StringComparison.Ordinal);
+        Assert.Contains(
+            "-not [string]::IsNullOrWhiteSpace($warning.Current.Name)",
+            body, StringComparison.Ordinal);
+        Assert.Contains(
+            "$warning.Current.Name.StartsWith(\n                'Last refresh failed'",
             body, StringComparison.Ordinal);
     }
 

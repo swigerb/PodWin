@@ -13,6 +13,8 @@
         <GridLength x:Key="PodWinContainerActionsColumnWidth">Auto</GridLength>
         <StaticResource x:Key="ContainerStalePillStyle"
                         ResourceKey="PodWinStaleContainerStatePillStyle" />
+        <StaticResource x:Key="ContainerStaleDotStyle"
+                        ResourceKey="PodWinStaleContainerStateDotStyle" />
     </Page.Resources>
     <Grid x:Name="ContainersLayout" x:Uid="ContainersPageContent"
           Style="{StaticResource PodWinInventoryLayoutStyle}"
@@ -197,12 +199,15 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <Ellipse Grid.Column="0" Style="{StaticResource PodWinStateRunningDotStyle}"
+                                     Tag="ContainerStateDot"
                                      Visibility="{x:Bind local:ContainerStateVisibility.Running(State)}"
                                      AutomationProperties.AccessibilityView="Raw" />
                             <Ellipse Grid.Column="0" Style="{StaticResource PodWinStateAttentionDotStyle}"
+                                     Tag="ContainerStateDot"
                                      Visibility="{x:Bind local:ContainerStateVisibility.Attention(State)}"
                                      AutomationProperties.AccessibilityView="Raw" />
                             <Ellipse Grid.Column="0" Style="{StaticResource PodWinStateNeutralDotStyle}"
+                                     Tag="ContainerStateDot"
                                      Visibility="{x:Bind local:ContainerStateVisibility.Neutral(State)}"
                                      AutomationProperties.AccessibilityView="Raw" />
                             <StackPanel Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
