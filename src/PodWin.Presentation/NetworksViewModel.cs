@@ -99,12 +99,19 @@ public sealed partial class NetworksViewModel(
     [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
     [NotifyPropertyChangedFor(nameof(EmptyStateTitle))]
     [NotifyPropertyChangedFor(nameof(EmptyStateSubtitle))]
-    [NotifyPropertyChangedFor(nameof(ReadActionText))]
-    [NotifyPropertyChangedFor(nameof(ReadActionName))]
     public partial IReadOnlyList<NetworkListItem> Items { get; private set; } = [];
 
     // Copy feedback describes the rows that were on screen, so any new or cleared list resets it.
-    partial void OnItemsChanged(IReadOnlyList<NetworkListItem> value) => CopyStatus = "";
+    partial void OnItemsChanged(IReadOnlyList<NetworkListItem> value)
+    {
+        CopyStatus = "";
+        ReadActionText = observedItems is { Length: > 0 }
+            ? strings.GetString("NetworksRefreshActionText")
+            : strings.GetString("NetworksReadActionText");
+        ReadActionName = observedItems is { Length: > 0 }
+            ? strings.GetString("NetworksRefreshActionName")
+            : strings.GetString("NetworksReadActionName");
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsCopyStatusVisible))]
@@ -222,13 +229,13 @@ public sealed partial class NetworksViewModel(
     [ObservableProperty]
     public partial string Status { get; private set; } = strings.GetString("NetworksOwnerRequired");
 
+    [ObservableProperty]
+    public partial string ReadActionText { get; private set; } = strings.GetString("NetworksReadActionText");
+
+    [ObservableProperty]
+    public partial string ReadActionName { get; private set; } = strings.GetString("NetworksReadActionName");
+
     public bool CanRead => !IsBusy && reader?.Target is not null;
-    public string ReadActionText => observedItems is { Length: > 0 }
-        ? strings.GetString("NetworksRefreshActionText")
-        : strings.GetString("NetworksReadActionText");
-    public string ReadActionName => observedItems is { Length: > 0 }
-        ? strings.GetString("NetworksRefreshActionName")
-        : strings.GetString("NetworksReadActionName");
     public string ReadActionAccessKey => strings.GetString("NetworksReadActionAccessKey");
 
     [RelayCommand]
