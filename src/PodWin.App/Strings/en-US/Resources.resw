@@ -1882,6 +1882,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="NetworksEndpointViewContainerName" xml:space="preserve"><value>View in Containers: container {0}, full ID {1}</value><comment>Accessible name for the endpoint navigation link.</comment></data>
   <data name="NetworksEndpointViewContainerTooltip" xml:space="preserve"><value>Show this container in Containers</value></data>
   <data name="NetworksEndpointViewContainerUnavailable" xml:space="preserve"><value>This container is not in the current Containers snapshot.</value></data>
+  <data name="NetworksReadActionAccessKey" xml:space="preserve"><value>R</value></data>
   <data name="NetworksReadActionName" xml:space="preserve"><value>Read networks of the owned session</value></data>
   <data name="NetworksRefresh.AutomationProperties.Name" xml:space="preserve"><value>Refresh networks of the owned session</value></data>
   <data name="NetworksRefresh.Content" xml:space="preserve"><value>Refresh</value></data>

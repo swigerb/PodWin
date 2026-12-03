@@ -468,6 +468,15 @@ public sealed class NetworksViewModelTests
                     resources["NetworksEndpointCopyId.AutomationProperties.Name"]));
                 continue;
             }
+            if (control.Name.LocalName == "Button" &&
+                (string?)control.Attribute(xaml + "Name") == "NetworksRead")
+            {
+                Assert.Equal("{x:Bind ViewModel.ReadActionText, Mode=OneWay}",
+                    (string?)control.Attribute("Content"));
+                Assert.Equal("{x:Bind ViewModel.ReadActionName, Mode=OneWay}",
+                    (string?)control.Attribute("AutomationProperties.Name"));
+                continue;
+            }
             Assert.False(string.IsNullOrWhiteSpace(resources[uid + ".AutomationProperties.Name"]));
             if (uid is "NetworksRead" or "NetworksOpenSessionControls" || control.Name.LocalName != "Button")
                 continue;

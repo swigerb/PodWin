@@ -229,6 +229,7 @@ public sealed partial class NetworksViewModel(
     public string ReadActionName => observedItems is { Length: > 0 }
         ? strings.GetString("NetworksRefreshActionName")
         : strings.GetString("NetworksReadActionName");
+    public string ReadActionAccessKey => strings.GetString("NetworksReadActionAccessKey");
 
     [RelayCommand]
     private void ClearFilters() => SearchText = "";

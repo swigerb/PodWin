@@ -160,7 +160,10 @@ public sealed class ResourcePageToolbarContractTests
         var command = Named(page, commandName);
         Assert.Equal("{x:Bind ViewModel.CanRead, Mode=OneWay}", (string?)command.Attribute("IsEnabled"));
         Assert.Equal("{x:Bind ViewModel.IsReadVisible, Mode=OneWay}", (string?)command.Attribute("Visibility"));
-        Assert.Equal("R", resources[(string)command.Attribute(xaml + "Uid")! + ".AccessKey"]);
+        Assert.Null(command.Attribute(xaml + "Uid"));
+        Assert.Equal("{x:Bind ViewModel.ReadActionAccessKey}",
+            (string?)command.Attribute("AccessKey"));
+        Assert.Equal("R", resources["NetworksReadActionAccessKey"]);
         Assert.True(refreshExempt);
         Assert.DoesNotContain(toolbar.Descendants(ui + "Button"), element =>
             (string?)element.Attribute(xaml + "Name") == "RefreshButton");

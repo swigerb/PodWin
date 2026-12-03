@@ -64,10 +64,11 @@
                         <ComboBoxItem x:Uid="NetworksSortDriverAscending" />
                         <ComboBoxItem x:Uid="NetworksSortEndpointsDescending" />
                     </ComboBox>
-                    <Button x:Name="NetworksRead" x:Uid="NetworksRead" Grid.Column="2"
+                    <Button x:Name="NetworksRead" Grid.Column="2"
                             AutomationProperties.AutomationId="NetworksRead"
                             AutomationProperties.Name="{x:Bind ViewModel.ReadActionName, Mode=OneWay}"
                             Content="{x:Bind ViewModel.ReadActionText, Mode=OneWay}"
+                            AccessKey="{x:Bind ViewModel.ReadActionAccessKey}"
                             IsEnabled="{x:Bind ViewModel.CanRead, Mode=OneWay}"
                             Visibility="{x:Bind ViewModel.IsReadVisible, Mode=OneWay}"
                             Click="Read_Click" />
