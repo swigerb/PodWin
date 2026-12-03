@@ -347,6 +347,16 @@ public sealed class CommandPaletteTests
         Assert.Contains("Action handoffFocus = () =>", guideMethod.Value);
         Assert.Contains("void RestoreOnClosed(ContentDialog sender, ContentDialogClosedEventArgs args)",
             guideMethod.Value);
+        var restoreOnClosed = Regex.Match(guideMethod.Value,
+            @"(?ms)^            void RestoreOnClosed\(ContentDialog sender, ContentDialogClosedEventArgs args\)\s*\{.*?^            \}");
+        Assert.True(restoreOnClosed.Success);
+        Assert.DoesNotMatch(@"previousFocus\??\.Focus\(", restoreOnClosed.Value);
+        var restoreOnClosedNormalized = Regex.Replace(restoreOnClosed.Value, @"\s+", " ");
+        Assert.Contains(
+            "focused => ReferenceEquals(focused, focusParkedByPalette) || " +
+            "ReferenceEquals(focused, firstFocusableAtClose) || " +
+            "ReferenceEquals(focused, windowTitleBar), closing);",
+            restoreOnClosedNormalized);
         Assert.Contains("sender.Closed -= RestoreOnClosed;", guideMethod.Value);
         Assert.Contains("FocusRestorer.TryRestoreAfterDialogNow(", guideMethod.Value);
         Assert.Contains("FocusManager.FindFirstFocusableElement(", guideMethod.Value);
@@ -366,8 +376,7 @@ public sealed class CommandPaletteTests
             guideMethod.Value.IndexOf("dialog.Closed +=",
                 StringComparison.Ordinal),
             "the synchronous handoff must be bound before the guide opens");
-        Assert.Single(Regex.Matches(
-            guideMethod.Value, @"previousFocus\.Focus\(FocusState\.Programmatic\);"));
+        Assert.Single(Regex.Matches(guideMethod.Value, @"\.Focus\("));
         Assert.DoesNotContain("await Task.Yield();", guideMethod.Value);
         Assert.DoesNotContain("TryEnqueue", guideMethod.Value);
         Assert.DoesNotContain("handoffFocus();", guideMethod.Value);
@@ -581,6 +590,7 @@ public sealed class CommandPaletteTests
         var synchronous = Regex.Match(source,
             @"(?ms)^    public static bool TryRestoreAfterDialogNow\(.*?^    \}");
         Assert.True(synchronous.Success);
+        Assert.Contains("if (target is null || closing() ||", synchronous.Value);
         Assert.Contains("FocusManager.GetFocusedElement(root);", synchronous.Value);
         Assert.Contains("var focusedFrameworkElement = focused as FrameworkElement;",
             synchronous.Value);
