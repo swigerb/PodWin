@@ -7838,9 +7838,14 @@ function Assert-PseudoLocaleImageEnvironmentFit {
     $null = Wait-ForUi { By-Id 'ImageDetailsTabs' } 'pseudo image details tabs'
     Select-DialogTab 'ImageDetailsEnvironmentTab'
     $list = Wait-ForUi { By-Id 'ImageDetailsEnvironmentList' } 'pseudo image environment list'
+    $resources = [xml]::new()
+    $resources.Load((Join-Path $PSScriptRoot '..\src\PodWin.App\Strings\en-US\Resources.resw'))
+    $redactedResource = $resources.SelectSingleNode(
+        "/root/data[@name='SensitiveValueRedacted']/value").InnerText
+    $expectedMaskedName = 'PATH=' + (& (Join-Path $PSScriptRoot 'New-PseudoLocale.ps1') -Text $redactedResource)
     $masked = Wait-ForUi {
         $value = By-Id 'ImageDetailsEnvironmentValue'
-        if ($value -and -not [string]::IsNullOrWhiteSpace($value.Current.Name)) { $value }
+        if ($value -and $value.Current.Name -ceq $expectedMaskedName) { $value }
     } 'the structurally selected masked image environment value'
     Assert-VisibleBounds $masked $list.Current.BoundingRectangle `
         'the masked image environment value in qps-ploc'
