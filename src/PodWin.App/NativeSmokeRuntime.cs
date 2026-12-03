@@ -88,7 +88,7 @@ internal sealed class NativeSmokeRuntime(
     bool updateRestart = false, bool updateRestartFailure = false, Action<string>? updateApplyDiagnostic = null,
     bool retainedSandboxStorage = false, bool arm64 = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
-    DirectUpdates.IUpdateBackend, IPrivateStorageRepairer
+    DirectUpdates.IUpdateBackend, IPrivateStorageRepairer, IClipboardTextWriter
 {
     public Task<PrivateStorageRepairResult> RepairAsync(
         string path, CancellationToken cancellationToken) =>
@@ -536,6 +536,22 @@ internal sealed class NativeSmokeRuntime(
         return new SmokeLogSource(options.Since == NaturalLogEndSince);
     }
 
+    internal string EndpointClipboardText { get; private set; } = "";
+    internal int EndpointClipboardWrites { get; private set; }
+
+    public bool TrySetText(string text, ClipboardWriteOptions options)
+    {
+        if (options != ClipboardWriteOptions.Private ||
+            (text != OwnedNetworkId &&
+             text != OwnedNetworkEndpointContainerId &&
+             text != OwnedNetworkMissingContainerId))
+            return false;
+        EndpointClipboardText = text;
+        EndpointClipboardWrites++;
+        Changed?.Invoke();
+        return true;
+    }
+
     internal void CopyInspectText(string text)
     {
         if (text == "smoke-container")
@@ -676,6 +692,10 @@ internal sealed class NativeSmokeRuntime(
     }
 
     internal const string OwnedNetworkId = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    internal const string OwnedNetworkEndpointContainerId =
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    internal const string OwnedNetworkMissingContainerId =
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
     private static readonly IReadOnlyList<string> ownedNetworkRemoveArguments =
         NetworkMutationCommandBuilder.BuildRemove(
             new(70, "PodWin"), OwnedNetworkId,
@@ -685,12 +705,18 @@ internal sealed class NativeSmokeRuntime(
         {"ID":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","Name":"podwin-smoke","CreatedAt":"2026-01-01 00:00:00 +0000 UTC","Driver":"bridge","Scope":"local","IPv4":"true","IPv6":"false","Internal":"false","Labels":""}
         """;
 
+    private const string ownedNetworkContainers =
+        """{"ID":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","Names":"smoke-endpoint","Image":"smoke:latest","State":"running","Status":"Up","Ports":""}""";
+
     private const string ownedNetworkInspect = """
         [{"Id":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","Name":"podwin-smoke",
           "Created":"2026-01-01T00:00:00Z","Driver":"bridge","Scope":"local","EnableIPv4":true,"EnableIPv6":false,
           "Internal":false,"Attachable":false,"Ingress":false,"ConfigOnly":false,"ConfigFrom":{"Network":""},
           "IPAM":{"Driver":"default","Config":[{"Subnet":"192.0.2.0/24","Gateway":"192.0.2.1"}],"Options":{}},
-          "Options":{},"Labels":{},"Containers":{},"Status":{}}]
+          "Options":{},"Labels":{},"Containers":{
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":{"Name":"smoke-endpoint","EndpointID":"","MacAddress":"","IPv4Address":"192.0.2.2/24","IPv6Address":""},
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb":{"Name":"missing-endpoint","EndpointID":"","MacAddress":"","IPv4Address":"192.0.2.3/24","IPv6Address":""}
+          },"Status":{}}]
         """;
 
     internal const string OwnedPullReference = "example.invalid/podwin/pulled:fixture";
@@ -712,7 +738,7 @@ internal sealed class NativeSmokeRuntime(
             ["container", "list", "--all", "--no-trunc", "--format", "json"] =>
                 ("owned:containers", ownedScenarioMode == NativeSmokeOwnedScenario.LateTermination
                     ? lateTerminationContainers
-                    : ""),
+                    : ownedNetworkContainers),
             ["image", "list", "--all", "--no-trunc", "--format", "json"] => ("owned:images", ownedImagePulled ? pulledImageList : ""),
             ["network", "list", "--no-trunc", "--format", "json"] => ("owned:networks", ownedNetworkList),
             ["network", "inspect", "--format", "json", OwnedNetworkId] => ("owned:network-inspect", ownedNetworkInspect),

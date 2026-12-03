@@ -2131,12 +2131,18 @@ function Get-SessionFlyoutRect {
 }
 
 function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $Trace) {
+    $resolvableId = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+    $missingId = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
     $rows = @(Get-ListItems $NetworkList | Where-Object {
         Find-DescendantByExactName $_ 'podwin-smoke'
     })
     $row = if ($rows.Count -gt 0) { $rows[0] } else { $null }
     $endpointId = 'NetworkEndpoints_0123456789ab'
     $copyId = 'NetworkCopyId_0123456789ab'
+    $resolvableCopyId = "NetworkEndpointCopyId_0123456789ab_$($resolvableId.Substring(0, 12))"
+    $resolvableViewId = "NetworkEndpointViewContainer_0123456789ab_$($resolvableId.Substring(0, 12))"
+    $missingCopyId = "NetworkEndpointCopyId_0123456789ab_$($missingId.Substring(0, 12))"
+    $missingViewId = "NetworkEndpointViewContainer_0123456789ab_$($missingId.Substring(0, 12))"
     $endpoint = Wait-ForUiOptional { By-Id $endpointId } ($TimeoutSeconds * 1000)
     if (-not $row -or -not $endpoint) {
         [Console]::Error.WriteLine("NetworkEndpointsReachabilityFailed; Theme=$Theme; Row=$([bool]$row); Endpoint=$([bool]$endpoint)")
@@ -2166,18 +2172,133 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
     }
     Assert-FocusedId $copyId "$Theme network Copy ID button after Tab from endpoints"
 
-    Assert-InfoFlyoutKeyboard $endpointId '0 endpoints on network podwin-smoke' @(
+    Assert-InfoFlyoutKeyboard $endpointId '2 endpoints on network podwin-smoke' @(
         ((Get-ResourceValue 'NetworksEndpointsTitle') -f 'podwin-smoke'),
-        (Get-ResourceValue 'NetworksEndpointsNone'),
-        (Get-ResourceValue 'NetworksEndpointsHelp')
+        (Get-ResourceValue 'NetworksEndpointsHelp'),
+        'smoke-endpoint', 'missing-endpoint'
     ) "$Theme network endpoints"
-    foreach ($endpointActionPrefix in 'NetworkEndpointCopyId_', 'NetworkEndpointViewContainer_') {
-        if (By-IdPrefix $endpointActionPrefix) {
-            throw "The empty $Theme endpoint flyout exposed $endpointActionPrefix."
+    Assert-Calls 0 $Trace
+
+    $endpoint.SetFocus()
+    Assert-FocusedId $endpointId "$Theme network endpoints button before endpoint actions"
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+    $resolvableCopy = Wait-ForUi { By-Id $resolvableCopyId } "$Theme resolvable endpoint Copy ID"
+    $resolvableView = Wait-ForUi { By-Id $resolvableViewId } "$Theme resolvable endpoint View in Containers"
+    $missingCopy = Wait-ForUi { By-Id $missingCopyId } "$Theme missing endpoint Copy ID"
+    $missingView = Wait-ForUi { By-Id $missingViewId } "$Theme missing endpoint View in Containers"
+
+    $textCondition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Text)
+    $findRenderedId = {
+        param([string] $FullId)
+        $presenter = Find-VisibleSessionFlyoutElement 'PodWinInfoFlyout'
+        if (-not $presenter) { return }
+        foreach ($candidate in @($presenter.FindAll(
+                [System.Windows.Automation.TreeScope]::Descendants, $textCondition))) {
+            $rendered = try { Read-ElementText $candidate } catch { '' }
+            if ($rendered -ceq $FullId.Substring(0, 12) -and
+                $candidate.Current.Name.Contains($FullId)) { return $candidate }
         }
     }
+    $resolvableRenderedId = Wait-ForUi {
+        & $findRenderedId $resolvableId
+    } "$Theme resolvable endpoint 12-character ID"
+    $missingRenderedId = Wait-ForUi {
+        & $findRenderedId $missingId
+    } "$Theme missing endpoint 12-character ID"
+    if ((Read-ElementText $resolvableRenderedId).Length -ne 12 -or
+        (Read-ElementText $missingRenderedId).Length -ne 12 -or
+        (Read-ElementText $resolvableRenderedId) -eq $resolvableId -or
+        (Read-ElementText $missingRenderedId) -eq $missingId) {
+        throw "$Theme endpoint rows rendered a full container ID instead of exactly 12 characters."
+    }
+    if (-not $resolvableRenderedId.Current.Name.Contains($resolvableId) -or
+        -not $missingRenderedId.Current.Name.Contains($missingId) -or
+        -not $resolvableCopy.Current.Name.Contains($resolvableId)) {
+        throw "$Theme endpoint row did not retain its full ID in the accessible name and Copy ID target."
+    }
+    Write-Host "PASS: $Theme endpoint rows render exactly 12-character monospace IDs with full IDs retained for accessibility; no 64-character row text."
+
+    if (-not $resolvableCopy.Current.IsEnabled -or -not $resolvableView.Current.IsEnabled) {
+        throw "NetworkEndpointTabBlocked; Theme=$Theme; CopyEnabled=$($resolvableCopy.Current.IsEnabled); ViewEnabled=$($resolvableView.Current.IsEnabled); CopyId=$resolvableId"
+    }
+    $resolvableCopy.SetFocus()
+    Assert-FocusedId $resolvableCopyId "$Theme endpoint Copy ID focus before Tab"
+    Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+    Assert-FocusedId $resolvableViewId "$Theme endpoint View in Containers after Copy ID"
+    if ($resolvableRenderedId.Current.BoundingRectangle.Left -ge
+            $resolvableCopy.Current.BoundingRectangle.Left -or
+        $resolvableCopy.Current.BoundingRectangle.Left -ge
+            $resolvableView.Current.BoundingRectangle.Left) {
+        throw "$Theme endpoint row did not order name, Copy ID, and View in Containers left to right."
+    }
+    Write-Host "PASS: $Theme endpoint keyboard order is name, Copy ID, then View in Containers."
+
+    if (-not $missingCopy.Current.IsEnabled -or $missingView.Current.IsEnabled) {
+        [Console]::Error.WriteLine("NetworkEndpointMissingContainerFailed; Theme=$Theme; CopyEnabled=$($missingCopy.Current.IsEnabled); ViewEnabled=$($missingView.Current.IsEnabled)")
+        throw "$Theme missing-container endpoint did not keep Copy ID enabled and View in Containers disabled."
+    }
+    try { $missingView.SetFocus() } catch [System.Windows.Automation.ElementNotAvailableException] { }
+    if ($missingView.Current.HasKeyboardFocus) {
+        throw "$Theme disabled missing-container endpoint unexpectedly accepted keyboard focus."
+    }
+    $missingInvoke = $null
+    if ($missingView.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref] $missingInvoke)) {
+        try { $missingInvoke.Invoke() } catch { }
+    }
     Assert-Calls 0 $Trace
-    Write-Host "PASS: $Theme network endpoints is list-contained, keyboard-focusable, Tab-adjacent to Copy ID, and dispatch-free."
+    Write-Host "PASS: $Theme missing-container View in Containers is disabled; focus and invocation attempts made zero runtime calls."
+
+    $resolvableView.SetFocus()
+    Assert-FocusedId $resolvableViewId "$Theme endpoint View in Containers before keyboard activation"
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+    $null = Wait-ForUi {
+        $title = By-Id 'PageTitle'
+        if ($title -and $title.Current.Name -ceq 'Containers' -and (By-Id 'ContainersPageReady')) { $title }
+    } "$Theme endpoint View in Containers destination"
+    $filter = Wait-ForUi { Get-FilterEdit 'ContainerFilter' 'Filter containers' } `
+        "$Theme Containers filter after endpoint navigation"
+    $filterValue = $filter.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+    if ($filterValue -cne $resolvableId) {
+        throw "$Theme endpoint navigation filtered Containers to '$filterValue' instead of '$resolvableId'."
+    }
+    $containerList = Wait-ForUi { By-Id 'ContainerInventory' } "$Theme endpoint container inventory"
+    $containerRow = Wait-ForUi { Find-RowByText $containerList 'smoke-endpoint' } `
+        "$Theme endpoint container row"
+    $selection = $containerRow.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+    if (-not $selection.Current.IsSelected) {
+        throw "$Theme endpoint View in Containers did not select the resolved container row."
+    }
+    Assert-Calls 0 $Trace
+    Write-Host "PASS: $Theme endpoint View in Containers filtered to the full ID, selected the row, and made zero runtime calls."
+
+    (Wait-ForUi { By-Id 'NavigateNetworks' } "$Theme Networks navigation after endpoint View in Containers").
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $endpoint = Wait-ForUi { By-Id $endpointId } "$Theme fresh endpoint flyout button after navigation"
+    $endpoint.SetFocus()
+    Assert-FocusedId $endpointId "$Theme fresh network endpoint button"
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+    $resolvableCopy = Wait-ForUi { By-Id $resolvableCopyId } "$Theme fresh endpoint Copy ID"
+    $beforeClipboard = Get-UiDiagnosticItemStatus
+    $beforeClipboardMatch = [regex]::Match(
+        $beforeClipboard, '(?:^|;)EndpointClipboardWrites=(?<Writes>\d+)(?:;|$)')
+    $beforeClipboardWrites = if ($beforeClipboardMatch.Success) {
+        [int]$beforeClipboardMatch.Groups['Writes'].Value
+    } else { throw "$Theme endpoint clipboard write count was missing before Copy ID." }
+    $resolvableCopy.SetFocus()
+    Assert-FocusedId $resolvableCopyId "$Theme endpoint Copy ID focus"
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+    $null = Wait-ForUi {
+        $status = Get-UiDiagnosticItemStatus
+        $clipboardMatch = [regex]::Match(
+            $status, '(?:^|;)EndpointClipboard=(?<Id>[0-9a-f]{64});EndpointClipboardWrites=(?<Writes>\d+)(?:;|$)')
+        if ($clipboardMatch.Success -and $clipboardMatch.Groups['Id'].Value -ceq $resolvableId -and
+            [int]$clipboardMatch.Groups['Writes'].Value -eq $beforeClipboardWrites + 1) { $resolvableCopy }
+    } "$Theme endpoint Copy ID full clipboard projection"
+    Assert-Calls 0 $Trace
+    Write-Host "PASS: $Theme endpoint Copy ID projected the full 64-character ID through the fake clipboard seam with zero runtime calls."
+
 }
 
 function Assert-NetworkColumnAlignment($NetworkList) {
@@ -2861,20 +2982,6 @@ function Assert-OwnedSessionJourney {
     } 'restored owned network row inside the results list after clearing the filter'
     Assert-NetworkColumnAlignment $networkList
     Assert-RowAccessibleName $networkList 'podwin-smoke' 'podwin-smoke, bridge / local' 'NetworkListItem' 'owned network row'
-    Assert-OwnedNetworkEndpoints $networkList 'Dark' $detachedNetworkTrace
-
-    foreach ($endpointTheme in 'Light', 'Dark') {
-        Set-DialogAppearance $endpointTheme
-        (Wait-ForUi { By-Id 'NavigateNetworks' } "Networks navigation for $endpointTheme endpoints").
-            GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-        $revisitedRow = Wait-ForUi {
-            $element = By-Name 'podwin-smoke'
-            $list = & $networkViewport $element
-            if ($element -and $list -and (Test-VisibleBounds $element $list.Current.BoundingRectangle)) { $element }
-        } "$endpointTheme owned network row revisit"
-        $revisitedList = & $networkViewport $revisitedRow
-        Assert-OwnedNetworkEndpoints $revisitedList $endpointTheme $detachedNetworkTrace
-    }
     Write-Host "PASS: detached owned network read declined without dispatch, then confirmed and shown; $detachedNetworkTrace"
 
     Open-SessionFlyout
@@ -2893,7 +3000,23 @@ function Assert-OwnedSessionJourney {
     } 'connected network re-read snapshot caption'
     Assert-Calls 0 $networkTrace
 
-    $script:phase = 'network delete confirmation'
+    foreach ($endpointTheme in 'Light', 'Dark') {
+        Set-DialogAppearance $endpointTheme
+        (Wait-ForUi { By-Id 'NavigateContainers' } "Containers navigation before $endpointTheme endpoint inventory binding").
+            GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $null = Wait-ForUi { By-Id 'ContainersPageReady' } "Containers page before $endpointTheme endpoints"
+        (Wait-ForUi { By-Id 'NavigateNetworks' } "Networks navigation for $endpointTheme endpoints").
+            GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $revisitedRow = Wait-ForUi {
+            $element = By-Name 'podwin-smoke'
+            $list = & $networkViewport $element
+            if ($element -and $list -and (Test-VisibleBounds $element $list.Current.BoundingRectangle)) { $element }
+        } "$endpointTheme connected owned network row"
+        $revisitedList = & $networkViewport $revisitedRow
+        Assert-OwnedNetworkEndpoints $revisitedList $endpointTheme $networkTrace
+    }
+
+    $script:phase = 'endpoint-bearing network delete disabled'
     $networkActions = Wait-ForUi {
         $element = By-IdPrefix 'NetworkActions_'
         if ($element -and $element.Current.IsEnabled) { $element }
@@ -2903,27 +3026,13 @@ function Assert-OwnedSessionJourney {
     $deleteId = $networkActions.Current.AutomationId.Replace(
         'NetworkActions_', 'NetworkDelete_')
     $deleteAction = Wait-ForUi { By-Id $deleteId } 'owned network Delete action'
-    if (-not $deleteAction.Current.IsEnabled) {
-        throw 'Network Delete was disabled for the connected synthetic network.'
+    if ($deleteAction.Current.IsEnabled -or [string]::IsNullOrWhiteSpace($deleteAction.Current.HelpText)) {
+        throw 'Network Delete was not disabled with a reason for the endpoint-bearing synthetic network.'
     }
-    Invoke-Button $deleteId
-    $null = Wait-ForUi {
-        Visible-Name 'Delete network podwin-smoke?'
-    } 'specific synthetic network Delete confirmation'
-    Assert-FocusedId 'CloseButton' 'Cancel is the default network Delete action'
-    if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne 'podwin-smoke' -or
-        (Read-ElementText (By-Id 'ConsentFieldValue1')) -cne '0123456789ab' -or
-        (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'bridge' -or
-        (Read-ElementText (By-Id 'ConsentFieldValue3')) -cne 'PodWin') {
-        throw 'The network Delete confirmation did not name the exact target, driver, and session.'
-    }
-    Save-DetailsScreenshot 'network-delete-confirm-dark'
-    Invoke-Button 'CloseButton'
-    $null = Wait-ForUi {
-        -not (Visible-Name 'Delete network podwin-smoke?')
-    } 'network Delete confirmation to close after Cancel'
+    Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
+    $null = Wait-ForUi { -not (By-Id $deleteId) } 'endpoint-bearing network action menu closed'
     Assert-Calls 0 $networkTrace
-    Write-Host "PASS: owned network read used the mutation inventory path; Cancel recorded zero network mutations; $networkTrace"
+    Write-Host "PASS: endpoint-bearing owned network read used the mutation inventory path and kept Delete disabled with zero mutations; $networkTrace"
 
     Open-SessionFlyout
     Invoke-Button 'DisconnectButton'
@@ -6453,13 +6562,13 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
 
 function Assert-FooterSnapshotText([string] $Scenario) {
     $expectedPattern = if ($Scenario -eq 'LargeInventory') {
-        '^1,000 containers · 1,000 images · Read (?<Time>.+)$'
+        '^1,001 container · 1,000 images · Read (?<Time>.+)$'
     }
     elseif ($Scenario -eq 'Default') {
         '^1 container · 1 image · Read (?<Time>.+)$'
     }
     elseif ($Scenario -eq 'Owned') {
-        '^0 containers · 0 images · Read (?<Time>.+)$'
+        '^1 container · 0 images · Read (?<Time>.+)$'
     }
     else {
         throw "Unknown footer snapshot scenario '$Scenario'."

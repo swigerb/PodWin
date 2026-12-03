@@ -158,7 +158,12 @@ public sealed class NativeSmokeOwnedSessionTests
         Assert.Equal(new[] { owned, owned }, asked);
         var row = Assert.Single(networks.Items);
         Assert.Equal(("podwin-smoke", OwnedNetworkId, "bridge / local"), (row.Name, row.Id, row.Kind));
-        Assert.Empty(row.Endpoints);
+        Assert.Collection(row.Endpoints,
+            endpoint => Assert.Equal(("smoke-endpoint", OwnedNetworkEndpointContainerId),
+                (endpoint.Name, endpoint.Id)),
+            endpoint => Assert.Equal(("missing-endpoint", OwnedNetworkMissingContainerId),
+                (endpoint.Name, endpoint.Id)));
+        Assert.All(row.Endpoints, endpoint => Assert.False(endpoint.CanViewContainer));
         Assert.Equal(OwnedNetworkId[..12], row.ShortId);
         Assert.StartsWith("Snapshot · 1 of 1 network · ", networks.Status, StringComparison.Ordinal);
         Assert.Equal(0, fake.InventoryReads);
@@ -206,7 +211,7 @@ public sealed class NativeSmokeOwnedSessionTests
     }
 
     [Fact]
-    public async Task ConnectedOwnedNetworkRefreshUsesMutationInventoryAndEnablesDelete()
+    public async Task ConnectedOwnedNetworkRefreshUsesMutationInventoryAndDisablesDeleteForEndpoints()
     {
         var (fake, service, flow) = Compose(OwnedSessionArgument);
         Assert.Equal(SessionLaunchFlowState.ReadyForObservation,
@@ -227,8 +232,8 @@ public sealed class NativeSmokeOwnedSessionTests
             context, new NetworkConsent([], true), connection.ReadNetworkInventoryAsync, default);
 
         var row = Assert.Single(networks.Items);
-        Assert.True(row.CanDelete);
-        Assert.Equal("", row.DeleteUnavailableReason);
+        Assert.False(row.CanDelete);
+        Assert.NotEmpty(row.DeleteUnavailableReason);
         Assert.Equal(0, fake.NetworkMutations);
         Assert.EndsWith(
             ",gate:Inventory,info,owned:containers,owned:images" +
