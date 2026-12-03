@@ -147,10 +147,10 @@ second Alt+F4 close and requires a clean exit.
 .PARAMETER CloseWithDialog
 Opens UserGuideDialog, ContainerDetailsDialog, ImageDetailsDialog, CommandPaletteDialog, or
 ConsentDialog, then closes the window through WM_CLOSE, Alt+F4, or the UIA title-bar Close action.
--CloseDialog and -CloseDialogPath select one case or All; -CloseDialogRepeatCount
-defaults to 1 and is set to 10 by the serialized acceptance gate. -CloseDialogOwnedSession
-creates an owned session before the close. -CloseDialogFast closes before waiting for the
-opened dialog to become fully observable. ConsentDialog first creates a PodWin-owned session,
+-CloseDialog and -CloseDialogPath select one case or All. -CloseDialog ConsentDialog
+requires -CloseDialogOwnedSession. -CloseDialogRepeatCount defaults to 1 and is set to 10
+by the serialized acceptance gate. -CloseDialogOwnedSession creates an owned session before the close.
+-CloseDialogFast closes before waiting for the opened dialog to become fully observable. ConsentDialog first creates a PodWin-owned session,
 then opens its Terminate consent and closes PodWin while that consent is still visible. The
 harness captures the fake runtime trace and proves that closing the pending consent dispatches
 no new owner termination, owner release, or storage mutation.
@@ -2325,6 +2325,49 @@ function Open-CloseWithDialog([string] $DialogKind, [switch] $Fast, [switch] $Ow
             $null = Wait-ConsentPrimaryWithoutSessionFlyout 'ConsentDialog for close-with-dialog'
         }
         default { throw "Unknown close-with-dialog kind '$DialogKind'." }
+    }
+}
+
+function Start-CloseWithDialogWatchdog {
+    $dialogCount = if ($CloseDialog -ne 'All') { 1 }
+    elseif ($Arm64) { 2 }
+    elseif ($CloseDialogOwnedSession) { 5 }
+    else { 4 }
+    $pathCount = if ($CloseDialogPath -eq 'All') { 3 } else { 1 }
+    $runCount = $dialogCount * $pathCount * $CloseDialogRepeatCount
+    $watchdogSeconds = [Math]::Max($TimeoutSeconds * 2, $TimeoutSeconds * ($runCount + 2))
+    $harnessPid = $PID
+    $watchdogCommand = @"
+Start-Sleep -Seconds $watchdogSeconds
+`$watchdogHarness = Get-Process -Id $harnessPid -ErrorAction SilentlyContinue
+if (`$watchdogHarness -and -not `$watchdogHarness.HasExited) {
+    [Console]::Error.WriteLine('Native smoke failed: watchdog expired after $watchdogSeconds seconds.')
+    `$watchdogChildren = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = $harnessPid")
+    foreach (`$watchdogChild in `$watchdogChildren) {
+        if (`$watchdogChild.ProcessId -ne `$PID) {
+            Stop-Process -Id `$watchdogChild.ProcessId -Force -ErrorAction SilentlyContinue
+        }
+    }
+    Stop-Process -Id $harnessPid -Force -ErrorAction SilentlyContinue
+}
+"@
+    $encodedCommand = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($watchdogCommand))
+    $script:closeWithDialogWatchdog = Start-Process `
+        -FilePath (Get-Process -Id $PID).Path `
+        -ArgumentList @('-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', $encodedCommand) `
+        -PassThru -NoNewWindow
+}
+
+function Stop-CloseWithDialogWatchdog {
+    if (-not $script:closeWithDialogWatchdog) { return }
+    try {
+        if (-not $script:closeWithDialogWatchdog.HasExited) {
+            Stop-Process -Id $script:closeWithDialogWatchdog.Id -Force -ErrorAction SilentlyContinue
+        }
+    }
+    finally {
+        $script:closeWithDialogWatchdog.Dispose()
+        $script:closeWithDialogWatchdog = $null
     }
 }
 
@@ -11191,6 +11234,7 @@ try {
     $process = Invoke-StartupProcess $startInfo
     $stderr = $process.StandardError.ReadToEndAsync()
     Write-Host "Started PodWin PID $($process.Id): $path"
+    if ($CloseWithDialog) { Start-CloseWithDialogWatchdog }
 
     $window = Wait-ForUi {
         $process.Refresh()
@@ -11928,6 +11972,9 @@ catch {
     exit 1
 }
 finally {
+    if (Get-Variable closeWithDialogWatchdog -Scope Script -ErrorAction SilentlyContinue) {
+        Stop-CloseWithDialogWatchdog
+    }
     if ($script:secondProcess) {
         if (-not $script:secondProcess.HasExited) { $script:secondProcess.Kill() }
         $script:secondProcess.Dispose()

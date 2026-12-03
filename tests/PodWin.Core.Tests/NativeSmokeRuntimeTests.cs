@@ -5620,6 +5620,13 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("Wait-ConsentPrimaryWithoutSessionFlyout", consentBranch,
             StringComparison.Ordinal);
+        Assert.DoesNotContain("CloseButton", consentBranch, StringComparison.Ordinal);
+        Assert.DoesNotContain("Cancel", consentBranch, StringComparison.Ordinal);
+
+        var journeyConsentLines = string.Join("\n", journey.Split("\n")
+            .Where(line => line.Contains("ConsentDialog", StringComparison.Ordinal)));
+        Assert.DoesNotContain("CloseButton", journeyConsentLines, StringComparison.Ordinal);
+        Assert.DoesNotContain("Cancel", journeyConsentLines, StringComparison.Ordinal);
 
         var closeConsent = FunctionBody(source, "function Assert-CloseConsentWhileVisible");
         Assert.DoesNotContain("CloseButton", closeConsent, StringComparison.Ordinal);
@@ -5638,6 +5645,26 @@ public sealed class NativeSmokeRuntimeTests
         var release = closeConsent.IndexOf("Invoke-NamedButton 'Release and close'", StringComparison.Ordinal);
         Assert.True(visible >= 0 && visible < request && request < unchanged && unchanged < release,
             "The consent must remain visible at close, be proven unchanged before exit, then close explicitly.");
+        var visibleToRequest = closeConsent[visible..request];
+        Assert.DoesNotContain("Invoke-", visibleToRequest, StringComparison.Ordinal);
+        Assert.DoesNotContain("Send-", visibleToRequest, StringComparison.Ordinal);
+        Assert.DoesNotContain("SetFocus", visibleToRequest, StringComparison.Ordinal);
+        Assert.DoesNotContain("Cancel", visibleToRequest, StringComparison.Ordinal);
+        var afterRequest = closeConsent[request..];
+        Assert.DoesNotContain("$ownerSnapshot =", afterRequest, StringComparison.Ordinal);
+        Assert.Contains("\n    Assert-Calls $ownerSnapshot.Reads $ownerSnapshot.Trace", afterRequest,
+            StringComparison.Ordinal);
+
+        var watchdog = FunctionBody(source, "function Start-CloseWithDialogWatchdog");
+        Assert.Contains("Native smoke failed: watchdog", watchdog, StringComparison.Ordinal);
+        Assert.Contains("Start-Process", watchdog, StringComparison.Ordinal);
+        Assert.Contains("-EncodedCommand", watchdog, StringComparison.Ordinal);
+        Assert.Contains("ParentProcessId = $harnessPid", watchdog, StringComparison.Ordinal);
+        Assert.Contains("Stop-Process -Id `$watchdogChild.ProcessId", watchdog, StringComparison.Ordinal);
+        Assert.Contains("Stop-Process -Id $harnessPid", watchdog, StringComparison.Ordinal);
+        Assert.Contains("if ($CloseWithDialog) { Start-CloseWithDialogWatchdog }", source,
+            StringComparison.Ordinal);
+        Assert.Contains("Stop-CloseWithDialogWatchdog", source, StringComparison.Ordinal);
 
         var trace = FunctionBody(source, "function Get-CloseConsentOwnerTrace");
         Assert.Contains("NativeSmoke;Reads=(?<Reads>\\d+);Trace=(?<Trace>.*);Theme=", trace,
