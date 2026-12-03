@@ -1518,9 +1518,9 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("$text = if ($guideBody) { (Read-ElementText $guideBody) -join '' } else { '' }",
             geometry, StringComparison.Ordinal);
         Assert.Contains(
-            "$text.IndexOf('Direct installs require Windows 11 22H2'",
+            "$text.StartsWith('• Platform: Direct installs require Windows 11 22H2'",
             geometry, StringComparison.Ordinal);
-        Assert.Contains("[StringComparison]::Ordinal) -ge 0", geometry, StringComparison.Ordinal);
+        Assert.Contains("[StringComparison]::Ordinal)", geometry, StringComparison.Ordinal);
         Assert.Contains(
             "$guideSecondText = Wait-ForUi {",
             geometry, StringComparison.Ordinal);

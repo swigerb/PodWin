@@ -9703,8 +9703,8 @@ function Assert-DialogGeometryJourney {
                     if ($focused -and $focused.Current.ProcessId -eq $process.Id -and
                         $focused.Current.ClassName -eq 'ListViewItem' -and
                         $focused.Current.Name -eq 'Getting started' -and
-                    $text.IndexOf('Direct installs require Windows 11 22H2',
-                        [StringComparison]::Ordinal) -ge 0) { $focused }
+                        $text.StartsWith('• Platform: Direct installs require Windows 11 22H2',
+                            [StringComparison]::Ordinal)) { $focused }
                 }
                 catch {
                     if (-not (Test-UiElementUnavailable $_.Exception)) { throw }

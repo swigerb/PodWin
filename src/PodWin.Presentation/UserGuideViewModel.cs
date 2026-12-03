@@ -13,6 +13,10 @@ public sealed partial class UserGuideViewModel(
 
     public static string RowAccessibleName(UserGuideSection item) => item.Title;
 
+    public string ExternalLinkAccessibleName(string label) =>
+        string.Format(CultureInfo.CurrentCulture,
+            strings.GetString("UserGuideExternalLinkName"), label);
+
     [ObservableProperty]
     public partial string Content { get; private set; } = "";
 
@@ -78,6 +82,13 @@ public sealed partial class UserGuideViewModel(
             IsLoadFailed = true;
             Status = strings.GetString("UserGuideFailed");
         }
+    }
+
+    public void ReportExternalLinkFailure(Uri uri)
+    {
+        ArgumentNullException.ThrowIfNull(uri);
+        Status = string.Format(CultureInfo.CurrentCulture,
+            strings.GetString("UserGuideExternalLinkFailed"), uri.AbsoluteUri);
     }
 
     partial void OnSelectedSectionChanged(UserGuideSection? value)

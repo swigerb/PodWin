@@ -44,7 +44,7 @@ Getting started
 * **Settings location:** It is also available from **Settings > About PodWin > User guide**.
 * **First-run setup:** The first-run card on the default page links to this guide and shows four live steps: prerequisites, session storage, the owned PodWin session, and the connected state.
 * **Owned-session steps:** The owned-session step advances from **Create session** or **Reconnect** to **Check state**, then **Connect**. It uses no browser, network request, or external file association.
-* **Offline behavior:** Links and images are not interactive in this view. A missing or unreadable guide shows an error in the dialog and does not change discovery or inventory state.
+* **Offline behavior:** HTTPS links open in your browser; images are not shown in this view. A missing or unreadable guide shows an error in the dialog and does not change discovery or inventory state.
 
 Install channels
 ~~~~~~~~~~~~~~~~
@@ -885,12 +885,18 @@ For planned features, see the README roadmap.
 Source and related guides
 -------------------------
 
-Use these resources for setup, recovery, and deeper implementation information:
+Use these resources and in-app recovery notes:
 
-* `Documentation index <README.rst>`_: every guide and reference shipped with PodWin.
-* `Troubleshooting <troubleshooting.rst>`_: error messages, setup recovery, diagnostics, and storage guidance.
-* `Runtime architecture and trade-offs <runtime-architecture.rst>`_: separate-runtime inventories and VM boundaries.
-* `Agent sandboxes and MCP integration <mcp-integration.rst>`_: the opt-in local MCP server and sandbox workflow.
 * `Official PodWin website <https://podwin.app>`_: current product information.
 * `Microsoft Store listing <https://apps.microsoft.com/detail/9P48Q1CXZ8KH>`_: the canonical Store package.
-* `Support <../SUPPORT.rst>`_: safe reporting and support guidance.
+* **Setup troubleshooting:** If discovery is blocked, keep the complete PodWin installation
+  together, verify Windows and WSLc versions, and read each prerequisite row in the
+  environment page. **Retry discovery** repeats read-only checks; it does not install,
+  update, repair, elevate, or create a session.
+* **Session troubleshooting:** Do not delete ``owner-v2.json`` or the retained PodWin
+  session disk manually. For an unusable private-storage state, use **Settings > Session
+  storage > Repair access** only after reviewing the explanation.
+* **Support information:** Reproduce the issue with fake or non-sensitive data when
+  possible. Report the PodWin and Windows versions and the visible steps, but do not
+  include container environment values, registry credentials, logs, or private
+  session details.

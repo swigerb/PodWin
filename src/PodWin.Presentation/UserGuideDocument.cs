@@ -213,11 +213,8 @@ public static partial class UserGuideDocument
             var label = match.Groups["linktext"].Value.Trim();
             if (match.Groups["linktext"].Success)
             {
-                var target = match.Groups["target"].Value.Trim();
-                var isHttps = Uri.TryCreate(target, UriKind.Absolute, out var uri)
-                    && string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
-                    && !string.IsNullOrWhiteSpace(uri.Host);
-                inlines.Add(isHttps
+                var target = match.Groups["target"].Value;
+                inlines.Add(TryCreateSafeHttpsUri(target, out _)
                     ? new(UserGuideInlineKind.Hyperlink, label, target)
                     : new(UserGuideInlineKind.Text, label));
             }
@@ -241,6 +238,58 @@ public static partial class UserGuideDocument
         if (inlines.Count == 0)
             inlines.Add(new(UserGuideInlineKind.Text, text));
         return inlines;
+    }
+
+    public static bool TryCreateSafeHttpsUri(string? value, out Uri uri)
+    {
+        uri = null!;
+        if (string.IsNullOrEmpty(value) ||
+            value.Any(char.IsWhiteSpace) ||
+            value.Contains('\\', StringComparison.Ordinal) ||
+            !Uri.TryCreate(value, UriKind.Absolute, out var candidate) ||
+            !string.Equals(candidate.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
+            !candidate.UserInfo.Equals("", StringComparison.Ordinal) ||
+            candidate.HostNameType != UriHostNameType.Dns ||
+            !HasPlainAsciiDnsHost(value, candidate.Host))
+            return false;
+
+        uri = candidate;
+        return true;
+    }
+
+    private static bool HasPlainAsciiDnsHost(string value, string parsedHost)
+    {
+        var schemeEnd = value.IndexOf(':');
+        if (schemeEnd < 0 || value.Length < schemeEnd + 3 ||
+            value[schemeEnd + 1] != '/' || value[schemeEnd + 2] != '/')
+            return false;
+
+        var authorityStart = schemeEnd + 3;
+        var authorityEnd = value.IndexOfAny(['/', '?', '#'], authorityStart);
+        var authority = value[authorityStart..(authorityEnd < 0 ? value.Length : authorityEnd)];
+        if (authority.Length == 0 || authority.Contains('@', StringComparison.Ordinal))
+            return false;
+
+        var host = authority;
+        var colon = authority.IndexOf(':');
+        if (colon >= 0)
+        {
+            if (colon == 0 || colon != authority.LastIndexOf(':') ||
+                !ushort.TryParse(authority[(colon + 1)..], out _))
+                return false;
+            host = authority[..colon];
+        }
+        if (!string.Equals(host, parsedHost, StringComparison.OrdinalIgnoreCase) ||
+            host.Any(character => character > '\x7F'))
+            return false;
+
+        var labels = host.Split('.');
+        return labels.All(label =>
+            label.Length is > 0 and <= 63 &&
+            char.IsAsciiLetterOrDigit(label[0]) &&
+            char.IsAsciiLetterOrDigit(label[^1]) &&
+            !label.StartsWith("xn--", StringComparison.OrdinalIgnoreCase) &&
+            label.All(character => char.IsAsciiLetterOrDigit(character) || character == '-'));
     }
 
     [GeneratedRegex(@"^(?<marker>[*-]|\d+\.) +(?<text>\S.*)$")]

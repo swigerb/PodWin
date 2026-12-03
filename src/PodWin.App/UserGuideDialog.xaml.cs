@@ -216,16 +216,21 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
                     collection.Add(strong);
                     break;
                 case UserGuideInlineKind.Hyperlink:
-                    if (TryCreateHttpsUri(inline.Target, out var uri))
+                    if (UserGuideDocument.TryCreateSafeHttpsUri(inline.Target, out var uri))
                     {
                         var hyperlink = new Hyperlink
                         {
                             UnderlineStyle = UnderlineStyle.Single
                         };
                         hyperlink.Inlines.Add(new Run { Text = inline.Text });
+                        hyperlink.Inlines.Add(new Run { Text = " " });
+                        var externalLinkGlyph = new FontIcon { Glyph = "\uE8A7", FontSize = GuideText.FontSize };
+                        AutomationProperties.SetAccessibilityView(externalLinkGlyph, AccessibilityView.Raw);
+                        hyperlink.Inlines.Add(new InlineUIContainer { Child = externalLinkGlyph });
                         hyperlink.Click += async (_, _) => await LaunchGuideLinkAsync(uri);
-                        AutomationProperties.SetName(hyperlink, inline.Text);
+                        AutomationProperties.SetName(hyperlink, ViewModel.ExternalLinkAccessibleName(inline.Text));
                         AutomationProperties.SetAccessibilityView(hyperlink, AccessibilityView.Content);
+                        ToolTipService.SetToolTip(hyperlink, uri.AbsoluteUri);
                         collection.Add(hyperlink);
                     }
                     else
@@ -239,33 +244,23 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
 
     private async Task LaunchGuideLinkAsync(Uri uri)
     {
-        if (lifetime.IsCancellationRequested || !TryCreateHttpsUri(uri.AbsoluteUri, out var safeUri))
+        if (lifetime.IsCancellationRequested ||
+            !UserGuideDocument.TryCreateSafeHttpsUri(uri.AbsoluteUri, out var safeUri))
             return;
         try
         {
             var operation = Launcher.LaunchUriAsync(safeUri);
             using var registration = lifetime.Token.Register(operation.Cancel);
-            await operation;
+            if (!await operation)
+                ViewModel.ReportExternalLinkFailure(safeUri);
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
         {
         }
         catch (Exception)
         {
+            ViewModel.ReportExternalLinkFailure(safeUri);
         }
-    }
-
-    private static bool TryCreateHttpsUri(string? value, out Uri uri)
-    {
-        if (Uri.TryCreate(value, UriKind.Absolute, out var candidate)
-            && string.Equals(candidate.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
-            && !string.IsNullOrWhiteSpace(candidate.Host))
-        {
-            uri = candidate;
-            return true;
-        }
-        uri = null!;
-        return false;
     }
 
     private bool TryFocusSelectedSectionItem()
