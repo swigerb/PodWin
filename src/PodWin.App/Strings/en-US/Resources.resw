@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
   <resheader name="version"><value>2.0</value></resheader>
@@ -850,14 +850,14 @@
   <data name="DirectStartupStatusDisabled" xml:space="preserve"><value>Off. No startup command is registered for this installation.</value></data>
   <data name="DirectStartupStatusStale" xml:space="preserve"><value>The registered startup command does not match this installation. Turn this off to remove it, then turn it on to register this installation.</value></data>
   <data name="DirectStartupStatusDisabledInWindowsSettings" xml:space="preserve"><value>Off in Windows. Turn PodWin back on in Windows Settings &gt; Apps &gt; Startup or Task Manager &gt; Startup apps, then reopen these Settings. PodWin cannot override that choice.</value></data>
-  <data name="DirectStartupStatusUnavailable" xml:space="preserve"><value>Startup registration is unavailable or could not be confirmed. No enabled or disabled state is assumed.</value></data>
+  <data name="DirectStartupStatusUnavailable" xml:space="preserve"><value>Unavailable.</value></data>
   <data name="DirectStartupFailureConsentRequired" xml:space="preserve"><value>Starting at sign-in requires explicit confirmation. No startup change was requested.</value></data>
-  <data name="DirectStartupFailureConsentMismatch" xml:space="preserve"><value>The startup command changed after confirmation. No startup change was requested. Reopen Settings and confirm again.</value></data>
-  <data name="DirectStartupFailureInvalidCommand" xml:space="preserve"><value>The installed startup command is not valid. Startup registration is unavailable.</value></data>
+  <data name="DirectStartupFailureConsentMismatch" xml:space="preserve"><value>The startup command changed after confirmation. Reopen Settings and confirm again.</value></data>
+  <data name="DirectStartupFailureInvalidCommand" xml:space="preserve"><value>The installed startup command is invalid.</value></data>
   <data name="DirectStartupFailureCommandUnavailable" xml:space="preserve"><value>An installed Direct version with its stable launcher is required. Portable, development, and folder builds cannot change startup registration.</value></data>
-  <data name="DirectStartupFailureStartupApprovalUnavailable" xml:space="preserve"><value>Windows startup approval is missing or unrecognized. PodWin will not bypass it, even on a new installation. Check Windows Settings &gt; Apps &gt; Startup or Task Manager &gt; Startup apps if PodWin is listed.</value></data>
-  <data name="DirectStartupFailureRegistryAccess" xml:space="preserve"><value>The Windows startup setting could not be read or changed. Its current state is unconfirmed. Reopen Settings to check again.</value></data>
-  <data name="DirectStartupConsentFailed" xml:space="preserve"><value>The startup confirmation could not be shown. No startup change was requested. Try again after closing any other dialog.</value></data>
+  <data name="DirectStartupFailureStartupApprovalUnavailable" xml:space="preserve"><value>Windows startup approval is missing or unrecognized, even on a new installation. PodWin will not bypass it.</value></data>
+  <data name="DirectStartupFailureRegistryAccess" xml:space="preserve"><value>The Windows startup setting could not be read or changed. Reopen Settings to check again.</value></data>
+  <data name="DirectStartupConsentFailed" xml:space="preserve"><value>The startup confirmation could not be shown. Try again after closing other dialogs.</value></data>
   <data name="DirectStartupConsentTitle" xml:space="preserve"><value>Register PodWin to start at sign-in?</value></data>
   <data name="DirectStartupConsentBadge" xml:space="preserve"><value>Direct version · Windows Run key</value></data>
   <data name="DirectStartupConsentSummary" xml:space="preserve"><value>Registers the displayed command in your Windows Run key if Windows allows startup.</value></data>
@@ -901,9 +901,6 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="AboutThirdPartyNoticesAccessKey" xml:space="preserve">
     <value>P</value>
   </data>
-  <data name="AboutLegalSeparator.Text" xml:space="preserve">
-    <value>·</value>
-  </data>
   <data name="AboutStatusTitle" xml:space="preserve">
     <value>Legal document could not be opened</value>
   </data>
@@ -924,12 +921,6 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   </data>
   <data name="AboutStoreWebLink.AutomationProperties.Name" xml:space="preserve">
     <value>Microsoft Store web listing for PodWin, opens in your browser</value>
-  </data>
-  <data name="AboutReviewLink.Content" xml:space="preserve">
-    <value>Rate and review</value>
-  </data>
-  <data name="AboutReviewLink.AutomationProperties.Name" xml:space="preserve">
-    <value>Rate and review PodWin in Microsoft Store</value>
   </data>
   <data name="AboutWebsiteLink.Content" xml:space="preserve">
     <value>podwin.app</value>
@@ -1868,6 +1859,8 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="NetworksPageContent.AutomationProperties.Name" xml:space="preserve"><value>Networks page</value></data>
   <data name="EmptyStateClearFiltersActionText" xml:space="preserve"><value>Clear filters</value></data>
   <!-- AUD-16: Settings startup, updates, and About -->
+  <data name="AboutVersionCopied" xml:space="preserve"><value>Version copied</value></data>
+  <data name="AboutVersionCopyFailed" xml:space="preserve"><value>Couldn't copy version</value></data>
   <data name="AboutCopyVersion.AutomationProperties.Name" xml:space="preserve"><value>Copy version</value></data>
   <data name="AboutCopyVersion.ToolTipService.ToolTip" xml:space="preserve"><value>Copy version</value></data>
   <data name="AboutHelpGroup.Text" xml:space="preserve"><value>Help</value></data>

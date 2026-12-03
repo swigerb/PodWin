@@ -1677,14 +1677,14 @@ public sealed class LocalizationTests
             "AboutAppName", "AboutVersionLine", "AboutVersionNotReported",
             "AboutLicenseName", "AboutLicenseAction", "AboutNoticeAction",
             "AboutThirdPartyNoticesAction", "AboutLicenseAccessKey", "AboutNoticeAccessKey",
-            "AboutThirdPartyNoticesAccessKey", "AboutLegalSeparator.Text", "AboutStatusTitle",
+            "AboutThirdPartyNoticesAccessKey", "AboutStatusTitle",
             "AboutDocumentMissing",
             "AboutDocumentLaunchFailed",
             "AboutCopyVersion.AutomationProperties.Name", "AboutCopyVersion.ToolTipService.ToolTip",
+            "AboutVersionCopied", "AboutVersionCopyFailed",
             "AboutHelpGroup.Text", "AboutLegalGroup.Text", "AboutResourcesGroup.Text",
             "AboutStoreLink.Content", "AboutStoreLink.AutomationProperties.Name",
             "AboutStoreWebLink.Content", "AboutStoreWebLink.AutomationProperties.Name",
-            "AboutReviewLink.Content", "AboutReviewLink.AutomationProperties.Name",
             "AboutWebsiteLink.Content", "AboutWebsiteLink.AutomationProperties.Name",
             "AboutSupportLink.Content", "AboutSupportLink.AutomationProperties.Name",
             "AboutUserGuideLabel.Text", "AboutUserGuideLink.AutomationProperties.Name",
@@ -1733,10 +1733,11 @@ public sealed class LocalizationTests
             ["AboutHelpGroup", "AboutResourcesGroup", "AboutLegalGroup"],
             page.Descendants(presentation + "TextBlock")
                 .Select(element => (string?)element.Attribute("AutomationProperties.AutomationId"))
-                .Where(id => id is not null));
+                .Where(id => id is "AboutHelpGroup" or "AboutResourcesGroup" or "AboutLegalGroup"));
         var copy = page.Descendants(presentation + "Button").Single(element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AboutCopyVersion");
         Assert.Equal("AboutCopyVersion", (string?)copy.Attribute(xaml + "Uid"));
+        Assert.Equal("{x:Bind ViewModel.CopyVersionCommand}", (string?)copy.Attribute("Command"));
         Assert.Equal("&#xE8C8;", copy.Descendants(presentation + "FontIcon").Single().Attribute("Glyph")?.Value
             .Replace("\uE8C8", "&#xE8C8;"));
 
@@ -1759,6 +1760,7 @@ public sealed class LocalizationTests
         Assert.Equal("ms-windows-store://pdp/?productid=9P48Q1CXZ8KH", destinations["AboutStoreLink"]);
         Assert.Equal("https://apps.microsoft.com/detail/9P48Q1CXZ8KH", destinations["AboutStoreWebLink"]);
         Assert.Equal("https://podwin.app", destinations["AboutWebsiteLink"]);
+        Assert.Equal("https://podwin.app/privacy#support", destinations["AboutSupportLink"]);
         Assert.Equal(
             "https://github.com/swigerb/PodWin/issues/new/choose",
             destinations["AboutFeedbackLink"]);
@@ -1785,6 +1787,13 @@ public sealed class LocalizationTests
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AboutStoreWebLink");
         Assert.Equal("{x:Bind ViewModel.ShowsStoreInstallLink}", (string?)store.Attribute("Visibility"));
         Assert.Equal("{x:Bind ViewModel.ShowsStoreWebListingLink}", (string?)storeWeb.Attribute("Visibility"));
+
+        var headings = page.Descendants(presentation + "TextBlock")
+            .Where(element => (string?)element.Attribute("AutomationProperties.AutomationId") is
+                "AboutHelpGroup" or "AboutResourcesGroup" or "AboutLegalGroup").ToArray();
+        Assert.Equal(3, headings.Length);
+        Assert.All(headings, heading => Assert.Equal("Level3",
+            (string?)heading.Attribute("AutomationProperties.HeadingLevel")));
 
         var releaseNotes = page.Descendants(presentation + "Expander").Single(element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AboutReleaseNotes");

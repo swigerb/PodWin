@@ -1,4 +1,4 @@
-using System.Xml.Linq;
+﻿using System.Xml.Linq;
 
 namespace PodWin.Core.Tests;
 
@@ -61,6 +61,8 @@ public sealed class AccessibilityPageSourceContractTests
             "AboutWslcSetupLink.AutomationProperties.Name", null, null, null),
         ("AboutSection", "WebsiteLink", "AboutWebsiteLink", "AboutWebsiteLink",
             "AboutWebsiteLink.AutomationProperties.Name", null, null, null),
+        ("AboutSection", "SupportLink", "AboutSupportLink", "AboutSupportLink",
+            "AboutSupportLink.AutomationProperties.Name", null, null, null),
         ("AboutSection", "FeedbackLink", "AboutFeedbackLink", "AboutFeedbackLink",
             "AboutFeedbackLink.AutomationProperties.Name", null, null, null),
         ("AboutSection", "StoreLink", "AboutStoreLink", "AboutStoreLink",

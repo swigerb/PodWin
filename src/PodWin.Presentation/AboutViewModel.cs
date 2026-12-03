@@ -107,11 +107,18 @@ public sealed partial class AboutViewModel : ObservableObject
 
     public bool HasNotice => Notice is not null;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCopyStatus))]
+    public partial string? CopyStatus { get; private set; }
+
+    public bool HasCopyStatus => CopyStatus is not null;
+
     [RelayCommand]
     private void CopyVersion()
     {
-        if (clipboard is not null)
-            ClipboardCopy.TryCopy(clipboard, () => VersionLine, ClipboardWriteOptions.Private);
+        var copied = clipboard is not null
+            && ClipboardCopy.TryCopy(clipboard, () => VersionLine, ClipboardWriteOptions.Private);
+        CopyStatus = strings.GetString(copied ? "AboutVersionCopied" : "AboutVersionCopyFailed");
     }
 
     [RelayCommand]

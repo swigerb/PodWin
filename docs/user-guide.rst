@@ -551,16 +551,16 @@ keyboard-accessible sections:
   placement, settings migration, and retained-sandbox storage. They contain no
   IDs, paths, file sizes, or event content.
   WSLc and workloads have their own storage, networking, and data handling. The in-app
-  WSLc privacy note is under **Compatibility & Release Notes** in **About PodWin**.
-* **About PodWin**: the app version and the Apache License 2.0 label. **Open license**,
-  **Open attribution notice**, and **Open third-party notices** open bundled legal texts
-  through Windows, not remote copies. **User guide** opens the offline PodWin guide in
-  PodWin, and **Official Microsoft WSLc setup** opens Microsoft's setup instructions in
-  your browser. Runtime activation and compatibility notes are in
-  **Compatibility & Release Notes**, a collapsed expander at the end of this section
-  (**Settings > About PodWin > Compatibility & Release Notes**). Its **Compose files**
-  note says that PodWin does not load or run Compose files and is not a Docker Engine
-  client.
+  WSLc privacy note is under **Release notes** in **About PodWin**.
+* **About PodWin**: the app version and channel appear beside the **Copy version** button.
+  **Help** contains **User guide**, **Release notes**, and **Microsoft WSLc setup**.
+  **Resources** contains **podwin.app**, **Privacy and support**, **Report a problem**,
+  and the channel's **Microsoft Store** link. **Legal** contains **License**,
+  **Attribution**, and **Third-party notices**, which open bundled legal texts through
+  Windows. **Release notes** is a collapsed expander with runtime activation, update,
+  privacy, and compatibility notes (**Settings > About PodWin > Release notes**). Its
+  **Compose files** note says that PodWin does not load or run Compose files and is not
+  a Docker Engine client.
 
 .. figure:: images/synthetic/settings-light.png
    :alt: PodWin title bar reading "WSLc container manager"; Settings page in light theme showing Light as the selected Appearance option and collapsed Updates and startup, Agent sandbox defaults, Privacy and diagnostics, and About PodWin sections.

@@ -60,6 +60,33 @@ public sealed class AboutViewModelTests
         Assert.Equal(["Version 1.2.3 · Direct"], clipboard.Text);
         Assert.All(clipboard.Options, options =>
             Assert.Equal(ClipboardWriteOptions.Private, options));
+        Assert.Equal("Version copied", model.CopyStatus);
+        Assert.True(model.HasCopyStatus);
+    }
+
+    [Fact]
+    public void CopyVersionReportsAWriterFailure()
+    {
+        var clipboard = new RecordingClipboard { Result = false };
+        var model = new AboutViewModel(LocalizationTests.English, new FakeLegalDocumentLauncher(),
+            AboutVersionChannel.Direct, "1.2.3", null, clipboard);
+
+        model.CopyVersionCommand.Execute(null);
+
+        Assert.Equal("Couldn't copy version", model.CopyStatus);
+        Assert.True(model.HasCopyStatus);
+    }
+
+    [Fact]
+    public void CopyVersionReportsAMissingWriter()
+    {
+        var model = new AboutViewModel(LocalizationTests.English, new FakeLegalDocumentLauncher(),
+            AboutVersionChannel.Direct, "1.2.3", null);
+
+        model.CopyVersionCommand.Execute(null);
+
+        Assert.Equal("Couldn't copy version", model.CopyStatus);
+        Assert.True(model.HasCopyStatus);
     }
 
     [Theory]
@@ -192,6 +219,7 @@ public sealed class AboutViewModelTests
 
     private sealed class RecordingClipboard : IClipboardTextWriter
     {
+        public bool Result { get; init; } = true;
         public List<string> Text { get; } = [];
         public List<ClipboardWriteOptions> Options { get; } = [];
 
@@ -199,7 +227,7 @@ public sealed class AboutViewModelTests
         {
             Text.Add(text);
             Options.Add(options);
-            return true;
+            return Result;
         }
     }
 }

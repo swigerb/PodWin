@@ -1,4 +1,4 @@
-<UserControl x:Class="PodWin.App.AboutSection"
+﻿<UserControl x:Class="PodWin.App.AboutSection"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:presentation="using:PodWin.Presentation">
@@ -23,6 +23,11 @@
                                   AutomationProperties.AccessibilityView="Raw" />
                     </Button>
                 </StackPanel>
+                <TextBlock Text="{x:Bind ViewModel.CopyStatus, Mode=OneWay}"
+                           Visibility="{x:Bind ViewModel.HasCopyStatus, Mode=OneWay}"
+                           Style="{StaticResource PodWinCaptionStyle}"
+                           AutomationProperties.AutomationId="AboutCopyVersionStatus"
+                           AutomationProperties.LiveSetting="Polite" />
                 <TextBlock Text="{x:Bind ViewModel.LicenseName}" Style="{StaticResource PodWinCaptionStyle}" />
             </StackPanel>
         </Grid>
@@ -37,6 +42,7 @@
         <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{StaticResource PodWinSpaceLarge}">
             <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
                 <TextBlock x:Uid="AboutHelpGroup" AutomationProperties.AutomationId="AboutHelpGroup"
+                           AutomationProperties.HeadingLevel="Level3"
                            Style="{StaticResource PodWinSettingsHeaderStyle}" />
                 <HyperlinkButton x:Name="UserGuideButton" x:Uid="AboutUserGuideLink"
                                  HorizontalAlignment="Left" Click="UserGuide_Click"
@@ -98,12 +104,18 @@
             </StackPanel>
             <StackPanel Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
                 <TextBlock x:Uid="AboutResourcesGroup" AutomationProperties.AutomationId="AboutResourcesGroup"
+                           AutomationProperties.HeadingLevel="Level3"
                            Style="{StaticResource PodWinSettingsHeaderStyle}" />
                 <HyperlinkButton x:Name="WebsiteLink" x:Uid="AboutWebsiteLink"
                                  NavigateUri="https://podwin.app"
                                  ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
                                  HorizontalAlignment="Left"
                                  AutomationProperties.AutomationId="AboutWebsiteLink" />
+                <HyperlinkButton x:Name="SupportLink" x:Uid="AboutSupportLink"
+                                 NavigateUri="https://podwin.app/privacy#support"
+                                 ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                 HorizontalAlignment="Left"
+                                 AutomationProperties.AutomationId="AboutSupportLink" />
                 <HyperlinkButton x:Name="FeedbackLink" x:Uid="AboutFeedbackLink"
                                  NavigateUri="https://github.com/swigerb/PodWin/issues/new/choose"
                                  ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
@@ -124,6 +136,7 @@
             </StackPanel>
             <StackPanel Grid.Column="2" Spacing="{StaticResource PodWinSpaceXSmall}">
                 <TextBlock x:Uid="AboutLegalGroup" AutomationProperties.AutomationId="AboutLegalGroup"
+                           AutomationProperties.HeadingLevel="Level3"
                            Style="{StaticResource PodWinSettingsHeaderStyle}" />
                 <HyperlinkButton x:Name="LicenseButton"
                                  ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"

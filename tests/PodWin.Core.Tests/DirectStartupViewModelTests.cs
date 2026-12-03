@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using PodWin.App.DirectStartup;
 using PodWin.Presentation;
 
@@ -39,13 +40,54 @@ public sealed class DirectStartupViewModelTests
         await fixture.ReadAsync();
         Assert.Equal(state, fixture.Model.State);
         Assert.Equal($"DirectStartupStatus{state}", fixture.Model.Status);
-        Assert.DoesNotContain("portable, development, and folder", fixture.Model.Status);
+        Assert.Equal(
+            LocalizationTests.English.GetString($"DirectStartupStatus{state}"),
+            LocalizationTests.English.GetString(fixture.Model.Status));
+        Assert.DoesNotContain(
+            "portable, development, and folder",
+            LocalizationTests.English.GetString(fixture.Model.Status));
         Assert.Equal(enable, fixture.Model.EnableCommand.CanExecute(null));
         Assert.Equal(disable, fixture.Model.DisableCommand.CanExecute(null));
         Assert.Equal(on, fixture.Model.IsOn);
         Assert.Equal(on ? disable : enable, fixture.Model.CanToggle);
         Assert.Equal((1, 0, 0, 0), fixture.Calls);
     }
+
+    [Fact]
+    public void EveryResolvedStartupStateAndFailureAvoidsRepeatedSentences()
+    {
+        var description = LocalizationTests.English.GetString("DirectStartupDescription");
+        foreach (var state in Enum.GetValues<DirectStartupStatus>())
+        foreach (var failure in Enum.GetValues<DirectStartupFailure>())
+        {
+            var status = LocalizationTests.English.GetString($"DirectStartupStatus{state}");
+            var notice = failure == DirectStartupFailure.None
+                ? null
+                : LocalizationTests.English.GetString($"DirectStartupFailure{failure}");
+            var sentences = Sentences(description).Concat(Sentences(status)).Concat(Sentences(notice)).ToArray();
+
+            Assert.Equal(sentences.Distinct(StringComparer.OrdinalIgnoreCase).Count(), sentences.Length);
+            if (notice is not null)
+                Assert.InRange(Sentences(notice).Length, 1, 2);
+        }
+    }
+
+    [Fact]
+    public async Task NoticeSuppressesTheStatusLine()
+    {
+        var fixture = new Fixture { FailRead = true };
+
+        await fixture.ReadAsync();
+
+        Assert.True(fixture.Model.HasNotice);
+        Assert.False(fixture.Model.HasStatus);
+    }
+
+    private static string[] Sentences(string? text) =>
+        string.IsNullOrWhiteSpace(text)
+            ? []
+            : Regex.Split(text.Trim(), @"(?<=[.!?])\s+")
+                .Where(sentence => sentence.Length > 0).ToArray();
 
     [Fact]
     public async Task SwitchShowsTheRequestWhileItRunsAndReturnsOffWhenConsentIsDeclined()
