@@ -23,6 +23,7 @@ public sealed partial class StartupViewModel(
     private CancellationTokenSource? active;
     private bool? requested;
     private bool declined;
+    private bool noticeIsFailure;
 
     // Raised after the operation settles (owner cleared) when the user dismissed the consent dialog without accepting.
     public event Action? ConsentDeclined;
@@ -33,7 +34,7 @@ public sealed partial class StartupViewModel(
     public string ToggleAccessKey => strings.GetString("DirectStartupToggleAccessKey");
     public string Status => strings.GetString(Busy ? "DirectStartupLoading" :
         State is { } state ? $"DirectStartupStatus{state}" : "DirectStartupUnknown");
-    public bool HasStatus => !HasNotice;
+    public bool HasStatus => !HasNotice || !noticeIsFailure;
     // A stale registration still runs at sign-in, so it shows as on and turning it off removes it.
     public bool IsOn => requested ?? ReportedOn;
     // Follows what Windows reports, not the pending request, so the last notification always enables a settled switch.
@@ -136,7 +137,7 @@ public sealed partial class StartupViewModel(
     {
         visit = new object();
         State = null;
-        Notice = null;
+        SetNotice(null, false);
         active?.Cancel();
     }
 
@@ -152,7 +153,7 @@ public sealed partial class StartupViewModel(
         settled = done.Task;
         owner = lifetime;
         declined = false;
-        Notice = null;
+        SetNotice(null, false);
         NotifyStatus();
         try
         {
@@ -161,10 +162,12 @@ public sealed partial class StartupViewModel(
             if (lifetime == visit && result is not null)
             {
                 State = result.Status;
-                Notice = result.Failure != DirectStartupFailure.None
-                    ? strings.GetString($"DirectStartupFailure{result.Failure}")
-                    : expected is not null && result.Status != expected
-                        ? strings.GetString("LaunchAtSignInNotApplied") : null;
+                if (result.Failure != DirectStartupFailure.None)
+                    SetNotice(strings.GetString($"DirectStartupFailure{result.Failure}"), true);
+                else if (expected is not null && result.Status != expected)
+                    SetNotice(strings.GetString("LaunchAtSignInNotApplied"), false);
+                else
+                    SetNotice(null, false);
             }
         }
         catch (OperationCanceledException)
@@ -175,7 +178,7 @@ public sealed partial class StartupViewModel(
         catch (StartupConfirmationException)
         {
             if (lifetime == visit)
-                Notice = strings.GetString("DirectStartupConsentFailed");
+                SetNotice(strings.GetString("DirectStartupConsentFailed"), true);
         }
         finally
         {
@@ -201,6 +204,12 @@ public sealed partial class StartupViewModel(
         OnPropertyChanged(nameof(CanToggle));
         EnableCommand.NotifyCanExecuteChanged();
         DisableCommand.NotifyCanExecuteChanged();
+    }
+
+    private void SetNotice(string? notice, bool isFailure)
+    {
+        noticeIsFailure = isFailure;
+        Notice = notice;
     }
 
     private sealed class StartupConfirmationException(Exception inner)

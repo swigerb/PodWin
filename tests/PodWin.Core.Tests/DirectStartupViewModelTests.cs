@@ -61,14 +61,22 @@ public sealed class DirectStartupViewModelTests
         foreach (var failure in Enum.GetValues<DirectStartupFailure>())
         {
             var status = LocalizationTests.English.GetString($"DirectStartupStatus{state}");
-            var notice = failure == DirectStartupFailure.None
-                ? null
-                : LocalizationTests.English.GetString($"DirectStartupFailure{failure}");
-            var sentences = Sentences(description).Concat(Sentences(status)).Concat(Sentences(notice)).ToArray();
+            var notices = new[]
+            {
+                failure == DirectStartupFailure.None
+                    ? null
+                    : LocalizationTests.English.GetString($"DirectStartupFailure{failure}"),
+                LocalizationTests.English.GetString("LaunchAtSignInNotApplied"),
+                LocalizationTests.English.GetString("DirectStartupConsentFailed")
+            };
 
-            Assert.Equal(sentences.Distinct(StringComparer.OrdinalIgnoreCase).Count(), sentences.Length);
-            if (notice is not null)
-                Assert.InRange(Sentences(notice).Length, 1, 2);
+            foreach (var notice in notices.Distinct())
+            {
+                var sentences = Sentences(description).Concat(Sentences(status)).Concat(Sentences(notice)).ToArray();
+                Assert.Equal(sentences.Distinct(StringComparer.OrdinalIgnoreCase).Count(), sentences.Length);
+                if (notice is not null)
+                    Assert.InRange(Sentences(notice).Length, 1, 2);
+            }
         }
     }
 
@@ -121,10 +129,14 @@ public sealed class DirectStartupViewModelTests
         var fixture = new Fixture { OnConfirm = () => throw new InvalidOperationException("private dialog detail") };
         await fixture.ReadAsync();
         var bound = BindCanToggle(fixture.Model);
+        var changed = new List<string?>();
+        fixture.Model.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
         await fixture.Model.SetOnAsync(true);
 
         Assert.Equal("DirectStartupConsentFailed", fixture.Model.Notice);
+        Assert.Contains(nameof(StartupViewModel.HasStatus), changed);
+        Assert.False(fixture.Model.HasStatus);
         Assert.False(fixture.Model.IsOn);
         Assert.True(bound[^1]);
         Assert.Equal((1, 0, 0, 1), fixture.Calls);
@@ -330,10 +342,10 @@ public sealed class DirectStartupViewModelTests
     }
 
     [Theory]
-    [InlineData(WindowsStartupApprovalState.Disabled, DirectStartupStatus.DisabledInWindowsSettings, "LaunchAtSignInNotApplied")]
-    [InlineData(WindowsStartupApprovalState.Unknown, DirectStartupStatus.Unavailable, "DirectStartupFailureStartupApprovalUnavailable")]
+    [InlineData(WindowsStartupApprovalState.Disabled, DirectStartupStatus.DisabledInWindowsSettings, "LaunchAtSignInNotApplied", true)]
+    [InlineData(WindowsStartupApprovalState.Unknown, DirectStartupStatus.Unavailable, "DirectStartupFailureStartupApprovalUnavailable", false)]
     public async Task WindowsRefusalAfterConsentNeverWritesOrClaimsEnabled(
-        WindowsStartupApprovalState approval, DirectStartupStatus state, string notice)
+        WindowsStartupApprovalState approval, DirectStartupStatus state, string notice, bool hasStatus)
     {
         var fixture = new Fixture();
         fixture.OnConfirm = () => fixture.Approval = approval;
@@ -343,6 +355,10 @@ public sealed class DirectStartupViewModelTests
         Assert.Null(fixture.Registered);
         Assert.Equal(state, fixture.Model.State);
         Assert.Equal(notice, fixture.Model.Notice);
+        Assert.Equal(hasStatus, fixture.Model.HasStatus);
+        Assert.Equal(
+            LocalizationTests.English.GetString($"DirectStartupStatus{state}"),
+            LocalizationTests.English.GetString(fixture.Model.Status));
         Assert.False(fixture.Model.EnableCommand.CanExecute(null));
     }
 

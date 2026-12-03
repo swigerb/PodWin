@@ -140,6 +140,7 @@ public sealed class DocsContractTests
         })
             Assert.Contains(text, guide, StringComparison.Ordinal);
         Assert.DoesNotContain("Compatibility & Release Notes", guide, StringComparison.Ordinal);
+        Assert.DoesNotContain("Official Microsoft WSLc setup", guide, StringComparison.Ordinal);
         Assert.Contains("groups Help, Resources, and Legal", listing, StringComparison.Ordinal);
         Assert.Contains("Copy version", listing, StringComparison.Ordinal);
         Assert.Contains("privacy and support", listing, StringComparison.Ordinal);

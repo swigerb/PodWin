@@ -225,7 +225,7 @@ stops a session asks first. A live connection also shows **External · Read-only
 pull: disconnect and create or reconnect a PodWin-owned session when none is held, repair
 unusable retained data, or confirm a held owner and switch to it when appropriate. PodWin
 never presents these capabilities as full container, volume, or network control. The
-user guide and **Official Microsoft WSLc setup** links are in **Settings > About PodWin**.
+user guide and **Microsoft WSLc setup** links are in **Settings > About PodWin**.
 
 * **Disconnect** (Z) clears PodWin's connection only. Nothing is read, stopped, or changed
   in the session. It asks no confirmation and appears only while a session is connected.

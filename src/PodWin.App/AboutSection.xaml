@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="PodWin.App.AboutSection"
+<UserControl x:Class="PodWin.App.AboutSection"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:presentation="using:PodWin.Presentation">
