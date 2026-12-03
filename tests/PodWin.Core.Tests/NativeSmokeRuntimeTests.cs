@@ -5724,6 +5724,47 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void SessionFlyoutFitPinsRightToLeftPlacementAndSessionAnchor()
+    {
+        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var fitBody = FunctionBody(source, "function Assert-SessionFlyoutFit(");
+
+        Assert.Contains("$captionPlacementInvalid = if ($RightToLeft) {", fitBody, StringComparison.Ordinal);
+        Assert.Contains("$captionGapDip -lt 0", fitBody, StringComparison.Ordinal);
+        Assert.Contains("[Math]::Abs($captionGapDip - 16) -gt 2", fitBody, StringComparison.Ordinal);
+
+        var rtlPlacement = fitBody.IndexOf("$captionPlacementInvalid = if ($RightToLeft) {", StringComparison.Ordinal);
+        var ltrRule = fitBody.IndexOf("[Math]::Abs($captionGapDip - 16) -gt 2", rtlPlacement, StringComparison.Ordinal);
+        Assert.True(rtlPlacement >= 0 && ltrRule > rtlPlacement,
+            "the RTL caption-gap branch must remain separate from the non-RTL 16 DIP rule");
+
+        Assert.Contains("By-Id 'SessionStatusButton'", fitBody, StringComparison.Ordinal);
+        Assert.Contains("$rtlAnchorToleranceDip = 48", fitBody, StringComparison.Ordinal);
+        Assert.Contains("$rightEdgeAligned = $anchorGapDip -le $rtlAnchorToleranceDip", fitBody,
+            StringComparison.Ordinal);
+        Assert.Contains("$horizontalOverlap =", fitBody, StringComparison.Ordinal);
+        Assert.Contains("SessionFlyoutAnchorFailed;", fitBody, StringComparison.Ordinal);
+        Assert.Contains("AnchorGapDip=$anchorGapDip", fitBody, StringComparison.Ordinal);
+        Assert.Contains("PASS: $Label SessionFlyout is anchored to the Session button in right-to-left",
+            fitBody, StringComparison.Ordinal);
+
+        var rtlAnchor = fitBody.IndexOf("if ($RightToLeft) {", rtlPlacement + 1, StringComparison.Ordinal);
+        var anchorFailure = fitBody.IndexOf("SessionFlyoutAnchorFailed;", rtlAnchor, StringComparison.Ordinal);
+        var anchorPass = fitBody.IndexOf(
+            "PASS: $Label SessionFlyout is anchored to the Session button in right-to-left",
+            rtlAnchor, StringComparison.Ordinal);
+        Assert.True(rtlAnchor > rtlPlacement && anchorFailure > rtlAnchor && anchorPass > anchorFailure,
+            "RTL session anchoring must expose a clear failure and PASS line");
+
+        Assert.Contains(
+            "It runs standalone, and may be combined with -Arm64 and -TitleBar.",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            "system caption buttons remain unmirrored",
+            source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void MinimumSizeSessionFlyoutWaitsForAnActionBeforeMeasuring()
     {
         var source = File.ReadAllText(Path.Combine(

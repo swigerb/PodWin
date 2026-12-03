@@ -120,7 +120,8 @@ The journey visits every runtime page, verifies no Connect or MCP Enable action,
 and opens the offline Limits guide with zero runtime dispatch. It is fake-only.
 .PARAMETER RightToLeft
 Launches the selected NativeSmoke journey with the test-only mirrored flow
-direction. Combine with Arm64 for the right-to-left unavailable-state check.
+direction. It runs standalone, and may be combined with -Arm64 and -TitleBar.
+The test-only switch mirrors content while system caption buttons remain unmirrored.
 .PARAMETER CrashPreview
 Shows the NativeSmoke-only Saved or Unavailable crash dialog before WinUI
 startup, captures its guidance, dismisses Saved with Cancel so Explorer never
@@ -899,6 +900,27 @@ function Assert-SessionFlyoutFit([string] $Label) {
         [Console]::Error.WriteLine(
             "SessionFlyoutPlacementFailed; Label=$Label; CaptionGapDip=$captionGapDip; WindowRightGapDip=$windowRightGapDip; ExpectedWindowRightGapDip=$expectedWindowRightGapDip")
         throw "$Label SessionFlyout is not docked 16 DIP before the caption buttons."
+    }
+    if ($RightToLeft) {
+        $sessionButton = By-Id 'SessionStatusButton'
+        if (-not $sessionButton) {
+            [Console]::Error.WriteLine(
+                "SessionFlyoutAnchorFailed; Label=$Label; SessionButton=missing; FlyoutRect=$flyoutRect")
+            throw "$Label cannot measure the Session button for the right-to-left flyout anchor."
+        }
+        $sessionRect = $sessionButton.Current.BoundingRectangle
+        $rtlAnchorToleranceDip = 48
+        $flyoutRightDip = $flyoutRect.Right / $scale.Rasterization
+        $sessionRightDip = $sessionRect.Right / $scale.Rasterization
+        $anchorGapDip = [Math]::Abs($flyoutRightDip - $sessionRightDip)
+        $rightEdgeAligned = $anchorGapDip -le $rtlAnchorToleranceDip
+        $horizontalOverlap = -not ($flyoutRect.Right -le $sessionRect.Left -or $flyoutRect.Left -ge $sessionRect.Right)
+        if (-not ($rightEdgeAligned -or $horizontalOverlap)) {
+            [Console]::Error.WriteLine(
+                "SessionFlyoutAnchorFailed; Label=$Label; AnchorGapDip=$anchorGapDip; ToleranceDip=$rtlAnchorToleranceDip; FlyoutRightDip=$flyoutRightDip; SessionRightDip=$sessionRightDip; FlyoutRect=$flyoutRect; SessionRect=$sessionRect")
+            throw "$Label SessionFlyout is not anchored to the Session button in right-to-left."
+        }
+        Write-Host "PASS: $Label SessionFlyout is anchored to the Session button in right-to-left (AnchorGapDip=$anchorGapDip; ToleranceDip=$rtlAnchorToleranceDip; FlyoutRightDip=$flyoutRightDip; SessionRightDip=$sessionRightDip; HorizontalOverlap=$horizontalOverlap)."
     }
     Write-Host "PASS: $Label SessionFlyout is inside the window and its right edge clears the caption buttons by $captionGapDip DIP."
     $picker = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionPicker' } "$Label SessionPicker inside SessionFlyout"
