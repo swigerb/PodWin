@@ -2563,6 +2563,8 @@ function Assert-OwnedSessionJourney {
         throw "Disconnected Environment Retry discovery action was '$($disconnectedDiscover.Current.Name)', enabled=$($disconnectedDiscover.Current.IsEnabled)."
     }
     $disconnectedDiscoverBounds = $disconnectedDiscover.Current.BoundingRectangle
+    [Console]::Error.WriteLine(
+        "Environment discover bounds: connected=$connectedDiscoverBounds; disconnected=$disconnectedDiscoverBounds")
     if ([Math]::Abs($connectedDiscoverBounds.X - $disconnectedDiscoverBounds.X) -gt 0.1 -or
         [Math]::Abs($connectedDiscoverBounds.Y - $disconnectedDiscoverBounds.Y) -gt 0.1 -or
         [Math]::Abs($connectedDiscoverBounds.Width - $disconnectedDiscoverBounds.Width) -gt 0.1 -or
