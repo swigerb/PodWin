@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Xml.Linq;
 using PodWin.Core;
@@ -169,8 +169,15 @@ public sealed class NetworksViewModelTests
         model.SearchText = "does-not-match";
         Assert.Empty(model.Items);
         Assert.Equal("Refresh", model.ReadActionText);
-        var changes = new List<string?>();
-        model.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
+        var readActionTextChanges = new List<string>();
+        var readActionNameChanges = new List<string>();
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(model.ReadActionText))
+                readActionTextChanges.Add(model.ReadActionText);
+            if (e.PropertyName == nameof(model.ReadActionName))
+                readActionNameChanges.Add(model.ReadActionName);
+        };
 
         if (failRead)
             source.OnRead = () => throw new IOException("private runtime payload");
@@ -180,28 +187,55 @@ public sealed class NetworksViewModelTests
         Assert.False(model.HasInventory);
         Assert.Equal("Read networks", model.ReadActionText);
         Assert.Equal("Read networks of the owned session", model.ReadActionName);
-        Assert.Contains(nameof(model.ReadActionText), changes);
-        Assert.Contains(nameof(model.ReadActionName), changes);
+        Assert.NotEmpty(readActionTextChanges);
+        Assert.NotEmpty(readActionNameChanges);
+        Assert.Equal("Read networks", readActionTextChanges[^1]);
+        Assert.Equal("Read networks of the owned session", readActionNameChanges[^1]);
     }
 
-    [Fact]
-    public async Task FilteringBeforeFirstReadStillShowsRefreshAfterPopulatedRead()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FilteringBeforeFirstReadStillShowsRefreshAfterPopulatedRead(bool mutationPath)
     {
-        var model = new NetworksViewModel(LocalizationTests.English, new Reader());
+        var source = new Reader();
+        var model = new NetworksViewModel(LocalizationTests.English, source);
+        if (mutationPath)
+            model.SetSessionConnected(target);
         model.UpdateAvailability();
         model.SearchText = "does-not-match";
         Assert.Equal("Read networks", model.ReadActionText);
-        var changes = new List<string?>();
-        model.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
+        var readActionTextChanges = new List<string>();
+        var readActionNameChanges = new List<string>();
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(model.ReadActionText))
+                readActionTextChanges.Add(model.ReadActionText);
+            if (e.PropertyName == nameof(model.ReadActionName))
+                readActionNameChanges.Add(model.ReadActionName);
+        };
 
-        await model.RefreshAsync(context, new Consent(true), default);
+        if (mutationPath)
+        {
+            await model.RefreshAsync(
+                context, new Consent(true),
+                (_, _, _) => Task.FromResult(DeleteInventory()),
+                default);
+        }
+        else
+        {
+            await model.RefreshAsync(context, new Consent(true), default);
+        }
 
         Assert.True(model.HasInventory);
         Assert.Empty(model.Items);
         Assert.Equal("Refresh", model.ReadActionText);
         Assert.Equal("Refresh networks of the owned session", model.ReadActionName);
-        Assert.Contains(nameof(model.ReadActionText), changes);
-        Assert.Contains(nameof(model.ReadActionName), changes);
+        Assert.NotEmpty(readActionTextChanges);
+        Assert.NotEmpty(readActionNameChanges);
+        Assert.Equal("Refresh", readActionTextChanges[^1]);
+        Assert.Equal("Refresh networks of the owned session", readActionNameChanges[^1]);
+        Assert.Equal(mutationPath ? 0 : 1, source.Calls);
     }
 
     [Fact]
