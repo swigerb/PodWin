@@ -275,10 +275,14 @@ public sealed class ContainersRefreshReuseTests
         Assert.NotEmpty(model.InventoryStatus);
         Assert.True(model.IsStatusVisible);
 
+        var changedProperties = new List<string?>();
+        model.PropertyChanged += OnPropertyChanged;
         model.MarkSessionStopped(DateTimeOffset.UtcNow);
+        model.PropertyChanged -= OnPropertyChanged;
 
         Assert.True(model.IsSnapshotStale);
         Assert.Empty(model.InventoryStatus);
+        Assert.Contains(nameof(model.IsStatusVisible), changedProperties);
         Assert.False(model.IsStatusVisible);
 
         pending.SetResult(new Inventory([web with { }], [], DateTimeOffset.UtcNow));
@@ -289,6 +293,9 @@ public sealed class ContainersRefreshReuseTests
         Assert.False(model.IsSnapshotStale);
         Assert.Equal(model.ItemCountText, model.InventoryStatus);
         Assert.False(model.IsStatusVisible);
+
+        void OnPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args) =>
+            changedProperties.Add(args.PropertyName);
     }
 
     [Fact]
