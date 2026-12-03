@@ -531,23 +531,29 @@ public sealed class ResponsivePageSourceContractTests
     }
 
     [Fact]
-    public void AboutLegalLinksSwitchOrientationBeforeTheyClip()
+    public void AboutLinksUseBalancedGroupsAndWrappingControls()
     {
         var page = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\AboutSection.xaml"));
-        var links = page.Descendants(ui + "StackPanel").Single(element =>
-            (string?)element.Attribute(xaml + "Name") == "LegalLinksRow");
-        Assert.Equal("LegalLinksRow_SizeChanged", (string?)links.Attribute("SizeChanged"));
-        var code = SourceTree.Read(@"src\PodWin.App\AboutSection.xaml.cs");
-        Assert.Contains("horizontalWidth > e.NewSize.Width", code, StringComparison.Ordinal);
-        Assert.Contains("Orientation.Vertical : Orientation.Horizontal", code, StringComparison.Ordinal);
-        Assert.Contains("FirstLegalSeparator.Visibility", code, StringComparison.Ordinal);
-        Assert.Contains("SecondLegalSeparator.Visibility", code, StringComparison.Ordinal);
-        var buttons = page.Descendants(ui + "HyperlinkButton").Where(button =>
-            (string?)button.Attribute("AutomationProperties.AutomationId") is
-                "AboutLicenseButton" or "AboutNoticeButton" or "AboutThirdPartyNoticesButton");
-        Assert.All(buttons, button =>
+        var groups = page.Descendants(ui + "Grid").Single(grid =>
+            (string?)grid.Attribute("ColumnDefinitions") == "*,*,*");
+        Assert.Equal("{StaticResource PodWinSpaceLarge}", (string?)groups.Attribute("ColumnSpacing"));
+        Assert.Equal(
+            ["AboutHelpGroup", "AboutResourcesGroup", "AboutLegalGroup"],
+            groups.Elements(ui + "StackPanel")
+                .SelectMany(group => group.Elements(ui + "TextBlock"))
+                .Select(header => (string?)header.Attribute("AutomationProperties.AutomationId"))
+                .Where(id => id is not null));
+        var links = page.Descendants(ui + "HyperlinkButton")
+            .Where(link => (string?)link.Attribute("AutomationProperties.AutomationId") !=
+                "AboutUserGuideLink")
+            .ToArray();
+        Assert.NotEmpty(links);
+        Assert.All(links, button =>
             Assert.Equal("{StaticResource PodWinWrappedButtonContentTemplate}",
                 (string?)button.Attribute("ContentTemplate")));
+        var groupsWithClippedWidth = groups.Elements(ui + "StackPanel").Where(group =>
+            (string?)group.Attribute("HorizontalAlignment") is "Center" or "Right");
+        Assert.Empty(groupsWithClippedWidth);
     }
 
     [Fact]

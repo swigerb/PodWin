@@ -53,29 +53,27 @@ public sealed class AccessibilityPageSourceContractTests
         ("EnvironmentPage", "EnvironmentSessionDisconnectButton",
             "{x:Bind local:EnvironmentPage.SessionDisconnectAutomationId(Session.Id)}", "",
             "EnvironmentSessionDisconnectAccessibleName", null, null, null),
+        ("AboutSection", "CopyVersionButton", "AboutCopyVersion", "AboutCopyVersion",
+            "AboutCopyVersion.AutomationProperties.Name", null, null, null),
+        ("AboutSection", "UserGuideButton", "AboutUserGuideLink", "AboutUserGuideLink",
+            "AboutUserGuideLink.AutomationProperties.Name", null, null, null),
+        ("AboutSection", "WslcSetupLink", "AboutWslcSetupLink", "AboutWslcSetupLink",
+            "AboutWslcSetupLink.AutomationProperties.Name", null, null, null),
+        ("AboutSection", "WebsiteLink", "AboutWebsiteLink", "AboutWebsiteLink",
+            "AboutWebsiteLink.AutomationProperties.Name", null, null, null),
+        ("AboutSection", "FeedbackLink", "AboutFeedbackLink", "AboutFeedbackLink",
+            "AboutFeedbackLink.AutomationProperties.Name", null, null, null),
+        ("AboutSection", "StoreLink", "AboutStoreLink", "AboutStoreLink",
+            "AboutStoreLink.AutomationProperties.Name", null, null, null),
+        ("AboutSection", "StoreWebLink", "AboutStoreWebLink", "AboutStoreWebLink",
+            "AboutStoreWebLink.AutomationProperties.Name", null, null, null),
         ("AboutSection", "LicenseButton", "AboutLicenseButton", "",
             "AboutLicenseAction", "AboutLicenseAccessKey", "LicenseActionText", "LicenseAccessKey"),
         ("AboutSection", "NoticeButton", "AboutNoticeButton", "",
             "AboutNoticeAction", "AboutNoticeAccessKey", "NoticeActionText", "NoticeAccessKey"),
         ("AboutSection", "ThirdPartyNoticesButton", "AboutThirdPartyNoticesButton", "",
             "AboutThirdPartyNoticesAction", "AboutThirdPartyNoticesAccessKey",
-            "ThirdPartyNoticesActionText", "ThirdPartyNoticesAccessKey"),
-        ("AboutSection", "UserGuideButton", "AboutUserGuideLink", "AboutUserGuideLink",
-            "AboutUserGuideLink.AutomationProperties.Name", null, null, null),
-        ("AboutSection", "WslcSetupLink", "AboutWslcSetupLink", "AboutWslcSetupLink",
-            "AboutWslcSetupLink.AutomationProperties.Name", null, null, null),
-        ("AboutSection", "StoreLink", "AboutStoreLink", "AboutStoreLink",
-            "AboutStoreLink.AutomationProperties.Name", null, null, null),
-        ("AboutSection", "StoreWebLink", "AboutStoreWebLink", "AboutStoreWebLink",
-            "AboutStoreWebLink.AutomationProperties.Name", null, null, null),
-        ("AboutSection", "ReviewLink", "AboutReviewLink", "AboutReviewLink",
-            "AboutReviewLink.AutomationProperties.Name", null, null, null),
-        ("AboutSection", "WebsiteLink", "AboutWebsiteLink", "AboutWebsiteLink",
-            "AboutWebsiteLink.AutomationProperties.Name", null, null, null),
-        ("AboutSection", "SupportLink", "AboutSupportLink", "AboutSupportLink",
-            "AboutSupportLink.AutomationProperties.Name", null, null, null),
-        ("AboutSection", "FeedbackLink", "AboutFeedbackLink", "AboutFeedbackLink",
-            "AboutFeedbackLink.AutomationProperties.Name", null, null, null)
+            "ThirdPartyNoticesActionText", "ThirdPartyNoticesAccessKey")
     ];
     private static readonly Dictionary<string, string> expectedClasses = new(StringComparer.Ordinal)
     {
@@ -355,6 +353,11 @@ public sealed class AccessibilityPageSourceContractTests
                     else if (control.Name.LocalName == "NumberBox")
                         Require(CardLabelIsInName(control, controlContract.Uid, controlContract.NameResource,
                             localizedResources), $"{prefix} localized visible label");
+                    else if (control.Name.LocalName == "Button" &&
+                        controlContract.Uid == "AboutCopyVersion")
+                        Require(control.Descendants(presentation + "FontIcon").Any() &&
+                            HasResource(localizedResources, "AboutCopyVersion.ToolTipService.ToolTip"),
+                            $"{prefix} copy icon and tooltip");
                     else if (control.Name.LocalName == "Button" &&
                         controlContract.Uid == "EnvironmentCopyDiagnosticsButton")
                         Require(control.Descendants().Any(element =>

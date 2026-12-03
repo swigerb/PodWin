@@ -251,7 +251,7 @@ public sealed class DesignResourceContractTests
     // The Distribution sections use the same card: header and description beside the primary control, then status,
     // notices and step actions below. The Settings group title names them, so they carry no section title.
     [Theory]
-    [InlineData("DirectUpdates", "UpdatesSection.xaml", "Button")]
+    [InlineData("DirectUpdates", "UpdatesSection.xaml", "StackPanel")]
     [InlineData(@"DirectStartup\Views", "StartupSection.xaml", "ToggleSwitch")]
     [InlineData("StoreStartup", "LaunchAtSignInSection.xaml", "ToggleSwitch")]
     public void DistributionSectionIsOneDescribedCard(string folder, string file, string primary)
@@ -275,6 +275,11 @@ public sealed class DesignResourceContractTests
         var control = Assert.Single(layout.Elements(), e => e.Name.LocalName != "Grid.ColumnDefinitions" && e != header.Parent);
         Assert.Equal(primary, control.Name.LocalName);
         Assert.Equal("1", (string?)control.Attribute("Grid.Column"));
+        if (primary == "StackPanel")
+        {
+            Assert.Equal("Horizontal", (string?)control.Attribute("Orientation"));
+            Assert.Contains(control.Elements(), element => element.Name.LocalName == "Button");
+        }
         if (primary == "ToggleSwitch")
         {
             Assert.Equal((string?)header.Attribute("Text"), (string?)control.Attribute("AutomationProperties.Name"));

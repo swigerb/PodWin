@@ -45,16 +45,19 @@ public sealed partial class AboutViewModel : ObservableObject
 {
     private readonly IUiStrings strings;
     private readonly ILegalDocumentLauncher launcher;
+    private readonly IClipboardTextWriter? clipboard;
 
     public AboutViewModel(
         IUiStrings strings,
         ILegalDocumentLauncher launcher,
         AboutVersionChannel channel,
         string? informationalVersion,
-        string? packageVersion)
+        string? packageVersion,
+        IClipboardTextWriter? clipboard = null)
     {
         this.strings = strings;
         this.launcher = launcher;
+        this.clipboard = clipboard;
         AppName = strings.GetString("AboutAppName");
         var version = AboutVersionFormatter.Format(channel, informationalVersion, packageVersion)
             ?? strings.GetString("AboutVersionNotReported");
@@ -74,8 +77,13 @@ public sealed partial class AboutViewModel : ObservableObject
         NoticeAccessKey = strings.GetString("AboutNoticeAccessKey");
         ThirdPartyNoticesAccessKey = strings.GetString("AboutThirdPartyNoticesAccessKey");
         StatusTitle = strings.GetString("AboutStatusTitle");
+        ShowsStoreInstallLink = channel == AboutVersionChannel.Direct;
+        ShowsStoreWebListingLink = channel == AboutVersionChannel.Store;
         ShowsDirectUpdateNotes = channel == AboutVersionChannel.Direct;
     }
+
+    public bool ShowsStoreInstallLink { get; }
+    public bool ShowsStoreWebListingLink { get; }
 
     /// <summary>
     /// The updater and release-feed notes describe the Direct channel only; the Store channel updates through the Store.
@@ -98,6 +106,13 @@ public sealed partial class AboutViewModel : ObservableObject
     public partial string? Notice { get; private set; }
 
     public bool HasNotice => Notice is not null;
+
+    [RelayCommand]
+    private void CopyVersion()
+    {
+        if (clipboard is not null)
+            ClipboardCopy.TryCopy(clipboard, () => VersionLine, ClipboardWriteOptions.Private);
+    }
 
     [RelayCommand]
     private Task OpenLicenseAsync(CancellationToken cancellationToken) =>

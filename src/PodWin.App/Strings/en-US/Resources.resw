@@ -842,7 +842,7 @@
   <data name="LaunchAtSignInConsentSummary" xml:space="preserve"><value>Asks Windows to start PodWin when you sign in.</value></data>
   <data name="LaunchAtSignInConsentPrimary" xml:space="preserve"><value>Start at sign-in</value></data>
   <data name="LaunchAtSignInConsentClose" xml:space="preserve"><value>Cancel</value></data>
-  <data name="DirectStartupDescription" xml:space="preserve"><value>Start PodWin when you sign in. Windows stores this choice; portable, development, and folder builds cannot register startup.</value></data>
+  <data name="DirectStartupDescription" xml:space="preserve"><value>Start PodWin automatically when you sign in to Windows.</value></data>
   <data name="DirectStartupToggleAccessKey" xml:space="preserve"><value>B</value></data>
   <data name="DirectStartupLoading" xml:space="preserve"><value>Checking or changing the Windows startup setting...</value></data>
   <data name="DirectStartupUnknown" xml:space="preserve"><value>The startup setting has not been confirmed. Leave Settings and return to check again.</value></data>
@@ -884,13 +884,13 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
     <value>Apache License 2.0</value>
   </data>
   <data name="AboutLicenseAction" xml:space="preserve">
-    <value>Open license</value>
+    <value>License</value>
   </data>
   <data name="AboutNoticeAction" xml:space="preserve">
-    <value>Open attribution notice</value>
+    <value>Attribution</value>
   </data>
   <data name="AboutThirdPartyNoticesAction" xml:space="preserve">
-    <value>Open third-party notices</value>
+    <value>Third-party notices</value>
   </data>
   <data name="AboutLicenseAccessKey" xml:space="preserve">
     <value>L</value>
@@ -914,13 +914,13 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
     <value>Windows could not open this legal document. Check the app installation and try again.</value>
   </data>
   <data name="AboutStoreLink.Content" xml:space="preserve">
-    <value>Get PodWin from Microsoft Store</value>
+    <value>Microsoft Store</value>
   </data>
   <data name="AboutStoreLink.AutomationProperties.Name" xml:space="preserve">
     <value>Get PodWin from Microsoft Store</value>
   </data>
   <data name="AboutStoreWebLink.Content" xml:space="preserve">
-    <value>Microsoft Store web listing</value>
+    <value>Microsoft Store</value>
   </data>
   <data name="AboutStoreWebLink.AutomationProperties.Name" xml:space="preserve">
     <value>Microsoft Store web listing for PodWin, opens in your browser</value>
@@ -950,22 +950,22 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
     <value>Open the offline PodWin user guide</value>
   </data>
   <data name="AboutWslcSetupLink.Content" xml:space="preserve">
-    <value>Official Microsoft WSLc setup</value>
+    <value>Microsoft WSLc setup</value>
   </data>
   <data name="AboutWslcSetupLink.AutomationProperties.Name" xml:space="preserve">
     <value>Official Microsoft WSLc setup instructions, opens in your browser</value>
   </data>
   <data name="AboutFeedbackLink.Content" xml:space="preserve">
-    <value>Send feedback or report a problem</value>
+    <value>Report a problem</value>
   </data>
   <data name="AboutFeedbackLink.AutomationProperties.Name" xml:space="preserve">
     <value>Send feedback or report a problem in PodWin on GitHub Issues, opens in your browser</value>
   </data>
   <data name="AboutReleaseNotes.Header" xml:space="preserve">
-    <value>Compatibility &amp; Release Notes</value>
+    <value>Release notes</value>
   </data>
   <data name="AboutReleaseNotes.AutomationProperties.Name" xml:space="preserve">
-    <value>Compatibility &amp; Release Notes</value>
+    <value>Release notes</value>
   </data>
   <data name="AboutNotesSupportedHeader.Text" xml:space="preserve">
     <value>WSLc 3.0.3 and 3.0.4</value>
@@ -1867,4 +1867,10 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="VolumesPageContent.AutomationProperties.Name" xml:space="preserve"><value>Volumes page</value></data>
   <data name="NetworksPageContent.AutomationProperties.Name" xml:space="preserve"><value>Networks page</value></data>
   <data name="EmptyStateClearFiltersActionText" xml:space="preserve"><value>Clear filters</value></data>
+  <!-- AUD-16: Settings startup, updates, and About -->
+  <data name="AboutCopyVersion.AutomationProperties.Name" xml:space="preserve"><value>Copy version</value></data>
+  <data name="AboutCopyVersion.ToolTipService.ToolTip" xml:space="preserve"><value>Copy version</value></data>
+  <data name="AboutHelpGroup.Text" xml:space="preserve"><value>Help</value></data>
+  <data name="AboutLegalGroup.Text" xml:space="preserve"><value>Legal</value></data>
+  <data name="AboutResourcesGroup.Text" xml:space="preserve"><value>Resources</value></data>
 </root>

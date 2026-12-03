@@ -1335,7 +1335,7 @@ public sealed class LocalizationTests
             Assert.Equal(english, resources[key]);
 
         var ids = section.Descendants().Attributes("AutomationProperties.AutomationId").Select(a => a.Value);
-        Assert.Equal(["CheckUpdates", "DownloadUpdate", "ApplyUpdate", "UpdatesCancelCheck", "UpdatesCancelDownload"], ids);
+        Assert.Equal(["CheckUpdates", "DownloadUpdate", "UpdatesCancelCheck", "ApplyUpdate", "UpdatesCancelDownload"], ids);
         var status = section.Descendants().Single(e => (string?)e.Attribute(xaml + "Uid") == "UpdatesStatus");
         Assert.Equal("{x:Bind ViewModel.Status, Mode=OneWay}", (string?)status.Attribute("Text"));
         Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
@@ -1680,6 +1680,8 @@ public sealed class LocalizationTests
             "AboutThirdPartyNoticesAccessKey", "AboutLegalSeparator.Text", "AboutStatusTitle",
             "AboutDocumentMissing",
             "AboutDocumentLaunchFailed",
+            "AboutCopyVersion.AutomationProperties.Name", "AboutCopyVersion.ToolTipService.ToolTip",
+            "AboutHelpGroup.Text", "AboutLegalGroup.Text", "AboutResourcesGroup.Text",
             "AboutStoreLink.Content", "AboutStoreLink.AutomationProperties.Name",
             "AboutStoreWebLink.Content", "AboutStoreWebLink.AutomationProperties.Name",
             "AboutReviewLink.Content", "AboutReviewLink.AutomationProperties.Name",
@@ -1727,17 +1729,16 @@ public sealed class LocalizationTests
     public void AboutLinksAndCollapsedReleaseNotesFollowTheP3Layout()
     {
         var page = XDocument.Load(SourcePath("AboutSection.xaml"));
-        var legalLinks = page.Descendants(presentation + "StackPanel").Single(element =>
-            (string?)element.Attribute(xaml + "Name") == "LegalLinksRow");
-        Assert.Equal("Horizontal", (string?)legalLinks.Attribute("Orientation"));
-        Assert.Equal("Stretch", (string?)legalLinks.Attribute("HorizontalAlignment"));
-        Assert.Equal("LegalLinksRow_SizeChanged", (string?)legalLinks.Attribute("SizeChanged"));
         Assert.Equal(
-            ["AboutLicenseButton", "FirstLegalSeparator", "AboutNoticeButton", "SecondLegalSeparator",
-                "AboutThirdPartyNoticesButton"],
-            legalLinks.Elements().Select(element =>
-                (string?)element.Attribute("AutomationProperties.AutomationId")
-                ?? (string?)element.Attribute(xaml + "Name")));
+            ["AboutHelpGroup", "AboutResourcesGroup", "AboutLegalGroup"],
+            page.Descendants(presentation + "TextBlock")
+                .Select(element => (string?)element.Attribute("AutomationProperties.AutomationId"))
+                .Where(id => id is not null));
+        var copy = page.Descendants(presentation + "Button").Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AboutCopyVersion");
+        Assert.Equal("AboutCopyVersion", (string?)copy.Attribute(xaml + "Uid"));
+        Assert.Equal("&#xE8C8;", copy.Descendants(presentation + "FontIcon").Single().Attribute("Glyph")?.Value
+            .Replace("\uE8C8", "&#xE8C8;"));
 
         var userGuide = page.Descendants(presentation + "HyperlinkButton").Single(element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AboutUserGuideLink");
@@ -1757,9 +1758,7 @@ public sealed class LocalizationTests
                 link => (string?)link.Attribute("NavigateUri"));
         Assert.Equal("ms-windows-store://pdp/?productid=9P48Q1CXZ8KH", destinations["AboutStoreLink"]);
         Assert.Equal("https://apps.microsoft.com/detail/9P48Q1CXZ8KH", destinations["AboutStoreWebLink"]);
-        Assert.Equal("ms-windows-store://review/?ProductId=9P48Q1CXZ8KH", destinations["AboutReviewLink"]);
         Assert.Equal("https://podwin.app", destinations["AboutWebsiteLink"]);
-        Assert.Equal("https://podwin.app/privacy#support", destinations["AboutSupportLink"]);
         Assert.Equal(
             "https://github.com/swigerb/PodWin/issues/new/choose",
             destinations["AboutFeedbackLink"]);
@@ -1780,6 +1779,12 @@ public sealed class LocalizationTests
         var setupIndex = Array.IndexOf(linkOrder, "AboutWslcSetupLink");
         var storeIndex = Array.IndexOf(linkOrder, "AboutStoreLink");
         Assert.True(userGuideIndex >= 0 && userGuideIndex < setupIndex && setupIndex < storeIndex);
+        var store = page.Descendants(presentation + "HyperlinkButton").Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AboutStoreLink");
+        var storeWeb = page.Descendants(presentation + "HyperlinkButton").Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AboutStoreWebLink");
+        Assert.Equal("{x:Bind ViewModel.ShowsStoreInstallLink}", (string?)store.Attribute("Visibility"));
+        Assert.Equal("{x:Bind ViewModel.ShowsStoreWebListingLink}", (string?)storeWeb.Attribute("Visibility"));
 
         var releaseNotes = page.Descendants(presentation + "Expander").Single(element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AboutReleaseNotes");

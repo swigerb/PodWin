@@ -782,13 +782,25 @@ public sealed class UpdateTests
             ("UpdatesDescription", null),
             ("UpdatesCheck", "{x:Bind ViewModel.IsInstalled, Mode=OneWay}"),
             ("UpdatesDownload", "{x:Bind ViewModel.IsDownloadAvailable, Mode=OneWay}"),
-            ("UpdatesDownloadProgress", "{x:Bind ViewModel.IsDownloading, Mode=OneWay}"),
-            ("UpdatesApply", "{x:Bind ViewModel.Downloaded, Mode=OneWay}"),
             ("UpdatesCancelCheck", "{x:Bind ViewModel.IsChecking, Mode=OneWay}"),
+            ("UpdatesApply", "{x:Bind ViewModel.Downloaded, Mode=OneWay}"),
             ("UpdatesCancelDownload", "{x:Bind ViewModel.IsDownloading, Mode=OneWay}"),
+            ("UpdatesDownloadProgress", "{x:Bind ViewModel.IsDownloading, Mode=OneWay}"),
             ("UpdatesStatus", null),
         ];
         Assert.Equal(expected, actual);
+
+        System.Xml.Linq.XNamespace presentation =
+            "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        var actions = document.Descendants(presentation + "Button")
+            .Where(button => (string?)button.Attribute("AutomationProperties.AutomationId") is
+                "CheckUpdates" or "DownloadUpdate" or "ApplyUpdate")
+            .ToArray();
+        Assert.All(actions, button =>
+            Assert.Equal("StackPanel", button.Parent!.Name.LocalName));
+        Assert.Null(actions[0].Attribute("Style"));
+        Assert.Equal("{StaticResource AccentButtonStyle}", (string?)actions[1].Attribute("Style"));
+        Assert.Equal("{StaticResource AccentButtonStyle}", (string?)actions[2].Attribute("Style"));
     }
 
     [Fact]

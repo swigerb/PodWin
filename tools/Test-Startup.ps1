@@ -1524,6 +1524,7 @@ function Assert-SecondarySections([string] $Destination) {
         SettingsSandboxDetails = @('SettingsSandboxCpuBox', 'SettingsSandboxMemoryBox')
         SettingsPrivacyDetails = @('SettingsOpenLogsFolderButton')
         SettingsAboutDetails = @(
+            'AboutCopyVersion', 'AboutHelpGroup', 'AboutResourcesGroup', 'AboutLegalGroup',
             'AboutLicenseButton', 'AboutNoticeButton', 'AboutThirdPartyNoticesButton', 'AboutWslcSetupLink')
     }
     foreach ($id in $sections) {

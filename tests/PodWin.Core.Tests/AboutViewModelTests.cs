@@ -44,6 +44,40 @@ public sealed class AboutViewModelTests
     }
 
     [Fact]
+    public void CopyVersionWritesTheExactDisplayedLineOnce()
+    {
+        var clipboard = new RecordingClipboard();
+        var model = new AboutViewModel(
+            LocalizationTests.English,
+            new FakeLegalDocumentLauncher(),
+            AboutVersionChannel.Direct,
+            "1.2.3+build.45",
+            null,
+            clipboard);
+
+        model.CopyVersionCommand.Execute(null);
+
+        Assert.Equal(["Version 1.2.3 · Direct"], clipboard.Text);
+        Assert.All(clipboard.Options, options =>
+            Assert.Equal(ClipboardWriteOptions.Private, options));
+    }
+
+    [Theory]
+    [InlineData(AboutVersionChannel.Direct, true, false)]
+    [InlineData(AboutVersionChannel.Store, false, true)]
+    public void StoreLinkSetMatchesTheInstalledChannel(
+        AboutVersionChannel channel,
+        bool showsInstallLink,
+        bool showsWebListingLink)
+    {
+        var model = new AboutViewModel(
+            LocalizationTests.English, new FakeLegalDocumentLauncher(), channel, "1.2.3", "1.2.3.0");
+
+        Assert.Equal(showsInstallLink, model.ShowsStoreInstallLink);
+        Assert.Equal(showsWebListingLink, model.ShowsStoreWebListingLink);
+    }
+
+    [Fact]
     public async Task SuccessfulDocumentLaunchUsesFixedDocumentIdentifierAndClearsNotice()
     {
         var launcher = new FakeLegalDocumentLauncher { Result = LegalDocumentLaunchResult.Opened };
@@ -153,6 +187,19 @@ public sealed class AboutViewModelTests
             LastDocument = document;
             LastToken = cancellationToken;
             return Task.FromResult(Result);
+        }
+    }
+
+    private sealed class RecordingClipboard : IClipboardTextWriter
+    {
+        public List<string> Text { get; } = [];
+        public List<ClipboardWriteOptions> Options { get; } = [];
+
+        public bool TrySetText(string text, ClipboardWriteOptions options)
+        {
+            Text.Add(text);
+            Options.Add(options);
+            return true;
         }
     }
 }

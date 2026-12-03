@@ -1088,6 +1088,10 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("$transform.Resize", resize, StringComparison.Ordinal);
         Assert.Contains("$afterPercent - $beforePercent", resize, StringComparison.Ordinal);
         var sections = FunctionBody(source, "function Assert-SecondarySections(");
+        Assert.Contains("'AboutCopyVersion'", sections, StringComparison.Ordinal);
+        Assert.Contains("'AboutHelpGroup'", sections, StringComparison.Ordinal);
+        Assert.Contains("'AboutResourcesGroup'", sections, StringComparison.Ordinal);
+        Assert.Contains("'AboutLegalGroup'", sections, StringComparison.Ordinal);
         Assert.Contains("'AboutWslcSetupLink'", sections, StringComparison.Ordinal);
         Assert.Contains("Assert-AboutRevealHasNoCompetingAnimation", sections,
             StringComparison.Ordinal);

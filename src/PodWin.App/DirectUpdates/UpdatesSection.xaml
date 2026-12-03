@@ -12,25 +12,36 @@
                     <TextBlock x:Uid="UpdatesTitle" Style="{StaticResource PodWinSettingsHeaderStyle}" />
                     <TextBlock x:Uid="UpdatesDescription" Style="{StaticResource PodWinCaptionStyle}" />
                 </StackPanel>
-                <Button x:Uid="UpdatesCheck" Grid.Column="1" VerticalAlignment="Center"
-                        Command="{x:Bind ViewModel.CheckCommand}"
-                        Visibility="{x:Bind ViewModel.IsInstalled, Mode=OneWay}"
-                        AutomationProperties.AutomationId="CheckUpdates" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal"
+                            Spacing="{StaticResource PodWinSpaceSmall}" VerticalAlignment="Center">
+                    <Button x:Uid="UpdatesCheck" Command="{x:Bind ViewModel.CheckCommand}"
+                            Visibility="{x:Bind ViewModel.IsInstalled, Mode=OneWay}"
+                            ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                            AutomationProperties.AutomationId="CheckUpdates" />
+                    <Button x:Name="DownloadUpdateButton" x:Uid="UpdatesDownload"
+                            Style="{StaticResource AccentButtonStyle}"
+                            Command="{x:Bind ViewModel.DownloadCommand}"
+                            Visibility="{x:Bind ViewModel.IsDownloadAvailable, Mode=OneWay}"
+                            ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                            AutomationProperties.AutomationId="DownloadUpdate" />
+                    <Button x:Uid="UpdatesCancelCheck" Command="{x:Bind ViewModel.CheckCancelCommand}"
+                            Visibility="{x:Bind ViewModel.IsChecking, Mode=OneWay}"
+                            ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                            AutomationProperties.AutomationId="UpdatesCancelCheck" />
+                    <Button x:Name="ApplyUpdateButton" x:Uid="UpdatesApply"
+                            Style="{StaticResource AccentButtonStyle}"
+                            Command="{x:Bind ViewModel.RestartCommand}"
+                            Visibility="{x:Bind ViewModel.Downloaded, Mode=OneWay}"
+                            ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                            AutomationProperties.AutomationId="ApplyUpdate" />
+                    <Button x:Uid="UpdatesCancelDownload" Command="{x:Bind ViewModel.DownloadCancelCommand}"
+                            Visibility="{x:Bind ViewModel.IsDownloading, Mode=OneWay}"
+                            ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                            AutomationProperties.AutomationId="UpdatesCancelDownload" />
+                </StackPanel>
             </Grid>
-            <Button x:Name="DownloadUpdateButton" x:Uid="UpdatesDownload" Command="{x:Bind ViewModel.DownloadCommand}"
-                    Visibility="{x:Bind ViewModel.IsDownloadAvailable, Mode=OneWay}"
-                    AutomationProperties.AutomationId="DownloadUpdate" />
             <ProgressBar x:Uid="UpdatesDownloadProgress" Minimum="0" Maximum="100" Value="{x:Bind ViewModel.Progress, Mode=OneWay}"
                          Visibility="{x:Bind ViewModel.IsDownloading, Mode=OneWay}" />
-            <Button x:Name="ApplyUpdateButton" x:Uid="UpdatesApply" Command="{x:Bind ViewModel.RestartCommand}"
-                    Visibility="{x:Bind ViewModel.Downloaded, Mode=OneWay}"
-                    AutomationProperties.AutomationId="ApplyUpdate" />
-            <Button x:Uid="UpdatesCancelCheck" Command="{x:Bind ViewModel.CheckCancelCommand}"
-                    Visibility="{x:Bind ViewModel.IsChecking, Mode=OneWay}"
-                    AutomationProperties.AutomationId="UpdatesCancelCheck" />
-            <Button x:Uid="UpdatesCancelDownload" Command="{x:Bind ViewModel.DownloadCancelCommand}"
-                    Visibility="{x:Bind ViewModel.IsDownloading, Mode=OneWay}"
-                    AutomationProperties.AutomationId="UpdatesCancelDownload" />
             <TextBlock x:Uid="UpdatesStatus" Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
                        AutomationProperties.LiveSetting="Polite" />
         </StackPanel>

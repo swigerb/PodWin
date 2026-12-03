@@ -15,6 +15,9 @@ public sealed class DirectStartupViewModelTests
         Assert.Equal("DirectStartupUnknown", fixture.Model.Status);
         Assert.False(fixture.Model.EnableCommand.CanExecute(null));
         Assert.False(fixture.Model.DisableCommand.CanExecute(null));
+        Assert.Equal(
+            "Start PodWin automatically when you sign in to Windows.",
+            LocalizationTests.English.GetString(fixture.Model.Description));
         Assert.Equal((0, 0, 0, 0), fixture.Calls);
     }
 
@@ -36,6 +39,7 @@ public sealed class DirectStartupViewModelTests
         await fixture.ReadAsync();
         Assert.Equal(state, fixture.Model.State);
         Assert.Equal($"DirectStartupStatus{state}", fixture.Model.Status);
+        Assert.DoesNotContain("portable, development, and folder", fixture.Model.Status);
         Assert.Equal(enable, fixture.Model.EnableCommand.CanExecute(null));
         Assert.Equal(disable, fixture.Model.DisableCommand.CanExecute(null));
         Assert.Equal(on, fixture.Model.IsOn);
