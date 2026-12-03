@@ -5387,7 +5387,11 @@ function Assert-ContainerDetails {
                 Invoke-Button 'ContainerDetailsReveal'
                 $null = Wait-ForUi { (Read-ElementText $json).Contains('SMOKE_TOKEN=synthetic-inspect-secret') } 'explicit reveal'
                 $null = Wait-ForUi {
-                    Visible-Name 'Environment values are revealed for this dialog only. Close the dialog to discard them.'
+                    $status = By-Id 'ContainerDetailsStatus'
+                    if ($status -and (Read-ElementText $status) -ceq
+                        'Environment values are revealed for this dialog only. Close the dialog to discard them.') {
+                        $status
+                    }
                 } 'sane reveal status'
                 if (-not (By-Id 'ContainerDetailsTabs')) {
                     throw 'Container details closed or crashed after revealing with no environment selection.'

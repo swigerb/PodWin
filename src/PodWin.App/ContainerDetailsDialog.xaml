@@ -57,7 +57,8 @@
                         <TextBlock x:Uid="ContainerDetailsOverviewHeading" Style="{ThemeResource TitleTextBlockStyle}" />
                     </StackPanel>
                     <TextBlock x:Uid="ContainerDetailsStatus" Text="{x:Bind ViewModel.Status, Mode=OneWay}"
-                               TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                               TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                               AutomationProperties.AutomationId="ContainerDetailsStatus" />
                     <Border x:Uid="ContainerDetailsRuntimeImageCard"
                             Style="{StaticResource PodWinCardStyle}"
                             Padding="{StaticResource PodWinCardPaddingCompact}"
