@@ -5101,6 +5101,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(
             "[Parameter(ParameterSetName = 'PseudoLocale')]\n" +
             "    [Parameter(ParameterSetName = 'AgentSandboxesPseudoLocale', Mandatory)]\n" +
+            "    [Parameter(ParameterSetName = 'ContainerDetailsPseudoLocale', Mandatory)]\n" +
             "    [switch] $PseudoLocale,",
             script, StringComparison.Ordinal);
         Assert.Contains(
@@ -5157,6 +5158,31 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("$_.Current.Name.StartsWith($captionPrefix, [StringComparison]::Ordinal)",
             agentSandboxes, StringComparison.Ordinal);
         Assert.DoesNotContain("StartsWith('TTL ends '", agentSandboxes, StringComparison.Ordinal);
+        var alignment = FunctionBody(script, "function Assert-ContainerOverviewAlignment {");
+        Assert.Contains("ContainerDetailsRuntimeImageLabel_Name", alignment,
+            StringComparison.Ordinal);
+        Assert.Contains("ContainerDetailsNetworkingMountsLabel_Ports", alignment,
+            StringComparison.Ordinal);
+        Assert.Contains("PropertyGridAlignmentFailed", alignment, StringComparison.Ordinal);
+        var containerPseudo = FunctionBody(
+            script, "function Assert-PseudoLocaleContainerDetails {");
+        Assert.Contains("Get-PseudoText", containerPseudo, StringComparison.Ordinal);
+        Assert.Contains("Assert-ContainerOverviewAlignment", containerPseudo,
+            StringComparison.Ordinal);
+        Assert.Contains("pseudo-details-overview", containerPseudo, StringComparison.Ordinal);
+        Assert.Contains("pseudo-details-inspect", containerPseudo, StringComparison.Ordinal);
+        Assert.Contains(
+            "[Parameter(ParameterSetName = 'ContainerDetailsPseudoLocale', Mandatory)]\n" +
+            "    [switch] $ContainerDetails,", script, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($PseudoLocale) { Assert-PseudoLocaleContainerDetails }",
+            script, StringComparison.Ordinal);
+        var guidePseudo = FunctionBody(script, "function Assert-PseudoLocaleUserGuide {");
+        Assert.Contains("Getting started", guidePseudo, StringComparison.Ordinal);
+        Assert.Contains("Monospace = '%LOCALAPPDATA%'", guidePseudo, StringComparison.Ordinal);
+        Assert.Contains("pseudo-user-guide", guidePseudo, StringComparison.Ordinal);
+        Assert.Contains("pseudo-user-guide-code", guidePseudo, StringComparison.Ordinal);
+        Assert.Contains("Assert-PseudoLocaleUserGuide", journey, StringComparison.Ordinal);
 
         var resize = FunctionBody(script, "function Assert-ContainersToolbarHeightResize");
         Assert.Contains("Wait-ContainersToolbarScrollState $false", resize, StringComparison.Ordinal);
