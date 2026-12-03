@@ -44,6 +44,18 @@ public sealed class DialogThemeContractTests
     }
 
     [Fact]
+    public void PresenterCopiesTheXamlRootFlowDirectionToEveryDialog()
+    {
+        var theme = Source("src", "PodWin.App", "DialogTheme.cs");
+        Assert.Matches(
+            @"if \(xamlRoot\.Content is FrameworkElement content\)\s*dialog\.FlowDirection = content\.FlowDirection;",
+            theme);
+
+        var presenter = Source("src", "PodWin.App", "ContentDialogPresenter.cs");
+        Assert.Equal(2, Regex.Count(presenter, @"DialogTheme\.Apply\(dialog, xamlRoot\);"));
+    }
+
+    [Fact]
     public void NoDialogIsShownOutsideThePresenter()
     {
         foreach (var file in AppSources().Where(file => file.Name != "ContentDialogPresenter.cs"))
