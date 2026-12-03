@@ -135,6 +135,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
                 HostArchitecture.Current(), AppServices.DistributionChannel);
             await ViewModel.RefreshAsync(
                 context, this, pages.ReadNetworkInventoryAsync, cancellation.Token);
+            Bindings.Update();
         }
         finally { activeRead = null; }
     }
