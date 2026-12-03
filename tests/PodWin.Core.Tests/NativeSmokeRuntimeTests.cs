@@ -4715,7 +4715,7 @@ public sealed class NativeSmokeRuntimeTests
 
         var journey = FunctionBody(script, "function Assert-PseudoLocaleJourney(");
         Assert.Contains(
-            "Containers = 'ContainersEmptyStateTitle'; Images = 'ImagesEmptyStateTitle'",
+            "Containers = 'FirstRunSetupCard'; Images = 'ImagesEmptyStateTitle'",
             journey, StringComparison.Ordinal);
         Assert.DoesNotContain("AgentMcpStatus", journey, StringComparison.Ordinal);
         Assert.Contains("Settings = 'SettingsAppearancePicker'", journey, StringComparison.Ordinal);
@@ -4759,9 +4759,9 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("SKIP: Containers height-only resize does not fit in the monitor work area;",
             plan, StringComparison.Ordinal);
         Assert.Contains("$expandedHeight = $resizePlan.TargetHeight", resize, StringComparison.Ordinal);
-        Assert.Contains("$emptyState = Wait-ForUi { By-Id 'ContainersEmptyStateTitle' }",
+        Assert.Contains("Wait-ForUi { if (-not (By-Id 'ContainersEmptyStateTitle')) { $true } } 'the Containers connect empty state hidden behind the setup card'",
             resize, StringComparison.Ordinal);
-        Assert.Contains("Assert-VisibleBounds $emptyState", resize, StringComparison.Ordinal);
+        Assert.DoesNotContain("Assert-VisibleBounds $emptyState", resize, StringComparison.Ordinal);
         Assert.True(expandedResize >= 0, "the height-only resize must use the planned target height");
         Assert.Contains("$transform.Resize($original.Width, $original.Height)", resize, StringComparison.Ordinal);
         Assert.Contains(
@@ -4781,9 +4781,9 @@ public sealed class NativeSmokeRuntimeTests
             resize.IndexOf("Assert-VisibleBounds $restoredCard", restoration,
             StringComparison.Ordinal) > restoration,
             "the restored window must re-check that the first-run card is the single surface");
-        Assert.Contains("$restoredEmptyState = Wait-ForUi { By-Id 'ContainersEmptyStateTitle' }",
+        Assert.Contains("Wait-ForUi { if (-not (By-Id 'ContainersEmptyStateTitle')) { $true } } 'the Containers connect empty state hidden behind the restored setup card'",
             resize, StringComparison.Ordinal);
-        Assert.Contains("Assert-VisibleBounds $restoredEmptyState", resize, StringComparison.Ordinal);
+        Assert.DoesNotContain("Assert-VisibleBounds $restoredEmptyState", resize, StringComparison.Ordinal);
         Assert.Contains("Assert-ContainersToolbarHeightResize", journey, StringComparison.Ordinal);
         Assert.Contains("$accentActions = @(@(", resize, StringComparison.Ordinal);
         Assert.Contains("Where-Object { $_ -and $_.Current.IsEnabled }", resize, StringComparison.Ordinal);

@@ -6492,8 +6492,7 @@ function Assert-ContainersToolbarHeightResize {
     $null = Wait-ContainersToolbarScrollState $false
     $setupCard = Wait-ForUi { By-Id 'FirstRunSetupCard' } 'the first-run setup card'
     Assert-VisibleBounds $setupCard $window.Current.BoundingRectangle 'first-run setup card before resize'
-    $emptyState = Wait-ForUi { By-Id 'ContainersEmptyStateTitle' } 'the Containers baseline empty state beside setup'
-    Assert-VisibleBounds $emptyState $window.Current.BoundingRectangle 'Containers baseline empty state before resize'
+    $null = Wait-ForUi { if (-not (By-Id 'ContainersEmptyStateTitle')) { $true } } 'the Containers connect empty state hidden behind the setup card'
     $accentActions = @(@('FirstRunCheckAgain', 'FirstRunStorageAction', 'FirstRunSessionAction') |
         ForEach-Object { By-Id $_ } |
         Where-Object { $_ -and $_.Current.IsEnabled })
@@ -6539,8 +6538,7 @@ function Assert-ContainersToolbarHeightResize {
     $null = Wait-ContainersToolbarScrollState $false
     $restoredCard = Wait-ForUi { By-Id 'FirstRunSetupCard' } 'the restored first-run setup card'
     Assert-VisibleBounds $restoredCard $window.Current.BoundingRectangle 'first-run setup card after restoration'
-    $restoredEmptyState = Wait-ForUi { By-Id 'ContainersEmptyStateTitle' } 'the restored Containers baseline empty state'
-    Assert-VisibleBounds $restoredEmptyState $window.Current.BoundingRectangle 'Containers baseline empty state after restoration'
+    $null = Wait-ForUi { if (-not (By-Id 'ContainersEmptyStateTitle')) { $true } } 'the Containers connect empty state hidden behind the restored setup card'
     Write-Host ('PASS: Containers controls viewport stays uncapped after height restoration to {0:F0}px; the setup card remains the single CTA surface; VerticallyScrollable=False.' -f $restored.Height)
 }
 
@@ -6548,7 +6546,7 @@ function Assert-PseudoLocaleJourney($Destinations, $Labels) {
     # Resources the generator rewrote are bracketed; an unapplied language override leaves plain en-US names.
     $marker = '^\[.+~\]$'
     $keyControls = [ordered]@{
-        Containers = 'ContainersEmptyStateTitle'; Images = 'ImagesEmptyStateTitle';
+        Containers = 'FirstRunSetupCard'; Images = 'ImagesEmptyStateTitle';
         Volumes = 'VolumesEmptyStateTitle'; Networks = 'NetworksEmptyStateTitle'
         Settings = 'SettingsAppearancePicker'
     }
@@ -10511,7 +10509,19 @@ try {
                 }
             }
             if ($destination -eq 'Containers') {
-                $null = Assert-InventoryOrEmptyState 'ContainerInventory' 'ContainersEmptyStateTitle'
+                $null = Wait-ForUi {
+                    if (By-Id 'FirstRunSetupCard') { $true }
+                    elseif (By-Id 'ContainerInventory' -or By-Id 'ContainersEmptyStateTitle') { $true }
+                } 'Containers setup card or inventory/empty state'
+                if (By-Id 'FirstRunSetupCard') {
+                    $setupCard = Wait-ForUi { By-Id 'FirstRunSetupCard' } 'the first-run setup card'
+                    Assert-VisibleBounds $setupCard $window.Current.BoundingRectangle 'first-run setup card'
+                    $null = Wait-ForUi { if (-not (By-Id 'ContainersEmptyStateTitle')) { $true } } 'the first-run setup card hidden the Containers connect empty state'
+                    Write-Host "PASS: the first-run setup card is the single Containers CTA; the connect empty state is hidden."
+                }
+                else {
+                    $null = Assert-InventoryOrEmptyState 'ContainerInventory' 'ContainersEmptyStateTitle'
+                }
             }
             elseif ($destination -eq 'Images') {
                 $null = Assert-InventoryOrEmptyState 'ImageInventory' 'ImagesEmptyStateTitle'

@@ -6,6 +6,19 @@ namespace PodWin.Core.Tests;
 public sealed class FirstRunSetupViewModelTests
 {
     [Fact]
+    public void MainWindowGluesSetupCardToContainerEmptyStateSuppression()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        const string glue = "viewModel.Containers.SuppressDisconnectedEmptyState = firstRun.SuppressDisconnectedEmptyState;";
+        var update = source.IndexOf("firstRun.Update(", StringComparison.Ordinal);
+        var glueIndex = source.IndexOf(glue, StringComparison.Ordinal);
+
+        Assert.True(glueIndex >= 0, "MainWindow must apply the setup-card empty-state suppression flag.");
+        Assert.True(update >= 0 && update < glueIndex,
+            "MainWindow must apply the container suppression after firstRun.Update.");
+    }
+
+    [Fact]
     public void NonRetryablePrerequisiteHidesFirstRunCardAndOmitsRetry()
     {
         var projection = FirstRunSetupViewModel.Project(

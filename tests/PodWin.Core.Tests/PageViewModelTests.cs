@@ -83,6 +83,19 @@ public sealed class PageViewModelTests
     }
 
     [Fact]
+    public void SetupCardSuppressionKeepsFilterEmptyConnectedContainersVisible()
+    {
+        var model = new ContainersViewModel(LocalizationTests.English);
+        model.Apply([web, database]);
+        model.SuppressDisconnectedEmptyState = true;
+        model.SearchText = "missing";
+
+        Assert.Equal(InventoryEmptyKind.NoMatches, model.EmptyStateKind);
+        Assert.Equal(EmptyStateActionKind.ClearFilters, model.EmptyStateAction);
+        Assert.True(model.IsDisconnectedEmptyStateVisible);
+    }
+
+    [Fact]
     public async Task ClearFiltersRestoresContainerSnapshotWithoutRuntimeDispatch()
     {
         var runtimeCalls = 0;
