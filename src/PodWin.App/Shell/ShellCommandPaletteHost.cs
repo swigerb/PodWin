@@ -59,10 +59,14 @@ internal sealed class ShellCommandPaletteHost
         if (closing())
             return;
 
-        var previousFocus = FocusManager.GetFocusedElement(xamlRoot()) as Control;
-        var dialog = new CommandPaletteDialog(commandPalette, main, xamlRoot()!)
+        var root = xamlRoot();
+        if (root is null)
+            return;
+
+        var previousFocus = FocusManager.GetFocusedElement(root) as Control;
+        var dialog = new CommandPaletteDialog(commandPalette, main, root)
         {
-            RequestedTheme = DialogTheme.Of(xamlRoot())
+            RequestedTheme = DialogTheme.Of(root)
         };
         await ContentDialogPresenter.ShowAsync(dialog, lifetimeToken);
 
@@ -72,11 +76,7 @@ internal sealed class ShellCommandPaletteHost
             return;
         }
 
-        var currentRoot = xamlRoot();
-        if (currentRoot?.Content is FrameworkElement content &&
-            content.XamlRoot == currentRoot &&
-            previousFocus?.XamlRoot == currentRoot)
-            previousFocus.Focus(FocusState.Programmatic);
+        FocusRestorer.RestoreAfterDialog(previousFocus, xamlRoot, closing);
     }
 
     private async Task ActivatePaletteResultAsync(CommandPaletteResult result, Control? previousFocus)
@@ -131,8 +131,7 @@ internal sealed class ShellCommandPaletteHost
             return;
         }
 
-        if (!closing() && previousFocus is not null && previousFocus.XamlRoot == xamlRoot())
-            previousFocus.Focus(FocusState.Programmatic);
+        FocusRestorer.RestoreAfterDialog(previousFocus, xamlRoot, closing);
     }
     private void ShowContainer(ContainerSummary container) => showContainer(container);
 }

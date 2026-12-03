@@ -1,6 +1,7 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 
 namespace PodWin.App;
@@ -22,4 +23,43 @@ internal static class FocusRestorer
                 target.Focus(FocusState.Keyboard);
         });
     }
+
+    public static void RestoreAfterDialog(
+        Control? target,
+        Func<XamlRoot?> xamlRoot,
+        Func<bool> closing)
+    {
+        if (target is null || closing())
+            return;
+
+        target.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            var root = xamlRoot();
+            if (root is null || closing() ||
+                root.Content is not FrameworkElement content || content.XamlRoot != root)
+                return;
+
+            var focused = FocusManager.GetFocusedElement(root);
+            var focusedControl = focused as Control;
+            var dialogOpen = VisualTreeHelper.GetOpenPopupsForXamlRoot(root)
+                .Any(popup => popup.Child is ContentDialog);
+            var targetLoaded = target.IsLoaded && target.XamlRoot == root;
+            var targetUsable = IsUsable(target);
+            var restore = FocusRestoration.ShouldRestoreAfterDialog(
+                targetLoaded,
+                targetUsable,
+                dialogOpen,
+                focused is not null,
+                focusedControl?.IsLoaded == true,
+                focusedControl?.XamlRoot == root,
+                focusedControl is not null && IsUsable(focusedControl),
+                ReferenceEquals(focused, target));
+
+            if (restore)
+                target.Focus(FocusState.Programmatic);
+        });
+    }
+
+    private static bool IsUsable(Control control) =>
+        control.IsEnabled && control.IsTabStop && control.Visibility == Visibility.Visible;
 }
