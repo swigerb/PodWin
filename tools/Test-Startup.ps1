@@ -7462,7 +7462,7 @@ function Assert-VolumesJourney {
     if (-not $usedReason.Current.Name.Contains('1 container')) {
         throw "The in-use Delete reason was '$($usedReason.Current.Name)'."
     }
-    Send-Chord @() ([uint16] 0x1B)
+    $usedActions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $null = Wait-ForUi { -not (By-Id $usedDeleteId) } 'in-use volume actions to close after Escape'
     Assert-Calls 3 $volumeTrace
 
