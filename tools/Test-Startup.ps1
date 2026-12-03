@@ -354,12 +354,14 @@ param(
     [Parameter(ParameterSetName = 'LargeInventoryMinimumSize', Mandatory)]
     [switch] $MinimumSize,
     [Parameter(ParameterSetName = 'CommandPalette')]
+    [Parameter(ParameterSetName = 'CommandPalettePseudoLocale', Mandatory)]
     [switch] $CommandPalette,
     [Parameter(ParameterSetName = 'AccessKeyTips')]
     [switch] $AccessKeyTips,
     [Parameter(ParameterSetName = 'DialogGeometry')]
     [switch] $DialogGeometry,
     [Parameter(ParameterSetName = 'PseudoLocale')]
+    [Parameter(ParameterSetName = 'CommandPalettePseudoLocale', Mandatory)]
     [switch] $PseudoLocale,
     [Parameter(ParameterSetName = 'OffscreenPlacement')]
     [switch] $OffscreenPlacement,
@@ -3057,6 +3059,14 @@ function Assert-OwnedSessionJourney {
         (Get-ResourceValue 'SessionCapabilityOwned') `
         '' `
         'owned connection from OwnedSession'
+    Close-SessionFlyout
+    Assert-SessionFlyoutCapabilityInLight `
+        'Connected · PodWin session' `
+        (Get-ResourceValue 'SessionCapabilityOwned') `
+        '' `
+        'owned connection from OwnedSession' `
+        'session-flyout-capability-owned-light' `
+        'NavigateEnvironment'
     Open-SessionFlyout
     Invoke-Button 'DisconnectButton'
     Assert-SessionStatusName 'Session running (detached)'
@@ -3600,6 +3610,23 @@ function Assert-SessionFlyoutCapability(
     elseif (Find-VisibleSessionFlyoutElement 'SessionFlyoutGuidance') {
         throw "$Description must not show session capability guidance."
     }
+    Write-Host "PASS: $Description exposed the capability '$Capability' and its expected guidance."
+}
+
+function Assert-SessionFlyoutCapabilityInLight(
+        [string] $Badge, [string] $Capability, [string] $Guidance, [string] $Description,
+        [string] $ScreenshotName, [string] $ReturnNavigationId) {
+    $priorAppearance = if (Test-Path variable:script:dialogAppearance) { $script:dialogAppearance } else { $null }
+    Set-DialogAppearance 'Light'
+    Assert-SessionFlyoutCapability $Badge $Capability $Guidance "$Description in Light"
+    Save-DetailsScreenshot $ScreenshotName
+    Close-SessionFlyout
+    Write-Host "PASS: $Description capability and guidance were asserted and captured in Light."
+    if ($priorAppearance -and $priorAppearance -ne 'Light') {
+        Set-DialogAppearance $priorAppearance
+    }
+    (Wait-ForUi { By-Id $ReturnNavigationId } "$Description navigation after Light proof").
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
 }
 
 function Assert-RunningOwnedSessionFlyout(
@@ -8095,21 +8122,111 @@ function Get-PaletteGroupHeader([string] $Name) {
                 [System.Windows.Automation.AutomationElement]::NameProperty, $Name)))
 }
 
+function Assert-CommandPaletteTextFit($Element, $Viewport, [string] $Label, [string] $ExpectedText) {
+    Assert-VisibleBounds $Element $Viewport $Label
+    $range = $Element.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).DocumentRange
+    $text = $range.GetText(-1)
+    if (-not [string]::Equals($text, $ExpectedText, [StringComparison]::Ordinal)) {
+        throw "$Label text '$text' does not equal the expected text '$ExpectedText'."
+    }
+    $lineRects = @($range.GetBoundingRectangles())
+    if ($lineRects.Count -eq 0) { throw "$Label returned no rendered text line rectangles." }
+    foreach ($rect in $lineRects) {
+        if ($rect.IsEmpty -or $rect.Width -le 0 -or $rect.Height -le 0) {
+            throw "$Label returned an empty rendered text line rectangle."
+        }
+        $null = Assert-RectInside $rect $Viewport 2 "$Label rendered line"
+    }
+    $lastLine = $lineRects | Sort-Object -Property Top -Descending | Select-Object -First 1
+    $elementBounds = $Element.Current.BoundingRectangle
+    if ($lastLine.Bottom -gt $elementBounds.Bottom + 2) {
+        throw "$Label's final line is clipped below the element bounds."
+    }
+}
+
+function Assert-CommandPaletteInventoryNotice([string] $Label, [switch] $Connected) {
+    $expected = if ($Connected) {
+        $containerCount = Get-ResourceValue 'CommandPaletteContainerCountOne'
+        $imageCount = Get-ResourceValue 'CommandPaletteImageCountOne'
+        (Get-ResourceValue 'CommandPaletteInventoryReady') -f $containerCount, $imageCount
+    }
+    else {
+        Get-ResourceValue 'CommandPaletteInventoryUnknown'
+    }
+    if ($PseudoLocale) { $expected = Get-PseudoText $expected }
+    $notice = Wait-ForUi { By-Id 'CommandPaletteInventoryNotice' } "$Label command palette inventory notice"
+    $viewport = $notice.Current.BoundingRectangle
+    Assert-CommandPaletteTextFit $notice $viewport $Label $expected
+    Write-Host "PASS: $Label command palette inventory notice matched '$expected' and all rendered lines fit."
+}
+
 function Assert-CommandPaletteDefaultResultsFit([string] $Label) {
     $list = Wait-ForUi { By-Id 'CommandPaletteResults' } "$Label command palette results list"
     $rows = @(Wait-ForUi {
         $results = @(Get-PaletteResults)
         if ($results.Count -gt 0) { $results }
     } "$Label command palette default results")
-    $lastRow = $rows[-1]
-    if ($lastRow.Current.IsOffscreen -or
-        -not (Test-RectInside $lastRow.Current.BoundingRectangle $list.Current.BoundingRectangle)) {
-        [Console]::Error.WriteLine(
-                "CommandPaletteResultClipped; Label=$Label; Last=$($lastRow.Current.Name); LastBounds=$($lastRow.Current.BoundingRectangle); List=$($list.Current.BoundingRectangle); IsOffscreen=$($lastRow.Current.IsOffscreen)")
-        throw "$Label command palette's last default result is clipped by the results list viewport."
+    foreach ($row in $rows) {
+        if ($row.Current.IsOffscreen -or
+            -not (Test-RectInside $row.Current.BoundingRectangle $list.Current.BoundingRectangle)) {
+            [Console]::Error.WriteLine(
+                    "CommandPaletteResultClipped; Label=$Label; Row=$($row.Current.Name); RowBounds=$($row.Current.BoundingRectangle); List=$($list.Current.BoundingRectangle); IsOffscreen=$($row.Current.IsOffscreen)")
+            throw "$Label command palette result '$($row.Current.Name)' is clipped by the results list viewport."
+        }
     }
+    $lastRow = $rows[-1]
     $lastName = Get-UiDiagnosticValue { $lastRow.Current.Name }
-    Write-Host "PASS: $Label command palette's last default result '$lastName' is fully inside the results list viewport."
+    Write-Host "PASS: $Label command palette has all $($rows.Count) default result rows fully inside the results list viewport; last='$lastName'."
+}
+
+function Resize-CommandPaletteProofWindow([string] $Label) {
+    $original = $window.Current.BoundingRectangle
+    $work = Get-WindowMonitorWorkRectangle $process.MainWindowHandle
+    $scale = (Get-NativeScale).Rasterization
+    $width = [int][Math]::Ceiling(1200 * $scale)
+    $height = [int][Math]::Ceiling(800 * $scale)
+    $workWidth = [double]($work.Right - $work.Left)
+    $workHeight = [double]($work.Bottom - $work.Top)
+    if ($workWidth -lt $width -or $workHeight -lt $height) {
+        throw "The monitor work area cannot fit the required 1200 x 800 DIP command palette proof."
+    }
+    $target = [pscustomobject]@{
+        Left = [int]($work.Left + ($workWidth - $width) / 2)
+        Top = [int]($work.Top + ($workHeight - $height) / 2)
+        Width = $width
+        Height = $height
+        WorkLeft = $work.Left
+        WorkTop = $work.Top
+        WorkRight = $work.Right
+        WorkBottom = $work.Bottom
+    }
+    Resize-DialogGeometryWindow 'Expanded' $original $target
+    [pscustomobject]@{ Original = $original; Target = $target }
+}
+
+function Assert-CommandPaletteConnectedFirstOpenFit([string] $Theme) {
+    $resize = Resize-CommandPaletteProofWindow "$Theme connected palette"
+    $scale = (Get-NativeScale).Rasterization
+    try {
+        $anchor = Wait-ForUi { By-Id 'SessionStatusButton' } "$Theme connected palette focus anchor"
+        $anchor.SetFocus()
+        Assert-FocusedId 'SessionStatusButton' "$Theme connected command palette focus anchor"
+        Send-Chord @([uint16] 0x11) ([uint16] 0x4B)
+        $null = Wait-ForUi { By-Id 'CommandPaletteSearch' } "$Theme connected command palette"
+        $bounds = $window.Current.BoundingRectangle
+        if ([Math]::Abs(($bounds.Width / $scale) - 1200) -gt 0.1 -or
+            [Math]::Abs(($bounds.Height / $scale) - 800) -gt 0.1) {
+            throw "$Theme connected palette proof window is not 1200 x 800 DIP: $bounds at scale $scale."
+        }
+        Assert-CommandPaletteDefaultResultsFit "$Theme connected 1200 x 800 first open"
+        Assert-CommandPaletteInventoryNotice "$Theme connected 1200 x 800 first open" -Connected
+        if ($RightToLeft) { Save-DetailsScreenshot "command-palette-RightToLeft-connected-$Theme" }
+        Close-Dialog 'Command palette' 'SessionStatusButton' -Escape -GoneId 'CommandPaletteSearch'
+        Write-Host "PASS: $Theme connected command palette fit and inventory notice verified at 1200 x 800 DIP."
+    }
+    finally {
+        Resize-DialogGeometryWindow 'Minimum' $resize.Original $resize.Target
+    }
 }
 
 function Format-FocusedElementFailureDetails($Focused, [switch] $IncludeControlType) {
@@ -8528,6 +8645,25 @@ function Assert-CommandPalette {
     } 'Containers restored after Ctrl+5'
     Assert-Calls 0 $startupTrace
     Write-Host 'PASS: Ctrl+5 selected Environment and performed no runtime dispatch.'
+    foreach ($theme in 'Light', 'Dark') {
+        Set-DialogAppearance $theme
+        Select-Navigation 'NavigateContainers' "Containers before $theme first-open palette"
+        $script:phase = "$theme first-open command palette fit"
+        $anchor = Wait-ForUi { By-Id 'SessionStatusButton' } "the focus anchor before $theme first-open palette"
+        $anchor.SetFocus()
+        Start-Sleep -Milliseconds 1500
+        if (Find-PodWinToolTip 'Ctrl+1') {
+            $diagnosticPhase = ([string] $script:phase) -replace '[\r\n;]', ' '
+            [Console]::Error.WriteLine("UnexpectedKeyboardAcceleratorTooltip; Phase=$diagnosticPhase")
+            throw 'The shell showed an automatic Ctrl+1 keyboard-accelerator tooltip before the first palette open.'
+        }
+        Send-Chord @($control) $keyK
+        $null = Wait-ForUi { By-Id 'CommandPaletteSearch' } "the $theme command palette search box"
+        Assert-CommandPaletteDefaultResultsFit "$theme disconnected first open"
+        Assert-CommandPaletteInventoryNotice "$theme disconnected first open"
+        if ($RightToLeft) { Save-DetailsScreenshot "command-palette-RightToLeft-$theme" }
+        Close-Dialog 'Command palette' 'SessionStatusButton' -Escape -GoneId 'CommandPaletteSearch'
+    }
     $script:phase = 'command palette open'
     $anchor.SetFocus()
     Assert-FocusedId 'SessionStatusButton' 'keyboard focus on the anchor before Ctrl+K'
@@ -8683,6 +8819,33 @@ function Assert-CommandPalette {
     } 'Volumes page after closing the command palette'
     Assert-Calls 0 $startupTrace
     Write-Host "PASS: Escape closed the palette, restored focus to CommandPaletteButton, and kept Volumes with no runtime dispatch; $startupTrace"
+}
+
+function Assert-CommandPalettePseudoLocale {
+    Initialize-KeyboardInput
+    $control = [uint16] 0x11; $keyK = [uint16] 0x4B
+    $null = Resize-CommandPaletteProofWindow 'pseudo-locale palette'
+    foreach ($theme in 'Light', 'Dark') {
+        Set-DialogAppearance $theme
+        Select-Navigation 'NavigateContainers' "Containers before $theme pseudo-locale palette"
+        $anchor = Wait-ForUi { By-Id 'SessionStatusButton' } "$theme pseudo-locale palette focus anchor"
+        $anchor.SetFocus()
+        Assert-ForegroundWindow
+        Send-Chord @($control) $keyK
+        $null = Wait-ForUi { By-Id 'CommandPaletteSearch' } "$theme pseudo-locale command palette"
+        Assert-CommandPaletteDefaultResultsFit "$theme pseudo-locale first open"
+        Assert-CommandPaletteInventoryNotice "$theme pseudo-locale first open"
+        $rows = @(Get-PaletteResults)
+        $pseudoRows = @($rows | Where-Object { $_.Current.Name -match '^\[.+~\]' })
+        if ($pseudoRows.Count -ne $rows.Count) {
+            throw "$theme pseudo-locale palette exposed plain result text."
+        }
+        Save-DetailsScreenshot "command-palette-pseudo-$($theme.ToLowerInvariant())"
+        Close-Dialog 'Pseudo-locale command palette' 'SessionStatusButton' `
+            -Escape -GoneId 'CommandPaletteSearch'
+    }
+    Assert-Calls 0 $startupTrace
+    Write-Host 'PASS: pseudo-locale command palette rows and inventory notice rendered without clipping in Light and Dark; zero dispatch.'
 }
 
 function Assert-VolumesJourney {
@@ -11161,28 +11324,8 @@ function Assert-DialogGeometryJourney {
 
         # Command palette (keyboard only, foreground-gated).
         $script:phase = "$theme command palette"
-        $connectedFitRestore = $null
-        $connectedFitTarget = $null
         if ($theme -eq 'Dark' -and $connected) {
-            $fitOriginal = $window.Current.BoundingRectangle
-            $work = Get-WindowMonitorWorkRectangle $process.MainWindowHandle
-            $fitTarget = Get-DialogGeometryResizeTarget `
-                $fitOriginal $work (Get-NativeScale).Rasterization
-            if (-not $fitTarget.CanExpand) {
-                [Console]::Error.WriteLine("DialogResizeSkipped; Reason=NoLargerTarget; Label=Dark connected; Minimum=$fitOriginal; Work=($($work.Left),$($work.Top))..($($work.Right),$($work.Bottom)); Target=$($fitTarget.Width)x$($fitTarget.Height)")
-            }
-            else {
-                $connectedFitRestore = $fitOriginal
-                $connectedFitTarget = $fitTarget
-                Resize-DialogGeometryWindow 'Expanded' $connectedFitRestore $connectedFitTarget
-                $anchor = Wait-ForUi { By-Id 'SessionStatusButton' } 'the focus anchor'
-                $anchor.SetFocus()
-                Assert-FocusedId 'SessionStatusButton' 'focus on the anchor before Ctrl+K'
-                Send-Chord @([uint16] 0x11) ([uint16] 0x4B)
-                Assert-CommandPaletteDefaultResultsFit 'Dark connected'
-                Close-Dialog 'Command palette' 'SessionStatusButton' -Escape -GoneId 'CommandPaletteSearch'
-                Resize-DialogGeometryWindow 'Minimum' $connectedFitRestore $connectedFitTarget
-            }
+            Assert-CommandPaletteConnectedFirstOpenFit 'Dark'
         }
         $anchor = Wait-ForUi { By-Id 'SessionStatusButton' } 'the focus anchor'
         $anchor.SetFocus()
@@ -11441,6 +11584,7 @@ function Assert-DialogGeometryJourney {
             $trace = $connectedTrace
             Assert-Calls 2 $trace
             $connected = $true
+            Assert-CommandPaletteConnectedFirstOpenFit 'Light'
         }
         else {
             Open-SessionFlyout
@@ -12134,6 +12278,10 @@ try {
 
     if ($CommandPalette) {
         $phase = 'command palette keyboard journey'
+        if ($PseudoLocale) {
+            Assert-CommandPalettePseudoLocale
+            return
+        }
         Assert-CommandPalette
         return
     }
@@ -12426,6 +12574,13 @@ try {
         (Get-ResourceValue 'SessionFlyoutGuidanceExternalCreate') `
         'external connection without an owned target'
     Close-SessionFlyout
+    Assert-SessionFlyoutCapabilityInLight `
+        'Connected · UI smoke' `
+        (Get-ResourceValue 'SessionCapabilityExternal') `
+        (Get-ResourceValue 'SessionFlyoutGuidanceExternalCreate') `
+        'external connection without an owned target' `
+        'session-flyout-capability-external-light' `
+        'NavigateContainers'
 
     $script:phase = 'external network session action'
     Select-Navigation 'NavigateNetworks' 'Networks navigation for the external session'
