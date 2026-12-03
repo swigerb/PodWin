@@ -120,8 +120,9 @@
             <TextBlock x:Name="InventoryStatus" Text="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}" TextWrapping="Wrap"
                        Visibility="{x:Bind ViewModel.IsStatusVisible, Mode=OneWay}"
                        AutomationProperties.LiveSetting="Polite" />
-            <TextBlock x:Name="ActionStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
-                       Visibility="Collapsed" />
+            <TextBlock x:Name="ActionStatus" Text="{x:Bind ViewModel.ContainerActionStatus, Mode=OneWay}"
+                       TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                       AutomationProperties.AutomationId="ContainerActionStatus" />
         </StackPanel>
         <Grid x:Name="ContainerContentLayout" Grid.Row="2" RowSpacing="{StaticResource PodWinSpaceSmall}"
               ColumnSpacing="{StaticResource PodWinSpaceMedium}">
@@ -281,6 +282,19 @@
                                         <MenuFlyoutItem x:Uid="ContainerLogsAction" Tag="{x:Bind}"
                                                         AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.LogsActionId(Id)}"
                                                         Click="RowLogs_Click" />
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem x:Uid="ContainerStopAction" Tag="{x:Bind}"
+                                                        AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.StopActionId(Id)}"
+                                                        Click="Stop_Click" />
+                                        <MenuFlyoutItem x:Uid="ContainerRestartAction" Tag="{x:Bind}"
+                                                        AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.RestartActionId(Id)}"
+                                                        Click="Restart_Click" />
+                                        <MenuFlyoutItem x:Uid="ContainerDeleteAction" Tag="{x:Bind}"
+                                                        AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.DeleteActionId(Id)}"
+                                                        Click="Delete_Click" />
+                                        <MenuFlyoutItem x:Uid="ContainerActionUnavailableReason"
+                                                        IsEnabled="False" Visibility="Collapsed"
+                                                        AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.ActionReasonId(Id)}" />
                                     </MenuFlyout>
                                 </Button.Flyout>
                             </Button>

@@ -218,9 +218,12 @@ public sealed class LocalizationTests
             (string?)rowActions.Attribute("ToolTipService.ToolTip"));
         Assert.Single(rowActions.Descendants(), element => element.Name.LocalName == "FontIcon");
         var actions = page.Descendants().Where(element =>
-            (string?)element.Attribute(xaml + "Uid") is "ContainerCopyIdAction" or "ContainerLogsAction").ToArray();
+            (string?)element.Attribute(xaml + "Uid") is
+                "ContainerCopyIdAction" or "ContainerLogsAction" or "ContainerStopAction" or
+                "ContainerRestartAction" or "ContainerDeleteAction" or
+                "ContainerActionUnavailableReason").ToArray();
 
-        Assert.Equal(2, actions.Length);
+        Assert.Equal(6, actions.Length);
         Assert.True(resources.TryGetValue("ContainerRowDetails.Content", out var detailsLabel));
         Assert.Equal("Details", detailsLabel);
         Assert.False(resources.ContainsKey("ContainerDetailsAction.Text"));
@@ -230,9 +233,15 @@ public sealed class LocalizationTests
             Assert.True(resources.TryGetValue(uid + ".Text", out var text), uid);
             Assert.True(resources.TryGetValue(uid + ".AutomationProperties.Name", out var name), uid);
             Assert.Equal(text, name);
-            var expectedId = uid == "ContainerCopyIdAction"
-                ? "{x:Bind local:ContainerRowText.CopyIdActionId(Id)}"
-                : "{x:Bind local:ContainerRowText.LogsActionId(Id)}";
+            var expectedId = uid switch
+            {
+                "ContainerCopyIdAction" => "{x:Bind local:ContainerRowText.CopyIdActionId(Id)}",
+                "ContainerLogsAction" => "{x:Bind local:ContainerRowText.LogsActionId(Id)}",
+                "ContainerStopAction" => "{x:Bind local:ContainerRowText.StopActionId(Id)}",
+                "ContainerRestartAction" => "{x:Bind local:ContainerRowText.RestartActionId(Id)}",
+                "ContainerDeleteAction" => "{x:Bind local:ContainerRowText.DeleteActionId(Id)}",
+                _ => "{x:Bind local:ContainerRowText.ActionReasonId(Id)}"
+            };
             Assert.Equal(expectedId, (string?)action.Attribute("AutomationProperties.AutomationId"));
         }
     }
