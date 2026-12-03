@@ -5,6 +5,9 @@ Runs native UIA checks against a compiled, fake-only NativeSmoke payload.
 ContainerDetails selects a bounded Light-theme details check instead of the
 general startup checks, including the exact three-tab set and visible text of
 published-port rows.
+ContainerActions selects a full-ID, running synthetic container in Dark theme,
+opens and cancels Stop and Delete confirmations, verifies their exact target and
+default-off Delete options, and requires zero container mutations.
 Copy buttons use a fixture-whitelisted in-memory sink; the Windows clipboard is
 neither read nor changed. Close/reopen resets reveal.
 EvidenceDirectory, when supplied, must already exist and receives only images
@@ -281,6 +284,8 @@ param(
     [switch] $Maximize,
     [Parameter(ParameterSetName = 'ContainerDetails')]
     [switch] $ContainerDetails,
+    [Parameter(ParameterSetName = 'ContainerActions')]
+    [switch] $ContainerActions,
     [Parameter(ParameterSetName = 'PrerequisiteRetry')]
     [switch] $PrerequisiteRetry,
     [switch] $Arm64,
@@ -6003,6 +6008,60 @@ function Wait-ContainerLogStoppedStatus([string] $Step) {
         Start-Sleep -Milliseconds 200
     } while ([DateTime]::UtcNow -lt $deadline)
     Throw-LogTimerFailure $Step 'StoppedStateMissing'
+}
+
+function Assert-ContainerActions {
+    Set-DialogAppearance 'Dark'
+    (Wait-ForUi { By-Id 'NavigateContainers' } 'the Containers navigation item').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    (Open-SessionPickerReady).GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-ForUi { By-Name 'UI smoke' } 'fake container-actions session').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Invoke-Button 'ConnectButton'
+    Invoke-Button 'PrimaryButton'
+    $trace = $connectedTrace
+    Assert-Calls 2 $trace
+    Assert-SessionStatusName 'Connected · UI smoke'
+    $null = Wait-ForUi { -not (By-Id 'PrimaryButton') } `
+        'connection confirmation to finish closing'
+    Start-Sleep -Milliseconds 250
+
+    foreach ($action in 'Stop', 'Delete') {
+        Invoke-Button 'ContainerActions_' -Prefix
+        $actionId = "Container${action}Action_"
+        $actionButton = Wait-ForUi { By-IdPrefix $actionId } "enabled container $action action"
+        if (-not $actionButton.Current.IsEnabled) {
+            throw "Container $action action was disabled: $($actionButton.Current.HelpText)"
+        }
+        Invoke-Button $actionId -Prefix
+        $null = Wait-ForUi { By-Id 'ConsentFieldValue0' } `
+            "specific synthetic container $action confirmation"
+        Start-Sleep -Milliseconds 250
+        Assert-FocusedId 'CloseButton' "Cancel is the default container $action action"
+        if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne 'smoke-web' -or
+            (Read-ElementText (By-Id 'ConsentFieldValue1')) -cne 'aaaaaaaaaaaa' -or
+            (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'UI smoke') {
+            throw "The container $action confirmation did not name the exact target and session."
+        }
+        if ($action -eq 'Delete') {
+            if ((Read-ElementText (By-Id 'ConsentFieldValue3')) -cne 'Yes') {
+                throw 'The container Delete confirmation did not report the running state.'
+            }
+            foreach ($optionId in 'ContainerDeleteForce', 'ContainerDeleteVolumes') {
+                $option = Wait-ForUi { By-Id $optionId } "$optionId option"
+                if ($option.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).
+                        Current.ToggleState -ne [System.Windows.Automation.ToggleState]::Off) {
+                    throw "$optionId was not off by default."
+                }
+            }
+            Save-DetailsScreenshot 'container-delete-confirm-dark'
+        }
+        Invoke-Button 'CloseButton'
+        $null = Wait-ForUi { -not (By-Id 'ConsentFieldValue0') } `
+            "container $action confirmation to close after Cancel"
+        Assert-Calls 2 $trace
+    }
+    Write-Host "PASS: Stop and Delete dialogs canceled with zero container mutations; $trace"
 }
 
 function Assert-ContainerDetails {
@@ -11814,6 +11873,7 @@ try {
     if ($LateTermination) { $startInfo.Arguments = '--native-smoke-late-termination' }
     if ($RetainedReusablePlainClose -or $RetainedReusableClose -or $RetainedReusableSettingsClose -or $RetainedReusableCancelRaceClose) { $startInfo.Arguments = '--native-smoke-retained-reusable' }
     if ($LargeInventory) { $startInfo.Arguments = '--native-smoke-large-inventory' }
+    if ($ContainerActions) { $startInfo.Arguments = '--native-smoke-container-actions' }
     if ($Volumes) { $startInfo.Arguments = '--native-smoke-volumes' }
     if ($LongSessionName) { $startInfo.Arguments = '--native-smoke-long-session-name' }
     if ($SecondInstance) { $startInfo.Arguments = '--native-smoke-single-instance' }
@@ -11880,6 +11940,9 @@ try {
         'LargeInventory'
     }
     elseif ($ContainerDetails) {
+        'ContainerDetails'
+    }
+    elseif ($ContainerActions) {
         'ContainerDetails'
     }
     elseif ($PSCmdlet.ParameterSetName -eq 'Startup') {
@@ -12082,6 +12145,12 @@ try {
     if ($ContainerDetails) {
         $phase = 'synthetic container details'
         Assert-ContainerDetails
+        return
+    }
+
+    if ($ContainerActions) {
+        $phase = 'synthetic container actions'
+        Assert-ContainerActions
         return
     }
 

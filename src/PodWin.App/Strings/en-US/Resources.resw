@@ -1295,10 +1295,50 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerInspectorInspect.AutomationProperties.Name" xml:space="preserve"><value>Inspect the selected container</value></data>
   <data name="ContainersSelectionHint" xml:space="preserve"><value>Select a container to see its summary here.</value></data>
   <data name="ContainersSelectionMultiple" xml:space="preserve"><value>Select one container to see its summary. Copy full IDs copies every selected container.</value></data>
+  <data name="ContainerStopAction.Text" xml:space="preserve"><value>Stop</value></data>
+  <data name="ContainerStopAction.AutomationProperties.Name" xml:space="preserve"><value>Stop</value></data>
+  <data name="ContainerRestartAction.Text" xml:space="preserve"><value>Restart</value></data>
+  <data name="ContainerRestartAction.AutomationProperties.Name" xml:space="preserve"><value>Restart</value></data>
+  <data name="ContainerDeleteAction.Text" xml:space="preserve"><value>Delete</value></data>
+  <data name="ContainerDeleteAction.AutomationProperties.Name" xml:space="preserve"><value>Delete</value></data>
+  <data name="ContainerActionUnavailableReason.Text" xml:space="preserve"><value>Container action unavailable</value></data>
+  <data name="ContainerActionUnavailableReason.AutomationProperties.Name" xml:space="preserve"><value>Container action unavailable</value></data>
+  <data name="ContainersActionFieldContainer" xml:space="preserve"><value>Container</value></data>
+  <data name="ContainersActionFieldId" xml:space="preserve"><value>Short ID</value></data>
+  <data name="ContainersStopTitle" xml:space="preserve"><value>Stop container {0}?</value></data>
+  <data name="ContainersStopExplanation" xml:space="preserve"><value>Stop {0} ({1}) in this exact session. Processes in the container will be stopped.</value></data>
+  <data name="ContainersStopConfirm" xml:space="preserve"><value>Stop container</value></data>
+  <data name="ContainersRestartTitle" xml:space="preserve"><value>Restart container {0}?</value></data>
+  <data name="ContainersRestartExplanation" xml:space="preserve"><value>Restart {0} ({1}) in this exact session. Running processes in the container will be restarted.</value></data>
+  <data name="ContainersRestartConfirm" xml:space="preserve"><value>Restart container</value></data>
+  <data name="ContainersDeleteTitle" xml:space="preserve"><value>Delete container {0}?</value></data>
+  <data name="ContainersDeleteFieldRunning" xml:space="preserve"><value>Running</value></data>
+  <data name="ContainersDeleteStateRunning" xml:space="preserve"><value>Yes</value></data>
+  <data name="ContainersDeleteStateNotRunning" xml:space="preserve"><value>No</value></data>
+  <data name="ContainersDeleteExplanation" xml:space="preserve"><value>Delete {0} ({1}) from this exact session. This cannot be undone.</value></data>
+  <data name="ContainersDeleteConfirm" xml:space="preserve"><value>Delete container</value></data>
+  <data name="ContainersDeleteForce" xml:space="preserve"><value>Force deletion if the running container does not stop promptly</value></data>
+  <data name="ContainersDeleteVolumes" xml:space="preserve"><value>Also remove anonymous volumes</value></data>
+  <data name="ContainersActionUnavailable" xml:space="preserve"><value>This container action is unavailable.</value></data>
+  <data name="ContainersActionUnavailableIdentity" xml:space="preserve"><value>The container needs a unique full ID from a current inventory.</value></data>
+  <data name="ContainersActionUnavailableManaged" xml:space="preserve"><value>Managed in Agent Sandboxes. Use Agent Sandboxes to stop or remove this container.</value></data>
+  <data name="ContainersActionUnavailableArm64" xml:space="preserve"><value>Container mutations are unavailable on ARM64.</value></data>
+  <data name="ContainersActionUnavailableDisconnected" xml:space="preserve"><value>Connect to the same session that supplied this container inventory.</value></data>
+  <data name="ContainersActionUnavailableCapability" xml:space="preserve"><value>Container mutations are unavailable: {0}</value></data>
+  <data name="ContainersActionUnavailableClient" xml:space="preserve"><value>Container mutations require a reviewed WSLc client version.</value></data>
+  <data name="ContainersActionUnavailableNotRunning" xml:space="preserve"><value>The container is not running and cannot be stopped.</value></data>
+  <data name="ContainersActionFailed" xml:space="preserve"><value>The container action failed.</value></data>
+  <data name="ContainersActionOutcomeUnknown" xml:space="preserve"><value>The container action outcome is unknown. The inventory was refreshed, but it did not establish success.</value></data>
+  <data name="ContainersActionRefreshUnknown" xml:space="preserve"><value>The container action succeeded, but the required inventory refresh failed. Current outcome is unknown.</value></data>
+  <data name="ContainersStopSucceeded" xml:space="preserve"><value>The container was stopped and inventory was refreshed.</value></data>
+  <data name="ContainersRestartSucceeded" xml:space="preserve"><value>The container was restarted and inventory was refreshed.</value></data>
+  <data name="ContainersDeleteSucceeded" xml:space="preserve"><value>The container was deleted and inventory was refreshed.</value></data>
   <data name="ContainerDetailsDialog.Title" xml:space="preserve"><value>Container details</value></data>
   <data name="ContainerDetailsDialog.CloseButtonText" xml:space="preserve"><value>Close</value></data>
   <data name="ContainerDetailsHeaderClose.AutomationProperties.Name" xml:space="preserve"><value>Close container details</value><comment>Accessible name of the icon-only Close button in the container details header. Distinct from the footer Close button, which keeps the visible label "Close".</comment></data>
   <data name="ContainerDetailsHeaderClose.ToolTipService.ToolTip" xml:space="preserve"><value>Close container details</value><comment>Tooltip of the icon-only Close button in the container details header.</comment></data>
+  <data name="ContainerDetailsActions.AutomationProperties.Name" xml:space="preserve"><value>Container lifecycle actions</value></data>
+  <data name="ContainerDetailsActions.ToolTipService.ToolTip" xml:space="preserve"><value>Container lifecycle actions</value></data>
   <data name="ContainerDetailsTabs.AutomationProperties.Name" xml:space="preserve"><value>Container details sections</value></data>
   <data name="ContainerDetailsOverviewTab.Text" xml:space="preserve"><value>Overview</value></data>
   <data name="ContainerDetailsOverviewTab.AutomationProperties.Name" xml:space="preserve"><value>Container overview</value></data>

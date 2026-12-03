@@ -180,6 +180,24 @@ public sealed partial class WslcClient(ICommandRunner runner) :
         return result.ExitCode == 0;
     }
 
+    public async Task<ContainerLifecycleItemStatus> RemoveContainerAsync(
+        RuntimeSession session, string exactContainerId, RuntimeCapabilityContext capabilities,
+        bool force, bool removeVolumes, CancellationToken cancellationToken)
+    {
+        var arguments = ContainerLifecycleCommandBuilder.BuildRemove(
+            session, exactContainerId, capabilities, force, removeVolumes);
+        var result = await runner.RunAsync(arguments, cancellationToken).ConfigureAwait(false);
+        if (result.ExitCode != 0)
+            return ContainerLifecycleItemStatus.Failed;
+        var lines = result.StandardOutput.Split(
+            ['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return string.IsNullOrWhiteSpace(result.StandardError) &&
+            lines.Length == 1 &&
+            string.Equals(lines[0], exactContainerId, StringComparison.Ordinal)
+                ? ContainerLifecycleItemStatus.Succeeded
+                : ContainerLifecycleItemStatus.Unknown;
+    }
+
     public async Task<NetworkInspect> InspectNetworkAsync(
         RuntimeSession session, string network, RuntimeCapabilityContext context, CancellationToken cancellationToken)
     {

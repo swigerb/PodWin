@@ -1,5 +1,6 @@
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using PodWin.Core;
 using PodWin.Presentation;
@@ -11,16 +12,22 @@ public sealed partial class ContainerDetailsDialog : ContentDialog, IAsyncDispos
     private readonly CancellationTokenSource lifetime = new();
     private readonly IUiStrings strings;
     private readonly DialogViewport viewport;
+    private readonly ContainersViewModel containers;
+    private readonly ContainerSummary? actionableRow;
 
     public ContainerDetailsDialog(
         IUiStrings strings,
+        ContainersViewModel containers,
         ContainerDetailsViewModel viewModel,
         PublishedPortLinksViewModel portLinks,
+        ContainerSummary row,
         Func<ContainerLogOptions, CancellationToken, Task<IContainerLogSource>>? createLogSource,
         WindowId windowId,
         CancellationToken appLifetime)
     {
         this.strings = strings;
+        this.containers = containers;
+        actionableRow = row;
         ViewModel = viewModel;
         PortLinks = portLinks;
         InitializeComponent();
@@ -136,6 +143,31 @@ public sealed partial class ContainerDetailsDialog : ContentDialog, IAsyncDispos
     // Dismisses exactly like Escape: Hide() completes ShowAsync with None, so the owner's DisposeAsync teardown runs
     // from there. It asks for no confirmation and reads nothing from the runtime.
     private void HeaderClose_Click(object sender, RoutedEventArgs args) => Hide();
+
+    private void Actions_Opening(object sender, object args)
+    {
+        if (sender is not MenuFlyout menu || actionableRow is not { } row)
+            return;
+        foreach (var item in menu.Items.OfType<MenuFlyoutItem>())
+        {
+            if (!Enum.TryParse<ContainerMutationAction>(item.Tag as string, out var action))
+                continue;
+            var reason = containers.MutationUnavailableReason(row, action);
+            item.IsEnabled = reason.Length == 0;
+            AutomationProperties.SetHelpText(item, reason);
+        }
+    }
+
+    private void Action_Click(object sender, RoutedEventArgs args)
+    {
+        if (sender is not MenuFlyoutItem item ||
+            !Enum.TryParse<ContainerMutationAction>(item.Tag as string, out var action) ||
+            actionableRow is not { } row ||
+            !containers.CanMutate(row, action))
+            return;
+        containers.RequestMutation(row, action);
+        Hide();
+    }
 
     private void Dispose()
     {

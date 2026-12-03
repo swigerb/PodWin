@@ -78,6 +78,22 @@ public sealed partial class ContainersViewModel
     public static string RowActionsCellAutomationId(string? id) => RowAutomationId("ContainerActionsCell", id);
     public static string RowCopyIdAutomationId(string? id) => RowAutomationId("ContainerCopyIdAction", id);
     public static string RowLogsAutomationId(string? id) => RowAutomationId("ContainerLogsAction", id);
+    public static string RowStopAutomationId(string? id) => RowAutomationId("ContainerStopAction", id);
+    public static string RowRestartAutomationId(string? id) => RowAutomationId("ContainerRestartAction", id);
+    public static string RowDeleteAutomationId(string? id) => RowAutomationId("ContainerDeleteAction", id);
+    public static string RowActionReasonAutomationId(string? id) => RowAutomationId("ContainerActionReason", id);
+    public static ContainerMutationAction? RowMutationAction(string? automationId)
+    {
+        if (automationId?.StartsWith("ContainerStopAction_", StringComparison.Ordinal) == true)
+            return ContainerMutationAction.Stop;
+        if (automationId?.StartsWith("ContainerRestartAction_", StringComparison.Ordinal) == true)
+            return ContainerMutationAction.Restart;
+        if (automationId?.StartsWith("ContainerDeleteAction_", StringComparison.Ordinal) == true)
+            return ContainerMutationAction.Delete;
+        return null;
+    }
+    public static bool IsRowActionReason(string? automationId) =>
+        automationId?.StartsWith("ContainerActionReason_", StringComparison.Ordinal) == true;
     public static string ImageUsedByAutomationId(string? id) => RowAutomationId("ImageUsedByView", id);
 
     public static string RowPorts(string? ports, IUiStrings strings) =>

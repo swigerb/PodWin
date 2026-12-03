@@ -21,6 +21,50 @@ public sealed class NativeSmokeRuntimeTests
     private static readonly TimeSpan automaticVariableStartupBound = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan automaticVariableCompletionBound = TimeSpan.FromMinutes(5);
 
+    [Fact]
+    public async Task ContainerActionScenarioUsesAFullIdAndCountsOnlyDispatchedMutations()
+    {
+        var fake = NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.ContainerActionsArgument]);
+        var inventory = await fake.RunAsync(
+            ["--session", "UI smoke", "container", "list", "--all", "--no-trunc", "--format", "json"],
+            default);
+
+        Assert.Contains(NativeSmokeRuntime.ContainerActionsId, inventory.StandardOutput,
+            StringComparison.Ordinal);
+        Assert.Equal(64, NativeSmokeRuntime.ContainerActionsId.Length);
+        Assert.Equal(0, fake.ContainerMutations);
+
+        var context = new RuntimeCapabilityContext(
+            "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        foreach (var arguments in new[]
+        {
+            ContainerLifecycleCommandBuilder.BuildStop(
+                new(69, "UI smoke"), NativeSmokeRuntime.ContainerActionsId, context),
+            ContainerLifecycleCommandBuilder.BuildRestart(
+                new(69, "UI smoke"), NativeSmokeRuntime.ContainerActionsId, context),
+            ContainerLifecycleCommandBuilder.BuildRemove(
+                new(69, "UI smoke"), NativeSmokeRuntime.ContainerActionsId, context, true, true)
+        })
+            await fake.RunAsync(arguments, default);
+
+        Assert.Equal(3, fake.ContainerMutations);
+    }
+
+    [Fact]
+    public void ContainerActionNativeJourneyCancelsStopAndDeleteWithDefaultOffOptions()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains("[switch] $ContainerActions", script, StringComparison.Ordinal);
+        Assert.Contains("--native-smoke-container-actions", script, StringComparison.Ordinal);
+        Assert.Contains("foreach ($action in 'Stop', 'Delete')", script, StringComparison.Ordinal);
+        Assert.Contains("ContainerDeleteForce", script, StringComparison.Ordinal);
+        Assert.Contains("ContainerDeleteVolumes", script, StringComparison.Ordinal);
+        Assert.Contains("zero container mutations", script, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("ContainersClearFilters", "ContainerFilter", "no-container-matches-this")]
     [InlineData("ImagesClearFilters", "ImagesSearch", "no-image-matches-this")]

@@ -102,6 +102,57 @@ public sealed class WslcClientTests
         Assert.Equal(["--session", "Dev & Test", "volume", "remove", "data"], Assert.Single(runner.Calls));
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task ContainerRemovalBuildsExactOptionArgumentVector(bool force, bool removeVolumes)
+    {
+        var id = new string('a', 64);
+        var runner = new FakeRunner(new CommandResult(0, id + "\n", ""));
+        var session = new RuntimeSession(4, "Dev & Test");
+        var capabilities = new RuntimeCapabilityContext(
+            "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+
+        var status = await new WslcClient(runner).RemoveContainerAsync(
+            session, id, capabilities, force, removeVolumes, CancellationToken.None);
+
+        Assert.Equal(ContainerLifecycleItemStatus.Succeeded, status);
+        List<string> expected = ["--session", session.Name, "container", "rm"];
+        if (force)
+            expected.Add("--force");
+        if (removeVolumes)
+            expected.Add("--volumes");
+        expected.Add(id);
+        Assert.Equal(expected, Assert.Single(runner.Calls));
+    }
+
+    [Theory]
+    [InlineData(1, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n", "", ContainerLifecycleItemStatus.Failed)]
+    [InlineData(0, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n", "", ContainerLifecycleItemStatus.Succeeded)]
+    [InlineData(0, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n", "", ContainerLifecycleItemStatus.Unknown)]
+    [InlineData(0, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n", "", ContainerLifecycleItemStatus.Unknown)]
+    [InlineData(0, "", "", ContainerLifecycleItemStatus.Unknown)]
+    [InlineData(0, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n", "unexpected\n", ContainerLifecycleItemStatus.Unknown)]
+    public async Task ContainerRemovalRequiresExactCliSuccessEcho(
+        int exitCode, string output, string error, ContainerLifecycleItemStatus expected)
+    {
+        var id = new string('a', 64);
+        var runner = new FakeRunner(new CommandResult(exitCode, output, error));
+        var session = new RuntimeSession(4, "Dev & Test");
+        var capabilities = new RuntimeCapabilityContext(
+            "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+
+        var status = await new WslcClient(runner).RemoveContainerAsync(
+            session, id, capabilities, false, false, CancellationToken.None);
+
+        Assert.Equal(expected, status);
+        Assert.Equal(
+            ["--session", session.Name, "container", "rm", id],
+            Assert.Single(runner.Calls));
+    }
+
     private sealed class FakeRunner(params CommandResult[] results) : ICommandRunner
     {
         private readonly Queue<CommandResult> responses = new(results);

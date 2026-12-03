@@ -147,6 +147,37 @@ public sealed class ConnectionService(WslcClient client, IConnectionDialogs dial
             plan, consent, context, cancellationToken);
     }
 
+    public async Task<ContainerLifecycleItemStatus> MutateContainerAsync(
+        RuntimeSession session,
+        ContainerMutationAction action,
+        string exactContainerId,
+        ContainerMutationOptions options,
+        RuntimeCapabilityContext context,
+        CancellationToken cancellationToken)
+    {
+        var currentGeneration = RequireConnection(session);
+        await ConfirmSessionAsync(
+            session, RuntimeOperation.ContainerCreateStartStopDelete,
+            cancellationToken, currentGeneration);
+        RequireConnection(session, currentGeneration);
+        if (action == ContainerMutationAction.Delete)
+            return await client.RemoveContainerAsync(
+                session, exactContainerId, context, options.Force, options.RemoveVolumes,
+                cancellationToken);
+
+        var lifecycleAction = action switch
+        {
+            ContainerMutationAction.Stop => ContainerLifecycleAction.Stop,
+            ContainerMutationAction.Restart => ContainerLifecycleAction.Restart,
+            _ => throw new ArgumentOutOfRangeException(nameof(action))
+        };
+        var result = await new ContainerLifecycleExecutor(client).ExecuteAsync(
+            session, lifecycleAction, [exactContainerId],
+            new ContainerLifecycleConsent(session, lifecycleAction, [exactContainerId]),
+            context, cancellationToken);
+        return result.Items.Single().Status;
+    }
+
     private long RequireConnection(RuntimeSession session)
     {
         if (connectedSession is null || connectedSession != session)
