@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 Runs native UIA checks against a compiled, fake-only NativeSmoke payload.
 .DESCRIPTION

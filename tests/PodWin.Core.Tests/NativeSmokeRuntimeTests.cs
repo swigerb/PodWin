@@ -7387,6 +7387,12 @@ public sealed class NativeSmokeRuntimeTests
     public void AgentOperationConsentUsesTheRealWinUiPathAndStaysOutOfRelease()
     {
         var project = XDocument.Load(RepoFile("src", "PodWin.App", "PodWin.App.csproj"));
+        var releaseGroup = Assert.Single(project.Descendants("ItemGroup"),
+            group => (string?)group.Attribute("Condition") == "'$(Configuration)' != 'NativeSmoke'");
+        Assert.Contains(releaseGroup.Elements("Compile"),
+            element => (string?)element.Attribute("Remove") == "NativeSmokeRuntime.cs");
+        Assert.Contains(releaseGroup.Elements("Compile"),
+            element => (string?)element.Attribute("Remove") == "NativeSmokeSandboxServices.cs");
         var nativeGroup = Assert.Single(project.Descendants("ItemGroup"),
             group => (string?)group.Attribute("Condition") == "'$(Configuration)' == 'NativeSmoke'" &&
                 group.Elements("Compile").Any(element =>
