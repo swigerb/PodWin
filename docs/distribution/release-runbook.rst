@@ -9,9 +9,11 @@ publish releases, or change repository visibility.
 Purpose and status
 ------------------
 
-The workflow ``.github\workflows\release.yml`` has never been run; no run is
-recorded in this repository. This runbook is unverified until the owner
-performs it.
+The workflow ``.github\workflows\release.yml`` has run for ``v1.2.0-rc.1``,
+``v1.2.0``, ``v1.2.1``, and ``v1.2.2``; outcomes include successes and
+failures. The guarded-draft lag handling from ``#106`` is proven only with a
+fake ``gh`` harness. No live release-candidate dry run or real tagged release
+has run since that change.
 
 What the workflow does (verified)
 ---------------------------------
@@ -19,13 +21,25 @@ What the workflow does (verified)
 The workflow triggers only on ``v*`` tags. It builds the ``win-x64`` and
 ``win-arm64`` packages with the pinned vpk and Velopack 1.2.161. The packages
 are unsigned. For each RID it writes ``SHA256SUMS-<rid>.txt``. The provenance
-job runs only if the repository is public or ``PRIVATE_ATTESTATIONS_SUPPORTED``
-is ``true``. The ``draft`` job runs ``gh release create <tag> --verify-tag
---draft`` (plus ``--prerelease`` when the tag, before any ``+``, contains
-``-``) and uploads with ``gh release upload --clobber``, rechecking before
-every mutation that the release is still a draft. It never publishes. The
-contract tests (``ReleaseWorkflowContractTests``) pin these properties
-statically and do not prove a run.
+job runs only if the repository is public. The ``draft`` job runs
+``tools\Publish-GuardedDraft.ps1``. The script first requires the pushed tag
+to exist (``GET repos/{repo}/git/ref/tags/<tag>``) and stops before any
+discovery, creation, or upload if it does not. The script creates the draft
+with ``POST repos/{repo}/releases`` (``draft=true`` and ``prerelease=true``
+when the tag before any ``+`` contains ``-``). It finds earlier releases for
+the tag through both the REST release list and GraphQL. If either source,
+or both with the same ID, shows a draft for the tag (the other source may lag
+and show nothing), the script reuses that draft only after
+``GET repos/{repo}/releases/{id}`` confirms the ID, that it is still a draft,
+and that it has the exact tag. Rerunning the ``draft`` job therefore reuses the
+existing draft instead of creating a second one. IDs from both sources that
+conflict fail closed; more than one release for the tag in either source and
+any published release for the tag also fail closed. Before each upload, the
+script re-confirms the draft by ID and deletes only an existing asset with the
+same name, then uploads to
+``releases/{id}/assets``. It never publishes.
+``ReleaseWorkflowContractTests`` pins this guarded-draft behavior with a fake
+``gh`` harness; the contract tests do not prove a live run.
 
 Preflight
 ---------
