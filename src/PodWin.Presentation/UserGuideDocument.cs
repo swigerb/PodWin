@@ -46,6 +46,11 @@ public sealed record UserGuideSection(string Title, string Text, IReadOnlyList<U
 /// </summary>
 public static partial class UserGuideDocument
 {
+    // The packaged guide may open only these exact HTTPS hosts. Normalize one trailing dot and
+    // otherwise reject lookalikes, userinfo, non-default ports, IP literals, and localhost.
+    private static readonly string[] externalLinkHosts =
+        ["podwin.app", "apps.microsoft.com", "learn.microsoft.com"];
+
     private static readonly string paragraphSeparator = Environment.NewLine + Environment.NewLine;
     private static readonly string[] inlineGroups = ["literal", "strong", "emphasis", "plain"];
 
@@ -210,7 +215,7 @@ public static partial class UserGuideDocument
             if (match.Index > index)
                 inlines.Add(new(UserGuideInlineKind.Text, text[index..match.Index]));
 
-            var label = match.Groups["linktext"].Value.Trim();
+            var label = InlineText(match.Groups["linktext"].Value.Trim());
             if (match.Groups["linktext"].Success)
             {
                 var target = match.Groups["target"].Value;
@@ -221,13 +226,21 @@ public static partial class UserGuideDocument
             else if (match.Groups["literal"].Success)
                 inlines.Add(new(UserGuideInlineKind.Literal, match.Groups["literal"].Value));
             else if (match.Groups["strong"].Success)
-                inlines.Add(new(UserGuideInlineKind.Strong, match.Groups["strong"].Value));
+            {
+                var unmatchedStrongMarker = CountStrongMarkers(text.AsSpan(0, match.Index)) % 2 != 0;
+                inlines.Add(unmatchedStrongMarker
+                    ? new(UserGuideInlineKind.Text, match.Value)
+                    : new(UserGuideInlineKind.Strong, InlineText(match.Groups["strong"].Value)));
+            }
             else
             {
                 foreach (var name in inlineGroups[2..])
                     if (match.Groups[name].Success)
                     {
-                        inlines.Add(new(UserGuideInlineKind.Text, match.Groups[name].Value));
+                        var inlineText = name == "emphasis"
+                            ? InlineText(match.Groups[name].Value)
+                            : match.Groups[name].Value;
+                        inlines.Add(new(UserGuideInlineKind.Text, inlineText));
                         break;
                     }
             }
@@ -240,6 +253,18 @@ public static partial class UserGuideDocument
         return inlines;
     }
 
+    private static int CountStrongMarkers(ReadOnlySpan<char> value)
+    {
+        var count = 0;
+        for (var index = 0; index + 1 < value.Length; index++)
+            if (value[index] == '*' && value[index + 1] == '*')
+            {
+                count++;
+                index++;
+            }
+        return count;
+    }
+
     public static bool TryCreateSafeHttpsUri(string? value, out Uri uri)
     {
         uri = null!;
@@ -250,15 +275,16 @@ public static partial class UserGuideDocument
             !string.Equals(candidate.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
             !candidate.UserInfo.Equals("", StringComparison.Ordinal) ||
             candidate.HostNameType != UriHostNameType.Dns ||
-            !HasPlainAsciiDnsHost(value, candidate.Host))
+            !TryGetAllowedHost(value, candidate, out var normalizedHost))
             return false;
 
-        uri = candidate;
+        uri = new UriBuilder(candidate) { Host = normalizedHost }.Uri;
         return true;
     }
 
-    private static bool HasPlainAsciiDnsHost(string value, string parsedHost)
+    private static bool TryGetAllowedHost(string value, Uri candidate, out string normalizedHost)
     {
+        normalizedHost = "";
         var schemeEnd = value.IndexOf(':');
         if (schemeEnd < 0 || value.Length < schemeEnd + 3 ||
             value[schemeEnd + 1] != '/' || value[schemeEnd + 2] != '/')
@@ -275,21 +301,33 @@ public static partial class UserGuideDocument
         if (colon >= 0)
         {
             if (colon == 0 || colon != authority.LastIndexOf(':') ||
-                !ushort.TryParse(authority[(colon + 1)..], out _))
+                !ushort.TryParse(authority[(colon + 1)..], out var port) ||
+                port != 443 ||
+                candidate.IsDefaultPort == false && candidate.Port != 443)
                 return false;
             host = authority[..colon];
         }
-        if (!string.Equals(host, parsedHost, StringComparison.OrdinalIgnoreCase) ||
+        if (!candidate.IsDefaultPort && candidate.Port != 443)
+            return false;
+        if (host.EndsWith('.', StringComparison.Ordinal))
+            host = host[..^1];
+        if (host.Length == 0 ||
+            !string.Equals(host, candidate.Host.TrimEnd('.'), StringComparison.OrdinalIgnoreCase) ||
             host.Any(character => character > '\x7F'))
             return false;
 
         var labels = host.Split('.');
-        return labels.All(label =>
+        if (!labels.All(label =>
             label.Length is > 0 and <= 63 &&
             char.IsAsciiLetterOrDigit(label[0]) &&
             char.IsAsciiLetterOrDigit(label[^1]) &&
             !label.StartsWith("xn--", StringComparison.OrdinalIgnoreCase) &&
-            label.All(character => char.IsAsciiLetterOrDigit(character) || character == '-'));
+            label.All(character => char.IsAsciiLetterOrDigit(character) || character == '-')))
+            return false;
+        if (!externalLinkHosts.Contains(host, StringComparer.OrdinalIgnoreCase))
+            return false;
+        normalizedHost = host;
+        return true;
     }
 
     [GeneratedRegex(@"^(?<marker>[*-]|\d+\.) +(?<text>\S.*)$")]
@@ -302,7 +340,7 @@ public static partial class UserGuideDocument
     [GeneratedRegex(
         @"`(?<linktext>[^`<]+?)\s*<(?<target>[^`>]+)>`__?"
         + @"|``(?<literal>.+?)``"
-        + @"|\*\*(?<strong>[^*]+?)\*\*"
+        + @"|\*\*(?!\s)(?<strong>[^*]+?)(?<!\s)\*\*"
         + @"|(?<![\w*])\*(?!\s)(?<emphasis>[^*]+?)(?<!\s)\*(?![\w*])"
         + @"|`(?<plain>[^`]+)`_{0,2}")]
     private static partial Regex InlineRegex();

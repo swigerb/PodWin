@@ -9111,6 +9111,28 @@ public static double MaxContrast(System.IntPtr window, int width, int height, in
         return max;
     }
 }
+public static int[] ClosestColor(System.IntPtr window, int width, int height, int left, int top, int right, int bottom, int red, int green, int blue, int tolerance) {
+    using (var bitmap = new System.Drawing.Bitmap(width, height))
+    using (var graphics = System.Drawing.Graphics.FromImage(bitmap)) {
+        var dc = graphics.GetHdc();
+        try { if (!PrintWindow(window, dc, 2)) { return null; } } finally { graphics.ReleaseHdc(dc); }
+        int bestDistance = int.MaxValue, bestRed = 0, bestGreen = 0, bestBlue = 0, matches = 0;
+        for (int y = System.Math.Max(0, top); y < System.Math.Min(height, bottom); y++) {
+            for (int x = System.Math.Max(0, left); x < System.Math.Min(width, right); x++) {
+                var color = bitmap.GetPixel(x, y);
+                int dr = color.R - red, dg = color.G - green, db = color.B - blue;
+                int distance = dr * dr + dg * dg + db * db;
+                if (distance <= tolerance * tolerance) { matches++; }
+                if (distance < bestDistance) {
+                    bestDistance = distance; bestRed = color.R; bestGreen = color.G; bestBlue = color.B;
+                }
+            }
+        }
+        return bestDistance == int.MaxValue
+            ? null
+            : new[] { bestRed, bestGreen, bestBlue, (int)System.Math.Ceiling(System.Math.Sqrt(bestDistance)), matches };
+    }
+}
 // Stroke pixels inside a caption button, inset from its border: {count, strongest signed separation in the polarity direction, background}.
 // Returns null when PrintWindow fails or the capture is blank.
 public static double[] GlyphStats(System.IntPtr window, int width, int height, int left, int top, int right, int bottom, int inset, int polarity, string path) {
@@ -9142,6 +9164,37 @@ public static double[] GlyphStats(System.IntPtr window, int width, int height, i
     }
 }
 '@
+}
+
+function Assert-UserGuideHighContrastForeground(
+    [System.Windows.Automation.AutomationElement] $Element, [string] $Label,
+    [double] $StartRatio, [double] $EndRatio, [string] $ExpectedSystemColor) {
+    if (-not $ExpectHighContrast) { return }
+    Initialize-DialogCapture
+    $outer = $window.Current.BoundingRectangle
+    $rect = $Element.Current.BoundingRectangle
+    $left = [int][Math]::Floor($rect.Left - $outer.Left + $rect.Width * $StartRatio)
+    $right = [int][Math]::Ceiling($rect.Left - $outer.Left + $rect.Width * $EndRatio)
+    $top = [int][Math]::Floor($rect.Top - $outer.Top)
+    $bottom = [int][Math]::Ceiling($rect.Bottom - $outer.Top)
+    $expected = switch ($ExpectedSystemColor) {
+        'HotTrack' { [System.Drawing.SystemColors]::HotTrack; break }
+        'WindowText' { [System.Drawing.SystemColors]::WindowText; break }
+        default { throw "Unknown expected user guide high-contrast color '$ExpectedSystemColor'." }
+    }
+    $tolerance = 36
+    $observed = [PodWinSmoke.Capture]::ClosestColor(
+        $process.MainWindowHandle, [int] $outer.Width, [int] $outer.Height,
+        $left, $top, $right, $bottom, $expected.R, $expected.G, $expected.B, $tolerance)
+    if (-not $observed -or $observed[4] -eq 0) {
+        $observedRgb = if ($observed) { "$($observed[0]),$($observed[1]),$($observed[2])" } else { 'unavailable' }
+        throw ("The $Label did not use expected high-contrast $ExpectedSystemColor. " +
+            "Observed RGB=$observedRgb; expected RGB=$($expected.R),$($expected.G),$($expected.B); tolerance=$tolerance.")
+    }
+    Write-Host ("MEASURED: user guide $Label high-contrast $ExpectedSystemColor; " +
+        "observed RGB=$($observed[0]),$($observed[1]),$($observed[2]); " +
+        "expected RGB=$($expected.R),$($expected.G),$($expected.B); " +
+        "distance=$($observed[3]); tolerance=$tolerance; matchingPixels=$($observed[4]).")
 }
 
 function Measure-DialogBackground($LeafRect, [string] $Theme, [string] $Label) {
@@ -10913,6 +10966,7 @@ function Assert-MissingGuideJourney {
         if (-not (By-Id 'UserGuideStatus')) {
             throw "The accessible user guide status is missing [$theme]."
         }
+        Assert-UserGuideHighContrastForeground $errorIcon 'critical error icon' 0 1 'WindowText'
         foreach ($text in $transientTexts) {
             if (Visible-Name $text) { throw "The failed user guide still shows '$text'." }
         }
@@ -11228,6 +11282,32 @@ function Assert-DialogGeometryJourney {
                 [Console]::Error.WriteLine("UserGuideKeyboardFailed; Theme=$theme; Attempt=$guideAttempt; Step=TextChange")
                 throw 'The user guide text did not change after selecting the Getting started section.'
             }
+
+            Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+            Assert-FocusedId 'UserGuideText' "$theme user guide text before its hyperlink (open $guideAttempt)"
+            Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+            $externalLink = Wait-ForUi {
+                $element = By-Id 'UserGuideExternalLink'
+                if ($element -and $element.Current.ControlType -eq
+                    [System.Windows.Automation.ControlType]::Hyperlink -and
+                    $element.Current.Name -ceq 'official WSLc setup guide, opens in your browser') {
+                    $element
+                }
+            } "$theme user guide external hyperlink"
+            Assert-FocusedId 'UserGuideExternalLink' "$theme user guide hyperlink reached with Tab"
+            Start-Sleep -Milliseconds 500
+            $stillFocused = Assert-FocusedId 'UserGuideExternalLink' `
+                "$theme user guide hyperlink retained focus without launching"
+            $stillPresent = By-Id 'UserGuideExternalLink'
+            if (-not $stillPresent -or
+                $stillPresent.Current.Name -cne 'official WSLc setup guide, opens in your browser') {
+                throw 'Focusing the user guide hyperlink launched it or changed its accessible name.'
+            }
+            Write-Host ("PASS: $theme user guide hyperlink reached with Tab and retained focus " +
+                "for 500 ms without launching (open $guideAttempt).")
+            Assert-UserGuideHighContrastForeground $externalLink 'hyperlink text' 0 0.82 'HotTrack'
+            Assert-UserGuideHighContrastForeground $externalLink 'external-link glyph' 0.82 1 'HotTrack'
+            Assert-Calls $(if ($connected) { 2 } else { 0 }) $trace
 
             $filter = Wait-ForUi { By-Id 'UserGuideFilter' } "$theme user guide topic filter"
             $filter.SetFocus()
