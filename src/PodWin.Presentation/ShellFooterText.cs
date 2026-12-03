@@ -15,21 +15,17 @@ public static class ShellFooterText
         if (inventory is null)
             return string.Empty;
         var detail = SnapshotDetail(inventory, state, strings, staleReason);
-        if (detail is null)
-            return string.Empty;
         if (status.Tone == SessionStatusTone.Success && state == ContainerInventoryState.Ready)
             return detail;
         return status.Text + strings.GetString("ShellStatusSeparator") + detail;
     }
 
-    private static string? SnapshotDetail(
-        Inventory? inventory,
+    private static string SnapshotDetail(
+        Inventory inventory,
         ContainerInventoryState state,
         IUiStrings strings,
         InventoryStaleReason? staleReason) => (inventory, state) switch
     {
-        (null, ContainerInventoryState.Failed) => strings.GetString("ShellSnapshotNone"),
-        (null, _) => null,
         ({ } snapshot, ContainerInventoryState.Stale or ContainerInventoryState.Failed)
             when staleReason == InventoryStaleReason.ImagePull =>
             string.Format(

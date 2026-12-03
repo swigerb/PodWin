@@ -1532,7 +1532,6 @@ public sealed class LocalizationTests
             ("ShellDialogCancel", "Cancel"),
             ("ShellUpdateBusyTitle", "Update in progress"),
             ("ShellUpdateBusyMessage", "Finish or cancel the update action before using WSLc."),
-            ("ShellSnapshotNone", "No inventory result was applied."),
             ("ShellSnapshotStale", "Stale - last successful snapshot: {0:g}. The failed operation did not replace it."),
             ("ShellSnapshotContainersOne", "1 container"),
             ("ShellSnapshotContainersMany", "{0:N0} containers"),

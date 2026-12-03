@@ -3425,6 +3425,47 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void AccessKeyTipHarnessMatchesShellAndSettingsAccessKeys()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var shell = XDocument.Load(RepoFile("src", "PodWin.App", "MainWindow.xaml"));
+        var expected = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["NavigateContainers"] = "C",
+            ["NavigateImages"] = "I",
+            ["NavigateVolumes"] = "V",
+            ["NavigateNetworks"] = "N",
+            ["NavigateEnvironment"] = "E",
+            ["NavigateAgentSandboxes"] = "A",
+            ["NavigateHelp"] = "G",
+        };
+        foreach (var (automationId, key) in expected)
+        {
+            var item = Assert.Single(shell.Descendants(), element =>
+                (string?)element.Attribute("AutomationProperties.AutomationId") == automationId);
+            Assert.Equal(key, (string?)item.Attribute("AccessKey"));
+        }
+
+        var window = File.ReadAllText(RepoFile("src", "PodWin.App", "MainWindow.xaml.cs"));
+        Assert.Contains("settingsItem.AccessKey = \"S\";", window, StringComparison.Ordinal);
+
+        var resources = XDocument.Load(RepoFile(
+            "src", "PodWin.App", "Strings", "en-US", "Resources.resw"));
+        Assert.Equal("3", ResourceValue(resources, "SettingsAppearancePicker.AccessKey"));
+        Assert.Equal("4", ResourceValue(resources, "SettingsOpenLogsFolder.AccessKey"));
+
+        var declaration = Regex.Match(source, @"\$requiredKeys = @\((?<keys>[^)]*)\)");
+        Assert.True(declaration.Success, "The access-key harness list is missing.");
+        var harnessKeys = Regex.Matches(declaration.Groups["keys"].Value, @"'(?<key>[^']+)'")
+            .Select(match => match.Groups["key"].Value)
+            .ToArray();
+        Assert.Equal(
+            expected.Values.Append("S").Order(StringComparer.Ordinal),
+            harnessKeys.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void AgentSandboxKillHarnessPinsItsArgumentCancelAndExactStopOnlyTrace()
     {
         var source = File.ReadAllText(Path.Combine(
@@ -6407,7 +6448,8 @@ public sealed class NativeSmokeRuntimeTests
             "$nativePartRegions.Search.IntersectsWith($nativePartRegions.Session)",
             alignment, StringComparison.Ordinal);
         Assert.Contains("session status pill is", alignment, StringComparison.Ordinal);
-        Assert.Contains("$r.Session.Height -gt $r.Bar.Height + 1", alignment, StringComparison.Ordinal);
+        Assert.Contains("$r.Session.Height -gt $r.Search.Height + 2", alignment, StringComparison.Ordinal);
+        Assert.DoesNotContain("$r.Session.Height -gt $r.Bar.Height", alignment, StringComparison.Ordinal);
 
         Assert.Equal("--native-smoke-rtl", NativeSmokeRuntime.RightToLeftArgument);
         var window = File.ReadAllText(RepoFile("src", "PodWin.App", "MainWindow.xaml.cs")).ReplaceLineEndings("\n");
@@ -6763,6 +6805,15 @@ public sealed class NativeSmokeRuntimeTests
         var boundary = File.ReadAllText(RepoFile("src", "PodWin.App", "OperationErrorBoundary.cs"));
         Assert.Contains("ImagePullException => \"OperationFailedImagePull\"", boundary, StringComparison.Ordinal);
     }
+
+    private static string ResourceValue(XDocument document, string name) =>
+        Assert.Single(
+            document.Descendants(),
+            element =>
+                element.Name.LocalName == "data" &&
+                (string?)element.Attribute("name") == name)
+            .Element("value")!
+            .Value.Trim();
 
     private static string RepoFile(params string[] relative)
     {

@@ -6890,7 +6890,7 @@ function Toggle-AccessKeyTips {
 
 function Assert-AccessKeyTipBounds([string] $Label) {
     Initialize-KeyboardInput
-    $requiredKeys = @('C', 'I', 'V', 'N', 'E', '8', 'S')
+    $requiredKeys = @('C', 'I', 'V', 'N', 'E', 'A', 'G', 'S')
     Toggle-AccessKeyTips
     $tips = @(Wait-ForUi {
         $visible = @(Get-AccessKeyTipWindows)
@@ -8479,8 +8479,8 @@ function Assert-TitleBarCaptionAlignment([string] $Label) {
         $deltas[$part] = $delta
         if ($delta -gt 3) { $failures += "$part center is $delta px from the title bar center" }
     }
-    if ($r.Session.Height -gt $r.Bar.Height + 1) {
-        $failures += "session status pill is $($r.Session.Height) px tall inside a $($r.Bar.Height) px title bar and is not single-line"
+    if ($r.Session.Height -gt $r.Search.Height + 2) {
+        $failures += "session status pill is $($r.Session.Height) px tall versus the $($r.Search.Height) px one-line search pill"
     }
     $searchDipWidth = $r.Search.Width / $scale.Rasterization
     if ($titleBarDipWidth -lt 1140) {

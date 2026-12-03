@@ -438,7 +438,6 @@
   <data name="ShellNavEnvironment.AutomationProperties.Name" xml:space="preserve"><value>Environment</value></data>
   <data name="ShellNavEnvironment.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+5</value></data>
   <data name="AgentSandboxesNavigation.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+6</value></data>
-  <data name="ShellPaneFooterRuntime.Text" xml:space="preserve"><value>Not a Docker Engine client</value></data>
   <data name="ShellPaneFooterFree.Text" xml:space="preserve"><value>Direct</value></data>
   <data name="ShellPaneFooterChannelDirect" xml:space="preserve"><value>Direct</value></data>
   <data name="ShellPaneFooterChannelStore" xml:space="preserve"><value>Microsoft Store</value></data>
@@ -535,7 +534,6 @@
   <data name="DiscoveryPrerequisiteSdkProbeMessage" xml:space="preserve"><value>The WSLc SDK component check could not complete, so readiness is unknown. Review Microsoft WSLc guidance or ask your administrator, then choose Check again.</value></data>
   <data name="DiscoveryPrerequisiteFallbackTitle" xml:space="preserve"><value>Runtime readiness is unknown</value></data>
   <data name="DiscoveryPrerequisiteFallbackMessage" xml:space="preserve"><value>PodWin could not determine runtime readiness. Review Microsoft's WSL troubleshooting guidance and choose Check again.</value></data>
-  <data name="ShellSnapshotText.Text" xml:space="preserve"><value>Not connected. No inventory has been read.</value></data>
   <data name="ShellBusyRing.AutomationProperties.Name" xml:space="preserve"><value>WSLc operation in progress</value></data>
   <data name="ShellNavSettingsName" xml:space="preserve"><value>Settings</value></data>
   <data name="ShellNavSettingsHelpText" xml:space="preserve"><value>Ctrl+,</value></data>
@@ -550,7 +548,6 @@
   <data name="ShellDialogCancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="ShellUpdateBusyTitle" xml:space="preserve"><value>Update in progress</value></data>
   <data name="ShellUpdateBusyMessage" xml:space="preserve"><value>Finish or cancel the update action before using WSLc.</value></data>
-  <data name="ShellSnapshotNone" xml:space="preserve"><value>No inventory result was applied.</value></data>
   <data name="ShellSnapshotStale" xml:space="preserve"><value>Stale - last successful snapshot: {0:g}. The failed operation did not replace it.</value></data>
   <data name="ShellSnapshotContainersOne" xml:space="preserve"><value>1 container</value></data>
   <data name="ShellSnapshotContainersMany" xml:space="preserve"><value>{0:N0} containers</value></data>

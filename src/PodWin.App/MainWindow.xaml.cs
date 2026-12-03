@@ -54,6 +54,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private bool closePending => close.IsActive;
     private bool noticeIsClose;
     private bool disposed;
+    private readonly Windows.UI.ViewManagement.UISettings uiSettings = new();
+    private double navigationPaneBaseWidth;
+    private double navigationPaneMaximumWidth;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer titleBarActivationRefresh = null!;
     private readonly AppServiceLifetime serviceLifetime;
     private readonly OwnedSessionService ownedSession;
@@ -151,6 +154,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 #endif
         pages = pages with { InspectImageAsync = InspectImageAsync };
         InitializeComponent();
+        navigationPaneBaseWidth = Navigation.OpenPaneLength;
+        navigationPaneMaximumWidth = (double)Navigation.Tag;
+        ApplyNavigationPaneTextScale(uiSettings.TextScaleFactor);
+        uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
 #if PODWIN_UI_SMOKE
         var accessKeyToggle = new Button
         {
@@ -395,6 +402,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             settings.PropertyChanged -= Settings_PropertyChanged;
             viewModel.PropertyChanged -= Discovery_PropertyChanged;
             viewModel.Containers.PropertyChanged -= Containers_PropertyChanged;
+            uiSettings.TextScaleFactorChanged -= TextScaleFactor_Changed;
             if (!disposed && !lifetime.IsCancellationRequested)
                 lifetime.Cancel();
         };
@@ -1722,6 +1730,19 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         if (PaneFooterContent is not null)
             PaneFooterContent.Visibility = sender.IsPaneOpen ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    private void TextScaleFactor_Changed(Windows.UI.ViewManagement.UISettings sender, object args) =>
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!closing)
+                ApplyNavigationPaneTextScale(sender.TextScaleFactor);
+        });
+
+    private void ApplyNavigationPaneTextScale(double textScaleFactor) =>
+        Navigation.OpenPaneLength = NavigationPaneLayout.OpenPaneWidth(
+            textScaleFactor,
+            navigationPaneBaseWidth,
+            navigationPaneMaximumWidth);
 
     private void Settings_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

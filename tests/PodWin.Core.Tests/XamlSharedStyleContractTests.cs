@@ -43,6 +43,8 @@ public sealed class XamlSharedStyleContractTests
             ["PodWinTitleBarSearchMinWidth"] = 240,
             ["PodWinTitleBarSearchMaxWidth"] = 360,
             ["PodWinTitleBarSearchCompactWidth"] = 40,
+            ["PodWinNavigationOpenPaneBaseWidth"] = 220,
+            ["PodWinNavigationOpenPaneMaximumWidth"] = 280,
         };
         foreach (var (key, value) in expectedDoubles)
             Assert.True(doubles.TryGetValue(key, out var actual) && actual == value, $"{key} must be {value}.");
@@ -78,6 +80,33 @@ public sealed class XamlSharedStyleContractTests
         var statusText = Assert.Single(shell.Descendants(), element =>
             (string?)element.Attribute(xamlNs + "Name") == "SessionStatusText");
         Assert.Equal("{StaticResource PodWinTitleBarPillTextStyle}", (string?)statusText.Attribute("Style"));
+    }
+
+    [Fact]
+    public void NavigationRailHasNoDockerDisclaimerButProductCopyRetainsIt()
+    {
+        var shell = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "MainWindow.xaml"));
+        var footer = Assert.Single(shell.Descendants(), element =>
+            (string?)element.Attribute(xamlNs + "Name") == "PaneFooterContent");
+        Assert.DoesNotContain(footer.DescendantsAndSelf(), element =>
+            (element.Attribute(xamlNs + "Uid")?.Value ??
+                element.Attribute("Text")?.Value ?? element.Value)
+                .Contains("Docker", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(footer.DescendantsAndSelf(), element =>
+            (string?)element.Attribute(xamlNs + "Uid") == "ShellPaneFooterRuntime");
+
+        var resources = XDocument.Load(Path.Combine(SourceTree.Root(), englishResourcesPath));
+        var data = resources.Descendants().Where(element => element.Name.LocalName == "data");
+        Assert.DoesNotContain(data, element =>
+            (string?)element.Attribute("name") is "ShellPaneFooterRuntime.Text" or "ShellSnapshotText.Text");
+        var about = Assert.Single(data, element =>
+            (string?)element.Attribute("name") == "AboutNotesComposeBody.Text");
+        Assert.Contains("not a Docker Engine client", about.Value, StringComparison.OrdinalIgnoreCase);
+
+        var guide = File.ReadAllText(Path.Combine(
+            SourceTree.Root(), "docs", "user-guide.rst"));
+        Assert.Contains("not a Docker Engine client", guide, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

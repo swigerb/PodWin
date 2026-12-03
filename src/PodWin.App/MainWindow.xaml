@@ -290,7 +290,8 @@
         </TitleBar>
         <NavigationView x:Name="Navigation" Grid.Row="1"
                         x:Uid="ShellNavigation" AutomationProperties.AutomationId="ShellNavigation"
-                        PaneDisplayMode="Auto" OpenPaneLength="{StaticResource PodWinNavigationOpenPaneWidth}" ExpandedModeThresholdWidth="900"
+                        Tag="{StaticResource PodWinNavigationOpenPaneMaximumWidth}"
+                        PaneDisplayMode="Auto" OpenPaneLength="{StaticResource PodWinNavigationOpenPaneBaseWidth}" ExpandedModeThresholdWidth="900"
                         IsBackButtonVisible="Collapsed" IsPaneToggleButtonVisible="False" IsSettingsVisible="True"
                         PaneOpened="Navigation_PaneChanged" PaneClosed="Navigation_PaneChanged"
                         SelectionChanged="Navigation_SelectionChanged" ItemInvoked="Navigation_ItemInvoked">
