@@ -23,14 +23,14 @@ available in the submitted listing.
 | Category | Exact | Developer tools |
 | Pricing | Exact | Free |
 | Package identity | Exact | MightyB.PodWin |
-| Package version | First section cannot be 0; fourth section must be 0 | 1.2.2.0 |
+| Package version | First section cannot be 0; fourth section must be 0 | 1.3.0.0 |
 | Store package minimum | Read from the Store `TargetDeviceFamily` in `src\PodWin.App\PodWin.App.csproj` | Windows 11 24H2 (build 26100); `10.0.26100.0` |
 | Package architecture | Exact for the first upload | Native x64 and Arm64 packages |
 | Short description | Up to 1,000 characters; 270 or fewer recommended | Use the short description below |
 | Description | Up to 10,000 characters; plain text; no URLs | Use the full description below |
 | Product features | Up to 20 bullets; 200 characters per bullet | Use the product features below |
 | Keywords, formerly Search terms | Up to 7 terms; 40 characters per term; 21 words or fewer | Use the keywords below |
-| What's new in this version | Up to 1,500 characters | Use the 1.2.2 release notes below |
+| What's new in this version | Up to 1,500 characters | Use the 1.3.0 release notes below |
 | Website | Dedicated field | https://podwin.app |
 | Support contact / email | Dedicated field | support@podwin.app |
 | Privacy policy URL | Dedicated field | https://podwin.app/privacy |
@@ -169,10 +169,10 @@ OCI containers
 ### What's new
 
 ```text
-PodWin 1.2.2 makes first-run setup clearer. A setup card and Help entry guide you through connecting to WSLc. You can name a PodWin session and choose its CPU and memory resources. With your consent, PodWin can repair access to private session storage and remove an empty private session root. PodWin also recovers retained sessions more reliably after restart and shows clear first-run consent status. Container refreshes preserve scroll position and keyboard focus, and the toolbar remains reachable at 200% text size. Agent Sandboxes includes an in-app MCP setup guide with keyboard access. Settings > About provides Microsoft Store and support links, shows the Store package version, and keeps the setup link visible when expanded. This update also includes the Fluent 2 refresh, accessibility improvements, .NET 11, WSLc reliability work, and native x64 and Arm64 packages introduced in 1.2.0.
+PodWin 1.3.0 makes everyday use safer and clearer. Closing PodWin while a dialog is open now closes cleanly without executing the queued action. The title bar and navigation have re-indexed keyboard shortcuts from Ctrl+1 through Ctrl+5, single-line session pills, and a command palette that restores keyboard focus. First-run setup and session consent are now unified, with a clearer Arm64 flow. Inventory pages hide toolbars when no session is connected, and filtered empty states offer Clear filters. Containers keep a last-known snapshot and clearly show when a refresh fails or the session stops. Container details add Overview and Inspect views, and log options explain when they apply. Image details show configuration including the command, entrypoint, ports, labels, and more. Environment values are masked by default, and copy actions stay out of clipboard history. Volumes have improved layout and sorting. Networks refresh more clearly and show endpoints, and network deletion asks for consent. Environment and Agent Sandboxes pages show clearer session text, provide container log access, and show stop progress. The user guide renders richer content and opens HTTPS links in your browser. The crash dialog follows dark theme. This update also includes accessibility, localization, and reliability improvements.
 ```
 
-**Character count:** 898. **Limit:** 1,500 characters.
+**Character count:** 1323. **Limit:** 1,500 characters.
 
 ### Website
 
@@ -369,7 +369,7 @@ This document assigns no regional age rating.
 | Description | 4051 | 10,000 |
 | Product features | 20 entries; 1,405 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
-| What's new | 898 | 1,500 characters |
+| What's new | 1323 | 1,500 characters |
 | Website | 18 | Exact field value |
 | Support email | 18 | Exact field value |
 | Privacy policy URL | 26 | Exact field value |
