@@ -5387,7 +5387,7 @@ function Assert-ContainerDetails {
                 Invoke-Button 'ContainerDetailsReveal'
                 $null = Wait-ForUi { (Read-ElementText $json).Contains('SMOKE_TOKEN=synthetic-inspect-secret') } 'explicit reveal'
                 $null = Wait-ForUi {
-                    $status = By-Id 'ContainerDetailsStatus'
+                    $status = By-Id 'ContainerDetailsInspectStatus'
                     if ($status -and $status.Current.Name -ceq 'Inspect status') {
                         $status
                     }

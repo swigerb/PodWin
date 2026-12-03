@@ -57,8 +57,7 @@
                         <TextBlock x:Uid="ContainerDetailsOverviewHeading" Style="{ThemeResource TitleTextBlockStyle}" />
                     </StackPanel>
                     <TextBlock x:Uid="ContainerDetailsStatus" Text="{x:Bind ViewModel.Status, Mode=OneWay}"
-                               TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
-                               AutomationProperties.AutomationId="ContainerDetailsStatus" />
+                               TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                     <Border x:Uid="ContainerDetailsRuntimeImageCard"
                             Style="{StaticResource PodWinCardStyle}"
                             Padding="{StaticResource PodWinCardPaddingCompact}"
@@ -152,7 +151,8 @@
                       AutomationProperties.AutomationId="ContainerDetailsInspectSection">
             <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
                 <TextBlock x:Uid="ContainerDetailsStatus" Text="{x:Bind ViewModel.Status, Mode=OneWay}"
-                           TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                           TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                           AutomationProperties.AutomationId="ContainerDetailsInspectStatus" />
                 <Border x:Uid="ContainerDetailsEnvironmentVariablesCard"
                         Style="{StaticResource PodWinCardStyle}"
                         AutomationProperties.AutomationId="ContainerDetailsEnvironmentVariablesCard"
