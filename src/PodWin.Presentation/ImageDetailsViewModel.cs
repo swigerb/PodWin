@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PodWin.Core;
@@ -13,7 +14,11 @@ public sealed partial class ImageDetailsViewModel(
     Func<ContainerSummary, bool>? canUseContainer = null) : ObservableObject
 {
     private const int maximumUsedByItems = 100;
-    private static readonly JsonSerializerOptions indentedJsonOptions = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions indentedJsonOptions = new()
+    {
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
     private (string Name, string Value)[] environment = [];
     private int loadGeneration;
 
@@ -83,8 +88,8 @@ public sealed partial class ImageDetailsViewModel(
         ? "VolumeDetailsValuesRevealedLabel"
         : "VolumeDetailsRevealActionLabel");
     public string RevealAccessibleName => strings.GetString(EnvironmentValuesRevealed
-        ? "VolumeDetailsValuesRevealedAccessibleName"
-        : "VolumeDetailsRevealAccessibleName");
+        ? "ImageDetailsValuesRevealedAccessibleName"
+        : "ImageDetailsRevealAccessibleName");
     public string EnvironmentNotice => strings.GetString(EnvironmentValuesRevealed
         ? "ImageDetailsEnvironmentNoticeRevealed"
         : "ImageDetailsEnvironmentNoticeRedacted");
@@ -295,7 +300,9 @@ public sealed partial class ImageDetailsViewModel(
         var missing = strings.GetString("ImageDetailsNotReported");
         PropertyRow Row(string key, string labelKey, string value, bool isMonospace = false) =>
             new(key, strings.GetString(labelKey), value, isMonospace,
-                value.Length > 120 ? strings.GetString("ImageDetailsCopyConfiguration") : null);
+                value.Length > PropertyRow.LongValueThreshold
+                    ? strings.GetString("ImageDetailsCopyConfiguration")
+                    : null);
 
         return
         [
@@ -370,12 +377,20 @@ public sealed partial class ImageDetailsViewModel(
         var formatted = new Dictionary<string, object>(StringComparer.Ordinal);
         foreach (var pair in values)
         {
-            try
+            var trimmed = pair.Value.TrimStart();
+            if (trimmed.StartsWith('{') || trimmed.StartsWith('['))
             {
-                using var document = JsonDocument.Parse(pair.Value);
-                formatted[pair.Key] = document.RootElement.Clone();
+                try
+                {
+                    using var document = JsonDocument.Parse(pair.Value);
+                    formatted[pair.Key] = document.RootElement.Clone();
+                }
+                catch (JsonException)
+                {
+                    formatted[pair.Key] = pair.Value;
+                }
             }
-            catch (JsonException)
+            else
             {
                 formatted[pair.Key] = pair.Value;
             }

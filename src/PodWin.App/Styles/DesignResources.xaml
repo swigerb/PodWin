@@ -191,4 +191,5 @@
         <Setter Property="MaxLines" Value="1" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
+    <GridLength x:Key="PodWinPropertyGridLabelColumnWidth">164</GridLength>
 </ResourceDictionary>

@@ -76,6 +76,7 @@
                     <controls:PropertyGridControl
                         AutomationProperties.AutomationId="ImageDetailsConfiguration"
                         AutomationIdPrefix="ImageDetailsConfiguration"
+                        CollapseLongValues="True"
                         ItemsSource="{x:Bind ViewModel.ConfigurationRows, Mode=OneWay}"
                         CopyRequested="Configuration_CopyRequested" />
                 </StackPanel>

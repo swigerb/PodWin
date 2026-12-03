@@ -21,7 +21,7 @@
             <DataTemplate x:DataType="presentation:PropertyRow">
                 <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="164" />
+                        <ColumnDefinition Width="{StaticResource PodWinPropertyGridLabelColumnWidth}" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Name="PropertyLabel" Style="{StaticResource PodWinCaptionStyle}" Text="{x:Bind Label}"

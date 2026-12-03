@@ -9905,6 +9905,8 @@ function Assert-DialogGeometryJourney {
         Assert-DetailTabStrip 'Image details' 'ImageDetailsTabs' $imageTabIds
         Assert-DetailDialogPinnedResizeCycle 'Image details' $theme `
             'ImageDetailsHeaderName' 'ImageDetailsTabs'
+        Select-DialogTab 'ImageDetailsConfigurationTab'
+        $null = Wait-ForUi { By-Id 'ImageDetailsConfigurationValue_Command' } 'the image command configuration value'
         foreach ($tabAndList in @(
                 @('ImageDetailsEnvironmentTab', 'ImageDetailsEnvironmentList'),
                 @('ImageDetailsLayersTab', 'ImageDetailsLayerList'),
@@ -9916,9 +9918,28 @@ function Assert-DialogGeometryJourney {
                 $list = By-Id $listId
                 $list -and -not [string]::IsNullOrWhiteSpace($list.Current.Name)
             } "$listId accessible name"
-            if ($listId -eq 'ImageDetailsLayerList') {
+            if ($listId -eq 'ImageDetailsEnvironmentList') {
+                $null = Wait-ForUi { By-Name 'PATH=<redacted>' } 'the masked image environment value'
+                Invoke-Button 'ImageDetailsReveal'
+                $null = Wait-ForUi {
+                    $reveal = By-Id 'ImageDetailsReveal'
+                    if ($reveal -and -not $reveal.Current.IsEnabled -and
+                        $reveal.Current.Name -ceq 'Environment values revealed for this image' -and
+                        (Test-VisibleBounds $reveal $window.Current.BoundingRectangle)) {
+                        $reveal
+                    }
+                } 'the visible image values-revealed label and state'
+                $null = Wait-ForUi { By-Name 'PATH=/usr/bin' } 'the revealed image environment value'
+            } elseif ($listId -eq 'ImageDetailsLayerList') {
                 $null = Wait-ForUi { By-Name '1' } 'the first numbered image layer'
                 $null = Wait-ForUi { By-Name '2' } 'the second numbered image layer'
+                $null = Wait-ForUi {
+                    $copy = By-Id 'ImageDetailsLayerCopy_1'
+                    if ($copy -and $copy.Current.IsKeyboardFocusable -and
+                        $copy.Current.Name -ceq 'Copy full layer digest') {
+                        $copy
+                    }
+                } 'the accessible inline image layer Copy button'
             } elseif ($listId -eq 'ImageDetailsUsedByList') {
                 $viewContainer = Wait-ForUi { By-IdPrefix 'ImageUsedByView_' } 'the View in Containers link'
                 if (-not $viewContainer.Current.IsEnabled) { throw 'The current image consumer did not enable View in Containers.' }

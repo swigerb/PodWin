@@ -7,8 +7,6 @@ namespace PodWin.App.Controls;
 
 public sealed partial class PropertyGridControl : UserControl
 {
-    public const int LongValueThreshold = 120;
-
     public static readonly DependencyProperty ItemsSourceProperty = DependencyProperty.Register(
         nameof(ItemsSource),
         typeof(IReadOnlyList<PropertyRow>),
@@ -29,6 +27,12 @@ public sealed partial class PropertyGridControl : UserControl
         typeof(string),
         typeof(PropertyGridControl),
         new PropertyMetadata(""));
+
+    public static readonly DependencyProperty CollapseLongValuesProperty = DependencyProperty.Register(
+        nameof(CollapseLongValues),
+        typeof(bool),
+        typeof(PropertyGridControl),
+        new PropertyMetadata(false));
 
     public PropertyGridControl()
     {
@@ -53,6 +57,12 @@ public sealed partial class PropertyGridControl : UserControl
     {
         get => (string)GetValue(CopyAutomationIdPrefixProperty);
         set => SetValue(CopyAutomationIdPrefixProperty, value);
+    }
+
+    public bool CollapseLongValues
+    {
+        get => (bool)GetValue(CollapseLongValuesProperty);
+        set => SetValue(CollapseLongValuesProperty, value);
     }
 
     private void PropertyRows_ElementPrepared(
@@ -87,7 +97,7 @@ public sealed partial class PropertyGridControl : UserControl
         ToolTipService.SetToolTip(copy, row.CopyName);
         copy.Tag = row;
         var copyVisible = !string.IsNullOrWhiteSpace(row.CopyName);
-        var isLongValue = row.Value.Length > LongValueThreshold;
+        var isLongValue = CollapseLongValues && row.Value.Length > PropertyRow.LongValueThreshold;
         copy.Visibility = copyVisible && !isLongValue
             ? Visibility.Visible
             : Visibility.Collapsed;
