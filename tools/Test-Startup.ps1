@@ -149,10 +149,10 @@ second Alt+F4 close and requires a clean exit.
 .PARAMETER CloseWithDialog
 Opens UserGuideDialog, ContainerDetailsDialog, ImageDetailsDialog, CommandPaletteDialog, or
 ConsentDialog, then closes the window through WM_CLOSE, Alt+F4, or the UIA title-bar Close action.
--CloseDialog and -CloseDialogPath select one case or All; -CloseDialogRepeatCount
-defaults to 1 and is set to 10 by the serialized acceptance gate. -CloseDialogOwnedSession
-creates an owned session before the close. -CloseDialogFast closes before waiting for the
-opened dialog to become fully observable. ConsentDialog first creates a PodWin-owned session,
+-CloseDialog and -CloseDialogPath select one case or All. -CloseDialog ConsentDialog
+requires -CloseDialogOwnedSession. -CloseDialogRepeatCount defaults to 1 and is set to 10
+by the serialized acceptance gate. -CloseDialogOwnedSession creates an owned session before the close.
+-CloseDialogFast closes before waiting for the opened dialog to become fully observable. ConsentDialog first creates a PodWin-owned session,
 then opens its Terminate consent and closes PodWin while that consent is still visible. The
 harness captures the fake runtime trace and proves that closing the pending consent dispatches
 no new owner termination, owner release, or storage mutation.
@@ -2338,6 +2338,314 @@ function Open-CloseWithDialog([string] $DialogKind, [switch] $Fast, [switch] $Ow
     }
 }
 
+function Start-CloseWithDialogWatchdog {
+    $entryPointArguments = [Environment]::GetCommandLineArgs()
+    $isFileEntryPoint = $false
+    for ($argumentIndex = 0; $argumentIndex -lt $entryPointArguments.Length - 1; $argumentIndex++) {
+        if ($entryPointArguments[$argumentIndex] -ieq '-File') {
+            $entryPointPath = [IO.Path]::GetFullPath($entryPointArguments[$argumentIndex + 1])
+            $scriptPath = [IO.Path]::GetFullPath($PSCommandPath)
+            $isFileEntryPoint = [StringComparer]::OrdinalIgnoreCase.Equals($entryPointPath, $scriptPath)
+            break
+        }
+    }
+    if (-not $isFileEntryPoint) {
+        Write-Warning 'Close-with-dialog watchdog not armed because the smoke script is not the PowerShell -File entry point.'
+        return
+    }
+
+    $dialogCount = if ($CloseDialog -ne 'All') { 1 }
+    elseif ($Arm64) { 2 }
+    elseif ($CloseDialogOwnedSession) { 5 }
+    else { 4 }
+    $pathCount = if ($CloseDialogPath -eq 'All') { 3 } else { 1 }
+    $runCount = $dialogCount * $pathCount * $CloseDialogRepeatCount
+    $watchdogSeconds = [Math]::Max($TimeoutSeconds * 2, $TimeoutSeconds * ($runCount + 2))
+    if (-not ('PodWinNativeSmoke.CloseWithDialogWatchdog' -as [type])) {
+        $watchdogTypeDefinition = @'
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+namespace PodWinNativeSmoke
+{
+    public sealed class CloseWithDialogWatchdog : IDisposable
+    {
+        private sealed class Target
+        {
+            internal Target(Process process, Target parent)
+            {
+                Process = process;
+                Id = process.Id;
+                StartTime = process.StartTime;
+                Parent = parent;
+            }
+
+            internal Process Process;
+            internal int Id;
+            internal DateTime StartTime;
+            internal Target Parent;
+        }
+
+        private readonly object sync = new object();
+        private readonly int seconds;
+        private readonly Timer timer;
+        private Target current;
+        private bool disposed;
+        private bool expired;
+
+        public CloseWithDialogWatchdog(Process process, int seconds)
+        {
+            this.seconds = seconds;
+            current = new Target(process, null);
+            timer = new Timer(OnElapsed, null, TimeSpan.FromSeconds(seconds), Timeout.InfiniteTimeSpan);
+        }
+
+        public void SetTarget(Process process)
+        {
+            Target replacement = new Target(process, null);
+            bool killReplacement = false;
+            lock (sync)
+            {
+                if (disposed)
+                {
+                    throw new ObjectDisposedException(GetType().Name);
+                }
+
+                if (expired)
+                {
+                    killReplacement = true;
+                }
+                else
+                {
+                    current = replacement;
+                }
+            }
+
+            if (killReplacement)
+            {
+                KillProcessTree(replacement);
+                throw new InvalidOperationException("The close-with-dialog watchdog expired before the replacement process could be registered.");
+            }
+        }
+
+        private void OnElapsed(object state)
+        {
+            Target target;
+            lock (sync)
+            {
+                if (disposed || expired)
+                {
+                    return;
+                }
+
+                expired = true;
+                target = current;
+            }
+
+            Console.Error.WriteLine(
+                "Native smoke failed: watchdog expired after " + seconds + " seconds.");
+            Console.Error.Flush();
+            try
+            {
+                if (IsCurrent(target))
+                {
+                    KillProcessTree(target);
+                }
+            }
+            catch
+            {
+            }
+
+            Environment.Exit(1);
+        }
+
+        private static bool IsCurrent(Target target)
+        {
+            try
+            {
+                Process process = target.Process;
+                process.Refresh();
+                return process.Id == target.Id &&
+                    process.StartTime == target.StartTime &&
+                    !process.HasExited;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static void KillProcessTree(Target target)
+        {
+            MethodInfo killTree = typeof(Process).GetMethod("Kill", new[] { typeof(bool) });
+            if (killTree != null)
+            {
+                if (IsCurrent(target))
+                {
+                    killTree.Invoke(target.Process, new object[] { true });
+                }
+
+                return;
+            }
+
+            List<Target> descendants = FindDescendants(target);
+            for (int index = descendants.Count - 1; index >= 0; index--)
+            {
+                KillIfCurrent(descendants[index]);
+            }
+
+            KillIfCurrent(target);
+        }
+
+        private static List<Target> FindDescendants(Target root)
+        {
+            Dictionary<int, int> parents = new Dictionary<int, int>();
+            IntPtr snapshot = CreateToolhelp32Snapshot(ToolhelpSnapshotProcess, 0);
+            if (snapshot == new IntPtr(-1))
+            {
+                return new List<Target>();
+            }
+
+            try
+            {
+                ProcessEntry entry = new ProcessEntry
+                {
+                    Size = (uint)Marshal.SizeOf(typeof(ProcessEntry))
+                };
+                if (Process32First(snapshot, ref entry))
+                {
+                    do
+                    {
+                        parents[(int)entry.ProcessId] = (int)entry.ParentProcessId;
+                    }
+                    while (Process32Next(snapshot, ref entry));
+                }
+            }
+            finally
+            {
+                CloseHandle(snapshot);
+            }
+
+            List<Target> descendants = new List<Target>();
+            Dictionary<int, Target> targetsById = new Dictionary<int, Target>();
+            targetsById.Add(root.Id, root);
+            bool found;
+            do
+            {
+                found = false;
+                foreach (KeyValuePair<int, int> relation in parents)
+                {
+                    if (relation.Key != root.Id &&
+                        !targetsById.ContainsKey(relation.Key) &&
+                        targetsById.ContainsKey(relation.Value))
+                    {
+                        try
+                        {
+                            Target parent = targetsById[relation.Value];
+                            Target child = new Target(Process.GetProcessById(relation.Key), parent);
+                            if (child.StartTime <= parent.StartTime)
+                            {
+                                continue;
+                            }
+
+                            descendants.Add(child);
+                            targetsById.Add(relation.Key, child);
+                            found = true;
+                        }
+                        catch
+                        {
+                        }
+                    }
+                }
+            }
+            while (found);
+
+            return descendants;
+        }
+
+        private const uint ToolhelpSnapshotProcess = 2;
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+        private struct ProcessEntry
+        {
+            internal uint Size;
+            internal uint Usage;
+            internal uint ProcessId;
+            internal UIntPtr DefaultHeapId;
+            internal uint ModuleId;
+            internal uint Threads;
+            internal uint ParentProcessId;
+            internal int PriorityClassBase;
+            internal uint Flags;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+            internal string ExeFile;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint processId);
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Auto)]
+        private static extern bool Process32First(IntPtr snapshot, ref ProcessEntry entry);
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Auto)]
+        private static extern bool Process32Next(IntPtr snapshot, ref ProcessEntry entry);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool CloseHandle(IntPtr handle);
+
+        private static void KillIfCurrent(Target target)
+        {
+            try
+            {
+                Process process = target.Process;
+                process.Refresh();
+                if (process.Id == target.Id &&
+                    process.StartTime == target.StartTime &&
+                    !process.HasExited &&
+                    (target.Parent == null ||
+                        (IsCurrent(target.Parent) &&
+                            process.StartTime > target.Parent.StartTime)))
+                {
+                    process.Kill();
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (sync)
+            {
+                disposed = true;
+            }
+
+            timer.Dispose();
+        }
+    }
+}
+'@
+        Add-Type -TypeDefinition $watchdogTypeDefinition
+    }
+    $script:closeWithDialogWatchdog =
+        [PodWinNativeSmoke.CloseWithDialogWatchdog]::new($script:process, $watchdogSeconds)
+}
+
+function Stop-CloseWithDialogWatchdog {
+    if (-not $script:closeWithDialogWatchdog) { return }
+    try {
+        $script:closeWithDialogWatchdog.Dispose()
+    }
+    finally {
+        $script:closeWithDialogWatchdog = $null
+    }
+}
+
 function Restart-CloseWithDialogProcess {
     if ($script:stderr) { $null = $script:stderr.GetAwaiter().GetResult() }
     if ($script:process) { $script:process.Dispose() }
@@ -2348,6 +2656,9 @@ function Restart-CloseWithDialogProcess {
     $startInfo.RedirectStandardError = $true
     $startInfo.Arguments = $script:closeWithDialogArguments
     $script:process = Invoke-StartupProcess $startInfo
+    if ($script:closeWithDialogWatchdog) {
+        $script:closeWithDialogWatchdog.SetTarget($script:process)
+    }
     $script:stderr = $script:process.StandardError.ReadToEndAsync()
     $script:window = Wait-ForUi {
         $process.Refresh()
@@ -11447,6 +11758,7 @@ try {
     $process = Invoke-StartupProcess $startInfo
     $stderr = $process.StandardError.ReadToEndAsync()
     Write-Host "Started PodWin PID $($process.Id): $path"
+    if ($CloseWithDialog) { Start-CloseWithDialogWatchdog }
 
     $window = Wait-ForUi {
         $process.Refresh()
@@ -12204,6 +12516,9 @@ catch {
     exit 1
 }
 finally {
+    if (Get-Variable closeWithDialogWatchdog -Scope Script -ErrorAction SilentlyContinue) {
+        Stop-CloseWithDialogWatchdog
+    }
     if ($script:secondProcess) {
         if (-not $script:secondProcess.HasExited) { $script:secondProcess.Kill() }
         $script:secondProcess.Dispose()
