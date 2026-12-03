@@ -197,6 +197,8 @@ public sealed partial class ContainersViewModel : ObservableObject
         {
             if (!IsSnapshotStale)
                 return "";
+            if (IsSessionStopped && containers is null or { Count: 0 })
+                return strings.GetString("ContainersSessionStoppedNoRows");
             var warningKey = IsSessionStopped
                 ? "ContainersStaleSnapshotWarning"
                 : StaleReason == InventoryStaleReason.ImagePull

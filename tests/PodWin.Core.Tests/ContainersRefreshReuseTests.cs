@@ -321,7 +321,9 @@ public sealed class ContainersRefreshReuseTests
         Assert.True(model.IsSnapshotStale);
         Assert.Equal(failureStatus, model.InventoryStatus);
         Assert.True(model.IsStatusVisible);
-        Assert.NotEmpty(model.StaleSnapshotMessage);
+        Assert.Equal(LocalizationTests.English.GetString("ContainersSessionStoppedNoRows"),
+            model.StaleSnapshotMessage);
+        Assert.DoesNotContain("last-known snapshot", model.StaleSnapshotMessage, StringComparison.Ordinal);
     }
 
     [Fact]
