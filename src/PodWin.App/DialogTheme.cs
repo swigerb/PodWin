@@ -27,6 +27,8 @@ internal static class DialogTheme
         ArgumentNullException.ThrowIfNull(xamlRoot);
         dialog.XamlRoot = xamlRoot;
         dialog.RequestedTheme = Of(xamlRoot);
+        if (xamlRoot.Content is FrameworkElement content)
+            dialog.FlowDirection = content.FlowDirection;
         dialog.Resources["ContentDialogMaxWidth"] = dialog is IDialogMaxWidth wide ? wide.DialogMaxWidth : maxWidth;
         (dialog as IDialogViewport)?.Viewport.Fit(xamlRoot);
 #if PODWIN_UI_SMOKE
