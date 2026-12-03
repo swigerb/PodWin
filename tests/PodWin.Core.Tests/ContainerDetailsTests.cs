@@ -125,8 +125,8 @@ public sealed class ContainerDetailsTests
 
         Assert.True(viewModel.CanReveal);
         Assert.True(viewModel.IsSensitiveNoticeVisible);
-        Assert.Equal("ContainerDetailsRevealLabel.Text", viewModel.RevealLabel);
-        Assert.Equal("ContainerDetailsReveal.AutomationProperties.Name", viewModel.RevealAccessibleName);
+        Assert.Equal("ContainerDetailsRevealText", viewModel.RevealLabel);
+        Assert.Equal("ContainerDetailsRevealAccessibleName", viewModel.RevealAccessibleName);
 
         viewModel.RevealEnvironmentValues();
 
@@ -597,6 +597,12 @@ public sealed class ContainerDetailsTests
         Assert.Equal(
             "Values revealed",
             LocalizationTests.English.GetString("ContainerDetailsValuesRevealedLabel"));
+        Assert.Equal(
+            "Reveal environment values",
+            LocalizationTests.English.GetString("ContainerDetailsRevealText"));
+        Assert.Equal(
+            "Reveal environment values in inspect data",
+            LocalizationTests.English.GetString("ContainerDetailsRevealAccessibleName"));
         var dialogSource = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "ShellSource", "ContainerDetailsDialog.xaml.cs"));
         Assert.Contains("EnvironmentVariablesList.Focus(FocusState.Programmatic);", dialogSource);

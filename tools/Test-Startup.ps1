@@ -5023,9 +5023,26 @@ function Assert-ContainerDetails {
             $schemeText = Read-ElementText $schemePicker
         }
         catch {
-            $selection = $schemePicker.GetCurrentPattern(
-                [System.Windows.Automation.SelectionPattern]::Pattern).GetSelection()
-            $schemeText = @($selection | ForEach-Object { $_.Current.Name }) -join ''
+            $selectionPattern = $null
+            if ($schemePicker.TryGetCurrentPattern(
+                    [System.Windows.Automation.SelectionPattern]::Pattern, [ref]$selectionPattern)) {
+                $schemeText = @($selectionPattern.Current.GetSelection() |
+                    ForEach-Object { $_.Current.Name }) -join ''
+            }
+            else {
+                $expandPattern = $schemePicker.GetCurrentPattern(
+                    [System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+                $expandPattern.Expand()
+                try {
+                    $selectionPattern = $schemePicker.GetCurrentPattern(
+                        [System.Windows.Automation.SelectionPattern]::Pattern)
+                    $schemeText = @($selectionPattern.Current.GetSelection() |
+                        ForEach-Object { $_.Current.Name }) -join ''
+                }
+                finally {
+                    $expandPattern.Collapse()
+                }
+            }
         }
         if ($schemeText -cne 'HTTP') {
             throw 'Published ports did not default the browser URL scheme to http.'

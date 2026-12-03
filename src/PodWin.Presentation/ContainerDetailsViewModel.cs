@@ -68,10 +68,10 @@ public sealed partial class ContainerDetailsViewModel(
     public bool IsSensitiveNoticeVisible => !EnvironmentValuesRevealed;
     public string RevealLabel => strings.GetString(EnvironmentValuesRevealed
         ? "ContainerDetailsValuesRevealedLabel"
-        : "ContainerDetailsRevealLabel.Text");
+        : "ContainerDetailsRevealText");
     public string RevealAccessibleName => strings.GetString(EnvironmentValuesRevealed
         ? "ContainerDetailsValuesRevealedAccessibleName"
-        : "ContainerDetailsReveal.AutomationProperties.Name");
+        : "ContainerDetailsRevealAccessibleName");
 
     public async Task LoadAsync(CancellationToken cancellationToken)
     {

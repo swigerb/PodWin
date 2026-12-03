@@ -4418,6 +4418,12 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(
             "PASS: published-port rows expose the unbound explanation once and a host binding, with matching UIA names '$($actualPublishedPortNames -join ' / ')'.",
             details, StringComparison.Ordinal);
+        Assert.Contains("[System.Windows.Automation.SelectionPattern]::Pattern, [ref]$selectionPattern",
+            details, StringComparison.Ordinal);
+        Assert.Contains("$selectionPattern.Current.GetSelection()", details, StringComparison.Ordinal);
+        Assert.Contains("$schemePicker.GetCurrentPattern(\n                    [System.Windows.Automation.ExpandCollapsePattern]::Pattern)",
+            details, StringComparison.Ordinal);
+        Assert.Contains("$expandPattern.Collapse()", details, StringComparison.Ordinal);
         Assert.DoesNotContain("$detailsTabs = Wait-ForUi", details, StringComparison.Ordinal);
 
         var strip = FunctionBody(source, "function Assert-DetailTabStrip(");
