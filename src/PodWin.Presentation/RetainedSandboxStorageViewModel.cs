@@ -229,6 +229,8 @@ public sealed partial class RetainedSandboxStorageViewModel(
     {
         if (ReferenceEquals(operationItem, item) && item.IsCancelable) operation?.Cancel();
     }
+    public void CopyPath(RetainedSandboxStorageItemViewModel item, IClipboardTextWriter clipboard) =>
+        ReportPathCopied(ClipboardCopy.TryCopy(clipboard, () => item.FolderText, ClipboardWriteOptions.Private));
     public void ReportPathCopied(bool copied) =>
         SetNotice(strings.GetString(copied ? "RetainedSandboxPathCopied" : "RetainedSandboxPathCopyFailed"),
             copied ? RetainedStorageNoticeKind.Success : RetainedStorageNoticeKind.Warning,

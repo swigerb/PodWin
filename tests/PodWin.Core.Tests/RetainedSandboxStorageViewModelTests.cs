@@ -117,12 +117,15 @@ public sealed class RetainedSandboxStorageViewModelTests
         using var h = CreateHarness([Entry(id)]);
         await h.View.RefreshAsync(default);
         var item = Assert.Single(h.View.Items);
+        var clipboard = new RecordingClipboard();
 
         Assert.Equal("RetainedSandboxCopyPath_" + id.ToString("N"),
             RetainedSandboxStorageItemViewModel.CopyPathAutomationId(id));
         Assert.Equal("Copy retained sandbox folder path " + item.FolderText, item.CopyPathName);
 
-        h.View.ReportPathCopied(true);
+        h.View.CopyPath(item, clipboard);
+        Assert.Equal(item.FolderText, clipboard.Text);
+        Assert.Equal(ClipboardWriteOptions.Private, clipboard.Options);
         Assert.Equal("Retained sandbox folder path copied.", h.View.Notice);
         Assert.Equal(RetainedStorageNoticeKind.Success, h.View.NoticeKind);
         Assert.Equal(1, h.Store.ReadCalls);
@@ -707,6 +710,18 @@ public sealed class RetainedSandboxStorageViewModelTests
             if (Failure is not null)
                 return Task.FromException<bool>(Failure);
             return Task.FromResult(Accept);
+        }
+    }
+
+    private sealed class RecordingClipboard : IClipboardTextWriter
+    {
+        public string? Text { get; private set; }
+        public ClipboardWriteOptions Options { get; private set; }
+        public bool TrySetText(string text, ClipboardWriteOptions options)
+        {
+            Text = text;
+            Options = options;
+            return true;
         }
     }
 
