@@ -6447,8 +6447,15 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(
             "$nativePartRegions.Search.IntersectsWith($nativePartRegions.Session)",
             alignment, StringComparison.Ordinal);
+        Assert.Contains("$sessionDip = $r.Session.Height / $scale.Rasterization", alignment,
+            StringComparison.Ordinal);
+        Assert.Contains("$oneLineMax = (16 * $scale.Text) + 22", alignment, StringComparison.Ordinal);
+        Assert.Contains("if ($sessionDip -gt $oneLineMax) {", alignment, StringComparison.Ordinal);
         Assert.Contains("session status pill is", alignment, StringComparison.Ordinal);
-        Assert.Contains("$r.Session.Height -gt $r.Search.Height + 2", alignment, StringComparison.Ordinal);
+        Assert.Contains("session status pill is $sessionDip DIP tall; one-line maximum is $oneLineMax DIP",
+            alignment, StringComparison.Ordinal);
+        Assert.DoesNotContain("$r.Session.Height -gt $r.Search.Height + 2", alignment,
+            StringComparison.Ordinal);
         Assert.DoesNotContain("$r.Session.Height -gt $r.Bar.Height", alignment, StringComparison.Ordinal);
 
         Assert.Equal("--native-smoke-rtl", NativeSmokeRuntime.RightToLeftArgument);

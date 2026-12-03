@@ -8458,7 +8458,11 @@ function Assert-TitleBarCaptionAlignment([string] $Label) {
     $topDelta = [Math]::Abs($close.Top - $r.Bar.Top)
     $barHeightExcess = $close.Height - $r.Bar.Height
     $titleBarDipWidth = $r.Bar.Width / $scale.Rasterization
-    Write-Host ('MEASURED title bar {0}: bar={1}, close={2}, scale={3}, text={4}' -f $Label, $r.Bar, $close, $scale.RasterizationText, $scale.TextText)
+    $sessionDip = $r.Session.Height / $scale.Rasterization
+    # Caption line height is 16 DIP; 22 DIP allows for the title-bar pill's control padding and borders.
+    $oneLineMax = (16 * $scale.Text) + 22
+    Write-Host ('MEASURED title bar {0}: bar={1}, close={2}, scale={3}, text={4}, session={5:F1} DIP, one-line max={6:F1} DIP' -f
+        $Label, $r.Bar, $close, $scale.RasterizationText, $scale.TextText, $sessionDip, $oneLineMax)
 
     $failures = @()
     if ($topDelta -gt 2) { $failures += "caption buttons top differs from the bar top by $topDelta px" }
@@ -8479,8 +8483,8 @@ function Assert-TitleBarCaptionAlignment([string] $Label) {
         $deltas[$part] = $delta
         if ($delta -gt 3) { $failures += "$part center is $delta px from the title bar center" }
     }
-    if ($r.Session.Height -gt $r.Search.Height + 2) {
-        $failures += "session status pill is $($r.Session.Height) px tall versus the $($r.Search.Height) px one-line search pill"
+    if ($sessionDip -gt $oneLineMax) {
+        $failures += "session status pill is $sessionDip DIP tall; one-line maximum is $oneLineMax DIP"
     }
     $searchDipWidth = $r.Search.Width / $scale.Rasterization
     if ($titleBarDipWidth -lt 1140) {
