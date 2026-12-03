@@ -6063,6 +6063,14 @@ public sealed class NativeSmokeRuntimeTests
         Assert.True(preflight >= 0 && preflight < launch && launch < dispatch);
 
         var body = FunctionBody(source, "function Assert-CommandPalette {");
+        var fit = FunctionBody(source, "function Assert-CommandPaletteDefaultResultsFit(");
+        Assert.Contains("Test-RectInside $lastRow.Current.BoundingRectangle $list.Current.BoundingRectangle",
+            fit, StringComparison.Ordinal);
+        Assert.Contains("$lastRow.Current.IsOffscreen -or", fit, StringComparison.Ordinal);
+        Assert.Contains("$openButton.Current.IsEnabled", body, StringComparison.Ordinal);
+        Assert.Contains("no-such-command-palette-result", body, StringComparison.Ordinal);
+        Assert.Contains("'0 results'", body, StringComparison.Ordinal);
+        Assert.Contains("Assert-CommandPaletteDefaultResultsFit 'Default'", body, StringComparison.Ordinal);
         Assert.Equal(4, Regex.Count(body, @"Start-Sleep -Milliseconds 1500"));
         Assert.Equal(4, Regex.Count(body, @"Find-PodWinToolTip 'Ctrl\+1'"));
         Assert.Equal(4, Regex.Count(body, @"\$diagnosticPhase = \(\[string\] \$script:phase\) -replace '\[\\r\\n;\]', ' '"));
@@ -6087,7 +6095,7 @@ public sealed class NativeSmokeRuntimeTests
         var environmentTitle = body.IndexOf("'Environment after Ctrl+5'", StringComparison.Ordinal);
         var open = body.IndexOf("Send-Chord @($control) $keyK", StringComparison.Ordinal);
         var filter = body.IndexOf("Send-Text 'Volumes'", StringComparison.Ordinal);
-        var enter = body.IndexOf("Send-Chord @() $enter", StringComparison.Ordinal);
+        var enter = body.IndexOf("Send-Chord @() $enter", filter, StringComparison.Ordinal);
         var navigated = body.IndexOf("$title.Current.Name -eq 'Volumes'", StringComparison.Ordinal);
         var actionsHeader = body.IndexOf("Get-PaletteGroupHeader 'Actions'", StringComparison.Ordinal);
         var actionFilter = body.IndexOf("Send-Text 'user guide'", StringComparison.Ordinal);
@@ -6111,7 +6119,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("$pageRows.Count -ne 7", body, StringComparison.Ordinal);
         Assert.Contains("$actionRows.Count -ne 2", body, StringComparison.Ordinal);
         Assert.Contains("The command palette must not contain a Compose destination.", body, StringComparison.Ordinal);
-        Assert.Equal(5, body.Split("Assert-Calls 0 $startupTrace").Length - 1);
+        Assert.Equal(6, body.Split("Assert-Calls 0 $startupTrace").Length - 1);
         Assert.DoesNotContain("InvokePattern", body, StringComparison.Ordinal);
 
         var missingGuide = FunctionBody(source, "function Assert-MissingGuideJourney {");

@@ -198,19 +198,47 @@ public sealed class CommandPaletteTests
     }
 
     [Fact]
+    public void CanOpenTracksSelectionAndFilteredResultCount()
+    {
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+        var notifications = new List<bool>();
+        palette.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(CommandPaletteViewModel.CanOpen))
+                notifications.Add(palette.CanOpen);
+        };
+
+        palette.Search("no-such-palette-result", ContainerInventoryState.Unknown, null, null);
+        Assert.False(palette.CanOpen);
+
+        palette.Search("", ContainerInventoryState.Unknown, null, null);
+        palette.SelectedResult = null;
+        Assert.False(palette.CanOpen);
+        palette.SelectedResult = palette.Results[0];
+        Assert.True(palette.CanOpen);
+
+        palette.Search("no-such-palette-result", ContainerInventoryState.Unknown, null, null);
+        Assert.False(palette.CanOpen);
+        Assert.Contains(false, notifications);
+        Assert.Contains(true, notifications);
+    }
+
+    [Fact]
     public void PaletteXamlLocalizesAndNamesKeyboardOperableControls()
     {
         var dialog = LoadDialog();
         Assert.Equal("PodWin.App.CommandPaletteDialog", (string?)dialog.Root!.Attribute(xaml + "Class"));
         Assert.Equal("CommandPaletteDialog", (string?)dialog.Root.Attribute("AutomationProperties.AutomationId"));
         Assert.Equal("Primary", (string?)dialog.Root.Attribute("DefaultButton"));
+        Assert.Equal("{x:Bind ViewModel.CanOpen, Mode=OneWay}",
+            (string?)dialog.Root.Attribute("IsPrimaryButtonEnabled"));
         Assert.Equal("CommandPalette_Opened", (string?)dialog.Root.Attribute("Opened"));
         Assert.Equal("PrimaryButton_Click", (string?)dialog.Root.Attribute("PrimaryButtonClick"));
         var content = Assert.Single(dialog.Root.Descendants(presentation + "Grid"),
             element => element.Attribute("MinWidth") is not null);
         Assert.Equal("500", (string?)content.Attribute("MinWidth"));
         Assert.Equal("620", (string?)content.Attribute("MaxWidth"));
-        Assert.Equal("560", (string?)content.Attribute("MaxHeight"));
+        Assert.Equal("600", (string?)content.Attribute("MaxHeight"));
         Assert.True(resources.ContainsKey("CommandPaletteDialog.Title"));
         Assert.True(resources.ContainsKey("CommandPaletteDialog.PrimaryButtonText"));
         Assert.True(resources.ContainsKey("CommandPaletteDialog.CloseButtonText"));
@@ -234,7 +262,12 @@ public sealed class CommandPaletteTests
         var resultsList = Assert.Single(dialog.Descendants(), element =>
             (string?)element.Attribute(xaml + "Uid") == "CommandPaletteResults");
         Assert.Equal("{Binding Source={StaticResource GroupedResults}}", (string?)resultsList.Attribute("ItemsSource"));
-        Assert.Equal("400", (string?)resultsList.Attribute("MaxHeight"));
+        Assert.Equal("{StaticResource PodWinCommandPaletteResultsMaxHeight}",
+            (string?)resultsList.Attribute("MaxHeight"));
+        var resourceDoubles = dialog.Root.Elements(presentation + "ContentDialog.Resources")
+            .Elements(xaml + "Double")
+            .ToDictionary(element => (string)element.Attribute(xaml + "Key")!, element => element.Value);
+        Assert.Equal("444", resourceDoubles["PodWinCommandPaletteResultsMaxHeight"]);
         var groupStyle = Assert.Single(resultsList.Elements(presentation + "ListView.GroupStyle")
             .Elements(presentation + "GroupStyle"));
         Assert.Equal("{StaticResource PodWinCompactListHeaderItemStyle}",
