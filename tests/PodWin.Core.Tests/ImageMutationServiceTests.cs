@@ -219,7 +219,7 @@ public sealed class ImageMutationServiceTests
     }
 
     [Theory]
-    [InlineData("example/web")]
+    [InlineData("example/web:latest")]
     [InlineData("example/web:release_1")]
     [InlineData("registry.example:5000/team/image:Release_1")]
     public async Task TagRequiresValidatedReferenceAndTargetsTheExactImageIdentity(string targetReference)
@@ -235,12 +235,12 @@ public sealed class ImageMutationServiceTests
         Assert.Equal(usedId, Assert.Single(plan.Targets).ImageId);
         Assert.True(result.IsSuccess);
         Assert.Equal((usedId, targetReference), Assert.Single(port.Tags));
-        Assert.Single(port.Reads);
+        Assert.Equal(3, port.Reads.Count);
         Assert.Empty(port.Mutations);
     }
 
     [Theory]
-    [InlineData("example/web")]
+    [InlineData("example/web:latest")]
     [InlineData("example/web:release_1")]
     [InlineData("registry.example:5000/team/image:Release_1")]
     public async Task TagRejectsDigestDestinationsBeforeConfirmationOrDispatch(string reference)
@@ -268,12 +268,99 @@ public sealed class ImageMutationServiceTests
     {
         var inventory = Inventory([Image(usedId, "example/web", "stable")], []);
         Assert.Throws<ArgumentException>(() =>
+            ImageMutationPlanner.CreateTagPlan(inventory, usedId, "example/web"));
+        Assert.Throws<ArgumentException>(() =>
             ImageMutationPlanner.CreateTagPlan(inventory, usedId, "EXAMPLE/web:bad"));
         Assert.Throws<ArgumentException>(() =>
             ImageMutationPlanner.CreateTagPlan(
                 Inventory([Image(usedId, "example/web", "stable"), Image(danglingId, "example/web", "release")], []),
                 usedId,
                 "example/web:release"));
+    }
+
+    [Fact]
+    public async Task TagAlreadyPresentReportsWithoutMutation()
+    {
+        var inventory = Inventory(
+            [Image(usedId, "example/web", "stable"),
+             Image(usedId, "example/web", "release")], []);
+        var port = new FakePort(inventory);
+        var service = new ImageMutationService(port);
+        var plan = ImageMutationPlanner.CreateTagPlan(inventory, usedId, "example/web:release");
+
+        var result = await service.ExecuteAsync(plan, service.Confirm(plan), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("AlreadyTagged", Assert.Single(result.Items).ErrorCode);
+        Assert.Empty(port.Tags);
+        Assert.Single(port.Reads);
+    }
+
+    [Fact]
+    public async Task TagRevalidatesImmediatelyBeforeDispatch()
+    {
+        var initial = Inventory([Image(usedId, "example/web", "stable")], []);
+        var changed = Inventory(
+            [Image(usedId, "example/web", "stable"),
+             Image(danglingId, "example/web", "changed")], []);
+        var port = new SequencedPort([initial, changed], (_, _) =>
+            throw new Xunit.Sdk.XunitException("A stale tag must not be dispatched."));
+        var service = new ImageMutationService(port);
+        var plan = ImageMutationPlanner.CreateTagPlan(initial, usedId, "example/web:release");
+
+        await Assert.ThrowsAsync<ImageMutationPlanStaleException>(() =>
+            service.ExecuteAsync(plan, service.Confirm(plan), CancellationToken.None));
+
+        Assert.Equal(2, port.ReadCount);
+        Assert.Equal(0, port.TagCount);
+    }
+
+    [Fact]
+    public void UiSurfacesAStalePlanAsUnknownWithoutRetry()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        Assert.Contains("catch (ImageMutationPlanStaleException)", source, StringComparison.Ordinal);
+        Assert.Contains("ImageTagExecutionOutcome.TagPlanStale", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("ExecuteAsync(plan, service.Confirm(plan), token);\\n            ExecuteAsync",
+            source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TagFailedRefreshReportsUnknownRatherThanSuccess()
+    {
+        var initial = Inventory([Image(usedId, "example/web", "stable")], []);
+        var port = new SequencedPort(
+            [initial, initial, new IOException("refresh failed")], (imageId, reference) =>
+            {
+                Assert.Equal(usedId, imageId);
+                Assert.Equal("example/web:release", reference);
+            });
+        var service = new ImageMutationService(port);
+        var plan = ImageMutationPlanner.CreateTagPlan(initial, usedId, "example/web:release");
+
+        var result = await service.ExecuteAsync(plan, service.Confirm(plan), CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("TagRefreshFailed", Assert.Single(result.Items).ErrorCode);
+        Assert.Equal(1, port.TagCount);
+    }
+
+    [Fact]
+    public async Task TagUnverifiableMappingIsUnknown()
+    {
+        var initial = Inventory([Image(usedId, "example/web", "stable")], []);
+        var wrong = Inventory(
+            [Image(usedId, "example/web", "stable"),
+             Image(danglingId, "example/web", "release")], []);
+        var port = new SequencedPort([initial, initial, wrong], (_, _) => { });
+
+        var plan = ImageMutationPlanner.CreateTagPlan(initial, usedId, "example/web:release");
+        var service = new ImageMutationService(port);
+        var result = await service.ExecuteAsync(
+            plan, service.Confirm(plan), CancellationToken.None);
+
+        Assert.Equal(ImageMutationItemStatus.Unknown, Assert.Single(result.Items).Status);
+        Assert.Equal("TagOutcomeUnverifiable", Assert.Single(result.Items).ErrorCode);
     }
 
     [Fact]
@@ -578,6 +665,7 @@ public sealed class ImageMutationServiceTests
 
     private sealed class FakePort(Inventory inventory) : IImageMutationPort
     {
+        private Inventory current = inventory;
         private int removeCount;
         public List<(string ImageId, bool Force)> Mutations { get; } = [];
         public List<(string ImageId, string TargetReference)> Tags { get; } = [];
@@ -589,7 +677,7 @@ public sealed class ImageMutationServiceTests
         {
             cancellationToken.ThrowIfCancellationRequested();
             Reads.Add(1);
-            return Task.FromResult(inventory);
+            return Task.FromResult(current);
         }
 
         public Task<ImageMutationPortResult> RemoveImageAsync(
@@ -617,6 +705,10 @@ public sealed class ImageMutationServiceTests
         {
             cancellationToken.ThrowIfCancellationRequested();
             Tags.Add((exactImageId, targetReference));
+            var separator = targetReference.LastIndexOf(':');
+            var images = current.Images.ToList();
+            images.Add(Image(exactImageId, targetReference[..separator], targetReference[(separator + 1)..]));
+            current = new Inventory(current.Containers, images, current.CapturedAt);
             return Task.FromResult(new ImageMutationPortResult(ImageMutationItemStatus.Succeeded));
         }
     }
@@ -654,5 +746,32 @@ public sealed class ImageMutationServiceTests
             string targetReference,
             CancellationToken cancellationToken)
             => throw new InvalidOperationException("Tag is not used by these tests.");
+    }
+
+    private sealed class SequencedPort(
+        IEnumerable<object> reads, Action<string, string> onTag) : IImageMutationPort
+    {
+        private readonly Queue<object> readQueue = new(reads);
+        public int ReadCount { get; private set; }
+        public int TagCount { get; private set; }
+
+        public Task<Inventory> ReadInventoryAsync(CancellationToken cancellationToken)
+        {
+            ReadCount++;
+            var next = readQueue.Dequeue();
+            return next is Exception error ? Task.FromException<Inventory>(error) : Task.FromResult((Inventory)next);
+        }
+
+        public Task<ImageMutationPortResult> RemoveImageAsync(
+            string exactImageId, bool force, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException();
+
+        public Task<ImageMutationPortResult> TagImageAsync(
+            string exactImageId, string targetReference, CancellationToken cancellationToken)
+        {
+            TagCount++;
+            onTag(exactImageId, targetReference);
+            return Task.FromResult(new ImageMutationPortResult(ImageMutationItemStatus.Succeeded));
+        }
     }
 }

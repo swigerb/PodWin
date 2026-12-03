@@ -44,6 +44,43 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task NativeSmokeImageTagUsesTheOwnedSessionAndVerifiesTheAlias()
+    {
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.ImageTagArgument]);
+        using var lease = fake.CreateNew(NativeSmokeRuntime.OwnedRequest);
+        using var owner = fake.Create(NativeSmokeRuntime.OwnedRequest, NativeSmokeRuntime.OwnedStoragePath);
+        owner.Start();
+        var session = new RuntimeSession(70, "PodWin");
+        var port = new NativeSmokeImageMutationPort(fake, session, NativeSmokeRuntime.TagAliasReference);
+        var inventory = await port.ReadInventoryAsync(default);
+        var plan = ImageMutationPlanner.CreateTagPlan(
+            inventory, NativeSmokeRuntime.SmokeImageId, NativeSmokeRuntime.TagAliasReference);
+
+        var service = new ImageMutationService(port);
+        var result = await service.ExecuteAsync(plan, service.Confirm(plan), default);
+
+        Assert.True(result.IsSuccess);
+        Assert.Contains("owned:image-tag", fake.Trace, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NativeSmokeImageTagJourneyIsPinned()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains("[switch] $ImageTag", script, StringComparison.Ordinal);
+        Assert.Contains("--native-smoke-image-tag", script, StringComparison.Ordinal);
+        foreach (var scenario in new[]
+                 {
+                     "collision", "already-tagged", "alias success", "stale-plan",
+                     "uncertain outcome"
+                 })
+            Assert.Contains(scenario, script, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("PASS: local tag cancel", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ContainerActionScenarioUsesAFullIdAndCountsOnlyDispatchedMutations()
     {
         var fake = NativeSmokeRuntime.FromArguments(

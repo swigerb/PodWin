@@ -4,7 +4,7 @@ namespace PodWin.Presentation;
 
 public sealed class PodWinChannelCapabilities
 {
-    public PodWinChannelCapabilities(RuntimeChannel channel)
+    public PodWinChannelCapabilities(RuntimeChannel channel, bool supportsImageTag = false)
     {
         Channel = channel switch
         {
@@ -13,6 +13,7 @@ public sealed class PodWinChannelCapabilities
                 "PodWin channel capabilities require the Direct or Store channel.")
         };
         ShowsComposePage = false; // Flip only if the owner reopens #9.
+        SupportsImageTag = supportsImageTag;
     }
 
     public static PodWinChannelCapabilities Direct { get; } = new(RuntimeChannel.Direct);
@@ -24,10 +25,12 @@ public sealed class PodWinChannelCapabilities
     public SessionCreationRequest LegacyOwnedSessionRequest => new(LegacyOwnedSessionName, 2, 2048);
     public bool SupportsOwnedSessions => Channel is RuntimeChannel.Direct or RuntimeChannel.Store;
     public bool SupportsImagePull => SupportsOwnedSessions;
+    public bool SupportsImageTag { get; }
     public bool SupportsAgentSandboxes => SupportsOwnedSessions;
     public bool SupportsMcp => SupportsAgentSandboxes;
     public bool ShowsAgentSandboxSettings => SupportsAgentSandboxes;
     public bool ShowsImagePull => SupportsImagePull;
+    public bool ShowsImageTag => SupportsImageTag;
     public bool ShowsComposePage { get; }
 
     public bool IsNavigationAvailable(NavigationDestination destination) =>

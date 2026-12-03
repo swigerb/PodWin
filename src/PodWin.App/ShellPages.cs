@@ -24,6 +24,9 @@ internal sealed record ShellPages(MainViewModel Main, SettingsViewModel Settings
     internal Action OpenSessionControls { get; init; } = null!;
     internal Action<ContainerSummary> ShowContainer { get; init; } = null!;
     internal Func<ImageSummary, CancellationToken, Task<ImageInspect>> InspectImageAsync { get; init; } = null!;
+    internal Func<ImageListItem, ImageTagViewModel> CreateImageTagViewModel { get; init; } = null!;
+    internal Func<ImageTagViewModel, ImageMutationPlan, XamlRoot?, Task<ImageMutationExecutionResult>>
+        TagImageAsync { get; init; } = null!;
     internal Func<Task> RefreshVolumesAsync { get; init; } = null!;
     internal Func<ContainerSummary, ContainerMutationAction, XamlRoot?, Task>
         MutateContainerAsync { get; init; } = null!;

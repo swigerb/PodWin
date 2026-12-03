@@ -1513,6 +1513,31 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ImageCopyReferenceAction.AutomationProperties.Name" xml:space="preserve"><value>Copy reference to the clipboard</value></data>
   <data name="ImageUsedByAction.Text" xml:space="preserve"><value>Show containers using this image</value></data>
   <data name="ImageUsedByAction.AutomationProperties.Name" xml:space="preserve"><value>Show containers using this image in Image details</value></data>
+  <data name="ImageAddTagAction.Text" xml:space="preserve"><value>Add local tag</value></data>
+  <data name="ImageAddTagAction.AutomationProperties.Name" xml:space="preserve"><value>Add local tag without removing the current tags</value></data>
+  <data name="ImageTagActionUnavailable" xml:space="preserve"><value>Add local tag (unavailable: this WSLc image-tag route is not qualified)</value></data>
+  <data name="ImageTagDialog.Title" xml:space="preserve"><value>Add a local tag</value></data>
+  <data name="ImageTagDialog.PrimaryButtonText" xml:space="preserve"><value>Review tag…</value></data>
+  <data name="ImageTagDialog.CloseButtonText" xml:space="preserve"><value>Cancel</value></data>
+  <data name="ImageTagDialog.AutomationProperties.Name" xml:space="preserve"><value>Add a local image tag</value></data>
+  <data name="ImageTagUnavailable.Title" xml:space="preserve"><value>Local tagging unavailable</value></data>
+  <data name="ImageTagUnavailable.AutomationProperties.Name" xml:space="preserve"><value>Local tagging unavailable</value></data>
+  <data name="ImageTagUnavailableReason" xml:space="preserve"><value>Tagging needs the current PodWin-owned, running session and a qualified adapter. The production WSLc tag route is not qualified.</value></data>
+  <data name="ImageTagSourceLabel.Text" xml:space="preserve"><value>Source image ID</value></data>
+  <data name="ImageTagTarget.Header" xml:space="preserve"><value>New repository and tag</value></data>
+  <data name="ImageTagTarget.PlaceholderText" xml:space="preserve"><value>example/web:local</value></data>
+  <data name="ImageTagTarget.AutomationProperties.Name" xml:space="preserve"><value>New repository and tag</value></data>
+  <data name="ImageTagTargetHelp" xml:space="preserve"><value>Enter an explicit repository:tag. Digest destinations are not accepted.</value></data>
+  <data name="ImageTagValidation.AutomationProperties.Name" xml:space="preserve"><value>Local image tag problem</value></data>
+  <data name="ImageTagInvalidReference" xml:space="preserve"><value>Enter a valid, explicit repository:tag. Do not use a digest or a reference already assigned to another image.</value></data>
+  <data name="ImageTagConfirmationTitle" xml:space="preserve"><value>Add this local image tag?</value></data>
+  <data name="ImageTagConfirmationMessage" xml:space="preserve"><value>Add {1} to image {0} in session {2}? Existing tags will remain. PodWin will not push, delete, untag, prune, or force.</value></data>
+  <data name="ImageTagConfirm" xml:space="preserve"><value>Add local tag</value></data>
+  <data name="ImageTagCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="ImageTagAlreadyTagged" xml:space="preserve"><value>Already tagged. The requested reference already points to this image; nothing changed.</value></data>
+  <data name="ImageTagSucceeded" xml:space="preserve"><value>Local tag added. The new reference maps to the source image and its existing tags remain.</value></data>
+  <data name="ImageTagUnknownOutcome" xml:space="preserve"><value>Tag outcome is unknown. PodWin could not verify the requested mapping and preserved tags. Refresh before inspecting or retrying.</value></data>
+  <data name="ImageTagCanceled" xml:space="preserve"><value>Tag canceled. Refresh before inspecting or retrying.</value></data>
   <data name="ImagesActionIdCopied" xml:space="preserve"><value>Image ID copied. It is excluded from clipboard history and not synced to other devices.</value></data>
   <data name="ImagesActionReferenceCopied" xml:space="preserve"><value>Image reference copied. It is excluded from clipboard history and not synced to other devices.</value></data>
   <data name="ImagesActionClipboardUnavailable" xml:space="preserve"><value>The Windows clipboard is unavailable. Nothing was copied.</value></data>

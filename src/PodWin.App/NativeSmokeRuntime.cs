@@ -106,7 +106,8 @@ internal sealed class NativeSmokeRuntime(
     NativeSmokeAgentSandboxScenario agentSandboxScenario = NativeSmokeAgentSandboxScenario.Unavailable,
     TimeSpan? lateTerminationDelayOverride = null, bool retainedReusable = false,
     bool updateRestart = false, bool updateRestartFailure = false, Action<string>? updateApplyDiagnostic = null,
-    bool retainedSandboxStorage = false, bool arm64 = false, bool containerActions = false)
+    bool retainedSandboxStorage = false, bool arm64 = false, bool containerActions = false,
+    bool imageTag = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     DirectUpdates.IUpdateBackend, IPrivateStorageRepairer, IClipboardTextWriter
 {
@@ -122,6 +123,7 @@ internal sealed class NativeSmokeRuntime(
     internal const string LargeInventoryArgument = "--native-smoke-large-inventory";
     internal const string VolumesArgument = "--native-smoke-volumes";
     internal const string ContainerActionsArgument = "--native-smoke-container-actions";
+    internal const string ImageTagArgument = "--native-smoke-image-tag";
     internal const int LargeInventoryRows = 1000;
     internal const int VolumeInventoryRows = 40;
     internal const string LongSessionNameArgument = "--native-smoke-long-session-name";
@@ -179,6 +181,11 @@ internal sealed class NativeSmokeRuntime(
     private int ownedStage;
     private bool ownedRegistered;
     private volatile bool ownedImagePulled;
+    private readonly bool imageTagScenario = imageTag;
+    private readonly HashSet<string> ownedTagReferences =
+        [TagExistingReference];
+    private bool imageTagStaleInventory;
+    private int imageTagMutations;
     private readonly NativeSmokeOwnedScenario ownedScenarioMode = ownedScenario;
     private readonly NativeSmokeAgentSandboxScenario agentSandboxScenarioMode = agentSandboxScenario;
     private int agentSandboxOperations;
@@ -273,6 +280,10 @@ internal sealed class NativeSmokeRuntime(
             throw new ArgumentException("Select at most one native smoke agent sandbox snapshot.", nameof(arguments));
         var volumes = arguments.Contains(VolumesArgument, StringComparer.Ordinal);
         var containerActions = arguments.Contains(ContainerActionsArgument, StringComparer.Ordinal);
+        var imageTag = arguments.Contains(ImageTagArgument, StringComparer.Ordinal);
+        if (imageTag && arguments.Count(argument =>
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
+            throw new ArgumentException("The image-tag native smoke scenario runs alone.", nameof(arguments));
         if (containerActions && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The container-actions native smoke scenario runs alone.", nameof(arguments));
@@ -303,7 +314,7 @@ internal sealed class NativeSmokeRuntime(
                 updateRestart || updateRestartFailure))
             throw new ArgumentException("The Arm64 native smoke scenario runs alone.", nameof(arguments));
         return new(retry,
-            succeed ? NativeSmokeOwnedScenario.Succeed
+            succeed || imageTag ? NativeSmokeOwnedScenario.Succeed
             : fail ? NativeSmokeOwnedScenario.StartFails
             : late ? NativeSmokeOwnedScenario.LateTermination : NativeSmokeOwnedScenario.Refuse,
             large, volumes, offscreen, longName,
@@ -316,7 +327,7 @@ internal sealed class NativeSmokeRuntime(
             : agentDisabled ? NativeSmokeAgentSandboxScenario.Disabled : NativeSmokeAgentSandboxScenario.Unavailable,
             retainedReusable: retainedReusableScenario, updateRestart: updateRestart,
             updateRestartFailure: updateRestartFailure, updateApplyDiagnostic: updateApplyDiagnostic, retainedSandboxStorage: retainedStorageScenario,
-            arm64: arm64, containerActions: containerActions);
+            arm64: arm64, containerActions: containerActions, imageTag: imageTag);
     }
 
     private static NativeSmokeAgentSandboxSnapshot AgentSandboxSnapshotFor(NativeSmokeAgentSandboxScenario scenario) =>
@@ -822,6 +833,11 @@ internal sealed class NativeSmokeRuntime(
         """;
 
     internal const string OwnedPullReference = "example.invalid/podwin/pulled:fixture";
+    internal const string TagAliasReference = "example.invalid/podwin/alias:fixture";
+    internal const string TagExistingReference = "example.invalid/podwin/existing:fixture";
+    internal const string TagCollisionReference = "example.invalid/podwin/collision:fixture";
+    internal const string TagStaleReference = "example.invalid/podwin/stale:fixture";
+    internal const string TagUncertainReference = "example.invalid/podwin/uncertain:fixture";
 
     internal const string FailingPullReference = "example.invalid/podwin/failing:fixture";
     internal const string CancelablePullReference = "example.invalid/podwin/cancelable:fixture";
@@ -843,7 +859,8 @@ internal sealed class NativeSmokeRuntime(
                     : ownedNetworkContainers),
             ["container", "inspect", "--format", "json", OwnedNetworkEndpointContainerId] =>
                 ("owned:container-inspect", ownedNetworkContainerInspect),
-            ["image", "list", "--all", "--no-trunc", "--format", "json"] => ("owned:images", ownedImagePulled ? pulledImageList : ""),
+            ["image", "list", "--all", "--no-trunc", "--format", "json"] =>
+                ("owned:images", imageTagScenario ? OwnedTagImageList() : ownedImagePulled ? pulledImageList : ""),
             ["network", "list", "--no-trunc", "--format", "json"] => ("owned:networks", ownedNetworkList),
             ["network", "inspect", "--format", "json", OwnedNetworkId, OwnedDeletableNetworkId] =>
                 ("owned:network-inspect", $"[{ownedNetworkInspect[1..^1]},{ownedDeletableNetworkInspect[1..^1]}]"),
@@ -863,9 +880,64 @@ internal sealed class NativeSmokeRuntime(
         Changed?.Invoke();
     }
 
+    private string OwnedTagImageList()
+    {
+        lock (gate)
+        {
+            var includeStale = imageTagStaleInventory;
+            imageTagStaleInventory = false;
+            var rows = new List<string>
+            {
+                $$"""{"ID":"{{SmokeImageId}}","Repository":"smoke","Tag":"latest","Size":"1 MB"}""",
+                $$"""{"ID":"{{SmokeImageId}}","Repository":"example.invalid/podwin/existing","Tag":"fixture","Size":"1 MB"}""",
+                $$"""{"ID":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","Repository":"example.invalid/podwin/collision","Tag":"fixture","Size":"1 MB"}"""
+            };
+            foreach (var reference in ownedTagReferences.Order(StringComparer.Ordinal))
+                if (reference != TagExistingReference)
+                {
+                    var separator = reference.LastIndexOf(':');
+                    rows.Add($$"""{"ID":"{{SmokeImageId}}","Repository":"{{reference[..separator]}}","Tag":"{{reference[(separator + 1)..]}}","Size":"1 MB"}""");
+                }
+            if (includeStale)
+                rows.Add("""{"ID":"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","Repository":"smoke","Tag":"changed","Size":"1 MB"}""");
+            return string.Join('\n', rows);
+        }
+    }
+
     internal void RecordDetailsClosed() => Record("details:closed");
 
     internal void RecordVolumeDetailsClosed() => Record("volume-details:closed");
+    internal void BeforeImageTagInventoryRead(int readNumber, string targetReference)
+    {
+        lock (gate)
+        {
+            if (targetReference == TagStaleReference && readNumber == 2)
+            {
+                imageTagStaleInventory = true;
+                trace.Add("owned:image-tag-stale");
+            }
+            if (targetReference == TagUncertainReference && readNumber >= 3)
+                throw new IOException("Synthetic image-tag refresh failure.");
+        }
+    }
+
+    internal Task<ImageMutationPortResult> TagOwnedImageAsync(
+        string exactImageId, string targetReference, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (gate)
+        {
+            if (!imageTagScenario || !ownedRegistered || exactImageId != SmokeImageId)
+                throw new InvalidOperationException("Native smoke cannot tag this owner or image.");
+            imageTagMutations++;
+            trace.Add("owned:image-tag");
+            if (targetReference == TagAliasReference)
+                ownedTagReferences.Add(targetReference);
+        }
+        Changed?.Invoke();
+        return Task.FromResult(new ImageMutationPortResult(ImageMutationItemStatus.Succeeded));
+    }
+
     internal void RecordRetainedSandboxMutation(string action, Guid id)
     {
         if (!retainedSandboxStorage || action is not ("acquire" or "delete") ||
@@ -1024,6 +1096,7 @@ internal sealed class NativeSmokeRuntime(
                     throw;
                 }
             }
+
             fixture.PullOwnedImage(request, progress);
         }
 
@@ -1086,4 +1159,31 @@ internal sealed class NativeSmokeRuntime(
         Record("update:apply");
         updateApplyOutput(UpdateApplyMarker);
     }
+}
+
+internal sealed class NativeSmokeImageMutationPort(
+    ICommandRunner runner,
+    RuntimeSession session,
+    string targetReference) : IImageMutationPort
+{
+    private readonly WslcClient client = new(runner);
+    private readonly NativeSmokeRuntime runtime = runner as NativeSmokeRuntime
+        ?? throw new ArgumentException("Native smoke requires its in-memory runtime.", nameof(runner));
+    private int reads;
+
+    public async Task<Inventory> ReadInventoryAsync(CancellationToken cancellationToken)
+    {
+        runtime.BeforeImageTagInventoryRead(
+            Interlocked.Increment(ref reads), targetReference);
+        return await client.ReadInventoryAsync(session, cancellationToken);
+    }
+
+    public Task<ImageMutationPortResult> RemoveImageAsync(
+        string exactImageId, bool force, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<ImageMutationPortResult> TagImageAsync(
+        string exactImageId, string targetReference, CancellationToken cancellationToken) =>
+        runtime.TagOwnedImageAsync(
+            exactImageId, targetReference, cancellationToken);
 }

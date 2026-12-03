@@ -318,6 +318,8 @@ param(
     [switch] $CloseDialogFast,
     [Parameter(ParameterSetName = 'ImagePull')]
     [switch] $ImagePull,
+    [Parameter(ParameterSetName = 'ImageTag')]
+    [switch] $ImageTag,
     [Parameter(ParameterSetName = 'Volumes')]
     [switch] $Volumes,
     [Parameter(ParameterSetName = 'AgentSandboxes')]
@@ -4182,6 +4184,88 @@ function Open-ImagePullDialog([string]$reference) {
     $box = Wait-ForUi { By-Id 'ImagePullReference' } 'the pull reference box in the Pull image dialog'
     $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($reference)
     return $box
+}
+
+function Open-ImageTagDialog([string]$reference) {
+    $source = Wait-ForUi { By-Name 'smoke' } 'the source image repository'
+    $row = $source
+    while ($row -and $row.Current.ControlType -ne [System.Windows.Automation.ControlType]::ListItem) {
+        $row = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($row)
+    }
+    if (-not $row) { throw 'The smoke repository did not have an image row ancestor.' }
+    $buttons = @($row.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.Condition]::TrueCondition))
+    $more = @($buttons | Where-Object {
+        $_.Current.AutomationId.StartsWith('ImagesRowActions_', [StringComparison]::Ordinal)
+    })[0]
+    if (-not $more) { throw 'The source image row did not expose its More button.' }
+    $more.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $add = Wait-ForUi { By-Name 'Add local tag without removing the current tags' } 'Add local tag menu item'
+    $add.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $box = Wait-ForUi { By-Id 'ImageTagTarget' } 'the local tag target box'
+    $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($reference)
+    $id = Wait-ForUi { By-Id 'ImageTagSourceId' } 'the full source image ID'
+    if ($id.Current.Name -cne 'sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210') {
+        throw 'The local tag dialog did not expose the full source image ID.'
+    }
+    return $box
+}
+
+function Assert-ImageTagJourney {
+    Open-SessionFlyout
+    Invoke-Button 'CreateOwnedSessionButton'
+    Continue-DefaultSessionSetup 'Image tag create'
+    $null = Wait-ForUi { Visible-Name 'Create and connect to PodWin?' } 'image tag create consent title'
+    Invoke-Button 'PrimaryButton'
+    Assert-RunningOwnedSessionFlyout 'image-tag owned session' 'Connected · PodWin session'
+    Close-SessionFlyout
+    Select-Navigation 'NavigateImages' 'Images for local tag journey'
+    $null = Wait-ForUi { By-Id 'ImageInventory' } 'local tag image inventory'
+
+    $alias = 'example.invalid/podwin/alias:fixture'
+    $null = Open-ImageTagDialog $alias
+    Invoke-Button 'ImageTagReview'
+    $null = Wait-ForUi { Visible-Name 'Add this local image tag?' } 'local tag consent'
+    $null = Wait-ForUi { By-NamePrefix "Add $alias to image sha256:fedcba9876543210" } 'consent source and destination'
+    $null = Wait-ForUi {
+        By-NamePrefix "Add $alias to image sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210 in session PodWin?"
+    } 'consent exact target session'
+    Invoke-Button 'CloseButton'
+    if (By-Name 'Local tag added. The new reference maps to the source image and its existing tags remain.') {
+        throw 'Cancel on local tag consent reported a mutation.'
+    }
+
+    $null = Open-ImageTagDialog 'example.invalid/podwin/collision:fixture'
+    Invoke-Button 'ImageTagReview'
+    $null = Wait-ForUi { By-Id 'ImageTagValidation' } 'collision validation'
+    if (Visible-Name 'Add this local image tag?') { throw 'A colliding local tag opened confirmation.' }
+    Invoke-Button 'CloseButton'
+
+    $null = Open-ImageTagDialog 'example.invalid/podwin/existing:fixture'
+    Invoke-Button 'ImageTagReview'
+    $null = Wait-ForUi { Visible-Name 'Add this local image tag?' } 'already-tagged confirmation'
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi { By-Name 'Already tagged. The requested reference already points to this image; nothing changed.' } 'already-tagged status'
+
+    $null = Open-ImageTagDialog $alias
+    Invoke-Button 'ImageTagReview'
+    $null = Wait-ForUi { Visible-Name 'Add this local image tag?' } 'alias success confirmation'
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi { By-Name 'Local tag added. The new reference maps to the source image and its existing tags remain.' } 'alias success status'
+
+    $null = Open-ImageTagDialog 'example.invalid/podwin/stale:fixture'
+    Invoke-Button 'ImageTagReview'
+    $null = Wait-ForUi { Visible-Name 'Add this local image tag?' } 'stale-plan confirmation'
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi { By-Name 'Tag outcome is unknown. PodWin could not verify the requested mapping and preserved tags. Refresh before inspecting or retrying.' } 'stale-plan refusal status'
+
+    $null = Open-ImageTagDialog 'example.invalid/podwin/uncertain:fixture'
+    Invoke-Button 'ImageTagReview'
+    $null = Wait-ForUi { Visible-Name 'Add this local image tag?' } 'uncertain outcome confirmation'
+    Invoke-Button 'PrimaryButton'
+    $unknown = Wait-ForUi { By-Name 'Tag outcome is unknown. PodWin could not verify the requested mapping and preserved tags. Refresh before inspecting or retrying.' } 'uncertain outcome status'
+    Assert-StatusText $unknown $window.Current.BoundingRectangle 'uncertain local tag status'
+    Write-Host 'PASS: local tag cancel, collision, already-present, alias, stale-plan, and uncertain-outcome journeys completed.'
 }
 
 function Assert-ImagePullJourney {
@@ -12809,6 +12893,7 @@ try {
     if ($Arm64) { $startInfo.Arguments = '--native-smoke-arm64' }
     if ($OwnedSession) { $startInfo.Arguments = '--native-smoke-owned-session' }
     if ($ImagePull) { $startInfo.Arguments = '--native-smoke-owned-session' }
+    if ($ImageTag) { $startInfo.Arguments = '--native-smoke-image-tag' }
     if ($AgentSandboxes) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-populated' }
     if ($AgentSandboxKill) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-kill' }
     if ($AgentSandboxMcpEnable) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-mcp-enable' }
@@ -12987,6 +13072,12 @@ try {
     if ($ImagePull) {
         $phase = 'owned image pull journey'
         Assert-ImagePullJourney
+        return
+    }
+
+    if ($ImageTag) {
+        $phase = 'owned image tag journey'
+        Assert-ImageTagJourney
         return
     }
 

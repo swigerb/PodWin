@@ -13,6 +13,12 @@ namespace PodWin.App;
 
 public sealed partial class ImagesPage : Page
 {
+    internal enum ImageTagExecutionOutcome
+    {
+        AlreadyTagged,
+        TagPlanStale
+    }
+
     private ShellPages pages = null!;
     private bool synchronizingRows;
     private readonly FocusRestoration pullFocus = new();
@@ -178,8 +184,14 @@ public sealed partial class ImagesPage : Page
             {
                 var id when id == row.CopyReferenceAutomationId => !IsDangling(row),
                 var id when id == row.UsedByAutomationId => row.ContainerCount > 0,
+                var id when id == row.AddTagAutomationId => ShowsImageTag(row),
                 _ => true
             };
+            if (AutomationProperties.GetAutomationId(item) == row.AddTagAutomationId &&
+                !pages.ChannelCapabilities.SupportsImageTag)
+            {
+                item.Text = pages.Strings.GetString("ImageTagActionUnavailable");
+            }
         }
     }
 
@@ -227,6 +239,30 @@ public sealed partial class ImagesPage : Page
             !ViewModel.CanUseIdentity(row) || row.ContainerCount is not > 0)
             return;
         await ShowDetailsAsync(row, selectUsedBy: true);
+    }
+
+    private bool ShowsImageTag(ImageListItem row) =>
+        pages.ChannelCapabilities.ShowsImageTag && ViewModel.CanUseIdentity(row);
+
+    private async void AddTag_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: ImageListItem row } || !ShowsImageTag(row))
+            return;
+        var model = pages.CreateImageTagViewModel(row);
+        ImageTagDialog? dialog = null;
+        var shown = await ContentDialogPresenter.ShowOwnedAsync(XamlRoot,
+            () => dialog = new ImageTagDialog(model) { RequestedTheme = ActualTheme },
+            prepare: null, pages.AppLifetimeToken);
+        if (!shown || dialog?.AcceptedPlan is not { } plan)
+            return;
+        var result = await pages.TagImageAsync(model, plan, XamlRoot);
+        ImagesActionStatus.Text = result.Items.Single().ErrorCode switch
+        {
+            nameof(ImageTagExecutionOutcome.AlreadyTagged) => pages.Strings.GetString("ImageTagAlreadyTagged"),
+            _ when result.IsSuccess => pages.Strings.GetString("ImageTagSucceeded"),
+            _ when result.WasCanceled => pages.Strings.GetString("ImageTagCanceled"),
+            _ => pages.Strings.GetString("ImageTagUnknownOutcome")
+        };
     }
 
     private void Copy(string text, string successKey)

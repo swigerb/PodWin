@@ -1,0 +1,30 @@
+<ContentDialog
+    x:Class="PodWin.App.ImageTagDialog"
+    x:Uid="ImageTagDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    AutomationProperties.AutomationId="ImageTagDialog"
+    DefaultButton="Close"
+    IsPrimaryButtonEnabled="{x:Bind ViewModel.CanReview, Mode=OneWay}"
+    Opened="Dialog_Opened" PrimaryButtonClick="Dialog_PrimaryButtonClick">
+    <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+        <InfoBar x:Uid="ImageTagUnavailable"
+                 AutomationProperties.AutomationId="ImageTagUnavailable"
+                 Severity="Warning" IsClosable="False"
+                 IsOpen="{x:Bind ViewModel.IsUnavailable, Mode=OneWay}"
+                 Message="{x:Bind ViewModel.UnavailableReason, Mode=OneWay}" />
+        <TextBlock x:Uid="ImageTagSourceLabel" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+        <TextBlock AutomationProperties.AutomationId="ImageTagSourceId"
+                   Text="{x:Bind ViewModel.SourceId}" TextWrapping="Wrap"
+                   FontFamily="{StaticResource PodWinMonospaceFont}" />
+        <TextBox x:Name="TargetBox" x:Uid="ImageTagTarget"
+                 AutomationProperties.AutomationId="ImageTagTarget"
+                 AutomationProperties.HelpText="{x:Bind ViewModel.TargetHelp}"
+                 Text="{x:Bind ViewModel.TargetReference, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                 TextChanged="Target_TextChanged" />
+        <InfoBar x:Name="ValidationNotice" x:Uid="ImageTagValidation"
+                 AutomationProperties.AutomationId="ImageTagValidation"
+                 AutomationProperties.LiveSetting="Assertive"
+                 Severity="Error" IsClosable="False" IsOpen="False" />
+    </StackPanel>
+</ContentDialog>

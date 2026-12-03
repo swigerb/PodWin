@@ -24,6 +24,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 {
     private readonly CancellationTokenSource lifetime = new();
     private readonly WslcClient client;
+    private readonly ICommandRunner mutationRunner;
     private readonly MainViewModel viewModel;
     private readonly SettingsViewModel settings;
     private readonly LocalDiagnostics diagnostics;
@@ -69,7 +70,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private readonly SessionShutdownCoordinator shutdown;
 #endif
 
-    public MainWindow(WslcClient client, MainViewModel viewModel, SettingsViewModel settings,
+    public MainWindow(WslcClient client, ICommandRunner mutationRunner, MainViewModel viewModel, SettingsViewModel settings,
         NavigationViewModel navigation, LocalDiagnostics diagnostics,
         CommandPaletteViewModel commandPalette, SessionLaunchFlowViewModel sessionFlow,
         SessionStatusViewModel sessionStatus, SessionFlyoutPresenterFactory sessionFlyoutFactory,
@@ -93,6 +94,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         )
     {
         this.client = client;
+        this.mutationRunner = mutationRunner;
         this.viewModel = viewModel;
         this.settings = settings;
         this.navigation = navigation;
@@ -137,6 +139,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             ReadNetworkInventoryAsync = (session, context, token) =>
                 connection.ReadNetworkInventoryAsync(session, context, token),
             DeleteNetworkAsync = DeleteNetworkAsync,
+            CreateImageTagViewModel = CreateImageTagViewModel,
+            TagImageAsync = TagImageAsync,
             PodWinVersion = CurrentPodWinVersion(channelCapabilities.Channel),
             DiagnosticsChannel = channelCapabilities.Channel,
             DiscoverAsync = DiscoverAsync,
@@ -975,6 +979,82 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         Environment.OSVersion.Version.Build,
         HostArchitecture.Current(),
         AppServices.DistributionChannel);
+
+    private ImageTagViewModel CreateImageTagViewModel(ImageListItem row)
+    {
+        var target = connectedSession ?? new RuntimeSession(0, "");
+        var available = channelCapabilities.SupportsImageTag &&
+            inventory is not null &&
+            ownedSession.Lifecycle is { State: SessionState.Running } owner &&
+            owner.Target == connectedSession &&
+            viewModel.Images.CanUseIdentity(row.Image);
+        var reason = available ? "" : strings.GetString("ImageTagUnavailableReason");
+        return new(strings, inventory ?? new([], [], DateTimeOffset.MinValue),
+            row.Image, target, available, reason);
+    }
+
+    private async Task<ImageMutationExecutionResult> TagImageAsync(
+        ImageTagViewModel model, ImageMutationPlan plan, XamlRoot? xamlRoot)
+    {
+        ImageMutationExecutionResult? outcome = null;
+        await RunOperationAsync(async token =>
+        {
+            if (!channelCapabilities.SupportsImageTag ||
+                ownedSession.Lifecycle is not { State: SessionState.Running } owner ||
+                owner.Target != model.TargetSession ||
+                model.TargetSession != connectedSession)
+                throw new InvalidOperationException(strings.GetString("ImageTagUnavailableReason"));
+            var content = string.Format(System.Globalization.CultureInfo.CurrentCulture,
+                strings.GetString("ImageTagConfirmationMessage"),
+                model.SourceId, plan.TargetReference, model.TargetSession.Name);
+            var dialog = new ContentDialog
+            {
+                XamlRoot = Root.XamlRoot,
+                RequestedTheme = DialogTheme.Of(Root.XamlRoot),
+                Title = strings.GetString("ImageTagConfirmationTitle"),
+                Content = content,
+                PrimaryButtonText = strings.GetString("ImageTagConfirm"),
+                CloseButtonText = strings.GetString("ImageTagCancel"),
+                DefaultButton = ContentDialogButton.Close
+            };
+            if (await ContentDialogPresenter.ShowAsync(dialog, token) != ContentDialogResult.Primary)
+                return;
+
+            token.ThrowIfCancellationRequested();
+            if (ownedSession.Lifecycle is not { State: SessionState.Running } current ||
+                current.Target != model.TargetSession ||
+                model.TargetSession != connectedSession)
+                throw new InvalidOperationException(strings.GetString("ImageTagUnavailableReason"));
+#if PODWIN_UI_SMOKE
+            var port = new NativeSmokeImageMutationPort(
+                mutationRunner, model.TargetSession, plan.TargetReference!);
+#else
+            var port = new WslcImageMutationPort(
+                mutationRunner, model.TargetSession, ContainerCapabilityContext());
+#endif
+            var service = new ImageMutationService(port);
+            try
+            {
+                outcome = await service.ExecuteAsync(plan, service.Confirm(plan), token);
+            }
+            catch (ImageMutationPlanStaleException)
+            {
+                outcome = new(
+                    [new(model.SourceId, ImageMutationItemStatus.Unknown,
+                        nameof(ImagesPage.ImageTagExecutionOutcome.TagPlanStale))],
+                    wasCanceled: false);
+                return;
+            }
+            if (outcome.IsSuccess)
+            {
+                var refreshed = await port.ReadInventoryAsync(token);
+                ApplyInventory(refreshed);
+            }
+        }, validation: true);
+        return outcome ?? new(
+            [new(model.SourceId, ImageMutationItemStatus.Unknown)],
+            wasCanceled: false);
+    }
 
     private async Task PullImageAsync()
     {
