@@ -3983,6 +3983,51 @@ public struct RECT { public int Left, Top, Right, Bottom; }
 }
 
 function Assert-CrashPreview {
+    if (-not ('PodWinCrashPreviewNative' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class PodWinCrashPreviewNative {
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct HighContrast {
+        public uint Size;
+        public uint Flags;
+        public IntPtr DefaultScheme;
+    }
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmGetWindowAttribute(IntPtr window, uint attribute, out int value, int size);
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SystemParametersInfoW(uint action, uint parameter, ref HighContrast contrast, uint init);
+    [DllImport("user32.dll")]
+    public static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")]
+    public static extern IntPtr SetFocus(IntPtr window);
+    [DllImport("user32.dll")]
+    public static extern bool OpenClipboard(IntPtr owner);
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetClipboardData(uint format);
+    [DllImport("user32.dll")]
+    public static extern bool CloseClipboard();
+    [DllImport("kernel32.dll")]
+    public static extern IntPtr GlobalLock(IntPtr memory);
+    [DllImport("kernel32.dll")]
+    public static extern bool GlobalUnlock(IntPtr memory);
+    public static string ReadClipboardText() {
+        if (!OpenClipboard(IntPtr.Zero)) { return null; }
+        IntPtr memory = IntPtr.Zero;
+        try {
+            memory = GetClipboardData(13);
+            IntPtr text = memory == IntPtr.Zero ? IntPtr.Zero : GlobalLock(memory);
+            if (text == IntPtr.Zero) { return null; }
+            try { return Marshal.PtrToStringUni(text); }
+            finally { GlobalUnlock(memory); }
+        }
+        finally { CloseClipboard(); }
+    }
+}
+'@
+    }
     $dialog = Wait-ForUi {
         $process.Refresh()
         if ($process.MainWindowHandle -ne [IntPtr]::Zero) {
@@ -4005,13 +4050,21 @@ function Assert-CrashPreview {
     $commandButtons = @($dialog.FindAll(
         [System.Windows.Automation.TreeScope]::Descendants,
         [System.Windows.Automation.Condition]::TrueCondition) |
-        Where-Object { $_.Current.AutomationId -like 'CommandButton_*' })
+        Where-Object {
+            $_.Current.AutomationId -like 'CommandButton_*' -or
+            ($_.Current.ClassName -eq 'Button' -and
+                $_.Current.AutomationId -in @('100', '8'))
+        })
     $buttonByName = {
         param([string] $Name)
         $buttonMatches = @($dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants,
             [System.Windows.Automation.PropertyCondition]::new(
                 [System.Windows.Automation.AutomationElement]::NameProperty, $Name)) |
-            Where-Object { $_.Current.AutomationId -like 'CommandButton_*' })
+            Where-Object {
+                $_.Current.AutomationId -like 'CommandButton_*' -or
+                ($_.Current.ClassName -eq 'Button' -and
+                    $_.Current.AutomationId -in @('100', '8'))
+            })
         if ($buttonMatches.Count -gt 0) { $buttonMatches[0] }
     }
     $openFolder = & $buttonByName 'Open diagnostics folder'
@@ -4020,12 +4073,19 @@ function Assert-CrashPreview {
         @('CommandButton_100', 'CommandButton_8')
     }
     else { @('CommandButton_8') }
-    $actualButtonIds = @($commandButtons | ForEach-Object { $_.Current.AutomationId } | Sort-Object)
+    $actualButtonIds = @($commandButtons | ForEach-Object {
+        if ($_.Current.AutomationId -in @('100', '8')) {
+            "CommandButton_$($_.Current.AutomationId)"
+        }
+        else { $_.Current.AutomationId }
+    } | Sort-Object)
     if (($actualButtonIds -join '|') -cne ($expectedButtonIds -join '|')) {
         [Console]::Error.WriteLine("CrashPreviewButtonsFailed; Expected=$($expectedButtonIds -join '|'); Actual=$($actualButtonIds -join '|')")
         throw 'The crash preview did not expose the expected TaskDialog command buttons.'
     }
-    if (-not $close -or $close.Current.AutomationId -cne 'CommandButton_8') {
+    if (-not $close -or
+        $close.Current.AutomationId -cne 'CommandButton_8' -and
+        $close.Current.AutomationId -cne '8') {
         throw 'The crash preview has no native Close command button.'
     }
 
@@ -4051,30 +4111,66 @@ function Assert-CrashPreview {
         }
     }
 
+    $highContrast = New-Object PodWinCrashPreviewNative+HighContrast
+    $highContrast.Size = [uint32][Runtime.InteropServices.Marshal]::SizeOf($highContrast)
+    if (-not [PodWinCrashPreviewNative]::SystemParametersInfoW(
+            0x004A, $highContrast.Size, [ref] $highContrast, 0)) {
+        throw 'Could not read the system High Contrast state for the crash preview.'
+    }
+    if (($highContrast.Flags -band 1) -ne 0) {
+        Write-Host 'SKIPPED: crash preview dark override under High Contrast; system colors remain authoritative.'
+    }
+    else {
+        $immersiveDark = 0
+        if ([PodWinCrashPreviewNative]::DwmGetWindowAttribute(
+                $process.MainWindowHandle, 20, [ref] $immersiveDark, 4) -ne 0 -or
+                $immersiveDark -ne 1) {
+            throw 'The PodWin Dark crash preview did not enable immersive dark mode.'
+        }
+    }
+
     Save-DetailsScreenshot "crash-preview-$($CrashPreview.ToLowerInvariant())"
+    if ($close.Current.AutomationId -eq '8') {
+        [void][PodWinCrashPreviewNative]::SetFocus(
+            [IntPtr]$close.Current.NativeWindowHandle)
+    }
+    else {
+        $close.SetFocus()
+    }
+    if (-not ('PodWinSmoke.Keyboard' -as [type])) { Initialize-KeyboardInput }
+    Send-Chord @([uint16] 0x11) ([uint16] 0x43)
+    $copied = $null
+    for ($attempt = 0; $attempt -lt 20; $attempt++) {
+        try { $copied = [PodWinCrashPreviewNative]::ReadClipboardText() } catch { }
+        if ($copied -and $copied.Contains('PodWin ran into an unexpected error and must close.')) { break }
+        Start-Sleep -Milliseconds 50
+    }
+    if (-not $copied -or
+        -not $copied.Contains('PodWin ran into an unexpected error and must close.') -or
+        -not $copied.Contains($(if ($CrashPreview -eq 'Saved') {
+            'A redacted diagnostic entry was saved to:'
+        } else {
+            'A diagnostic entry could not be saved.'
+        }))) {
+        throw 'Ctrl+C did not copy the complete crash dialog text.'
+    }
     if ($CrashPreview -eq 'Saved') {
         $invoke = $null
-        if ($close.TryGetCurrentPattern(
+        if ($close.Current.AutomationId -eq '8') {
+            [void][PodWinCrashPreviewNative]::SendMessage(
+                $process.MainWindowHandle, 0x0111, [IntPtr] 8, [IntPtr]::Zero)
+        }
+        elseif ($close.TryGetCurrentPattern(
             [System.Windows.Automation.InvokePattern]::Pattern, [ref] $invoke)) {
             $invoke.Invoke()
         }
         else {
-            if (-not ('PodWinCrashPreviewNative' -as [type])) {
-                Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-public static class PodWinCrashPreviewNative {
-    [DllImport("user32.dll")]
-    public static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
-}
-'@
-            }
             [void][PodWinCrashPreviewNative]::SendMessage(
                 $process.MainWindowHandle, 0x0466, [IntPtr] 8, [IntPtr]::Zero)
         }
     }
     else {
-        $close.SetFocus()
+        if ($close.Current.AutomationId -ne '8') { $close.SetFocus() }
         if (-not ('PodWinSmoke.Keyboard' -as [type])) { Initialize-KeyboardInput }
         Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
     }
@@ -4119,7 +4215,7 @@ function Remove-OwnedCrashPreviewFixture {
         Write-Warning "Crash preview fixture is not a plain directory; leaving it in place: $Path"
         return
     }
-    $allowed = @('diagnostics.log', '.writer.lock')
+    $allowed = @('diagnostics.log', '.writer.lock', 'settings.json')
     $children = @(Get-ChildItem -LiteralPath $Path -Force -ErrorAction Stop)
     foreach ($child in $children) {
         if ($child.PSIsContainer -or ($child.Attributes -band $reparse) -or ($allowed -cnotcontains $child.Name)) {
@@ -10160,8 +10256,12 @@ try {
     if ($RetainedReusableCancelRaceClose -and $Maximize) { throw 'RetainedReusableCancelRaceClose cannot be combined with Maximize.' }
     if ($AltF4Close -and $Maximize) { throw 'AltF4Close cannot be combined with Maximize.' }
     if ($CloseWithDialog -and $Maximize) { throw 'CloseWithDialog cannot be combined with Maximize.' }
-    if ($CrashPreview -eq 'Saved') {
+    if ($CrashPreview) {
         if (Acquire-CrashPreviewFixture $crashPreviewDirectory) { $crashPreviewOwned = $true }
+        [IO.File]::WriteAllText(
+            (Join-Path $crashPreviewDirectory 'settings.json'),
+            '{"SchemaVersion":2,"Appearance":"Dark"}',
+            [Text.UTF8Encoding]::new($false))
     }
     if ($MissingGuide) {
         $phase = 'missing guide payload'

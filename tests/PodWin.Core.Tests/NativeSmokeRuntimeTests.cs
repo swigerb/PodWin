@@ -122,6 +122,11 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("$invoke.Invoke()", body, StringComparison.Ordinal);
         Assert.Contains("0x0466, [IntPtr] 8", body, StringComparison.Ordinal);
         Assert.Contains("Send-Chord ([uint16[]] @()) ([uint16] 0x1B)", body, StringComparison.Ordinal);
+        Assert.Contains("Send-Chord @([uint16] 0x11) ([uint16] 0x43)", body, StringComparison.Ordinal);
+        Assert.Contains("DwmGetWindowAttribute", body, StringComparison.Ordinal);
+        Assert.Contains("$_.Current.AutomationId -in @('100', '8')", body, StringComparison.Ordinal);
+        Assert.Contains("DWMWA", body.Replace("20, [ref] $immersiveDark", "DWMWA"),
+            StringComparison.Ordinal);
         Assert.DoesNotContain("GetDlgItem", body, StringComparison.Ordinal);
         Assert.DoesNotContain("Choose OK to open", body, StringComparison.Ordinal);
         Assert.Contains("StartupCrash", body, StringComparison.Ordinal);

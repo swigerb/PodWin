@@ -46,6 +46,7 @@ internal static class Program
             NativeSmokePseudoLocale.ApplyFromArguments(Environment.GetCommandLineArgs());
 #endif
             storagePaths = AppServices.ResolveStoragePaths();
+            CrashReporter.ConfigureSettingsDirectory(storagePaths.SettingsDirectory);
         }
         catch (Exception ex)
         {

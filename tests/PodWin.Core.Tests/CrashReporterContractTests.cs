@@ -43,6 +43,13 @@ public sealed class CrashReporterContractTests
         Assert.Contains("CommonButtons = TDCBF_CLOSE_BUTTON", source, StringComparison.Ordinal);
         Assert.Contains("MainIcon = TD_ERROR_ICON", source, StringComparison.Ordinal);
         Assert.Contains("DefaultButton = IDCLOSE", source, StringComparison.Ordinal);
+        Assert.Contains("TDN_CREATED", source, StringComparison.Ordinal);
+        Assert.Contains("DwmSetWindowAttribute", source, StringComparison.Ordinal);
+        Assert.Contains("DWMWA_USE_IMMERSIVE_DARK_MODE", source, StringComparison.Ordinal);
+        Assert.Contains("SetWindowTheme(window, \"DarkMode_Explorer\", null)", source, StringComparison.Ordinal);
+        Assert.Contains("callback = OnTaskDialogNotification", source, StringComparison.Ordinal);
+        Assert.Contains("Marshal.GetFunctionPointerForDelegate(callback)", source, StringComparison.Ordinal);
+        Assert.Contains("DarkCrashDialog.TryShow(guidance, out var darkChoice)", source, StringComparison.Ordinal);
         Assert.Contains("thread.SetApartmentState(ApartmentState.STA)", source, StringComparison.Ordinal);
         Assert.Contains("thread.Join();", source, StringComparison.Ordinal);
         Assert.Contains("catch (EntryPointNotFoundException)", source, StringComparison.Ordinal);
@@ -58,6 +65,16 @@ public sealed class CrashReporterContractTests
             source[openGuard..openCall], StringComparison.Ordinal);
         Assert.DoesNotContain("CrashGuidance.IdOk", source[openGuard..openCall], StringComparison.Ordinal);
         Assert.Contains("finally\n        {\n            Environment.Exit(1);", source, StringComparison.Ordinal);
+
+        var fallback = SourceTree.Read("src/PodWin.App/DarkCrashDialog.cs")
+            .ReplaceLineEndings("\n");
+        Assert.Contains("WS_CAPTION | WS_SYSMENU | DS_MODALFRAME | DS_CENTER", fallback,
+            StringComparison.Ordinal);
+        Assert.Contains("BS_DEFPUSHBUTTON", fallback, StringComparison.Ordinal);
+        Assert.Contains("RegisterHotKey(window, hotKeyId, MOD_CONTROL, VK_C)", fallback,
+            StringComparison.Ordinal);
+        Assert.Contains("EndDialog(window, closeControlId)", fallback, StringComparison.Ordinal);
+        Assert.Contains("CF_UNICODETEXT", fallback, StringComparison.Ordinal);
     }
 
     [Fact]
