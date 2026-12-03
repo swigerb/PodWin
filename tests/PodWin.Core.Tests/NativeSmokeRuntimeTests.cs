@@ -6647,9 +6647,10 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Invoke-Button 'ImageDetailsReveal'", journey, StringComparison.Ordinal);
         Assert.Contains("Environment values revealed for this image", journey, StringComparison.Ordinal);
         Assert.Contains("the visible image values-revealed label and state", journey, StringComparison.Ordinal);
+        Assert.Contains("By-Name 'Values revealed'", journey, StringComparison.Ordinal);
         Assert.Contains("By-Name 'PATH=/usr/bin'", journey, StringComparison.Ordinal);
         Assert.Contains("By-Id 'ImageDetailsLayerCopy_1'", journey, StringComparison.Ordinal);
-        Assert.Contains("Copy full layer digest", journey, StringComparison.Ordinal);
+        Assert.Contains("Copy layer 1 digest", journey, StringComparison.Ordinal);
         Assert.Contains("UserGuideInitialFocusFailed;", journey, StringComparison.Ordinal);
         Assert.Equal(2, journey.Split("Write-UserGuideInitialFocusFailure", StringSplitOptions.None).Length - 1);
         Assert.Contains("$focused.Current.ClassName -eq 'ListViewItem'", journey, StringComparison.Ordinal);

@@ -125,9 +125,12 @@ public sealed partial class ImageDetailsViewModel(
             Configuration = CreateConfiguration(inspect);
             ConfigurationRows = CreateConfigurationRows(inspect);
             Layers = layers;
-            var copyLayerName = strings.GetString("ImageDetailsCopyLayer");
             LayerRows = layers.Select((digest, index) =>
-                new ImageDetailsLayerRow(index + 1, digest, copyLayerName)).ToArray();
+                new ImageDetailsLayerRow(
+                    index + 1,
+                    digest,
+                    string.Format(CultureInfo.CurrentCulture,
+                        strings.GetString("ImageDetailsCopyLayer"), index + 1))).ToArray();
             LayerCountText = string.Format(CultureInfo.CurrentCulture,
                 strings.GetString("ImageDetailsLayerCount"), layers.Length);
             var usedBy = (containers ?? []).Take(maximumUsedByItems).ToArray();

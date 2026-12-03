@@ -41,7 +41,8 @@ public sealed class DesignResourceContractTests
         Assert.Equal("{StaticResource PodWinDescriptionStyle}", (string?)Style("PodWinUnknownValueStyle").Attribute("BasedOn"));
         Assert.Equal("Italic", Setter("PodWinUnknownValueStyle", "FontStyle"));
         Assert.Equal("320", Style("PodWinInspectorPaneWidth").Value);
-        Assert.Equal("160", Style("PodWinPropertyLabelMaxWidth").Value);
+        Assert.Equal("164", Style("PodWinPropertyLabelMaxWidth").Value);
+        Assert.Equal("164", Style("PodWinPropertyGridLabelColumnWidth").Value.Trim());
         Assert.Equal("Cascadia Mono, Consolas", Style("PodWinMonospaceFont").Value.Trim());
         Assert.Equal("16", Setter("PodWinCardHeaderIconStyle", "FontSize"));
         Assert.Equal("Segoe Fluent Icons", Setter("PodWinCardHeaderIconStyle", "FontFamily"));
