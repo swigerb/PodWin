@@ -59,6 +59,69 @@ public sealed class ContainerMutationViewModelTests
             Assert.Contains("Installed", model.MutationUnavailableReason(row, ContainerMutationAction.Delete));
     }
 
+    [Theory]
+    [InlineData("disconnected", "Connect to the same session that supplied this container inventory.")]
+    [InlineData("arm64", "Container mutations are unavailable on ARM64.")]
+    [InlineData("managed", "Managed in Agent Sandboxes. Use Agent Sandboxes to stop or remove this container.")]
+    [InlineData("identity", "The container needs a unique full ID from a current inventory.")]
+    public void MutationUnavailableReasonTextReturnsExactDistinctReason(
+        string gate,
+        string expectedReason)
+    {
+        var model = new ContainersViewModel(LocalizationTests.English)
+        {
+            CanRefresh = true
+        };
+        var row = gate == "identity"
+            ? new ContainerSummary("short", "web", "example:latest", "running", "Up", "")
+            : Row();
+        model.Apply([row], DateTimeOffset.UtcNow);
+
+        if (gate == "disconnected")
+            model.SetMutationContext(null, session, capable);
+        else if (gate == "arm64")
+            model.SetMutationContext(session, session, capable with
+            {
+                Architecture = RuntimeArchitecture.Arm64
+            });
+        else if (gate == "managed")
+            model.SetManagedContainerIds([containerId]);
+        else
+            model.SetMutationContext(session, session, capable);
+
+        Assert.Equal(expectedReason, model.MutationUnavailableReasonText(row));
+    }
+
+    [Fact]
+    public void MutationUnavailableReasonTextOmitsBlankReasonsAndNonRunningStopReason()
+    {
+        var model = BuildModel();
+        var row = Assert.Single(model.Items);
+        row = new ContainerSummary(
+            row.Id, row.Name, row.Image, "exited", row.Status, row.Ports);
+        model.Apply([row], DateTimeOffset.UtcNow);
+
+        var reason = model.MutationUnavailableReasonText(row);
+
+        Assert.Equal(
+            "The container is not running and cannot be stopped.",
+            reason);
+        Assert.DoesNotContain(Environment.NewLine + Environment.NewLine, reason,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MutationUnavailableReasonTextIsEmptyAndHasNoReasonItemTextWhenAvailable()
+    {
+        var model = BuildModel();
+        var row = Assert.Single(model.Items);
+
+        Assert.True(model.CanMutate(row, ContainerMutationAction.Stop));
+        Assert.True(model.CanMutate(row, ContainerMutationAction.Restart));
+        Assert.True(model.CanMutate(row, ContainerMutationAction.Delete));
+        Assert.Equal("", model.MutationUnavailableReasonText(row));
+    }
+
     [Fact]
     public async Task CancelDoesNotExecuteOrReadAfterConsent()
     {

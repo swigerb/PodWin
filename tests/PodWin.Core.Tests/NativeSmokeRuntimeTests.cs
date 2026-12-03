@@ -62,6 +62,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("foreach ($action in 'Stop', 'Delete')", script, StringComparison.Ordinal);
         Assert.Contains("ContainerDeleteForce", script, StringComparison.Ordinal);
         Assert.Contains("ContainerDeleteVolumes", script, StringComparison.Ordinal);
+        Assert.Contains("Save-HoverTooltipScreenshot 'container-delete-confirm-dark'", script,
+            StringComparison.Ordinal);
         Assert.Contains("zero container mutations", script, StringComparison.Ordinal);
     }
 
