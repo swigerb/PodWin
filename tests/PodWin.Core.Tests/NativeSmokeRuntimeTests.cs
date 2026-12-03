@@ -119,7 +119,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("& $buttonByName 'Close'", body, StringComparison.Ordinal);
         Assert.DoesNotContain("AutomationIdProperty", body, StringComparison.Ordinal);
         Assert.Contains("$close.TryGetCurrentPattern", body, StringComparison.Ordinal);
-        Assert.Contains("$invoke.Invoke()", body, StringComparison.Ordinal);
+        Assert.Contains("Send-Chord ([uint16[]] @()) ([uint16] 0x0D)", body,
+            StringComparison.Ordinal);
         Assert.Contains("0x0466, [IntPtr] 8", body, StringComparison.Ordinal);
         Assert.Contains("Send-Chord ([uint16[]] @()) ([uint16] 0x1B)", body, StringComparison.Ordinal);
         Assert.Contains("Send-Chord @([uint16] 0x11) ([uint16] 0x43)", body, StringComparison.Ordinal);

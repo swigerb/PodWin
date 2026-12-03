@@ -200,7 +200,7 @@ internal static class DarkCrashDialog
                     SetDlgItemTextW(window, contentControlId, activeText);
                     _ = SendMessageW(window, DM_SETDEFID, closeControlId, 0);
                     _ = SetFocus(GetDlgItem(window, closeControlId));
-                    return 0;
+                    return 1;
                 case WM_CTLCOLORDLG:
                 case WM_CTLCOLORSTATIC:
                     _ = SetTextColor(wParam, darkForegroundColor);

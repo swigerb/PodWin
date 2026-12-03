@@ -4205,10 +4205,12 @@ public static class PodWinCrashPreviewNative {
         }
     }
 
-    $defaultResult = [PodWinCrashPreviewNative]::SendMessage(
-        $process.MainWindowHandle, 0x0400, [IntPtr]::Zero, [IntPtr]::Zero)
-    if (([int64]$defaultResult) -ne 0x534B0008) {
-        throw "The crash preview default button was not Close (DM_GETDEFID=$defaultResult)."
+    if ($usesOwnerDrawnDarkPath) {
+        $defaultResult = [PodWinCrashPreviewNative]::SendMessage(
+            $process.MainWindowHandle, 0x0400, [IntPtr]::Zero, [IntPtr]::Zero)
+        if (([int64]$defaultResult) -ne 0x534B0008) {
+            throw "The crash preview default button was not Close (DM_GETDEFID=$defaultResult)."
+        }
     }
     $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
     if (-not $focused -or $focused.Current.Name -cne 'Close') {
@@ -4257,7 +4259,7 @@ public static class PodWinCrashPreviewNative {
         }
         elseif ($close.TryGetCurrentPattern(
             [System.Windows.Automation.InvokePattern]::Pattern, [ref] $invoke)) {
-            $invoke.Invoke()
+            Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
         }
         else {
             [void][PodWinCrashPreviewNative]::SendMessage(
