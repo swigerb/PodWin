@@ -5666,6 +5666,36 @@ public sealed class NativeSmokeRuntimeTests
         Assert.DoesNotContain(" -Name", watchdog, StringComparison.Ordinal);
         Assert.DoesNotMatch(@"(?i)Name\s*=", watchdog);
         Assert.DoesNotContain("Get-Process PodWin", watchdog, StringComparison.Ordinal);
+        Assert.DoesNotContain("Process.GetProcessesByName", watchdog, StringComparison.Ordinal);
+        Assert.DoesNotContain("Process.GetProcesses(", watchdog, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(watchdog, @"\.Kill\s*\("));
+        Assert.Contains("killTree.Invoke(target.Process, new object[] { true })", watchdog,
+            StringComparison.Ordinal);
+        var descendantWalk = CSharpMemberBody(watchdog, "FindDescendants(Target root)");
+        var outsideDescendantWalk = watchdog.Replace(descendantWalk, string.Empty,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("Process.GetProcessById", outsideDescendantWalk,
+            StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(descendantWalk, @"Process\.GetProcessById"));
+        Assert.Contains("new Target(Process.GetProcessById(relation.Key), parent)",
+            descendantWalk, StringComparison.Ordinal);
+        Assert.Contains("child.StartTime <= parent.StartTime", descendantWalk,
+            StringComparison.Ordinal);
+        Assert.Contains("targetsById.Add(relation.Key, child)", descendantWalk,
+            StringComparison.Ordinal);
+        var currentKill = CSharpMemberBody(watchdog, "KillIfCurrent(Target target)");
+        Assert.Contains("process.StartTime == target.StartTime", currentKill,
+            StringComparison.Ordinal);
+        Assert.Contains("process.StartTime > target.Parent.StartTime", currentKill,
+            StringComparison.Ordinal);
+        Assert.Contains("if (-not $isFileEntryPoint)", watchdog, StringComparison.Ordinal);
+        Assert.Contains("Write-Warning 'Close-with-dialog watchdog not armed", watchdog,
+            StringComparison.Ordinal);
+        Assert.Contains("return\n    }", watchdog, StringComparison.Ordinal);
+        var dispose = CSharpMemberBody(watchdog, "Dispose()");
+        Assert.Contains("lock (sync)\n            {\n                disposed = true;",
+            dispose, StringComparison.Ordinal);
+        Assert.Contains("timer.Dispose();", dispose, StringComparison.Ordinal);
 
         var astCheck = """
             param([string] $Path)
@@ -5746,6 +5776,254 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("if ($Trace.IndexOf($token, [StringComparison]::Ordinal) -lt 0", ownerExists, StringComparison.Ordinal);
         Assert.Contains("if ($Trace.IndexOf($token, [StringComparison]::Ordinal) -ge 0", ownerExists, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CloseWithDialogWatchdogBehaviorIsSafeOnPowerShellHosts()
+    {
+        var harnessPath = Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+        var workerPath = Path.Combine(
+            AppContext.BaseDirectory, $"close-watchdog-worker-{Guid.NewGuid():N}.ps1");
+        var worker = """
+            param(
+                [Parameter(Mandatory)] [string] $Harness,
+                [Parameter(Mandatory)] [string] $ImplementationPath
+            )
+
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                $Harness, [ref] $tokens, [ref] $errors)
+            if ($errors.Count -ne 0) { throw ($errors | Out-String) }
+
+            $definitions = @()
+            foreach ($name in @('Start-CloseWithDialogWatchdog', 'Stop-CloseWithDialogWatchdog')) {
+                $function = $ast.Find({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                        $node.Name -eq $name
+                }, $true)
+                if (-not $function) { throw "Could not AST-extract $name." }
+                $definitions += $function.Extent.Text
+            }
+
+            $parameters = @'
+                param(
+                    [Parameter(Mandatory)] [ValidateSet('Hang', 'Normal', 'NoFile')] [string] $Mode,
+                    [Parameter(Mandatory)] [int] $TargetProcessId,
+                    [int] $WatchdogTimeoutSeconds = 1
+                )
+            '@
+
+            $body = @'
+                $script:process = [Diagnostics.Process]::GetProcessById($TargetProcessId)
+                $CloseDialog = 'SessionMenu'
+                $Arm64 = $false
+                $CloseDialogOwnedSession = $false
+                $CloseDialogPath = 'WmClose'
+                $CloseDialogRepeatCount = 1
+                $TimeoutSeconds = $WatchdogTimeoutSeconds
+
+                Start-CloseWithDialogWatchdog
+                if ($Mode -eq 'NoFile') {
+                    if ($script:closeWithDialogWatchdog) {
+                        Stop-CloseWithDialogWatchdog
+                        throw 'The non-File invocation armed the watchdog.'
+                    }
+                    [Console]::Out.WriteLine('WATCHDOG_NOT_ARMED')
+                    return
+                }
+
+                if (-not $script:closeWithDialogWatchdog) {
+                    throw 'The File invocation did not arm the watchdog.'
+                }
+                [Console]::Out.WriteLine('WATCHDOG_ARMED')
+                [Console]::Out.Flush()
+
+                if ($Mode -eq 'Normal') {
+                    $script:process.Kill()
+                    $script:process.WaitForExit()
+                    Stop-CloseWithDialogWatchdog
+                    Start-Sleep -Seconds 4
+                    [Console]::Out.WriteLine('NORMAL_CLOSE_WAITED')
+                    return
+                }
+
+                Start-Sleep -Seconds 12
+                throw 'The armed watchdog did not expire.'
+            '@
+            [IO.File]::WriteAllText(
+                $ImplementationPath,
+                ((@($parameters) + $definitions + $body) -join [Environment]::NewLine),
+                [Text.UTF8Encoding]::new($true))
+            """;
+        File.WriteAllText(workerPath, worker, new System.Text.UTF8Encoding(true));
+
+        var hosts = new List<string>
+        {
+            Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe")
+        };
+        var pwsh = FindExecutableOnPath("pwsh.exe");
+        if (pwsh is not null)
+        {
+            hosts.Add(pwsh);
+        }
+
+        var implementationPaths = new List<string>();
+        try
+        {
+            foreach (var host in hosts)
+            {
+                var implementationPath = Path.Combine(
+                    AppContext.BaseDirectory,
+                    $"close-watchdog-implementation-{Guid.NewGuid():N}.ps1");
+                implementationPaths.Add(implementationPath);
+                var extract = new System.Diagnostics.ProcessStartInfo(host)
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                };
+                extract.ArgumentList.Add("-NoProfile");
+                extract.ArgumentList.Add("-NonInteractive");
+                extract.ArgumentList.Add("-ExecutionPolicy");
+                extract.ArgumentList.Add("Bypass");
+                extract.ArgumentList.Add("-File");
+                extract.ArgumentList.Add(workerPath);
+                extract.ArgumentList.Add("-Harness");
+                extract.ArgumentList.Add(harnessPath);
+                extract.ArgumentList.Add("-ImplementationPath");
+                extract.ArgumentList.Add(implementationPath);
+                using var extraction = System.Diagnostics.Process.Start(extract)!;
+                var extractionOutput = extraction.StandardOutput.ReadToEndAsync();
+                var extractionError = extraction.StandardError.ReadToEndAsync();
+                try
+                {
+                    await extraction.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+                }
+                catch (TimeoutException)
+                {
+                    await StopExactProcessAsync(extraction);
+                    throw;
+                }
+                Assert.True(extraction.ExitCode == 0,
+                    (await extractionOutput) + (await extractionError));
+
+                foreach (var mode in new[] { "Hang", "Normal", "NoFile" })
+                {
+                    using var child = StartHiddenPing();
+                    using var sibling = StartHiddenPing();
+                    try
+                    {
+                        var start = new System.Diagnostics.ProcessStartInfo(host)
+                        {
+                            UseShellExecute = false,
+                            CreateNoWindow = true,
+                            WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden,
+                            RedirectStandardOutput = true,
+                            RedirectStandardError = true
+                        };
+                        start.ArgumentList.Add("-NoProfile");
+                        start.ArgumentList.Add("-NonInteractive");
+                        start.ArgumentList.Add("-ExecutionPolicy");
+                        start.ArgumentList.Add("Bypass");
+                        if (mode == "NoFile")
+                        {
+                            start.ArgumentList.Add("-Command");
+                            start.ArgumentList.Add(
+                                $"& '{implementationPath.Replace("'", "''")}' -Mode {mode} " +
+                                $"-TargetProcessId {child.Id} -WatchdogTimeoutSeconds 1");
+                        }
+                        else
+                        {
+                            start.ArgumentList.Add("-File");
+                            start.ArgumentList.Add(implementationPath);
+                            start.ArgumentList.Add("-Mode");
+                            start.ArgumentList.Add(mode);
+                            start.ArgumentList.Add("-TargetProcessId");
+                            start.ArgumentList.Add(child.Id.ToString(
+                                System.Globalization.CultureInfo.InvariantCulture));
+                            start.ArgumentList.Add("-WatchdogTimeoutSeconds");
+                            start.ArgumentList.Add("1");
+                        }
+
+                        using var process = System.Diagnostics.Process.Start(start)!;
+                        var outputTask = process.StandardOutput.ReadToEndAsync();
+                        var errorTask = process.StandardError.ReadToEndAsync();
+                        try
+                        {
+                            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+                        }
+                        catch (TimeoutException)
+                        {
+                            if (!process.HasExited)
+                            {
+                                process.Kill();
+                                await process.WaitForExitAsync();
+                            }
+
+                            throw;
+                        }
+
+                        var combined = (await outputTask) + (await errorTask);
+                        if (mode == "Hang")
+                        {
+                            Assert.Equal(1, process.ExitCode);
+                            Assert.Contains(
+                                "Native smoke failed: watchdog expired after 3 seconds.",
+                                combined, StringComparison.Ordinal);
+                            await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+                            Assert.True(child.HasExited,
+                                $"{Path.GetFileName(host)} watchdog left its target alive.");
+                        }
+                        else
+                        {
+                            Assert.True(process.ExitCode == 0, combined);
+                            Assert.DoesNotContain("Native smoke failed: watchdog expired",
+                                combined, StringComparison.Ordinal);
+                            Assert.Contains(mode == "Normal"
+                                ? "NORMAL_CLOSE_WAITED"
+                                : "WATCHDOG_NOT_ARMED", combined, StringComparison.Ordinal);
+                        }
+
+                        sibling.Refresh();
+                        Assert.False(sibling.HasExited,
+                            $"{Path.GetFileName(host)} watchdog killed the unrelated sibling.");
+                        var simulationLogPrefix = Environment.GetEnvironmentVariable(
+                            "PODWIN_WATCHDOG_SIMULATION_LOG_PREFIX");
+                        if (!string.IsNullOrWhiteSpace(simulationLogPrefix))
+                        {
+                            var hostName = Path.GetFileName(host)
+                                .Equals("pwsh.exe", StringComparison.OrdinalIgnoreCase)
+                                ? "ps7"
+                                : "ps51";
+                            File.WriteAllText(
+                                $"{simulationLogPrefix}-{hostName}-{mode.ToLowerInvariant()}.log",
+                                combined + Environment.NewLine +
+                                $"SIMULATION PASS host={hostName} mode={mode} " +
+                                $"targetExited={child.HasExited} siblingAlive={!sibling.HasExited}" +
+                                Environment.NewLine);
+                        }
+                    }
+                    finally
+                    {
+                        await StopExactProcessAsync(child);
+                        await StopExactProcessAsync(sibling);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            File.Delete(workerPath);
+            foreach (var path in implementationPaths)
+            {
+                File.Delete(path);
+            }
+        }
     }
 
     [Fact]
@@ -8188,6 +8466,67 @@ public sealed class NativeSmokeRuntimeTests
             }
             File.Delete(startedPath);
         }
+    }
+
+    private static string CSharpMemberBody(string source, string signature)
+    {
+        var signatureStart = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(signatureStart >= 0, signature);
+        var bodyStart = source.IndexOf('{', signatureStart);
+        Assert.True(bodyStart >= 0, signature);
+        var depth = 0;
+        for (var index = bodyStart; index < source.Length; index++)
+        {
+            if (source[index] == '{')
+            {
+                depth++;
+            }
+            else if (source[index] == '}' && --depth == 0)
+            {
+                return source[signatureStart..(index + 1)];
+            }
+        }
+
+        throw new InvalidOperationException($"Unterminated C# member: {signature}");
+    }
+
+    private static System.Diagnostics.Process StartHiddenPing()
+    {
+        var start = new System.Diagnostics.ProcessStartInfo(
+            Path.Combine(Environment.SystemDirectory, @"ping.exe"))
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden
+        };
+        start.ArgumentList.Add("-n");
+        start.ArgumentList.Add("60");
+        start.ArgumentList.Add("127.0.0.1");
+        return System.Diagnostics.Process.Start(start)!;
+    }
+
+    private static async Task StopExactProcessAsync(System.Diagnostics.Process process)
+    {
+        if (!process.HasExited)
+        {
+            process.Kill();
+            await process.WaitForExitAsync();
+        }
+    }
+
+    private static string? FindExecutableOnPath(string fileName)
+    {
+        foreach (var directory in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
+                     .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var candidate = Path.Combine(directory, fileName);
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
     }
 
     private static async Task WaitForFileAsync(

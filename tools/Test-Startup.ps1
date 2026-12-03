@@ -2366,16 +2366,18 @@ namespace PodWinNativeSmoke
     {
         private sealed class Target
         {
-            internal Target(Process process)
+            internal Target(Process process, Target parent)
             {
                 Process = process;
                 Id = process.Id;
                 StartTime = process.StartTime;
+                Parent = parent;
             }
 
             internal Process Process;
             internal int Id;
             internal DateTime StartTime;
+            internal Target Parent;
         }
 
         private readonly object sync = new object();
@@ -2388,12 +2390,14 @@ namespace PodWinNativeSmoke
         public CloseWithDialogWatchdog(Process process, int seconds)
         {
             this.seconds = seconds;
-            current = new Target(process);
+            current = new Target(process, null);
             timer = new Timer(OnElapsed, null, TimeSpan.FromSeconds(seconds), Timeout.InfiniteTimeSpan);
         }
 
         public void SetTarget(Process process)
         {
+            Target replacement = new Target(process, null);
+            bool killReplacement = false;
             lock (sync)
             {
                 if (disposed)
@@ -2401,7 +2405,20 @@ namespace PodWinNativeSmoke
                     throw new ObjectDisposedException(GetType().Name);
                 }
 
-                current = new Target(process);
+                if (expired)
+                {
+                    killReplacement = true;
+                }
+                else
+                {
+                    current = replacement;
+                }
+            }
+
+            if (killReplacement)
+            {
+                KillProcessTree(replacement);
+                throw new InvalidOperationException("The close-with-dialog watchdog expired before the replacement process could be registered.");
             }
         }
 
@@ -2504,7 +2521,8 @@ namespace PodWinNativeSmoke
             }
 
             List<Target> descendants = new List<Target>();
-            HashSet<int> descendantsById = new HashSet<int> { root.Id };
+            Dictionary<int, Target> targetsById = new Dictionary<int, Target>();
+            targetsById.Add(root.Id, root);
             bool found;
             do
             {
@@ -2512,14 +2530,20 @@ namespace PodWinNativeSmoke
                 foreach (KeyValuePair<int, int> relation in parents)
                 {
                     if (relation.Key != root.Id &&
-                        !descendantsById.Contains(relation.Key) &&
-                        descendantsById.Contains(relation.Value))
+                        !targetsById.ContainsKey(relation.Key) &&
+                        targetsById.ContainsKey(relation.Value))
                     {
                         try
                         {
-                            Target child = new Target(Process.GetProcessById(relation.Key));
+                            Target parent = targetsById[relation.Value];
+                            Target child = new Target(Process.GetProcessById(relation.Key), parent);
+                            if (child.StartTime <= parent.StartTime)
+                            {
+                                continue;
+                            }
+
                             descendants.Add(child);
-                            descendantsById.Add(relation.Key);
+                            targetsById.Add(relation.Key, child);
                             found = true;
                         }
                         catch
@@ -2571,7 +2595,10 @@ namespace PodWinNativeSmoke
                 process.Refresh();
                 if (process.Id == target.Id &&
                     process.StartTime == target.StartTime &&
-                    !process.HasExited)
+                    !process.HasExited &&
+                    (target.Parent == null ||
+                        (IsCurrent(target.Parent) &&
+                            process.StartTime > target.Parent.StartTime)))
                 {
                     process.Kill();
                 }
