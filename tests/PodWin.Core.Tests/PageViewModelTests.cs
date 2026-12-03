@@ -44,6 +44,28 @@ public sealed class PageViewModelTests
         Assert.True(model.IsInventoryToolbarVisible);
     }
 
+    [Theory]
+    [InlineData(RuntimeAvailability.PrerequisitesBlocked)]
+    [InlineData(RuntimeAvailability.UnavailableOnThisPc)]
+    public void InventoryToolbarCollapsesForDisconnectedGatedAndFailedStates(RuntimeAvailability unavailable)
+    {
+        var model = new ContainersViewModel(LocalizationTests.English);
+
+        model.Apply(null);
+        Assert.False(model.IsInventoryToolbarVisible);
+
+        model.Apply([]);
+        Assert.True(model.IsInventoryToolbarVisible);
+        model.RuntimeAvailability = unavailable;
+        Assert.False(model.IsInventoryToolbarVisible);
+
+        model.RuntimeAvailability = RuntimeAvailability.Available;
+        model.Apply(null);
+        model.Invalidate();
+        Assert.Equal(InventoryEmptyKind.Unavailable, model.EmptyStateKind);
+        Assert.False(model.IsInventoryToolbarVisible);
+    }
+
     [Fact]
     public void SetupCardSuppressionHidesOnlyTheDisconnectedEmptyStateAndToolbar()
     {

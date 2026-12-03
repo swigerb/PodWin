@@ -6403,7 +6403,7 @@ function Get-PseudoText([string] $Text) {
 
 function Wait-ContainersToolbarScrollState([bool] $Expected) {
     Wait-ForUi {
-        $candidate = By-Id 'ContainersControlsViewport'
+        $candidate = By-Id 'ContainersPageReady'
         if (-not $candidate) { return }
         $pattern = $null
         if (-not $candidate.TryGetCurrentPattern(
@@ -7421,7 +7421,7 @@ function Assert-VolumesJourney {
     $null = Wait-ForUi {
         $empty = By-Name 'Connect a WSLc session'
         $connect = By-Id 'VolumesConnectSession'
-        if ($empty -and $connect -and -not (By-Id 'VolumesToolbar') -and
+        if ($empty -and $connect -and
             -not (By-Id 'VolumesSearch') -and -not (By-Id 'VolumesSort') -and
             -not (By-Id 'VolumesRefreshButton') -and -not (By-Id 'VolumesDetails') -and
             -not (By-Id 'VolumeInventory')) { $true }

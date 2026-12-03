@@ -31,10 +31,11 @@ public sealed class Phase3VisibilityContractTests
         var marker = Assert.Single(document.Root!.DescendantsAndSelf(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == automationId);
 
-        Assert.Equal("Grid", marker.Name.LocalName);
+        Assert.Equal("ScrollViewer", marker.Name.LocalName);
+        Assert.NotNull(marker.Attribute(XName.Get("Name", "http://schemas.microsoft.com/winfx/2006/xaml")));
+        Assert.Null(marker.Attribute("Visibility"));
         Assert.DoesNotContain(marker.Ancestors(), element =>
-            (string?)element.Attribute("Visibility") is
-                "{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}");
+            element.Attribute("Visibility") is not null);
     }
 
     [Fact]

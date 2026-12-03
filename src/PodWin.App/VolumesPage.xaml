@@ -13,8 +13,7 @@
         <GridLength x:Key="PodWinVolumeSizeColumnWidth">.8*</GridLength>
         <GridLength x:Key="PodWinVolumeActionsColumnWidth">180</GridLength>
     </Page.Resources>
-    <Grid x:Name="VolumesLayout" Style="{StaticResource PodWinInventoryLayoutStyle}"
-          AutomationProperties.AutomationId="VolumesPageReady">
+    <Grid x:Name="VolumesLayout" Style="{StaticResource PodWinInventoryLayoutStyle}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -38,7 +37,8 @@
         <ScrollViewer x:Name="VolumesControlsViewport" Grid.Row="0"
                       HorizontalContentAlignment="Stretch" HorizontalScrollMode="Disabled"
                       HorizontalScrollBarVisibility="Disabled"
-                      VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
+                      VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto"
+                      AutomationProperties.AutomationId="VolumesPageReady">
             <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
                 <Grid x:Name="VolumesToolbar" Style="{StaticResource PodWinCommandLayoutStyle}"
                       Visibility="{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}">

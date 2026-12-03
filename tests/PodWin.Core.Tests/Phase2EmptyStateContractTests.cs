@@ -170,7 +170,11 @@ public sealed class Phase2EmptyStateContractTests
         var clearCase = Regex.Match(router,
             @"(?s)case EmptyStateActionKind\.ClearFilters:(?<body>.*?)\s*break;");
         Assert.True(clearCase.Success);
-        Assert.DoesNotMatch(@"RefreshAsync|Refresh_Click|Read_Click", clearCase.Value);
+        var calls = Regex.Matches(clearCase.Groups["body"].Value, @"\b(?<call>[\w.]+)\s*\(")
+            .Select(match => match.Groups["call"].Value)
+            .Where(call => call != "if")
+            .ToArray();
+        Assert.Equal(["ViewModel.ClearFiltersCommand.Execute", filterControl + ".Focus"], calls);
     }
 
     [Fact]

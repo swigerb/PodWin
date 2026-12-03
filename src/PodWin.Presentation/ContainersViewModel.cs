@@ -118,7 +118,7 @@ public sealed partial class ContainersViewModel : ObservableObject
     public bool IsInventoryToolbarVisible =>
         !SuppressDisconnectedEmptyState &&
         RuntimeAvailability == RuntimeAvailability.Available &&
-        EmptyStateKind != InventoryEmptyKind.NotConnected;
+        EmptyStateKind is not (InventoryEmptyKind.NotConnected or InventoryEmptyKind.Unavailable);
     public bool IsDisconnectedEmptyStateVisible =>
         IsEmptyStateVisible &&
         !(SuppressDisconnectedEmptyState && IsConnectActionVisible);

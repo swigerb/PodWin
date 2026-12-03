@@ -62,6 +62,18 @@ public sealed class ImageListTests
     }
 
     [Fact]
+    public void ClearFiltersIsHiddenForATrulyEmptyImageSnapshot()
+    {
+        var model = NewModel();
+
+        model.Apply([], []);
+
+        Assert.Equal(InventoryEmptyKind.NoItems, model.EmptyStateKind);
+        Assert.Equal(EmptyStateActionKind.None, model.EmptyStateAction);
+        Assert.False(model.IsEmptyStateActionVisible);
+    }
+
+    [Fact]
     public void UsageIncludesStoppedContainersAndResolvesTagsDigestsAndShortIds()
     {
         var alias = tagged with { Tag = "latest" };
