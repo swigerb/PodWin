@@ -169,10 +169,10 @@ OCI containers
 ### What's new
 
 ```text
-PodWin 1.3.0 makes everyday use safer and clearer. Closing PodWin while a dialog is open now closes cleanly without executing the queued action. The title bar and navigation have re-indexed keyboard shortcuts from Ctrl+1 through Ctrl+5, single-line session pills, and a command palette that restores keyboard focus. First-run setup and session consent are now unified, with a clearer Arm64 flow. Inventory pages hide toolbars when no session is connected, and filtered empty states offer Clear filters. Containers keep a last-known snapshot and clearly show when a refresh fails or the session stops. Container details add Overview and Inspect views, and log options explain when they apply. Image details show configuration including the command, entrypoint, ports, labels, and more. Environment values are masked by default, and copy actions stay out of clipboard history. Volumes have improved layout and sorting. Networks refresh more clearly and show endpoints, and network deletion asks for consent. Environment and Agent Sandboxes pages show clearer session text, provide container log access, and show stop progress. The user guide renders richer content and opens HTTPS links in your browser. The crash dialog follows dark theme. This update also includes accessibility, localization, and reliability improvements.
+PodWin 1.3.0 makes everyday use safer and clearer. Closing PodWin while a dialog is open now closes cleanly without executing the queued action. The title bar and navigation have re-indexed keyboard shortcuts from Ctrl+1 through Ctrl+6, single-line session pills, and a command palette that restores keyboard focus. First-run setup and session consent are now unified, with a clearer Arm64 flow. Inventory pages hide toolbars when no session is connected, and filtered empty states offer Clear filters. Containers keep a last-known snapshot and clearly show when a refresh fails or the session stops. Container details add Overview and Inspect views, and log options explain when they apply. Image details show configuration including the command, entrypoint, ports, labels, and more. Environment values are masked by default, and copy actions stay out of clipboard history. Volumes have improved layout and sorting. Networks refresh more clearly and show endpoints, and network deletion asks for consent. The Environment page shows clearer session text, and Agent Sandboxes can open container logs and shows stop progress. The user guide renders richer content and opens HTTPS links in your browser. The crash dialog follows dark theme. This update also includes accessibility, localization, and reliability improvements.
 ```
 
-**Character count:** 1323. **Limit:** 1,500 characters.
+**Character count:** 1322. **Limit:** 1,500 characters.
 
 ### Website
 
@@ -369,7 +369,7 @@ This document assigns no regional age rating.
 | Description | 4051 | 10,000 |
 | Product features | 20 entries; 1,405 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
-| What's new | 1323 | 1,500 characters |
+| What's new | 1322 | 1,500 characters |
 | Website | 18 | Exact field value |
 | Support email | 18 | Exact field value |
 | Privacy policy URL | 26 | Exact field value |
