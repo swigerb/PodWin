@@ -3109,6 +3109,9 @@ function Assert-LateTermination {
     $staleScroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
     $null = Wait-ForStableOffset 'ContainerInventory'
     $longStaleRow = Wait-ForUi { Find-RowByText $staleList $longStaleName } 'long stale container row'
+    if ($longStaleRow.Current.Name -notlike '*last-known snapshot; stale*') {
+        throw "The stale container row accessible name omitted its snapshot context: '$($longStaleRow.Current.Name)'."
+    }
     $longStaleRow.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $inspectorName = Wait-ForUi {
         $name = By-Id 'ContainerInspectorName'
@@ -3126,6 +3129,9 @@ function Assert-LateTermination {
         $staleScroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
         $null = Wait-ForStableOffset 'ContainerInventory'
         $longStaleRow = Wait-ForUi { Find-RowByText $staleList $longStaleName } "long stale row in $theme"
+        if ($longStaleRow.Current.Name -notlike '*last-known snapshot; stale*') {
+            throw "The $theme stale row accessible name omitted its snapshot context."
+        }
         $longStaleRow.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         $inspectorName = Wait-ForUi {
             $name = By-Id 'ContainerInspectorName'

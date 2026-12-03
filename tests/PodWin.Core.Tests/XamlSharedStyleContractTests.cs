@@ -138,7 +138,10 @@ public sealed class XamlSharedStyleContractTests
         var source = SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs").ReplaceLineEndings("\n");
         Assert.Contains(
             "if (e.PropertyName == nameof(ViewModel.IsSnapshotStale))\n" +
-            "            ApplyStatePillAppearances();",
+            "        {\n" +
+            "            ApplyStatePillAppearances();\n" +
+            "            UpdateRealizedRowAccessibility();\n" +
+            "        }",
             source, StringComparison.Ordinal);
         Assert.Contains(
             "if (!args.InRecycleQueue)\n" +
@@ -178,6 +181,14 @@ public sealed class XamlSharedStyleContractTests
             source, StringComparison.Ordinal);
         Assert.Contains(
             "dot.Style = (Microsoft.UI.Xaml.Style)staleStyle;",
+            source, StringComparison.Ordinal);
+        Assert.Contains("ScheduleStaleWarningAnnouncement();", source, StringComparison.Ordinal);
+        Assert.Contains("UpdateRealizedRowAccessibility();", source, StringComparison.Ordinal);
+        Assert.Contains(
+            "ContainersViewModel.RowAccessibleName(item, pages.Strings, ViewModel.IsSnapshotStale)",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            "RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);",
             source, StringComparison.Ordinal);
     }
 

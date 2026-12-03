@@ -38,6 +38,24 @@ public sealed class ContainersInspectorTests
     }
 
     [Fact]
+    public void InspectorStateStatusTracksAndNotifiesSelectionChanges()
+    {
+        var model = Selected(target);
+        var statuses = new List<string>();
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(model.InspectorStateStatus))
+                statuses.Add(model.InspectorStateStatus);
+        };
+
+        model.SelectedContainer = sibling;
+        Assert.Equal("Exited (0)", model.InspectorStateStatus);
+        model.SetSelection([]);
+        Assert.Equal("", model.InspectorStateStatus);
+        Assert.Equal(["Exited (0)", ""], statuses);
+    }
+
+    [Fact]
     public void ValidTicketFillsCommandAndMountsForTheSameRow()
     {
         var model = Selected(target);

@@ -11,6 +11,10 @@ public sealed partial class ContainersViewModel : ObservableObject
     private IReadOnlyList<ContainerSummary>? containers;
     private HashSet<ContainerSummary> visibleRows = new(ReferenceEqualityComparer.Instance);
     private HashSet<string> uniqueContainerIds = new(StringComparer.Ordinal);
+    private ContainerInventoryState inventoryState;
+    private InventoryStaleReason? staleReason;
+    private DateTimeOffset? capturedAt;
+    private DateTimeOffset? sessionStoppedAt;
 
     public ContainersViewModel(IUiStrings strings)
     {
@@ -24,32 +28,68 @@ public sealed partial class ContainersViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsDisconnectedEmptyStateVisible))]
     public partial bool SuppressDisconnectedEmptyState { get; set; }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StaleSnapshotMessage))]
-    [NotifyPropertyChangedFor(nameof(IsStale))]
-    [NotifyPropertyChangedFor(nameof(IsSnapshotStale))]
-    [NotifyPropertyChangedFor(nameof(IsStatusVisible))]
-    public partial ContainerInventoryState InventoryState { get; private set; }
+    public ContainerInventoryState InventoryState
+    {
+        get => inventoryState;
+        private set
+        {
+            if (inventoryState == value)
+                return;
+            inventoryState = value;
+            OnPropertyChanged(nameof(StaleSnapshotMessage));
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsStale));
+            OnPropertyChanged(nameof(IsSnapshotStale));
+            OnPropertyChanged(nameof(IsStatusVisible));
+        }
+    }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StaleSnapshotMessage))]
-    public partial InventoryStaleReason? StaleReason { get; private set; }
+    public InventoryStaleReason? StaleReason
+    {
+        get => staleReason;
+        private set
+        {
+            if (staleReason == value)
+                return;
+            staleReason = value;
+            OnPropertyChanged(nameof(StaleSnapshotMessage));
+            OnPropertyChanged();
+        }
+    }
 
     [ObservableProperty]
     public partial string InventoryStatus { get; private set; } = "";
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StaleSnapshotMessage))]
-    public partial DateTimeOffset? CapturedAt { get; private set; }
+    public DateTimeOffset? CapturedAt
+    {
+        get => capturedAt;
+        private set
+        {
+            if (Nullable.Equals(capturedAt, value))
+                return;
+            capturedAt = value;
+            OnPropertyChanged(nameof(StaleSnapshotMessage));
+            OnPropertyChanged();
+        }
+    }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StaleSnapshotMessage))]
-    [NotifyPropertyChangedFor(nameof(IsSessionStopped))]
-    [NotifyPropertyChangedFor(nameof(IsSnapshotStale))]
-    [NotifyPropertyChangedFor(nameof(CanReadLogs))]
-    [NotifyPropertyChangedFor(nameof(CanCopyIds))]
-    [NotifyPropertyChangedFor(nameof(CanUseRows))]
-    public partial DateTimeOffset? SessionStoppedAt { get; private set; }
+    public DateTimeOffset? SessionStoppedAt
+    {
+        get => sessionStoppedAt;
+        private set
+        {
+            if (Nullable.Equals(sessionStoppedAt, value))
+                return;
+            sessionStoppedAt = value;
+            OnPropertyChanged(nameof(StaleSnapshotMessage));
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsSessionStopped));
+            OnPropertyChanged(nameof(IsSnapshotStale));
+            OnPropertyChanged(nameof(CanReadLogs));
+            OnPropertyChanged(nameof(CanCopyIds));
+            OnPropertyChanged(nameof(CanUseRows));
+        }
+    }
 
     [ObservableProperty]
     public partial string SearchText { get; set; } = "";
@@ -202,8 +242,11 @@ public sealed partial class ContainersViewModel : ObservableObject
     public static string RowActionName(string? name, string? id, IUiStrings strings) =>
         string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainersRowActionName"),
             Display(name, strings), Display(id, strings));
-    public static string RowAccessibleName(ContainerSummary item, IUiStrings strings) =>
-        string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainersRowAccessibleName"),
+    public static string RowAccessibleName(
+        ContainerSummary item, IUiStrings strings, bool isSnapshotStale = false) =>
+        string.Format(CultureInfo.CurrentCulture, strings.GetString(isSnapshotStale
+                ? "ContainersRowAccessibleNameStale"
+                : "ContainersRowAccessibleName"),
             Display(item.Name, strings), StateLabel(item.State, strings), Display(item.Status, strings),
             Display(item.Image, strings));
     public static string RowDetailsName(string? name, string? id, IUiStrings strings) =>

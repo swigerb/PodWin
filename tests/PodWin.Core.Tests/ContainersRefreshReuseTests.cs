@@ -197,8 +197,11 @@ public sealed class ContainersRefreshReuseTests
         model.Invalidate();
 
         Assert.True(model.IsSnapshotStale);
-        Assert.True(refreshNotifications.IndexOf(nameof(model.StaleSnapshotMessage)) <
+        Assert.Contains(nameof(model.StaleReason), refreshNotifications);
+        Assert.True(refreshNotifications.LastIndexOf(nameof(model.StaleSnapshotMessage)) <
             refreshNotifications.IndexOf(nameof(model.IsSnapshotStale)));
+        Assert.True(refreshNotifications.IndexOf(nameof(model.StaleSnapshotMessage)) <
+            refreshNotifications.IndexOf(nameof(model.StaleReason)));
 
         model.Apply([web], DateTimeOffset.UtcNow);
         var stopNotifications = new List<string?>();
@@ -208,6 +211,8 @@ public sealed class ContainersRefreshReuseTests
         Assert.True(model.IsSnapshotStale);
         Assert.True(stopNotifications.IndexOf(nameof(model.StaleSnapshotMessage)) <
             stopNotifications.IndexOf(nameof(model.IsSnapshotStale)));
+        Assert.True(stopNotifications.IndexOf(nameof(model.StaleSnapshotMessage)) <
+            stopNotifications.IndexOf(nameof(model.SessionStoppedAt)));
     }
 
     [Fact]

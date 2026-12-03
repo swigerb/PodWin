@@ -655,6 +655,8 @@ public sealed class LocalizationTests
         var status = Assert.Single(statusRow.Elements(), element => (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagePullStatus");
         Assert.Equal("{x:Bind ViewModel.Pull.Status, Mode=OneWay}", (string?)status.Attribute("Text"));
         Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("{x:Bind ViewModel.Pull.IsPulling, Mode=OneWay}",
+            (string?)statusRow.Attribute("Visibility"));
         var cancel = Assert.Single(statusRow.Elements(), element => (string?)element.Attribute(xaml + "Uid") == "ImagePullCancel");
         Assert.Equal("{x:Bind ViewModel.Pull.CanCancel, Mode=OneWay}", (string?)cancel.Attribute("IsEnabled"));
         Assert.DoesNotContain(section.Descendants(), element => element.Name.LocalName == "ProgressRing");
@@ -883,6 +885,9 @@ public sealed class LocalizationTests
     {
         var row = new ContainerSummary("c1-0123456789ab", "smoke-web", "smoke:latest", "running", "Up", "");
         Assert.Equal("smoke-web, Running, Up, image smoke:latest", ContainersViewModel.RowAccessibleName(row, English));
+        Assert.Equal(
+            "smoke-web, Running, Up, image smoke:latest, last-known snapshot; stale",
+            ContainersViewModel.RowAccessibleName(row, English, isSnapshotStale: true));
 
         var empty = new ContainerSummary("c2-0123456789ab", "", " ", "", "", "");
         Assert.Equal("Not reported, Not reported, Not reported, image Not reported",

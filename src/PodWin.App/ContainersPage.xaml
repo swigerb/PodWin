@@ -96,7 +96,7 @@
             </StackPanel>
         </ScrollViewer>
         <StackPanel x:Name="ContainerStatusPanel" Grid.Row="1" Spacing="{StaticResource PodWinSpaceSmall}">
-            <InfoBar Severity="Warning" IsClosable="False"
+            <InfoBar x:Name="ContainersStaleSnapshotWarning" Severity="Warning" IsClosable="False"
                      IsOpen="{x:Bind ViewModel.IsSnapshotStale, Mode=OneWay}"
                      Message="{x:Bind ViewModel.StaleSnapshotMessage, Mode=OneWay}"
                      AutomationProperties.AutomationId="ContainersStaleSnapshotWarning"
