@@ -4377,6 +4377,20 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task SyntheticNaturalEndLogSourceCompletesAfterItsFixtureLines()
+    {
+        var fake = new NativeSmokeRuntime();
+        var source = fake.CreateLogSource(
+            new ContainerLogOptions(Since: NativeSmokeRuntime.NaturalLogEndSince));
+        await using var chunks = source.ReadAsync(CancellationToken.None)
+            .GetAsyncEnumerator(CancellationToken.None);
+
+        Assert.True(await chunks.MoveNextAsync());
+        Assert.True(await chunks.MoveNextAsync());
+        Assert.False(await chunks.MoveNextAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(15)));
+    }
+
+    [Fact]
     public void ContainerDetailsHarnessExercisesTheIdlePromptAndSyntheticStreams()
     {
         var source = File.ReadAllText(Path.Combine(
@@ -4419,6 +4433,40 @@ public sealed class NativeSmokeRuntimeTests
             details, StringComparison.Ordinal);
         Assert.Contains("container-details-logs-stream-$($theme.ToLowerInvariant())",
             geometry, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ContainerDetailsHarnessPinsNaturalStreamEndCompletionAndFocus()
+    {
+        string harness = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        string details = FunctionBody(harness, "function Assert-ContainerDetails {");
+        string runtime = SourceTree.Read(@"src\PodWin.App\NativeSmokeRuntime.cs")
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains(
+            "internal static readonly DateTimeOffset NaturalLogEndSince = new(2030, 1, 2, 3, 4, 5, TimeSpan.Zero);",
+            runtime, StringComparison.Ordinal);
+        Assert.Contains("new SmokeLogSource(options.Since == NaturalLogEndSince)", runtime,
+            StringComparison.Ordinal);
+        Assert.Contains("if (!naturalEnd)\n                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);",
+            runtime, StringComparison.Ordinal);
+        Assert.Contains("else\n                await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);",
+            runtime, StringComparison.Ordinal);
+        Assert.Contains("Assert-FocusedId 'ContainerLogsStop' 'Stop focus before natural stream end'", details,
+            StringComparison.Ordinal);
+        Assert.Contains("(Read-ElementText $status).Trim() -ceq 'Log stream ended'", details,
+            StringComparison.Ordinal);
+        Assert.Contains("Assert-FocusedId 'ContainerLogsFollow' 'Follow focus after natural stream end'", details,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "PASS: focused Stop reached Completed and handed focus to Follow when the stream ended naturally",
+            details, StringComparison.Ordinal);
+
+        int keyboardStop = details.IndexOf("Follow focus after stopping logs by keyboard", StringComparison.Ordinal);
+        int naturalEnd = details.IndexOf("Stop focus before natural stream end", StringComparison.Ordinal);
+        Assert.True(keyboardStop >= 0 && naturalEnd > keyboardStop);
     }
 
     [Fact]
