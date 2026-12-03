@@ -3603,7 +3603,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("& $selectDisabledPage 'Light'", journey, StringComparison.Ordinal);
         Assert.Contains("& $selectDisabledPage 'Dark'", journey, StringComparison.Ordinal);
         Assert.Contains(
-            "if (-not $currentTitle.Current.ItemStatus.Contains(\";Theme=$Theme;\"))",
+            "if ($currentTitle.Current.ItemStatus -notlike \"*;Theme=$Theme;*\")",
             journey, StringComparison.Ordinal);
         Assert.Contains("Get-ResourceValue 'AgentSandboxesEnableDialogTitle'", journey,
             StringComparison.Ordinal);
