@@ -3316,6 +3316,8 @@ public sealed class NativeSmokeRuntimeTests
             ownedJourney, StringComparison.Ordinal);
         Assert.Contains("^Snapshot · 1 of 1 network · ", ownedJourney, StringComparison.Ordinal);
         Assert.Contains("^Snapshot · 0 of 1 network · ", ownedJourney, StringComparison.Ordinal);
+        Assert.Contains("Assert-Calls 0 $detachedNetworkTrace", ownedJourney,
+            StringComparison.Ordinal);
         var confirmedNetwork = ownedJourney.IndexOf("$networkList = & $networkViewport $networkResults[0]",
             StringComparison.Ordinal);
         var endpointAssertion = ownedJourney.IndexOf("Assert-OwnedNetworkEndpoints $networkList 'Dark' $detachedNetworkTrace",

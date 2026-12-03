@@ -2569,7 +2569,7 @@ function Assert-OwnedSessionJourney {
     Invoke-Button 'NetworksClearFilters'
     $null = Wait-ForUi { By-Id 'NetworkInventory' } 'network rows after Clear filters'
     Assert-FocusWithin 'NetworksSearch' 'focus returned to the Networks filter after Clear filters'
-    Assert-Calls 0 $networkTrace
+    Assert-Calls 0 $detachedNetworkTrace
     # NetworksList has no AutomationId, so the results viewport is the List-type ancestor of each result.
     $networkViewport = {
         param($Element)
