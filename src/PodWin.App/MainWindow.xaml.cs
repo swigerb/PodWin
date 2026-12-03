@@ -1408,6 +1408,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             session == FirstRunSessionSetupState.Unusable
                 ? sessionFlyout.RetainedSessionBlockingPath
                 : null));
+        viewModel.Containers.SuppressDisconnectedEmptyState = firstRun.SuppressDisconnectedEmptyState;
         if (noticeIsStorageRepairSuccess &&
             session is FirstRunSessionSetupState.EmptyPrivateRoot or FirstRunSessionSetupState.None)
         {
