@@ -1904,8 +1904,6 @@ function Assert-Arm64Journey {
             'Arm64LearnAboutSupport'),
         @('NavigateNetworks', 'NetworksPageReady', 'NetworksConnectSession',
             'Arm64LearnAboutSupport'),
-        @('NavigateCompose', 'NavigateCompose', 'ComposeConnectSession',
-            'Arm64LearnAboutSupport'),
         @('NavigateAgentSandboxes', 'AgentSandboxesPageReady', 'AgentMcpConnectSession',
             'Arm64LearnAboutSupport'))
     foreach ($theme in @('Light', 'Dark')) {
@@ -2339,8 +2337,8 @@ function Assert-AltF4CloseJourney {
     Invoke-Button 'TerminateOwnedSessionButton'
     $null = Wait-ForUi { Visible-Name 'Terminate PodWin (ID 70)?' } 'Alt+F4 terminate consent title'
     Invoke-Button 'PrimaryButton'
-    Assert-StoppedOwnedSessionFlyout 'Alt+F4 stopped owned session'
-    Assert-SessionStatusName 'Session stopped'
+    Assert-StoppedOwnedSessionFlyout 'Alt+F4 stopped owned session' $true
+    Assert-SessionStatusName 'Session stopped (connection stale)'
     Assert-Calls 0 $terminateTrace
     Open-SessionFlyout
     $null = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionFlyout' } 'Alt+F4 owned-session flyout before exit'
@@ -2463,10 +2461,7 @@ function Assert-OwnedSessionJourney {
     Assert-SessionStatusName 'Connected · PodWin session'
     Open-SessionFlyout
     Assert-RunningOwnedSessionFlyout 'created, verified, and connected session' 'Connected · PodWin session'
-    $null = Wait-ForUi {
-        $element = By-Id 'SnapshotText'
-        if ($element -and $element.Current.Name.StartsWith('Connected · PodWin session', [StringComparison]::Ordinal)) { $element }
-    } 'footer snapshot reads connected'
+    Assert-FooterSnapshotText 'Default'
     Assert-Calls 0 $ownedConnectTrace
     Assert-SessionFlyoutCapability `
         'Connected · PodWin session' `
@@ -2650,7 +2645,7 @@ function Assert-OwnedSessionJourney {
     $null = Wait-ForUi { Visible-Name 'Terminate PodWin (ID 70)?' } 'terminate consent title (confirm)'
     $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Terminate consent (confirm)'
     Invoke-Button 'PrimaryButton'
-    Assert-StoppedOwnedSessionFlyout 'confirmed stopped owned session'
+    Assert-StoppedOwnedSessionFlyout 'confirmed stopped owned session' $true
     Assert-Calls 0 $terminateTrace
     Write-Host "PASS: owned-session create/observe/terminate consent journeys with exact dispatch; $terminateTrace"
 }
@@ -2671,10 +2666,9 @@ function Assert-LateTermination {
     $recoveryText = Get-ResourceValue 'SessionLaunchOutcomeUnknownRecovery'
     $stoppedText = Get-ResourceValue 'OwnedSessionStateStopped'
     $stoppedGuidance = Get-ResourceValue 'OwnedSessionStoppedGuidance'
-    $unknownStatus = Get-ResourceValue 'ShellSessionStatusUnknown'
-    $runningStatus = Get-ResourceValue 'SessionStatusRunningDetached'
-    $stoppedStatus = Get-ResourceValue 'SessionStatusStopped'
-    $stoppedBadge = Get-ResourceValue 'SessionFlyoutBadgeDetachedStopped'
+    $unknownStatus = (Get-ResourceValue 'SessionStatusConnectedUnknown') -f 'PodWin session'
+    $stoppedStatus = Get-ResourceValue 'SessionStatusStoppedStale'
+    $stoppedBadge = Get-ResourceValue 'SessionStatusStoppedStale'
 
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
@@ -2772,7 +2766,7 @@ function Assert-LateTermination {
     Invoke-Button 'ObserveOwnedSessionButton'
     $null = Wait-ForUi { Visible-Name $observeTitle } 'late-termination Check-state confirmation after Stopped'
     Invoke-NamedButton $observeConfirm
-    Assert-StoppedOwnedSessionFlyout 'late-termination checked stopped session'
+    Assert-StoppedOwnedSessionFlyout 'late-termination checked stopped session' $true
     Assert-SessionStatusName $stoppedStatus
     $null = Wait-ForUi {
         $notice = By-Id 'Notice'
@@ -2924,8 +2918,16 @@ function Assert-RunningOwnedSessionFlyout(
     $null = Wait-ForUi { By-Id 'TerminateOwnedSessionButton' } "$Description Terminate action"
 }
 
-function Assert-StoppedOwnedSessionFlyout([string] $Description) {
-    Assert-SessionFlyoutBadge 'Detached · Stopped' $Description
+function Assert-StoppedOwnedSessionFlyout(
+    [string] $Description,
+    [bool] $ConnectedStale = $false) {
+    $badge = if ($ConnectedStale) {
+        Get-ResourceValue 'SessionStatusStoppedStale'
+    }
+    else {
+        'Detached · Stopped'
+    }
+    Assert-SessionFlyoutBadge $badge $Description
     $expected = Get-ResourceValue 'OwnedSessionStoppedGuidance'
     $guidance = Wait-ForUi {
         $element = By-Id 'OwnedSessionStatusText'
@@ -3141,6 +3143,10 @@ function Assert-ImagePullJourney {
     Assert-Calls 0 $observeTrace
 
     $script:phase = 'connect to the external session before switching'
+    Open-SessionFlyout
+    Invoke-Button 'DisconnectButton'
+    Assert-SessionStatusName 'Session running (detached)'
+    Assert-SessionFlyoutBadge 'Detached · Running' 'image-pull owner disconnected before discovery'
     Open-SessionFlyout
     Invoke-Button 'DiscoverButton'
     Open-SessionFlyout
@@ -6406,9 +6412,9 @@ function Assert-ContainersToolbarHeightResize {
     Assert-VisibleBounds $setupCard $window.Current.BoundingRectangle 'first-run setup card before resize'
     $emptyState = Wait-ForUi { By-Id 'ContainersEmptyStateTitle' } 'the Containers baseline empty state beside setup'
     Assert-VisibleBounds $emptyState $window.Current.BoundingRectangle 'Containers baseline empty state before resize'
-    $accentActions = @('FirstRunCheckAgain', 'FirstRunStorageAction', 'FirstRunSessionAction') |
+    $accentActions = @(@('FirstRunCheckAgain', 'FirstRunStorageAction', 'FirstRunSessionAction') |
         ForEach-Object { By-Id $_ } |
-        Where-Object { $_ -and -not $_.Current.IsOffscreen -and $_.Current.IsEnabled }
+        Where-Object { $_ -and -not $_.Current.IsOffscreen -and $_.Current.IsEnabled })
     if ($accentActions.Count -ne 1) {
         throw "The first-run setup card exposed $($accentActions.Count) actions; expected exactly one accent action."
     }

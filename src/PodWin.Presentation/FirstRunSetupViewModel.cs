@@ -228,7 +228,7 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
                 strings.GetString("FirstRunStorageRepair"), FirstRunSetupAction.Repair),
             FirstRunStorageState.CheckFailed => (
                 strings.GetString("FirstRunStorageCheckFailed"), FirstRunSetupAction.None),
-            _ => (strings.GetString("FirstRunStorageChecking"), FirstRunSetupAction.None)
+            _ => (strings.GetString("FirstRunStorageChecking"), FirstRunSetupAction.CheckAgain)
         };
         var session = input.Session switch
         {

@@ -50,6 +50,7 @@ public sealed partial class AgentSandboxesViewModel(
     [NotifyPropertyChangedFor(nameof(IsNoticeVisible))]
     [NotifyPropertyChangedFor(nameof(IsNoticeCaptionVisible))]
     [NotifyPropertyChangedFor(nameof(IsStaleNoticeVisible))]
+    [NotifyPropertyChangedFor(nameof(IsEmptyStateVisible))]
     public partial bool IsEmpty { get; private set; }
     public bool IsListVisible => !IsEmpty;
     // The empty state already says "no sandboxes"; the notice stays for cached, stale, and error results.

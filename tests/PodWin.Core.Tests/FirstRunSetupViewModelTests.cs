@@ -35,7 +35,7 @@ public sealed class FirstRunSetupViewModelTests
     }
 
     [Fact]
-    public void UnknownRetainedProbeOffersNoCreateAction()
+    public void UnknownRetainedProbeOffersRetryWhileHidingCreate()
     {
         var state = FirstRunSetupViewModel.FromRetainedProbe(RetainedSessionProbeResult.Unknown);
         var projection = FirstRunSetupViewModel.Project(
@@ -49,6 +49,13 @@ public sealed class FirstRunSetupViewModelTests
 
         Assert.Equal(FirstRunSessionSetupState.Checking, state);
         Assert.Equal(FirstRunSetupAction.None, projection.SessionAction);
+        Assert.Equal(FirstRunSetupAction.CheckAgain, projection.StorageAction);
+        Assert.Single(new[]
+        {
+            projection.PrerequisiteAction,
+            projection.StorageAction,
+            projection.SessionAction
+        }, action => action != FirstRunSetupAction.None);
         Assert.Equal(
             LocalizationTests.English.GetString("FirstRunSessionChecking"),
             projection.SessionStatus);
@@ -77,7 +84,7 @@ public sealed class FirstRunSetupViewModelTests
     }
 
     [Fact]
-    public void InFlightRetainedProbeShowsCheckingWithoutAction()
+    public void InFlightRetainedProbeShowsCheckingWithOneRetryAction()
     {
         var state = FirstRunSetupViewModel.FromRetainedProbe(
             RetainedSessionProbeResult.Unknown,
@@ -94,6 +101,7 @@ public sealed class FirstRunSetupViewModelTests
 
         Assert.Equal(FirstRunSessionSetupState.Checking, state);
         Assert.Equal(FirstRunSetupAction.None, projection.SessionAction);
+        Assert.Equal(FirstRunSetupAction.CheckAgain, projection.StorageAction);
     }
 
     [Fact]
@@ -129,6 +137,7 @@ public sealed class FirstRunSetupViewModelTests
 
         Assert.Equal(FirstRunSetupAction.CheckAgain, failed.SessionAction);
         Assert.Equal(FirstRunSetupAction.None, checking.SessionAction);
+        Assert.Equal(FirstRunSetupAction.CheckAgain, checking.StorageAction);
         Assert.Equal(FirstRunSetupAction.Reconnect, reusable.SessionAction);
 
         var handler = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs")

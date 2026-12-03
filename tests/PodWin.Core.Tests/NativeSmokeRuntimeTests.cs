@@ -4763,9 +4763,21 @@ public sealed class NativeSmokeRuntimeTests
             resize, StringComparison.Ordinal);
         Assert.Contains("Assert-VisibleBounds $restoredEmptyState", resize, StringComparison.Ordinal);
         Assert.Contains("Assert-ContainersToolbarHeightResize", journey, StringComparison.Ordinal);
+        Assert.Contains("$accentActions = @(@(", resize, StringComparison.Ordinal);
         Assert.DoesNotContain("$baselineViewport", resize, StringComparison.Ordinal);
         Assert.DoesNotContain("$expandedViewport", resize, StringComparison.Ordinal);
         Assert.DoesNotContain("$restoredViewport", resize, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Arm64JourneySkipsHiddenComposeDestination()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var journey = FunctionBody(source, "function Assert-Arm64Journey {");
+
+        Assert.DoesNotContain("'NavigateCompose'", journey, StringComparison.Ordinal);
+        Assert.Contains("'NavigateAgentSandboxes'", journey, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -5017,6 +5029,11 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("-not (Find-VisibleSessionFlyoutElement 'OwnedSessionRecoveryText')",
             body, StringComparison.Ordinal);
         Assert.Contains("Assert-SessionStatusName $stoppedStatus", body, StringComparison.Ordinal);
+        Assert.Contains(
+            "$unknownStatus = (Get-ResourceValue 'SessionStatusConnectedUnknown') -f 'PodWin session'",
+            body, StringComparison.Ordinal);
+        Assert.Contains("$stoppedBadge = Get-ResourceValue 'SessionStatusStoppedStale'",
+            body, StringComparison.Ordinal);
         Assert.Contains("$element -and $element.Current.Name -ceq $stoppedBadge", body,
             StringComparison.Ordinal);
         Assert.Contains(
@@ -5024,6 +5041,42 @@ public sealed class NativeSmokeRuntimeTests
             "Status=$statusStopped; TerminateVisible=$terminateVisible; Recovery=$recoveryPresent",
             body, StringComparison.Ordinal);
         Assert.Contains("Assert-Calls 0 $terminateTrace", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ConnectedOwnerJourneysUseHealthyFooterAndStaleStoppedProjection()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var owned = FunctionBody(source, "function Assert-OwnedSessionJourney {");
+        var altF4 = FunctionBody(source, "function Assert-AltF4CloseJourney {");
+
+        Assert.Contains("Assert-FooterSnapshotText 'Default'", owned, StringComparison.Ordinal);
+        Assert.DoesNotContain("footer snapshot reads connected", owned, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-StoppedOwnedSessionFlyout 'confirmed stopped owned session' $true",
+            owned, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-StoppedOwnedSessionFlyout 'Alt+F4 stopped owned session' $true",
+            altF4, StringComparison.Ordinal);
+        Assert.Contains("Assert-SessionStatusName 'Session stopped (connection stale)'",
+            altF4, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ImagePullJourneyDisconnectsBeforeDiscoveringTheExternalSession()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var journey = FunctionBody(source, "function Assert-ImagePullJourney {");
+
+        var disconnect = journey.IndexOf(
+            "Invoke-Button 'DisconnectButton'", StringComparison.Ordinal);
+        var discover = journey.IndexOf("Invoke-Button 'DiscoverButton'", StringComparison.Ordinal);
+        Assert.True(disconnect >= 0 && discover > disconnect,
+            "the connected owner must be explicitly detached before Discover becomes available");
+        Assert.Contains("Assert-SessionFlyoutBadge 'Detached · Running'", journey,
+            StringComparison.Ordinal);
     }
 
     [Fact]
