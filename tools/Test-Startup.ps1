@@ -7353,14 +7353,45 @@ function Assert-VolumesJourney {
     if (-not $smokeVolume -or $smokeVolume.Current.Name -ne $expectedRowName) {
         throw "The volume row accessible name was '$($smokeVolume.Current.Name)', expected '$expectedRowName'."
     }
-    $captionStatus = Wait-ForUi { By-Id 'VolumesInventoryStatus' } 'merged volume snapshot status'
     $captionCount = Wait-ForUi { By-Id 'VolumesInventoryCount' } 'merged volume snapshot count'
-    if ((Read-ElementText $captionStatus) -cne 'Snapshot' -or
-        (Read-ElementText $captionCount) -cne '40 of 40 volumes') {
+    $captionText = Read-ElementText $captionCount
+    if ($captionText -notmatch '^Snapshot · 40 of 40 volumes · .+$') {
         throw 'The volume snapshot caption did not merge state and count.'
     }
+    $sort = Wait-ForUi { By-Id 'VolumesSort' } 'enabled volume size sorting'
+    $sort.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    foreach ($sizeSortName in @('Sort: Size (largest)', 'Sort: Size (smallest)')) {
+        $null = Wait-ForUi { By-Name $sizeSortName } "the $sizeSortName sort option"
+    }
+    (Wait-ForUi { By-Name 'Sort: Size (largest)' } 'largest-volume sort option').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $null = Wait-ForUi {
+        $sort = By-Id 'VolumesSort'
+        if ($sort) {
+            $selection = $sort.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern)
+            $selected = @($selection.Current.GetSelection())
+            if ($selected.Count -eq 1 -and $selected[0].Current.Name -ceq
+                'Sort: Size (largest)') { $sort }
+        }
+    } 'largest-volume sort selected'
+    $sort.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-ForUi { By-Name 'Sort: Size (smallest)' } 'smallest-volume sort option').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $null = Wait-ForUi {
+        $sort = By-Id 'VolumesSort'
+        if ($sort) {
+            $selection = $sort.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern)
+            $selected = @($selection.Current.GetSelection())
+            if ($selected.Count -eq 1 -and $selected[0].Current.Name -ceq
+                'Sort: Size (smallest)') { $sort }
+        }
+    } 'smallest-volume sort selected'
+    Assert-Calls 3 $volumeTrace
     $smokeVolume.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    $null = Wait-ForUi { $details = By-Id 'VolumesDetails'; $details -and $details.Current.IsEnabled } 'enabled volume details'
+    $smokeDetails = Wait-ForUi {
+        $details = Find-DescendantByIdPrefix $smokeVolume 'VolumesRowDetails_'
+        if ($details -and $details.Current.IsEnabled) { $details }
+    } 'enabled volume row details'
     Assert-PinnedInventory 'Volumes' 'VolumeInventoryHeader' 'VolumeInventory'
     if (By-Name 'synthetic-list-secret') { throw 'Volume list labels leaked through the inventory UI.' }
     Assert-Calls 3 $volumeTrace
@@ -7389,7 +7420,7 @@ function Assert-VolumesJourney {
     $smokeVolume = Find-RowByText $list 'smoke-volume'
     $smokeVolume.GetCurrentPattern(
         [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    Invoke-Button 'VolumesDetails'
+    Invoke-Button 'VolumesRowDetails_' -Prefix
     $null = Wait-ForUi { By-Id 'VolumeDetailsDelete' } 'unused volume details Delete action'
     Invoke-Button 'VolumeDetailsDelete'
     $null = Wait-ForUi { Visible-Name 'Delete volume smoke-volume?' } 'specific volume Delete confirmation'
@@ -7408,16 +7439,23 @@ function Assert-VolumesJourney {
     Assert-Calls 3 $deleteTrace
 
     $script:phase = 'volume details and default redaction'
-    Invoke-Button 'VolumesDetails'
+    Invoke-Button 'VolumesRowDetails_' -Prefix
     $inspectTrace = "$deleteTrace,gate:Inspect,info,volume-inspect"
     $detailHeader = Wait-ForUi { By-Id 'VolumeDetailsHeaderName' } 'volume details dialog'
     $badge = Wait-ForUi { By-Id 'VolumeDetailsHeaderBadge' } 'labeled volume driver and scope badge'
     if ((Read-ElementText $badge) -cne 'Driver: local · Scope: local') {
         throw "The volume badge was '$((Read-ElementText $badge))'."
     }
-    $options = Wait-ForUi { By-Id 'VolumeDetailsOptions' } 'redacted volume options'
-    $labels = Wait-ForUi { By-Id 'VolumeDetailsLabels' } 'redacted volume labels'
-    $status = Wait-ForUi { By-Id 'VolumeDetailsInspectStatus' } 'redacted volume status data'
+    $null = Wait-InViewport { By-Id 'VolumeDetailsOptions' } 'volume options card'
+    $options = Wait-InViewport { By-Id 'VolumeDetailsOptionsValue_0' } 'redacted volume options'
+    $null = Wait-InViewport { By-Id 'VolumeDetailsLabels' } 'volume labels card' -PreserveFocus
+    $labels = Wait-InViewport { By-Id 'VolumeDetailsLabelsValue_0' } 'redacted volume labels' -PreserveFocus
+    $null = Wait-InViewport {
+        By-Id 'VolumeDetailsInspectStatus'
+    } 'volume status card' -PreserveFocus
+    $status = Wait-InViewport {
+        By-Id 'VolumeDetailsInspectStatusValue_0'
+    } 'redacted volume status data' -PreserveFocus
     foreach ($element in @($options, $labels, $status)) {
         $text = Read-ElementText $element
         if (-not $text.Contains('<redacted>')) { throw "Volume details did not redact '$($element.Current.AutomationId)'." }
@@ -7435,9 +7473,12 @@ function Assert-VolumesJourney {
 
     Invoke-Button 'VolumeDetailsReveal'
     $null = Wait-ForUi {
-        (Read-ElementText (By-Id 'VolumeDetailsOptions')).Contains('synthetic-volume-option-secret') -and
-        (Read-ElementText (By-Id 'VolumeDetailsLabels')).Contains('synthetic-volume-label-secret') -and
-        (Read-ElementText (By-Id 'VolumeDetailsInspectStatus')).Contains('synthetic-volume-status-secret')
+        (Read-ElementText (By-Id 'VolumeDetailsOptionsValue_0')).
+            Contains('synthetic-volume-option-secret') -and
+        (Read-ElementText (By-Id 'VolumeDetailsLabelsValue_0')).
+            Contains('synthetic-volume-label-secret') -and
+        (Read-ElementText (By-Id 'VolumeDetailsInspectStatusValue_0')).
+            Contains('synthetic-volume-status-secret')
     } 'explicitly revealed volume values'
     $null = Wait-ForUi {
         $button = By-Id 'VolumeDetailsReveal'
@@ -7452,15 +7493,18 @@ function Assert-VolumesJourney {
     Assert-FocusedId 'VolumeDetailsOptions' 'volume details options after Reveal'
     Assert-Calls 3 $inspectTrace
     Save-DetailsScreenshot 'volume-details-revealed'
-    Close-Dialog 'Volume details' 'VolumesDetails' -GoneId 'VolumeDetailsStatus'
+    Close-Dialog 'Volume details' 'VolumesRowDetails_' -OpenerPrefix -GoneId 'VolumeDetailsStatus'
     $inspectTrace += ',volume-details:closed'
     Assert-Calls 3 $inspectTrace
 
     $script:phase = 'reopened volume details remain redacted'
-    Invoke-Button 'VolumesDetails'
+    Invoke-Button 'VolumesRowDetails_' -Prefix
     $reopenedInspectTrace = "$inspectTrace,gate:Inspect,info,volume-inspect"
     $null = Wait-ForUi { By-Id 'VolumeDetailsHeaderName' } 'reopened volume details'
-    foreach ($elementId in @('VolumeDetailsOptions', 'VolumeDetailsLabels', 'VolumeDetailsInspectStatus')) {
+    foreach ($elementId in @(
+        'VolumeDetailsOptionsValue_0',
+        'VolumeDetailsLabelsValue_0',
+        'VolumeDetailsInspectStatusValue_0')) {
         $text = Read-ElementText (Wait-ForUi { By-Id $elementId } "redacted reopened volume $elementId")
         if (-not $text.Contains('<redacted>')) { throw "Reopened volume details did not redact '$elementId'." }
         if ($text.Contains('synthetic-volume-')) { throw "Reopened volume details leaked '$elementId'." }
@@ -7474,7 +7518,7 @@ function Assert-VolumesJourney {
         throw 'Reopened volume details did not restore the hidden-values notice.'
     }
     Assert-Calls 3 $reopenedInspectTrace
-    Close-Dialog 'Volume details' 'VolumesDetails' -GoneId 'VolumeDetailsStatus'
+    Close-Dialog 'Volume details' 'VolumesRowDetails_' -OpenerPrefix -GoneId 'VolumeDetailsStatus'
     $reopenedInspectTrace += ',volume-details:closed'
     Assert-Calls 3 $reopenedInspectTrace
 
@@ -7498,7 +7542,7 @@ function Assert-VolumesJourney {
         $connect = By-Id 'VolumesConnectSession'
         if ($empty -and $connect -and
             -not (By-Id 'VolumesSearch') -and -not (By-Id 'VolumesSort') -and
-            -not (By-Id 'VolumesRefreshButton') -and -not (By-Id 'VolumesDetails') -and
+            -not (By-Id 'VolumesRefreshButton') -and
             -not (By-Id 'VolumeInventory')) { $true }
     } 'disconnected Volumes page with no rows or enabled details'
     Assert-Calls 3 $rowInspectTrace
@@ -7512,8 +7556,7 @@ function Assert-VolumesJourney {
     $null = Wait-ForUi {
         $notRead = By-Name 'Volume inventory not read'
         $read = By-Id 'VolumesReadInventory'
-        $details = By-Id 'VolumesDetails'
-        if ($notRead -and $read -and $details -and -not $details.Current.IsEnabled -and
+        if ($notRead -and $read -and -not (By-Id 'VolumesDetails') -and
             -not (By-Id 'VolumeInventory')) { $true }
     } 'reconnected Volumes page with no stale rows or enabled details'
     foreach ($filterId in @('VolumesSearch', 'VolumesSort')) {

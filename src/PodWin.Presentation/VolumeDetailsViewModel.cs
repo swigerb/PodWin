@@ -50,6 +50,15 @@ public sealed partial class VolumeDetailsViewModel(
     [ObservableProperty]
     public partial string InspectStatus { get; private set; } = "";
 
+    [ObservableProperty]
+    public partial IReadOnlyList<PropertyRow> OptionsRows { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<PropertyRow> LabelsRows { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<PropertyRow> InspectStatusRows { get; private set; } = [];
+
     public bool CanReveal => HasInspect && !ValuesRevealed;
     public bool IsSensitiveNoticeVisible => !ValuesRevealed;
     public string RevealLabel => strings.GetString(ValuesRevealed
@@ -132,6 +141,9 @@ public sealed partial class VolumeDetailsViewModel(
         Options = "";
         Labels = "";
         InspectStatus = "";
+        OptionsRows = [];
+        LabelsRows = [];
+        InspectStatusRows = [];
         Status = "";
     }
 
@@ -142,20 +154,33 @@ public sealed partial class VolumeDetailsViewModel(
 
     private void RenderValues()
     {
-        Options = FormatMap(options);
-        Labels = FormatMap(labels);
-        InspectStatus = FormatMap(inspectStatus);
+        OptionsRows = MapRows(options);
+        LabelsRows = MapRows(labels);
+        InspectStatusRows = MapRows(inspectStatus);
+        Options = FormatRows(OptionsRows);
+        Labels = FormatRows(LabelsRows);
+        InspectStatus = FormatRows(InspectStatusRows);
     }
 
-    private string FormatMap(IReadOnlyDictionary<string, string>? values)
+    private PropertyRow[] MapRows(IReadOnlyDictionary<string, string>? values)
     {
         if (values is null || values.Count == 0)
-            return strings.GetString("VolumeDetailsNotReported");
+            return [new("0", "", strings.GetString("VolumeDetailsNotReported"),
+                IsMonospace: true)];
         var redacted = strings.GetString("VolumeDetailsRedactedValue");
-        return string.Join(Environment.NewLine, values
+        return values
             .OrderBy(pair => pair.Key, StringComparer.Ordinal)
-            .Select(pair => $"{Clean(pair.Key)}: {(ValuesRevealed ? Clean(pair.Value) : redacted)}"));
+            .Select((pair, index) => new PropertyRow(
+                index.ToString(CultureInfo.InvariantCulture),
+                Clean(pair.Key),
+                ValuesRevealed ? Clean(pair.Value) : redacted,
+                IsMonospace: true))
+            .ToArray();
     }
+
+    private static string FormatRows(IReadOnlyList<PropertyRow> rows) =>
+        string.Join(Environment.NewLine, rows.Select(row =>
+            string.IsNullOrEmpty(row.Label) ? row.Value : $"{row.Label}: {row.Value}"));
 
     private PropertyRow CreateCreatedRow(string? rawCreated)
     {

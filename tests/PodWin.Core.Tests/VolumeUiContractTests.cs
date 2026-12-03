@@ -151,11 +151,15 @@ public sealed class VolumeUiContractTests
             Assert.Equal("Raw", (string?)glyph.Attribute("AutomationProperties.AccessibilityView"));
         });
 
-        var values = dialog.Descendants().Where(element =>
-            (string?)element.Attribute("AutomationProperties.AutomationId") is
-                "VolumeDetailsOptions" or "VolumeDetailsLabels" or "VolumeDetailsInspectStatus");
-        Assert.All(values, element =>
-            Assert.Equal("{StaticResource PodWinMonospaceFont}", (string?)element.Attribute("FontFamily")));
+        var valueGrids = dialog.Descendants().Where(element =>
+            element.Name.LocalName == "PropertyGridControl" &&
+            (string?)element.Attribute("AutomationIdPrefix") is
+                "VolumeDetailsOptions" or "VolumeDetailsLabels" or "VolumeDetailsInspectStatus")
+            .ToArray();
+        Assert.Equal(3, valueGrids.Length);
+        Assert.All(valueGrids, element =>
+            Assert.Equal("{StaticResource PodWinCardStyle}",
+                (string?)element.Ancestors(presentation + "Border").First().Attribute("Style")));
         Assert.DoesNotContain(dialog.ToString(), "Cascadia Code, Consolas", StringComparison.Ordinal);
 
         var viewModel = SourceTree.Read(@"src\PodWin.Presentation\VolumeDetailsViewModel.cs");
@@ -168,14 +172,22 @@ public sealed class VolumeUiContractTests
     public void VolumePageUsesOneCaptionAndSharesAllDetailsEntryPoints()
     {
         var page = Load("VolumesPage.xaml");
+        var sortItems = Assert.Single(page.Descendants(presentation + "ComboBox"))
+            .Descendants(presentation + "ComboBoxItem")
+            .Select(element => (string?)element.Attribute(xaml + "Uid"))
+            .ToArray();
+        Assert.Equal("VolumesSortSizeLargest", sortItems[^2]);
+        Assert.Equal("VolumesSortSizeSmallest", sortItems[^1]);
         var caption = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute(xaml + "Name") == "VolumesInventoryCaption");
         var status = Assert.Single(caption.Descendants(), element =>
-            (string?)element.Attribute("AutomationProperties.AutomationId") == "VolumesInventoryStatus");
-        var count = Assert.Single(caption.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "VolumesInventoryCount");
-        Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
-        Assert.Null(count.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("{x:Bind ViewModel.InventoryCaption, Mode=OneWay}",
+            (string?)status.Attribute("Text"));
+        Assert.Null(status.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("1", (string?)status.Attribute("Grid.Column"));
+        Assert.All(caption.Descendants().Attributes("Grid.Column"),
+            attribute => Assert.Equal("1", attribute.Value));
 
         var list = Assert.Single(page.Descendants(presentation + "ListView"));
         Assert.Equal("VolumeList_DoubleTapped", (string?)list.Attribute("DoubleTapped"));
@@ -189,7 +201,6 @@ public sealed class VolumeUiContractTests
             .ReplaceLineEndings("\n");
         foreach (var signature in new[]
         {
-            "private async void Details_Click(object sender, RoutedEventArgs e)",
             "private async void RowDetails_Click(object sender, RoutedEventArgs e)",
             "private async void VolumeList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)"
         })
@@ -239,9 +250,6 @@ public sealed class VolumeUiContractTests
         if (!page.Descendants().Any(element =>
                 (string?)element.Attribute("AutomationProperties.AutomationId") == "VolumeInventory"))
             errors.Add("VolumeInventory");
-        if (!page.Descendants().Any(element =>
-                (string?)element.Attribute("AutomationProperties.AutomationId") == "VolumesDetails"))
-            errors.Add("VolumesDetails");
         if (!page.Descendants().Any(element =>
                 (string?)element.Attribute(xaml + "Name") == "VolumesControlsViewport"))
             errors.Add("VolumesControlsViewport");

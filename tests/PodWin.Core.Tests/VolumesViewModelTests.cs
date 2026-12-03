@@ -154,6 +154,33 @@ public sealed class VolumesViewModelTests
     }
 
     [Fact]
+    public void SizeSortUsesBytesAndKeepsUnknownSizesLastInBothDirections()
+    {
+        var model = new VolumesViewModel(LocalizationTests.English);
+        model.SetSessionConnected(true);
+        model.CanRefresh = true;
+        model.Apply(
+        [
+            Volume("unknown", size: "N/A"),
+            Volume("small", size: "500 KB"),
+            Volume("binary", size: "1 GiB"),
+            Volume("large", size: "2 GB"),
+            Volume("blank", size: ""),
+            Volume("invalid", size: "many")
+        ]);
+
+        model.SortIndex = 5;
+        Assert.Equal(
+            ["large", "binary", "small", "blank", "invalid", "unknown"],
+            model.Items.Select(row => row.Name));
+
+        model.SortIndex = 6;
+        Assert.Equal(
+            ["small", "binary", "large", "blank", "invalid", "unknown"],
+            model.Items.Select(row => row.Name));
+    }
+
+    [Fact]
     public async Task InitialFailureIsNotEmptyAndFailedRefreshKeepsOnlyALabeledStaleSnapshot()
     {
         var model = new VolumesViewModel(LocalizationTests.English);
@@ -356,6 +383,33 @@ public sealed class VolumesViewModelTests
         Assert.StartsWith(VolumeRowKeys.DetailsPrefix, row.DetailsAutomationId);
     }
 
+    [Theory]
+    [InlineData(1, "Snapshot · 1 of 1 volume · ")]
+    [InlineData(2, "Snapshot · 2 of 2 volumes · ")]
+    public void InventoryCaptionFormatsPluralizationAndReadTime(int count, string expectedPrefix)
+    {
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
+            var capturedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 0, TimeSpan.Zero);
+            var model = new VolumesViewModel(LocalizationTests.English);
+            model.SetSessionConnected(true);
+            model.Apply(Enumerable.Range(0, count)
+                .Select(index => Volume("volume-" + index))
+                .ToArray(), capturedAt);
+
+            Assert.StartsWith(expectedPrefix, model.InventoryCaption, StringComparison.Ordinal);
+            Assert.EndsWith(
+                capturedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture),
+                model.InventoryCaption, StringComparison.Ordinal);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
     [Fact]
     public async Task DetailsHideArbitraryMapValuesUntilAnExplicitReveal()
     {
@@ -389,6 +443,11 @@ public sealed class VolumesViewModelTests
         Assert.Contains("<redacted>", model.Options);
         Assert.Contains("<redacted>", model.Labels);
         Assert.Contains("<redacted>", model.InspectStatus);
+        Assert.All(model.OptionsRows, row => Assert.True(row.IsMonospace));
+        Assert.All(model.LabelsRows, row => Assert.True(row.IsMonospace));
+        Assert.All(model.InspectStatusRows, row => Assert.True(row.IsMonospace));
+        Assert.Equal("credential", Assert.Single(model.OptionsRows).Label);
+        Assert.Equal("<redacted>", Assert.Single(model.OptionsRows).Value);
         Assert.Collection(model.OverviewRows,
             row => AssertOverviewRow(row, "Name", "Name", "private-data"),
             row => AssertOverviewRow(row, "Driver", "Driver", "local"),
@@ -417,6 +476,9 @@ public sealed class VolumesViewModelTests
         Assert.Contains("option-secret", model.Options);
         Assert.Contains("label-secret", model.Labels);
         Assert.Contains("status-secret", model.InspectStatus);
+        Assert.Equal("option-secret", Assert.Single(model.OptionsRows).Value);
+        Assert.Equal("label-secret", Assert.Single(model.LabelsRows).Value);
+        Assert.Equal("status-secret", Assert.Single(model.InspectStatusRows).Value);
         model.Discard();
         Assert.DoesNotContain("secret", model.Options + model.Labels + model.InspectStatus);
         Assert.True(model.IsSensitiveNoticeVisible);

@@ -140,12 +140,6 @@ public sealed partial class VolumesPage : Page
         }
     }
 
-    private async void Details_Click(object sender, RoutedEventArgs e)
-    {
-        if (ViewModel.SelectedVolume is { } row)
-            await OpenDetailsAsync(row);
-    }
-
     private async void RowDetails_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: VolumeListItem row })

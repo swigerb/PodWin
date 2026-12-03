@@ -48,7 +48,7 @@ public sealed partial class VolumeDetailsDialog : ContentDialog, IAsyncDisposabl
     private void Reveal_Click(object sender, RoutedEventArgs e)
     {
         ViewModel.RevealValues();
-        VolumeDetailsOptionsValue.Focus(FocusState.Programmatic);
+        VolumeDetailsOptionsFocus.Focus(FocusState.Programmatic);
     }
 
     private void Overview_CopyRequested(object? sender, PropertyRow row)
