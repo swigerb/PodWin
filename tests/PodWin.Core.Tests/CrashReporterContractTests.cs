@@ -70,9 +70,27 @@ public sealed class CrashReporterContractTests
             .ReplaceLineEndings("\n");
         Assert.Contains("WS_CAPTION | WS_SYSMENU | DS_MODALFRAME | DS_CENTER", fallback,
             StringComparison.Ordinal);
-        Assert.Contains("BS_DEFPUSHBUTTON", fallback, StringComparison.Ordinal);
-        Assert.Contains("RegisterHotKey(window, hotKeyId, MOD_CONTROL, VK_C)", fallback,
+        Assert.Matches(
+            new Regex("WriteControl\\(\\s+writer,.*?BS_DEFPUSHBUTTON,.*?closeControlId, buttonClass, \"Close\"\\);",
+                RegexOptions.Singleline),
+            fallback);
+        Assert.DoesNotContain("RegisterHotKey", fallback, StringComparison.Ordinal);
+        Assert.Contains("private static readonly HookProc messageHookProc", fallback,
             StringComparison.Ordinal);
+        Assert.Contains("GetCurrentThreadId()", fallback, StringComparison.Ordinal);
+        Assert.Contains("if (threadId == 0)", fallback, StringComparison.Ordinal);
+        Assert.Contains("SetWindowsHookExW(WH_MSGFILTER, messageHookProc, 0, threadId)",
+            fallback, StringComparison.Ordinal);
+        Assert.Matches(
+            new Regex("finally\\s+\\{.*?if \\(hook != 0\\).*?UnhookWindowsHookEx\\(hook\\)",
+                RegexOptions.Singleline),
+            fallback);
+        Assert.Contains("SendMessageW(window, DM_SETDEFID, closeControlId, 0)",
+            fallback, StringComparison.Ordinal);
+        Assert.Contains("SetFocus(GetDlgItem(window, closeControlId))",
+            fallback, StringComparison.Ordinal);
+        Assert.Contains("SystemParametersInfoForDpi", fallback, StringComparison.Ordinal);
+        Assert.Contains("MeasureButtonWidth(close, \"Close\"", fallback, StringComparison.Ordinal);
         Assert.Contains("EndDialog(window, closeControlId)", fallback, StringComparison.Ordinal);
         Assert.Contains("CF_UNICODETEXT", fallback, StringComparison.Ordinal);
     }
