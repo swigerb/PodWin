@@ -18,6 +18,7 @@ public sealed class MaintenanceWorkflowContractTests
     [InlineData("-UpdateRestart")]
     [InlineData("-UpdateRestartFailure")]
     [InlineData("-AgentSandboxKill")]
+    [InlineData("-AgentOperationConsent")]
     [InlineData("-OwnedSession")]
     [InlineData("-OwnedStartFailure")]
     [InlineData("-ImagePull")]
@@ -363,6 +364,7 @@ public sealed class MaintenanceWorkflowContractTests
                      "-UpdateRestart",
                      "-UpdateRestartFailure",
                      "-AgentSandboxKill",
+                     "-AgentOperationConsent",
                      "-OwnedSession",
                      "-OwnedStartFailure",
                      "-ImagePull",

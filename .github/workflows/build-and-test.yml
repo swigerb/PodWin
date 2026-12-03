@@ -206,6 +206,7 @@ jobs:
               '-UpdateRestart'
               '-UpdateRestartFailure'
               '-AgentSandboxKill'
+              '-AgentOperationConsent'
               '-OwnedSession'
               '-OwnedStartFailure'
               '-ImagePull'

@@ -1,4 +1,4 @@
-﻿using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 #if PODWIN_UI_SMOKE
 using System.Runtime.CompilerServices;
