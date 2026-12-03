@@ -5592,7 +5592,7 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
-    public void CloseWithConsentDialogPinsVisibleNonPrimaryOwnerTraceContract()
+    public async Task CloseWithConsentDialogPinsVisibleNonPrimaryOwnerTraceContract()
     {
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
@@ -5657,14 +5657,78 @@ public sealed class NativeSmokeRuntimeTests
 
         var watchdog = FunctionBody(source, "function Start-CloseWithDialogWatchdog");
         Assert.Contains("Native smoke failed: watchdog", watchdog, StringComparison.Ordinal);
-        Assert.Contains("Start-Process", watchdog, StringComparison.Ordinal);
-        Assert.Contains("-EncodedCommand", watchdog, StringComparison.Ordinal);
-        Assert.Contains("ParentProcessId = $harnessPid", watchdog, StringComparison.Ordinal);
-        Assert.Contains("Stop-Process -Id `$watchdogChild.ProcessId", watchdog, StringComparison.Ordinal);
-        Assert.Contains("Stop-Process -Id $harnessPid", watchdog, StringComparison.Ordinal);
-        Assert.Contains("if ($CloseWithDialog) { Start-CloseWithDialogWatchdog }", source,
-            StringComparison.Ordinal);
-        Assert.Contains("Stop-CloseWithDialogWatchdog", source, StringComparison.Ordinal);
+        Assert.Contains("new Timer(OnElapsed", watchdog, StringComparison.Ordinal);
+        Assert.Contains("[PodWinNativeSmoke.CloseWithDialogWatchdog]::new($script:process, $watchdogSeconds)",
+            watchdog, StringComparison.Ordinal);
+        Assert.Contains("process.StartTime == target.StartTime", watchdog, StringComparison.Ordinal);
+        Assert.DoesNotContain("Start-Process", watchdog, StringComparison.Ordinal);
+        Assert.DoesNotContain("Get-Process -Id $PID", watchdog, StringComparison.Ordinal);
+        Assert.DoesNotContain(" -Name", watchdog, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"(?i)Name\s*=", watchdog);
+        Assert.DoesNotContain("Get-Process PodWin", watchdog, StringComparison.Ordinal);
+
+        var astCheck = """
+            param([string] $Path)
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($Path, [ref] $tokens, [ref] $errors)
+            if ($errors.Count -ne 0) { throw ($errors | Out-String) }
+
+            $mainTry = @($ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.TryStatementAst] -and
+                    $node.Finally -and
+                    $node.Extent.Text.Contains('Start-CloseWithDialogWatchdog')
+            }, $true)) | Select-Object -Last 1
+            if (-not $mainTry) { throw 'The main try must contain the watchdog trigger.' }
+            $starts = @($mainTry.Body.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -eq 'Start-CloseWithDialogWatchdog'
+            }, $true))
+            $stops = @($mainTry.Finally.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -eq 'Stop-CloseWithDialogWatchdog'
+            }, $true))
+            if ($starts.Count -ne 1) { throw 'The watchdog trigger must be one executable statement in the main try.' }
+            if ($stops.Count -ne 1) { throw 'The watchdog stop must be one executable statement in finally.' }
+
+            $startFunction = $ast.Find({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                    $node.Name -eq 'Start-CloseWithDialogWatchdog'
+            }, $true)
+            $limits = @($startFunction.Body.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                    $node.Left.Extent.Text -eq '$watchdogSeconds'
+            }, $true))
+            if ($limits.Count -ne 1 -or
+                $limits[0].Right.Extent.Text -ne '[Math]::Max($TimeoutSeconds * 2, $TimeoutSeconds * ($runCount + 2))') {
+                throw 'The close-with-dialog watchdog limit expression changed.'
+            }
+            """;
+        var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(
+            Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        start.ArgumentList.Add("-NoProfile");
+        start.ArgumentList.Add("-NonInteractive");
+        start.ArgumentList.Add("-EncodedCommand");
+        start.ArgumentList.Add(Convert.ToBase64String(
+            System.Text.Encoding.Unicode.GetBytes($"& {{ {astCheck} }} '{Path.Combine(
+                AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1").Replace("'", "''")}'")));
+        using var astProcess = System.Diagnostics.Process.Start(start)!;
+        var astOutput = astProcess.StandardOutput.ReadToEndAsync();
+        var astError = astProcess.StandardError.ReadToEndAsync();
+        await astProcess.WaitForExitAsync();
+        var astMessage = string.Concat(await astOutput, await astError);
+        Assert.True(astProcess.ExitCode == 0, astMessage);
 
         var trace = FunctionBody(source, "function Get-CloseConsentOwnerTrace");
         Assert.Contains("NativeSmoke;Reads=(?<Reads>\\d+);Trace=(?<Trace>.*);Theme=", trace,
