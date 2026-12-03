@@ -11,8 +11,6 @@ public sealed partial class AboutSection : UserControl
 {
     private readonly IUiStrings strings;
     private readonly CancellationToken appLifetime;
-    private bool? legalLinksVertical;
-    private double legalSeparatorWidth;
 
     public AboutViewModel ViewModel { get; }
 
@@ -21,35 +19,9 @@ public sealed partial class AboutSection : UserControl
         this.strings = strings;
         this.appLifetime = appLifetime;
         InitializeComponent();
-        ViewModel = AboutViewModelFactory.Create(strings, new WindowsLegalDocumentLauncher());
+        ViewModel = AboutViewModelFactory.Create(
+            strings, new WindowsLegalDocumentLauncher(), WindowsClipboardWriter.Instance);
         Bindings.Update();
-    }
-
-    private void LegalLinksRow_SizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        if (sender is not StackPanel links || e.NewSize.Width <= 0)
-            return;
-
-        static double MeasureWidth(FrameworkElement element)
-        {
-            element.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            return element.DesiredSize.Width;
-        }
-
-        var measuredSeparatorWidth = MeasureWidth(FirstLegalSeparator) + MeasureWidth(SecondLegalSeparator);
-        if (measuredSeparatorWidth > 0)
-            legalSeparatorWidth = measuredSeparatorWidth;
-        var horizontalWidth = MeasureWidth(LicenseButton) + MeasureWidth(NoticeButton) +
-            MeasureWidth(ThirdPartyNoticesButton) + legalSeparatorWidth +
-            links.Spacing * (links.Children.Count - 1);
-        var shouldStack = horizontalWidth > e.NewSize.Width;
-        if (legalLinksVertical == shouldStack)
-            return;
-
-        legalLinksVertical = shouldStack;
-        links.Orientation = shouldStack ? Orientation.Vertical : Orientation.Horizontal;
-        FirstLegalSeparator.Visibility = shouldStack ? Visibility.Collapsed : Visibility.Visible;
-        SecondLegalSeparator.Visibility = shouldStack ? Visibility.Collapsed : Visibility.Visible;
     }
 
     internal Rect? GetExpansionTargetBounds(ScrollViewer scrollViewer)
@@ -92,7 +64,10 @@ public sealed partial class AboutSection : UserControl
 
 internal static class AboutViewModelFactory
 {
-    internal static AboutViewModel Create(IUiStrings strings, ILegalDocumentLauncher launcher)
+    internal static AboutViewModel Create(
+        IUiStrings strings,
+        ILegalDocumentLauncher launcher,
+        IClipboardTextWriter clipboard)
     {
 #if PODWIN_STORE
         string? packageVersion;
@@ -110,11 +85,13 @@ internal static class AboutViewModelFactory
         {
             packageVersion = null;
         }
-        return new AboutViewModel(strings, launcher, AboutVersionChannel.Store, null, packageVersion);
+        return new AboutViewModel(
+            strings, launcher, AboutVersionChannel.Store, null, packageVersion, clipboard);
 #else
         var informationalVersion = typeof(AboutSection).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-        return new AboutViewModel(strings, launcher, AboutVersionChannel.Direct, informationalVersion, null);
+        return new AboutViewModel(
+            strings, launcher, AboutVersionChannel.Direct, informationalVersion, null, clipboard);
 #endif
     }
 }

@@ -245,8 +245,7 @@ The shortcut names correspond to the existing PodWin pages:
 Ctrl+K opens the Command Palette.
 
 Compose is not a navigation destination. PodWin does not load or run Compose
-files; the compatibility note is in Settings > About PodWin > Compatibility &
-Release Notes.
+files; the compatibility note is in Settings > About PodWin > Release notes.
 
 ## Owner checklist before submitting
 

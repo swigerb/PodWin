@@ -126,6 +126,25 @@ public sealed class DocsContractTests
     }
 
     [Fact]
+    public void SettingsAboutDocumentationMatchesTheShippedGroupsAndActions()
+    {
+        var guide = Flat(Read("docs", "user-guide.rst"));
+        var listing = Flat(Read("docs", "distribution", "store-listing.md"));
+
+        foreach (var text in new[]
+        {
+            "**Copy version**", "**Help**", "**User guide**", "**Release notes**",
+            "**Microsoft WSLc setup**", "**Resources**", "**podwin.app**",
+            "**Privacy and support**", "**Report a problem**", "**Microsoft Store**",
+            "**Legal**", "**License**", "**Attribution**", "**Third-party notices**"
+        })
+            Assert.Contains(text, guide, StringComparison.Ordinal);
+        Assert.DoesNotContain("Compatibility & Release Notes", guide, StringComparison.Ordinal);
+        Assert.DoesNotContain("Official Microsoft WSLc setup", guide, StringComparison.Ordinal);
+        Assert.DoesNotContain("Compatibility & Release Notes", listing, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ContainerDetailsDocsNameOnlyTheShippedTabs()
     {
         var guide = Flat(Read("docs", "user-guide.rst"));
