@@ -5731,33 +5731,68 @@ public sealed class NativeSmokeRuntimeTests
 
         Assert.Contains("$captionPlacementInvalid = if ($RightToLeft) {", fitBody, StringComparison.Ordinal);
         Assert.Contains("$captionGapDip -lt 0", fitBody, StringComparison.Ordinal);
-        Assert.Contains("[Math]::Abs($captionGapDip - 16) -gt 2", fitBody, StringComparison.Ordinal);
+        Assert.Matches(
+            @"(?m)^\s+\[Math\]::Abs\(\$captionGapDip - 16\) -gt 2 -or\r?$",
+            fitBody);
 
         var rtlPlacement = fitBody.IndexOf("$captionPlacementInvalid = if ($RightToLeft) {", StringComparison.Ordinal);
         var ltrRule = fitBody.IndexOf("[Math]::Abs($captionGapDip - 16) -gt 2", rtlPlacement, StringComparison.Ordinal);
         Assert.True(rtlPlacement >= 0 && ltrRule > rtlPlacement,
             "the RTL caption-gap branch must remain separate from the non-RTL 16 DIP rule");
 
-        Assert.Contains("By-Id 'SessionStatusButton'", fitBody, StringComparison.Ordinal);
-        Assert.Contains("$rtlAnchorToleranceDip = 48", fitBody, StringComparison.Ordinal);
-        Assert.Contains("$rightEdgeAligned = $anchorGapDip -le $rtlAnchorToleranceDip", fitBody,
+        var rtlAnchor = fitBody.IndexOf(
+            "$sessionButton = By-Id 'SessionStatusButton'", rtlPlacement + 1,
             StringComparison.Ordinal);
-        Assert.Contains("$horizontalOverlap =", fitBody, StringComparison.Ordinal);
-        Assert.Contains("SessionFlyoutAnchorFailed;", fitBody, StringComparison.Ordinal);
-        Assert.Contains("AnchorGapDip=$anchorGapDip", fitBody, StringComparison.Ordinal);
-        Assert.Contains("PASS: $Label SessionFlyout is anchored to the Session button in right-to-left",
-            fitBody, StringComparison.Ordinal);
-
-        var rtlAnchor = fitBody.IndexOf("if ($RightToLeft) {", rtlPlacement + 1, StringComparison.Ordinal);
-        var anchorFailure = fitBody.IndexOf("SessionFlyoutAnchorFailed;", rtlAnchor, StringComparison.Ordinal);
         var anchorPass = fitBody.IndexOf(
             "PASS: $Label SessionFlyout is anchored to the Session button in right-to-left",
             rtlAnchor, StringComparison.Ordinal);
-        Assert.True(rtlAnchor > rtlPlacement && anchorFailure > rtlAnchor && anchorPass > anchorFailure,
-            "RTL session anchoring must expose a clear failure and PASS line");
+        Assert.True(rtlAnchor > rtlPlacement && anchorPass > rtlAnchor,
+            "the right-to-left anchor check must have its own unique Session button marker and PASS line");
+        var rtlAnchorBlock = fitBody[fitBody.LastIndexOf("if ($RightToLeft) {", rtlAnchor,
+            StringComparison.Ordinal)..anchorPass];
+
+        Assert.Matches(
+            @"(?m)^if \(\$RightToLeft\) \{\r?\n\s+\$sessionButton = By-Id 'SessionStatusButton'\r?$",
+            rtlAnchorBlock);
+        Assert.Matches(@"(?m)^\s+\$rtlExpectedLeadingGapDip = 16\r?$", rtlAnchorBlock);
+        Assert.Matches(@"(?m)^\s+\$rtlAnchorToleranceDip = 2\r?$", rtlAnchorBlock);
+        Assert.Matches(@"(?m)^\s+\$rtlVerticalToleranceDip = 16\r?$", rtlAnchorBlock);
+        Assert.Matches(
+            @"(?m)^\s+\$rtlLeadingGapDip = \(\$sessionRect\.Left - \$flyoutRect\.Left\) / " +
+            @"\$scale\.Rasterization\r?$",
+            rtlAnchorBlock);
+        Assert.Matches(
+            @"(?m)^\s+\$rtlVerticalGapDip = \(\$flyoutRect\.Top - \$sessionRect\.Bottom\) / " +
+            @"\$scale\.Rasterization\r?$",
+            rtlAnchorBlock);
+        Assert.Matches(
+            @"(?m)^\s+\$leadingEdgeAligned =\r?\n\s+\[Math\]::Abs\(\$rtlLeadingGapDip - " +
+            @"\$rtlExpectedLeadingGapDip\) -le \$rtlAnchorToleranceDip\r?$",
+            rtlAnchorBlock);
+        Assert.Matches(
+            @"(?m)^\s+\$belowSessionButton =\r?\n\s+\$rtlVerticalGapDip -ge 0 -and " +
+            @"\$rtlVerticalGapDip -le \$rtlVerticalToleranceDip\r?$",
+            rtlAnchorBlock);
+        Assert.Matches(
+            @"(?m)^\s+if \(-not \(\$leadingEdgeAligned -and \$belowSessionButton\)\) \{\r?$",
+            rtlAnchorBlock);
+        Assert.Matches(
+            @"(?m)^\s+""SessionFlyoutAnchorFailed; Label=\$Label; LeadingGapDip=\$rtlLeadingGapDip; " +
+            @"ExpectedLeadingGapDip=\$rtlExpectedLeadingGapDip; LeadingToleranceDip=" +
+            @"\$rtlAnchorToleranceDip; VerticalGapDip=\$rtlVerticalGapDip; VerticalToleranceDip=" +
+            @"\$rtlVerticalToleranceDip; FlyoutRect=\$flyoutRect; SessionRect=\$sessionRect""\r?\)$",
+            rtlAnchorBlock);
+        Assert.Matches(
+            @"(?m)^\s+throw ""\$Label SessionFlyout is not anchored to the Session button in " +
+            @"right-to-left\.""\r?$",
+            rtlAnchorBlock);
+        Assert.Matches(
+            @"(?m)^\s+Write-Host ""PASS: \$Label SessionFlyout is anchored to the Session button in " +
+            @"right-to-left \(LeadingGapDip=\$rtlLeadingGapDip; ExpectedLeadingGapDip=",
+            fitBody);
 
         Assert.Contains(
-            "It runs standalone, and may be combined with -Arm64 and -TitleBar.",
+            "It runs standalone; combined scenarios are not covered by this",
             source, StringComparison.Ordinal);
         Assert.Contains(
             "system caption buttons remain unmirrored",
@@ -5780,7 +5815,9 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("found: $foundActionIdsText", fitBody, StringComparison.Ordinal);
         Assert.Contains("Test-RectInside $flyoutRect $windowRect", fitBody, StringComparison.Ordinal);
-        Assert.Contains("[Math]::Abs($captionGapDip - 16) -gt 2", fitBody, StringComparison.Ordinal);
+        Assert.Matches(
+            @"(?m)^\s+\[Math\]::Abs\(\$captionGapDip - 16\) -gt 2 -or\r?$",
+            fitBody);
         Assert.Contains(
             "$windowCaptionInsetDip = ($windowRect.Right - $captionRight) / $scale.Rasterization",
             fitBody, StringComparison.Ordinal);
