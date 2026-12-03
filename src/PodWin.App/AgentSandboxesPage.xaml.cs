@@ -41,6 +41,7 @@ public sealed partial class AgentSandboxesPage : Page
         uiSettings.TextScaleFactorChanged += TextScaleFactorChanged;
         Bindings.Update();
         ViewModel.Activate();
+        DispatcherQueue.TryEnqueue(UpdateLogsButtons);
         UpdateConnectionLayout(AgentConnectionCard.ActualWidth);
     }
 
@@ -139,7 +140,7 @@ public sealed partial class AgentSandboxesPage : Page
         ViewModel.RetainedStorage?.CopyPath(item, WindowsClipboardWriter.Instance);
     }
 
-    private void LogsButton_Loading(FrameworkElement sender, object args)
+    private void LogsButton_Loaded(object sender, RoutedEventArgs args)
     {
         if (sender is Button button)
             button.Visibility = ResolveContainer(button.Tag as AgentSandboxItemViewModel) is null

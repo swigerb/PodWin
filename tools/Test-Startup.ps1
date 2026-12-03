@@ -5158,6 +5158,43 @@ function Assert-AgentSandboxesSetupGuideJourney {
     Write-Host 'PASS: Agent Sandboxes MCP setup guide opened from the keyboard at its section and restored link focus with zero runtime dispatch.'
 }
 
+function Assert-AgentSandboxLogsShortcut([hashtable] $Sandbox, [string] $Theme, [string] $ExpectedTrace) {
+    $logsId = "AgentSandboxLogs_$($Sandbox.MachineId)"
+    $containerId = [string]::new([char] $Sandbox.ContainerCharacter, 64)
+    $expectedContainerName = "sandbox-$($Sandbox.ContainerCharacter)"
+    $logs = Wait-InViewport { By-Id $logsId } "$Theme Agent Sandboxes Logs shortcut"
+    if (-not $logs.Current.IsEnabled -or -not $logs.Current.IsKeyboardFocusable) {
+        throw "$Theme Agent Sandboxes did not expose a usable Logs shortcut for $containerId."
+    }
+    Show-Element $logs
+    Assert-FocusedId $logsId "$Theme sandbox Logs focus"
+    Send-Chord ([uint16[]] @()) ([uint16] [ConsoleKey]::Enter)
+
+    $header = Wait-ForUi {
+        $element = By-Id 'ContainerDetailsHeaderName'
+        if ($element -and (Read-ElementText $element) -ceq $expectedContainerName) { $element }
+    } "$expectedContainerName Logs dialog from the Agent Sandboxes shortcut"
+    $logsTab = Wait-ForUi {
+        $element = By-Id 'ContainerDetailsLogsTab'
+        if ($element -and $element.GetCurrentPattern(
+                [System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) { $element }
+    } 'selected container Logs tab from the Agent Sandboxes shortcut'
+    Assert-Calls 2 "$ExpectedTrace,gate:Inspect,info"
+    Close-Dialog 'Agent Sandboxes Logs' $logsId -Escape -GoneId 'ContainerDetailsTabs'
+    Write-Host "PASS: $Theme Agent Sandboxes Logs shortcut opened $expectedContainerName with filters cleared and the Logs tab selected."
+
+    Select-Navigation 'NavigateContainers' "$Theme Containers after Agent Sandboxes Logs"
+    $filter = Wait-ForUi { Get-FilterEdit 'ContainerFilter' 'Filter containers' } 'restored container filter after Logs'
+    $onlyRunning = Wait-ForUi { By-Id 'ContainerOnlyRunning' } 'restored running-only filter after Logs'
+    if ((Read-ElementText $filter) -cne 'filtered-away' -or
+        $onlyRunning.GetCurrentPattern(
+            [System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -ne
+        [System.Windows.Automation.ToggleState]::On) {
+        throw 'Agent Sandboxes Logs did not restore the Containers filters after close.'
+    }
+    Select-Navigation 'NavigateAgentSandboxes' "$Theme Agent Sandboxes after Logs"
+}
+
 function Assert-AgentSandboxesJourney {
     Initialize-KeyboardInput
     $expectedSandboxes = @(
@@ -5165,8 +5202,39 @@ function Assert-AgentSandboxesJourney {
         @{ MachineId = '12345678000000000000000000000002'; ContainerCharacter = 'b'; Stopping = $true },
         @{ MachineId = '9abcdef0000000000000000000000003'; ContainerCharacter = 'c'; Stopping = $false }
     )
+    Assert-Calls 0 $startupTrace
+    Select-Navigation 'NavigateContainers' 'Containers for the Agent Sandboxes Logs fixture'
+    $sessionPicker = Open-SessionPickerReady
+    $sessionPicker.GetCurrentPattern(
+        [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-ForUi { By-Name 'UI smoke' } 'Agent Sandboxes Logs fake session').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $null = Wait-ForUi { By-Id 'ConnectButton' } 'Agent Sandboxes Logs connection action'
+    $sessionPicker.SetFocus()
+    Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+    Assert-FocusedId 'ConnectButton' 'Agent Sandboxes Logs connection focus'
+    Send-Chord ([uint16[]] @()) ([uint16] [ConsoleKey]::Enter)
+    $primary = Wait-ForUi {
+        Visible-Name 'Connect to UI smoke?'
+        By-Id 'PrimaryButton'
+    } 'Agent Sandboxes Logs connection consent'
+    Assert-FocusedId 'CloseButton' 'Agent Sandboxes Logs consent default focus'
+    Send-Chord ([uint16[]] @(0x10)) ([uint16] 0x09)
+    Assert-FocusedId 'PrimaryButton' 'Agent Sandboxes Logs consent focus'
+    Send-Chord ([uint16[]] @()) ([uint16] [ConsoleKey]::Enter)
+    $connectedTrace = "$startupTrace,gate:Inventory,info,containers,images"
+    Assert-Calls 2 $connectedTrace
+
     foreach ($theme in 'Light', 'Dark') {
         Set-DialogAppearance $theme
+        Select-Navigation 'NavigateContainers' "$theme Containers for Agent Sandboxes Logs filters"
+        Set-UiValue 'ContainerFilter' 'filtered-away' "$theme Agent Sandboxes Logs filter"
+        $onlyRunning = Wait-ForUi { By-Id 'ContainerOnlyRunning' } "$theme running-only filter"
+        if ($onlyRunning.GetCurrentPattern(
+                [System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq
+            [System.Windows.Automation.ToggleState]::Off) {
+            $onlyRunning.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+        }
         (Wait-ForUi { By-Id 'NavigateAgentSandboxes' } "Agent Sandboxes navigation ($theme)").
             GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         $list = Wait-ForUi {
@@ -5310,11 +5378,15 @@ function Assert-AgentSandboxesJourney {
                 Send-Chord ([uint16[]] @()) ([uint16] 0x09)
                 Assert-FocusedId $killId "$theme Kill Switch focus after Tab"
             }
+            if ($sandbox.ContainerCharacter -ceq 'a') {
+                Assert-AgentSandboxLogsShortcut $sandbox $theme $connectedTrace
+                $connectedTrace += ',gate:Inspect,info,details:closed'
+            }
         }
-        Assert-Calls 0 $startupTrace
+        Assert-Calls 2 $connectedTrace
         Write-Host "PASS: $theme Agent Sandboxes exposed three TTL captions and the sandbox copy, container copy, and Kill Switch focus order; Stopping skipped Kill and no action was invoked."
     }
-    Write-Host "PASS: populated Agent Sandboxes passed in Light and Dark with zero runtime dispatch."
+    Write-Host "PASS: populated Agent Sandboxes passed in Light and Dark with the bounded fixture inventory and Logs shortcut."
 }
 
 function Assert-RetainedStorageJourney {
@@ -8921,6 +8993,21 @@ function Assert-VolumesJourney {
     Assert-Calls 3 $deleteTrace
 
     $script:phase = 'volume details and default redaction'
+    $readVolumeValueById = {
+        param([string] $AutomationId)
+        $deadline = [DateTime]::UtcNow.AddSeconds(2)
+        while ([DateTime]::UtcNow -lt $deadline) {
+            try {
+                $candidate = By-Id $AutomationId
+                if ($candidate) { return Read-ElementText $candidate }
+            }
+            catch {
+                if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+            }
+            Start-Sleep -Milliseconds 50
+        }
+        throw "Could not read volume details value '$AutomationId' before its retry deadline."
+    }
     Invoke-Button 'VolumesRowDetails_' -Prefix
     $inspectTrace = "$deleteTrace,gate:Inspect,info,volume-inspect"
     $detailHeader = Wait-ForUi { By-Id 'VolumeDetailsHeaderName' } 'volume details dialog'
@@ -8938,13 +9025,16 @@ function Assert-VolumesJourney {
     $status = Wait-InViewport {
         By-Id 'VolumeDetailsInspectStatusValue_0'
     } 'redacted volume status data' -PreserveFocus
-    foreach ($element in @($options, $labels, $status)) {
-        $text = Read-ElementText $element
-        if (-not $text.Contains('<redacted>')) { throw "Volume details did not redact '$($element.Current.AutomationId)'." }
-        if ($text.Contains('synthetic-volume-')) { throw "Volume details leaked '$($element.Current.AutomationId)'." }
+    foreach ($elementId in @(
+            'VolumeDetailsOptionsValue_0', 'VolumeDetailsLabelsValue_0',
+            'VolumeDetailsInspectStatusValue_0')) {
+        $text = & $readVolumeValueById $elementId
+        if (-not $text.Contains('<redacted>')) { throw "Volume details did not redact '$elementId'." }
+        if ($text.Contains('synthetic-volume-')) { throw "Volume details leaked '$elementId'." }
     }
     $mountpoint = Wait-ForUi { By-Id 'VolumeDetailsOverviewValue_Mountpoint' } 'structured volume mountpoint'
-    if ((Read-ElementText $mountpoint) -cne '/synthetic/volumes/smoke-volume') {
+    if ((& $readVolumeValueById 'VolumeDetailsOverviewValue_Mountpoint') -cne
+        '/synthetic/volumes/smoke-volume') {
         throw 'Volume details did not expose the structured mountpoint value.'
     }
     Invoke-Button 'VolumeDetailsOverviewCopy_Mountpoint'
@@ -8955,11 +9045,11 @@ function Assert-VolumesJourney {
 
     Invoke-Button 'VolumeDetailsReveal'
     $null = Wait-ForUi {
-        (Read-ElementText (By-Id 'VolumeDetailsOptionsValue_0')).
+        (& $readVolumeValueById 'VolumeDetailsOptionsValue_0').
             Contains('synthetic-volume-option-secret') -and
-        (Read-ElementText (By-Id 'VolumeDetailsLabelsValue_0')).
+        (& $readVolumeValueById 'VolumeDetailsLabelsValue_0').
             Contains('synthetic-volume-label-secret') -and
-        (Read-ElementText (By-Id 'VolumeDetailsInspectStatusValue_0')).
+        (& $readVolumeValueById 'VolumeDetailsInspectStatusValue_0').
             Contains('synthetic-volume-status-secret')
     } 'explicitly revealed volume values'
     $null = Wait-ForUi {
@@ -8969,8 +9059,9 @@ function Assert-VolumesJourney {
     } 'disabled values-revealed action'
     if (By-Id 'VolumeDetailsSensitiveNotice') { throw 'Volume details kept the hidden-values notice after Reveal.' }
     $revealedStatus = Wait-ForUi { By-Id 'VolumeDetailsStatus' } 'revealed volume status'
-    if ((Read-ElementText $revealedStatus) -cne 'Sensitive values are revealed for this dialog only.') {
-        throw "Volume details status did not reflect the revealed state."
+    if ((& $readVolumeValueById 'VolumeDetailsStatus') -cne
+        'Sensitive values are revealed for this dialog only.') {
+        throw 'Volume details status did not reflect the revealed state.'
     }
     Assert-FocusedId 'VolumeDetailsOptions' 'volume details options after Reveal'
     Assert-Calls 3 $inspectTrace

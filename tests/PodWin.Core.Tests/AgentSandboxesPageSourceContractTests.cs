@@ -211,6 +211,7 @@ public sealed class AgentSandboxesPageSourceContractTests
             (string?)logs.Attribute("AutomationProperties.AutomationId"));
         Assert.Equal("AgentSandboxLogs", (string?)logs.Attribute(xaml + "Uid"));
         Assert.Equal("Collapsed", (string?)logs.Attribute("Visibility"));
+        Assert.Equal("LogsButton_Loaded", (string?)logs.Attribute("Loaded"));
         var code = SourceTree.Read(@"src\PodWin.App\AgentSandboxesPage.xaml.cs");
         Assert.Contains("CriticalButtonResources", code, StringComparison.Ordinal);
         Assert.Contains("ms-appx:///Styles/CriticalButtonResources.xaml", code,
