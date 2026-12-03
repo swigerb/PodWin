@@ -13,6 +13,7 @@ internal static class CrashReporter
     private const uint TDN_CREATED = 0;
     private const uint DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
     private const uint TDF_ALLOW_DIALOG_CANCELLATION = 0x0008;
+    private const uint TDF_SIZE_TO_CONTENT = 0x01000000;
     private const uint TDCBF_CLOSE_BUTTON = 0x0020;
     private const uint SPI_GETHIGHCONTRAST = 0x004A;
     private const uint HCF_HIGHCONTRASTON = 0x0001;
@@ -86,8 +87,6 @@ internal static class CrashReporter
     {
         try
         {
-            if (useDarkTheme && DarkCrashDialog.TryShow(guidance, out var darkChoice))
-                return darkChoice;
             if (TryShowTaskDialog(guidance, useDarkTheme, out var choice))
                 return choice;
         }
@@ -130,7 +129,7 @@ internal static class CrashReporter
             var config = new TaskDialogConfig
             {
                 Size = (uint)Marshal.SizeOf<TaskDialogConfig>(),
-                Flags = TDF_ALLOW_DIALOG_CANCELLATION,
+                Flags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_SIZE_TO_CONTENT,
                 CommonButtons = TDCBF_CLOSE_BUTTON,
                 WindowTitle = "PodWin",
                 MainIcon = TD_ERROR_ICON,
@@ -176,9 +175,10 @@ internal static class CrashReporter
     {
         try
         {
-            if (!TryReadHighContrast(out var highContrast))
+            if (!TryReadHighContrast(out var highContrast) ||
+                CrashDialogAppearance.ShouldUseSystemColors(highContrast))
                 return false;
-            var windowsDark = !highContrast && WindowsAppsUseDarkTheme();
+            var windowsDark = WindowsAppsUseDarkTheme();
             return CrashDialogAppearance.ShouldUseDark(
                 CrashDialogAppearance.Read(settingsDirectory), windowsDark, highContrast);
         }

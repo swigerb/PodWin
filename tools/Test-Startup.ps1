@@ -4861,13 +4861,13 @@ public static class PodWinCrashPreviewNative {
             throw 'Could not read the crash dialog immersive-dark attribute.'
         }
         if ($CrashPreviewAppearance -eq 'Dark') {
-            if (-not $usesOwnerDrawnDarkPath -or $usesTaskDialogPath) {
-                throw 'The Dark crash preview did not use the owner-drawn dark path.'
+            if ($usesOwnerDrawnDarkPath -or -not $usesTaskDialogPath) {
+                throw 'The Dark crash preview did not use the native TaskDialog path.'
             }
             if ($immersiveDark -ne 1 -or $mean -gt 0.25) {
                 throw "The Dark crash preview did not render a dark client area (attribute=$immersiveDark, luminance=$mean)."
             }
-            $pathTaken = 'owner-drawn dark dialog'
+            $pathTaken = 'dark TaskDialog'
         }
         else {
             if ($usesOwnerDrawnDarkPath -or -not $usesTaskDialogPath) {

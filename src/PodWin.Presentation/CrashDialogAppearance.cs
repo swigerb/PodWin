@@ -47,7 +47,7 @@ public static class CrashDialogAppearance
     public static bool ShouldUseDark(
         Appearance appearance, bool windowsAppsUseDarkTheme, bool highContrast)
     {
-        if (highContrast)
+        if (ShouldUseSystemColors(highContrast))
             return false;
 
         return appearance switch
@@ -58,4 +58,6 @@ public static class CrashDialogAppearance
             _ => false
         };
     }
+
+    public static bool ShouldUseSystemColors(bool highContrast) => highContrast;
 }

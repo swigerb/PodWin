@@ -190,6 +190,10 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("GetFocusedWindow($process.MainWindowHandle)", body,
             StringComparison.Ordinal);
         Assert.Contains("MeasureText", body, StringComparison.Ordinal);
+        Assert.Contains("$buttonWidthPixels -lt $measuredTextWidth + 8", body,
+            StringComparison.Ordinal);
+        Assert.Contains("The Dark crash preview did not use the native TaskDialog path.",
+            body, StringComparison.Ordinal);
         Assert.Contains("$CrashPreviewAppearance -eq 'Dark'", body, StringComparison.Ordinal);
         Assert.Contains("$_.Current.AutomationId -in @('100', '8')", body, StringComparison.Ordinal);
         Assert.Contains("DWMWA", body.Replace("20, [ref] $immersiveDark", "DWMWA"),
