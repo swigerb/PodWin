@@ -60,7 +60,7 @@
                                TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                     <Border x:Uid="ContainerDetailsRuntimeImageCard"
                             Style="{StaticResource PodWinCardStyle}"
-                            Padding="{StaticResource PodWinSpaceSmall}"
+                            Padding="{StaticResource PodWinCardPaddingCompact}"
                             AutomationProperties.AutomationId="ContainerDetailsRuntimeImageCard"
                             AutomationProperties.AccessibilityView="Content">
                         <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
@@ -76,7 +76,7 @@
                     </Border>
                     <Border x:Uid="ContainerDetailsNetworkingMountsCard"
                             Style="{StaticResource PodWinCardStyle}"
-                            Padding="{StaticResource PodWinSpaceSmall}"
+                            Padding="{StaticResource PodWinCardPaddingCompact}"
                             AutomationProperties.AutomationId="ContainerDetailsNetworkingMountsCard"
                             AutomationProperties.AccessibilityView="Content">
                         <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
@@ -199,8 +199,9 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <ListView x:Uid="ContainerDetailsEnvironment"
-                                      MinHeight="140" MaxHeight="220"
+                            <ListView x:Name="EnvironmentVariablesList" x:Uid="ContainerDetailsEnvironment"
+                                      MinHeight="{StaticResource PodWinDetailsListMinHeight}"
+                                      MaxHeight="{StaticResource PodWinDetailsListMaxHeight}"
                                       ItemsSource="{x:Bind ViewModel.EnvironmentVariables, Mode=OneWay}"
                                       SelectedItem="{x:Bind ViewModel.SelectedEnvironmentVariable, Mode=TwoWay}"
                                       SelectionMode="Single"
@@ -209,7 +210,7 @@
                                 <ListView.ItemTemplate>
                                     <DataTemplate x:DataType="x:String">
                                         <TextBlock Text="{x:Bind}" FontFamily="{StaticResource PodWinMonospaceFont}"
-                                                   TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                                   TextWrapping="Wrap" />
                                     </DataTemplate>
                                 </ListView.ItemTemplate>
                             </ListView>

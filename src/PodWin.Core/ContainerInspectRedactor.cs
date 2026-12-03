@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 
 namespace PodWin.Core;
@@ -8,7 +9,11 @@ public sealed class ContainerInspectRedactor
 {
     private const string redactedValue = "<redacted>";
     private const string invalidJsonMessage = "Container inspect JSON is invalid; no data was projected.";
-    private static readonly JsonWriterOptions indentedWriterOptions = new() { Indented = true };
+    private static readonly JsonWriterOptions indentedWriterOptions = new()
+    {
+        Indented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
 
     private readonly string rawJson;
     private readonly string redactedJson;
@@ -42,9 +47,18 @@ public sealed class ContainerInspectRedactor
 
     public string CopyJson() => Json;
 
-    public string CopyEnvironmentVariable(string name)
+    public IReadOnlyList<string> EnvironmentEntries =>
+        environment
+            .Where(entry => !string.IsNullOrWhiteSpace(entry.Name))
+            .DistinctBy(entry => entry.Name, StringComparer.Ordinal)
+            .Select(ProjectEnvironmentEntry)
+            .ToArray();
+
+    public string CopyEnvironmentVariable(string selectedEntry)
     {
-        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(selectedEntry);
+        var separator = selectedEntry.IndexOf('=');
+        var name = separator < 0 ? selectedEntry : selectedEntry[..separator];
         return string.Join(
             Environment.NewLine,
             environment

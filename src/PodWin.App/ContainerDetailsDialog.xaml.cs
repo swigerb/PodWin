@@ -1,5 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -152,19 +150,10 @@ public sealed partial class ContainerDetailsDialog : ContentDialog, IAsyncDispos
     {
         ToolTipService.SetToolTip(ContainerDetailsReveal, null);
         ViewModel.RevealEnvironmentValues();
+        EnvironmentVariablesList.Focus(FocusState.Programmatic);
     }
 
-    private void CopyJson_Click(object sender, RoutedEventArgs args)
-    {
-#if PODWIN_UI_SMOKE
-        Copy(() => JsonNode.Parse(ViewModel.CopyJson())!.ToJsonString(new JsonSerializerOptions
-        {
-            WriteIndented = true
-        }));
-#else
-        Copy(ViewModel.CopyJson);
-#endif
-    }
+    private void CopyJson_Click(object sender, RoutedEventArgs args) => Copy(ViewModel.CopyJson);
 
     private void CopyVariable_Click(object sender, RoutedEventArgs args)
     {

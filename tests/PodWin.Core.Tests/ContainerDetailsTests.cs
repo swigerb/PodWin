@@ -144,6 +144,30 @@ public sealed class ContainerDetailsTests
         Assert.True(viewModel.IsSensitiveNoticeVisible);
     }
 
+    [Fact]
+    public async Task EnvironmentListUsesRedactorProjectionForNameOnlyEmptyAndDuplicateEntries()
+    {
+        var rawJson = InspectJson.Replace(
+            "\"FIXTURE=secret-value\"",
+            "\"FLAG\",\"=ignored\",\"TOKEN=first=rest\",\"TOKEN=duplicate\",\"\"",
+            StringComparison.Ordinal);
+        var viewModel = CreateViewModel(_ => Task.FromResult(rawJson));
+        await viewModel.LoadAsync(CancellationToken.None);
+
+        Assert.Equal(["FLAG", "TOKEN=<redacted>"], viewModel.EnvironmentVariables);
+        viewModel.SelectedEnvironmentVariable = "TOKEN=<redacted>";
+        Assert.Equal(
+            $"TOKEN=<redacted>{Environment.NewLine}TOKEN=<redacted>",
+            viewModel.CopyEnvironmentVariable());
+
+        viewModel.RevealEnvironmentValues();
+
+        Assert.Equal(["FLAG", "TOKEN=first=rest"], viewModel.EnvironmentVariables);
+        Assert.Equal(
+            $"TOKEN=first=rest{Environment.NewLine}TOKEN=duplicate",
+            viewModel.CopyEnvironmentVariable());
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -513,8 +537,8 @@ public sealed class ContainerDetailsTests
         var networkingCard = Assert.Single(dialog.Descendants(presentation + "Border"),
             element => (string?)element.Attribute("AutomationProperties.AutomationId")
                 == "ContainerDetailsNetworkingMountsCard");
-        Assert.Equal("{StaticResource PodWinSpaceSmall}", (string?)runtimeCard.Attribute("Padding"));
-        Assert.Equal("{StaticResource PodWinSpaceSmall}", (string?)networkingCard.Attribute("Padding"));
+        Assert.Equal("{StaticResource PodWinCardPaddingCompact}", (string?)runtimeCard.Attribute("Padding"));
+        Assert.Equal("{StaticResource PodWinCardPaddingCompact}", (string?)networkingCard.Attribute("Padding"));
         var overview = Assert.Single(dialog.Descendants(presentation + "ScrollViewer"),
             element => (string?)element.Attribute(xaml + "Name") == "OverviewSection");
         Assert.Equal("{StaticResource PodWinSpaceSmall}",
@@ -559,11 +583,12 @@ public sealed class ContainerDetailsTests
         var variables = Assert.Single(environment.Descendants(presentation + "ListView"),
             element => (string?)element.Attribute("AutomationProperties.AutomationId")
                 == "ContainerDetailsEnvironment");
-        Assert.Equal("140", (string?)variables.Attribute("MinHeight"));
-        Assert.Equal("220", (string?)variables.Attribute("MaxHeight"));
+        Assert.Equal("{StaticResource PodWinDetailsListMinHeight}", (string?)variables.Attribute("MinHeight"));
+        Assert.Equal("{StaticResource PodWinDetailsListMaxHeight}", (string?)variables.Attribute("MaxHeight"));
         Assert.Equal("Single", (string?)variables.Attribute("SelectionMode"));
         var variableText = Assert.Single(variables.Descendants(presentation + "TextBlock"));
         Assert.Equal("{StaticResource PodWinMonospaceFont}", (string?)variableText.Attribute("FontFamily"));
+        Assert.Null(variableText.Attribute("IsTextSelectionEnabled"));
         var reveal = Assert.Single(environment.Descendants(presentation + "Button"),
             element => (string?)element.Attribute("AutomationProperties.AutomationId")
                 == "ContainerDetailsReveal");
@@ -572,6 +597,9 @@ public sealed class ContainerDetailsTests
         Assert.Equal(
             "Values revealed",
             LocalizationTests.English.GetString("ContainerDetailsValuesRevealedLabel"));
+        var dialogSource = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "ShellSource", "ContainerDetailsDialog.xaml.cs"));
+        Assert.Contains("EnvironmentVariablesList.Focus(FocusState.Programmatic);", dialogSource);
         Assert.Equal(
             "Environment variables",
             LocalizationTests.English.GetString("ContainerDetailsEnvironmentVariablesHeading.Text"));

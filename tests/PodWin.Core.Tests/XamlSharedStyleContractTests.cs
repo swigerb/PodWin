@@ -43,6 +43,8 @@ public sealed class XamlSharedStyleContractTests
             ["PodWinTitleBarSearchMinWidth"] = 240,
             ["PodWinTitleBarSearchMaxWidth"] = 360,
             ["PodWinTitleBarSearchCompactWidth"] = 40,
+            ["PodWinDetailsListMinHeight"] = 140,
+            ["PodWinDetailsListMaxHeight"] = 220,
             ["PodWinNavigationOpenPaneBaseWidth"] = 220,
             ["PodWinNavigationOpenPaneMaximumWidth"] = 280,
         };
@@ -61,6 +63,10 @@ public sealed class XamlSharedStyleContractTests
         var thickness = resources.Elements()
             .Single(e => e.Name.LocalName == "Thickness" && (string?)e.Attribute(xamlNs + "Key") == "PodWinListRowPadding");
         Assert.Equal("4,10", thickness.Value.Trim());
+        var compactCardPadding = resources.Elements()
+            .Single(e => e.Name.LocalName == "Thickness" &&
+                (string?)e.Attribute(xamlNs + "Key") == "PodWinCardPaddingCompact");
+        Assert.Equal("16,8", compactCardPadding.Value.Trim());
     }
 
     [Fact]

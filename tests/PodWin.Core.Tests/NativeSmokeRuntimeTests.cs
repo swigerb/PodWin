@@ -4345,15 +4345,13 @@ public sealed class NativeSmokeRuntimeTests
         Assert.DoesNotContain("synthetic-inspect-secret", model.Json, StringComparison.Ordinal);
         Assert.Contains("<redacted>", model.CopyJson(), StringComparison.Ordinal);
         Assert.DoesNotContain("\\u003C", model.CopyJson(), StringComparison.Ordinal);
-        fake.CopyInspectText(model.CopyJson().Replace("<redacted>", "\\u003Credacted\\u003E",
-            StringComparison.Ordinal));
+        fake.CopyInspectText(model.CopyJson());
         fake.CopyInspectText(model.CopyEnvironmentVariable());
         fake.CopyInspectText(model.CopyAllEnvironmentVariables());
         model.RevealEnvironmentValues();
         Assert.Equal("SMOKE_TOKEN=synthetic-inspect-secret", model.CopyEnvironmentVariable());
         Assert.Contains("synthetic-inspect-secret", model.Json, StringComparison.Ordinal);
-        fake.CopyInspectText(model.CopyJson().Replace("<redacted>", "\\u003Credacted\\u003E",
-            StringComparison.Ordinal));
+        fake.CopyInspectText(model.CopyJson());
         fake.CopyInspectText(model.CopyEnvironmentVariable());
         fake.CopyInspectText(model.CopyAllEnvironmentVariables());
         Assert.Equal("info,containers,images,inspect,copy:json:hidden,copy:variable:hidden,copy:all:hidden," +

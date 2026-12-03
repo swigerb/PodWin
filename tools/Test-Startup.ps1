@@ -5019,7 +5019,15 @@ function Assert-ContainerDetails {
             }
         }
         $schemePicker = Wait-InViewport { By-Id 'PublishedPortSchemePicker' } 'published port scheme picker'
-        if ((Read-ElementText $schemePicker) -cne 'HTTP') {
+        try {
+            $schemeText = Read-ElementText $schemePicker
+        }
+        catch {
+            $selection = $schemePicker.GetCurrentPattern(
+                [System.Windows.Automation.SelectionPattern]::Pattern).GetSelection()
+            $schemeText = @($selection | ForEach-Object { $_.Current.Name }) -join ''
+        }
+        if ($schemeText -cne 'HTTP') {
             throw 'Published ports did not default the browser URL scheme to http.'
         }
         $created = Wait-InViewport {
@@ -5341,6 +5349,9 @@ function Assert-ContainerDetails {
                 } 'disabled values-revealed button'
                 if (-not (Wait-ForUi { Visible-Name 'Values revealed' })) {
                     throw 'The reveal button did not present the Values revealed label.'
+                }
+                if (Find-PodWinToolTip 'Reveal environment values in the variable list and raw inspect JSON for this dialog only.') {
+                    throw 'The reveal tooltip remained after values were revealed.'
                 }
                 Save-DetailsScreenshot 'details-inspect-revealed'
             }

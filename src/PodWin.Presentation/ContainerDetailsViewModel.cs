@@ -1,7 +1,4 @@
 using System.Globalization;
-using System.Text.Encodings.Web;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PodWin.Core;
 
@@ -13,11 +10,6 @@ public sealed partial class ContainerDetailsViewModel(
     Action<ContainerInspect>? inspected = null,
     ContainerSummary? row = null) : ObservableObject
 {
-    private static readonly JsonSerializerOptions displayJsonOptions = new()
-    {
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        WriteIndented = true
-    };
     private ContainerInspectRedactor? redactor;
     private ContainerInspect? inspect;
     private int loadGeneration;
@@ -100,7 +92,7 @@ public sealed partial class ContainerDetailsViewModel(
             var parsedInspect = WslcJson.ParseContainerInspect(rawJson);
             redactor = nextRedactor;
             inspect = parsedInspect;
-            Json = FormatDisplayJson(nextRedactor.Json);
+            Json = nextRedactor.Json;
             Overview = CreateOverview(parsedInspect);
             (RuntimeImageRows, NetworkingMountRows) = CreateOverviewRows(parsedInspect);
             HasInspect = true;
@@ -152,17 +144,16 @@ public sealed partial class ContainerDetailsViewModel(
         if (!CanReveal)
             return;
         redactor = RequireRedactor().RevealEnvironmentValues();
-        Json = FormatDisplayJson(redactor.Json);
+        Json = redactor.Json;
         EnvironmentValuesRevealed = true;
         RenderEnvironmentVariables();
         Status = strings.GetString("ContainerDetailsRevealed");
     }
 
-    public string CopyJson() => FormatDisplayJson(RequireRedactor().CopyJson());
+    public string CopyJson() => RequireRedactor().CopyJson();
 
-    public string CopyEnvironmentVariable() => !EnvironmentValuesRevealed
-        ? SelectedEnvironmentVariable
-        : RequireRedactor().CopyEnvironmentVariable(EnvironmentVariableName(SelectedEnvironmentVariable));
+    public string CopyEnvironmentVariable() =>
+        RequireRedactor().CopyEnvironmentVariable(SelectedEnvironmentVariable);
 
     public string CopyAllEnvironmentVariables() => RequireRedactor().CopyAllEnvironmentVariables();
 
@@ -260,29 +251,13 @@ public sealed partial class ContainerDetailsViewModel(
 
     private void RenderEnvironmentVariables()
     {
-        var selectedName = EnvironmentVariableName(SelectedEnvironmentVariable);
-        EnvironmentVariables = (inspect?.Config.Env ?? [])
-            .Select(value => EnvironmentValuesRevealed ? value : RedactEnvironmentValue(value))
-            .ToArray();
-        SelectedEnvironmentVariable = EnvironmentVariables.FirstOrDefault(value =>
-            string.Equals(EnvironmentVariableName(value), selectedName, StringComparison.Ordinal))
+        var selectedEntry = SelectedEnvironmentVariable;
+        var selectedName = selectedEntry.Split('=', 2)[0];
+        EnvironmentVariables = RequireRedactor().EnvironmentEntries;
+        SelectedEnvironmentVariable = EnvironmentVariables.FirstOrDefault(entry =>
+            string.Equals(entry.Split('=', 2)[0], selectedName, StringComparison.Ordinal))
             ?? (EnvironmentVariables.Count > 0 ? EnvironmentVariables[0] : "");
     }
-
-    private static string RedactEnvironmentValue(string value)
-    {
-        var separator = value.IndexOf('=');
-        return separator < 0 ? "<redacted>" : $"{value[..separator]}=<redacted>";
-    }
-
-    private static string EnvironmentVariableName(string value)
-    {
-        var separator = value.IndexOf('=');
-        return separator < 0 ? value : value[..separator];
-    }
-
-    private static string FormatDisplayJson(string json) =>
-        JsonNode.Parse(json)!.ToJsonString(displayJsonOptions);
 
     private static string Display(string? value, string missing) =>
         string.IsNullOrWhiteSpace(value) ? missing : value;
