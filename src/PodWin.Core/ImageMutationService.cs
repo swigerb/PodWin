@@ -76,6 +76,13 @@ public sealed class ImageMutationService(IImageMutationPort port, TimeProvider? 
                 wasCanceled = true;
                 break;
             }
+            catch (ImageMutationInUseException)
+            {
+                results.Add(new(
+                    target.ImageId, ImageMutationItemStatus.Failed, "ImageInUse"));
+                AddNotAttempted(results, plan.Targets, index + 1);
+                break;
+            }
             catch (Exception error)
             {
                 results.Add(new(target.ImageId, ImageMutationItemStatus.Unknown, "PortOutcomeUnknown", error));

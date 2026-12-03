@@ -498,6 +498,11 @@ public sealed class RuntimePrerequisiteTests
             .CheckAsync(RuntimeOperation.NetworkRemove, default);
         Assert.False(network.IsReady);
         Assert.Empty(networkWsl.Calls);
+        var imageWsl = new FakeWsl();
+        var image = await new RuntimePrerequisites(() => direct, imageWsl, new FakeSdk())
+            .CheckAsync(RuntimeOperation.ImageRemove, default);
+        Assert.False(image.IsReady);
+        Assert.Empty(imageWsl.Calls);
     }
 
     [Theory]
@@ -510,6 +515,7 @@ public sealed class RuntimePrerequisiteTests
             [RuntimeOperation.Discover, RuntimeOperation.Inventory, RuntimeOperation.Inspect, RuntimeOperation.Logs,
              RuntimeOperation.JsonStats, RuntimeOperation.JsonEvents, RuntimeOperation.NetworkInventory,
              RuntimeOperation.NetworkInspect, RuntimeOperation.VolumeRemove, RuntimeOperation.NetworkRemove,
+             RuntimeOperation.ImageRemove,
              RuntimeOperation.CreateStartEnvironment,
              RuntimeOperation.PullImage, RuntimeOperation.ContainerCreateStartStopDelete, RuntimeOperation.NonTtyProcess,
              RuntimeOperation.Gpu, RuntimeOperation.VhdVolumes];
