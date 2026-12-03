@@ -2550,9 +2550,10 @@ function Assert-OwnedSessionJourney {
         -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
     Invoke-Button 'PrimaryButton'
     $networkRead = Wait-ForUi { By-Id 'NetworksRead' } 'the populated Networks Refresh button'
-    if (-not (Find-DescendantByExactName $networkRead 'Refresh') -or
+    $refreshLabel = Find-DescendantByExactName $networkRead 'Refresh'
+    if (-not $refreshLabel -or
         $networkRead.Current.Name -cne 'Refresh networks of the owned session') {
-        throw 'The populated Networks toolbar did not expose Refresh with the refreshed accessible name.'
+        throw "The populated Networks toolbar did not expose Refresh with the refreshed accessible name; Name=[$($networkRead.Current.Name)]; Label=$([bool]$refreshLabel)."
     }
     $null = Wait-ForUi {
         $status = By-Id 'NetworksStatus'
