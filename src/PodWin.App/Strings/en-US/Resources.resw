@@ -184,9 +184,6 @@
   <data name="VolumesRefresh.Content" xml:space="preserve"><value>Refresh</value></data>
   <data name="VolumesRefresh.AutomationProperties.Name" xml:space="preserve"><value>Refresh volumes</value></data>
   <data name="VolumesRefresh.AccessKey" xml:space="preserve"><value>R</value></data>
-  <data name="VolumesDetails.Content" xml:space="preserve"><value>Volume details</value></data>
-  <data name="VolumesDetails.AutomationProperties.Name" xml:space="preserve"><value>Volume details for the selected current volume</value></data>
-  <data name="VolumesDetails.AccessKey" xml:space="preserve"><value>K</value></data>
   <data name="VolumesProgress.AutomationProperties.Name" xml:space="preserve"><value>Volume inventory read in progress</value></data>
   <data name="VolumesList.AutomationProperties.Name" xml:space="preserve"><value>WSLc volumes</value></data>
   <data name="VolumesColumnName.Text" xml:space="preserve"><value>Name</value></data>
@@ -226,7 +223,6 @@
   <data name="VolumesReadFailed" xml:space="preserve"><value>Volume inventory read failed or was canceled. Inventory is unknown.</value></data>
   <data name="VolumesReadStale" xml:space="preserve"><value>Stale: Volume inventory read failed or was canceled. Displayed results are last known, not current.</value></data>
   <data name="VolumesSnapshot" xml:space="preserve"><value>Snapshot</value></data>
-  <data name="VolumesSnapshotSeparator.Text" xml:space="preserve"><value>·</value></data>
   <data name="VolumesCountUnknown" xml:space="preserve"><value>Volume count unknown</value></data>
   <data name="VolumesCount" xml:space="preserve"><value>{0:N0} of {1:N0} volumes</value></data>
   <data name="VolumesCountSingular" xml:space="preserve"><value>{0:N0} of {1:N0} volume</value></data>
@@ -1922,4 +1918,9 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="UserGuideExternalLinkGlyph" xml:space="preserve"><value>&#xE8A7;</value></data>
   <data name="UserGuideExternalLinkName" xml:space="preserve"><value>{0}, opens in your browser</value></data>
   <data name="UserGuideStatus.AutomationProperties.Name" xml:space="preserve"><value>User guide status</value></data>
+  <!-- AUD-12: Volume caption and size sorting -->
+  <data name="VolumesSnapshotCaption" xml:space="preserve"><value>Snapshot · {0}</value></data>
+  <data name="VolumesSnapshotCaptionTimed" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="VolumesSortSizeLargest.Content" xml:space="preserve"><value>Sort: Size (largest)</value></data>
+  <data name="VolumesSortSizeSmallest.Content" xml:space="preserve"><value>Sort: Size (smallest)</value></data>
 </root>

@@ -461,10 +461,9 @@ public sealed class ResponsivePageSourceContractTests
         var setters = state.Descendants(ui + "Setter").ToDictionary(
             setter => (string?)setter.Attribute("Target") ?? "",
             setter => (string?)setter.Attribute("Value") ?? "");
-        Assert.Equal("4", setters["VolumesSearch.(Grid.ColumnSpan)"]);
+        Assert.Equal("3", setters["VolumesSearch.(Grid.ColumnSpan)"]);
         Assert.Equal("1", setters["VolumesSort.(Grid.Row)"]);
         Assert.Equal("1", setters["RefreshButton.(Grid.Row)"]);
-        Assert.Equal("1", setters["VolumesDetails.(Grid.Row)"]);
 
         var code = SourceTree.Read(@"src\PodWin.App\VolumesPage.xaml.cs");
         Assert.Contains("WideContentWidth * Math.Max(1, uiSettings.TextScaleFactor)", code,

@@ -84,26 +84,38 @@
                         </StackPanel>
                     </Button>
                 </StackPanel>
-                <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
-                    <TextBlock x:Uid="VolumeDetailsOptionsLabel" Style="{StaticResource PodWinCaptionStyle}" />
-                    <TextBlock x:Name="VolumeDetailsOptionsValue"
-                               Text="{x:Bind ViewModel.Options, Mode=OneWay}" TextWrapping="Wrap"
-                               FontFamily="{StaticResource PodWinMonospaceFont}"
-                               IsTextSelectionEnabled="True" IsTabStop="True"
-                               AutomationProperties.AutomationId="VolumeDetailsOptions" />
-                </StackPanel>
-                <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
-                    <TextBlock x:Uid="VolumeDetailsLabelsLabel" Style="{StaticResource PodWinCaptionStyle}" />
-                    <TextBlock Text="{x:Bind ViewModel.Labels, Mode=OneWay}" TextWrapping="Wrap"
-                               FontFamily="{StaticResource PodWinMonospaceFont}" IsTextSelectionEnabled="True"
-                               AutomationProperties.AutomationId="VolumeDetailsLabels" />
-                </StackPanel>
-                <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
-                    <TextBlock x:Uid="VolumeDetailsStatusLabel" Style="{StaticResource PodWinCaptionStyle}" />
-                    <TextBlock Text="{x:Bind ViewModel.InspectStatus, Mode=OneWay}" TextWrapping="Wrap"
-                               FontFamily="{StaticResource PodWinMonospaceFont}" IsTextSelectionEnabled="True"
-                               AutomationProperties.AutomationId="VolumeDetailsInspectStatus" />
-                </StackPanel>
+                <Border Style="{StaticResource PodWinCardStyle}">
+                    <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
+                        <TextBlock x:Name="VolumeDetailsOptionsFocus" x:Uid="VolumeDetailsOptionsLabel"
+                                   Style="{StaticResource PodWinCaptionStyle}" IsTextSelectionEnabled="True"
+                                   IsTabStop="True"
+                                   AutomationProperties.AutomationId="VolumeDetailsOptions" />
+                        <controls:PropertyGridControl x:Name="VolumeDetailsOptionsControl"
+                            AutomationIdPrefix="VolumeDetailsOptions"
+                            ItemsSource="{x:Bind ViewModel.OptionsRows, Mode=OneWay}"
+                            IsTabStop="False" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource PodWinCardStyle}">
+                    <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
+                        <TextBlock x:Uid="VolumeDetailsLabelsLabel"
+                                   Style="{StaticResource PodWinCaptionStyle}"
+                                   AutomationProperties.AutomationId="VolumeDetailsLabels" />
+                        <controls:PropertyGridControl
+                            AutomationIdPrefix="VolumeDetailsLabels"
+                            ItemsSource="{x:Bind ViewModel.LabelsRows, Mode=OneWay}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource PodWinCardStyle}">
+                    <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
+                        <TextBlock x:Uid="VolumeDetailsStatusLabel"
+                                   Style="{StaticResource PodWinCaptionStyle}"
+                                   AutomationProperties.AutomationId="VolumeDetailsInspectStatus" />
+                        <controls:PropertyGridControl
+                            AutomationIdPrefix="VolumeDetailsInspectStatus"
+                            ItemsSource="{x:Bind ViewModel.InspectStatusRows, Mode=OneWay}" />
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
     </Grid>

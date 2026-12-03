@@ -266,14 +266,14 @@ public sealed class NativeSmokeRuntimeTests
         var journey = FunctionBody(source, "function Assert-VolumesJourney {");
         var reveal = journey.IndexOf("Invoke-Button 'VolumeDetailsReveal'", StringComparison.Ordinal);
         var firstClose = journey.IndexOf(
-            "Close-Dialog 'Volume details' 'VolumesDetails' -GoneId 'VolumeDetailsStatus'",
+            "Close-Dialog 'Volume details' 'VolumesRowDetails_' -OpenerPrefix -GoneId 'VolumeDetailsStatus'",
             reveal, StringComparison.Ordinal);
         var firstClosed = journey.IndexOf(
             "$inspectTrace += ',volume-details:closed'", firstClose, StringComparison.Ordinal);
         var firstCalls = journey.IndexOf("Assert-Calls 3 $inspectTrace", firstClosed, StringComparison.Ordinal);
         var reopen = journey.IndexOf("reopened volume details", StringComparison.Ordinal);
         var secondClose = journey.IndexOf(
-            "Close-Dialog 'Volume details' 'VolumesDetails' -GoneId 'VolumeDetailsStatus'",
+            "Close-Dialog 'Volume details' 'VolumesRowDetails_' -OpenerPrefix -GoneId 'VolumeDetailsStatus'",
             reopen, StringComparison.Ordinal);
         var secondClosed = journey.IndexOf(
             "$reopenedInspectTrace += ',volume-details:closed'", secondClose, StringComparison.Ordinal);
@@ -312,6 +312,14 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Invoke-Button 'VolumesReadInventory'", journey, StringComparison.Ordinal);
         Assert.Contains("Assert-FocusedId 'VolumeInventory'", journey, StringComparison.Ordinal);
         Assert.Contains("40 of 40 volumes", journey, StringComparison.Ordinal);
+        Assert.Contains("Sort: Size (largest)", journey, StringComparison.Ordinal);
+        Assert.Contains("Sort: Size (smallest)", journey, StringComparison.Ordinal);
+        Assert.Contains("$largestFirst", journey, StringComparison.Ordinal);
+        Assert.Contains("$smallestFirst", journey, StringComparison.Ordinal);
+        Assert.Contains("'smoke-volume-002'", journey, StringComparison.Ordinal);
+        Assert.Contains("$captionEdgeDelta", journey, StringComparison.Ordinal);
+        Assert.Contains("'VolumesInventoryStatus'", journey, StringComparison.Ordinal);
+        Assert.DoesNotContain("Invoke-Button 'VolumesDetails'", journey, StringComparison.Ordinal);
         Assert.Contains("in-use volume deletion guard", journey, StringComparison.Ordinal);
         Assert.Contains("dark volume delete confirmation", journey, StringComparison.Ordinal);
         Assert.Contains("Delete volume smoke-volume?", journey, StringComparison.Ordinal);
@@ -322,7 +330,7 @@ public sealed class NativeSmokeRuntimeTests
             journey, StringComparison.Ordinal);
         Assert.Contains("VolumesRowDetails_' -Prefix", journey, StringComparison.Ordinal);
         Assert.Contains("Connect a WSLc session", journey, StringComparison.Ordinal);
-        Assert.Contains("not $details.Current.IsEnabled", journey, StringComparison.Ordinal);
+        Assert.Contains("-not (By-Id 'VolumesDetails')", journey, StringComparison.Ordinal);
         var reconnectBlock = journey[reconnect..];
         var noRows = reconnectBlock.IndexOf(
             "not (By-Id 'VolumeInventory')", StringComparison.Ordinal);
@@ -345,6 +353,9 @@ public sealed class NativeSmokeRuntimeTests
 
         Assert.Equal(40, rows.Count);
         Assert.Equal(NativeSmokeRuntime.SmokeVolumeName, rows[0].Name);
+        Assert.Equal("8 GB", rows[0].Size);
+        Assert.Equal("512 MB", rows[1].Size);
+        Assert.Equal("N/A", rows[2].Size);
         Assert.All(rows.Skip(1), row => Assert.StartsWith(NativeSmokeRuntime.SmokeVolumeName + "-", row.Name));
         Assert.Equal("info,volumes", fake.Trace);
     }

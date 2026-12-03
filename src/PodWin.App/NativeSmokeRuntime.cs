@@ -404,8 +404,15 @@ internal sealed class NativeSmokeRuntime(
             var name = index == 0
                 ? SmokeVolumeName
                 : FormattableString.Invariant($"{SmokeVolumeName}-{index:D3}");
+            var size = index switch
+            {
+                0 => "8 GB",
+                1 => "512 MB",
+                2 => "N/A",
+                _ => "4 GB"
+            };
             return FormattableString.Invariant(
-                $$"""{"Availability":"N/A","Driver":"local","Group":"N/A","Labels":"","Links":"N/A","Mountpoint":"/synthetic/volumes/{{name}}","Name":"{{name}}","Scope":"local","Size":"4 GB","Status":"N/A"}""");
+                $$"""{"Availability":"N/A","Driver":"local","Group":"N/A","Labels":"","Links":"N/A","Mountpoint":"/synthetic/volumes/{{name}}","Name":"{{name}}","Scope":"local","Size":"{{size}}","Status":"N/A"}""");
         }));
 
     private int volumeMutations;

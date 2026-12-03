@@ -20,6 +20,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
     private IReadOnlyList<VolumeSummary>? volumes;
     private VolumeInventory? mutationInventory;
     private RuntimeCapabilityContext? mutationCapabilities;
+    private DateTimeOffset? capturedAt;
     private HashSet<VolumeListItem> visibleRows = new(ReferenceEqualityComparer.Instance);
     private HashSet<string> uniqueNames = new(StringComparer.Ordinal);
 
@@ -107,6 +108,8 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
     public bool IsLoading => InventoryState == VolumeInventoryState.Loading;
     public bool IsStatusVisible => HasInventory ||
         InventoryState is VolumeInventoryState.Failed or VolumeInventoryState.Stale;
+    public bool IsInventoryStatusVisible => InventoryState != VolumeInventoryState.Ready &&
+        IsStatusVisible;
     public bool IsCountVisible => HasInventory;
     public bool IsStale => InventoryState == VolumeInventoryState.Stale;
     public bool HasInventory => volumes is not null;
@@ -123,6 +126,17 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
                 ? TotalCount == 1 ? "VolumesCountSingularLastKnown" : "VolumesCountLastKnown"
                 : TotalCount == 1 ? "VolumesCountSingular" : "VolumesCount",
             FilteredCount, TotalCount);
+    public string InventoryCaption
+    {
+        get
+        {
+            var caption = Format("VolumesSnapshotCaption", ItemCountText);
+            return capturedAt is { } time
+                ? Format("VolumesSnapshotCaptionTimed",
+                    caption, time.ToLocalTime().ToString("g", CultureInfo.CurrentCulture))
+                : caption;
+        }
+    }
 
     public static string RowAccessibleName(VolumeListItem item, IUiStrings strings) =>
         string.Format(CultureInfo.CurrentCulture, strings.GetString("VolumesRowAccessibleName"),
@@ -169,6 +183,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
         volumes = null;
         mutationInventory = null;
         mutationCapabilities = null;
+        capturedAt = null;
         visibleRows = new(ReferenceEqualityComparer.Instance);
         uniqueNames = new(StringComparer.Ordinal);
         SelectedVolume = null;
@@ -299,19 +314,20 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(capabilities);
-        Apply(snapshot.Items.Select(item => item.Volume).ToArray());
+        Apply(snapshot.Items.Select(item => item.Volume).ToArray(), snapshot.CapturedAt);
         mutationInventory = snapshot;
         mutationCapabilities = capabilities;
         Filter();
     }
 
-    public void Apply(IReadOnlyList<VolumeSummary> rows)
+    public void Apply(IReadOnlyList<VolumeSummary> rows, DateTimeOffset? capturedAt = null)
     {
         ArgumentNullException.ThrowIfNull(rows);
         mutationInventory = null;
         mutationCapabilities = null;
         rows = ReuseUnchangedRows(rows);
         volumes = rows;
+        this.capturedAt = capturedAt;
         uniqueNames = rows.GroupBy(row => row.Name, StringComparer.Ordinal)
             .Where(group => group.Count() == 1)
             .Select(group => group.Key)
@@ -419,6 +435,10 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
             2 => matches.OrderBy(row => row.Driver, StringComparer.OrdinalIgnoreCase),
             3 => matches.OrderBy(row => row.Scope, StringComparer.OrdinalIgnoreCase),
             4 => matches.OrderBy(row => row.Mountpoint, StringComparer.OrdinalIgnoreCase),
+            5 => matches.OrderBy(row => SizeValue(row.Size) is null)
+                .ThenByDescending(row => SizeValue(row.Size)),
+            6 => matches.OrderBy(row => SizeValue(row.Size) is null)
+                .ThenBy(row => SizeValue(row.Size)),
             _ => matches.OrderBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
         };
         var previousItems = Items.ToDictionary(row => (row.Volume, row.RowAutomationId), row => row,
@@ -460,6 +480,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
         OnPropertyChanged(nameof(IsEmptyStateVisible));
         OnPropertyChanged(nameof(IsListVisible));
         OnPropertyChanged(nameof(IsStatusVisible));
+        OnPropertyChanged(nameof(IsInventoryStatusVisible));
         OnPropertyChanged(nameof(IsCountVisible));
         OnPropertyChanged(nameof(IsStale));
         OnPropertyChanged(nameof(HasInventory));
@@ -467,6 +488,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
         OnPropertyChanged(nameof(FilteredCount));
         OnPropertyChanged(nameof(TotalCount));
         OnPropertyChanged(nameof(ItemCountText));
+        OnPropertyChanged(nameof(InventoryCaption));
         OnPropertyChanged(nameof(CanInspectSelected));
         OnPropertyChanged(nameof(CanDeleteSelected));
     }
@@ -537,4 +559,52 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
 
     private string Format(string key, params object?[] values) =>
         string.Format(CultureInfo.CurrentCulture, strings.GetString(key), values);
+
+    private static decimal? SizeValue(string size)
+    {
+        var parts = size.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length is < 1 or > 2 ||
+            !decimal.TryParse(parts[0], NumberStyles.AllowDecimalPoint,
+                CultureInfo.InvariantCulture, out var value) ||
+            value < 0)
+            return null;
+        if (parts.Length == 1)
+            return value;
+
+        var unit = parts[1].ToUpperInvariant();
+        var exponent = -1;
+        var baseValue = 1000m;
+        if (unit.Length == 1 && unit[0] == 'B')
+        {
+            baseValue = 1;
+            exponent = 0;
+        }
+        else if (unit.Length is 2 or 3 &&
+            unit[^1] == 'B' &&
+            (unit.Length == 2 || unit[1] == 'I'))
+        {
+            baseValue = unit.Length == 2 ? 1000m : 1024m;
+            exponent = unit[0] switch
+            {
+                'K' => 1,
+                'M' => 2,
+                'G' => 3,
+                'T' => 4,
+                'P' => 5,
+                _ => -1
+            };
+        }
+        if (exponent < 0)
+            return null;
+        try
+        {
+            for (var index = 0; index < exponent; index++)
+                value = checked(value * baseValue);
+            return value;
+        }
+        catch (OverflowException)
+        {
+            return null;
+        }
+    }
 }
