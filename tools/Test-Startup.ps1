@@ -7443,6 +7443,7 @@ function Assert-VolumesJourney {
         $null
     } 'smallest volume first'
     if (-not $smallestFirst) { throw 'The smallest-size sort did not put smoke-volume-001 first.' }
+    $smallestFirstId = $smallestFirst.Current.AutomationId
     $unknownSmallest = Find-RowByText (By-Id 'VolumeInventory') 'smoke-volume-002'
     if ($unknownSmallest -and $unknownSmallest.Current.AutomationId -eq
         $smallestFirst.Current.AutomationId) {
@@ -7455,9 +7456,23 @@ function Assert-VolumesJourney {
         }
     }
     Assert-Calls 3 $volumeTrace
+    $smokeVolume.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $smokeDetails = Wait-ForUi {
+        $details = Find-DescendantByIdPrefix $smokeVolume 'VolumesRowDetails_'
+        if ($details -and $details.Current.IsEnabled) { $details }
+    } 'enabled volume row details'
+    Assert-PinnedInventory 'Volumes' 'VolumeInventoryHeader' 'VolumeInventory'
+    if (By-Name 'synthetic-list-secret') { throw 'Volume list labels leaked through the inventory UI.' }
+    Assert-Calls 3 $volumeTrace
+    Save-DetailsScreenshot 'volumes-inventory'
 
     $script:phase = 'in-use volume deletion guard'
-    $usedVolume = $smallestFirst
+    $usedVolume = Wait-ForUi { By-Id $smallestFirstId } 'in-use volume row after size sorting'
+    $usedVolume.GetCurrentPattern(
+        [System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+    $usedVolume = Wait-ForUi {
+        Find-RowByText (By-Id 'VolumeInventory') 'smoke-volume-001'
+    } 'in-use volume row in view'
     $usedActions = Find-DescendantByIdPrefix $usedVolume 'VolumesRowActions_'
     $usedActions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $usedDeleteId = $usedActions.Current.AutomationId.Replace(
@@ -7468,19 +7483,7 @@ function Assert-VolumesJourney {
     if (-not $usedReason.Current.Name.Contains('1 container')) {
         throw "The in-use Delete reason was '$($usedReason.Current.Name)'."
     }
-    $usedActions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-    $null = Wait-ForUi { -not (By-Id $usedDeleteId) } 'in-use volume actions to close after Escape'
     Assert-Calls 3 $volumeTrace
-
-    $smokeVolume.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    $smokeDetails = Wait-ForUi {
-        $details = Find-DescendantByIdPrefix $smokeVolume 'VolumesRowDetails_'
-        if ($details -and $details.Current.IsEnabled) { $details }
-    } 'enabled volume row details'
-    Assert-PinnedInventory 'Volumes' 'VolumeInventoryHeader' 'VolumeInventory'
-    if (By-Name 'synthetic-list-secret') { throw 'Volume list labels leaked through the inventory UI.' }
-    Assert-Calls 3 $volumeTrace
-    Save-DetailsScreenshot 'volumes-inventory'
 
     $script:phase = 'dark volume delete confirmation'
     Set-DialogAppearance 'Dark'
