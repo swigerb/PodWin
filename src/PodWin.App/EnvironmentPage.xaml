@@ -7,6 +7,9 @@
     <Page.Resources>
         <StaticResource x:Key="EnvironmentMetricValueStyle" ResourceKey="PodWinMetricValueStyle" />
         <StaticResource x:Key="EnvironmentUnknownValueStyle" ResourceKey="PodWinUnknownValueStyle" />
+        <Style x:Key="EnvironmentMetricValueContainerStyle" TargetType="Border">
+            <Setter Property="MinHeight" Value="{StaticResource PodWinEnvironmentMetricMinHeight}" />
+        </Style>
     </Page.Resources>
     <ScrollViewer HorizontalContentAlignment="Stretch"
                   HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
@@ -93,24 +96,27 @@
                             <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
                                 <TextBlock x:Uid="EnvironmentSessionLabel"
                                            Style="{StaticResource PodWinCaptionStyle}" />
-                                <TextBlock Text="{x:Bind ViewModel.SessionState, Mode=OneWay}"
-                                           MinHeight="{StaticResource PodWinEnvironmentMetricMinHeight}"
-                                           Style="{x:Bind MetricStyle(ViewModel.IsSessionStateMeasured), Mode=OneWay}" />
+                                <Border Style="{StaticResource EnvironmentMetricValueContainerStyle}">
+                                    <TextBlock Text="{x:Bind ViewModel.SessionState, Mode=OneWay}"
+                                               Style="{x:Bind MetricStyle(ViewModel.IsSessionStateMeasured), Mode=OneWay}" />
+                                </Border>
                             </StackPanel>
                             <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
                                 <TextBlock x:Uid="EnvironmentContainersLabel"
                                            Style="{StaticResource PodWinCaptionStyle}"
                                            AutomationProperties.AutomationId="EnvironmentPageReady" />
-                                <TextBlock Text="{x:Bind ViewModel.ContainerCount, Mode=OneWay}"
-                                           MinHeight="{StaticResource PodWinEnvironmentMetricMinHeight}"
-                                           Style="{x:Bind MetricStyle(ViewModel.IsInventoryMeasured), Mode=OneWay}" />
+                                <Border Style="{StaticResource EnvironmentMetricValueContainerStyle}">
+                                    <TextBlock Text="{x:Bind ViewModel.ContainerCount, Mode=OneWay}"
+                                               Style="{x:Bind MetricStyle(ViewModel.IsInventoryMeasured), Mode=OneWay}" />
+                                </Border>
                             </StackPanel>
                             <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
                                 <TextBlock x:Uid="EnvironmentImagesLabel"
                                            Style="{StaticResource PodWinCaptionStyle}" />
-                                <TextBlock Text="{x:Bind ViewModel.ImageCount, Mode=OneWay}"
-                                           MinHeight="{StaticResource PodWinEnvironmentMetricMinHeight}"
-                                           Style="{x:Bind MetricStyle(ViewModel.IsInventoryMeasured), Mode=OneWay}" />
+                                <Border Style="{StaticResource EnvironmentMetricValueContainerStyle}">
+                                    <TextBlock Text="{x:Bind ViewModel.ImageCount, Mode=OneWay}"
+                                               Style="{x:Bind MetricStyle(ViewModel.IsInventoryMeasured), Mode=OneWay}" />
+                                </Border>
                             </StackPanel>
                             <TextBlock x:Uid="EnvironmentInventorySnapshotCaption"
                                        Style="{StaticResource PodWinCaptionStyle}" />
