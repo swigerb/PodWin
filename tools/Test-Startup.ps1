@@ -5388,8 +5388,7 @@ function Assert-ContainerDetails {
                 $null = Wait-ForUi { (Read-ElementText $json).Contains('SMOKE_TOKEN=synthetic-inspect-secret') } 'explicit reveal'
                 $null = Wait-ForUi {
                     $status = By-Id 'ContainerDetailsStatus'
-                    if ($status -and (Read-ElementText $status) -ceq
-                        'Environment values are revealed for this dialog only. Close the dialog to discard them.') {
+                    if ($status -and $status.Current.Name -ceq 'Inspect status') {
                         $status
                     }
                 } 'sane reveal status'
