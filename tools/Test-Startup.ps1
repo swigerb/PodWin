@@ -6822,6 +6822,23 @@ function Get-PaletteGroupHeader([string] $Name) {
                 [System.Windows.Automation.AutomationElement]::NameProperty, $Name)))
 }
 
+function Assert-CommandPaletteDefaultResultsFit([string] $Label) {
+    $list = Wait-ForUi { By-Id 'CommandPaletteResults' } "$Label command palette results list"
+    $rows = @(Wait-ForUi {
+        $results = @(Get-PaletteResults)
+        if ($results.Count -gt 0) { $results }
+    } "$Label command palette default results")
+    $lastRow = $rows[-1]
+    if ($lastRow.Current.IsOffscreen -or
+        -not (Test-RectInside $lastRow.Current.BoundingRectangle $list.Current.BoundingRectangle)) {
+        [Console]::Error.WriteLine(
+                "CommandPaletteResultClipped; Label=$Label; Last=$($lastRow.Current.Name); LastBounds=$($lastRow.Current.BoundingRectangle); List=$($list.Current.BoundingRectangle); IsOffscreen=$($lastRow.Current.IsOffscreen)")
+        throw "$Label command palette's last default result is clipped by the results list viewport."
+    }
+    $lastName = Get-UiDiagnosticValue { $lastRow.Current.Name }
+    Write-Host "PASS: $Label command palette's last default result '$lastName' is fully inside the results list viewport."
+}
+
 function Format-FocusedElementFailureDetails($Focused, [switch] $IncludeControlType) {
     if (-not $Focused) { return 'Process=missing' }
     try {
@@ -7247,12 +7264,34 @@ function Assert-CommandPalette {
     if (@($allRows | Where-Object { $_.Current.Name.StartsWith('Compose', [StringComparison]::Ordinal) }).Count -ne 0) {
         throw 'The command palette must not contain a Compose destination.'
     }
+    Assert-CommandPaletteDefaultResultsFit 'Default'
     $null = Wait-ForUi { Get-PaletteGroupHeader 'Pages' } 'the Pages group header in the command palette'
     $null = Wait-ForUi { Get-PaletteGroupHeader 'Actions' } 'the Actions group header in the command palette'
     $firstRow = @(Get-PaletteResults)[0]
     if (-not $firstRow.Current.Name.Contains('Shortcut: Ctrl+1')) { throw "The first palette result should show Ctrl+1; found '$($firstRow.Current.Name)'." }
     Write-Host "PASS: Ctrl+K opened the command palette with focus in the search box; unfiltered results=$all, Pages group and Ctrl+1 shortcut present."
 
+    $script:phase = 'command palette no-match Open state'
+    Send-Text 'no-such-command-palette-result'
+    $null = Wait-ForUi {
+        try {
+            $rows = @(Get-PaletteResults)
+            $summary = By-Id 'CommandPaletteResultSummary'
+            $rows.Count -eq 0 -and $summary -and $summary.Current.Name -eq '0 results'
+        } catch [System.Windows.Automation.ElementNotAvailableException] { $false }
+    } 'the palette to reach zero results'
+    $openButton = Wait-ForUi { By-Id 'PrimaryButton' } 'the palette Open button at zero results'
+    if ($openButton.Current.IsEnabled) {
+        throw 'The command palette Open button must be disabled at zero results.'
+    }
+    Send-Chord @() $enter
+    if (-not (Wait-ForUiOptional { By-Id 'CommandPaletteSearch' } 3000)) {
+        throw 'Enter must keep the command palette open when there are zero results.'
+    }
+    Assert-Calls 0 $startupTrace
+    Write-Host 'PASS: no-match filtering disabled Open, and Enter kept the palette open with no runtime dispatch.'
+
+    Send-Chord @($control) ([uint16] 0x41)
     $script:phase = 'command palette filter'
     Send-Text 'Volumes'
     $null = Wait-ForUi {
