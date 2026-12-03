@@ -2549,18 +2549,15 @@ function Assert-OwnedSessionJourney {
     Assert-DialogGeometry 'Network read consent' 'Dark' -Ids @('ConsentFieldValue0', 'ConsentExplanation') `
         -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
     Invoke-Button 'PrimaryButton'
-    $networkRead = Wait-ForUi { By-Id 'NetworksRead' } 'the populated Networks Refresh button'
-    $refreshLabel = Find-DescendantByExactName $networkRead 'Refresh'
-    if (-not $refreshLabel -or
-        $networkRead.Current.Name -cne 'Refresh networks of the owned session') {
-        [Console]::Error.WriteLine(
-            "NetworkRefreshLabelFailed; Name=[$($networkRead.Current.Name)]; Label=$([bool]$refreshLabel)")
-        throw 'The populated Networks toolbar did not expose Refresh with the refreshed accessible name.'
-    }
     $null = Wait-ForUi {
         $status = By-Id 'NetworksStatus'
         if ($status -and $status.Current.Name -match '^Snapshot · 1 of 1 network · ') { $status }
     } 'the singular network snapshot caption with time'
+    $networkRead = Wait-ForUi {
+        $button = By-Id 'NetworksRead'
+        if ($button -and (Find-DescendantByExactName $button 'Refresh') -and
+            $button.Current.Name -ceq 'Refresh networks of the owned session') { $button }
+    } 'the populated Networks Refresh button'
     $networkFilter = Wait-ForUi { Get-FilterEdit 'NetworksSearch' 'Filter networks' } `
         'the Networks filter edit for Clear filters'
     $networkFilter.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue(
