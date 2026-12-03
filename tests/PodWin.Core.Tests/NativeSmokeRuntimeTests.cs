@@ -4971,7 +4971,6 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("$marker = '^\\[.+~\\]$'", script, StringComparison.Ordinal);
         Assert.Contains("if ($item.Current.Name -notmatch $marker -or $item.Current.Name -ne $pseudoLabel)", script, StringComparison.Ordinal);
         Assert.Contains("$settledTitle.Current.Name -notmatch $marker", script, StringComparison.Ordinal);
-
         var journey = FunctionBody(script, "function Assert-PseudoLocaleJourney(");
         Assert.Contains(
             "Containers = 'FirstRunSetupCard'; Images = 'ImagesEmptyStateTitle'",
@@ -6583,6 +6582,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Send-Text 'user guide'", missingGuide, StringComparison.Ordinal);
         Assert.Contains("'the missing user guide opened from the palette action'", missingGuide, StringComparison.Ordinal);
         Assert.Contains("'SessionStatusButton' -Escape -GoneId 'UserGuideText'", missingGuide, StringComparison.Ordinal);
+        Assert.Contains("Assert-UserGuideHighContrastForeground $errorIcon 'critical error icon'",
+            missingGuide, StringComparison.Ordinal);
 
         var foreground = FunctionBody(source, "function Assert-ForegroundWindow {");
         Assert.Contains("$process.MainWindowHandle", foreground, StringComparison.Ordinal);
@@ -6961,6 +6962,20 @@ public sealed class NativeSmokeRuntimeTests
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         var journey = FunctionBody(source, "function Assert-DialogGeometryJourney {");
         Assert.Contains("for ($guideAttempt = 1; $guideAttempt -le 3; $guideAttempt++)", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("Assert-FocusedId 'UserGuideExternalLink' \"$theme user guide hyperlink reached with Tab\"",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("$stillPresent.Current.Name -cne 'official WSLc setup guide, opens in your browser'",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("Assert-UserGuideHighContrastForeground $externalLink 'hyperlink text'",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("Assert-UserGuideHighContrastForeground $externalLink 'external-link glyph'",
+            journey, StringComparison.Ordinal);
+        var highContrast = FunctionBody(source,
+            "function Assert-UserGuideHighContrastForeground(");
+        Assert.Contains("if (-not $ExpectHighContrast) { return }", highContrast,
+            StringComparison.Ordinal);
+        Assert.Contains("[PodWinSmoke.Capture]::MaxContrast", highContrast,
             StringComparison.Ordinal);
         Assert.Contains("$focusAtLoad.Current.AutomationId -eq 'UserGuideSections'", journey, StringComparison.Ordinal);
         Assert.Contains("Start-Sleep -Milliseconds 500", journey, StringComparison.Ordinal);

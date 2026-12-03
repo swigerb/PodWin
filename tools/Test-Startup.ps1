@@ -8518,6 +8518,26 @@ public static double[] GlyphStats(System.IntPtr window, int width, int height, i
 '@
 }
 
+function Assert-UserGuideHighContrastForeground(
+    [System.Windows.Automation.AutomationElement] $Element, [string] $Label,
+    [double] $StartRatio, [double] $EndRatio) {
+    if (-not $ExpectHighContrast) { return }
+    Initialize-DialogCapture
+    $outer = $window.Current.BoundingRectangle
+    $rect = $Element.Current.BoundingRectangle
+    $left = [int][Math]::Floor($rect.Left - $outer.Left + $rect.Width * $StartRatio)
+    $right = [int][Math]::Ceiling($rect.Left - $outer.Left + $rect.Width * $EndRatio)
+    $top = [int][Math]::Floor($rect.Top - $outer.Top)
+    $bottom = [int][Math]::Ceiling($rect.Bottom - $outer.Top)
+    $contrast = [PodWinSmoke.Capture]::MaxContrast(
+        $process.MainWindowHandle, [int] $outer.Width, [int] $outer.Height,
+        $left, $top, $right, $bottom, $null)
+    if ($contrast -lt 0.20) {
+        throw "The $Label did not contrast with the high-contrast dialog background (luminance difference $contrast)."
+    }
+    Write-Host ("PASS: user guide $Label high-contrast foreground contrast={0:F3}." -f $contrast)
+}
+
 function Measure-DialogBackground($LeafRect, [string] $Theme, [string] $Label) {
     # Dialog padding strip left of the leftmost content element: no content or scroll bar lives there, so it is background only.
     Initialize-DialogCapture
@@ -10287,6 +10307,7 @@ function Assert-MissingGuideJourney {
         if (-not (By-Id 'UserGuideStatus')) {
             throw "The accessible user guide status is missing [$theme]."
         }
+        Assert-UserGuideHighContrastForeground $errorIcon 'critical error icon' 0 1
         foreach ($text in $transientTexts) {
             if (Visible-Name $text) { throw "The failed user guide still shows '$text'." }
         }
@@ -10579,6 +10600,30 @@ function Assert-DialogGeometryJourney {
                 [Console]::Error.WriteLine("UserGuideKeyboardFailed; Theme=$theme; Attempt=$guideAttempt; Step=TextChange")
                 throw 'The user guide text did not change after selecting the Getting started section.'
             }
+
+            Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+            Assert-FocusedId 'UserGuideText' "$theme user guide text before its hyperlink (open $guideAttempt)"
+            Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+            $externalLink = Wait-ForUi {
+                $element = By-Id 'UserGuideExternalLink'
+                if ($element -and $element.Current.ControlType -eq
+                    [System.Windows.Automation.ControlType]::Hyperlink -and
+                    $element.Current.Name -ceq 'official WSLc setup guide, opens in your browser') {
+                    $element
+                }
+            } "$theme user guide external hyperlink"
+            Assert-FocusedId 'UserGuideExternalLink' "$theme user guide hyperlink reached with Tab"
+            Start-Sleep -Milliseconds 500
+            $stillFocused = Assert-FocusedId 'UserGuideExternalLink' `
+                "$theme user guide hyperlink retained focus without launching"
+            $stillPresent = By-Id 'UserGuideExternalLink'
+            if (-not $stillPresent -or
+                $stillPresent.Current.Name -cne 'official WSLc setup guide, opens in your browser') {
+                throw 'Focusing the user guide hyperlink launched it or changed its accessible name.'
+            }
+            Assert-UserGuideHighContrastForeground $externalLink 'hyperlink text' 0 0.82
+            Assert-UserGuideHighContrastForeground $externalLink 'external-link glyph' 0.82 1
+            Assert-Calls $(if ($connected) { 2 } else { 0 }) $trace
 
             $filter = Wait-ForUi { By-Id 'UserGuideFilter' } "$theme user guide topic filter"
             $filter.SetFocus()

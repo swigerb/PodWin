@@ -158,6 +158,7 @@ public sealed class LocalizationLiteralContractTests
             @"src\PodWin.App\EnvironmentPage.xaml.cs|EnvironmentSessionDisconnect_{}",
             @"src\PodWin.App\CommandPaletteDialog.xaml.cs|GroupedResults",
             @"src\PodWin.App\UserGuideDialog.xaml.cs|CloseButton",
+            @"src\PodWin.App\UserGuideDialog.xaml.cs|UserGuideExternalLink",
             @"src\PodWin.App\MainWindow.xaml.cs|Assets",
             @"src\PodWin.App\MainWindow.xaml.cs|PodWin.ico",
             @"src\PodWin.App\MainWindow.xaml.cs|NavigateSettings",

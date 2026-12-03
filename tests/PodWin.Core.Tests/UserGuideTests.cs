@@ -264,11 +264,25 @@ public sealed class UserGuideTests
         Assert.Contains("AppendInlines", code);
         Assert.Contains("ViewModel.ExternalLinkAccessibleName(inline.Text)", code);
         Assert.Contains("ToolTipService.SetToolTip(hyperlink, uri.AbsoluteUri)", code);
-        Assert.Contains("Text = \" \" + ViewModel.ExternalLinkGlyph", code);
+        Assert.Contains("Text = \" \" + UserGuideViewModel.ExternalLinkGlyph", code);
         Assert.Contains("FontFamily = UserGuideErrorIcon.FontFamily", code);
-        Assert.Equal("\uE8A7", LocalizationTests.English.GetString("UserGuideExternalLinkGlyph"));
-        Assert.Contains("ReportExternalLinkFailure(safeUri)", code);
+        Assert.Contains("Foreground = UserGuideLinkBrush.Foreground", code);
+        Assert.Equal("\uE8A7", UserGuideViewModel.ExternalLinkGlyph);
+        Assert.DoesNotContain(LocalizationTests.resources.Keys,
+            key => key == "UserGuideExternalLinkGlyph");
+        Assert.Equal(2, Regex.Count(code, Regex.Escape("ReportExternalLinkFailure(safeUri)")));
         Assert.Contains("if (!await operation)", code);
+        var append = Regex.Match(code,
+            @"(?ms)^    private void AppendInlines\(.*?^    \}").Value;
+        var launch = Regex.Match(code,
+            @"(?ms)^    private async Task LaunchGuideLinkAsync\(.*?^    \}").Value;
+        Assert.Contains("UserGuideDocument.TryCreateSafeHttpsUri(inline.Target, out var uri)", append);
+        Assert.Contains("UserGuideDocument.TryCreateSafeHttpsUri(uri.AbsoluteUri, out var safeUri)", launch);
+        Assert.Contains("AutomationProperties.SetAutomationId(hyperlink, \"UserGuideExternalLink\")", append);
+        var xamlSource = Read("AppSource", "UserGuideDialog.xaml");
+        Assert.Contains("x:Name=\"UserGuideLinkBrush\"", xamlSource);
+        Assert.Contains("Foreground=\"{ThemeResource AccentTextFillColorPrimaryBrush}\"", xamlSource);
+        Assert.Contains("Foreground=\"{ThemeResource SystemFillColorCriticalBrush}\"", xamlSource);
         Assert.Contains("InlineUIContainer", code);
         Assert.Contains("GuideTextScroll.ChangeView", code);
         Assert.Contains("SectionList.ScrollIntoView(ViewModel.SelectedSection)", code);
@@ -436,6 +450,48 @@ public sealed class UserGuideTests
     }
 
     [Fact]
+    public void PackagedGuideInventoriesOnlyExplicitExternalLinkHosts()
+    {
+        var guide = Read("docs", "user-guide.rst");
+        var resources = Read("Localization", "Resources.resw");
+        var targets = Regex.Matches(guide + resources, @"https://[^\s<>`""\\]+",
+                RegexOptions.CultureInvariant)
+            .Select(match => match.Value.TrimEnd('.', ',', ')', ';', '\''))
+            .Select(value => AssertExternalLink(value))
+            .Distinct(StringComparer.Ordinal)
+            .Order()
+            .ToArray();
+
+        Assert.Equal(
+        [
+            "apps.microsoft.com",
+            "learn.microsoft.com",
+            "podwin.app"
+        ], targets);
+    }
+
+    private static string AssertExternalLink(string target)
+    {
+        Assert.True(UserGuideDocument.TryCreateSafeHttpsUri(target, out var uri), target);
+        return uri.Host;
+    }
+
+    [Fact]
+    public void GuidePinsAccurateOfflineAndExternalLinkFailureCopy()
+    {
+        var guide = Read("docs", "user-guide.rst");
+        Assert.Contains(
+            "HTTPS links on ``podwin.app``, ``apps.microsoft.com``, and\r\n" +
+            "  ``learn.microsoft.com`` open in your browser; images are not shown in this view.",
+            guide.Replace("\r\n", "\n", StringComparison.Ordinal)
+                .Replace("\n", "\r\n", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.DoesNotContain("Links and images are not interactive", guide, StringComparison.Ordinal);
+        Assert.Equal(
+            "PodWin could not open {0} in your browser. The address is shown in the link tooltip.",
+            LocalizationTests.English.GetString("UserGuideExternalLinkFailed"));
+    }
+
+    [Fact]
     public void ParseKeepsSyntheticLiteralBlocksAndOrderedContinuedItemsReaderReadable()
     {
         const string source = """
@@ -542,10 +598,18 @@ public sealed class UserGuideTests
     [Theory]
     [InlineData("https://podwin.app/guide", true)]
     [InlineData("HTTPS://PODWIN.APP/guide", true)]
+    [InlineData("https://podwin.app./guide", true)]
+    [InlineData("https://LEARN.MICROSOFT.COM./windows/wsl/wsl-container", true)]
     [InlineData("https://apps.microsoft.com:443/detail/9P48Q1CXZ8KH", true)]
     [InlineData("http://podwin.app/guide", false)]
     [InlineData("https://a@podwin.app/guide", false)]
     [InlineData("https://user:pass@podwin.app/guide", false)]
+    [InlineData("https://podwin.app.evil.com/guide", false)]
+    [InlineData("https://evilpodwin.app/guide", false)]
+    [InlineData("https://learn.microsoft.com.evil.com/guide", false)]
+    [InlineData("https://localhost/guide", false)]
+    [InlineData("https://podwin.app:0/guide", false)]
+    [InlineData("https://podwin.app:444/guide", false)]
     [InlineData("https://xn--80ak6aa92e.com/guide", false)]
     [InlineData("https://пример.com/guide", false)]
     [InlineData(" https://podwin.app/guide", false)]
@@ -575,6 +639,29 @@ public sealed class UserGuideTests
             ? UserGuideInlineKind.Hyperlink
             : UserGuideInlineKind.Text, inline.Kind);
         Assert.Equal(expected ? target : null, inline.Target);
+    }
+
+    [Theory]
+    [InlineData("**bold ``code`` bold**", "bold code bold")]
+    [InlineData("*emphasized ``code`` text*", "emphasized code text")]
+    [InlineData("a ** b ** c", "a ** b ** c")]
+    [InlineData("**a **b** c**", "**a **b** c**")]
+    public void NestedAndMalformedInlineMarkersDoNotLeak(string sourceText, string expected)
+    {
+        var inlines = UserGuideDocument.ParseInlines(sourceText);
+
+        Assert.Equal(expected, string.Concat(inlines.Select(inline => inline.Text)));
+        Assert.DoesNotContain("``", string.Concat(inlines.Select(inline => inline.Text)),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EmptyInlineTextUsesTheWholeTextFallback()
+    {
+        var inline = Assert.Single(UserGuideDocument.ParseInlines(""));
+
+        Assert.Equal(UserGuideInlineKind.Text, inline.Kind);
+        Assert.Equal("", inline.Text);
     }
 
     [Fact]
