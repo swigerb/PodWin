@@ -52,7 +52,7 @@ public sealed class DocsContractTests
         }
 
         Assert.Contains("deferred = true", coordinator);
-        Assert.Contains("if (lifetime.OwnerPhaseCompleted)", coordinator);
+        Assert.Contains("if (tearingDown && lifetime.OwnerPhaseCompleted)", coordinator);
         Assert.Contains("pending.WaitAsync(disposalBound)", lifetime);
     }
 

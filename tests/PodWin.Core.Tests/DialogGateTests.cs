@@ -5,6 +5,140 @@ namespace PodWin.Core.Tests;
 public sealed class DialogGateTests
 {
     [Fact]
+    public void CloseSealPreventsTheWaitingDialogFromOpening()
+    {
+        var tracker = new DialogPresentationTracker();
+        tracker.Seal();
+        Assert.True(tracker.Gate.TryEnter());
+        using var active = tracker.Begin(() => true, () => { }, action => { action(); return true; });
+
+        Assert.False(active.CanShow);
+        tracker.Gate.Exit();
+    }
+
+    [Fact]
+    public void CloseConsentMayShowWhileCloseSealsOrdinaryDialogs()
+    {
+        var tracker = new DialogPresentationTracker();
+        tracker.Seal();
+        Assert.True(tracker.Gate.TryEnter());
+        using var consent = tracker.Begin(
+            () => true,
+            () => { },
+            action => { action(); return true; },
+            closeConsent: true);
+
+        Assert.True(consent.CanShow);
+        tracker.Gate.Exit();
+    }
+
+    [Fact]
+    public async Task HideWaitsForAsyncDisposalAndGateRelease()
+    {
+        var tracker = new DialogPresentationTracker();
+        var shown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finishShow = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finishDispose = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var dialog = new FakeDialog(async () => await finishDispose.Task);
+        DialogPresentationTracker.ActivePresentation? active = null;
+        var hideCalls = 0;
+
+        var presenting = tracker.Gate.ShowOwnedAsync(
+            () => dialog,
+            async _ =>
+            {
+                try
+                {
+                    active = tracker.Begin(
+                        () => true,
+                        () => Interlocked.Increment(ref hideCalls),
+                        action => { action(); return true; });
+                    shown.SetResult();
+                    await finishShow.Task;
+                }
+                finally
+                {
+                    active!.Dispose();
+                }
+            },
+            CancellationToken.None);
+        await shown.Task.WaitAsync(TimeSpan.FromSeconds(1));
+
+        var hidden = tracker.HideActiveAndWaitAsync(TimeSpan.FromSeconds(1));
+        Assert.Equal(1, hideCalls);
+        finishShow.SetResult();
+        await Task.Delay(25);
+        Assert.False(hidden.IsCompleted);
+
+        finishDispose.SetResult();
+        Assert.True(await presenting.WaitAsync(TimeSpan.FromSeconds(1)));
+        await hidden.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task QueuedDialogCannotShowAfterCloseSealsPresentation()
+    {
+        var tracker = new DialogPresentationTracker();
+        Assert.True(tracker.Gate.TryEnter());
+        var entered = tracker.Gate.TryEnterAsync(CancellationToken.None);
+        var hideCalls = 0;
+        using var active = tracker.Begin(
+            () => true,
+            () => Interlocked.Increment(ref hideCalls),
+            action => { action(); return true; });
+
+        var hiding = tracker.HideActiveAndWaitAsync(TimeSpan.FromSeconds(1));
+        Assert.Equal(1, hideCalls);
+        active.Dispose();
+        tracker.Gate.Exit();
+        Assert.True(await entered.WaitAsync(TimeSpan.FromSeconds(1)));
+        var queuedHideCalls = 0;
+        using var queued = tracker.Begin(
+            () => true,
+            () => Interlocked.Increment(ref queuedHideCalls),
+            action => { action(); return true; });
+
+        Assert.False(queued.CanShow);
+        queued.Dispose();
+        tracker.Gate.Exit();
+        await hiding.WaitAsync(TimeSpan.FromSeconds(1));
+        Assert.InRange(queuedHideCalls, 0, 1);
+    }
+
+    [Fact]
+    public async Task HideStillPostsWhenAnAttachedWindowIsClosing()
+    {
+        var tracker = new DialogPresentationTracker();
+        Assert.True(tracker.Gate.TryEnter());
+        var attachedWhileClosing = true;
+        var hidden = false;
+        var active = tracker.Begin(
+            () => attachedWhileClosing,
+            () => hidden = true,
+            action => { action(); return true; });
+
+        var hiding = tracker.HideActiveAndWaitAsync(TimeSpan.FromSeconds(1));
+        await Task.Yield();
+        Assert.True(hidden);
+        active.Dispose();
+        tracker.Gate.Exit();
+        await hiding.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task HideTimesOutToAnHonestFailureInsteadOfHanging()
+    {
+        var tracker = new DialogPresentationTracker();
+        Assert.True(tracker.Gate.TryEnter());
+
+        var error = await Assert.ThrowsAsync<TimeoutException>(
+            () => tracker.HideActiveAndWaitAsync(TimeSpan.FromMilliseconds(30)));
+
+        Assert.Contains("did not finish closing", error.Message, StringComparison.Ordinal);
+        tracker.Gate.Exit();
+    }
+
+    [Fact]
     public void RefusesASecondDialogUntilTheCurrentDialogReleasesTheGate()
     {
         var gate = new DialogGate();

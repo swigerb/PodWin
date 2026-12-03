@@ -300,7 +300,11 @@ public sealed partial class ContainersPage : Page
         {
             RequestedTheme = ActualTheme
         }, dialog => dialog.SelectSection(section), pages.AppLifetimeToken);
-        if (!pages.AppLifetimeToken.IsCancellationRequested && openerStillCurrent() &&
+        if (!pages.AppLifetimeToken.IsCancellationRequested &&
+            XamlRoot is { } root &&
+            root.Content is FrameworkElement content &&
+            content.XamlRoot == root &&
+            openerStillCurrent() &&
             opener.FocusState == FocusState.Unfocused)
             opener.Focus(FocusState.Programmatic);
     }

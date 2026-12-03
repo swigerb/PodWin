@@ -350,11 +350,14 @@ public sealed class WindowActivationTests
 
         var coordinator = SourceTree.Read(@"src\PodWin.App\WindowCloseCoordinator.cs").ReplaceLineEndings("\n");
         Assert.Contains(
-            "host.ShowNotice(tearingDown ? WindowCloseNotice.Failed : WindowCloseNotice.ConsentUnavailable);",
+            "host.ShowNotice(tearingDown\n" +
+            "                    ? WindowCloseNotice.Failed\n" +
+            "                    : WindowCloseNotice.ConsentUnavailable);",
             coordinator);
         Assert.Contains(
             "host.ShowNotice(accepted is null\n            ? WindowCloseNotice.ConsentUnavailable\n            : WindowCloseNotice.Cleared);",
             coordinator);
+        Assert.Contains("DialogClosePending={dialogClosePending}", coordinator);
     }
 
     [Fact]
@@ -362,24 +365,32 @@ public sealed class WindowActivationTests
     {
         var presenter = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs")
             .ReplaceLineEndings("\n");
+        var tracker = SourceTree.Read(@"src\PodWin.Presentation\DialogPresentationTracker.cs")
+            .ReplaceLineEndings("\n");
         var window = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs").ReplaceLineEndings("\n");
 
         Assert.Contains(
-            "if (owner.CanInteract &&\n" +
-            "                    IsAttached(current, lifetime.XamlRoot) &&\n" +
-            "                    !completion.Task.IsCompleted)\n" +
-            "                    current.Hide();",
-            presenter);
+            "post(() =>\n" +
+            "            {\n" +
+            "                if (isAttached())\n" +
+            "                    hide();\n" +
+            "            });",
+            tracker);
         Assert.Contains(
             "dialog.XamlRoot == xamlRoot &&\n" +
-            "            xamlRoot.Content is FrameworkElement content &&\n" +
-            "            content.XamlRoot == xamlRoot;",
+            "        xamlRoot.Content is FrameworkElement content &&\n" +
+            "        content.XamlRoot == xamlRoot;",
             presenter);
         Assert.DoesNotContain("dialog.Hide()));", window);
         Assert.Contains(
             "ContentDialogPresenter.RegisterWindowLifecycle(root, () =>\n" +
-            "                !closing && Root.XamlRoot is not null);",
+            "                Root.XamlRoot == root &&\n" +
+            "                root.Content is FrameworkElement content &&\n" +
+            "                content.XamlRoot == root);",
             window);
+        Assert.True(
+            presenter.IndexOf("active?.Dispose();", StringComparison.Ordinal) <
+            presenter.IndexOf("gate.Exit();", StringComparison.Ordinal));
     }
 
     [Fact]

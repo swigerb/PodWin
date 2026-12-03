@@ -449,7 +449,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         if (root is null || ContentDialogPresenter.IsShowing(root))
             return null;
         return await ContentDialogPresenter.ConfirmAsync(root, content, CancellationToken.None,
-            dialog => dialog.Closing += (_, _) => close.NotifyCloseConsentClosing());
+            dialog =>
+            {
+                AutomationProperties.SetAutomationId(dialog, nameof(IWindowCloseHost.ConfirmExitAsync));
+                dialog.Closing += (_, _) => close.NotifyCloseConsentClosing();
+            });
     }
 
     async Task IWindowCloseHost.BeginTeardownAsync()
@@ -515,7 +519,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         {
             ContentDialogPresenter.RegisterBeforeShow(root, sessionFlyout.DismissAsync);
             ContentDialogPresenter.RegisterWindowLifecycle(root, () =>
-                !closing && Root.XamlRoot is not null);
+                Root.XamlRoot == root &&
+                root.Content is FrameworkElement content &&
+                content.XamlRoot == root);
         }
         _ = sessionFlyout.RefreshRetainedSessionAsync(lifetime.Token);
         ApplyTitleBarLayout();

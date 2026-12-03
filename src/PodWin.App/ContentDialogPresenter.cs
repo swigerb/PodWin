@@ -8,7 +8,8 @@ namespace PodWin.App;
 
 internal static class ContentDialogPresenter
 {
-    private static readonly ConditionalWeakTable<XamlRoot, PresentationState> states = new();
+    private static readonly TimeSpan hideTimeout = TimeSpan.FromSeconds(3);
+    private static readonly ConditionalWeakTable<XamlRoot, DialogPresentationTracker> states = new();
     private static readonly ConditionalWeakTable<XamlRoot, Func<CancellationToken, Task>> beforeShow = new();
 
     public static bool IsShowing(XamlRoot xamlRoot) =>
@@ -19,7 +20,7 @@ internal static class ContentDialogPresenter
         beforeShow.AddOrUpdate(xamlRoot, callback);
 
     public static void RegisterWindowLifecycle(XamlRoot xamlRoot, Func<bool> canInteract) =>
-        states.GetValue(xamlRoot, static _ => new PresentationState()).RegisterWindowLifecycle(canInteract);
+        states.GetValue(xamlRoot, static _ => new DialogPresentationTracker()).RegisterWindowLifecycle(canInteract);
 
     public static async Task<bool> ShowOwnedAsync<T>(
         XamlRoot? xamlRoot, Func<T> create, Action<T>? prepare, CancellationToken cancellationToken)
@@ -29,25 +30,29 @@ internal static class ContentDialogPresenter
         if (xamlRoot is null)
             return false;
 
-        var state = states.GetValue(xamlRoot, static _ => new PresentationState());
+        var state = states.GetValue(xamlRoot, static _ => new DialogPresentationTracker());
         var gate = state.Gate;
         var shown = await gate.ShowOwnedAsync(create, async dialog =>
         {
-            using var active = state.Begin(dialog);
+            DialogPresentationTracker.ActivePresentation? active = null;
             try
             {
+                active = state.Begin(
+                    () => IsAttached(dialog, xamlRoot),
+                    dialog.Hide,
+                    action => dialog.DispatcherQueue.TryEnqueue(() => action()));
                 await BeforeShowAsync(xamlRoot, cancellationToken);
                 DialogTheme.Apply(dialog, xamlRoot);
                 cancellationToken.ThrowIfCancellationRequested();
                 prepare?.Invoke(dialog);
                 cancellationToken.ThrowIfCancellationRequested();
-                using var registration = RegisterCancellation(active, xamlRoot, cancellationToken);
-                if (active.CanShow(xamlRoot))
+                using var registration = RegisterCancellation(active, cancellationToken);
+                if (active.CanShow)
                     await dialog.ShowAsync();
             }
             finally
             {
-                active.Complete();
+                active?.Dispose();
             }
         }, cancellationToken);
 #if PODWIN_UI_SMOKE
@@ -68,35 +73,52 @@ internal static class ContentDialogPresenter
         if (dialog.XamlRoot is not { } xamlRoot)
             return null;
 
-        var state = states.GetValue(xamlRoot, static _ => new PresentationState());
+        var state = states.GetValue(xamlRoot, static _ => new DialogPresentationTracker());
         var gate = state.Gate;
         if (!await gate.TryEnterAsync(cancellationToken))
             return null;
 
-        using var active = state.Begin(dialog);
+        DialogPresentationTracker.ActivePresentation? active = null;
         try
         {
+            active = state.Begin(
+                () => IsAttached(dialog, xamlRoot),
+                dialog.Hide,
+                action => dialog.DispatcherQueue.TryEnqueue(() => action()),
+                closeConsent: IsCloseConsent(dialog));
             await BeforeShowAsync(xamlRoot, cancellationToken);
             DialogTheme.Apply(dialog, xamlRoot);
             ApplyConfirmationButtonResources(dialog);
             cancellationToken.ThrowIfCancellationRequested();
-            using var registration = RegisterCancellation(active, xamlRoot, cancellationToken);
-            if (!active.CanShow(xamlRoot))
+            using var registration = RegisterCancellation(active, cancellationToken);
+            if (!active.CanShow)
                 return ContentDialogResult.None;
             return await dialog.ShowAsync();
         }
         finally
         {
+            active?.Dispose();
             gate.Exit();
-            active.Complete();
         }
+    }
+
+    public static void Seal(XamlRoot? xamlRoot)
+    {
+        if (xamlRoot is not null)
+            states.GetValue(xamlRoot, static _ => new DialogPresentationTracker()).Seal();
     }
 
     public static async Task HideActiveAndWaitAsync(XamlRoot? xamlRoot)
     {
         if (xamlRoot is null || !states.TryGetValue(xamlRoot, out var state))
             return;
-        await state.HideActiveAndWaitAsync(xamlRoot);
+        await state.HideActiveAndWaitAsync(hideTimeout);
+    }
+
+    public static void Resume(XamlRoot? xamlRoot)
+    {
+        if (xamlRoot is not null && states.TryGetValue(xamlRoot, out var state))
+            state.Resume();
     }
 
     public static async Task<bool> ConfirmAsync(XamlRoot? xamlRoot, ConsentContent content,
@@ -148,113 +170,14 @@ internal static class ContentDialogPresenter
     }
 
     private static CancellationTokenRegistration RegisterCancellation(
-        ActivePresentation active, XamlRoot xamlRoot, CancellationToken cancellationToken) =>
-        cancellationToken.Register(active.RequestHide, new DialogLifetime(xamlRoot));
+        DialogPresentationTracker.ActivePresentation active, CancellationToken cancellationToken) =>
+        cancellationToken.Register(active.RequestHide);
 
-    private sealed class PresentationState
-    {
-        private ActivePresentation? active;
-        private Func<bool>? canInteract;
+    private static bool IsAttached(ContentDialog dialog, XamlRoot xamlRoot) =>
+        dialog.XamlRoot == xamlRoot &&
+        xamlRoot.Content is FrameworkElement content &&
+        content.XamlRoot == xamlRoot;
 
-        public DialogGate Gate { get; } = new();
-
-        public bool IsActive => Gate.IsActive || Volatile.Read(ref active) is not null;
-
-        public void RegisterWindowLifecycle(Func<bool> callback) => canInteract = callback;
-
-        public bool CanInteract => canInteract?.Invoke() != false;
-
-        public ActivePresentation Begin(ContentDialog dialog)
-        {
-            var presentation = new ActivePresentation(dialog, this);
-            if (Interlocked.CompareExchange(ref active, presentation, null) is not null)
-                throw new InvalidOperationException("Only one ContentDialog can be active per XamlRoot.");
-            return presentation;
-        }
-
-        public async Task HideActiveAndWaitAsync(XamlRoot xamlRoot)
-        {
-            var presentation = Volatile.Read(ref active);
-            if (presentation is null)
-                return;
-            await presentation.HideAndWaitAsync(xamlRoot);
-        }
-
-        public void Clear(ActivePresentation presentation) =>
-            Interlocked.CompareExchange(ref active, null, presentation);
-    }
-
-    private sealed class ActivePresentation : IDisposable
-    {
-        private readonly WeakReference<ContentDialog> dialog;
-        private readonly PresentationState owner;
-        private readonly TaskCompletionSource completion =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private bool hideRequested;
-        private bool completed;
-
-        public ActivePresentation(ContentDialog dialog, PresentationState owner)
-        {
-            this.dialog = new WeakReference<ContentDialog>(dialog);
-            this.owner = owner;
-        }
-
-        public bool CanShow(XamlRoot xamlRoot)
-        {
-            if (IsHideRequested() || !owner.CanInteract)
-                return false;
-            return dialog.TryGetTarget(out var current) && current.XamlRoot == xamlRoot;
-        }
-
-        public async Task HideAndWaitAsync(XamlRoot xamlRoot)
-        {
-            RequestHide(new DialogLifetime(xamlRoot));
-            await completion.Task;
-        }
-
-        public void RequestHide(object? state)
-        {
-            if (state is not DialogLifetime lifetime)
-                return;
-
-            lock (this)
-            {
-                if (completed)
-                    return;
-                hideRequested = true;
-            }
-
-            if (!dialog.TryGetTarget(out var current))
-                return;
-            current.DispatcherQueue.TryEnqueue(() =>
-            {
-                if (owner.CanInteract &&
-                    IsAttached(current, lifetime.XamlRoot) &&
-                    !completion.Task.IsCompleted)
-                    current.Hide();
-            });
-        }
-
-        public void Complete()
-        {
-            lock (this)
-                completed = true;
-            completion.TrySetResult();
-        }
-
-        public void Dispose() => owner.Clear(this);
-
-        private bool IsHideRequested()
-        {
-            lock (this)
-                return hideRequested;
-        }
-
-        private static bool IsAttached(ContentDialog dialog, XamlRoot xamlRoot) =>
-            dialog.XamlRoot == xamlRoot &&
-            xamlRoot.Content is FrameworkElement content &&
-            content.XamlRoot == xamlRoot;
-    }
-
-    private sealed record DialogLifetime(XamlRoot XamlRoot);
+    private static bool IsCloseConsent(ContentDialog dialog) =>
+        AutomationProperties.GetAutomationId(dialog) == nameof(IWindowCloseHost.ConfirmExitAsync);
 }

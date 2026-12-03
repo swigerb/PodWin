@@ -72,8 +72,11 @@ internal sealed class ShellCommandPaletteHost
             return;
         }
 
-        if (previousFocus?.XamlRoot == xamlRoot())
-            previousFocus!.Focus(FocusState.Programmatic);
+        var currentRoot = xamlRoot();
+        if (currentRoot?.Content is FrameworkElement content &&
+            content.XamlRoot == currentRoot &&
+            previousFocus?.XamlRoot == currentRoot)
+            previousFocus.Focus(FocusState.Programmatic);
     }
 
     private async Task ActivatePaletteResultAsync(CommandPaletteResult result, Control? previousFocus)

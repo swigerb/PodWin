@@ -83,7 +83,9 @@ public sealed partial class AboutSection : UserControl
             return;
         }
 
-        if (!appLifetime.IsCancellationRequested)
+        if (!appLifetime.IsCancellationRequested &&
+            xamlRoot.Content is FrameworkElement content &&
+            content.XamlRoot == xamlRoot)
             UserGuideButton.Focus(FocusState.Programmatic);
     }
 }

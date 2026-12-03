@@ -310,8 +310,10 @@ public sealed class CommandPaletteTests
         Assert.Contains("await ContentDialogPresenter.ShowAsync(dialog, lifetimeToken);", showMethod.Value);
         Assert.Contains("if (dialog.ActivatedResult is { } result)", showMethod.Value);
         Assert.Contains("await ActivatePaletteResultAsync(result, previousFocus);", showMethod.Value);
-        Assert.Contains("if (previousFocus?.XamlRoot == xamlRoot())", showMethod.Value);
-        Assert.Contains("previousFocus!.Focus(FocusState.Programmatic);", showMethod.Value);
+        Assert.Contains("var currentRoot = xamlRoot();", showMethod.Value);
+        Assert.Contains("currentRoot?.Content is FrameworkElement content", showMethod.Value);
+        Assert.Contains("previousFocus?.XamlRoot == currentRoot", showMethod.Value);
+        Assert.Contains("previousFocus.Focus(FocusState.Programmatic);", showMethod.Value);
         Assert.DoesNotContain("ReadInventoryAsync", showMethod.Value);
         Assert.DoesNotContain("DiscoverAsync", showMethod.Value);
 

@@ -5102,13 +5102,15 @@ public sealed class NativeSmokeRuntimeTests
             "    [switch] $CloseWithDialog,",
             source, StringComparison.Ordinal);
         Assert.Contains(
-            "@('UserGuideDialog', 'ContainerDetailsDialog', 'CommandPaletteDialog')",
+            "@('UserGuideDialog', 'ContainerDetailsDialog', 'ImageDetailsDialog', 'CommandPaletteDialog')",
             source, StringComparison.Ordinal);
         Assert.Contains(
             "@('WmClose', 'AltF4', 'TitleBar')",
             source, StringComparison.Ordinal);
         Assert.Contains("[ValidateRange(1, 100)]", source, StringComparison.Ordinal);
         Assert.Contains("[int] $CloseDialogRepeatCount = 1", source, StringComparison.Ordinal);
+        Assert.Contains("[switch] $CloseDialogOwnedSession", source, StringComparison.Ordinal);
+        Assert.Contains("[switch] $CloseDialogFast", source, StringComparison.Ordinal);
         Assert.Contains(
             "for ($run = 1; $run -le $CloseDialogRepeatCount; $run++)",
             source, StringComparison.Ordinal);
@@ -5117,8 +5119,15 @@ public sealed class NativeSmokeRuntimeTests
 
         var journey = FunctionBody(source, "function Assert-CloseWithDialogJourney {");
         Assert.Contains("Open-CloseWithDialog $dialogKind", journey, StringComparison.Ordinal);
+        Assert.Contains("Start-Sleep -Milliseconds 10", journey, StringComparison.Ordinal);
         Assert.Contains("Request-CloseWithDialog $closePath", journey, StringComparison.Ordinal);
+        Assert.Contains("owned-session close-with-dialog after Cancel", journey, StringComparison.Ordinal);
+        Assert.Contains("Invoke-NamedButton 'Release and close'", journey, StringComparison.Ordinal);
         Assert.Contains("Assert-NativeSmokeExit", journey, StringComparison.Ordinal);
+
+        var restart = FunctionBody(source, "function Restart-CloseWithDialogProcess {");
+        Assert.Contains("$startInfo.Arguments = $script:closeWithDialogArguments", restart,
+            StringComparison.Ordinal);
     }
 
     [Fact]

@@ -141,10 +141,12 @@ with the owned-session fixture, drives it to Stopped, proves Alt+F4 opens the
 release consent, cancels once while PodWin remains running, then accepts a
 second Alt+F4 close and requires a clean exit.
 .PARAMETER CloseWithDialog
-Opens UserGuideDialog, ContainerDetailsDialog, and CommandPaletteDialog, then
+Opens UserGuideDialog, ContainerDetailsDialog, ImageDetailsDialog, and CommandPaletteDialog, then
 closes the window through WM_CLOSE, Alt+F4, or the UIA title-bar Close action.
 -CloseDialog and -CloseDialogPath select one case or All; -CloseDialogRepeatCount
-defaults to 1 and is set to 10 by the serialized acceptance gate.
+defaults to 1 and is set to 10 by the serialized acceptance gate. -CloseDialogOwnedSession
+creates an owned session before the close. -CloseDialogFast closes before waiting for the
+opened dialog to become fully observable.
 .PARAMETER ImagePull
 Drives the shipped Images pull journey against the owned-session fixture (it reuses the owned-session launch argument). It creates and observes the owner,
 rediscovers and connects to the exact PodWin session, then on Images enters one synthetic reference and declines the pull confirmation with no dispatch. It confirms
@@ -278,7 +280,7 @@ param(
     [Parameter(ParameterSetName = 'CloseWithDialog', Mandatory)]
     [switch] $CloseWithDialog,
     [Parameter(ParameterSetName = 'CloseWithDialog')]
-    [ValidateSet('UserGuideDialog', 'ContainerDetailsDialog', 'CommandPaletteDialog', 'All')]
+    [ValidateSet('UserGuideDialog', 'ContainerDetailsDialog', 'ImageDetailsDialog', 'CommandPaletteDialog', 'All')]
     [string] $CloseDialog = 'All',
     [Parameter(ParameterSetName = 'CloseWithDialog')]
     [ValidateSet('WmClose', 'AltF4', 'TitleBar', 'All')]
@@ -286,6 +288,10 @@ param(
     [Parameter(ParameterSetName = 'CloseWithDialog')]
     [ValidateRange(1, 100)]
     [int] $CloseDialogRepeatCount = 1,
+    [Parameter(ParameterSetName = 'CloseWithDialog')]
+    [switch] $CloseDialogOwnedSession,
+    [Parameter(ParameterSetName = 'CloseWithDialog')]
+    [switch] $CloseDialogFast,
     [Parameter(ParameterSetName = 'ImagePull')]
     [switch] $ImagePull,
     [Parameter(ParameterSetName = 'Volumes')]
@@ -2063,30 +2069,59 @@ function Assert-ImagesUsageInfo([string] $Theme, [int] $Calls, [string] $Trace) 
     Write-Host "PASS: $Theme About image usage counts opened by Enter and preserved the runtime trace."
 }
 
-function Open-CloseWithDialog([string] $DialogKind) {
+function Open-CloseWithDialog([string] $DialogKind, [switch] $Fast, [switch] $OwnedSession) {
     Initialize-KeyboardInput
     switch ($DialogKind) {
         'UserGuideDialog' {
             Open-AboutUserGuide
-            $null = Wait-ForUi { By-Id 'UserGuideSections' } 'UserGuideDialog for close-with-dialog'
+            if (-not $Fast) {
+                $null = Wait-ForUi { By-Id 'UserGuideSections' } 'UserGuideDialog for close-with-dialog'
+            }
         }
         'ContainerDetailsDialog' {
-            $containersItem = Wait-ForUi { By-Id 'NavigateContainers' } 'Containers before close-with-dialog'
-            $containersItem.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-            (Open-SessionPickerReady).GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
-            (Wait-ForUi { By-Name 'UI smoke' } 'close-with-dialog fake session').
+            if (-not $OwnedSession) {
+                $containersItem = Wait-ForUi { By-Id 'NavigateContainers' } 'Containers before close-with-dialog'
+                $containersItem.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+                (Open-SessionPickerReady).GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+                (Wait-ForUi { By-Name 'UI smoke' } 'close-with-dialog fake session').
+                    GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+                Invoke-Button 'ConnectButton'
+                Invoke-Button 'PrimaryButton'
+            }
+            (Wait-ForUi { By-Id 'NavigateContainers' } 'Containers for close-with-dialog').
                 GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-            Invoke-Button 'ConnectButton'
-            Invoke-Button 'PrimaryButton'
             $null = Wait-ForUi { By-IdPrefix 'ContainerDetails_' } 'container details opener'
             Invoke-Button 'ContainerDetails_' -Prefix
-            $null = Wait-ForUi { By-Id 'ContainerDetailsTabs' } 'ContainerDetailsDialog for close-with-dialog'
+            if (-not $Fast) {
+                $null = Wait-ForUi { By-Id 'ContainerDetailsTabs' } 'ContainerDetailsDialog for close-with-dialog'
+            }
+        }
+        'ImageDetailsDialog' {
+            if (-not $OwnedSession) {
+                $containersItem = Wait-ForUi { By-Id 'NavigateContainers' } 'Containers before image close-with-dialog'
+                $containersItem.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+                (Open-SessionPickerReady).GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+                (Wait-ForUi { By-Name 'UI smoke' } 'close-with-dialog fake session for image').
+                    GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+                Invoke-Button 'ConnectButton'
+                Invoke-Button 'PrimaryButton'
+            }
+            (Wait-ForUi { By-Id 'NavigateImages' } 'Images before close-with-dialog').
+                GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            (Wait-ForUi { By-Name 'smoke' } 'smoke image before close-with-dialog').
+                GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            Invoke-Button 'ImagesDetails'
+            if (-not $Fast) {
+                $null = Wait-ForUi { By-Id 'ImageDetailsTabs' } 'ImageDetailsDialog for close-with-dialog'
+            }
         }
         'CommandPaletteDialog' {
             $anchor = Wait-ForUi { By-Id 'SessionStatusButton' } 'close-with-dialog focus anchor'
             $anchor.SetFocus()
             Send-Chord @([uint16] 0x11) ([uint16] 0x4B)
-            $null = Wait-ForUi { By-Id 'CommandPaletteSearch' } 'CommandPaletteDialog for close-with-dialog'
+            if (-not $Fast) {
+                $null = Wait-ForUi { By-Id 'CommandPaletteSearch' } 'CommandPaletteDialog for close-with-dialog'
+            }
         }
         default { throw "Unknown close-with-dialog kind '$DialogKind'." }
     }
@@ -2100,6 +2135,7 @@ function Restart-CloseWithDialogProcess {
     $startInfo.WorkingDirectory = Split-Path -Parent $path
     $startInfo.UseShellExecute = $false
     $startInfo.RedirectStandardError = $true
+    $startInfo.Arguments = $script:closeWithDialogArguments
     $script:process = Invoke-StartupProcess $startInfo
     $script:stderr = $script:process.StandardError.ReadToEndAsync()
     $script:window = Wait-ForUi {
@@ -2128,7 +2164,7 @@ function Request-CloseWithDialog([string] $ClosePath) {
 
 function Assert-CloseWithDialogJourney {
     $dialogs = if ($CloseDialog -eq 'All') {
-        @('UserGuideDialog', 'ContainerDetailsDialog', 'CommandPaletteDialog')
+        @('UserGuideDialog', 'ContainerDetailsDialog', 'ImageDetailsDialog', 'CommandPaletteDialog')
     } else { @($CloseDialog) }
     $closePaths = if ($CloseDialogPath -eq 'All') {
         @('WmClose', 'AltF4', 'TitleBar')
@@ -2139,9 +2175,33 @@ function Assert-CloseWithDialogJourney {
             for ($run = 1; $run -le $CloseDialogRepeatCount; $run++) {
                 if (-not $first) { Restart-CloseWithDialogProcess }
                 $first = $false
+                if ($CloseDialogOwnedSession) {
+                    $script:phase = 'close-with-owned-dialog fixture setup'
+                    Open-SessionFlyout
+                    Invoke-Button 'CreateOwnedSessionButton'
+                    Continue-DefaultSessionSetup 'close with owned dialog create'
+                    $null = Wait-ForUi { Visible-Name "Create PodWin session 'PodWin'?" } 'close with owned dialog create consent'
+                    Invoke-Button 'PrimaryButton'
+                    $null = Read-OwnedStatus `
+                        'The session request finished, but PodWin has not read its state. Choose Check state to confirm whether it is running.' `
+                        'close with owned dialog created session'
+                }
                 $script:phase = "$dialogKind $closePath close-with-dialog run $run"
-                Open-CloseWithDialog $dialogKind
+                Open-CloseWithDialog $dialogKind -Fast:$CloseDialogFast -OwnedSession:$CloseDialogOwnedSession
+                if ($CloseDialogFast) {
+                    Start-Sleep -Milliseconds 10
+                }
                 Request-CloseWithDialog $closePath
+                if ($CloseDialogOwnedSession) {
+                    $exitConsent = 'Close PodWin and release its session?'
+                    $null = Wait-ForUi { Visible-Name $exitConsent } 'owned-session close-with-dialog exit consent'
+                    Assert-Running
+                    Invoke-NamedButton 'Cancel'
+                    $null = Wait-ForUi { -not (Visible-Name $exitConsent) } 'owned-session close-with-dialog after Cancel'
+                    Request-CloseWithDialog $closePath
+                    $null = Wait-ForUi { Visible-Name $exitConsent } 'owned-session close-with-dialog release consent'
+                    Invoke-NamedButton 'Release and close'
+                }
                 $null = $process.WaitForExit($TimeoutSeconds * 1000)
                 $hasExited = $process.HasExited
                 $exitCode = if ($hasExited) { $process.ExitCode } else { $null }
@@ -9980,6 +10040,10 @@ try {
     if ($CrashPreview) {
         $startInfo.Arguments = "--native-smoke-crash-preview=$($CrashPreview.ToLowerInvariant())"
     }
+    if ($CloseDialogOwnedSession) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-owned-session').Trim()
+    }
+    if ($CloseWithDialog) { $script:closeWithDialogArguments = $startInfo.Arguments }
     $process = Invoke-StartupProcess $startInfo
     $stderr = $process.StandardError.ReadToEndAsync()
     Write-Host "Started PodWin PID $($process.Id): $path"

@@ -149,7 +149,7 @@ public sealed class ConsentDialogContractTests
             @"var shown = await gate\.ShowOwnedAsync\(create, async dialog =>\s*\{(?<body>.*?)\}, cancellationToken\);",
             RegexOptions.Singleline);
         var regular = Regex.Match(presenter,
-            @"if \(!await gate\.TryEnterAsync\(cancellationToken\)\).*?try\s*\{(?<body>.*?)\}\s*finally\s*\{\s*gate\.Exit\(\);",
+            @"if \(!await gate\.TryEnterAsync\(cancellationToken\)\).*?try\s*\{(?<body>.*?)\}\s*finally\s*\{(?<cleanup>.*?)gate\.Exit\(\);",
             RegexOptions.Singleline);
 
         Assert.True(owned.Success);
@@ -161,6 +161,7 @@ public sealed class ConsentDialogContractTests
         Assert.Contains("await WaitForExitAsync(cancellationToken)", gate);
         Assert.Contains("await BeforeShowAsync(xamlRoot, cancellationToken);", owned.Groups["body"].Value);
         Assert.Contains("await BeforeShowAsync(xamlRoot, cancellationToken);", regular.Groups["body"].Value);
+        Assert.Contains("active?.Dispose();", regular.Groups["cleanup"].Value);
         Assert.True(
             owned.Groups["body"].Value.IndexOf("await BeforeShowAsync", StringComparison.Ordinal) <
             owned.Groups["body"].Value.IndexOf("await dialog.ShowAsync()", StringComparison.Ordinal));
