@@ -510,6 +510,11 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Contains("Stopwatch.StartNew()", code, StringComparison.Ordinal);
         Assert.Contains("DispatcherTimer", code, StringComparison.Ordinal);
         Assert.DoesNotContain("CompositionTarget.Rendering", code, StringComparison.Ordinal);
+        Assert.Contains("SettingsScrollViewer.LayoutUpdated += AboutRevealLayoutUpdated",
+            code, StringComparison.Ordinal);
+        Assert.Contains("SettingsScrollViewer.ExtentHeight", code, StringComparison.Ordinal);
+        Assert.Contains("AboutRevealDecision.RequiredStableChecks", code,
+            StringComparison.Ordinal);
         Assert.Contains("CancelAboutExpansionReveal()", code, StringComparison.Ordinal);
         Assert.Contains("AboutRevealDecision.ShouldContinue", code, StringComparison.Ordinal);
         Assert.Contains("SettingsScrollViewer.ChangeView", code, StringComparison.Ordinal);

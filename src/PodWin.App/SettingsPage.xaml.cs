@@ -15,7 +15,9 @@ public sealed partial class SettingsPage : Page
     private double? aboutRequestedOffset;
     private double? previousAboutTop;
     private double? previousAboutBottom;
+    private double? previousAboutExtentHeight;
     private double? previousAboutScrollableHeight;
+    private double? previousAboutViewportHeight;
     private int aboutStableChecks;
     private bool aboutRevealHandlersAttached;
     private int aboutRevealGeneration;
@@ -132,6 +134,7 @@ public sealed partial class SettingsPage : Page
         aboutRevealTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
         aboutRevealTimer.Tick += AboutRevealTimer_Tick;
         AttachAboutRevealInputHandlers();
+        SettingsScrollViewer.LayoutUpdated += AboutRevealLayoutUpdated;
         aboutRevealTimer.Start();
         RevealAboutExpansionTarget();
     }
@@ -154,6 +157,9 @@ public sealed partial class SettingsPage : Page
             SettingsScrollViewer.ViewportHeight <= 0)
             return;
 
+        if (!ObserveSettledAboutLayout(bounds))
+            return;
+
         var requestedOffset = ScrollRevealOffset.Calculate(
             bounds.Top,
             bounds.Bottom,
@@ -163,16 +169,6 @@ public sealed partial class SettingsPage : Page
         var revealed = requestedOffset is null;
         if (revealed)
         {
-            if (AreClose(previousAboutTop, bounds.Top) &&
-                AreClose(previousAboutBottom, bounds.Bottom) &&
-                AreClose(previousAboutScrollableHeight, SettingsScrollViewer.ScrollableHeight))
-                aboutStableChecks++;
-            else
-                aboutStableChecks = 1;
-
-            previousAboutTop = bounds.Top;
-            previousAboutBottom = bounds.Bottom;
-            previousAboutScrollableHeight = SettingsScrollViewer.ScrollableHeight;
             if (!AboutRevealDecision.ShouldContinue(
                     aboutRevealClock.Elapsed, true, aboutStableChecks, false))
             {
@@ -180,19 +176,40 @@ public sealed partial class SettingsPage : Page
                 return;
             }
         }
-        else
-        {
-            aboutStableChecks = 0;
-            previousAboutTop = previousAboutBottom = previousAboutScrollableHeight = null;
-        }
 
         if (!AboutRevealDecision.TryGetScrollTarget(
                 requestedOffset, SettingsScrollViewer.VerticalOffset, out var offset))
             return;
 
         aboutRequestedOffset = offset;
-        if (!SettingsScrollViewer.ChangeView(null, offset, null, true))
+        if (SettingsScrollViewer.ChangeView(null, offset, null, true))
+            ResetAboutRevealLayoutStability();
+        else
             aboutRequestedOffset = null;
+    }
+
+    private bool ObserveSettledAboutLayout(Windows.Foundation.Rect bounds)
+    {
+        var settled = AreClose(previousAboutTop, bounds.Top) &&
+            AreClose(previousAboutBottom, bounds.Bottom) &&
+            AreClose(previousAboutExtentHeight, SettingsScrollViewer.ExtentHeight) &&
+            AreClose(previousAboutScrollableHeight, SettingsScrollViewer.ScrollableHeight) &&
+            AreClose(previousAboutViewportHeight, SettingsScrollViewer.ViewportHeight);
+
+        previousAboutTop = bounds.Top;
+        previousAboutBottom = bounds.Bottom;
+        previousAboutExtentHeight = SettingsScrollViewer.ExtentHeight;
+        previousAboutScrollableHeight = SettingsScrollViewer.ScrollableHeight;
+        previousAboutViewportHeight = SettingsScrollViewer.ViewportHeight;
+        aboutStableChecks = settled ? aboutStableChecks + 1 : 1;
+        return aboutStableChecks >= AboutRevealDecision.RequiredStableChecks;
+    }
+
+    private void ResetAboutRevealLayoutStability()
+    {
+        previousAboutTop = previousAboutBottom = previousAboutExtentHeight =
+            previousAboutScrollableHeight = previousAboutViewportHeight = null;
+        aboutStableChecks = 0;
     }
 
     private static bool AreClose(double? previous, double current)
@@ -202,6 +219,12 @@ public sealed partial class SettingsPage : Page
 
     private void AboutRevealTimer_Tick(object? sender, object e)
     {
+        RevealAboutExpansionTarget();
+    }
+
+    private void AboutRevealLayoutUpdated(object? sender, object e)
+    {
+        ResetAboutRevealLayoutStability();
         RevealAboutExpansionTarget();
     }
 
@@ -275,6 +298,7 @@ public sealed partial class SettingsPage : Page
             UIElement.KeyDownEvent, new KeyEventHandler(AboutRevealKeyInput));
         SettingsScrollViewer.ViewChanging -= AboutRevealViewChanging;
         SettingsScrollViewer.ViewChanged -= AboutRevealViewChanged;
+        SettingsScrollViewer.LayoutUpdated -= AboutRevealLayoutUpdated;
     }
 
     private void SettingsPage_Unloaded(object sender, RoutedEventArgs e)
@@ -300,8 +324,7 @@ public sealed partial class SettingsPage : Page
         }
         aboutRevealClock = null;
         aboutRequestedOffset = null;
-        previousAboutTop = previousAboutBottom = previousAboutScrollableHeight = null;
-        aboutStableChecks = 0;
+        ResetAboutRevealLayoutStability();
         DetachAboutRevealInputHandlers();
     }
 

@@ -1737,8 +1737,9 @@ public sealed class LocalizationTests
     {
         const string sentence =
             "MightyB is the Microsoft Store publisher handle for Brian Swiger (mightybs.com).";
-        var readmeLine = File.ReadLines(Path.Combine(SourceTree.Root(), "README.rst"))
-            .ElementAt(21).Trim();
+        var readmeLine = Assert.Single(
+            File.ReadLines(Path.Combine(SourceTree.Root(), "README.rst")),
+            line => line.Trim() == sentence);
         var sourceResources = XDocument.Load(Path.Combine(
             SourceTree.Root(), "src", "PodWin.App", "Strings", "en-US", "Resources.resw"));
         var attributionResource = sourceResources.Root!.Elements("data").Single(element =>
