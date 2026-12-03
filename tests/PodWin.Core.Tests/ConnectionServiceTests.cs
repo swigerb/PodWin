@@ -539,6 +539,40 @@ public sealed class ConnectionServiceTests
             call.Contains("remove", StringComparer.Ordinal));
     }
 
+    [Theory]
+    [InlineData(ContainerMutationAction.Stop)]
+    [InlineData(ContainerMutationAction.Restart)]
+    [InlineData(ContainerMutationAction.Delete)]
+    public async Task ContainerMutationRejectsRecreatedSameNameSessionBeforeDispatch(
+        ContainerMutationAction action)
+    {
+        var runner = new FakeRunner(discovery);
+        var prerequisites = new FakeRuntimePrerequisites();
+        var service = new ConnectionService(
+            new(runner), new FakeDialogs((_, _) => Task.FromResult(true)), prerequisites);
+        await service.ConnectAsync(session, default);
+        var context = new RuntimeCapabilityContext(
+            "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        var id = new string('a', 64);
+        runner.Calls.Clear();
+        prerequisites.Calls.Clear();
+        runner.Environment = discovery.Replace("\"ID\":4", "\"ID\":5", StringComparison.Ordinal);
+
+        await Assert.ThrowsAsync<IOException>(() => service.MutateContainerAsync(
+            session, action, id, new(true, true), context, default));
+
+        Assert.Equal(
+            RuntimeOperation.ContainerCreateStartStopDelete,
+            Assert.Single(prerequisites.Calls));
+        Assert.Equal(["info", "--format", "json"], Assert.Single(runner.Calls));
+        Assert.DoesNotContain(runner.Calls, call =>
+            call.Contains("stop", StringComparer.Ordinal));
+        Assert.DoesNotContain(runner.Calls, call =>
+            call.Contains("restart", StringComparer.Ordinal));
+        Assert.DoesNotContain(runner.Calls, call =>
+            call.Contains("rm", StringComparer.Ordinal));
+    }
+
     private sealed class FakeDialogs(Func<RuntimeSession, CancellationToken, Task<bool>> confirm) : IConnectionDialogs
     {
         public int Calls { get; private set; }
