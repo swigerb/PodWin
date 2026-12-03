@@ -2511,7 +2511,11 @@ function Assert-OwnedSessionJourney {
     }
     $null = Wait-InViewport { By-Name 'External WSLc sessions' } 'connected external sessions card title'
     $null = Wait-InViewport { By-Name 'UI smoke' } 'connected external session row'
-    if (By-Name 'PodWin') {
+    $externalSessions = Wait-ForUi { By-Id 'EnvironmentSessionsList' } 'external sessions list'
+    $ownerName = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::NameProperty, 'PodWin')
+    if ($externalSessions.FindFirst(
+            [System.Windows.Automation.TreeScope]::Descendants, $ownerName)) {
         throw 'Environment listed the managed PodWin session in external sessions.'
     }
     if (Visible-Name 'No existing sessions were discovered.') {
