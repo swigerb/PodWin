@@ -398,7 +398,9 @@ public sealed class PageViewModelTests
 
             Assert.Equal("Snapshot · " + expectedCount, model.ItemCountText);
             model.SetSelection(rows);
-            Assert.Equal(string.Format(CultureInfo.CurrentCulture, "{0:N0} selected", count),
+            Assert.Equal(count > 1
+                    ? string.Format(CultureInfo.CurrentCulture, "{0:N0} selected", count)
+                    : "",
                 model.SelectionCountText);
         }
         finally

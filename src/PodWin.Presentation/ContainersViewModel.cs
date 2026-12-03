@@ -26,6 +26,7 @@ public sealed partial class ContainersViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsStale))]
+    [NotifyPropertyChangedFor(nameof(IsSnapshotStale))]
     [NotifyPropertyChangedFor(nameof(IsStatusVisible))]
     public partial ContainerInventoryState InventoryState { get; private set; }
 
@@ -36,7 +37,17 @@ public sealed partial class ContainersViewModel : ObservableObject
     public partial string InventoryStatus { get; private set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StaleSnapshotMessage))]
     public partial DateTimeOffset? CapturedAt { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSessionStopped))]
+    [NotifyPropertyChangedFor(nameof(IsSnapshotStale))]
+    [NotifyPropertyChangedFor(nameof(StaleSnapshotMessage))]
+    [NotifyPropertyChangedFor(nameof(CanReadLogs))]
+    [NotifyPropertyChangedFor(nameof(CanCopyIds))]
+    [NotifyPropertyChangedFor(nameof(CanUseRows))]
+    public partial DateTimeOffset? SessionStoppedAt { get; private set; }
 
     [ObservableProperty]
     public partial string SearchText { get; set; } = "";
@@ -131,6 +142,22 @@ public sealed partial class ContainersViewModel : ObservableObject
     public bool IsCountVisible => containers is not null;
     public bool IsConnectActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
     public bool IsStale => InventoryState == ContainerInventoryState.Stale;
+    public bool IsSessionStopped => SessionStoppedAt is not null;
+    public bool IsSnapshotStale => IsSessionStopped || IsStale;
+    public string StaleSnapshotMessage
+    {
+        get
+        {
+            if (!IsSnapshotStale)
+                return "";
+            var snapshotTime = CapturedAt ?? SessionStoppedAt;
+            return snapshotTime is { } time
+                ? Format("ContainersStaleSnapshotWarning",
+                    time.ToLocalTime().ToString("g", CultureInfo.CurrentCulture))
+                : Format("ContainersStaleSnapshotWarning",
+                    strings.GetString("ContainersSnapshotTimeUnknown"));
+        }
+    }
 
     public ContainerSummary? SelectedContainer
     {
@@ -138,12 +165,14 @@ public sealed partial class ContainersViewModel : ObservableObject
         set => SetSelection(value is null ? [] : [value]);
     }
 
-    public bool CanUseRows => CanRefresh && InventoryState == ContainerInventoryState.Ready;
+    public bool CanUseRows => CanRefresh && InventoryState == ContainerInventoryState.Ready && !IsSessionStopped;
     public bool CanReadLogs => SelectedContainer is { } row && CanUseIdentity(row);
     public bool CanCopyIds => HasSelection && SelectedContainers.All(CanUseIdentity);
     public bool IsLoading => InventoryState == ContainerInventoryState.Loading;
     public bool HasSelection => SelectedContainers.Count > 0;
-    public string SelectionCountText => Format("ContainersSelectionCount", SelectedContainers.Count);
+    public string SelectionCountText => IsMultiSelection
+        ? Format("ContainersSelectionCount", SelectedContainers.Count)
+        : "";
     public bool HasSingleSelection => SelectedContainers.Count == 1;
     public string SelectionTargetText => SelectedContainer is not { } target ? "" :
         Format("ContainersSelectionTarget",
@@ -186,6 +215,8 @@ public sealed partial class ContainersViewModel : ObservableObject
     public static bool StatusRepeatsState(string? state, string? status) =>
         !string.IsNullOrWhiteSpace(state) && !string.IsNullOrWhiteSpace(status) &&
         status.Contains(state.Trim(), StringComparison.OrdinalIgnoreCase);
+    public static bool IsSecondaryStatusDistinct(string? stateLabel, string? statusText) =>
+        !string.Equals(statusText, stateLabel, StringComparison.OrdinalIgnoreCase);
     public static string RowFacts(string? image, string? ports, IUiStrings strings) =>
         string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainersRowFacts"),
             Display(image, strings), Display(ports, strings));
@@ -253,8 +284,16 @@ public sealed partial class ContainersViewModel : ObservableObject
         OnPropertyChanged(nameof(InventoryItems));
         uniqueContainerIds = GetUniqueContainerIds(rows);
         CapturedAt = rows is null ? null : capturedAt;
+        SessionStoppedAt = null;
         StaleReason = null;
         SetState(rows is null ? ContainerInventoryState.Unknown : ContainerInventoryState.Ready);
+    }
+
+    public void MarkSessionStopped(DateTimeOffset stoppedAt)
+    {
+        SessionStoppedAt = stoppedAt;
+        OnPropertyChanged(nameof(IsLoading));
+        OnPropertyChanged(nameof(StaleSnapshotMessage));
     }
 
     private IReadOnlyList<ContainerSummary>? ReuseUnchangedRows(IReadOnlyList<ContainerSummary>? rows)

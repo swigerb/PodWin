@@ -71,6 +71,7 @@ public sealed partial class ContainersPage : Page
         uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
         Bindings.Update();
         SynchronizeRows();
+        ApplyStatePillAppearances();
         UpdateContentLayout(new Size(ContainerContentLayout.ActualWidth, ContainerContentLayout.ActualHeight));
         UpdateToolbarLayout(ContainersLayout.ActualHeight);
         UpdateEmptyStateAnatomy();
@@ -183,6 +184,8 @@ public sealed partial class ContainersPage : Page
             SynchronizeRows();
         else if (e.PropertyName == nameof(ViewModel.SelectedContainers))
             SynchronizeSelection();
+        if (e.PropertyName == nameof(ViewModel.IsSnapshotStale))
+            ApplyStatePillAppearances();
         if (e.PropertyName is nameof(ViewModel.Items) or nameof(ViewModel.InventoryState))
         {
             SetActionStatus("");
@@ -239,6 +242,36 @@ public sealed partial class ContainersPage : Page
             !args.InRecycleQueue && args.Item is ContainerSummary row
                 ? ContainerRowText.ItemId(row.Id)
                 : "");
+        if (!args.InRecycleQueue)
+            ApplyStatePillAppearances(args.ItemContainer);
+    }
+
+    public static Visibility StateStatusVisibility(string? state, string? status) =>
+        ContainersViewModel.IsSecondaryStatusDistinct(
+            ContainerRowText.StateLabel(state), ContainerRowText.StateStatus(status))
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+    private void ApplyStatePillAppearances()
+    {
+        ApplyStatePillAppearances(ContainerSelectionPane);
+        for (var index = 0; index < ContainerList.Items.Count; index++)
+            if (ContainerList.ContainerFromIndex(index) is DependencyObject container)
+                ApplyStatePillAppearances(container);
+    }
+
+    private void ApplyStatePillAppearances(DependencyObject root)
+    {
+        if (root is Border { Tag: not null } pill)
+        {
+            if (pill.Tag is not Microsoft.UI.Xaml.Style)
+                pill.Tag = pill.Style;
+            pill.Style = ViewModel.IsSnapshotStale
+                ? ContainerStalePillStyleCarrier.Style
+                : (Microsoft.UI.Xaml.Style)pill.Tag;
+        }
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+            ApplyStatePillAppearances(VisualTreeHelper.GetChild(root, index));
     }
 
     private void Containers_SelectionChanged(object sender, SelectionChangedEventArgs e)

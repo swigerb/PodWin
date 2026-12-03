@@ -830,7 +830,7 @@ public sealed class LocalizationTests
             filtered, p("ContainersEmptyTitleNoMatches"), p("ContainersEmptySubtitleNoMatches"), filtered,
             p("ContainersLoadingRefresh"), p("ContainersEmptyTitleLoading"), p("ContainersEmptySubtitleLoading"), filteredLastKnown,
             p("ContainersReadStale"), p("ContainersEmptyTitleStale"), p("ContainersEmptySubtitleStaleFiltered"), filteredLastKnown,
-            readySingle, p("ContainersSelectionCount", 1),
+            readySingle, "",
             p("ContainersSummaryFormat", "c1", "web", "nginx", p("ContainersStateRunning"), "Up", p("ContainersNotReported")),
             p("ContainersSummaryFormat", "c1", "web", "nginx", p("ContainersStateRunning"), "Up", p("ContainersNotReported")),
             p("ContainersSelectionTarget", "web"),
