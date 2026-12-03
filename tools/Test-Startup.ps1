@@ -10385,10 +10385,25 @@ function Assert-DialogGeometryJourney {
 
         # Command palette (keyboard only, foreground-gated).
         $script:phase = "$theme command palette"
+        $connectedFitRestore = $null
+        $connectedFitTarget = $null
+        if ($theme -eq 'Dark' -and $connected) {
+            $connectedFitRestore = $window.Current.BoundingRectangle
+            $work = Get-WindowMonitorWorkRectangle $process.MainWindowHandle
+            $connectedFitTarget = Get-DialogGeometryResizeTarget `
+                $connectedFitRestore $work (Get-NativeScale).Rasterization
+            if (-not $connectedFitTarget.CanExpand) {
+                throw 'The connected command palette fit check requires room to expand the window.'
+            }
+            Resize-DialogGeometryWindow 'Expanded' $connectedFitRestore $connectedFitTarget
+        }
         $anchor = Wait-ForUi { By-Id 'SessionStatusButton' } 'the focus anchor'
         $anchor.SetFocus()
         Assert-FocusedId 'SessionStatusButton' 'focus on the anchor before Ctrl+K'
         Send-Chord @([uint16] 0x11) ([uint16] 0x4B)
+        if ($connectedFitRestore) {
+            Assert-CommandPaletteDefaultResultsFit 'Dark connected'
+        }
         Assert-DialogGeometry 'Command palette' $theme -Ids @('CommandPaletteSearch', 'CommandPaletteResults') `
             -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
         $openButton = Wait-ForUi { By-Id 'PrimaryButton' } "$theme command palette Primary Open button"
@@ -10403,6 +10418,9 @@ function Assert-DialogGeometryJourney {
             Save-DetailsScreenshot 'command-palette-groups-Dark'
         }
         Close-Dialog 'Command palette' 'SessionStatusButton' -Escape -GoneId 'CommandPaletteSearch'
+        if ($connectedFitRestore) {
+            Resize-DialogGeometryWindow 'Minimum' $connectedFitRestore $connectedFitTarget
+        }
         Assert-Calls $(if ($connected) { 2 } else { 0 }) $trace
 
         # User guide.
