@@ -30,10 +30,8 @@ public sealed partial class AboutSection : UserControl
             scrollViewer.Content is not UIElement content)
             return null;
 
-        var bounds = WslcSetupLink.TransformToVisual(content).TransformBounds(
+        return WslcSetupLink.TransformToVisual(content).TransformBounds(
             new Rect(0, 0, WslcSetupLink.ActualWidth, WslcSetupLink.ActualHeight));
-        bounds.Height += 4;
-        return bounds;
     }
 
     // Same dialog and presenter as the shell's guide link: the presenter's per-root gate means this can
