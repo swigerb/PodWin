@@ -283,6 +283,7 @@ param(
     [int] $TimeoutSeconds = 30,
     [switch] $Maximize,
     [Parameter(ParameterSetName = 'ContainerDetails')]
+    [Parameter(ParameterSetName = 'ContainerDetailsPseudoLocale', Mandatory)]
     [switch] $ContainerDetails,
     [Parameter(ParameterSetName = 'ContainerActions')]
     [switch] $ContainerActions,
@@ -360,6 +361,7 @@ param(
     [Parameter(ParameterSetName = 'DialogGeometry')]
     [switch] $DialogGeometry,
     [Parameter(ParameterSetName = 'PseudoLocale')]
+    [Parameter(ParameterSetName = 'ContainerDetailsPseudoLocale', Mandatory)]
     [switch] $PseudoLocale,
     [Parameter(ParameterSetName = 'OffscreenPlacement')]
     [switch] $OffscreenPlacement,
@@ -6061,6 +6063,129 @@ function Assert-ContainerActions {
     Write-Host "PASS: Stop and Delete dialogs canceled with zero container mutations; $trace"
 }
 
+function Assert-TextElementFits($Element, [string] $Label) {
+    $pattern = $null
+    if (-not $Element.TryGetCurrentPattern(
+        [System.Windows.Automation.TextPattern]::Pattern, [ref] $pattern)) {
+        throw "$Label does not expose TextPattern."
+    }
+    $rectangles = @($pattern.DocumentRange.GetBoundingRectangles() |
+        Where-Object { -not $_.IsEmpty })
+    $bounds = $Element.Current.BoundingRectangle
+    if ($rectangles.Count -eq 0) {
+        $text = Read-ElementText $Element
+        if ([string]::IsNullOrWhiteSpace($text) -or $bounds.IsEmpty -or
+            $bounds.Width -le 0 -or $bounds.Height -le 0 -or $Element.Current.IsOffscreen) {
+            throw "$Label rendered no visible text lines."
+        }
+        Write-Host "MEASURED: $Label complete UIA text='$text' bounds=$bounds; line rectangles unavailable for the wrapped provider."
+        return
+    }
+    foreach ($rectangle in $rectangles) {
+        if ($rectangle.IsEmpty -or $rectangle.Width -le 0 -or $rectangle.Height -le 0 -or
+            $rectangle.Left -lt $bounds.Left - 8 -or $rectangle.Right -gt $bounds.Right + 8 -or
+            $rectangle.Top -lt $bounds.Top - 8 -or $rectangle.Bottom -gt $bounds.Bottom + 8) {
+            [Console]::Error.WriteLine("TextFitFailed; Label=$Label; Element=$bounds; Line=$rectangle")
+            throw "$Label text is clipped or overflows its layout bounds."
+        }
+    }
+    Write-Host "MEASURED: $Label text lines=$($rectangles.Count) fit=$bounds"
+}
+
+function Assert-ContainerOverviewAlignment {
+    $rows = [ordered]@{
+        RuntimeName = @('ContainerDetailsRuntimeImageLabel_Name', 'ContainerDetailsRuntimeImageValue_Name')
+        RuntimeId = @('ContainerDetailsRuntimeImageLabel_Id', 'ContainerDetailsRuntimeImageValue_Id')
+        RuntimeImage = @('ContainerDetailsRuntimeImageLabel_Image', 'ContainerDetailsRuntimeImageValue_Image')
+        RuntimeCreated = @('ContainerDetailsRuntimeImageLabel_Created', 'ContainerDetailsRuntimeImageValue_Created')
+        NetworkingPorts = @('ContainerDetailsNetworkingMountsLabel_Ports', 'ContainerDetailsNetworkingMountsValue_Ports')
+    }
+    $labelLefts = [System.Collections.Generic.List[double]]::new()
+    $valueLefts = [System.Collections.Generic.List[double]]::new()
+    foreach ($row in $rows.Keys) {
+        $label = Wait-InViewport { By-Id $rows[$row][0] } "$row Overview label"
+        $value = Wait-InViewport { By-Id $rows[$row][1] } "$row Overview value"
+        Assert-TextElementFits $label "$row label"
+        Assert-TextElementFits $value "$row value"
+        $labelLefts.Add($label.Current.BoundingRectangle.Left)
+        $valueLefts.Add($value.Current.BoundingRectangle.Left)
+    }
+    $labelSpread = $labelLefts | Measure-Object -Maximum -Minimum
+    $valueSpread = $valueLefts | Measure-Object -Maximum -Minimum
+    if ($labelSpread.Maximum - $labelSpread.Minimum -gt 1 -or
+        $valueSpread.Maximum - $valueSpread.Minimum -gt 1) {
+        [Console]::Error.WriteLine(
+            "PropertyGridAlignmentFailed; Labels=$($labelLefts -join ','); Values=$($valueLefts -join ',')")
+        throw 'Container Overview property labels or values are not column-aligned across cards.'
+    }
+    Write-Host ("PASS: Container Overview labels x={0:F1} and values x={1:F1} align across Runtime and Networking cards." -f
+        ($labelLefts | Select-Object -First 1), ($valueLefts | Select-Object -First 1))
+}
+
+function Assert-PseudoLocaleContainerDetails {
+    (Wait-ForUi { By-Id 'NavigateContainers' } 'pseudo Containers navigation').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    (Open-SessionPickerReady).GetCurrentPattern(
+        [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-ForUi { By-Name 'UI smoke' } 'pseudo fake session').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Invoke-Button 'ConnectButton'
+    Invoke-Button 'PrimaryButton'
+    $trace = $connectedTrace
+    Assert-Calls 2 $trace
+    Invoke-Button 'ContainerDetails_' -Prefix
+    $trace += ',gate:Inspect,info,inspect'
+    Assert-Calls 2 $trace
+    $overviewHeadings = [ordered]@{
+        ContainerDetailsRuntimeImageCard = 'ContainerDetailsRuntimeImageHeading.Text'
+        ContainerDetailsNetworkingMountsCard = 'ContainerDetailsNetworkingMountsHeading.Text'
+    }
+    foreach ($cardId in $overviewHeadings.Keys) {
+        $card = Wait-InViewport { By-Id $cardId } "pseudo $cardId"
+        $expected = Get-PseudoText (Get-ResourceValue $overviewHeadings[$cardId])
+        $heading = Find-DescendantByExactName $card $expected
+        if (-not $heading) {
+            throw "$cardId did not render the pseudo-localized heading '$expected'."
+        }
+        Assert-TextElementFits $heading "pseudo $cardId heading"
+        Assert-VisibleBounds $card $window.Current.BoundingRectangle "pseudo $cardId"
+    }
+    Assert-ContainerOverviewAlignment
+    Save-DetailsScreenshot 'pseudo-details-overview'
+
+    Select-DialogTab 'ContainerDetailsInspectTab'
+    $inspectCards = [ordered]@{
+        ContainerDetailsEnvironmentVariablesCard =
+            'ContainerDetailsEnvironmentVariablesHeading.Text'
+        ContainerDetailsRawInspectJsonCard =
+            'ContainerDetailsRawInspectJsonHeading.Text'
+    }
+    foreach ($cardId in $inspectCards.Keys) {
+        $card = Wait-InViewport { By-Id $cardId } "pseudo $cardId"
+        $expected = Get-PseudoText (Get-ResourceValue $inspectCards[$cardId])
+        $heading = Find-DescendantByExactName $card $expected
+        if (-not $heading) {
+            throw "$cardId did not render the pseudo-localized heading '$expected'."
+        }
+        Assert-TextElementFits $heading "pseudo $cardId heading"
+        foreach ($actionId in $(if (
+            $cardId -eq 'ContainerDetailsEnvironmentVariablesCard') {
+            @('ContainerDetailsReveal', 'ContainerDetailsCopyAll',
+                'ContainerDetailsCopyVariable')
+        } else { @('ContainerDetailsCopyJson') })) {
+            Assert-VisibleBounds (Wait-ForUi {
+                By-Id $actionId
+            } "pseudo $actionId") $window.Current.BoundingRectangle "pseudo $actionId"
+        }
+        Assert-VisibleBounds $card $window.Current.BoundingRectangle "pseudo $cardId"
+    }
+    Assert-Calls 2 $trace
+    Save-DetailsScreenshot 'pseudo-details-inspect'
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'ContainerDetailsTabs') } 'pseudo details close'
+    Write-Host 'PASS: pseudo-localized Container details Overview and Inspect cards render aligned, wrapped, and inside the 900x640 dialog with zero extra dispatch.'
+}
+
 function Assert-ContainerDetails {
     (Wait-ForUi { By-Id 'NavigateSettings' } 'Settings navigation').
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -6137,6 +6262,7 @@ function Assert-ContainerDetails {
             throw 'Container created time was not localized.'
         }
         Assert-VisibleBounds $created $window.Current.BoundingRectangle 'structured overview'
+        Assert-ContainerOverviewAlignment
         Save-DetailsScreenshot "details-overview-$opening"
         $overviewTimerStart = Wait-ContainerLogTimerStatus 'ContainerDetailsHeaderClose' "OverviewStart-$opening"
         if ($overviewTimerStart.Ticks -ne 0 -or $overviewTimerStart.Running) {
@@ -7871,6 +7997,78 @@ function Assert-PseudoLocaleImageEnvironmentFit {
     Close-Dialog 'pseudo image details' 'ImagesDetails' -GoneId 'ImageDetailsTabs'
 }
 
+function Assert-PseudoLocaleUserGuide {
+    Open-AboutUserGuide
+    $guideText = Wait-ForUi {
+        $element = By-Id 'UserGuideText'
+        if ($element -and
+            -not [string]::IsNullOrWhiteSpace((Read-ElementText $element))) { $element }
+    } 'pseudo-localized user guide text'
+    $parts = Get-DialogParts
+    if (-not $parts -or $parts.Root.Current.Name -notmatch '^\[.+~\]$') {
+        throw 'The user guide dialog did not load pseudo-localized resources.'
+    }
+    foreach ($paneId in @('UserGuideFilter', 'UserGuideSections', 'UserGuideText')) {
+        Assert-VisibleBounds (Wait-ForUi {
+            By-Id $paneId
+        } "pseudo guide $paneId") $window.Current.BoundingRectangle "pseudo guide $paneId"
+    }
+    $sections = By-Id 'UserGuideSections'
+    $gettingStarted = Find-DescendantByExactName $sections 'Getting started'
+    if (-not $gettingStarted) { throw 'The user guide Getting started section is missing.' }
+    $gettingStarted.GetCurrentPattern(
+        [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $guideText = Wait-ForUi {
+        $element = By-Id 'UserGuideText'
+        if ($element -and
+            (Read-ElementText $element).StartsWith(
+                '• Platform:', [StringComparison]::Ordinal)) { $element }
+    } 'pseudo guide list and paragraph content'
+    $document = $guideText.GetCurrentPattern(
+        [System.Windows.Automation.TextPattern]::Pattern).DocumentRange
+    $body = Read-ElementText $guideText
+    $samples = [ordered]@{
+        Paragraph = 'The separately installed Microsoft WSLc client is required.'
+        List = '• Platform:'
+        Monospace = '%LOCALAPPDATA%'
+    }
+    foreach ($sample in $samples.Keys) {
+        if ($body.IndexOf($samples[$sample], [StringComparison]::OrdinalIgnoreCase) -lt 0) {
+            throw "The pseudo guide did not render its $sample sample."
+        }
+        Write-Host "MEASURED: pseudo guide $sample sample is present in the rendered document."
+    }
+    $rectangles = @($document.GetBoundingRectangles() | Where-Object { -not $_.IsEmpty })
+    if ($rectangles.Count -eq 0) {
+        throw 'The pseudo guide rendered no measurable text lines.'
+    }
+    foreach ($rectangle in $rectangles) {
+        if ($rectangle.Width -le 0 -or $rectangle.Height -le 0 -or
+            $rectangle.Left -lt $guideText.Current.BoundingRectangle.Left - 8 -or
+            $rectangle.Right -gt $guideText.Current.BoundingRectangle.Right + 8) {
+            throw 'The pseudo guide body clips or overflows horizontally.'
+        }
+    }
+    Write-Host "MEASURED: pseudo guide rendered $($rectangles.Count) wrapped text lines without horizontal clipping."
+    Save-DetailsScreenshot 'pseudo-user-guide'
+    foreach ($viewer in (Get-ViewportChain $guideText).Viewers) {
+        $scroll = $null
+        if ($viewer.TryGetCurrentPattern(
+            [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
+            $scroll.Current.VerticallyScrollable) {
+            $scroll.SetScrollPercent(
+                [System.Windows.Automation.ScrollPattern]::NoScroll, 25)
+            Start-Sleep -Milliseconds 500
+            Save-DetailsScreenshot 'pseudo-user-guide-code'
+            break
+        }
+    }
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'UserGuideText') } 'pseudo user guide close'
+    Close-AboutUserGuide
+    Write-Host 'PASS: pseudo-localized user guide rendered paragraphs, list rows, and monospace content without clipping.'
+}
+
 function Assert-PseudoLocaleJourney($Destinations, $Labels) {
     # Resources the generator rewrote are bracketed; an unapplied language override leaves plain en-US names.
     $marker = '^\[.+~\]$'
@@ -7950,6 +8148,8 @@ function Assert-PseudoLocaleJourney($Destinations, $Labels) {
         Assert-SecondarySections $destination
         Write-Host "PASS: $destination pseudo name '$pseudoLabel', title and layout verified."
     }
+    $script:phase = 'pseudo-localized user guide'
+    Assert-PseudoLocaleUserGuide
     $script:phase = 'pseudo-localized zero dispatch'
     Assert-Calls 0 $startupTrace
     Write-Host "PASS: pseudo-localized resources loaded on all destinations at the minimum window size; zero inventory reads."
@@ -11465,6 +11665,8 @@ function Assert-DialogGeometryJourney {
                 foreach ($cardId in $containerOverviewCards) {
                     $null = Wait-ForUi { By-Id $cardId } "$cardId overview card"
                 }
+                Assert-ContainerOverviewAlignment
+                Save-DetailsScreenshot "container-details-overview-aligned-$theme"
                 $publishedPortPicker = Wait-ForUi { By-Id 'PublishedPortSchemePicker' } 'published-port scheme picker'
                 if ($publishedPortPicker.GetSupportedPatterns() -contains
                     [System.Windows.Automation.ScrollItemPattern]::Pattern) {
@@ -12146,7 +12348,8 @@ try {
 
     if ($ContainerDetails) {
         $phase = 'synthetic container details'
-        Assert-ContainerDetails
+        if ($PseudoLocale) { Assert-PseudoLocaleContainerDetails }
+        else { Assert-ContainerDetails }
         return
     }
 

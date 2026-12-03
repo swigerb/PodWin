@@ -5073,7 +5073,11 @@ public sealed class NativeSmokeRuntimeTests
         var selection = script.IndexOf(argument, StringComparison.Ordinal);
         var launch = script.IndexOf("$process = Invoke-StartupProcess $startInfo", StringComparison.Ordinal);
         Assert.True(preflight >= 0 && preflight < selection && selection < launch);
-        Assert.Contains("[Parameter(ParameterSetName = 'PseudoLocale')]\n    [switch] $PseudoLocale,", script, StringComparison.Ordinal);
+        Assert.Contains(
+            "[Parameter(ParameterSetName = 'PseudoLocale')]\n" +
+            "    [Parameter(ParameterSetName = 'ContainerDetailsPseudoLocale', Mandatory)]\n" +
+            "    [switch] $PseudoLocale,",
+            script, StringComparison.Ordinal);
         Assert.Contains("$marker = '^\\[.+~\\]$'", script, StringComparison.Ordinal);
         Assert.Contains("if ($item.Current.Name -notmatch $marker -or $item.Current.Name -ne $pseudoLabel)", script, StringComparison.Ordinal);
         Assert.Contains("$settledTitle.Current.Name -notmatch $marker", script, StringComparison.Ordinal);
@@ -5112,6 +5116,32 @@ public sealed class NativeSmokeRuntimeTests
             imageEnvironment, StringComparison.Ordinal);
         Assert.DoesNotContain("By-Name 'PATH=", imageEnvironment, StringComparison.Ordinal);
         Assert.DoesNotContain("<redacted>", imageEnvironment, StringComparison.Ordinal);
+
+        var alignment = FunctionBody(script, "function Assert-ContainerOverviewAlignment {");
+        Assert.Contains("ContainerDetailsRuntimeImageLabel_Name", alignment,
+            StringComparison.Ordinal);
+        Assert.Contains("ContainerDetailsNetworkingMountsLabel_Ports", alignment,
+            StringComparison.Ordinal);
+        Assert.Contains("PropertyGridAlignmentFailed", alignment, StringComparison.Ordinal);
+        var containerPseudo = FunctionBody(
+            script, "function Assert-PseudoLocaleContainerDetails {");
+        Assert.Contains("Get-PseudoText", containerPseudo, StringComparison.Ordinal);
+        Assert.Contains("Assert-ContainerOverviewAlignment", containerPseudo,
+            StringComparison.Ordinal);
+        Assert.Contains("pseudo-details-overview", containerPseudo, StringComparison.Ordinal);
+        Assert.Contains("pseudo-details-inspect", containerPseudo, StringComparison.Ordinal);
+        Assert.Contains(
+            "[Parameter(ParameterSetName = 'ContainerDetailsPseudoLocale', Mandatory)]\n" +
+            "    [switch] $ContainerDetails,", script, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($PseudoLocale) { Assert-PseudoLocaleContainerDetails }",
+            script, StringComparison.Ordinal);
+        var guidePseudo = FunctionBody(script, "function Assert-PseudoLocaleUserGuide {");
+        Assert.Contains("Getting started", guidePseudo, StringComparison.Ordinal);
+        Assert.Contains("Monospace = '%LOCALAPPDATA%'", guidePseudo, StringComparison.Ordinal);
+        Assert.Contains("pseudo-user-guide", guidePseudo, StringComparison.Ordinal);
+        Assert.Contains("pseudo-user-guide-code", guidePseudo, StringComparison.Ordinal);
+        Assert.Contains("Assert-PseudoLocaleUserGuide", journey, StringComparison.Ordinal);
 
         var resize = FunctionBody(script, "function Assert-ContainersToolbarHeightResize");
         Assert.Contains("Wait-ContainersToolbarScrollState $false", resize, StringComparison.Ordinal);
