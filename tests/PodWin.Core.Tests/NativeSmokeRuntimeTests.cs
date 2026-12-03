@@ -6373,6 +6373,37 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void InventoryHeaderAlignmentMeasuresTheWholeVolumeActionsCellAndMirroredOrder()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var alignment = FunctionBody(source, "function Assert-InventoryHeaderColumnsAligned(");
+
+        Assert.Contains(
+            "Cell = Find-DescendantByIdPrefix $Row 'VolumesRowActionsCell_';\n" +
+            "                   DetailsCell = Find-DescendantByIdPrefix $Row 'VolumesRowDetails_';\n" +
+            "                   MoreCell = Find-DescendantByIdPrefix $Row 'VolumesRowActions_'; Label = 'Actions'",
+            alignment, StringComparison.Ordinal);
+        Assert.DoesNotContain("RightCell =", alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "$rightDelta = [Math]::Abs($headerBounds.Right - $cellBounds.Right)",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($RightToLeft -and $detailsBounds.Left -lt $moreBounds.Right - 2)",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "if (-not $RightToLeft -and $detailsBounds.Right -gt $moreBounds.Left + 2)",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains("InventoryActionsOrderFailed; Header=$HeaderId; Direction=RightToLeft",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains("InventoryActionsOrderFailed; Header=$HeaderId; Direction=LeftToRight",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains("MEASURED: Inventory actions; Header=$HeaderId; HeaderBounds=$headerBounds; " +
+            "CellBounds=$cellBounds; DetailsBounds=$detailsBounds; MoreBounds=$moreBounds",
+            alignment, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void StartupHarnessUsesDisconnectedPageStateForHiddenToolbars()
     {
         var source = File.ReadAllText(Path.Combine(

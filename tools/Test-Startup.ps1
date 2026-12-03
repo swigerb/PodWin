@@ -6395,8 +6395,9 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
                 @{ Header = 'VolumesColumnMountpoint'; Cell = $texts[3]; Label = 'Mountpoint' },
                 @{ Header = 'VolumesColumnSize'; Cell = $texts[4]; Label = 'Size' },
                 @{ Header = 'VolumesColumnActions';
-                   Cell = Find-DescendantByIdPrefix $Row 'VolumesRowDetails_';
-                   RightCell = Find-DescendantByIdPrefix $Row 'VolumesRowActions_'; Label = 'Actions' }
+                   Cell = Find-DescendantByIdPrefix $Row 'VolumesRowActionsCell_';
+                   DetailsCell = Find-DescendantByIdPrefix $Row 'VolumesRowDetails_';
+                   MoreCell = Find-DescendantByIdPrefix $Row 'VolumesRowActions_'; Label = 'Actions' }
             )
         }
         default { throw "No inventory column map exists for $HeaderId." }
@@ -6415,17 +6416,33 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
         Assert-VisibleBounds $column.Cell $List.Current.BoundingRectangle "$($column.Label) inventory row cell"
         $headerBounds = $header.Current.BoundingRectangle
         $cellBounds = $column.Cell.Current.BoundingRectangle
-        $rightBounds = if ($column.ContainsKey('RightCell')) {
-            $column.RightCell.Current.BoundingRectangle
-        } else { $cellBounds }
         $leftDelta = [Math]::Abs($headerBounds.Left - $cellBounds.Left)
-        $rightDelta = [Math]::Abs($headerBounds.Right - $rightBounds.Right)
+        $rightDelta = [Math]::Abs($headerBounds.Right - $cellBounds.Right)
         if ($leftDelta -gt 2 -or $rightDelta -gt 2) {
             $diagnosticHeader = ([string] $HeaderId) -replace '[\r\n;]', ' '
             $diagnosticLabel = ([string] $column.Label) -replace '[\r\n;]', ' '
             [Console]::Error.WriteLine(
-                "InventoryHeaderAlignmentFailed; Header=$diagnosticHeader; Label=$diagnosticLabel; LeftDelta=$leftDelta; RightDelta=$rightDelta; HeaderBounds=$headerBounds; CellBounds=$cellBounds; RightBounds=$rightBounds")
+                "InventoryHeaderAlignmentFailed; Header=$diagnosticHeader; Label=$diagnosticLabel; LeftDelta=$leftDelta; RightDelta=$rightDelta; HeaderBounds=$headerBounds; CellBounds=$cellBounds")
             throw "$($column.Label) header and row differ by left=$leftDelta and right=$rightDelta DIP."
+        }
+
+        if ($column.ContainsKey('DetailsCell')) {
+            if (-not $column.DetailsCell -or -not $column.MoreCell) {
+                throw "$($column.Label) inventory row actions were not realized."
+            }
+            $detailsBounds = $column.DetailsCell.Current.BoundingRectangle
+            $moreBounds = $column.MoreCell.Current.BoundingRectangle
+            if ($RightToLeft -and $detailsBounds.Left -lt $moreBounds.Right - 2) {
+                [Console]::Error.WriteLine(
+                    "InventoryActionsOrderFailed; Header=$HeaderId; Direction=RightToLeft; DetailsBounds=$detailsBounds; MoreBounds=$moreBounds")
+                throw 'Details must sit to the right of More in a right-to-left inventory row.'
+            }
+            if (-not $RightToLeft -and $detailsBounds.Right -gt $moreBounds.Left + 2) {
+                [Console]::Error.WriteLine(
+                    "InventoryActionsOrderFailed; Header=$HeaderId; Direction=LeftToRight; DetailsBounds=$detailsBounds; MoreBounds=$moreBounds")
+                throw 'Details must sit to the left of More in a left-to-right inventory row.'
+            }
+            Write-Host "MEASURED: Inventory actions; Header=$HeaderId; HeaderBounds=$headerBounds; CellBounds=$cellBounds; DetailsBounds=$detailsBounds; MoreBounds=$moreBounds"
         }
     }
 }
