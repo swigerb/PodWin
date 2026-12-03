@@ -315,7 +315,7 @@ public sealed class LocalizationTests
         Assert.Contains("UTC", sinceHelp, StringComparison.Ordinal);
         Assert.Matches(@"\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\b", sinceHelp);
         Assert.EndsWith(".", sinceHelp, StringComparison.Ordinal);
-        Assert.Contains(sinceLabel, resources["ContainerLogsReadOptionsNote.Text"],
+        Assert.Contains(sinceLabel, resources["ContainerLogsReadOptionsNextFollowNote.Text"],
             StringComparison.Ordinal);
     }
 

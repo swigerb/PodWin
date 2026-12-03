@@ -5204,17 +5204,19 @@ function Assert-ContainerDetails {
         if ($dialogBounds.Height -gt $windowBounds.Height + $dialogTolerance) {
             throw "Container details dialog height $($dialogBounds.Height) exceeds the window height $($windowBounds.Height)."
         }
-        $follow = Wait-InViewport {
-            $element = By-Id 'ContainerLogsFollow'
-            if ($element -and $element.Current.IsEnabled) { $element }
-        } 'visible, enabled Follow container logs'
-        if ($follow.Current.Name -ne 'Follow container logs') { throw 'Follow container logs accessible name changed.' }
-        $followPrompt = Wait-InViewport { By-Id 'ContainerLogsFollowPrompt' } 'idle Follow prompt'
+        $follow = Wait-InViewport { By-Id 'ContainerLogsFollowPrompt' } 'idle Follow prompt'
+        if (By-Id 'ContainerLogsFollow') { throw 'Idle logs must not expose the redundant top-bar Follow action.' }
+        $followPrompt = $follow
         if ($followPrompt.Current.Name -ne 'Start following logs for this container') {
             throw 'The idle Follow prompt accessible name changed.'
         }
         Assert-Calls 2 $trace
         $search = Wait-InViewport { By-Id 'ContainerLogsSearch' } 'Container logs search box'
+        if ($search.Current.IsEnabled) { throw 'Container logs search must be disabled with zero lines.' }
+        $copy = Wait-InViewport { By-Id 'ContainerLogsCopy' } 'disabled container logs Copy action'
+        if ($copy.Current.IsEnabled) { throw 'Container logs Copy must be disabled with zero lines.' }
+        $save = Wait-InViewport { By-Id 'ContainerLogsSave' } 'disabled container logs Save action'
+        if ($save.Current.IsEnabled) { throw 'Container logs Save must be disabled with zero lines.' }
 
         # Options start collapsed; Expand reveals Tail, and Alt+O must reopen it without activating the shell's Compose nav (also O).
         $optionsElement = Wait-InViewport { By-Id 'ContainerLogsOptions' } 'the container log options'
@@ -5239,7 +5241,7 @@ function Assert-ContainerDetails {
         $null = Wait-ForUi { $optionsPattern.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Collapsed } 'collapsed container log options'
         Initialize-KeyboardInput
         $follow.SetFocus()
-        Assert-FocusedId 'ContainerLogsFollow' 'Follow container logs focus before Alt+O'
+        Assert-FocusedId 'ContainerLogsFollowPrompt' 'idle Follow prompt focus before Alt+O'
         Send-Chord @([uint16] 0x12) ([uint16] 0x4F)
         $null = Wait-ForUi { $optionsPattern.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Expanded } 'Alt+O to expand container log options'
         $null = Wait-ForUi { $null -ne (By-Id 'ContainerLogsTail') -and $null -ne (By-Id 'ContainerDetailsTabs') } 'container logs still open after Alt+O'
@@ -5251,9 +5253,9 @@ function Assert-ContainerDetails {
         $since.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('not-a-date')
         $optionsPattern.Collapse()
         $null = Wait-ForUi { $optionsPattern.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Collapsed } 'collapsed container log options before invalid Follow'
-        $follow = Wait-InViewport { By-Id 'ContainerLogsFollow' } 'Follow container logs before invalid Since'
+        $follow = Wait-InViewport { By-Id 'ContainerLogsFollowPrompt' } 'idle Follow prompt before invalid Since'
         $follow.SetFocus()
-        Assert-FocusedId 'ContainerLogsFollow' 'Follow container logs focus before invalid Since'
+        Assert-FocusedId 'ContainerLogsFollowPrompt' 'idle Follow prompt focus before invalid Since'
         $follow.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
         $null = Wait-ForUi { $optionsPattern.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Expanded } 'invalid Since expands container log options'
         $null = Wait-ForUi {
@@ -5276,9 +5278,21 @@ function Assert-ContainerDetails {
         $null = Wait-ForUi { $optionsPattern.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Collapsed } 'collapsed container log options after the invalid Since check'
         Write-Host 'PASS: invalid Since expanded Options, focused Since, showed the invalid-Since status, and dispatched nothing.'
         Assert-Calls 2 $trace
-        Invoke-Button 'ContainerLogsFollowPrompt'
+        Initialize-KeyboardInput
+        $follow.SetFocus()
+        Assert-FocusedId 'ContainerLogsFollowPrompt' 'idle Follow prompt focus before starting'
+        Send-Chord ([uint16[]] @()) ([uint16] 0x20)
         $trace += ',gate:Logs,info,logs:follow'
         Assert-Calls 2 $trace
+        $null = Wait-ForUi {
+            $element = By-Id 'ContainerLogsFollow'
+            if ($element -and $element.Current.IsEnabled) { $element }
+        } 'enabled top-bar Follow after starting logs'
+        $null = Wait-ForUi {
+            $element = By-Id 'ContainerLogsStop'
+            if ($element -and $element.Current.IsEnabled) { $element }
+        } 'enabled Stop after starting logs'
+        Assert-FocusedId 'ContainerLogsStop' 'Stop focus after starting logs from the idle prompt'
         $logOutputName = 'Container log output with standard output and standard error labels'
         $null = Wait-ForUi {
             $output = By-Name $logOutputName
@@ -5296,7 +5310,26 @@ function Assert-ContainerDetails {
                 ($overviewTimerEnd.Ticks + 1) $readingTimer.Ticks 'True' ([string] $readingTimer.Running)
         }
         Write-Host "MEASURED: LogTimer phase=Reading opening=$opening ticks=$($readingTimer.Ticks); running=$($readingTimer.Running)"
-        $search = Wait-ForUi { By-Id 'ContainerLogsSearch' } 'Container logs search after Follow'
+        $copy = Wait-ForUi {
+            $element = By-Id 'ContainerLogsCopy'
+            if ($element -and $element.Current.IsEnabled) { $element }
+        } 'enabled container logs Copy action after Follow'
+        Invoke-Button 'ContainerLogsCopy'
+        $null = Wait-ForUi {
+            $status = Visible-Name 'Log action status'
+            if (-not $status) { return $null }
+            if ((Read-ElementText $status).Trim() -eq 'Acknowledge the secrets warning before copying or saving logs.') {
+                $status
+            }
+        } 'secrets acknowledgment export warning'
+        $acknowledgment = Wait-InViewport { By-Id 'ContainerLogsSecretsAcknowledgment' } 'logs export acknowledgment'
+        $acknowledgment.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+        $null = Wait-ForUi { -not (Visible-Name 'Log action status') } 'cleared secrets acknowledgment export warning'
+        Assert-Calls 2 $trace
+        $search = Wait-ForUi {
+            $element = By-Id 'ContainerLogsSearch'
+            if ($element -and $element.Current.IsEnabled) { $element }
+        } 'Container logs search after Follow'
         $search.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('needle')
         $matchCount = Wait-ForUi {
             $element = By-Name 'Log search match count'
@@ -5305,7 +5338,12 @@ function Assert-ContainerDetails {
         if ($matchCount.Current.IsOffscreen) { throw 'The log match count is offscreen.' }
         Assert-Calls 2 $trace
         Save-DetailsScreenshot "details-logs-follow-$opening"
-        Invoke-Button 'ContainerLogsStop'
+        $stop = By-Id 'ContainerLogsStop'
+        if (-not $stop) { throw 'Stop must remain available before keyboard activation.' }
+        $stop.SetFocus()
+        Assert-FocusedId 'ContainerLogsStop' 'Stop focus before stopping logs'
+        Send-Chord ([uint16[]] @()) ([uint16] 0x20)
+        Assert-FocusedId 'ContainerLogsFollow' 'Follow focus after stopping logs by keyboard'
         $null = Wait-ContainerLogStoppedStatus "Stopped-$opening"
         $stoppedTimer = Wait-ContainerLogTimerStatus 'ContainerDetailsHeaderClose' "Stopped-$opening"
         if ($stoppedTimer.Ticks -lt $readingTimer.Ticks -or $stoppedTimer.Running) {
@@ -9608,7 +9646,7 @@ function Assert-DialogGeometryJourney {
     $containerTabs = [ordered]@{
         Overview = @('PublishedPortSchemePicker')
         Inspect = @('ContainerDetailsReveal', 'ContainerDetailsCopyJson', 'ContainerDetailsCopyVariable', 'ContainerDetailsCopyAll')
-        Logs = @('ContainerLogsOptions', 'ContainerLogsSearch', 'ContainerLogsFollow')
+        Logs = @('ContainerLogsOptions', 'ContainerLogsSearch', 'ContainerLogsFollowPrompt')
     }
     $containerOverviewCards = @(
         'ContainerDetailsRuntimeImageCard',
@@ -9945,7 +9983,10 @@ function Assert-DialogGeometryJourney {
                 Invoke-Button 'ContainerLogsFollowPrompt'
                 $trace += ',gate:Logs,info,logs:follow'
                 Assert-Calls 2 $trace
-                $logSearch = Wait-ForUi { By-Id 'ContainerLogsSearch' } "$theme synthetic log search"
+                $logSearch = Wait-ForUi {
+                    $element = By-Id 'ContainerLogsSearch'
+                    if ($element -and $element.Current.IsEnabled) { $element }
+                } "$theme enabled synthetic log search"
                 $logSearch.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('needle')
                 $null = Wait-ForUi {
                     $count = By-Name 'Log search match count'
@@ -10090,7 +10131,7 @@ function Assert-DialogGeometryJourney {
         Invoke-Button 'ContainerInspectorLogs'
         $trace += ',gate:Inspect,info,inspect'
         Assert-Calls 2 $trace
-        Assert-DialogGeometry 'View logs' $theme -Ids @('ContainerDetailsTabs', 'ContainerLogsOptions', 'ContainerLogsSearch', 'ContainerLogsFollow') -CheckTheme
+        Assert-DialogGeometry 'View logs' $theme -Ids @('ContainerDetailsTabs', 'ContainerLogsOptions', 'ContainerLogsSearch', 'ContainerLogsFollowPrompt') -CheckTheme
         $viewLogsPrompt = Wait-InViewport { By-Id 'ContainerLogsFollowPrompt' } 'View logs idle Follow prompt'
         if ($viewLogsPrompt.Current.Name -ne 'Start following logs for this container') {
             throw 'View logs idle prompt accessible name changed.'

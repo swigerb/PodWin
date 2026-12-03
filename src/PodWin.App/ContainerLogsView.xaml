@@ -17,14 +17,16 @@
         <FontIcon x:Name="SearchMatchBrush" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                   Visibility="Collapsed" />
         <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
-            <Button x:Uid="ContainerLogsFollow" Click="Follow_Click" AccessKey="F"
+            <Button x:Name="FollowButton" x:Uid="ContainerLogsFollow" Click="Follow_Click" AccessKey="F"
+                    Visibility="{x:Bind ViewModel.ShowsTopBarFollow, Mode=OneWay}"
                     AutomationProperties.AutomationId="ContainerLogsFollow">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceCompact}">
                     <FontIcon Glyph="&#xE768;" FontFamily="Segoe Fluent Icons" />
                     <TextBlock x:Uid="ContainerLogsFollowLabel" />
                 </StackPanel>
             </Button>
-            <Button x:Uid="ContainerLogsStop" Click="Stop_Click" AccessKey="X"
+            <Button x:Name="StopButton" x:Uid="ContainerLogsStop" Click="Stop_Click" AccessKey="X"
+                    IsEnabled="{x:Bind ViewModel.NeedsPolling, Mode=OneWay}"
                     AutomationProperties.AutomationId="ContainerLogsStop">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceCompact}">
                     <FontIcon Glyph="&#xE71A;" FontFamily="Segoe Fluent Icons" />
@@ -40,6 +42,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBox x:Name="SearchInput" x:Uid="ContainerLogsSearch"
+                     IsEnabled="{x:Bind ViewModel.HasLines, Mode=OneWay}"
                      Text="{x:Bind ViewModel.Search, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                      AutomationProperties.AutomationId="ContainerLogsSearch" />
             <TextBlock Grid.Column="1" x:Uid="ContainerLogsMatchCountLabel"
@@ -51,21 +54,19 @@
                   AutomationProperties.AutomationId="ContainerLogsOptions" IsExpanded="False"
                   HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
             <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
-                <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}" RowSpacing="{StaticResource PodWinSpaceCompact}">
+                <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="100" />
-                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <NumberBox x:Name="TailInput" x:Uid="ContainerLogsTail" Value="200" Minimum="0" Maximum="2147483647"
                                SpinButtonPlacementMode="Inline" AutomationProperties.AutomationId="ContainerLogsTail" />
+                    <TextBox x:Name="SinceInput" Grid.Column="1" x:Uid="ContainerLogsSince"
+                             AutomationProperties.AutomationId="ContainerLogsSince" />
                     <CheckBox x:Name="TimestampsInput" Grid.Column="2" x:Uid="ContainerLogsTimestamps"
                               IsChecked="True" AutomationProperties.AutomationId="ContainerLogsTimestamps" />
-                    <TextBox x:Name="SinceInput" Grid.Column="3" x:Uid="ContainerLogsSince"
-                             AutomationProperties.AutomationId="ContainerLogsSince" />
                 </Grid>
-                <TextBlock x:Uid="ContainerLogsReadOptionsNote" Style="{StaticResource PodWinCaptionStyle}" />
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
                     <CheckBox x:Uid="ContainerLogsWrap"
                               IsChecked="{x:Bind ViewModel.Wrap, Mode=TwoWay}"
@@ -74,6 +75,8 @@
                               IsChecked="{x:Bind ViewModel.PauseAutoScroll, Mode=TwoWay}"
                               AutomationProperties.AutomationId="ContainerLogsPauseAutoScroll" />
                 </StackPanel>
+                <TextBlock x:Uid="ContainerLogsReadOptionsNextFollowNote"
+                           Style="{StaticResource PodWinCaptionStyle}" />
                 <TextBlock x:Name="OptionsStatus" x:Uid="ContainerLogsActionStatus"
                            TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                            Visibility="Collapsed" />
@@ -105,7 +108,7 @@
                           AutomationProperties.AccessibilityView="Raw" />
                 <TextBlock x:Uid="ContainerLogsIdlePromptText" Style="{StaticResource PodWinDescriptionStyle}"
                            TextAlignment="Center" />
-                <Button x:Uid="ContainerLogsFollowPrompt" Click="Follow_Click"
+                <Button x:Name="FollowPromptButton" x:Uid="ContainerLogsFollowPrompt" Click="Follow_Click"
                         Style="{StaticResource AccentButtonStyle}"
                         HorizontalAlignment="Center"
                         AutomationProperties.AutomationId="ContainerLogsFollowPrompt" />
@@ -136,8 +139,7 @@
                         <StackPanel Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
                             <TextBlock x:Uid="ContainerLogsSecretsWarning" TextWrapping="Wrap" />
                             <CheckBox x:Name="SecretsAcknowledgment" x:Uid="ContainerLogsSecretsAcknowledgment"
-                                      Checked="SecretsAcknowledgment_CheckedChanged"
-                                      Unchecked="SecretsAcknowledgment_CheckedChanged"
+                                      IsChecked="{x:Bind ViewModel.SecretsAcknowledged, Mode=TwoWay}"
                                       AutomationProperties.AutomationId="ContainerLogsSecretsAcknowledgment" />
                         </StackPanel>
                     </Grid>
@@ -147,6 +149,7 @@
                            Visibility="Collapsed" />
             </StackPanel>
             <Button x:Name="CopyLogsButton" Grid.Column="1" x:Uid="ContainerLogsCopy"
+                    IsEnabled="{x:Bind ViewModel.HasLines, Mode=OneWay}"
                     Click="Copy_Click" AccessKey="C" VerticalAlignment="Top"
                     AutomationProperties.AutomationId="ContainerLogsCopy">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceCompact}">
@@ -155,6 +158,7 @@
                 </StackPanel>
             </Button>
             <Button x:Name="SaveLogsButton" Grid.Column="2" x:Uid="ContainerLogsSave"
+                    IsEnabled="{x:Bind ViewModel.HasLines, Mode=OneWay}"
                     Click="Save_Click" AccessKey="S" VerticalAlignment="Top"
                     AutomationProperties.AutomationId="ContainerLogsSave">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceCompact}">
