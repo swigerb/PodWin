@@ -2752,7 +2752,8 @@ public sealed class DocsContractTests
                      "RetainedStorage",
                      "RetainedReusablePlainClose", "RetainedReusableClose", "RetainedReusableSettingsClose",
                      "RetainedReusableCancelRaceClose", "CommandPalette", "AccessKeyTips", "DialogGeometry", "PseudoLocale",
-                     "OffscreenPlacement", "TitleBar", "ConsentPreview", "UpdateRestart", "UpdateRestartFailure", "MissingGuide",
+                     "OffscreenPlacement", "TitleBar", "ConsentPreview", "UpdateRestart", "UpdateRestartFailure",
+                     "AgentOperationConsent", "MissingGuide",
                      "CrashPreview", "Maximize", "ExpectDisplayScale", "ExpectTextScale", "ExpectHighContrast"
                  })
         {

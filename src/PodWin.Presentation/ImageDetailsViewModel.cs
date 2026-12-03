@@ -85,7 +85,7 @@ public sealed partial class ImageDetailsViewModel(
     public bool CanReveal => HasInspect && !EnvironmentValuesRevealed;
     public bool IsSensitiveNoticeVisible => !EnvironmentValuesRevealed;
     public string RevealLabel => strings.GetString(EnvironmentValuesRevealed
-        ? "VolumeDetailsValuesRevealedLabel"
+        ? "SensitiveValuesRevealedLabel"
         : "VolumeDetailsRevealActionLabel");
     public string RevealAccessibleName => strings.GetString(EnvironmentValuesRevealed
         ? "ImageDetailsValuesRevealedAccessibleName"
@@ -125,9 +125,12 @@ public sealed partial class ImageDetailsViewModel(
             Configuration = CreateConfiguration(inspect);
             ConfigurationRows = CreateConfigurationRows(inspect);
             Layers = layers;
-            var copyLayerName = strings.GetString("ImageDetailsCopyLayer");
             LayerRows = layers.Select((digest, index) =>
-                new ImageDetailsLayerRow(index + 1, digest, copyLayerName)).ToArray();
+                new ImageDetailsLayerRow(
+                    index + 1,
+                    digest,
+                    string.Format(CultureInfo.CurrentCulture,
+                        strings.GetString("ImageDetailsCopyLayer"), index + 1))).ToArray();
             LayerCountText = string.Format(CultureInfo.CurrentCulture,
                 strings.GetString("ImageDetailsLayerCount"), layers.Length);
             var usedBy = (containers ?? []).Take(maximumUsedByItems).ToArray();
@@ -213,7 +216,7 @@ public sealed partial class ImageDetailsViewModel(
         EnvironmentVariables = environment
             .Select(variable => $"{variable.Name}={(EnvironmentValuesRevealed
                 ? variable.Value
-                : strings.GetString("VolumeDetailsRedactedValue"))}")
+                : strings.GetString("SensitiveValueRedacted"))}")
             .ToArray();
 
     private static (string Name, string Value) ParseEnvironment(string value)

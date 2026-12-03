@@ -36,6 +36,8 @@ alone at the minimum window size.
 AgentSandboxKill drives the shipped row stop authority, its observable failure,
 and its stop-only dispatch. AgentSandboxMcpEnable drives the shipped listener
 consent dialog through decline, confirmation, serving, and disable.
+AgentOperationConsent drives synthetic Create, Execute, and Destroy requests
+through the shipped per-operation dialog and records only an accepted fake operation.
 OwnedStartFailure drives the same fixture with a failing start and asserts the
 unknown-state status, recovery text, and disabled follow-up controls, then that
 declining the unknown-outcome close keeps PodWin running with no owner release.
@@ -188,6 +190,12 @@ Uses a fresh Disabled Agent Sandboxes listener snapshot. Light declines the
 per-launch enable dialog without dispatch. Dark confirms it, requires the
 synthetic client configuration, and then disables the listener again. A fresh
 process always starts Disabled because this fake stores no consent across launches.
+.PARAMETER AgentOperationConsent
+Dispatches synthetic Create, Execute, and Destroy requests through the shipped
+AgentSandboxConsent and WinUiSandboxConsent path. It cancels every request,
+checks the exact command and sandbox summary, proves Close is the safe default,
+then confirms one Create and requires exactly one fake operation. No sandbox,
+listener, WSLc session, or network is created.
 .PARAMETER OwnedStartFailure
 Opts into the owned-session fixture with a failing start in an already
 compiled NativeSmoke payload. The argument cannot enable the fixture in a
@@ -315,6 +323,8 @@ param(
     [switch] $AgentSandboxKill,
     [Parameter(ParameterSetName = 'AgentSandboxMcpEnable')]
     [switch] $AgentSandboxMcpEnable,
+    [Parameter(ParameterSetName = 'AgentOperationConsent')]
+    [switch] $AgentOperationConsent,
     [Parameter(ParameterSetName = 'OwnedStartFailure')]
     [switch] $OwnedStartFailure,
     [Parameter(ParameterSetName = 'LateTermination')]
@@ -1791,7 +1801,7 @@ function Assert-PrerequisiteRetry {
             $discover = By-Id 'DiscoverButton'
             if ($badge -and $badge.Current.Name -eq 'Disconnected' -and
                 $picker -and $picker.Current.IsEnabled -and $picker.Current.Name -eq 'Existing WSLc session' -and
-                $discover -and $discover.Current.IsEnabled -and $discover.Current.Name -eq 'Discover' -and
+                $discover -and $discover.Current.IsEnabled -and $discover.Current.Name -eq 'Retry discovery' -and
                 -not (By-Name $failureTitle)) {
                 [pscustomobject]@{ Badge = $badge; Picker = $picker; Discover = $discover }
             }
@@ -1930,7 +1940,7 @@ function Assert-PrerequisiteRetry {
         $picker = By-Id 'SessionPicker'
         $badge -and $badge.Current.Name -eq 'Disconnected' -and
             $picker -and $picker.Current.IsEnabled -and $picker.Current.Name -eq 'Existing WSLc session' -and
-            $button -and $button.Current.IsEnabled -and $button.Current.Name -eq 'Discover' -and
+            $button -and $button.Current.IsEnabled -and $button.Current.Name -eq 'Retry discovery' -and
             -not (By-Name $failureTitle) -and
             (-not $checkAgain -or $checkAgain.Current.IsOffscreen)
     } 'recovered notice and action replacing the prerequisite checklist'
@@ -2011,7 +2021,7 @@ function Assert-Arm64Journey {
             'Arm64LearnAboutSupport'),
         @('NavigateNetworks', 'NetworksPageReady', 'NetworksConnectSession',
             'Arm64LearnAboutSupport'),
-        @('NavigateAgentSandboxes', 'AgentSandboxesPageReady', 'AgentMcpEnable',
+        @('NavigateAgentSandboxes', 'AgentSandboxesPageReady', 'AgentMcpConnectSession',
             'Arm64LearnAboutSupport'))
     foreach ($theme in @('Light', 'Dark')) {
         Set-DialogAppearance $theme
@@ -2595,7 +2605,8 @@ function Assert-OwnedSessionJourney {
     $createTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70"
     $observeTrace = "$createTrace,info,owned:containers,owned:images,info"
     $ownedConnectTrace = "$observeTrace,gate:Inventory,info,owned:containers,owned:images"
-    $detachedNetworkTrace = "$ownedConnectTrace,owned:networks,owned:network-inspect"
+    $rediscoveredTrace = "$ownedConnectTrace,gate:Discover,info"
+    $detachedNetworkTrace = "$rediscoveredTrace,owned:networks,owned:network-inspect"
     $ownedReconnectTrace = "$detachedNetworkTrace,gate:Inventory,info,owned:containers,owned:images"
     $networkTrace = "$ownedReconnectTrace,gate:NetworkInspect,info,owned:networks,owned:network-inspect,owned:containers"
     $terminateTrace = "$networkTrace,owner:terminate"
@@ -2685,6 +2696,12 @@ function Assert-OwnedSessionJourney {
     if ($connectedDiscover.Current.HelpText -cne 'Disconnect before re-running discovery') {
         throw "Connected Environment Retry discovery HelpText was '$($connectedDiscover.Current.HelpText)'."
     }
+    $connectedCaption = Wait-InViewport {
+        By-Id 'EnvironmentDiscoverConnectedCaption'
+    } 'connected Environment Retry explanation'
+    if ((Read-ElementText $connectedCaption) -cne 'Disconnect before re-running discovery.') {
+        throw "Connected Environment Retry explanation was '$(Read-ElementText $connectedCaption)'."
+    }
     $null = Wait-InViewport { By-Name 'External WSLc sessions' } 'connected external sessions card title'
     $null = Wait-InViewport { By-Name 'UI smoke' } 'connected external session row'
     $externalSessions = Wait-ForUi { By-Id 'EnvironmentSessionsList' } 'external sessions list'
@@ -2747,6 +2764,18 @@ function Assert-OwnedSessionJourney {
     }
     Assert-Calls 0 $ownedConnectTrace
 
+    Invoke-Button 'EnvironmentDiscoverButton'
+    Assert-Calls 0 $rediscoveredTrace
+    $null = Wait-ForUi {
+        $element = By-Id 'EnvironmentDiscoverButton'
+        if ($element -and $element.Current.IsEnabled) { $element }
+    } 'Environment Retry discovery completed'
+    $externalSessions = Wait-ForUi { By-Id 'EnvironmentSessionsList' } 're-discovered external sessions list'
+    if ($externalSessions.FindFirst(
+            [System.Windows.Automation.TreeScope]::Descendants, $ownerName)) {
+        throw 'Environment listed the managed PodWin session after disconnected re-discovery.'
+    }
+
     if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq
         [System.Runtime.InteropServices.Architecture]::X64) {
     $script:phase = 'owned network read'
@@ -2763,7 +2792,7 @@ function Assert-OwnedSessionJourney {
             $filter = Wait-ForUi { By-Id $filterId } "$filterId before a successful network read"
             if ($filter.Current.IsEnabled) { throw "$filterId is enabled before a successful network read." }
         }
-        Assert-Calls 0 $ownedConnectTrace
+        Assert-Calls 0 $rediscoveredTrace
     }
     # Light declines and Dark confirms, so each appearance's dialog is measured without changing the dispatch sequence.
     & $showNetworks 'Light'
@@ -2775,7 +2804,7 @@ function Assert-OwnedSessionJourney {
         -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { By-Name 'Network read canceled. No current network inventory is available.' } 'network read canceled status'
-    Assert-Calls 0 $ownedConnectTrace
+    Assert-Calls 0 $rediscoveredTrace
     & $showNetworks 'Dark'
     Invoke-NamedButton 'Read networks of the owned session'
     $null = Wait-ForUi { Visible-Name 'Read owned session networks?' } 'network read consent title (confirm)'
@@ -2922,8 +2951,8 @@ function Assert-OwnedSessionJourney {
     }
     else {
         Write-Host 'SKIP: owned network read and Delete dialog are x64-only on this host.'
-        $networkTrace = $ownedConnectTrace
-        $terminateTrace = "$ownedConnectTrace,owner:terminate"
+        $networkTrace = $rediscoveredTrace
+        $terminateTrace = "$rediscoveredTrace,owner:terminate"
     }
     $script:phase = 'owned-session terminate'
 
@@ -3106,7 +3135,10 @@ function Assert-LateTermination {
             throw "The $theme stale inspector name did not retain the long container name."
         }
         Start-Sleep -Milliseconds 500
-        Save-DetailsScreenshot "containers-stale-scrolled-$($theme.ToLowerInvariant())"
+        Save-DetailsScreenshot "containers-stale-selected-$($theme.ToLowerInvariant())"
+        $staleScroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 100)
+        $null = Wait-ForStableOffset 'ContainerInventory'
+        Save-DetailsScreenshot "containers-stale-recycled-$($theme.ToLowerInvariant())"
     }
     Set-DialogAppearance 'Light'
     Assert-Calls 0 $terminateTrace
@@ -4948,17 +4980,23 @@ function Assert-AgentSandboxesJourney {
                 throw 'The Copy container ID button is not immediately adjacent to the container ID or overlaps an adjacent action.'
             }
 
-            if (-not $sandbox.Stopping) {
-                Show-Element $copySandbox
-                Assert-FocusedId $copySandboxId "$theme sandbox copy focus before Tab"
+            Show-Element $copySandbox
+            Assert-FocusedId $copySandboxId "$theme sandbox copy focus before Tab"
+            Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+            Assert-FocusedId $copyContainerId "$theme container copy focus after Tab"
+            if ($sandbox.Stopping) {
                 Send-Chord ([uint16[]] @()) ([uint16] 0x09)
-                Assert-FocusedId $copyContainerId "$theme container copy focus after Tab"
+                $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+                if (-not $focused -or $focused.Current.AutomationId -ceq $killId) {
+                    throw 'Tab did not skip the disabled Stopping Kill Switch.'
+                }
+            } else {
                 Send-Chord ([uint16[]] @()) ([uint16] 0x09)
                 Assert-FocusedId $killId "$theme Kill Switch focus after Tab"
             }
         }
         Assert-Calls 0 $startupTrace
-        Write-Host "PASS: $theme Agent Sandboxes exposed three TTL captions and the focus-only sandbox copy, container copy, Kill Switch order; no action was invoked."
+        Write-Host "PASS: $theme Agent Sandboxes exposed three TTL captions and the sandbox copy, container copy, and Kill Switch focus order; Stopping skipped Kill and no action was invoked."
     }
     Write-Host "PASS: populated Agent Sandboxes passed in Light and Dark with zero runtime dispatch."
 }
@@ -5240,6 +5278,103 @@ function Assert-RetainedStorageJourney {
     Assert-Calls 0 $partialTrace
     Write-Host 'PASS: retained B reported verified 512 KB removed, 4.00 KB remaining, and stayed Partially removed.'
     Write-Host "PASS: retained storage finished with the exact fake dispatch and no other runtime trace: $partialTrace"
+}
+
+function Get-AgentOperationCount {
+    $status = (Wait-ForUi { By-Id 'PageTitle' } 'PageTitle for the agent operation count').Current.ItemStatus
+    if ($status -notmatch 'Trace=([^;]*)') {
+        throw "Agent operation status has no trace: $status"
+    }
+    @($Matches[1].Split(',') | Where-Object {
+        $_.StartsWith('agent:sandbox:', [StringComparison]::Ordinal)
+    }).Count
+}
+
+function Assert-AgentOperationDialog(
+    [string] $Title, [string] $Id, [string] $ContainerId, [string] $Primary,
+    [string] $Command = '') {
+    $null = Wait-ForUi { Visible-Name $Title } "$Title consent"
+    $expected = @(
+        'A local agent over MCP',
+        $Id,
+        $ContainerId,
+        'ubuntu:24.04',
+        '2',
+        '1024 MiB',
+        '["api.github.com"]',
+        '600 seconds',
+        '30 seconds',
+        '1024 bytes',
+        '2 KB',
+        'disabled (usage unavailable)'
+    )
+    if ($Command) { $expected += $Command }
+    for ($index = 0; $index -lt $expected.Count; $index++) {
+        $value = Wait-ForUi { By-Id "ConsentFieldValue$index" } "$Title field $index"
+        if ($value.Current.Name -cne $expected[$index]) {
+            [Console]::Error.WriteLine(
+                "AgentOperationConsentContentFailed; Title=$Title; Field=$index; Expected=$($expected[$index]); Actual=$($value.Current.Name)")
+            throw "$Title field $index did not show the exact synthetic sandbox request."
+        }
+    }
+    $primaryButton = Wait-ForUi { By-Id 'PrimaryButton' } "$Title primary action"
+    if ($primaryButton.Current.Name -cne $Primary) {
+        throw "$Title primary action was '$($primaryButton.Current.Name)', not '$Primary'."
+    }
+    $closeButton = Wait-ForUi { By-Id 'CloseButton' } "$Title default Close button"
+    $null = Wait-ForUi {
+        $candidate = By-Id 'CloseButton'
+        if ($candidate -and $candidate.Current.HasKeyboardFocus) { $candidate }
+    } "$Title Close button to receive default focus"
+    if (-not $closeButton.Current.IsEnabled) {
+        throw "$Title Cancel is not enabled."
+    }
+    Write-Host "PASS: $Title showed the exact synthetic sandbox summary and focused the Cancel default."
+}
+
+function Assert-AgentOperationConsentJourney {
+    Initialize-KeyboardInput
+    $createId = '95a95a95-0000-0000-0000-000000000001'
+    $existingId = '95a95a95-0000-0000-0000-000000000002'
+    $containerId = [string]::new([char] 'd', 64)
+    $argv = '["/usr/bin/printf","%s","native-smoke-execute"]'
+    Assert-AgentOperationDialog `
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreateTitle') $createId 'not created' `
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary')
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+
+    Assert-AgentOperationDialog `
+        (Get-ResourceValue 'AgentSandboxAuthorizeExecuteTitle') $existingId $containerId `
+        (Get-ResourceValue 'AgentSandboxAuthorizeExecutePrimary') $argv
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+
+    Assert-AgentOperationDialog `
+        (Get-ResourceValue 'AgentSandboxAuthorizeDestroyTitle') $existingId $containerId `
+        (Get-ResourceValue 'AgentSandboxAuthorizeDestroyPrimary')
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+
+    Assert-AgentOperationDialog `
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreateTitle') $createId 'not created' `
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary')
+    if ((Get-AgentOperationCount) -ne 0) {
+        throw 'A canceled synthetic agent operation was recorded.'
+    }
+    Save-DetailsScreenshot 'agent-operation-consent'
+    (Wait-ForUi { By-Id 'PrimaryButton' } 'accepted Create primary action').
+        GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $null = Wait-ForUi { -not (By-Id 'PrimaryButton') } 'accepted Create consent to close'
+    $count = Wait-ForUi {
+        $candidate = Get-AgentOperationCount
+        if ($candidate -eq 1) { $candidate }
+    } 'exactly one recorded agent operation'
+    if ($count -ne 1) { throw "Expected one recorded agent operation, observed $count." }
+    $status = (Wait-ForUi { By-Id 'PageTitle' } 'PageTitle after accepted Create').Current.ItemStatus
+    if ($status -notmatch 'Trace=([^;]*)') { throw "Agent operation status has no trace: $status" }
+    $operations = @($Matches[1].Split(',') | Where-Object { $_.StartsWith('agent:sandbox:', [StringComparison]::Ordinal) })
+    if ($operations.Count -ne 1 -or $operations[0] -cne 'agent:sandbox:create') {
+        throw "Expected only one fake Create operation, observed: $($operations -join ',')"
+    }
+    Write-Host 'PASS: canceled Create, Execute, and Destroy recorded zero operations; accepted Create recorded exactly one fake operation.'
 }
 
 function Assert-AgentSandboxKillJourney {
@@ -5918,6 +6053,34 @@ function Assert-ContainerDetails {
         }
         Assert-Calls 2 $trace
         Write-Host "MEASURED: LogTimer phase=Stopped opening=$opening ticks=$($stoppedTimer.Ticks)->$($stoppedStableTimer.Ticks); running=$($stoppedStableTimer.Running)"
+        $optionsPattern.Expand()
+        $null = Wait-ForUi { $optionsPattern.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Expanded } 'expanded container log options for natural stream end'
+        $naturalEndSince = Wait-InViewport { By-Id 'ContainerLogsSince' } 'Container logs Since for natural stream end'
+        $naturalEndSince.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('2030-01-02T03:04:05Z')
+        $optionsPattern.Collapse()
+        $null = Wait-ForUi { $optionsPattern.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Collapsed } 'collapsed container log options for natural stream end'
+        Invoke-Button 'ContainerLogsFollow'
+        $trace += ',gate:Logs,info,logs:follow'
+        Assert-Calls 2 $trace
+        $naturalEndStop = Wait-ForUi {
+            $element = By-Id 'ContainerLogsStop'
+            if ($element -and $element.Current.IsEnabled) { $element }
+        } 'enabled Stop before natural stream end'
+        $naturalEndStop.SetFocus()
+        Assert-FocusedId 'ContainerLogsStop' 'Stop focus before natural stream end'
+        $null = Wait-ForUi {
+            $status = By-Name 'Log stream status'
+            if ($status -and -not $status.Current.IsOffscreen -and
+                (Read-ElementText $status).Trim() -ceq 'Log stream ended') { $status }
+        } 'completed status after natural stream end'
+        Assert-FocusedId 'ContainerLogsFollow' 'Follow focus after natural stream end'
+        $naturalEndTimer = Wait-ContainerLogTimerStatus 'ContainerDetailsHeaderClose' "NaturalEnd-$opening"
+        if ($naturalEndTimer.Ticks -le $stoppedStableTimer.Ticks -or $naturalEndTimer.Running) {
+            Throw-LogTimerFailure "NaturalEnd-$opening" 'NaturalEndTimerDidNotStop' `
+                ($stoppedStableTimer.Ticks + 1) $naturalEndTimer.Ticks 'False' ([string] $naturalEndTimer.Running)
+        }
+        Assert-Calls 2 $trace
+        Write-Host "PASS: focused Stop reached Completed and handed focus to Follow when the stream ended naturally ($opening)."
         foreach ($beforeInspectId in 'ContainerInspectorCommand', 'ContainerInspectorMounts') {
             $beforeInspect = By-Id $beforeInspectId
             if ($beforeInspect -and -not $beforeInspect.Current.IsOffscreen) {
@@ -7289,6 +7452,53 @@ function Assert-ContainersToolbarHeightResize {
     Write-Host ('PASS: Containers controls viewport stays uncapped after height restoration to {0:F0}px; the setup card remains the single CTA surface; VerticallyScrollable=False.' -f $restored.Height)
 }
 
+function Assert-PseudoLocaleImageEnvironmentFit {
+    $script:phase = 'pseudo image details connection'
+    (Open-SessionPickerReady).GetCurrentPattern(
+        [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-ForUi { By-Name 'UI smoke' } 'pseudo image details fake session').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Invoke-Button 'ConnectButton'
+    $null = Wait-ConsentPrimaryWithoutSessionFlyout 'pseudo image details connection consent'
+    Invoke-Button 'PrimaryButton'
+
+    $script:phase = 'pseudo image details environment'
+    Select-Navigation 'NavigateImages' 'pseudo-localized Images navigation'
+    $null = Wait-ForUi { By-Id 'ImagesPageReady' } 'pseudo image inventory'
+    $smokeImage = Wait-ForUi { By-Name 'smoke' } 'pseudo image details image row'
+    (Get-SelectionItemFromAncestor $smokeImage 'The pseudo image row').Select()
+    Invoke-Button 'ImagesDetails'
+    $null = Wait-ForUi { By-Id 'ImageDetailsTabs' } 'pseudo image details tabs'
+    Select-DialogTab 'ImageDetailsEnvironmentTab'
+    $list = Wait-ForUi { By-Id 'ImageDetailsEnvironmentList' } 'pseudo image environment list'
+    $masked = Wait-ForUi {
+        $value = By-Id 'ImageDetailsEnvironmentValue'
+        if ($value -and -not [string]::IsNullOrWhiteSpace($value.Current.Name)) { $value }
+    } 'the structurally selected masked image environment value'
+    Assert-VisibleBounds $masked $list.Current.BoundingRectangle `
+        'the masked image environment value in qps-ploc'
+    $maskedHeight = $masked.Current.BoundingRectangle.Height
+
+    Invoke-Button 'ImageDetailsReveal'
+    $revealed = Wait-ForUi {
+        $value = By-Id 'ImageDetailsEnvironmentValue'
+        if ($value -and $value.Current.Name -ceq
+            'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/podwin/tools:/home/smoke/.local/bin') {
+            $value
+        }
+    } 'the structurally selected revealed image environment value'
+    Assert-VisibleBounds $revealed $list.Current.BoundingRectangle `
+        'the revealed image environment value in qps-ploc'
+    $revealedHeight = $revealed.Current.BoundingRectangle.Height
+    if ($revealedHeight -le $maskedHeight) {
+        throw 'The long revealed image environment value did not wrap to more than one line in qps-ploc.'
+    }
+    Write-Host ("PASS: qps-ploc masked and revealed Image details environment values are fully inside ImageDetailsEnvironmentList; " +
+        "the revealed long value wraps from {0:F0}px to {1:F0}px." -f
+        $maskedHeight, $revealedHeight)
+    Close-Dialog 'pseudo image details' 'ImagesDetails' -GoneId 'ImageDetailsTabs'
+}
+
 function Assert-PseudoLocaleJourney($Destinations, $Labels) {
     # Resources the generator rewrote are bracketed; an unapplied language override leaves plain en-US names.
     $marker = '^\[.+~\]$'
@@ -7371,6 +7581,7 @@ function Assert-PseudoLocaleJourney($Destinations, $Labels) {
     $script:phase = 'pseudo-localized zero dispatch'
     Assert-Calls 0 $startupTrace
     Write-Host "PASS: pseudo-localized resources loaded on all destinations at the minimum window size; zero inventory reads."
+    Assert-PseudoLocaleImageEnvironmentFit
 }
 
 function Initialize-KeyboardInput {
@@ -10524,6 +10735,29 @@ function Assert-DialogGeometryJourney {
 
         # Command palette (keyboard only, foreground-gated).
         $script:phase = "$theme command palette"
+        $connectedFitRestore = $null
+        $connectedFitTarget = $null
+        if ($theme -eq 'Dark' -and $connected) {
+            $fitOriginal = $window.Current.BoundingRectangle
+            $work = Get-WindowMonitorWorkRectangle $process.MainWindowHandle
+            $fitTarget = Get-DialogGeometryResizeTarget `
+                $fitOriginal $work (Get-NativeScale).Rasterization
+            if (-not $fitTarget.CanExpand) {
+                [Console]::Error.WriteLine("DialogResizeSkipped; Reason=NoLargerTarget; Label=Dark connected; Minimum=$fitOriginal; Work=($($work.Left),$($work.Top))..($($work.Right),$($work.Bottom)); Target=$($fitTarget.Width)x$($fitTarget.Height)")
+            }
+            else {
+                $connectedFitRestore = $fitOriginal
+                $connectedFitTarget = $fitTarget
+                Resize-DialogGeometryWindow 'Expanded' $connectedFitRestore $connectedFitTarget
+                $anchor = Wait-ForUi { By-Id 'SessionStatusButton' } 'the focus anchor'
+                $anchor.SetFocus()
+                Assert-FocusedId 'SessionStatusButton' 'focus on the anchor before Ctrl+K'
+                Send-Chord @([uint16] 0x11) ([uint16] 0x4B)
+                Assert-CommandPaletteDefaultResultsFit 'Dark connected'
+                Close-Dialog 'Command palette' 'SessionStatusButton' -Escape -GoneId 'CommandPaletteSearch'
+                Resize-DialogGeometryWindow 'Minimum' $connectedFitRestore $connectedFitTarget
+            }
+        }
         $anchor = Wait-ForUi { By-Id 'SessionStatusButton' } 'the focus anchor'
         $anchor.SetFocus()
         Assert-FocusedId 'SessionStatusButton' 'focus on the anchor before Ctrl+K'
@@ -10892,14 +11126,17 @@ function Assert-DialogGeometryJourney {
                         $reveal
                     }
                 } 'the visible image values-revealed label and state'
-                $null = Wait-ForUi { By-Name 'PATH=/usr/bin' } 'the revealed image environment value'
+                $null = Wait-ForUi { By-Name 'Values revealed' } 'the visible image values-revealed text'
+                $null = Wait-ForUi {
+                    By-Name 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/podwin/tools:/home/smoke/.local/bin'
+                } 'the revealed image environment value'
             } elseif ($listId -eq 'ImageDetailsLayerList') {
                 $null = Wait-ForUi { By-Name '1' } 'the first numbered image layer'
                 $null = Wait-ForUi { By-Name '2' } 'the second numbered image layer'
                 $null = Wait-ForUi {
                     $copy = By-Id 'ImageDetailsLayerCopy_1'
                     if ($copy -and $copy.Current.IsKeyboardFocusable -and
-                        $copy.Current.Name -ceq 'Copy full layer digest') {
+                        $copy.Current.Name -ceq 'Copy layer 1 digest') {
                         $copy
                     }
                 } 'the accessible inline image layer Copy button'
@@ -11148,6 +11385,7 @@ try {
     if ($AgentSandboxes -and $Maximize) { throw 'AgentSandboxes cannot be combined with Maximize.' }
     if ($AgentSandboxKill -and $Maximize) { throw 'AgentSandboxKill cannot be combined with Maximize.' }
     if ($AgentSandboxMcpEnable -and $Maximize) { throw 'AgentSandboxMcpEnable cannot be combined with Maximize.' }
+    if ($AgentOperationConsent -and $Maximize) { throw 'AgentOperationConsent cannot be combined with Maximize.' }
     if ($RetainedStorage -and $Maximize) { throw 'RetainedStorage cannot be combined with Maximize.' }
     if ($RetainedReusablePlainClose -and $Maximize) { throw 'RetainedReusablePlainClose cannot be combined with Maximize.' }
     if ($RetainedReusableClose -and $Maximize) { throw 'RetainedReusableClose cannot be combined with Maximize.' }
@@ -11179,6 +11417,7 @@ try {
     if ($AgentSandboxes) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-populated' }
     if ($AgentSandboxKill) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-kill' }
     if ($AgentSandboxMcpEnable) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-mcp-enable' }
+    if ($AgentOperationConsent) { $startInfo.Arguments = '--native-smoke-agent-operation-consent' }
     if ($RetainedStorage) { $startInfo.Arguments = '--native-smoke-retained-sandbox-storage' }
     if ($OwnedStartFailure) { $startInfo.Arguments = '--native-smoke-owned-start-failure' }
     if ($LateTermination) { $startInfo.Arguments = '--native-smoke-late-termination' }
@@ -11373,6 +11612,12 @@ try {
     if ($AgentSandboxMcpEnable) {
         $phase = 'Agent Sandboxes MCP enable consent journey'
         Assert-AgentSandboxMcpEnableJourney
+        return
+    }
+
+    if ($AgentOperationConsent) {
+        $phase = 'Agent sandbox operation consent journey'
+        Assert-AgentOperationConsentJourney
         return
     }
 
@@ -11902,6 +12147,20 @@ try {
     $phase = 'failed refresh retains stale inventory'
     Invoke-Button 'RefreshButton'
     Assert-Calls 3 $failedTrace
+    $null = Wait-ForUi {
+        $title = By-Id 'PageTitle'
+        $title -and $title.Current.Name -eq 'Containers'
+    } 'Containers page after the on-page refresh failure'
+    $failedWarning = Wait-ForUi {
+        $warning = By-Id 'ContainersStaleSnapshotWarning'
+        if ($warning -and -not $warning.Current.IsOffscreen -and
+            -not [string]::IsNullOrWhiteSpace($warning.Current.Name) -and
+            $warning.Current.Name.StartsWith(
+                'Last refresh failed',
+                [StringComparison]::Ordinal)) {
+            $warning
+        }
+    } 'named stale snapshot InfoBar after the on-page refresh failure'
     $null = Wait-ContainerCaption '1 of 1 container' 'stale retained count' -LastKnown
     $null = Wait-ForUi { Visible-Name 'Operation failed' } 'visible failure notice'
     Assert-VisibleBounds (By-Name 'Operation failed') $window.Current.BoundingRectangle 'failure notice'

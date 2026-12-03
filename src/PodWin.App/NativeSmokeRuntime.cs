@@ -10,7 +10,10 @@ namespace PodWin.App;
 
 internal enum NativeSmokeOwnedScenario { Refuse, Succeed, StartFails, LateTermination }
 
-internal enum NativeSmokeAgentSandboxScenario { Unavailable, Disabled, Serving, ServingPopulated, Kill, McpEnable }
+internal enum NativeSmokeAgentSandboxScenario
+{
+    Unavailable, Disabled, Serving, ServingPopulated, Kill, McpEnable, OperationConsent
+}
 
 // Immutable-per-read snapshot of the agent sandbox MCP state; no listener or pipe backs it.
 // Only opt-in scenario operations replace its synthetic state.
@@ -21,6 +24,78 @@ internal sealed record NativeSmokeAgentSandboxSnapshot(
     ImmutableDictionary<Guid, long>? OutputBytesUsed = null)
 {
     internal ImmutableArray<SandboxInstance> SandboxList => Sandboxes.IsDefault ? [] : Sandboxes;
+}
+
+internal sealed class NativeSmokeAgentOperationConsentScenario(
+    AgentSandboxSession session, ISandboxManager manager, NativeSmokeRuntime runtime)
+{
+    internal bool IsEnabled => runtime.IsAgentOperationConsent;
+
+    internal async Task RunAsync(CancellationToken token)
+    {
+        if (!IsEnabled)
+            return;
+        token.ThrowIfCancellationRequested();
+        session.SetEnabled(true);
+        foreach (var request in Requests)
+        {
+            try
+            {
+                switch (request.Operation)
+                {
+                    case SandboxOperation.Create:
+                        await manager.CreateAsync(NativeSmokeRuntime.AgentOperationConfig, token);
+                        break;
+                    case SandboxOperation.Execute:
+                        await manager.ExecuteAsync(request.Id, request.Argv, token);
+                        break;
+                    case SandboxOperation.Destroy:
+                        await manager.DestroyAsync(request.Id, token);
+                        break;
+                    default:
+                        throw new InvalidOperationException("The NativeSmoke operation request is unsupported.");
+                }
+            }
+            catch (SandboxConsentRequiredException) { }
+        }
+    }
+
+    internal static ImmutableArray<NativeSmokeAgentOperationRequest> Requests =>
+    [
+        new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, []),
+        new(SandboxOperation.Execute, NativeSmokeRuntime.AgentOperationExistingId,
+            NativeSmokeRuntime.AgentOperationArgv),
+        new(SandboxOperation.Destroy, NativeSmokeRuntime.AgentOperationExistingId, []),
+        new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [])
+    ];
+}
+
+internal sealed record NativeSmokeAgentOperationRequest(
+    SandboxOperation Operation, Guid Id, ImmutableArray<string> Argv);
+
+internal sealed class NativeSmokeSandboxOperationGate(
+    Func<ISandboxAuthorizer> authorizer, NativeSmokeRuntime runtime)
+{
+    internal async Task<T> RunAsync<T>(SandboxOperation operation, SandboxConfig config, Guid id,
+        ImmutableArray<string> argv, Func<T> action, CancellationToken token)
+    {
+        await using var authorization = await authorizer().AuthorizeAsync(
+            operation, config, id, argv, token) ??
+            throw new SandboxConsentRequiredException("Consent was not granted.");
+        var result = action();
+        runtime.RecordAgentSandboxOperation(operation);
+        return result;
+    }
+
+    internal async Task RunAsync(SandboxOperation operation, SandboxConfig config, Guid id,
+        ImmutableArray<string> argv, Action action, CancellationToken token)
+    {
+        await using var authorization = await authorizer().AuthorizeAsync(
+            operation, config, id, argv, token) ??
+            throw new SandboxConsentRequiredException("Consent was not granted.");
+        action();
+        runtime.RecordAgentSandboxOperation(operation);
+    }
 }
 
 // Excluded from every configuration except NativeSmoke; arguments only select fake scenarios.
@@ -64,11 +139,19 @@ internal sealed class NativeSmokeRuntime(
     internal const string AgentSandboxesKillArgument = "--native-smoke-agent-sandboxes-kill";
     // Disabled for each fresh launch; the scenario may opt into one synthetic serving listener.
     internal const string AgentSandboxesMcpEnableArgument = "--native-smoke-agent-sandboxes-mcp-enable";
+    internal const string AgentOperationConsentArgument = "--native-smoke-agent-operation-consent";
     // Obviously fake endpoint values; the fake never opens this pipe or launches this path.
     internal const string SyntheticAgentPipeName = "podwin-nativesmoke-synthetic-pipe";
     internal const string SyntheticAgentAppExecutable = @"NativeSmoke:\Synthetic\PodWin.exe";
     internal static readonly Guid AgentSandboxKillSuccessId = Guid.Parse("12345678-0000-0000-0000-000000000001");
     internal static readonly Guid AgentSandboxKillFailureId = Guid.Parse("12345678-0000-0000-0000-000000000002");
+    internal static readonly Guid AgentOperationCreateId = Guid.Parse("95a95a95-0000-0000-0000-000000000001");
+    internal static readonly Guid AgentOperationExistingId = Guid.Parse("95a95a95-0000-0000-0000-000000000002");
+    internal static readonly SandboxConfig AgentOperationConfig = new(
+        "ubuntu:24.04", new NetworkPolicy(["api.github.com"]),
+        new SandboxLimits(600, 30, 1024, cumulativeOutputBudgetBytes: 2048), 2, 1024);
+    internal static readonly ImmutableArray<string> AgentOperationArgv =
+        ["/usr/bin/printf", "%s", "native-smoke-execute"];
     internal static readonly Guid RetainedSandboxStorageA = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
     internal static readonly Guid RetainedSandboxStorageB = Guid.Parse("7c9e6679-7425-40de-944b-e07fc1f90ae7");
     internal const string SingleInstanceArgument = "--native-smoke-single-instance";
@@ -97,6 +180,7 @@ internal sealed class NativeSmokeRuntime(
     private volatile bool ownedImagePulled;
     private readonly NativeSmokeOwnedScenario ownedScenarioMode = ownedScenario;
     private readonly NativeSmokeAgentSandboxScenario agentSandboxScenarioMode = agentSandboxScenario;
+    private int agentSandboxOperations;
     private readonly bool arm64Mode = arm64;
     private readonly TimeSpan lateTerminationDelay = lateTerminationDelayOverride
         ?? OwnedSessionTerminationConfirmationTimeout + lateTerminationMargin;
@@ -105,6 +189,9 @@ internal sealed class NativeSmokeRuntime(
     private AppSettings settings = offscreenPlacement ? new(Placement: OffscreenPlacement) : new();
     private NativeSmokeAgentSandboxSnapshot agentSandbox = AgentSandboxSnapshotFor(agentSandboxScenario);
     internal int InventoryReads => Volatile.Read(ref inventoryReads);
+    internal int AgentSandboxOperations => Volatile.Read(ref agentSandboxOperations);
+    internal bool IsAgentOperationConsent => agentSandboxScenarioMode ==
+        NativeSmokeAgentSandboxScenario.OperationConsent;
     internal bool ConsentPreview => consentPreview || updateRestart || updateRestartFailure;
     internal bool HasRetainedSandboxStorage => retainedSandboxStorage;
     internal NativeSmokeAgentSandboxSnapshot AgentSandbox
@@ -179,31 +266,36 @@ internal sealed class NativeSmokeRuntime(
         var agentPopulated = arguments.Contains(AgentSandboxesPopulatedArgument, StringComparer.Ordinal);
         var agentKill = arguments.Contains(AgentSandboxesKillArgument, StringComparer.Ordinal);
         var agentMcpEnable = arguments.Contains(AgentSandboxesMcpEnableArgument, StringComparer.Ordinal);
+        var agentOperationConsent = arguments.Contains(AgentOperationConsentArgument, StringComparer.Ordinal);
         if ((agentDisabled ? 1 : 0) + (agentServing ? 1 : 0) + (agentPopulated ? 1 : 0) +
-            (agentKill ? 1 : 0) + (agentMcpEnable ? 1 : 0) > 1)
+            (agentKill ? 1 : 0) + (agentMcpEnable ? 1 : 0) + (agentOperationConsent ? 1 : 0) > 1)
             throw new ArgumentException("Select at most one native smoke agent sandbox snapshot.", nameof(arguments));
         var volumes = arguments.Contains(VolumesArgument, StringComparer.Ordinal);
-        if ((agentKill || agentMcpEnable) &&
+        if ((agentKill || agentMcpEnable || agentOperationConsent) &&
             (retry || succeed || fail || late || large || offscreen || longName || consent))
             throw new ArgumentException("The agent sandbox mutation scenarios run alone.", nameof(arguments));
         if (volumes && (retry || succeed || fail || late || large || offscreen || longName || consent ||
-                agentDisabled || agentServing || agentPopulated || agentKill || agentMcpEnable))
+                agentDisabled || agentServing || agentPopulated || agentKill || agentMcpEnable ||
+                agentOperationConsent))
             throw new ArgumentException("The volumes native smoke scenario runs alone.", nameof(arguments));
         if (retainedReusableScenario && (retry || succeed || fail || late || large || volumes || offscreen || longName || consent ||
-                agentDisabled || agentServing || agentPopulated || agentKill || agentMcpEnable))
+                agentDisabled || agentServing || agentPopulated || agentKill || agentMcpEnable || agentOperationConsent))
             throw new ArgumentException("The retained-reusable native smoke scenario runs alone.", nameof(arguments));
         var updateRestart = arguments.Contains(UpdateRestartArgument, StringComparer.Ordinal);
         var updateRestartFailure = arguments.Contains(UpdateRestartFailureArgument, StringComparer.Ordinal);
         if (updateRestart && (retry || succeed || fail || late || large || volumes || offscreen || longName ||
-                consent || retainedReusableScenario || agentDisabled || agentServing || agentPopulated || agentKill || agentMcpEnable || updateRestartFailure))
+                consent || retainedReusableScenario || agentDisabled || agentServing || agentPopulated || agentKill ||
+                agentMcpEnable || agentOperationConsent || updateRestartFailure))
             throw new ArgumentException("The update-restart native smoke scenario runs alone.", nameof(arguments));
         if (updateRestartFailure && (retry || succeed || fail || late || large || volumes || offscreen || longName ||
-                consent || retainedReusableScenario || agentDisabled || agentServing || agentPopulated || agentKill || agentMcpEnable || updateRestart))
+                consent || retainedReusableScenario || agentDisabled || agentServing || agentPopulated || agentKill ||
+                agentMcpEnable || agentOperationConsent || updateRestart))
             throw new ArgumentException("The update-restart-failure native smoke scenario runs alone.", nameof(arguments));
         var arm64 = arguments.Contains(Arm64Argument, StringComparer.Ordinal);
         if (arm64 && (retry || succeed || fail || late || large || volumes || offscreen || longName ||
                 consent || retainedReusableScenario || retainedStorageScenario || agentDisabled ||
-                agentServing || agentPopulated || agentKill || agentMcpEnable || updateRestart || updateRestartFailure))
+                agentServing || agentPopulated || agentKill || agentMcpEnable || agentOperationConsent ||
+                updateRestart || updateRestartFailure))
             throw new ArgumentException("The Arm64 native smoke scenario runs alone.", nameof(arguments));
         return new(retry,
             succeed ? NativeSmokeOwnedScenario.Succeed
@@ -211,7 +303,8 @@ internal sealed class NativeSmokeRuntime(
             : late ? NativeSmokeOwnedScenario.LateTermination : NativeSmokeOwnedScenario.Refuse,
             large, volumes, offscreen, longName,
             consent,
-            agentMcpEnable ? NativeSmokeAgentSandboxScenario.McpEnable
+            agentOperationConsent ? NativeSmokeAgentSandboxScenario.OperationConsent
+            : agentMcpEnable ? NativeSmokeAgentSandboxScenario.McpEnable
             : agentKill ? NativeSmokeAgentSandboxScenario.Kill
             : agentPopulated ? NativeSmokeAgentSandboxScenario.ServingPopulated
             : agentServing ? NativeSmokeAgentSandboxScenario.Serving
@@ -229,6 +322,7 @@ internal sealed class NativeSmokeRuntime(
             NativeSmokeAgentSandboxScenario.ServingPopulated => PopulatedSnapshot(DateTimeOffset.UtcNow),
             NativeSmokeAgentSandboxScenario.Kill => KillSnapshot(DateTimeOffset.UtcNow),
             NativeSmokeAgentSandboxScenario.McpEnable => DisabledSnapshot(),
+            NativeSmokeAgentSandboxScenario.OperationConsent => OperationConsentSnapshot(DateTimeOffset.UtcNow),
             _ => new(AgentMcpState.Unavailable, false, "NativeSmoke: listener unavailable (fake only).", "")
         };
 
@@ -278,6 +372,30 @@ internal sealed class NativeSmokeRuntime(
                 : sandbox)
             .ToImmutableArray();
         return populated with { Sandboxes = sandboxes };
+    }
+
+    private static NativeSmokeAgentSandboxSnapshot OperationConsentSnapshot(DateTimeOffset now) =>
+        ServingSnapshot() with
+        {
+            Sandboxes =
+            [
+                new(AgentOperationExistingId, new string('d', 64), SandboxState.Running,
+                    now.AddMinutes(-1), now.AddMinutes(9), null)
+            ],
+            Configurations = ImmutableDictionary<Guid, SandboxConfig>.Empty
+                .Add(AgentOperationExistingId, AgentOperationConfig)
+        };
+
+    internal void RecordAgentSandboxOperation(SandboxOperation operation)
+    {
+        if (agentSandboxScenarioMode != NativeSmokeAgentSandboxScenario.OperationConsent)
+            throw new SandboxConsentRequiredException("NativeSmoke agent operations require the exact consent scenario.");
+        if (operation is not (SandboxOperation.Create or SandboxOperation.Execute or SandboxOperation.Destroy))
+            throw new SandboxConsentRequiredException("NativeSmoke accepts only synthetic Create, Execute, and Destroy.");
+        Interlocked.Increment(ref agentSandboxOperations);
+        lock (gate)
+            trace.Add($"agent:sandbox:{operation.ToString().ToLowerInvariant()}");
+        Changed?.Invoke();
     }
 
     internal Task StopAgentSandboxAsync(Guid id, CancellationToken token)
@@ -367,16 +485,19 @@ internal sealed class NativeSmokeRuntime(
 
     // Synthetic full digest so the real Image Details dialog accepts the default UI smoke image row.
     internal const string SmokeImageId = "sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+    internal const string SmokeImageEnvironment =
+        "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/podwin/tools:/home/smoke/.local/bin";
     internal const string SmokeVolumeName = "smoke-volume";
     internal const string SmokeInUseVolumeName = SmokeVolumeName + "-001";
     internal const string SmokeLogStdout = "smoke-web ready: needle";
     internal const string SmokeLogStderr = "smoke-web diagnostic: needle";
+    internal static readonly DateTimeOffset NaturalLogEndSince = new(2030, 1, 2, 3, 4, 5, TimeSpan.Zero);
 
     private const string imageInspectJson = $$$"""
         [{"Id":"{{{SmokeImageId}}}","RepoTags":["smoke:latest"],"RepoDigests":[],"Parent":"",
           "Comment":"Synthetic fixture","Created":"2026-01-01T00:00:00Z","Author":"synthetic-author",
           "Architecture":"amd64","Os":"linux","Size":1048576,"Metadata":{"LastTagTime":"2026-01-01T00:00:00Z"},
-          "Config":{"Cmd":["/bin/sh"],"Entrypoint":[],"Env":["PATH=/usr/bin"],"Labels":{"purpose":"synthetic"},
+          "Config":{"Cmd":["/bin/sh"],"Entrypoint":[],"Env":["{{{SmokeImageEnvironment}}}"],"Labels":{"purpose":"synthetic"},
             "StopSignal":"SIGTERM","User":"synthetic-user","WorkingDir":"/synthetic"},
           "RootFS":{"Type":"layers","Layers":["sha256:1111111111111111111111111111111111111111111111111111111111111111",
             "sha256:2222222222222222222222222222222222222222222222222222222222222222"]}}]
@@ -434,7 +555,7 @@ internal sealed class NativeSmokeRuntime(
     {
         ArgumentNullException.ThrowIfNull(options);
         Record("logs:follow");
-        return new SmokeLogSource();
+        return new SmokeLogSource(options.Since == NaturalLogEndSince);
     }
 
     internal void CopyInspectText(string text)
@@ -647,7 +768,7 @@ internal sealed class NativeSmokeRuntime(
         return Task.FromResult(new SettingsLoadResult(settings));
     }
 
-    private sealed class SmokeLogSource : IContainerLogSource
+    private sealed class SmokeLogSource(bool naturalEnd) : IContainerLogSource
     {
         public async IAsyncEnumerable<LogChunk> ReadAsync(
             [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -658,7 +779,10 @@ internal sealed class NativeSmokeRuntime(
             yield return new(
                 LogOutput.StandardError,
                 Encoding.UTF8.GetBytes(SmokeLogStderr + Environment.NewLine));
-            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            if (!naturalEnd)
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            else
+                await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
         }
     }
 

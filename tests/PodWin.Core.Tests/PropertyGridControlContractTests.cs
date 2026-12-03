@@ -49,6 +49,12 @@ public sealed class PropertyGridControlContractTests
         Assert.Contains("ToolTipService.SetToolTip(value, row.ValueTooltip)", code);
         Assert.Contains("CopyAutomationIdPrefix + row.Key", code);
         Assert.Contains("CopyRequested?.Invoke(this, row)", code);
+        Assert.Contains("root.FindName(\"LongPropertyValueExpander\")", code);
+        Assert.Contains("AutomationIdPrefix + \"Expander_\" + row.Key", code);
+        Assert.Contains("AutomationIdPrefix + \"LongValue_\" + row.Key", code);
+        Assert.Contains("AutomationIdPrefix + \"LongCopy_\" + row.Key", code);
+        Assert.Contains("CopyAutomationIdPrefix + \"LongCopy\" + row.Key", code);
+        Assert.DoesNotContain("TemplateName", code);
         Assert.DoesNotContain("Clipboard", code, StringComparison.Ordinal);
         Assert.Contains("new PropertyMetadata(false)", code);
         Assert.Contains("CollapseLongValues && row.Value.Length > PropertyRow.LongValueThreshold", code);

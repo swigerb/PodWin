@@ -5,7 +5,8 @@ public enum RuntimeOperation
     Discover, Inventory, Inspect, Logs, JsonStats, JsonEvents,
     CreateStartEnvironment, PullImage, ContainerCreateStartStopDelete, NonTtyProcess,
     Gpu, VhdVolumes, RestartPolicies, HostLoopback, SdkNetworkInventory, SdkTty, ExternalTerminal,
-    NetworkInventory, NetworkInspect, VolumeRemove, SandboxStreamProcess, NetworkRemove
+    NetworkInventory, NetworkInspect, VolumeRemove, SandboxStreamProcess, NetworkRemove,
+    ImageRemove
 }
 
 public enum RuntimeRoute { None, Cli, SdkOwner }
@@ -135,6 +136,7 @@ public static class RuntimeCapabilities
             RuntimeOperation.Discover or RuntimeOperation.Inventory or RuntimeOperation.Inspect or
                 RuntimeOperation.Logs or RuntimeOperation.JsonStats or RuntimeOperation.JsonEvents or
                 RuntimeOperation.NetworkInventory or RuntimeOperation.NetworkInspect or RuntimeOperation.NetworkRemove or
+                RuntimeOperation.ImageRemove or
                 RuntimeOperation.VolumeRemove =>
                 (RuntimeRoute.Cli, (string?)null),
             RuntimeOperation.CreateStartEnvironment or RuntimeOperation.PullImage or

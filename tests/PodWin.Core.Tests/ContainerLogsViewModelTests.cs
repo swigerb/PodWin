@@ -88,6 +88,65 @@ public sealed class ContainerLogsViewModelTests
     }
 
     [Fact]
+    public async Task StartupStopRaisesStateChangedOnCapturedSynchronizationContext()
+    {
+        var context = new QueuedContext();
+        var factoryEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFactory = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var source = new FollowingSource();
+        ContainerLogsViewModel model;
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(context);
+        try
+        {
+            model = new ContainerLogsViewModel(async (_, _) =>
+            {
+                factoryEntered.TrySetResult();
+                await releaseFactory.Task;
+                return source;
+            });
+        }
+        finally { SynchronizationContext.SetSynchronizationContext(previous); }
+
+        try
+        {
+            var stateChanges = new List<(ContainerLogsState State, bool OnCapturedContext)>();
+            model.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(model.State))
+                    stateChanges.Add((model.State, ReferenceEquals(SynchronizationContext.Current, context)));
+            };
+
+            Task starting = Task.Run(async () =>
+            {
+                var workerContext = SynchronizationContext.Current;
+                SynchronizationContext.SetSynchronizationContext(null);
+                try { await model.StartAsync(); }
+                finally { SynchronizationContext.SetSynchronizationContext(workerContext); }
+            });
+            await factoryEntered.Task.WaitAsync(deadline);
+            Task stopping = model.StopAsync();
+            releaseFactory.TrySetResult();
+
+            Assert.True(SpinWait.SpinUntil(() => context.Pending > 0, deadline));
+            Assert.Equal(ContainerLogsState.Reading, model.State);
+            context.Drain();
+
+            await Task.WhenAll(starting, stopping).WaitAsync(deadline);
+            Assert.Equal(ContainerLogsState.Stopped, model.State);
+            Assert.Contains(stateChanges, change =>
+                change == (ContainerLogsState.Stopped, true));
+            Assert.DoesNotContain(stateChanges, change =>
+                change == (ContainerLogsState.Stopped, false));
+        }
+        finally
+        {
+            releaseFactory.TrySetResult();
+            await model.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task CompletedSubscriptionStopsPollingAfterTheFinalRefreshAndKeepsAllLines()
     {
         await using var model = new ContainerLogsViewModel(_ => new Source("one\ntwo\nthree\n", complete: true));
@@ -498,6 +557,30 @@ public sealed class ContainerLogsViewModelTests
     private static string BlockedStartupTeardownTimeoutMessage =>
         $"Teardown during blocked startup did not observe its shared five-second deadline within " +
         $"{sharedTeardownBound.TotalSeconds:0} seconds.";
+
+    private sealed class QueuedContext : SynchronizationContext
+    {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<
+            (SendOrPostCallback Callback, object? State)> callbacks = [];
+        public int Pending => callbacks.Count;
+
+        public override void Post(SendOrPostCallback callback, object? state) =>
+            callbacks.Enqueue((callback, state));
+
+        public void Run(Action action)
+        {
+            var previous = Current;
+            SetSynchronizationContext(this);
+            try { action(); }
+            finally { SetSynchronizationContext(previous); }
+        }
+
+        public void Drain()
+        {
+            while (callbacks.TryDequeue(out var callback))
+                Run(() => callback.Callback(callback.State));
+        }
+    }
 
     private sealed class Source(string text, bool fail = false, bool complete = false, bool stdout = false)
         : IContainerLogSource

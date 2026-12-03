@@ -160,6 +160,11 @@
                                     </Button>
                                 </Border>
                             </Grid>
+                            <TextBlock x:Name="EnvironmentDiscoverConnectedCaption"
+                                       x:Uid="EnvironmentDiscoverConnectedCaption"
+                                       Style="{StaticResource PodWinCaptionStyle}"
+                                       Visibility="{x:Bind local:EnvironmentPage.StatusVisibility(ViewModel.IsDiscoveryHelpVisible), Mode=OneWay}"
+                                       AutomationProperties.AutomationId="EnvironmentDiscoverConnectedCaption" />
                             <TextBlock Text="{x:Bind ViewModel.SessionsText, Mode=OneWay}"
                                        Style="{x:Bind MetricStyle(ViewModel.IsSessionListMeasured), Mode=OneWay}"
                                        Visibility="{x:Bind local:EnvironmentPage.Invert(ViewModel.HasSessions), Mode=OneWay}"
@@ -209,9 +214,6 @@
                                                                        Style="{StaticResource PodWinCaptionStyle}" />
                                                         </StackPanel>
                                                     </Border>
-                                                    <TextBlock Text="{x:Bind OwnedText}"
-                                                               Style="{StaticResource PodWinCaptionStyle}"
-                                                               Visibility="{x:Bind local:EnvironmentPage.StatusVisibility(IsOwned)}" />
                                                 </StackPanel>
                                             </StackPanel>
                                             <Button x:Name="EnvironmentSessionConnectButton"

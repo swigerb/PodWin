@@ -126,7 +126,6 @@
   <data name="EnvironmentDiscoverAccessKey" xml:space="preserve"><value>D</value></data>
   <data name="EnvironmentSessionId" xml:space="preserve"><value>ID {0}</value></data>
   <data name="EnvironmentSessionConnected" xml:space="preserve"><value>Connected</value></data>
-  <data name="EnvironmentSessionOwned" xml:space="preserve"><value>PodWin-owned</value></data>
   <data name="EnvironmentSessionConnectAction" xml:space="preserve"><value>Connect</value></data>
   <data name="EnvironmentSessionConnectAccessibleName" xml:space="preserve"><value>Connect to {0}</value></data>
   <data name="EnvironmentSessionDisconnectAction" xml:space="preserve"><value>Disconnect</value></data>
@@ -255,7 +254,7 @@
   <data name="VolumeDetailsRevealLabel.Text" xml:space="preserve"><value>Reveal values</value></data>
   <data name="VolumeDetailsRevealActionLabel" xml:space="preserve"><value>Reveal values</value></data>
   <data name="VolumeDetailsRevealAccessibleName" xml:space="preserve"><value>Reveal values for this volume</value></data>
-  <data name="VolumeDetailsValuesRevealedLabel" xml:space="preserve"><value>Values revealed</value></data>
+  <data name="SensitiveValuesRevealedLabel" xml:space="preserve"><value>Values revealed</value></data>
   <data name="VolumeDetailsValuesRevealedAccessibleName" xml:space="preserve"><value>Values revealed for this volume</value></data>
   <data name="VolumeDetailsOverviewLabel.Text" xml:space="preserve"><value>Overview</value></data>
   <data name="VolumeDetailsPropertyName" xml:space="preserve"><value>Name</value></data>
@@ -275,7 +274,7 @@
   <data name="VolumeDetailsFailed" xml:space="preserve"><value>Volume inspect failed or was canceled. No details were applied.</value></data>
   <data name="VolumeDetailsRevealed" xml:space="preserve"><value>Sensitive values are revealed for this dialog only.</value></data>
   <data name="VolumeDetailsNotReported" xml:space="preserve"><value>Not reported</value></data>
-  <data name="VolumeDetailsRedactedValue" xml:space="preserve"><value>&lt;redacted&gt;</value></data>
+  <data name="SensitiveValueRedacted" xml:space="preserve"><value>&lt;redacted&gt;</value></data>
   <data name="VolumeDetailsDelete.Content" xml:space="preserve"><value>Delete volume</value></data>
   <data name="VolumeDetailsDelete.AutomationProperties.Name" xml:space="preserve"><value>Delete volume permanently</value></data>
   <data name="VolumeDetailsDelete.AccessKey" xml:space="preserve"><value>D</value></data>
@@ -1483,7 +1482,6 @@ Metadata:
 {8}</value></data>
   <data name="ImageDetailsEnvironmentNotice.Text" xml:space="preserve"><value>Environment values are masked by default. Revealing them displays sensitive values in memory only. PodWin does not copy these values automatically or save them, and they are re-masked when this dialog closes.</value></data>
   <data name="ImageDetailsReveal.AccessKey" xml:space="preserve"><value>M</value></data>
-  <data name="ImageDetailsRevealLabel.Text" xml:space="preserve"><value>Reveal environment values</value></data>
   <data name="ImageDetailsEnvironmentList.AutomationProperties.Name" xml:space="preserve"><value>Image environment variable names and masked values</value></data>
   <data name="ImageDetailsLayerList.AutomationProperties.Name" xml:space="preserve"><value>Image filesystem layers</value></data>
   <data name="ImageDetailsLayerCount" xml:space="preserve"><value>{0:N0} layers</value></data>
@@ -1863,7 +1861,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ImageDetailsConfigurationVolumesLabel" xml:space="preserve"><value>Volumes</value></data>
   <data name="ImageDetailsConfigurationWorkingDirectoryLabel" xml:space="preserve"><value>Working directory</value></data>
   <data name="ImageDetailsCopyConfiguration" xml:space="preserve"><value>Copy full configuration value</value></data>
-  <data name="ImageDetailsCopyLayer" xml:space="preserve"><value>Copy full layer digest</value></data>
+  <data name="ImageDetailsCopyLayer" xml:space="preserve"><value>Copy layer {0:N0} digest</value></data>
   <data name="ImageDetailsEnvironmentNoticeRedacted" xml:space="preserve"><value>Environment values are masked by default. Revealing them displays sensitive values in memory only. PodWin does not copy these values automatically or save them, and they are re-masked when this dialog closes.</value></data>
   <data name="ImageDetailsEnvironmentNoticeRevealed" xml:space="preserve"><value>Environment values are revealed in this dialog. They are re-masked when the dialog closes.</value></data>
   <data name="ImageDetailsValueCopied" xml:space="preserve"><value>Value copied. It is excluded from clipboard history and not synced to other devices.</value></data>
@@ -1873,6 +1871,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ImageDetailsValuesRevealedAccessibleName" xml:space="preserve"><value>Environment values revealed for this image</value></data>
   <!-- AUD-14: Environment session copy -->
   <data name="EnvironmentDiscoverDisabledHelp" xml:space="preserve"><value>Disconnect before re-running discovery</value></data>
+  <data name="EnvironmentDiscoverConnectedCaption.Text" xml:space="preserve"><value>Disconnect before re-running discovery.</value></data>
   <data name="EnvironmentNoExternalSessionsConnected" xml:space="preserve"><value>No external WSLc sessions found. PodWin's managed session is shown above.</value></data>
   <!-- AUD-15 (Track 3D) -->
   <data name="AgentSandboxKillStoppingLabel.Text" xml:space="preserve"><value>Stopping…</value></data>
@@ -1939,7 +1938,6 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerDetailsRevealAccessibleName" xml:space="preserve"><value>Reveal environment values in inspect data</value></data>
   <data name="ContainerDetailsRevealText" xml:space="preserve"><value>Reveal environment values</value></data>
   <data name="ContainerDetailsValuesRevealedAccessibleName" xml:space="preserve"><value>Values revealed for this container</value></data>
-  <data name="ContainerDetailsValuesRevealedLabel" xml:space="preserve"><value>Values revealed</value></data>
   <!-- AUD-16: Settings startup, updates, and About -->
   <data name="AboutVersionCopied" xml:space="preserve"><value>Version copied</value></data>
   <data name="AboutVersionCopyFailed" xml:space="preserve"><value>Couldn't copy version</value></data>

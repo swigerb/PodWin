@@ -133,7 +133,7 @@ public sealed class ContainerDetailsTests
         Assert.True(viewModel.EnvironmentValuesRevealed);
         Assert.False(viewModel.CanReveal);
         Assert.False(viewModel.IsSensitiveNoticeVisible);
-        Assert.Equal("ContainerDetailsValuesRevealedLabel", viewModel.RevealLabel);
+        Assert.Equal("SensitiveValuesRevealedLabel", viewModel.RevealLabel);
         Assert.Equal("ContainerDetailsValuesRevealedAccessibleName", viewModel.RevealAccessibleName);
         Assert.Equal("FIXTURE=secret-value", Assert.Single(viewModel.EnvironmentVariables));
 
@@ -622,7 +622,7 @@ public sealed class ContainerDetailsTests
         Assert.Contains("ContainerDetailsRevealCheckGlyph", (string?)environment.ToString());
         Assert.Equal(
             "Values revealed",
-            LocalizationTests.English.GetString("ContainerDetailsValuesRevealedLabel"));
+            LocalizationTests.English.GetString("SensitiveValuesRevealedLabel"));
         Assert.Equal(
             "Reveal environment values",
             LocalizationTests.English.GetString("ContainerDetailsRevealText"));

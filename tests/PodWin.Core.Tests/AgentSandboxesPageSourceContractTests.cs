@@ -66,6 +66,11 @@ public sealed class AgentSandboxesPageSourceContractTests
             (string?)detail.Attribute("Visibility"));
         Assert.Contains(detail.Descendants(ui + "TextBlock"), element =>
             (string?)element.Attribute("Text") == "{x:Bind ViewModel.LastActionErrorDetail, Mode=OneWay}");
+        var code = SourceTree.Read(@"src\PodWin.App\AgentSandboxesPage.xaml.cs").ReplaceLineEndings("\n");
+        Assert.Contains(
+            "public static InfoBarSeverity ActionSeverity(bool hasError) =>\n" +
+            "        hasError ? InfoBarSeverity.Error : InfoBarSeverity.Informational;",
+            code, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -210,6 +215,8 @@ public sealed class AgentSandboxesPageSourceContractTests
         Assert.Contains("CriticalButtonResources", code, StringComparison.Ordinal);
         Assert.Contains("ms-appx:///Styles/CriticalButtonResources.xaml", code,
             StringComparison.Ordinal);
+        Assert.Contains("await AgentSandboxLogsNavigation.OpenAsync(", code, StringComparison.Ordinal);
+        Assert.Contains("pages.AppLifetimeToken", code, StringComparison.Ordinal);
     }
 
     [Fact]

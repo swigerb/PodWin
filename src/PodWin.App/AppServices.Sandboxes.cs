@@ -2,9 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PodWin.Core;
 using PodWin.Core.Contracts;
 using PodWin.Presentation;
-#if !PODWIN_UI_SMOKE
 using PodWin.App.AgentSandboxes;
-#endif
 
 namespace PodWin.App;
 

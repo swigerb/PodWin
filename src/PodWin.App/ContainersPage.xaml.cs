@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
 using Microsoft.UI.Xaml.Navigation;
 using Microsoft.UI.Dispatching;
 using Windows.Foundation;
@@ -20,8 +21,10 @@ namespace PodWin.App;
 
 public sealed partial class ContainersPage : Page
 {
-    private const string containerStatePillTag = "ContainerStatePill";
+    internal const string ContainerStatePillTag = "ContainerStatePill";
+    internal const string ContainerStateDotTag = "ContainerStateDot";
     private const string staleContainerStatePillStyle = "ContainerStalePillStyle";
+    private const string staleContainerStateDotStyle = "ContainerStaleDotStyle";
     internal const double WideContentWidth = 880;
     internal const double NarrowPaneShare = 0.4;
     // One three-line row (about 84 epx) plus selection margin; the pane yields before the list drops below it.
@@ -43,6 +46,7 @@ public sealed partial class ContainersPage : Page
     private double emptyStateSpacing;
     private readonly ResettableObservableCollection<ContainerSummary> displayedRows = [];
     private readonly ConditionalWeakTable<Border, Microsoft.UI.Xaml.Style> statePillStyles = new();
+    private readonly ConditionalWeakTable<Ellipse, Microsoft.UI.Xaml.Style> stateDotStyles = new();
     public ContainersViewModel ViewModel { get; private set; } = null!;
     public ContainersPage()
     {
@@ -268,7 +272,7 @@ public sealed partial class ContainersPage : Page
     {
         if (root is null)
             return;
-        if (root is Border { Tag: string tag } pill && tag == containerStatePillTag)
+        if (root is Border { Tag: string tag } pill && ContainersViewModel.IsContainerStatePillTag(tag))
         {
             var liveStyle = statePillStyles.GetValue(pill, static element => element.Style);
             if (ViewModel.IsSnapshotStale && Resources.TryGetValue(
@@ -276,6 +280,15 @@ public sealed partial class ContainersPage : Page
                 pill.Style = (Microsoft.UI.Xaml.Style)staleStyle;
             else
                 pill.Style = liveStyle;
+        }
+        if (root is Ellipse { Tag: ContainerStateDotTag } dot)
+        {
+            var liveStyle = stateDotStyles.GetValue(dot, static element => element.Style);
+            if (ViewModel.IsSnapshotStale && Resources.TryGetValue(
+                    staleContainerStateDotStyle, out var staleStyle))
+                dot.Style = (Microsoft.UI.Xaml.Style)staleStyle;
+            else
+                dot.Style = liveStyle;
         }
         for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
             ApplyStatePillAppearances(VisualTreeHelper.GetChild(root, index));

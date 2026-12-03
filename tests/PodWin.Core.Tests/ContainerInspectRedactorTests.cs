@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using PodWin.Core;
 
 namespace PodWin.Core.Tests;
@@ -6,6 +7,17 @@ public sealed class ContainerInspectRedactorTests
 {
     private const string canary = "canary-inspect-secret";
     private static readonly string longCanary = new('x', 32_768);
+
+    [Fact]
+    public void RedactionTokenMatchesTheSharedPresentationResource()
+    {
+        var resources = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "Strings", "en-US", "Resources.resw"));
+        var value = Assert.Single(resources.Root!.Elements("data"),
+            element => (string?)element.Attribute("name") == "SensitiveValueRedacted");
+
+        Assert.Equal(ContainerInspectRedactor.RedactedValue, (string)value.Element("value")!);
+    }
 
     [Fact]
     public void DefaultsToRedactedJsonAndCopyProjections()

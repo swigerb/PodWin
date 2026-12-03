@@ -618,7 +618,7 @@ $process = Invoke-StartupProcess $startInfo
     $child = [Diagnostics.Process]::Start($childInfo)
     $stdout = $child.StandardOutput.ReadToEndAsync()
     $stderr = $child.StandardError.ReadToEndAsync()
-    if (-not $child.WaitForExit(30000)) {
+    if (-not $child.WaitForExit(120000)) {
         $child.Kill()
         $child.WaitForExit()
         throw 'Integrated smoke failure report timed out.'

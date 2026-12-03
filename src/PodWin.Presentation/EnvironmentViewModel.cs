@@ -96,6 +96,9 @@ public sealed partial class EnvironmentViewModel : ObservableObject
     [ObservableProperty]
     public partial string? DiscoveryHelpText { get; private set; }
 
+    [ObservableProperty]
+    public partial bool IsDiscoveryHelpVisible { get; private set; }
+
     public string DiscoveryAccessKey => strings.GetString("EnvironmentDiscoverAccessKey");
 
     public string StatusTitle => strings.GetString("EnvironmentStatusTitle");
@@ -234,12 +237,11 @@ public sealed partial class EnvironmentViewModel : ObservableObject
         canUseRuntime = runtimeAvailable;
         ownedSession = ownedTarget;
         var actions = EnvironmentActions.For(input, runtimeAvailable);
-        DiscoveryActionLabel = input.HasSuccessfulDiscovery
-            ? strings.GetString("DiscoveryNoticeRetry")
-            : discoveryActionLabel;
+        DiscoveryActionLabel = discoveryActionLabel;
         IsDiscoverVisible = actions.IsDiscoverVisible;
         IsDiscoverEnabled = actions.IsDiscoverEnabled;
-        DiscoveryHelpText = input.ConnectedSessionName is not null
+        IsDiscoveryHelpVisible = input.ConnectedSessionName is not null;
+        DiscoveryHelpText = IsDiscoveryHelpVisible
             ? strings.GetString("EnvironmentDiscoverDisabledHelp")
             : null;
         ProjectSessions();
@@ -280,9 +282,7 @@ public sealed partial class EnvironmentViewModel : ObservableObject
                 string.Format(CultureInfo.CurrentCulture,
                     strings.GetString("EnvironmentSessionId"), session.Id),
                 strings.GetString("EnvironmentSessionConnected"),
-                strings.GetString("EnvironmentSessionOwned"),
                 isConnected,
-                ownedSession == session,
                 actions.IsConnectVisible && !isConnected,
                 actions.IsConnectEnabled && !isConnected,
                 isConnected,
@@ -318,9 +318,7 @@ public sealed record EnvironmentSessionRow(
     RuntimeSession Session,
     string IdText,
     string ConnectedText,
-    string OwnedText,
     bool IsConnected,
-    bool IsOwned,
     bool IsConnectVisible,
     bool IsConnectEnabled,
     bool IsDisconnectVisible,

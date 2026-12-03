@@ -22,7 +22,7 @@
     <x:Double x:Key="PodWinSpaceLarge">16</x:Double>
     <x:Double x:Key="PodWinShellMaxWidth">1728</x:Double>
     <x:Double x:Key="PodWinReadingMaxWidth">1072</x:Double>
-    <x:Double x:Key="PodWinPropertyLabelMaxWidth">160</x:Double>
+    <x:Double x:Key="PodWinPropertyLabelMaxWidth">164</x:Double>
     <x:Double x:Key="PodWinSettingsIconSize">20</x:Double>
     <x:Double x:Key="PodWinAboutIconSize">32</x:Double>
     <x:Double x:Key="PodWinTitleBarSearchMinWidth">240</x:Double>
@@ -145,6 +145,10 @@
         <Setter Property="Height" Value="10" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Fill" Value="{ThemeResource TextFillColorTertiaryBrush}" />
+    </Style>
+    <Style x:Key="PodWinStaleContainerStateDotStyle" TargetType="Ellipse"
+           BasedOn="{StaticResource PodWinStateNeutralDotStyle}">
+        <Setter Property="Fill" Value="{ThemeResource SystemFillColorCautionBrush}" />
     </Style>
     <!-- Compact status badge: secondary control fill with a card stroke, as the MCP on/off badge. -->
     <Style x:Key="PodWinPillStyle" TargetType="Border">
