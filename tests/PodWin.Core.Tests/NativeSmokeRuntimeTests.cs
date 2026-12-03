@@ -34,6 +34,18 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains($"Invoke-Button '{actionId}'", script, StringComparison.Ordinal);
         Assert.Contains($"Assert-FocusWithin '{filterId}'", script, StringComparison.Ordinal);
         Assert.Contains(query, script, StringComparison.Ordinal);
+        if (actionId == "NetworksClearFilters")
+        {
+            var clearFilters = script.IndexOf("Invoke-Button 'NetworksClearFilters'",
+                StringComparison.Ordinal);
+            var focus = script.IndexOf(
+                "Assert-FocusWithin 'NetworksSearch' 'focus returned to the Networks filter after Clear filters'",
+                clearFilters, StringComparison.Ordinal);
+            var detachedTrace = script.IndexOf(
+                "Assert-Calls 0 $detachedNetworkTrace", focus, StringComparison.Ordinal);
+            Assert.True(focus > clearFilters && detachedTrace > focus,
+                "the detached Networks clear-filters check must restore focus before using the detached trace");
+        }
     }
 
     [Theory]
@@ -1509,7 +1521,8 @@ public sealed class NativeSmokeRuntimeTests
             "$snapshot = Wait-ForUi { By-Id 'SnapshotText' } \"$destination status row after pseudo navigation\"",
             pseudo, StringComparison.Ordinal);
         Assert.Contains(
-            "$ready = Wait-ForUi { By-Id $readyId } \"$destination readiness marker after pseudo navigation\"",
+            "$ready = Wait-VisiblePageContent $destination $readyId `\n" +
+            "            \"$destination readiness marker after pseudo navigation\"",
             pseudo, StringComparison.Ordinal);
         Assert.DoesNotMatch(@"Assert-VisibleBounds\s+\(By-Id\s", pseudo);
 
@@ -3785,9 +3798,9 @@ public sealed class NativeSmokeRuntimeTests
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
         var source = await File.ReadAllTextAsync(sourcePath);
         const string fixedTarget =
-            "$sentinelElement = Wait-ForUi { By-Id $Sentinel }";
+            "$sentinelElement = Wait-VisiblePageContent $Destination $Sentinel";
         const string regressedTarget =
-            "$sentinel = Wait-ForUi { By-Id $Sentinel }";
+            "$sentinel = Wait-VisiblePageContent $Destination $Sentinel";
         var targetOffset = source.IndexOf(fixedTarget, StringComparison.Ordinal);
         Assert.True(targetOffset >= 0, "The fixed page-layout sentinel assignment was not found.");
         Assert.Equal(targetOffset, source.LastIndexOf(fixedTarget, StringComparison.Ordinal));
@@ -4649,7 +4662,11 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(argument, source, StringComparison.Ordinal);
         Assert.Contains("Assert-Arm64Journey", source, StringComparison.Ordinal);
         Assert.Contains(
-            "$pageReady.Current.BoundingRectangle.Width -gt 0 -and $pageReady.Current.BoundingRectangle.Height -gt 0",
+            "Wait-VisiblePageContent $pageName $page[1]",
+            source,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Test-VisibleBounds $pageReady $viewport",
             source,
             StringComparison.Ordinal);
         foreach (var action in new[]
@@ -4686,8 +4703,45 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("ImagesConnectSession", normalized, StringComparison.Ordinal);
         Assert.Contains("VolumesConnectSession", normalized, StringComparison.Ordinal);
         Assert.Contains("expected at least 12 DIP", normalized, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("recovered Containers Connect action", normalized, StringComparison.Ordinal);
+        Assert.Contains("the recovered first-run setup card", normalized, StringComparison.Ordinal);
+        Assert.Contains("the recovered setup card replacing the Containers Connect action",
+            normalized, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "Wait-ForUi { By-Id 'ContainersConnectSession' } 'recovered Containers Connect action'",
+            normalized, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "Assert-DisabledButton 'RefreshButton' 'Discovery recovery connected a session.'",
+            normalized, StringComparison.Ordinal);
         Assert.DoesNotContain("Retry discovery stays available", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ContainersHarnessAcceptsOnlyVisiblePageOrSingleShellCta()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var helper = FunctionBody(source, "function Wait-VisiblePageContent(");
+        Assert.Contains("if (Test-VisibleBounds $pageReady $viewport)", helper,
+            StringComparison.Ordinal);
+        Assert.Contains("'FirstRunSetupCard', 'RuntimeUnavailableActions'", helper,
+            StringComparison.Ordinal);
+        Assert.Contains("if (-not (By-Id 'ContainersConnectSession')) { $true }", helper,
+            StringComparison.Ordinal);
+        Assert.Contains("'ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton'",
+            helper, StringComparison.Ordinal);
+        Assert.Contains("MEASURED:", helper, StringComparison.Ordinal);
+
+        var pseudo = FunctionBody(source, "function Assert-PseudoLocaleJourney(");
+        var accessKeys = FunctionBody(source,
+            "function Assert-AccessKeyTipsOnEveryDestination(");
+        var arm64 = FunctionBody(source, "function Assert-Arm64Journey {");
+        Assert.Contains("Wait-VisiblePageContent $destination $readyId", pseudo,
+            StringComparison.Ordinal);
+        Assert.Contains("Wait-VisiblePageContent $expected[0] $expected[1]", accessKeys,
+            StringComparison.Ordinal);
+        Assert.Contains("Wait-VisiblePageContent $pageName $page[1]", arm64,
+            StringComparison.Ordinal);
     }
 
     [Fact]

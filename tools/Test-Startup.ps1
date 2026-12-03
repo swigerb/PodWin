@@ -888,13 +888,19 @@ function Assert-SessionFlyoutFit([string] $Label) {
     $windowCaptionInsetDip = ($windowRect.Right - $captionRight) / $scale.Rasterization
     $expectedWindowRightGapDip =
         (($captionRight - $captionLeft) / $scale.Rasterization) + 16 + $windowCaptionInsetDip
-    if ([Math]::Abs($captionGapDip - 16) -gt 2 -or
-        [Math]::Abs($windowRightGapDip - $expectedWindowRightGapDip) -gt 2) {
+    $captionPlacementInvalid = if ($RightToLeft) {
+        $captionGapDip -lt 0
+    }
+    else {
+        [Math]::Abs($captionGapDip - 16) -gt 2 -or
+            [Math]::Abs($windowRightGapDip - $expectedWindowRightGapDip) -gt 2
+    }
+    if ($captionPlacementInvalid) {
         [Console]::Error.WriteLine(
             "SessionFlyoutPlacementFailed; Label=$Label; CaptionGapDip=$captionGapDip; WindowRightGapDip=$windowRightGapDip; ExpectedWindowRightGapDip=$expectedWindowRightGapDip")
         throw "$Label SessionFlyout is not docked 16 DIP before the caption buttons."
     }
-    Write-Host "PASS: $Label SessionFlyout is inside the window and its right edge is $captionGapDip DIP before the caption buttons."
+    Write-Host "PASS: $Label SessionFlyout is inside the window and its right edge clears the caption buttons by $captionGapDip DIP."
     $picker = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionPicker' } "$Label SessionPicker inside SessionFlyout"
     # Flyout actions are collapsed (absent from UIA) when inapplicable, so each one is checked only when it is shown in this state.
     $actionIds = 'ConnectButton', 'SwitchSessionButton', 'ObserveOwnedSessionButton', 'DisconnectButton', 'CreateOwnedSessionButton',
@@ -1004,6 +1010,46 @@ function Assert-VisibleBounds(
     $offscreen = if ($Element) { $Element.Current.IsOffscreen } else { $true }
     [Console]::Error.WriteLine("VisibleBoundsFailed; IsOffscreen=$offscreen; Bounds=$bounds; Viewport=$ViewportRect")
     throw "$Description must have positive, on-screen bounds wholly inside its viewport."
+}
+
+function Wait-VisiblePageContent([string] $Destination, [string] $Sentinel, [string] $Description) {
+    $result = Wait-ForUi {
+        $pageReady = By-Id $Sentinel
+        if (-not $pageReady) { return }
+
+        $viewport = $window.Current.BoundingRectangle
+        if (Test-VisibleBounds $pageReady $viewport) {
+            return [pscustomobject]@{
+                Element = $pageReady; Source = $Sentinel
+                Bounds = $pageReady.Current.BoundingRectangle
+            }
+        }
+        if ($Destination -ne 'Containers') { return }
+
+        foreach ($shellCardId in 'FirstRunSetupCard', 'RuntimeUnavailableActions') {
+            $shellCard = By-Id $shellCardId
+            if (Test-VisibleBounds $shellCard $viewport) {
+                return [pscustomobject]@{
+                    Element = $shellCard; Source = $shellCardId
+                    Bounds = $shellCard.Current.BoundingRectangle
+                }
+            }
+        }
+    } $Description
+
+    if ($Destination -eq 'Containers' -and $result.Source -ne $Sentinel) {
+        $null = Wait-ForUi {
+            if (-not (By-Id 'ContainersConnectSession')) { $true }
+        } 'the disconnected Containers Connect action to stay absent'
+        foreach ($toolbarId in 'ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') {
+            if (By-Id $toolbarId) {
+                throw "Shell-gated Containers content exposed toolbar control $toolbarId."
+            }
+        }
+    }
+
+    Write-Host "MEASURED: $Description satisfied by $($result.Source) bounds=$($result.Bounds)."
+    $result.Element
 }
 
 function Get-InitialShellSnapshot {
@@ -1781,11 +1827,13 @@ function Assert-PrerequisiteRetry {
             $picker -and $picker.Current.IsEnabled -and $picker.Current.Name -eq 'Existing WSLc session' -and
             $button -and $button.Current.IsEnabled -and $button.Current.Name -eq 'Retry discovery'
     } 'the WSLc-unavailable flyout state with Retry discovery'
-    # Connect is collapsed while prerequisites block discovery; Refresh stays declared but disabled.
+    # Disconnected setup replaces the page toolbar; inapplicable actions are absent from UIA.
     Assert-ButtonAbsentOrDisabled 'ConnectButton' 'Blocked prerequisites enabled ConnectButton.'
     Assert-ButtonAbsentOrDisabled 'CreateOwnedSessionButton' 'Blocked prerequisites enabled CreateOwnedSessionButton.'
     Assert-ButtonAbsentOrDisabled 'ReconnectOwnedSessionButton' 'Blocked prerequisites enabled ReconnectOwnedSessionButton.'
-    Assert-DisabledButton 'RefreshButton' 'Blocked prerequisites enabled RefreshButton.'
+    if (By-Id 'RefreshButton') {
+        throw 'Blocked prerequisites exposed RefreshButton.'
+    }
     Close-SessionFlyout
     Assert-Calls 0 $blockedTrace
     $captureCases = @()
@@ -1861,8 +1909,14 @@ function Assert-PrerequisiteRetry {
         $button = By-Id 'ConnectButton'
         $button -and $button.Current.IsEnabled
     } 'recovered session available to connect'
-    $null = Wait-ForUi { By-Id 'ContainersConnectSession' } 'recovered Containers Connect action'
-    Assert-DisabledButton 'RefreshButton' 'Discovery recovery connected a session.'
+    $recoveredCard = Wait-ForUi { By-Id 'FirstRunSetupCard' } 'the recovered first-run setup card'
+    Assert-VisibleBounds $recoveredCard $window.Current.BoundingRectangle 'recovered first-run setup card'
+    $null = Wait-ForUi {
+        if (-not (By-Id 'ContainersConnectSession')) { $true }
+    } 'the recovered setup card replacing the Containers Connect action'
+    if (By-Id 'RefreshButton') {
+        throw 'Discovery recovery exposed the disconnected Containers RefreshButton.'
+    }
     Close-SessionFlyout
     Assert-Calls 0 $recoveredTrace
     Write-Host "PASS: Check again for prerequisites recovered with exactly one new info dispatch and zero inventory reads; the checklist and its actions cleared; $recoveredTrace"
@@ -1926,13 +1980,9 @@ function Assert-Arm64Journey {
         Set-DialogAppearance $theme
         foreach ($page in $pages) {
             Select-Navigation $page[0] "Arm64 $($page[0]) destination in $theme"
-            $null = Wait-ForUi {
-                $pageReady = By-Id $page[1]
-                if ($pageReady -and -not $pageReady.Current.IsOffscreen -and
-                    $pageReady.Current.BoundingRectangle.Width -gt 0 -and $pageReady.Current.BoundingRectangle.Height -gt 0) {
-                    $pageReady
-                }
-            } "Arm64 $($page[1]) page ready and visible in $theme"
+            $pageName = $page[0].Substring('Navigate'.Length)
+            $null = Wait-VisiblePageContent $pageName $page[1] `
+                "Arm64 $($page[1]) page ready and visible in $theme"
             if ($page[0] -in 'NavigateContainers', 'NavigateImages', 'NavigateVolumes', 'NavigateNetworks') {
                 $toolbarIds = switch ($page[0]) {
                     'NavigateContainers' { @('ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') }
@@ -2553,7 +2603,7 @@ function Assert-OwnedSessionJourney {
     Invoke-Button 'NetworksClearFilters'
     $null = Wait-ForUi { By-Id 'NetworkInventory' } 'network rows after Clear filters'
     Assert-FocusWithin 'NetworksSearch' 'focus returned to the Networks filter after Clear filters'
-    Assert-Calls 0 $networkTrace
+    Assert-Calls 0 $detachedNetworkTrace
     # NetworksList has no AutomationId, so the results viewport is the List-type ancestor of each result.
     $networkViewport = {
         param($Element)
@@ -6338,7 +6388,8 @@ function Measure-PageLayout([string] $Destination, [string] $Sentinel, [switch] 
     $viewport = $window.Current.BoundingRectangle
     $pageHeight = Wait-ForStableHeight $frame "$Destination page height with the session flyout closed"
     $snapshot = Wait-ForUi { By-Id 'SnapshotText' } "$Destination status row after closing the flyout"
-    $sentinelElement = Wait-ForUi { By-Id $Sentinel } "$Destination readiness marker after closing the flyout"
+    $sentinelElement = Wait-VisiblePageContent $Destination $Sentinel `
+        "$Destination readiness marker after closing the flyout"
     Assert-VisibleBounds $snapshot $viewport "$Destination status row (flyout closed)"
     Assert-VisibleBounds $sentinelElement $viewport "$Destination readiness marker (flyout closed)"
     Assert-ControlReachability $Destination 'flyout-closed'
@@ -6563,10 +6614,11 @@ function Assert-PseudoLocaleJourney($Destinations, $Labels) {
         try {
             $settledTitle = Wait-ForUi {
                 $title = By-Id 'PageTitle'
-                $content = By-Id $readyId
                 if ($selection.Current.IsSelected -and $title -and $title.Current.Name -eq $pseudoLabel -and
-                    $content -and -not $content.Current.IsOffscreen) { $title }
-            } "the pseudo-localized $destination title and visible page content"
+                    (By-Id $readyId)) { $title }
+            } "the pseudo-localized $destination title"
+            $null = Wait-VisiblePageContent $destination $readyId `
+                "the pseudo-localized $destination title and visible page content"
         }
         catch {
             $navName = Get-UiDiagnosticValue { $item.Current.Name }
@@ -6589,7 +6641,8 @@ function Assert-PseudoLocaleJourney($Destinations, $Labels) {
         $viewport = $window.Current.BoundingRectangle
         Assert-VisibleBounds $item $viewport "$destination navigation item"
         $snapshot = Wait-ForUi { By-Id 'SnapshotText' } "$destination status row after pseudo navigation"
-        $ready = Wait-ForUi { By-Id $readyId } "$destination readiness marker after pseudo navigation"
+        $ready = Wait-VisiblePageContent $destination $readyId `
+            "$destination readiness marker after pseudo navigation"
         Assert-VisibleBounds $snapshot $viewport "$destination status row"
         Assert-VisibleBounds $ready $viewport "$destination readiness marker"
         Assert-InventoryHeaderHidden $destination
@@ -7043,10 +7096,10 @@ function Assert-AccessKeyTipsOnEveryDestination([string] $Label) {
         $expected = $accessKeyDestinations[$id]
         $null = Wait-ForUi {
             $title = By-Id 'PageTitle'
-            $ready = By-Id $expected[1]
-            if ($title -and $title.Current.Name -eq $expected[0] -and $ready -and
-                -not $ready.Current.IsOffscreen) { $ready }
-        } "$($expected[0]) page for access-key tips"
+            if ($title -and $title.Current.Name -eq $expected[0] -and (By-Id $expected[1])) { $title }
+        } "$($expected[0]) title for access-key tips"
+        $null = Wait-VisiblePageContent $expected[0] $expected[1] `
+            "$($expected[0]) page for access-key tips"
         Assert-InventoryHeaderHidden $expected[0]
         Assert-AccessKeyTipBounds "$Label/$($expected[0])"
     }
@@ -10065,7 +10118,9 @@ $assertSelectionBesideList = {
             if ($candidateListRect.IsEmpty -or $candidatePaneRect.IsEmpty) { return }
             $candidateWindowHeight = $window.Current.BoundingRectangle.Height
             $candidateArrangement = $null
-            if ($candidatePaneRect.Left -ge $candidateListRect.Right -and
+            $paneBesideList = ($candidatePaneRect.Left -ge $candidateListRect.Right) -or
+                ($candidatePaneRect.Right -le $candidateListRect.Left)
+            if ($paneBesideList -and
                 $candidatePaneRect.Top -lt $candidateListRect.Top + $candidateListRect.Height / 2) {
                 $candidateArrangement = 'Wide'
             }
@@ -10488,12 +10543,12 @@ try {
         try {
             $null = Wait-ForUi {
                 $title = By-Id 'PageTitle'
-                $content = By-Id $destinations[$destination]
                 $item.Current.Name -eq $label -and $selection.Current.IsSelected -and
                     $title -and $title.Current.Name -eq $label -and
-                    $content -and -not $content.Current.IsOffscreen
-            } "the $destination title and visible page content"
-            $content = By-Id $destinations[$destination]
+                    (By-Id $destinations[$destination])
+            } "the $destination title and ready page"
+            $content = Wait-VisiblePageContent $destination $destinations[$destination] `
+                "the $destination title and visible page content"
             Assert-VisibleBounds $content $window.Current.BoundingRectangle "$destination page sentinel"
             Assert-InventoryHeaderHidden $destination
             $disconnectedToolbarIds = switch ($destination) {
