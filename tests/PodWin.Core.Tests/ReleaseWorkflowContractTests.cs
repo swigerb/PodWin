@@ -211,6 +211,41 @@ public sealed class ReleaseWorkflowContractTests
     }
 
     [Fact]
+    public async Task GuardedDraftReusesRestOnlyDraftAfterGetById()
+    {
+        using var fixture = await GuardedDraftFixture.CreateAsync("rest-only-draft", singleAsset: true);
+
+        var result = await fixture.RunAsync();
+
+        Assert.Equal(0, result.ExitCode);
+        var calls = fixture.Calls();
+        Assert.DoesNotContain(calls, call => call.Contains(
+            "-X POST repos/swigerb/PodWin/releases -f", StringComparison.Ordinal));
+        var getIndex = Array.IndexOf(calls, "api repos/swigerb/PodWin/releases/701");
+        var uploadIndex = Array.FindIndex(calls, call => call.Contains(
+            "https://uploads.github.com/repos/swigerb/PodWin/releases/701/assets?name=", StringComparison.Ordinal));
+        Assert.True(getIndex >= 0 && uploadIndex > getIndex);
+        Assert.Single(calls, call => call.Contains("uploads.github.com", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("rest-only-published")]
+    [InlineData("graphql-only-published")]
+    public async Task GuardedDraftRefusesOneSidedPublishedRelease(string scenario)
+    {
+        using var fixture = await GuardedDraftFixture.CreateAsync(scenario);
+
+        var result = await fixture.RunAsync();
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("Refusing to modify a published release.", result.Output);
+        var calls = fixture.Calls();
+        Assert.DoesNotContain(calls, call => call.Contains(
+            "-X POST repos/swigerb/PodWin/releases -f", StringComparison.Ordinal));
+        Assert.DoesNotContain(calls, call => call.Contains("uploads.github.com", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task GuardedDraftFailsClosedWhenDiscoveryIdsDisagree()
     {
         using var fixture = await GuardedDraftFixture.CreateAsync("id-mismatch");
@@ -475,7 +510,7 @@ public sealed class ReleaseWorkflowContractTests
             this.scenario = scenario;
         }
 
-        public static async Task<GuardedDraftFixture> CreateAsync(string scenario)
+        public static async Task<GuardedDraftFixture> CreateAsync(string scenario, bool singleAsset = false)
         {
             var directory = Path.Combine(
                 SourceTree.Root(), "artifacts", "guarded-draft-tests", Guid.NewGuid().ToString("N"));
@@ -483,7 +518,8 @@ public sealed class ReleaseWorkflowContractTests
             Directory.CreateDirectory(assets);
             await File.WriteAllTextAsync(Path.Combine(directory, "notes.md"), "Release notes");
             await File.WriteAllTextAsync(Path.Combine(assets, "a.txt"), "a");
-            await File.WriteAllTextAsync(Path.Combine(assets, "b.bin"), "b");
+            if (!singleAsset)
+                await File.WriteAllTextAsync(Path.Combine(assets, "b.bin"), "b");
             var fake = Path.Combine(directory, "Fake-Gh.ps1");
             await File.WriteAllTextAsync(fake, fakeGhScript);
             return new GuardedDraftFixture(
@@ -577,6 +613,12 @@ public sealed class ReleaseWorkflowContractTests
                 if ($scenario -eq 'published') {
                     '{"id":701,"tag_name":"v1.3.0-rc.1","draft":false}'
                 }
+                if ($scenario -eq 'rest-only-draft') {
+                    '{"id":701,"tag_name":"v1.3.0-rc.1","draft":true}'
+                }
+                if ($scenario -eq 'rest-only-published') {
+                    '{"id":701,"tag_name":"v1.3.0-rc.1","draft":false}'
+                }
                 if ($scenario -eq 'two') {
                     '{"id":701,"tag_name":"v1.3.0-rc.1","draft":true}'
                     '{"id":702,"tag_name":"v1.3.0-rc.1","draft":true}'
@@ -593,6 +635,9 @@ public sealed class ReleaseWorkflowContractTests
                     '{"id":702,"tag_name":"v1.3.0-rc.1","draft":true}'
                 }
                 if ($scenario -eq 'graphql-draft-disagreement') {
+                    '{"id":701,"tag_name":"v1.3.0-rc.1","draft":false}'
+                }
+                if ($scenario -eq 'graphql-only-published') {
                     '{"id":701,"tag_name":"v1.3.0-rc.1","draft":false}'
                 }
                 if ($scenario -eq 'published') {

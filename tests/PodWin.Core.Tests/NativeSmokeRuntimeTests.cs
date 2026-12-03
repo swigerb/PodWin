@@ -3523,6 +3523,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("$focused.Current.AutomationId -ceq $killId", journey, StringComparison.Ordinal);
         Assert.Contains("Assert-Calls 0 $startupTrace", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("Invoke-Button", journey, StringComparison.Ordinal);
+        Assert.DoesNotContain("InvokePattern", journey, StringComparison.Ordinal);
+        Assert.DoesNotContain(".Invoke()", journey, StringComparison.Ordinal);
         Assert.Contains("AgentSandboxLogsNavigation", SourceTree.Read(
             @"src\PodWin.App\AgentSandboxesPage.xaml.cs"), StringComparison.Ordinal);
         Assert.DoesNotContain("0x0D", journey, StringComparison.Ordinal);
@@ -3689,8 +3691,8 @@ public sealed class NativeSmokeRuntimeTests
             "runtime.StopAgentSandboxAsync(id, token);",
             fixture, StringComparison.Ordinal);
         Assert.Contains("if (!runtime.IsAgentOperationConsent || id !=", fixture, StringComparison.Ordinal);
-        Assert.Contains("runtime.RecordAgentSandboxOperation(SandboxOperation.Destroy);", fixture,
-            StringComparison.Ordinal);
+        Assert.Contains("operations.RunAsync(", fixture, StringComparison.Ordinal);
+        Assert.Contains("SandboxOperation.Destroy", fixture, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -5179,7 +5181,7 @@ public sealed class NativeSmokeRuntimeTests
             for (var run = 0; run < 2; run++)
             {
                 var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory,
-                    @"WindowsPowerShell\v1.0\powershell.exe")) { RedirectStandardError = true, UseShellExecute = false };
+                    @"WindowsPowerShell\v1.0\powershell.exe")) { RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
                 foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script,
                     "-Source", source, "-Output", output })
                 {
@@ -7701,9 +7703,9 @@ public sealed class NativeSmokeRuntimeTests
             [NativeSmokeRuntime.AgentOperationConsentArgument]);
         var session = new AgentSandboxSession();
         var dialogs = new AgentOperationDialogs([false, false, false, true]);
-        var manager = new AgentOperationManager();
         var consent = new AgentSandboxConsent(session, dialogs, new InlineAgentDispatcher());
-        var scenario = new NativeSmokeAgentOperationConsentScenario(session, consent, manager, runtime);
+        var manager = new AgentOperationManager(() => consent, runtime);
+        var scenario = new NativeSmokeAgentOperationConsentScenario(session, manager, runtime);
 
         await scenario.RunAsync(default);
 
@@ -7711,9 +7713,31 @@ public sealed class NativeSmokeRuntimeTests
             [SandboxOperation.Create, SandboxOperation.Execute,
                 SandboxOperation.Destroy, SandboxOperation.Create],
             dialogs.RequestedOperations.ToArray());
-        Assert.Equal([SandboxOperation.Create], manager.RecordedOperations.ToArray());
+        Assert.Equal(1, runtime.AgentSandboxOperations);
         Assert.True(NativeSmokeRuntime.AgentOperationArgv.SequenceEqual(dialogs.Requests[1].Argv));
         Assert.True(session.IsEnabled);
+    }
+
+    [Theory]
+    [InlineData(SandboxOperation.Create)]
+    [InlineData(SandboxOperation.Execute)]
+    [InlineData(SandboxOperation.Destroy)]
+    public async Task NativeSmokeSandboxManagerRequiresAnAuthorizationLease(SandboxOperation operation)
+    {
+        var runtime = NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.AgentOperationConsentArgument]);
+        var session = new AgentSandboxSession();
+        var authorizer = new AgentOperationAuthorizer();
+        var manager = new AgentOperationManager(() => authorizer, runtime);
+
+        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() =>
+            InvokeNativeSmokeOperationAsync(manager, operation));
+        Assert.Equal(0, runtime.AgentSandboxOperations);
+
+        authorizer.Granted = true;
+        await InvokeNativeSmokeOperationAsync(manager, operation);
+        Assert.Equal(1, runtime.AgentSandboxOperations);
+        Assert.Equal(1, authorizer.Releases);
     }
 
     [Fact]
@@ -7793,30 +7817,54 @@ public sealed class NativeSmokeRuntimeTests
 
     private sealed class AgentOperationManager : ISandboxManager
     {
+        private readonly NativeSmokeSandboxOperationGate operations;
+        public AgentOperationManager(Func<ISandboxAuthorizer> authorizer, NativeSmokeRuntime runtime) =>
+            operations = new NativeSmokeSandboxOperationGate(authorizer, runtime);
 #pragma warning disable CS0067
         public event EventHandler? Changed;
 #pragma warning restore CS0067
-        internal List<SandboxOperation> RecordedOperations { get; } = [];
-        public Task<SandboxInstance> CreateAsync(SandboxConfig config, CancellationToken token)
-        {
-            RecordedOperations.Add(SandboxOperation.Create);
-            return Task.FromResult(new SandboxInstance(
-                NativeSmokeRuntime.AgentOperationCreateId, "", SandboxState.Running,
-                DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddMinutes(1), null));
-        }
-        public Task<ExecResult> ExecuteAsync(Guid id, ImmutableArray<string> command, CancellationToken token)
-        {
-            RecordedOperations.Add(SandboxOperation.Execute);
-            return Task.FromResult(new ExecResult(0, "", "", false));
-        }
-        public Task<ImmutableArray<SandboxInstance>> ListAsync(CancellationToken token) => Task.FromResult<ImmutableArray<SandboxInstance>>([]);
+        public Task<SandboxInstance> CreateAsync(SandboxConfig config, CancellationToken token) =>
+            operations.RunAsync(SandboxOperation.Create, config, NativeSmokeRuntime.AgentOperationCreateId, [],
+                () => new SandboxInstance(NativeSmokeRuntime.AgentOperationCreateId, "", SandboxState.Running,
+                    DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddMinutes(1), null), token);
+        public Task<ExecResult> ExecuteAsync(Guid id, ImmutableArray<string> command, CancellationToken token) =>
+            operations.RunAsync(SandboxOperation.Execute, NativeSmokeRuntime.AgentOperationConfig, id, command,
+                () => new ExecResult(0, "", "", false), token);
+        public Task<ImmutableArray<SandboxInstance>> ListAsync(CancellationToken token) =>
+            Task.FromResult<ImmutableArray<SandboxInstance>>([]);
         public Task KillAsync(Guid id, CancellationToken token) => throw new NotSupportedException();
-        public Task DestroyAsync(Guid id, CancellationToken token)
-        {
-            RecordedOperations.Add(SandboxOperation.Destroy);
-            return Task.CompletedTask;
-        }
+        public Task DestroyAsync(Guid id, CancellationToken token) => operations.RunAsync(
+            SandboxOperation.Destroy, NativeSmokeRuntime.AgentOperationConfig, id, [], () => { }, token);
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    private static Task InvokeNativeSmokeOperationAsync(ISandboxManager manager, SandboxOperation operation) =>
+        operation switch
+        {
+            SandboxOperation.Create => manager.CreateAsync(NativeSmokeRuntime.AgentOperationConfig, default),
+            SandboxOperation.Execute => manager.ExecuteAsync(NativeSmokeRuntime.AgentOperationExistingId,
+                NativeSmokeRuntime.AgentOperationArgv, default),
+            SandboxOperation.Destroy => manager.DestroyAsync(
+                NativeSmokeRuntime.AgentOperationExistingId, default),
+            _ => throw new ArgumentOutOfRangeException(nameof(operation), operation, null)
+        };
+
+    private sealed class AgentOperationAuthorizer : ISandboxAuthorizer
+    {
+        public bool Granted { get; set; }
+        public int Releases { get; private set; }
+        public Task<ISandboxAuthorizationLease?> AuthorizeAsync(SandboxOperation operation, SandboxConfig config,
+            Guid id, ImmutableArray<string> argv, CancellationToken token) =>
+            Task.FromResult<ISandboxAuthorizationLease?>(Granted ? new Lease(() => Releases++) : null);
+
+        private sealed class Lease(Action release) : ISandboxAuthorizationLease
+        {
+            public ValueTask DisposeAsync()
+            {
+                release();
+                return ValueTask.CompletedTask;
+            }
+        }
     }
 
     private static string RepoFile(params string[] relative)

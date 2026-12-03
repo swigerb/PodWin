@@ -27,8 +27,7 @@ internal sealed record NativeSmokeAgentSandboxSnapshot(
 }
 
 internal sealed class NativeSmokeAgentOperationConsentScenario(
-    AgentSandboxSession session, AgentSandboxConsent consent, ISandboxManager manager,
-    NativeSmokeRuntime runtime)
+    AgentSandboxSession session, ISandboxManager manager, NativeSmokeRuntime runtime)
 {
     internal bool IsEnabled => runtime.IsAgentOperationConsent;
 
@@ -42,10 +41,6 @@ internal sealed class NativeSmokeAgentOperationConsentScenario(
         {
             try
             {
-                await using var lease = await consent.AuthorizeAsync(
-                    request.Operation, NativeSmokeRuntime.AgentOperationConfig, request.Id, request.Argv, token);
-                if (lease is null)
-                    throw new SandboxConsentRequiredException("The synthetic operation has no authorization lease.");
                 switch (request.Operation)
                 {
                     case SandboxOperation.Create:
@@ -77,6 +72,31 @@ internal sealed class NativeSmokeAgentOperationConsentScenario(
 
 internal sealed record NativeSmokeAgentOperationRequest(
     SandboxOperation Operation, Guid Id, ImmutableArray<string> Argv);
+
+internal sealed class NativeSmokeSandboxOperationGate(
+    Func<ISandboxAuthorizer> authorizer, NativeSmokeRuntime runtime)
+{
+    internal async Task<T> RunAsync<T>(SandboxOperation operation, SandboxConfig config, Guid id,
+        ImmutableArray<string> argv, Func<T> action, CancellationToken token)
+    {
+        await using var authorization = await authorizer().AuthorizeAsync(
+            operation, config, id, argv, token) ??
+            throw new SandboxConsentRequiredException("Consent was not granted.");
+        var result = action();
+        runtime.RecordAgentSandboxOperation(operation);
+        return result;
+    }
+
+    internal async Task RunAsync(SandboxOperation operation, SandboxConfig config, Guid id,
+        ImmutableArray<string> argv, Action action, CancellationToken token)
+    {
+        await using var authorization = await authorizer().AuthorizeAsync(
+            operation, config, id, argv, token) ??
+            throw new SandboxConsentRequiredException("Consent was not granted.");
+        action();
+        runtime.RecordAgentSandboxOperation(operation);
+    }
+}
 
 // Excluded from every configuration except NativeSmoke; arguments only select fake scenarios.
 internal sealed class NativeSmokeRuntime(
