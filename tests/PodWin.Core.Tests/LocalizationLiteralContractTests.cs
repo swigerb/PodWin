@@ -150,6 +150,8 @@ public sealed class LocalizationLiteralContractTests
             @"src\PodWin.App\Controls\PropertyGridControl.xaml.cs|PropertyGridValueStyle",
             @"src\PodWin.App\Controls\PropertyGridControl.xaml.cs|Value_",
             @"src\PodWin.App\Controls\PropertyGridControl.xaml.cs|Copy_",
+            @"src\PodWin.App\ContainersPage.xaml.cs|ContainerStatePill",
+            @"src\PodWin.App\ContainersPage.xaml.cs|ContainerStalePillStyle",
             @"src\PodWin.App\EnvironmentPage.xaml.cs|EnvironmentMetricValueStyle",
             @"src\PodWin.App\EnvironmentPage.xaml.cs|EnvironmentUnknownValueStyle",
             @"src\PodWin.App\EnvironmentPage.xaml.cs|EnvironmentSessionConnect_{}",

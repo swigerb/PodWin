@@ -31,6 +31,7 @@ public sealed partial class ContainersViewModel : ObservableObject
     public partial ContainerInventoryState InventoryState { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StaleSnapshotMessage))]
     public partial InventoryStaleReason? StaleReason { get; private set; }
 
     [ObservableProperty]
@@ -150,11 +151,15 @@ public sealed partial class ContainersViewModel : ObservableObject
         {
             if (!IsSnapshotStale)
                 return "";
-            var snapshotTime = CapturedAt ?? SessionStoppedAt;
-            return snapshotTime is { } time
-                ? Format("ContainersStaleSnapshotWarning",
+            var warningKey = IsSessionStopped
+                ? "ContainersStaleSnapshotWarning"
+                : StaleReason == InventoryStaleReason.ImagePull
+                    ? "ContainersStaleSnapshotAfterPull"
+                    : "ContainersStaleSnapshotNotice";
+            return CapturedAt is { } time
+                ? Format(warningKey,
                     time.ToLocalTime().ToString("g", CultureInfo.CurrentCulture))
-                : Format("ContainersStaleSnapshotWarning",
+                : Format(warningKey,
                     strings.GetString("ContainersSnapshotTimeUnknown"));
         }
     }
@@ -292,8 +297,6 @@ public sealed partial class ContainersViewModel : ObservableObject
     public void MarkSessionStopped(DateTimeOffset stoppedAt)
     {
         SessionStoppedAt = stoppedAt;
-        OnPropertyChanged(nameof(IsLoading));
-        OnPropertyChanged(nameof(StaleSnapshotMessage));
     }
 
     private IReadOnlyList<ContainerSummary>? ReuseUnchangedRows(IReadOnlyList<ContainerSummary>? rows)

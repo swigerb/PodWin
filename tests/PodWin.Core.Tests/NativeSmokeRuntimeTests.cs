@@ -5098,6 +5098,9 @@ public sealed class NativeSmokeRuntimeTests
             "Select-Navigation 'NavigateContainers' 'Containers after late owned-session termination'",
             body, StringComparison.Ordinal);
         Assert.Contains("By-Id 'ContainersStaleSnapshotWarning'", body, StringComparison.Ordinal);
+        Assert.Contains("SetScrollPercent", body, StringComparison.Ordinal);
+        Assert.Contains("containers-stale-scrolled-$($theme.ToLowerInvariant())", body,
+            StringComparison.Ordinal);
         Assert.Contains(
             "'Container states may no longer be active.'",
             body, StringComparison.Ordinal);
@@ -5123,6 +5126,50 @@ public sealed class NativeSmokeRuntimeTests
         Assert.DoesNotContain("Read", method.Value, StringComparison.Ordinal);
         Assert.DoesNotContain("Refresh", method.Value, StringComparison.Ordinal);
         Assert.DoesNotContain("ClearConnection", method.Value, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LateTerminationFixturePinsPopulatedScrollableStaleRows()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\NativeSmokeRuntime.cs").ReplaceLineEndings("\n");
+        Assert.Contains(
+            """ownedScenarioMode == NativeSmokeOwnedScenario.LateTermination""",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            """-with-a-deliberately-long-name-for-stale-inspector-wrapping""",
+            source, StringComparison.Ordinal);
+        Assert.Contains("? lateTerminationContainers", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LargeInventoryHarnessPinsReachableMultiSelection()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var body = FunctionBody(source, "function Assert-LargeInventory {");
+        Assert.Contains(".AddToSelection()", body, StringComparison.Ordinal);
+        Assert.Contains(
+            "$selectionCount.Current.Name -cne '2 selected'", body, StringComparison.Ordinal);
+        Assert.Contains("By-Id 'ContainerSelectionCount'", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ImagePullHarnessPinsTruthfulContainersStaleWarning()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var body = FunctionBody(source, "function Assert-ImagePullJourney {");
+        Assert.Contains(
+            "Select-Navigation 'NavigateContainers' 'Containers after owned image pull'",
+            body, StringComparison.Ordinal);
+        Assert.Contains(
+            "$pullStaleWarning.Current.Name.Contains('An image pull may have changed this inventory')",
+            body, StringComparison.Ordinal);
+        Assert.Contains(
+            "$pullStaleWarning.Current.Name.StartsWith('Session stopped'",
+            body, StringComparison.Ordinal);
     }
 
     [Fact]

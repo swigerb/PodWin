@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -19,6 +20,8 @@ namespace PodWin.App;
 
 public sealed partial class ContainersPage : Page
 {
+    private const string containerStatePillTag = "ContainerStatePill";
+    private const string staleContainerStatePillStyle = "ContainerStalePillStyle";
     internal const double WideContentWidth = 880;
     internal const double NarrowPaneShare = 0.4;
     // One three-line row (about 84 epx) plus selection margin; the pane yields before the list drops below it.
@@ -39,6 +42,7 @@ public sealed partial class ContainersPage : Page
     private Thickness emptyStatePadding;
     private double emptyStateSpacing;
     private readonly ResettableObservableCollection<ContainerSummary> displayedRows = [];
+    private readonly ConditionalWeakTable<Border, Microsoft.UI.Xaml.Style> statePillStyles = new();
     public ContainersViewModel ViewModel { get; private set; } = null!;
     public ContainersPage()
     {
@@ -243,7 +247,7 @@ public sealed partial class ContainersPage : Page
                 ? ContainerRowText.ItemId(row.Id)
                 : "");
         if (!args.InRecycleQueue)
-            ApplyStatePillAppearances(args.ItemContainer);
+            ApplyStatePillAppearances(args.ItemContainer.ContentTemplateRoot);
     }
 
     public static Visibility StateStatusVisibility(string? state, string? status) =>
@@ -260,15 +264,18 @@ public sealed partial class ContainersPage : Page
                 ApplyStatePillAppearances(container);
     }
 
-    private void ApplyStatePillAppearances(DependencyObject root)
+    private void ApplyStatePillAppearances(DependencyObject? root)
     {
-        if (root is Border { Tag: not null } pill)
+        if (root is null)
+            return;
+        if (root is Border { Tag: string tag } pill && tag == containerStatePillTag)
         {
-            if (pill.Tag is not Microsoft.UI.Xaml.Style)
-                pill.Tag = pill.Style;
-            pill.Style = ViewModel.IsSnapshotStale
-                ? ContainerStalePillStyleCarrier.Style
-                : (Microsoft.UI.Xaml.Style)pill.Tag;
+            var liveStyle = statePillStyles.GetValue(pill, static element => element.Style);
+            if (ViewModel.IsSnapshotStale && Resources.TryGetValue(
+                    staleContainerStatePillStyle, out var staleStyle))
+                pill.Style = (Microsoft.UI.Xaml.Style)staleStyle;
+            else
+                pill.Style = liveStyle;
         }
         for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
             ApplyStatePillAppearances(VisualTreeHelper.GetChild(root, index));

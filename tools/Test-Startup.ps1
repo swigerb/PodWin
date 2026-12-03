@@ -2819,6 +2819,20 @@ function Assert-LateTermination {
             $warning
         }
     } 'stale Containers snapshot warning after late owned-session termination'
+    $staleList = Wait-ForUi { By-Id 'ContainerInventory' } 'populated stale container inventory'
+    $staleScroll = $staleList.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+    $staleScroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 100)
+    $null = Wait-ForStableOffset 'ContainerInventory'
+    $staleRows = @(Get-RealizedListItems $staleList)
+    if ($staleRows.Count -lt 2) { throw 'Late termination did not realize stale rows after scrolling.' }
+    $staleRows[0].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $null = Wait-ForUi { By-Id 'ContainerInspectorName' } 'stale inspector after scrolling'
+    foreach ($theme in 'Light', 'Dark') {
+        Set-DialogAppearance $theme
+        Start-Sleep -Milliseconds 500
+        Save-DetailsScreenshot "containers-stale-scrolled-$($theme.ToLowerInvariant())"
+    }
+    Set-DialogAppearance 'Light'
     Assert-Calls 0 $terminateTrace
     Write-Host 'PASS: late termination showed the stale Containers warning without a runtime read.'
 
@@ -3387,6 +3401,15 @@ function Assert-ImagePullJourney {
     Save-DetailsScreenshot 'image-pull-completed'
     Assert-Calls 2 $pullTrace
     if (By-Name 'example.invalid/podwin/pulled') { throw 'The pulled image appeared before inventory was refreshed.' }
+    Select-Navigation 'NavigateContainers' 'Containers after owned image pull'
+    $pullStaleWarning = Wait-ForUi { By-Id 'ContainersStaleSnapshotWarning' } 'stale Containers warning after image pull'
+    if ($pullStaleWarning.Current.Name.StartsWith('Session stopped', [StringComparison]::Ordinal) -or
+        -not $pullStaleWarning.Current.Name.Contains('An image pull may have changed this inventory')) {
+        throw "Image pull used an untruthful stale Containers warning: '$($pullStaleWarning.Current.Name)'."
+    }
+    Save-DetailsScreenshot 'containers-stale-after-image-pull'
+    Assert-Calls 2 $pullTrace
+    Select-Navigation 'NavigateImages' 'Images after stale container warning check'
 
     # The result refresh is explicit and uses the same one-read path as the Images toolbar.
     Invoke-Button 'ImagePullRefresh'
@@ -5867,6 +5890,18 @@ function Assert-LargeInventory {
     $null = Wait-ForUi { Find-RowByText $list 'smoke-web-0000' } 'container rows after Clear filters'
     Assert-FocusWithin 'ContainerFilter' 'focus returned to the container filter after Clear filters'
     Assert-Calls 2 $connectedTrace
+    $visibleRows = @(Get-RealizedListItems $list)
+    if ($visibleRows.Count -lt 2) { throw 'Large inventory did not realize two rows for multi-selection.' }
+    $visibleRows[0].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $visibleRows[1].GetCurrentPattern(
+        [System.Windows.Automation.SelectionItemPattern]::Pattern).AddToSelection()
+    $selectionCount = Wait-ForUi { By-Id 'ContainerSelectionCount' } 'two-row container selection count'
+    if ($selectionCount.Current.Name -cne '2 selected') {
+        throw "Multi-selection count was '$($selectionCount.Current.Name)' instead of '2 selected'."
+    }
+    Save-DetailsScreenshot 'containers-multi-selection'
+    Invoke-Button 'ContainerClearSelection'
+    $null = Wait-ForUi { -not (By-Id 'ContainerSelectionCount') } 'multi-selection cleared'
     $script:largeInventoryRowAuditFailure = $null
     try {
         $realizedRows = Wait-ForUi {
@@ -10006,6 +10041,10 @@ function Assert-DialogGeometryJourney {
         # Capture before the viewport assertions move focus, so the compact pane shows the target beside the count.
         $null = Wait-ForUi { (By-Id 'ContainerInspectorName') -and
             (By-Id 'ContainerSelectionTarget') } 'the compact selection inspector'
+        $null = Wait-ForUi { By-Id 'ContainerSelectionTarget' } 'the named container selection target'
+        if (-not (Visible-Name 'Selected: smoke-web')) {
+            throw 'The single-selection target did not retain its selected container name.'
+        }
         Start-Sleep -Milliseconds 500
         Save-DetailsScreenshot "containers-selection-$($theme.ToLowerInvariant())"
         $selectionArrangement = & $assertSelectionBesideList 'Narrow'

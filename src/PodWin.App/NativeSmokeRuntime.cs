@@ -353,6 +353,11 @@ internal sealed class NativeSmokeRuntime(
         FormattableString.Invariant(
             $$"""{"ID":"{{index:x12}}0000000000000000000000000000000000000000000000000000","Names":"smoke-web-{{index:D4}}","Image":"smoke-image","State":"running","Status":"Up","Ports":""}""")));
 
+    private static readonly string lateTerminationContainers = string.Join('\n',
+        Enumerable.Range(0, LargeInventoryRows).Select(index =>
+            FormattableString.Invariant(
+                $$"""{"ID":"{{index:x12}}0000000000000000000000000000000000000000000000000000","Names":"smoke-web-{{index:D4}}{{(index == 0 ? "-with-a-deliberately-long-name-for-stale-inspector-wrapping" : "")}}","Image":"smoke-image","State":"running","Status":"Up","Ports":""}""")));
+
     private static readonly string largeImages = string.Join('\n', Enumerable.Range(0, LargeInventoryRows).Select(index =>
         FormattableString.Invariant(
             $$"""{"ID":"smoke-image-{{index:D4}}","Repository":"smoke-{{index:D4}}","Tag":"latest","Size":"1 MB"}""")));
@@ -593,7 +598,10 @@ internal sealed class NativeSmokeRuntime(
             return ("owned:network-remove", "");
         return arguments.ToArray() is ["--session", "PodWin", .. var command] ? command switch
         {
-            ["container", "list", "--all", "--no-trunc", "--format", "json"] => ("owned:containers", ""),
+            ["container", "list", "--all", "--no-trunc", "--format", "json"] =>
+                ("owned:containers", ownedScenarioMode == NativeSmokeOwnedScenario.LateTermination
+                    ? lateTerminationContainers
+                    : ""),
             ["image", "list", "--all", "--no-trunc", "--format", "json"] => ("owned:images", ownedImagePulled ? pulledImageList : ""),
             ["network", "list", "--no-trunc", "--format", "json"] => ("owned:networks", ownedNetworkList),
             ["network", "inspect", "--format", "json", OwnedNetworkId] => ("owned:network-inspect", ownedNetworkInspect),
