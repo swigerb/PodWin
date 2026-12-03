@@ -30,6 +30,7 @@ public sealed class ContainersInspectorTests
         Assert.False(model.IsInspectorStateAttention);
         Assert.False(model.IsInspectorStateNeutral);
         Assert.False(model.HasInspectorDetails);
+        Assert.Equal("", model.SelectionCountText);
         Assert.Equal("", model.InspectorCommand);
         Assert.Equal("", model.InspectorMounts);
         Assert.True(model.IsInspectorLoadHintVisible);
@@ -241,6 +242,7 @@ public sealed class ContainersInspectorTests
         Assert.False(model.IsInspectorLoadHintVisible);
         Assert.Equal("", model.InspectorId);
         Assert.Equal("", model.InspectorName);
+        Assert.Equal("2 selected", model.SelectionCountText);
     }
 
     [Theory]
@@ -375,6 +377,15 @@ public sealed class ContainersInspectorTests
 
         Assert.Equal("Exited (0) 2 hours ago", model.InspectorState);
     }
+
+    [Theory]
+    [InlineData("Created", "Created", false)]
+    [InlineData("Created", "created", false)]
+    [InlineData("Running", "Up 2 minutes", true)]
+    public void SecondaryStatusIsSuppressedWhenItDuplicatesTheStateLabel(
+        string stateLabel, string statusText, bool expected) =>
+        Assert.Equal(expected,
+            ContainersViewModel.IsSecondaryStatusDistinct(stateLabel, statusText));
 
     [Theory]
     [InlineData("running", "Running")]

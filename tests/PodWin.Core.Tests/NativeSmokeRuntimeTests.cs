@@ -557,6 +557,30 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void ContainerSelectionSmokeUsesInspectorMarkersInsteadOfSingleSelectionCount()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+
+        Assert.DoesNotContain("'1 selected'", source, StringComparison.Ordinal);
+        var journey = FunctionBody(source, "function Assert-DialogGeometryJourney {");
+        Assert.Contains("(By-Id 'ContainerInspectorName') -and", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("-not (By-Id 'ContainerInspectorName')", journey,
+            StringComparison.Ordinal);
+        var selectionLayout = Regex.Match(source,
+            @"(?ms)^\$assertSelectionBesideList = \{.*?^\}");
+        Assert.True(selectionLayout.Success);
+        Assert.Contains("$candidatePane = By-Id 'ContainerInspectorName'",
+            selectionLayout.Value, StringComparison.Ordinal);
+        Assert.Contains("ContainerSelectionCount must stay absent for a single selection",
+            selectionLayout.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("'ContainerSelectionCount', 'ContainerClearSelection'",
+            selectionLayout.Value, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ContainerRowHeightGuardScalesTextWithoutAllowing100PercentRegression()
     {
         var run = await RunExtractedHarnessFunctionsAsync(
@@ -5199,6 +5223,109 @@ public sealed class NativeSmokeRuntimeTests
             "Status=$statusStopped; TerminateVisible=$terminateVisible; Recovery=$recoveryPresent",
             body, StringComparison.Ordinal);
         Assert.Contains("Assert-Calls 0 $terminateTrace", body, StringComparison.Ordinal);
+        Assert.Contains("Close-SessionFlyout", body, StringComparison.Ordinal);
+        Assert.Contains("Find-RowByText $staleList $longStaleName", body, StringComparison.Ordinal);
+        Assert.Contains("$inspectorName.Current.Name -cne $longStaleName", body, StringComparison.Ordinal);
+        Assert.Contains(
+            "Select-Navigation 'NavigateContainers' 'Containers after late owned-session termination'",
+            body, StringComparison.Ordinal);
+        Assert.Contains("By-Id 'ContainersStaleSnapshotWarning'", body, StringComparison.Ordinal);
+        Assert.Contains("SetScrollPercent", body, StringComparison.Ordinal);
+        Assert.Contains(
+            "Select-Navigation 'NavigateContainers' \"stale Containers in $theme\"",
+            body, StringComparison.Ordinal);
+        Assert.Contains("containers-stale-scrolled-$($theme.ToLowerInvariant())", body,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "'Container states may no longer be active.'",
+            body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void StoppedConnectedOwnerMarksTheContainerSnapshotStaleWithoutReading()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var method = Regex.Match(source,
+            @"(?ms)^    private void ReportSessionFlow\(SessionLaunchFlowState state\).*?^    \}");
+
+        Assert.True(method.Success);
+        Assert.Contains("state == SessionLaunchFlowState.Stopped", method.Value,
+            StringComparison.Ordinal);
+        Assert.Contains("connectedSession is { } session", method.Value,
+            StringComparison.Ordinal);
+        Assert.Contains("session == sessionFlow.Target", method.Value,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "viewModel.Containers.MarkSessionStopped(DateTimeOffset.Now);",
+            method.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("Read", method.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("Refresh", method.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("ClearConnection", method.Value, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LateTerminationFixturePinsPopulatedScrollableStaleRows()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\NativeSmokeRuntime.cs").ReplaceLineEndings("\n");
+        Assert.Contains(
+            """ownedScenarioMode == NativeSmokeOwnedScenario.LateTermination""",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            """-with-a-deliberately-long-name-for-stale-inspector-wrapping""",
+            source, StringComparison.Ordinal);
+        Assert.Contains("? lateTerminationContainers", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LargeInventoryHarnessPinsReachableMultiSelection()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var body = FunctionBody(source, "function Assert-LargeInventory {");
+        Assert.Contains(".AddToSelection()", body, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($selectionCount.Current.Name -cne '2 selected') {",
+            body, StringComparison.Ordinal);
+        Assert.Contains("By-Id 'ContainerSelectionCount'", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ImagePullHarnessPinsTruthfulContainersStaleWarning()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var body = FunctionBody(source, "function Assert-ImagePullJourney {");
+        Assert.Contains(
+            "Select-Navigation 'NavigateContainers' 'Containers after owned image pull'",
+            body, StringComparison.Ordinal);
+        Assert.Contains(
+            "$pullStaleWarning.Current.Name.Contains('An image pull may have changed this inventory')",
+            body, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($pullStaleWarning.Current.Name.StartsWith('Session stopped', " +
+            "[StringComparison]::Ordinal) -or",
+            body, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ([string]::IsNullOrWhiteSpace($pullStaleWarning.Current.Name))",
+            body, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "Select-Navigation 'NavigateContainers' 'Containers after owned image pull'\n" +
+            "    Select-Navigation",
+            body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DialogGeometryHarnessPinsTheSelectedContainerName()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var body = FunctionBody(source, "function Assert-DialogGeometryJourney {");
+        Assert.Contains(
+            "if (-not (Visible-Name 'Selected: smoke-web')) {",
+            body, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -5562,6 +5689,10 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("if (-not $retainedRow) { return }", body, StringComparison.Ordinal);
         Assert.Contains("$focusOk = Test-FocusOnRow $rowText", body, StringComparison.Ordinal);
         Assert.Contains("$selected = $retainedState.Selected", body, StringComparison.Ordinal);
+        Assert.Contains("$null = Wait-ForUi { By-Id $SelectionAutomationId }",
+            body, StringComparison.Ordinal);
+        Assert.Contains("ContainerSelectionCount must stay absent for a single selection",
+            body, StringComparison.Ordinal);
         Assert.Contains("$sameOffset = $null -ne $offsetDelta -and $offsetDelta -le 1.0",
             body, StringComparison.Ordinal);
         Assert.Contains("if (-not $sameOffset -or -not $focusOk -or -not $selected -or -not $selectionVisible) {",
@@ -5573,6 +5704,10 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Assert-PinnedInventory 'Images' 'ImageInventoryHeader' 'ImageInventory'",
             journey, StringComparison.Ordinal);
         Assert.Contains("Assert-CompactUnknownImageUsage", journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "'ContainerInspectorName' '1,000 of 1,000 containers'",
+            journey, StringComparison.Ordinal);
+        Assert.DoesNotContain("'1 selected'", journey, StringComparison.Ordinal);
     }
 
     [Fact]

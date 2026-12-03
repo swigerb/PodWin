@@ -83,6 +83,61 @@ public sealed class XamlSharedStyleContractTests
     }
 
     [Fact]
+    public void StaleContainerPillsHaveThemeAwareOpacityAndArePinned()
+    {
+        var resources = XDocument.Load(Path.Combine(SourceTree.Root(), designResourcesPath)).Root!;
+        var themeDictionaries = Assert.Single(resources.Elements(), element =>
+            element.Name.LocalName.EndsWith(".ThemeDictionaries", StringComparison.Ordinal));
+        var themes = themeDictionaries.Elements().ToDictionary(
+            element => (string)element.Attribute(xamlNs + "Key")!,
+            element => Assert.Single(element.Elements(), child =>
+                (string?)child.Attribute(xamlNs + "Key") == "PodWinStalePillOpacity").Value.Trim());
+        Assert.Equal("0.7", themes["Default"]);
+        Assert.Equal("0.7", themes["Light"]);
+        Assert.Equal("1.0", themes["HighContrast"]);
+
+        var style = Assert.Single(resources.Elements(), element =>
+            (string?)element.Attribute(xamlNs + "Key") == "PodWinStaleContainerStatePillStyle");
+        var setters = style.Elements().ToDictionary(
+            element => (string)element.Attribute("Property")!,
+            element => (string)element.Attribute("Value")!);
+        Assert.Equal("{ThemeResource ControlFillColorSecondaryBrush}", setters["Background"]);
+        Assert.Equal("{ThemeResource PodWinStalePillOpacity}", setters["Opacity"]);
+
+        var page = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "ContainersPage.xaml"));
+        Assert.Equal(6, page.Descendants().Count(element =>
+            (string?)element.Attribute("Tag") == "ContainerStatePill"));
+        var countPanel = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ContainerSelectionCount");
+        Assert.Equal("{x:Bind ViewModel.IsMultiSelection, Mode=OneWay}",
+            (string?)countPanel.Parent!.Attribute("Visibility"));
+        var warning = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") ==
+                "ContainersStaleSnapshotWarning");
+        Assert.Equal("Polite", (string?)warning.Attribute("AutomationProperties.LiveSetting"));
+        var source = SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs").ReplaceLineEndings("\n");
+        Assert.Contains(
+            "if (e.PropertyName == nameof(ViewModel.IsSnapshotStale))\n" +
+            "            ApplyStatePillAppearances();",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            "if (!args.InRecycleQueue)\n" +
+            "            ApplyStatePillAppearances(args.ItemContainer.ContentTemplateRoot);",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            "if (root is Border { Tag: string tag } pill && tag == containerStatePillTag)",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            "if (ViewModel.IsSnapshotStale && Resources.TryGetValue(\n" +
+            "                    staleContainerStatePillStyle, out var staleStyle))",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            "pill.Style = (Microsoft.UI.Xaml.Style)staleStyle;",
+            source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void NavigationRailHasNoDockerDisclaimerButProductCopyRetainsIt()
     {
         var shell = XDocument.Load(Path.Combine(
