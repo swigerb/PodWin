@@ -316,6 +316,7 @@ param(
     [switch] $Volumes,
     [Parameter(ParameterSetName = 'AgentSandboxes')]
     [Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]
+    [Parameter(ParameterSetName = 'AgentSandboxesPseudoLocale', Mandatory)]
     [switch] $AgentSandboxes,
     [Parameter(ParameterSetName = 'RetainedStorage')]
     [switch] $RetainedStorage,
@@ -355,6 +356,7 @@ param(
     [Parameter(ParameterSetName = 'DialogGeometry')]
     [switch] $DialogGeometry,
     [Parameter(ParameterSetName = 'PseudoLocale')]
+    [Parameter(ParameterSetName = 'AgentSandboxesPseudoLocale', Mandatory)]
     [switch] $PseudoLocale,
     [Parameter(ParameterSetName = 'OffscreenPlacement')]
     [switch] $OffscreenPlacement,
@@ -4845,14 +4847,23 @@ function Assert-AgentSandboxesJourney {
         $textCondition = [System.Windows.Automation.PropertyCondition]::new(
             [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
             [System.Windows.Automation.ControlType]::Text)
+        $captionFormat = Get-ResourceValue 'AgentSandboxCaptionDeadline'
+        if ($PseudoLocale) { $captionFormat = Get-PseudoText $captionFormat }
+        $captionPlaceholder = $captionFormat.IndexOf('{0}', [StringComparison]::Ordinal)
+        if ($captionPlaceholder -lt 0) {
+            throw 'The Agent Sandbox caption deadline resource must contain the {0} placeholder.'
+        }
+        $captionPrefix = $captionFormat.Substring(0, $captionPlaceholder)
         $captions = @($list.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition) |
-            Where-Object { $_.Current.Name.StartsWith('TTL ends ', [StringComparison]::Ordinal) })
+            Where-Object {
+                $_.Current.Name.StartsWith($captionPrefix, [StringComparison]::Ordinal)
+            })
         if ($captions.Count -ne $expectedSandboxes.Count) {
             $observed = @($list.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition) |
                 ForEach-Object { $_.Current.Name })
             $sample = @($observed | Select-Object -First 3) -join ' | '
             [Console]::Error.WriteLine("AgentSandboxCaptionFailed; Theme=$theme; Expected=$($expectedSandboxes.Count); Actual=$($captions.Count); TextCount=$($observed.Count); TextSample=$sample")
-            throw 'Every populated Agent Sandbox card must start its visible caption with TTL ends.'
+            throw 'Every populated Agent Sandbox card must expose its localized TTL deadline caption.'
         }
 
         foreach ($sandbox in $expectedSandboxes) {
@@ -4860,7 +4871,11 @@ function Assert-AgentSandboxesJourney {
             $copyContainerId = "AgentSandboxCopyContainerId_$($sandbox.MachineId)"
             $killId = "AgentSandboxKill_$($sandbox.MachineId)"
             $containerId = [string]::new([char] $sandbox.ContainerCharacter, 64)
-            $expectedName = "Copy container ID $containerId"
+            $copyContainerNameFormat = Get-ResourceValue 'AgentSandboxCopyContainerIdName'
+            if ($PseudoLocale) {
+                $copyContainerNameFormat = Get-PseudoText $copyContainerNameFormat
+            }
+            $expectedName = $copyContainerNameFormat -f $containerId
             $copySandbox = Wait-ForUiOptional { By-Id $copySandboxId } 5000
             $copyContainer = Wait-ForUiOptional { By-Id $copyContainerId } 5000
             $kill = Wait-ForUiOptional { By-Id $killId } 5000
@@ -4877,6 +4892,7 @@ function Assert-AgentSandboxesJourney {
             $expectedKillLabel = Get-ResourceValue $(
                 if ($sandbox.Stopping) { 'AgentSandboxKillStoppingLabel.Text' }
                 else { 'AgentSandboxKillLabel.Text' })
+            if ($PseudoLocale) { $expectedKillLabel = Get-PseudoText $expectedKillLabel }
             $killLabel = @( $kill.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition) |
                 Where-Object { -not $_.Current.IsOffscreen -and $_.Current.Name -ceq $expectedKillLabel })
             if ($killLabel.Count -ne 1) {
@@ -4893,7 +4909,11 @@ function Assert-AgentSandboxesJourney {
                 $element = By-Id $copyContainerId
                 if ($element -and -not $element.Current.IsOffscreen) { $element }
             } 5000
-            $containerIdTextName = "Container ID $containerId"
+            $containerIdTextNameFormat = Get-ResourceValue 'AgentSandboxContainerIdName'
+            if ($PseudoLocale) {
+                $containerIdTextNameFormat = Get-PseudoText $containerIdTextNameFormat
+            }
+            $containerIdTextName = $containerIdTextNameFormat -f $containerId
             $containerIdText = Wait-ForUiOptional {
                 $element = By-Name $containerIdTextName
                 if ($element -and -not $element.Current.IsOffscreen) { $element }
@@ -4903,7 +4923,8 @@ function Assert-AgentSandboxesJourney {
                 (Get-ResourceValue 'AgentSandboxTtlMinutes'),
                 (Get-ResourceValue 'AgentSandboxTtlHoursMinutes')
             ) | ForEach-Object {
-                $pattern = [regex]::Escape($_)
+                $format = if ($PseudoLocale) { Get-PseudoText $_ } else { $_ }
+                $pattern = [regex]::Escape($format)
                 $pattern = $pattern.Replace('\{0}', '\d+').Replace('\{1:00}', '\d{2}')
                 "^$pattern$"
             }
@@ -11306,7 +11327,9 @@ try {
     if ($Volumes) { $startInfo.Arguments = '--native-smoke-volumes' }
     if ($LongSessionName) { $startInfo.Arguments = '--native-smoke-long-session-name' }
     if ($SecondInstance) { $startInfo.Arguments = '--native-smoke-single-instance' }
-    if ($PseudoLocale -and -not $Arm64) { $startInfo.Arguments = '--native-smoke-pseudo-locale' }
+    if ($PseudoLocale -and -not $Arm64) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-pseudo-locale').Trim()
+    }
     if ($PseudoLocale -and $Arm64) {
         $startInfo.Arguments = '--native-smoke-arm64 --native-smoke-pseudo-locale'
     }
