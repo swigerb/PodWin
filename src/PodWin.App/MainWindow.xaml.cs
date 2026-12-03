@@ -1128,6 +1128,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     private void ReportSessionFlow(SessionLaunchFlowState state)
     {
+        if (state == SessionLaunchFlowState.Stopped &&
+            connectedSession is { } session &&
+            session == sessionFlow.Target)
+            viewModel.Containers.MarkSessionStopped(DateTimeOffset.Now);
         var severity = state switch
         {
             SessionLaunchFlowState.Running => InfoBarSeverity.Success,

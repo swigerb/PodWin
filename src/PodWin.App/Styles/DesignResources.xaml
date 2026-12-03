@@ -191,4 +191,10 @@
         <Setter Property="MaxLines" Value="1" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
+    <!-- AUD-05 -->
+    <Style x:Key="PodWinStaleContainerStatePillStyle" TargetType="Border"
+           BasedOn="{StaticResource PodWinPillStyle}">
+        <Setter Property="Background" Value="{ThemeResource ControlFillColorSecondaryBrush}" />
+        <Setter Property="Opacity" Value="0.7" />
+    </Style>
 </ResourceDictionary>

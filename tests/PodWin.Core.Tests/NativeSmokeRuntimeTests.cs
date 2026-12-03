@@ -5070,6 +5070,35 @@ public sealed class NativeSmokeRuntimeTests
             "Status=$statusStopped; TerminateVisible=$terminateVisible; Recovery=$recoveryPresent",
             body, StringComparison.Ordinal);
         Assert.Contains("Assert-Calls 0 $terminateTrace", body, StringComparison.Ordinal);
+        Assert.Contains(
+            "Select-Navigation 'NavigateContainers' 'Containers after late owned-session termination'",
+            body, StringComparison.Ordinal);
+        Assert.Contains("By-Id 'ContainersStaleSnapshotWarning'", body, StringComparison.Ordinal);
+        Assert.Contains(
+            "'Container states may no longer be active.'",
+            body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void StoppedConnectedOwnerMarksTheContainerSnapshotStaleWithoutReading()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var method = Regex.Match(source,
+            @"(?ms)^    private void ReportSessionFlow\(SessionLaunchFlowState state\).*?^    \}");
+
+        Assert.True(method.Success);
+        Assert.Contains("state == SessionLaunchFlowState.Stopped", method.Value,
+            StringComparison.Ordinal);
+        Assert.Contains("connectedSession is { } session", method.Value,
+            StringComparison.Ordinal);
+        Assert.Contains("session == sessionFlow.Target", method.Value,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "viewModel.Containers.MarkSessionStopped(DateTimeOffset.Now);",
+            method.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("Read", method.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("Refresh", method.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("ClearConnection", method.Value, StringComparison.Ordinal);
     }
 
     [Fact]

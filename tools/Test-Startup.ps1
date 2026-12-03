@@ -2806,6 +2806,22 @@ function Assert-LateTermination {
         throw
     }
 
+    Select-Navigation 'NavigateContainers' 'Containers after late owned-session termination'
+    $staleWarning = Wait-ForUi {
+        $warning = By-Id 'ContainersStaleSnapshotWarning'
+        if ($warning -and -not $warning.Current.IsOffscreen -and
+            $warning.Current.Name.StartsWith(
+                'Session stopped — showing last-known snapshot from ',
+                [StringComparison]::Ordinal) -and
+            $warning.Current.Name.EndsWith(
+                'Container states may no longer be active.',
+                [StringComparison]::Ordinal)) {
+            $warning
+        }
+    } 'stale Containers snapshot warning after late owned-session termination'
+    Assert-Calls 0 $terminateTrace
+    Write-Host 'PASS: late termination showed the stale Containers warning without a runtime read.'
+
     Open-SessionFlyout
     Invoke-Button 'ObserveOwnedSessionButton'
     $null = Wait-ForUi { Visible-Name $observeTitle } 'late-termination Check-state confirmation after Stopped'

@@ -11,11 +11,6 @@
         <GridLength x:Key="PodWinContainerStateColumnWidth">1.5*</GridLength>
         <GridLength x:Key="PodWinContainerPortsColumnWidth">2*</GridLength>
         <GridLength x:Key="PodWinContainerActionsColumnWidth">Auto</GridLength>
-        <Style x:Key="PodWinStaleContainerStatePillStyle" TargetType="Border"
-               BasedOn="{StaticResource PodWinPillStyle}">
-            <Setter Property="Background" Value="{ThemeResource ControlFillColorSecondaryBrush}" />
-            <Setter Property="Opacity" Value="0.7" />
-        </Style>
     </Page.Resources>
     <Grid x:Name="ContainersLayout" x:Uid="ContainersPageContent"
           Style="{StaticResource PodWinInventoryLayoutStyle}"
