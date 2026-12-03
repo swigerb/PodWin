@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Xml.Linq;
 using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
@@ -56,6 +58,49 @@ public sealed class TitleBarLayoutTests
         Assert.Equal(240, TitleBarLayout.SearchExpandedMinimumWidth);
         Assert.Equal(360, TitleBarLayout.SearchExpandedMaximumWidth);
         Assert.Equal(40, TitleBarLayout.SearchCompactWidth);
+    }
+
+    [Fact]
+    public void CompactSearchUsesMinimumTargetSizeDesignResources()
+    {
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var resources = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "Styles", "DesignResources.xaml"));
+        double Resource(string key) =>
+            double.Parse(Assert.Single(resources.Descendants(), element =>
+                element.Name.LocalName == "Double" &&
+                (string?)element.Attribute(xaml + "Key") == key).Value,
+                CultureInfo.InvariantCulture);
+
+        Assert.True(Resource("PodWinTitleBarSearchCompactWidth") >= 32);
+        Assert.True(Resource("PodWinTitleBarSearchCompactMinHeight") >= 32);
+
+        var shell = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "MainWindow.xaml"));
+        var compact = Assert.Single(shell.Descendants(), element =>
+            element.Name.LocalName == "VisualState" &&
+            (string?)element.Attribute(xaml + "Name") == "CommandPaletteCompact");
+        var setters = compact.Descendants()
+            .Where(element => element.Name.LocalName == "Setter")
+            .ToDictionary(
+                element => (string)element.Attribute("Target")!,
+                element => (string)element.Attribute("Value")!);
+
+        Assert.Equal(
+            "{StaticResource PodWinTitleBarSearchCompactWidth}",
+            setters["CommandPaletteButton.MinWidth"]);
+        Assert.Equal(
+            "{StaticResource PodWinTitleBarSearchCompactMinHeight}",
+            setters["CommandPaletteButton.MinHeight"]);
+
+        var code = File.ReadAllText(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "MainWindow.xaml.cs"));
+        Assert.Contains(
+            "CommandPaletteButton.MinHeight = TitleBarLayout.SearchCompactWidth;",
+            code, StringComparison.Ordinal);
+        Assert.Contains(
+            "CommandPaletteButton.ClearValue(FrameworkElement.MinHeightProperty);",
+            code, StringComparison.Ordinal);
     }
 
     [Theory]

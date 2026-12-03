@@ -9416,9 +9416,16 @@ function Assert-TitleBarCaptionAlignment([string] $Label) {
         $failures += "session status pill is $sessionDip DIP tall; one-line maximum is $oneLineMax DIP"
     }
     $searchDipWidth = $r.Search.Width / $scale.Rasterization
+    $searchDipHeight = $r.Search.Height / $scale.Rasterization
     if ($titleBarDipWidth -lt 1140) {
+        if ($searchDipWidth -lt 32 -or $searchDipHeight -lt 32) {
+            $failures += "compact search target is $searchDipWidth by $searchDipHeight DIP; both dimensions must be at least 32 DIP"
+        }
         if ([Math]::Abs($searchDipWidth - 40) -gt 1) {
             $failures += "search pill is $searchDipWidth DIP wide below 1140 DIP; expected 40 DIP"
+        }
+        if ([Math]::Abs($searchDipHeight - 40) -gt 1) {
+            $failures += "search pill is $searchDipHeight DIP tall below 1140 DIP; expected 40 DIP"
         }
     }
     elseif ($searchDipWidth -lt 239 -or $searchDipWidth -gt 361) {
@@ -9430,8 +9437,8 @@ function Assert-TitleBarCaptionAlignment([string] $Label) {
         if ([Math]::Abs($captionGapDip - 16) -gt 2) {
             $failures += "session trailing edge is $captionGapDip DIP from caption buttons"
         }
-        Write-Host ('MEASURED title bar {0} caption gap: {1:F1} DIP; search width: {2:F1} DIP at {3:F1} DIP title bar width.' -f
-            $Label, $captionGapDip, $searchDipWidth, $titleBarDipWidth)
+        Write-Host ('MEASURED title bar {0} caption gap: {1:F1} DIP; search target: {2:F1} x {3:F1} DIP at {4:F1} DIP title bar width.' -f
+            $Label, $captionGapDip, $searchDipWidth, $searchDipHeight, $titleBarDipWidth)
     }
     $windowRect = $window.Current.BoundingRectangle
     $regions = Get-NativeTitleBarRegions
@@ -9618,6 +9625,7 @@ function Assert-TitleBarJourney {
     Assert-TitleBarDimming
     $ltr = Get-TitleBarParts
     Assert-TitleBarCaptionAlignment 'left-to-right'
+    Set-MinimumWindow
     Close-CleanlyAndAssert 'the left-to-right run'
 
     $script:phase = 'right-to-left launch'

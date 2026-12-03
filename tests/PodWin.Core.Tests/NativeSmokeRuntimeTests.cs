@@ -7142,6 +7142,37 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void NativeSmokeAssertsCompactTitleBarSearchMinimumTargetInBothNarrowScenarios()
+    {
+        var harness = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var alignment = FunctionBody(harness, "function Assert-TitleBarCaptionAlignment(");
+
+        Assert.Contains("$searchDipWidth = $r.Search.Width / $scale.Rasterization",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains("$searchDipHeight = $r.Search.Height / $scale.Rasterization",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "$searchDipWidth -lt 32 -or $searchDipHeight -lt 32",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "native Passthrough size differs by $nativeWidthDelta by $nativeHeightDelta px",
+            alignment, StringComparison.Ordinal);
+
+        var titleBarJourney = FunctionBody(harness, "function Assert-TitleBarJourney {");
+        Assert.Contains("Assert-TitleBarCaptionAlignment 'left-to-right'",
+            titleBarJourney,
+            StringComparison.Ordinal);
+        Assert.Contains("Set-MinimumWindow",
+            titleBarJourney,
+            StringComparison.Ordinal);
+        Assert.Contains("Assert-TitleBarCaptionAlignment 'minimum size'",
+            FunctionBody(harness, "function Set-MinimumWindow {"),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void OwnedImagePullJourneyKeepsTheExternalConnectionUntilASwitchIsAccepted()
     {
         var source = File.ReadAllText(Path.Combine(
