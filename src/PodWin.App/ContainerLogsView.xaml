@@ -2,7 +2,7 @@
     x:Class="PodWin.App.ContainerLogsView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid RowSpacing="{StaticResource PodWinSpaceSmall}" MinWidth="420">
+    <Grid RowSpacing="{StaticResource PodWinSpaceXSmall}" MinWidth="420">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
