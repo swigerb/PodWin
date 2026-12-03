@@ -25,10 +25,10 @@ public sealed partial class ContainersViewModel : ObservableObject
     public partial bool SuppressDisconnectedEmptyState { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StaleSnapshotMessage))]
     [NotifyPropertyChangedFor(nameof(IsStale))]
     [NotifyPropertyChangedFor(nameof(IsSnapshotStale))]
     [NotifyPropertyChangedFor(nameof(IsStatusVisible))]
-    [NotifyPropertyChangedFor(nameof(StaleSnapshotMessage))]
     public partial ContainerInventoryState InventoryState { get; private set; }
 
     [ObservableProperty]
@@ -43,9 +43,9 @@ public sealed partial class ContainersViewModel : ObservableObject
     public partial DateTimeOffset? CapturedAt { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StaleSnapshotMessage))]
     [NotifyPropertyChangedFor(nameof(IsSessionStopped))]
     [NotifyPropertyChangedFor(nameof(IsSnapshotStale))]
-    [NotifyPropertyChangedFor(nameof(StaleSnapshotMessage))]
     [NotifyPropertyChangedFor(nameof(CanReadLogs))]
     [NotifyPropertyChangedFor(nameof(CanCopyIds))]
     [NotifyPropertyChangedFor(nameof(CanUseRows))]
@@ -217,6 +217,8 @@ public sealed partial class ContainersViewModel : ObservableObject
 
     public static string StateLabel(string? state, IUiStrings strings) =>
         ContainerStateText.Display(state, strings);
+    public static bool IsContainerStatePillTag(string? tag) =>
+        string.Equals(tag, "ContainerStatePill", StringComparison.Ordinal);
 
     public static bool StatusRepeatsState(string? state, string? status) =>
         !string.IsNullOrWhiteSpace(state) && !string.IsNullOrWhiteSpace(status) &&

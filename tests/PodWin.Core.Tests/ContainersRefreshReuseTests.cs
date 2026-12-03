@@ -187,6 +187,30 @@ public sealed class ContainersRefreshReuseTests
     }
 
     [Fact]
+    public void StaleSnapshotMessageIsNotifiedBeforeTheInfoBarOpenState()
+    {
+        var model = new ContainersViewModel(LocalizationTests.English);
+        model.Apply([web], DateTimeOffset.UtcNow);
+        var refreshNotifications = new List<string?>();
+        model.PropertyChanged += (_, args) => refreshNotifications.Add(args.PropertyName);
+
+        model.Invalidate();
+
+        Assert.True(model.IsSnapshotStale);
+        Assert.True(refreshNotifications.IndexOf(nameof(model.StaleSnapshotMessage)) <
+            refreshNotifications.IndexOf(nameof(model.IsSnapshotStale)));
+
+        model.Apply([web], DateTimeOffset.UtcNow);
+        var stopNotifications = new List<string?>();
+        model.PropertyChanged += (_, args) => stopNotifications.Add(args.PropertyName);
+        model.MarkSessionStopped(DateTimeOffset.UtcNow);
+
+        Assert.True(model.IsSnapshotStale);
+        Assert.True(stopNotifications.IndexOf(nameof(model.StaleSnapshotMessage)) <
+            stopNotifications.IndexOf(nameof(model.IsSnapshotStale)));
+    }
+
+    [Fact]
     public void ImagePullShowsAnImagePullSnapshotWarning()
     {
         var capturedAt = new DateTimeOffset(2026, 12, 2, 18, 30, 0, TimeSpan.Zero);
