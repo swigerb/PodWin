@@ -5,8 +5,14 @@
       xmlns:presentation="using:PodWin.Presentation"
       Style="{StaticResource PodWinPageStyle}">
     <Page.Resources>
-        <StaticResource x:Key="EnvironmentMetricValueStyle" ResourceKey="PodWinMetricValueStyle" />
-        <StaticResource x:Key="EnvironmentUnknownValueStyle" ResourceKey="PodWinUnknownValueStyle" />
+        <Style x:Key="EnvironmentMetricValueStyle" TargetType="TextBlock"
+               BasedOn="{StaticResource PodWinMetricValueStyle}">
+            <Setter Property="MinHeight" Value="{StaticResource PodWinEnvironmentMetricMinHeight}" />
+        </Style>
+        <Style x:Key="EnvironmentUnknownValueStyle" TargetType="TextBlock"
+               BasedOn="{StaticResource PodWinUnknownValueStyle}">
+            <Setter Property="MinHeight" Value="{StaticResource PodWinEnvironmentMetricMinHeight}" />
+        </Style>
     </Page.Resources>
     <ScrollViewer HorizontalContentAlignment="Stretch"
                   HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"

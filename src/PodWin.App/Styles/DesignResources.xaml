@@ -191,4 +191,6 @@
         <Setter Property="MaxLines" Value="1" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
+    <!-- AUD-14 -->
+    <x:Double x:Key="PodWinEnvironmentMetricMinHeight">32</x:Double>
 </ResourceDictionary>
