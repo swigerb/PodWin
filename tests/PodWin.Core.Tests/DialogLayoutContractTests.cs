@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using PodWin.Presentation;
@@ -273,6 +273,16 @@ public sealed class DialogLayoutContractTests
         Assert.Contains("TransformToVisual(rootContent)", source);
         Assert.Contains("DialogCardLeft=", source);
         Assert.Contains("AutomationProperties.SetItemStatus(closeButton, status);", source);
+    }
+
+    [Fact]
+    public void DialogNativeSmokeGeometryPublishesVisualCardBounds()
+    {
+        var source = Source("src", "PodWin.App", "DialogTheme.cs");
+
+        Assert.Contains("var bounds = transform.TransformBounds(new Rect(0, 0, backgroundElement.ActualWidth, backgroundElement.ActualHeight));", source);
+        Assert.Contains("DialogCardLeft={bounds.X};DialogCardTop={bounds.Y}", source);
+        Assert.DoesNotContain("TransformPoint(new Point(0, 0))", source);
     }
 
     [Fact]

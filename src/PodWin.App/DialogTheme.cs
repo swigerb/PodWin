@@ -1,4 +1,4 @@
-using Microsoft.UI.Xaml;
+﻿using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 #if PODWIN_UI_SMOKE
 using System.Runtime.CompilerServices;
@@ -81,9 +81,9 @@ internal sealed class DialogNativeSmokeGeometry
             return;
 
         var transform = backgroundElement.TransformToVisual(rootContent);
-        var topLeft = transform.TransformPoint(new Point(0, 0));
+        var bounds = transform.TransformBounds(new Rect(0, 0, backgroundElement.ActualWidth, backgroundElement.ActualHeight));
         var status = FormattableString.Invariant(
-            $"DialogCardLeft={topLeft.X};DialogCardTop={topLeft.Y};DialogCardWidth={backgroundElement.ActualWidth};DialogCardHeight={backgroundElement.ActualHeight};RasterizationScale={xamlRoot.RasterizationScale}");
+            $"DialogCardLeft={bounds.X};DialogCardTop={bounds.Y};DialogCardWidth={backgroundElement.ActualWidth};DialogCardHeight={backgroundElement.ActualHeight};RasterizationScale={xamlRoot.RasterizationScale}");
         if (!string.Equals(AutomationProperties.GetItemStatus(closeButton), status, StringComparison.Ordinal))
             AutomationProperties.SetItemStatus(closeButton, status);
     }
