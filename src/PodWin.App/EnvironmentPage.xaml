@@ -129,22 +129,27 @@
                                     <TextBlock x:Uid="EnvironmentSessionsLabel"
                                                Style="{StaticResource PodWinSectionTitleStyle}" />
                                 </StackPanel>
-                                <Button x:Name="EnvironmentDiscoverButton" Grid.Column="1"
-                                        Click="Discover_Click"
-                                        Style="{StaticResource SubtleButtonStyle}"
-                                        IsEnabled="{x:Bind ViewModel.IsDiscoverEnabled, Mode=OneWay}"
-                                        Visibility="{x:Bind local:EnvironmentPage.StatusVisibility(ViewModel.IsDiscoverVisible), Mode=OneWay}"
-                                        AutomationProperties.AutomationId="EnvironmentDiscoverButton"
-                                        AutomationProperties.Name="{x:Bind ViewModel.DiscoveryActionLabel, Mode=OneWay}"
-                                        AccessKey="{x:Bind ViewModel.DiscoveryAccessKey}">
-                                    <StackPanel Orientation="Horizontal"
-                                                Spacing="{StaticResource PodWinSpaceSmall}">
-                                        <FontIcon Glyph="&#xE72C;"
-                                                  Style="{StaticResource PodWinCardHeaderIconStyle}"
-                                                  AutomationProperties.AccessibilityView="Raw" />
-                                        <TextBlock Text="{x:Bind ViewModel.DiscoveryActionLabel, Mode=OneWay}" />
-                                    </StackPanel>
-                                </Button>
+                                <Border Grid.Column="1"
+                                        Background="{ThemeResource SubtleFillColorTransparentBrush}"
+                                        ToolTipService.ToolTip="{x:Bind ViewModel.DiscoveryHelpText, Mode=OneWay}">
+                                    <Button x:Name="EnvironmentDiscoverButton"
+                                            Click="Discover_Click"
+                                            Style="{StaticResource SubtleButtonStyle}"
+                                            IsEnabled="{x:Bind ViewModel.IsDiscoverEnabled, Mode=OneWay}"
+                                            Visibility="{x:Bind local:EnvironmentPage.StatusVisibility(ViewModel.IsDiscoverVisible), Mode=OneWay}"
+                                            AutomationProperties.AutomationId="EnvironmentDiscoverButton"
+                                            AutomationProperties.Name="{x:Bind ViewModel.DiscoveryActionLabel, Mode=OneWay}"
+                                            AutomationProperties.HelpText="{x:Bind ViewModel.DiscoveryHelpText, Mode=OneWay}"
+                                            AccessKey="{x:Bind ViewModel.DiscoveryAccessKey}">
+                                        <StackPanel Orientation="Horizontal"
+                                                    Spacing="{StaticResource PodWinSpaceSmall}">
+                                            <FontIcon Glyph="&#xE72C;"
+                                                      Style="{StaticResource PodWinCardHeaderIconStyle}"
+                                                      AutomationProperties.AccessibilityView="Raw" />
+                                            <TextBlock Text="{x:Bind ViewModel.DiscoveryActionLabel, Mode=OneWay}" />
+                                        </StackPanel>
+                                    </Button>
+                                </Border>
                             </Grid>
                             <TextBlock Text="{x:Bind ViewModel.SessionsText, Mode=OneWay}"
                                        Style="{x:Bind MetricStyle(ViewModel.IsSessionListMeasured), Mode=OneWay}"

@@ -14,13 +14,15 @@ public static class EnvironmentActions
     public static EnvironmentActionState For(SessionStatusInput input, bool canUseRuntime)
     {
         ArgumentNullException.ThrowIfNull(input);
-        var discoverVisible = SessionFlyoutActions.For(input).IsVisible(SessionFlyoutAction.Discover);
-        var connectVisible = input.ConnectedSessionName is null &&
+        var connected = input.ConnectedSessionName is not null;
+        var discoverAvailable = SessionFlyoutActions.For(input).IsVisible(SessionFlyoutAction.Discover);
+        var discoverVisible = connected || discoverAvailable;
+        var connectVisible = !connected &&
             input.RuntimeReady && input.HasSuccessfulDiscovery;
-        var disconnectEnabled = input.ConnectedSessionName is not null && canUseRuntime;
+        var disconnectEnabled = connected && canUseRuntime;
         return new(
             discoverVisible,
-            discoverVisible && canUseRuntime,
+            discoverAvailable && !connected && canUseRuntime,
             connectVisible,
             connectVisible && canUseRuntime,
             disconnectEnabled);

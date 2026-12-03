@@ -415,10 +415,10 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal(
         [
             "Inventory connection",
-            "Discovered sessions",
+            "External WSLc sessions",
             "Session manager version",
             "WSL version",
-            "Not reported in this snapshot.",
+            "Not reported",
             "WSLc version",
             "3.0.4"
         ],
@@ -444,6 +444,22 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(
             "if ($destination -eq 'Environment' -and -not $MinimumSize) {\n                Assert-EnvironmentActions\n            }",
             source);
+    }
+
+    [Fact]
+    public void OwnedSessionHarnessPinsConnectedEnvironmentDiscoveryState()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var owned = FunctionBody(source, "function Assert-OwnedSessionJourney {");
+
+        Assert.Contains("$connectedDiscover.Current.Name -cne 'Retry discovery'", owned);
+        Assert.Contains("$connectedDiscover.Current.IsEnabled", owned);
+        Assert.Contains("$connectedDiscover.Current.HelpText", owned);
+        Assert.Contains("Find-PodWinToolTip 'Disconnect before re-running discovery'", owned);
+        Assert.Contains("$disconnectedDiscover.Current.IsEnabled", owned);
+        Assert.Contains("$connectedDiscoverBounds.X - $disconnectedDiscoverBounds.X", owned);
+        Assert.Contains("Assert-Calls 0 $ownedConnectTrace", owned);
     }
 
     [Fact]

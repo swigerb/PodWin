@@ -93,6 +93,9 @@ public sealed partial class EnvironmentViewModel : ObservableObject
     [ObservableProperty]
     public partial string DiscoveryActionLabel { get; private set; } = "";
 
+    [ObservableProperty]
+    public partial string? DiscoveryHelpText { get; private set; }
+
     public string DiscoveryAccessKey => strings.GetString("EnvironmentDiscoverAccessKey");
 
     public string StatusTitle => strings.GetString("EnvironmentStatusTitle");
@@ -135,10 +138,6 @@ public sealed partial class EnvironmentViewModel : ObservableObject
         IsClientVersionMeasured = environment is not null && !string.IsNullOrWhiteSpace(environment.ClientVersion);
         IsManagerVersionMeasured = environment is not null && !string.IsNullOrWhiteSpace(environment.ManagerVersion);
         IsSessionListMeasured = environment is not null;
-        SessionsText = environment is null ? unavailable
-            : environment.Sessions.Count == 0 ? strings.GetString("EnvironmentNoSessions")
-            : string.Join(Environment.NewLine, environment.Sessions.Select(session =>
-                string.Format(CultureInfo.CurrentCulture, strings.GetString("EnvironmentSessionRow"), session.Name, session.Id)));
         ProjectSessions();
         StatusMessage = strings.GetString(runtimeUnavailableOnThisPc
             ? "EnvironmentRuntimeUnavailableMessage"
@@ -235,25 +234,45 @@ public sealed partial class EnvironmentViewModel : ObservableObject
         canUseRuntime = runtimeAvailable;
         ownedSession = ownedTarget;
         var actions = EnvironmentActions.For(input, runtimeAvailable);
-        DiscoveryActionLabel = discoveryActionLabel;
+        DiscoveryActionLabel = input.HasSuccessfulDiscovery
+            ? strings.GetString("DiscoveryNoticeRetry")
+            : discoveryActionLabel;
         IsDiscoverVisible = actions.IsDiscoverVisible;
         IsDiscoverEnabled = actions.IsDiscoverEnabled;
+        DiscoveryHelpText = input.ConnectedSessionName is not null
+            ? strings.GetString("EnvironmentDiscoverDisabledHelp")
+            : null;
         ProjectSessions();
     }
 
     private void ProjectSessions()
     {
-        HasSessions = environment?.Sessions.Count > 0;
         if (environment is null)
         {
+            HasSessions = false;
             Sessions = [];
+            SessionsText = strings.GetString(runtimeUnavailableOnThisPc
+                ? "EnvironmentRuntimeUnavailableValue"
+                : discoveryFailed ? "EnvironmentDiscoveryFailedValue" : "EnvironmentNotReadYet");
             return;
         }
 
+        var owned = ownedSession ?? (sessionStatusInput?.ConnectedIsOwned == true ? connectedSession : null);
+        var externalSessions = environment.Sessions
+            .Where(session => session != owned)
+            .ToArray();
+        HasSessions = externalSessions.Length > 0;
+        SessionsText = externalSessions.Length == 0
+            ? strings.GetString(sessionStatusInput?.ConnectedIsOwned == true
+                ? "EnvironmentNoExternalSessionsConnected"
+                : "EnvironmentNoSessions")
+            : string.Join(Environment.NewLine, externalSessions.Select(session =>
+                string.Format(CultureInfo.CurrentCulture, strings.GetString("EnvironmentSessionRow"),
+                    session.Name, session.Id)));
         var actions = sessionStatusInput is null
             ? new EnvironmentActionState(false, false, false, false, false)
             : EnvironmentActions.For(sessionStatusInput, canUseRuntime);
-        Sessions = environment.Sessions.Select(session =>
+        Sessions = externalSessions.Select(session =>
         {
             var isConnected = connectedSession == session;
             return new EnvironmentSessionRow(
