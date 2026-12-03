@@ -297,6 +297,7 @@ param(
     [Parameter(ParameterSetName = 'Volumes')]
     [switch] $Volumes,
     [Parameter(ParameterSetName = 'AgentSandboxes')]
+    [Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]
     [switch] $AgentSandboxes,
     [Parameter(ParameterSetName = 'RetainedStorage')]
     [switch] $RetainedStorage,
@@ -324,6 +325,7 @@ param(
     [Parameter(ParameterSetName = 'SecondInstance')]
     [switch] $SecondInstance,
     [Parameter(ParameterSetName = 'MinimumSize')]
+    [Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]
     [Parameter(ParameterSetName = 'LargeInventoryMinimumSize', Mandatory)]
     [switch] $MinimumSize,
     [Parameter(ParameterSetName = 'CommandPalette')]
@@ -1974,7 +1976,7 @@ function Assert-Arm64Journey {
             'Arm64LearnAboutSupport'),
         @('NavigateNetworks', 'NetworksPageReady', 'NetworksConnectSession',
             'Arm64LearnAboutSupport'),
-        @('NavigateAgentSandboxes', 'AgentSandboxesPageReady', 'AgentMcpConnectSession',
+        @('NavigateAgentSandboxes', 'AgentSandboxesPageReady', 'AgentMcpEnable',
             'Arm64LearnAboutSupport'))
     foreach ($theme in @('Light', 'Dark')) {
         Set-DialogAppearance $theme
@@ -4398,9 +4400,9 @@ function Assert-AgentSandboxesSetupGuideJourney {
 function Assert-AgentSandboxesJourney {
     Initialize-KeyboardInput
     $expectedSandboxes = @(
-        @{ MachineId = '12345678000000000000000000000001'; ContainerCharacter = 'a' },
-        @{ MachineId = '12345678000000000000000000000002'; ContainerCharacter = 'b' },
-        @{ MachineId = '9abcdef0000000000000000000000003'; ContainerCharacter = 'c' }
+        @{ MachineId = '12345678000000000000000000000001'; ContainerCharacter = 'a'; Stopping = $false },
+        @{ MachineId = '12345678000000000000000000000002'; ContainerCharacter = 'b'; Stopping = $true },
+        @{ MachineId = '9abcdef0000000000000000000000003'; ContainerCharacter = 'c'; Stopping = $false }
     )
     foreach ($theme in 'Light', 'Dark') {
         Set-DialogAppearance $theme
@@ -4446,11 +4448,18 @@ function Assert-AgentSandboxesJourney {
             }
 
             $kill = Wait-InViewport { By-Id $killId } 'the visible Kill Switch button'
+            $expectedKillLabel = Get-ResourceValue $(
+                if ($sandbox.Stopping) { 'AgentSandboxKillStoppingLabel.Text' }
+                else { 'AgentSandboxKillLabel.Text' })
             $killLabel = @( $kill.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition) |
-                Where-Object { -not $_.Current.IsOffscreen -and $_.Current.Name -ceq (Get-ResourceValue 'AgentSandboxKillLabel.Text') })
+                Where-Object { -not $_.Current.IsOffscreen -and $_.Current.Name -ceq $expectedKillLabel })
             if ($killLabel.Count -ne 1) {
                 [Console]::Error.WriteLine("AgentSandboxKillLabelFailed; Theme=$theme; Id=$($sandbox.MachineId); Actual=$($killLabel.Count)")
-                throw 'A populated sandbox did not expose the short Kill Switch label.'
+                throw 'A populated sandbox did not expose its expected Kill Switch state label.'
+            }
+            if ($kill.Current.IsEnabled -eq $sandbox.Stopping) {
+                [Console]::Error.WriteLine("AgentSandboxKillEnabledFailed; Theme=$theme; Id=$($sandbox.MachineId); Stopping=$($sandbox.Stopping); Enabled=$($kill.Current.IsEnabled)")
+                throw 'A Stopping card did not disable Kill Switch, or a runnable card did not keep it enabled.'
             }
 
             Show-Element $copyContainer
@@ -4526,12 +4535,14 @@ function Assert-AgentSandboxesJourney {
                 throw 'The Copy container ID button is not immediately adjacent to the container ID or overlaps an adjacent action.'
             }
 
-            Show-Element $copySandbox
-            Assert-FocusedId $copySandboxId "$theme sandbox copy focus before Tab"
-            Send-Chord ([uint16[]] @()) ([uint16] 0x09)
-            Assert-FocusedId $copyContainerId "$theme container copy focus after Tab"
-            Send-Chord ([uint16[]] @()) ([uint16] 0x09)
-            Assert-FocusedId $killId "$theme Kill Switch focus after Tab"
+            if (-not $sandbox.Stopping) {
+                Show-Element $copySandbox
+                Assert-FocusedId $copySandboxId "$theme sandbox copy focus before Tab"
+                Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+                Assert-FocusedId $copyContainerId "$theme container copy focus after Tab"
+                Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+                Assert-FocusedId $killId "$theme Kill Switch focus after Tab"
+            }
         }
         Assert-Calls 0 $startupTrace
         Write-Host "PASS: $theme Agent Sandboxes exposed three TTL captions and the focus-only sandbox copy, container copy, Kill Switch order; no action was invoked."
@@ -4681,7 +4692,10 @@ function Assert-RetainedStorageJourney {
             "RetainedSandboxStatus_$($ids.B)", "RetainedSandboxStatus_$($ids.D)", "RetainedSandboxStatus_$($ids.E)",
             "RetainedSandboxRemove_$($ids.C)", "RetainedSandboxRemove_$($ids.A)", "RetainedSandboxRemove_$($ids.B)",
             "RetainedSandboxFolder_$($ids.C)", "RetainedSandboxFolder_$($ids.A)",
-            "RetainedSandboxFolder_$($ids.B)", "RetainedSandboxFolder_$($ids.D)", "RetainedSandboxFolder_$($ids.E)")) {
+            "RetainedSandboxFolder_$($ids.B)", "RetainedSandboxFolder_$($ids.D)", "RetainedSandboxFolder_$($ids.E)",
+            "RetainedSandboxCopyPath_$($ids.C)", "RetainedSandboxCopyPath_$($ids.A)",
+            "RetainedSandboxCopyPath_$($ids.B)", "RetainedSandboxCopyPath_$($ids.D)",
+            "RetainedSandboxCopyPath_$($ids.E)")) {
             $element = Wait-InViewport { By-Id $control } "$Theme retained control $control"
             Assert-VisibleBounds $element $window.Current.BoundingRectangle "$Theme retained control $control"
             if ($element.Current.BoundingRectangle.Left -lt $window.Current.BoundingRectangle.Left -or
@@ -4695,6 +4709,8 @@ function Assert-RetainedStorageJourney {
         foreach ($entry in @('C', 'A', 'B')) {
             Send-Chord ([uint16[]] @()) ([uint16] 0x09)
             Assert-FocusedId "RetainedSandboxRemove_$($ids[$entry])" "$Theme retained Remove $entry"
+            Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+            Assert-FocusedId "RetainedSandboxCopyPath_$($ids[$entry])" "$Theme retained Copy path $entry"
         }
         Show-Element $refresh
         Save-DetailsScreenshot "retained-storage-$Theme"
@@ -4836,7 +4852,7 @@ function Assert-AgentSandboxKillJourney {
     $success = Wait-ForUiOptional { By-Id $successId } 5000
     $failure = Wait-ForUiOptional { By-Id $failureId } 5000
     if (-not $success -or -not $failure -or -not $success.Current.IsKeyboardFocusable -or
-        -not $failure.Current.IsKeyboardFocusable) {
+        -not $failure.Current.IsEnabled -or -not $failure.Current.IsKeyboardFocusable) {
         [Console]::Error.WriteLine(
             "AgentSandboxKillStateFailed; Step=Initial; SuccessPresent=$([bool]$success); FailurePresent=$([bool]$failure)")
         throw 'The kill fixture did not expose both exact, keyboard-focusable Kill Switch rows.'
@@ -4879,27 +4895,44 @@ function Assert-AgentSandboxKillJourney {
     Show-Element $remaining
     Assert-FocusedId $failureId 'Dark failing Kill Switch focus'
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
-    $expectedFailure = (Get-ResourceValue 'AgentSandboxesStopFailed') -f `
-        ([InvalidOperationException]::new().HResult)
+    $expectedFailure = Get-ResourceValue 'AgentSandboxesStopFailed'
     $failedAction = Wait-ForUiOptional {
         $element = By-Id 'AgentSandboxesLastAction'
         if ($element -and $element.Current.Name -ceq $expectedFailure) { $element }
     } 5000
+    $detailExpander = Wait-ForUiOptional { By-Id 'AgentSandboxesActionErrorDetail' } 5000
+    if ($detailExpander) {
+        $detailExpander.GetCurrentPattern(
+            [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    }
+    $detail = Wait-ForUiOptional { By-Id 'AgentSandboxesLastActionDetail' } 5000
+    $expectedDetail = (Get-ResourceValue 'AgentSandboxesStopFailedDetail') -f `
+        ([InvalidOperationException]::new().HResult)
     $stillPresent = By-Id $failureId
-    if (-not $failedAction -or -not $stillPresent) {
+    if (-not $failedAction -or -not $detailExpander -or -not $detail -or
+        $detail.Current.Name -cne $expectedDetail -or -not $stillPresent) {
         [Console]::Error.WriteLine(
-            "AgentSandboxKillStatusFailed; Step=Failure; ActionPresent=$([bool]$failedAction); CardPresent=$([bool]$stillPresent)")
-        throw 'The synthetic stop failure was not visible while its sandbox card remained.'
+            "AgentSandboxKillStatusFailed; Step=Failure; ActionPresent=$([bool]$failedAction); DetailPresent=$([bool]$detail); CardPresent=$([bool]$stillPresent)")
+        throw 'The synthetic stop failure did not show a human Error InfoBar with expandable raw detail while retaining its card.'
     }
     Assert-Calls 0 $failureTrace
-    Write-Host "PASS: Agent Sandbox Kill Switch failure stayed visible, retained its card, and dispatched no Destroy; $failureTrace"
+    Write-Host "PASS: Agent Sandbox Kill Switch failure used the Error InfoBar detail, retained its card, and dispatched no Destroy; $failureTrace"
 }
 
 function Assert-AgentSandboxMcpEnableJourney {
     $enableTrace = "$startupTrace,agent:mcp:enable"
     $disabledTrace = "$enableTrace,agent:mcp:disable"
-    $expectedEndpointText = 'PodWin.McpServer.exe --pipe podwin-nativesmoke-synthetic-pipe ' +
-        '--app-executable NativeSmoke:\Synthetic\PodWin.exe'
+    $expectedEndpointText = (@'
+{
+  "command": "PodWin.McpServer.exe",
+  "args": [
+    "--pipe",
+    "podwin-nativesmoke-synthetic-pipe",
+    "--app-executable",
+    "NativeSmoke:\\Synthetic\\PodWin.exe"
+  ]
+}
+'@).Replace("`r`n", "`n")
     $expectedEndpointName = Get-ResourceValue `
         'AgentSandboxesClientConfiguration.AutomationProperties.Name'
     $expectedOff = Get-ResourceValue 'AgentSandboxesMcpBadgeOff'
@@ -4909,7 +4942,10 @@ function Assert-AgentSandboxMcpEnableJourney {
 
     $selectDisabledPage = {
         param([string] $Theme)
-        Set-DialogAppearance $Theme
+        $currentTitle = Wait-ForUi { By-Id 'PageTitle' } "title before selecting $Theme Agent MCP"
+        if ($currentTitle.Current.ItemStatus -notlike "*;Theme=$Theme;*") {
+            Set-DialogAppearance $Theme
+        }
         (Wait-ForUi { By-Id 'NavigateAgentSandboxes' } "Agent Sandboxes navigation ($Theme)").
             GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         $enable = Wait-ForUi {
@@ -4938,6 +4974,23 @@ function Assert-AgentSandboxMcpEnableJourney {
     $null = Wait-ForUi {
         Visible-Name (Get-ResourceValue 'AgentSandboxesEnableDialogTitle')
     } 'Light Agent MCP enable consent'
+    $pendingEnable = By-Id 'AgentMcpEnable'
+    $pendingDisable = By-Id 'AgentMcpDisable'
+    $pendingBadge = By-Id 'AgentMcpBadge'
+    $textCondition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Text)
+    $pendingLabel = if ($pendingEnable) {
+        $pendingEnable.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $textCondition)
+    } else { $null }
+    if (-not $pendingEnable -or $pendingEnable.Current.IsEnabled -or
+        -not $pendingLabel -or
+        $pendingLabel.Current.Name -cne (Get-ResourceValue 'AgentSandboxesEnabling') -or
+        $pendingDisable -or -not $pendingBadge -or $pendingBadge.Current.Name -cne $expectedOff) {
+        [Console]::Error.WriteLine(
+            "AgentSandboxMcpConsentFailed; Step=Pending; EnablePresent=$([bool]$pendingEnable); DisablePresent=$([bool]$pendingDisable); BadgeState=$(if ($pendingBadge) { $pendingBadge.Current.Name } else { 'missing' })")
+        throw 'Opening enable consent did not keep Enable visible as disabled Enabling while MCP stayed off.'
+    }
     $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Light Agent MCP enable consent'
     Assert-ConsentTone 'Agent MCP enable consent'
     Assert-ConsentLayout 'Agent MCP enable consent' $scope
@@ -4985,8 +5038,9 @@ function Assert-AgentSandboxMcpEnableJourney {
         }
     }
     $endpointNameMatches = $endpoint -and $endpoint.Current.Name -ceq $expectedEndpointName
+    $endpointText = if ($endpoint) { ConvertTo-LfText (Read-ElementText $endpoint) } else { $null }
     $endpointTextMatches = $endpoint -and
-        (Read-ElementText $endpoint) -ceq $expectedEndpointText
+        $endpointText -ceq $expectedEndpointText
     $badge = Wait-ForUiOptional {
         $element = By-Id 'AgentMcpBadge'
         if ($element -and $element.Current.Name -ceq $expectedOn) { $element }
@@ -5009,7 +5063,7 @@ function Assert-AgentSandboxMcpEnableJourney {
             'Expected'
         }
         else {
-            "Other:$((Read-ElementText $endpoint).Length)"
+            "Other:$($endpointText.Length)"
         }
         [Console]::Error.WriteLine(
             "AgentSandboxMcpStateFailed; Step=Confirmed; EndpointPresent=$([bool]$endpoint); " +

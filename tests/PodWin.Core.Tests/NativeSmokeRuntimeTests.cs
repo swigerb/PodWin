@@ -3124,6 +3124,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal(
             [NativeSmokeRuntime.AgentSandboxKillSuccessId, NativeSmokeRuntime.AgentSandboxKillFailureId],
             before.SandboxList.Select(sandbox => sandbox.Id).ToArray());
+        Assert.All(before.SandboxList, sandbox => Assert.Equal(SandboxState.Running, sandbox.State));
         Assert.Equal("", fake.Trace);
         Assert.Equal(0, changes);
 
@@ -3366,7 +3367,13 @@ public sealed class NativeSmokeRuntimeTests
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.AgentSandboxesPopulatedArgument}'";
-        Assert.Contains("[Parameter(ParameterSetName = 'AgentSandboxes')]\n    [switch] $AgentSandboxes,",
+        Assert.Contains("[Parameter(ParameterSetName = 'AgentSandboxes')]\n" +
+            "    [Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]\n" +
+            "    [switch] $AgentSandboxes,",
+            source, StringComparison.Ordinal);
+        Assert.Contains("[Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]\n" +
+            "    [Parameter(ParameterSetName = 'LargeInventoryMinimumSize', Mandatory)]\n" +
+            "    [switch] $MinimumSize,",
             source, StringComparison.Ordinal);
         var preflight = source.IndexOf("'Test-UiSmokePayload.ps1')", StringComparison.Ordinal);
         var selection = source.IndexOf(argument, StringComparison.Ordinal);
@@ -3396,9 +3403,12 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Get-ResourceValue 'AgentSandboxTtlHoursMinutes'", journey, StringComparison.Ordinal);
         Assert.Contains("if ($_.Current.IsOffscreen) { return $false }", journey, StringComparison.Ordinal);
         Assert.Contains("$name -match $pattern", journey, StringComparison.Ordinal);
-        Assert.Contains("Get-ResourceValue 'AgentSandboxKillLabel.Text'", journey, StringComparison.Ordinal);
+        Assert.Contains("'AgentSandboxKillStoppingLabel.Text'", journey, StringComparison.Ordinal);
+        Assert.Contains("'AgentSandboxKillLabel.Text'", journey, StringComparison.Ordinal);
         Assert.Contains("Wait-InViewport { By-Id $killId }", journey, StringComparison.Ordinal);
-        Assert.Contains("did not expose the short Kill Switch label", journey, StringComparison.Ordinal);
+        Assert.Contains("did not expose its expected Kill Switch state label", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("AgentSandboxKillEnabledFailed;", journey, StringComparison.Ordinal);
         Assert.Contains("$touchesTtl = $buttonBounds.IntersectsWith($ttlBounds)", journey,
             StringComparison.Ordinal);
         Assert.Contains("$touchesKill = $buttonBounds.IntersectsWith($killBounds)", journey,
@@ -3553,8 +3563,13 @@ public sealed class NativeSmokeRuntimeTests
             source, StringComparison.Ordinal);
         Assert.Contains("& $selectPage 'Light'", journey, StringComparison.Ordinal);
         Assert.Contains("& $selectPage 'Dark'", journey, StringComparison.Ordinal);
-        Assert.Contains("$expectedFailure = (Get-ResourceValue 'AgentSandboxesStopFailed')",
+        Assert.Contains("-not $failure.Current.IsEnabled -or -not $failure.Current.IsKeyboardFocusable",
             journey, StringComparison.Ordinal);
+        Assert.Contains("'AgentSandboxKillStoppingLabel.Text'", source, StringComparison.Ordinal);
+        Assert.Contains("AgentSandboxesActionErrorDetail", journey, StringComparison.Ordinal);
+        Assert.Contains("AgentSandboxesStopFailedDetail", journey, StringComparison.Ordinal);
+        Assert.Contains("$detail.Current.Name", journey, StringComparison.Ordinal);
+        Assert.DoesNotContain("Read-ElementText $detail", journey, StringComparison.Ordinal);
         Assert.Contains("AgentSandboxKillStateFailed;", journey, StringComparison.Ordinal);
         Assert.Contains("AgentSandboxKillStatusFailed;", journey, StringComparison.Ordinal);
         Assert.Contains("dispatched no Destroy", journey, StringComparison.Ordinal);
@@ -3618,6 +3633,9 @@ public sealed class NativeSmokeRuntimeTests
             "the MCP journey must decline, confirm, prove enable, then disable in exact order");
         Assert.Contains("& $selectDisabledPage 'Light'", journey, StringComparison.Ordinal);
         Assert.Contains("& $selectDisabledPage 'Dark'", journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($currentTitle.Current.ItemStatus -notlike \"*;Theme=$Theme;*\")",
+            journey, StringComparison.Ordinal);
         Assert.Contains("Get-ResourceValue 'AgentSandboxesEnableDialogTitle'", journey,
             StringComparison.Ordinal);
         Assert.Contains(
@@ -3631,14 +3649,20 @@ public sealed class NativeSmokeRuntimeTests
             "$endpoint = Wait-InViewport { By-Id 'AgentMcpEndpoint' }",
             journey, StringComparison.Ordinal);
         Assert.Contains(
-            "$expectedEndpointText = 'PodWin.McpServer.exe " +
-            "--pipe podwin-nativesmoke-synthetic-pipe ' +",
+            "\"command\": \"PodWin.McpServer.exe\"",
             journey, StringComparison.Ordinal);
+        Assert.Contains("$pendingEnable.Current.IsEnabled", journey, StringComparison.Ordinal);
+        Assert.Contains("$pendingLabel.Current.Name", journey, StringComparison.Ordinal);
+        Assert.DoesNotContain("Read-ElementText $pendingEnable", journey, StringComparison.Ordinal);
+        Assert.Contains("$pendingDisable -or", journey, StringComparison.Ordinal);
         Assert.Contains(
             "$endpoint.Current.Name -ceq $expectedEndpointName",
             journey, StringComparison.Ordinal);
         Assert.Contains(
-            "(Read-ElementText $endpoint) -ceq $expectedEndpointText",
+            "$endpointText -ceq $expectedEndpointText",
+            journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "$endpointText = if ($endpoint) { ConvertTo-LfText (Read-ElementText $endpoint) } else { $null }",
             journey, StringComparison.Ordinal);
         Assert.Contains("Assert-VisibleBounds $endpoint $window.Current.BoundingRectangle",
             journey, StringComparison.Ordinal);
@@ -3763,6 +3787,7 @@ public sealed class NativeSmokeRuntimeTests
             journey, StringComparison.Ordinal);
         Assert.DoesNotContain(".Current.BoundingRectangle.Top", journey, StringComparison.Ordinal);
         Assert.Contains("RetainedStorageOrderFailed;", journey, StringComparison.Ordinal);
+        Assert.Contains("$Theme retained Copy path $entry", journey, StringComparison.Ordinal);
         Assert.Contains(
             "ObservedOrder=$observedOrder; CardCount=$observedCount",
             journey, StringComparison.Ordinal);
@@ -4722,7 +4747,7 @@ public sealed class NativeSmokeRuntimeTests
         foreach (var action in new[]
         {
             "ContainersConnectSession", "ImagesConnectSession", "VolumesConnectSession",
-            "NetworksConnectSession", "AgentMcpConnectSession", "AgentMcpEnable"
+            "NetworksConnectSession", "AgentMcpEnable"
         })
             Assert.Contains(action, source, StringComparison.Ordinal);
         Assert.Contains("Limits", source, StringComparison.Ordinal);

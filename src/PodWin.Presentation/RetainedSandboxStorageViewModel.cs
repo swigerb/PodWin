@@ -229,6 +229,10 @@ public sealed partial class RetainedSandboxStorageViewModel(
     {
         if (ReferenceEquals(operationItem, item) && item.IsCancelable) operation?.Cancel();
     }
+    public void ReportPathCopied(bool copied) =>
+        SetNotice(strings.GetString(copied ? "RetainedSandboxPathCopied" : "RetainedSandboxPathCopyFailed"),
+            copied ? RetainedStorageNoticeKind.Success : RetainedStorageNoticeKind.Warning,
+            NoticeOrigin.Operation);
     private void SetBusy(bool value)
     {
         IsBusy = value; RefreshCommand.NotifyCanExecuteChanged();
@@ -269,6 +273,7 @@ public sealed partial class RetainedSandboxStorageItemViewModel : ObservableObje
     public string StatusName => Format("RetainedSandboxStatusName", StatusText);
     public string RemoveName => Format("RetainedSandboxRemoveName", IdText);
     public string CancelName => Format("RetainedSandboxCancelName", IdText);
+    public string CopyPathName => Format("RetainedSandboxCopyPathName", FolderText);
     [ObservableProperty] public partial string StatusText { get; private set; } = "";
     [ObservableProperty] public partial string Caption { get; private set; } = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Detail)), NotifyPropertyChangedFor(nameof(HasDetail))]
@@ -316,6 +321,7 @@ public sealed partial class RetainedSandboxStorageItemViewModel : ObservableObje
     public static string StatusAutomationId(Guid id) => "RetainedSandboxStatus_" + id.ToString("N");
     public static string RemoveAutomationId(Guid id) => "RetainedSandboxRemove_" + id.ToString("N");
     public static string CancelAutomationId(Guid id) => "RetainedSandboxCancel_" + id.ToString("N");
+    public static string CopyPathAutomationId(Guid id) => "RetainedSandboxCopyPath_" + id.ToString("N");
     public static string FolderAutomationId(Guid id) => "RetainedSandboxFolder_" + id.ToString("N");
     public static string DetailAutomationId(Guid id) => "RetainedSandboxDetail_" + id.ToString("N");
 }

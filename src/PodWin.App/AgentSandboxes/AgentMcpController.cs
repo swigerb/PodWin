@@ -1,5 +1,6 @@
 using System.Runtime.Versioning;
 using System.Text.Json;
+using PodWin.Core;
 using PodWin.McpServer;
 using PodWin.Presentation;
 
@@ -32,12 +33,15 @@ internal sealed class AgentMcpController : IAgentMcpController, IDisposable
         ? AgentMcpText.State(IsEnabled, host.FailureCode)
         : AgentMcpState.Unavailable;
     public string ClientConfiguration => host.Endpoint is { } endpoint
-        ? JsonSerializer.Serialize(new
-        {
-            command = McpClientLaunch.CommandFor(channelCapabilities.Channel),
-            args = new[] { "--pipe", endpoint.PipeName, "--app-executable", endpoint.AppExecutable }
-        }, jsonOptions)
+        ? BuildClientConfiguration(channelCapabilities.Channel, endpoint.PipeName, endpoint.AppExecutable)
         : "";
+
+    internal static string BuildClientConfiguration(RuntimeChannel channel, string pipeName, string appExecutable) =>
+        JsonSerializer.Serialize(new
+        {
+            command = McpClientLaunch.CommandFor(channel),
+            args = new[] { "--pipe", pipeName, "--app-executable", appExecutable }
+        }, jsonOptions);
 
     public Task EnableAsync(Func<AgentSandboxSettings> defaults, CancellationToken token)
     {

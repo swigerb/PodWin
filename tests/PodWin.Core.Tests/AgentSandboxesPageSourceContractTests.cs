@@ -51,17 +51,33 @@ public sealed class AgentSandboxesPageSourceContractTests
     }
 
     [Fact]
-    public void ConnectSessionIsTheOwnedSandboxesEmptyStateAction()
+    public void LastActionUsesAnErrorInfoBarWithCollapsibleDetails()
+    {
+        var page = Load();
+        var infoBar = Assert.Single(page.Descendants(ui + "InfoBar"), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesLastAction");
+
+        Assert.Equal("{x:Bind ViewModel.HasLastAction, Mode=OneWay}", (string?)infoBar.Attribute("IsOpen"));
+        Assert.Equal("{x:Bind ViewModel.LastAction, Mode=OneWay}", (string?)infoBar.Attribute("Message"));
+        Assert.Equal("{x:Bind local:AgentSandboxesPage.ActionSeverity(ViewModel.HasLastActionError), Mode=OneWay}",
+            (string?)infoBar.Attribute("Severity"));
+        var detail = Assert.Single(infoBar.Descendants(ui + "Expander"));
+        Assert.Equal("{x:Bind ViewModel.HasLastActionError, Mode=OneWay}",
+            (string?)detail.Attribute("Visibility"));
+        Assert.Contains(detail.Descendants(ui + "TextBlock"), element =>
+            (string?)element.Attribute("Text") == "{x:Bind ViewModel.LastActionErrorDetail, Mode=OneWay}");
+    }
+
+    [Fact]
+    public void EmptyStateKeepsTheGuideWithoutAConnectAction()
     {
         var page = Load();
         var emptyState = page.Descendants().Single(element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesEmptyState");
 
-        Assert.Equal(
-            "{x:Bind local:AgentSandboxesPage.EmptyStateActionAutomationId(ViewModel.EmptyStateAction), Mode=OneWay}",
-            (string?)emptyState.Attribute("ActionAutomationId"));
+        Assert.Null(emptyState.Attribute("ActionAutomationId"));
         Assert.Equal("AgentSandboxesEmptyStateTitle", (string?)emptyState.Attribute("TitleAutomationId"));
-        Assert.Equal("{x:Bind ViewModel.IsEmptyStateActionVisible, Mode=OneWay}",
+        Assert.Equal("False",
             (string?)emptyState.Attribute("IsActionVisible"));
         Assert.Equal("{x:Bind ViewModel.EmptyStateSubtitle, Mode=OneWay}",
             (string?)emptyState.Attribute("Subtitle"));
@@ -70,7 +86,7 @@ public sealed class AgentSandboxesPageSourceContractTests
         Assert.Equal("AgentSandboxesMcpSetupGuideLink",
             (string?)emptyState.Attribute("LinkAutomationId"));
         Assert.Equal("RuntimeUnavailableGuide_Click", (string?)emptyState.Attribute("LinkClick"));
-        Assert.Contains("AgentMcpConnectSession",
+        Assert.DoesNotContain("AgentMcpConnectSession",
             SourceTree.Read(@"src\PodWin.App\AgentSandboxesPage.xaml.cs"), StringComparison.Ordinal);
         Assert.DoesNotContain(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpConnectSession");
@@ -108,6 +124,10 @@ public sealed class AgentSandboxesPageSourceContractTests
             (string?)endpoint.Attribute("ToolTipService.ToolTip"));
         Assert.Contains(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpCopyConfig");
+        var rawToggle = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpRawConfiguration");
+        Assert.Equal("{x:Bind ViewModel.ShowRawClientConfiguration, Mode=TwoWay}",
+            (string?)rawToggle.Attribute("IsOn"));
         Assert.DoesNotContain(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpClientConfiguration");
     }
@@ -157,7 +177,8 @@ public sealed class AgentSandboxesPageSourceContractTests
             (string?)element.Attribute("Command") == "{x:Bind KillCommand}");
         Assert.Equal("{StaticResource PodWinStopOnlyButtonStyle}", (string?)kill.Attribute("Style"));
         Assert.Equal("KillButton_Loading", (string?)kill.Attribute("Loading"));
-        Assert.Null(kill.Attribute("IsEnabled"));
+        Assert.Equal("{x:Bind local:AgentSandboxesPage.CanKillSandbox(State, KillCommand.IsRunning), Mode=OneWay}",
+            (string?)kill.Attribute("IsEnabled"));
         Assert.Equal("{x:Bind KillHelp, Mode=OneWay}",
             (string?)kill.Attribute("AutomationProperties.HelpText"));
         Assert.Equal("{x:Bind KillHelp, Mode=OneWay}",
@@ -177,6 +198,14 @@ public sealed class AgentSandboxesPageSourceContractTests
         Assert.DoesNotContain(kill.Descendants(), element =>
             element.Name.LocalName == "ResourceDictionary" &&
             (string?)element.Attribute("Source") is not null);
+        Assert.Contains(kill.Descendants(ui + "TextBlock"), element =>
+            (string?)element.Attribute(xaml + "Uid") == "AgentSandboxKillStoppingLabel");
+        var logs = Assert.Single(list.Descendants(ui + "Button"), element =>
+            (string?)element.Attribute("Click") == "Logs_Click");
+        Assert.Equal("{x:Bind local:AgentSandboxesPage.LogsAutomationId(Id)}",
+            (string?)logs.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("AgentSandboxLogs", (string?)logs.Attribute(xaml + "Uid"));
+        Assert.Equal("Collapsed", (string?)logs.Attribute("Visibility"));
         var code = SourceTree.Read(@"src\PodWin.App\AgentSandboxesPage.xaml.cs");
         Assert.Contains("CriticalButtonResources", code, StringComparison.Ordinal);
         Assert.Contains("ms-appx:///Styles/CriticalButtonResources.xaml", code,
@@ -196,13 +225,19 @@ public sealed class AgentSandboxesPageSourceContractTests
         Assert.Equal("{x:Bind RemoveName}", (string?)remove.Attribute("AutomationProperties.Name"));
         Assert.Equal("{x:Bind presentation:RetainedSandboxStorageItemViewModel.RemoveAutomationId(Id)}",
             (string?)remove.Attribute("AutomationProperties.AutomationId"));
-        Assert.Null(remove.Attribute("Style"));
+        Assert.Equal("{StaticResource SubtleButtonStyle}", (string?)remove.Attribute("Style"));
+        Assert.Equal("RetainedRemoveButton_Loading", (string?)remove.Attribute("Loading"));
         var cancel = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute("Command") == "{x:Bind CancelCommand}");
         Assert.Equal("{x:Bind IsCancelable, Mode=OneWay}", (string?)cancel.Attribute("Visibility"));
         Assert.Contains(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesRetainedNoticeText" &&
             (string?)element.Attribute("AutomationProperties.LiveSetting") == "Polite");
+        var copyPath = Assert.Single(page.Descendants(ui + "Button"), element =>
+            (string?)element.Attribute("Click") == "CopyRetainedPath_Click");
+        Assert.Equal("{x:Bind presentation:RetainedSandboxStorageItemViewModel.CopyPathAutomationId(Id)}",
+            (string?)copyPath.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("{x:Bind CopyPathName}", (string?)copyPath.Attribute("AutomationProperties.Name"));
     }
 
     private static XDocument Load()

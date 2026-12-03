@@ -650,7 +650,7 @@
   <data name="AgentSandboxesScopeInfo.Text" xml:space="preserve"><value>Supported scope</value></data>
   <data name="AgentSandboxesScopeInfo.AutomationProperties.Name" xml:space="preserve"><value>Supported scope</value></data>
   <data name="AgentSandboxesScopeInfoMessage.Text" xml:space="preserve"><value>Kill Switch stops the sandbox container without deleting disk storage. This panel doesn't destroy sandboxes. Remove retained data permanently deletes one stopped sandbox's storage only after you confirm.</value></data>
-  <data name="AgentSandboxesScopeCaption" xml:space="preserve"><value>Kill Switch stops a sandbox's container and keeps its storage. Network policy is requested only; enforcement isn't qualified.</value></data>
+  <data name="AgentSandboxesScopeCaption" xml:space="preserve"><value>Kill Switch stops a sandbox's container and keeps its storage.</value></data>
   <data name="AgentSandboxesScopeHelp.AutomationProperties.Name" xml:space="preserve"><value>About sandbox scope</value></data>
   <data name="AgentSandboxesScopeHelp.ToolTipService.ToolTip" xml:space="preserve"><value>About sandbox scope</value></data>
   <data name="AgentSandboxesStaleNotice.Title" xml:space="preserve"><value>Registry snapshot needs attention</value></data>
@@ -775,7 +775,7 @@
   <data name="AgentSandboxesRefreshFailed" xml:space="preserve"><value>Registry refresh failed (0x{0:X8}). Showing the last known snapshot.</value></data>
   <data name="AgentSandboxesStopRequested" xml:space="preserve"><value>Stop requested for the exact owned workload. No disk deletion was requested.</value></data>
   <data name="AgentSandboxesStopCanceled" xml:space="preserve"><value>Stop canceled; outcome may be uncertain. Refresh the observed registry.</value></data>
-  <data name="AgentSandboxesStopFailed" xml:space="preserve"><value>Stop refused or failed (0x{0:X8}). No disk deletion was requested.</value></data>
+  <data name="AgentSandboxesStopFailed" xml:space="preserve"><value>PodWin couldn't stop this sandbox. No disk deletion was requested.</value></data>
   <data name="AgentSandboxesListenerNotAuthorized" xml:space="preserve"><value>Listener enablement was not authorized.</value></data>
   <data name="AgentSandboxesPreferenceSaved" xml:space="preserve"><value>Preference saved. Only this launch's UI action controls the listener.</value></data>
   <data name="AgentSandboxesListenerCanceled" xml:space="preserve"><value>Listener change canceled; check its current status.</value></data>
@@ -807,7 +807,7 @@
   <data name="AgentSandboxIdle" xml:space="preserve"><value>No command executing</value></data>
   <data name="AgentSandboxPolicyUnavailable" xml:space="preserve"><value>Requested policy unavailable; enforcement not qualified.</value></data>
   <data name="AgentSandboxPolicy" xml:space="preserve"><value>Requested allowlist: {0}. Production enforcement is not qualified; no secure-network claim.</value></data>
-  <data name="AgentSandboxKillName" xml:space="preserve"><value>Kill Switch - stop only, sandbox {0}; no disk deletion.</value></data>
+  <data name="AgentSandboxKillName" xml:space="preserve"><value>Kill Switch - stop only; shows Stopping… while a stop is pending, sandbox {0}; no disk deletion.</value></data>
   <data name="AgentSandboxSettingsTitle.Text" xml:space="preserve"><value>Agent sandboxes</value></data>
   <data name="AgentSandboxSettingsDisclosure.Text" xml:space="preserve"><value>Enable MCP for each launch in Agent Sandboxes (Ctrl+6). Saved preferences never start a listener or grant consent, and sandboxes run with networking disabled.</value></data>
   <data name="CommandPaletteContainerTitle" xml:space="preserve"><value>Container: {0}</value></data>
@@ -1889,4 +1889,26 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <!-- AUD-14: Environment session copy -->
   <data name="EnvironmentDiscoverDisabledHelp" xml:space="preserve"><value>Disconnect before re-running discovery</value></data>
   <data name="EnvironmentNoExternalSessionsConnected" xml:space="preserve"><value>No external WSLc sessions found. PodWin's managed session is shown above.</value></data>
+  <!-- AUD-15 (Track 3D) -->
+  <data name="AgentSandboxKillStoppingLabel.Text" xml:space="preserve"><value>Stopping…</value></data>
+  <data name="AgentSandboxLogs.AutomationProperties.Name" xml:space="preserve"><value>Open container logs</value></data>
+  <data name="AgentSandboxLogs.ToolTipService.ToolTip" xml:space="preserve"><value>Open container logs</value></data>
+  <data name="AgentSandboxesActionErrorDetail.AutomationProperties.Name" xml:space="preserve"><value>Technical details</value></data>
+  <data name="AgentSandboxesActionErrorDetail.Header" xml:space="preserve"><value>Technical details</value></data>
+  <data name="AgentSandboxesActionTitle" xml:space="preserve"><value>Agent Sandboxes</value></data>
+  <data name="AgentSandboxesEnableAccessKey" xml:space="preserve"><value>3</value></data>
+  <data name="AgentSandboxesEnableActionName" xml:space="preserve"><value>Enable MCP for this launch for local agents, with confirmation</value></data>
+  <data name="AgentSandboxesEnableActionText" xml:space="preserve"><value>Enable MCP for this launch</value></data>
+  <data name="AgentSandboxesEnabling" xml:space="preserve"><value>Enabling…</value></data>
+  <data name="AgentSandboxesEnablingName" xml:space="preserve"><value>Enabling MCP for this launch; waiting for confirmation</value></data>
+  <data name="AgentSandboxesRawClientConfiguration.AutomationProperties.Name" xml:space="preserve"><value>Configuration format: show raw MCP command line</value></data>
+  <data name="AgentSandboxesRawClientConfiguration.Header" xml:space="preserve"><value>Configuration format</value></data>
+  <data name="AgentSandboxesRawClientConfiguration.OffContent" xml:space="preserve"><value>JSON</value></data>
+  <data name="AgentSandboxesRawClientConfiguration.OnContent" xml:space="preserve"><value>Raw command line</value></data>
+  <data name="AgentSandboxesStopAlreadyStopping" xml:space="preserve"><value>This sandbox is already stopping. Wait for its state to update.</value></data>
+  <data name="AgentSandboxesStopFailedDetail" xml:space="preserve"><value>Error code: 0x{0:X8}</value><comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment></data>
+  <data name="AgentSandboxesStopFailedTitle" xml:space="preserve"><value>Sandbox stop failed</value></data>
+  <data name="RetainedSandboxCopyPathName" xml:space="preserve"><value>Copy retained sandbox folder path {0}</value><comment>Accessible name and tooltip for the icon-only path copy button. {0} is the full display path.</comment></data>
+  <data name="RetainedSandboxPathCopied" xml:space="preserve"><value>Retained sandbox folder path copied.</value></data>
+  <data name="RetainedSandboxPathCopyFailed" xml:space="preserve"><value>The clipboard is unavailable. The folder path wasn't copied.</value></data>
 </root>

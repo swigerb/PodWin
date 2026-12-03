@@ -1,7 +1,9 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using PodWin.App.AgentSandboxes;
 using PodWin.Core;
 using PodWin.Core.Contracts;
 using PodWin.Presentation;
@@ -48,6 +50,52 @@ public sealed class AgentSandboxesViewModelTests
         Assert.DoesNotContain("private data", h.View.LastAction, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task ConsentPendingKeepsEnableVisibleButDisabledAndDoesNotStartListener()
+    {
+        await using var h = new SandboxUiHarness();
+        h.Dialogs.PendingEnable = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var enable = h.View.SetMcpEnabledAsync(true, CancellationToken.None);
+        while (h.Dialogs.EnablePrompts == 0)
+            await Task.Delay(1);
+
+        Assert.True(h.View.IsEnableActionVisible);
+        Assert.False(h.View.IsDisableActionVisible);
+        Assert.False(h.View.EnableCommand.CanExecute(null));
+        Assert.Equal("Enabling…", h.View.EnableActionText);
+        Assert.Equal("MCP off", h.View.McpBadgeText);
+        Assert.False(h.Controller.IsEnabled);
+        Assert.Equal(0, h.Controller.Enables);
+
+        h.Dialogs.PendingEnable.SetResult(false);
+        await enable;
+
+        Assert.True(h.View.IsEnableActionVisible);
+        Assert.False(h.View.IsDisableActionVisible);
+        Assert.True(h.View.EnableCommand.CanExecute(null));
+        Assert.Equal("Enable MCP for this launch", h.View.EnableActionText);
+        Assert.False(h.Controller.IsEnabled);
+        Assert.Equal(0, h.Controller.Enables);
+    }
+
+    [Fact]
+    public async Task ListenerStartFailureReturnsToAnActionableEnableState()
+    {
+        await using var h = new SandboxUiHarness();
+        var controller = new FailingEnableController();
+        using var view = BuildMcpView(h, controller);
+
+        await view.SetMcpEnabledAsync(true, CancellationToken.None);
+
+        Assert.True(view.IsEnableActionVisible);
+        Assert.False(view.IsDisableActionVisible);
+        Assert.True(view.EnableCommand.CanExecute(null));
+        Assert.False(controller.IsEnabled);
+        Assert.Equal(1, controller.EnableCalls);
+        Assert.Contains("0x", view.LastAction, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -65,6 +113,21 @@ public sealed class AgentSandboxesViewModelTests
         Assert.Equal([instance.ContainerId], h.Scopes.Owner.Kills);
         await Assert.ThrowsAsync<SandboxConsentRequiredException>(() => h.Manager.KillAsync(instance.Id, CancellationToken.None));
         Assert.Empty(h.Scopes.Owner.Deletes);
+    }
+
+    [Fact]
+    public async Task StoppingRowCannotBeKilledAgain()
+    {
+        await using var h = new SandboxUiHarness();
+        var id = Guid.NewGuid();
+        h.View.Items.Add(new(
+            SampleInstance(id, state: SandboxState.Stopping), null, null, h.View));
+
+        await h.View.KillAsync(id, CancellationToken.None);
+
+        Assert.Empty(h.Scopes.Owner.Kills);
+        Assert.Equal("This sandbox is already stopping. Wait for its state to update.", h.View.LastAction);
+        Assert.False(h.View.HasLastActionError);
     }
 
     [Theory]
@@ -347,7 +410,7 @@ public sealed class AgentSandboxesViewModelTests
     }
 
     [Fact]
-    public async Task EnableAndDisableActionsShowExactlyOneAcrossPendingAndEnabledStates()
+    public async Task EnableStaysVisibleAndDisabledUntilTheListenerIsActive()
     {
         var gate = new PhaseGate("load");
         var store = new GatedSettingsStore(gate)
@@ -376,7 +439,10 @@ public sealed class AgentSandboxesViewModelTests
         await gate.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Contains(nameof(vm.IsEnableActionVisible), visibilityChanges);
         Assert.False(controller.IsEnabled);
-        AssertExactlyOneAction(enableVisible: false, "AgentSandboxesMcpBadgeOff");
+        AssertExactlyOneAction(enableVisible: true, "AgentSandboxesMcpBadgeOff");
+        Assert.Equal(strings.GetString("AgentSandboxesEnabling"), vm.EnableActionText);
+        Assert.False(vm.EnableCommand.CanExecute(null));
+        Assert.False(vm.IsDisableActionVisible);
 
         gate.Release.SetResult();
         await enable.WaitAsync(TimeSpan.FromSeconds(5));
@@ -493,14 +559,15 @@ public sealed class AgentSandboxesViewModelTests
         var kill = Assert.Single(page.Descendants(), element => (string?)element.Attribute("Command") == "{x:Bind KillCommand}");
         Assert.Equal("{x:Bind presentation:AgentSandboxItemViewModel.KillAutomationId(Id)}", (string?)kill.Attribute("AutomationProperties.AutomationId"));
         Assert.Equal("{x:Bind KillName}", (string?)kill.Attribute("AutomationProperties.Name"));
-        Assert.Null(kill.Attribute("IsEnabled"));
+        Assert.Equal("{x:Bind local:AgentSandboxesPage.CanKillSandbox(State, KillCommand.IsRunning), Mode=OneWay}",
+            (string?)kill.Attribute("IsEnabled"));
         var remove = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute("Command") == "{x:Bind RemoveCommand}");
         Assert.Equal("{x:Bind RemoveName}", (string?)remove.Attribute("AutomationProperties.Name"));
         Assert.Equal(
             "{x:Bind presentation:RetainedSandboxStorageItemViewModel.RemoveAutomationId(Id)}",
             (string?)remove.Attribute("AutomationProperties.AutomationId"));
-        Assert.Null(remove.Attribute("Style"));
+        Assert.Equal("{StaticResource SubtleButtonStyle}", (string?)remove.Attribute("Style"));
         Assert.DoesNotContain(page.Descendants().Attributes(), a => a.Name.LocalName is "Foreground" or "Background" &&
             !a.Value.StartsWith("{ThemeResource", StringComparison.Ordinal));
         var resources = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Localization", "Resources.resw"))
@@ -543,7 +610,10 @@ public sealed class AgentSandboxesViewModelTests
         Assert.Equal(pseudo["AgentSandboxesStopCanceled"], vm.LastAction);
         manager.Fail = true;
         await vm.KillAsync(instance.Id, CancellationToken.None);
-        Assert.Matches(HResultPattern(pseudo["AgentSandboxesStopFailed"]), vm.LastAction);
+        Assert.Equal(pseudo["AgentSandboxesStopFailed"], vm.LastAction);
+        Assert.Equal(pseudo["AgentSandboxesStopFailedTitle"], vm.LastActionTitle);
+        Assert.Matches(HResultPattern(pseudo["AgentSandboxesStopFailedDetail"]), vm.LastActionErrorDetail);
+        Assert.True(vm.HasLastActionError);
         Assert.Equal(string.Format(CultureInfo.CurrentCulture, pseudo["AgentSandboxesRefreshFailed"], new IOException().HResult),
             vm.Notice);
 
@@ -961,7 +1031,7 @@ public sealed class AgentSandboxesViewModelTests
     }
 
     [Fact]
-    public void ConnectActionIsVisibleExactlyWhileSessionIsDisconnected()
+    public void EmptyStateNeverExposesAConnectAction()
     {
         var gate = new PhaseGate("load");
         var store = new GatedSettingsStore(gate)
@@ -976,7 +1046,9 @@ public sealed class AgentSandboxesViewModelTests
         vm.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
 
         Assert.False(vm.IsSessionConnected);
-        Assert.True(vm.IsConnectActionVisible);
+        Assert.False(vm.IsConnectActionVisible);
+        Assert.False(vm.IsEmptyStateActionVisible);
+        Assert.Equal(EmptyStateActionKind.None, vm.EmptyStateAction);
 
         vm.RuntimeAvailability = RuntimeAvailability.PrerequisitesBlocked;
         Assert.False(vm.IsConnectActionVisible);
@@ -1003,7 +1075,7 @@ public sealed class AgentSandboxesViewModelTests
         Assert.Contains(nameof(vm.IsConnectActionVisible), changes);
 
         vm.IsSessionConnected = false;
-        Assert.True(vm.IsConnectActionVisible);
+        Assert.False(vm.IsConnectActionVisible);
     }
 
     private sealed class PhaseGate(string phase)
@@ -1097,17 +1169,18 @@ public sealed class AgentSandboxesViewModelTests
     }
 
     [Fact]
-    public async Task ServingEndpointPreviewIsOneLineFromTheClientCommand()
+    public async Task ServingEndpointPreviewDefaultsToTheExactCopiedJson()
     {
         await using var h = new SandboxUiHarness();
         using var view = BuildMcpView(h, new FixedMcpController { State = AgentMcpState.Serving, ClientConfiguration = servingConfiguration });
         view.Activate();
 
         Assert.True(view.HasMcpEndpointPreview);
-        Assert.Equal("podwin-mcp --stdio", view.McpEndpointPreview);
-        Assert.DoesNotContain('\n', view.McpEndpointPreview);
-        Assert.DoesNotContain('\r', view.McpEndpointPreview);
+        Assert.Equal(servingConfiguration, view.McpEndpointPreview);
         Assert.Equal(servingConfiguration, view.ClientConfiguration);
+
+        view.ShowRawClientConfiguration = true;
+        Assert.Equal("podwin-mcp --stdio", view.McpEndpointPreview);
     }
 
     [Theory]
@@ -1122,6 +1195,23 @@ public sealed class AgentSandboxesViewModelTests
 
         Assert.False(view.HasMcpEndpointPreview);
         Assert.Equal("", view.McpEndpointPreview);
+    }
+
+    [Fact]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public void ClientConfigurationSerializesPathsWithoutLosingSpacesOrBackslashes()
+    {
+        const string appExecutable = "C:\\Program Files\\PodWin\\PodWin \"Preview\".exe";
+        var configuration = AgentMcpController.BuildClientConfiguration(
+            RuntimeChannel.Direct, @"podwin\test pipe", appExecutable);
+
+        using var document = JsonDocument.Parse(configuration);
+        Assert.Equal("PodWin.McpServer.exe", document.RootElement.GetProperty("command").GetString());
+        Assert.Equal(
+            ["--pipe", @"podwin\test pipe", "--app-executable", appExecutable],
+            document.RootElement.GetProperty("args").EnumerateArray().Select(argument => argument.GetString()));
+        Assert.Contains(@"C:\\Program Files", configuration, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret", configuration, StringComparison.OrdinalIgnoreCase);
     }
 
     private static AgentSandboxesViewModel BuildMcpView(SandboxUiHarness h, IAgentMcpController controller) =>
@@ -1162,6 +1252,26 @@ public sealed class AgentSandboxesViewModelTests
         public Task DisableAsync(CancellationToken token)
         {
             IsEnabled = false;
+            Changed?.Invoke(this, EventArgs.Empty);
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FailingEnableController : IAgentMcpController
+    {
+        public event EventHandler? Changed;
+        public int EnableCalls { get; private set; }
+        public bool IsEnabled => false;
+        public string Status => "Disabled";
+        public string ClientConfiguration => "";
+        public AgentMcpState State => AgentMcpState.Disabled;
+        public Task EnableAsync(Func<AgentSandboxSettings> defaults, CancellationToken token)
+        {
+            EnableCalls++;
+            return Task.FromException(new IOException("synthetic listener failure"));
+        }
+        public Task DisableAsync(CancellationToken token)
+        {
             Changed?.Invoke(this, EventArgs.Empty);
             return Task.CompletedTask;
         }

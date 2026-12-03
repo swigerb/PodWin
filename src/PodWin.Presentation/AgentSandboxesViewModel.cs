@@ -46,6 +46,11 @@ public sealed partial class AgentSandboxesViewModel(
     public partial string LastAction { get; private set; } = "";
     public bool HasLastAction => !string.IsNullOrEmpty(LastAction);
     [ObservableProperty]
+    public partial string LastActionTitle { get; private set; } = "";
+    [ObservableProperty]
+    public partial string LastActionErrorDetail { get; private set; } = "";
+    public bool HasLastActionError => LastActionErrorDetail.Length > 0;
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsListVisible))]
     [NotifyPropertyChangedFor(nameof(IsNoticeVisible))]
     [NotifyPropertyChangedFor(nameof(IsNoticeCaptionVisible))]
@@ -109,11 +114,9 @@ public sealed partial class AgentSandboxesViewModel(
     [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
     [NotifyPropertyChangedFor(nameof(IsEmptyStateActionVisible))]
     public partial bool IsSessionConnected { get; set; }
-    public EmptyStateActionKind EmptyStateAction => RuntimeAvailability != RuntimeAvailability.Available
-        ? EmptyStateActionKind.Unavailable
-        : !IsSessionConnected
-            ? EmptyStateActionKind.Connect
-            : EmptyStateActionKind.None;
+    public EmptyStateActionKind EmptyStateAction => RuntimeAvailability == RuntimeAvailability.Available
+        ? EmptyStateActionKind.None
+        : EmptyStateActionKind.Unavailable;
     public bool IsConnectActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
     public bool IsEmptyStateActionVisible => IsConnectActionVisible;
     public string EmptyStateActionText => IsConnectActionVisible
@@ -124,9 +127,14 @@ public sealed partial class AgentSandboxesViewModel(
     public string ConnectActionText => strings.GetString("EmptyStateConnectActionText");
     // A pending enable keeps the single action as Disable so the request can still be canceled.
     public bool IsEnableActionVisible => RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc &&
-        channelCapabilities.SupportsMcp && !IsMcpEnabled && !enablePending;
+        channelCapabilities.SupportsMcp && !IsMcpEnabled;
     public bool IsDisableActionVisible => RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc &&
-        channelCapabilities.SupportsMcp && (IsMcpEnabled || enablePending);
+        channelCapabilities.SupportsMcp && IsMcpEnabled;
+    public string EnableActionText => strings.GetString(enablePending
+        ? "AgentSandboxesEnabling" : "AgentSandboxesEnableActionText");
+    public string EnableActionName => strings.GetString(enablePending
+        ? "AgentSandboxesEnablingName" : "AgentSandboxesEnableActionName");
+    public string EnableActionAccessKey => strings.GetString("AgentSandboxesEnableAccessKey");
     [ObservableProperty]
     public partial string HostStatus { get; private set; } = strings.GetString(
         channelCapabilities.SupportsMcp
@@ -155,6 +163,8 @@ public sealed partial class AgentSandboxesViewModel(
     public partial string McpEndpointPreview { get; private set; } = "";
     [ObservableProperty]
     public partial bool HasMcpEndpointPreview { get; private set; }
+    [ObservableProperty]
+    public partial bool ShowRawClientConfiguration { get; set; }
 
     public void Activate()
     {
@@ -208,11 +218,11 @@ public sealed partial class AgentSandboxesViewModel(
             item.UpdateRemaining(now);
     }
 
-    public void ReportIdCopied(bool copied) =>
-        LastAction = strings.GetString(copied ? "AgentSandboxesIdCopied" : "AgentSandboxesIdCopyFailed");
+    public void ReportIdCopied(bool copied) => SetLastAction(
+        strings.GetString(copied ? "AgentSandboxesIdCopied" : "AgentSandboxesIdCopyFailed"));
 
-    public void ReportContainerIdCopied(bool copied) =>
-        LastAction = strings.GetString(copied ? "AgentSandboxesContainerIdCopied" : "AgentSandboxesIdCopyFailed");
+    public void ReportContainerIdCopied(bool copied) => SetLastAction(
+        strings.GetString(copied ? "AgentSandboxesContainerIdCopied" : "AgentSandboxesIdCopyFailed"));
 
     private void Changed(object? sender, EventArgs args)
     {
@@ -313,16 +323,22 @@ public sealed partial class AgentSandboxesViewModel(
 
     public async Task KillAsync(Guid sandboxId, CancellationToken token)
     {
+        if (Items.Any(item => item.Id == sandboxId && item.State == SandboxState.Stopping.ToString()))
+        {
+            SetLastAction(strings.GetString("AgentSandboxesStopAlreadyStopping"));
+            return;
+        }
         try
         {
             await consent.KillFromUserActionAsync(manager, sandboxId, token);
-            LastAction = strings.GetString("AgentSandboxesStopRequested");
+            SetLastAction(strings.GetString("AgentSandboxesStopRequested"));
         }
         catch (Exception ex)
         {
-            LastAction = ex is OperationCanceledException
-                ? strings.GetString("AgentSandboxesStopCanceled")
-                : Format("AgentSandboxesStopFailed", ex.HResult);
+            if (ex is OperationCanceledException)
+                SetLastAction(strings.GetString("AgentSandboxesStopCanceled"));
+            else
+                SetStopFailure(ex.HResult);
         }
         if (!token.IsCancellationRequested)
             await RefreshAsync(token);
@@ -332,7 +348,7 @@ public sealed partial class AgentSandboxesViewModel(
     {
         if (!channelCapabilities.SupportsMcp)
         {
-            LastAction = strings.GetString("AgentSandboxesListenerUnavailable");
+            SetLastAction(strings.GetString("AgentSandboxesListenerUnavailable"));
             return;
         }
         enabling?.Cancel();
@@ -354,7 +370,7 @@ public sealed partial class AgentSandboxesViewModel(
             {
                 if (!await AgentSandboxConsent.OnDispatcherAsync(dispatcher, () => dialogs.ConfirmEnableAsync(token), token))
                 {
-                    LastAction = strings.GetString("AgentSandboxesListenerNotAuthorized");
+                    SetLastAction(strings.GetString("AgentSandboxesListenerNotAuthorized"));
                     return;
                 }
                 token.ThrowIfCancellationRequested();
@@ -365,12 +381,13 @@ public sealed partial class AgentSandboxesViewModel(
             var current = settings.CurrentAgentSandboxes;
             await settings.SetAgentSandboxSettingsAsync(new(enabled, current.NetworkPolicy, current.Limits,
                 current.CpuCount, current.MemorySizeInMB), token);
-            LastAction = settings.Notice ?? strings.GetString("AgentSandboxesPreferenceSaved");
+            UpdateHost();
+            SetLastAction(settings.Notice ?? strings.GetString("AgentSandboxesPreferenceSaved"));
         }
         catch (Exception ex)
         {
-            LastAction = ex is OperationCanceledException ? strings.GetString("AgentSandboxesListenerCanceled") :
-                Format("AgentSandboxesListenerFailed", ex.HResult);
+            SetLastAction(ex is OperationCanceledException ? strings.GetString("AgentSandboxesListenerCanceled") :
+                Format("AgentSandboxesListenerFailed", ex.HResult));
         }
         finally
         {
@@ -410,6 +427,8 @@ public sealed partial class AgentSandboxesViewModel(
         DisableCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(IsEnableActionVisible));
         OnPropertyChanged(nameof(IsDisableActionVisible));
+        OnPropertyChanged(nameof(EnableActionText));
+        OnPropertyChanged(nameof(EnableActionName));
     }
 
     [RelayCommand(CanExecute = nameof(CanEnable))]
@@ -426,12 +445,25 @@ public sealed partial class AgentSandboxesViewModel(
         ClientConfiguration = controller.ClientConfiguration;
         McpState = controller.State;
         HasClientConfiguration = McpState == AgentMcpState.Serving && !string.IsNullOrEmpty(ClientConfiguration);
-        McpEndpointPreview = HasClientConfiguration ? BuildEndpointPreview(ClientConfiguration) : "";
-        HasMcpEndpointPreview = McpEndpointPreview.Length > 0;
+        UpdateClientConfigurationPreview();
         McpStateTitle = RuntimeAvailability == RuntimeAvailability.UnavailableOnThisPc
             ? strings.GetString("AgentSandboxesRuntimeUnavailableTitle")
             : AgentMcpText.StateTitle(strings, McpState);
         NotifyCommands();
+    }
+
+    partial void OnShowRawClientConfigurationChanged(bool value) => UpdateClientConfigurationPreview();
+
+    private void UpdateClientConfigurationPreview()
+    {
+        McpEndpointPreview = HasClientConfiguration
+            ? ShowRawClientConfiguration
+                ? BuildEndpointPreview(ClientConfiguration)
+                : ValidateClientConfiguration(ClientConfiguration)
+                    ? ClientConfiguration
+                    : ""
+            : "";
+        HasMcpEndpointPreview = McpEndpointPreview.Length > 0;
     }
 
     partial void OnRuntimeAvailabilityChanged(RuntimeAvailability value)
@@ -469,6 +501,41 @@ public sealed partial class AgentSandboxesViewModel(
         {
             return "";
         }
+    }
+
+    private static bool ValidateClientConfiguration(string configuration)
+    {
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(configuration);
+            var root = document.RootElement;
+            return root.ValueKind == System.Text.Json.JsonValueKind.Object &&
+                root.TryGetProperty("command", out var command) &&
+                command.ValueKind == System.Text.Json.JsonValueKind.String &&
+                root.TryGetProperty("args", out var args) &&
+                args.ValueKind == System.Text.Json.JsonValueKind.Array &&
+                args.EnumerateArray().All(argument => argument.ValueKind == System.Text.Json.JsonValueKind.String);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return false;
+        }
+    }
+
+    private void SetLastAction(string text)
+    {
+        LastAction = text;
+        LastActionTitle = strings.GetString("AgentSandboxesActionTitle");
+        LastActionErrorDetail = "";
+        OnPropertyChanged(nameof(HasLastActionError));
+    }
+
+    private void SetStopFailure(int hresult)
+    {
+        LastAction = strings.GetString("AgentSandboxesStopFailed");
+        LastActionTitle = strings.GetString("AgentSandboxesStopFailedTitle");
+        LastActionErrorDetail = Format("AgentSandboxesStopFailedDetail", hresult);
+        OnPropertyChanged(nameof(HasLastActionError));
     }
 
     private string Format(string key, int hresult) =>
