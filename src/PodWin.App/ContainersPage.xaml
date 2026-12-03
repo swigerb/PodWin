@@ -12,7 +12,10 @@
         <GridLength x:Key="PodWinContainerPortsColumnWidth">2*</GridLength>
         <GridLength x:Key="PodWinContainerActionsColumnWidth">Auto</GridLength>
     </Page.Resources>
-    <Grid x:Name="ContainersLayout" Style="{StaticResource PodWinInventoryLayoutStyle}">
+    <Grid x:Name="ContainersLayout" x:Uid="ContainersPageContent"
+          Style="{StaticResource PodWinInventoryLayoutStyle}"
+          AutomationProperties.AutomationId="ContainersPageReady"
+          AutomationProperties.AccessibilityView="Content">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -44,7 +47,7 @@
             </VisualStateGroup>
         </VisualStateManager.VisualStateGroups>
         <ScrollViewer x:Name="ContainersControlsViewport" Grid.Row="0"
-                      AutomationProperties.AutomationId="ContainersPageReady"
+                      AutomationProperties.AutomationId="ContainersControlsViewport"
                       HorizontalContentAlignment="Stretch" HorizontalScrollMode="Disabled"
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">

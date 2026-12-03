@@ -105,6 +105,8 @@ public sealed class PageViewModelTests
         Assert.Equal("", model.SearchText);
         Assert.False(model.OnlyRunning);
         Assert.Equal(["database", "web"], model.Items.Select(row => row.Name));
+        Assert.Equal(ContainerInventoryState.Ready, model.InventoryState);
+        Assert.False(model.IsStale);
         Assert.False(model.IsEmptyStateActionVisible);
 
         model.Invalidate();

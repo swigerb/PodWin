@@ -32,7 +32,7 @@ public sealed class NativeSmokeRuntimeTests
             .ReplaceLineEndings("\n");
 
         Assert.Contains($"Invoke-Button '{actionId}'", script, StringComparison.Ordinal);
-        Assert.Contains($"Assert-FocusedId '{filterId}'", script, StringComparison.Ordinal);
+        Assert.Contains($"Assert-FocusWithin '{filterId}'", script, StringComparison.Ordinal);
         Assert.Contains(query, script, StringComparison.Ordinal);
     }
 
@@ -4646,6 +4646,10 @@ public sealed class NativeSmokeRuntimeTests
         var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.Arm64Argument}'";
         Assert.Contains(argument, source, StringComparison.Ordinal);
         Assert.Contains("Assert-Arm64Journey", source, StringComparison.Ordinal);
+        Assert.Contains(
+            "$pageReady.Current.BoundingRectangle.Width -gt 0 -and $pageReady.Current.BoundingRectangle.Height -gt 0",
+            source,
+            StringComparison.Ordinal);
         foreach (var action in new[]
         {
             "ContainersConnectSession", "ImagesConnectSession", "VolumesConnectSession",

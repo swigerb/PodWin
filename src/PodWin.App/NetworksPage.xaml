@@ -5,7 +5,10 @@
       xmlns:local="using:PodWin.App"
       xmlns:presentation="using:PodWin.Presentation"
       Style="{StaticResource PodWinPageStyle}" Unloaded="Page_Unloaded">
-    <Grid x:Name="NetworksLayout" Style="{StaticResource PodWinInventoryLayoutStyle}">
+    <Grid x:Name="NetworksLayout" x:Uid="NetworksPageContent"
+          Style="{StaticResource PodWinInventoryLayoutStyle}"
+          AutomationProperties.AutomationId="NetworksPageReady"
+          AutomationProperties.AccessibilityView="Content">
         <VisualStateManager.VisualStateGroups>
             <VisualStateGroup x:Name="NetworksToolbarStates">
                 <VisualState x:Name="NarrowNetworks">
@@ -27,8 +30,7 @@
         </Grid.RowDefinitions>
         <ScrollViewer x:Name="NetworksHeaderViewport" Grid.Row="0" HorizontalContentAlignment="Stretch"
                       HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
-                      VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto"
-                      AutomationProperties.AutomationId="NetworksPageReady">
+                      VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
                 <Grid x:Name="NetworksToolbar" Style="{StaticResource PodWinCommandLayoutStyle}"
                       RowSpacing="{StaticResource PodWinSpaceNone}"

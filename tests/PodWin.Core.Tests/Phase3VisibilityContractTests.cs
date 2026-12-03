@@ -22,17 +22,23 @@ public sealed class Phase3VisibilityContractTests
     }
 
     [Theory]
-    [InlineData("ContainersPage.xaml", "ContainersPageReady")]
-    [InlineData("ImagesPage.xaml", "ImagesPageReady")]
-    [InlineData("VolumesPage.xaml", "VolumesPageReady")]
-    public void PageReadyAutomationIdsLiveOutsideCollapsibleToolbars(string page, string automationId)
+    [InlineData("ContainersPage.xaml", "ContainersPageReady", "ContainersPageContent")]
+    [InlineData("ImagesPage.xaml", "ImagesPageReady", "ImagesPageContent")]
+    [InlineData("VolumesPage.xaml", "VolumesPageReady", "VolumesPageContent")]
+    [InlineData("NetworksPage.xaml", "NetworksPageReady", "NetworksPageContent")]
+    public void PageReadyAutomationIdsLiveOutsideCollapsibleToolbars(
+        string page, string automationId, string resourceId)
     {
         var document = LoadPage(page);
         var marker = Assert.Single(document.Root!.DescendantsAndSelf(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == automationId);
 
-        Assert.Equal("ScrollViewer", marker.Name.LocalName);
-        Assert.NotNull(marker.Attribute(XName.Get("Name", "http://schemas.microsoft.com/winfx/2006/xaml")));
+        Assert.Same(document.Root, marker.Parent);
+        Assert.Equal("Grid", marker.Name.LocalName);
+        Assert.Equal(resourceId,
+            (string?)marker.Attribute(XName.Get("Uid", "http://schemas.microsoft.com/winfx/2006/xaml")));
+        Assert.Equal("Content",
+            (string?)marker.Attribute("AutomationProperties.AccessibilityView"));
         Assert.Null(marker.Attribute("Visibility"));
         Assert.DoesNotContain(marker.Ancestors(), element =>
             element.Attribute("Visibility") is not null);

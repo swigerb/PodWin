@@ -19,7 +19,10 @@
         <GridLength x:Key="PodWinImageUsageColumnWidth">1.8*</GridLength>
         <GridLength x:Key="PodWinImageActionsColumnWidth">Auto</GridLength>
     </Page.Resources>
-    <Grid x:Name="ImagesLayout" Style="{StaticResource PodWinInventoryLayoutStyle}">
+    <Grid x:Name="ImagesLayout" x:Uid="ImagesPageContent"
+          Style="{StaticResource PodWinInventoryLayoutStyle}"
+          AutomationProperties.AutomationId="ImagesPageReady"
+          AutomationProperties.AccessibilityView="Content">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -27,8 +30,7 @@
         <ScrollViewer x:Name="ImagesControlsViewport" Grid.Row="0"
                       HorizontalContentAlignment="Stretch" HorizontalScrollMode="Disabled"
                       HorizontalScrollBarVisibility="Disabled"
-                      VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto"
-                      AutomationProperties.AutomationId="ImagesPageReady">
+                      VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
                 <Grid x:Name="ImagesToolbar" ColumnSpacing="{StaticResource PodWinSpaceMedium}"
                       Visibility="{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}">

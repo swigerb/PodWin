@@ -135,7 +135,7 @@ public sealed class ResponsivePageSourceContractTests
 
         var viewport = Named(page, "ContainersControlsViewport");
         Assert.Equal("0", (string?)viewport.Attribute("Grid.Row"));
-        Assert.Equal("ContainersPageReady",
+        Assert.Equal("ContainersControlsViewport",
             (string?)viewport.Attribute("AutomationProperties.AutomationId"));
         Assert.DoesNotContain(viewport.Descendants(), element =>
             (string?)element.Attribute(xaml + "Name") is "ItemCount" or "InventoryStatus" or "ActionStatus");

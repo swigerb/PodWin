@@ -230,9 +230,11 @@ public sealed class VolumeUiContractTests
         var refresh = page.Descendants(presentation + "Button").SingleOrDefault(element =>
             (string?)element.Attribute(xaml + "Name") == "RefreshButton");
         if ((string?)refresh?.Attribute("AutomationProperties.AutomationId") != "VolumesRefreshButton")
-            errors.Add("VolumesPageReady");
-        if (!page.Root!.DescendantsAndSelf().Any(element =>
-                (string?)element.Attribute("AutomationProperties.AutomationId") == "VolumesPageReady"))
+            errors.Add("VolumesRefreshButton");
+        var pageReady = page.Root!.DescendantsAndSelf().SingleOrDefault(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "VolumesPageReady");
+        if (pageReady?.Parent != page.Root ||
+            (string?)pageReady.Attribute(xaml + "Name") != "VolumesLayout")
             errors.Add("VolumesPageReady");
         if (!page.Descendants().Any(element =>
                 (string?)element.Attribute("AutomationProperties.AutomationId") == "VolumeInventory"))
