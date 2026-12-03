@@ -272,8 +272,12 @@ public sealed class WindowActivationTests
         Assert.Contains("services.GetRequiredService<AppServiceLifetime>()", program);
         Assert.Contains("serviceLifetime.DisposeAfterExitAsync()", program);
         var window = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ShellSource", "MainWindow.xaml.cs"));
+        var lifecycle = SourceTree.Read(@"src\PodWin.App\MainWindow.Lifecycle.cs");
         Assert.Contains("AppWindow.Closing += Window_Closing;", window);
-        Assert.Contains("args.Cancel = close.RequestCloseFromWindow();", window);
+        Assert.Contains("args.Cancel = close.RequestCloseFromWindow();", lifecycle);
+        Assert.Contains("ContentDialogPresenter.IsShowing(root)", lifecycle);
+        Assert.Contains("ContentDialogPresenter.HideActiveAndWaitAsync(Root.XamlRoot)", lifecycle);
+        Assert.DoesNotContain("private void Window_Closing", window);
         Assert.Contains("internal bool RequestCloseFromWindow()", SourceTree.Read(
             @"src\PodWin.App\WindowCloseCoordinator.cs"));
         Assert.Contains("close.MarkClosed();", window);
@@ -324,7 +328,7 @@ public sealed class WindowActivationTests
     [Fact]
     public void MainWindowDisposesItsWindowBoundSessionFlyoutPresenter()
     {
-        var window = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var window = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs").ReplaceLineEndings("\n");
         var closed = window[(window.IndexOf("Closed += (_, _) =>", StringComparison.Ordinal))..];
         var dispose = closed.IndexOf("sessionFlyout.Dispose();", StringComparison.Ordinal);
         var cancel = closed.IndexOf("lifetime.Cancel();", StringComparison.Ordinal);
@@ -346,11 +350,47 @@ public sealed class WindowActivationTests
 
         var coordinator = SourceTree.Read(@"src\PodWin.App\WindowCloseCoordinator.cs").ReplaceLineEndings("\n");
         Assert.Contains(
-            "host.ShowNotice(tearingDown ? WindowCloseNotice.Failed : WindowCloseNotice.ConsentUnavailable);",
+            "host.ShowNotice(tearingDown\n" +
+            "                    ? WindowCloseNotice.Failed\n" +
+            "                    : WindowCloseNotice.ConsentUnavailable);",
             coordinator);
         Assert.Contains(
             "host.ShowNotice(accepted is null\n            ? WindowCloseNotice.ConsentUnavailable\n            : WindowCloseNotice.Cleared);",
             coordinator);
+        Assert.Contains("DialogClosePending={dialogClosePending}", coordinator);
+    }
+
+    [Fact]
+    public void DialogHideCallbacksRequireAnAttachedXamlRoot()
+    {
+        var presenter = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs")
+            .ReplaceLineEndings("\n");
+        var tracker = SourceTree.Read(@"src\PodWin.Presentation\DialogPresentationTracker.cs")
+            .ReplaceLineEndings("\n");
+        var window = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs").ReplaceLineEndings("\n");
+
+        Assert.Contains(
+            "post(() =>\n" +
+            "            {\n" +
+            "                if (isAttached())\n" +
+            "                    hide();\n" +
+            "            });",
+            tracker);
+        Assert.Contains(
+            "dialog.XamlRoot == xamlRoot &&\n" +
+            "        xamlRoot.Content is FrameworkElement content &&\n" +
+            "        content.XamlRoot == xamlRoot;",
+            presenter);
+        Assert.DoesNotContain("dialog.Hide()));", window);
+        Assert.Contains(
+            "ContentDialogPresenter.RegisterWindowLifecycle(root, () =>\n" +
+            "                Root.XamlRoot == root &&\n" +
+            "                root.Content is FrameworkElement content &&\n" +
+            "                content.XamlRoot == root);",
+            window);
+        Assert.True(
+            presenter.IndexOf("active?.Dispose();", StringComparison.Ordinal) <
+            presenter.IndexOf("gate.Exit();", StringComparison.Ordinal));
     }
 
     [Fact]

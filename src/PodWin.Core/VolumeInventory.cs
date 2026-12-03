@@ -36,39 +36,42 @@ public sealed partial class WslcClient
         if (names.Count != volumes.Count || names.Any(name => name.StartsWith('-')))
             throw new FormatException("WSLc returned ambiguous or invalid volume identities; no result was applied.");
 
-        var result = await RunVolumeReadAsync(
-            ["--session", session.Name, "container", "list", "--all", "--no-trunc", "--format", "json"],
-            cancellationToken).ConfigureAwait(false);
-        IReadOnlyList<ContainerSummary> containers;
-        try
-        {
-            containers = WslcJson.ParseContainers(result.StandardOutput);
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            throw new FormatException("WSLc returned an invalid container list; no volume usage result was applied.");
-        }
-
-        var ids = containers.Select(container => container.Id).ToHashSet(StringComparer.Ordinal);
-        if (ids.Count != containers.Count || ids.Any(id => id.StartsWith('-')))
-            throw new FormatException("WSLc returned ambiguous or invalid container identities; no result was applied.");
-
         Dictionary<string, HashSet<string>> references = names.ToDictionary(
             name => name, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.Ordinal);
         var complete = volumes.All(volume => volume.Driver == "local" && volume.Scope == "local");
-        var inspections = await InspectContainersAsync(
-            session, [.. containers.Select(container => container.Id)], cancellationToken).ConfigureAwait(false);
-        for (var index = 0; index < containers.Count; index++)
+        try
         {
-            var container = containers[index];
-            var inspected = inspections[index];
-            foreach (var mount in inspected.Mounts)
+            var result = await RunVolumeReadAsync(
+                ["--session", session.Name, "container", "list", "--all", "--no-trunc", "--format", "json"],
+                cancellationToken).ConfigureAwait(false);
+            var containers = WslcJson.ParseContainers(result.StandardOutput);
+            var ids = containers.Select(container => container.Id).ToHashSet(StringComparer.Ordinal);
+            if (ids.Count != containers.Count || ids.Any(id => id.StartsWith('-')))
+                throw new FormatException("WSLc returned ambiguous or invalid container identities.");
+
+            var inspections = await InspectContainersAsync(
+                session, [.. containers.Select(container => container.Id)], cancellationToken)
+                .ConfigureAwait(false);
+            for (var index = 0; index < containers.Count; index++)
             {
-                if (mount.Type == "volume" && references.TryGetValue(mount.Name, out var users))
-                    users.Add(container.Id);
-                else if (mount.Type is not ("bind" or "tmpfs"))
-                    complete = false;
+                var container = containers[index];
+                var inspected = inspections[index];
+                foreach (var mount in inspected.Mounts)
+                {
+                    if (mount.Type == "volume" && references.TryGetValue(mount.Name, out var users))
+                        users.Add(container.Id);
+                    else if (mount.Type is not ("bind" or "tmpfs"))
+                        complete = false;
+                }
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            complete = false;
         }
 
         cancellationToken.ThrowIfCancellationRequested();

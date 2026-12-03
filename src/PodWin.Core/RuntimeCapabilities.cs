@@ -5,7 +5,7 @@ public enum RuntimeOperation
     Discover, Inventory, Inspect, Logs, JsonStats, JsonEvents,
     CreateStartEnvironment, PullImage, ContainerCreateStartStopDelete, NonTtyProcess,
     Gpu, VhdVolumes, RestartPolicies, HostLoopback, SdkNetworkInventory, SdkTty, ExternalTerminal,
-    NetworkInventory, NetworkInspect, VolumeRemove, SandboxStreamProcess
+    NetworkInventory, NetworkInspect, VolumeRemove, SandboxStreamProcess, NetworkRemove
 }
 
 public enum RuntimeRoute { None, Cli, SdkOwner }
@@ -35,6 +35,7 @@ public static class RuntimeCapabilities
     private const int reviewedMaxPatch = 4;
     private const int cliReadMaxPatch = 5;
     private const int imagePullMaxPatch = 5;
+    private const int volumeRemoveMaxPatch = 5;
     private const int sandboxMaxPatch = 5;
     private static readonly HashSet<int> reviewedWslc305WindowsBuilds =
         new HashSet<int> { 26100, 26200, 26300 };
@@ -119,6 +120,7 @@ public static class RuntimeCapabilities
     }
 
     private static int MaxPatch(RuntimeOperation operation) =>
+        operation == RuntimeOperation.VolumeRemove ? volumeRemoveMaxPatch :
         IsCliReadOperation(operation) ? cliReadMaxPatch :
         IsImagePullOperation(operation) ? imagePullMaxPatch :
         reviewedMaxPatch;
@@ -132,7 +134,8 @@ public static class RuntimeCapabilities
         {
             RuntimeOperation.Discover or RuntimeOperation.Inventory or RuntimeOperation.Inspect or
                 RuntimeOperation.Logs or RuntimeOperation.JsonStats or RuntimeOperation.JsonEvents or
-                RuntimeOperation.NetworkInventory or RuntimeOperation.NetworkInspect or RuntimeOperation.VolumeRemove =>
+                RuntimeOperation.NetworkInventory or RuntimeOperation.NetworkInspect or RuntimeOperation.NetworkRemove or
+                RuntimeOperation.VolumeRemove =>
                 (RuntimeRoute.Cli, (string?)null),
             RuntimeOperation.CreateStartEnvironment or RuntimeOperation.PullImage or
                 RuntimeOperation.ContainerCreateStartStopDelete or RuntimeOperation.NonTtyProcess or
@@ -171,7 +174,9 @@ public static class RuntimeCapabilities
             reasons.Add("SDK execution on this OS build is verified only with the installed WSLc 3.0.5 runtime.");
         if (route == RuntimeRoute.Cli && versionReason is null && IsPatch5(context.ClientVersion) &&
             context.WindowsBuild is >= 22621 && !IsReviewedWslc305WindowsBuild(context.WindowsBuild))
-            reasons.Add("WSLc 3.0.5 CLI reads are unverified on this OS build; only builds 26100, 26200 and 26300 have reviewed evidence.");
+            reasons.Add(operation == RuntimeOperation.VolumeRemove
+                ? "WSLc 3.0.5 volume removal is unverified on this OS build; only builds 26100, 26200 and 26300 have reviewed evidence."
+                : "WSLc 3.0.5 CLI reads are unverified on this OS build; only builds 26100, 26200 and 26300 have reviewed evidence.");
         return new(operation, route, reasons.AsReadOnly());
     }
 

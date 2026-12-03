@@ -53,7 +53,9 @@ public sealed record FirstRunSetupInput(
     FirstRunSessionSetupState Session,
     bool Connected,
     bool IsBusy,
-    bool PrerequisitesCanRetry = true);
+    bool PrerequisitesCanRetry = true,
+    RuntimeAvailability RuntimeAvailability = RuntimeAvailability.Available,
+    string? BlockingStoragePath = null);
 
 public static class FirstRunCardLayout
 {
@@ -71,7 +73,9 @@ public sealed record FirstRunSetupProjection(
     string SessionStatus,
     FirstRunSetupAction SessionAction,
     string ConnectedStatus,
-    bool IsVisible);
+    bool IsVisible,
+    bool IsRuntimeUnavailableOnThisPc,
+    string? BlockingStoragePath);
 
 public sealed record FirstRunSessionInput
 {
@@ -91,6 +95,8 @@ public sealed record FirstRunSessionInput
 public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : ObservableObject
 {
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PrerequisiteComplete))]
+    [NotifyPropertyChangedFor(nameof(PrerequisitePending))]
     public partial string PrerequisiteStatus { get; private set; } = "";
 
     [ObservableProperty]
@@ -100,6 +106,8 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
     public partial string PrerequisiteActionLabel { get; private set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StorageComplete))]
+    [NotifyPropertyChangedFor(nameof(StoragePending))]
     public partial string StorageStatus { get; private set; } = "";
 
     [ObservableProperty]
@@ -112,6 +120,8 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
     public partial string StorageActionLabel { get; private set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SessionComplete))]
+    [NotifyPropertyChangedFor(nameof(SessionPending))]
     public partial string SessionStatus { get; private set; } = "";
 
     [ObservableProperty]
@@ -124,10 +134,40 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
     public partial string SessionActionLabel { get; private set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ConnectedComplete))]
+    [NotifyPropertyChangedFor(nameof(ConnectedPending))]
     public partial string ConnectedStatus { get; private set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowSetupCard))]
+    [NotifyPropertyChangedFor(nameof(SuppressDisconnectedEmptyState))]
     public partial bool IsVisible { get; private set; }
+
+    public bool ShowSetupCard => IsVisible;
+    public bool SuppressDisconnectedEmptyState => IsVisible;
+
+    [ObservableProperty]
+    public partial bool IsRuntimeUnavailableOnThisPc { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BlockingStoragePathVisible))]
+    public partial string? BlockingStoragePath { get; private set; }
+
+    public bool BlockingStoragePathVisible => BlockingStoragePath is not null;
+
+    public bool PrerequisiteComplete => PrerequisiteStatus ==
+        strings.GetString("FirstRunPrerequisitesReady");
+    public bool PrerequisitePending => !PrerequisiteComplete;
+    public bool StorageComplete => StorageStatus ==
+        strings.GetString("FirstRunStorageReady");
+    public bool StoragePending => !StorageComplete;
+    public bool SessionComplete => SessionStatus ==
+        strings.GetString("FirstRunSessionRunning") ||
+        SessionStatus == strings.GetString("FirstRunSessionConnected");
+    public bool SessionPending => !SessionComplete;
+    public bool ConnectedComplete => ConnectedStatus ==
+        strings.GetString("FirstRunConnected");
+    public bool ConnectedPending => !ConnectedComplete;
 
     [ObservableProperty]
     public partial bool PrerequisiteActionEnabled { get; private set; }
@@ -153,6 +193,8 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
         SessionActionLabel = ActionLabel(SessionAction);
         ConnectedStatus = projection.ConnectedStatus;
         IsVisible = projection.IsVisible;
+        IsRuntimeUnavailableOnThisPc = projection.IsRuntimeUnavailableOnThisPc;
+        BlockingStoragePath = projection.BlockingStoragePath;
         PrerequisiteActionEnabled = !input.IsBusy;
         StorageActionEnabled = !input.IsBusy;
         SessionActionEnabled = !input.IsBusy &&
@@ -169,9 +211,9 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
         var prerequisite = input.Prerequisites switch
         {
             FirstRunPrerequisiteState.Ready => (
-                strings.GetString("FirstRunPrerequisitesReady"), FirstRunSetupAction.CheckAgain),
+                strings.GetString("FirstRunPrerequisitesReady"), FirstRunSetupAction.None),
             FirstRunPrerequisiteState.Checking => (
-                strings.GetString("FirstRunPrerequisitesChecking"), FirstRunSetupAction.CheckAgain),
+                strings.GetString("FirstRunPrerequisitesChecking"), FirstRunSetupAction.None),
             _ => (
                 strings.GetString("FirstRunPrerequisitesBlocked"),
                 input.PrerequisitesCanRetry
@@ -186,7 +228,7 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
                 strings.GetString("FirstRunStorageRepair"), FirstRunSetupAction.Repair),
             FirstRunStorageState.CheckFailed => (
                 strings.GetString("FirstRunStorageCheckFailed"), FirstRunSetupAction.None),
-            _ => (strings.GetString("FirstRunStorageChecking"), FirstRunSetupAction.None)
+            _ => (strings.GetString("FirstRunStorageChecking"), FirstRunSetupAction.CheckAgain)
         };
         var session = input.Session switch
         {
@@ -205,7 +247,7 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
             FirstRunSessionSetupState.EmptyPrivateRoot => (
                 strings.GetString("FirstRunSessionEmptyPrivateRoot"), FirstRunSetupAction.RemoveEmptyRoot),
             FirstRunSessionSetupState.Unusable => (
-                strings.GetString("FirstRunSessionUnusable"), FirstRunSetupAction.Guide),
+                strings.GetString("FirstRunSessionUnusable"), FirstRunSetupAction.None),
             FirstRunSessionSetupState.Started => (
                 strings.GetString("FirstRunSessionStarted"), FirstRunSetupAction.CheckState),
             FirstRunSessionSetupState.Running => (
@@ -217,13 +259,28 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
         var connected = input.Connected
             ? strings.GetString("FirstRunConnected")
             : strings.GetString("FirstRunConnectedPending");
+        var prerequisiteAction = prerequisite.Item2;
+        var storageAction = FirstRunSetupAction.None;
+        var sessionAction = FirstRunSetupAction.None;
+        if (input.Prerequisites == FirstRunPrerequisiteState.Ready)
+        {
+            storageAction = storage.Item2;
+            if (input.Storage is FirstRunStorageState.Ready or FirstRunStorageState.CheckFailed)
+                sessionAction = session.Item2;
+        }
         var canContinueSetup = input.Prerequisites != FirstRunPrerequisiteState.NeedsAttention ||
             input.PrerequisitesCanRetry;
+        var unavailableOnThisPc =
+            input.RuntimeAvailability == RuntimeAvailability.UnavailableOnThisPc;
         return new(
-            prerequisite.Item1, prerequisite.Item2,
-            storage.Item1, storage.Item2,
-            session.Item1, session.Item2,
-            connected, !input.Connected && canContinueSetup);
+            prerequisite.Item1, prerequisiteAction,
+            storage.Item1, storageAction,
+            session.Item1, sessionAction,
+            connected, !unavailableOnThisPc && !input.Connected && canContinueSetup,
+            unavailableOnThisPc,
+            input.Session == FirstRunSessionSetupState.Unusable
+                ? input.BlockingStoragePath
+                : null);
     }
 
     public static FirstRunSessionSetupState FromRetainedProbe(

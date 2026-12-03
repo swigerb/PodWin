@@ -30,7 +30,7 @@ public sealed class ShellAccessibilityTests
         Assert.Equal("Main navigation", resources["ShellNavigation.AutomationProperties.Name"]);
         var menu = navigation.Elements().Single(element => element.Name.LocalName == "NavigationView.MenuItems");
         var destinations = new[] { "Containers", "Images", "Volumes", "Networks", "Compose", "Environment", "AgentSandboxes" };
-        var keys = new[] { "C", "I", "V", "N", null, "E", "8" };
+        var keys = new[] { "C", "I", "V", "N", null, "E", "A" };
         var glyphs = new[] { "\uE7B8", "\uE81E", "\uEDA2", "\uE968", "\uE8A5", "\uE770", "\uEA18" };
         var items = menu.Elements().ToArray();
         Assert.Equal(destinations.Length, items.Length);
@@ -47,11 +47,14 @@ public sealed class ShellAccessibilityTests
             Assert.Null(item.Attribute("AutomationProperties.Name"));
             Assert.Equal(keys[index], (string?)item.Attribute("AccessKey"));
             Assert.Equal("Right", (string?)item.Attribute("KeyTipPlacementMode"));
-            Assert.Equal(
-                index == 4
-                    ? "Not available in PodWin 1.0"
-                    : $"Ctrl+{(index == 6 ? 8 : index + 1)}",
-                resources[$"{uids[index]}.AutomationProperties.HelpText"]);
+            var helpText = index switch
+            {
+                4 => "Not available in PodWin 1.0",
+                5 => "Ctrl+5",
+                6 => "Ctrl+6",
+                _ => $"Ctrl+{index + 1}"
+            };
+            Assert.Equal(helpText, resources[$"{uids[index]}.AutomationProperties.HelpText"]);
             Assert.Null(item.Attribute("AutomationProperties.HelpText"));
             Assert.Null(item.Attribute("Icon"));
             var icon = Assert.Single(Assert.Single(item.Elements(), element => element.Name.LocalName == "NavigationViewItem.Icon").Elements());
@@ -143,7 +146,11 @@ public sealed class ShellAccessibilityTests
         Assert.Contains($"privateasyncvoid{handlerName}", compact);
         Assert.Contains("callbacks.RunOperationAsync", compact);
         Assert.Contains(flowCall, compact);
-        Assert.Contains("Root.DispatcherQueue.TryEnqueue(() => dialog.Hide())", source);
+        var dialogPresenter = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var tracker = SourceTree.Read(@"src\PodWin.Presentation\DialogPresentationTracker.cs");
+        Assert.Contains("dialog.DispatcherQueue.TryEnqueue(() => action())", dialogPresenter);
+        Assert.Contains("if (isAttached())", tracker);
+        Assert.Contains("hide();", tracker);
         Assert.DoesNotMatch(@"ownedSession\w*\.(Create|Reconnect|Shutdown|Terminate)Async", source);
     }
 
@@ -374,8 +381,8 @@ public sealed class ShellAccessibilityTests
         var shell = Shell();
         Assert.Equal("Hidden", (string?)Named(shell, "Root").Attribute("KeyboardAcceleratorPlacementMode"));
         var accelerators = shell.Descendants().Where(element => element.Name.LocalName == "KeyboardAccelerator").ToArray();
-        Assert.Equal(11, accelerators.Length);
-        for (var number = 1; number <= 8; number++)
+        Assert.Equal(9, accelerators.Length);
+        for (var number = 1; number <= 6; number++)
         {
             var accelerator = Assert.Single(accelerators, element => (string?)element.Attribute("Key") == $"Number{number}");
             Assert.Equal("Control", (string?)accelerator.Attribute("Modifiers"));
@@ -389,7 +396,7 @@ public sealed class ShellAccessibilityTests
         Assert.Equal("CommandPaletteAccelerator_Invoked", (string?)palette.Attribute("Invoked"));
         var guide = Assert.Single(accelerators, element => (string?)element.Attribute("Key") == "F1");
         Assert.Equal("UserGuideAccelerator_Invoked", (string?)guide.Attribute("Invoked"));
-        Assert.Equal("Ctrl+K opens the command palette. Ctrl+1 through Ctrl+4 and Ctrl+6 select menu pages. Ctrl+5 is unassigned. Ctrl+7 opens Settings. Ctrl+8 opens Agent Sandboxes. Alt+Left goes back.",
+        Assert.Equal("Ctrl+K opens the command palette. Ctrl+1 through Ctrl+6 select Containers, Images, Volumes, Networks, Environment, and Agent Sandboxes. Ctrl+, opens Settings. Ctrl+7 and Ctrl+8 are unassigned. Alt+Left goes back.",
             resources["ShellNavigation.AutomationProperties.HelpText"]);
         Assert.Equal("Polite", (string?)Named(shell, "SnapshotText").Attribute("AutomationProperties.LiveSetting"));
         Assert.DoesNotContain(shell.Descendants().Attributes(), attribute => attribute.Name.LocalName is "TabIndex" or "Template");
@@ -742,7 +749,7 @@ public sealed class ShellAccessibilityTests
         Assert.Contains("AutomationProperties.SetName(settingsItem, strings.GetString(\"ShellNavSettingsName\"));", source);
         Assert.Contains("AutomationProperties.SetHelpText(settingsItem, strings.GetString(\"ShellNavSettingsHelpText\"));", source);
         Assert.Equal("Settings", resources["ShellNavSettingsName"]);
-        Assert.Equal("Ctrl+7", resources["ShellNavSettingsHelpText"]);
+        Assert.Equal("Ctrl+,", resources["ShellNavSettingsHelpText"]);
         Assert.Contains("settingsItem.AccessKey = \"S\";", source);
         Assert.Contains(
             "settingsItem.KeyTipPlacementMode = NavigationKeyTipPlacementMode();",
@@ -752,6 +759,7 @@ public sealed class ShellAccessibilityTests
         Assert.Contains("NativeSmokeAccessKeyToggle", source);
         Assert.Contains("args.Handled = paletteHost.TryNavigateShortcut(", source);
         Assert.Contains("(int)sender.Key - (int)Windows.System.VirtualKey.Number0", source);
+        Assert.Contains("args.Key == (VirtualKey)188", source);
         var host = SourceTree.Read(@"src\PodWin.App\Shell\ShellCommandPaletteHost.cs");
         Assert.Contains("NavigationShortcuts.TryNavigate(", host);
         Assert.Contains("navigation, number, channelCapabilities.IsNavigationAvailable", host);

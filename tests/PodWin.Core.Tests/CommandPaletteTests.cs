@@ -306,15 +306,23 @@ public sealed class CommandPaletteTests
         var hostSource = SourceTree.Read(@"src\PodWin.App\Shell\ShellCommandPaletteHost.cs");
         var showMethod = Regex.Match(hostSource, @"(?ms)^    public async Task ShowAsync\(\)\s*\{.*?^    \}");
         Assert.True(showMethod.Success, "ShowAsync must keep the palette lifecycle in one method.");
-        Assert.Contains("FocusManager.GetFocusedElement(xamlRoot())", showMethod.Value);
+        Assert.Contains("FocusManager.GetFocusedElement(root)", showMethod.Value);
+        Assert.Contains("if (root is null)", showMethod.Value);
         Assert.Contains("await ContentDialogPresenter.ShowAsync(dialog, lifetimeToken);", showMethod.Value);
         Assert.Contains("if (dialog.ActivatedResult is { } result)", showMethod.Value);
         Assert.Contains("await ActivatePaletteResultAsync(result, previousFocus);", showMethod.Value);
-        Assert.Contains("if (previousFocus?.XamlRoot == xamlRoot())", showMethod.Value);
-        Assert.Contains("previousFocus!.Focus(FocusState.Programmatic);", showMethod.Value);
+        Assert.Contains("FocusRestorer.RestoreAfterDialog(previousFocus, xamlRoot, closing);",
+            showMethod.Value);
+        Assert.DoesNotContain(".Focus(FocusState.Programmatic);", showMethod.Value);
+        var restorerSource = SourceTree.Read(@"src\PodWin.App\FocusRestorer.cs");
+        var restoreAfterDialog = Regex.Match(restorerSource,
+            @"(?ms)^    public static void RestoreAfterDialog\(.*?^    \}");
+        Assert.True(restoreAfterDialog.Success);
+        Assert.Contains(
+            "root.Content is not FrameworkElement content || content.XamlRoot != root",
+            restoreAfterDialog.Value);
         Assert.DoesNotContain("ReadInventoryAsync", showMethod.Value);
         Assert.DoesNotContain("DiscoverAsync", showMethod.Value);
-
         var activationMethod = Regex.Match(hostSource,
             @"(?ms)^    private async Task ActivatePaletteResultAsync\(" +
             @"CommandPaletteResult result, Control\? previousFocus\)\s*\{.*?^    \}");
@@ -331,6 +339,59 @@ public sealed class CommandPaletteTests
         Assert.Contains("await OpenUserGuideAsync(previousFocus);", activationMethod.Value);
         Assert.DoesNotContain("ReadInventoryAsync", activationMethod.Value);
         Assert.DoesNotContain("DiscoverAsync", activationMethod.Value);
+
+        var guideMethod = Regex.Match(hostSource,
+            @"(?ms)^    private async Task OpenUserGuideAsync\(Control\? previousFocus\)\s*\{.*?^    \}");
+        Assert.True(guideMethod.Success);
+        Assert.Contains("root is null || closing()", guideMethod.Value);
+        Assert.Contains("Action handoffFocus = () =>", guideMethod.Value);
+        Assert.Contains("void RestoreOnClosed(ContentDialog sender, ContentDialogClosedEventArgs args)",
+            guideMethod.Value);
+        var restoreOnClosed = Regex.Match(guideMethod.Value,
+            @"(?ms)^            void RestoreOnClosed\(ContentDialog sender, ContentDialogClosedEventArgs args\)\s*\{.*?^            \}");
+        Assert.True(restoreOnClosed.Success);
+        Assert.DoesNotContain(".Focus(", restoreOnClosed.Value);
+        Assert.DoesNotMatch(@"previousFocus\??\.Focus\(", restoreOnClosed.Value);
+        var restoreOnClosedNormalized = Regex.Replace(restoreOnClosed.Value, @"\s+", " ");
+        Assert.Contains(
+            "focused => ReferenceEquals(focused, focusParkedByPalette) || " +
+            "ReferenceEquals(focused, firstFocusableAtClose) || " +
+            "ReferenceEquals(focused, windowTitleBar), closing);",
+            restoreOnClosedNormalized);
+        Assert.Contains("sender.Closed -= RestoreOnClosed;", guideMethod.Value);
+        Assert.Contains("FocusRestorer.TryRestoreAfterDialogNow(", guideMethod.Value);
+        Assert.Contains("FocusManager.FindFirstFocusableElement(", guideMethod.Value);
+        Assert.Contains("ReferenceEquals(focused, firstFocusableAtClose)", guideMethod.Value);
+        Assert.Contains("FindWindowTitleBar(windowContent)", guideMethod.Value);
+        Assert.Contains("ReferenceEquals(focused, windowTitleBar)", guideMethod.Value);
+        Assert.Contains("dialog.Closed += RestoreOnClosed;", guideMethod.Value);
+        Assert.Contains(
+            "await ContentDialogPresenter.ShowAsync(dialog, handoffFocus, lifetimeToken);",
+            guideMethod.Value);
+        Assert.Contains("FocusRestoration.ShouldHandoffBeforeDialog(", guideMethod.Value);
+        Assert.Single(Regex.Matches(
+            guideMethod.Value, @"FocusRestoration\.ShouldHandoffBeforeDialog\("));
+        Assert.True(
+            guideMethod.Value.IndexOf("FocusRestoration.ShouldHandoffBeforeDialog(",
+                StringComparison.Ordinal) <
+            guideMethod.Value.IndexOf("dialog.Closed +=",
+                StringComparison.Ordinal),
+            "the synchronous handoff must be bound before the guide opens");
+        Assert.Single(Regex.Matches(
+            guideMethod.Value, @"previousFocus\.Focus\(FocusState\.Programmatic\);"));
+        Assert.Single(Regex.Matches(guideMethod.Value, @"\.Focus\("));
+        Assert.DoesNotContain("await Task.Yield();", guideMethod.Value);
+        Assert.DoesNotContain("TryEnqueue", guideMethod.Value);
+        Assert.DoesNotContain("handoffFocus();", guideMethod.Value);
+        var presenterSource = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var presenterMethod = Regex.Match(presenterSource,
+            @"(?ms)^    private static async Task<ContentDialogResult\?> ShowAsyncCore\(.*?^    \}");
+        Assert.True(presenterMethod.Success);
+        Assert.Contains("beforeShow?.Invoke();", presenterMethod.Value);
+        Assert.True(
+            presenterMethod.Value.IndexOf("beforeShow?.Invoke();", StringComparison.Ordinal) <
+            presenterMethod.Value.IndexOf("return await dialog.ShowAsync();", StringComparison.Ordinal),
+            "the opener handoff must run immediately before ContentDialog starts");
         var showContainer = Regex.Match(windowSource,
             @"(?ms)^    private void ShowContainer\(ContainerSummary container\)\s*\{.*?^    \}");
         Assert.True(showContainer.Success);
@@ -369,6 +430,200 @@ public sealed class CommandPaletteTests
         Assert.Equal(expected,
             NavigationShortcuts.IsCommandPalette(isK, controlDown, menuDown, shiftDown));
 
+    [Theory]
+    [InlineData(true, true, true, true)]
+    [InlineData(false, true, true, false)]
+    [InlineData(true, false, true, false)]
+    [InlineData(true, true, false, false)]
+    public void DialogOpenerHandoffRequiresALoadedAttachedUsableTarget(
+        bool targetLoaded,
+        bool targetAttachedToRoot,
+        bool targetUsable,
+        bool expected) =>
+        Assert.Equal(expected, FocusRestoration.ShouldHandoffBeforeDialog(
+            targetLoaded,
+            targetAttachedToRoot,
+            targetUsable));
+
+    private static string FocusRestorerSource() =>
+        SourceTree.Read(@"src\PodWin.App\FocusRestorer.cs");
+
+    [Theory]
+    [InlineData(FocusedElementKind.None, true, true, true, true)]
+    [InlineData(FocusedElementKind.Control, false, true, true, true)]
+    [InlineData(FocusedElementKind.Control, true, false, true, true)]
+    [InlineData(FocusedElementKind.Control, true, true, false, true)]
+    [InlineData(FocusedElementKind.Control, true, true, true, false)]
+    [InlineData(FocusedElementKind.FrameworkElement, true, true, false, false)]
+    [InlineData(FocusedElementKind.FrameworkElement, false, true, true, true)]
+    [InlineData(FocusedElementKind.FrameworkElement, true, false, true, true)]
+    [InlineData(FocusedElementKind.Other, false, false, false, false)]
+    public void DialogFocusRestoreAllowsOnlyAnAbsentOrInvalidNewTarget(
+        FocusedElementKind currentFocusKind,
+        bool currentFocusLoaded,
+        bool currentFocusAttachedToRoot,
+        bool currentFocusUsable,
+        bool expected)
+    {
+        Assert.Equal(expected, FocusRestoration.ShouldRestoreAfterDialog(
+            targetLoaded: true,
+            targetUsable: true,
+            otherDialogOpen: false,
+            currentFocusKind: currentFocusKind,
+            currentFocusLoaded: currentFocusLoaded,
+            currentFocusAttachedToRoot: currentFocusAttachedToRoot,
+            currentFocusUsable: currentFocusUsable,
+            currentFocusIsTarget: false));
+    }
+
+    [Theory]
+    [InlineData(FocusedElementKind.Control, true, true, true, false, false)]
+    [InlineData(FocusedElementKind.None, false, false, false, false, true)]
+    [InlineData(FocusedElementKind.Control, true, true, true, true, true)]
+    [InlineData(FocusedElementKind.Control, false, true, true, false, true)]
+    public void DialogFocusRestoreHonorsParkedInvalidAndSecondDialogState(
+        FocusedElementKind currentFocusKind,
+        bool currentFocusLoaded,
+        bool currentFocusAttachedToRoot,
+        bool currentFocusUsable,
+        bool currentFocusIsParked,
+        bool expected)
+    {
+        Assert.Equal(expected, FocusRestoration.ShouldRestoreAfterDialog(
+            targetLoaded: true,
+            targetUsable: true,
+            otherDialogOpen: false,
+            currentFocusKind: currentFocusKind,
+            currentFocusLoaded: currentFocusLoaded,
+            currentFocusAttachedToRoot: currentFocusAttachedToRoot,
+            currentFocusUsable: currentFocusUsable,
+            currentFocusIsTarget: false,
+            currentFocusIsParked: currentFocusIsParked));
+    }
+
+    [Fact]
+    public void DialogFocusRestorePreservesAUsableForeignControl()
+    {
+        Assert.False(FocusRestoration.ShouldRestoreAfterDialog(
+            targetLoaded: true,
+            targetUsable: true,
+            otherDialogOpen: false,
+            currentFocusKind: FocusedElementKind.Control,
+            currentFocusLoaded: true,
+            currentFocusAttachedToRoot: true,
+            currentFocusUsable: true,
+            currentFocusIsTarget: false,
+            currentFocusIsParked: false));
+    }
+
+    [Fact]
+    public void DialogFocusRestoreRefusesToOverwriteFocusWhileASecondDialogIsOpen()
+    {
+        Assert.False(FocusRestoration.ShouldRestoreAfterDialog(
+            targetLoaded: true,
+            targetUsable: true,
+            otherDialogOpen: true,
+            currentFocusKind: FocusedElementKind.None,
+            currentFocusLoaded: false,
+            currentFocusAttachedToRoot: false,
+            currentFocusUsable: false,
+            currentFocusIsTarget: false,
+            currentFocusIsParked: true));
+    }
+
+    [Fact]
+    public void DialogFocusRestoreTreatsANonTabStopControlAsLost()
+    {
+        Assert.True(FocusRestoration.ShouldRestoreAfterDialog(
+            targetLoaded: true,
+            targetUsable: true,
+            otherDialogOpen: false,
+            currentFocusKind: FocusedElementKind.Control,
+            currentFocusLoaded: true,
+            currentFocusAttachedToRoot: true,
+            currentFocusUsable: false,
+            currentFocusIsTarget: false));
+    }
+
+    [Fact]
+    public void DialogFocusRestoreReturnsToThePreviousTargetWhenItIsStillFocused()
+    {
+        Assert.True(FocusRestoration.ShouldRestoreAfterDialog(
+            targetLoaded: true,
+            targetUsable: true,
+            otherDialogOpen: false,
+            currentFocusKind: FocusedElementKind.Control,
+            currentFocusLoaded: true,
+            currentFocusAttachedToRoot: true,
+            currentFocusUsable: true,
+            currentFocusIsTarget: true));
+    }
+
+    [Theory]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, true)]
+    public void DialogFocusRestoreRequiresAUsableTargetAndNoCoveringDialog(
+        bool targetLoaded, bool targetUsable, bool otherDialogOpen)
+    {
+        Assert.False(FocusRestoration.ShouldRestoreAfterDialog(
+            targetLoaded,
+            targetUsable,
+            otherDialogOpen,
+            currentFocusKind: FocusedElementKind.None,
+            currentFocusLoaded: false,
+            currentFocusAttachedToRoot: false,
+            currentFocusUsable: false,
+            currentFocusIsTarget: false));
+    }
+
+    [Fact]
+    public void DialogFocusRestoreProductionWiringGuardsTheOnlyFocusCall()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\FocusRestorer.cs");
+        var method = Regex.Match(source,
+            @"(?ms)^    public static void RestoreAfterDialog\(.*?^    \}");
+        Assert.True(method.Success);
+        var callback = Regex.Match(method.Value,
+            @"(?ms)target\.DispatcherQueue\.TryEnqueue\(DispatcherQueuePriority\.Low, \(\) =>\s*\{.*?^        \}\);");
+        Assert.True(callback.Success);
+        Assert.Contains("TryRestoreAfterDialogNow(target, root, static _ => false, closing);",
+            callback.Value);
+
+        var synchronous = Regex.Match(source,
+            @"(?ms)^    public static bool TryRestoreAfterDialogNow\(.*?^    \}");
+        Assert.True(synchronous.Success);
+        Assert.Contains("if (target is null || closing() ||", synchronous.Value);
+        Assert.Contains("FocusManager.GetFocusedElement(root);", synchronous.Value);
+        Assert.Contains("var focusedFrameworkElement = focused as FrameworkElement;",
+            synchronous.Value);
+        Assert.Contains("Control => FocusedElementKind.Control", synchronous.Value);
+        Assert.Contains("FrameworkElement => FocusedElementKind.FrameworkElement",
+            synchronous.Value);
+        Assert.Contains("var dialogOpen = VisualTreeHelper.GetOpenPopupsForXamlRoot(root)",
+            synchronous.Value);
+        Assert.Contains(".Any(popup => popup.Child is ContentDialog)", synchronous.Value);
+        Assert.Contains("targetLoaded: target.IsLoaded && target.XamlRoot == root",
+            synchronous.Value);
+        Assert.Contains("targetUsable: IsUsable(target)", synchronous.Value);
+        Assert.Contains("otherDialogOpen: dialogOpen", synchronous.Value);
+        Assert.Contains("currentFocusKind: focusedKind", synchronous.Value);
+        Assert.Contains("currentFocusLoaded: focusedFrameworkElement?.IsLoaded ?? true",
+            synchronous.Value);
+        Assert.Contains("currentFocusAttachedToRoot: focusedFrameworkElement is null ||",
+            synchronous.Value);
+        Assert.Contains("focusedFrameworkElement.XamlRoot == root", synchronous.Value);
+        Assert.Contains(
+            "currentFocusUsable: focusedControl is null || IsUsable(focusedControl)",
+            synchronous.Value);
+        Assert.Contains("currentFocusIsTarget: ReferenceEquals(focused, target)",
+            synchronous.Value);
+        Assert.Contains("currentFocusIsParked: isParked(focused)", synchronous.Value);
+        Assert.Matches(@"if \(restore\)\s*target\.Focus\(FocusState\.Programmatic\);",
+            synchronous.Value);
+        Assert.Single(Regex.Matches(synchronous.Value, @"\.Focus\("));
+    }
+
     [Fact]
     public void NavigationResultsNavigateToTheirShortcutAndSpeakTheShortcut()
     {
@@ -379,23 +634,24 @@ public sealed class CommandPaletteTests
         Assert.Equal(ShortcutDestinations(capabilities),
             navigationResults.Select(result => result.Destination).ToArray());
         Assert.Equal(
-            ["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+6", "Ctrl+7", "Ctrl+8"],
+            ["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5", "Ctrl+6", "Ctrl+,"],
             navigationResults.Select(result => result.Shortcut));
         Assert.DoesNotContain(navigationResults, result =>
             result.Destination == NavigationDestination.Compose);
 
         foreach (var result in navigationResults)
         {
-            var number = int.Parse(result.Shortcut.AsSpan("Ctrl+".Length), CultureInfo.InvariantCulture);
+            var shortcut = NavigationShortcutMap.NumberFor(result.Destination!.Value);
+            Assert.NotNull(shortcut);
             using var navigation = new NavigationViewModel(new NavigationService(), capabilities);
 
             Assert.True(NavigationShortcuts.TryNavigate(
-                navigation, number, capabilities.IsNavigationAvailable));
+                navigation, shortcut.Value, capabilities.IsNavigationAvailable));
             Assert.Equal(result.Destination, navigation.Current);
             Assert.Empty(result.Detail);
             Assert.False(string.IsNullOrWhiteSpace(result.Glyph));
             Assert.StartsWith(result.Title, result.AccessibleName);
-            Assert.EndsWith($"Shortcut: Ctrl+{number}", result.AccessibleName);
+            Assert.EndsWith($"Shortcut: {result.Shortcut}", result.AccessibleName);
         }
     }
 
@@ -499,12 +755,16 @@ public sealed class CommandPaletteTests
         var shell = XDocument.Load(SourcePath("MainWindow.xaml"));
         var accelerators = shell.Descendants(presentation + "KeyboardAccelerator").ToArray();
 
-        for (var number = 1; number <= 8; number++)
+        for (var number = 1; number <= 6; number++)
         {
             var accelerator = Assert.Single(accelerators, element => (string?)element.Attribute("Key") == $"Number{number}");
             Assert.Equal("Control", (string?)accelerator.Attribute("Modifiers"));
             Assert.Equal("NavigationAccelerator_Invoked", (string?)accelerator.Attribute("Invoked"));
         }
+        Assert.DoesNotContain(accelerators, element =>
+            (string?)element.Attribute("Key") is "Number7" or "Number8");
+        var code = File.ReadAllText(SourcePath("MainWindow.xaml.cs"));
+        Assert.Contains("args.Key == (VirtualKey)188", code, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -644,10 +904,12 @@ public sealed class CommandPaletteTests
     {
         capabilities ??= PodWinChannelCapabilities.Direct;
         var destinations = new List<NavigationDestination?>();
-        for (var number = 1;
-             NavigationShortcutMap.TryGetDestination(number, out var destination);
-             number++)
+        foreach (var shortcut in new[]
+                 {
+                     1, 2, 3, 4, 5, 6, NavigationShortcutMap.CommaKeyCode
+                 })
         {
+            NavigationShortcutMap.TryGetDestination(shortcut, out var destination);
             if (capabilities.IsNavigationAvailable(destination))
                 destinations.Add(destination);
         }

@@ -1,4 +1,4 @@
-using PodWin.App;
+﻿using PodWin.App;
 using PodWin.Core;
 using PodWin.Presentation;
 using static PodWin.App.NativeSmokeRuntime;
@@ -161,6 +161,7 @@ public sealed class NativeSmokeOwnedSessionTests
         Assert.Equal(OwnedNetworkId[..12], row.ShortId);
         Assert.Equal("Networks observed in PodWin. Reference completeness remains unknown.", networks.Status);
         Assert.Equal(0, fake.InventoryReads);
+        Assert.Equal(0, fake.NetworkMutations);
         await Assert.ThrowsAsync<InvalidOperationException>(() => fake.RunAsync(
             ["--session", "PodWin", "network", "inspect", "--format", "json", "podwin-smoke"], default));
         await Assert.ThrowsAsync<InvalidOperationException>(() => fake.RunAsync(
@@ -173,6 +174,66 @@ public sealed class NativeSmokeOwnedSessionTests
         var stopped = fake.Trace;
         await Assert.ThrowsAsync<InvalidOperationException>(() => fake.RunAsync(ownedNetworks, default));
         Assert.Equal(stopped, fake.Trace);
+        Assert.Equal(0, fake.NetworkMutations);
+    }
+
+    [Fact]
+    public async Task SyntheticOwnedNetworkRemovalIsRecordedOnlyWhenDispatched()
+    {
+        var (fake, service, flow) = Compose(OwnedSessionArgument);
+        Assert.Equal(SessionLaunchFlowState.ReadyForObservation,
+            await flow.CreateAsync(OwnedRequest, Answer(true), default));
+        Assert.Equal(SessionLaunchFlowState.Running,
+            await flow.ObserveAsync(Answer(true), default));
+        var before = fake.Trace;
+
+        var capabilities = new RuntimeCapabilityContext(
+            "3.0.4", null, null, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        string[] removeArguments = ["--session", "PodWin", "network", "remove", OwnedNetworkId];
+        Assert.Equal(removeArguments, NetworkMutationCommandBuilder.BuildRemove(owned, OwnedNetworkId, capabilities));
+        Assert.Equal(0, fake.NetworkMutations);
+
+        var unregistered = new NativeSmokeRuntime(ownedScenario: NativeSmokeOwnedScenario.Succeed);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => unregistered.RunAsync(removeArguments, default));
+        Assert.Equal(0, unregistered.NetworkMutations);
+
+        await fake.RunAsync(removeArguments, default);
+
+        Assert.Equal(1, fake.NetworkMutations);
+        Assert.Equal(before + ",owned:network-remove", fake.Trace);
+        await service.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task ConnectedOwnedNetworkRefreshUsesMutationInventoryAndEnablesDelete()
+    {
+        var (fake, service, flow) = Compose(OwnedSessionArgument);
+        Assert.Equal(SessionLaunchFlowState.ReadyForObservation,
+            await flow.CreateAsync(OwnedRequest, Answer(true), default));
+        Assert.Equal(SessionLaunchFlowState.Running,
+            await flow.ObserveAsync(Answer(true), default));
+        var connection = new ConnectionService(
+            new WslcClient(fake), new ConnectionConsent(), fake);
+        await connection.ConnectAsync(owned, default);
+        var networks = new NetworksViewModel(
+            LocalizationTests.English, new OwnedNetworkReader(service), () => true);
+        networks.SetSessionConnected(owned);
+        networks.UpdateAvailability();
+        var context = new RuntimeCapabilityContext(
+            "3.0.4", null, null, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+
+        await networks.RefreshAsync(
+            context, new NetworkConsent([], true), connection.ReadNetworkInventoryAsync, default);
+
+        var row = Assert.Single(networks.Items);
+        Assert.True(row.CanDelete);
+        Assert.Equal("", row.DeleteUnavailableReason);
+        Assert.Equal(0, fake.NetworkMutations);
+        Assert.EndsWith(
+            ",gate:Inventory,info,owned:containers,owned:images" +
+            ",gate:NetworkInspect,info,owned:networks,owned:network-inspect,owned:containers",
+            fake.Trace, StringComparison.Ordinal);
+        await service.DisposeAsync();
     }
 
     [Fact]
@@ -237,5 +298,12 @@ public sealed class NativeSmokeOwnedSessionTests
             asked.Add(target);
             return Task.FromResult(accept);
         }
+    }
+
+    private sealed class ConnectionConsent : IConnectionDialogs
+    {
+        public Task<bool> ConfirmConnectionAsync(
+            RuntimeSession session, CancellationToken cancellationToken) =>
+            Task.FromResult(true);
     }
 }

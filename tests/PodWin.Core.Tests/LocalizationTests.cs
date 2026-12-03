@@ -105,9 +105,10 @@ public sealed class LocalizationTests
             "SessionStorageRetainedSessionExists", "SessionStorageUnavailable",
             "SessionStorageRetainedSessionUnusable", "SessionStatusRetained",
             "SessionStatusRetainedUnusable", "SessionFlyoutRetainedSession",
-            "SessionLaunchCreateTitle", "SessionLaunchCreateExplanation",
-            "SessionLaunchCreateExplanationStore", "SessionLaunchCreateConfirm",
-            "SessionLaunchReconnectTitle", "SessionLaunchReconnectExplanation", "SessionLaunchReconnectConfirm",
+            "SessionLaunchCreateConnectTitle", "SessionLaunchCreateConnectExplanation",
+            "SessionLaunchCreateConnectExplanationStore", "SessionLaunchCreateConnectConfirm",
+            "SessionLaunchReconnectConnectTitle", "SessionLaunchReconnectConnectExplanation",
+            "SessionLaunchReconnectConnectConfirm",
             "SessionLaunchTerminateTitle", "SessionLaunchTerminateExplanation", "SessionLaunchTerminateConfirm",
             "ConsentFieldCpus", "ConsentFieldMemory", "ConsentValueMemory", "ConsentValueNotConfirmed"
         })
@@ -180,23 +181,23 @@ public sealed class LocalizationTests
     public void SessionLaunchConsentExplanationsNameTheExactTargetAndTheirEffects()
     {
         var culture = System.Globalization.CultureInfo.InvariantCulture;
-        Assert.Equal("Create PodWin session 'PodWin'?",
-            string.Format(culture, resources["SessionLaunchCreateTitle"], "PodWin"));
-        Assert.Contains("disk space", resources["SessionLaunchCreateExplanation"]);
+        Assert.Equal("Create & connect 'PodWin'?",
+            string.Format(culture, resources["SessionLaunchCreateConnectTitle"], "PodWin"));
+        Assert.Contains("disk space", resources["SessionLaunchCreateConnectExplanation"]);
         Assert.Contains(
             @"%LOCALAPPDATA%\PodWin.Sessions.Direct",
-            resources["SessionLaunchCreateExplanation"]);
+            resources["SessionLaunchCreateConnectExplanation"]);
         Assert.DoesNotContain(
             @"%USERPROFILE%\.podwin\PodWin.Sessions.Store",
-            resources["SessionLaunchCreateExplanation"]);
+            resources["SessionLaunchCreateConnectExplanation"]);
         Assert.Contains(
             @"%USERPROFILE%\.podwin\PodWin.Sessions.Store",
-            resources["SessionLaunchCreateExplanationStore"]);
+            resources["SessionLaunchCreateConnectExplanationStore"]);
         Assert.DoesNotContain(
             @"%LOCALAPPDATA%\PodWin.Sessions.Direct",
-            resources["SessionLaunchCreateExplanationStore"]);
-        Assert.Equal("Reconnect to PodWin session 'PodWin'?",
-            string.Format(culture, resources["SessionLaunchReconnectTitle"], "PodWin"));
+            resources["SessionLaunchCreateConnectExplanationStore"]);
+        Assert.Equal("Reconnect & connect to 'PodWin'?",
+            string.Format(culture, resources["SessionLaunchReconnectConnectTitle"], "PodWin"));
         Assert.Equal("Terminate PodWin (ID 29)?",
             string.Format(culture, resources["SessionLaunchTerminateTitle"], "PodWin", 29L));
         Assert.Contains("Disks are retained", resources["SessionLaunchTerminateExplanation"]);
@@ -1398,9 +1399,8 @@ public sealed class LocalizationTests
             ("ShellNavCompose.AutomationProperties.HelpText", "Not available in PodWin 1.0"),
             ("ShellNavEnvironment.Content", "Environment"),
             ("ShellNavEnvironment.AutomationProperties.Name", "Environment"),
-            ("ShellNavEnvironment.AutomationProperties.HelpText", "Ctrl+6"),
-            ("AgentSandboxesNavigation.AutomationProperties.HelpText", "Ctrl+8"),
-            ("ShellPaneFooterRuntime.Text", "Not a Docker Engine client"),
+            ("ShellNavEnvironment.AutomationProperties.HelpText", "Ctrl+5"),
+            ("AgentSandboxesNavigation.AutomationProperties.HelpText", "Ctrl+6"),
             ("ShellPaneFooterFree.Text", "Direct"),
             ("ShellPageTitle.Text", "Containers"),
             ("ShellPageDescription.Text", "Your WSLc environment."),
@@ -1420,7 +1420,6 @@ public sealed class LocalizationTests
             ("ShellSettingsNotice.Title", "Settings"),
             ("ShellDiscoveryNotice.Title", "Discovery only"),
             ("ShellDiscoveryNotice.Message", "Discover checks WSLc without opening a session. No inventory has been read."),
-            ("ShellSnapshotText.Text", "Not connected. No inventory has been read."),
             ("ShellBusyRing.AutomationProperties.Name", "WSLc operation in progress"),
         };
         foreach (var (key, english) in expected)
@@ -1441,7 +1440,6 @@ public sealed class LocalizationTests
             ("ShellNavCompose", ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText"]),
             ("ShellNavEnvironment", ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText"]),
             ("AgentSandboxesNavigation", ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText"]),
-            ("ShellPaneFooterRuntime", ["Text"]),
             ("ShellPaneFooterFree", ["Text"]),
             ("ShellPageTitle", ["Text"]),
             ("ShellPageDescription", ["Text"]),
@@ -1454,8 +1452,13 @@ public sealed class LocalizationTests
             ("ShellDisconnectButton", ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText", "AccessKey"]),
             ("ShellSettingsNotice", ["Title"]),
             ("ShellDiscoveryNotice", ["Title", "Message"]),
-            ("ShellSnapshotText", ["Text"]),
             ("ShellBusyRing", ["AutomationProperties.Name"]),
+            ("Arm64LearnAboutSupport", ["Content", "AutomationProperties.Name"]),
+            ("Arm64SupportSettings", ["Content"]),
+            ("Arm64SupportUserGuide", ["Content"]),
+            ("RuntimeUnavailableActions", ["AutomationProperties.Name"]),
+            ("FirstRunSetupCard", ["AutomationProperties.Name"]),
+            ("FirstRunCopyPath", ["Content", "AutomationProperties.Name", "ToolTipService.ToolTip"]),
         };
         foreach (var (uid, keys) in expectedKeySets)
         {
@@ -1489,10 +1492,13 @@ public sealed class LocalizationTests
             "NavigateCompose", "NavigateEnvironment", "NavigateAgentSandboxes", "NavigateHelp",
             "PageTitle", "PageDescription", "SessionStorageRepairAction",
             "PrerequisiteChecklist", "{x:Bind HelpAutomationId}",
-            "NoticeHelpLink", "SessionStorageUserGuideLink", "PrerequisiteCheckAgain",
+            "NoticeHelpLink", "SessionStorageUserGuideLink", "RuntimeUnavailableActions",
+            "Arm64LearnAboutSupport", "RuntimeUnavailableSettingsLink",
+            "RuntimeUnavailableUserGuideLink", "PrerequisiteCheckAgain",
             "FirstRunSetupCard", "FirstRunSetupGuide", "FirstRunPrerequisiteStatus",
             "FirstRunCheckAgain", "FirstRunStorageStatus", "FirstRunStorageAction",
-            "FirstRunSessionStatus", "FirstRunSessionAction", "FirstRunConnectedStatus",
+            "FirstRunSessionStatus", "FirstRunBlockingStoragePath", "FirstRunCopyPath",
+            "FirstRunSessionAction", "FirstRunConnectedStatus",
             "PageContent"];
         var automationIds = shell.Descendants().Attributes("AutomationProperties.AutomationId")
             .Select(a => a.Value).ToArray();
@@ -1525,7 +1531,7 @@ public sealed class LocalizationTests
         var expected = new (string Key, string English)[]
         {
             ("ShellNavSettingsName", "Settings"),
-            ("ShellNavSettingsHelpText", "Ctrl+7"),
+            ("ShellNavSettingsHelpText", "Ctrl+,"),
             ("ShellNavigationPaneOpened", "Navigation pane opened"),
             ("ShellNavigationPaneClosed", "Navigation pane closed"),
             ("ShellRuntimeVersion", "WSLc {0}"),
@@ -1536,7 +1542,6 @@ public sealed class LocalizationTests
             ("ShellDialogCancel", "Cancel"),
             ("ShellUpdateBusyTitle", "Update in progress"),
             ("ShellUpdateBusyMessage", "Finish or cancel the update action before using WSLc."),
-            ("ShellSnapshotNone", "No inventory result was applied."),
             ("ShellSnapshotStale", "Stale - last successful snapshot: {0:g}. The failed operation did not replace it."),
             ("ShellSnapshotContainersOne", "1 container"),
             ("ShellSnapshotContainersMany", "{0:N0} containers"),
@@ -1562,7 +1567,7 @@ public sealed class LocalizationTests
             ("ShellUpdateRestartConfirm", "Restart and apply"),
             ("ShellDescriptionContainers", "Inspect containers and logs."),
             ("ShellDescriptionImages", "Inspect images in the connected session."),
-            ("ShellDescriptionVolumes", "Browse read-only volume inventory and details in the connected session."),
+            ("ShellDescriptionVolumes", "Browse volume inventory and details, and delete unused volumes in the connected session."),
             ("ShellDescriptionNetworks", "Inspect networks in an owned session."),
             ("ShellDescriptionCompose", "Review PodWin's Compose file support."),
             ("ShellDescriptionEnvironment", "Discovered runtime versions, sessions, and last-known inventory."),

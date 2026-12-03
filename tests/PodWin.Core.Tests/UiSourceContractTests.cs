@@ -81,7 +81,7 @@ public sealed class UiSourceContractTests
     [InlineData("menu", "MainWindow.xaml: navigation menu order, tags, and labels")]
     [InlineData("settings", "MainWindow.xaml: built-in Settings entry")]
     [InlineData("history", "MainWindow.xaml: single navigation history")]
-    [InlineData("shortcut", "MainWindow.xaml: Ctrl+1 through Ctrl+8")]
+    [InlineData("shortcut", "MainWindow.xaml: Ctrl+1 through Ctrl+6")]
     [InlineData("page", "SettingsPage.xaml: page class")]
     [InlineData("name", "ContainersPage.xaml: filter accessible name")]
     [InlineData("images-name", "ImagesPage.xaml: inventory accessible name")]
@@ -456,11 +456,15 @@ public sealed class UiSourceContractTests
         Assert.Equal(expectedGlyphs, glyphs);
         Assert.DoesNotContain(button.DescendantsAndSelf(), element =>
             element.Attributes().Any(attribute => attribute.Value.Contains('#', StringComparison.Ordinal)));
-        Assert.NotNull(Named(shell, "SessionStatusText"));
+        var statusText = Named(shell, "SessionStatusText");
+        Assert.NotNull(statusText);
+        Assert.Equal("{StaticResource PodWinTitleBarPillTextStyle}", (string?)statusText.Attribute("Style"));
 
         var code = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ShellSource", "MainWindow.xaml.cs"))
             .ReplaceLineEndings("\n");
         Assert.Matches(@"private void UpdateControls\(\)\n\s*\{[\s\S]*?\n\s*ApplySessionStatus\(\);\n\s*\}", code);
+        Assert.Contains("SessionStatusRetainedUnusableCompact", code);
+        Assert.Contains("ToolTipService.SetToolTip(SessionStatusButton, status.AutomationName)", code);
         Assert.Contains("viewModel.Containers.PropertyChanged += Containers_PropertyChanged;", code);
         Assert.Contains("viewModel.Containers.PropertyChanged -= Containers_PropertyChanged;", code);
         Assert.Contains("parts.Flyout.Hide()",
@@ -628,8 +632,11 @@ public sealed class UiSourceContractTests
         var shortcuts = shell.Descendants(presentation + "KeyboardAccelerator").ToArray();
         Require(shortcuts.Where(key => (string?)key.Attribute("Modifiers") == "Control" &&
                 ((string?)key.Attribute("Key"))?.StartsWith("Number", StringComparison.Ordinal) == true)
-            .Select(key => (string?)key.Attribute("Key")).SequenceEqual(Enumerable.Range(1, 8).Select(i => $"Number{i}")),
-            "MainWindow.xaml: Ctrl+1 through Ctrl+8");
+            .Select(key => (string?)key.Attribute("Key")).SequenceEqual(Enumerable.Range(1, 6).Select(i => $"Number{i}")),
+            "MainWindow.xaml: Ctrl+1 through Ctrl+6");
+        Require(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ShellSource", "MainWindow.xaml.cs"))
+                .Contains("(VirtualKey)188", StringComparison.Ordinal),
+            "MainWindow.xaml.cs: Ctrl+, uses VirtualKey 188");
         Require(shortcuts.Any(key => (string?)key.Attribute("Key") == "K" &&
             (string?)key.Attribute("Modifiers") == "Control"),
             "MainWindow.xaml: Ctrl+K command palette");

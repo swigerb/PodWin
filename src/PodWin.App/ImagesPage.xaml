@@ -19,7 +19,10 @@
         <GridLength x:Key="PodWinImageUsageColumnWidth">1.8*</GridLength>
         <GridLength x:Key="PodWinImageActionsColumnWidth">Auto</GridLength>
     </Page.Resources>
-    <Grid x:Name="ImagesLayout" Style="{StaticResource PodWinInventoryLayoutStyle}">
+    <Grid x:Name="ImagesLayout" x:Uid="ImagesPageContent"
+          Style="{StaticResource PodWinInventoryLayoutStyle}"
+          AutomationProperties.AutomationId="ImagesPageReady"
+          AutomationProperties.AccessibilityView="Content">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -29,7 +32,8 @@
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
-                <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                <Grid x:Name="ImagesToolbar" ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                      Visibility="{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -44,7 +48,7 @@
                         </AutoSuggestBox.QueryIcon>
                     </AutoSuggestBox>
                     <Button Grid.Column="1" x:Name="RefreshButton" x:Uid="ImagesRefresh" VerticalAlignment="Center"
-                            AutomationProperties.AutomationId="ImagesPageReady"
+                            AutomationProperties.AutomationId="ImagesRefreshButton"
                             AccessKey="R"
                             IsEnabled="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
                             Click="Refresh_Click" />
@@ -102,8 +106,8 @@
                         </InfoBar>
                     </StackPanel>
                 </Border>
-                <Grid ColumnSpacing="{StaticResource PodWinSpaceLarge}"
-                      Visibility="{x:Bind local:ImagesPage.Invert(ViewModel.IsConnectActionVisible), Mode=OneWay}">
+                <Grid x:Name="ImagesInventoryToolbar" ColumnSpacing="{StaticResource PodWinSpaceLarge}"
+                      Visibility="{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
@@ -324,9 +328,6 @@
                                  IsActionVisible="{x:Bind ViewModel.IsEmptyStateActionVisible, Mode=OneWay}"
                                  ActionText="{x:Bind ViewModel.EmptyStateActionText, Mode=OneWay}"
                                  ActionAutomationId="{x:Bind local:ImagesPage.EmptyStateActionAutomationId(ViewModel.EmptyStateAction), Mode=OneWay}"
-                                 ActionClick="EmptyStateAction_Click"
-                                 LinkText="{x:Bind ViewModel.EmptyStateLinkText, Mode=OneWay}"
-                                 LinkAutomationId="ImagesRuntimeUnavailableGuideLink"
-                                 LinkClick="RuntimeUnavailableGuide_Click" />
+                                 ActionClick="EmptyStateAction_Click" />
     </Grid>
 </Page>

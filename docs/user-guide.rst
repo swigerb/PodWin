@@ -1,4 +1,4 @@
-PodWin user guide
+﻿PodWin user guide
 =================
 
 PodWin is a native Windows 11 app for inspecting WSLc containers and images. It
@@ -27,7 +27,7 @@ also need the separately installed Microsoft WSLc client. Follow the
 <https://learn.microsoft.com/windows/wsl/wsl-container>`_ for prerequisites. PodWin
 does not bundle, install, or update WSL or WSLc, and it does not elevate permissions.
 
-This version supports WSLc clients 3.0.3 and 3.0.4. With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. Stats and events are Core-only and are not shown in the UI. Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route. Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running. On 3.0.5, volume removal and ordinary container actions stay unavailable. On Windows 11 24H2 and 25H2 (builds 26100 and 26200), owned-session, image-pull, and agent-sandbox SDK routes require the installed WSLc 3.0.5 runtime; installed runtimes 3.0.3 and 3.0.4 remain qualified for those SDK routes only on build 26300. CLI reads remain independent of the installed runtime. With another client version, PodWin explains the mismatch and does not create the owned session or pull images.
+This version supports WSLc clients 3.0.3 and 3.0.4. With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. Stats and events are Core-only and are not shown in the UI. Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route. Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running. On WSLc 3.0.5, volume removal works only on the qualified x64 builds 26100, 26200 and 26300; ordinary container actions stay unavailable. On Windows 11 24H2 and 25H2 (builds 26100 and 26200), owned-session, image-pull, and agent-sandbox SDK routes require the installed WSLc 3.0.5 runtime; installed runtimes 3.0.3 and 3.0.4 remain qualified for those SDK routes only on build 26300. CLI reads remain independent of the installed runtime. With another client version, PodWin explains the mismatch and does not create the owned session or pull images.
 
 Read-only discovery and inventory use the supported WSLc client. Owned-session
 operations (create, reconnect, check state, and terminate) also require the pinned
@@ -461,7 +461,7 @@ to the location you choose. Canceling the picker writes nothing.
 Volumes and networks
 --------------------
 
-**Volumes** is a read-only inventory for the connected WSLc session. Visiting the page does
+**Volumes** is an inventory for the connected WSLc session. Visiting the page does
 not read the runtime. Choose **Read volume inventory** from the empty state to list volumes
 after connecting; later reads use **Refresh**. PodWin shows the name, driver, scope,
 mountpoint, and reported size with filter, sort, and a single snapshot caption. Choose a
@@ -474,16 +474,43 @@ discards the details.
 
 Refresh and inspect errors are shown as failures, never as successful empty inventories.
 If a refresh fails after a successful read, PodWin keeps the last snapshot visibly marked as
-stale and disables details until another successful refresh. PodWin still cannot create,
-remove, or reclaim a volume from this page. Stopping a sandbox does not delete its disk or
-prove that any volume is unused or safe to remove.
+stale and disables details until another successful refresh.
 
-**Networks** is read-only. **Read networks** needs an exact PodWin-owned session confirmed
-Running (after **Create session** or **Reconnect**, then a consented **Check state**) and a
-specific read confirmation. When an external session is selected, **Open session controls**
-opens the session flyout; disconnect, create or reconnect the PodWin session, and check its
-state before reading networks. Bridge
-creation, including an optional subnet, remove, and prune are not available. Host
+**Delete an unused volume**
+
+Each volume row has an actions menu with **Delete**, and the volume details dialog
+has a **Delete volume** button. Delete is offered only for an unused volume. PodWin
+disables it with a reason when containers use the volume (``Delete is unavailable
+because N container(s) use this volume.``), when usage cannot be verified, or when
+the device or WSLc capability does not allow it.
+
+Delete is available with WSLc 3.0.3 or 3.0.4 on x64, Windows 11 build 22621 or
+later. With WSLc 3.0.5, Delete is available only on x64 builds 26100, 26200 and
+26300. It remains unavailable on Arm64. This limit applies only to Delete; it
+does not change where volume reads are available.
+
+Before anything runs, PodWin shows **Delete volume {name}?** with the volume,
+driver, session, and **Containers using it** (0). The dialog states that the data
+will be permanently deleted and cannot be undone. **Cancel** is the default
+button. Right before removal, PodWin re-reads a fresh volume inventory and refuses
+to remove the volume if it is now in use or usage cannot be verified. It then runs
+``wslc --session <exact session> volume remove <name>`` without force removal. After
+removal, PodWin refreshes the inventory. The result is deleted, failed, outcome
+unknown, or deleted but refresh failed. PodWin never creates volumes or removes
+in-use volumes. Force removal, pruning, and VHDX or disk reclamation are unavailable.
+Stopping a sandbox does not delete its disk or prove that a volume is unused or safe
+to remove.
+
+**Networks** reads only an exact PodWin-owned session confirmed Running (after **Create
+session** or **Reconnect**, then a consented **Check state**) and requires a specific read
+confirmation. When an external session is selected, **Open session controls** opens the
+session flyout; disconnect, create or reconnect the PodWin session, and check its state before
+reading networks. After a fresh connected inventory read, **Delete** is available for an
+unused, non-reserved network only on x64 with WSLc CLI 3.0.3 or 3.0.4. PodWin shows
+**Delete network {name}?** with the exact network name, short ID, driver, and session, and
+makes **Cancel** the default. PodWin must re-read the network inventory and confirm the exact
+name immediately before removal; no force option is used. Bridge creation, including an
+optional subnet, and network prune are not available. Host
 networking and other host modes are unsupported, and PodWin changes no host configuration.
 Filter an observed inventory by network name, driver, scope, or ID and sort by name, driver,
 or endpoint count; filtering and sorting never reread the session. The list keeps its Name,
@@ -545,14 +572,14 @@ to the primary display. The preferred minimum window size is 900 by 640 effectiv
 
 Keyboard shortcuts:
 
-* **Ctrl+1** through **Ctrl+4** select Containers, Images, Volumes, and Networks.
-  **Ctrl+5** is unassigned. **Ctrl+6** selects Environment, **Ctrl+7** opens Settings,
-  and **Ctrl+8** opens Agent Sandboxes.
+* **Ctrl+1** through **Ctrl+6** select Containers, Images, Volumes, Networks,
+  Environment, and Agent Sandboxes. **Ctrl+,** opens Settings. **Ctrl+7** and **Ctrl+8**
+  are unassigned.
 * **Ctrl+K** opens the command palette. The title-bar **Search or jump to** button opens
   the same palette.
 * **Alt+Left** or the title bar's back button goes back. The navigation button expands or
   collapses the pane.
-* Press Alt to reveal access keys: O for command palette search; C, I, V, N, E, 8, and S
+* Press Alt to reveal access keys: O for command palette search; C, I, V, N, E, A, and S
   for the visible destinations; W for the session picker; D for discovery; T for connection;
   2 for removing a verified empty session root; and J for switching after another session
   is picked. Navigation alone does not connect.
@@ -560,9 +587,9 @@ Keyboard shortcuts:
 Agent Sandboxes and opt-in MCP
 ------------------------------
 
-Open **Agent Sandboxes** (Ctrl+8, access key 8). Only app-owned sandboxes appear here.
+Open **Agent Sandboxes** (Ctrl+6, access key A). Only app-owned sandboxes appear here.
 Direct and Store builds expose the same page, controls, and local MCP workflow.
-Ctrl+8 selects the page in either channel without enabling the listener.
+Ctrl+6 selects the page in either channel without enabling the listener.
 **Refresh registry** reads the cached registry of PodWin-owned sandbox records held by
 the shared manager. It does not read the runtime or native WSLc inventory.
 Navigation never enables MCP, reads native inventory, or starts a VM. The panel and the MCP
@@ -772,7 +799,7 @@ grouped under **Pages**, **Actions**, **Containers**, and **Images**. **Open ses
 cancel. Canceling returns focus to the control that opened the palette. Choosing a container or
 image opens its inventory page, filters it by full ID, and focuses that page's search field.
 Focusing the title-bar **Search or jump to** button and pressing Space opens the same palette.
-Below 1000 effective pixels, the button becomes icon-only but keeps its accessible name and
+Below 1140 effective pixels, the button becomes icon-only but keeps its accessible name and
 shortcut.
 
 The palette searches only the current in-memory inventory snapshot. It never connects,
@@ -837,14 +864,20 @@ Limits
 
 * PodWin is not a Docker Engine client and provides no Docker API, Kubernetes, or Compose
   compatibility. It does not load or run Compose files.
-* Volumes are read-only: list and inspect are available, but create, remove, and
-  reclamation are unavailable. Networks are read-only and separately gated.
+* Volumes support listing and inspection. Delete is available only for unused
+  volumes. WSLc 3.0.3 and 3.0.4 work on x64 Windows 11 build 22621 or later;
+  WSLc 3.0.5 works only on x64 builds 26100, 26200 and 26300. Delete remains
+  unavailable on Arm64. Creating volumes, removing
+  in-use volumes, force removal, pruning, and VHDX or disk reclamation are
+  unavailable. Networks support separately gated reads and exact-name-confirmed
+  Delete for unused, non-reserved networks on x64 with WSLc CLI 3.0.3 or 3.0.4.
 * WSLc client 3.0.5 CLI reads require Windows 11 24H2, 25H2 or 26H2 (builds
   26100, 26200 or 26300), x64. On builds 26100 and 26200, owned-session,
   image-pull, and agent-sandbox SDK routes require the installed WSLc 3.0.5
   runtime; installed runtimes 3.0.3 and 3.0.4 remain qualified for those SDK
-  routes only on build 26300. On 3.0.5, volume removal and ordinary container
-  actions remain unavailable.
+  routes only on build 26300. On WSLc 3.0.5, volume removal works only on the
+  qualified x64 builds 26100, 26200 and 26300; ordinary container actions remain
+  unavailable.
 * Registry sign-in and pulls from private registries are not available.
 * MCP is opt-in for each launch and uses only a local named pipe.
 * Network allowlisting is deny-all only: any listed host is refused.

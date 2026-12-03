@@ -12,6 +12,7 @@ public abstract partial class UnavailablePageViewModel(
     [NotifyPropertyChangedFor(nameof(Title))]
     [NotifyPropertyChangedFor(nameof(Message))]
     [NotifyPropertyChangedFor(nameof(EmptyStateLinkText))]
+    [NotifyPropertyChangedFor(nameof(IsEmptyStateVisible))]
     public partial RuntimeAvailability RuntimeAvailability { get; set; }
 
     public string Title => RuntimeAvailability != RuntimeAvailability.Available
@@ -21,4 +22,5 @@ public abstract partial class UnavailablePageViewModel(
         ? RuntimeAvailabilityText.EmptySubtitle(strings, RuntimeAvailability)
         : unavailableMessage;
     public string EmptyStateLinkText => RuntimeAvailabilityText.GuideLink(strings, RuntimeAvailability);
+    public bool IsEmptyStateVisible => RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc;
 }

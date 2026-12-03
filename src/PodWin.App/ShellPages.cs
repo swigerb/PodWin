@@ -1,4 +1,5 @@
 using Microsoft.UI;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using PodWin.Core;
 using PodWin.Presentation;
@@ -23,6 +24,10 @@ internal sealed record ShellPages(MainViewModel Main, SettingsViewModel Settings
     internal Func<ImageSummary, CancellationToken, Task<ImageInspect>> InspectImageAsync { get; init; } = null!;
     internal Func<Task> RefreshVolumesAsync { get; init; } = null!;
     internal Func<VolumeSummary, CancellationToken, Task<VolumeInspect>> InspectVolumeAsync { get; init; } = null!;
+    internal Func<VolumeListItem, XamlRoot?, Task> DeleteVolumeAsync { get; init; } = null!;
+    internal Func<RuntimeSession, RuntimeCapabilityContext, CancellationToken,
+        Task<NetworkMutationInventory>> ReadNetworkInventoryAsync { get; init; } = null!;
+    internal Func<NetworkListItem, XamlRoot?, Task> DeleteNetworkAsync { get; init; } = null!;
 #if PODWIN_DIRECT
     internal DirectUpdates.UpdateViewModel Updates { get; init; } = null!;
     internal Func<DirectStartup.IDirectStartupConfirmation, DirectStartup.StartupViewModel> CreateStartupViewModel { get; init; } = null!;

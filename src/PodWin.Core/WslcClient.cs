@@ -6,7 +6,8 @@ public sealed class WslcCommandException(int exitCode, string details)
     public int ExitCode { get; } = exitCode;
 }
 
-public sealed partial class WslcClient(ICommandRunner runner) : IVolumeMutationPort, IContainerLifecyclePort
+public sealed partial class WslcClient(ICommandRunner runner) :
+    IVolumeMutationPort, INetworkMutationPort, IContainerLifecyclePort
 {
     public async Task<RuntimeEnvironment> DiscoverAsync(CancellationToken cancellationToken)
     {
@@ -133,6 +134,23 @@ public sealed partial class WslcClient(ICommandRunner runner) : IVolumeMutationP
         var arguments = VolumeMutationCommandBuilder.BuildRemove(session, exactVolumeName, context);
         var result = await runner.RunAsync(arguments, cancellationToken).ConfigureAwait(false);
         return result.ExitCode == 0;
+    }
+
+    public async Task<NetworkMutationPortStatus> RemoveNetworkAsync(
+        RuntimeSession session, string exactFullNetworkId, RuntimeCapabilityContext context,
+        CancellationToken cancellationToken)
+    {
+        var arguments = NetworkMutationCommandBuilder.BuildRemove(session, exactFullNetworkId, context);
+        var result = await runner.RunAsync(arguments, cancellationToken).ConfigureAwait(false);
+        if (result.ExitCode != 0)
+            return NetworkMutationPortStatus.Failed;
+        var lines = result.StandardOutput.Split(
+            ['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return lines.Length == 1 &&
+            string.Equals(lines[0], exactFullNetworkId, StringComparison.Ordinal) &&
+            string.IsNullOrWhiteSpace(result.StandardError)
+                ? NetworkMutationPortStatus.Succeeded
+                : NetworkMutationPortStatus.Unknown;
     }
 
     public async Task<bool> StartContainerAsync(

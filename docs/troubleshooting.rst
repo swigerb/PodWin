@@ -75,8 +75,9 @@ elevate or start a session as part of these checks.
   PodWin-owned session (create, reconnect, check state, terminate, and close),
   pull images, and use the qualified agent-sandbox route. Network list and
   inspect reads are supported in either build after that channel-owned session
-  is confirmed Running. On 3.0.5, volume removal and ordinary container actions
-  stay unavailable. On builds 26100 and 26200, installed runtime 3.0.5 is
+  is confirmed Running. On WSLc 3.0.5, volume removal works only on the
+  qualified x64 builds 26100, 26200 and 26300; ordinary container actions stay
+  unavailable. On builds 26100 and 26200, installed runtime 3.0.5 is
   required for the owned-session, image-pull, and agent-sandbox SDK routes;
   installed runtimes 3.0.3 and 3.0.4 remain qualified for those routes only on
   build 26300.

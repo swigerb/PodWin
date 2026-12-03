@@ -37,6 +37,48 @@ function Get-VariableName($Node) {
     }
 }
 
+$script:descendantCommandCache = @{}
+$script:descendantScriptBlockCache = @{}
+$script:descendantVariableCache = @{}
+$script:resolvedFunctionCallCache = @{}
+$script:referencedVariableCache = @{}
+$script:resolvedCommandCache = @{}
+$script:branchContextCache = @{}
+$script:unsafeTextCache = @{}
+$script:functionSummaryVersion = 0
+
+function Get-CachedDescendantCommands($Node) {
+    if (-not $script:descendantCommandCache.ContainsKey($Node)) {
+        $script:descendantCommandCache[$Node] = @($Node.FindAll(
+            { param($candidate)
+                $candidate -is [System.Management.Automation.Language.CommandAst]
+            }, $true))
+    }
+    return @($script:descendantCommandCache[$Node])
+}
+
+function Get-CachedDescendantScriptBlocks($Node) {
+    if (-not $script:descendantScriptBlockCache.ContainsKey($Node)) {
+        $script:descendantScriptBlockCache[$Node] = @($Node.FindAll(
+            { param($candidate)
+                $candidate -is
+                    [System.Management.Automation.Language.ScriptBlockExpressionAst]
+            }, $true))
+    }
+    return @($script:descendantScriptBlockCache[$Node])
+}
+
+function Get-CachedDescendantVariables($Node) {
+    if (-not $script:descendantVariableCache.ContainsKey($Node)) {
+        $script:descendantVariableCache[$Node] = @($Node.FindAll(
+            { param($candidate)
+                $candidate -is
+                    [System.Management.Automation.Language.VariableExpressionAst]
+            }, $true))
+    }
+    return @($script:descendantVariableCache[$Node])
+}
+
 function Test-IsFormatterReference($Node, $Boundary) {
     $current = $Node.Parent
     while ($current -and $current -ne $Boundary) {
@@ -57,6 +99,10 @@ function Test-IsResolvedFunctionCall($Command, $FunctionsByName, $FunctionReturn
     if (-not $name) {
         return $false
     }
+    if ($script:resolvedCommandCache.ContainsKey($Command) -and
+        $script:resolvedCommandCache[$Command] -eq $script:functionSummaryVersion) {
+        return $true
+    }
     $scopes = @($FunctionsByName[$name])
     if ($scopes.Count -eq 0) {
         return $false
@@ -68,6 +114,7 @@ function Test-IsResolvedFunctionCall($Command, $FunctionsByName, $FunctionReturn
             return $false
         }
     }
+    $script:resolvedCommandCache[$Command] = $script:functionSummaryVersion
     return $true
 }
 
@@ -84,19 +131,33 @@ function Test-IsResolvedFunctionReference($Node, $Boundary, $FunctionsByName, $S
 }
 
 function Get-ResolvedFunctionCalls($Node, $FunctionsByName, $Summaries) {
-    $calls = @($Node.FindAll(
-        { param($candidate)
-            $candidate -is [System.Management.Automation.Language.CommandAst] -and
-            (Test-IsResolvedFunctionCall $candidate $FunctionsByName $Summaries)
-        }, $true))
+    $cached = $script:resolvedFunctionCallCache[$Node]
+    if ($cached -and $cached.Version -eq $script:functionSummaryVersion) {
+        return @($cached.Calls)
+    }
+    $calls = @()
+    foreach ($command in @(Get-CachedDescendantCommands $Node)) {
+        if (Test-IsResolvedFunctionCall $command $FunctionsByName $Summaries) {
+            $calls += $command
+        }
+    }
     if ($Node -is [System.Management.Automation.Language.CommandAst] -and
         (Test-IsResolvedFunctionCall $Node $FunctionsByName $Summaries)) {
         $calls += $Node
     }
-    return @($calls | Sort-Object Extent.StartOffset, Extent.EndOffset -Unique)
+    $calls = @($calls | Sort-Object Extent.StartOffset, Extent.EndOffset -Unique)
+    $script:resolvedFunctionCallCache[$Node] = [pscustomobject]@{
+        Version = $script:functionSummaryVersion
+        Calls = $calls
+    }
+    return @($calls)
 }
 
 function Get-UnsafeText($Node, $FunctionsByName, $Summaries) {
+    $cached = $script:unsafeTextCache[$Node]
+    if ($cached -and $cached.Version -eq $script:functionSummaryVersion) {
+        return $cached.Text
+    }
     $text = $Node.Extent.Text
     foreach ($call in @(Get-ResolvedFunctionCalls $Node $FunctionsByName $Summaries |
         Sort-Object { $_.Extent.StartOffset } -Descending)) {
@@ -104,26 +165,36 @@ function Get-UnsafeText($Node, $FunctionsByName, $Summaries) {
         $length = $call.Extent.EndOffset - $call.Extent.StartOffset
         $text = $text.Remove($start, $length)
     }
+    $script:unsafeTextCache[$Node] = [pscustomobject]@{
+        Version = $script:functionSummaryVersion
+        Text = $text
+    }
     return $text
 }
 
 function Get-ReferencedVariableNames($Node, $FunctionsByName, $Summaries) {
-    $names = @()
-    foreach ($variable in @($Node.FindAll(
-        { param($candidate)
-            $candidate -is [System.Management.Automation.Language.VariableExpressionAst]
-        }, $true))) {
+    $cached = $script:referencedVariableCache[$Node]
+    if ($cached -and $cached.Version -eq $script:functionSummaryVersion) {
+        return @($cached.Names)
+    }
+    $nameSet = @{}
+    foreach ($variable in @(Get-CachedDescendantVariables $Node)) {
         if (-not (Test-IsFormatterReference $variable $Node) -and
             -not (Test-IsResolvedFunctionReference `
                 $variable $Node $FunctionsByName $Summaries)) {
-            $names += $variable.VariablePath.UserPath
+            $nameSet[$variable.VariablePath.UserPath] = $true
         }
     }
     $self = Get-VariableName $Node
     if ($self) {
-        $names += $self
+        $nameSet[$self] = $true
     }
-    return @($names | Where-Object { $_ } | Sort-Object -Unique)
+    $names = @($nameSet.Keys | Where-Object { $_ })
+    $script:referencedVariableCache[$Node] = [pscustomobject]@{
+        Version = $script:functionSummaryVersion
+        Names = $names
+    }
+    return @($names)
 }
 
 function Get-OwningFunction($Node) {
@@ -139,6 +210,19 @@ function Get-OwningFunction($Node) {
 function Get-ExpressionState(
     $Node, $States, $FunctionsByName, $Summaries, $ForEachStates,
     [switch] $AllowProcessComparison) {
+    $rawText = $Node.Extent.Text
+    if (($Node -is [System.Management.Automation.Language.ConstantExpressionAst] -or
+        $Node -is [System.Management.Automation.Language.StringConstantExpressionAst]) -and
+        $rawText -notmatch 'FocusedElement|GetCurrentPropertyValue') {
+        return 'safe'
+    }
+    if ($rawText -notmatch '\$|FocusedElement|GetCurrentPropertyValue' -and
+        -not ($Node -is [System.Management.Automation.Language.VariableExpressionAst] -and
+            $Node.Splatted) -and
+        $Node -isnot [System.Management.Automation.Language.CommandAst] -and
+        @(Get-CachedDescendantCommands $Node).Count -eq 0) {
+        return 'safe'
+    }
     $text = Get-UnsafeText $Node $FunctionsByName $Summaries
     $sourceStates = @()
     foreach ($name in @(Get-ReferencedVariableNames $Node $FunctionsByName $Summaries)) {
@@ -149,9 +233,7 @@ function Get-ExpressionState(
             $sourceStates += $States[$name]
         }
     }
-    foreach ($call in @($Node.FindAll(
-        { param($candidate) $candidate -is
-            [System.Management.Automation.Language.CommandAst] }, $true))) {
+    foreach ($call in @(Get-CachedDescendantCommands $Node)) {
         $name = $call.GetCommandName()
         if (-not $name) {
             continue
@@ -169,11 +251,7 @@ function Get-ExpressionState(
             $text -match '\$process\.Id\s+-(?:eq|ieq|ceq)\s+.*ProcessId'
         if ($AllowProcessComparison -and $processComparison -and (
             $Node -is [System.Management.Automation.Language.ScriptBlockExpressionAst] -or
-            @($Node.FindAll(
-                { param($candidate)
-                    $candidate -is
-                        [System.Management.Automation.Language.ScriptBlockExpressionAst]
-                }, $true)).Count -gt 0)) {
+            @(Get-CachedDescendantScriptBlocks $Node).Count -gt 0)) {
             return 'guarded-focus'
         }
         if ($readsDetail) {
@@ -238,6 +316,9 @@ function Get-ForEachProcessBlocks($Command) {
 }
 
 function Get-BranchContexts($Node) {
+    if ($script:branchContextCache.ContainsKey($Node)) {
+        return @($script:branchContextCache[$Node])
+    }
     $contexts = @()
     $current = $Node.Parent
     while ($current) {
@@ -263,6 +344,7 @@ function Get-BranchContexts($Node) {
         }
         $current = $current.Parent
     }
+    $script:branchContextCache[$Node] = $contexts
     return $contexts
 }
 
@@ -484,6 +566,9 @@ foreach ($scope in $scopes) {
         -NotePropertyValue @(Get-PipelineParameterNames $scope)
     $scope | Add-Member -NotePropertyName Nodes `
         -NotePropertyValue ([System.Collections.ArrayList]::new())
+    $scope | Add-Member -NotePropertyName FunctionDependencySet -NotePropertyValue @{}
+    $scope | Add-Member -NotePropertyName ForEachDependencySet -NotePropertyValue @{}
+    $scope | Add-Member -NotePropertyName CommandNameSet -NotePropertyValue @{}
     if ($scope.Function) {
         if (-not $functionsByName.ContainsKey($scope.Name)) {
             $functionsByName[$scope.Name] = [System.Collections.ArrayList]::new()
@@ -504,16 +589,49 @@ foreach ($currentAst in $asts) {
             $scriptScope = $scope
         }
     }
+    $ownerByNode = @{}
     foreach ($node in @($currentAst.FindAll({ param($candidate) $true }, $true))) {
-        $owner = Get-OwningFunction $node
+        $owner = if ($node -is [System.Management.Automation.Language.FunctionDefinitionAst]) {
+            $node
+        }
+        elseif ($node.Parent -and $ownerByNode.ContainsKey($node.Parent)) {
+            $ownerByNode[$node.Parent]
+        }
+        else {
+            Get-OwningFunction $node
+        }
+        $ownerByNode[$node] = $owner
         $scope = if ($owner) {
             $functionScopes[$owner.Extent.StartOffset]
         }
         else {
             $scriptScope
         }
-        if ($scope) {
+        if ($scope -and (
+            $node -is [System.Management.Automation.Language.ThrowStatementAst] -or
+            $node -is [System.Management.Automation.Language.AssignmentStatementAst] -or
+            $node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -or
+            $node -is [System.Management.Automation.Language.CommandAst] -or
+            $node -is [System.Management.Automation.Language.PipelineAst] -or
+            $node -is [System.Management.Automation.Language.ForEachStatementAst] -or
+            ($scope.Function -and
+                $node -is [System.Management.Automation.Language.ReturnStatementAst]))) {
             $null = $scope.Nodes.Add($node)
+        }
+        if ($scope -and $node -is [System.Management.Automation.Language.CommandAst]) {
+            $name = $node.GetCommandName()
+            if ($name) {
+                $scope.CommandNameSet[$name] = $true
+                foreach ($functionScope in @($functionsByName[$name] | Where-Object { $_ })) {
+                    $scope.FunctionDependencySet[$functionScope.Key] = $true
+                }
+                if ($name -in @('ForEach-Object', '%')) {
+                    foreach ($block in @(Get-ForEachProcessBlocks $node)) {
+                        $key = Get-ScriptBlockKey $block
+                        $scope.ForEachDependencySet[$key] = $true
+                    }
+                }
+            }
         }
     }
     $astIndex++
@@ -522,7 +640,12 @@ foreach ($currentAst in $asts) {
 foreach ($scope in $scopes) {
     $events = [System.Collections.ArrayList]::new()
     foreach ($node in $scope.Nodes) {
-        if (Test-OutputStatement $node $scope.Root) {
+        if (($node -is [System.Management.Automation.Language.ThrowStatementAst] -or
+            $node -is [System.Management.Automation.Language.AssignmentStatementAst] -or
+            $node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -or
+            $node -is [System.Management.Automation.Language.CommandAst] -or
+            $node -is [System.Management.Automation.Language.PipelineAst]) -and
+            (Test-OutputStatement $node $scope.Root)) {
             Add-ScopeEvent $events $node.Extent.StartOffset 0 'output' $node
         }
         if ($node -is [System.Management.Automation.Language.ForEachStatementAst]) {
@@ -550,6 +673,96 @@ foreach ($scope in $scopes) {
         $events | Sort-Object { $_.Offset }, { $_.Order })
 }
 
+$callersByFunction = @{}
+$forEachProcessBlockKeys = @{}
+foreach ($scope in $scopes) {
+    foreach ($key in @($scope.ForEachDependencySet.Keys)) {
+        $forEachProcessBlockKeys[$key] = $true
+    }
+}
+$scriptScopeByAstIndex = @{}
+$functionScopeByAst = @{}
+foreach ($scope in $scopes) {
+    if ($scope.Function) {
+        $functionScopeByAst[$scope.Function] = $scope
+    }
+    else {
+        $scriptScopeByAstIndex[$scope.AstIndex] = $scope
+    }
+}
+foreach ($scope in $scopes) {
+    $containingScopeSet = @{}
+    $scriptScope = $scriptScopeByAstIndex[$scope.AstIndex]
+    if ($scriptScope) {
+        $containingScopeSet[$scriptScope.Key] = $scriptScope
+    }
+    $ancestor = Get-OwningFunction $scope.Root.Parent
+    while ($ancestor) {
+        $ancestorScope = $functionScopeByAst[$ancestor]
+        if ($ancestorScope) {
+            $containingScopeSet[$ancestorScope.Key] = $ancestorScope
+        }
+        $ancestor = Get-OwningFunction $ancestor.Parent
+    }
+    $containingScopeSet[$scope.Key] = $scope
+    $containingScopes = @($containingScopeSet.Values)
+    foreach ($name in @($scope.CommandNameSet.Keys)) {
+        if (-not $callersByFunction.ContainsKey($name)) {
+            $callersByFunction[$name] = @{}
+        }
+        foreach ($containingScope in $containingScopes) {
+            $callersByFunction[$name][$containingScope.Key] = $true
+        }
+    }
+    foreach ($dependency in @($scope.FunctionDependencySet.Keys)) {
+        foreach ($containingScope in $containingScopes) {
+            $containingScope.FunctionDependencySet[$dependency] = $true
+        }
+    }
+    foreach ($dependency in @($scope.ForEachDependencySet.Keys)) {
+        foreach ($containingScope in $containingScopes) {
+            $containingScope.ForEachDependencySet[$dependency] = $true
+        }
+    }
+}
+foreach ($scope in $scopes) {
+    $ancestor = $scope.Root
+    while ($ancestor) {
+        if ($ancestor -is [System.Management.Automation.Language.ScriptBlockAst] -and
+            $forEachProcessBlockKeys.ContainsKey((Get-ScriptBlockKey $ancestor))) {
+            $scope.ForEachDependencySet[(Get-ScriptBlockKey $ancestor)] = $true
+        }
+        $ancestor = $ancestor.Parent
+    }
+    $scope | Add-Member -NotePropertyName FunctionDependencies `
+        -NotePropertyValue @($scope.FunctionDependencySet.Keys | Sort-Object)
+    $scope | Add-Member -NotePropertyName ForEachDependencies `
+        -NotePropertyValue @($scope.ForEachDependencySet.Keys | Sort-Object)
+    $scope | Add-Member -NotePropertyName AnalysisSignature -NotePropertyValue $null
+}
+
+$forEachObjectDependents = @{}
+foreach ($scope in $scopes) {
+    foreach ($event in @($scope.Events | Where-Object { $_.Kind -eq 'foreach-object' })) {
+        foreach ($block in @(Get-ForEachProcessBlocks $event.Node)) {
+            $key = Get-ScriptBlockKey $block
+            if (-not $forEachObjectDependents.ContainsKey($key)) {
+                $forEachObjectDependents[$key] = @{}
+            }
+            $forEachObjectDependents[$key][$scope.Key] = $true
+            foreach ($nestedScope in $scopes) {
+                if (-not $nestedScope.Function -or
+                    $nestedScope.AstIndex -ne $scope.AstIndex -or
+                    $nestedScope.Root.Extent.StartOffset -lt $block.Extent.StartOffset -or
+                    $nestedScope.Root.Extent.EndOffset -gt $block.Extent.EndOffset) {
+                    continue
+                }
+                $forEachObjectDependents[$key][$nestedScope.Key] = $true
+            }
+        }
+    }
+}
+
 function Set-TaintState($States, $Name, $State) {
     if (-not $Name) {
         return
@@ -571,14 +784,67 @@ function Get-TaintRank($State) {
     }
 }
 
+function Get-ScopeAnalysisSignature($Scope, $ParameterStates, $Summaries, $ForEachStates) {
+    $signature = [System.Text.StringBuilder]::new()
+    foreach ($parameter in $Scope.Parameters) {
+        $key = "$($Scope.Key)|$parameter"
+        $state = if ($ParameterStates.ContainsKey($key)) {
+            $ParameterStates[$key]
+        } else {
+            'safe'
+        }
+        $null = $signature.Append("parameter|$parameter|$state`n")
+    }
+    foreach ($dependency in $Scope.FunctionDependencies) {
+        if ($Summaries.ContainsKey($dependency)) {
+            $summary = $Summaries[$dependency]
+            $null = $signature.Append(
+                "function|$dependency|$($summary.State)|" +
+                "$($summary.Parameters -join ',')`n")
+        }
+        else {
+            $null = $signature.Append("function|$dependency|missing`n")
+        }
+    }
+    foreach ($dependency in $Scope.ForEachDependencies) {
+        $state = if ($ForEachStates.ContainsKey($dependency)) {
+            $ForEachStates[$dependency]
+        } else {
+            'safe'
+        }
+        $null = $signature.Append("foreach|$dependency|$state`n")
+    }
+    return $signature.ToString()
+}
+
 $parameterStates = @{}
 $functionReturnSummaries = @{}
 $forEachObjectStates = @{}
-$findings = @()
-for ($pass = 0; $pass -le ($scopes.Count * 2); $pass++) {
-    $changed = $false
-    $passFindings = @()
-    foreach ($scope in $scopes) {
+$scopeFindings = @{}
+$runScopes = @{}
+foreach ($scope in $scopes) {
+    $runScopes[$scope.Key] = $true
+}
+$analysisScopes = @(
+    $scopes | Where-Object { -not $_.Function }
+    $scopes | Where-Object { $_.Function }
+)
+$verifyingFixedPoint = $false
+while ($true) {
+    $nextRunScopes = @{}
+    $processedScopes = @{}
+    $analysisChanged = $false
+    foreach ($scope in $analysisScopes) {
+        if (-not $runScopes.ContainsKey($scope.Key)) {
+            continue
+        }
+        $inputSignature = Get-ScopeAnalysisSignature $scope $parameterStates `
+            $functionReturnSummaries $forEachObjectStates
+        if ($verifyingFixedPoint -and $scope.AnalysisSignature -ceq $inputSignature) {
+            continue
+        }
+        $processedScopes[$scope.Key] = $true
+        $passFindings = @()
         $states = @{}
         $intrinsicStates = @{}
         $dependencyStates = @{}
@@ -606,9 +872,34 @@ for ($pass = 0; $pass -le ($scopes.Count * 2); $pass++) {
                 if (-not $memberWrite -or (Get-TaintRank $state) -gt (Get-TaintRank $previous)) {
                     Set-TaintState $states $left $state
                 }
-                $intrinsicState = Get-ExpressionState $event.Node.Right $intrinsicStates `
-                    $functionsByName $functionReturnSummaries $forEachObjectStates `
-                    -AllowProcessComparison
+                $evaluateIntrinsicState = $state -ne 'safe'
+                if (-not $evaluateIntrinsicState) {
+                    foreach ($name in @(Get-ReferencedVariableNames $event.Node.Right `
+                        $functionsByName $functionReturnSummaries)) {
+                        $mainState = if ($states.ContainsKey($name)) {
+                            $states[$name]
+                        } else {
+                            'safe'
+                        }
+                        $candidateIntrinsicState = if ($intrinsicStates.ContainsKey($name)) {
+                            $intrinsicStates[$name]
+                        } else {
+                            'safe'
+                        }
+                        if ((Get-TaintRank $candidateIntrinsicState) -gt
+                            (Get-TaintRank $mainState)) {
+                            $evaluateIntrinsicState = $true
+                            break
+                        }
+                    }
+                }
+                $intrinsicState = if ($evaluateIntrinsicState) {
+                    Get-ExpressionState $event.Node.Right $intrinsicStates `
+                        $functionsByName $functionReturnSummaries $forEachObjectStates `
+                        -AllowProcessComparison
+                } else {
+                    'safe'
+                }
                 $intrinsicState = Merge-BranchState $intrinsicBranchStates `
                     $event.Node $left $intrinsicState
                 $intrinsicPrevious = if ($left -and $intrinsicStates.ContainsKey($left)) {
@@ -674,7 +965,11 @@ for ($pass = 0; $pass -le ($scopes.Count * 2); $pass++) {
                         }
                         if ((Get-TaintRank $state) -gt (Get-TaintRank $previous)) {
                             $parameterStates[$key] = $state
-                            $changed = $true
+                            $analysisChanged = $true
+                            if ($processedScopes.ContainsKey($callee.Key) -or
+                                -not $runScopes.ContainsKey($callee.Key)) {
+                                $nextRunScopes[$callee.Key] = $true
+                            }
                         }
                     }
                     $pipelineSource = Get-PipelineSource $event.Node
@@ -690,7 +985,11 @@ for ($pass = 0; $pass -le ($scopes.Count * 2); $pass++) {
                             }
                             if ((Get-TaintRank $state) -gt (Get-TaintRank $previous)) {
                                 $parameterStates[$key] = $state
-                                $changed = $true
+                                $analysisChanged = $true
+                                if ($processedScopes.ContainsKey($callee.Key) -or
+                                    -not $runScopes.ContainsKey($callee.Key)) {
+                                    $nextRunScopes[$callee.Key] = $true
+                                }
                             }
                         }
                     }
@@ -712,7 +1011,15 @@ for ($pass = 0; $pass -le ($scopes.Count * 2); $pass++) {
                     }
                     if ((Get-TaintRank $state) -gt (Get-TaintRank $previous)) {
                         $forEachObjectStates[$key] = $state
-                        $changed = $true
+                        $analysisChanged = $true
+                        if ($forEachObjectDependents.ContainsKey($key)) {
+                            foreach ($dependent in @($forEachObjectDependents[$key].Keys)) {
+                                if ($processedScopes.ContainsKey($dependent) -or
+                                    -not $runScopes.ContainsKey($dependent)) {
+                                    $nextRunScopes[$dependent] = $true
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -745,11 +1052,24 @@ for ($pass = 0; $pass -le ($scopes.Count * 2); $pass++) {
                     $nextState -ne $previous.State -or
                     $nextParameters.Count -ne @($previous.Parameters).Count -or
                     (Compare-Object @($previous.Parameters) $nextParameters)) {
+                    if (-not $functionReturnSummaries.ContainsKey($scope.Key) -or
+                        $nextParameters.Count -ne @($previous.Parameters).Count -or
+                        (Compare-Object @($previous.Parameters) $nextParameters)) {
+                        $script:functionSummaryVersion++
+                    }
                     $functionReturnSummaries[$scope.Key] = [pscustomobject]@{
                         State = $nextState
                         Parameters = $nextParameters
                     }
-                    $changed = $true
+                    $analysisChanged = $true
+                    if ($callersByFunction.ContainsKey($scope.Name)) {
+                        foreach ($caller in @($callersByFunction[$scope.Name].Keys)) {
+                            if ($processedScopes.ContainsKey($caller) -or
+                                -not $runScopes.ContainsKey($caller)) {
+                                $nextRunScopes[$caller] = $true
+                            }
+                        }
+                    }
                 }
             }
             elseif ($event.Kind -eq 'output' -and
@@ -770,10 +1090,35 @@ for ($pass = 0; $pass -le ($scopes.Count * 2); $pass++) {
                 }
             }
         }
+        $passFindings = @($passFindings | Sort-Object -Unique)
+        if (-not $scopeFindings.ContainsKey($scope.Key)) {
+            $analysisChanged = $true
+        }
+        else {
+            $previousFindings = @($scopeFindings[$scope.Key])
+            if ($previousFindings.Count -ne $passFindings.Count -or
+                ($passFindings.Count -gt 0 -and
+                    (Compare-Object $previousFindings $passFindings))) {
+                $analysisChanged = $true
+            }
+        }
+        $scopeFindings[$scope.Key] = $passFindings
+        $scope.AnalysisSignature = Get-ScopeAnalysisSignature $scope $parameterStates `
+            $functionReturnSummaries $forEachObjectStates
     }
-    $findings = $passFindings
-    if (-not $changed) {
+    if ($nextRunScopes.Count -gt 0) {
+        $runScopes = $nextRunScopes
+        $verifyingFixedPoint = $false
+        continue
+    }
+    if ($verifyingFixedPoint -and -not $analysisChanged) {
         break
     }
+    $runScopes = @{}
+    foreach ($scope in $scopes) {
+        $runScopes[$scope.Key] = $true
+    }
+    $verifyingFixedPoint = $true
 }
+$findings = @($scopeFindings.GetEnumerator() | ForEach-Object { $_.Value })
 ConvertTo-Json -InputObject @($findings | Sort-Object -Unique) -Compress

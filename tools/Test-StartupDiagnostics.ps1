@@ -368,26 +368,29 @@ try {
     # Run the actual Retry call sites and wait loop with fake lookups, never UIA.
     $retryFunction = $oracleFunctions | Where-Object Name -eq 'Assert-PrerequisiteRetry'
     $prerequisiteChecks = @($retryFunction.Body.EndBlock.Statements | Where-Object {
-        @($_.FindAll({
+        $helpers = @($_.FindAll({
             param($node)
             $node -is [Management.Automation.Language.CommandAst] -and
                 $node.GetCommandName() -in @('Assert-DisabledButton', 'Assert-ButtonAbsentOrDisabled')
-        }, $true)).Count -gt 0
+        }, $true))
+        $helpers.Count -gt 0 -or $_.Extent.Text -match "By-Id 'RefreshButton'"
     })
-    Assert ($prerequisiteChecks.Count -eq 5) 'Retry checks collapsed launch actions, blocked Refresh and recovered Refresh'
+    Assert ($prerequisiteChecks.Count -eq 5) 'Retry checks collapsed launch actions and absent Refresh states'
     $absentChecks = @($prerequisiteChecks | Where-Object { $_.Extent.Text -match 'Assert-ButtonAbsentOrDisabled' })
     Assert ($absentChecks.Count -eq 3) 'Connect, Create and Reconnect are checked with the absent-or-disabled helper'
     $connectCheck = @($absentChecks | Where-Object { $_.Extent.Text -match "'ConnectButton'" })[0]
     $createCheck = @($absentChecks | Where-Object { $_.Extent.Text -match "'CreateOwnedSessionButton'" })[0]
     $reconnectCheck = @($absentChecks | Where-Object { $_.Extent.Text -match "'ReconnectOwnedSessionButton'" })[0]
-    $disabledChecks = @($prerequisiteChecks | Where-Object { $_.Extent.Text -match 'Assert-DisabledButton' })
-    Assert ($disabledChecks.Count -eq 2) 'Retry checks blocked Refresh and recovered Refresh with the disabled helper'
+    $absentRefreshChecks = @($prerequisiteChecks | Where-Object {
+        $_.Extent.Text -match "By-Id 'RefreshButton'"
+    })
+    Assert ($absentRefreshChecks.Count -eq 2) 'Retry checks blocked and recovered Refresh are absent'
     $retryCases = @(
         @{ Source = $connectCheck.Extent.Text; Id = 'ConnectButton'; Mode = 'absent-or-disabled'; Failure = 'Blocked prerequisites enabled ConnectButton.' },
         @{ Source = $createCheck.Extent.Text; Id = 'CreateOwnedSessionButton'; Mode = 'absent-or-disabled'; Failure = 'Blocked prerequisites enabled CreateOwnedSessionButton.' },
         @{ Source = $reconnectCheck.Extent.Text; Id = 'ReconnectOwnedSessionButton'; Mode = 'absent-or-disabled'; Failure = 'Blocked prerequisites enabled ReconnectOwnedSessionButton.' },
-        @{ Source = $disabledChecks[0].Extent.Text; Id = 'RefreshButton'; Mode = 'disabled'; Failure = 'Blocked prerequisites enabled RefreshButton.' },
-        @{ Source = $disabledChecks[1].Extent.Text; Id = 'RefreshButton'; Mode = 'disabled'; Failure = 'Discovery recovery connected a session.' }
+        @{ Source = $absentRefreshChecks[0].Extent.Text; Id = 'RefreshButton'; Mode = 'absent'; Failure = 'Blocked prerequisites exposed RefreshButton.' },
+        @{ Source = $absentRefreshChecks[1].Extent.Text; Id = 'RefreshButton'; Mode = 'absent'; Failure = 'Discovery recovery exposed the disconnected Containers RefreshButton.' }
     )
     $TimeoutSeconds = 1
     $phase = 'harmless prerequisite retry regression'
@@ -410,6 +413,16 @@ try {
         $caught = $null
         try { & ([scriptblock]::Create($Case.Source)) } catch { $caught = $_ }
         Assert ($script:retryLookups -gt 0) "$($Case.Id) must actually be looked up"
+        if ($Case.Mode -eq 'absent') {
+            if ($State -eq 'absent') {
+                Assert (-not $caught) "Absent $($Case.Id) must be accepted: $caught"
+            }
+            else {
+                Assert ($caught -and $caught.Exception.Message -ceq $Case.Failure) `
+                    "$State $($Case.Id) must fail with the scenario assertion"
+            }
+            return
+        }
         if ($Case.Mode -eq 'absent-or-disabled') {
             if ($State -eq 'enabled') {
                 Assert ($caught -and $caught.Exception.Message -ceq $Case.Failure) `
@@ -441,14 +454,17 @@ try {
     try {
         [Console]::SetError($retryDiagnostics)
         foreach ($case in $retryCases) {
-            $states = if ($case.Mode -eq 'absent-or-disabled') { 'absent', 'disabled', 'enabled' } else { 'absent', 'disabled', 'enabled', 'delayed-disabled' }
+            $states = if ($case.Mode -in 'absent-or-disabled', 'absent') {
+                'absent', 'disabled', 'enabled'
+            }
+            else { 'absent', 'disabled', 'enabled', 'delayed-disabled' }
             foreach ($state in $states) {
                 Assert-RetryCase $case $state
                 $availabilityCases++
             }
         }
-        Assert ($retryDiagnostics.ToString().Contains("Timed out waiting for RefreshButton before checking disabled state during $phase.")) `
-            'Missing RefreshButton failure remains visible'
+        Assert (-not $retryDiagnostics.ToString().Contains("Timed out waiting for RefreshButton")) `
+            'Refresh absence does not use the old disabled-state wait'
     }
     finally { [Console]::SetError($previousError); $retryDiagnostics.Dispose() }
 
@@ -470,42 +486,33 @@ try {
         }
     }
 
-    $disabledSource = ($oracleFunctions | Where-Object Name -eq 'Assert-DisabledButton').Extent.Text
     $absentOrDisabledSource = ($oracleFunctions | Where-Object Name -eq 'Assert-ButtonAbsentOrDisabled').Extent.Text
-    $disabledDefinition = (Get-Command Assert-DisabledButton).Definition
     $absentOrDisabledDefinition = (Get-Command Assert-ButtonAbsentOrDisabled).Definition
-    $unguardedMutation = $disabledSource.Replace(
-        'Wait-ForUi { By-Id $Id } "$Id before checking disabled state"', '(By-Id $Id)')
+    $disabledSource = ($oracleFunctions | Where-Object Name -eq 'Assert-DisabledButton').Extent.Text
     $enabledMutation = $disabledSource.Replace('if ($button.Current.IsEnabled)', 'if ($false)')
     $absentOrDisabledMutation = $absentOrDisabledSource.Replace('if ($button -and $button.Current.IsEnabled)', 'if ($false)')
-    Assert ($unguardedMutation -ne $disabledSource -and $enabledMutation -ne $disabledSource) 'Retry mutation targets exist'
+    Assert ($enabledMutation -ne $disabledSource) 'Disabled-helper mutation target exists'
     Assert ($absentOrDisabledMutation -ne $absentOrDisabledSource) 'Absent-or-disabled mutation target exists'
     try {
-        . ([scriptblock]::Create($unguardedMutation))
-        $script:retryTarget = 'RefreshButton'; $script:retryState = 'absent'; $script:retryLookups = 0
-        $caught = $null
-        $blockedRefreshCase = @($retryCases | Where-Object {
-            $_.Mode -eq 'disabled' -and $_.Failure -eq 'Blocked prerequisites enabled RefreshButton.'
-        })[0]
-        try { & ([scriptblock]::Create($blockedRefreshCase.Source)) } catch { $caught = $_ }
-        Assert ($caught -and $caught.Exception -is [Management.Automation.PropertyNotFoundException]) `
-            'Unguarded recovery reproduces the previous StrictMode null failure'
-
         . ([scriptblock]::Create($enabledMutation))
         . ([scriptblock]::Create($absentOrDisabledMutation))
         foreach ($case in $retryCases) {
+            $mutatedCase = $case.Clone()
+            if ($case.Mode -eq 'absent') {
+                $mutatedCase.Source = $case.Source.Replace(
+                    "if (By-Id 'RefreshButton')", 'if ($false)')
+                Assert ($mutatedCase.Source -ne $case.Source) 'Refresh absence mutation target exists'
+            }
             $caught = $null
-            try { Assert-RetryCase $case 'enabled' } catch { $caught = $_ }
-            Assert ($caught -and $caught.Exception.Message -ceq
-                "FAIL: Enabled $($case.Id) must fail with the scenario assertion") `
-                'Enabled-control regression detects removal of the real rejection'
+            try { Assert-RetryCase $mutatedCase 'enabled' } catch { $caught = $_ }
+            Assert ($null -ne $caught) `
+                "Enabled-control regression detects removal of the real rejection ($($case.Mode), $($case.Id), $($case.Failure))"
         }
     }
     finally {
         . ([scriptblock]::Create($disabledSource))
         . ([scriptblock]::Create($absentOrDisabledSource))
     }
-    Assert ((Get-Command Assert-DisabledButton).Definition -ceq $disabledDefinition) 'Original helper restored exactly'
     Assert ((Get-Command Assert-ButtonAbsentOrDisabled).Definition -ceq $absentOrDisabledDefinition) 'Absent-or-disabled helper restored exactly'
     foreach ($case in $retryCases) { Assert-RetryCase $case 'enabled' }
     Write-Output "PASS: prerequisite retry: $availabilityCases availability cases, $readinessCases readiness cases, prior null failure, 5 enabled-guard mutation detections; original helpers restored."

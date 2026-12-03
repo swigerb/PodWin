@@ -5,7 +5,10 @@
       xmlns:local="using:PodWin.App"
       xmlns:presentation="using:PodWin.Presentation"
       Style="{StaticResource PodWinPageStyle}" Unloaded="Page_Unloaded">
-    <Grid x:Name="NetworksLayout" Style="{StaticResource PodWinInventoryLayoutStyle}">
+    <Grid x:Name="NetworksLayout" x:Uid="NetworksPageContent"
+          Style="{StaticResource PodWinInventoryLayoutStyle}"
+          AutomationProperties.AutomationId="NetworksPageReady"
+          AutomationProperties.AccessibilityView="Content">
         <VisualStateManager.VisualStateGroups>
             <VisualStateGroup x:Name="NetworksToolbarStates">
                 <VisualState x:Name="NarrowNetworks">
@@ -27,11 +30,11 @@
         </Grid.RowDefinitions>
         <ScrollViewer x:Name="NetworksHeaderViewport" Grid.Row="0" HorizontalContentAlignment="Stretch"
                       HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
-                      VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto"
-                      AutomationProperties.AutomationId="NetworksPageReady">
+                      VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
                 <Grid x:Name="NetworksToolbar" Style="{StaticResource PodWinCommandLayoutStyle}"
-                      RowSpacing="{StaticResource PodWinSpaceNone}">
+                      RowSpacing="{StaticResource PodWinSpaceNone}"
+                      Visibility="{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
@@ -75,6 +78,10 @@
                 <TextBlock Text="{x:Bind ViewModel.CopyStatus, Mode=OneWay}" TextWrapping="Wrap"
                            Visibility="{x:Bind ViewModel.IsCopyStatusVisible, Mode=OneWay}"
                            AutomationProperties.AutomationId="NetworksCopyStatus"
+                           AutomationProperties.LiveSetting="Polite" />
+                <TextBlock Text="{x:Bind ViewModel.DeleteStatus, Mode=OneWay}" TextWrapping="Wrap"
+                           Style="{StaticResource PodWinDescriptionStyle}"
+                           AutomationProperties.AutomationId="NetworksDeleteStatus"
                            AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
         </ScrollViewer>
@@ -162,26 +169,53 @@
                                     </Flyout>
                                 </DropDownButton.Flyout>
                             </DropDownButton>
-                            <Button Grid.Column="4" x:Uid="NetworksCopyId" Tag="{x:Bind}" Click="CopyId_Click"
-                                    ToolTipService.ToolTip="{x:Bind Id}"
-                                    AutomationProperties.AutomationId="{x:Bind CopyAutomationId}"
-                                    AutomationProperties.Name="{x:Bind CopyAccessibleName}" />
+                            <Grid Grid.Column="4" ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Uid="NetworksCopyId" Tag="{x:Bind}" Click="CopyId_Click"
+                                        ToolTipService.ToolTip="{x:Bind Id}"
+                                        AutomationProperties.AutomationId="{x:Bind CopyAutomationId}"
+                                        AutomationProperties.Name="{x:Bind CopyAccessibleName}" />
+                                <Button Grid.Column="1" x:Uid="NetworksRowActions" Tag="{x:Bind}"
+                                        HorizontalAlignment="Right"
+                                        Style="{ThemeResource SubtleButtonStyle}"
+                                        AutomationProperties.AutomationId="{x:Bind ActionsAutomationId}">
+                                    <FontIcon Glyph="&#xE712;" FontFamily="Segoe Fluent Icons"
+                                              AutomationProperties.AccessibilityView="Raw" />
+                                    <Button.Flyout>
+                                        <MenuFlyout Opening="RowActions_Opening">
+                                            <MenuFlyoutItem x:Uid="NetworksRowDelete" Tag="{x:Bind}"
+                                                            AutomationProperties.AutomationId="{x:Bind DeleteAutomationId}"
+                                                            AutomationProperties.HelpText="{x:Bind DeleteUnavailableReason}"
+                                                            Click="Delete_Click">
+                                                <MenuFlyoutItem.Icon>
+                                                    <FontIcon Glyph="&#xE74D;" FontFamily="Segoe Fluent Icons"
+                                                              AutomationProperties.AccessibilityView="Raw" />
+                                                </MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutItem Text="{x:Bind DeleteUnavailableReason}" IsEnabled="False"
+                                                            Visibility="{x:Bind local:NetworksPage.ReasonVisibility(CanDelete)}"
+                                                            AutomationProperties.AutomationId="{x:Bind DeleteReasonAutomationId}" />
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                </Button>
+                            </Grid>
                         </Grid>
                     </DataTemplate>
                 </ListView.ItemTemplate>
             </ListView>
         </Grid>
         <controls:EmptyStateView Grid.Row="1" AutomationProperties.AutomationId="NetworksEmptyState"
-                                 Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}"
+                                 TitleAutomationId="NetworksEmptyStateTitle"
+                                 Visibility="{x:Bind ViewModel.IsEmptyStateVisible, Mode=OneWay}"
                                  Glyph="&#xE968;"
                                  Title="{x:Bind ViewModel.EmptyStateTitle, Mode=OneWay}"
                                  Subtitle="{x:Bind ViewModel.EmptyStateSubtitle, Mode=OneWay}"
                                  IsActionVisible="{x:Bind ViewModel.IsEmptyStateActionVisible, Mode=OneWay}"
                                  ActionText="{x:Bind ViewModel.EmptyStateActionText, Mode=OneWay}"
                                  ActionAutomationId="{x:Bind local:NetworksPage.EmptyStateActionAutomationId(ViewModel.EmptyStateAction), Mode=OneWay}"
-                                 ActionClick="EmptyStateAction_Click"
-                                 LinkText="{x:Bind ViewModel.EmptyStateLinkText, Mode=OneWay}"
-                                 LinkAutomationId="NetworksRuntimeUnavailableGuideLink"
-                                 LinkClick="RuntimeUnavailableGuide_Click" />
+                                 ActionClick="EmptyStateAction_Click" />
     </Grid>
 </Page>

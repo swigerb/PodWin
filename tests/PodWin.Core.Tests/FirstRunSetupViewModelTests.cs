@@ -6,6 +6,19 @@ namespace PodWin.Core.Tests;
 public sealed class FirstRunSetupViewModelTests
 {
     [Fact]
+    public void MainWindowGluesSetupCardToContainerEmptyStateSuppression()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        const string glue = "viewModel.Containers.SuppressDisconnectedEmptyState = firstRun.SuppressDisconnectedEmptyState;";
+        var update = source.IndexOf("firstRun.Update(", StringComparison.Ordinal);
+        var glueIndex = source.IndexOf(glue, StringComparison.Ordinal);
+
+        Assert.True(glueIndex >= 0, "MainWindow must apply the setup-card empty-state suppression flag.");
+        Assert.True(update >= 0 && update < glueIndex,
+            "MainWindow must apply the container suppression after firstRun.Update.");
+    }
+
+    [Fact]
     public void NonRetryablePrerequisiteHidesFirstRunCardAndOmitsRetry()
     {
         var projection = FirstRunSetupViewModel.Project(
@@ -35,7 +48,7 @@ public sealed class FirstRunSetupViewModelTests
     }
 
     [Fact]
-    public void UnknownRetainedProbeOffersNoCreateAction()
+    public void UnknownRetainedProbeOffersRetryWhileHidingCreate()
     {
         var state = FirstRunSetupViewModel.FromRetainedProbe(RetainedSessionProbeResult.Unknown);
         var projection = FirstRunSetupViewModel.Project(
@@ -49,6 +62,13 @@ public sealed class FirstRunSetupViewModelTests
 
         Assert.Equal(FirstRunSessionSetupState.Checking, state);
         Assert.Equal(FirstRunSetupAction.None, projection.SessionAction);
+        Assert.Equal(FirstRunSetupAction.CheckAgain, projection.StorageAction);
+        Assert.Single(new[]
+        {
+            projection.PrerequisiteAction,
+            projection.StorageAction,
+            projection.SessionAction
+        }, action => action != FirstRunSetupAction.None);
         Assert.Equal(
             LocalizationTests.English.GetString("FirstRunSessionChecking"),
             projection.SessionStatus);
@@ -77,7 +97,7 @@ public sealed class FirstRunSetupViewModelTests
     }
 
     [Fact]
-    public void InFlightRetainedProbeShowsCheckingWithoutAction()
+    public void InFlightRetainedProbeShowsCheckingWithOneRetryAction()
     {
         var state = FirstRunSetupViewModel.FromRetainedProbe(
             RetainedSessionProbeResult.Unknown,
@@ -94,6 +114,7 @@ public sealed class FirstRunSetupViewModelTests
 
         Assert.Equal(FirstRunSessionSetupState.Checking, state);
         Assert.Equal(FirstRunSetupAction.None, projection.SessionAction);
+        Assert.Equal(FirstRunSetupAction.CheckAgain, projection.StorageAction);
     }
 
     [Fact]
@@ -129,6 +150,7 @@ public sealed class FirstRunSetupViewModelTests
 
         Assert.Equal(FirstRunSetupAction.CheckAgain, failed.SessionAction);
         Assert.Equal(FirstRunSetupAction.None, checking.SessionAction);
+        Assert.Equal(FirstRunSetupAction.CheckAgain, checking.StorageAction);
         Assert.Equal(FirstRunSetupAction.Reconnect, reusable.SessionAction);
 
         var handler = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs")
@@ -152,7 +174,7 @@ public sealed class FirstRunSetupViewModelTests
                 false),
             LocalizationTests.English);
 
-        Assert.Equal(FirstRunSetupAction.CheckAgain, projection.PrerequisiteAction);
+        Assert.Equal(FirstRunSetupAction.None, projection.PrerequisiteAction);
         Assert.Equal(FirstRunSetupAction.None, projection.StorageAction);
         Assert.Equal(FirstRunSetupAction.Create, projection.SessionAction);
         Assert.True(projection.IsVisible);
@@ -161,7 +183,7 @@ public sealed class FirstRunSetupViewModelTests
     [Theory]
     [InlineData(FirstRunSessionSetupState.Retained, FirstRunSetupAction.Reconnect)]
     [InlineData(FirstRunSessionSetupState.EmptyPrivateRoot, FirstRunSetupAction.RemoveEmptyRoot)]
-    [InlineData(FirstRunSessionSetupState.Unusable, FirstRunSetupAction.Guide)]
+    [InlineData(FirstRunSessionSetupState.Unusable, FirstRunSetupAction.None)]
     public void RetainedStorageSelectsReconnectOrGuide(
         FirstRunSessionSetupState session, FirstRunSetupAction expected)
     {
@@ -175,6 +197,68 @@ public sealed class FirstRunSetupViewModelTests
             LocalizationTests.English);
 
         Assert.Equal(expected, projection.SessionAction);
+    }
+
+    [Fact]
+    public void Arm64AvailabilityHidesSetupAndExposesSinglePresentationFlags()
+    {
+        var viewModel = new FirstRunSetupViewModel(LocalizationTests.English);
+
+        viewModel.Update(new(
+            FirstRunPrerequisiteState.NeedsAttention,
+            FirstRunStorageState.Ready,
+            FirstRunSessionSetupState.None,
+            false,
+            false,
+            PrerequisitesCanRetry: false,
+            RuntimeAvailability: RuntimeAvailability.UnavailableOnThisPc));
+
+        Assert.True(viewModel.IsRuntimeUnavailableOnThisPc);
+        Assert.False(viewModel.ShowSetupCard);
+        Assert.False(viewModel.SuppressDisconnectedEmptyState);
+    }
+
+    [Fact]
+    public void CompletedStepsHaveNoActionsAndOnlyTheBlockingStepIsActionable()
+    {
+        var viewModel = new FirstRunSetupViewModel(LocalizationTests.English);
+
+        viewModel.Update(new(
+            FirstRunPrerequisiteState.Ready,
+            FirstRunStorageState.NeedsRepair,
+            FirstRunSessionSetupState.None,
+            false,
+            false));
+
+        Assert.True(viewModel.PrerequisiteComplete);
+        Assert.False(viewModel.PrerequisiteActionVisible);
+        Assert.True(viewModel.StorageActionVisible);
+        Assert.False(viewModel.SessionActionVisible);
+        Assert.Equal(1, new[]
+        {
+            viewModel.PrerequisiteActionVisible,
+            viewModel.StorageActionVisible,
+            viewModel.SessionActionVisible
+        }.Count(visible => visible));
+    }
+
+    [Fact]
+    public void ManualAttentionExposesExactBlockingPathWithoutASecondGuideAction()
+    {
+        const string path = @"C:\Users\example\AppData\Local\PodWin.Sessions.Direct";
+        var viewModel = new FirstRunSetupViewModel(LocalizationTests.English);
+
+        viewModel.Update(new(
+            FirstRunPrerequisiteState.Ready,
+            FirstRunStorageState.Ready,
+            FirstRunSessionSetupState.Unusable,
+            false,
+            false,
+            BlockingStoragePath: path));
+
+        Assert.Equal(path, viewModel.BlockingStoragePath);
+        Assert.True(viewModel.BlockingStoragePathVisible);
+        Assert.False(viewModel.SessionActionVisible);
     }
 
     [Fact]

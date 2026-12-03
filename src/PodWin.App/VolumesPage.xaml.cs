@@ -106,12 +106,6 @@ public sealed partial class VolumesPage : Page
     private void EmptyStateConnect_Click(object sender, RoutedEventArgs e) =>
         pages.ConnectOrOpenSession();
 
-    private async void RuntimeUnavailableGuide_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Control opener)
-            await pages.OpenRuntimeUnavailableGuide(opener);
-    }
-
     private void EmptyStateAction_Click(object sender, RoutedEventArgs e)
     {
         switch (ViewModel.EmptyStateAction)
@@ -122,6 +116,11 @@ public sealed partial class VolumesPage : Page
             case EmptyStateActionKind.Read:
                 focusEmptyStateReadResult = true;
                 Refresh_Click(sender, e);
+                break;
+            case EmptyStateActionKind.ClearFilters:
+                ViewModel.ClearFiltersCommand.Execute(null);
+                if (XamlRoot is not null)
+                    VolumesSearch.Focus(FocusState.Programmatic);
                 break;
         }
     }
@@ -155,6 +154,25 @@ public sealed partial class VolumesPage : Page
         await OpenDetailsAsync(row);
     }
 
+    private void RowActions_Opening(object sender, object e)
+    {
+        if (sender is not MenuFlyout menu)
+            return;
+        foreach (var item in menu.Items.OfType<MenuFlyoutItem>())
+        {
+            if (item.Tag is VolumeListItem row)
+                item.IsEnabled = ViewModel.CanDelete(row);
+        }
+    }
+
+    private async void Delete_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: VolumeListItem row } || !ViewModel.CanDelete(row))
+            return;
+        await Task.Yield();
+        await pages.DeleteVolumeAsync(row, XamlRoot);
+    }
+
     private async void VolumeList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
         if (FindAncestor<Button>(e.OriginalSource as DependencyObject) is not null)
@@ -169,24 +187,33 @@ public sealed partial class VolumesPage : Page
     {
         if (!ViewModel.CanUseIdentity(row))
             return;
+        var xamlRoot = XamlRoot;
+        VolumeDetailsDialog? dialog = null;
         await ContentDialogPresenter.ShowOwnedAsync(
-            XamlRoot,
-            () => new VolumeDetailsDialog(new(
-                pages.Strings,
-                token => pages.InspectVolumeAsync(row.Volume, token),
-                row))
-            {
-                RequestedTheme = ActualTheme
-            },
+            xamlRoot,
+            () => dialog = new VolumeDetailsDialog(new(
+                    pages.Strings,
+                    token => pages.InspectVolumeAsync(row.Volume, token),
+                    row))
+                { RequestedTheme = ActualTheme },
             prepare: null,
             pages.AppLifetimeToken);
+        if (dialog?.DeleteRequested == true)
+        {
+            await Task.Yield();
+            await pages.DeleteVolumeAsync(row, xamlRoot);
+        }
     }
+
+    public static Visibility ReasonVisibility(bool canDelete) =>
+        canDelete ? Visibility.Collapsed : Visibility.Visible;
 
     public static string EmptyStateActionAutomationId(EmptyStateActionKind action) =>
         action switch
         {
             EmptyStateActionKind.Connect => "VolumesConnectSession",
             EmptyStateActionKind.Read => "VolumesReadInventory",
+            EmptyStateActionKind.ClearFilters => "VolumesClearFilters",
             EmptyStateActionKind.Unavailable or EmptyStateActionKind.None => "",
             _ => ""
         };

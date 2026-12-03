@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using PodWin.Core;
 
 namespace PodWin.Presentation;
@@ -65,6 +66,8 @@ public sealed partial class ImagesViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(EmptyStateTitle))]
     [NotifyPropertyChangedFor(nameof(EmptyStateSubtitle))]
     [NotifyPropertyChangedFor(nameof(EmptyStateLinkText))]
+    [NotifyPropertyChangedFor(nameof(IsEmptyStateVisible))]
+    [NotifyPropertyChangedFor(nameof(IsInventoryToolbarVisible))]
     public partial RuntimeAvailability RuntimeAvailability { get; set; }
 
     [ObservableProperty]
@@ -73,6 +76,7 @@ public sealed partial class ImagesViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsEmptyStateActionVisible))]
     [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
     [NotifyPropertyChangedFor(nameof(IsStatusVisible))]
+    [NotifyPropertyChangedFor(nameof(IsInventoryToolbarVisible))]
     public partial InventoryEmptyKind EmptyStateKind { get; private set; }
 
     [ObservableProperty]
@@ -86,15 +90,23 @@ public sealed partial class ImagesViewModel : ObservableObject
             ? EmptyStateActionKind.Unavailable
             : EmptyStateKind == InventoryEmptyKind.NotConnected
                 ? EmptyStateActionKind.Connect
-                : EmptyStateActionKind.None;
+                : EmptyStateKind == InventoryEmptyKind.NoMatches
+                    ? EmptyStateActionKind.ClearFilters
+                    : EmptyStateActionKind.None;
     public string EmptyStateActionText => EmptyStateAction switch
     {
         EmptyStateActionKind.Connect => strings.GetString("EmptyStateConnectActionText"),
+        EmptyStateActionKind.ClearFilters => strings.GetString("EmptyStateClearFiltersActionText"),
         _ => ""
     };
-    public bool IsEmptyStateActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
+    public bool IsEmptyStateActionVisible => EmptyStateAction is
+        EmptyStateActionKind.Connect or EmptyStateActionKind.ClearFilters;
+    public bool IsInventoryToolbarVisible =>
+        RuntimeAvailability == RuntimeAvailability.Available &&
+        EmptyStateKind != InventoryEmptyKind.NotConnected;
     public string EmptyStateLinkText => RuntimeAvailabilityText.GuideLink(strings, RuntimeAvailability);
-    public bool IsEmptyStateVisible => Items.Count == 0;
+    public bool IsEmptyStateVisible =>
+        Items.Count == 0 && RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc;
     public bool IsListVisible => Items.Count > 0;
     public bool IsStatusVisible =>
         EmptyStateKind is not (InventoryEmptyKind.NotConnected or InventoryEmptyKind.Loading
@@ -108,6 +120,13 @@ public sealed partial class ImagesViewModel : ObservableObject
     public bool IsCountVisible => images is not null;
     public bool CanUseRows => CanRefresh && InventoryState == ContainerInventoryState.Ready;
     public bool CanInspectSelected => SelectedImage is { } row && CanUseIdentity(row);
+
+    [RelayCommand]
+    private void ClearFilters()
+    {
+        SearchText = "";
+        DanglingOnly = false;
+    }
 
     partial void OnSearchTextChanged(string value) => Filter();
     partial void OnDanglingOnlyChanged(bool value) => Filter();

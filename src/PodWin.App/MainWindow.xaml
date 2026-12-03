@@ -20,8 +20,6 @@
             <KeyboardAccelerator Key="Number4" Modifiers="Control" Invoked="NavigationAccelerator_Invoked" />
             <KeyboardAccelerator Key="Number5" Modifiers="Control" Invoked="NavigationAccelerator_Invoked" />
             <KeyboardAccelerator Key="Number6" Modifiers="Control" Invoked="NavigationAccelerator_Invoked" />
-            <KeyboardAccelerator Key="Number7" Modifiers="Control" Invoked="NavigationAccelerator_Invoked" />
-            <KeyboardAccelerator Key="Number8" Modifiers="Control" Invoked="NavigationAccelerator_Invoked" />
             <KeyboardAccelerator Key="K" Modifiers="Control" Invoked="CommandPaletteAccelerator_Invoked" />
             <KeyboardAccelerator Key="F1" Invoked="UserGuideAccelerator_Invoked" />
             <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="BackAccelerator_Invoked" />
@@ -120,9 +118,9 @@
                         <FontIcon x:Name="SessionStatusCriticalGlyph" Glyph="&#xE783;" FontFamily="Segoe Fluent Icons" FontSize="16"
                                   Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="Collapsed"
                                   AutomationProperties.AccessibilityView="Raw" />
-                        <TextBlock x:Name="SessionStatusText" MaxWidth="220" TextTrimming="CharacterEllipsis"
+                        <TextBlock x:Name="SessionStatusText" MaxWidth="220"
                                    VerticalAlignment="Center"
-                                   Style="{StaticResource PodWinCaptionStyle}"
+                                   Style="{StaticResource PodWinTitleBarPillTextStyle}"
                                    AutomationProperties.AccessibilityView="Raw" />
                     </StackPanel>
                     <DropDownButton.Flyout>
@@ -292,7 +290,8 @@
         </TitleBar>
         <NavigationView x:Name="Navigation" Grid.Row="1"
                         x:Uid="ShellNavigation" AutomationProperties.AutomationId="ShellNavigation"
-                        PaneDisplayMode="Auto" OpenPaneLength="220" ExpandedModeThresholdWidth="900"
+                        Tag="{StaticResource PodWinNavigationOpenPaneMaximumWidth}"
+                        PaneDisplayMode="Auto" OpenPaneLength="{StaticResource PodWinNavigationOpenPaneBaseWidth}" ExpandedModeThresholdWidth="900"
                         IsBackButtonVisible="Collapsed" IsPaneToggleButtonVisible="False" IsSettingsVisible="True"
                         PaneOpened="Navigation_PaneChanged" PaneClosed="Navigation_PaneChanged"
                         SelectionChanged="Navigation_SelectionChanged" ItemInvoked="Navigation_ItemInvoked">
@@ -327,7 +326,7 @@
                                     AutomationProperties.AutomationId="NavigateEnvironment">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE770;" FontFamily="Segoe Fluent Icons" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem x:Uid="AgentSandboxesNavigation" Tag="agentsandboxes" AccessKey="8"
+                <NavigationViewItem x:Uid="AgentSandboxesNavigation" Tag="agentsandboxes" AccessKey="A"
                                     KeyTipPlacementMode="Right"
                                     AutomationProperties.AutomationId="NavigateAgentSandboxes">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xEA18;" FontFamily="Segoe Fluent Icons" /></NavigationViewItem.Icon>
@@ -335,7 +334,7 @@
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
                 <NavigationViewItem x:Name="HelpNavigationItem" x:Uid="ShellNavHelp"
-                                    SelectsOnInvoked="False" AccessKey="9"
+                                    SelectsOnInvoked="False" AccessKey="G"
                                     AutomationProperties.AutomationId="NavigateHelp">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE897;" FontFamily="Segoe Fluent Icons" />
@@ -344,8 +343,6 @@
             </NavigationView.FooterMenuItems>
             <NavigationView.PaneFooter>
                 <StackPanel x:Name="PaneFooterContent" Margin="16" Spacing="{StaticResource PodWinSpaceCompact}" Visibility="Collapsed">
-                    <TextBlock x:Uid="ShellPaneFooterRuntime" TextWrapping="Wrap"
-                               Style="{ThemeResource CaptionTextBlockStyle}" />
                     <TextBlock x:Name="PaneFooterContext" x:Uid="ShellPaneFooterFree" TextWrapping="Wrap"
                                Style="{StaticResource PodWinCaptionStyle}" />
                 </StackPanel>
@@ -434,6 +431,22 @@
                                         <HyperlinkButton x:Name="NoticeUserGuideLink" x:Uid="SessionStorageUserGuideLink"
                                                          Visibility="Collapsed" Click="UserGuide_Click"
                                                          AutomationProperties.AutomationId="SessionStorageUserGuideLink" />
+                                        <StackPanel x:Name="RuntimeUnavailableActions" x:Uid="RuntimeUnavailableActions"
+                                                    Visibility="Collapsed"
+                                                    Orientation="Horizontal"
+                                                    Spacing="{StaticResource PodWinSpaceSmall}"
+                                                    AutomationProperties.AutomationId="RuntimeUnavailableActions"
+                                                    AutomationProperties.AccessibilityView="Content">
+                                            <HyperlinkButton x:Uid="Arm64LearnAboutSupport"
+                                                             Click="RuntimeUnavailableLearn_Click"
+                                                             AutomationProperties.AutomationId="Arm64LearnAboutSupport" />
+                                            <HyperlinkButton x:Uid="Arm64SupportSettings"
+                                                             Click="RuntimeUnavailableSettings_Click"
+                                                             AutomationProperties.AutomationId="RuntimeUnavailableSettingsLink" />
+                                            <HyperlinkButton x:Uid="Arm64SupportUserGuide"
+                                                             Click="UserGuide_Click"
+                                                             AutomationProperties.AutomationId="RuntimeUnavailableUserGuideLink" />
+                                        </StackPanel>
                                         <StackPanel x:Name="PrerequisiteActions" Visibility="Collapsed"
                                                     Spacing="{StaticResource PodWinSpaceSmall}">
                                             <Button x:Name="PrerequisiteCheckAgain" x:Uid="PrerequisiteCheckAgain"
@@ -448,10 +461,11 @@
                 </StackPanel>
                 <Grid x:Name="PageContentHost" Grid.Row="2"
                       SizeChanged="PageContentHost_SizeChanged">
-                <Border x:Name="FirstRunSetupCard" Visibility="Collapsed"
+                <Border x:Name="FirstRunSetupCard" x:Uid="FirstRunSetupCard" Visibility="Collapsed"
                         VerticalAlignment="Top" SizeChanged="FirstRunSetupCard_SizeChanged"
                         Style="{StaticResource PodWinCardStyle}"
-                        AutomationProperties.AutomationId="FirstRunSetupCard">
+                        AutomationProperties.AutomationId="FirstRunSetupCard"
+                        AutomationProperties.AccessibilityView="Content">
                   <ScrollViewer VerticalScrollBarVisibility="Auto"
                                 HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
@@ -483,9 +497,16 @@
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
-                            <TextBlock x:Uid="FirstRunStep1Number" VerticalAlignment="Center"
-                                       Style="{StaticResource BodyStrongTextBlockStyle}"
-                                       AutomationProperties.AccessibilityView="Raw" />
+                            <Grid VerticalAlignment="Center">
+                                <TextBlock x:Uid="FirstRunStep1Number"
+                                           Visibility="{x:Bind firstRun.PrerequisitePending, Mode=OneWay}"
+                                           Style="{StaticResource BodyStrongTextBlockStyle}"
+                                           AutomationProperties.AccessibilityView="Raw" />
+                                <FontIcon Glyph="&#xE73E;"
+                                          Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                                          Visibility="{x:Bind firstRun.PrerequisiteComplete, Mode=OneWay}"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                            </Grid>
                             <StackPanel Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
                                 <TextBlock x:Uid="FirstRunPrerequisitesTitle"
                                            Style="{StaticResource BodyStrongTextBlockStyle}" />
@@ -494,6 +515,7 @@
                                            AutomationProperties.AutomationId="FirstRunPrerequisiteStatus" />
                             </StackPanel>
                             <Button Grid.Column="2"
+                                    Style="{ThemeResource AccentButtonStyle}"
                                     Content="{x:Bind firstRun.PrerequisiteActionLabel, Mode=OneWay}"
                                     Visibility="{x:Bind firstRun.PrerequisiteActionVisible, Mode=OneWay}"
                                     IsEnabled="{x:Bind firstRun.PrerequisiteActionEnabled, Mode=OneWay}"
@@ -501,9 +523,16 @@
                                     AutomationProperties.Name="{x:Bind firstRun.PrerequisiteActionLabel, Mode=OneWay}"
                                     AutomationProperties.AutomationId="FirstRunCheckAgain" />
 
-                            <TextBlock x:Uid="FirstRunStep2Number" Grid.Row="1" VerticalAlignment="Center"
-                                       Style="{StaticResource BodyStrongTextBlockStyle}"
-                                       AutomationProperties.AccessibilityView="Raw" />
+                            <Grid Grid.Row="1" VerticalAlignment="Center">
+                                <TextBlock x:Uid="FirstRunStep2Number"
+                                           Visibility="{x:Bind firstRun.StoragePending, Mode=OneWay}"
+                                           Style="{StaticResource BodyStrongTextBlockStyle}"
+                                           AutomationProperties.AccessibilityView="Raw" />
+                                <FontIcon Glyph="&#xE73E;"
+                                          Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                                          Visibility="{x:Bind firstRun.StorageComplete, Mode=OneWay}"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                            </Grid>
                             <StackPanel Grid.Row="1" Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
                                 <TextBlock x:Uid="FirstRunStorageTitle"
                                            Style="{StaticResource BodyStrongTextBlockStyle}" />
@@ -512,6 +541,7 @@
                                            AutomationProperties.AutomationId="FirstRunStorageStatus" />
                             </StackPanel>
                             <Button Grid.Row="1" Grid.Column="2"
+                                    Style="{ThemeResource AccentButtonStyle}"
                                     Content="{x:Bind firstRun.StorageActionLabel, Mode=OneWay}"
                                     Visibility="{x:Bind firstRun.StorageActionVisible, Mode=OneWay}"
                                     IsEnabled="{x:Bind firstRun.StorageActionEnabled, Mode=OneWay}"
@@ -519,17 +549,35 @@
                                     AutomationProperties.Name="{x:Bind firstRun.StorageActionLabel, Mode=OneWay}"
                                     AutomationProperties.AutomationId="FirstRunStorageAction" />
 
-                            <TextBlock x:Uid="FirstRunStep3Number" Grid.Row="2" VerticalAlignment="Center"
-                                       Style="{StaticResource BodyStrongTextBlockStyle}"
-                                       AutomationProperties.AccessibilityView="Raw" />
+                            <Grid Grid.Row="2" VerticalAlignment="Center">
+                                <TextBlock x:Uid="FirstRunStep3Number"
+                                           Visibility="{x:Bind firstRun.SessionPending, Mode=OneWay}"
+                                           Style="{StaticResource BodyStrongTextBlockStyle}"
+                                           AutomationProperties.AccessibilityView="Raw" />
+                                <FontIcon Glyph="&#xE73E;"
+                                          Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                                          Visibility="{x:Bind firstRun.SessionComplete, Mode=OneWay}"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                            </Grid>
                             <StackPanel Grid.Row="2" Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
                                 <TextBlock x:Uid="FirstRunSessionTitle"
                                            Style="{StaticResource BodyStrongTextBlockStyle}" />
                                 <TextBlock Text="{x:Bind firstRun.SessionStatus, Mode=OneWay}"
                                            TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
                                            AutomationProperties.AutomationId="FirstRunSessionStatus" />
+                                <StackPanel Visibility="{x:Bind firstRun.BlockingStoragePathVisible, Mode=OneWay}"
+                                            Spacing="{StaticResource PodWinSpaceXSmall}">
+                                    <TextBlock Text="{x:Bind firstRun.BlockingStoragePath, Mode=OneWay}"
+                                               FontFamily="{StaticResource PodWinMonospaceFont}"
+                                               TextWrapping="Wrap"
+                                               AutomationProperties.AutomationId="FirstRunBlockingStoragePath" />
+                                    <Button x:Uid="FirstRunCopyPath"
+                                            Click="FirstRunCopyPath_Click"
+                                            AutomationProperties.AutomationId="FirstRunCopyPath" />
+                                </StackPanel>
                             </StackPanel>
                             <Button Grid.Row="2" Grid.Column="2"
+                                    Style="{ThemeResource AccentButtonStyle}"
                                     Content="{x:Bind firstRun.SessionActionLabel, Mode=OneWay}"
                                     Visibility="{x:Bind firstRun.SessionActionVisible, Mode=OneWay}"
                                     IsEnabled="{x:Bind firstRun.SessionActionEnabled, Mode=OneWay}"
@@ -537,9 +585,16 @@
                                     AutomationProperties.Name="{x:Bind firstRun.SessionActionLabel, Mode=OneWay}"
                                     AutomationProperties.AutomationId="FirstRunSessionAction" />
 
-                            <TextBlock x:Uid="FirstRunStep4Number" Grid.Row="3" VerticalAlignment="Center"
-                                       Style="{StaticResource BodyStrongTextBlockStyle}"
-                                       AutomationProperties.AccessibilityView="Raw" />
+                            <Grid Grid.Row="3" VerticalAlignment="Center">
+                                <TextBlock x:Uid="FirstRunStep4Number"
+                                           Visibility="{x:Bind firstRun.ConnectedPending, Mode=OneWay}"
+                                           Style="{StaticResource BodyStrongTextBlockStyle}"
+                                           AutomationProperties.AccessibilityView="Raw" />
+                                <FontIcon Glyph="&#xE73E;"
+                                          Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                                          Visibility="{x:Bind firstRun.ConnectedComplete, Mode=OneWay}"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                            </Grid>
                             <StackPanel Grid.Row="3" Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
                                 <TextBlock x:Uid="FirstRunConnectedTitle"
                                            Style="{StaticResource BodyStrongTextBlockStyle}" />
@@ -560,7 +615,7 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="SnapshotText" x:Uid="ShellSnapshotText"
+                    <TextBlock x:Name="SnapshotText"
                                Style="{StaticResource PodWinCaptionStyle}" AutomationProperties.LiveSetting="Polite" />
                     <ProgressRing x:Name="BusyRing" x:Uid="ShellBusyRing" Grid.Column="1" IsActive="False" Width="20" Height="20" />
                 </Grid>

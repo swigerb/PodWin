@@ -16,10 +16,12 @@ public sealed class MaintenanceWorkflowContractTests
     [InlineData("-RetainedReusableClose")]
     [InlineData("-RetainedStorage")]
     [InlineData("-UpdateRestart")]
+    [InlineData("-UpdateRestartFailure")]
     [InlineData("-AgentSandboxKill")]
     [InlineData("-OwnedSession")]
     [InlineData("-OwnedStartFailure")]
     [InlineData("-ImagePull")]
+    [InlineData("-Volumes")]
     public void NativeSmokeJourneyContractRejectsMissingCommandOrFailureCheck(string scenario)
     {
         var workflow = ReadBuildWorkflow();
@@ -359,16 +361,21 @@ public sealed class MaintenanceWorkflowContractTests
                      "-RetainedReusableClose",
                      "-RetainedStorage",
                      "-UpdateRestart",
+                     "-UpdateRestartFailure",
                      "-AgentSandboxKill",
                      "-OwnedSession",
                      "-OwnedStartFailure",
                      "-ImagePull",
+                     "-Volumes",
                  })
         {
             Assert.Contains($"'{scenario}'", scenarioList, StringComparison.Ordinal);
         }
         Assert.Contains("'-PrerequisiteRetry'", scenarioList, StringComparison.Ordinal);
         Assert.Contains("'-Arm64'", scenarioList, StringComparison.Ordinal);
+        Assert.Contains(
+            "$extra = if ($scenario -in @('-RetainedStorage', '-OwnedSession', '-Volumes', '-UpdateRestartFailure'))",
+            smoke, StringComparison.Ordinal);
         var core = Assert.Single(steps, step => step.StartsWith("      - name: Core and presentation contracts and bounded process behavior\n", StringComparison.Ordinal));
         Assert.Contains("if ($LASTEXITCODE -ne 0) { throw \"Core tests failed with exit code $LASTEXITCODE.\" }", core);
         Assert.Contains(@".\tools\Test-CoreTestResults.ps1 -Path $report", core);

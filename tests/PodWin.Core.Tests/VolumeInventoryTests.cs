@@ -78,34 +78,60 @@ public sealed class VolumeInventoryTests
         Assert.Null(Assert.Single(result.Items).ReferencingContainerCount);
     }
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(2)]
-    public async Task AnyCommandFailureRejectsWholeInventoryAndRedactsOutput(int failingCall)
+    [Fact]
+    public async Task VolumeListFailureRejectsInventoryAndRedactsOutput()
     {
         var commands = SuccessfulRead();
-        commands[failingCall] = new(5, commands[failingCall].StandardOutput, "sensitive-payload");
+        commands[0] = new(5, commands[0].StandardOutput, "sensitive-payload");
         var runner = new ScriptedRunner(commands);
         var error = await Assert.ThrowsAsync<WslcCommandException>(() =>
             new WslcClient(runner).ReadVolumeInventoryAsync(session, context, CancellationToken.None));
         Assert.Equal(5, error.ExitCode);
         Assert.DoesNotContain("sensitive-payload", error.ToString());
-        Assert.Equal(failingCall + 1, runner.Calls.Count);
+        Assert.Single(runner.Calls);
     }
 
     [Theory]
-    [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
-    public async Task AnyMalformedCommandRejectsWholeInventoryAndRedactsPayload(int failingCall)
+    public async Task ContainerUsageFailureKeepsVolumesAndMarksEveryCountUnknown(int failingCall)
     {
         var commands = SuccessfulRead();
-        commands[failingCall] = Success("{\"sensitive-payload\":");
+        commands[failingCall] = new(5, commands[failingCall].StandardOutput, "sensitive-payload");
+        var runner = new ScriptedRunner(commands);
+        var result = await new WslcClient(runner).ReadVolumeInventoryAsync(
+            session, context, CancellationToken.None);
+
+        Assert.NotNull(result.UsageUnavailableReason);
+        Assert.All(result.Items, item => Assert.Null(item.ReferencingContainerCount));
+        Assert.Equal(failingCall + 1, runner.Calls.Count);
+    }
+
+    [Fact]
+    public async Task MalformedVolumeListRejectsInventoryAndRedactsPayload()
+    {
+        var commands = SuccessfulRead();
+        commands[0] = Success("{\"sensitive-payload\":");
         var runner = new ScriptedRunner(commands);
         var error = await Assert.ThrowsAsync<FormatException>(() =>
             new WslcClient(runner).ReadVolumeInventoryAsync(session, context, CancellationToken.None));
         Assert.DoesNotContain("sensitive-payload", error.ToString());
+        Assert.Single(runner.Calls);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task MalformedContainerUsageKeepsVolumesAndMarksEveryCountUnknown(int failingCall)
+    {
+        var commands = SuccessfulRead();
+        commands[failingCall] = Success("{\"sensitive-payload\":");
+        var runner = new ScriptedRunner(commands);
+        var result = await new WslcClient(runner).ReadVolumeInventoryAsync(
+            session, context, CancellationToken.None);
+
+        Assert.NotNull(result.UsageUnavailableReason);
+        Assert.All(result.Items, item => Assert.Null(item.ReferencingContainerCount));
         Assert.Equal(failingCall + 1, runner.Calls.Count);
     }
 
@@ -126,15 +152,12 @@ public sealed class VolumeInventoryTests
     }
 
     [Fact]
-    public async Task DuplicateIdentitiesAndMismatchedTargetsAreNeverAccepted()
+    public async Task InvalidVolumeIdentitiesAndMismatchedVolumeInspectAreNeverAccepted()
     {
         foreach (var commands in new[]
         {
             new[] { Success(Volumes("data", "data")) },
-            new[] { Success(Volumes("--all")) },
-            new[] { Success(Volumes("data")), Success(Containers("same", "same")) },
-            new[] { Success(Volumes("data")), Success(Containers("--all")) },
-            new[] { Success(Volumes("data")), Success(Containers("expected")), Success(Inspect("different")) }
+            new[] { Success(Volumes("--all")) }
         })
             await Assert.ThrowsAsync<FormatException>(() => new WslcClient(new ScriptedRunner(commands))
                 .ReadVolumeInventoryAsync(session, context, CancellationToken.None));
@@ -142,6 +165,27 @@ public sealed class VolumeInventoryTests
         await Assert.ThrowsAsync<FormatException>(() => new WslcClient(new ScriptedRunner(
             Success(File.ReadAllText(Fixture("volume-inspect")))))
             .InspectVolumeAsync(session, "different", CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task AmbiguousContainerUsageKeepsVolumesAndMarksUsageUnknown(
+        bool duplicateContainers, bool mismatchedInspect)
+    {
+        var containers = duplicateContainers
+            ? Containers("same", "same")
+            : mismatchedInspect ? Containers("expected") : Containers("--all");
+        var commands = mismatchedInspect
+            ? new[] { Success(Volumes("data")), Success(containers), Success(Inspect("different")) }
+            : new[] { Success(Volumes("data")), Success(containers) };
+
+        var result = await new WslcClient(new ScriptedRunner(commands)).ReadVolumeInventoryAsync(
+            session, context, CancellationToken.None);
+
+        Assert.NotNull(result.UsageUnavailableReason);
+        Assert.Null(Assert.Single(result.Items).ReferencingContainerCount);
     }
 
     [Fact]

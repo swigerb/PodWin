@@ -18,6 +18,8 @@ public sealed partial class VolumeDetailsViewModel(
 
     public string HeaderBadge { get; } = string.Format(
         CultureInfo.CurrentCulture, strings.GetString("VolumeDetailsHeaderBadge"), volume.Driver, volume.Scope);
+    public bool CanDelete => volume.CanDelete;
+    public string DeleteUnavailableReason => volume.DeleteUnavailableReason;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanReveal))]

@@ -7,11 +7,6 @@ namespace PodWin.Core.Tests;
 
 public sealed class SessionConsentTextTests
 {
-    private const string directCreateExplanation =
-        @"PodWin will create a new private WSLc session with these settings and start its VM. This uses CPU, memory, and disk space on this PC. The VHDX disk and ownership record are kept at %LOCALAPPDATA%\PodWin.Sessions.Direct after PodWin is uninstalled. PodWin never deletes the retained disk or ownership record. See the Install channels section of the user guide for removal steps. Creating does not prove the session is running. The default and external sessions are not used.";
-    private const string storeCreateExplanation =
-        @"PodWin will create a new private WSLc session with these settings and start its VM. This uses CPU, memory, and disk space on this PC. The VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sessions.Store after PodWin is uninstalled or Reset. PodWin never deletes the retained disk or ownership record. See the Install channels section of the user guide for removal steps. Creating does not prove the session is running. The default and external sessions are not used.";
-
     [Theory]
     [InlineData(RuntimeChannel.Direct)]
     [InlineData(RuntimeChannel.Store)]
@@ -20,14 +15,16 @@ public sealed class SessionConsentTextTests
         var content = SessionConsentText.Create(
             LocalizationTests.English, new SessionCreationRequest("alpha-7", 2, 2048), channel);
 
-        var expected = channel == RuntimeChannel.Direct ? directCreateExplanation : storeCreateExplanation;
+        var expected = LocalizationTests.English.GetString(channel == RuntimeChannel.Direct
+            ? "SessionLaunchCreateConnectExplanation"
+            : "SessionLaunchCreateConnectExplanationStore");
         Assert.Equal(expected, content.Explanation);
-        Assert.Equal(expected, LocalizationTests.English.GetString(channel == RuntimeChannel.Direct
-            ? "SessionLaunchCreateExplanation" : "SessionLaunchCreateExplanationStore"));
         Assert.Contains("CPU, memory, and disk space", content.Explanation);
         Assert.Contains("PodWin never deletes the retained disk or ownership record", content.Explanation);
         Assert.Contains("Install channels section of the user guide", content.Explanation);
-        Assert.Contains("Creating does not prove the session is running", content.Explanation);
+        Assert.Contains("1. create", content.Explanation);
+        Assert.Contains("2. verify", content.Explanation);
+        Assert.Contains("3. read", content.Explanation);
         Assert.Contains("default and external sessions are not used", content.Explanation);
         Assert.DoesNotContain("installer-lifecycle.rst", content.Explanation);
         Assert.DoesNotContain(channel == RuntimeChannel.Direct
@@ -146,7 +143,7 @@ public sealed class SessionConsentTextTests
             switched.Explanation);
         Assert.Equal(LocalizationTests.PseudoLocalize(LocalizationTests.English.GetString("ShellConnectConfirm")), content.PrimaryButton);
         Assert.Equal(LocalizationTests.PseudoLocalize(
-            LocalizationTests.English.GetString("SessionLaunchCreateExplanationStore")), storeCreate.Explanation);
+            LocalizationTests.English.GetString(            "SessionLaunchCreateConnectExplanationStore")), storeCreate.Explanation);
     }
 
     [Fact]
@@ -194,13 +191,30 @@ public sealed class SessionConsentTextTests
             new SessionCreationRequest("alpha-7", 2, 2048),
             RuntimeChannel.Direct);
 
-        Assert.Equal("Create PodWin session 'alpha-7'?", content.Title);
+        Assert.Equal("Create & connect 'alpha-7'?", content.Title);
         Assert.Equal(
             [("Session", "alpha-7"), ("CPUs", "2"), ("Memory", "2048 MiB")],
             content.Fields.Select(field => (field.Label, field.Value)));
         Assert.DoesNotContain("alpha-7", content.Explanation);
         Assert.DoesNotContain("2048", content.Explanation);
-        Assert.Equal("Create session", content.PrimaryButton);
+        Assert.Equal("Create & connect", content.PrimaryButton);
+        Assert.Contains("1. create", content.Explanation);
+        Assert.Contains("2. verify", content.Explanation);
+        Assert.Contains("3. read", content.Explanation);
+    }
+
+    [Fact]
+    public void ReconnectConsentEnumeratesReopenVerifyAndInventoryRead()
+    {
+        var content = SessionConsentText.Reconnect(
+            LocalizationTests.English, new SessionCreationRequest("PodWin", 2, 2048));
+
+        Assert.Equal("Reconnect & connect to 'PodWin'?", content.Title);
+        Assert.Equal("Reconnect & connect", content.PrimaryButton);
+        Assert.Contains("1. reopen", content.Explanation);
+        Assert.Contains("2. verify", content.Explanation);
+        Assert.Contains("3. read", content.Explanation);
+        Assert.Equal("Cancel", content.CloseButton);
     }
 
     [Fact]
@@ -353,8 +367,8 @@ public sealed class SessionConsentTextTests
     {
         "Connect" => "ShellConnectConfirm",
         "NetworkRead" => "NetworksConfirmRead",
-        "Create" => "SessionLaunchCreateConfirm",
-        "Reconnect" => "SessionLaunchReconnectConfirm",
+        "Create" => "SessionLaunchCreateConnectConfirm",
+        "Reconnect" => "SessionLaunchReconnectConnectConfirm",
         "Observe" => "OwnedSessionObserveConfirm",
         "Terminate" => "SessionLaunchTerminateConfirm",
         _ => "OwnedSessionExitConfirm",
@@ -364,8 +378,8 @@ public sealed class SessionConsentTextTests
     {
         "Connect" => "ShellConnectMessage",
         "NetworkRead" => "NetworksConfirmExplanation",
-        "Create" => "SessionLaunchCreateExplanation",
-        "Reconnect" => "SessionLaunchReconnectExplanation",
+        "Create" => "SessionLaunchCreateConnectExplanation",
+        "Reconnect" => "SessionLaunchReconnectConnectExplanation",
         "Observe" => "OwnedSessionObserveMessage",
         "Terminate" => "SessionLaunchTerminateExplanation",
         "Exit" => "OwnedSessionExitExplanation",

@@ -16,10 +16,4 @@ public sealed partial class ComposePage : Page
         ViewModel = pages.Main.Compose;
         Bindings.Update();
     }
-
-    private async void RuntimeUnavailableGuide_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Control opener)
-            await pages.OpenRuntimeUnavailableGuide(opener);
-    }
 }

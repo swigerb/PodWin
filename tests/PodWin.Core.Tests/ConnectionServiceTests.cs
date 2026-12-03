@@ -1,3 +1,4 @@
+using System.Text.Json;
 using PodWin.Core;
 using PodWin.Presentation;
 
@@ -470,6 +471,72 @@ public sealed class ConnectionServiceTests
 
         Assert.Equal(operation, Assert.Single(prerequisites.Calls));
         Assert.Empty(runner.Calls);
+    }
+
+    [Fact]
+    public async Task VolumeRemoveRejectsRecreatedSameNameSessionBeforeAnyMutationReadOrRemoval()
+    {
+        var runner = new FakeRunner(discovery);
+        var prerequisites = new FakeRuntimePrerequisites();
+        var service = new ConnectionService(
+            new(runner), new FakeDialogs((_, _) => Task.FromResult(true)), prerequisites);
+        await service.ConnectAsync(session, default);
+        var context = new RuntimeCapabilityContext(
+            "3.0.4", null, null, 26100, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        var volume = new VolumeSummary
+        {
+            Availability = "N/A", Driver = "local", Group = "N/A", Labels = "",
+            Links = "N/A", Mountpoint = "/data", Name = "data", Scope = "local",
+            Size = "1 GB", Status = "N/A"
+        };
+        var inventory = new VolumeInventory(
+            session, [new(volume, 0)], DateTimeOffset.UtcNow, null);
+        var plan = VolumeMutationPlanner.CreateRemovePlan(inventory, [volume.Name], context);
+        runner.Calls.Clear();
+        prerequisites.Calls.Clear();
+        runner.Environment = discovery.Replace("\"ID\":4", "\"ID\":5", StringComparison.Ordinal);
+
+        await Assert.ThrowsAsync<IOException>(() => service.RemoveVolumeAsync(
+            plan, new(session, [volume.Name]), context, default));
+
+        Assert.Equal(RuntimeOperation.VolumeRemove, Assert.Single(prerequisites.Calls));
+        Assert.Equal(["info", "--format", "json"], Assert.Single(runner.Calls));
+        Assert.DoesNotContain(runner.Calls, call =>
+            call.Contains("remove", StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task NetworkRemoveRejectsRecreatedSameNameSessionBeforeAnyMutationReadOrRemoval()
+    {
+        var runner = new FakeRunner(discovery);
+        var prerequisites = new FakeRuntimePrerequisites();
+        var service = new ConnectionService(
+            new(runner), new FakeDialogs((_, _) => Task.FromResult(true)), prerequisites);
+        await service.ConnectAsync(session, default);
+        var context = new RuntimeCapabilityContext(
+            "3.0.4", null, null, 26100, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        var id = new string('a', 64);
+        var inspect = new NetworkInspect
+        {
+            Id = id, Name = "data", Created = "", Driver = "bridge", Scope = "local",
+            EnableIPv4 = true, EnableIPv6 = false, Internal = false, Attachable = false,
+            Ingress = false, ConfigOnly = false, ConfigFrom = new() { Network = "" },
+            IPAM = new() { Driver = "default", Options = [] }, Options = [], Labels = [],
+            Containers = [], Status = JsonSerializer.SerializeToElement(new { })
+        };
+        var plan = NetworkMutationPlanner.CreateRemovePlan(
+            new(session, [new(inspect, 0)]), id, context);
+        runner.Calls.Clear();
+        prerequisites.Calls.Clear();
+        runner.Environment = discovery.Replace("\"ID\":4", "\"ID\":5", StringComparison.Ordinal);
+
+        await Assert.ThrowsAsync<IOException>(() => service.RemoveNetworkAsync(
+            plan, new(session, id), context, default));
+
+        Assert.Equal(RuntimeOperation.NetworkRemove, Assert.Single(prerequisites.Calls));
+        Assert.Equal(["info", "--format", "json"], Assert.Single(runner.Calls));
+        Assert.DoesNotContain(runner.Calls, call =>
+            call.Contains("remove", StringComparer.Ordinal));
     }
 
     private sealed class FakeDialogs(Func<RuntimeSession, CancellationToken, Task<bool>> confirm) : IConnectionDialogs

@@ -45,15 +45,16 @@ public static class SessionConsentText
 
     public static ConsentContent Create(
         IUiStrings strings, SessionCreationRequest request, RuntimeChannel channel) => Launch(
-        strings, request, "SessionLaunchCreateTitle", channel switch
+        strings, request, "SessionLaunchCreateConnectTitle", channel switch
         {
-            RuntimeChannel.Direct => "SessionLaunchCreateExplanation",
-            RuntimeChannel.Store => "SessionLaunchCreateExplanationStore",
+            RuntimeChannel.Direct => "SessionLaunchCreateConnectExplanation",
+            RuntimeChannel.Store => "SessionLaunchCreateConnectExplanationStore",
             _ => throw new ArgumentOutOfRangeException(nameof(channel))
-        }, "SessionLaunchCreateConfirm");
+        }, "SessionLaunchCreateConnectConfirm");
 
     public static ConsentContent Reconnect(IUiStrings strings, SessionCreationRequest request) => Launch(
-        strings, request, "SessionLaunchReconnectTitle", "SessionLaunchReconnectExplanation", "SessionLaunchReconnectConfirm");
+        strings, request, "SessionLaunchReconnectConnectTitle",
+        "SessionLaunchReconnectConnectExplanation", "SessionLaunchReconnectConnectConfirm");
 
     public static ConsentContent Observe(IUiStrings strings, RuntimeSession session) => Owned(
         strings, session, "OwnedSessionObserveTitle", "OwnedSessionObserveMessage", "OwnedSessionObserveConfirm");

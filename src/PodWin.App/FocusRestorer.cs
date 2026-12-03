@@ -1,6 +1,7 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 
 namespace PodWin.App;
@@ -22,4 +23,65 @@ internal static class FocusRestorer
                 target.Focus(FocusState.Keyboard);
         });
     }
+
+    public static void RestoreAfterDialog(
+        Control? target,
+        Func<XamlRoot?> xamlRoot,
+        Func<bool> closing)
+    {
+        if (target is null || closing())
+            return;
+
+        target.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            var root = xamlRoot();
+            if (root is null || closing() ||
+                root.Content is not FrameworkElement content || content.XamlRoot != root)
+                return;
+
+            TryRestoreAfterDialogNow(target, root, static _ => false, closing);
+        });
+    }
+
+    public static bool TryRestoreAfterDialogNow(
+        Control? target,
+        XamlRoot root,
+        Func<object?, bool> isParked,
+        Func<bool> closing)
+    {
+        if (target is null || closing() ||
+            root.Content is not FrameworkElement content || content.XamlRoot != root)
+            return false;
+
+        var focused = FocusManager.GetFocusedElement(root);
+        var focusedControl = focused as Control;
+        var focusedFrameworkElement = focused as FrameworkElement;
+        var focusedKind = focused switch
+        {
+            null => FocusedElementKind.None,
+            Control => FocusedElementKind.Control,
+            FrameworkElement => FocusedElementKind.FrameworkElement,
+            _ => FocusedElementKind.Other,
+        };
+        var dialogOpen = VisualTreeHelper.GetOpenPopupsForXamlRoot(root)
+            .Any(popup => popup.Child is ContentDialog);
+        var restore = FocusRestoration.ShouldRestoreAfterDialog(
+            targetLoaded: target.IsLoaded && target.XamlRoot == root,
+            targetUsable: IsUsable(target),
+            otherDialogOpen: dialogOpen,
+            currentFocusKind: focusedKind,
+            currentFocusLoaded: focusedFrameworkElement?.IsLoaded ?? true,
+            currentFocusAttachedToRoot: focusedFrameworkElement is null ||
+                focusedFrameworkElement.XamlRoot == root,
+            currentFocusUsable: focusedControl is null || IsUsable(focusedControl),
+            currentFocusIsTarget: ReferenceEquals(focused, target),
+            currentFocusIsParked: isParked(focused));
+
+        if (restore)
+            target.Focus(FocusState.Programmatic);
+        return restore;
+    }
+
+    private static bool IsUsable(Control control) =>
+        control.IsEnabled && control.IsTabStop && control.Visibility == Visibility.Visible;
 }

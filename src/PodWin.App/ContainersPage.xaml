@@ -12,7 +12,10 @@
         <GridLength x:Key="PodWinContainerPortsColumnWidth">2*</GridLength>
         <GridLength x:Key="PodWinContainerActionsColumnWidth">Auto</GridLength>
     </Page.Resources>
-    <Grid x:Name="ContainersLayout" Style="{StaticResource PodWinInventoryLayoutStyle}">
+    <Grid x:Name="ContainersLayout" x:Uid="ContainersPageContent"
+          Style="{StaticResource PodWinInventoryLayoutStyle}"
+          AutomationProperties.AutomationId="ContainersPageReady"
+          AutomationProperties.AccessibilityView="Content">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -49,7 +52,8 @@
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
-        <Grid x:Name="ContainerToolbar" Style="{StaticResource PodWinCommandLayoutStyle}" RowSpacing="0">
+        <Grid x:Name="ContainerToolbar" Style="{StaticResource PodWinCommandLayoutStyle}" RowSpacing="0"
+              Visibility="{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -61,7 +65,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <AutoSuggestBox x:Name="ContainerFilter" x:Uid="ContainerFilter" VerticalAlignment="Center"
-                            AutomationProperties.AutomationId="ContainersPageReady"
+                            AutomationProperties.AutomationId="ContainerFilter"
                             IsEnabled="{x:Bind ViewModel.IsCountVisible, Mode=OneWay}"
                             Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
                 <AutoSuggestBox.QueryIcon>
@@ -277,17 +281,14 @@
             <controls:EmptyStateView x:Name="ContainersEmptyStateView"
                                      AutomationProperties.AutomationId="ContainersEmptyState"
                                      TitleAutomationId="ContainersEmptyStateTitle"
-                                     Visibility="{x:Bind ViewModel.IsEmptyStateVisible, Mode=OneWay}"
+                                     Visibility="{x:Bind ViewModel.IsDisconnectedEmptyStateVisible, Mode=OneWay}"
                                      Glyph="&#xE7B8;"
                                      Title="{x:Bind ViewModel.EmptyStateTitle, Mode=OneWay}"
                                      Subtitle="{x:Bind ViewModel.EmptyStateSubtitle, Mode=OneWay}"
                                      IsActionVisible="{x:Bind ViewModel.IsEmptyStateActionVisible, Mode=OneWay}"
                                      ActionText="{x:Bind ViewModel.EmptyStateActionText, Mode=OneWay}"
                                      ActionAutomationId="{x:Bind local:ContainersPage.EmptyStateActionAutomationId(ViewModel.EmptyStateAction), Mode=OneWay}"
-                                     ActionClick="EmptyStateAction_Click"
-                                     LinkText="{x:Bind ViewModel.EmptyStateLinkText, Mode=OneWay}"
-                                     LinkAutomationId="ContainersRuntimeUnavailableGuideLink"
-                                     LinkClick="RuntimeUnavailableGuide_Click" />
+                                     ActionClick="EmptyStateAction_Click" />
             <Border x:Name="ContainerSelectionPane" Grid.Row="1" Style="{StaticResource PodWinCardStyle}" VerticalAlignment="Top"
                     Visibility="{x:Bind ViewModel.HasSelection, Mode=OneWay}">
                 <ScrollViewer x:Name="ContainerSelectionViewport"

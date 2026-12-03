@@ -52,7 +52,7 @@ public sealed class DocsContractTests
         }
 
         Assert.Contains("deferred = true", coordinator);
-        Assert.Contains("if (lifetime.OwnerPhaseCompleted)", coordinator);
+        Assert.Contains("if (tearingDown && lifetime.OwnerPhaseCompleted)", coordinator);
         Assert.Contains("pending.WaitAsync(disposalBound)", lifetime);
     }
 
@@ -404,8 +404,8 @@ public sealed class DocsContractTests
             "SessionLaunchOutcomeUnknown",
             "SessionLaunchOutcomeUnknownRecovery",
             "SessionLaunchTerminating",
-            "SessionLaunchCreateTitle",
-            "SessionLaunchReconnectTitle",
+            "SessionLaunchCreateConnectTitle",
+            "SessionLaunchReconnectConnectTitle",
             "SessionLaunchTerminateTitle",
             "SessionLaunchTerminateConfirm",
             "SessionStatusWslcUnknown",
@@ -1336,7 +1336,7 @@ public sealed class DocsContractTests
         Assert.Contains(resources["PrerequisiteCheckAgain.Content"], notes, StringComparison.Ordinal);
         Assert.DoesNotContain("Recheck", notes, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(resources["AgentSandboxesNavigation.Content"], notes, StringComparison.Ordinal);
-        Assert.Contains("top-level Agent Sandboxes page (Ctrl+8)", notes, StringComparison.Ordinal);
+        Assert.Contains("top-level Agent Sandboxes page (Ctrl+6)", notes, StringComparison.Ordinal);
         Assert.DoesNotContain("in Settings on the Agent", notes, StringComparison.OrdinalIgnoreCase);
         var enableAction = resources["AgentSandboxesEnable.Content"];
         var enableTitle = resources["AgentSandboxesEnableDialogTitle"];
@@ -1726,11 +1726,11 @@ public sealed class DocsContractTests
         Assert.Contains("Ctrl+K opens the Command Palette from anywhere in the main window",
             description, StringComparison.Ordinal);
         Assert.Contains(
-            "Use Ctrl+1 through Ctrl+4 and Ctrl+6 through Ctrl+8 for page navigation; Ctrl+5 is unassigned.",
+            "Use Ctrl+1 through Ctrl+6 for page navigation and Ctrl+, for Settings; Ctrl+7 and Ctrl+8 are unassigned.",
             description,
             StringComparison.Ordinal);
         Assert.Contains(
-            "Navigate with Ctrl+K, Ctrl+1 through Ctrl+4, and Ctrl+6 through Ctrl+8",
+            "Navigate with Ctrl+K, Ctrl+1 through Ctrl+6, and Ctrl+,",
             features,
             StringComparison.Ordinal);
         Assert.DoesNotContain("Ctrl+1 through Ctrl+8", defaultCopy, StringComparison.Ordinal);
@@ -1739,7 +1739,8 @@ public sealed class DocsContractTests
         Assert.Contains("Microsoft Store manages updates", description,
             StringComparison.Ordinal);
         Assert.Contains("Ctrl+1", description, StringComparison.Ordinal);
-        Assert.Contains("Ctrl+8", description, StringComparison.Ordinal);
+        Assert.Contains("Ctrl+6", description, StringComparison.Ordinal);
+        Assert.Contains("Ctrl+,", description, StringComparison.Ordinal);
         Assert.Contains("WSLc 3.0.5", description, StringComparison.Ordinal);
         var toolCountWord = CountWord(SandboxToolSchemas.CreateTools().Count);
         Assert.Contains($"exposes {toolCountWord} tools", description, StringComparison.Ordinal);
@@ -1791,13 +1792,15 @@ public sealed class DocsContractTests
             "State the limitation in About and keep Compose out of paste-ready feature copy |",
             Flat(HeadingSection(raw, "## Accuracy review")), StringComparison.Ordinal);
         Assert.Contains(
-            "| Page shortcuts | Ctrl+1 through Ctrl+4 and Ctrl+6 through Ctrl+8 are assigned; " +
-            "Ctrl+5 is unassigned | List Ctrl+K, the assigned ranges, and the unassigned gap in the paste copy and shortcut map |",
+            "| Page shortcuts | Ctrl+1 through Ctrl+6 and Ctrl+, are assigned; Ctrl+7 and Ctrl+8 are unassigned | " +
+            "List Ctrl+K, the assigned shortcuts, and the two inert keys in the paste copy and shortcut map |",
             Flat(HeadingSection(raw, "## Accuracy review")), StringComparison.Ordinal);
         Assert.Contains(
-            "| Read-only volumes | Available on Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64; " +
-            "reviewed WSLc 3.0.3 and 3.0.4 read-only use also works on later x64 builds; unavailable on Arm64 | State " +
-            "redacted by default and no create, remove or reclaim |",
+            "| Volume inventory and Delete | Reads: Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64; " +
+            "reviewed WSLc 3.0.3 and 3.0.4 read-only use also works on later x64 builds; unavailable on Arm64. Delete: WSLc " +
+            "3.0.3 and 3.0.4 on x64 Windows 11 build 22621 or later, or WSLc 3.0.5 on x64 builds 26100, 26200 and 26300; " +
+            "unavailable on Arm64 | State " +
+            "redacted values, unused-volume consent and confirmation, and no create, in-use removal, force removal, pruning or reclamation |",
             Flat(HeadingSection(raw, "## Accuracy review")), StringComparison.Ordinal);
 
         Assert.Contains("consent", Flat(defaultCopy), StringComparison.OrdinalIgnoreCase);
@@ -2604,9 +2607,9 @@ public sealed class DocsContractTests
 
         Assert.Contains("PodWin is not a Docker Engine client", readme);
         Assert.Contains("PodWin does not load or run Compose files", readme);
-        Assert.Contains("Ctrl+5 is unassigned", readme);
-        Assert.Contains("Ctrl+1 through Ctrl+4", readme);
-        Assert.Contains("Ctrl+6 through Ctrl+8", readme);
+        Assert.Contains("Ctrl+7 and Ctrl+8 are unassigned", readme);
+        Assert.Contains("Ctrl+1 through Ctrl+6", readme);
+        Assert.Contains("Ctrl+, for Settings", readme);
         Assert.Contains("docs/README.rst", readme);
         Assert.Contains("docs/user-guide.rst", readme);
         Assert.Contains("docs/development.rst", readme);
@@ -2644,7 +2647,7 @@ public sealed class DocsContractTests
         const string reads = "With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. Stats and events are Core-only and are not shown in the UI.";
         const string networks = "Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running.";
         const string ownership = "Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route.";
-        const string unavailable = "On 3.0.5, volume removal and ordinary container actions stay unavailable.";
+        const string unavailable = "On WSLc 3.0.5, volume removal works only on the qualified x64 builds 26100, 26200 and 26300; ordinary container actions stay unavailable.";
         foreach (var text in new[] {
                      Flat(Read("README.rst")),
                      Flat(Read("docs", "troubleshooting.rst")),
@@ -2730,7 +2733,7 @@ public sealed class DocsContractTests
                      "RetainedStorage",
                      "RetainedReusablePlainClose", "RetainedReusableClose", "RetainedReusableSettingsClose",
                      "RetainedReusableCancelRaceClose", "CommandPalette", "AccessKeyTips", "DialogGeometry", "PseudoLocale",
-                     "OffscreenPlacement", "TitleBar", "ConsentPreview", "UpdateRestart", "MissingGuide",
+                     "OffscreenPlacement", "TitleBar", "ConsentPreview", "UpdateRestart", "UpdateRestartFailure", "MissingGuide",
                      "CrashPreview", "Maximize", "ExpectDisplayScale", "ExpectTextScale", "ExpectHighContrast"
                  })
         {
@@ -2739,6 +2742,10 @@ public sealed class DocsContractTests
         Assert.Contains("D (**In use**) and E (**Can't verify**) offer no Remove action and E shows its link detail", text);
         Assert.Contains("Image details are exercised on all five tabs rather than skipped", text);
         Assert.Contains("the image-pull check opens the unavailable warning", text);
+        Assert.Contains("``volume-delete-confirm-dark.png``", text);
+        Assert.Contains("dispatches a volume mutation", text);
+        Assert.Contains("``network-delete-confirm-dark.png``", text);
+        Assert.Contains("Cancel records no network mutation", text);
         Assert.DoesNotContain("Image details, image pull, and every session create, terminate, network read, and exit consent are skipped",
             text);
     }

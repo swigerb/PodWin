@@ -21,9 +21,10 @@ the prerequisite notice to page title spacing at least 12 DIP.
 Disconnected mutation and refresh controls must remain disabled or absent.
 OwnedSession drives the opt-in owned-session fixture through the create, check,
 and terminate consent dialogs and asserts the exact per-operation dispatch. While
-the owner runs it also opens Networks, declines the read confirmation with no
+the owner runs detached it also opens Networks, declines the read confirmation with no
 dispatch, then confirms and checks the synthetic owned network list. The endpoint button
-opens a keyboard-focusable text flyout and returns focus on Escape.
+opens a keyboard-focusable text flyout and returns focus on Escape. On x64 it then
+connects, re-reads through the mutation-inventory path, and cancels the Delete dialog.
 AgentSandboxes selects a populated fake MCP snapshot and checks the three
 sandbox deadline captions, container-ID copy buttons, copy-button adjacency to
 the container ID without overlapping the TTL pill or Kill Switch, and keyboard
@@ -64,7 +65,7 @@ Run with Windows PowerShell in a coordinator-approved exclusive desktop slot.
 Drives the command palette by keyboard only, using SendInput into the PodWin window this script launched after verifying it is foreground
 (if Windows declines the foreground request the scenario fails instead of injecting). Ctrl+K opens the palette, typing narrows
 the seven available page results, Enter navigates to Volumes, then Ctrl+K and Escape close it and restore focus to the prior element. It also checks the
-hidden Compose destination and verifies that Ctrl+5 leaves Containers selected before checking the
+hidden Compose destination and verifies that Ctrl+5 selects Environment before checking the
 Pages group header, the Ctrl+1 shortcut name on the first page result, the Ctrl+3 shortcut name on the filtered Volumes result, and that Down
 moves keyboard focus to the Images result after reopening. The runtime trace must stay at the
 startup trace with zero dispatch. It uses the default fake runtime, passes no launch argument, and cannot be combined with other scenarios.
@@ -128,13 +129,24 @@ opens, and requires the synthetic crash to exit with code 1.
 Opts into the owned-session lifecycle fixture in an already compiled
 NativeSmoke payload. The argument cannot enable the fixture in a production
 build; the metadata-only preflight still rejects production payloads before
-launch.
+launch. Its detached read keeps the production owned-network reader coverage.
+On x64 it reconnects, re-reads through the production mutation-inventory path,
+then opens the unused synthetic network's Dark Delete confirmation, verifies
+Cancel is the default, and requires zero network mutations. Non-x64 hosts skip
+the network read and Delete step with an explicit log line.
 .PARAMETER AltF4Close
 Starts without an owned session, opens and dismisses the session flyout with
 Escape, then closes with SendInput Alt+F4 and requires a clean exit. It relaunches
 with the owned-session fixture, drives it to Stopped, proves Alt+F4 opens the
 release consent, cancels once while PodWin remains running, then accepts a
 second Alt+F4 close and requires a clean exit.
+.PARAMETER CloseWithDialog
+Opens UserGuideDialog, ContainerDetailsDialog, ImageDetailsDialog, and CommandPaletteDialog, then
+closes the window through WM_CLOSE, Alt+F4, or the UIA title-bar Close action.
+-CloseDialog and -CloseDialogPath select one case or All; -CloseDialogRepeatCount
+defaults to 1 and is set to 10 by the serialized acceptance gate. -CloseDialogOwnedSession
+creates an owned session before the close. -CloseDialogFast closes before waiting for the
+opened dialog to become fully observable.
 .PARAMETER ImagePull
 Drives the shipped Images pull journey against the owned-session fixture (it reuses the owned-session launch argument). It creates and observes the owner,
 rediscovers and connects to the exact PodWin session, then on Images enters one synthetic reference and declines the pull confirmation with no dispatch. It confirms
@@ -226,6 +238,12 @@ The NativeSmoke fake records one apply-on-exit request, while the production
 close and shutdown path must exit with code zero, no crash dialog, and no
 remaining top-level windows. It never runs Velopack or uses the network, runs
 alone, and cannot be combined with Maximize.
+.PARAMETER UpdateRestartFailure
+Opts into the NativeSmoke-only Direct update apply failure after an accepted
+restart. The harness reaches the dark restart-failed dialog, verifies its
+resource text and close button, captures it through PrintWindow when evidence
+is requested, and requires a clean exit after Close. It runs alone and cannot
+be combined with Maximize.
 .PARAMETER MissingGuide
 Copies the already compiled NativeSmoke payload into a fresh, exclusively
 acquired PodWinMissingGuide-<id> directory under the user's temporary folder,
@@ -259,6 +277,21 @@ param(
     [switch] $OwnedSession,
     [Parameter(ParameterSetName = 'AltF4Close')]
     [switch] $AltF4Close,
+    [Parameter(ParameterSetName = 'CloseWithDialog', Mandatory)]
+    [switch] $CloseWithDialog,
+    [Parameter(ParameterSetName = 'CloseWithDialog')]
+    [ValidateSet('UserGuideDialog', 'ContainerDetailsDialog', 'ImageDetailsDialog', 'CommandPaletteDialog', 'All')]
+    [string] $CloseDialog = 'All',
+    [Parameter(ParameterSetName = 'CloseWithDialog')]
+    [ValidateSet('WmClose', 'AltF4', 'TitleBar', 'All')]
+    [string] $CloseDialogPath = 'All',
+    [Parameter(ParameterSetName = 'CloseWithDialog')]
+    [ValidateRange(1, 100)]
+    [int] $CloseDialogRepeatCount = 1,
+    [Parameter(ParameterSetName = 'CloseWithDialog')]
+    [switch] $CloseDialogOwnedSession,
+    [Parameter(ParameterSetName = 'CloseWithDialog')]
+    [switch] $CloseDialogFast,
     [Parameter(ParameterSetName = 'ImagePull')]
     [switch] $ImagePull,
     [Parameter(ParameterSetName = 'Volumes')]
@@ -314,6 +347,8 @@ param(
     [switch] $ConsentPreview,
     [Parameter(ParameterSetName = 'UpdateRestart')]
     [switch] $UpdateRestart,
+    [Parameter(ParameterSetName = 'UpdateRestartFailure')]
+    [switch] $UpdateRestartFailure,
     [Parameter(ParameterSetName = 'MissingGuide')]
     [switch] $MissingGuide,
     [string] $EvidenceDirectory
@@ -356,6 +391,22 @@ function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
     }
     [Console]::Error.WriteLine("Timed out waiting for $Description during $phase.")
     throw 'Native UI assertion timed out.'
+}
+
+function Get-FilterEdit([string] $HostId, [string] $Name) {
+    $filterHost = By-Id $HostId
+    if (-not $filterHost) { return }
+    if ($filterHost.GetSupportedPatterns() -contains [System.Windows.Automation.ValuePattern]::Pattern) {
+        return $filterHost
+    }
+    $editCondition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Edit)
+    $filterHost.FindAll([System.Windows.Automation.TreeScope]::Descendants, $editCondition) |
+        Where-Object {
+            $_.Current.Name -eq $Name -and
+            $_.GetSupportedPatterns() -contains [System.Windows.Automation.ValuePattern]::Pattern
+        } | Select-Object -First 1
 }
 
 function Test-UiElementUnavailable([System.Exception] $Exception) {
@@ -837,13 +888,19 @@ function Assert-SessionFlyoutFit([string] $Label) {
     $windowCaptionInsetDip = ($windowRect.Right - $captionRight) / $scale.Rasterization
     $expectedWindowRightGapDip =
         (($captionRight - $captionLeft) / $scale.Rasterization) + 16 + $windowCaptionInsetDip
-    if ([Math]::Abs($captionGapDip - 16) -gt 2 -or
-        [Math]::Abs($windowRightGapDip - $expectedWindowRightGapDip) -gt 2) {
+    $captionPlacementInvalid = if ($RightToLeft) {
+        $captionGapDip -lt 0
+    }
+    else {
+        [Math]::Abs($captionGapDip - 16) -gt 2 -or
+            [Math]::Abs($windowRightGapDip - $expectedWindowRightGapDip) -gt 2
+    }
+    if ($captionPlacementInvalid) {
         [Console]::Error.WriteLine(
             "SessionFlyoutPlacementFailed; Label=$Label; CaptionGapDip=$captionGapDip; WindowRightGapDip=$windowRightGapDip; ExpectedWindowRightGapDip=$expectedWindowRightGapDip")
         throw "$Label SessionFlyout is not docked 16 DIP before the caption buttons."
     }
-    Write-Host "PASS: $Label SessionFlyout is inside the window and its right edge is $captionGapDip DIP before the caption buttons."
+    Write-Host "PASS: $Label SessionFlyout is inside the window and its right edge clears the caption buttons by $captionGapDip DIP."
     $picker = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionPicker' } "$Label SessionPicker inside SessionFlyout"
     # Flyout actions are collapsed (absent from UIA) when inapplicable, so each one is checked only when it is shown in this state.
     $actionIds = 'ConnectButton', 'SwitchSessionButton', 'ObserveOwnedSessionButton', 'DisconnectButton', 'CreateOwnedSessionButton',
@@ -953,6 +1010,46 @@ function Assert-VisibleBounds(
     $offscreen = if ($Element) { $Element.Current.IsOffscreen } else { $true }
     [Console]::Error.WriteLine("VisibleBoundsFailed; IsOffscreen=$offscreen; Bounds=$bounds; Viewport=$ViewportRect")
     throw "$Description must have positive, on-screen bounds wholly inside its viewport."
+}
+
+function Wait-VisiblePageContent([string] $Destination, [string] $Sentinel, [string] $Description) {
+    $result = Wait-ForUi {
+        $pageReady = By-Id $Sentinel
+        if (-not $pageReady) { return }
+
+        $viewport = $window.Current.BoundingRectangle
+        if (Test-VisibleBounds $pageReady $viewport) {
+            return [pscustomobject]@{
+                Element = $pageReady; Source = $Sentinel
+                Bounds = $pageReady.Current.BoundingRectangle
+            }
+        }
+        if ($Destination -ne 'Containers') { return }
+
+        foreach ($shellCardId in 'FirstRunSetupCard', 'RuntimeUnavailableActions') {
+            $shellCard = By-Id $shellCardId
+            if (Test-VisibleBounds $shellCard $viewport) {
+                return [pscustomobject]@{
+                    Element = $shellCard; Source = $shellCardId
+                    Bounds = $shellCard.Current.BoundingRectangle
+                }
+            }
+        }
+    } $Description
+
+    if ($Destination -eq 'Containers' -and $result.Source -ne $Sentinel) {
+        $null = Wait-ForUi {
+            if (-not (By-Id 'ContainersConnectSession')) { $true }
+        } 'the disconnected Containers Connect action to stay absent'
+        foreach ($toolbarId in 'ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') {
+            if (By-Id $toolbarId) {
+                throw "Shell-gated Containers content exposed toolbar control $toolbarId."
+            }
+        }
+    }
+
+    Write-Host "MEASURED: $Description satisfied by $($result.Source) bounds=$($result.Bounds)."
+    $result.Element
 }
 
 function Get-InitialShellSnapshot {
@@ -1730,11 +1827,13 @@ function Assert-PrerequisiteRetry {
             $picker -and $picker.Current.IsEnabled -and $picker.Current.Name -eq 'Existing WSLc session' -and
             $button -and $button.Current.IsEnabled -and $button.Current.Name -eq 'Retry discovery'
     } 'the WSLc-unavailable flyout state with Retry discovery'
-    # Connect is collapsed while prerequisites block discovery; Refresh stays declared but disabled.
+    # Disconnected setup replaces the page toolbar; inapplicable actions are absent from UIA.
     Assert-ButtonAbsentOrDisabled 'ConnectButton' 'Blocked prerequisites enabled ConnectButton.'
     Assert-ButtonAbsentOrDisabled 'CreateOwnedSessionButton' 'Blocked prerequisites enabled CreateOwnedSessionButton.'
     Assert-ButtonAbsentOrDisabled 'ReconnectOwnedSessionButton' 'Blocked prerequisites enabled ReconnectOwnedSessionButton.'
-    Assert-DisabledButton 'RefreshButton' 'Blocked prerequisites enabled RefreshButton.'
+    if (By-Id 'RefreshButton') {
+        throw 'Blocked prerequisites exposed RefreshButton.'
+    }
     Close-SessionFlyout
     Assert-Calls 0 $blockedTrace
     $captureCases = @()
@@ -1810,8 +1909,14 @@ function Assert-PrerequisiteRetry {
         $button = By-Id 'ConnectButton'
         $button -and $button.Current.IsEnabled
     } 'recovered session available to connect'
-    $null = Wait-ForUi { By-Id 'ContainersConnectSession' } 'recovered Containers Connect action'
-    Assert-DisabledButton 'RefreshButton' 'Discovery recovery connected a session.'
+    $recoveredCard = Wait-ForUi { By-Id 'FirstRunSetupCard' } 'the recovered first-run setup card'
+    Assert-VisibleBounds $recoveredCard $window.Current.BoundingRectangle 'recovered first-run setup card'
+    $null = Wait-ForUi {
+        if (-not (By-Id 'ContainersConnectSession')) { $true }
+    } 'the recovered setup card replacing the Containers Connect action'
+    if (By-Id 'RefreshButton') {
+        throw 'Discovery recovery exposed the disconnected Containers RefreshButton.'
+    }
     Close-SessionFlyout
     Assert-Calls 0 $recoveredTrace
     Write-Host "PASS: Check again for prerequisites recovered with exactly one new info dispatch and zero inventory reads; the checklist and its actions cleared; $recoveredTrace"
@@ -1843,10 +1948,16 @@ function Assert-RuntimeUnavailableGuide([string] $LinkId) {
 
 function Assert-Arm64Journey {
     Initialize-KeyboardInput
-    if ($PseudoLocale) {
-        $null = Wait-InViewport { By-Id 'PrerequisiteChecklist' } 'the pseudo-localized Arm64 unavailable checklist'
+    $null = Wait-InViewport { By-Id 'RuntimeUnavailableActions' } 'the Arm64 support card actions'
+    if (By-Id 'FirstRunSetupCard') {
+        throw 'Arm64 exposed the four-step first-run setup card.'
     }
-    else {
+    foreach ($setupAction in @('FirstRunSessionAction', 'FirstRunStorageAction', 'FirstRunCheckAgain')) {
+        if (By-Id $setupAction) {
+            throw "Arm64 exposed the first-run action $setupAction."
+        }
+    }
+    if (-not $PseudoLocale) {
         $null = Wait-InViewport {
             Visible-Name 'Container features aren''t available on this PC'
         } 'the informational Arm64 unavailable notice'
@@ -1856,20 +1967,35 @@ function Assert-Arm64Journey {
     }
     $pages = @(
         @('NavigateContainers', 'ContainersPageReady', 'ContainersConnectSession',
-            'ContainersRuntimeUnavailableGuideLink'),
+            'Arm64LearnAboutSupport'),
         @('NavigateImages', 'ImagesPageReady', 'ImagesConnectSession',
-            'ImagesRuntimeUnavailableGuideLink'),
+            'Arm64LearnAboutSupport'),
         @('NavigateVolumes', 'VolumesPageReady', 'VolumesConnectSession',
-            'VolumesRuntimeUnavailableGuideLink'),
+            'Arm64LearnAboutSupport'),
         @('NavigateNetworks', 'NetworksPageReady', 'NetworksConnectSession',
-            'NetworksRuntimeUnavailableGuideLink'),
+            'Arm64LearnAboutSupport'),
         @('NavigateAgentSandboxes', 'AgentSandboxesPageReady', 'AgentMcpConnectSession',
-            'AgentSandboxesMcpSetupGuideLink'))
+            'Arm64LearnAboutSupport'))
     foreach ($theme in @('Light', 'Dark')) {
         Set-DialogAppearance $theme
         foreach ($page in $pages) {
             Select-Navigation $page[0] "Arm64 $($page[0]) destination in $theme"
-            $null = Wait-ForUi { By-Id $page[1] } "Arm64 $($page[1]) page ready in $theme"
+            $pageName = $page[0].Substring('Navigate'.Length)
+            $null = Wait-VisiblePageContent $pageName $page[1] `
+                "Arm64 $($page[1]) page ready and visible in $theme"
+            if ($page[0] -in 'NavigateContainers', 'NavigateImages', 'NavigateVolumes', 'NavigateNetworks') {
+                $toolbarIds = switch ($page[0]) {
+                    'NavigateContainers' { @('ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') }
+                    'NavigateImages' { @('ImagesSearch', 'ImagesRefreshButton', 'ImagesSort', 'ImagesDangling', 'ImagesDetails') }
+                    'NavigateVolumes' { @('VolumesSearch', 'VolumesSort', 'VolumesRefreshButton', 'VolumesDetails') }
+                    'NavigateNetworks' { @('NetworksSearch', 'NetworksSort', 'NetworksRead') }
+                }
+                foreach ($toolbarId in $toolbarIds) {
+                    if (By-Id $toolbarId) {
+                        throw "Arm64 exposed toolbar control $toolbarId in $theme."
+                    }
+                }
+            }
             Assert-ButtonAbsentOrDisabled $page[2] "Arm64 exposed $($page[2]) in $theme."
             if (By-Id $page[2]) { throw "Arm64 still exposed $($page[2]) in $theme." }
             if ($page[0] -eq 'NavigateAgentSandboxes' -and
@@ -1881,6 +2007,7 @@ function Assert-Arm64Journey {
     }
     Select-Navigation 'NavigateEnvironment' 'Arm64 Environment destination'
     $null = Wait-ForUi { By-Id 'EnvironmentPageReady' } 'Arm64 Environment page ready'
+    Assert-RuntimeUnavailableGuide 'Arm64LearnAboutSupport'
     if (-not $PseudoLocale) {
         $nameCondition = [System.Windows.Automation.PropertyCondition]::new(
             [System.Windows.Automation.AutomationElement]::NameProperty,
@@ -1900,7 +2027,7 @@ function Assert-Arm64Journey {
         }
     }
     Assert-Calls 0 $startupTrace
-    Write-Host "PASS: Arm64 exposed an informational unavailable notice, no Connect or MCP Enable actions, and offline Limits links on every runtime page; $startupTrace"
+    Write-Host "PASS: Arm64 exposed one shell-level unavailable card, no setup card or Connect/MCP Enable actions, and the offline Limits link on every destination; $startupTrace"
 }
 
 # Reconnect and Create decline with the same text, which also stays in the shell notice, so a window-wide
@@ -2034,6 +2161,193 @@ function Assert-ImagesUsageInfo([string] $Theme, [int] $Calls, [string] $Trace) 
     Write-Host "PASS: $Theme About image usage counts opened by Enter and preserved the runtime trace."
 }
 
+function Get-SelectionItemFromAncestor(
+    [System.Windows.Automation.AutomationElement] $Element,
+    [string] $Description) {
+    $selectionItem = $null
+    while ($Element -and -not $Element.TryGetCurrentPattern(
+        [System.Windows.Automation.SelectionItemPattern]::Pattern, [ref] $selectionItem)) {
+        $Element = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($Element)
+    }
+    if (-not $selectionItem) { throw "$Description does not expose a selectable ancestor." }
+    return $selectionItem
+}
+
+function Prepare-CloseWithDialogOwnedSession {
+    $script:phase = 'close-with-owned-dialog fixture setup'
+    Open-SessionFlyout
+    Invoke-Button 'CreateOwnedSessionButton'
+    Continue-DefaultSessionSetup 'close with owned dialog create'
+    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
+    $null = Wait-ForUi { Visible-Name $createTitle } 'close with owned dialog create consent'
+    Invoke-Button 'PrimaryButton'
+    Assert-RunningOwnedSessionFlyout 'close with owned dialog created and connected session' `
+        'Connected · PodWin session'
+
+    Open-SessionFlyout
+    Invoke-Button 'DisconnectButton'
+    Assert-SessionStatusName 'Session running (detached)'
+    Open-SessionFlyout
+    Invoke-Button 'DiscoverButton'
+    Open-SessionFlyout
+    $picker = Wait-ForUi {
+        $element = By-Id 'SessionPicker'
+        if ($element -and $element.Current.IsEnabled) { $element }
+    } 'close with owned dialog session picker after Discover'
+    $picker.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-ForUi { By-Name 'UI smoke' } 'close with owned dialog external UI smoke session').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Invoke-Button 'ConnectButton'
+    $null = Wait-ForUi { Visible-Name 'Connect to UI smoke?' } 'close with owned dialog external connection consent'
+    Invoke-Button 'PrimaryButton'
+    Assert-SessionStatusName 'Connected · UI smoke'
+}
+
+function Open-CloseWithDialog([string] $DialogKind, [switch] $Fast, [switch] $OwnedSession) {
+    Initialize-KeyboardInput
+    switch ($DialogKind) {
+        'UserGuideDialog' {
+            Open-AboutUserGuide
+            if (-not $Fast) {
+                $null = Wait-ForUi { By-Id 'UserGuideSections' } 'UserGuideDialog for close-with-dialog'
+            }
+        }
+        'ContainerDetailsDialog' {
+            if (-not $OwnedSession) {
+                $containersItem = Wait-ForUi { By-Id 'NavigateContainers' } 'Containers before close-with-dialog'
+                $containersItem.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+                (Open-SessionPickerReady).GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+                (Wait-ForUi { By-Name 'UI smoke' } 'close-with-dialog fake session').
+                    GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+                Invoke-Button 'ConnectButton'
+                Invoke-Button 'PrimaryButton'
+            }
+            (Wait-ForUi { By-Id 'NavigateContainers' } 'Containers for close-with-dialog').
+                GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            $null = Wait-ForUi { By-IdPrefix 'ContainerDetails_' } 'container details opener'
+            Invoke-Button 'ContainerDetails_' -Prefix
+            if (-not $Fast) {
+                $null = Wait-ForUi { By-Id 'ContainerDetailsTabs' } 'ContainerDetailsDialog for close-with-dialog'
+            }
+        }
+        'ImageDetailsDialog' {
+            if (-not $OwnedSession) {
+                $containersItem = Wait-ForUi { By-Id 'NavigateContainers' } 'Containers before image close-with-dialog'
+                $containersItem.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+                (Open-SessionPickerReady).GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+                (Wait-ForUi { By-Name 'UI smoke' } 'close-with-dialog fake session for image').
+                    GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+                Invoke-Button 'ConnectButton'
+                Invoke-Button 'PrimaryButton'
+            }
+            (Wait-ForUi { By-Id 'NavigateImages' } 'Images before close-with-dialog').
+                GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            $smokeImage = Wait-ForUi { By-Name 'smoke' } 'smoke image before close-with-dialog'
+            (Get-SelectionItemFromAncestor $smokeImage 'The smoke image row').Select()
+            Invoke-Button 'ImagesDetails'
+            if (-not $Fast) {
+                $null = Wait-ForUi { By-Id 'ImageDetailsTabs' } 'ImageDetailsDialog for close-with-dialog'
+            }
+        }
+        'CommandPaletteDialog' {
+            $anchor = Wait-ForUi { By-Id 'SessionStatusButton' } 'close-with-dialog focus anchor'
+            $anchor.SetFocus()
+            Send-Chord @([uint16] 0x11) ([uint16] 0x4B)
+            if (-not $Fast) {
+                $null = Wait-ForUi { By-Id 'CommandPaletteSearch' } 'CommandPaletteDialog for close-with-dialog'
+            }
+        }
+        default { throw "Unknown close-with-dialog kind '$DialogKind'." }
+    }
+}
+
+function Restart-CloseWithDialogProcess {
+    if ($script:stderr) { $null = $script:stderr.GetAwaiter().GetResult() }
+    if ($script:process) { $script:process.Dispose() }
+    $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
+    $startInfo.FileName = $path
+    $startInfo.WorkingDirectory = Split-Path -Parent $path
+    $startInfo.UseShellExecute = $false
+    $startInfo.RedirectStandardError = $true
+    $startInfo.Arguments = $script:closeWithDialogArguments
+    $script:process = Invoke-StartupProcess $startInfo
+    $script:stderr = $script:process.StandardError.ReadToEndAsync()
+    $script:window = Wait-ForUi {
+        $process.Refresh()
+        if ($process.MainWindowHandle -ne [IntPtr]::Zero) {
+            [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+        }
+    } 'close-with-dialog native window'
+    $null = Wait-ForInitialShellReadiness
+}
+
+function Request-CloseWithDialog([string] $ClosePath) {
+    switch ($ClosePath) {
+        'WmClose' {
+            if (-not $process.CloseMainWindow()) {
+                throw 'Native smoke could not send WM_CLOSE while a dialog was open.'
+            }
+        }
+        'AltF4' { Send-Chord @([uint16] 0x12) ([uint16] 0x73) }
+        'TitleBar' {
+            $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+        }
+        default { throw "Unknown close-with-dialog path '$ClosePath'." }
+    }
+}
+
+function Assert-CloseWithDialogJourney {
+    $connectDependentDialogs = @('ContainerDetailsDialog', 'ImageDetailsDialog')
+    if ($Arm64 -and $CloseDialog -ne 'All' -and $CloseDialog -in $connectDependentDialogs) {
+        throw "CloseDialog '$CloseDialog' requires session connection and is not supported with -Arm64."
+    }
+    $dialogs = if ($CloseDialog -eq 'All' -and $Arm64) {
+        @('UserGuideDialog', 'CommandPaletteDialog')
+    } elseif ($CloseDialog -eq 'All') {
+        @('UserGuideDialog', 'ContainerDetailsDialog', 'ImageDetailsDialog', 'CommandPaletteDialog')
+    } else { @($CloseDialog) }
+    $closePaths = if ($CloseDialogPath -eq 'All') {
+        @('WmClose', 'AltF4', 'TitleBar')
+    } else { @($CloseDialogPath) }
+    $first = $true
+    foreach ($dialogKind in $dialogs) {
+        foreach ($closePath in $closePaths) {
+            for ($run = 1; $run -le $CloseDialogRepeatCount; $run++) {
+                if (-not $first) { Restart-CloseWithDialogProcess }
+                $first = $false
+                if ($CloseDialogOwnedSession) {
+                    Prepare-CloseWithDialogOwnedSession
+                }
+                $script:phase = "$dialogKind $closePath close-with-dialog run $run"
+                Open-CloseWithDialog $dialogKind -Fast:$CloseDialogFast -OwnedSession:$CloseDialogOwnedSession
+                if ($CloseDialogFast) {
+                    Start-Sleep -Milliseconds 10
+                }
+                Request-CloseWithDialog $closePath
+                if ($CloseDialogOwnedSession) {
+                    $exitConsent = 'Close PodWin and release its session?'
+                    $null = Wait-ForUi { Visible-Name $exitConsent } 'owned-session close-with-dialog exit consent'
+                    Assert-Running
+                    Invoke-NamedButton 'Cancel'
+                    $null = Wait-ForUi { -not (Visible-Name $exitConsent) } 'owned-session close-with-dialog after Cancel'
+                    Request-CloseWithDialog $closePath
+                    $null = Wait-ForUi { Visible-Name $exitConsent } 'owned-session close-with-dialog release consent'
+                    Invoke-NamedButton 'Release and close'
+                }
+                $null = $process.WaitForExit($TimeoutSeconds * 1000)
+                $hasExited = $process.HasExited
+                $exitCode = if ($hasExited) { $process.ExitCode } else { $null }
+                $remainingWindows = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+                    [System.Windows.Automation.TreeScope]::Children,
+                    [System.Windows.Automation.PropertyCondition]::new(
+                        [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)).Count
+                Assert-NativeSmokeExit -HasExited $hasExited -ExitCode $exitCode -RemainingWindows $remainingWindows
+                Write-Host "PASS: $dialogKind closed by $closePath with exit code 0 (run $run/$CloseDialogRepeatCount)."
+            }
+        }
+    }
+}
+
 function Assert-AltF4CloseJourney {
     Initialize-KeyboardInput
     $vkMenu = [uint16] 0x12
@@ -2090,24 +2404,16 @@ function Assert-AltF4CloseJourney {
 
     $script:phase = 'Alt+F4 owned-session create and observe'
     $createTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70"
-    $observeTrace = "$createTrace,info,owned:containers,owned:images,info"
+    $observeTrace = "$createTrace,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images"
     $terminateTrace = "$observeTrace,owner:terminate"
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
     Continue-DefaultSessionSetup 'Alt+F4 create'
-    $null = Wait-ForUi { Visible-Name "Create PodWin session 'PodWin'?" } 'Alt+F4 create consent title'
+    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
+    $null = Wait-ForUi { Visible-Name $createTitle } 'Alt+F4 create and connect consent title'
     Invoke-Button 'PrimaryButton'
-    $null = Read-OwnedStatus `
-        'The session request finished, but PodWin has not read its state. Choose Check state to confirm whether it is running.' `
-        'Alt+F4 created owned session'
-    Assert-Calls 0 $createTrace
-
-    Open-SessionFlyout
-    Invoke-Button 'ObserveOwnedSessionButton'
-    $null = Wait-ForUi { Visible-Name 'Check state of PodWin (ID 70)?' } 'Alt+F4 check-state consent title'
-    Invoke-Button 'PrimaryButton'
-    Assert-RunningOwnedSessionFlyout 'Alt+F4 running owned session'
-    Assert-SessionStatusName 'Session running (detached)'
+    Assert-RunningOwnedSessionFlyout 'Alt+F4 connected owned session' 'Connected · PodWin session'
+    Assert-SessionStatusName 'Connected · PodWin session'
     Assert-Calls 0 $observeTrace
 
     $script:phase = 'Alt+F4 owned-session terminate'
@@ -2115,8 +2421,8 @@ function Assert-AltF4CloseJourney {
     Invoke-Button 'TerminateOwnedSessionButton'
     $null = Wait-ForUi { Visible-Name 'Terminate PodWin (ID 70)?' } 'Alt+F4 terminate consent title'
     Invoke-Button 'PrimaryButton'
-    Assert-StoppedOwnedSessionFlyout 'Alt+F4 stopped owned session'
-    Assert-SessionStatusName 'Session stopped'
+    Assert-StoppedOwnedSessionFlyout 'Alt+F4 stopped owned session' $true
+    Assert-SessionStatusName 'Session stopped (connection stale)'
     Assert-Calls 0 $terminateTrace
     Open-SessionFlyout
     $null = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionFlyout' } 'Alt+F4 owned-session flyout before exit'
@@ -2131,7 +2437,7 @@ function Assert-AltF4CloseJourney {
     Invoke-NamedButton 'Cancel'
     $null = Wait-ForUi { -not (Visible-Name $exitConsent) } 'owned-session Alt+F4 exit consent after Cancel'
     Assert-Running
-    Assert-SessionStatusName 'Session stopped'
+    Assert-SessionStatusName 'Session stopped (connection stale)'
     Assert-FocusedId 'SessionStatusButton' 'focus restored inside PodWin after canceling Alt+F4'
     Assert-ForegroundWindow
 
@@ -2160,7 +2466,9 @@ function Assert-OwnedSessionJourney {
     $createTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70"
     $observeTrace = "$createTrace,info,owned:containers,owned:images,info"
     $ownedConnectTrace = "$observeTrace,gate:Inventory,info,owned:containers,owned:images"
-    $networkTrace = "$ownedConnectTrace,owned:networks,owned:network-inspect"
+    $detachedNetworkTrace = "$ownedConnectTrace,owned:networks,owned:network-inspect"
+    $ownedReconnectTrace = "$detachedNetworkTrace,gate:Inventory,info,owned:containers,owned:images"
+    $networkTrace = "$ownedReconnectTrace,gate:NetworkInspect,info,owned:networks,owned:network-inspect,owned:containers"
     $terminateTrace = "$networkTrace,owner:terminate"
 
     Open-SessionFlyout
@@ -2178,7 +2486,13 @@ function Assert-OwnedSessionJourney {
 
     Open-SessionFlyout
     Invoke-Button 'ReconnectOwnedSessionButton'
-    $null = Wait-ForUi { Visible-Name "Reconnect to PodWin session 'PodWin'?" } 'reconnect consent title'
+    $null = Wait-ForUi { Visible-Name "Reconnect & connect to 'PodWin'?" } 'reconnect and connect consent title'
+    $null = Wait-ForUi {
+        $text = By-Id 'ConsentExplanation'
+        if ($text -and (Read-ElementText $text).IndexOf('1. reopen', [StringComparison]::Ordinal) -ge 0 -and
+            (Read-ElementText $text).IndexOf('2. verify', [StringComparison]::Ordinal) -ge 0 -and
+            (Read-ElementText $text).IndexOf('3. read', [StringComparison]::Ordinal) -ge 0) { $text }
+    } 'reconnect consent enumerates all authorized steps'
     $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Reconnect consent'
     Assert-FocusedId 'CloseButton' 'initial keyboard focus on the Reconnect consent Close button'
     Assert-ConsentTone 'Reconnect consent'
@@ -2199,7 +2513,13 @@ function Assert-OwnedSessionJourney {
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
     Continue-DefaultSessionSetup 'Create consent (decline)'
-    $null = Wait-ForUi { Visible-Name "Create PodWin session 'PodWin'?" } 'create consent title'
+    $null = Wait-ForUi { Visible-Name "Create & connect 'PodWin'?" } 'create and connect consent title'
+    $null = Wait-ForUi {
+        $text = By-Id 'ConsentExplanation'
+        if ($text -and (Read-ElementText $text).IndexOf('1. create', [StringComparison]::Ordinal) -ge 0 -and
+            (Read-ElementText $text).IndexOf('2. verify', [StringComparison]::Ordinal) -ge 0 -and
+            (Read-ElementText $text).IndexOf('3. read', [StringComparison]::Ordinal) -ge 0) { $text }
+    } 'create consent enumerates all authorized steps'
     $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Create consent (decline)'
     Assert-ConsentTone 'Create consent'
     $null = Wait-OwnedStatusText $status 'Waiting for your confirmation. Nothing has started.' `
@@ -2219,52 +2539,26 @@ function Assert-OwnedSessionJourney {
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
     Continue-DefaultSessionSetup 'Create consent (confirm)'
-    $null = Wait-ForUi { Visible-Name "Create PodWin session 'PodWin'?" } 'create consent title (confirm)'
+    $null = Wait-ForUi { Visible-Name "Create & connect 'PodWin'?" } 'create and connect consent title (confirm)'
     $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Create consent (confirm)'
     Invoke-Button 'PrimaryButton'
-    $created = Read-OwnedStatus 'The session request finished, but PodWin has not read its state. Choose Check state to confirm whether it is running.' 'created status'
-    Assert-StatusText $created $viewport 'created status'
-    Assert-Calls 0 $createTrace
-
-    Open-SessionFlyout
-    Invoke-Button 'ObserveOwnedSessionButton'
-    $null = Wait-ForUi { Visible-Name 'Check state of PodWin (ID 70)?' } 'check-state consent title'
-    $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Check-state consent'
-    Assert-ConsentLayout 'Check-state consent' 'PodWin'
-    Assert-DialogGeometry 'Check-state consent' 'Light' -Ids @('ConsentFieldValue0', 'ConsentExplanation') `
-        -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
-    Invoke-Button 'PrimaryButton'
-    Assert-RunningOwnedSessionFlyout 'observed running session'
-    Assert-SessionStatusName 'Session running (detached)'
-    $null = Wait-ForUi {
-        $element = By-Id 'SnapshotText'
-        if ($element -and $element.Current.Name.StartsWith('Session running (detached)', [StringComparison]::Ordinal)) { $element }
-    } 'footer snapshot reads Session running (detached)'
-    # With no picker selection, Connect targets the running owner, so it must confirm before any read.
-    Open-SessionFlyout
-    Invoke-Button 'ConnectButton'
-    $null = Wait-ForUi { Visible-Name 'Connect to PodWin?' } 'owned connect consent title'
-    Assert-ConsentLayout 'Owned connect consent' 'PodWin'
-    Invoke-Button 'CloseButton'
-    Assert-RunningOwnedSessionFlyout 'observed running session after connect canceled'
-    Assert-SessionStatusName 'Session running (detached)'
-    Assert-Calls 0 $observeTrace
-
-    Open-SessionFlyout
-    Invoke-Button 'ConnectButton'
-    $null = Wait-ForUi { Visible-Name 'Connect to PodWin?' } 'owned connect consent title (confirm)'
-    Invoke-Button 'PrimaryButton'
-    Assert-Calls 0 $ownedConnectTrace
     Assert-SessionStatusName 'Connected · PodWin session'
+    Open-SessionFlyout
+    Assert-RunningOwnedSessionFlyout 'created, verified, and connected session' 'Connected · PodWin session'
+    Assert-FooterSnapshotText 'Owned'
+    Assert-Calls 0 $ownedConnectTrace
     Assert-SessionFlyoutCapability `
         'Connected · PodWin session' `
         (Get-ResourceValue 'SessionCapabilityOwned') `
         '' `
         'owned connection from OwnedSession'
+    Open-SessionFlyout
     Invoke-Button 'DisconnectButton'
     Assert-SessionStatusName 'Session running (detached)'
     Assert-Calls 0 $ownedConnectTrace
 
+    if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq
+        [System.Runtime.InteropServices.Architecture]::X64) {
     $script:phase = 'owned network read'
     $showNetworks = {
         param([string] $Theme)
@@ -2301,6 +2595,15 @@ function Assert-OwnedSessionJourney {
         -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
     Invoke-Button 'PrimaryButton'
     $null = Wait-ForUi { By-Name 'Networks observed in PodWin. Reference completeness remains unknown.' } 'network observed status'
+    $networkFilter = Wait-ForUi { Get-FilterEdit 'NetworksSearch' 'Filter networks' } `
+        'the Networks filter edit for Clear filters'
+    $networkFilter.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue(
+        'no-network-matches-this')
+    $null = Wait-ForUi { By-Id 'NetworksClearFilters' } 'the Networks Clear filters action'
+    Invoke-Button 'NetworksClearFilters'
+    $null = Wait-ForUi { By-Id 'NetworkInventory' } 'network rows after Clear filters'
+    Assert-FocusWithin 'NetworksSearch' 'focus returned to the Networks filter after Clear filters'
+    Assert-Calls 0 $detachedNetworkTrace
     # NetworksList has no AutomationId, so the results viewport is the List-type ancestor of each result.
     $networkViewport = {
         param($Element)
@@ -2325,7 +2628,7 @@ function Assert-OwnedSessionJourney {
         Assert-VisibleBounds $result $list.Current.BoundingRectangle "network result '$text' in results list"
         $result
     }
-    Assert-Calls 0 $networkTrace
+    Assert-Calls 0 $detachedNetworkTrace
     $networkList = & $networkViewport $networkResults[0]
     $networkSearch = Wait-ForUi { By-Id 'NetworksSearch' } 'enabled Networks search after the read'
     $networkSort = Wait-ForUi { By-Id 'NetworksSort' } 'enabled Networks sort after the read'
@@ -2338,7 +2641,7 @@ function Assert-OwnedSessionJourney {
         $list = & $networkViewport $element
         if ($element -and $list -and (Test-VisibleBounds $element $list.Current.BoundingRectangle)) { $element }
     } 'filtered owned network row inside the results list'
-    Assert-Calls 0 $networkTrace
+    Assert-Calls 0 $detachedNetworkTrace
     Set-UiValue 'NetworksSearch' '' 'cleared owned network search filter'
     $null = Wait-ForUi {
         $element = By-Name 'podwin-smoke'
@@ -2347,7 +2650,7 @@ function Assert-OwnedSessionJourney {
     } 'restored owned network row inside the results list after clearing the filter'
     Assert-NetworkColumnAlignment $networkList
     Assert-RowAccessibleName $networkList 'podwin-smoke' 'podwin-smoke, bridge / local' 'NetworkListItem' 'owned network row'
-    Assert-OwnedNetworkEndpoints $networkList 'Dark' $networkTrace
+    Assert-OwnedNetworkEndpoints $networkList 'Dark' $detachedNetworkTrace
 
     foreach ($endpointTheme in 'Light', 'Dark') {
         Set-DialogAppearance $endpointTheme
@@ -2359,9 +2662,65 @@ function Assert-OwnedSessionJourney {
             if ($element -and $list -and (Test-VisibleBounds $element $list.Current.BoundingRectangle)) { $element }
         } "$endpointTheme owned network row revisit"
         $revisitedList = & $networkViewport $revisitedRow
-        Assert-OwnedNetworkEndpoints $revisitedList $endpointTheme $networkTrace
+        Assert-OwnedNetworkEndpoints $revisitedList $endpointTheme $detachedNetworkTrace
     }
-    Write-Host "PASS: owned network read declined without dispatch, then confirmed and shown; $networkTrace"
+    Write-Host "PASS: detached owned network read declined without dispatch, then confirmed and shown; $detachedNetworkTrace"
+
+    Open-SessionFlyout
+    Invoke-Button 'ConnectButton'
+    $null = Wait-ForUi { Visible-Name 'Connect to PodWin?' } 'owned reconnect consent title'
+    Invoke-Button 'PrimaryButton'
+    Assert-Calls 0 $ownedReconnectTrace
+    Assert-SessionStatusName 'Connected · PodWin session'
+    Invoke-NamedButton 'Read networks of the owned session'
+    $null = Wait-ForUi { Visible-Name 'Read owned session networks?' } 'connected network re-read consent title'
+    $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Connected network re-read consent'
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi { By-Name 'Networks observed in PodWin. Reference completeness remains unknown.' } 'connected network re-read status'
+    Assert-Calls 0 $networkTrace
+
+    $script:phase = 'network delete confirmation'
+    $networkActions = Wait-ForUi {
+        $element = By-IdPrefix 'NetworkActions_'
+        if ($element -and $element.Current.IsEnabled) { $element }
+    } 'enabled owned network Actions button'
+    $networkActions.GetCurrentPattern(
+        [System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $deleteId = $networkActions.Current.AutomationId.Replace(
+        'NetworkActions_', 'NetworkDelete_')
+    $deleteAction = Wait-ForUi { By-Id $deleteId } 'owned network Delete action'
+    if (-not $deleteAction.Current.IsEnabled) {
+        throw 'Network Delete was disabled for the connected synthetic network.'
+    }
+    Invoke-Button $deleteId
+    $null = Wait-ForUi {
+        Visible-Name 'Delete network podwin-smoke?'
+    } 'specific synthetic network Delete confirmation'
+    Assert-FocusedId 'CloseButton' 'Cancel is the default network Delete action'
+    if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne 'podwin-smoke' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue1')) -cne '0123456789ab' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'bridge' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue3')) -cne 'PodWin') {
+        throw 'The network Delete confirmation did not name the exact target, driver, and session.'
+    }
+    Save-DetailsScreenshot 'network-delete-confirm-dark'
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi {
+        -not (Visible-Name 'Delete network podwin-smoke?')
+    } 'network Delete confirmation to close after Cancel'
+    Assert-Calls 0 $networkTrace
+    Write-Host "PASS: owned network read used the mutation inventory path; Cancel recorded zero network mutations; $networkTrace"
+
+    Open-SessionFlyout
+    Invoke-Button 'DisconnectButton'
+    Assert-SessionStatusName 'Session running (detached)'
+    Assert-Calls 0 $networkTrace
+    }
+    else {
+        Write-Host 'SKIP: owned network read and Delete dialog are x64-only on this host.'
+        $networkTrace = $ownedConnectTrace
+        $terminateTrace = "$ownedConnectTrace,owner:terminate"
+    }
     $script:phase = 'owned-session terminate'
 
     Open-SessionFlyout
@@ -2387,40 +2746,31 @@ function Assert-OwnedSessionJourney {
 function Assert-LateTermination {
     $viewport = $window.Current.BoundingRectangle
     $createTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70"
-    $observeTrace = "$createTrace,info,owned:containers,owned:images,info"
+    $observeTrace = "$createTrace,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images"
     $terminateTrace = "$observeTrace,owner:terminate"
     $noticeTitle = Get-ResourceValue 'OwnedSessionStateNotice'
-    $createTitle = (Get-ResourceValue 'SessionLaunchCreateTitle') -f 'PodWin'
+    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
     $observeTitle = (Get-ResourceValue 'OwnedSessionObserveTitle') -f 'PodWin', 70
     $terminateTitle = (Get-ResourceValue 'SessionLaunchTerminateTitle') -f 'PodWin', 70
-    $createConfirm = Get-ResourceValue 'SessionLaunchCreateConfirm'
+    $createConfirm = Get-ResourceValue 'SessionLaunchCreateConnectConfirm'
     $observeConfirm = Get-ResourceValue 'OwnedSessionObserveConfirm'
     $terminateConfirm = Get-ResourceValue 'SessionLaunchTerminateConfirm'
-    $createdText = Get-ResourceValue 'SessionLaunchReadyForObservation'
     $unknownText = Get-ResourceValue 'SessionLaunchOutcomeUnknown'
     $recoveryText = Get-ResourceValue 'SessionLaunchOutcomeUnknownRecovery'
     $stoppedText = Get-ResourceValue 'OwnedSessionStateStopped'
     $stoppedGuidance = Get-ResourceValue 'OwnedSessionStoppedGuidance'
-    $unknownStatus = Get-ResourceValue 'ShellSessionStatusUnknown'
-    $runningStatus = Get-ResourceValue 'SessionStatusRunningDetached'
-    $stoppedStatus = Get-ResourceValue 'SessionStatusStopped'
-    $stoppedBadge = Get-ResourceValue 'SessionFlyoutBadgeDetachedStopped'
+    $unknownStatus = (Get-ResourceValue 'SessionStatusConnectedUnknown') -f 'PodWin session'
+    $stoppedStatus = Get-ResourceValue 'SessionStatusStoppedStale'
+    $stoppedBadge = Get-ResourceValue 'SessionStatusStoppedStale'
+    $stoppedBadgeName = (Get-ResourceValue 'SessionCapabilityBadgeName') -f $stoppedBadge, (Get-ResourceValue 'SessionCapabilityOwned')
 
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
     Continue-DefaultSessionSetup 'Late-termination create'
     $null = Wait-ForUi { Visible-Name $createTitle } 'late-termination create consent title'
     Invoke-NamedButton $createConfirm
-    $created = Read-OwnedStatus $createdText 'late-termination created status'
-    Assert-StatusText $created $viewport 'late-termination created status'
-    Assert-Calls 0 $createTrace
-
-    Open-SessionFlyout
-    Invoke-Button 'ObserveOwnedSessionButton'
-    $null = Wait-ForUi { Visible-Name $observeTitle } 'late-termination check-state consent title'
-    Invoke-NamedButton $observeConfirm
-    Assert-RunningOwnedSessionFlyout 'late-termination running session'
-    Assert-SessionStatusName $runningStatus
+    Assert-RunningOwnedSessionFlyout 'late-termination connected session' 'Connected · PodWin session'
+    Assert-SessionStatusName 'Connected · PodWin session'
     Assert-Calls 0 $observeTrace
 
     Open-SessionFlyout
@@ -2482,11 +2832,11 @@ function Assert-LateTermination {
         } 'late-termination closed warning, Stopped state, and cleared recovery hint'
         $badge = Wait-ForUi {
             $element = Find-VisibleSessionFlyoutElement 'SessionFlyoutStatusBadge'
-            if ($element -and $element.Current.Name -ceq $stoppedBadge) { $element }
-        } 'late-termination Detached Stopped flyout badge'
+            if ($element -and $element.Current.Name -ceq $stoppedBadgeName) { $element }
+        } 'late-termination connected-stale Stopped flyout badge'
         Assert-StatusText $lateStopped $viewport 'late-termination Stopped status'
         Assert-SessionStatusName $stoppedStatus
-        Assert-StatusText $badge $viewport 'late-termination Detached Stopped badge'
+        Assert-StatusText $badge $viewport 'late-termination connected-stale Stopped badge'
         if (By-Id 'TerminateOwnedSessionButton') {
             throw 'Terminate remained in the flyout after the late stop.'
         }
@@ -2510,7 +2860,7 @@ function Assert-LateTermination {
     Invoke-Button 'ObserveOwnedSessionButton'
     $null = Wait-ForUi { Visible-Name $observeTitle } 'late-termination Check-state confirmation after Stopped'
     Invoke-NamedButton $observeConfirm
-    Assert-StoppedOwnedSessionFlyout 'late-termination checked stopped session'
+    Assert-StoppedOwnedSessionFlyout 'late-termination checked stopped session' $true
     Assert-SessionStatusName $stoppedStatus
     $null = Wait-ForUi {
         $notice = By-Id 'Notice'
@@ -2542,7 +2892,8 @@ function Assert-OwnedStartFailure {
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
     Continue-DefaultSessionSetup 'Owned-start failure'
-    $null = Wait-ForUi { Visible-Name "Create PodWin session 'PodWin'?" } 'create consent title'
+    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
+    $null = Wait-ForUi { Visible-Name $createTitle } 'create and connect consent title'
     Invoke-Button 'PrimaryButton'
     $failed = Wait-ForUi { By-Name 'PodWin could not confirm the outcome. The session state is unknown.' } 'start failure status'
     Assert-StatusText $failed $viewport 'start failure status'
@@ -2651,26 +3002,44 @@ function Assert-SessionFlyoutCapability(
     }
 }
 
-function Assert-RunningOwnedSessionFlyout([string] $Description) {
-    Assert-SessionFlyoutBadge 'Detached · Running' $Description
+function Assert-RunningOwnedSessionFlyout(
+    [string] $Description,
+    [string] $ExpectedBadge = 'Detached · Running') {
+    Assert-SessionFlyoutBadge $ExpectedBadge $Description
     if (Find-VisibleSessionFlyoutElement 'OwnedSessionStatusText') {
         throw "$Description repeated the bare Running state below its Detached Running badge."
     }
     $null = Wait-ForUi { By-Id 'TerminateOwnedSessionButton' } "$Description Terminate action"
 }
 
-function Assert-StoppedOwnedSessionFlyout([string] $Description) {
-    Assert-SessionFlyoutBadge 'Detached · Stopped' $Description
+function Assert-StoppedOwnedSessionFlyout(
+    [string] $Description,
+    [bool] $ConnectedStale = $false) {
+    $badge = if ($ConnectedStale) {
+        Get-ResourceValue 'SessionStatusStoppedStale'
+    }
+    else {
+        'Detached · Stopped'
+    }
+    Assert-SessionFlyoutBadge $badge $Description
     $expected = Get-ResourceValue 'OwnedSessionStoppedGuidance'
     $guidance = Wait-ForUi {
         $element = By-Id 'OwnedSessionStatusText'
         if ($element -and $element.Current.Name -ceq $expected) { $element }
     } "$Description stopped-session guidance"
     Assert-VisibleBounds $guidance $window.Current.BoundingRectangle "$Description stopped-session guidance"
-    Assert-SessionFlyoutActions `
-        -Present 'ObserveOwnedSessionButton', 'DiscoverButton' `
-        -Absent 'TerminateOwnedSessionButton' `
-        $Description
+    if ($ConnectedStale) {
+        Assert-SessionFlyoutActions `
+            -Present 'ObserveOwnedSessionButton', 'DisconnectButton' `
+            -Absent 'TerminateOwnedSessionButton', 'DiscoverButton' `
+            $Description
+    }
+    else {
+        Assert-SessionFlyoutActions `
+            -Present 'ObserveOwnedSessionButton', 'DiscoverButton' `
+            -Absent 'TerminateOwnedSessionButton' `
+            $Description
+    }
 }
 
 function Initialize-WindowProbe {
@@ -2755,7 +3124,7 @@ function Assert-RetainedReusableClose(
             Start-Sleep -Milliseconds 1500
             $createTitle = $null
             try {
-                $createTitle = Visible-Name "Create PodWin session 'PodWin'?"
+                $createTitle = Visible-Name ((Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin')
             }
             catch {
                 if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
@@ -2771,7 +3140,7 @@ function Assert-RetainedReusableClose(
             $failureReason = 'Alt+F reconnect consent did not open'
             Send-Chord @([uint16] 0x12) ([uint16] 0x46)
             $null = Wait-ForUi {
-                Visible-Name "Reconnect to PodWin session 'PodWin'?"
+                Visible-Name ((Get-ResourceValue 'SessionLaunchReconnectConnectTitle') -f 'PodWin')
             } 'retained-session reconnect consent title'
 
             if ($Variant -eq 'CancelRace') {
@@ -2789,7 +3158,7 @@ function Assert-RetainedReusableClose(
                 $failureReason = 'cancel reconnect consent'
                 Invoke-Button 'CloseButton'
                 $null = Wait-ForUi {
-                    -not (Visible-Name "Reconnect to PodWin session 'PodWin'?")
+                    -not (Visible-Name ((Get-ResourceValue 'SessionLaunchReconnectConnectTitle') -f 'PodWin'))
                 } 'retained-session reconnect consent dismissed'
                 $failureReason = 'post-cancel close target integrity'
                 $process.Refresh()
@@ -2856,7 +3225,7 @@ function Open-ImagePullDialog([string]$reference) {
 
 function Assert-ImagePullJourney {
     $viewport = $window.Current.BoundingRectangle
-    $observeTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70,info,owned:containers,owned:images,info"
+    $observeTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images"
     $discoveredTrace = "$observeTrace,gate:Discover,info"
     $externalConnectTrace = "$discoveredTrace,gate:Inventory,info,containers,images"
     $switchTrace = "$externalConnectTrace,gate:Inventory,info,owned:containers,owned:images"
@@ -2869,16 +3238,17 @@ function Assert-ImagePullJourney {
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
     Continue-DefaultSessionSetup 'Image pull create'
-    $null = Wait-ForUi { Visible-Name "Create PodWin session 'PodWin'?" } 'create consent title'
+    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
+    $null = Wait-ForUi { Visible-Name $createTitle } 'create and connect consent title'
     Invoke-Button 'PrimaryButton'
-    $null = Read-OwnedStatus 'The session request finished, but PodWin has not read its state. Choose Check state to confirm whether it is running.' 'created status'
-    Invoke-Button 'ObserveOwnedSessionButton'
-    $null = Wait-ForUi { Visible-Name 'Check state of PodWin (ID 70)?' } 'check-state consent title'
-    Invoke-Button 'PrimaryButton'
-    Assert-RunningOwnedSessionFlyout 'image-pull observed running session'
+    Assert-RunningOwnedSessionFlyout 'image-pull created and connected session' 'Connected · PodWin session'
     Assert-Calls 0 $observeTrace
 
     $script:phase = 'connect to the external session before switching'
+    Open-SessionFlyout
+    Invoke-Button 'DisconnectButton'
+    Assert-SessionStatusName 'Session running (detached)'
+    Assert-SessionFlyoutBadge 'Detached · Running' 'image-pull owner disconnected before discovery'
     Open-SessionFlyout
     Invoke-Button 'DiscoverButton'
     Open-SessionFlyout
@@ -3125,7 +3495,7 @@ function Assert-ImagePullJourney {
     Assert-Calls 2 $cancelTrace
     if (By-Name $completed) { throw 'A canceled pull reported completion.' }
 
-    Invoke-Button 'ImagesPageReady'
+    Invoke-Button 'ImagesRefreshButton'
     Assert-Calls 2 $finalTrace
     $null = Assert-InventoryViewport 'ImageInventory'
     if ((By-Name 'example.invalid/podwin/failing') -or (By-Name 'example.invalid/podwin/cancelable')) {
@@ -5283,14 +5653,20 @@ function Assert-FooterSnapshotText([string] $Scenario) {
     elseif ($Scenario -eq 'Default') {
         '^1 container · 1 image · Read (?<Time>.+)$'
     }
+    elseif ($Scenario -eq 'Owned') {
+        '^0 containers · 0 images · Read (?<Time>.+)$'
+    }
     else {
         throw "Unknown footer snapshot scenario '$Scenario'."
     }
     $expected = if ($Scenario -eq 'LargeInventory') {
         '1,000 containers · 1,000 images · Read …'
     }
-    else {
+    elseif ($Scenario -eq 'Default') {
         '1 container · 1 image · Read …'
+    }
+    else {
+        '0 containers · 0 images · Read …'
     }
 
     $element = By-Id 'SnapshotText'
@@ -5358,7 +5734,8 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
                 @{ Header = 'VolumesColumnMountpoint'; Cell = $texts[3]; Label = 'Mountpoint' },
                 @{ Header = 'VolumesColumnSize'; Cell = $texts[4]; Label = 'Size' },
                 @{ Header = 'VolumesColumnActions';
-                   Cell = Find-DescendantByIdPrefix $Row 'VolumesRowDetails_'; Label = 'Actions' }
+                   Cell = Find-DescendantByIdPrefix $Row 'VolumesRowDetails_';
+                   RightCell = Find-DescendantByIdPrefix $Row 'VolumesRowActions_'; Label = 'Actions' }
             )
         }
         default { throw "No inventory column map exists for $HeaderId." }
@@ -5485,24 +5862,38 @@ function Assert-LargeInventory {
     Assert-FooterSnapshotText 'LargeInventory'
     $list = Assert-InventoryViewport 'ContainerInventory'
 
+    if ($MinimumSize) {
+        foreach ($toolbarTheme in 'Light', 'Dark') {
+            Set-DialogAppearance $toolbarTheme
+            (Wait-ForUi { By-Id 'NavigateContainers' } "$toolbarTheme Containers navigation").
+                GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            $null = Wait-ForUi {
+                $title = By-Id 'PageTitle'
+                $title -and $title.Current.Name -eq 'Containers' -and
+                    $title.Current.ItemStatus.Contains(";Theme=$toolbarTheme;")
+            } "$toolbarTheme connected Containers toolbar"
+            Assert-ContainerToolbarAlignment $toolbarTheme
+            if ($EvidenceDirectory) {
+                Save-DetailsScreenshot "containers-toolbar-$($toolbarTheme.ToLowerInvariant())"
+            }
+        }
+        Set-DialogAppearance 'Light'
+        (Wait-ForUi { By-Id 'NavigateContainers' } 'Containers navigation after toolbar alignment').
+            GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    }
+
     $script:phase = 'large inventory filter timing'
-    $filter = Wait-ForUi {
-        $filterHost = By-Id 'ContainersPageReady'
-        if (-not $filterHost) { return }
-        if ($filterHost.GetSupportedPatterns() -contains [System.Windows.Automation.ValuePattern]::Pattern) { return $filterHost }
-        $editCondition = [System.Windows.Automation.PropertyCondition]::new(
-            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-            [System.Windows.Automation.ControlType]::Edit)
-        $filterHost.FindAll([System.Windows.Automation.TreeScope]::Descendants, $editCondition) |
-            Where-Object {
-                $_.Current.Name -eq 'Filter containers' -and
-                $_.GetSupportedPatterns() -contains [System.Windows.Automation.ValuePattern]::Pattern
-            } | Select-Object -First 1
-    } 'the container filter edit'
+    $filter = Wait-ForUi { Get-FilterEdit 'ContainerFilter' 'Filter containers' } `
+        'the container filter edit'
     $count = Wait-ForUi { By-Id 'ContainersInventoryCount' } 'the container inventory caption'
     Assert-FilterStep $list $filter $count 'smoke-web-05' '100 of 1,000 containers' 'smoke-web-0500'
     Assert-FilterStep $list $filter $count 'smoke-web-0999' '1 of 1,000 containers' 'smoke-web-0999'
-    Assert-FilterStep $list $filter $count '' '1,000 of 1,000 containers' 'smoke-web-0000'
+    $filter.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('no-container-matches-this')
+    $null = Wait-ForUi { By-Id 'ContainersClearFilters' } 'the Containers Clear filters action'
+    Invoke-Button 'ContainersClearFilters'
+    $null = Wait-ContainerCaption '1,000 of 1,000 containers' 'container caption after Clear filters'
+    $null = Wait-ForUi { Find-RowByText $list 'smoke-web-0000' } 'container rows after Clear filters'
+    Assert-FocusWithin 'ContainerFilter' 'focus returned to the container filter after Clear filters'
     Assert-Calls 2 $connectedTrace
     $script:largeInventoryRowAuditFailure = $null
     try {
@@ -5655,8 +6046,18 @@ function Assert-LargeInventory {
     $null = Assert-InventoryViewport 'ImageInventory'
     Assert-PinnedInventory 'Images' 'ImageInventoryHeader' 'ImageInventory'
     Assert-CompactUnknownImageUsage (By-Id 'ImageInventory')
-    Assert-RefreshRetention 'Images' 'ImageInventory' '^smoke-\d{4}$' { By-Id 'ImagesPageReady' } `
-        8 "$connectedTrace,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images" $null $null
+    $largeImageTrace = "$connectedTrace,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images"
+    Assert-RefreshRetention 'Images' 'ImageInventory' '^smoke-\d{4}$' { By-Id 'ImagesRefreshButton' } `
+        8 $largeImageTrace $null $null
+    $imageFilter = Wait-ForUi { Get-FilterEdit 'ImagesSearch' 'Filter images' } `
+        'the Images filter edit for Clear filters'
+    $imageFilter.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue(
+        'no-image-matches-this')
+    $null = Wait-ForUi { By-Id 'ImagesClearFilters' } 'the Images Clear filters action'
+    Invoke-Button 'ImagesClearFilters'
+    $null = Wait-ForUi { Find-RowByText (By-Id 'ImageInventory') 'smoke-0000' } 'image rows after Clear filters'
+    Assert-FocusWithin 'ImagesSearch' 'focus returned to the Images filter after Clear filters'
+    Assert-Calls 8 $largeImageTrace
 }
 
 function Wait-ForStableHeight([scriptblock] $Measure, [string] $Description, [scriptblock] $Extra = { $true }) {
@@ -5856,6 +6257,12 @@ function Measure-Reachability($Element, [string] $Destination, [string] $State, 
     # Caption buttons are system chrome owned by the window frame, not by PodWin UI.
     if ($current.ControlType -eq $types::Button -and $current.Name -in 'Minimize', 'Maximize', 'Restore', 'Close' -and
         $current.AutomationId -eq '' -and $current.ClassName -ne 'Button') { return [pscustomobject]@{ Outcome = 'skipped' } }
+    # ScrollBar RepeatButtons are template parts whose reachability is covered by ScrollPattern.
+    if ($current.ControlType -eq $types::Button) {
+        $parent = $null
+        try { $parent = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($Element) } catch { }
+        if ($parent -and $parent.Current.ControlType -eq $types::ScrollBar) { return [pscustomobject]@{ Outcome = 'skipped' } }
+    }
     $windowRect = $window.Current.BoundingRectangle
     $chain = Get-ViewportChain $Element
     $viewportRect = $chain.Rect
@@ -5987,7 +6394,8 @@ function Measure-PageLayout([string] $Destination, [string] $Sentinel, [switch] 
     $viewport = $window.Current.BoundingRectangle
     $pageHeight = Wait-ForStableHeight $frame "$Destination page height with the session flyout closed"
     $snapshot = Wait-ForUi { By-Id 'SnapshotText' } "$Destination status row after closing the flyout"
-    $sentinelElement = Wait-ForUi { By-Id $Sentinel } "$Destination readiness marker after closing the flyout"
+    $sentinelElement = Wait-VisiblePageContent $Destination $Sentinel `
+        "$Destination readiness marker after closing the flyout"
     Assert-VisibleBounds $snapshot $viewport "$Destination status row (flyout closed)"
     Assert-VisibleBounds $sentinelElement $viewport "$Destination readiness marker (flyout closed)"
     Assert-ControlReachability $Destination 'flyout-closed'
@@ -6014,7 +6422,7 @@ function Measure-PageLayout([string] $Destination, [string] $Sentinel, [switch] 
 }
 
 function Assert-ContainerToolbarAlignment([string] $Theme) {
-    $filter = Wait-ForUi { By-Id 'ContainersPageReady' } "$Theme container filter"
+    $filter = Wait-ForUi { By-Id 'ContainerFilter' } "$Theme container filter"
     $running = Wait-ForUi { By-Id 'ContainerOnlyRunning' } "$Theme Running only check box"
     $sort = Wait-ForUi { By-Id 'ContainerSort' } "$Theme container sort"
     $refresh = Wait-ForUi { By-Id 'RefreshButton' } "$Theme container refresh"
@@ -6139,9 +6547,23 @@ function Assert-ContainersToolbarHeightResize {
     $original = $window.Current.BoundingRectangle
     # #89 caps the first-run card at half the page row; the capped transition is covered by ResponsiveToolbarTests and ResponsivePageSourceContractTests.
     $null = Wait-ContainersToolbarScrollState $false
-    $emptyState = Wait-ForUi { By-Id 'ContainersEmptyStateTitle' } 'the Containers empty-state title'
-    Assert-VisibleBounds $emptyState $window.Current.BoundingRectangle 'Containers empty-state title before resize'
-    Write-Host "PASS: Containers controls viewport is not capped at the minimum height beside the first-run card; empty-state title is visible."
+    $setupCard = Wait-ForUi { By-Id 'FirstRunSetupCard' } 'the first-run setup card'
+    Assert-VisibleBounds $setupCard $window.Current.BoundingRectangle 'first-run setup card before resize'
+    $null = Wait-ForUi { if (-not (By-Id 'ContainersEmptyStateTitle')) { $true } } 'the Containers connect empty state hidden behind the setup card'
+    $accentActions = @(@('FirstRunCheckAgain', 'FirstRunStorageAction', 'FirstRunSessionAction') |
+        ForEach-Object { By-Id $_ } |
+        Where-Object { $_ -and $_.Current.IsEnabled })
+    if ($accentActions.Count -ne 1) {
+        throw "The first-run setup card exposed $($accentActions.Count) actions; expected exactly one accent action."
+    }
+    $action = $accentActions[0]
+    $scrollPattern = $null
+    if ($action.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern, [ref]$scrollPattern)) {
+        $scrollPattern.ScrollIntoView()
+    }
+    $null = Wait-ForUi { Test-VisibleBounds $action $window.Current.BoundingRectangle } 'visible first-run setup accent action'
+    Assert-VisibleBounds $action $window.Current.BoundingRectangle 'first-run setup accent action'
+    Write-Host "PASS: Containers controls viewport is not capped at the minimum height; the setup card is the single CTA surface."
 
     $work = Get-WindowMonitorWorkRectangle $process.MainWindowHandle
     $resizePlan = Get-HeightOnlyResizePlan $work.Top $work.Bottom $original.Top $original.Height 200
@@ -6171,17 +6593,18 @@ function Assert-ContainersToolbarHeightResize {
             [Math]::Abs($bounds.Height - $original.Height) -le 1) { $bounds }
     } 'the Containers window height restoration'
     $null = Wait-ContainersToolbarScrollState $false
-    $restoredEmptyState = Wait-ForUi { By-Id 'ContainersEmptyStateTitle' } 'the restored Containers empty-state title'
-    Assert-VisibleBounds $restoredEmptyState $window.Current.BoundingRectangle 'Containers empty-state title after restoration'
-    Write-Host ('PASS: Containers controls viewport stays uncapped after height restoration to {0:F0}px; empty-state title is visible; VerticallyScrollable=False.' -f $restored.Height)
+    $restoredCard = Wait-ForUi { By-Id 'FirstRunSetupCard' } 'the restored first-run setup card'
+    Assert-VisibleBounds $restoredCard $window.Current.BoundingRectangle 'first-run setup card after restoration'
+    $null = Wait-ForUi { if (-not (By-Id 'ContainersEmptyStateTitle')) { $true } } 'the Containers connect empty state hidden behind the restored setup card'
+    Write-Host ('PASS: Containers controls viewport stays uncapped after height restoration to {0:F0}px; the setup card remains the single CTA surface; VerticallyScrollable=False.' -f $restored.Height)
 }
 
 function Assert-PseudoLocaleJourney($Destinations, $Labels) {
     # Resources the generator rewrote are bracketed; an unapplied language override leaves plain en-US names.
     $marker = '^\[.+~\]$'
     $keyControls = [ordered]@{
-        Containers = 'ContainersEmptyStateTitle'; Images = 'ImagesEmptyStateTitle';
-        Volumes = 'VolumesEmptyStateTitle'; Networks = 'NetworksSearch'
+        Containers = 'FirstRunSetupCard'; Images = 'ImagesEmptyStateTitle';
+        Volumes = 'VolumesEmptyStateTitle'; Networks = 'NetworksEmptyStateTitle'
         Settings = 'SettingsAppearancePicker'
     }
     foreach ($destination in $Destinations.Keys) {
@@ -6197,10 +6620,11 @@ function Assert-PseudoLocaleJourney($Destinations, $Labels) {
         try {
             $settledTitle = Wait-ForUi {
                 $title = By-Id 'PageTitle'
-                $content = By-Id $readyId
                 if ($selection.Current.IsSelected -and $title -and $title.Current.Name -eq $pseudoLabel -and
-                    $content -and -not $content.Current.IsOffscreen) { $title }
-            } "the pseudo-localized $destination title and visible page content"
+                    (By-Id $readyId)) { $title }
+            } "the pseudo-localized $destination title"
+            $null = Wait-VisiblePageContent $destination $readyId `
+                "the pseudo-localized $destination title and visible page content"
         }
         catch {
             $navName = Get-UiDiagnosticValue { $item.Current.Name }
@@ -6223,7 +6647,8 @@ function Assert-PseudoLocaleJourney($Destinations, $Labels) {
         $viewport = $window.Current.BoundingRectangle
         Assert-VisibleBounds $item $viewport "$destination navigation item"
         $snapshot = Wait-ForUi { By-Id 'SnapshotText' } "$destination status row after pseudo navigation"
-        $ready = Wait-ForUi { By-Id $readyId } "$destination readiness marker after pseudo navigation"
+        $ready = Wait-VisiblePageContent $destination $readyId `
+            "$destination readiness marker after pseudo navigation"
         Assert-VisibleBounds $snapshot $viewport "$destination status row"
         Assert-VisibleBounds $ready $viewport "$destination readiness marker"
         Assert-InventoryHeaderHidden $destination
@@ -6449,6 +6874,27 @@ function Assert-FocusedId([string] $Id, [string] $Description, [switch] $Prefix)
     throw "The focused UIA element did not match $Id."
 }
 
+function Assert-FocusWithin([string] $HostId, [string] $Description) {
+    $focused = Wait-ForUiOptional {
+        try {
+            $candidate = [System.Windows.Automation.AutomationElement]::FocusedElement
+            if (-not $candidate -or $candidate.Current.ProcessId -ne $process.Id) { return }
+            $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+            while ($candidate) {
+                if ($candidate.Current.AutomationId -eq $HostId) { return $candidate }
+                $candidate = $walker.GetParent($candidate)
+            }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { $null }
+    } ($TimeoutSeconds * 1000)
+    if ($focused) { return }
+    $actual = try { [System.Windows.Automation.AutomationElement]::FocusedElement } catch { $null }
+    $focusedDetails = Format-FocusedElementFailureDetails $actual
+    [Console]::Error.WriteLine(
+        "FocusWithinFailed; Expected=$HostId; $focusedDetails; Description=$Description")
+    throw "The focused UIA element was not within $HostId."
+}
+
 function Find-DescendantByExactName($Root, [string] $Name) {
     $condition = [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::NameProperty, $Name)
@@ -6605,7 +7051,7 @@ function Toggle-AccessKeyTips {
 
 function Assert-AccessKeyTipBounds([string] $Label) {
     Initialize-KeyboardInput
-    $requiredKeys = @('C', 'I', 'V', 'N', 'E', '8', 'S')
+    $requiredKeys = @('C', 'I', 'V', 'N', 'E', 'A', 'G', 'S')
     Toggle-AccessKeyTips
     $tips = @(Wait-ForUi {
         $visible = @(Get-AccessKeyTipWindows)
@@ -6656,10 +7102,10 @@ function Assert-AccessKeyTipsOnEveryDestination([string] $Label) {
         $expected = $accessKeyDestinations[$id]
         $null = Wait-ForUi {
             $title = By-Id 'PageTitle'
-            $ready = By-Id $expected[1]
-            if ($title -and $title.Current.Name -eq $expected[0] -and $ready -and
-                -not $ready.Current.IsOffscreen) { $ready }
-        } "$($expected[0]) page for access-key tips"
+            if ($title -and $title.Current.Name -eq $expected[0] -and (By-Id $expected[1])) { $title }
+        } "$($expected[0]) title for access-key tips"
+        $null = Wait-VisiblePageContent $expected[0] $expected[1] `
+            "$($expected[0]) page for access-key tips"
         Assert-InventoryHeaderHidden $expected[0]
         Assert-AccessKeyTipBounds "$Label/$($expected[0])"
     }
@@ -6703,7 +7149,7 @@ function Assert-AccessKeyNavigation {
         NavigateVolumes = @('Volumes', 0x56)
         NavigateNetworks = @('Networks', 0x4E)
         NavigateEnvironment = @('Environment', 0x45)
-        NavigateAgentSandboxes = @('Agent Sandboxes', 0x38)
+        NavigateAgentSandboxes = @('Agent Sandboxes', 0x41)
         NavigateSettings = @('Settings', 0x53)
     }
     foreach ($id in $routes.Keys) {
@@ -6756,18 +7202,22 @@ function Assert-CommandPalette {
     $before = $startingTitle.Current.Name
     if ($before -ne 'Containers') { throw "Expected the palette journey to start on Containers; found $before." }
 
-    $script:phase = 'unassigned Ctrl+5'
+    $script:phase = 'Ctrl+5 Environment shortcut'
     $anchor.SetFocus()
-    Assert-FocusedId 'SessionStatusButton' 'focus on PodWin before checking the unassigned Ctrl+5 shortcut'
+    Assert-FocusedId 'SessionStatusButton' 'focus on PodWin before checking the Ctrl+5 Environment shortcut'
     Send-Chord @($control) ([uint16] 0x35)
-    Start-Sleep -Milliseconds 250
-    $afterUnassigned = Wait-ForUi { By-Id 'PageTitle' } 'the page title after Ctrl+5'
-    if ($afterUnassigned.Current.Name -ne $before) {
-        throw "Ctrl+5 must be unassigned; destination changed from $before to $($afterUnassigned.Current.Name)."
-    }
+    $null = Wait-ForUi {
+        $title = By-Id 'PageTitle'
+        if ($title -and $title.Current.Name -eq 'Environment') { $title }
+    } 'Environment after Ctrl+5'
     Assert-Calls 0 $startupTrace
-    Write-Host 'PASS: Ctrl+5 left Containers selected and performed no runtime dispatch.'
-
+    Send-Chord @($control) ([uint16] 0x31)
+    $null = Wait-ForUi {
+        $title = By-Id 'PageTitle'
+        if ($title -and $title.Current.Name -eq 'Containers') { $title }
+    } 'Containers restored after Ctrl+5'
+    Assert-Calls 0 $startupTrace
+    Write-Host 'PASS: Ctrl+5 selected Environment and performed no runtime dispatch.'
     $script:phase = 'command palette open'
     $anchor.SetFocus()
     Assert-FocusedId 'SessionStatusButton' 'keyboard focus on the anchor before Ctrl+K'
@@ -6861,6 +7311,8 @@ function Assert-CommandPalette {
     $anchor.SetFocus()
     Assert-FocusedId 'CommandPaletteButton' 'keyboard focus on the title-bar command palette button before Space'
     Start-Sleep -Milliseconds 1500
+    Assert-FocusedId 'CommandPaletteButton' `
+        'keyboard focus remains on the title-bar command palette button before Space'
     if (Find-PodWinToolTip 'Ctrl+1') {
         $diagnosticPhase = ([string] $script:phase) -replace '[\r\n;]', ' '
         [Console]::Error.WriteLine("UnexpectedKeyboardAcceleratorTooltip; Phase=$diagnosticPhase")
@@ -6918,7 +7370,7 @@ function Assert-VolumesJourney {
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $null = Wait-ForUi {
         $title = By-Id 'PageTitle'
-        $refresh = By-Id 'VolumesPageReady'
+        $refresh = By-Id 'VolumesRefreshButton'
         $title -and $title.Current.Name -eq 'Volumes' -and $refresh -and
             $refresh.Current.IsEnabled -and -not $refresh.Current.IsOffscreen
     } 'connected Volumes page with explicit Refresh enabled'
@@ -6936,7 +7388,7 @@ function Assert-VolumesJourney {
 
     $script:phase = 'volume inventory refresh'
     Invoke-Button 'VolumesReadInventory'
-    $volumeTrace = "$connectedTrace,gate:Inventory,info,volumes"
+    $volumeTrace = "$connectedTrace,gate:Inspect,info,volumes,containers,inspect"
     $list = Wait-ForUi { By-Id 'VolumeInventory' } 'fake volume inventory'
     $rows = @(Get-ListItems $list)
     if ($rows.Count -lt 2) { throw "Expected a multirow fake volume inventory; found $($rows.Count)." }
@@ -6945,6 +7397,18 @@ function Assert-VolumesJourney {
     if ($focus -ne 'VolumeInventory' -and $rowIds -notcontains $focus) {
         Assert-FocusedId 'VolumeInventory' 'volume inventory after the explicit empty-state read'
     }
+    $volumeFilter = Wait-ForUi { Get-FilterEdit 'VolumesSearch' 'Filter volumes' } `
+        'the Volumes filter edit for Clear filters'
+    $volumeFilter.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue(
+        'no-volume-matches-this')
+    $null = Wait-ForUi { By-Id 'VolumesClearFilters' } 'the Volumes Clear filters action'
+    Invoke-Button 'VolumesClearFilters'
+    $null = Wait-ForUi {
+        $currentList = By-Id 'VolumeInventory'
+        if ($currentList -and @(Get-ListItems $currentList).Count -ge 2) { $currentList }
+    } 'volume rows after Clear filters'
+    Assert-FocusWithin 'VolumesSearch' 'focus returned to the Volumes filter after Clear filters'
+    Assert-Calls 3 $volumeTrace
     $expectedRowName = 'smoke-volume, driver local, scope local, mountpoint /synthetic/volumes/smoke-volume, size 4 GB'
     $smokeVolume = Find-RowByText $list 'smoke-volume'
     if (-not $smokeVolume -or $smokeVolume.Current.Name -ne $expectedRowName) {
@@ -6960,12 +7424,53 @@ function Assert-VolumesJourney {
     $null = Wait-ForUi { $details = By-Id 'VolumesDetails'; $details -and $details.Current.IsEnabled } 'enabled volume details'
     Assert-PinnedInventory 'Volumes' 'VolumeInventoryHeader' 'VolumeInventory'
     if (By-Name 'synthetic-list-secret') { throw 'Volume list labels leaked through the inventory UI.' }
-    Assert-Calls 2 $volumeTrace
+    Assert-Calls 3 $volumeTrace
     Save-DetailsScreenshot 'volumes-inventory'
+
+    $script:phase = 'in-use volume deletion guard'
+    $usedVolume = Find-RowByText $list 'smoke-volume-001'
+    if (-not $usedVolume) { throw 'The in-use synthetic volume row was not found.' }
+    $usedActions = Find-DescendantByIdPrefix $usedVolume 'VolumesRowActions_'
+    $usedActions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $usedDeleteId = $usedActions.Current.AutomationId.Replace(
+        'VolumesRowActions_', 'VolumesRowDelete_')
+    $usedDelete = Wait-ForUi { By-Id $usedDeleteId } 'disabled in-use volume Delete action'
+    $usedReason = Wait-ForUi { By-Id "$usedDeleteId`_Reason" } 'visible in-use volume Delete reason'
+    if ($usedDelete.Current.IsEnabled) { throw 'Delete was enabled for a volume used by a container.' }
+    if (-not $usedReason.Current.Name.Contains('1 container')) {
+        throw "The in-use Delete reason was '$($usedReason.Current.Name)'."
+    }
+    Assert-Calls 3 $volumeTrace
+
+    $script:phase = 'dark volume delete confirmation'
+    Set-DialogAppearance 'Dark'
+    (Wait-ForUi { By-Id 'NavigateVolumes' } 'Volumes navigation for Delete confirmation').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $list = Wait-ForUi { By-Id 'VolumeInventory' } 'volume inventory before Delete confirmation'
+    $smokeVolume = Find-RowByText $list 'smoke-volume'
+    $smokeVolume.GetCurrentPattern(
+        [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Invoke-Button 'VolumesDetails'
+    $null = Wait-ForUi { By-Id 'VolumeDetailsDelete' } 'unused volume details Delete action'
+    Invoke-Button 'VolumeDetailsDelete'
+    $null = Wait-ForUi { Visible-Name 'Delete volume smoke-volume?' } 'specific volume Delete confirmation'
+    Assert-FocusedId 'CloseButton' 'Cancel is the default volume Delete action'
+    if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne 'smoke-volume' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue1')) -cne 'local' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'UI smoke' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue3')) -cne '0') {
+        throw 'The volume Delete confirmation did not name the exact target and its usage.'
+    }
+    Save-DetailsScreenshot 'volume-delete-confirm-dark'
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (Visible-Name 'Delete volume smoke-volume?') } `
+        'volume Delete confirmation to close after Cancel'
+    $deleteTrace = "$volumeTrace,gate:Inspect,info,volume-inspect,volume-details:closed"
+    Assert-Calls 3 $deleteTrace
 
     $script:phase = 'volume details and default redaction'
     Invoke-Button 'VolumesDetails'
-    $inspectTrace = "$volumeTrace,gate:Inspect,info,volume-inspect"
+    $inspectTrace = "$deleteTrace,gate:Inspect,info,volume-inspect"
     $detailHeader = Wait-ForUi { By-Id 'VolumeDetailsHeaderName' } 'volume details dialog'
     $badge = Wait-ForUi { By-Id 'VolumeDetailsHeaderBadge' } 'labeled volume driver and scope badge'
     if ((Read-ElementText $badge) -cne 'Driver: local · Scope: local') {
@@ -6986,7 +7491,7 @@ function Assert-VolumesJourney {
     Invoke-Button 'VolumeDetailsOverviewCopy_Mountpoint'
     $inspectTrace += ',copy:volume-mountpoint'
     if (By-Name 'synthetic-list-secret') { throw 'The volume list label secret leaked in the details dialog.' }
-    Assert-Calls 2 $inspectTrace
+    Assert-Calls 3 $inspectTrace
     Save-DetailsScreenshot 'volume-details-redacted'
 
     Invoke-Button 'VolumeDetailsReveal'
@@ -7006,11 +7511,11 @@ function Assert-VolumesJourney {
         throw "Volume details status did not reflect the revealed state."
     }
     Assert-FocusedId 'VolumeDetailsOptions' 'volume details options after Reveal'
-    Assert-Calls 2 $inspectTrace
+    Assert-Calls 3 $inspectTrace
     Save-DetailsScreenshot 'volume-details-revealed'
     Close-Dialog 'Volume details' 'VolumesDetails' -GoneId 'VolumeDetailsStatus'
     $inspectTrace += ',volume-details:closed'
-    Assert-Calls 2 $inspectTrace
+    Assert-Calls 3 $inspectTrace
 
     $script:phase = 'reopened volume details remain redacted'
     Invoke-Button 'VolumesDetails'
@@ -7029,10 +7534,10 @@ function Assert-VolumesJourney {
     if (-not (By-Id 'VolumeDetailsSensitiveNotice')) {
         throw 'Reopened volume details did not restore the hidden-values notice.'
     }
-    Assert-Calls 2 $reopenedInspectTrace
+    Assert-Calls 3 $reopenedInspectTrace
     Close-Dialog 'Volume details' 'VolumesDetails' -GoneId 'VolumeDetailsStatus'
     $reopenedInspectTrace += ',volume-details:closed'
-    Assert-Calls 2 $reopenedInspectTrace
+    Assert-Calls 3 $reopenedInspectTrace
 
     $script:phase = 'row volume details'
     $volumeScroll = $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
@@ -7041,10 +7546,10 @@ function Assert-VolumesJourney {
     Invoke-Button 'VolumesRowDetails_' -Prefix
     $rowInspectTrace = "$reopenedInspectTrace,gate:Inspect,info,volume-inspect"
     $null = Wait-ForUi { By-Id 'VolumeDetailsHeaderName' } 'row-opened volume details'
-    Assert-Calls 2 $rowInspectTrace
+    Assert-Calls 3 $rowInspectTrace
     Close-Dialog 'Volume details' 'VolumesRowDetails_' -OpenerPrefix -GoneId 'VolumeDetailsStatus'
     $rowInspectTrace += ',volume-details:closed'
-    Assert-Calls 2 $rowInspectTrace
+    Assert-Calls 3 $rowInspectTrace
 
     $script:phase = 'disconnect clears the volume inventory'
     Open-SessionFlyout
@@ -7052,11 +7557,12 @@ function Assert-VolumesJourney {
     $null = Wait-ForUi {
         $empty = By-Name 'Connect a WSLc session'
         $connect = By-Id 'VolumesConnectSession'
-        $details = By-Id 'VolumesDetails'
-        if ($empty -and $connect -and $details -and -not $details.Current.IsEnabled -and
+        if ($empty -and $connect -and
+            -not (By-Id 'VolumesSearch') -and -not (By-Id 'VolumesSort') -and
+            -not (By-Id 'VolumesRefreshButton') -and -not (By-Id 'VolumesDetails') -and
             -not (By-Id 'VolumeInventory')) { $true }
     } 'disconnected Volumes page with no rows or enabled details'
-    Assert-Calls 2 $rowInspectTrace
+    Assert-Calls 3 $rowInspectTrace
 
     $script:phase = 'reconnect requires a new volume inventory read'
     Open-SessionFlyout
@@ -7075,7 +7581,7 @@ function Assert-VolumesJourney {
         $filter = Wait-ForUi { By-Id $filterId } "disabled reconnected $filterId"
         if ($filter.Current.IsEnabled) { throw "$filterId was enabled again before the new volume read." }
     }
-    Assert-Calls 4 $reconnectedTrace
+    Assert-Calls 5 $reconnectedTrace
     Write-Host "PASS: Volumes stayed dispatch-free on navigation, reopened details redacted, disconnected and cleared, and reconnected not-read without stale rows; $reconnectedTrace"
 }
 
@@ -8128,7 +8634,11 @@ function Assert-TitleBarCaptionAlignment([string] $Label) {
     $topDelta = [Math]::Abs($close.Top - $r.Bar.Top)
     $barHeightExcess = $close.Height - $r.Bar.Height
     $titleBarDipWidth = $r.Bar.Width / $scale.Rasterization
-    Write-Host ('MEASURED title bar {0}: bar={1}, close={2}, scale={3}, text={4}' -f $Label, $r.Bar, $close, $scale.RasterizationText, $scale.TextText)
+    $sessionDip = $r.Session.Height / $scale.Rasterization
+    # Caption line height is 16 DIP; 22 DIP allows for the title-bar pill's control padding and borders.
+    $oneLineMax = (16 * $scale.Text) + 22
+    Write-Host ('MEASURED title bar {0}: bar={1}, close={2}, scale={3}, text={4}, session={5:F1} DIP, one-line max={6:F1} DIP' -f
+        $Label, $r.Bar, $close, $scale.RasterizationText, $scale.TextText, $sessionDip, $oneLineMax)
 
     $failures = @()
     if ($topDelta -gt 2) { $failures += "caption buttons top differs from the bar top by $topDelta px" }
@@ -8149,10 +8659,13 @@ function Assert-TitleBarCaptionAlignment([string] $Label) {
         $deltas[$part] = $delta
         if ($delta -gt 3) { $failures += "$part center is $delta px from the title bar center" }
     }
+    if ($sessionDip -gt $oneLineMax) {
+        $failures += "session status pill is $sessionDip DIP tall; one-line maximum is $oneLineMax DIP"
+    }
     $searchDipWidth = $r.Search.Width / $scale.Rasterization
-    if ($titleBarDipWidth -lt 1000) {
+    if ($titleBarDipWidth -lt 1140) {
         if ([Math]::Abs($searchDipWidth - 40) -gt 1) {
-            $failures += "search pill is $searchDipWidth DIP wide below 1000 DIP; expected 40 DIP"
+            $failures += "search pill is $searchDipWidth DIP wide below 1140 DIP; expected 40 DIP"
         }
     }
     elseif ($searchDipWidth -lt 239 -or $searchDipWidth -gt 361) {
@@ -8777,6 +9290,112 @@ function Assert-UpdateRestartJourney {
     }
 }
 
+function Assert-UpdateRestartFailureJourney {
+    $topLevelWindows = @()
+    $crashDialogs = @()
+    try {
+        $script:phase = 'update restart failure setup'
+        Set-MinimumWindow
+        Set-DialogAppearance 'Dark'
+        Expand-DistributionDetails
+
+        $checkTrace = "$startupTrace,update:check"
+        $downloadTrace = "$checkTrace,update:download"
+        $downloadTitle = 'Download PodWin 1.2.3?'
+        $restartTitle = 'Restart and apply PodWin 1.2.3?'
+        $failureTitle = Get-ResourceValue 'ShellUpdateRestartFailedTitle'
+        $failureMessage = Get-ResourceValue 'ShellUpdateRestartFailedMessage'
+        $failureClose = Get-ResourceValue 'ShellUpdateRestartFailedClose'
+
+        $script:phase = 'accepted update restart failure check'
+        Invoke-Button 'CheckUpdates'
+        Wait-UpdateStatus 'Version 1.2.3 is available. Download requires your approval.' 'the update available status'
+        Assert-Calls 0 $checkTrace
+
+        $script:phase = 'accepted update restart failure download'
+        Invoke-Button 'DownloadUpdate'
+        $null = Wait-ForUi { Visible-Name $downloadTitle } 'the download confirmation title'
+        Invoke-Button 'PrimaryButton'
+        Wait-UpdateStatus 'Version 1.2.3 is ready. Restart requires separate approval; closing normally will not apply it.' 'the update ready status'
+        Assert-Calls 0 $downloadTrace
+
+        $script:phase = 'accepted update restart failure consent'
+        Invoke-Button 'ApplyUpdate'
+        $null = Wait-ForUi { Visible-Name $restartTitle } 'the restart confirmation title'
+        Invoke-Button 'PrimaryButton'
+        $null = Wait-ForUi { Visible-Name $failureTitle } 'the update restart failed dialog title'
+
+        $script:phase = 'update restart failure dialog assertions'
+        $process.Refresh()
+        if ($process.HasExited) { throw 'PodWin exited before the update restart failed dialog could be closed.' }
+        $message = Wait-ForUi { Visible-Name $failureMessage } 'the update restart failed dialog message'
+        if ((Read-ElementText $message) -cne $failureMessage) {
+            throw "The update restart failed message does not equal '$failureMessage'."
+        }
+        $closeButton = Wait-ForUi { By-Id 'CloseButton' } 'the update restart failed dialog Close button'
+        if ($closeButton.Current.Name -cne $failureClose) {
+            throw "The update restart failed Close button is named '$($closeButton.Current.Name)' instead of '$failureClose'."
+        }
+        if ($EvidenceDirectory) { Save-DetailsScreenshot 'update-restart-failed-dark' }
+        $topLevelWindows = @([System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+                [System.Windows.Automation.TreeScope]::Children,
+                [System.Windows.Automation.PropertyCondition]::new(
+                    [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)))
+
+        $script:phase = 'update restart failure close'
+        $exitWatch = [Diagnostics.Stopwatch]::StartNew()
+        Invoke-Button 'CloseButton'
+        if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
+            $process.Refresh()
+            $topLevelWindows = @([System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+                    [System.Windows.Automation.TreeScope]::Children,
+                    [System.Windows.Automation.PropertyCondition]::new(
+                        [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)))
+            $crashDialogs = @($topLevelWindows | Where-Object {
+                    $_.Current.ClassName -eq '#32770' -and $_.Current.Name -eq 'PodWin'
+                })
+            throw "The update restart failed dialog did not close and exit within $TimeoutSeconds seconds."
+        }
+        $exitWatch.Stop()
+
+        $topLevelWindows = @([System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+                [System.Windows.Automation.TreeScope]::Children,
+                [System.Windows.Automation.PropertyCondition]::new(
+                    [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)))
+        $crashDialogs = @($topLevelWindows | Where-Object {
+                $_.Current.ClassName -eq '#32770' -and $_.Current.Name -eq 'PodWin'
+            })
+        $remainingWindows = $topLevelWindows.Count
+        if ($crashDialogs.Count -ne 0) {
+            throw 'The update restart failed dialog exit showed the PodWin crash dialog.'
+        }
+        Assert-NativeSmokeExit -HasExited $process.HasExited -ExitCode $process.ExitCode `
+            -RemainingWindows $remainingWindows
+
+        $stderrText = $stderr.GetAwaiter().GetResult()
+        $updateRefusalMarker = 'NativeSmoke: fake update apply-on-exit refused.'
+        $updateApplyMarker = 'NativeSmoke: fake update apply-on-exit requested.'
+        $refusalMarkers = @($stderrText -split '\r?\n' | Where-Object { $_ -ceq $updateRefusalMarker })
+        $applyMarkers = @($stderrText -split '\r?\n' | Where-Object { $_ -ceq $updateApplyMarker })
+        if ($refusalMarkers.Count -ne 1) {
+            throw "The fake update backend wrote $($refusalMarkers.Count) refusal markers."
+        }
+        if ($applyMarkers.Count -ne 0) {
+            throw "The fake update backend wrote $($applyMarkers.Count) successful apply markers."
+        }
+
+        Write-Host "MEASURED: update restart failed dialog remained visible until Close; Close exited in $($exitWatch.ElapsedMilliseconds) ms; refusal markers=$($refusalMarkers.Count); apply markers=$($applyMarkers.Count); crash dialogs=$($crashDialogs.Count); remaining top-level windows=$remainingWindows."
+        Write-Host 'PASS: dark update restart failed dialog showed exact resource text and closed PodWin with code 0, no crash dialog, and no remaining windows.'
+    }
+    catch {
+        $failure = $_.Exception
+        $diagnosticPhase = ([string]$script:phase) -replace '[\r\n;]', ' '
+        [Console]::Error.WriteLine(
+            "UpdateRestartFailureFailed; Phase=$diagnosticPhase; HResult=$($failure.HResult); Type=$($failure.GetType().Name); TopLevelWindows=$($topLevelWindows.Count); CrashDialogs=$($crashDialogs.Count)")
+        throw
+    }
+}
+
 function Test-ElementWithin($Element, $Root) {
     $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
     $node = $Element
@@ -8858,7 +9477,7 @@ function Assert-MissingGuideJourney {
     $tab = [uint16] 0x09; $shift = [uint16] 0x10; $control = [uint16] 0x11
     $enter = [uint16] 0x0D; $keyK = [uint16] 0x4B
     if ($Arm64) {
-        $linkId = 'ContainersRuntimeUnavailableGuideLink'
+        $linkId = 'Arm64LearnAboutSupport'
         Invoke-Button $linkId
         $null = Wait-ForUi { Visible-Name $failedText } 'the Arm64 missing user guide failure'
         Close-Dialog 'Arm64 missing user guide' $linkId -Escape -GoneId 'UserGuideSections'
@@ -9328,12 +9947,7 @@ function Assert-DialogGeometryJourney {
             $element = By-Name 'smoke'
             if ($element -and (Test-VisibleBounds $element $imageList.Current.BoundingRectangle)) { $element }
         } 'smoke image row for details'
-        $selectionItem = $null
-        while ($smokeImage -and -not $smokeImage.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref] $selectionItem)) {
-            $smokeImage = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($smokeImage)
-        }
-        if (-not $selectionItem) { throw 'The smoke image row does not expose a selectable list item.' }
-        $selectionItem.Select()
+        (Get-SelectionItemFromAncestor $smokeImage 'The smoke image row').Select()
         $inspectBefore = Get-ImageInspectCount
         Invoke-Button 'ImagesDetails'
         $null = Wait-ForUi { By-Id 'ImageDetailsTabs' } 'the image details tabs'
@@ -9382,7 +9996,7 @@ function Assert-DialogGeometryJourney {
             $title = By-Id 'PageTitle'
             -not (By-Id 'ImageDetailsTabs') -and $title -and $title.Current.Name -eq 'Containers'
         } 'Containers after View in Containers'
-        $containerFilter = Wait-ForUi { By-Id 'ContainersPageReady' } 'the selected container filter'
+        $containerFilter = Wait-ForUi { By-Id 'ContainerFilter' } 'the selected container filter'
         $filterInput = $containerFilter.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
             [System.Windows.Automation.PropertyCondition]::new(
                 [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
@@ -9512,7 +10126,9 @@ $assertSelectionBesideList = {
             if ($candidateListRect.IsEmpty -or $candidatePaneRect.IsEmpty) { return }
             $candidateWindowHeight = $window.Current.BoundingRectangle.Height
             $candidateArrangement = $null
-            if ($candidatePaneRect.Left -ge $candidateListRect.Right -and
+            $paneBesideList = ($candidatePaneRect.Left -ge $candidateListRect.Right) -or
+                ($candidatePaneRect.Right -le $candidateListRect.Left)
+            if ($paneBesideList -and
                 $candidatePaneRect.Top -lt $candidateListRect.Top + $candidateListRect.Height / 2) {
                 $candidateArrangement = 'Wide'
             }
@@ -9595,6 +10211,7 @@ try {
     if ($TitleBar -and $Maximize) { throw 'TitleBar cannot be combined with Maximize.' }
     if ($ConsentPreview -and $Maximize) { throw 'ConsentPreview cannot be combined with Maximize.' }
     if ($UpdateRestart -and $Maximize) { throw 'UpdateRestart cannot be combined with Maximize.' }
+    if ($UpdateRestartFailure -and $Maximize) { throw 'UpdateRestartFailure cannot be combined with Maximize.' }
     if ($MissingGuide -and $Maximize) { throw 'MissingGuide cannot be combined with Maximize.' }
     if ($AgentSandboxes -and $Maximize) { throw 'AgentSandboxes cannot be combined with Maximize.' }
     if ($AgentSandboxKill -and $Maximize) { throw 'AgentSandboxKill cannot be combined with Maximize.' }
@@ -9605,6 +10222,7 @@ try {
     if ($RetainedReusableSettingsClose -and $Maximize) { throw 'RetainedReusableSettingsClose cannot be combined with Maximize.' }
     if ($RetainedReusableCancelRaceClose -and $Maximize) { throw 'RetainedReusableCancelRaceClose cannot be combined with Maximize.' }
     if ($AltF4Close -and $Maximize) { throw 'AltF4Close cannot be combined with Maximize.' }
+    if ($CloseWithDialog -and $Maximize) { throw 'CloseWithDialog cannot be combined with Maximize.' }
     if ($CrashPreview -eq 'Saved') {
         if (Acquire-CrashPreviewFixture $crashPreviewDirectory) { $crashPreviewOwned = $true }
     }
@@ -9643,9 +10261,14 @@ try {
     if ($OffscreenPlacement) { $startInfo.Arguments = '--native-smoke-offscreen-placement' }
     if ($ConsentPreview) { $startInfo.Arguments = '--native-smoke-consent-preview' }
     if ($UpdateRestart) { $startInfo.Arguments = '--native-smoke-update-restart' }
+    if ($UpdateRestartFailure) { $startInfo.Arguments = '--native-smoke-update-restart-failure' }
     if ($CrashPreview) {
         $startInfo.Arguments = "--native-smoke-crash-preview=$($CrashPreview.ToLowerInvariant())"
     }
+    if ($CloseDialogOwnedSession) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-owned-session').Trim()
+    }
+    if ($CloseWithDialog) { $script:closeWithDialogArguments = $startInfo.Arguments }
     $process = Invoke-StartupProcess $startInfo
     $stderr = $process.StandardError.ReadToEndAsync()
     Write-Host "Started PodWin PID $($process.Id): $path"
@@ -9736,6 +10359,12 @@ try {
     if ($RetainedReusableCancelRaceClose) {
         $phase = 'retained reusable cancel-race close'
         Assert-RetainedReusableClose 'CancelRace'
+        return
+    }
+
+    if ($CloseWithDialog) {
+        $phase = 'close with active ContentDialog'
+        Assert-CloseWithDialogJourney
         return
     }
 
@@ -9853,6 +10482,12 @@ try {
         return
     }
 
+    if ($UpdateRestartFailure) {
+        $phase = 'Direct update restart failure dialog'
+        Assert-UpdateRestartFailureJourney
+        return
+    }
+
     if ($AccessKeyTips) {
         $phase = 'access-key tip bounds and navigation'
         Assert-AccessKeyTipsJourney
@@ -9916,16 +10551,40 @@ try {
         try {
             $null = Wait-ForUi {
                 $title = By-Id 'PageTitle'
-                $content = By-Id $destinations[$destination]
                 $item.Current.Name -eq $label -and $selection.Current.IsSelected -and
                     $title -and $title.Current.Name -eq $label -and
-                    $content -and -not $content.Current.IsOffscreen
-            } "the $destination title and visible page content"
-            $content = By-Id $destinations[$destination]
+                    (By-Id $destinations[$destination])
+            } "the $destination title and ready page"
+            $content = Wait-VisiblePageContent $destination $destinations[$destination] `
+                "the $destination title and visible page content"
             Assert-VisibleBounds $content $window.Current.BoundingRectangle "$destination page sentinel"
             Assert-InventoryHeaderHidden $destination
+            $disconnectedToolbarIds = switch ($destination) {
+                'Containers' { @('ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') }
+                'Images' { @('ImagesSearch', 'ImagesRefreshButton', 'ImagesSort', 'ImagesDangling', 'ImagesDetails') }
+                'Volumes' { @('VolumesSearch', 'VolumesSort', 'VolumesRefreshButton', 'VolumesDetails') }
+                'Networks' { @('NetworksSearch', 'NetworksSort', 'NetworksRead') }
+                default { @() }
+            }
+            foreach ($toolbarId in $disconnectedToolbarIds) {
+                if (By-Id $toolbarId) {
+                    throw "Disconnected $destination exposed toolbar control $toolbarId."
+                }
+            }
             if ($destination -eq 'Containers') {
-                $null = Assert-InventoryOrEmptyState 'ContainerInventory' 'ContainersEmptyStateTitle'
+                $setupCard = Wait-ForUi {
+                    $card = By-Id 'FirstRunSetupCard'
+                    if ($card) { $card }
+                    elseif ((By-Id 'ContainerInventory') -or (By-Id 'ContainersEmptyStateTitle')) { 'none' }
+                } 'Containers setup card or inventory/empty state'
+                if ($setupCard -ne 'none') {
+                    Assert-VisibleBounds $setupCard $window.Current.BoundingRectangle 'first-run setup card'
+                    $null = Wait-ForUi { if (-not (By-Id 'ContainersEmptyStateTitle')) { $true } } 'the first-run setup card hidden the Containers connect empty state'
+                    Write-Host "PASS: the first-run setup card is the single Containers CTA; the connect empty state is hidden."
+                }
+                else {
+                    $null = Assert-InventoryOrEmptyState 'ContainerInventory' 'ContainersEmptyStateTitle'
+                }
             }
             elseif ($destination -eq 'Images') {
                 $null = Assert-InventoryOrEmptyState 'ImageInventory' 'ImagesEmptyStateTitle'
@@ -10005,39 +10664,22 @@ try {
                         throw "$readId must be absent before an owned session target exists."
                     }
                 }
-                $networkSearch = Wait-ForUi { By-Id 'NetworksSearch' } 'Networks search at the minimum size'
-                $networkSort = Wait-ForUi { By-Id 'NetworksSort' } 'Networks sort at the minimum size'
-                if ($networkSearch.Current.IsEnabled -or $networkSort.Current.IsEnabled) {
-                    throw 'Networks filter and sort must be disabled before a successful network read.'
-                }
-                if ($networkSort.Current.BoundingRectangle.Top -ge $networkSearch.Current.BoundingRectangle.Bottom) {
-                    $leadingDelta = [Math]::Abs(
-                        $networkSearch.Current.BoundingRectangle.Left - $networkSort.Current.BoundingRectangle.Left)
-                    if ($leadingDelta -gt 1) {
-                        throw "Networks wrapped toolbar row begins $leadingDelta DIP after the filter row."
+                foreach ($toolbarId in 'NetworksSearch', 'NetworksSort') {
+                    if (By-Id $toolbarId) {
+                        throw "Disconnected Networks exposed $toolbarId at the minimum size."
                     }
                 }
-                Write-Host 'PASS: NetworksRead and NetworksEmptyStateRead are absent before an owned session target exists at the minimum size.'
+                Write-Host 'PASS: the disconnected Networks toolbar and read actions are absent at the minimum size.'
             }
             if ($MinimumSize) { Measure-PageLayout $destination $destinations[$destination] }
             if ($MinimumSize -and $destination -eq 'Containers') {
-                foreach ($toolbarTheme in 'Light', 'Dark') {
-                        Set-DialogAppearance $toolbarTheme
-                        (Wait-ForUi { By-Id 'NavigateContainers' } "$toolbarTheme Containers navigation").
-                            GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-                        $null = Wait-ForUi {
-                            $title = By-Id 'PageTitle'
-                            $title -and $title.Current.Name -eq 'Containers' -and
-                                $title.Current.ItemStatus.Contains(";Theme=$toolbarTheme;")
-                        } "$toolbarTheme Containers toolbar"
-                        Assert-ContainerToolbarAlignment $toolbarTheme
-                        if ($EvidenceDirectory) {
-                            Save-DetailsScreenshot "containers-toolbar-$($toolbarTheme.ToLowerInvariant())"
-                        }
+                foreach ($toolbarId in 'ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') {
+                    $hiddenToolbarControl = Wait-ForUiOptional { By-Id $toolbarId } 1000
+                    if ($hiddenToolbarControl) {
+                        throw "Disconnected Containers exposed $toolbarId at the minimum size."
+                    }
                 }
-                Set-DialogAppearance 'Light'
-                (Wait-ForUi { By-Id 'NavigateContainers' } 'Containers navigation after toolbar alignment').
-                    GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+                Write-Host 'PASS: the disconnected Containers toolbar is absent at the minimum size.'
             }
             elseif (-not $Maximize -and -not $DialogGeometry -and -not $PseudoLocale) {
                 Assert-DefaultPageDescription $destination
@@ -10104,15 +10746,23 @@ try {
     Open-SessionFlyout
     $null = Wait-ForUi { $element = By-Id 'ConnectButton'; $element -and $element.Current.IsEnabled } 'canceled connection'
     Assert-Calls 0 $startupTrace
-    $refresh = Wait-ForUi { By-Id 'RefreshButton' } 'RefreshButton after canceling connection consent'
-    if ($refresh.Current.IsEnabled) { throw 'Cancel enabled inventory refresh.' }
-    Write-Host 'PASS: opening and canceling consent ran no gate, info, or inventory read.'
+    foreach ($toolbarId in 'ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') {
+        $hiddenToolbarControl = Wait-ForUiOptional { By-Id $toolbarId } 1000
+        if ($hiddenToolbarControl) {
+            throw "Canceling connection consent exposed $toolbarId."
+        }
+    }
+    Write-Host 'PASS: opening and canceling consent ran no gate, info, or inventory read; the Containers toolbar is absent.'
 
     $phase = 'confirmed fake inventory'
     Invoke-Button 'ConnectButton'
     $null = Wait-ForUi { Visible-Name 'Connect to UI smoke?' } 'connection consent title'
     Invoke-Button 'PrimaryButton'
     Assert-Calls 2 $connectedTrace
+    $null = Wait-ForUi {
+        $refresh = By-Id 'RefreshButton'
+        if ($refresh -and $refresh.Current.IsEnabled) { $refresh }
+    } 'enabled RefreshButton after confirming connection consent'
     $null = Wait-ContainerCaption '1 of 1 container' 'successful one-container count'
     $script:phase = 'footer snapshot assertion'
     Assert-FooterSnapshotText 'Default'
@@ -10291,7 +10941,7 @@ try {
     # Wide toolbar: the filter, page filter, sort, and refresh controls share one row with no header band.
     $toolbarScale = Get-NativeScale
     $toolbarCenters = @{}
-    foreach ($id in 'ContainerOnlyRunning', 'ContainerSort', 'ContainersPageReady', 'RefreshButton') {
+    foreach ($id in 'ContainerOnlyRunning', 'ContainerSort', 'ContainerFilter', 'RefreshButton') {
         $toolbarElement = Wait-ForUi { By-Id $id } "toolbar control $id"
         $toolbarRect = $toolbarElement.Current.BoundingRectangle
         $toolbarCenters[$id] = ($toolbarRect.Top + $toolbarRect.Height / 2) / $toolbarScale.Rasterization

@@ -13,6 +13,7 @@ using PodWin.Core;
 using PodWin.Presentation;
 using Windows.System;
 using Windows.UI.Core;
+using Windows.ApplicationModel.DataTransfer;
 
 namespace PodWin.App;
 
@@ -44,6 +45,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private readonly IPrivateStorageRepairer storageRepairer;
     // Create and reconnect confirm and dispatch this exact request; reconnect must match the retained settings.
     private RuntimeSession? connectedSession;
+    private RuntimeSession? consentedOwnedConnectionTarget;
     private Inventory? inventory;
     private bool busy;
     private bool closing;
@@ -53,7 +55,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private readonly WindowCloseCoordinator close;
     private bool closePending => close.IsActive;
     private bool noticeIsClose;
+    private bool noticeIsStorageRepairSuccess;
     private bool disposed;
+    private readonly Windows.UI.ViewManagement.UISettings uiSettings = new();
+    private double navigationPaneBaseWidth;
+    private double navigationPaneMaximumWidth;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer titleBarActivationRefresh = null!;
     private readonly AppServiceLifetime serviceLifetime;
     private readonly OwnedSessionService ownedSession;
@@ -116,6 +122,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             GetWindowId = () => AppWindow.Id,
             RefreshVolumesAsync = RefreshVolumesAsync,
             InspectVolumeAsync = InspectVolumeAsync,
+            DeleteVolumeAsync = DeleteVolumeAsync,
+            ReadNetworkInventoryAsync = (session, context, token) =>
+                connection.ReadNetworkInventoryAsync(session, context, token),
+            DeleteNetworkAsync = DeleteNetworkAsync,
             PodWinVersion = CurrentPodWinVersion(channelCapabilities.Channel),
             DiagnosticsChannel = channelCapabilities.Channel,
             DiscoverAsync = DiscoverAsync,
@@ -147,6 +157,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 #endif
         pages = pages with { InspectImageAsync = InspectImageAsync };
         InitializeComponent();
+        navigationPaneBaseWidth = Navigation.OpenPaneLength;
+        navigationPaneMaximumWidth = (double)Navigation.Tag;
+        ApplyNavigationPaneTextScale(uiSettings.TextScaleFactor);
+        uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
 #if PODWIN_UI_SMOKE
         var accessKeyToggle = new Button
         {
@@ -234,6 +248,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     strings.GetString("ShellNotConnectedMessage")),
                 DiscoverAsync,
                 operation => RunOperationAsync(operation),
+                ConnectOwnedAfterConsentAsync,
+                ShowOperationFailureNotice,
                 ReportSessionFlow,
                 ApplySessionStatus,
                 UpdateControls,
@@ -391,6 +407,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             settings.PropertyChanged -= Settings_PropertyChanged;
             viewModel.PropertyChanged -= Discovery_PropertyChanged;
             viewModel.Containers.PropertyChanged -= Containers_PropertyChanged;
+            uiSettings.TextScaleFactorChanged -= TextScaleFactor_Changed;
             if (!disposed && !lifetime.IsCancellationRequested)
                 lifetime.Cancel();
         };
@@ -445,7 +462,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         if (root is null || ContentDialogPresenter.IsShowing(root))
             return null;
         return await ContentDialogPresenter.ConfirmAsync(root, content, CancellationToken.None,
-            dialog => dialog.Closing += (_, _) => close.NotifyCloseConsentClosing());
+            dialog =>
+            {
+                AutomationProperties.SetAutomationId(dialog, nameof(IWindowCloseHost.ConfirmExitAsync));
+                dialog.Closing += (_, _) => close.NotifyCloseConsentClosing();
+            });
     }
 
     async Task IWindowCloseHost.BeginTeardownAsync()
@@ -497,10 +518,6 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     bool IWindowCloseHost.Post(Action action) =>
         DispatcherQueue.TryEnqueue(() => action());
 
-    private void Window_Closing(Microsoft.UI.Windowing.AppWindow sender,
-        Microsoft.UI.Windowing.AppWindowClosingEventArgs args) =>
-        args.Cancel = close.RequestCloseFromWindow();
-
     private void Window_Activated(object sender, Microsoft.UI.Xaml.WindowActivatedEventArgs args)
     {
         titleBarInsets.ApplyActivationState(
@@ -512,7 +529,13 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private async void Root_Loaded(object sender, RoutedEventArgs e)
     {
         if (Root.XamlRoot is { } root)
+        {
             ContentDialogPresenter.RegisterBeforeShow(root, sessionFlyout.DismissAsync);
+            ContentDialogPresenter.RegisterWindowLifecycle(root, () =>
+                Root.XamlRoot == root &&
+                root.Content is FrameworkElement content &&
+                content.XamlRoot == root);
+        }
         _ = sessionFlyout.RefreshRetainedSessionAsync(lifetime.Token);
         ApplyTitleBarLayout();
         titleBarInsets.Apply();
@@ -644,9 +667,14 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 : RuntimeAvailability.Available;
         viewModel.RuntimeAvailability = availability;
         pages.AgentSandboxes.RuntimeAvailability = availability;
+        var runtimeUnavailable = availability == RuntimeAvailability.UnavailableOnThisPc;
+        if (runtimeUnavailable)
+            chrome = new PrerequisiteNoticeVisibility(false, false, false);
         PrerequisiteChecklist.Visibility = chrome.ShowChecklist ? Visibility.Visible : Visibility.Collapsed;
         PrerequisiteActions.Visibility = chrome.ShowActions ? Visibility.Visible : Visibility.Collapsed;
         NoticeHelpLink.Visibility = chrome.ShowHelpLink ? Visibility.Visible : Visibility.Collapsed;
+        RuntimeUnavailableActions.Visibility =
+            runtimeUnavailable ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async Task DiscoverAsync()
@@ -714,24 +742,42 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     }
 
     private Task RunConnectAsync(RuntimeSession selected) =>
-        RunOperationAsync(async token =>
+        RunOperationAsync(token => ConnectTargetAsync(selected, token));
+
+    private async Task ConnectTargetAsync(RuntimeSession selected, CancellationToken token)
+    {
+        Inventory? snapshot;
+        try
         {
-            Inventory? snapshot;
-            try
-            {
-                snapshot = await connection.ConnectAsync(selected, token);
-            }
-            catch
-            {
-                viewModel.Containers.Invalidate();
-                throw;
-            }
-            if (snapshot is null)
-                return;
-            connectedSession = selected;
-            ApplyInventory(snapshot);
-            viewModel.Networks.UpdateAvailability();
-        });
+            snapshot = await connection.ConnectAsync(selected, token);
+        }
+        catch
+        {
+            viewModel.Containers.Invalidate();
+            throw;
+        }
+        if (snapshot is null)
+            return;
+        connectedSession = selected;
+        ApplyInventory(snapshot);
+        viewModel.Networks.UpdateAvailability();
+    }
+
+    private async Task ConnectOwnedAfterConsentAsync(
+        RuntimeSession target, CancellationToken cancellationToken)
+    {
+        if (sessionFlow.Target != target || sessionFlow.State != SessionState.Running)
+            throw new IOException(strings.GetString("OwnedSessionUnavailable"));
+        consentedOwnedConnectionTarget = target;
+        try
+        {
+            await ConnectTargetAsync(target, cancellationToken);
+        }
+        finally
+        {
+            consentedOwnedConnectionTarget = null;
+        }
+    }
 
     // Only the retained owner that a consented observation proved Running qualifies, never an implicit default, an
     // unknown, stopped, failed, or busy owner, or a stale discovery. ConnectionService still confirms the exact name and
@@ -753,6 +799,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     async Task<bool> IConnectionDialogs.ConfirmConnectionAsync(RuntimeSession selected, CancellationToken cancellationToken)
     {
+        if (consentedOwnedConnectionTarget == selected)
+            return true;
         sessionFlyout.Dismiss();
         var current = connectedSession;
         var accepted = await ContentDialogPresenter.ConfirmAsync(
@@ -810,10 +858,58 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         }
         await RunOperationAsync(async token =>
         {
-            await viewModel.Volumes.ReadInventoryAsync(
-                readToken => connection.ReadVolumesAsync(session, readToken), token);
+            var context = VolumeCapabilityContext();
+            await viewModel.Volumes.ReadMutationInventoryAsync(
+                readToken => connection.ReadVolumeInventoryAsync(session, context, readToken),
+                context, token);
         });
     }
+
+    private Task DeleteVolumeAsync(VolumeListItem row, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            var context = VolumeCapabilityContext();
+            await viewModel.Volumes.DeleteAsync(
+                row,
+                (content, cancellation) =>
+                    ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
+                (plan, consent, cancellation) =>
+                    connection.RemoveVolumeAsync(plan, consent, context, cancellation),
+                readToken =>
+                {
+                    if (connectedSession is not { } session ||
+                        !viewModel.Volumes.IsSessionConnected)
+                        throw new InvalidOperationException();
+                    return connection.ReadVolumeInventoryAsync(session, context, readToken);
+                },
+                context, token);
+        });
+
+    private Task DeleteNetworkAsync(NetworkListItem row, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            var context = NetworkCapabilityContext();
+            await viewModel.Networks.DeleteAsync(
+                row,
+                (content, cancellation) =>
+                    ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
+                (plan, consent, cancellation) =>
+                    connection.RemoveNetworkAsync(plan, consent, context, cancellation),
+                readToken =>
+                {
+                    if (connectedSession is not { } session)
+                        throw new InvalidOperationException();
+                    return connection.ReadNetworkInventoryAsync(session, context, readToken);
+                },
+                context, token);
+        });
+
+    private RuntimeCapabilityContext VolumeCapabilityContext() => new(
+        viewModel.Environment?.ClientVersion, null, null,
+        Environment.OSVersion.Version.Build, HostArchitecture.Current(),
+        AppServices.DistributionChannel);
+
+    private RuntimeCapabilityContext NetworkCapabilityContext() => VolumeCapabilityContext();
 
     private async Task PullImageAsync()
     {
@@ -838,7 +934,6 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 CloseButtonText = model.CancelButton,
                 DefaultButton = ContentDialogButton.Close
             };
-            using var registration = token.Register(() => Root.DispatcherQueue.TryEnqueue(() => dialog.Hide()));
             if (await ContentDialogPresenter.ShowAsync(dialog, token) != ContentDialogResult.Primary)
                 return;
             token.ThrowIfCancellationRequested();
@@ -979,6 +1074,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         viewModel.Containers.Apply(snapshot.Containers, snapshot.CapturedAt);
         viewModel.Images.Apply(snapshot.Images, snapshot.Containers, snapshot.CapturedAt);
         viewModel.Volumes.SetSessionConnected(true);
+        viewModel.Networks.SetSessionConnected(connectedSession);
         viewModel.EnvironmentPage.ApplyInventory(
             connectedSession, snapshot, viewModel.Containers.InventoryState);
         ApplySessionStatus();
@@ -1026,6 +1122,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         viewModel.Containers.Apply(null);
         viewModel.Images.Apply(null);
         viewModel.Volumes.SetSessionConnected(false);
+        viewModel.Networks.SetSessionConnected(null);
         viewModel.EnvironmentPage.ApplyInventory(null, null, viewModel.Containers.InventoryState);
     }
 
@@ -1075,6 +1172,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     InfoBarSeverity.Success,
                     strings.GetString("SessionStorageRepairSucceededTitle"),
                     strings.GetString("SessionStorageRepairSucceededMessage"));
+                noticeIsStorageRepairSuccess = true;
                 Notice.IsOpen = true;
                 ApplySessionStatus();
                 UpdateControls();
@@ -1095,6 +1193,17 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         if (firstRun.StorageAction == FirstRunSetupAction.Repair)
             await RepairStorageAccessAsync(
                 sessionFlyout.RetainedSessionRepairPath ?? sessionFlow.RepairableStoragePath);
+        else if (firstRun.StorageAction == FirstRunSetupAction.CheckAgain)
+            await sessionFlyout.RefreshRetainedSessionAsync(lifetime.Token);
+    }
+
+    private void FirstRunCopyPath_Click(object sender, RoutedEventArgs e)
+    {
+        if (firstRun.BlockingStoragePath is not { } path)
+            return;
+        var package = new DataPackage();
+        package.SetText(path);
+        Clipboard.SetContent(package);
     }
 
     private async void FirstRunSessionAction_Click(object sender, RoutedEventArgs e)
@@ -1231,7 +1340,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             input, viewModel.Discovery.ActionLabel, CanUseRuntime(), owner);
         var status = sessionStatus.Summary;
         var changed = !string.Equals(AutomationProperties.GetName(SessionStatusButton), status.AutomationName, StringComparison.Ordinal);
-        SessionStatusText.Text = status.Text;
+        var compactStatus = status.Text == strings.GetString("SessionStatusRetainedUnusable")
+            ? strings.GetString("SessionStatusRetainedUnusableCompact")
+            : status.Text;
+        SessionStatusText.Text = compactStatus;
         SnapshotText.Text = ShellFooterText.Compose(
             status, inventory, viewModel.Containers.InventoryState, strings,
             viewModel.Containers.StaleReason);
@@ -1291,9 +1403,20 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             session,
             connectedSession is not null,
             busy || sessionFlow.IsBusy,
-            viewModel.Discovery.CanRetryPrerequisites));
+            viewModel.Discovery.CanRetryPrerequisites,
+            viewModel.Discovery.RuntimeAvailability,
+            session == FirstRunSessionSetupState.Unusable
+                ? sessionFlyout.RetainedSessionBlockingPath
+                : null));
+        viewModel.Containers.SuppressDisconnectedEmptyState = firstRun.SuppressDisconnectedEmptyState;
+        if (noticeIsStorageRepairSuccess &&
+            session is FirstRunSessionSetupState.EmptyPrivateRoot or FirstRunSessionSetupState.None)
+        {
+            Notice.IsOpen = false;
+            noticeIsStorageRepairSuccess = false;
+        }
         FirstRunSetupCard.Visibility =
-            firstRun.IsVisible && navigation.Current == NavigationDestination.Containers
+            firstRun.ShowSetupCard && navigation.Current == NavigationDestination.Containers
                 ? Visibility.Visible
                 : Visibility.Collapsed;
         UpdateFirstRunFrameMargin();
@@ -1453,6 +1576,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         noticeIsDiscovery = discoveryNotice;
         noticeIsPullFailure = false;
         noticeIsClose = false;
+        noticeIsStorageRepairSuccess = false;
         NoticeRepairAccessButton.Visibility = Visibility.Collapsed;
         NoticeUserGuideLink.Visibility = Visibility.Collapsed;
         ApplyNoticeChrome();
@@ -1497,6 +1621,15 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         if (!token.IsCancellationRequested && opener.XamlRoot is not null)
             opener.Focus(FocusState.Programmatic);
     }
+
+    private async void RuntimeUnavailableLearn_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Control opener)
+            await OpenRuntimeUnavailableGuideAsync(opener);
+    }
+
+    private void RuntimeUnavailableSettings_Click(object sender, RoutedEventArgs e) =>
+        navigation.NavigateCommand.Execute(NavigationDestination.Settings);
 
     private async void UserGuide_Click(object sender, RoutedEventArgs e)
     {
@@ -1607,6 +1740,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         var control = IsKeyDown(VirtualKey.Control);
         var menu = IsKeyDown(VirtualKey.Menu);
         var shift = IsKeyDown(VirtualKey.Shift);
+        if (args.Key == (VirtualKey)188 && control && !menu && !shift)
+        {
+            args.Handled = paletteHost.TryNavigateShortcut(NavigationShortcutMap.CommaKeyCode);
+            return;
+        }
         if (!NavigationShortcuts.IsCommandPalette(args.Key == VirtualKey.K, control, menu, shift))
             return;
 
@@ -1655,6 +1793,19 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         if (PaneFooterContent is not null)
             PaneFooterContent.Visibility = sender.IsPaneOpen ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    private void TextScaleFactor_Changed(Windows.UI.ViewManagement.UISettings sender, object args) =>
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!closing)
+                ApplyNavigationPaneTextScale(sender.TextScaleFactor);
+        });
+
+    private void ApplyNavigationPaneTextScale(double textScaleFactor) =>
+        Navigation.OpenPaneLength = NavigationPaneLayout.OpenPaneWidth(
+            textScaleFactor,
+            navigationPaneBaseWidth,
+            navigationPaneMaximumWidth);
 
     private void Settings_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

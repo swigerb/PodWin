@@ -1,5 +1,6 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using PodWin.Core;
 
 namespace PodWin.Presentation;
@@ -17,10 +18,13 @@ public enum VolumeInventoryState
 public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObject
 {
     private IReadOnlyList<VolumeSummary>? volumes;
+    private VolumeInventory? mutationInventory;
+    private RuntimeCapabilityContext? mutationCapabilities;
     private HashSet<VolumeListItem> visibleRows = new(ReferenceEqualityComparer.Instance);
     private HashSet<string> uniqueNames = new(StringComparer.Ordinal);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInventoryToolbarVisible))]
     public partial bool IsSessionConnected { get; private set; }
 
     [ObservableProperty]
@@ -31,6 +35,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
     [NotifyPropertyChangedFor(nameof(EmptyStateTitle))]
     [NotifyPropertyChangedFor(nameof(EmptyStateSubtitle))]
     [NotifyPropertyChangedFor(nameof(EmptyStateLinkText))]
+    [NotifyPropertyChangedFor(nameof(IsInventoryToolbarVisible))]
     public partial RuntimeAvailability RuntimeAvailability { get; set; }
 
     [ObservableProperty]
@@ -57,6 +62,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanInspectSelected))]
+    [NotifyPropertyChangedFor(nameof(CanDeleteSelected))]
     public partial VolumeListItem? SelectedVolume { get; set; }
 
     [ObservableProperty]
@@ -67,6 +73,9 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
     public partial string EmptyStateSubtitle { get; private set; } =
         strings.GetString("VolumesEmptySubtitleNotConnected");
 
+    [ObservableProperty]
+    public partial string DeleteStatus { get; private set; } = "";
+
     public string ConnectActionText => strings.GetString("EmptyStateConnectActionText");
     public EmptyStateActionKind EmptyStateAction => RuntimeAvailability != RuntimeAvailability.Available
         ? EmptyStateActionKind.Unavailable
@@ -74,19 +83,26 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
         {
             VolumeInventoryState.NotConnected => EmptyStateActionKind.Connect,
             VolumeInventoryState.NotRead => EmptyStateActionKind.Read,
+            VolumeInventoryState.Ready when volumes is { Count: > 0 } && Items.Count == 0
+                => EmptyStateActionKind.ClearFilters,
             _ => EmptyStateActionKind.None
         };
     public string EmptyStateActionText => EmptyStateAction switch
     {
         EmptyStateActionKind.Connect => ConnectActionText,
         EmptyStateActionKind.Read => strings.GetString("VolumesReadInventoryAction"),
+        EmptyStateActionKind.ClearFilters => strings.GetString("EmptyStateClearFiltersActionText"),
         _ => ""
     };
     public bool IsEmptyStateActionVisible => EmptyStateAction is
-        EmptyStateActionKind.Connect or EmptyStateActionKind.Read or EmptyStateActionKind.OpenSessionControls;
+        EmptyStateActionKind.Connect or EmptyStateActionKind.Read or EmptyStateActionKind.OpenSessionControls
+            or EmptyStateActionKind.ClearFilters;
     public bool IsConnectActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
+    public bool IsInventoryToolbarVisible =>
+        RuntimeAvailability == RuntimeAvailability.Available && IsSessionConnected;
     public string EmptyStateLinkText => RuntimeAvailabilityText.GuideLink(strings, RuntimeAvailability);
-    public bool IsEmptyStateVisible => Items.Count == 0;
+    public bool IsEmptyStateVisible =>
+        Items.Count == 0 && RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc;
     public bool IsListVisible => Items.Count > 0;
     public bool IsLoading => InventoryState == VolumeInventoryState.Loading;
     public bool IsStatusVisible => HasInventory ||
@@ -96,6 +112,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
     public bool HasInventory => volumes is not null;
     public bool CanUseRows => CanRefresh && IsSessionConnected && InventoryState == VolumeInventoryState.Ready;
     public bool CanInspectSelected => SelectedVolume is { } row && CanUseIdentity(row);
+    public bool CanDeleteSelected => SelectedVolume is { } row && CanDelete(row);
     public bool IsEmpty => Items.Count == 0;
     public int FilteredCount => Items.Count;
     public int TotalCount => volumes?.Count ?? 0;
@@ -119,6 +136,9 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
     public static string Display(string? value, IUiStrings strings) =>
         string.IsNullOrWhiteSpace(value) ? strings.GetString("VolumesNotReported") : value;
 
+    [RelayCommand]
+    private void ClearFilters() => SearchText = "";
+
     partial void OnSearchTextChanged(string value) => Filter();
     partial void OnSortIndexChanged(int value) => Filter();
     partial void OnRuntimeAvailabilityChanged(RuntimeAvailability value) => Filter();
@@ -128,6 +148,9 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
         !string.IsNullOrWhiteSpace(row.Name) && !row.Name.StartsWith('-') &&
         !row.Name.Any(character => char.IsWhiteSpace(character) || char.IsControl(character)) &&
         uniqueNames.Contains(row.Name);
+
+    public bool CanDelete(VolumeListItem row) =>
+        CanUseIdentity(row) && row.CanDelete;
 
     public void SetSelection(IEnumerable<VolumeListItem> rows)
     {
@@ -139,10 +162,13 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
 
     public void SetSessionConnected(bool connected)
     {
+        DeleteStatus = "";
         if (IsSessionConnected == connected)
             return;
         IsSessionConnected = connected;
         volumes = null;
+        mutationInventory = null;
+        mutationCapabilities = null;
         visibleRows = new(ReferenceEqualityComparer.Instance);
         uniqueNames = new(StringComparer.Ordinal);
         SelectedVolume = null;
@@ -150,6 +176,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
         SetState(connected ? VolumeInventoryState.NotRead : VolumeInventoryState.NotConnected);
         OnPropertyChanged(nameof(CanUseRows));
         OnPropertyChanged(nameof(CanInspectSelected));
+        OnPropertyChanged(nameof(CanDeleteSelected));
     }
 
     public async Task<IReadOnlyList<VolumeSummary>> ReadInventoryAsync(
@@ -174,9 +201,115 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
         }
     }
 
+    public async Task<VolumeInventory> ReadMutationInventoryAsync(
+        Func<CancellationToken, Task<VolumeInventory>> read,
+        RuntimeCapabilityContext capabilities,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        ArgumentNullException.ThrowIfNull(capabilities);
+        if (!IsSessionConnected)
+            throw new InvalidOperationException("Connect to an exact session before reading volume inventory.");
+        SetState(VolumeInventoryState.Loading);
+        try
+        {
+            var snapshot = await read(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            Apply(snapshot, capabilities);
+            return snapshot;
+        }
+        catch
+        {
+            SetState(volumes is null ? VolumeInventoryState.Failed : VolumeInventoryState.Stale);
+            throw;
+        }
+    }
+
+    public async Task<bool> DeleteAsync(
+        VolumeListItem row,
+        Func<ConsentContent, CancellationToken, Task<bool>> confirm,
+        Func<VolumeMutationPlan, VolumeMutationConsent, CancellationToken,
+            Task<VolumeMutationExecutionResult>> execute,
+        Func<CancellationToken, Task<VolumeInventory>> read,
+        RuntimeCapabilityContext capabilities,
+        CancellationToken cancellationToken)
+    {
+        DeleteStatus = "";
+        ArgumentNullException.ThrowIfNull(confirm);
+        ArgumentNullException.ThrowIfNull(execute);
+        ArgumentNullException.ThrowIfNull(read);
+        var target = Items.SingleOrDefault(item =>
+            string.Equals(item.Name, row.Name, StringComparison.Ordinal));
+        if (target is null || !target.CanDelete || mutationInventory is null || !IsSessionConnected)
+        {
+            DeleteStatus = target is null || string.IsNullOrWhiteSpace(target.DeleteUnavailableReason)
+                ? strings.GetString("VolumesDeleteUnavailable")
+                : target.DeleteUnavailableReason;
+            return false;
+        }
+
+        var plan = VolumeMutationPlanner.CreateRemovePlan(mutationInventory, [target.Name], capabilities);
+        if (!await confirm(VolumeConsentText.Remove(strings, target.Volume, plan), cancellationToken))
+            return false;
+
+        VolumeMutationExecutionResult result;
+        try
+        {
+            result = await execute(
+                plan, new(plan.Session, [target.Name]), cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            result = new([new(target.Name, VolumeMutationItemStatus.Unknown,
+                string.Empty)], WasCanceled: false);
+        }
+
+        try
+        {
+            await ReadMutationInventoryAsync(read, capabilities, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            if (result.Items.Any(item => item.Status == VolumeMutationItemStatus.Succeeded))
+                DeleteStatus = strings.GetString("VolumesDeleteRefreshUnknown");
+            else
+                DeleteStatus = strings.GetString("VolumesDeleteOutcomeUnknown");
+            return false;
+        }
+
+        var status = result.Items.Single().Status;
+        DeleteStatus = strings.GetString(status switch
+        {
+            VolumeMutationItemStatus.Succeeded => "VolumesDeleteSucceeded",
+            VolumeMutationItemStatus.Unknown => "VolumesDeleteOutcomeUnknown",
+            _ => "VolumesDeleteFailed"
+        });
+        return status == VolumeMutationItemStatus.Succeeded;
+    }
+
+    public void Apply(VolumeInventory snapshot, RuntimeCapabilityContext capabilities)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(capabilities);
+        Apply(snapshot.Items.Select(item => item.Volume).ToArray());
+        mutationInventory = snapshot;
+        mutationCapabilities = capabilities;
+        Filter();
+    }
+
     public void Apply(IReadOnlyList<VolumeSummary> rows)
     {
         ArgumentNullException.ThrowIfNull(rows);
+        mutationInventory = null;
+        mutationCapabilities = null;
         rows = ReuseUnchangedRows(rows);
         volumes = rows;
         uniqueNames = rows.GroupBy(row => row.Name, StringComparer.Ordinal)
@@ -243,6 +376,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
         OnPropertyChanged(nameof(IsLoading));
         OnPropertyChanged(nameof(CanUseRows));
         OnPropertyChanged(nameof(CanInspectSelected));
+        OnPropertyChanged(nameof(CanDeleteSelected));
     }
 
     private void Filter()
@@ -252,7 +386,24 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
         var keys = volumes is null ? [] : VolumeRowKeys.Assign(volumes);
         var candidates = snapshotItems.Select(entry =>
         {
-            var item = new VolumeListItem(entry.Row, keys[entry.Index]);
+            var detail = mutationInventory?.Items.FirstOrDefault(item =>
+                string.Equals(item.Volume.Name, entry.Row.Name, StringComparison.Ordinal));
+            VolumeMutationPlan? plan = detail is not null && mutationCapabilities is not null
+                ? TryCreateRemovePlan(detail.Volume.Name)
+                : null;
+            var hasSafeIdentity = !string.IsNullOrWhiteSpace(entry.Row.Name) &&
+                !entry.Row.Name.StartsWith('-') &&
+                !entry.Row.Name.Any(character =>
+                    char.IsWhiteSpace(character) || char.IsControl(character)) &&
+                uniqueNames.Contains(entry.Row.Name);
+            var canDelete = CanUseRows && hasSafeIdentity && plan?.IsExecutable == true;
+            var item = new VolumeListItem(entry.Row, keys[entry.Index])
+            {
+                ReferencingContainerCount = detail?.ReferencingContainerCount,
+                CanDelete = canDelete,
+                DeleteUnavailableReason = DeleteUnavailableReason(
+                    plan, detail, CanUseRows, hasSafeIdentity)
+            };
             return item with { DetailsAccessibleName = RowDetailsName(item, strings) };
         });
         var matches = candidates.Where(row =>
@@ -277,12 +428,26 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
             .ThenBy(row => row.Driver, StringComparer.OrdinalIgnoreCase)
             .ThenBy(row => row.Mountpoint, StringComparer.OrdinalIgnoreCase)
             .Select(row => previousItems.TryGetValue((row.Volume, row.RowAutomationId), out var previous)
-                ? previous : row)
+                ? previous.ReferencingContainerCount == row.ReferencingContainerCount &&
+                    previous.CanDelete == row.CanDelete &&
+                    previous.DeleteUnavailableReason == row.DeleteUnavailableReason
+                    ? previous
+                    : previous with
+                    {
+                        ReferencingContainerCount = row.ReferencingContainerCount,
+                        CanDelete = row.CanDelete,
+                        DeleteUnavailableReason = row.DeleteUnavailableReason,
+                        DetailsAccessibleName = row.DetailsAccessibleName
+                    }
+                : row)
             .ToArray();
         if (sorted.Length != Items.Count ||
             sorted.Where((row, index) =>
                 row.Volume != Items[index].Volume ||
-                row.RowAutomationId != Items[index].RowAutomationId).Any())
+                row.RowAutomationId != Items[index].RowAutomationId ||
+                row.CanDelete != Items[index].CanDelete ||
+                row.ReferencingContainerCount != Items[index].ReferencingContainerCount ||
+                row.DeleteUnavailableReason != Items[index].DeleteUnavailableReason).Any())
             Items = sorted;
         visibleRows = new HashSet<VolumeListItem>(Items, ReferenceEqualityComparer.Instance);
         if (SelectedVolume is not null && !Items.Any(row => ReferenceEquals(row, SelectedVolume)))
@@ -303,6 +468,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
         OnPropertyChanged(nameof(TotalCount));
         OnPropertyChanged(nameof(ItemCountText));
         OnPropertyChanged(nameof(CanInspectSelected));
+        OnPropertyChanged(nameof(CanDeleteSelected));
     }
 
     private void UpdateEmptyState()
@@ -332,6 +498,41 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
         };
         EmptyStateTitle = strings.GetString("VolumesEmptyTitle" + suffix);
         EmptyStateSubtitle = strings.GetString("VolumesEmptySubtitle" + suffix);
+    }
+
+    private string DeleteUnavailableReason(
+        VolumeMutationPlan? plan, VolumeInventoryItem? item, bool canUseRows, bool hasSafeIdentity)
+    {
+        if (canUseRows && hasSafeIdentity && plan?.IsExecutable == true)
+            return "";
+        if (!hasSafeIdentity)
+            return strings.GetString("VolumesDeleteUnavailableUsage");
+        if (!canUseRows && plan?.IsExecutable == true)
+            return strings.GetString("VolumesDeleteUnavailable");
+        if (plan?.BlockedReasons.Any(reason =>
+                reason.Code == VolumeMutationBlockCode.InUse) == true)
+            return Format("VolumesDeleteUnavailableInUse",
+                item?.ReferencingContainerCount ?? 0);
+        return strings.GetString(plan is null
+            ? "VolumesDeleteUnavailableUsage"
+            : plan.BlockedReasons.Any(reason =>
+                reason.Code is VolumeMutationBlockCode.UsageUnknown or
+                    VolumeMutationBlockCode.UsageUnavailable)
+                ? "VolumesDeleteUnavailableUsage"
+                : "VolumesDeleteUnavailableCapability");
+    }
+
+    private VolumeMutationPlan? TryCreateRemovePlan(string name)
+    {
+        try
+        {
+            return VolumeMutationPlanner.CreateRemovePlan(
+                mutationInventory!, [name], mutationCapabilities!);
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
     }
 
     private string Format(string key, params object?[] values) =>

@@ -104,13 +104,6 @@
   <data name="SessionStatusEmptyPrivateRoot" xml:space="preserve"><value>Empty private session folder</value></data>
   <data name="SessionFlyoutRetainedSession" xml:space="preserve"><value>A retained PodWin session exists on this PC. Choose Reconnect to use it, or follow the Install channels section of the user guide to remove it before creating a new session.</value></data>
   <data name="SessionFlyoutGuidanceExternalEmptyPrivateRoot" xml:space="preserve"><value>PodWin found an empty private session folder owned by your account. Remove only that empty folder before creating a PodWin session.</value></data>
-  <data name="SessionLaunchCreateTitle" xml:space="preserve"><value>Create PodWin session '{0}'?</value></data>
-  <data name="SessionLaunchCreateExplanation" xml:space="preserve"><value>PodWin will create a new private WSLc session with these settings and start its VM. This uses CPU, memory, and disk space on this PC. The VHDX disk and ownership record are kept at %LOCALAPPDATA%\PodWin.Sessions.Direct after PodWin is uninstalled. PodWin never deletes the retained disk or ownership record. See the Install channels section of the user guide for removal steps. Creating does not prove the session is running. The default and external sessions are not used.</value></data>
-  <data name="SessionLaunchCreateExplanationStore" xml:space="preserve"><value>PodWin will create a new private WSLc session with these settings and start its VM. This uses CPU, memory, and disk space on this PC. The VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sessions.Store after PodWin is uninstalled or Reset. PodWin never deletes the retained disk or ownership record. See the Install channels section of the user guide for removal steps. Creating does not prove the session is running. The default and external sessions are not used.</value></data>
-  <data name="SessionLaunchCreateConfirm" xml:space="preserve"><value>Create session</value></data>
-  <data name="SessionLaunchReconnectTitle" xml:space="preserve"><value>Reconnect to PodWin session '{0}'?</value></data>
-  <data name="SessionLaunchReconnectExplanation" xml:space="preserve"><value>PodWin will reopen its retained private session with the same settings. This can start its VM and use those resources. The state stays unknown until you check it. The default and external sessions are not touched.</value></data>
-  <data name="SessionLaunchReconnectConfirm" xml:space="preserve"><value>Reconnect</value></data>
   <data name="SessionLaunchTerminateTitle" xml:space="preserve"><value>Terminate {0} (ID {1})?</value></data>
   <data name="SessionLaunchTerminateExplanation" xml:space="preserve"><value>This stops this PodWin-owned session and every container running in it; in-memory data is lost. Disks are retained. No other session is affected, including the default and external sessions.</value></data>
   <data name="SessionLaunchTerminateConfirm" xml:space="preserve"><value>Terminate session</value></data>
@@ -205,6 +198,27 @@
   <data name="VolumesRowDetails.Content" xml:space="preserve"><value>Details</value></data>
   <data name="VolumesRowDetails.AutomationProperties.Name" xml:space="preserve"><value>Details</value></data>
   <data name="VolumesRowDetailsName" xml:space="preserve"><value>Details for volume {0}</value></data>
+  <data name="VolumesRowActions.AutomationProperties.Name" xml:space="preserve"><value>Volume actions</value></data>
+  <data name="VolumesRowActions.ToolTipService.ToolTip" xml:space="preserve"><value>Volume actions</value></data>
+  <data name="VolumesRowActions.AccessKey" xml:space="preserve"><value>M</value></data>
+  <data name="VolumesRowActionsCell.AutomationProperties.Name" xml:space="preserve"><value>Volume actions</value></data>
+  <data name="VolumesRowDelete.Text" xml:space="preserve"><value>Delete</value></data>
+  <data name="VolumesRowDelete.AutomationProperties.Name" xml:space="preserve"><value>Delete volume</value></data>
+  <data name="VolumesRowDelete.AccessKey" xml:space="preserve"><value>D</value></data>
+  <data name="VolumesDeleteTitle" xml:space="preserve"><value>Delete volume {0}?</value></data>
+  <data name="VolumesDeleteFieldVolume" xml:space="preserve"><value>Volume</value></data>
+  <data name="VolumesDeleteFieldDriver" xml:space="preserve"><value>Driver</value></data>
+  <data name="VolumesDeleteFieldContainers" xml:space="preserve"><value>Containers using it</value></data>
+  <data name="VolumesDeleteExplanation" xml:space="preserve"><value>Delete volume {0}? Its data will be permanently deleted and cannot be undone.</value></data>
+  <data name="VolumesDeleteConfirm" xml:space="preserve"><value>Delete volume</value></data>
+  <data name="VolumesDeleteUnavailable" xml:space="preserve"><value>Volume deletion is unavailable.</value></data>
+  <data name="VolumesDeleteUnavailableInUse" xml:space="preserve"><value>Delete is unavailable because {0:N0} container(s) use this volume.</value></data>
+  <data name="VolumesDeleteUnavailableUsage" xml:space="preserve"><value>Delete is unavailable because volume usage could not be verified.</value></data>
+  <data name="VolumesDeleteUnavailableCapability" xml:space="preserve"><value>Delete is unavailable for the current device or WSLc capability.</value></data>
+  <data name="VolumesDeleteSucceeded" xml:space="preserve"><value>Volume deleted. The inventory was refreshed.</value></data>
+  <data name="VolumesDeleteFailed" xml:space="preserve"><value>Volume deletion failed. The inventory was refreshed.</value></data>
+  <data name="VolumesDeleteOutcomeUnknown" xml:space="preserve"><value>Volume deletion outcome is unknown. Review the refreshed inventory before continuing.</value></data>
+  <data name="VolumesDeleteRefreshUnknown" xml:space="preserve"><value>Volume deletion succeeded, but the inventory refresh failed. Current inventory is unknown.</value></data>
   <data name="VolumesNotConnected" xml:space="preserve"><value>Not connected. Volume inventory is unknown.</value></data>
   <data name="VolumesNotRead" xml:space="preserve"><value>Connected. Volume inventory hasn't been read.</value></data>
   <data name="VolumesLoadingInitial" xml:space="preserve"><value>Reading volume inventory...</value></data>
@@ -266,6 +280,9 @@
   <data name="VolumeDetailsRevealed" xml:space="preserve"><value>Sensitive values are revealed for this dialog only.</value></data>
   <data name="VolumeDetailsNotReported" xml:space="preserve"><value>Not reported</value></data>
   <data name="VolumeDetailsRedactedValue" xml:space="preserve"><value>&lt;redacted&gt;</value></data>
+  <data name="VolumeDetailsDelete.Content" xml:space="preserve"><value>Delete volume</value></data>
+  <data name="VolumeDetailsDelete.AutomationProperties.Name" xml:space="preserve"><value>Delete volume permanently</value></data>
+  <data name="VolumeDetailsDelete.AccessKey" xml:space="preserve"><value>D</value></data>
   <data name="EnvironmentRuntimeHeading.Text" xml:space="preserve"><value>Runtime versions</value></data>
   <data name="EnvironmentInventoryHeading.Text" xml:space="preserve"><value>Session and inventory</value></data>
   <data name="EnvironmentInventoryLimits.Header" xml:space="preserve"><value>What this inventory does not include</value></data>
@@ -383,11 +400,11 @@
   <data name="CommandPaletteDialog.AutomationProperties.Name" xml:space="preserve"><value>Command palette</value></data>
   <data name="CommandPaletteKeyboardHint.Text" xml:space="preserve"><value>Use the arrow keys to move, Enter to open, and Esc to close.</value></data>
   <data name="ShellNavigation.AutomationProperties.Name" xml:space="preserve"><value>Main navigation</value></data>
-  <data name="ShellNavigation.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+K opens the command palette. Ctrl+1 through Ctrl+4 and Ctrl+6 select menu pages. Ctrl+5 is unassigned. Ctrl+7 opens Settings. Ctrl+8 opens Agent Sandboxes. Alt+Left goes back.</value></data>
+  <data name="ShellNavigation.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+K opens the command palette. Ctrl+1 through Ctrl+6 select Containers, Images, Volumes, Networks, Environment, and Agent Sandboxes. Ctrl+, opens Settings. Ctrl+7 and Ctrl+8 are unassigned. Alt+Left goes back.</value></data>
   <data name="ShellNavHelp.Content" xml:space="preserve"><value>Help</value></data>
   <data name="ShellNavHelp.AutomationProperties.Name" xml:space="preserve"><value>Help — User guide</value></data>
   <data name="ShellNavHelp.AutomationProperties.HelpText" xml:space="preserve"><value>Open the PodWin user guide (F1).</value></data>
-  <data name="ShellNavHelp.AccessKey" xml:space="preserve"><value>9</value></data>
+  <data name="ShellNavHelp.AccessKey" xml:space="preserve"><value>G</value></data>
   <data name="ShellTitleBar.Subtitle" xml:space="preserve"><value>WSLc container manager</value></data>
   <data name="ShellCommandPaletteButton.AutomationProperties.Name" xml:space="preserve"><value>Search or jump to</value></data>
   <data name="ShellCommandPaletteButton.AutomationProperties.AcceleratorKey" xml:space="preserve"><value>Control+K</value></data>
@@ -412,9 +429,8 @@
   <data name="ShellNavCompose.AutomationProperties.HelpText" xml:space="preserve"><value>Not available in PodWin 1.0</value></data>
   <data name="ShellNavEnvironment.Content" xml:space="preserve"><value>Environment</value></data>
   <data name="ShellNavEnvironment.AutomationProperties.Name" xml:space="preserve"><value>Environment</value></data>
-  <data name="ShellNavEnvironment.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+6</value></data>
-  <data name="AgentSandboxesNavigation.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+8</value></data>
-  <data name="ShellPaneFooterRuntime.Text" xml:space="preserve"><value>Not a Docker Engine client</value></data>
+  <data name="ShellNavEnvironment.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+5</value></data>
+  <data name="AgentSandboxesNavigation.AutomationProperties.HelpText" xml:space="preserve"><value>Ctrl+6</value></data>
   <data name="ShellPaneFooterFree.Text" xml:space="preserve"><value>Direct</value></data>
   <data name="ShellPaneFooterChannelDirect" xml:space="preserve"><value>Direct</value></data>
   <data name="ShellPaneFooterChannelStore" xml:space="preserve"><value>Microsoft Store</value></data>
@@ -473,7 +489,6 @@
   <data name="PrerequisiteBlockedEmptySubtitle" xml:space="preserve"><value>PodWin can't look for WSLc sessions until the prerequisites above are met.</value></data>
   <data name="RuntimeUnavailableEmptyTitle" xml:space="preserve"><value>Container features aren't available on this PC</value></data>
   <data name="RuntimeUnavailableEmptySubtitle" xml:space="preserve"><value>PodWin runs natively on Arm64, but WSLc runtime features are unavailable on Arm64 in this version.</value></data>
-  <data name="RuntimeUnavailableGuideLink" xml:space="preserve"><value>Learn about Arm64 support</value></data>
   <data name="EnvironmentRuntimeUnavailableValue" xml:space="preserve"><value>Unavailable on Arm64 PCs in this version</value></data>
   <data name="EnvironmentRuntimeUnavailableMessage" xml:space="preserve"><value>Container features are unavailable on this Arm64 PC in this version.</value></data>
   <data name="AgentSandboxesRuntimeUnavailableTitle" xml:space="preserve"><value>Agent sandboxes are unavailable</value></data>
@@ -511,10 +526,9 @@
   <data name="DiscoveryPrerequisiteSdkProbeMessage" xml:space="preserve"><value>The WSLc SDK component check could not complete, so readiness is unknown. Review Microsoft WSLc guidance or ask your administrator, then choose Check again.</value></data>
   <data name="DiscoveryPrerequisiteFallbackTitle" xml:space="preserve"><value>Runtime readiness is unknown</value></data>
   <data name="DiscoveryPrerequisiteFallbackMessage" xml:space="preserve"><value>PodWin could not determine runtime readiness. Review Microsoft's WSL troubleshooting guidance and choose Check again.</value></data>
-  <data name="ShellSnapshotText.Text" xml:space="preserve"><value>Not connected. No inventory has been read.</value></data>
   <data name="ShellBusyRing.AutomationProperties.Name" xml:space="preserve"><value>WSLc operation in progress</value></data>
   <data name="ShellNavSettingsName" xml:space="preserve"><value>Settings</value></data>
-  <data name="ShellNavSettingsHelpText" xml:space="preserve"><value>Ctrl+7</value></data>
+  <data name="ShellNavSettingsHelpText" xml:space="preserve"><value>Ctrl+,</value></data>
   <data name="ShellNavigationPaneOpened" xml:space="preserve"><value>Navigation pane opened</value></data>
   <data name="ShellNavigationPaneClosed" xml:space="preserve"><value>Navigation pane closed</value></data>
   <data name="ShellSessionsNone" xml:space="preserve"><value>No existing sessions</value></data>
@@ -526,7 +540,6 @@
   <data name="ShellDialogCancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="ShellUpdateBusyTitle" xml:space="preserve"><value>Update in progress</value></data>
   <data name="ShellUpdateBusyMessage" xml:space="preserve"><value>Finish or cancel the update action before using WSLc.</value></data>
-  <data name="ShellSnapshotNone" xml:space="preserve"><value>No inventory result was applied.</value></data>
   <data name="ShellSnapshotStale" xml:space="preserve"><value>Stale - last successful snapshot: {0:g}. The failed operation did not replace it.</value></data>
   <data name="ShellSnapshotContainersOne" xml:space="preserve"><value>1 container</value></data>
   <data name="ShellSnapshotContainersMany" xml:space="preserve"><value>{0:N0} containers</value></data>
@@ -602,7 +615,7 @@
   <data name="ShellUpdateRestartFailedClose" xml:space="preserve"><value>Close PodWin</value></data>
   <data name="ShellDescriptionContainers" xml:space="preserve"><value>Inspect containers and logs.</value></data>
   <data name="ShellDescriptionImages" xml:space="preserve"><value>Inspect images in the connected session.</value></data>
-  <data name="ShellDescriptionVolumes" xml:space="preserve"><value>Browse read-only volume inventory and details in the connected session.</value></data>
+  <data name="ShellDescriptionVolumes" xml:space="preserve"><value>Browse volume inventory and details, and delete unused volumes in the connected session.</value></data>
   <data name="ShellDescriptionNetworks" xml:space="preserve"><value>Inspect networks in an owned session.</value></data>
   <data name="ShellDescriptionCompose" xml:space="preserve"><value>Review PodWin's Compose file support.</value></data>
   <data name="ShellDescriptionEnvironment" xml:space="preserve"><value>Discovered runtime versions, sessions, and last-known inventory.</value></data>
@@ -796,7 +809,7 @@
   <data name="AgentSandboxPolicy" xml:space="preserve"><value>Requested allowlist: {0}. Production enforcement is not qualified; no secure-network claim.</value></data>
   <data name="AgentSandboxKillName" xml:space="preserve"><value>Kill Switch - stop only, sandbox {0}; no disk deletion.</value></data>
   <data name="AgentSandboxSettingsTitle.Text" xml:space="preserve"><value>Agent sandboxes</value></data>
-  <data name="AgentSandboxSettingsDisclosure.Text" xml:space="preserve"><value>Enable MCP for each launch in Agent Sandboxes (Ctrl+8). Saved preferences never start a listener or grant consent, and sandboxes run with networking disabled.</value></data>
+  <data name="AgentSandboxSettingsDisclosure.Text" xml:space="preserve"><value>Enable MCP for each launch in Agent Sandboxes (Ctrl+6). Saved preferences never start a listener or grant consent, and sandboxes run with networking disabled.</value></data>
   <data name="CommandPaletteContainerTitle" xml:space="preserve"><value>Container: {0}</value></data>
   <data name="CommandPaletteContainerDetails" xml:space="preserve"><value>{0} | Image: {1} | ID: {2}</value></data>
   <data name="CommandPaletteImageTitle" xml:space="preserve"><value>Image: {0}</value></data>
@@ -966,7 +979,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
     <comment>Release notes group title; version numbers must stay unchanged.</comment>
   </data>
   <data name="AboutNotesQualifiedBody.Text" xml:space="preserve">
-    <value>With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. Stats and events are Core-only and are not shown in the UI. Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route. Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running. On 3.0.5, volume removal and ordinary container actions stay unavailable. On Windows 11 24H2 and 25H2 (builds 26100 and 26200), owned-session, image-pull, and agent-sandbox SDK routes require the installed WSLc 3.0.5 runtime; installed runtimes 3.0.3 and 3.0.4 remain qualified for those SDK routes only on build 26300. CLI reads remain independent of the installed runtime.</value>
+    <value>With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. Stats and events are Core-only and are not shown in the UI. Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route. Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running. On WSLc 3.0.5, volume removal works only on the qualified x64 builds 26100, 26200 and 26300; ordinary container actions stay unavailable. On Windows 11 24H2 and 25H2 (builds 26100 and 26200), owned-session, image-pull, and agent-sandbox SDK routes require the installed WSLc 3.0.5 runtime; installed runtimes 3.0.3 and 3.0.4 remain qualified for those SDK routes only on build 26300. CLI reads remain independent of the installed runtime.</value>
   </data>
   <data name="AboutNotesUnsupportedHeader.Text" xml:space="preserve">
     <value>Other WSLc versions</value>
@@ -1020,7 +1033,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
     <value>Appearance</value>
   </data>
   <data name="SettingsAppearancePicker.AccessKey" xml:space="preserve">
-    <value>A</value>
+    <value>3</value>
   </data>
   <data name="SettingsAppearanceWindows.Content" xml:space="preserve">
     <value>Use Windows setting</value>
@@ -1047,7 +1060,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
     <value>Open logs folder for local diagnostics</value>
   </data>
   <data name="SettingsOpenLogsFolder.AccessKey" xml:space="preserve">
-    <value>G</value>
+    <value>4</value>
   </data>
   <data name="SettingsDistributionTitle.Text" xml:space="preserve">
     <value>Distribution</value>
@@ -1644,6 +1657,30 @@ Metadata:
   <data name="NetworksCopyIdCopied" xml:space="preserve"><value>Full ID of network {0} copied. It is excluded from clipboard history and not synced to other devices.</value></data>
   <data name="NetworksCopyIdFailed" xml:space="preserve"><value>The Windows clipboard is unavailable. No network ID was copied; try again.</value></data>
   <data name="NetworksCopyIdStale" xml:space="preserve"><value>That network is no longer in the current list. No ID was copied; read networks again.</value></data>
+  <data name="NetworksRowActions.AutomationProperties.Name" xml:space="preserve"><value>Network actions</value></data>
+  <data name="NetworksRowActions.ToolTipService.ToolTip" xml:space="preserve"><value>Network actions</value></data>
+  <data name="NetworksRowActions.AccessKey" xml:space="preserve"><value>M</value></data>
+  <data name="NetworksRowDelete.Text" xml:space="preserve"><value>Delete</value></data>
+  <data name="NetworksRowDelete.AutomationProperties.Name" xml:space="preserve"><value>Delete network</value></data>
+  <data name="NetworksRowDelete.AccessKey" xml:space="preserve"><value>D</value></data>
+  <data name="NetworksDeleteTitle" xml:space="preserve"><value>Delete network {0}?</value></data>
+  <data name="NetworksDeleteFieldNetwork" xml:space="preserve"><value>Network</value></data>
+  <data name="NetworksDeleteFieldId" xml:space="preserve"><value>Short ID</value></data>
+  <data name="NetworksDeleteFieldDriver" xml:space="preserve"><value>Driver</value></data>
+  <data name="NetworksDeleteExplanation" xml:space="preserve"><value>Delete network {0} ({1})? This permanently removes it from the exact session and cannot be undone.</value></data>
+  <data name="NetworksDeleteConfirm" xml:space="preserve"><value>Delete network</value></data>
+  <data name="NetworksDeleteUnavailable" xml:space="preserve"><value>Network deletion is unavailable.</value></data>
+  <data name="NetworksDeleteUnavailableBuiltIn" xml:space="preserve"><value>Delete is unavailable because built-in networks cannot be deleted.</value></data>
+  <data name="NetworksDeleteUnavailableAttached" xml:space="preserve"><value>Delete is unavailable because {0:N0} container(s) are attached to this network.</value></data>
+  <data name="NetworksDeleteUnavailableUnknown" xml:space="preserve"><value>Delete is unavailable because network attachment state could not be verified.</value></data>
+  <data name="NetworksDeleteUnavailableCapability" xml:space="preserve"><value>Delete is unavailable for the current device or WSLc capability.</value></data>
+  <data name="NetworksDeleteUnavailableArm64" xml:space="preserve"><value>Delete is unavailable on ARM64.</value></data>
+  <data name="NetworksDeleteUnavailableDisconnected" xml:space="preserve"><value>Connect to the exact session before deleting this network.</value></data>
+  <data name="NetworksDeleteUnavailableIdentity" xml:space="preserve"><value>Delete is unavailable because the network identity could not be verified.</value></data>
+  <data name="NetworksDeleteSucceeded" xml:space="preserve"><value>Network deleted. The inventory was refreshed.</value></data>
+  <data name="NetworksDeleteFailed" xml:space="preserve"><value>Network deletion failed. The inventory was refreshed.</value></data>
+  <data name="NetworksDeleteOutcomeUnknown" xml:space="preserve"><value>Network deletion outcome is unknown. Review the refreshed inventory before continuing.</value></data>
+  <data name="NetworksDeleteRefreshUnknown" xml:space="preserve"><value>Network deletion succeeded, but the inventory refresh failed. Current inventory is unknown.</value></data>
   <data name="NetworksOwnerRequired" xml:space="preserve">
     <value>Connect an owned, running session to read networks.</value>
   </data>
@@ -1792,4 +1829,42 @@ Metadata:
   <data name="ImagePullOpenSessionControls.Content" xml:space="preserve"><value>Open session controls</value></data>
   <data name="ImagePullOpenSessionControls.AutomationProperties.Name" xml:space="preserve"><value>Open session controls in the title bar</value></data>
   <data name="ImagePullOpenSessionControls.ToolTipService.ToolTip" xml:space="preserve"><value>Open the session controls in the title bar</value></data>
+  <!-- AUD-02 (Track 2) -->
+  <data name="CommandPaletteShortcutComma" xml:space="preserve"><value>Ctrl+,</value></data>
+  <data name="SessionStatusRetainedUnusableCompact" xml:space="preserve"><value>Session data needs attention</value></data>
+  <!-- AUD-03 (Track 3) -->
+  <data name="Arm64SupportSettings.Content" xml:space="preserve"><value>Settings</value></data>
+  <data name="Arm64SupportUserGuide.Content" xml:space="preserve"><value>User guide</value></data>
+  <data name="Arm64LearnAboutSupport.Content" xml:space="preserve"><value>Learn about Arm64 support</value></data>
+  <data name="Arm64LearnAboutSupport.AutomationProperties.Name" xml:space="preserve"><value>Learn about Arm64 support</value></data>
+  <data name="RuntimeUnavailableActions.AutomationProperties.Name" xml:space="preserve"><value>Arm64 support actions</value></data>
+  <data name="FirstRunSetupCard.AutomationProperties.Name" xml:space="preserve"><value>Set up PodWin</value></data>
+  <data name="FirstRunCopyPath.Content" xml:space="preserve"><value>Copy path</value></data>
+  <data name="FirstRunCopyPath.AutomationProperties.Name" xml:space="preserve"><value>Copy path to clipboard</value></data>
+  <data name="FirstRunCopyPath.ToolTipService.ToolTip" xml:space="preserve"><value>Copy path to clipboard</value></data>
+  <data name="SessionLaunchCreateConnectConfirm" xml:space="preserve"><value>Create &amp; connect</value></data>
+  <data name="SessionLaunchCreateConnectExplanation" xml:space="preserve"><value>PodWin will, in order:
+1. create the private PodWin WSLc session with these settings and start its VM;
+2. verify that the exact session is running;
+3. read its container, image, and volume inventory.
+This uses CPU, memory, and disk space on this PC. The VHDX disk and ownership record are kept at %LOCALAPPDATA%\PodWin.Sessions.Direct after PodWin is uninstalled. PodWin never deletes the retained disk or ownership record. See the Install channels section of the user guide for removal steps. The default and external sessions are not used. If any step fails, PodWin stops the sequence and reports the failure.</value></data>
+  <data name="SessionLaunchCreateConnectExplanationStore" xml:space="preserve"><value>PodWin will, in order:
+1. create the private PodWin WSLc session with these settings and start its VM;
+2. verify that the exact session is running;
+3. read its container, image, and volume inventory.
+This uses CPU, memory, and disk space on this PC. The VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sessions.Store after PodWin is uninstalled or Reset. PodWin never deletes the retained disk or ownership record. See the Install channels section of the user guide for removal steps. The default and external sessions are not used. If any step fails, PodWin stops the sequence and reports the failure.</value></data>
+  <data name="SessionLaunchCreateConnectTitle" xml:space="preserve"><value>Create &amp; connect '{0}'?</value></data>
+  <data name="SessionLaunchReconnectConnectConfirm" xml:space="preserve"><value>Reconnect &amp; connect</value></data>
+  <data name="SessionLaunchReconnectConnectExplanation" xml:space="preserve"><value>PodWin will, in order:
+1. reopen the retained private PodWin WSLc session;
+2. verify that the exact session is running;
+3. read its container, image, and volume inventory.
+Reopening can start its VM and consume CPU, memory, and disk space on this PC. The default and external sessions are not used. If any step fails, PodWin stops the sequence and reports the failure.</value></data>
+  <data name="SessionLaunchReconnectConnectTitle" xml:space="preserve"><value>Reconnect &amp; connect to '{0}'?</value></data>
+  <!-- AUD-04 / AUD-21 (Track 4) -->
+  <data name="ContainersPageContent.AutomationProperties.Name" xml:space="preserve"><value>Containers page</value></data>
+  <data name="ImagesPageContent.AutomationProperties.Name" xml:space="preserve"><value>Images page</value></data>
+  <data name="VolumesPageContent.AutomationProperties.Name" xml:space="preserve"><value>Volumes page</value></data>
+  <data name="NetworksPageContent.AutomationProperties.Name" xml:space="preserve"><value>Networks page</value></data>
+  <data name="EmptyStateClearFiltersActionText" xml:space="preserve"><value>Clear filters</value></data>
 </root>

@@ -12,6 +12,50 @@ public sealed class NetworksViewModelTests
         "3.0.4", null, null, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
     private static readonly RuntimeSession target = new(51, "owned synthetic");
 
+    [Theory]
+    [InlineData(RuntimeAvailability.PrerequisitesBlocked)]
+    [InlineData(RuntimeAvailability.UnavailableOnThisPc)]
+    public void InventoryToolbarVisibilityFollowsConnectionAndRuntimeAvailability(
+        RuntimeAvailability unavailable)
+    {
+        var model = new NetworksViewModel(LocalizationTests.English, new Reader());
+
+        Assert.False(model.IsInventoryToolbarVisible);
+        model.UpdateAvailability();
+        Assert.True(model.IsInventoryToolbarVisible);
+
+        model.RuntimeAvailability = unavailable;
+        Assert.False(model.IsInventoryToolbarVisible);
+    }
+
+    [Fact]
+    public async Task ClearFiltersRestoresNetworkSnapshotWithoutRuntimeDispatch()
+    {
+        var source = new Reader();
+        var model = new NetworksViewModel(LocalizationTests.English, source);
+        await model.RefreshAsync(context, new Consent(true), default);
+        model.SearchText = "missing";
+
+        Assert.Equal(EmptyStateActionKind.ClearFilters, model.EmptyStateAction);
+        Assert.Equal("Clear filters", model.EmptyStateActionText);
+
+        model.ClearFiltersCommand.Execute(null);
+
+        Assert.Equal(1, source.Calls);
+        Assert.Equal("", model.SearchText);
+        Assert.Single(model.Items);
+        Assert.False(model.IsEmptyStateActionVisible);
+
+        source.OnRead = () => throw new IOException();
+        await model.RefreshAsync(context, new Consent(true), default);
+        model.SearchText = "still-missing";
+        Assert.NotEqual(EmptyStateActionKind.ClearFilters, model.EmptyStateAction);
+        source.OnRead = null;
+        source.Rows = [];
+        await model.RefreshAsync(context, new Consent(true), default);
+        Assert.NotEqual(EmptyStateActionKind.ClearFilters, model.EmptyStateAction);
+    }
+
     [Fact]
     public async Task NavigationAndUnavailableOwnerNeverReadOrAskForConsent()
     {
@@ -343,7 +387,7 @@ public sealed class NetworksViewModelTests
         Assert.True(model.IsEmpty);
         Assert.Equal("No matching networks", model.EmptyStateTitle);
         Assert.Equal("Change or clear the network filter.", model.EmptyStateSubtitle);
-        Assert.Equal(EmptyStateActionKind.None, model.EmptyStateAction);
+        Assert.Equal(EmptyStateActionKind.ClearFilters, model.EmptyStateAction);
         Assert.Equal(1, source.Calls);
     }
 
@@ -408,6 +452,12 @@ public sealed class NetworksViewModelTests
                 Assert.False(string.IsNullOrWhiteSpace(resources["NetworksCopyIdName"]));
                 continue;
             }
+            if (uid == "NetworksRowActions")
+            {
+                Assert.False(string.IsNullOrWhiteSpace(
+                    resources["NetworksRowActions.AutomationProperties.Name"]));
+                continue;
+            }
             Assert.False(string.IsNullOrWhiteSpace(resources[uid + ".AutomationProperties.Name"]));
             if (uid is "NetworksRead" or "NetworksOpenSessionControls" || control.Name.LocalName != "Button")
                 continue;
@@ -421,7 +471,323 @@ public sealed class NetworksViewModelTests
         Assert.Contains("owned, running session", resources["NetworksOwnerRequired"]);
     }
 
+    [Fact]
+    public async Task DeleteDisabledWithExactReasonForBuiltInNetwork()
+    {
+        var row = await DeleteRowAsync(name: "bridge");
+
+        Assert.False(row.CanDelete);
+        Assert.Equal("Delete is unavailable because built-in networks cannot be deleted.",
+            row.DeleteUnavailableReason);
+    }
+
+    [Fact]
+    public async Task DeleteDisabledWithExactReasonForAttachedNetwork()
+    {
+        var row = await DeleteRowAsync(attached: 2);
+
+        Assert.False(row.CanDelete);
+        Assert.Equal("Delete is unavailable because 2 container(s) are attached to this network.",
+            row.DeleteUnavailableReason);
+    }
+
+    [Fact]
+    public async Task DeleteDisabledWithExactReasonWhenAttachmentsAreUnknown()
+    {
+        var row = await DeleteRowAsync(attached: null);
+
+        Assert.False(row.CanDelete);
+        Assert.Equal("Delete is unavailable because network attachment state could not be verified.",
+            row.DeleteUnavailableReason);
+    }
+
+    [Fact]
+    public async Task DeleteDisabledWithExactReasonWhenCapabilityIsUnavailable()
+    {
+        var row = await DeleteRowAsync(capabilities: context with { ClientVersion = "3.0.5" });
+
+        Assert.False(row.CanDelete);
+        Assert.Equal("Delete is unavailable for the current device or WSLc capability.",
+            row.DeleteUnavailableReason);
+    }
+
+    [Fact]
+    public async Task DeleteDisabledWithExactReasonOnArm64()
+    {
+        var row = await DeleteRowAsync(
+            capabilities: context with { Architecture = RuntimeArchitecture.Arm64 });
+
+        Assert.False(row.CanDelete);
+        Assert.Equal("Delete is unavailable on ARM64.", row.DeleteUnavailableReason);
+    }
+
+    [Fact]
+    public async Task DeleteDisabledWithExactReasonWhenDisconnected()
+    {
+        var (model, row) = await DeleteModelAsync(connected: false);
+
+        Assert.False(model.CanDelete(row));
+        Assert.Equal("Connect to the exact session before deleting this network.",
+            row.DeleteUnavailableReason);
+    }
+
+    [Fact]
+    public async Task DeleteEnabledForDetachedUserNetworkOnCapableContext()
+    {
+        var (model, row) = await DeleteModelAsync();
+
+        Assert.True(model.CanDelete(row));
+        Assert.Equal("", row.DeleteUnavailableReason);
+    }
+
+    [Fact]
+    public async Task RefreshThroughNetworkInventoryReaderEnablesDelete()
+    {
+        var source = new Reader();
+        var model = new NetworksViewModel(LocalizationTests.English, source, () => true);
+        model.SetSessionConnected(target);
+        model.UpdateAvailability();
+
+        await model.RefreshAsync(
+            context, new Consent(true),
+            (_, _, _) => Task.FromResult(DeleteInventory()),
+            default);
+
+        var row = Assert.Single(model.Items);
+        Assert.True(row.CanDelete);
+        Assert.True(model.CanDelete(row));
+        Assert.Equal("", row.DeleteUnavailableReason);
+        Assert.Equal(0, source.Calls);
+        Assert.Equal(NetworkInventoryState.Ready, model.State);
+    }
+
+    [Fact]
+    public async Task NetworkInventoryReaderFailureClearsDeleteAuthority()
+    {
+        var source = new Reader();
+        var model = new NetworksViewModel(LocalizationTests.English, source, () => true);
+        model.SetSessionConnected(target);
+        model.UpdateAvailability();
+        await model.RefreshAsync(
+            context, new Consent(true),
+            (_, _, _) => Task.FromResult(DeleteInventory()),
+            default);
+        var staleRow = Assert.Single(model.Items);
+
+        await model.RefreshAsync(
+            context, new Consent(true),
+            (_, _, _) => throw new IOException("private mutation inventory failure"),
+            default);
+
+        Assert.Empty(model.Items);
+        Assert.False(model.CanDelete(staleRow));
+        Assert.False(model.HasInventory);
+        Assert.Equal(NetworkInventoryState.Failed, model.State);
+        Assert.Equal(
+            "Network read failed or is unavailable. No current network inventory is available; " +
+            "confirm the owner state and runtime capabilities before retrying.",
+            model.Status);
+        Assert.DoesNotContain("private mutation inventory failure", model.Status);
+        Assert.Equal(0, source.Calls);
+    }
+
+    [Fact]
+    public async Task ConsentNamesNetworkShortIdDriverAndExactSession()
+    {
+        var (model, row) = await DeleteModelAsync();
+        ConsentContent? shown = null;
+
+        await model.DeleteAsync(
+            row, (content, _) =>
+            {
+                shown = content;
+                return Task.FromResult(false);
+            },
+            (_, _, _) => throw new InvalidOperationException("Mutation must not run."),
+            _ => throw new InvalidOperationException("Refresh must not run."),
+            context, default);
+
+        var content = Assert.IsType<ConsentContent>(shown);
+        Assert.Equal("Delete network prod-net?", content.Title);
+        Assert.Contains(content.Fields, field => field.Label == "Network" && field.Value == "prod-net");
+        Assert.Contains(content.Fields, field => field.Label == "Short ID" && field.Value == longId[..12]);
+        Assert.Contains(content.Fields, field => field.Label == "Driver" && field.Value == "bridge");
+        Assert.Contains(content.Fields, field => field.Label == "Session" && field.Value == target.Name);
+        Assert.Equal("Delete network prod-net (" + longId[..12] +
+            ")? This permanently removes it from the exact session and cannot be undone.",
+            content.Explanation);
+        Assert.Equal("Delete network", content.PrimaryButton);
+        Assert.Equal("Cancel", content.CloseButton);
+        Assert.Equal(ConsentTone.Caution, content.Tone);
+    }
+
+    [Fact]
+    public async Task DecliningNetworkDeleteRecordsNoMutation()
+    {
+        var (model, row) = await DeleteModelAsync();
+        var mutations = 0;
+
+        var deleted = await model.DeleteAsync(
+            row, (_, _) => Task.FromResult(false),
+            (_, _, _) =>
+            {
+                mutations++;
+                return Task.FromResult(new NetworkMutationExecutionResult(
+                    NetworkMutationStatus.Succeeded, false, ""));
+            },
+            _ => throw new InvalidOperationException("Refresh must not run."),
+            context, default);
+
+        Assert.False(deleted);
+        Assert.Equal(0, mutations);
+    }
+
+    [Theory]
+    [InlineData(NetworkMutationStatus.Failed,
+        "Network deletion failed. The inventory was refreshed.")]
+    [InlineData(NetworkMutationStatus.Unknown,
+        "Network deletion outcome is unknown. Review the refreshed inventory before continuing.")]
+    public async Task NetworkDeleteFailureOutcomesRemainHonest(
+        NetworkMutationStatus result, string expectedStatus)
+    {
+        var (model, row) = await DeleteModelAsync();
+        var reads = 0;
+
+        var deleted = await model.DeleteAsync(
+            row, (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new NetworkMutationExecutionResult(result, false, "")),
+            _ =>
+            {
+                reads++;
+                return Task.FromResult(DeleteInventory());
+            },
+            context, default);
+
+        Assert.False(deleted);
+        Assert.Equal(1, reads);
+        Assert.Equal(expectedStatus, model.DeleteStatus);
+    }
+
+    [Fact]
+    public async Task NetworkDeleteExecutorExceptionLeavesOutcomeUnknownAfterRefresh()
+    {
+        var (model, row) = await DeleteModelAsync();
+        var reads = 0;
+
+        var deleted = await model.DeleteAsync(
+            row, (_, _) => Task.FromResult(true),
+            (_, _, _) => throw new InvalidOperationException("executor failed"),
+            _ =>
+            {
+                reads++;
+                return Task.FromResult(DeleteInventory());
+            },
+            context, default);
+
+        Assert.False(deleted);
+        Assert.Equal(1, reads);
+        Assert.Equal("Network deletion outcome is unknown. Review the refreshed inventory before continuing.",
+            model.DeleteStatus);
+    }
+
+    [Fact]
+    public async Task SuccessfulNetworkDeleteRereadsInventory()
+    {
+        var (model, row) = await DeleteModelAsync();
+        var reads = 0;
+
+        var deleted = await model.DeleteAsync(
+            row, (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new NetworkMutationExecutionResult(
+                NetworkMutationStatus.Succeeded, false, "")),
+            _ =>
+            {
+                reads++;
+                return Task.FromResult(new NetworkMutationInventory(target, []));
+            },
+            context, default);
+
+        Assert.True(deleted);
+        Assert.Equal(1, reads);
+        Assert.Empty(model.Items);
+        Assert.Equal("Network deleted. The inventory was refreshed.", model.DeleteStatus);
+    }
+
+    [Fact]
+    public async Task SuccessfulNetworkDeleteWithFailedRefreshReportsUnknownInventory()
+    {
+        var (model, row) = await DeleteModelAsync();
+
+        var deleted = await model.DeleteAsync(
+            row, (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new NetworkMutationExecutionResult(
+                NetworkMutationStatus.Succeeded, false, "")),
+            _ => throw new IOException("refresh failed"),
+            context, default);
+
+        Assert.False(deleted);
+        Assert.Equal(
+            "Network deletion succeeded, but the inventory refresh failed. Current inventory is unknown.",
+            model.DeleteStatus);
+    }
+
+    [Fact]
+    public async Task SessionChangeBetweenConfirmAndDispatchRecordsNoMutation()
+    {
+        var (model, row) = await DeleteModelAsync();
+        var mutations = 0;
+
+        var deleted = await model.DeleteAsync(
+            row,
+            (_, _) =>
+            {
+                model.SetSessionConnected(new(52, "replacement"));
+                return Task.FromResult(true);
+            },
+            (_, _, _) =>
+            {
+                mutations++;
+                return Task.FromResult(new NetworkMutationExecutionResult(
+                    NetworkMutationStatus.Succeeded, false, ""));
+            },
+            _ => Task.FromResult(DeleteInventory()),
+            context, default);
+
+        Assert.False(deleted);
+        Assert.Equal(0, mutations);
+        Assert.Equal("Connect to the exact session before deleting this network.",
+            model.DeleteStatus);
+    }
+
     private static readonly string longId = string.Concat(Enumerable.Repeat("0123456789abcdef", 4));
+
+    private static async Task<NetworkListItem> DeleteRowAsync(
+        string name = "prod-net",
+        int? attached = 0,
+        RuntimeCapabilityContext? capabilities = null)
+    {
+        var (_, row) = await DeleteModelAsync(name, attached, true, capabilities);
+        return row;
+    }
+
+    private static Task<(NetworksViewModel Model, NetworkListItem Row)> DeleteModelAsync(
+        string name = "prod-net",
+        int? attached = 0,
+        bool connected = true,
+        RuntimeCapabilityContext? capabilities = null)
+    {
+        var model = new NetworksViewModel(
+            LocalizationTests.English, new Reader(), () => connected);
+        model.SetSessionConnected(connected ? target : null);
+        model.UpdateAvailability();
+        var capability = capabilities ?? context;
+        model.Apply(DeleteInventory(name, attached), capability);
+        return Task.FromResult((model, Assert.Single(model.Items)));
+    }
+
+    private static NetworkMutationInventory DeleteInventory(
+        string name = "prod-net", int? attached = 0) =>
+        new(target, [new(WithId(longId, name), attached)]);
 
     [Fact]
     public async Task CopyIdWritesOnlyTheFullIdPrivatelyWithoutReadingRuntime()

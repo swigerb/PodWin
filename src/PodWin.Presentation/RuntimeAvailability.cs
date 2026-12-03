@@ -20,7 +20,5 @@ public static class RuntimeAvailabilityText
             : "PrerequisiteBlockedEmptySubtitle");
 
     public static string GuideLink(IUiStrings strings, RuntimeAvailability availability) =>
-        availability == RuntimeAvailability.UnavailableOnThisPc
-            ? strings.GetString("RuntimeUnavailableGuideLink")
-            : "";
+        "";
 }

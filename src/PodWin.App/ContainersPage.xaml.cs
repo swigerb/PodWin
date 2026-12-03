@@ -300,7 +300,11 @@ public sealed partial class ContainersPage : Page
         {
             RequestedTheme = ActualTheme
         }, dialog => dialog.SelectSection(section), pages.AppLifetimeToken);
-        if (!pages.AppLifetimeToken.IsCancellationRequested && openerStillCurrent() &&
+        if (!pages.AppLifetimeToken.IsCancellationRequested &&
+            XamlRoot is { } root &&
+            root.Content is FrameworkElement content &&
+            content.XamlRoot == root &&
+            openerStillCurrent() &&
             opener.FocusState == FocusState.Unfocused)
             opener.Focus(FocusState.Programmatic);
     }
@@ -371,23 +375,28 @@ public sealed partial class ContainersPage : Page
     public static string EmptyStateActionAutomationId(EmptyStateActionKind action) => action switch
     {
         EmptyStateActionKind.Connect => "ContainersConnectSession",
+        EmptyStateActionKind.ClearFilters => "ContainersClearFilters",
         EmptyStateActionKind.Unavailable or EmptyStateActionKind.None => "",
         _ => ""
     };
 
     private void EmptyStateAction_Click(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.EmptyStateAction == EmptyStateActionKind.Connect)
-            EmptyStateConnect_Click(sender, e);
+        switch (ViewModel.EmptyStateAction)
+        {
+            case EmptyStateActionKind.Connect:
+                EmptyStateConnect_Click(sender, e);
+                break;
+            case EmptyStateActionKind.ClearFilters:
+                ViewModel.ClearFiltersCommand.Execute(null);
+                if (XamlRoot is not null)
+                    ContainerFilter.Focus(FocusState.Programmatic);
+                break;
+        }
     }
 
     private void EmptyStateConnect_Click(object sender, RoutedEventArgs e) => pages.ConnectOrOpenSession();
 
-    private async void RuntimeUnavailableGuide_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Control opener)
-            await pages.OpenRuntimeUnavailableGuide(opener);
-    }
     private async void Refresh_Click(object sender, RoutedEventArgs e)
     {
         var focusedRow = GetFocusedRow();

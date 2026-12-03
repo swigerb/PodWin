@@ -10,6 +10,69 @@ public sealed class ImageListTests
     private static readonly ImageSummary tagged = new(digest, "example/web", "stable", "24 MB");
     private static readonly ImageSummary dangling = new(otherDigest, "<none>", "<none>", "12 MB");
 
+    [Theory]
+    [InlineData(RuntimeAvailability.PrerequisitesBlocked)]
+    [InlineData(RuntimeAvailability.UnavailableOnThisPc)]
+    public void InventoryToolbarVisibilityFollowsConnectionAndRuntimeAvailability(
+        RuntimeAvailability unavailable)
+    {
+        var model = NewModel();
+
+        Assert.False(model.IsInventoryToolbarVisible);
+        model.RuntimeAvailability = unavailable;
+        model.Apply([]);
+        Assert.False(model.IsInventoryToolbarVisible);
+
+        model.RuntimeAvailability = RuntimeAvailability.Available;
+        Assert.True(model.IsInventoryToolbarVisible);
+    }
+
+    [Fact]
+    public async Task ClearFiltersRestoresImageSnapshotWithoutRuntimeDispatch()
+    {
+        var runtimeCalls = 0;
+        var inventory = new ContainersViewModel(LocalizationTests.English);
+        await inventory.ReadInventoryAsync(_ =>
+        {
+            runtimeCalls++;
+            return Task.FromResult(new Inventory([], [tagged, dangling], DateTimeOffset.UtcNow));
+        }, default);
+        var model = new ImagesViewModel(LocalizationTests.English, inventory);
+        model.Apply([tagged, dangling], []);
+        model.SearchText = "missing";
+        model.DanglingOnly = true;
+
+        Assert.Equal(InventoryEmptyKind.NoMatches, model.EmptyStateKind);
+        Assert.Equal(EmptyStateActionKind.ClearFilters, model.EmptyStateAction);
+        Assert.Equal("Clear filters", model.EmptyStateActionText);
+
+        model.ClearFiltersCommand.Execute(null);
+
+        Assert.Equal(1, runtimeCalls);
+        Assert.Equal("", model.SearchText);
+        Assert.False(model.DanglingOnly);
+        Assert.Equal(2, model.Items.Count);
+        Assert.False(model.IsEmptyStateActionVisible);
+
+        inventory.Invalidate();
+        model.SearchText = "missing";
+        Assert.NotEqual(EmptyStateActionKind.ClearFilters, model.EmptyStateAction);
+        model.Apply([]);
+        Assert.NotEqual(EmptyStateActionKind.ClearFilters, model.EmptyStateAction);
+    }
+
+    [Fact]
+    public void ClearFiltersIsHiddenForATrulyEmptyImageSnapshot()
+    {
+        var model = NewModel();
+
+        model.Apply([], []);
+
+        Assert.Equal(InventoryEmptyKind.NoItems, model.EmptyStateKind);
+        Assert.Equal(EmptyStateActionKind.None, model.EmptyStateAction);
+        Assert.False(model.IsEmptyStateActionVisible);
+    }
+
     [Fact]
     public void UsageIncludesStoppedContainersAndResolvesTagsDigestsAndShortIds()
     {

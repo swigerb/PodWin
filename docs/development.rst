@@ -1,4 +1,4 @@
-=================
+﻿=================
 Developing PodWin
 =================
 
@@ -23,8 +23,9 @@ Direct and Store builds. Stats and events are Core-only and are not shown in
 the UI. Both builds can manage their PodWin-owned session (create, reconnect,
 check state, terminate, and close), pull images, and use the qualified
 agent-sandbox route. Network list and inspect reads are supported in either
-build after that channel-owned session is confirmed Running. On 3.0.5, volume
-removal and ordinary container actions stay unavailable. This baseline reflects
+build after that channel-owned session is confirmed Running. On WSLc 3.0.5,
+volume removal works only on the qualified x64 builds 26100, 26200 and 26300;
+ordinary container actions stay unavailable. This baseline reflects
 reviewed output contracts, not a claim that every feature requires that runtime
 version. On builds 26100 and 26200, owned-session, image-pull, and agent-sandbox
 SDK routes require the installed WSLc 3.0.5 runtime. Installed runtimes 3.0.3
@@ -43,8 +44,9 @@ known Direct or Store channel. Installed runtime 3.0.5 is allowlisted for Direct
 and Store-owned environment management and image pull on those hosts. On
 builds 26100 and 26200, SDK-owner operations that require an installed runtime
 accept only 3.0.5; installed 3.0.3 and 3.0.4 remain SDK-qualified only on build
-26300. Other operations, including volume removal, keep the
-3.0.3/3.0.4 gate. SDK routes require both the installed-runtime and package gates,
+26300. Volume removal additionally accepts client 3.0.5 only on those three
+reviewed x64 builds; network removal and other operations keep the 3.0.3/3.0.4
+gate. SDK routes require both the installed-runtime and package gates,
 not CLI presence; CLI routes require the client gate, not SDK/runtime knowledge.
 Callers supply ``InstalledRuntimeVersion`` from independently established installed
 service/runtime version evidence (for example, previously obtained session-manager
@@ -190,7 +192,14 @@ The fake rejects any other request, storage path, or read, cannot reconnect, and
 refuses the owned-session scenario arguments together. Core tests drive all
 three scenarios and the network read through the production view models; the
 native harness drives all three through their consent dialogs, including the
-declined and confirmed network read in ``-OwnedSession``.
+declined and confirmed network read in ``-OwnedSession``. The owned network read
+keeps a confirmed detached read through the owned-network reader. On x64, the
+harness then reconnects, re-reads through the production mutation-inventory
+reader, and opens Delete for the unused synthetic network. In Dark it verifies
+the exact network, short ID, driver, and session, makes Cancel the default, and
+captures ``network-delete-confirm-dark.png`` when evidence is requested. It
+requires that Cancel records no network mutation. Non-x64 hosts skip the network
+read and Delete step with a clear log line.
 ``--native-smoke-large-inventory`` serves the same 1,000 synthetic containers and
 images on every read, never fails a read, and must run alone.
 ``tools\Test-Startup.ps1 -LargeInventory`` times three filters (a UIA-observed
@@ -210,7 +219,7 @@ The scenario switches are ``-OwnedSession``, ``-AltF4Close``, ``-OwnedStartFailu
 ``-RetainedReusablePlainClose``, ``-RetainedReusableClose``,
 ``-RetainedReusableSettingsClose``, ``-RetainedReusableCancelRaceClose``,
 ``-CommandPalette``, ``-DialogGeometry``, ``-PseudoLocale``,
-``-OffscreenPlacement``, ``-TitleBar``, ``-ConsentPreview``, ``-UpdateRestart``, ``-MissingGuide``,
+``-OffscreenPlacement``, ``-TitleBar``, ``-ConsentPreview``, ``-UpdateRestart``, ``-UpdateRestartFailure``, ``-MissingGuide``,
 ``-CrashPreview``, ``-Maximize``, ``-ExpectDisplayScale``, ``-ExpectTextScale``,
 and ``-ExpectHighContrast``.
 
@@ -241,13 +250,27 @@ Compiled payload preflight excludes ``VelopackUpdateBackend`` and the real
 network/runtime adapters, so this scenario performs zero real Velopack or network
 activity. It is its own parameter set and rejects ``-Maximize``.
 
+``-UpdateRestartFailure`` launches with ``--native-smoke-update-restart-failure``
+(NativeSmoke build only). In Dark mode it accepts the synthetic Direct download
+and **Restart and apply** confirmations, then verifies the restart-failed dialog's
+localized title, message, and Close button while PodWin remains running. The
+scenario captures only the PodWin window when evidence is requested, invokes
+**Close PodWin**, and requires one apply-refusal marker, zero successful-apply
+markers, exit code zero, no crash dialog, and no remaining windows. It is its own
+parameter set and rejects ``-Maximize``.
+
 ``-MinimumSize`` resizes the window to the app's 900 x 640 effective minimum and visits every destination. On each one it measures the page region from the bottom of the page header (the wrapped page description, or an open shell notice block) to the top of the status row. The **WSLc session** flyout is closed for this measurement, and the page region must exceed half the window height. The script then opens the flyout, requires its bounds to lie inside the window, and requires the session picker and every visible flyout action button to fit inside it. Hidden actions are skipped, and at least one action button must be visible. With the flyout closed, every enabled interactive control (buttons, combo boxes, edit boxes, check boxes, links, tabs, list and data items, radio buttons, toggles) must have nonzero bounds fully inside the window and its scroll viewport, scrolling into view where possible. ``-PseudoLocale`` runs the same check.
 It is its own parameter set, so it cannot be combined with the other scenario switches, and it rejects ``-Maximize``.
 ``-ImagePull`` reuses ``--native-smoke-owned-session``: after create and observe it rediscovers and connects to ``UI smoke``, proves picking ``PodWin`` keeps that connection and inventory with no dispatch, declines **Switch session**, and then confirms the switch to ``PodWin``. The selected switch target is restored after Cancel, and both switch dialogs require the session flyout to be absent. It opens **Pull image…** on Images and cancels that dialog with no dispatch. It then reopens the dialog, enters one synthetic reference, and continues. The consent dialog that follows is declined with no dispatch, then confirmed. It requires the completion status, the exact ``owned:image-pull`` dispatch, and, after the Refresh the status asks for, the synthetic image on screen inside the list. The fake stands in for the SDK pull owner; it accepts only that reference. It then pulls a synthetic failing reference and requires the Operation failed notice, the exact failure status, the exact ``owned:image-pull-fail`` dispatch and no completion text, and pulls a synthetic cancelable reference, invokes Cancel pull and requires the exact cancellation status and the ``owned:image-pull-cancel`` dispatch; after a final Refresh neither image is listed. It is its own parameter set.
 ``-Volumes`` launches ``--native-smoke-volumes``; the fixture never fails an
 inventory read and must run alone. It connects to the fake session, verifies
 that opening Volumes dispatches nothing, then uses the explicit Refresh to read
-the fixed volume row.
+the synthetic multirow inventory and its container-usage read.
+It verifies that Delete is disabled with an in-use reason for the referenced
+volume. In Dark it opens Delete for an unused volume, verifies the localized
+title, exact volume, driver, session, zero container count, and Cancel as the
+default, and captures ``volume-delete-confirm-dark.png`` when evidence is
+requested.
 It checks the stable row name, opens details with one exact inspect dispatch,
 verifies option, label, and status values are redacted, then proves the explicit
 Reveal action changes only the open dialog by reopening details and requiring
@@ -264,7 +287,7 @@ dispatches a volume mutation.
 ``-DialogGeometry`` sizes the window to the app minimum and, in Light and again in Dark (switched through Settings), opens every dialog the default fake runtime reaches without mutation consent: the command palette (Ctrl+K, foreground-gated Esc), the user guide three times per theme, the read-only connection consent, container details on the **Overview**, **Inspect**, and **Logs** tabs, image details on all five tabs, the pull-unavailable warning, and View logs. The connection consent requires the session flyout to be absent when its primary button first appears. In the Dark pass, once connected, it filters the palette for "smoke-web", requires the Containers group header, and captures ``command-palette-groups-Dark.png``. The guide gates selected-item initial focus for 500 ms, Tab to the text, Shift+Tab back, and Down to Getting started. Image details are exercised on all five tabs rather than skipped, and the image-pull check opens the unavailable warning, verifies its visible title and message, requires a disabled Pull button, cancels with focus restoration, and records no dispatch. By UI Automation bounding rectangles it asserts that each dialog lies inside the window client, that its text boxes, tab strip, lists and buttons are on screen and horizontally contained in the dialog content, and that the primary and close buttons are visible. Container and image headers and SelectorBars are checked at minimum size, after resizing to a 1280 x 1000 effective-pixel target scaled by the rasterization scale and clamped to the monitor work area, and after restoring the exact original bounds and position. If no larger size fits, the harness skips the cycle and writes a ``DialogResizeSkipped`` line instead of passing; the scroll check runs only when the dialog host has a vertical range, and either pinned region may move at most 1 px. It then closes each dialog and confirms focus returns to the opener. It also captures the launched window with ``PrintWindow(PW_RENDERFULLCONTENT)`` and requires the dialog background to have mean luminance of at least 0.80 in Light and at most 0.30 in Dark. Session create, terminate, network read, and exit consent are skipped because they need mutation consent or a PodWin-owned session. It asserts the expected reads at every step and no other runtime dispatch. It is its own parameter set and rejects ``-Maximize``.
 ``-PseudoLocale`` launches with ``--native-smoke-pseudo-locale``, which sets ``ApplicationLanguages.PrimaryLanguageOverride`` to ``qps-ploc`` before any UI, only in the NativeSmoke build. NativeSmoke generates ``Strings\qps-ploc\Resources.resw`` from the canonical en-US file with ``tools\New-PseudoLocale.ps1`` (accented letters, about 40 percent longer, ``[...~~~]`` markers, format placeholders such as ``{0}`` kept, ``.AccessKey`` values untouched). The generated file is ignored by git and never enters the Direct or Store PRI. At the minimum window size it visits every destination and asserts that the navigation item and page title carry the markers, that key controls are on screen and inside the window, and that no runtime dispatch occurs beyond the expected reads. The flyout's session picker and every visible action button must fit inside the flyout even under pseudo text, and the wrapped page description must stay fully visible. It is its own parameter set and rejects ``-Maximize``.
 ``-OffscreenPlacement`` launches with ``--native-smoke-offscreen-placement``, which seeds the in-memory settings (NativeSmoke build only) with a saved window placement at (20000, 15000) on a nonexistent monitor. It simulates a monitor change without touching display settings, and asserts through Win32 (``GetWindowRect`` and ``GetMonitorInfo``, in physical pixels) that the window opens fully inside one monitor's work area at no less than the 900 x 640 effective minimum for its DPI. It is its own parameter set and then requires the normal clean close.
-``-TitleBar`` proves the custom title bar natively. With PodWin foreground it captures the title text region with ``PrintWindow`` and records its contrast, then activates a small harness-owned window (closed afterward), requires PodWin to lose the foreground, and requires the title contrast to drop (inactive dimming) and to return on reactivation. After a clean close it launches a second run with ``--native-smoke-rtl`` (NativeSmoke build only; sets the window content ``FlowDirection`` to ``RightToLeft``) and requires, through UI Automation, that the back button, pane toggle, icon and title mirror in order, the session button moves left of search, and neither overlaps the other or the system caption buttons. The RTL pass also runs the access-key-tip bounds check on every visible destination. Both runs require the normal clean close. It is its own parameter set and rejects ``-Maximize``. The title bar alignment gate also runs in the ``-MinimumSize``, ``-PseudoLocale`` and ``-Maximize`` layouts and after each ``-TitleBar`` pass. It requires the search pill to use its 240–360 DIP label state at 1000 DIP and wider and its 40 DIP icon-only state below 1000; the search and session centers must be within 3 px of the bar center; the session trailing edge must remain 16 ± 2 DIP before the caption buttons; the native non-client report must place both controls in Passthrough while retaining a Caption region at least 48 DIP wide; and the session flyout right edge must stay at that same caption-relative offset inside the minimum window. The existing bar, caption, back, toggle, icon and title geometry gates still apply (a hidden back button is logged, not silently passed). The default run's theme loop also gates caption glyph contrast: it captures the Minimize caption button through ``PrintWindow`` into ``caption-<theme>.png`` and requires at least four stroke pixels at least 0.25 luminance away from the button background (darker in Light, lighter in Dark), sampled inside a 6 px inset so one window-edge pixel cannot pass. If PrintWindow yields no usable capture, the run fails and reports that native pixel evidence is unsupported on the host. ``-ExpectDisplayScale <s>`` works with every scenario except ``-CrashPreview`` (which ignores it) and, right after launch, fails before the scenario checks unless the native RasterizationScale is within 0.01 of ``<s>``. Owners record title bar evidence at 1.0, 1.25, 1.5, 1.75 and 2.0, for example ``tools\Test-Startup.ps1 -TitleBar -ExpectDisplayScale 1.5 -EvidenceDirectory <dir>``. ``-ExpectTextScale <s>`` (within 0.01) and ``-ExpectHighContrast`` likewise fail right after launch when the native TextScale differs or HighContrast is not True (a missing field fails); the harness never changes either setting, so set them in Windows Settings first. Every run prints a ``MEASURED: environment HighContrast=... TextScale=... RasterizationScale=...`` line, and under high contrast the dialog background luminance and caption glyph contrast checks print ``SKIPPED (high contrast)`` because system colors invalidate them.
+``-TitleBar`` proves the custom title bar natively. With PodWin foreground it captures the title text region with ``PrintWindow`` and records its contrast, then activates a small harness-owned window (closed afterward), requires PodWin to lose the foreground, and requires the title contrast to drop (inactive dimming) and to return on reactivation. After a clean close it launches a second run with ``--native-smoke-rtl`` (NativeSmoke build only; sets the window content ``FlowDirection`` to ``RightToLeft``) and requires, through UI Automation, that the back button, pane toggle, icon and title mirror in order, the session button moves left of search, and neither overlaps the other or the system caption buttons. The RTL pass also runs the access-key-tip bounds check on every visible destination. Both runs require the normal clean close. It is its own parameter set and rejects ``-Maximize``. The title bar alignment gate also runs in the ``-MinimumSize``, ``-PseudoLocale`` and ``-Maximize`` layouts and after each ``-TitleBar`` pass. It requires the search pill to use its 240–360 DIP label state at 1140 DIP and wider and its 40 DIP icon-only state below 1140; the search and session centers must be within 3 px of the bar center; the session trailing edge must remain 16 ± 2 DIP before the caption buttons; the native non-client report must place both controls in Passthrough while retaining a Caption region at least 48 DIP wide; and the session flyout right edge must stay at that same caption-relative offset inside the minimum window. The existing bar, caption, back, toggle, icon and title geometry gates still apply (a hidden back button is logged, not silently passed). The default run's theme loop also gates caption glyph contrast: it captures the Minimize caption button through ``PrintWindow`` into ``caption-<theme>.png`` and requires at least four stroke pixels at least 0.25 luminance away from the button background (darker in Light, lighter in Dark), sampled inside a 6 px inset so one window-edge pixel cannot pass. If PrintWindow yields no usable capture, the run fails and reports that native pixel evidence is unsupported on the host. ``-ExpectDisplayScale <s>`` works with every scenario except ``-CrashPreview`` (which ignores it) and, right after launch, fails before the scenario checks unless the native RasterizationScale is within 0.01 of ``<s>``. Owners record title bar evidence at 1.0, 1.25, 1.5, 1.75 and 2.0, for example ``tools\Test-Startup.ps1 -TitleBar -ExpectDisplayScale 1.5 -EvidenceDirectory <dir>``. ``-ExpectTextScale <s>`` (within 0.01) and ``-ExpectHighContrast`` likewise fail right after launch when the native TextScale differs or HighContrast is not True (a missing field fails); the harness never changes either setting, so set them in Windows Settings first. Every run prints a ``MEASURED: environment HighContrast=... TextScale=... RasterizationScale=...`` line, and under high contrast the dialog background luminance and caption glyph contrast checks print ``SKIPPED (high contrast)`` because system colors invalidate them.
 ``-ConsentPreview`` launches with ``--native-smoke-consent-preview`` (NativeSmoke build only), which uses fake update and startup services. It checks the update check, then opens the download, restart, and "Start at sign-in" confirmation dialogs in Light and Dark and checks their labels, values, and geometry. Only the download is confirmed, and only in the fake service. The restart and startup dialogs are always declined, so the harness never applies an update, registers startup, touches the Windows Run key, runs Velopack, or uses the network. It is its own parameter set and rejects ``-Maximize``.
 ``-MissingGuide`` proves the user guide's read-failure state without a special build or launch argument. It copies the compiled NativeSmoke payload into a fresh ``PodWinMissingGuide-<id>`` directory under the user's temporary folder (acquired by an atomic move; any link or reparse point in the payload is refused), deletes only the copy's ``docs\user-guide.rst``, checks that ``PodWin.dll`` and the executable match the source by SHA-256, reruns the payload gate on the copy, and launches it. In Light and Dark it opens the guide and requires the read-failure status inside the dialog, initial keyboard focus on the footer Close button, and Tab and Shift+Tab stops that stay inside the dialog and never land on the empty section list or guide text. It captures ``user-guide-missing-focus-<theme>.png`` and dialog backgrounds, closes with Esc, requires focus back on the guide link, and asserts no runtime dispatch. The source payload is never modified, and only the owned copy is removed afterward. It is its own parameter set and rejects ``-Maximize``.
 ``-CrashPreview Saved|Unavailable`` runs the NativeSmoke-only crash dialog before any WinUI startup. ``Saved`` writes a redacted fixture entry, verifies the displayed payload path, the **Open diagnostics folder** and **Close** buttons, and the default-safe copy, captures the dialog, then chooses Close so Explorer never opens. ``Unavailable`` verifies the exact storage remediation and a single Close button, then sends Esc while the dialog is foreground. Both require exit code 1. ``Saved`` acquires a fresh fixture directory by an atomic move and fails closed if ``NativeSmokeCrashPreview`` already exists; ``Unavailable`` never touches it. The compiled payload gate rejects ``NativeSmokeCrashPreview`` from production assemblies.
@@ -405,7 +428,7 @@ Manual runs separately publish ``NativeSmoke`` for x64 and ARM64 and run the
 fake-only native functional checks, including ``-Maximize``, ``-AltF4Close``,
 ``-PrerequisiteRetry``, ``-Arm64``,
 ``-RetainedReusableCancelRaceClose``, ``-RetainedReusableClose``,
-``-RetainedStorage``, ``-UpdateRestart``, ``-AgentSandboxKill``,
+``-RetainedStorage``, ``-UpdateRestart``, ``-UpdateRestartFailure``, ``-AgentSandboxKill``,
 ``-OwnedSession``, ``-OwnedStartFailure``, and ``-ImagePull``. Direct Release
 and Store payloads must exclude the fake type. Thirteen compiled-boundary rejection cases (nine production
 adapters, including the prerequisite probe, plus baseline and shared-suffix cases)
@@ -978,18 +1001,20 @@ SDK 3.0.3 does not establish prompt remote cancellation.
 Networks
 ~~~~~~~~
 
-The Networks page is read-only for the owned session after a consented Check state
-read. Create, remove, and prune are disabled.
+The Networks page reads the owned session after a consented Check state read.
+Delete requires the exact target name to be confirmed, an x64 host, and WSLc CLI
+3.0.3 or 3.0.4 (the ``reviewedMaxPatch`` range). Network creation and pruning
+remain unavailable. A connected read supplies fresh attachment evidence immediately
+before the Delete plan is executed.
 
 Navigation, keyboard, and localization
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Pages are hosted in a Frame. Ctrl+1 through Ctrl+4 open Containers, Images, Volumes,
-and Networks. Ctrl+5 is unassigned. Ctrl+6 opens Environment, Ctrl+7 opens Settings,
-and Ctrl+8 opens Agent Sandboxes. Alt+Left and the title-bar back button go back. The
-command palette opens with Ctrl+K.
+Pages are hosted in a Frame. Ctrl+1 through Ctrl+6 open Containers, Images, Volumes,
+Networks, Environment, and Agent Sandboxes. Ctrl+, opens Settings. Alt+Left and the
+title-bar back button go back. The command palette opens with Ctrl+K.
 
-Access keys are C, I, V, N, E, S, W, D, T, 8, 3, 4, and 5.
+Access keys are C, I, V, N, E, A, S, G, W, D, T, 3, 4, and 5.
 
 Localization uses the MRT Core ``ResourceLoader``, which is wired only in the App
 project. Strings are exposed through ``IUiStrings``, the English resources are in

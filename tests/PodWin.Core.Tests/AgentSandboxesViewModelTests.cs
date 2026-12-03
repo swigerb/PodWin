@@ -163,9 +163,12 @@ public sealed class AgentSandboxesViewModelTests
         var manager = new NotificationManager { Empty = true };
         using var vm = Create(manager, new ImmediateSandboxDispatcher());
         var changes = new List<bool>();
+        var visibilityChanges = new List<string?>();
         vm.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(vm.IsEmpty)) changes.Add(vm.IsEmpty);
+            if (args.PropertyName == nameof(vm.IsEmptyStateVisible))
+                visibilityChanges.Add(args.PropertyName);
         };
         Assert.False(vm.IsEmpty);
         await vm.RefreshAsync(CancellationToken.None);
@@ -182,6 +185,8 @@ public sealed class AgentSandboxesViewModelTests
         Assert.False(vm.IsEmpty);
         Assert.Single(vm.Items);
         Assert.Equal([true, false, true, false], changes);
+        Assert.Equal(4, visibilityChanges.Count);
+        Assert.False(vm.IsEmptyStateVisible);
     }
 
     [Fact]
@@ -987,9 +992,10 @@ public sealed class AgentSandboxesViewModelTests
         Assert.False(vm.IsEnableActionVisible);
         Assert.False(vm.IsDisableActionVisible);
         Assert.Equal("Container features aren't available on this PC", vm.EmptyStateTitle);
-        Assert.Equal("Learn about Arm64 support", vm.McpSetupGuideLinkText);
+        Assert.Empty(vm.McpSetupGuideLinkText);
         Assert.Equal("MCP unavailable", vm.McpBadgeText);
-        Assert.True(vm.IsStatusInfoVisible);
+        Assert.False(vm.IsStatusInfoVisible);
+        Assert.False(vm.IsEmptyStateVisible);
         vm.RuntimeAvailability = RuntimeAvailability.Available;
 
         vm.IsSessionConnected = true;

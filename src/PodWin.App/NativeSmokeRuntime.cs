@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
@@ -30,7 +30,7 @@ internal sealed class NativeSmokeRuntime(
     bool longSessionName = false, bool consentPreview = false,
     NativeSmokeAgentSandboxScenario agentSandboxScenario = NativeSmokeAgentSandboxScenario.Unavailable,
     TimeSpan? lateTerminationDelayOverride = null, bool retainedReusable = false,
-    bool updateRestart = false, Action<string>? updateApplyDiagnostic = null,
+    bool updateRestart = false, bool updateRestartFailure = false, Action<string>? updateApplyDiagnostic = null,
     bool retainedSandboxStorage = false, bool arm64 = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     DirectUpdates.IUpdateBackend, IPrivateStorageRepairer
@@ -53,7 +53,9 @@ internal sealed class NativeSmokeRuntime(
     public const string LongSessionName = "UISmokeLongUnbrokenSessionName0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZTAIL";
     internal const string ConsentPreviewArgument = "--native-smoke-consent-preview";
     internal const string UpdateRestartArgument = "--native-smoke-update-restart";
+    internal const string UpdateRestartFailureArgument = "--native-smoke-update-restart-failure";
     internal const string UpdateApplyMarker = "NativeSmoke: fake update apply-on-exit requested.";
+    internal const string UpdateApplyRefusedMarker = "NativeSmoke: fake update apply-on-exit refused.";
     internal const string AgentSandboxesDisabledArgument = "--native-smoke-agent-sandboxes-disabled";
     internal const string AgentSandboxesServingArgument = "--native-smoke-agent-sandboxes-serving";
     // Serving plus a fixed set of fake sandbox cards; nothing real is created, listed, or mutated.
@@ -103,7 +105,7 @@ internal sealed class NativeSmokeRuntime(
     private AppSettings settings = offscreenPlacement ? new(Placement: OffscreenPlacement) : new();
     private NativeSmokeAgentSandboxSnapshot agentSandbox = AgentSandboxSnapshotFor(agentSandboxScenario);
     internal int InventoryReads => Volatile.Read(ref inventoryReads);
-    internal bool ConsentPreview => consentPreview || updateRestart;
+    internal bool ConsentPreview => consentPreview || updateRestart || updateRestartFailure;
     internal bool HasRetainedSandboxStorage => retainedSandboxStorage;
     internal NativeSmokeAgentSandboxSnapshot AgentSandbox
     {
@@ -191,13 +193,17 @@ internal sealed class NativeSmokeRuntime(
                 agentDisabled || agentServing || agentPopulated || agentKill || agentMcpEnable))
             throw new ArgumentException("The retained-reusable native smoke scenario runs alone.", nameof(arguments));
         var updateRestart = arguments.Contains(UpdateRestartArgument, StringComparer.Ordinal);
+        var updateRestartFailure = arguments.Contains(UpdateRestartFailureArgument, StringComparer.Ordinal);
         if (updateRestart && (retry || succeed || fail || late || large || volumes || offscreen || longName ||
-                consent || retainedReusableScenario || agentDisabled || agentServing || agentPopulated || agentKill || agentMcpEnable))
+                consent || retainedReusableScenario || agentDisabled || agentServing || agentPopulated || agentKill || agentMcpEnable || updateRestartFailure))
             throw new ArgumentException("The update-restart native smoke scenario runs alone.", nameof(arguments));
+        if (updateRestartFailure && (retry || succeed || fail || late || large || volumes || offscreen || longName ||
+                consent || retainedReusableScenario || agentDisabled || agentServing || agentPopulated || agentKill || agentMcpEnable || updateRestart))
+            throw new ArgumentException("The update-restart-failure native smoke scenario runs alone.", nameof(arguments));
         var arm64 = arguments.Contains(Arm64Argument, StringComparer.Ordinal);
         if (arm64 && (retry || succeed || fail || late || large || volumes || offscreen || longName ||
                 consent || retainedReusableScenario || retainedStorageScenario || agentDisabled ||
-                agentServing || agentPopulated || agentKill || agentMcpEnable || updateRestart))
+                agentServing || agentPopulated || agentKill || agentMcpEnable || updateRestart || updateRestartFailure))
             throw new ArgumentException("The Arm64 native smoke scenario runs alone.", nameof(arguments));
         return new(retry,
             succeed ? NativeSmokeOwnedScenario.Succeed
@@ -211,7 +217,7 @@ internal sealed class NativeSmokeRuntime(
             : agentServing ? NativeSmokeAgentSandboxScenario.Serving
             : agentDisabled ? NativeSmokeAgentSandboxScenario.Disabled : NativeSmokeAgentSandboxScenario.Unavailable,
             retainedReusable: retainedReusableScenario, updateRestart: updateRestart,
-            updateApplyDiagnostic: updateApplyDiagnostic, retainedSandboxStorage: retainedStorageScenario,
+            updateRestartFailure: updateRestartFailure, updateApplyDiagnostic: updateApplyDiagnostic, retainedSandboxStorage: retainedStorageScenario,
             arm64: arm64);
     }
 
@@ -354,6 +360,7 @@ internal sealed class NativeSmokeRuntime(
     // Synthetic full digest so the real Image Details dialog accepts the default UI smoke image row.
     internal const string SmokeImageId = "sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
     internal const string SmokeVolumeName = "smoke-volume";
+    internal const string SmokeInUseVolumeName = SmokeVolumeName + "-001";
     internal const string SmokeLogStdout = "smoke-web ready: needle";
     internal const string SmokeLogStderr = "smoke-web diagnostic: needle";
 
@@ -376,7 +383,8 @@ internal sealed class NativeSmokeRuntime(
           "Config":{"Image":"example.invalid/podwin/smoke:fixture","User":"synthetic-user","WorkingDir":"/synthetic",
             "Env":["SMOKE_TOKEN=synthetic-inspect-secret","SMOKE_MODE=synthetic-demo"],"Labels":{}},
           "Ports":{"5432/tcp":[],"80/tcp":[{"HostIp":"127.0.0.1","HostPort":"8080"}]},
-          "Mounts":[],"Labels":{},"NetworkSettings":{"Networks":{}}}]
+          "Mounts":[{"Type":"volume","Name":"smoke-volume-001","Source":"/synthetic/volumes/smoke-volume-001","Destination":"/data","ReadWrite":true}],
+          "Labels":{},"NetworkSettings":{"Networks":{}}}]
         """;
 
     private const string volumeListJson =
@@ -391,6 +399,11 @@ internal sealed class NativeSmokeRuntime(
             return FormattableString.Invariant(
                 $$"""{"Availability":"N/A","Driver":"local","Group":"N/A","Labels":"","Links":"N/A","Mountpoint":"/synthetic/volumes/{{name}}","Name":"{{name}}","Scope":"local","Size":"4 GB","Status":"N/A"}""");
         }));
+
+    private int volumeMutations;
+    internal int VolumeMutations => Volatile.Read(ref volumeMutations);
+    private int networkMutations;
+    internal int NetworkMutations => Volatile.Read(ref networkMutations);
 
     private const string volumeInspectJson = """
         [{"Name":"smoke-volume","Driver":"local","CreatedAt":"2026-01-01T00:00:00Z",
@@ -488,6 +501,8 @@ internal sealed class NativeSmokeRuntime(
             {
                 if (!ownedRegistered)
                     throw new InvalidOperationException("The synthetic owned session is not registered.");
+                if (owned.Entry == "owned:network-remove")
+                    Interlocked.Increment(ref networkMutations);
                 trace.Add(owned.Entry);
             }
             Changed?.Invoke();
@@ -516,6 +531,13 @@ internal sealed class NativeSmokeRuntime(
             Record("volume-inspect");
             return Task.FromResult(new CommandResult(0, volumeInspectJson, ""));
         }
+        if (arguments.SequenceEqual(
+            ["--session", "UI smoke", "volume", "remove", SmokeVolumeName]))
+        {
+            Interlocked.Increment(ref volumeMutations);
+            Record("volume-remove");
+            return Task.FromResult(new CommandResult(0, "", ""));
+        }
         var containers = arguments.SequenceEqual(
             ["--session", "UI smoke", "container", "list", "--all", "--no-trunc", "--format", "json"]);
         var images = arguments.SequenceEqual(
@@ -538,6 +560,10 @@ internal sealed class NativeSmokeRuntime(
     }
 
     internal const string OwnedNetworkId = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    private static readonly IReadOnlyList<string> ownedNetworkRemoveArguments =
+        NetworkMutationCommandBuilder.BuildRemove(
+            new(70, "PodWin"), OwnedNetworkId,
+            new("3.0.4", null, null, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
 
     private const string ownedNetworkList = """
         {"ID":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","Name":"podwin-smoke","CreatedAt":"2026-01-01 00:00:00 +0000 UTC","Driver":"bridge","Scope":"local","IPv4":"true","IPv6":"false","Internal":"false","Labels":""}
@@ -561,8 +587,11 @@ internal sealed class NativeSmokeRuntime(
         """;
 
     // Exact reads of the registered synthetic owner; its inventories are empty until the synthetic pull succeeds.
-    private (string Entry, string Output)? OwnedRead(IReadOnlyList<string> arguments) =>
-        arguments.ToArray() is ["--session", "PodWin", .. var command] ? command switch
+    private (string Entry, string Output)? OwnedRead(IReadOnlyList<string> arguments)
+    {
+        if (arguments.SequenceEqual(ownedNetworkRemoveArguments))
+            return ("owned:network-remove", "");
+        return arguments.ToArray() is ["--session", "PodWin", .. var command] ? command switch
         {
             ["container", "list", "--all", "--no-trunc", "--format", "json"] => ("owned:containers", ""),
             ["image", "list", "--all", "--no-trunc", "--format", "json"] => ("owned:images", ownedImagePulled ? pulledImageList : ""),
@@ -572,6 +601,7 @@ internal sealed class NativeSmokeRuntime(
             ["volume", "inspect", "--format", "json", SmokeVolumeName] => ("owned:volume-inspect", volumeInspectJson),
             _ => null
         } : null;
+    }
 
     private void Record(string entry)
     {
@@ -789,8 +819,14 @@ internal sealed class NativeSmokeRuntime(
 
     public void ApplyOnExit()
     {
-        if (!updateRestart)
+        if (!updateRestart && !updateRestartFailure)
             throw new NotSupportedException("Native smoke cannot apply updates.");
+        if (updateRestartFailure)
+        {
+            Record("update:apply-refused");
+            updateApplyOutput(UpdateApplyRefusedMarker);
+            throw new IOException("Native smoke update apply was refused.");
+        }
         Record("update:apply");
         updateApplyOutput(UpdateApplyMarker);
     }

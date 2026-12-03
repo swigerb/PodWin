@@ -16,7 +16,7 @@ public sealed class Wslc305FixtureTests
     [InlineData(RuntimeChannel.Store, 26200)]
     [InlineData(RuntimeChannel.Direct, 26300)]
     [InlineData(RuntimeChannel.Store, 26300)]
-    public void QualifiedHostAdmitsReviewedReadsButNotContainerOrVolumeActions(
+    public void QualifiedHostAdmitsReviewedReadsAndVolumeRemovalButNotContainerActions(
         RuntimeChannel channel, int build)
     {
         var context = storeContext with { Channel = channel, WindowsBuild = build };
@@ -25,7 +25,8 @@ public sealed class Wslc305FixtureTests
                      RuntimeOperation.JsonEvents, RuntimeOperation.NetworkInventory, RuntimeOperation.NetworkInspect })
             Assert.True(RuntimeCapabilities.Evaluate(context, operation).IsAvailable);
 
-        Assert.False(RuntimeCapabilities.Evaluate(context, RuntimeOperation.VolumeRemove).IsAvailable);
+        Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.VolumeRemove).IsAvailable);
+        Assert.False(RuntimeCapabilities.Evaluate(context, RuntimeOperation.NetworkRemove).IsAvailable);
         Assert.Throws<NotSupportedException>(() => ContainerLifecycleCommandBuilder.BuildStart(
             session,
             "dd33caa20186d24694124111f51d37f9954d965a3954635d6572bc5678d63286",
