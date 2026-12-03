@@ -392,6 +392,30 @@ public sealed class UiSourceContractTests
     }
 
     [Fact]
+    public void ContainerDetailsActionsMenuPinsVisibleUnavailableReasonItem()
+    {
+        var dialog = LoadSources()["ContainerDetailsDialog.xaml"];
+        var reason = Assert.Single(dialog.Descendants(presentation + "MenuFlyoutItem"),
+            item => (string?)item.Attribute(xaml + "Name") == "ActionReasonItem");
+        Assert.Equal("ContainerActionUnavailableReason", (string?)reason.Attribute(xaml + "Uid"));
+        Assert.Equal("False", (string?)reason.Attribute("IsEnabled"));
+        Assert.Equal("Collapsed", (string?)reason.Attribute("Visibility"));
+        Assert.Equal("ContainerDetailsActionReason",
+            (string?)reason.Attribute("AutomationProperties.AutomationId"));
+
+        var code = SourceTree.Read(@"src\PodWin.App\ContainerDetailsDialog.xaml.cs")
+            .ReplaceLineEndings("\n");
+        var opening = Assert.Single(Regex.Matches(code,
+            @"private void Actions_Opening\([^)]*\).*?(?=\n    private )", RegexOptions.Singleline))
+            .Value;
+        Assert.Contains("containers.MutationUnavailableReasonText(row)", opening,
+            StringComparison.Ordinal);
+        Assert.Contains("ActionReasonItem.Text = combinedReason", opening, StringComparison.Ordinal);
+        Assert.Contains("ActionReasonItem.Visibility = combinedReason.Length > 0", opening,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void PageDescriptionWrapsUnderTheTitleInThePageHeader()
     {
         var shell = LoadSources()["MainWindow.xaml"];

@@ -6031,7 +6031,7 @@ function Assert-ContainerActions {
             throw "Container $action action was disabled: $($actionButton.Current.HelpText)"
         }
         Invoke-Button $actionId -Prefix
-        $null = Wait-ForUi { By-Id 'ConsentFieldValue0' } `
+        $confirmationField = Wait-ForUi { By-Id 'ConsentFieldValue0' } `
             "specific synthetic container $action confirmation"
         Start-Sleep -Milliseconds 250
         Assert-FocusedId 'CloseButton' "Cancel is the default container $action action"
@@ -6051,7 +6051,8 @@ function Assert-ContainerActions {
                     throw "$optionId was not off by default."
                 }
             }
-            Save-DetailsScreenshot 'container-delete-confirm-dark'
+            Save-HoverTooltipScreenshot 'container-delete-confirm-dark' `
+                $confirmationField.Current.BoundingRectangle
         }
         Invoke-Button 'CloseButton'
         $null = Wait-ForUi { -not (By-Id 'ConsentFieldValue0') } `

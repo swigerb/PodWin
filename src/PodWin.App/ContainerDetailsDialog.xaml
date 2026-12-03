@@ -50,6 +50,9 @@
                                           AutomationProperties.AccessibilityView="Raw" />
                             </MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="ActionReasonItem" x:Uid="ContainerActionUnavailableReason"
+                                        IsEnabled="False" Visibility="Collapsed"
+                                        AutomationProperties.AutomationId="ContainerDetailsActionReason" />
                     </MenuFlyout>
                 </Button.Flyout>
             </Button>

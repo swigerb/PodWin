@@ -338,14 +338,9 @@ public sealed partial class ContainersPage : Page
             ContainersViewModel.IsRowActionReason(AutomationProperties.GetAutomationId(item)));
         if (reasonItem is not null)
         {
-            var reasons = new[]
-            {
-                ViewModel.MutationUnavailableReason(row, ContainerMutationAction.Stop),
-                ViewModel.MutationUnavailableReason(row, ContainerMutationAction.Restart),
-                ViewModel.MutationUnavailableReason(row, ContainerMutationAction.Delete)
-            }.Where(reason => reason.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
-            reasonItem.Text = string.Join(Environment.NewLine, reasons);
-            reasonItem.Visibility = reasons.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            var reason = ViewModel.MutationUnavailableReasonText(row);
+            reasonItem.Text = reason;
+            reasonItem.Visibility = reason.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
