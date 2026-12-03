@@ -65,6 +65,39 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("zero container mutations", script, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task ResourceUsageNativeScenarioCountsOnlyConfirmedFiniteReads()
+    {
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.OwnedSessionArgument]);
+        await using var service = new OwnedSessionService(fake, fake, new WslcClient(fake));
+        await service.CreateAsync(
+            NativeSmokeRuntime.OwnedRequest, NativeSmokeRuntime.OwnedRequest, default);
+        var target = new RuntimeSession(70, "PodWin");
+
+        Assert.Equal(0, fake.ResourceUsageReads);
+        var rows = await fake.ReadResourceUsageAsync(target, default);
+        Assert.Equal(2, rows.Count);
+        Assert.Equal(1, fake.ResourceUsageReads);
+        Assert.EndsWith(",owned:stats", fake.Trace, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ResourceUsageNativeJourneyPinsOpenCancelReadAndRefreshDispatches()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var journey = FunctionBody(script, "function Assert-OwnedSessionJourney {");
+
+        Assert.Contains("Invoke-Button 'ContainerReadResourceUsage'", journey, StringComparison.Ordinal);
+        Assert.Contains("Assert-Calls 0 $networkTrace", journey, StringComparison.Ordinal);
+        Assert.Contains("'Not reported'", journey, StringComparison.Ordinal);
+        Assert.Contains("'0.00%'", journey, StringComparison.Ordinal);
+        Assert.Contains("Invoke-Button 'ContainerResourceUsageRefresh'", journey, StringComparison.Ordinal);
+        Assert.Contains("$statsTrace = \"$statsTrace,owned:stats\"", journey, StringComparison.Ordinal);
+        Assert.Contains("Cancel dispatched zero; each confirmed read dispatched exactly once",
+            journey, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("ContainersClearFilters", "ContainerFilter", "no-container-matches-this")]
     [InlineData("ImagesClearFilters", "ImagesSearch", "no-image-matches-this")]
