@@ -316,6 +316,7 @@ public sealed class ImagePullTests
         Assert.Equal(ImagePullOutcome.Succeeded, model.Outcome);
         Assert.Equal("Pull completed", model.OutcomeTitle);
         Assert.False(model.IsStatusVisible);
+        Assert.False(model.IsPulling);
         Assert.True(model.IsOutcomeBannerVisible);
         Assert.True(model.IsActivityVisible);
 
@@ -324,6 +325,7 @@ public sealed class ImagePullTests
             ImagePullCompletion.WaitAsync(completion.Task, () => { }, token), CancellationToken.None);
         Assert.Equal(ImagePullOutcome.None, model.Outcome);
         Assert.True(model.IsStatusVisible);
+        Assert.True(model.IsPulling);
         Assert.False(model.IsOutcomeBannerVisible);
         Assert.True(model.IsActivityVisible);
         completion.SetException(new InvalidOperationException("registry rejected the reference"));

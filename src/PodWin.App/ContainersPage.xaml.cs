@@ -80,6 +80,8 @@ public sealed partial class ContainersPage : Page
         Bindings.Update();
         SynchronizeRows();
         ApplyStatePillAppearances();
+        UpdateRealizedRowAccessibility();
+        ScheduleStaleWarningAnnouncement();
         UpdateContentLayout(new Size(ContainerContentLayout.ActualWidth, ContainerContentLayout.ActualHeight));
         UpdateToolbarLayout(ContainersLayout.ActualHeight);
         UpdateEmptyStateAnatomy();
@@ -193,7 +195,10 @@ public sealed partial class ContainersPage : Page
         else if (e.PropertyName == nameof(ViewModel.SelectedContainers))
             SynchronizeSelection();
         if (e.PropertyName == nameof(ViewModel.IsSnapshotStale))
+        {
             ApplyStatePillAppearances();
+            UpdateRealizedRowAccessibility();
+        }
         if (e.PropertyName is nameof(ViewModel.Items) or nameof(ViewModel.InventoryState))
         {
             SetActionStatus("");
@@ -246,7 +251,7 @@ public sealed partial class ContainersPage : Page
     {
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(args.ItemContainer,
             !args.InRecycleQueue && args.Item is ContainerSummary item
-                ? ContainersViewModel.RowAccessibleName(item, pages.Strings)
+                ? ContainersViewModel.RowAccessibleName(item, pages.Strings, ViewModel.IsSnapshotStale)
                 : "");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(args.ItemContainer,
             !args.InRecycleQueue && args.Item is ContainerSummary row
@@ -255,6 +260,33 @@ public sealed partial class ContainersPage : Page
         if (!args.InRecycleQueue)
             ApplyStatePillAppearances(args.ItemContainer.ContentTemplateRoot);
     }
+
+    private void UpdateRealizedRowAccessibility()
+    {
+        for (var index = 0; index < ContainerList.Items.Count; index++)
+        {
+            if (ContainerList.ContainerFromIndex(index) is not DependencyObject container ||
+                ContainerList.Items[index] is not ContainerSummary row)
+                continue;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(
+                container,
+                ContainersViewModel.RowAccessibleName(row, pages.Strings, ViewModel.IsSnapshotStale));
+        }
+    }
+
+    private void ScheduleStaleWarningAnnouncement() =>
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!IsLoaded || !ViewModel.IsSnapshotStale || !ContainersStaleSnapshotWarning.IsOpen ||
+                string.IsNullOrWhiteSpace(ContainersStaleSnapshotWarning.Message))
+                return;
+            ContainersStaleSnapshotWarning.UpdateLayout();
+            if (ContainersStaleSnapshotWarning.ActualHeight <= 0)
+                return;
+            (FrameworkElementAutomationPeer.FromElement(ContainersStaleSnapshotWarning)
+                ?? FrameworkElementAutomationPeer.CreatePeerForElement(ContainersStaleSnapshotWarning))
+                ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        });
 
     public static Visibility StateStatusVisibility(string? state, string? status) =>
         ContainersViewModel.IsSecondaryStatusDistinct(

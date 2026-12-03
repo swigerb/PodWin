@@ -110,7 +110,8 @@ public sealed class Phase3VisibilityContractTests
 
         model.Invalidate();
         Assert.Equal(InventoryEmptyKind.None, model.EmptyStateKind);
-        Assert.True(model.IsStatusVisible);
+        Assert.Empty(model.InventoryStatus);
+        Assert.False(model.IsStatusVisible);
     }
 
     [Fact]

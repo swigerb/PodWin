@@ -1554,8 +1554,6 @@ Metadata:
   <data name="ContainersLoadingInitial" xml:space="preserve"><value>Reading container inventory...</value></data>
   <data name="ContainersLoadingRefresh" xml:space="preserve"><value>Refreshing container inventory. Displayed results are last known, not current.</value></data>
   <data name="ContainersReadFailed" xml:space="preserve"><value>Container inventory read failed or was canceled. Inventory and count are unknown.</value></data>
-  <data name="ContainersReadStale" xml:space="preserve"><value>Stale: Container inventory read failed or was canceled. Displayed results are last known, not current.</value></data>
-  <data name="ContainersStaleAfterPull" xml:space="preserve"><value>An image pull may have changed this inventory. Refresh to see current containers.</value></data>
   <data name="ContainersCountUnknown" xml:space="preserve"><value>Container count unknown</value></data>
   <data name="ContainersCount" xml:space="preserve"><value>{0:N0} of {1:N0} containers</value></data>
   <data name="ContainersCountSingular" xml:space="preserve"><value>{0:N0} of {1:N0} container</value></data>
@@ -1569,6 +1567,7 @@ Metadata:
   <data name="ContainersRowActionName" xml:space="preserve"><value>More read-only actions for {0}, container ID {1}</value></data>
   <data name="ContainersRowDetailsName" xml:space="preserve"><value>Details for {0}, container ID {1}</value></data>
   <data name="ContainersRowAccessibleName" xml:space="preserve"><value>{0}, {1}, {2}, image {3}</value><comment>Accessible name of a container row. {0} is the name, {1} is the state, {2} is the status, {3} is the image.</comment></data>
+  <data name="ContainersRowAccessibleNameStale" xml:space="preserve"><value>{0}, {1}, {2}, image {3}, last-known snapshot; stale</value><comment>Accessible name of a container row when its state may no longer be current. {0} is the name, {1} is the state, {2} is the status, {3} is the image.</comment></data>
   <data name="ContainersRowSummary" xml:space="preserve"><value>{0} · {1}</value></data>
   <data name="ContainersRowFacts" xml:space="preserve"><value>Image: {0} · Ports: {1}</value></data>
   <data name="ContainersRowPorts" xml:space="preserve"><value>Ports: {0}</value></data>

@@ -5468,6 +5468,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Assert-Calls 0 $terminateTrace", body, StringComparison.Ordinal);
         Assert.Contains("Close-SessionFlyout", body, StringComparison.Ordinal);
         Assert.Contains("Find-RowByText $staleList $longStaleName", body, StringComparison.Ordinal);
+        Assert.Equal(2, body.Split("*last-known snapshot; stale*").Length - 1);
         Assert.Contains("$inspectorName.Current.Name -cne $longStaleName", body, StringComparison.Ordinal);
         Assert.Contains(
             "Select-Navigation 'NavigateContainers' 'Containers after late owned-session termination'",
