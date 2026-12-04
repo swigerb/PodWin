@@ -332,9 +332,48 @@ public sealed class VolumesViewModelTests
         Assert.All(first, key => Assert.Matches(@"^name-[0-9a-f]{16}(?:-\d+)?$", key));
         Assert.Equal(first[0], second[2]);
         Assert.Equal(first[1], second[1]);
+        Assert.Equal("VolumesNameCell_", VolumeRowKeys.NameCellPrefix);
+        Assert.Equal("VolumesDriverCell_", VolumeRowKeys.DriverCellPrefix);
+        Assert.Equal("VolumesScopeCell_", VolumeRowKeys.ScopeCellPrefix);
+        Assert.Equal("VolumesMountpointCell_", VolumeRowKeys.MountpointCellPrefix);
+        Assert.Equal("VolumesSizeCell_", VolumeRowKeys.SizeCellPrefix);
+        Assert.Equal("VolumesRowActionsCell_", VolumeRowKeys.ActionsCellPrefix);
         Assert.All(first, key => Assert.StartsWith(VolumeRowKeys.RowPrefix, VolumeRowKeys.Row(key)));
-        Assert.All(first, key => Assert.StartsWith(
-            VolumeRowKeys.DetailsPrefix, VolumeRowKeys.Details(key)));
+        Assert.All(first, key =>
+        {
+            Assert.Equal(VolumeRowKeys.DetailsPrefix + key, VolumeRowKeys.Details(key));
+            Assert.Equal(VolumeRowKeys.NameCellPrefix + key, VolumeRowKeys.NameCell(key));
+            Assert.Equal(VolumeRowKeys.DriverCellPrefix + key, VolumeRowKeys.DriverCell(key));
+            Assert.Equal(VolumeRowKeys.ScopeCellPrefix + key, VolumeRowKeys.ScopeCell(key));
+            Assert.Equal(VolumeRowKeys.MountpointCellPrefix + key, VolumeRowKeys.MountpointCell(key));
+            Assert.Equal(VolumeRowKeys.SizeCellPrefix + key, VolumeRowKeys.SizeCell(key));
+        });
+    }
+
+    [Fact]
+    public void ListItemAutomationIdsAreDistinctAndDeriveFromTheAssignedRowKey()
+    {
+        const string key = "volume-row-key";
+        var item = new VolumeListItem(Volume("alpha"), key);
+
+        var ids = new[]
+        {
+            item.RowAutomationId,
+            item.DetailsAutomationId,
+            item.NameCellAutomationId,
+            item.DriverCellAutomationId,
+            item.ScopeCellAutomationId,
+            item.MountpointCellAutomationId,
+            item.SizeCellAutomationId,
+            item.DeleteAutomationId,
+            item.ActionsAutomationId,
+            item.DeleteReasonAutomationId,
+            item.ActionsCellAutomationId,
+        };
+
+        Assert.Equal(ids.Length, ids.Distinct(StringComparer.Ordinal).Count());
+        Assert.All(ids, id => Assert.Contains(key, id, StringComparison.Ordinal));
+        Assert.Equal(VolumeRowKeys.DeletePrefix + key + "_Reason", item.DeleteReasonAutomationId);
     }
 
     [Theory]

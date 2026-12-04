@@ -11,10 +11,20 @@ public static class VolumeRowKeys
     public const string ActionsPrefix = "VolumesRowActions_";
     public const string DeletePrefix = "VolumesRowDelete_";
     public const string ActionsCellPrefix = "VolumesRowActionsCell_";
+    public const string NameCellPrefix = "VolumesNameCell_";
+    public const string DriverCellPrefix = "VolumesDriverCell_";
+    public const string ScopeCellPrefix = "VolumesScopeCell_";
+    public const string MountpointCellPrefix = "VolumesMountpointCell_";
+    public const string SizeCellPrefix = "VolumesSizeCell_";
 
     public static string Row(string key) => RowPrefix + key;
 
     public static string Details(string key) => DetailsPrefix + key;
+    public static string NameCell(string key) => NameCellPrefix + key;
+    public static string DriverCell(string key) => DriverCellPrefix + key;
+    public static string ScopeCell(string key) => ScopeCellPrefix + key;
+    public static string MountpointCell(string key) => MountpointCellPrefix + key;
+    public static string SizeCell(string key) => SizeCellPrefix + key;
 
     public static string[] Assign(IReadOnlyList<VolumeSummary> rows)
     {

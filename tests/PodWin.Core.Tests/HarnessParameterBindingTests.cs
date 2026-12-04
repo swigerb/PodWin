@@ -143,7 +143,23 @@ public sealed class HarnessParameterBindingTests
                     Where-Object { $_ -notin $commonSwitches } | Sort-Object -Unique)
 
             $results = @()
-            foreach ($case in (ConvertFrom-Json $env:PODWIN_BINDING_CASES)) {
+            $cases = [System.Collections.ArrayList]@()
+            foreach ($inputCase in (ConvertFrom-Json $env:PODWIN_BINDING_CASES)) {
+                [void]$cases.Add($inputCase)
+            }
+            foreach ($scenarioSwitch in $scenarioSwitches) {
+                $standalone = "-$scenarioSwitch"
+                if (-not @($cases | Where-Object {
+                        $_.Args -eq $standalone -and $_.Valid
+                    })) {
+                    [void]$cases.Add([pscustomobject]@{
+                        Args = $standalone
+                        Expected = $scenarioSwitch
+                        Valid = $true
+                    })
+                }
+            }
+            foreach ($case in $cases) {
                 $scenarioArguments = if ($case.Args -eq 'default') { '' } else { $case.Args }
                 $actual = $null
                 $failure = $null
@@ -178,7 +194,7 @@ public sealed class HarnessParameterBindingTests
                     })
             foreach ($scenarioSwitch in $scenarioSwitches) {
                 if ($testedScenarioSwitches -notcontains $scenarioSwitch) {
-                    throw "Scenario switch -$scenarioSwitch is missing a real-binding resolver case."
+                    throw "Scenario switch -$scenarioSwitch was not exercised by the AST-derived binding table."
                 }
             }
             [pscustomobject]@{

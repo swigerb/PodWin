@@ -238,21 +238,31 @@
                         <TextBlock Text="{x:Bind Repository}" TextWrapping="Wrap" MaxLines="1"
                                    TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Repository}"
                                    VerticalAlignment="Center"
+                                   AutomationProperties.AutomationId="{x:Bind RepositoryCellAutomationId}"
+                                   AutomationProperties.AccessibilityView="Content"
                                    Style="{ThemeResource BodyStrongTextBlockStyle}" />
                         <TextBlock Grid.Column="1" Text="{x:Bind Tag}" TextWrapping="Wrap" MaxLines="1"
                                    TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Tag}"
-                                   VerticalAlignment="Center" />
+                                   VerticalAlignment="Center"
+                                   AutomationProperties.AutomationId="{x:Bind TagCellAutomationId}"
+                                   AutomationProperties.AccessibilityView="Content" />
                         <TextBlock Grid.Column="2" Text="{x:Bind ShortId}" TextWrapping="Wrap" MaxLines="1"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                    ToolTipService.ToolTip="{x:Bind Id}"
                                    FontFamily="{StaticResource PodWinMonospaceFont}"
+                                   AutomationProperties.AutomationId="{x:Bind IdCellAutomationId}"
+                                   AutomationProperties.AccessibilityView="Content"
                                    Style="{ThemeResource CaptionTextBlockStyle}" />
                         <TextBlock Grid.Column="3" Text="{x:Bind CreatedText}" TextWrapping="Wrap" MaxLines="1"
                                    TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind CreatedText}"
-                                   VerticalAlignment="Center" />
+                                   VerticalAlignment="Center"
+                                   AutomationProperties.AutomationId="{x:Bind CreatedCellAutomationId}"
+                                   AutomationProperties.AccessibilityView="Content" />
                         <TextBlock Grid.Column="4" Text="{x:Bind local:ImagesPage.FormatImageSize(Size)}" TextWrapping="Wrap" MaxLines="1"
                                    TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind local:ImagesPage.FormatImageSize(Size)}"
-                                   VerticalAlignment="Center" />
+                                   VerticalAlignment="Center"
+                                   AutomationProperties.AutomationId="{x:Bind SizeCellAutomationId}"
+                                   AutomationProperties.AccessibilityView="Content" />
                         <Border Grid.Column="5" HorizontalAlignment="Stretch" VerticalAlignment="Center"
                                 AutomationProperties.AutomationId="{x:Bind UsageCellAutomationId}"
                                 AutomationProperties.Name="{x:Bind Usage}"

@@ -1359,7 +1359,7 @@ public sealed class NativeSmokeRuntimeTests
         var reset = source.IndexOf("# Move away from the button, then wait for the tooltip to close before the next step.",
             StringComparison.Ordinal);
         var end = source.IndexOf(
-            "\n    }\n\n    $imageRow = Wait-ForUi { By-Name 'smoke' } 'the smoke image row before double-tap'",
+            "\n    }\n\n    $imageRow = Wait-ForUi {\n        $row = Find-RowByText $hoverInventory 'smoke'",
             reset, StringComparison.Ordinal);
         Assert.True(reset >= 0 && end > reset);
         var block = source[reset..end];
@@ -1755,6 +1755,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("[int] $MaximumMilliseconds = 1000", wait, StringComparison.Ordinal);
         Assert.Contains("$ExpandedObserved.ElapsedMilliseconds", wait,
             StringComparison.Ordinal);
+        Assert.Contains("$previousBounds.Equals($bounds)", wait, StringComparison.Ordinal);
+        Assert.Contains("$stableCount -ge 3", wait, StringComparison.Ordinal);
         var attribution = FunctionBody(
             source, "function Assert-AboutPublisherAttributionVisible(");
         Assert.Contains("'AboutPublisherAttribution'", attribution, StringComparison.Ordinal);
@@ -1808,6 +1810,22 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Assert-SettingsScrollUnchangedAfterResize", sections,
             StringComparison.Ordinal);
         Assert.Contains("settings-about-expanded-$theme", sections, StringComparison.Ordinal);
+        var appearance = FunctionBody(source, "function Set-DialogAppearance(");
+        var settingsScroll = appearance.IndexOf("Set-SettingsScrollTop", StringComparison.Ordinal);
+        var picker = appearance.IndexOf(
+            "By-Id 'SettingsAppearancePicker'", settingsScroll, StringComparison.Ordinal);
+        Assert.True(settingsScroll >= 0 && picker > settingsScroll,
+            "appearance switching must return Settings to the top before reacquiring its picker.");
+        var screenshot = FunctionBody(source, "function Save-AboutScreenshotAtHead(");
+        Assert.Contains("podwin-smoke-head.txt", screenshot, StringComparison.Ordinal);
+        Assert.Contains(
+            "throw 'Could not identify the committed head for the About screenshot.'",
+            screenshot,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "$resolvedHead -cnotmatch '^[0-9a-f]{40}$'",
+            screenshot,
+            StringComparison.Ordinal);
         var releaseNotes = FunctionBody(source,
             "function Assert-AboutSetupVisibleWithReleaseNotesOpen {");
         Assert.Contains("By-Id 'AboutReleaseNotes'", releaseNotes, StringComparison.Ordinal);
@@ -5822,6 +5840,55 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void ResolvesRequestedNativeSmokeLanguage()
+    {
+        Assert.Null(NativeSmokeRuntime.ResolveLanguageOverride([]));
+        Assert.Equal("es-ES", NativeSmokeRuntime.ResolveLanguageOverride(
+            ["--native-smoke-language=es-ES"]));
+        Assert.Equal("fr-FR", NativeSmokeRuntime.ResolveLanguageOverride(
+            ["--native-smoke-language", "fr-FR"]));
+        Assert.Equal("qps-ploc", NativeSmokeRuntime.ResolveLanguageOverride(
+            ["--native-smoke-pseudo-locale"]));
+        Assert.Equal("qps-ploc", NativeSmokeRuntime.ResolveLanguageOverride(
+            ["--native-smoke-pseudo-locale", "--native-smoke-language=qps-ploc"]));
+        Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.ResolveLanguageOverride(
+            ["--native-smoke-pseudo-locale", "--native-smoke-language=en-US"]));
+        Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.ResolveLanguageOverride(
+            ["--native-smoke-language"]));
+        Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.ResolveLanguageOverride(
+            ["--native-smoke-language="]));
+    }
+
+    [Fact]
+    public void StartupHarnessPreservesLanguageForEveryMode()
+    {
+        var script = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var language = script.IndexOf(
+            "\" --native-smoke-language=$Language\"", StringComparison.Ordinal);
+        var launch = script.IndexOf("$process = Invoke-StartupProcess $startInfo",
+            StringComparison.Ordinal);
+        Assert.True(language >= 0 && language < launch);
+
+        var launchArguments = script[language..launch];
+        foreach (var argument in new[]
+        {
+            "--native-smoke-offscreen-placement",
+            "--native-smoke-consent-preview",
+            "--native-smoke-update-restart",
+            "--native-smoke-update-restart-failure"
+        })
+        {
+            Assert.Contains($"($startInfo.Arguments + ' {argument}').Trim()",
+                launchArguments, StringComparison.Ordinal);
+        }
+        Assert.Contains(
+            "\" --native-smoke-crash-preview=$($CrashPreview.ToLowerInvariant())\").Trim()",
+            launchArguments, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void PseudoLocaleIsNativeSmokeOnlyAndAppliedBeforeAnyUi()
     {
         var project = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Contracts", "PodWin.App.csproj"));
@@ -5831,6 +5898,7 @@ public sealed class NativeSmokeRuntimeTests
         var program = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupSources", "Program.cs")).ReplaceLineEndings("\n");
         Assert.Matches(@"InitializeComWrappers\(\);\s+#if PODWIN_UI_SMOKE\s+NativeSmokePseudoLocale\.ApplyFromArguments\(Environment\.GetCommandLineArgs\(\)\);\s+#endif", program);
         Assert.Equal("--native-smoke-pseudo-locale", NativeSmokeRuntime.PseudoLocaleArgument);
+        Assert.Equal("--native-smoke-language", NativeSmokeRuntime.LanguageArgument);
         Assert.Equal("qps-ploc", NativeSmokeRuntime.PseudoLocaleTag);
 
         var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
@@ -5840,6 +5908,15 @@ public sealed class NativeSmokeRuntimeTests
         var selection = script.IndexOf(argument, StringComparison.Ordinal);
         var launch = script.IndexOf("$process = Invoke-StartupProcess $startInfo", StringComparison.Ordinal);
         Assert.True(preflight >= 0 && preflight < selection && selection < launch);
+        Assert.Contains(
+            "[ValidatePattern('^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$')]\n    [string] $Language,",
+            script, StringComparison.Ordinal);
+        Assert.Contains(
+            "\" --native-smoke-language=$Language\"",
+            script, StringComparison.Ordinal);
+        Assert.Contains("Assert-LanguageResources $Language", script, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue -Name 'ShellPageTitle.Text' -Language $Language",
+            script, StringComparison.Ordinal);
         Assert.Contains("$marker = '^\\[.+~\\]$'", script, StringComparison.Ordinal);
         Assert.Contains("if ($item.Current.Name -notmatch $marker -or $item.Current.Name -ne $pseudoLabel)", script, StringComparison.Ordinal);
         Assert.Contains("$settledTitle.Current.Name -notmatch $marker", script, StringComparison.Ordinal);
@@ -6217,8 +6294,13 @@ public sealed class NativeSmokeRuntimeTests
             "UpdateRestartFailure" => NativeSmokeRuntime.UpdateRestartFailureArgument,
             _ => throw new ArgumentOutOfRangeException(nameof(switchName)),
         };
-        var argument = $"$startInfo.Arguments = '{constant}'";
-        Assert.Contains($"if (${switchName}) {{ {argument} }}", source, StringComparison.Ordinal);
+        var preservesEarlierArguments = switchName is
+            "ConsentPreview" or "UpdateRestart" or "UpdateRestartFailure";
+        var argument = preservesEarlierArguments
+            ? $"$startInfo.Arguments = ($startInfo.Arguments + ' {constant}').Trim()"
+            : $"$startInfo.Arguments = '{constant}'";
+        Assert.Contains($"if (${switchName})", source, StringComparison.Ordinal);
+        Assert.Contains(argument, source, StringComparison.Ordinal);
         var preflight = source.IndexOf("'Test-UiSmokePayload.ps1')", StringComparison.Ordinal);
         var selection = source.IndexOf(argument, StringComparison.Ordinal);
         var launch = source.IndexOf("$process = Invoke-StartupProcess $startInfo", StringComparison.Ordinal);
@@ -7378,7 +7460,7 @@ public sealed class NativeSmokeRuntimeTests
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         Assert.Contains("if ($UpdateRestart -and $Maximize)", source, StringComparison.Ordinal);
         Assert.Contains(
-            "if ($UpdateRestart) { $startInfo.Arguments = '--native-smoke-update-restart' }",
+            "$startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-update-restart').Trim()",
             source, StringComparison.Ordinal);
 
         var body = FunctionBody(source, "function Assert-UpdateRestartJourney {");
@@ -7416,7 +7498,7 @@ public sealed class NativeSmokeRuntimeTests
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         Assert.Contains("if ($UpdateRestartFailure -and $Maximize)", source, StringComparison.Ordinal);
         Assert.Contains(
-            "if ($UpdateRestartFailure) { $startInfo.Arguments = '--native-smoke-update-restart-failure' }",
+            "$startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-update-restart-failure').Trim()",
             source, StringComparison.Ordinal);
 
         var body = FunctionBody(source, "function Assert-UpdateRestartFailureJourney {");
@@ -7743,7 +7825,7 @@ public sealed class NativeSmokeRuntimeTests
         var edgeDeltas = FunctionBody(source, "function Get-InventoryHeaderEdgeDeltas(");
 
         Assert.Contains(
-            "Cell = Find-DescendantByIdPrefix $Row 'VolumesRowActionsCell_';\n" +
+            "Prefix = 'VolumesRowActionsCell_';\n" +
             "                   DetailsCell = Find-DescendantByIdPrefix $Row 'VolumesRowDetails_';\n" +
             "                   MoreCell = Find-DescendantByIdPrefix $Row 'VolumesRowActions_'; Label = 'Actions'",
             alignment, StringComparison.Ordinal);
@@ -7781,6 +7863,56 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("MEASURED: Inventory actions; Header=$HeaderId; HeaderBounds=$headerBounds; " +
             "CellBounds=$cellBounds; DetailsBounds=$detailsBounds; MoreBounds=$moreBounds",
             alignment, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void InventoryHeaderAlignmentUsesStableRowCellAutomationIds()
+    {
+        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var alignment = FunctionBody(source, "function Assert-InventoryHeaderColumnsAligned(");
+
+        Assert.DoesNotContain("$texts[", alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($HeaderId -ceq 'ImageInventoryHeader') {\n        $script:imageHeaderLineHeights = @{}\n    }",
+            alignment, StringComparison.Ordinal);
+        Assert.DoesNotContain("if (-not $script:imageHeaderLineHeights)", alignment,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "$column.Cell = Wait-ForUi {\n                Find-DescendantByIdPrefix $Row $column.Prefix\n" +
+            "            } \"$($column.Label) inventory row cell\"",
+            alignment, StringComparison.Ordinal);
+        foreach (var prefix in new[]
+        {
+            ImageRowKeys.RepositoryCellPrefix,
+            ImageRowKeys.TagCellPrefix,
+            ImageRowKeys.IdCellPrefix,
+            ImageRowKeys.CreatedCellPrefix,
+            ImageRowKeys.SizeCellPrefix,
+            ImageRowKeys.UsageCellPrefix,
+            ImageRowKeys.ActionsPrefix,
+            VolumeRowKeys.NameCellPrefix,
+            VolumeRowKeys.DriverCellPrefix,
+            VolumeRowKeys.ScopeCellPrefix,
+            VolumeRowKeys.MountpointCellPrefix,
+            VolumeRowKeys.SizeCellPrefix,
+            VolumeRowKeys.ActionsCellPrefix,
+        })
+            Assert.Contains($"Prefix = '{prefix}'", alignment,
+                StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ImageInventoryRowLookupsResolveTheListItemInsteadOfACell()
+    {
+        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+
+        Assert.DoesNotContain("By-Name 'smoke'", source, StringComparison.Ordinal);
+        Assert.Equal(5, Regex.Count(
+            source, @"Find-RowByText \$\w+ 'smoke'", RegexOptions.CultureInvariant));
+        Assert.Contains(
+            "Assert-InventoryHeaderColumnsAligned 'ImageInventoryHeader' $imageList $imageRow",
+            source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -9036,7 +9168,13 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         var alignment = FunctionBody(source,
             "function Assert-TitleBarCaptionAlignment([string] $Label) {");
-        Assert.Contains("$nativeMatches[0].Width - $rect.Width", alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "$nativeMatches[0].Width - $rect.Width",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains("$nativeWidthDelta -gt $nativeRegionTolerancePixels", alignment,
+            StringComparison.Ordinal);
+        Assert.Contains("$nativeHeightDelta -gt $nativeRegionTolerancePixels", alignment,
+            StringComparison.Ordinal);
         Assert.Contains(
             "$nativePartRegions.Search.IntersectsWith($nativePartRegions.Session)",
             alignment, StringComparison.Ordinal);
@@ -9154,7 +9292,7 @@ public sealed class NativeSmokeRuntimeTests
             host, StringComparison.Ordinal);
         Assert.Contains("element.TransformToVisual(coordinateRoot)",
             host, StringComparison.Ordinal);
-        Assert.Contains("TitleBarLayout.MirrorRegionLeft(", host, StringComparison.Ordinal);
+        Assert.Contains("TitleBarLayout.PassthroughRegion(", host, StringComparison.Ordinal);
         Assert.Contains("titleBarPassthroughRefresh.Interval = TimeSpan.FromMilliseconds(100);",
             window, StringComparison.Ordinal);
     }
@@ -9215,6 +9353,9 @@ public sealed class NativeSmokeRuntimeTests
             alignment, StringComparison.Ordinal);
         Assert.Contains(
             "native Passthrough size differs by $nativeWidthDelta by $nativeHeightDelta px",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "$Label native passthrough regions to contain the interactive title-bar controls",
             alignment, StringComparison.Ordinal);
         Assert.Contains("$barHeightExcess = $close.Height - $r.Bar.Height", alignment,
             StringComparison.Ordinal);
