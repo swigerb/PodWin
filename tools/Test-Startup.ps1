@@ -332,9 +332,7 @@ param(
     [switch] $ImagePull,
     [Parameter(ParameterSetName = 'Volumes', Mandatory)]
     [switch] $Volumes,
-    [Parameter(ParameterSetName = 'ImageRemove')]
     [switch] $ImageRemove,
-    [Parameter(ParameterSetName = 'ImagePrune')]
     [switch] $ImagePrune,
     [Parameter(ParameterSetName = 'AgentSandboxes')]
     [Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]
@@ -13569,6 +13567,28 @@ $assertSelectionBesideList = {
 }
 
 try {
+    $imageMutationScenarioNames = @(
+        'Maximize', 'ContainerDetails', 'ContainerActions', 'ContainerStart', 'PrerequisiteRetry',
+        'Arm64', 'RightToLeft', 'CrashPreview', 'OwnedSession', 'Events', 'AltF4Close',
+        'CloseWithDialog', 'CloseDialogOwnedSession', 'CloseDialogFast', 'ImagePull', 'Volumes',
+        'ImageRemove', 'ImagePrune', 'AgentSandboxes', 'RetainedStorage', 'AgentSandboxKill',
+        'AgentSandboxMcpEnable', 'AgentOperationConsent', 'OwnedStartFailure', 'LateTermination',
+        'RetainedReusablePlainClose', 'RetainedReusableClose', 'RetainedReusableSettingsClose',
+        'RetainedReusableCancelRaceClose', 'LargeInventory', 'LongSessionName', 'SecondInstance',
+        'MinimumSize', 'CommandPalette', 'AccessKeyTips', 'DialogGeometry', 'PseudoLocale',
+        'OffscreenPlacement', 'TitleBar', 'ConsentPreview', 'UpdateRestart',
+        'UpdateRestartFailure', 'MissingGuide'
+    )
+    $selectedImageMutationScenarios = @(
+        $imageMutationScenarioNames |
+            Where-Object {
+                $PSBoundParameters.ContainsKey($_) -and
+                (Get-Variable -Name $_ -ValueOnly)
+            }
+    )
+    if (($ImageRemove -or $ImagePrune) -and $selectedImageMutationScenarios.Count -ne 1) {
+        throw '-ImageRemove and -ImagePrune must each run alone, mutually exclusive with all other scenario switches.'
+    }
     $path = (Resolve-Path -LiteralPath $Executable).Path
     $crashPreviewDirectory = Join-Path (Split-Path -Parent $path) 'NativeSmokeCrashPreview'
     & (Join-Path $PSScriptRoot 'Test-UiSmokePayload.ps1') -Assembly (Join-Path (Split-Path -Parent $path) 'PodWin.dll') -Mode NativeSmoke
@@ -13722,7 +13742,7 @@ try {
     elseif ($ContainerActions -or $ContainerStart) {
         'ContainerDetails'
     }
-    elseif ($PSCmdlet.ParameterSetName -eq 'Startup') {
+    elseif ($PSCmdlet.ParameterSetName -eq 'Startup' -and -not $ImageRemove -and -not $ImagePrune) {
         if ($Maximize) { 'Maximize' } else { 'Default' }
     }
     if ($displayScenario) {

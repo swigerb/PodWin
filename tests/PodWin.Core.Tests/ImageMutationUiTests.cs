@@ -68,6 +68,11 @@ public sealed class ImageMutationUiTests
         Assert.Contains(
             "force.Unchecked += (_, _) => UpdateForceConsent(false);",
             dialog, StringComparison.Ordinal);
+        Assert.Contains(
+            "ImageMutationResultMapping.ForceSelected(force?.IsChecked)",
+            dialog, StringComparison.Ordinal);
+        Assert.DoesNotContain("new(result == ContentDialogResult.Primary, force", dialog,
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -91,10 +96,13 @@ public sealed class ImageMutationUiTests
         Assert.DoesNotContain("ContentDialogButton.Primary", source, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void ImageMutationDialogUncheckedForceMapsToFalse()
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(null, false)]
+    public void ImageMutationDialogMapsForceFromCheckedState(bool? isChecked, bool expected)
     {
-        Assert.False(ImageMutationResultMapping.ForceSelected(false));
+        Assert.Equal(expected, ImageMutationResultMapping.ForceSelected(isChecked));
     }
 
     [Theory]
@@ -287,17 +295,17 @@ public sealed class ImageMutationUiTests
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]
+    [InlineData(true, true)]
     public async Task InUseRemoveRequiresExplicitForceOptIn(bool force, bool usageUnknown)
     {
-        if (usageUnknown)
-        {
-            var unknownTarget = new ImageMutationTarget(imageId, null);
-            Assert.True(unknownTarget.IsUsageUnknown);
-            Assert.True(unknownTarget.IsInUse || unknownTarget.IsUsageUnknown);
-        }
-
         var inventory = Inventory(
-            [new("container", "web", "smoke:latest", "running", "Up", "")],
+            [new(
+                "container",
+                "web",
+                usageUnknown ? "missing/image:latest" : "smoke:latest",
+                "running",
+                "Up",
+                "")],
             used: true);
         var (model, row) = ReadyModel(inventory);
         var runner = new FakeRunner();
@@ -311,6 +319,8 @@ public sealed class ImageMutationUiTests
             async (plan, cancellation) =>
             {
                 var target = Assert.Single(plan.Targets);
+                Assert.Equal(usageUnknown, target.IsUsageUnknown);
+                Assert.Equal(!usageUnknown, target.IsInUse);
                 var portResult = await new WslcImageMutationPort(
                     runner, session, capabilities)
                     .RemoveImageAsync(target.ImageId, plan.Force, cancellation);
@@ -327,6 +337,15 @@ public sealed class ImageMutationUiTests
         var arguments = Assert.Single(runner.Arguments);
         Assert.Equal(expected, arguments);
         Assert.Equal(force ? 1 : 0, arguments.Count(argument => argument == "--force"));
+        if (force)
+        {
+            Assert.Contains("removed", model.MutationStatus, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Contains("not attempted", model.MutationStatus, StringComparison.Ordinal);
+            Assert.DoesNotContain("removed", model.MutationStatus, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -561,6 +580,8 @@ public sealed class ImageMutationUiTests
             IReadOnlyList<string> arguments, CancellationToken cancellationToken)
         {
             Arguments.Add(arguments.ToArray());
+            if (!arguments.Contains("--force"))
+                return Task.FromResult(new CommandResult(1, "", "image is in use"));
             return Task.FromResult(new CommandResult(0, $"Deleted: {imageId}\n", ""));
         }
     }

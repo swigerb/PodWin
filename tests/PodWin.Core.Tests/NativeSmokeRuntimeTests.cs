@@ -1009,7 +1009,8 @@ public sealed class NativeSmokeRuntimeTests
         var details = source.IndexOf(
             "elseif ($ContainerDetails)", scenario, StringComparison.Ordinal);
         var startup = source.IndexOf(
-            "elseif ($PSCmdlet.ParameterSetName -eq 'Startup')", details, StringComparison.Ordinal);
+            "elseif ($PSCmdlet.ParameterSetName -eq 'Startup' -and -not $ImageRemove -and -not $ImagePrune)",
+            details, StringComparison.Ordinal);
         var maximize = source.IndexOf(
             "if ($Maximize) { 'Maximize' } else { 'Default' }", startup, StringComparison.Ordinal);
         var call = source.IndexOf(
@@ -3673,6 +3674,7 @@ public sealed class NativeSmokeRuntimeTests
             "\"PodWin did not exit within 10 s after CloseMainWindow ($Variant).\"",
             body, StringComparison.Ordinal);
         Assert.DoesNotContain("Invoke-Button 'PrimaryButton'", body, StringComparison.Ordinal);
+
         Assert.DoesNotContain("Assert-Calls", body, StringComparison.Ordinal);
 
         var race = body.IndexOf("if ($Variant -eq 'CancelRace')", StringComparison.Ordinal);
@@ -3687,6 +3689,31 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(
             "Invoke-Button 'CloseButton'\n                if (-not $process.CloseMainWindow())",
             body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ImageMutationHarnessScenariosUseCommonSwitchesAndRunAlone()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains("\n    [switch] $ImageRemove,", source, StringComparison.Ordinal);
+        Assert.Contains("\n    [switch] $ImagePrune,", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("[Parameter(ParameterSetName = 'ImageRemove')]", source,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("[Parameter(ParameterSetName = 'ImagePrune')]", source,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "if (($ImageRemove -or $ImagePrune) -and $selectedImageMutationScenarios.Count -ne 1)",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            "elseif ($PSCmdlet.ParameterSetName -eq 'Startup' -and -not $ImageRemove -and -not $ImagePrune)",
+            source, StringComparison.Ordinal);
+        Assert.Contains("if ($ImageRemove) {\n        $phase = 'specific image remove consent'",
+            source, StringComparison.Ordinal);
+        Assert.Contains("if ($ImagePrune) {\n        $phase = 'exact image prune consent'",
+            source, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -902,7 +902,9 @@ internal sealed class NativeSmokeRuntime(
                     ? ""
                     : imagePrune
                         ? $$"""{"ID":"{{SmokeImageId}}","Repository":"<none>","Tag":"<none>","Size":"1 MB"}"""
-                        : $$"""{"ID":"{{SmokeImageId}}","Repository":"smoke","Tag":"latest","Size":"1 MB"}""", ""));
+                        : imageRemove
+                            ? $$"""{"ID":"{{SmokeImageId}}","Repository":"smoke","Tag":"latest","Size":"1 MB"}"""
+                            : $$"""{"ID":"{{SmokeImageId}}","Repository":"smoke","Tag":"latest","Size":"1048576 B"}""", ""));
     }
 
     internal const string ContainerActionsId =
