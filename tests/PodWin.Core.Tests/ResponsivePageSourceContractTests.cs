@@ -738,6 +738,8 @@ public sealed class ResponsivePageSourceContractTests
         var page = Load("Images");
         var pullOpen = Named(page, "ImagesPullOpenButton");
         Assert.Equal("{StaticResource ImagesPullOpenDefaultStyle}", (string?)pullOpen.Attribute("Style"));
+        Assert.DoesNotContain((string?)pullOpen.Attribute("Style") ?? "", "AccentButtonStyle",
+            StringComparison.Ordinal);
         Assert.Equal(
             "{x:Bind local:ImagesPage.ImagePullOpenVisibility(ShowsImagePull, ViewModel.EmptyStateAction), Mode=OneWay}",
             (string?)pullOpen.Attribute("Visibility"));
@@ -747,6 +749,9 @@ public sealed class ResponsivePageSourceContractTests
             (string?)emptyState.Attribute("IsActionVisible"));
         var code = SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml.cs");
         Assert.Contains("if (e.PropertyName == nameof(ImagePullViewModel.IsOwnerRunning))", code);
+        Assert.Contains("e.PropertyName == nameof(ImagePullViewModel.IsPulling)", code);
+        Assert.Contains("ViewModel.Pull.IsOwnerRunning && ViewModel.Pull.IsIdle", code);
+        Assert.Contains("\"ImagesPullOpenDefaultStyle\"", code);
         Assert.Contains("ImagesPullOpenButton.Style = style;", code);
         Assert.Contains("if (focus != FocusState.Unfocused)", code);
     }

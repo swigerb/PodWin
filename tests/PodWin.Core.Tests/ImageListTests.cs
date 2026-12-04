@@ -278,10 +278,13 @@ public sealed class ImageListTests
         Assert.True(model.IsStatusVisible);
 
         model.Pull.HasRunningOwner = true;
+        var statusNotifications = new List<string?>();
+        model.PropertyChanged += (_, args) => statusNotifications.Add(args.PropertyName);
         await model.Pull.RunAsync((_, _) => Task.CompletedTask, CancellationToken.None);
 
         Assert.True(model.Pull.IsOutcomeBannerVisible);
         Assert.False(model.IsStatusVisible);
+        Assert.Contains(nameof(model.IsStatusVisible), statusNotifications);
     }
 
     [Fact]
