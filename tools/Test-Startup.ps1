@@ -4993,8 +4993,8 @@ public static class PodWinCrashPreviewNative {
         }
         $contrastRatio = $textContrast[0]
         Write-Host ('MEASURED: crash dialog text contrast={0:F2}:1 background=#{1:X2}{2:X2}{3:X2} foreground=#{4:X2}{5:X2}{6:X2}' -f
-            $contrastRatio, $textContrast[1], $textContrast[2], $textContrast[3],
-            $textContrast[4], $textContrast[5], $textContrast[6])
+            $contrastRatio, [int]$textContrast[1], [int]$textContrast[2], [int]$textContrast[3],
+            [int]$textContrast[4], [int]$textContrast[5], [int]$textContrast[6])
         if ($contrastRatio -lt 4.5) {
             throw "The crash dialog body text contrast is below 4.5:1 ($contrastRatio)."
         }
