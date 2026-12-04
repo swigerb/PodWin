@@ -100,6 +100,16 @@
                         </StackPanel>
                     </StackPanel>
                 </Border>
+                <controls:EmptyStateView AutomationProperties.AutomationId="AgentSandboxesEmptyState"
+                                         TitleAutomationId="AgentSandboxesEmptyStateTitle"
+                                         Visibility="{x:Bind ViewModel.IsEmptyStateVisible, Mode=OneWay}"
+                                         Glyph="&#xE7F4;"
+                                         Title="{x:Bind ViewModel.EmptyStateTitle, Mode=OneWay}"
+                                         Subtitle="{x:Bind ViewModel.EmptyStateSubtitle, Mode=OneWay}"
+                                         IsActionVisible="False"
+                                         LinkText="{x:Bind ViewModel.EmptyStateLinkText, Mode=OneWay}"
+                                         LinkAutomationId="AgentSandboxesMcpSetupGuideLink"
+                                         LinkClick="RuntimeUnavailableGuide_Click" />
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource PodWinSpaceMedium}">
                     <TextBlock x:Uid="AgentSandboxesRegistryHeading" Style="{StaticResource PodWinSectionTitleStyle}" VerticalAlignment="Center" />
                     <Button x:Uid="AgentSandboxesRefresh" Command="{x:Bind ViewModel.RefreshCommand}"
@@ -152,16 +162,6 @@
                                    AutomationProperties.AutomationId="AgentSandboxesLastActionDetail" />
                     </Expander>
                 </InfoBar>
-                <controls:EmptyStateView AutomationProperties.AutomationId="AgentSandboxesEmptyState"
-                                         TitleAutomationId="AgentSandboxesEmptyStateTitle"
-                                         Visibility="{x:Bind ViewModel.IsEmptyStateVisible, Mode=OneWay}"
-                                         Glyph="&#xE7F4;"
-                                         Title="{x:Bind ViewModel.EmptyStateTitle, Mode=OneWay}"
-                                         Subtitle="{x:Bind ViewModel.EmptyStateSubtitle, Mode=OneWay}"
-                                         IsActionVisible="False"
-                                         LinkText="{x:Bind ViewModel.EmptyStateLinkText, Mode=OneWay}"
-                                         LinkAutomationId="AgentSandboxesMcpSetupGuideLink"
-                                         LinkClick="RuntimeUnavailableGuide_Click" />
                 <ItemsControl x:Uid="AgentSandboxesList" Visibility="{x:Bind ViewModel.IsListVisible, Mode=OneWay}" ItemsSource="{x:Bind ViewModel.Items, Mode=OneWay}"
                               AutomationProperties.AutomationId="AgentSandboxesList" IsTabStop="False">
                     <ItemsControl.ItemTemplate>

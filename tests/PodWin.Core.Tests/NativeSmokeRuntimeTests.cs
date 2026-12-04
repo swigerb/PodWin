@@ -944,7 +944,7 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("^1 container · 1 image · Read (?<Time>.+)$", assertion,
             StringComparison.Ordinal);
-        Assert.Contains("^0 containers · 0 images · Read (?<Time>.+)$", assertion,
+        Assert.Contains("^1 container · 0 images · Read (?<Time>.+)$", assertion,
             StringComparison.Ordinal);
         Assert.Contains("[System.DateTimeOffset]::TryParse", assertion, StringComparison.Ordinal);
         Assert.Contains("Get-UiDiagnosticValue", assertion, StringComparison.Ordinal);
@@ -1327,6 +1327,209 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task AboutRevealWaitsForReacquiredBoundsToSettleWithoutScrolling()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-ForAboutRevealElement"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $script:lookups = 0
+            function Assert-Running { }
+            function By-Id([string] $Id) {
+                $script:lookups++
+                [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        AutomationId = $Id
+                        IsOffscreen = $false
+                        BoundingRectangle = [System.Windows.Rect]::new(10, 10, 80, 20)
+                    }
+                }
+            }
+            function Get-ViewportChain($Element) {
+                [pscustomobject]@{
+                    Rect = [System.Windows.Rect]::new(0, 0, 100, 100)
+                }
+            }
+            function Test-VisibleBounds($Element, $ViewportRect) {
+                -not $Element.Current.IsOffscreen -and
+                    -not $Element.Current.BoundingRectangle.IsEmpty
+            }
+
+            $element = Wait-ForAboutRevealElement 'AboutWslcSetupLink' `
+                ([Diagnostics.Stopwatch]::StartNew()) 'About setup link' 1000
+            [pscustomobject]@{
+                Lookups = $script:lookups
+                Id = $element.Current.AutomationId
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"About reveal wait failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal("AboutWslcSetupLink",
+            document.RootElement.GetProperty("Id").GetString());
+        Assert.True(document.RootElement.GetProperty("Lookups").GetInt32() >= 3,
+            "the About reveal check must prove bounds settle across reacquired UIA elements");
+    }
+
+    [Fact]
+    public async Task AboutScreenshotHeadUsesOnlyValidatedCommittedHead()
+    {
+        const string valid = "1234567890abcdef1234567890abcdef12345678";
+        var validScreenshot = "settings-about-expanded-1234567890ab-Behavior";
+        await AssertAboutScreenshotHeadAsync($" \r\n{valid}\t\r\n", validScreenshot);
+
+        foreach (var invalid in new[]
+        {
+            valid.ToUpperInvariant(),
+            "1234567",
+            $"{valid}\n{valid}",
+            ""
+        })
+        {
+            await AssertAboutScreenshotHeadAsync(
+                invalid, null, expectExplicitFailure: true);
+        }
+
+        await AssertAboutScreenshotHeadAsync(
+            null, null, expectExplicitFailure: true);
+        await AssertAboutScreenshotHeadAsync(
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", null, preferGit: true);
+        await AssertAboutScreenshotHeadAsync(
+            valid, validScreenshot,
+            redirectedHeadFile: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+    }
+
+    private static async Task AssertAboutScreenshotHeadAsync(
+        string? fileContent, string? expectedScreenshot, bool expectExplicitFailure = false,
+        bool preferGit = false, string? redirectedHeadFile = null)
+    {
+        var payloadDirectory = Path.Combine(
+            AppContext.BaseDirectory, $"AboutScreenshotHead-{Guid.NewGuid():N}");
+        var toolsDirectory = Path.Combine(payloadDirectory, "tools");
+        Directory.CreateDirectory(toolsDirectory);
+        try
+        {
+            if (fileContent is not null)
+                File.WriteAllText(Path.Combine(payloadDirectory, "podwin-smoke-head.txt"), fileContent);
+            var redirectedPath = Path.Combine(payloadDirectory, "caller-selected-head.txt");
+            if (redirectedHeadFile is not null)
+                File.WriteAllText(redirectedPath, redirectedHeadFile);
+
+            var runnerPath = Path.Combine(toolsDirectory, "Run-AboutScreenshotHead.ps1");
+            File.WriteAllText(runnerPath, """
+                $ErrorActionPreference = 'Stop'
+                Set-StrictMode -Version Latest
+                $tokens = $null
+                $errors = $null
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                    $env:PODWIN_HARNESS, [ref]$tokens, [ref]$errors)
+                if ($errors.Count -ne 0) { throw "Harness parse failed: $($errors -join '; ')" }
+                $functionAst = $ast.Find(
+                    { param($node)
+                        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                        $node.Name -ceq 'Save-AboutScreenshotAtHead'
+                    }, $true)
+                if (-not $functionAst) { throw 'Save-AboutScreenshotAtHead was not found.' }
+                $implementationPath = Join-Path $PSScriptRoot 'Extracted-AboutScreenshotHead.ps1'
+                [IO.File]::WriteAllText($implementationPath, $functionAst.Extent.Text)
+                . $implementationPath
+                $EvidenceDirectory = 'behavior-test'
+                $script:screenshot = $null
+                function Save-DetailsScreenshot([string] $Name) { $script:screenshot = $Name }
+                $expectedFailure = $env:PODWIN_EXPECT_HEAD_FAILURE -eq 'true'
+                $expectedScreenshot = $env:PODWIN_EXPECT_HEAD_SCREENSHOT
+                $expectedGit = $null
+                if ($env:PODWIN_PREFER_GIT -eq 'true') {
+                    Push-Location -LiteralPath (Join-Path $PSScriptRoot '..')
+                    try {
+                        & git.exe init -q 2>$null
+                        & git.exe -c user.name='Brian Swiger' `
+                            -c user.email=1630580+swigerb@users.noreply.github.com `
+                            commit -q --allow-empty -m test
+                        $expectedGit = (& git.exe rev-parse --short=12 HEAD).Trim()
+                    }
+                    finally { Pop-Location }
+                    $expectedScreenshot = "settings-about-expanded-$expectedGit-Behavior"
+                }
+                try {
+                    Save-AboutScreenshotAtHead 'Behavior'
+                    if ($expectedFailure) {
+                        throw 'Save-AboutScreenshotAtHead unexpectedly accepted invalid head input.'
+                    }
+                    if ($script:screenshot -cne $expectedScreenshot) {
+                        throw "Screenshot mismatch; Expected=$expectedScreenshot; Actual=$script:screenshot"
+                    }
+                    [Console]::Out.WriteLine('BEHAVIOR_PASS')
+                }
+                catch {
+                    if (-not $expectedFailure -or
+                        $_.Exception.Message -cne
+                            'Could not identify the committed head for the About screenshot.') {
+                        throw
+                    }
+                    [Console]::Out.WriteLine('EXPLICIT_FAILURE_PASS')
+                }
+                """);
+
+            var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(
+                Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            start.Environment["PODWIN_HARNESS"] = Path.Combine(
+                AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+            start.Environment["PODWIN_EXPECT_HEAD_FAILURE"] =
+                expectExplicitFailure ? "true" : "false";
+            start.Environment["PODWIN_PREFER_GIT"] = preferGit ? "true" : "false";
+            start.Environment["PODWIN_EXPECT_HEAD_SCREENSHOT"] = expectedScreenshot ?? "";
+            start.Environment["PODWIN_HEAD_FILE"] = redirectedPath;
+            if (!preferGit)
+                start.Environment["PATH"] = Path.Combine(payloadDirectory, "no-git");
+            foreach (var argument in new[]
+            {
+                "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", runnerPath
+            })
+                start.ArgumentList.Add(argument);
+
+            using var process = System.Diagnostics.Process.Start(start)!;
+            var outputTask = process.StandardOutput.ReadToEndAsync();
+            var errorTask = process.StandardError.ReadToEndAsync();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            try
+            {
+                await process.WaitForExitAsync(timeout.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                process.Kill(entireProcessTree: true);
+                throw new InvalidOperationException("About screenshot head behavior test timed out.");
+            }
+
+            var output = await outputTask;
+            var error = await errorTask;
+            Assert.True(process.ExitCode == 0, $"Output: {output}\nError: {error}");
+            Assert.Contains(
+                expectExplicitFailure ? "EXPLICIT_FAILURE_PASS" : "BEHAVIOR_PASS",
+                output, StringComparison.Ordinal);
+        }
+        finally
+        {
+            foreach (var path in Directory.EnumerateFiles(
+                payloadDirectory, "*", SearchOption.AllDirectories))
+            {
+                var attributes = File.GetAttributes(path);
+                if ((attributes & FileAttributes.ReadOnly) != 0)
+                    File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
+            }
+            Directory.Delete(payloadDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
     public void MinimumSettingsAboutGateRequiresExpansionToRevealSetupLinkWithoutScrolling()
     {
         var source = File.ReadAllText(Path.Combine(
@@ -1372,6 +1575,12 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("'AboutResourcesGroup'", sections, StringComparison.Ordinal);
         Assert.Contains("'AboutLegalGroup'", sections, StringComparison.Ordinal);
         Assert.Contains("'AboutWslcSetupLink'", sections, StringComparison.Ordinal);
+        Assert.Contains("if ($id -eq 'SettingsPrivacyDetails')", sections,
+            StringComparison.Ordinal);
+        Assert.Contains("Wait-InViewport {\n                            By-Id $childId",
+            sections, StringComparison.Ordinal);
+        Assert.Contains("\"$id child $childId\" -PreserveFocus", sections,
+            StringComparison.Ordinal);
         Assert.Contains("Assert-AboutRevealHasNoCompetingAnimation", sections,
             StringComparison.Ordinal);
         Assert.Contains(
@@ -3645,27 +3854,62 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("NetworkEndpointsTabFailed; Theme=$Theme; Step=EndpointsToCopy", network,
             StringComparison.Ordinal);
-        Assert.Contains("foreach ($endpointActionPrefix in 'NetworkEndpointCopyId_', " +
-            "'NetworkEndpointViewContainer_')", network, StringComparison.Ordinal);
-        Assert.Contains("'0 endpoints on network podwin-smoke'", network, StringComparison.Ordinal);
+        Assert.Contains("'2 endpoints on network podwin-smoke'", network, StringComparison.Ordinal);
+        Assert.Contains(".Length -ne 12", network, StringComparison.Ordinal);
+        Assert.Contains("Current.Name.Contains($resolvableId)", network, StringComparison.Ordinal);
+        Assert.Contains("EndpointClipboard=(?<Id>[0-9a-f]{64})", network, StringComparison.Ordinal);
+        Assert.Contains("Assert-FocusedId $resolvableViewId", network, StringComparison.Ordinal);
+        Assert.Contains("Send-Chord ([uint16[]] @(0x10)) ([uint16] 0x09)", network,
+            StringComparison.Ordinal);
+        Assert.Contains("Assert-FocusedId $resolvableCopyId \"$Theme endpoint Copy ID after Shift+Tab from View in Containers\"",
+            network, StringComparison.Ordinal);
+        Assert.Contains("Shift+Tab reverses from View in Containers to Copy ID", network,
+            StringComparison.Ordinal);
+        Assert.Contains("Tab from the last endpoint control left the endpoint repeater", network,
+            StringComparison.Ordinal);
+        Assert.Contains("$focused.Current.AutomationId -eq 'PodWinInfoFlyout'", network,
+            StringComparison.Ordinal);
+        Assert.Contains("$missingView.Current.IsEnabled", network, StringComparison.Ordinal);
+        Assert.Contains("$missingView.SetFocus()", network, StringComparison.Ordinal);
+        Assert.Contains("$missingInvoke.Invoke()", network, StringComparison.Ordinal);
+        Assert.Contains("$filterValue -cne $resolvableId", network, StringComparison.Ordinal);
+        Assert.Contains("-not $selection.Current.IsSelected", network, StringComparison.Ordinal);
+        Assert.Contains("PASS: $Theme endpoint View in Containers filtered", network,
+            StringComparison.Ordinal);
+        Assert.Contains("Assert-Calls 0 $Trace", network, StringComparison.Ordinal);
         Assert.DoesNotContain("Invoke-Button", network, StringComparison.Ordinal);
 
         var ownedJourney = FunctionBody(source, "function Assert-OwnedSessionJourney {");
         Assert.Contains("$button.Current.Name -ceq 'Refresh networks of the owned session'",
             ownedJourney, StringComparison.Ordinal);
-        Assert.Contains("^Snapshot · 1 of 1 network · ", ownedJourney, StringComparison.Ordinal);
-        Assert.Contains("^Snapshot · 0 of 1 network · ", ownedJourney, StringComparison.Ordinal);
+        Assert.Contains("^Snapshot · 2 of 2 networks · ", ownedJourney, StringComparison.Ordinal);
+        Assert.Contains("^Snapshot · 0 of 2 networks · ", ownedJourney, StringComparison.Ordinal);
         Assert.Contains("Assert-Calls 0 $detachedNetworkTrace", ownedJourney,
             StringComparison.Ordinal);
         var confirmedNetwork = ownedJourney.IndexOf("$networkList = & $networkViewport $networkResults[0]",
             StringComparison.Ordinal);
-        var endpointAssertion = ownedJourney.IndexOf("Assert-OwnedNetworkEndpoints $networkList 'Dark' $detachedNetworkTrace",
-            confirmedNetwork, StringComparison.Ordinal);
-        var themeLoop = ownedJourney.IndexOf("foreach ($endpointTheme in 'Light', 'Dark')", endpointAssertion,
+        var themeLoop = ownedJourney.IndexOf("foreach ($endpointTheme in 'Light', 'Dark')", confirmedNetwork,
             StringComparison.Ordinal);
-        var terminate = ownedJourney.IndexOf("Invoke-Button 'TerminateOwnedSessionButton'", themeLoop, StringComparison.Ordinal);
-        Assert.True(confirmedNetwork >= 0 && endpointAssertion > confirmedNetwork && themeLoop > endpointAssertion
-            && terminate > themeLoop, "the confirmed network read must exercise endpoints before termination in both themes");
+        var containerInventoryBinding = ownedJourney.IndexOf("Containers navigation before $endpointTheme endpoint inventory binding",
+            themeLoop, StringComparison.Ordinal);
+        var endpointAssertion = ownedJourney.IndexOf("Assert-OwnedNetworkEndpoints $revisitedList $endpointTheme $networkTrace",
+            containerInventoryBinding, StringComparison.Ordinal);
+        var endpointGuard = ownedJourney.IndexOf("endpoint-bearing network delete disabled", endpointAssertion,
+            StringComparison.Ordinal);
+        var deleteDialog = ownedJourney.IndexOf("Visible-Name 'Delete network podwin-empty?'", endpointGuard,
+            StringComparison.Ordinal);
+        var cancel = ownedJourney.IndexOf("Invoke-Button 'CloseButton'", deleteDialog, StringComparison.Ordinal);
+        var noMutation = ownedJourney.IndexOf("Assert-Calls 0 $networkTrace", cancel, StringComparison.Ordinal);
+        var terminate = ownedJourney.IndexOf("Invoke-Button 'TerminateOwnedSessionButton'", noMutation,
+            StringComparison.Ordinal);
+        Assert.True(confirmedNetwork >= 0 && themeLoop > confirmedNetwork && containerInventoryBinding > themeLoop
+            && endpointAssertion > containerInventoryBinding && endpointGuard > endpointAssertion
+            && deleteDialog > endpointGuard && cancel > deleteDialog && noMutation > cancel && terminate > noMutation,
+            "the connected inventory must bind before endpoint assertions and the Delete-confirmation proof");
+        Assert.Contains("Save-DetailsScreenshot 'network-delete-confirm-dark'", ownedJourney,
+            StringComparison.Ordinal);
+        Assert.Contains("ConsentFieldValue1')) -cne 'cccccccccccc'", ownedJourney,
+            StringComparison.Ordinal);
 
         var usage = FunctionBody(source, "function Assert-ImagesUsageInfo(");
         Assert.Contains("Assert-InfoFlyoutKeyboard 'ImagesUsageInfo' 'About image usage counts'", usage,
@@ -3676,6 +3920,50 @@ public sealed class NativeSmokeRuntimeTests
         var hoverMove = source.IndexOf("Set-PointerPosition $centerX $centerY", usageCall, StringComparison.Ordinal);
         Assert.True(usageCall >= 0 && hoverMove > usageCall,
             "Images usage info must pass in each theme before the pointer tooltip check");
+    }
+
+    [Fact]
+    public async Task OwnedNetworkFixturePinsOneResolvableAndOneMissingEndpoint()
+    {
+        var fake = new NativeSmokeRuntime(ownedScenario: NativeSmokeOwnedScenario.Succeed);
+        await using var service = new OwnedSessionService(fake, fake, new WslcClient(fake));
+        var flow = new SessionLaunchFlowViewModel(
+            new OwnedSessionLaunchFlowActions(service, new SessionLaunchCoordinator(service)),
+            LocalizationTests.English, PodWinChannelCapabilities.Direct);
+        Assert.Equal(SessionLaunchFlowState.ReadyForObservation,
+            await flow.CreateAsync(NativeSmokeRuntime.OwnedRequest,
+                (_, _) => Task.FromResult(true), default));
+        Assert.Equal(SessionLaunchFlowState.Running,
+            await flow.ObserveAsync((_, _) => Task.FromResult(true), default));
+
+        var containersResult = await fake.RunAsync(
+            ["--session", "PodWin", "container", "list", "--all", "--no-trunc", "--format", "json"],
+            default);
+        var containers = WslcJson.ParseContainers(containersResult.StandardOutput);
+        var networkResult = await fake.RunAsync(
+            ["--session", "PodWin", "network", "inspect", "--format", "json",
+                NativeSmokeRuntime.OwnedNetworkId], default);
+        var network = WslcJson.ParseNetworkInspect(networkResult.StandardOutput);
+        var deletableNetworkResult = await fake.RunAsync(
+            ["--session", "PodWin", "network", "inspect", "--format", "json",
+                NativeSmokeRuntime.OwnedDeletableNetworkId], default);
+        var deletableNetwork = WslcJson.ParseNetworkInspect(deletableNetworkResult.StandardOutput);
+
+        Assert.Contains(network.Containers,
+            endpoint => endpoint.Key == NativeSmokeRuntime.OwnedNetworkEndpointContainerId &&
+                        endpoint.Value.Name == "smoke-endpoint");
+        Assert.Contains(network.Containers,
+            endpoint => endpoint.Key == NativeSmokeRuntime.OwnedNetworkMissingContainerId &&
+                        endpoint.Value.Name == "missing-endpoint");
+        Assert.Equal(2, network.Containers.Count);
+        Assert.Contains(containers,
+            container => container.Id == NativeSmokeRuntime.OwnedNetworkEndpointContainerId);
+        Assert.DoesNotContain(containers,
+            container => container.Id == NativeSmokeRuntime.OwnedNetworkMissingContainerId);
+        Assert.All(network.Containers.Keys, id => Assert.Equal(64, id.Length));
+        Assert.Equal(NativeSmokeRuntime.OwnedDeletableNetworkId, deletableNetwork.Id);
+        Assert.Equal("podwin-empty", deletableNetwork.Name);
+        Assert.Empty(deletableNetwork.Containers);
     }
 
     [Fact]
@@ -5919,7 +6207,7 @@ public sealed class NativeSmokeRuntimeTests
             "$ownedReconnectTrace = \"$detachedNetworkTrace,gate:Inventory,info,owned:containers,owned:images\"",
             source, StringComparison.Ordinal);
         Assert.Contains(
-            "$networkTrace = \"$ownedReconnectTrace,gate:NetworkInspect,info,owned:networks,owned:network-inspect,owned:containers\"",
+            "$networkTrace = \"$ownedReconnectTrace,gate:NetworkInspect,info,owned:networks,owned:network-inspect,owned:network-inspect,owned:containers,owned:container-inspect\"",
             source, StringComparison.Ordinal);
         Assert.Contains("$terminateTrace = \"$networkTrace,owner:terminate\"", source, StringComparison.Ordinal);
         Assert.Contains(
@@ -5946,19 +6234,26 @@ public sealed class NativeSmokeRuntimeTests
         var detachedTrace = journey.IndexOf("Assert-Calls 0 $detachedNetworkTrace", confirmButton, StringComparison.Ordinal);
         var reconnect = journey.IndexOf("'owned reconnect consent title'", detachedTrace, StringComparison.Ordinal);
         var connectedRead = journey.IndexOf("'connected network re-read consent title'", reconnect, StringComparison.Ordinal);
-        var actions = journey.IndexOf("By-IdPrefix 'NetworkActions_'", connectedRead, StringComparison.Ordinal);
-        var dialog = journey.IndexOf("Visible-Name 'Delete network podwin-smoke?'", actions, StringComparison.Ordinal);
-        var cancel = journey.IndexOf("Invoke-Button 'CloseButton'", dialog, StringComparison.Ordinal);
+        var actions = journey.IndexOf("By-Id 'NetworkActions_0123456789ab'", connectedRead, StringComparison.Ordinal);
+        var disabled = journey.IndexOf("$deleteAction.Current.IsEnabled", actions, StringComparison.Ordinal);
+        var guardPass = journey.IndexOf("endpoint-bearing owned network read used the mutation inventory path",
+            disabled, StringComparison.Ordinal);
+        var deleteDialog = journey.IndexOf("Visible-Name 'Delete network podwin-empty?'", guardPass,
+            StringComparison.Ordinal);
+        var cancel = journey.IndexOf("Invoke-Button 'CloseButton'", deleteDialog, StringComparison.Ordinal);
         var noMutation = journey.IndexOf("Assert-Calls 0 $networkTrace", cancel, StringComparison.Ordinal);
         var finalDisconnect = journey.IndexOf("Invoke-Button 'DisconnectButton'", noMutation, StringComparison.Ordinal);
         var terminate = journey.IndexOf("Invoke-Button 'TerminateOwnedSessionButton'", finalDisconnect, StringComparison.Ordinal);
         Assert.True(initialConnection >= 0 && initialDisconnect > initialConnection && networkPhase > initialDisconnect
             && emptyStateRead > networkPhase && decline > emptyStateRead && canceled > decline && toolbarRead > canceled
             && confirmButton > toolbarRead && detachedTrace > confirmButton && reconnect > detachedTrace
-            && connectedRead > reconnect && actions > connectedRead && dialog > actions && cancel > dialog
-            && noMutation > cancel && finalDisconnect > noMutation && terminate > finalDisconnect,
-            "the owned journey must prove detached reads, reconnect and re-read, then cancel Delete before termination");
+            && connectedRead > reconnect && actions > connectedRead && disabled > actions
+            && guardPass > disabled && deleteDialog > guardPass && cancel > deleteDialog && noMutation > cancel
+            && finalDisconnect > noMutation && terminate > finalDisconnect,
+            "the owned journey must prove detached reads, reconnect and re-read, the endpoint guard, and canceled Delete");
+        Assert.Contains("endpoint-bearing network action menu closed", journey, StringComparison.Ordinal);
         Assert.Contains("Save-DetailsScreenshot 'network-delete-confirm-dark'", journey, StringComparison.Ordinal);
+        Assert.Contains("Cancel was default and recorded zero mutations", journey, StringComparison.Ordinal);
         Assert.Contains("SKIP: owned network read and Delete dialog are x64-only on this host.", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("owned:network-remove", journey, StringComparison.Ordinal);
     }
@@ -6583,7 +6878,7 @@ public sealed class NativeSmokeRuntimeTests
         var assertWindow = journey.IndexOf("Assert-VisibleBounds $result $window.Current.BoundingRectangle \"network result '$text'\"", loop, StringComparison.Ordinal);
         var assertList = journey.IndexOf("Assert-VisibleBounds $result $list.Current.BoundingRectangle \"network result '$text' in results list\"", loop, StringComparison.Ordinal);
         var shown = journey.IndexOf(
-            "Write-Host \"PASS: owned network read used the mutation inventory path; Cancel recorded zero network mutations; $networkTrace\"",
+            "Write-Host \"PASS: endpoint-bearing owned network read used the mutation inventory path and kept Delete disabled with zero mutations; $networkTrace\"",
             loop, StringComparison.Ordinal);
         var filter = journey.IndexOf(
             "Set-UiValue 'NetworksSearch' 'podwin-smoke' 'owned network search filter'",
