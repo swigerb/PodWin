@@ -2388,6 +2388,16 @@ function Get-SessionFlyoutRect {
     (Find-VisibleSessionFlyoutElement 'SessionFlyout').Current.BoundingRectangle
 }
 
+function Test-EndpointActionOrder($RenderedIdBounds, $CopyBounds, $ViewBounds, [bool] $IsRightToLeft) {
+    if ($IsRightToLeft) {
+        return $RenderedIdBounds.Right -gt $CopyBounds.Right -and
+            $CopyBounds.Right -gt $ViewBounds.Right
+    }
+
+    return $RenderedIdBounds.Left -lt $CopyBounds.Left -and
+        $CopyBounds.Left -lt $ViewBounds.Left
+}
+
 function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $Trace) {
     $resolvableId = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
     $missingId = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
@@ -2487,11 +2497,13 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
     Assert-FocusedId $resolvableViewId "$Theme endpoint View in Containers after Copy ID"
     Send-Chord ([uint16[]] @(0x10)) ([uint16] 0x09)
     Assert-FocusedId $resolvableCopyId "$Theme endpoint Copy ID after Shift+Tab from View in Containers"
-    if ($resolvableRenderedId.Current.BoundingRectangle.Left -ge
-            $resolvableCopy.Current.BoundingRectangle.Left -or
-        $resolvableCopy.Current.BoundingRectangle.Left -ge
-            $resolvableView.Current.BoundingRectangle.Left) {
-        throw "$Theme endpoint row did not order name, Copy ID, and View in Containers left to right."
+    if (-not (Test-EndpointActionOrder `
+            $resolvableRenderedId.Current.BoundingRectangle `
+            $resolvableCopy.Current.BoundingRectangle `
+            $resolvableView.Current.BoundingRectangle `
+            $RightToLeft)) {
+        $direction = if ($RightToLeft) { 'right to left' } else { 'left to right' }
+        throw "$Theme endpoint row did not order name, Copy ID, and View in Containers $direction."
     }
     Write-Host "PASS: $Theme endpoint keyboard order is name, Copy ID, then View in Containers; Shift+Tab reverses from View in Containers to Copy ID."
 
