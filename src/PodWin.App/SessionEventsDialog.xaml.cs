@@ -38,6 +38,9 @@ public sealed partial class SessionEventsDialog : ContentDialog, IAsyncDisposabl
 
     public static Visibility Visible(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
 
+    private void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args) =>
+        EventList.Focus(FocusState.Programmatic);
+
     private async void PrimaryButton_Click(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
         args.Cancel = true;

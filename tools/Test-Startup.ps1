@@ -3641,7 +3641,7 @@ function Assert-EventsJourney {
     Open-SessionFlyout
     Invoke-Button 'WatchSessionEventsButton'
     $dialog = Wait-ForUi { By-Id 'SessionEventsDialog' } 'session events dialog'
-    Assert-FocusedId 'CloseButton' 'event watch starts with safe Close focus'
+    Assert-FocusedId 'SessionEventsList' 'event watch starts with deterministic list focus'
     $idle = Wait-ForUi { By-Id 'SessionEventsStatus' } 'idle event status'
     if ((Read-ElementText $idle) -ne 'Not watching. Choose Start watching to consent.') {
         throw "Unexpected idle event status: '$(Read-ElementText $idle)'."

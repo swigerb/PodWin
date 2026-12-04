@@ -41,7 +41,7 @@ public sealed class NativeSmokeRuntimeTests
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
         Assert.Contains("--native-smoke-events", source, StringComparison.Ordinal);
         var journey = FunctionBody(source, "function Assert-EventsJourney {");
-        Assert.Contains("Assert-FocusedId 'CloseButton'", journey, StringComparison.Ordinal);
+        Assert.Contains("Assert-FocusedId 'SessionEventsList'", journey, StringComparison.Ordinal);
         Assert.Contains("IsKeyboardFocusable", journey, StringComparison.Ordinal);
         Assert.Contains("Save-DetailsScreenshot 'session-events-owner-loss'", journey,
             StringComparison.Ordinal);
@@ -64,6 +64,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("x:Uid=\"SessionEventsList\"", xaml, StringComparison.Ordinal);
         Assert.Contains("IsTabStop=\"True\"", xaml, StringComparison.Ordinal);
         Assert.Contains("AutomationProperties.LiveSetting=\"Polite\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("Opened=\"Dialog_Opened\"", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("Task.Delay", File.ReadAllText(
             RepoFile("src", "PodWin.App", "SessionEventsDialog.xaml.cs")),
             StringComparison.Ordinal);

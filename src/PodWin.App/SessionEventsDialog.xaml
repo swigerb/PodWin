@@ -5,6 +5,7 @@
                xmlns:presentation="using:PodWin.Presentation"
                x:Uid="SessionEventsDialog"
                DefaultButton="Close"
+               Opened="Dialog_Opened"
                PrimaryButtonClick="PrimaryButton_Click"
                MaxWidth="720">
     <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
