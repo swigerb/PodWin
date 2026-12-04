@@ -3,7 +3,7 @@ using PodWin.Core;
 
 namespace PodWin.Presentation;
 
-public enum ContainerMutationAction { Stop, Restart, Delete }
+public enum ContainerMutationAction { Start, Stop, Restart, Delete }
 
 public readonly record struct ContainerMutationOptions(bool Force, bool RemoveVolumes);
 
@@ -14,6 +14,10 @@ public sealed record ContainerMutationPrompt(
 
 public static class ContainerMutationConsentText
 {
+    public static ContainerMutationPrompt Start(
+        IUiStrings strings, RuntimeSession session, ContainerSummary container) =>
+        Lifecycle(strings, session, container, ContainerMutationAction.Start);
+
     public static ContainerMutationPrompt Stop(
         IUiStrings strings, RuntimeSession session, ContainerSummary container) =>
         Lifecycle(strings, session, container, ContainerMutationAction.Stop);
@@ -52,7 +56,13 @@ public static class ContainerMutationConsentText
         IUiStrings strings, RuntimeSession session, ContainerSummary container,
         ContainerMutationAction action)
     {
-        var verb = action == ContainerMutationAction.Stop ? "Stop" : "Restart";
+        var verb = action switch
+        {
+            ContainerMutationAction.Start => "Start",
+            ContainerMutationAction.Stop => "Stop",
+            ContainerMutationAction.Restart => "Restart",
+            _ => throw new ArgumentOutOfRangeException(nameof(action))
+        };
         var name = DisplayName(container, strings);
         return new(
             new(
@@ -78,4 +88,7 @@ public static class ContainerMutationConsentText
 
     public static bool IsRunning(ContainerSummary container) =>
         string.Equals(container.State, "running", StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsStopped(ContainerSummary container) =>
+        string.Equals(container.State, "exited", StringComparison.OrdinalIgnoreCase);
 }

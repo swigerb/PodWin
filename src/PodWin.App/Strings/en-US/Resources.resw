@@ -1298,6 +1298,8 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerInspectorInspect.AutomationProperties.Name" xml:space="preserve"><value>Inspect the selected container</value></data>
   <data name="ContainersSelectionHint" xml:space="preserve"><value>Select a container to see its summary here.</value></data>
   <data name="ContainersSelectionMultiple" xml:space="preserve"><value>Select one container to see its summary. Copy full IDs copies every selected container.</value></data>
+  <data name="ContainerStartAction.Text" xml:space="preserve"><value>Start</value></data>
+  <data name="ContainerStartAction.AutomationProperties.Name" xml:space="preserve"><value>Start</value></data>
   <data name="ContainerStopAction.Text" xml:space="preserve"><value>Stop</value></data>
   <data name="ContainerStopAction.AutomationProperties.Name" xml:space="preserve"><value>Stop</value></data>
   <data name="ContainerRestartAction.Text" xml:space="preserve"><value>Restart</value></data>
@@ -1308,6 +1310,9 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerActionUnavailableReason.AutomationProperties.Name" xml:space="preserve"><value>Container action unavailable</value></data>
   <data name="ContainersActionFieldContainer" xml:space="preserve"><value>Container</value></data>
   <data name="ContainersActionFieldId" xml:space="preserve"><value>Short ID</value></data>
+  <data name="ContainersStartTitle" xml:space="preserve"><value>Start container {0}?</value></data>
+  <data name="ContainersStartExplanation" xml:space="preserve"><value>Start {0} ({1}) in this exact session. The existing container will be started without recreating it.</value></data>
+  <data name="ContainersStartConfirm" xml:space="preserve"><value>Start container</value></data>
   <data name="ContainersStopTitle" xml:space="preserve"><value>Stop container {0}?</value></data>
   <data name="ContainersStopExplanation" xml:space="preserve"><value>Stop {0} ({1}) in this exact session. Processes in the container will be stopped.</value></data>
   <data name="ContainersStopConfirm" xml:space="preserve"><value>Stop container</value></data>
@@ -1329,10 +1334,13 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainersActionUnavailableDisconnected" xml:space="preserve"><value>Connect to the same session that supplied this container inventory.</value></data>
   <data name="ContainersActionUnavailableCapability" xml:space="preserve"><value>Container mutations are unavailable: {0}</value></data>
   <data name="ContainersActionUnavailableClient" xml:space="preserve"><value>Container mutations require a reviewed WSLc client version.</value></data>
+  <data name="ContainersActionUnavailableNotStopped" xml:space="preserve"><value>The container is not positively stopped and cannot be started.</value></data>
   <data name="ContainersActionUnavailableNotRunning" xml:space="preserve"><value>The container is not running and cannot be stopped.</value></data>
   <data name="ContainersActionFailed" xml:space="preserve"><value>The container action failed.</value></data>
   <data name="ContainersActionOutcomeUnknown" xml:space="preserve"><value>The container action outcome is unknown. The inventory was refreshed, but it did not establish success.</value></data>
   <data name="ContainersActionRefreshUnknown" xml:space="preserve"><value>The container action succeeded, but the required inventory refresh failed. Current outcome is unknown.</value></data>
+  <data name="ContainersStartSucceeded" xml:space="preserve"><value>The container was started and inventory confirmed it is running.</value></data>
+  <data name="ContainersStartAcceptedExited" xml:space="preserve"><value>The container accepted Start, but inventory observed it exited. It was not automatically retried or removed.</value></data>
   <data name="ContainersStopSucceeded" xml:space="preserve"><value>The container was stopped and inventory was refreshed.</value></data>
   <data name="ContainersRestartSucceeded" xml:space="preserve"><value>The container was restarted and inventory was refreshed.</value></data>
   <data name="ContainersDeleteSucceeded" xml:space="preserve"><value>The container was deleted and inventory was refreshed.</value></data>

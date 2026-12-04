@@ -288,6 +288,9 @@
                                                         AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.LogsActionId(Id)}"
                                                         Click="RowLogs_Click" />
                                         <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem x:Uid="ContainerStartAction" Tag="{x:Bind}"
+                                                        AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.StartActionId(Id)}"
+                                                        Click="Start_Click" />
                                         <MenuFlyoutItem x:Uid="ContainerStopAction" Tag="{x:Bind}"
                                                         AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.StopActionId(Id)}"
                                                         Click="Stop_Click" />

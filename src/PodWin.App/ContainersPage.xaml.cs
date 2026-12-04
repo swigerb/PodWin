@@ -376,6 +376,9 @@ public sealed partial class ContainersPage : Page
         }
     }
 
+    private async void Start_Click(object sender, RoutedEventArgs e) =>
+        await MutateAsync(sender, ContainerMutationAction.Start);
+
     private async void Stop_Click(object sender, RoutedEventArgs e) =>
         await MutateAsync(sender, ContainerMutationAction.Stop);
 
