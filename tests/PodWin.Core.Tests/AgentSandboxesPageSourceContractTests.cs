@@ -104,6 +104,35 @@ public sealed class AgentSandboxesPageSourceContractTests
     }
 
     [Fact]
+    public void EmptyStateStaysAheadOfSecondarySectionsAndFirstRunActionsRemainReachable()
+    {
+        var page = Load();
+        var ordered = page.Descendants().ToList();
+        var emptyState = page.Descendants().Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesEmptyState");
+        var registry = page.Descendants().Single(element =>
+            (string?)element.Attribute(xaml + "Uid") == "AgentSandboxesRegistryHeading");
+        var scope = page.Descendants().Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesPolicyQualifier");
+        var retained = page.Descendants().Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesRetainedHeading");
+
+        Assert.True(ordered.IndexOf(emptyState) < ordered.IndexOf(registry));
+        Assert.True(ordered.IndexOf(emptyState) < ordered.IndexOf(scope));
+        Assert.True(ordered.IndexOf(emptyState) < ordered.IndexOf(retained));
+
+        var shell = Load("MainWindow.xaml");
+        var setupCard = shell.Descendants().Single(element =>
+            (string?)element.Attribute(xaml + "Name") == "FirstRunSetupCard");
+        var setupScroll = Assert.Single(setupCard.Descendants(ui + "ScrollViewer"));
+        Assert.Equal("True", (string?)setupScroll.Attribute("BringIntoViewOnFocusChange"));
+        Assert.All(
+            ["FirstRunCheckAgain", "FirstRunStorageAction", "FirstRunSessionAction"],
+            automationId => Assert.Single(setupScroll.Descendants(), element =>
+                (string?)element.Attribute("AutomationProperties.AutomationId") == automationId));
+    }
+
+    [Fact]
     public void ConnectSessionIsNotInsideTheMcpCard()
     {
         var page = Load();
@@ -254,11 +283,11 @@ public sealed class AgentSandboxesPageSourceContractTests
         Assert.Equal("{x:Bind CopyPathName}", (string?)copyPath.Attribute("AutomationProperties.Name"));
     }
 
-    private static XDocument Load()
+    private static XDocument Load(string fileName = "AgentSandboxesPage.xaml")
     {
         using var stream = typeof(AgentSandboxesPageSourceContractTests).Assembly
-            .GetManifestResourceStream("PodWin.UiSource.AgentSandboxesPage.xaml")
-            ?? throw new InvalidOperationException("Missing embedded source: AgentSandboxesPage.xaml");
+            .GetManifestResourceStream($"PodWin.UiSource.{fileName}")
+            ?? throw new InvalidOperationException($"Missing embedded source: {fileName}");
         return XDocument.Load(stream);
     }
 

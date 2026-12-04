@@ -52,6 +52,38 @@ public sealed class TitleBarLayoutTests
             contentWidth,
             rightToLeft));
 
+    [Theory]
+    [InlineData(24.2, 8.1, 264.2, 48.1, 1.0, 800, 100, false, 24, 8, 241, 41)]
+    [InlineData(24.2, 8.1, 264.2, 48.1, 1.5, 800, 100, false, 36, 12, 361, 61)]
+    [InlineData(24.2, 8.1, 264.2, 48.1, 1.5, 800, 100, true, 403, 12, 361, 61)]
+    [InlineData(-20, -10, 820, 120, 1.0, 800, 100, false, 0, 0, 800, 100)]
+    public void PassthroughRegionsUseExactPhysicalPixelBounds(
+        double firstX,
+        double firstY,
+        double secondX,
+        double secondY,
+        double scale,
+        int contentWidth,
+        int contentHeight,
+        bool rightToLeft,
+        int expectedLeft,
+        int expectedTop,
+        int expectedWidth,
+        int expectedHeight)
+    {
+        var actual = TitleBarLayout.PassthroughRegion(
+            firstX,
+            firstY,
+            secondX,
+            secondY,
+            scale,
+            contentWidth,
+            contentHeight,
+            rightToLeft);
+
+        Assert.Equal((expectedLeft, expectedTop, expectedWidth, expectedHeight), actual);
+    }
+
     [Fact]
     public void SearchWidthsMatchTheSharedDesignTokens()
     {
@@ -124,5 +156,151 @@ public sealed class TitleBarLayoutTests
             NavigationPaneLayout.OpenPaneWidth(1, 280, 220));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             NavigationPaneLayout.OpenPaneWidth(double.NaN, 220, 280));
+    }
+
+    [Fact]
+    public void HighContrastTitleContractKeepsSystemForegroundInsteadOfRequiringDimming()
+    {
+        var harness = File.ReadAllText(Path.Combine(
+            SourceTree.Root(), "tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+
+        Assert.Contains(
+            "if ($script:highContrast) {",
+            harness, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ([Math]::Abs($inactive - $active) -gt 0.08)",
+            harness, StringComparison.Ordinal);
+        Assert.Contains(
+            "did not retain the system foreground contrast while inactive",
+            harness, StringComparison.Ordinal);
+        Assert.Contains(
+            "high-contrast title text retained system foreground contrast while inactive",
+            harness, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HarnessWithholdsFailureExceptionMessages()
+    {
+        var harness = File.ReadAllText(Path.Combine(
+            SourceTree.Root(), "tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+
+        Assert.DoesNotContain("Exception=$($failure.Exception.Message)", harness, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "InnerException=$($failure.Exception.InnerException.Message)",
+            harness, StringComparison.Ordinal);
+        Assert.Contains(
+            "exception details were withheld.",
+            harness, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ReachabilityChecksUseTheEnumeratedElementIdentity()
+    {
+        var harness = File.ReadAllText(Path.Combine(
+            SourceTree.Root(), "tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var start = harness.IndexOf(
+            "function Measure-Reachability(", StringComparison.Ordinal);
+        var end = harness.IndexOf(
+            "\nfunction Assert-ControlReachability", start, StringComparison.Ordinal);
+
+        Assert.True(start >= 0 && end > start);
+        var reachability = harness[start..end];
+        Assert.Contains(
+            "$current = $Element.Current",
+            reachability, StringComparison.Ordinal);
+        Assert.Contains(
+            "$now = $Element.Current",
+            reachability, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "By-Id",
+            reachability, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "Find-Element",
+            reachability, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "FindFirst",
+            reachability, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"\$Element\s*=", reachability);
+    }
+
+    [Fact]
+    public void NativeTitleBarGateUsesTwoSidedPhysicalPixelTolerance()
+    {
+        var harness = File.ReadAllText(Path.Combine(
+            SourceTree.Root(), "tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+
+        Assert.Contains(
+            "$nativeRegionTolerancePixels = 4",
+            harness, StringComparison.Ordinal);
+        Assert.Contains(
+            "$nativeWidthDelta = [Math]::Abs($nativeMatches[0].Width - $rect.Width)",
+            harness, StringComparison.Ordinal);
+        Assert.Contains(
+            "$nativeHeightDelta = [Math]::Abs($nativeMatches[0].Height - $rect.Height)",
+            harness, StringComparison.Ordinal);
+        Assert.Contains(
+            "$nativeWidthDelta -gt $nativeRegionTolerancePixels -or " +
+            "$nativeHeightDelta -gt $nativeRegionTolerancePixels",
+            harness, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TitleBarPassthroughRegionsRefreshOnLayoutAffectingEvents()
+    {
+        var code = File.ReadAllText(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "MainWindow.xaml.cs"))
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains(
+            "CommandPaletteButton.SizeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();",
+            code, StringComparison.Ordinal);
+        Assert.Contains(
+            "SessionStatusButton.SizeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();",
+            code, StringComparison.Ordinal);
+        Assert.Contains(
+            "ShellTitleBar.SizeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();",
+            code, StringComparison.Ordinal);
+        Assert.Contains(
+            "Root.ActualThemeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();",
+            code, StringComparison.Ordinal);
+        Assert.Contains(
+            "ScheduleTitleBarPassthroughRefresh();\n            }\n        });",
+            code, StringComparison.Ordinal);
+        var timerStart = code.IndexOf(
+            "titleBarPassthroughRefresh = DispatcherQueue.CreateTimer();",
+            StringComparison.Ordinal);
+        var timerEnd = code.IndexOf(
+            "ShellTitleBar.Loaded += (_, _) => ScheduleTitleBarPassthroughRefresh();",
+            timerStart,
+            StringComparison.Ordinal);
+        Assert.True(timerStart >= 0 && timerEnd > timerStart);
+        var timerConstruction = code[timerStart..timerEnd];
+        Assert.Contains(
+            "titleBarPassthroughRefresh.IsRepeating = false;",
+            timerConstruction,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "titleBarPassthroughRefresh.IsRepeating = true;",
+            timerConstruction,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "SetInteractiveElements(",
+            code, StringComparison.Ordinal);
+
+        var correction = File.ReadAllText(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "Shell", "TitleBarInsetCorrection.cs"))
+            .ReplaceLineEndings("\n");
+        Assert.Contains("yield return content;", correction, StringComparison.Ordinal);
+        Assert.Contains("yield return rightHeader;", correction, StringComparison.Ordinal);
+        Assert.DoesNotContain("interactiveContent", correction, StringComparison.Ordinal);
+        Assert.DoesNotContain("interactiveRightHeader", correction, StringComparison.Ordinal);
+        Assert.Contains(
+            "return new RectInt32(region.Left, region.Top, region.Width, region.Height);",
+            correction,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "regions.SequenceEqual(lastPassthroughRegions)",
+            correction,
+            StringComparison.Ordinal);
     }
 }

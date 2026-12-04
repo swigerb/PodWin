@@ -94,6 +94,9 @@ public sealed partial class ContainersViewModel
                 string.Join(" ", capability.UnavailableReasons));
         if (!RuntimeCapabilities.IsReviewedClientVersion(mutationCapabilities.ClientVersion))
             return strings.GetString("ContainersActionUnavailableClient");
+        if (action == ContainerMutationAction.Start &&
+            !ContainerMutationConsentText.IsStopped(row))
+            return strings.GetString("ContainersActionUnavailableNotStopped");
         if (action == ContainerMutationAction.Stop &&
             !ContainerMutationConsentText.IsRunning(row))
             return strings.GetString("ContainersActionUnavailableNotRunning");
@@ -115,8 +118,9 @@ public sealed partial class ContainersViewModel
         ArgumentNullException.ThrowIfNull(execute);
         ArgumentNullException.ThrowIfNull(read);
         ContainerActionStatus = "";
-        var target = Items.SingleOrDefault(item =>
-            ReferenceEquals(item, row) || string.Equals(item.Id, row.Id, StringComparison.Ordinal));
+        var matchingTargets = Items.Where(item =>
+            ReferenceEquals(item, row) || string.Equals(item.Id, row.Id, StringComparison.Ordinal)).ToArray();
+        var target = matchingTargets.Length == 1 ? matchingTargets[0] : null;
         var reason = target is null
             ? strings.GetString("ContainersActionUnavailable")
             : MutationUnavailableReason(
@@ -134,6 +138,7 @@ public sealed partial class ContainersViewModel
 
         var prompt = action switch
         {
+            ContainerMutationAction.Start => ContainerMutationConsentText.Start(strings, session, target),
             ContainerMutationAction.Stop => ContainerMutationConsentText.Stop(strings, session, target),
             ContainerMutationAction.Restart => ContainerMutationConsentText.Restart(strings, session, target),
             ContainerMutationAction.Delete => ContainerMutationConsentText.Remove(strings, session, target),
@@ -143,9 +148,23 @@ public sealed partial class ContainersViewModel
         if (options is null)
             return false;
         cancellationToken.ThrowIfCancellationRequested();
-        if (mutationSession != session || inventorySession != session)
+        var confirmedMatches = Items.Where(item =>
+            string.Equals(item.Id, target.Id, StringComparison.Ordinal)).ToArray();
+        var confirmedReason = MutationUnavailableReason(
+            target, action,
+            InventoryState == ContainerInventoryState.Ready &&
+            confirmedMatches.Length == 1 &&
+            ReferenceEquals(confirmedMatches[0], target) &&
+            visibleRows.Contains(target) &&
+            uniqueContainerIds.Contains(target.Id));
+        if (confirmedReason.Length > 0 ||
+            mutationSession != session ||
+            inventorySession != session ||
+            mutationCapabilities != capabilities)
         {
-            ContainerActionStatus = strings.GetString("ContainersActionUnavailableDisconnected");
+            ContainerActionStatus = confirmedReason.Length > 0
+                ? confirmedReason
+                : strings.GetString("ContainersActionUnavailableDisconnected");
             return false;
         }
 
@@ -164,9 +183,10 @@ public sealed partial class ContainersViewModel
             status = ContainerLifecycleItemStatus.Unknown;
         }
 
+        Inventory? refreshed = null;
         try
         {
-            var refreshed = await ReadInventoryAsync(read, cancellationToken);
+            refreshed = await ReadInventoryAsync(read, cancellationToken);
             if (mutationSession != session || inventorySession != session)
                 throw new InvalidOperationException("The connected session changed during refresh.");
         }
@@ -176,9 +196,29 @@ public sealed partial class ContainersViewModel
         }
         catch
         {
-            ContainerActionStatus = strings.GetString(status == ContainerLifecycleItemStatus.Succeeded
-                ? "ContainersActionRefreshUnknown"
-                : "ContainersActionOutcomeUnknown");
+            ContainerActionStatus = strings.GetString(status switch
+            {
+                ContainerLifecycleItemStatus.Failed => "ContainersActionFailed",
+                ContainerLifecycleItemStatus.Succeeded => "ContainersActionRefreshUnknown",
+                _ => "ContainersActionOutcomeUnknown"
+            });
+            return false;
+        }
+
+        if (action == ContainerMutationAction.Start &&
+            status == ContainerLifecycleItemStatus.Succeeded)
+        {
+            var observed = refreshed.Containers.Where(item =>
+                string.Equals(item.Id, target.Id, StringComparison.Ordinal)).ToArray();
+            if (observed.Length == 1 && ContainerMutationConsentText.IsRunning(observed[0]))
+            {
+                ContainerActionStatus = strings.GetString("ContainersStartSucceeded");
+                return true;
+            }
+            ContainerActionStatus = strings.GetString(
+                observed.Length == 1 && ContainerMutationConsentText.IsStopped(observed[0])
+                    ? "ContainersStartAcceptedExited"
+                    : "ContainersActionOutcomeUnknown");
             return false;
         }
 

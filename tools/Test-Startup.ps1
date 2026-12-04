@@ -8,6 +8,9 @@ published-port rows.
 ContainerActions selects a full-ID, running synthetic container in Dark theme,
 opens and cancels Stop and Delete confirmations, verifies their exact target and
 default-off Delete options, and requires zero container mutations.
+ContainerStart selects a full-ID, exited synthetic container, verifies Start is
+offered in row and details actions, accepts exact-target consent, and requires one
+Start and a refresh that observes Running.
 Copy buttons use a fixture-whitelisted in-memory sink; the Windows clipboard is
 neither read nor changed. Close/reopen resets reveal.
 EvidenceDirectory, when supplied, must already exist and receives only images
@@ -274,6 +277,9 @@ with Esc and requires focus back on the opener and no runtime dispatch. The
 source payload is never modified; only the owned copy is removed afterward.
 .EXAMPLE
 powershell -NoProfile -File .\tools\Test-Startup.ps1 -Executable .\artifacts\native-smoke\PodWin.exe -PrerequisiteRetry -Maximize
+.NOTES
+The -Language parameter and Assert-LanguageResources are implemented in this script,
+but they are not currently invoked by GitHub Actions or the native VM lane.
 #>
 [CmdletBinding(DefaultParameterSetName = 'Startup')]
 param(
@@ -281,12 +287,16 @@ param(
     [string] $Executable,
     [ValidateRange(5, 120)]
     [int] $TimeoutSeconds = 30,
+    [ValidatePattern('^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$')]
+    [string] $Language,
     [switch] $Maximize,
     [Parameter(ParameterSetName = 'ContainerDetails')]
     [Parameter(ParameterSetName = 'ContainerDetailsPseudoLocale', Mandatory)]
     [switch] $ContainerDetails,
     [Parameter(ParameterSetName = 'ContainerActions')]
     [switch] $ContainerActions,
+    [Parameter(ParameterSetName = 'ContainerStart')]
+    [switch] $ContainerStart,
     [Parameter(ParameterSetName = 'PrerequisiteRetry')]
     [switch] $PrerequisiteRetry,
     [switch] $Arm64,
@@ -299,6 +309,8 @@ param(
     [string] $CrashPreviewAppearance = 'Dark',
     [Parameter(ParameterSetName = 'OwnedSession')]
     [switch] $OwnedSession,
+    [Parameter(ParameterSetName = 'Events')]
+    [switch] $Events,
     [Parameter(ParameterSetName = 'AltF4Close')]
     [switch] $AltF4Close,
     [Parameter(ParameterSetName = 'CloseWithDialog', Mandatory)]
@@ -318,7 +330,7 @@ param(
     [switch] $CloseDialogFast,
     [Parameter(ParameterSetName = 'ImagePull')]
     [switch] $ImagePull,
-    [Parameter(ParameterSetName = 'Volumes')]
+    [Parameter(ParameterSetName = 'Volumes', Mandatory)]
     [switch] $Volumes,
     [Parameter(ParameterSetName = 'AgentSandboxes')]
     [Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]
@@ -357,12 +369,14 @@ param(
     [Parameter(ParameterSetName = 'Volumes')]
     [switch] $MinimumSize,
     [Parameter(ParameterSetName = 'CommandPalette')]
+    [Parameter(ParameterSetName = 'CommandPalettePseudoLocale', Mandatory)]
     [switch] $CommandPalette,
     [Parameter(ParameterSetName = 'AccessKeyTips')]
     [switch] $AccessKeyTips,
     [Parameter(ParameterSetName = 'DialogGeometry')]
     [switch] $DialogGeometry,
     [Parameter(ParameterSetName = 'PseudoLocale')]
+    [Parameter(ParameterSetName = 'CommandPalettePseudoLocale', Mandatory)]
     [Parameter(ParameterSetName = 'AgentSandboxesPseudoLocale', Mandatory)]
     [Parameter(ParameterSetName = 'ContainerDetailsPseudoLocale', Mandatory)]
     [switch] $PseudoLocale,
@@ -388,6 +402,19 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+if ($Language -ieq 'qps-ploc') { $PseudoLocale = $true }
+if ($Language -and $Language -ine 'qps-ploc') {
+    [xml]$projectXml = Get-Content -LiteralPath (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\src\PodWin.App\PodWin.App.csproj')).Path -Raw
+    $approvedLocales = @(
+        ($projectXml.SelectNodes('/Project/PropertyGroup/PodWinApprovedLocales') |
+            ForEach-Object InnerText) -join ';' -split ';' |
+            ForEach-Object { $_.Trim() } |
+            Where-Object { $_ }
+    )
+    if ($approvedLocales -notcontains $Language) {
+        throw "-Language '$Language' is not approved by PodWinApprovedLocales."
+    }
+}
 if ($EvidenceDirectory -and -not [IO.Directory]::Exists($EvidenceDirectory)) {
     [Console]::Error.WriteLine(
         "-EvidenceDirectory '$EvidenceDirectory' does not exist; create it before running the harness.")
@@ -1261,6 +1288,69 @@ function Show-Element($Element) {
     $Element.SetFocus()
 }
 
+function Scroll-ElementIntoView($Element, [string] $Description) {
+    if ($null -eq $Element) { throw "$Description could not be realized before scrolling." }
+    $supported = @($Element.GetSupportedPatterns())
+    $scrollPattern = $supported | Where-Object {
+        $_ -and (($_.ToString() -match 'ScrollItem') -or ($_.ProgrammaticName -match 'ScrollItem'))
+    } | Select-Object -First 1
+    if ($scrollPattern) {
+        try {
+            $Element.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+            return
+        }
+        catch {
+            try {
+                $Element.GetCurrentPattern($scrollPattern).ScrollIntoView()
+                return
+            }
+            catch {
+                if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+            }
+        }
+    }
+    Write-Host "$Description has no ScrollItemPattern; bounds=$($Element.Current.BoundingRectangle)"
+}
+
+function Assert-RawIso8601Timestamp([string] $Raw, [string] $Expected) {
+    if ($Raw -notmatch '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$') {
+        throw "Container Created raw value was '$Raw', not an ISO-8601 timestamp."
+    }
+    if ($Raw -cne $Expected) {
+        throw "Container Created raw value was '$Raw', expected '$Expected'."
+    }
+}
+
+function Resolve-OverviewElement([scriptblock] $Find, $Card, [string] $Description) {
+    Scroll-ElementIntoView $Card $Description
+    $parent = $Card
+    for ($depth = 0; $depth -lt 12 -and $parent; $depth++) {
+        try {
+            $parent = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($parent)
+        } catch { break }
+        $scroll = $null
+        if ($parent -and $parent.TryGetCurrentPattern(
+                [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
+                $scroll.Current.VerticallyScrollable) {
+            $position = if ($Description -like 'Runtime*' -or $Description -like '*Runtime*') { 0 } else { 100 }
+            $scroll.SetScrollPercent(
+                [System.Windows.Automation.ScrollPattern]::NoScroll,
+                $position)
+            break
+        }
+    }
+    $element = & $Find
+    if ($null -eq $element) {
+        throw "$Description was not realized after scrolling its overview card."
+    }
+    Scroll-ElementIntoView $element $Description
+    $element = & $Find
+    if ($null -eq $element) {
+        throw "$Description disappeared after scrolling it into the viewport."
+    }
+    return $element
+}
+
 function Assert-StatusText($Element, [System.Windows.Rect] $Viewport, [string] $Description) {
     if ($Element.GetSupportedPatterns() -contains [System.Windows.Automation.ScrollItemPattern]::Pattern) {
         $Element.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
@@ -1452,7 +1542,8 @@ function Wait-ForAboutRevealElement(
     [Diagnostics.Stopwatch] $ExpandedObserved,
     [string] $Description,
     [int] $MaximumMilliseconds = 1000) {
-    $candidate = $null
+    $previousBounds = $null
+    $stableCount = 0
     do {
         Assert-Running
         $candidate = By-Id $Id
@@ -1460,8 +1551,24 @@ function Wait-ForAboutRevealElement(
             $chain = Get-ViewportChain $candidate
             if ((Test-VisibleBounds $candidate $chain.Rect) -and
                 ($ExpandedObserved.ElapsedMilliseconds -le $MaximumMilliseconds)) {
-                return $candidate
+                $bounds = $candidate.Current.BoundingRectangle
+                if ($null -ne $previousBounds -and $previousBounds.Equals($bounds)) {
+                    $stableCount++
+                }
+                else {
+                    $stableCount = 1
+                }
+                $previousBounds = $bounds
+                if ($stableCount -ge 3) { return $candidate }
             }
+            else {
+                $previousBounds = $null
+                $stableCount = 0
+            }
+        }
+        else {
+            $previousBounds = $null
+            $stableCount = 0
         }
         $remaining = $MaximumMilliseconds - $ExpandedObserved.ElapsedMilliseconds
         if ($remaining -le 0) { break }
@@ -1473,14 +1580,30 @@ function Wait-ForAboutRevealElement(
 
 function Save-AboutScreenshotAtHead([string] $Name) {
     if (-not $EvidenceDirectory) { return }
-    Push-Location -LiteralPath (Join-Path $PSScriptRoot '..')
-    try {
-        $headSha = (& git.exe rev-parse --short=12 HEAD).Trim()
-        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($headSha)) {
+    $root = Join-Path $PSScriptRoot '..'
+    $stagedHeadFile = Join-Path $root 'podwin-smoke-head.txt'
+    $command = Get-Command git.exe -ErrorAction SilentlyContinue
+    if ($command) {
+        Push-Location -LiteralPath $root
+        try {
+            $resolvedHead = (& $command.Source rev-parse HEAD 2>$null).Trim()
+            if ($LASTEXITCODE -ne 0 -or $resolvedHead -cnotmatch '^[0-9a-f]{40}$') {
+                throw 'Could not identify the committed head for the About screenshot.'
+            }
+        }
+        finally { Pop-Location }
+    }
+    else {
+        if (-not (Test-Path -LiteralPath $stagedHeadFile -PathType Leaf)) {
+            throw 'Could not identify the committed head for the About screenshot.'
+        }
+        $fileHead = Get-Content -LiteralPath $stagedHeadFile -Raw
+        $resolvedHead = if ($null -eq $fileHead) { $null } else { $fileHead.Trim() }
+        if (-not $resolvedHead -or $resolvedHead -cnotmatch '^[0-9a-f]{40}$') {
             throw 'Could not identify the committed head for the About screenshot.'
         }
     }
-    finally { Pop-Location }
+    $headSha = $resolvedHead.Substring(0, 12)
     Save-DetailsScreenshot "settings-about-expanded-$headSha-$Name"
 }
 
@@ -1658,6 +1781,52 @@ function Set-SettingsScrollTop {
     } 'the Settings scroller at 0%'
 }
 
+function Wait-ForSettingsLayoutToSettle(
+    [string] $Description,
+    [int] $MinimumStableMilliseconds = 250,
+    [int] $MaximumMilliseconds = 3000) {
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $stableTimer = $null
+    $previous = $null
+    do {
+        $about = By-Id 'SettingsAboutDetails'
+        $picker = By-Id 'SettingsAppearancePicker'
+        $scroll = Get-SettingsScrollPattern
+        if ($about -and $picker -and $scroll) {
+            $aboutBounds = $about.Current.BoundingRectangle
+            $pickerBounds = $picker.Current.BoundingRectangle
+            $snapshot = if ($aboutBounds.IsEmpty -or $pickerBounds.IsEmpty) { $null } else {
+                "{0}|{1}|{2:F3}" -f
+                    $aboutBounds, $pickerBounds, (Get-SettingsScrollPercent $scroll)
+            }
+            if ($snapshot) {
+                if ($previous -ceq $snapshot) {
+                    if ($null -eq $stableTimer) {
+                        $stableTimer = [Diagnostics.Stopwatch]::StartNew()
+                    }
+                    if ($stableTimer.ElapsedMilliseconds -ge $MinimumStableMilliseconds) {
+                        return
+                    }
+                }
+                else {
+                    $previous = $snapshot
+                    $stableTimer = [Diagnostics.Stopwatch]::StartNew()
+                }
+            }
+            else {
+                $previous = $null
+                $stableTimer = $null
+            }
+        }
+        else {
+            $previous = $null
+            $stableTimer = $null
+        }
+        Start-Sleep -Milliseconds 50
+    } while ($timer.ElapsedMilliseconds -lt $MaximumMilliseconds)
+    throw "$Description did not finish laying out within $MaximumMilliseconds ms."
+}
+
 function Assert-SettingsScrollUnchangedAfterResize {
     $before = Get-SettingsScrollPattern
     $beforePercent = Get-SettingsScrollPercent $before
@@ -1716,7 +1885,14 @@ function Assert-SecondarySections([string] $Destination) {
             }
             if ($requiredChildren.ContainsKey($id)) {
                 foreach ($childId in $requiredChildren[$id]) {
-                    $child = Wait-ForUi { By-Id $childId } "$id child $childId"
+                    if ($id -eq 'SettingsPrivacyDetails') {
+                        $child = Wait-InViewport {
+                            By-Id $childId
+                        } "$id child $childId" -PreserveFocus
+                    }
+                    else {
+                        $child = Wait-ForUi { By-Id $childId } "$id child $childId"
+                    }
                     if ([string]::IsNullOrWhiteSpace($child.Current.Name)) { throw "$childId has no accessible name." }
                 }
             }
@@ -2326,13 +2502,29 @@ function Get-SessionFlyoutRect {
     (Find-VisibleSessionFlyoutElement 'SessionFlyout').Current.BoundingRectangle
 }
 
+function Test-EndpointActionOrder($RenderedIdBounds, $CopyBounds, $ViewBounds, [bool] $IsRightToLeft) {
+    if ($IsRightToLeft) {
+        return $RenderedIdBounds.Right -gt $CopyBounds.Right -and
+            $CopyBounds.Right -gt $ViewBounds.Right
+    }
+
+    return $RenderedIdBounds.Left -lt $CopyBounds.Left -and
+        $CopyBounds.Left -lt $ViewBounds.Left
+}
+
 function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $Trace) {
+    $resolvableId = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+    $missingId = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
     $rows = @(Get-ListItems $NetworkList | Where-Object {
         Find-DescendantByExactName $_ 'podwin-smoke'
     })
     $row = if ($rows.Count -gt 0) { $rows[0] } else { $null }
     $endpointId = 'NetworkEndpoints_0123456789ab'
     $copyId = 'NetworkCopyId_0123456789ab'
+    $resolvableCopyId = "NetworkEndpointCopyId_0123456789ab_$($resolvableId.Substring(0, 12))"
+    $resolvableViewId = "NetworkEndpointViewContainer_0123456789ab_$($resolvableId.Substring(0, 12))"
+    $missingCopyId = "NetworkEndpointCopyId_0123456789ab_$($missingId.Substring(0, 12))"
+    $missingViewId = "NetworkEndpointViewContainer_0123456789ab_$($missingId.Substring(0, 12))"
     $endpoint = Wait-ForUiOptional { By-Id $endpointId } ($TimeoutSeconds * 1000)
     if (-not $row -or -not $endpoint) {
         [Console]::Error.WriteLine("NetworkEndpointsReachabilityFailed; Theme=$Theme; Row=$([bool]$row); Endpoint=$([bool]$endpoint)")
@@ -2362,18 +2554,165 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
     }
     Assert-FocusedId $copyId "$Theme network Copy ID button after Tab from endpoints"
 
-    Assert-InfoFlyoutKeyboard $endpointId '0 endpoints on network podwin-smoke' @(
+    Assert-InfoFlyoutKeyboard $endpointId '2 endpoints on network podwin-smoke' @(
         ((Get-ResourceValue 'NetworksEndpointsTitle') -f 'podwin-smoke'),
-        (Get-ResourceValue 'NetworksEndpointsNone'),
-        (Get-ResourceValue 'NetworksEndpointsHelp')
+        (Get-ResourceValue 'NetworksEndpointsHelp'),
+        'smoke-endpoint', 'missing-endpoint'
     ) "$Theme network endpoints"
-    foreach ($endpointActionPrefix in 'NetworkEndpointCopyId_', 'NetworkEndpointViewContainer_') {
-        if (By-IdPrefix $endpointActionPrefix) {
-            throw "The empty $Theme endpoint flyout exposed $endpointActionPrefix."
+    Assert-Calls 0 $Trace
+
+    $endpoint.SetFocus()
+    Assert-FocusedId $endpointId "$Theme network endpoints button before endpoint actions"
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+    $resolvableCopy = Wait-ForUi { By-Id $resolvableCopyId } "$Theme resolvable endpoint Copy ID"
+    $resolvableView = Wait-ForUi { By-Id $resolvableViewId } "$Theme resolvable endpoint View in Containers"
+    $missingCopy = Wait-ForUi { By-Id $missingCopyId } "$Theme missing endpoint Copy ID"
+    $missingView = Wait-ForUi { By-Id $missingViewId } "$Theme missing endpoint View in Containers"
+
+    $textCondition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Text)
+    $findRenderedId = {
+        param([string] $FullId)
+        $presenter = Find-VisibleSessionFlyoutElement 'PodWinInfoFlyout'
+        if (-not $presenter) { return }
+        foreach ($candidate in @($presenter.FindAll(
+                [System.Windows.Automation.TreeScope]::Descendants, $textCondition))) {
+            $rendered = try { Read-ElementText $candidate } catch { '' }
+            if ($rendered -ceq $FullId.Substring(0, 12) -and
+                $candidate.Current.Name.Contains($FullId)) { return $candidate }
         }
     }
+    $resolvableRenderedId = Wait-ForUi {
+        & $findRenderedId $resolvableId
+    } "$Theme resolvable endpoint 12-character ID"
+    $missingRenderedId = Wait-ForUi {
+        & $findRenderedId $missingId
+    } "$Theme missing endpoint 12-character ID"
+    if ((Read-ElementText $resolvableRenderedId).Length -ne 12 -or
+        (Read-ElementText $missingRenderedId).Length -ne 12 -or
+        (Read-ElementText $resolvableRenderedId) -eq $resolvableId -or
+        (Read-ElementText $missingRenderedId) -eq $missingId) {
+        throw "$Theme endpoint rows rendered a full container ID instead of exactly 12 characters."
+    }
+    if (-not $resolvableRenderedId.Current.Name.Contains($resolvableId) -or
+        -not $missingRenderedId.Current.Name.Contains($missingId) -or
+        -not $resolvableCopy.Current.Name.Contains($resolvableId)) {
+        throw "$Theme endpoint row did not retain its full ID in the accessible name and Copy ID target."
+    }
+    Write-Host "PASS: $Theme endpoint rows render exactly 12-character monospace IDs with full IDs retained for accessibility; no 64-character row text."
+
+    if (-not $resolvableCopy.Current.IsEnabled -or -not $resolvableView.Current.IsEnabled) {
+        throw "NetworkEndpointTabBlocked; Theme=$Theme; CopyEnabled=$($resolvableCopy.Current.IsEnabled); ViewEnabled=$($resolvableView.Current.IsEnabled); CopyId=$resolvableId"
+    }
+    $resolvableCopy.SetFocus()
+    Assert-FocusedId $resolvableCopyId "$Theme endpoint Copy ID focus before Tab"
+    Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+    Assert-FocusedId $resolvableViewId "$Theme endpoint View in Containers after Copy ID"
+    Send-Chord ([uint16[]] @(0x10)) ([uint16] 0x09)
+    Assert-FocusedId $resolvableCopyId "$Theme endpoint Copy ID after Shift+Tab from View in Containers"
+    if (-not (Test-EndpointActionOrder `
+            $resolvableRenderedId.Current.BoundingRectangle `
+            $resolvableCopy.Current.BoundingRectangle `
+            $resolvableView.Current.BoundingRectangle `
+            $RightToLeft)) {
+        $direction = if ($RightToLeft) { 'right to left' } else { 'left to right' }
+        throw "$Theme endpoint row did not order name, Copy ID, and View in Containers $direction."
+    }
+    Write-Host "PASS: $Theme endpoint keyboard order is name, Copy ID, then View in Containers; Shift+Tab reverses from View in Containers to Copy ID."
+
+    if (-not $missingCopy.Current.IsEnabled -or $missingView.Current.IsEnabled) {
+        [Console]::Error.WriteLine("NetworkEndpointMissingContainerFailed; Theme=$Theme; CopyEnabled=$($missingCopy.Current.IsEnabled); ViewEnabled=$($missingView.Current.IsEnabled)")
+        throw "$Theme missing-container endpoint did not keep Copy ID enabled and View in Containers disabled."
+    }
+    try { $missingView.SetFocus() } catch { }
+    if ($missingView.Current.HasKeyboardFocus) {
+        throw "$Theme disabled missing-container endpoint unexpectedly accepted keyboard focus."
+    }
+    $missingInvoke = $null
+    if ($missingView.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref] $missingInvoke)) {
+        try { $missingInvoke.Invoke() } catch { }
+    }
     Assert-Calls 0 $Trace
-    Write-Host "PASS: $Theme network endpoints is list-contained, keyboard-focusable, Tab-adjacent to Copy ID, and dispatch-free."
+    Write-Host "PASS: $Theme missing-container View in Containers is disabled; focus and invocation attempts made zero runtime calls."
+
+    $missingCopy.SetFocus()
+    Assert-FocusedId $missingCopyId "$Theme last endpoint control before Tab leaves the repeater"
+    Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+    $focusAfterEndpointRepeater = Wait-ForUiOptional {
+        try {
+            $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+            if ($focused -and
+                $focused.Current.AutomationId -eq 'PodWinInfoFlyout') { $focused }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { $null }
+    } 5000
+    if (-not $focusAfterEndpointRepeater) {
+        $focused = try {
+            [System.Windows.Automation.AutomationElement]::FocusedElement
+        }
+        catch { $null }
+        $focusedDetails = Format-FocusedElementFailureDetails $focused
+        [Console]::Error.WriteLine(
+            "NetworkEndpointsTabExitFailed; Theme=$Theme; $focusedDetails; LastControl=$missingCopyId")
+        throw "$Theme Tab from the last endpoint control did not leave the endpoint repeater."
+    }
+    Write-Host "PASS: $Theme Tab from the last endpoint control left the endpoint repeater."
+
+    $endpoint = Wait-ForUiOptional { By-Id $endpointId } ($TimeoutSeconds * 1000)
+    if (-not $endpoint) { throw "$Theme network endpoint button disappeared after the Tab-out check." }
+    $endpoint.SetFocus()
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+    $resolvableView = Wait-ForUi { By-Id $resolvableViewId } "$Theme reopened endpoint View in Containers"
+    $resolvableView.SetFocus()
+    Assert-FocusedId $resolvableViewId "$Theme endpoint View in Containers before keyboard activation"
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+    $null = Wait-ForUi {
+        $title = By-Id 'PageTitle'
+        if ($title -and $title.Current.Name -ceq 'Containers' -and (By-Id 'ContainersPageReady')) { $title }
+    } "$Theme endpoint View in Containers destination"
+    $filter = Wait-ForUi { Get-FilterEdit 'ContainerFilter' 'Filter containers' } `
+        "$Theme Containers filter after endpoint navigation"
+    $filterValue = $filter.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+    if ($filterValue -cne $resolvableId) {
+        throw "$Theme endpoint navigation filtered Containers to '$filterValue' instead of '$resolvableId'."
+    }
+    $containerList = Wait-ForUi { By-Id 'ContainerInventory' } "$Theme endpoint container inventory"
+    $containerRow = Wait-ForUi { Find-RowByText $containerList 'smoke-endpoint' } `
+        "$Theme endpoint container row"
+    $selection = $containerRow.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+    if (-not $selection.Current.IsSelected) {
+        throw "$Theme endpoint View in Containers did not select the resolved container row."
+    }
+    Assert-Calls 0 $Trace
+    Write-Host "PASS: $Theme endpoint View in Containers filtered to the full ID, selected the row, and made zero runtime calls."
+
+    (Wait-ForUi { By-Id 'NavigateNetworks' } "$Theme Networks navigation after endpoint View in Containers").
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $endpoint = Wait-ForUi { By-Id $endpointId } "$Theme fresh endpoint flyout button after navigation"
+    $endpoint.SetFocus()
+    Assert-FocusedId $endpointId "$Theme fresh network endpoint button"
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+    $resolvableCopy = Wait-ForUi { By-Id $resolvableCopyId } "$Theme fresh endpoint Copy ID"
+    $beforeClipboard = Get-UiDiagnosticItemStatus
+    $beforeClipboardMatch = [regex]::Match(
+        $beforeClipboard, '(?:^|;)EndpointClipboardWrites=(?<Writes>\d+)(?:;|$)')
+    $beforeClipboardWrites = if ($beforeClipboardMatch.Success) {
+        [int]$beforeClipboardMatch.Groups['Writes'].Value
+    } else { throw "$Theme endpoint clipboard write count was missing before Copy ID." }
+    $resolvableCopy.SetFocus()
+    Assert-FocusedId $resolvableCopyId "$Theme endpoint Copy ID focus"
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+    $null = Wait-ForUi {
+        $status = Get-UiDiagnosticItemStatus
+        $clipboardMatch = [regex]::Match(
+            $status, '(?:^|;)EndpointClipboard=(?<Id>[0-9a-f]{64});EndpointClipboardWrites=(?<Writes>\d+)(?:;|$)')
+        if ($clipboardMatch.Success -and $clipboardMatch.Groups['Id'].Value -ceq $resolvableId -and
+            [int]$clipboardMatch.Groups['Writes'].Value -eq $beforeClipboardWrites + 1) { $resolvableCopy }
+    } "$Theme endpoint Copy ID full clipboard projection"
+    Assert-Calls 0 $Trace
+    Write-Host "PASS: $Theme endpoint Copy ID projected the full 64-character ID through the fake clipboard seam with zero runtime calls."
+
 }
 
 function Assert-NetworkColumnAlignment($NetworkList) {
@@ -2393,7 +2732,11 @@ function Assert-NetworkColumnAlignment($NetworkList) {
         if ($header.Current.BoundingRectangle.Bottom -gt $NetworkList.Current.BoundingRectangle.Top + 2) {
             throw "$($column.Label) network header overlaps the scrolling results list."
         }
-        $delta = [Math]::Abs($header.Current.BoundingRectangle.Left - $cell.Current.BoundingRectangle.Left)
+        $delta = if ($RightToLeft) {
+            [Math]::Abs($header.Current.BoundingRectangle.Right - $cell.Current.BoundingRectangle.Right)
+        } else {
+            [Math]::Abs($header.Current.BoundingRectangle.Left - $cell.Current.BoundingRectangle.Left)
+        }
         if ($delta -gt $alignmentTolerance) {
             $deltaDip = $delta / (Get-NativeScale).Rasterization
             [Console]::Error.WriteLine("NetworkColumnAlignmentFailed; Column=$($column.Label); Delta=$deltaDip; Header=$($header.Current.BoundingRectangle); Cell=$($cell.Current.BoundingRectangle); List=$($NetworkList.Current.BoundingRectangle)")
@@ -2505,7 +2848,11 @@ function Open-CloseWithDialog([string] $DialogKind, [switch] $Fast, [switch] $Ow
                 Invoke-Button 'PrimaryButton'
             }
             Select-Navigation 'NavigateImages' 'Images before close-with-dialog'
-            $smokeImage = Wait-ForUi { By-Name 'smoke' } 'smoke image before close-with-dialog'
+            $imageList = Wait-ForUi { By-Id 'ImageInventory' } 'image inventory before close-with-dialog'
+            $smokeImage = Wait-ForUi {
+                $row = Find-RowByText $imageList 'smoke'
+                if ($row -and (Test-VisibleBounds $row $imageList.Current.BoundingRectangle)) { $row }
+            } 'smoke image before close-with-dialog'
             (Get-SelectionItemFromAncestor $smokeImage 'The smoke image row').Select()
             Invoke-Button 'ImagesRowActions_' -Prefix
             Invoke-Button 'ImageDetailsAction_' -Prefix -Popup
@@ -3115,7 +3462,7 @@ function Assert-OwnedSessionJourney {
     $rediscoveredTrace = "$ownedConnectTrace,gate:Discover,info"
     $detachedNetworkTrace = "$rediscoveredTrace,owned:networks,owned:network-inspect"
     $ownedReconnectTrace = "$detachedNetworkTrace,gate:Inventory,info,owned:containers,owned:images"
-    $networkTrace = "$ownedReconnectTrace,gate:NetworkInspect,info,owned:networks,owned:network-inspect,owned:containers"
+    $networkTrace = "$ownedReconnectTrace,gate:NetworkInspect,info,owned:networks,owned:network-inspect,owned:network-inspect,owned:containers,owned:container-inspect"
     $terminateTrace = "$networkTrace,owner:terminate"
 
     Open-SessionFlyout
@@ -3252,6 +3599,14 @@ function Assert-OwnedSessionJourney {
         (Get-ResourceValue 'SessionCapabilityOwned') `
         '' `
         'owned connection from OwnedSession'
+    Close-SessionFlyout
+    Assert-SessionFlyoutCapabilityInLight `
+        'Connected · PodWin session' `
+        (Get-ResourceValue 'SessionCapabilityOwned') `
+        '' `
+        'owned connection from OwnedSession' `
+        'session-flyout-capability-owned-light' `
+        'NavigateEnvironment'
     Open-SessionFlyout
     Invoke-Button 'DisconnectButton'
     Assert-SessionStatusName 'Session running (detached)'
@@ -3322,7 +3677,7 @@ function Assert-OwnedSessionJourney {
     Invoke-Button 'PrimaryButton'
     $null = Wait-ForUi {
         $status = By-Id 'NetworksStatus'
-        if ($status -and $status.Current.Name -match '^Snapshot · 1 of 1 network · ') { $status }
+        if ($status -and $status.Current.Name -match '^Snapshot · 2 of 2 networks · ') { $status }
     } 'the singular network snapshot caption with time'
     $networkRead = Wait-ForUi {
         $button = By-Id 'NetworksRead'
@@ -3334,7 +3689,7 @@ function Assert-OwnedSessionJourney {
         'no-network-matches-this')
     $null = Wait-ForUi {
         $status = By-Id 'NetworksStatus'
-        if ($status -and $status.Current.Name -match '^Snapshot · 0 of 1 network · ') { $status }
+        if ($status -and $status.Current.Name -match '^Snapshot · 0 of 2 networks · ') { $status }
     } 'the network snapshot caption after filtering out the only row'
     $null = Wait-ForUi { By-Id 'NetworksClearFilters' } 'the Networks Clear filters action'
     Invoke-Button 'NetworksClearFilters'
@@ -3387,20 +3742,6 @@ function Assert-OwnedSessionJourney {
     } 'restored owned network row inside the results list after clearing the filter'
     Assert-NetworkColumnAlignment $networkList
     Assert-RowAccessibleName $networkList 'podwin-smoke' 'podwin-smoke, bridge / local' 'NetworkListItem' 'owned network row'
-    Assert-OwnedNetworkEndpoints $networkList 'Dark' $detachedNetworkTrace
-
-    foreach ($endpointTheme in 'Light', 'Dark') {
-        Set-DialogAppearance $endpointTheme
-        (Wait-ForUi { By-Id 'NavigateNetworks' } "Networks navigation for $endpointTheme endpoints").
-            GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-        $revisitedRow = Wait-ForUi {
-            $element = By-Name 'podwin-smoke'
-            $list = & $networkViewport $element
-            if ($element -and $list -and (Test-VisibleBounds $element $list.Current.BoundingRectangle)) { $element }
-        } "$endpointTheme owned network row revisit"
-        $revisitedList = & $networkViewport $revisitedRow
-        Assert-OwnedNetworkEndpoints $revisitedList $endpointTheme $detachedNetworkTrace
-    }
     Write-Host "PASS: detached owned network read declined without dispatch, then confirmed and shown; $detachedNetworkTrace"
 
     Open-SessionFlyout
@@ -3415,41 +3756,70 @@ function Assert-OwnedSessionJourney {
     Invoke-Button 'PrimaryButton'
     $null = Wait-ForUi {
         $status = By-Id 'NetworksStatus'
-        if ($status -and $status.Current.Name -match '^Snapshot · 1 of 1 network · ') { $status }
+        if ($status -and $status.Current.Name -match '^Snapshot · 2 of 2 networks · ') { $status }
     } 'connected network re-read snapshot caption'
     Assert-Calls 0 $networkTrace
 
-    $script:phase = 'network delete confirmation'
-    $networkActions = Wait-ForUi {
-        $element = By-IdPrefix 'NetworkActions_'
-        if ($element -and $element.Current.IsEnabled) { $element }
-    } 'enabled owned network Actions button'
+    foreach ($endpointTheme in 'Light', 'Dark') {
+        Set-DialogAppearance $endpointTheme
+        (Wait-ForUi { By-Id 'NavigateContainers' } "Containers navigation before $endpointTheme endpoint inventory binding").
+            GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $null = Wait-ForUi { By-Id 'ContainersPageReady' } "Containers page before $endpointTheme endpoints"
+        (Wait-ForUi { By-Id 'NavigateNetworks' } "Networks navigation for $endpointTheme endpoints").
+            GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $revisitedRow = Wait-ForUi {
+            $element = By-Name 'podwin-smoke'
+            $list = & $networkViewport $element
+            if ($element -and $list -and (Test-VisibleBounds $element $list.Current.BoundingRectangle)) { $element }
+        } "$endpointTheme connected owned network row"
+        $revisitedList = & $networkViewport $revisitedRow
+        Assert-OwnedNetworkEndpoints $revisitedList $endpointTheme $networkTrace
+    }
+
+    $script:phase = 'endpoint-bearing network delete disabled'
+    $networkActions = Wait-ForUi { By-Id 'NetworkActions_0123456789ab' } `
+        'enabled endpoint-bearing owned network Actions button'
     $networkActions.GetCurrentPattern(
         [System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $deleteId = $networkActions.Current.AutomationId.Replace(
         'NetworkActions_', 'NetworkDelete_')
     $deleteAction = Wait-ForUi { By-Id $deleteId } 'owned network Delete action'
-    if (-not $deleteAction.Current.IsEnabled) {
-        throw 'Network Delete was disabled for the connected synthetic network.'
+    if ($deleteAction.Current.IsEnabled -or [string]::IsNullOrWhiteSpace($deleteAction.Current.HelpText)) {
+        throw 'Network Delete was not disabled with a reason for the endpoint-bearing synthetic network.'
     }
-    Invoke-Button $deleteId
+    Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
+    $null = Wait-ForUi { -not (By-Id $deleteId) } 'endpoint-bearing network action menu closed'
+    Assert-Calls 0 $networkTrace
+    Write-Host "PASS: endpoint-bearing owned network read used the mutation inventory path and kept Delete disabled with zero mutations; $networkTrace"
+
+    $script:phase = 'endpoint-free network delete confirmation'
+    $networkActions = Wait-ForUi { By-Id 'NetworkActions_cccccccccccc' } `
+        'enabled endpoint-free owned network Actions button'
+    $networkActions.GetCurrentPattern(
+        [System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $deleteAction = Wait-ForUi { By-Id 'NetworkDelete_cccccccccccc' } `
+        'endpoint-free owned network Delete action'
+    if (-not $deleteAction.Current.IsEnabled) {
+        throw 'Network Delete was disabled for the endpoint-free connected synthetic network.'
+    }
+    Invoke-Button 'NetworkDelete_cccccccccccc'
     $null = Wait-ForUi {
-        Visible-Name 'Delete network podwin-smoke?'
-    } 'specific synthetic network Delete confirmation'
-    Assert-FocusedId 'CloseButton' 'Cancel is the default network Delete action'
-    if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne 'podwin-smoke' -or
-        (Read-ElementText (By-Id 'ConsentFieldValue1')) -cne '0123456789ab' -or
+        Visible-Name 'Delete network podwin-empty?'
+    } 'specific endpoint-free synthetic network Delete confirmation'
+    Assert-FocusedId 'CloseButton' 'Cancel is the default endpoint-free network Delete action'
+    if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne 'podwin-empty' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue1')) -cne 'cccccccccccc' -or
         (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'bridge' -or
         (Read-ElementText (By-Id 'ConsentFieldValue3')) -cne 'PodWin') {
-        throw 'The network Delete confirmation did not name the exact target, driver, and session.'
+        throw 'The network Delete confirmation did not name the exact target, ID, driver, and session.'
     }
     Save-DetailsScreenshot 'network-delete-confirm-dark'
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi {
-        -not (Visible-Name 'Delete network podwin-smoke?')
-    } 'network Delete confirmation to close after Cancel'
+        -not (Visible-Name 'Delete network podwin-empty?')
+    } 'endpoint-free network Delete confirmation to close after Cancel'
     Assert-Calls 0 $networkTrace
-    Write-Host "PASS: owned network read used the mutation inventory path; Cancel recorded zero network mutations; $networkTrace"
+    Write-Host "PASS: endpoint-free owned network Delete confirmation named podwin-empty, cccccccccccc, bridge, and PodWin; Cancel was default and recorded zero mutations; $networkTrace"
 
     $script:phase = 'owned resource usage snapshot'
     (Wait-ForUi { By-Id 'NavigateContainers' } 'Containers navigation for resource usage').`
@@ -3729,6 +4099,84 @@ function Assert-LateTermination {
     Write-Host "PASS: late Terminated changed the unknown outcome to Stopped without input; Check state made no runtime dispatch; $terminateTrace"
 }
 
+function Assert-EventsJourney {
+    $createTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70"
+    $observeTrace = "$createTrace,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images"
+    Open-SessionFlyout
+    Invoke-Button 'CreateOwnedSessionButton'
+    Continue-DefaultSessionSetup 'Events create'
+    $null = Wait-ForUi { Visible-Name "Create & connect 'PodWin'?" } 'events create consent'
+    Invoke-Button 'PrimaryButton'
+    Assert-Calls 0 $observeTrace
+    Assert-SessionStatusName 'Connected · PodWin session'
+
+    Open-SessionFlyout
+    Invoke-Button 'WatchSessionEventsButton'
+    $dialog = Wait-ForUi { By-Id 'SessionEventsDialog' } 'session events dialog'
+    Assert-FocusedId 'SessionEventsList' 'event watch starts with deterministic list focus'
+    $idle = Wait-ForUi { By-Id 'SessionEventsStatus' } 'idle event status'
+    if ((Read-ElementText $idle) -ne 'Not watching. Choose Start watching to consent.') {
+        throw "Unexpected idle event status: '$(Read-ElementText $idle)'."
+    }
+    if (-not (Visible-Name 'No events are available yet. Events before Start are not shown.')) {
+        throw 'The idle event view did not disclose that pre-Start events are unavailable.'
+    }
+    Invoke-Button 'PrimaryButton'
+    $notice = Wait-ForUi { By-Id 'SessionEventsCapNotice' } 'bounded event cap notice'
+    if ((Read-ElementText $notice) -ne
+        'The 100 most recent events are shown. Older events were discarded from this open view.') {
+        throw "Unexpected event cap notice: '$(Read-ElementText $notice)'."
+    }
+    $list = Wait-ForUi { By-Id 'SessionEventsList' } 'session events list'
+    if (-not $list.Current.IsKeyboardFocusable -or
+        $list.Current.Name -ne 'Session lifecycle event timeline') {
+        throw "The event list was not named or keyboard reachable: '$($list.Current.Name)'."
+    }
+    $list.SetFocus()
+    Assert-FocusWithin 'SessionEventsList' 'keyboard focus can enter the event timeline'
+    Save-DetailsScreenshot 'session-events-watch'
+    $ended = Wait-ForUi {
+        $status = By-Id 'SessionEventsStatus'
+        if ($status -and (Read-ElementText $status).StartsWith('Event watch disconnected: the stream ended.')) { $status }
+    } 'honest stream-ended status'
+    if ((Read-ElementText $ended) -notlike '*incomplete*') {
+        throw 'EOF was presented as a complete or empty event result.'
+    }
+    Invoke-Button 'PrimaryButton'
+    $stopped = Wait-ForUi {
+        $status = By-Id 'SessionEventsStatus'
+        if ($status -and (Read-ElementText $status).StartsWith('Watching this exact session.')) { $status }
+    } 'fresh Start after the disconnected watch'
+    if (-not $stopped) { throw 'A fresh watch did not Start explicitly.' }
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi {
+        $status = By-Id 'SessionEventsStatus'
+        if ($status -and (Read-ElementText $status).StartsWith('Watch stopped.')) { $status }
+    } 'explicitly stopped event watch'
+    Invoke-Button 'CloseButton'
+    Open-SessionFlyout
+    Invoke-Button 'WatchSessionEventsButton'
+    $null = Wait-ForUi {
+        $status = By-Id 'SessionEventsStatus'
+        if ($status -and (Read-ElementText $status).StartsWith('Not watching.')) { $status }
+    } 'fresh idle event dialog'
+    if (By-Id 'SessionEventsCapNotice') {
+        throw 'A reopened event dialog retained rows or the discarded-row notice.'
+    }
+    Invoke-Button 'PrimaryButton'
+    $ownerLost = Wait-ForUi {
+        $status = By-Id 'SessionEventsStatus'
+        if ($status -and (Read-ElementText $status).StartsWith(
+                'Event watch disconnected: the session or owner changed.')) { $status }
+    } 'owner-loss event status'
+    if ((Read-ElementText $ownerLost) -notlike '*incomplete*') {
+        throw 'Owner loss was not presented as a disconnected, incomplete event watch.'
+    }
+    Save-DetailsScreenshot 'session-events-owner-loss'
+    Invoke-Button 'CloseButton'
+    Write-Host 'PASS: event watch required exact-owner Start, bounded the burst, supported keyboard focus, reported EOF and owner loss incomplete, and reopened idle after Stop.'
+}
+
 function Assert-OwnedStartFailure {
     $viewport = $window.Current.BoundingRectangle
     $startFailureTrace = "$startupTrace,info,storage:create,owner:create,owner:start-fail"
@@ -3847,6 +4295,46 @@ function Assert-SessionFlyoutCapability(
     elseif (Find-VisibleSessionFlyoutElement 'SessionFlyoutGuidance') {
         throw "$Description must not show session capability guidance."
     }
+    Write-Host "PASS: $Description exposed the capability '$Capability' and its expected guidance."
+}
+
+function Assert-SessionFlyoutCapabilityInLight(
+        [string] $Badge, [string] $Capability, [string] $Guidance, [string] $Description,
+        [string] $ScreenshotName, [string] $ReturnNavigationId) {
+    $priorAppearance = if ((Test-Path variable:script:dialogAppearance) -and $script:dialogAppearance) {
+        $script:dialogAppearance
+    }
+    else {
+        $status = (Wait-ForUi { By-Id 'PageTitle' } "$Description current appearance").Current.ItemStatus
+        $appearance = [regex]::Match($status, ';Theme=([^;]+);')
+        if (-not $appearance.Success) {
+            throw "$Description current appearance could not be read from PageTitle ItemStatus '$status'."
+        }
+        $appearance.Groups[1].Value
+    }
+    try {
+        Set-DialogAppearance 'Light'
+        Assert-SessionFlyoutCapability $Badge $Capability $Guidance "$Description in Light"
+        $flyout = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionFlyout' } "$Description Light SessionFlyout"
+        Save-HoverTooltipScreenshot $ScreenshotName ($flyout.Current.BoundingRectangle)
+        $captureSummary = 'screen capture was not requested'
+        if ($EvidenceDirectory) {
+            $screenshot = Join-Path $EvidenceDirectory "$ScreenshotName.png"
+            if (-not (Test-Path -LiteralPath $screenshot -PathType Leaf)) {
+                throw "$Description Light SessionFlyout screenshot was not written to '$screenshot'."
+            }
+            $captureSummary = "open flyout screen capture was saved to '$screenshot'"
+        }
+        Write-Host "PASS: $Description capability and guidance were asserted in Light; $captureSummary."
+    }
+    finally {
+        Close-SessionFlyout
+        if ($priorAppearance -ne 'Light') {
+            Set-DialogAppearance $priorAppearance
+        }
+    }
+    (Wait-ForUi { By-Id $ReturnNavigationId } "$Description navigation after Light proof").
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
 }
 
 function Assert-RunningOwnedSessionFlyout(
@@ -5011,6 +5499,18 @@ public static class PodWinCrashPreviewNative {
             ForEach-Object { $_.Current.Name }) -join "`n"
         if ($candidate.Contains('PodWin ran into an unexpected error and must close.')) { $candidate }
     } 'the crash dialog message text'
+    $messageElement = @($dialog.FindAll(
+        [System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.Condition]::TrueCondition) |
+        Where-Object {
+            $_.Current.ControlType -ne [System.Windows.Automation.ControlType]::Button -and
+            $_.Current.Name -and
+            $_.Current.Name.Contains('PodWin ran into an unexpected error and must close.') -and
+            -not $_.Current.BoundingRectangle.IsEmpty
+        } | Select-Object -First 1)
+    if ($messageElement.Count -ne 1) {
+        throw 'Could not identify the crash dialog text region for contrast measurement.'
+    }
     $fixture = Join-Path (Split-Path -Parent $path) 'NativeSmokeCrashPreview'
     $commandButtons = @($dialog.FindAll(
         [System.Windows.Automation.TreeScope]::Descendants,
@@ -5082,6 +5582,13 @@ public static class PodWinCrashPreviewNative {
             0x004A, $highContrast.Size, [ref] $highContrast, 0)) {
         throw 'Could not read the system High Contrast state for the crash preview.'
     }
+    try {
+        $registryHighContrastFlags = (Get-ItemProperty `
+            -LiteralPath 'HKCU:\Control Panel\Accessibility\HighContrast' `
+            -ErrorAction Stop).Flags
+        $highContrast.Flags = $highContrast.Flags -bor [uint32]$registryHighContrastFlags
+    }
+    catch { }
     $usesOwnerDrawnDarkPath = $close.Current.AutomationId -ceq '8'
     $usesTaskDialogPath = $close.Current.AutomationId -clike 'CommandButton_*'
     $pathTaken = $null
@@ -5134,6 +5641,27 @@ public static class PodWinCrashPreviewNative {
             }
             $pathTaken = 'light TaskDialog fallback'
         }
+
+        $textBounds = $messageElement[0].Current.BoundingRectangle
+        $textContrast = [PodWinSmoke.Capture]::TextContrast(
+            $process.MainWindowHandle, [int]$outer.Width, [int]$outer.Height,
+            [int][Math]::Floor($textBounds.Left - $outer.Left),
+            [int][Math]::Floor($textBounds.Top - $outer.Top),
+            [int][Math]::Ceiling($textBounds.Right - $outer.Left),
+            [int][Math]::Ceiling($textBounds.Bottom - $outer.Top))
+        if (-not $textContrast -or $textContrast.Length -ne 7) {
+            throw 'Could not measure the crash dialog text contrast.'
+        }
+        $contrastRatio = $textContrast[0]
+        Write-Host ('MEASURED: crash dialog text contrast={0:F2}:1 background=#{1:X2}{2:X2}{3:X2} foreground=#{4:X2}{5:X2}{6:X2}' -f
+            $contrastRatio, [int]$textContrast[1], [int]$textContrast[2], [int]$textContrast[3],
+            [int]$textContrast[4], [int]$textContrast[5], [int]$textContrast[6])
+        if ($contrastRatio -lt 4.5) {
+            throw "The crash dialog body text contrast is below 4.5:1 ($contrastRatio)."
+        }
+    }
+    if ($ExpectHighContrast -and ($highContrast.Flags -band 1) -eq 0) {
+        throw 'The crash preview did not observe High Contrast although -ExpectHighContrast was passed.'
     }
 
     if ($usesOwnerDrawnDarkPath) {
@@ -5624,7 +6152,11 @@ function Assert-AgentSandboxesJourney {
             $buttonBounds = $copyContainer.Current.BoundingRectangle
             $idCenterY = $idBounds.Top + $idBounds.Height / 2
             $buttonCenterY = $buttonBounds.Top + $buttonBounds.Height / 2
-            $buttonGap = $buttonBounds.Left - $idBounds.Right
+            $buttonGap = if ($RightToLeft) {
+                $idBounds.Left - $buttonBounds.Right
+            } else {
+                $buttonBounds.Left - $idBounds.Right
+            }
             $adjacencyLimit = 14 * $rasterizationScale
             $adjacent = $containerIdText -and $buttonGap -ge -1 -and $buttonGap -le $adjacencyLimit -and
                 [Math]::Abs($buttonCenterY - $idCenterY) -le $centerTolerance
@@ -6439,6 +6971,8 @@ function Assert-TextElementFits($Element, [string] $Label) {
 }
 
 function Assert-ContainerOverviewAlignment {
+    $runtimeCard = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageCard' } 'Runtime and image overview card'
+    $networkCard = Wait-InViewport { By-Id 'ContainerDetailsNetworkingMountsCard' } 'Networking and mounts overview card'
     $rows = [ordered]@{
         RuntimeName = @('ContainerDetailsRuntimeImageLabel_Name', 'ContainerDetailsRuntimeImageValue_Name')
         RuntimeId = @('ContainerDetailsRuntimeImageLabel_Id', 'ContainerDetailsRuntimeImageValue_Id')
@@ -6449,19 +6983,27 @@ function Assert-ContainerOverviewAlignment {
     $labelLefts = [System.Collections.Generic.List[double]]::new()
     $valueLefts = [System.Collections.Generic.List[double]]::new()
     foreach ($row in $rows.Keys) {
+        $card = if ($row -like 'Runtime*') { $runtimeCard } else { $networkCard }
+        $label = Resolve-OverviewElement { By-Id $rows[$row][0] } $card "$row Overview label"
         $label = Wait-InViewport { By-Id $rows[$row][0] } "$row Overview label"
+        $value = Resolve-OverviewElement { By-Id $rows[$row][1] } $card "$row Overview value"
         $value = Wait-InViewport { By-Id $rows[$row][1] } "$row Overview value"
         Assert-TextElementFits $label "$row label"
         Assert-TextElementFits $value "$row value"
-        $labelLefts.Add($label.Current.BoundingRectangle.Left)
-        $valueLefts.Add($value.Current.BoundingRectangle.Left)
+        if ($RightToLeft) {
+            $labelLefts.Add($label.Current.BoundingRectangle.Right)
+            $valueLefts.Add($value.Current.BoundingRectangle.Right)
+        } else {
+            $labelLefts.Add($label.Current.BoundingRectangle.Left)
+            $valueLefts.Add($value.Current.BoundingRectangle.Left)
+        }
     }
     $labelSpread = $labelLefts | Measure-Object -Maximum -Minimum
     $valueSpread = $valueLefts | Measure-Object -Maximum -Minimum
     if ($labelSpread.Maximum - $labelSpread.Minimum -gt 1 -or
         $valueSpread.Maximum - $valueSpread.Minimum -gt 1) {
         [Console]::Error.WriteLine(
-            "PropertyGridAlignmentFailed; Labels=$($labelLefts -join ','); Values=$($valueLefts -join ',')")
+            "PropertyGridAlignmentFailed; Edges=$($labelLefts -join ','); Values=$($valueLefts -join ','); Direction=$(if ($RightToLeft) { 'RightToLeft' } else { 'LeftToRight' })")
         throw 'Container Overview property labels or values are not column-aligned across cards.'
     }
     Write-Host ("PASS: Container Overview labels x={0:F1} and values x={1:F1} align across Runtime and Networking cards." -f
@@ -6531,6 +7073,109 @@ function Assert-PseudoLocaleContainerDetails {
     $null = Wait-ForUi { -not (By-Id 'ContainerDetailsTabs') } 'pseudo details close'
     Write-Host 'PASS: pseudo-localized Container details Overview and Inspect cards render aligned, wrapped, and inside the 900x640 dialog with zero extra dispatch.'
 }
+
+function Assert-ContainerStart {
+    Set-DialogAppearance 'Dark'
+    (Wait-ForUi { By-Id 'NavigateContainers' } 'the Containers navigation item').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    (Open-SessionPickerReady).GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-ForUi { By-Name 'UI smoke' } 'fake container-start session').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Invoke-Button 'ConnectButton'
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi { -not (By-Id 'PrimaryButton') } `
+        'connection confirmation to finish closing'
+    Start-Sleep -Milliseconds 250
+    $trace = $connectedTrace
+    Assert-Calls 2 $trace
+
+    Invoke-Button 'ContainerDetails_' -Prefix
+    Invoke-Button 'ContainerDetailsActions'
+    $detailsStart = Wait-ForUi { By-Id 'ContainerDetailsStart' } 'enabled details Start action'
+    if (-not $detailsStart.Current.IsEnabled) {
+        throw "Container details Start was disabled: $($detailsStart.Current.HelpText)"
+    }
+    Invoke-Button 'ContainerDetailsHeaderClose'
+    $null = Wait-ForUi { -not (By-Id 'ContainerDetailsTabs') } `
+        'container-start details to close'
+    $trace += ',gate:Inspect,info,inspect,details:closed'
+    Assert-Calls 2 $trace
+
+    Invoke-Button 'ContainerActions_' -Prefix
+    $start = Wait-ForUi { By-IdPrefix 'ContainerStartAction_' } 'enabled row Start action'
+    if (-not $start.Current.IsEnabled) {
+        throw "Container row Start was disabled: $($start.Current.HelpText)"
+    }
+    Invoke-Button 'ContainerStartAction_' -Prefix
+    $null = Wait-ForUi { By-Id 'ConsentFieldValue0' } `
+        'specific synthetic container Start confirmation'
+    Start-Sleep -Milliseconds 250
+    Assert-FocusedId 'CloseButton' 'Cancel is the default container Start action'
+    if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne 'smoke-web' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue1')) -cne 'aaaaaaaaaaaa' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'UI smoke') {
+        throw 'The container Start confirmation did not name the exact target and session.'
+    }
+    Invoke-Button 'PrimaryButton'
+    $containerStartId = [string]::new([char] 'a', 64)
+    $expectedStartStatus = Get-ResourceValue 'ContainersStartSucceeded'
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    $observedStartSucceeded = $false
+    $lastStateDiagnostic = '<unset>'
+    $lastStatusDiagnostic = '<unset>'
+    do {
+        try {
+            $row = By-Id "ContainerItem_$containerStartId"
+            $state = if ($row) {
+                Find-DescendantByIdPrefix $row "ContainerStateCell_$containerStartId"
+            } else {
+                By-Id "ContainerStateCell_$containerStartId"
+            }
+            $status = By-Id 'ContainerActionStatus'
+            $stateDiagnostic = if ($state) {
+                "$($state.Current.AutomationId)=$($state.Current.Name)"
+            } else { '<missing>' }
+            $statusDiagnostic = if ($status) {
+                Read-ElementText $status
+            } else { '<missing>' }
+            if ($stateDiagnostic -cne $lastStateDiagnostic) {
+                Write-Host "DIAG: Container Start state changed: $stateDiagnostic"
+                $lastStateDiagnostic = $stateDiagnostic
+            }
+            if ($statusDiagnostic -cne $lastStatusDiagnostic) {
+                Write-Host "DIAG: ContainerActionStatus changed: $statusDiagnostic"
+                $lastStatusDiagnostic = $statusDiagnostic
+            }
+            if ($state -and $state.Current.Name -ceq 'Running' -and $status -and
+                $statusDiagnostic -ceq $expectedStartStatus) {
+                $observedStartSucceeded = $true
+                break
+            }
+        }
+        catch { }
+        Start-Sleep -Milliseconds 100
+    } while ([DateTime]::UtcNow -lt $deadline)
+    if (-not $observedStartSucceeded) {
+        $stateNames = @($window.FindAll(
+            [System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.Condition]::TrueCondition) |
+                Where-Object {
+                    ([string] $_.Current.AutomationId).StartsWith(
+                        'ContainerStateCell_', [StringComparison]::Ordinal)
+                } |
+                ForEach-Object { "$($_.Current.AutomationId)=$($_.Current.Name)" })
+        $status = By-Id 'ContainerActionStatus'
+        $statusText = if ($status) {
+            Read-ElementText $status
+        } else { '<missing>' }
+        Write-Host "DIAG: Container Start timeout. State cells: $($stateNames -join ', '). Action status: $statusText"
+        throw "Timed out waiting for the Start success outcome. State cells: $($stateNames -join ', '). Action status: $statusText"
+    }
+    $trace += ',gate:ContainerCreateStartStopDelete,info,container-start,gate:Inventory,info,containers,images'
+    Assert-Calls 4 $trace
+    Write-Host "PASS: row and details offered Start; one exact Start produced an observed Running refresh with no Restart; $trace"
+}
+
 
 function Assert-ContainerDetails {
     (Wait-ForUi { By-Id 'NavigateSettings' } 'Settings navigation').
@@ -6607,6 +7252,24 @@ function Assert-ContainerDetails {
         if ((Read-ElementText $created).Contains('T00:00:00Z')) {
             throw 'Container created time was not localized.'
         }
+        $rawCreated = $created.Current.HelpText
+        if ([string]::IsNullOrWhiteSpace($rawCreated)) {
+            $createdBounds = $created.Current.BoundingRectangle
+            Set-PointerPosition `
+                ([int]($createdBounds.Left + $createdBounds.Width / 2)) `
+                ([int]($createdBounds.Top + $createdBounds.Height / 2))
+            $tooltip = Wait-ForUiOptional {
+                $candidate = Find-PodWinToolTip '2026-01-01T00:00:00Z'
+                if ($candidate) { $candidate }
+            } 5000
+            if (-not $tooltip) {
+                throw 'The Container Created value did not expose the raw ISO-8601 timestamp as its tooltip.'
+            }
+            $rawCreated = Get-PodWinToolTipText $tooltip
+            $reset = Get-WindowPointerResetPoint $process.MainWindowHandle $window.Current.BoundingRectangle
+            Set-PointerPosition $reset.X $reset.Y
+        }
+        Assert-RawIso8601Timestamp $rawCreated '2026-01-01T00:00:00Z'
         Assert-VisibleBounds $created $window.Current.BoundingRectangle 'structured overview'
         Assert-ContainerOverviewAlignment
         Save-DetailsScreenshot "details-overview-$opening"
@@ -7328,7 +7991,7 @@ function Assert-FooterSnapshotText([string] $Scenario) {
         '^1 container · 1 image · Read (?<Time>.+)$'
     }
     elseif ($Scenario -eq 'Owned') {
-        '^0 containers · 0 images · Read (?<Time>.+)$'
+        '^1 container · 0 images · Read (?<Time>.+)$'
     }
     else {
         throw "Unknown footer snapshot scenario '$Scenario'."
@@ -7369,46 +8032,72 @@ function Assert-FooterSnapshotText([string] $Scenario) {
     Write-Host "PASS: footer snapshot; Scenario=$Scenario; Text=$actual"
 }
 
+function Get-InventoryHeaderEdgeDeltas($HeaderBounds, $CellBounds) {
+    $leadingDelta = if ($RightToLeft) {
+        [Math]::Abs($HeaderBounds.Right - $CellBounds.Right)
+    } else {
+        [Math]::Abs($HeaderBounds.Left - $CellBounds.Left)
+    }
+    $trailingDelta = if ($RightToLeft) {
+        [Math]::Abs($HeaderBounds.Left - $CellBounds.Left)
+    } else {
+        [Math]::Abs($HeaderBounds.Right - $CellBounds.Right)
+    }
+    [pscustomobject]@{
+        Leading = $leadingDelta
+        Trailing = $trailingDelta
+    }
+}
+
 function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
-    $textCondition = [System.Windows.Automation.PropertyCondition]::new(
-        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-        [System.Windows.Automation.ControlType]::Text)
-    $texts = @($Row.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition))
+    if ($HeaderId -ceq 'ImageInventoryHeader') {
+        $script:imageHeaderLineHeights = @{}
+    }
     switch ($HeaderId) {
         'ContainerInventoryHeader' {
             $cells = @(
                 @{ Header = 'ContainersColumnContainer';
-                   Cell = Find-DescendantByIdPrefix $Row 'ContainerNameCell_'; Label = 'Container' },
+                   Prefix = 'ContainerNameCell_'; Label = 'Container' },
                 @{ Header = 'ContainersColumnState';
-                   Cell = Find-DescendantByIdPrefix $Row 'ContainerStateCell_'; Label = 'State' },
+                   Prefix = 'ContainerStateCell_'; Label = 'State' },
                 @{ Header = 'ContainersColumnPorts';
-                   Cell = Find-DescendantByIdPrefix $Row 'ContainerPortsCell_'; Label = 'Ports' },
+                   Prefix = 'ContainerPortsCell_'; Label = 'Ports' },
                 @{ Header = 'ContainersColumnActions';
-                   Cell = Find-DescendantByIdPrefix $Row 'ContainerActionsCell_'; Label = 'Actions' }
+                   Prefix = 'ContainerActionsCell_'; Label = 'Actions' }
             )
         }
         'ImageInventoryHeader' {
             $cells = @(
-                @{ Header = 'ImagesColumnRepository'; Cell = $texts[0]; Label = 'Repository' },
-                @{ Header = 'ImagesColumnTag'; Cell = $texts[1]; Label = 'Tag' },
-                @{ Header = 'ImagesColumnId'; Cell = $texts[2]; Label = 'ID' },
-                @{ Header = 'ImagesColumnCreated'; Cell = $texts[3]; Label = 'Created' },
-                @{ Header = 'ImagesColumnSize'; Cell = $texts[4]; Label = 'Size' },
+                @{ Header = 'ImagesColumnRepository';
+                   Prefix = 'ImageRepositoryCell_'; Label = 'Repository' },
+                @{ Header = 'ImagesColumnTag';
+                   Prefix = 'ImageTagCell_'; Label = 'Tag' },
+                @{ Header = 'ImagesColumnId';
+                   Prefix = 'ImageIdCell_'; Label = 'ID' },
+                @{ Header = 'ImagesColumnCreated';
+                   Prefix = 'ImageCreatedCell_'; Label = 'Created' },
+                @{ Header = 'ImagesColumnSize';
+                   Prefix = 'ImageSizeCell_'; Label = 'Size' },
                 @{ Header = 'ImagesColumnUsage';
-                   Cell = Find-DescendantByIdPrefix $Row 'ImageUsageCell_'; Label = 'Usage' },
+                   Prefix = 'ImageUsageCell_'; Label = 'Usage' },
                 @{ Header = 'ImagesColumnActions';
-                   Cell = Find-DescendantByIdPrefix $Row 'ImagesRowActions_'; Label = 'Actions' }
+                   Prefix = 'ImagesRowActions_'; Label = 'Actions' }
             )
         }
         'VolumeInventoryHeader' {
             $cells = @(
-                @{ Header = 'VolumesColumnName'; Cell = $texts[0]; Label = 'Name' },
-                @{ Header = 'VolumesColumnDriver'; Cell = $texts[1]; Label = 'Driver' },
-                @{ Header = 'VolumesColumnScope'; Cell = $texts[2]; Label = 'Scope' },
-                @{ Header = 'VolumesColumnMountpoint'; Cell = $texts[3]; Label = 'Mountpoint' },
-                @{ Header = 'VolumesColumnSize'; Cell = $texts[4]; Label = 'Size' },
+                @{ Header = 'VolumesColumnName';
+                   Prefix = 'VolumesNameCell_'; Label = 'Name' },
+                @{ Header = 'VolumesColumnDriver';
+                   Prefix = 'VolumesDriverCell_'; Label = 'Driver' },
+                @{ Header = 'VolumesColumnScope';
+                   Prefix = 'VolumesScopeCell_'; Label = 'Scope' },
+                @{ Header = 'VolumesColumnMountpoint';
+                   Prefix = 'VolumesMountpointCell_'; Label = 'Mountpoint' },
+                @{ Header = 'VolumesColumnSize';
+                   Prefix = 'VolumesSizeCell_'; Label = 'Size' },
                 @{ Header = 'VolumesColumnActions';
-                   Cell = Find-DescendantByIdPrefix $Row 'VolumesRowActionsCell_';
+                   Prefix = 'VolumesRowActionsCell_';
                    DetailsCell = Find-DescendantByIdPrefix $Row 'VolumesRowDetails_';
                    MoreCell = Find-DescendantByIdPrefix $Row 'VolumesRowActions_'; Label = 'Actions' }
             )
@@ -7417,6 +8106,11 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
     }
 
     foreach ($column in $cells) {
+        if ($column.Prefix) {
+            $column.Cell = Wait-ForUi {
+                Find-DescendantByIdPrefix $Row $column.Prefix
+            } "$($column.Label) inventory row cell"
+        }
         $header = Wait-ForUi { By-Id $column.Header } "$($column.Label) inventory column header"
         if (-not $column.Cell) {
             $diagnosticHeader = ([string] $HeaderId) -replace '[\r\n;]', ' '
@@ -7429,18 +8123,18 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
         Assert-VisibleBounds $column.Cell $List.Current.BoundingRectangle "$($column.Label) inventory row cell"
         $headerBounds = $header.Current.BoundingRectangle
         $cellBounds = $column.Cell.Current.BoundingRectangle
-        $leftDelta = [Math]::Abs($headerBounds.Left - $cellBounds.Left)
-        $rightDelta = [Math]::Abs($headerBounds.Right - $cellBounds.Right)
-        if ($leftDelta -gt 2 -or $rightDelta -gt 2) {
+        $edgeDeltas = Get-InventoryHeaderEdgeDeltas $headerBounds $cellBounds
+        $leadingDelta = $edgeDeltas.Leading
+        $trailingDelta = $edgeDeltas.Trailing
+        if ($leadingDelta -gt 2 -or $trailingDelta -gt 2) {
             $diagnosticHeader = ([string] $HeaderId) -replace '[\r\n;]', ' '
             $diagnosticLabel = ([string] $column.Label) -replace '[\r\n;]', ' '
             [Console]::Error.WriteLine(
-                "InventoryHeaderAlignmentFailed; Header=$diagnosticHeader; Label=$diagnosticLabel; LeftDelta=$leftDelta; RightDelta=$rightDelta; HeaderBounds=$headerBounds; CellBounds=$cellBounds")
-            throw "$($column.Label) header and row differ by left=$leftDelta and right=$rightDelta DIP."
+                "InventoryHeaderAlignmentFailed; Header=$diagnosticHeader; Label=$diagnosticLabel; LeadingDelta=$leadingDelta; TrailingDelta=$trailingDelta; HeaderBounds=$headerBounds; CellBounds=$cellBounds; Direction=$(if ($RightToLeft) { 'RightToLeft' } else { 'LeftToRight' })")
+            throw "$($column.Label) header and row differ by leading=$leadingDelta and trailing=$trailingDelta DIP."
         }
 
         if ($HeaderId -ceq 'ImageInventoryHeader') {
-            if (-not $script:imageHeaderLineHeights) { $script:imageHeaderLineHeights = @{} }
             $script:imageHeaderLineHeights[$column.Header] = $headerBounds.Height
         }
 
@@ -7993,6 +8687,7 @@ function Wait-InViewport([scriptblock] $Find, [string] $Description, [switch] $P
 
 function Measure-Reachability($Element, [string] $Destination, [string] $State, $Scrolled, [ref] $ScrolledCount) {
     $types = [System.Windows.Automation.ControlType]
+    # Keep the enumerated AutomationElement reference: AutomationId values are not unique in WinUI templates.
     $current = $Element.Current
     if (-not $current.IsEnabled) { return [pscustomobject]@{ Outcome = 'skipped' } }
     # Caption buttons are system chrome owned by the window frame, not by PodWin UI.
@@ -8037,6 +8732,8 @@ function Measure-Reachability($Element, [string] $Destination, [string] $State, 
             Start-Sleep -Milliseconds 150
             $ScrolledCount.Value++
             Write-Host ('MEASURED: {0} ({1}) scrolled into view: AutomationId=''{2}''; Name=''{3}''' -f $Destination, $State, $current.AutomationId, $current.Name)
+
+
             $chain = Get-ViewportChain $Element
             $viewportRect = $chain.Rect
             $now = $Element.Current
@@ -8387,7 +9084,11 @@ function Assert-PseudoLocaleImageEnvironmentFit {
     $script:phase = 'pseudo image details environment'
     Select-Navigation 'NavigateImages' 'pseudo-localized Images navigation'
     $null = Wait-ForUi { By-Id 'ImagesPageReady' } 'pseudo image inventory'
-    $smokeImage = Wait-ForUi { By-Name 'smoke' } 'pseudo image details image row'
+    $imageList = Wait-ForUi { By-Id 'ImageInventory' } 'pseudo image inventory list'
+    $smokeImage = Wait-ForUi {
+        $row = Find-RowByText $imageList 'smoke'
+        if ($row -and (Test-VisibleBounds $row $imageList.Current.BoundingRectangle)) { $row }
+    } 'pseudo image details image row'
     (Get-SelectionItemFromAncestor $smokeImage 'The pseudo image row').Select()
     Invoke-Button 'ImagesRowActions_' -Prefix
     Invoke-Button 'ImageDetailsAction_' -Prefix -Popup
@@ -8424,7 +9125,7 @@ function Assert-PseudoLocaleImageEnvironmentFit {
     Write-Host ("PASS: qps-ploc masked and revealed Image details environment values are fully inside ImageDetailsEnvironmentList; " +
         "the revealed long value wraps from {0:F0}px to {1:F0}px." -f
         $maskedHeight, $revealedHeight)
-    Close-Dialog 'pseudo image details' 'ImagesDetails' -GoneId 'ImageDetailsTabs'
+    Close-Dialog 'pseudo image details' 'ImagesRowActions_' -OpenerPrefix -GoneId 'ImageDetailsTabs'
 }
 
 function Assert-PseudoLocaleUserGuide {
@@ -8764,21 +9465,75 @@ function Get-PaletteGroupHeader([string] $Name) {
                 [System.Windows.Automation.AutomationElement]::NameProperty, $Name)))
 }
 
+function Assert-CommandPaletteTextFit($Element, $Viewport, [string] $Label, [string] $ExpectedText) {
+    Assert-VisibleBounds $Element $Viewport $Label
+    $range = $Element.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).DocumentRange
+    $text = $range.GetText(-1)
+    if (-not [string]::Equals($text, $ExpectedText, [StringComparison]::Ordinal)) {
+        throw "$Label text '$text' does not equal the expected text '$ExpectedText'."
+    }
+    $lineRects = @($range.GetBoundingRectangles())
+    if ($lineRects.Count -eq 0) { throw "$Label returned no rendered text line rectangles." }
+    foreach ($rect in $lineRects) {
+        if ($rect.IsEmpty -or $rect.Width -le 0 -or $rect.Height -le 0) {
+            throw "$Label returned an empty rendered text line rectangle."
+        }
+        $null = Assert-RectInside $rect $Viewport 2 "$Label rendered line"
+    }
+    $lastLine = $lineRects | Sort-Object -Property Top -Descending | Select-Object -First 1
+    $elementBounds = $Element.Current.BoundingRectangle
+    if ($lastLine.Bottom -gt $elementBounds.Bottom + 2) {
+        throw "$Label's final line is clipped below the element bounds."
+    }
+}
+
+function Assert-CommandPaletteInventoryNotice([string] $Label, [switch] $Connected) {
+    $expected = if ($Connected) {
+        $containerCount = Get-ResourceValue 'CommandPaletteContainerCountOne'
+        $imageCount = Get-ResourceValue 'CommandPaletteImageCountOne'
+        (Get-ResourceValue 'CommandPaletteInventoryReady') -f $containerCount, $imageCount
+    }
+    else {
+        Get-ResourceValue 'CommandPaletteInventoryUnknown'
+    }
+    if ($PseudoLocale) { $expected = Get-PseudoText $expected }
+    $notice = Wait-ForUi { By-Id 'CommandPaletteInventoryNotice' } "$Label command palette inventory notice"
+    $viewport = $notice.Current.BoundingRectangle
+    Assert-CommandPaletteTextFit $notice $viewport $Label $expected
+    Write-Host "PASS: $Label command palette inventory notice matched '$expected' and all rendered lines fit."
+}
+
 function Assert-CommandPaletteDefaultResultsFit([string] $Label) {
     $list = Wait-ForUi { By-Id 'CommandPaletteResults' } "$Label command palette results list"
     $rows = @(Wait-ForUi {
         $results = @(Get-PaletteResults)
         if ($results.Count -gt 0) { $results }
     } "$Label command palette default results")
+    if (-not ($rows.Count -eq 9)) {
+        throw "$Label command palette should contain 9 default result rows; found $($rows.Count)."
+    }
     $lastRow = $rows[-1]
     $lastName = Get-UiDiagnosticValue { $lastRow.Current.Name }
-    if ($lastName -cne 'Open user guide') {
-        throw "$Label command palette's last default result is '$lastName'; expected 'Open user guide'."
+    $expectedLastName = if ($PseudoLocale) { Get-PseudoText 'Open user guide' } else { 'Open user guide' }
+    if ($lastName -cne $expectedLastName) {
+        throw "$Label command palette's last default result is '$lastName'; expected '$expectedLastName'."
+    }
+    $scale = Get-NativeScale
+    if ($scale.Text -le 1.01) {
+        foreach ($row in $rows) {
+            if ($row.Current.IsOffscreen -or
+                -not (Test-RectInside $row.Current.BoundingRectangle $list.Current.BoundingRectangle)) {
+                [Console]::Error.WriteLine(
+                    "CommandPaletteResultClipped; Label=$Label; Row=$($row.Current.Name); RowBounds=$($row.Current.BoundingRectangle); List=$($list.Current.BoundingRectangle); IsOffscreen=$($row.Current.IsOffscreen)")
+                throw "$Label command palette result '$($row.Current.Name)' is clipped by the results list viewport."
+            }
+        }
+        Write-Host "PASS: $Label command palette has all $($rows.Count) default result rows fully inside the results list viewport; last='$lastName'."
+        return
     }
     $initiallyVisible = -not $lastRow.Current.IsOffscreen -and
         (Test-RectInside $lastRow.Current.BoundingRectangle $list.Current.BoundingRectangle)
-    $scale = Get-NativeScale
-    if (-not $initiallyVisible -and $scale.Text -gt 1.01) {
+    if (-not $initiallyVisible) {
         $scrollIntoView = $null
         if (-not $lastRow.TryGetCurrentPattern(
                 [System.Windows.Automation.ScrollItemPattern]::Pattern, [ref] $scrollIntoView)) {
@@ -8786,22 +9541,68 @@ function Assert-CommandPaletteDefaultResultsFit([string] $Label) {
         }
         $scrollIntoView.ScrollIntoView()
         $lastRow = Wait-ForUi {
-            $candidate = @(Get-PaletteResults)[-1]
-            if ($candidate -and $candidate.Current.Name -ceq 'Open user guide' -and
+            $candidates = @(Get-PaletteResults)
+            $candidate = if ($candidates.Count -gt 0) { $candidates[-1] } else { $null }
+            if ($candidate -and $candidate.Current.Name -ceq $expectedLastName -and
                 -not $candidate.Current.IsOffscreen -and
                 (Test-RectInside $candidate.Current.BoundingRectangle $list.Current.BoundingRectangle)) {
                 $candidate
             }
         } "$Label command palette's last default result to scroll into the results viewport"
-        Write-Host "PASS: $Label command palette's last default result '$lastName' became reachable by scrolling at text scale $($scale.TextText)."
+        Write-Host "PASS: $Label command palette has all $($rows.Count) expected default results; last '$lastName' became reachable by scrolling at text scale $($scale.TextText)."
         return
     }
-    if (-not $initiallyVisible) {
-        [Console]::Error.WriteLine(
-                "CommandPaletteResultClipped; Label=$Label; Last=$lastName; LastBounds=$($lastRow.Current.BoundingRectangle); List=$($list.Current.BoundingRectangle); IsOffscreen=$($lastRow.Current.IsOffscreen)")
-        throw "$Label command palette's last default result is clipped by the results list viewport."
+    Write-Host "PASS: $Label command palette has all $($rows.Count) expected default results; last '$lastName' is fully inside the results list viewport at text scale $($scale.TextText)."
+}
+
+function Resize-CommandPaletteProofWindow([string] $Label) {
+    $original = $window.Current.BoundingRectangle
+    $work = Get-WindowMonitorWorkRectangle $process.MainWindowHandle
+    $scale = (Get-NativeScale).Rasterization
+    $width = [int][Math]::Ceiling(1200 * $scale)
+    $height = [int][Math]::Ceiling(800 * $scale)
+    $workWidth = [double]($work.Right - $work.Left)
+    $workHeight = [double]($work.Bottom - $work.Top)
+    if ($workWidth -lt $width -or $workHeight -lt $height) {
+        throw "The monitor work area cannot fit the required 1200 x 800 DIP command palette proof."
     }
-    Write-Host "PASS: $Label command palette's last default result '$lastName' is fully inside the results list viewport."
+    $target = [pscustomobject]@{
+        Left = [int]($work.Left + ($workWidth - $width) / 2)
+        Top = [int]($work.Top + ($workHeight - $height) / 2)
+        Width = $width
+        Height = $height
+        WorkLeft = $work.Left
+        WorkTop = $work.Top
+        WorkRight = $work.Right
+        WorkBottom = $work.Bottom
+    }
+    Resize-DialogGeometryWindow 'Expanded' $original $target
+    [pscustomobject]@{ Original = $original; Target = $target }
+}
+
+function Assert-CommandPaletteConnectedFirstOpenFit([string] $Theme) {
+    $resize = Resize-CommandPaletteProofWindow "$Theme connected palette"
+    $scale = (Get-NativeScale).Rasterization
+    try {
+        $anchor = Wait-ForUi { By-Id 'SessionStatusButton' } "$Theme connected palette focus anchor"
+        $anchor.SetFocus()
+        Assert-FocusedId 'SessionStatusButton' "$Theme connected command palette focus anchor"
+        Send-Chord @([uint16] 0x11) ([uint16] 0x4B)
+        $null = Wait-ForUi { By-Id 'CommandPaletteSearch' } "$Theme connected command palette"
+        $bounds = $window.Current.BoundingRectangle
+        if ([Math]::Abs(($bounds.Width / $scale) - 1200) -gt 0.1 -or
+            [Math]::Abs(($bounds.Height / $scale) - 800) -gt 0.1) {
+            throw "$Theme connected palette proof window is not 1200 x 800 DIP: $bounds at scale $scale."
+        }
+        Assert-CommandPaletteDefaultResultsFit "$Theme connected 1200 x 800 first open"
+        Assert-CommandPaletteInventoryNotice "$Theme connected 1200 x 800 first open" -Connected
+        if ($RightToLeft) { Save-DetailsScreenshot "command-palette-RightToLeft-connected-$Theme" }
+        Close-Dialog 'Command palette' 'SessionStatusButton' -Escape -GoneId 'CommandPaletteSearch'
+        Write-Host "PASS: $Theme connected command palette fit and inventory notice verified at 1200 x 800 DIP."
+    }
+    finally {
+        Resize-DialogGeometryWindow 'Minimum' $resize.Original $resize.Target
+    }
 }
 
 function Format-FocusedElementFailureDetails($Focused, [switch] $IncludeControlType) {
@@ -9220,6 +10021,25 @@ function Assert-CommandPalette {
     } 'Containers restored after Ctrl+5'
     Assert-Calls 0 $startupTrace
     Write-Host 'PASS: Ctrl+5 selected Environment and performed no runtime dispatch.'
+    foreach ($theme in 'Light', 'Dark') {
+        Set-DialogAppearance $theme
+        Select-Navigation 'NavigateContainers' "Containers before $theme first-open palette"
+        $script:phase = "$theme first-open command palette fit"
+        $anchor = Wait-ForUi { By-Id 'SessionStatusButton' } "the focus anchor before $theme first-open palette"
+        $anchor.SetFocus()
+        Start-Sleep -Milliseconds 1500
+        if (Find-PodWinToolTip 'Ctrl+1') {
+            $diagnosticPhase = ([string] $script:phase) -replace '[\r\n;]', ' '
+            [Console]::Error.WriteLine("UnexpectedKeyboardAcceleratorTooltip; Phase=$diagnosticPhase")
+            throw 'The shell showed an automatic Ctrl+1 keyboard-accelerator tooltip before the first palette open.'
+        }
+        Send-Chord @($control) $keyK
+        $null = Wait-ForUi { By-Id 'CommandPaletteSearch' } "the $theme command palette search box"
+        Assert-CommandPaletteDefaultResultsFit "$theme disconnected first open"
+        Assert-CommandPaletteInventoryNotice "$theme disconnected first open"
+        if ($RightToLeft) { Save-DetailsScreenshot "command-palette-RightToLeft-$theme" }
+        Close-Dialog 'Command palette' 'SessionStatusButton' -Escape -GoneId 'CommandPaletteSearch'
+    }
     $script:phase = 'command palette open'
     $anchor.SetFocus()
     Assert-FocusedId 'SessionStatusButton' 'keyboard focus on the anchor before Ctrl+K'
@@ -9375,6 +10195,33 @@ function Assert-CommandPalette {
     } 'Volumes page after closing the command palette'
     Assert-Calls 0 $startupTrace
     Write-Host "PASS: Escape closed the palette, restored focus to CommandPaletteButton, and kept Volumes with no runtime dispatch; $startupTrace"
+}
+
+function Assert-CommandPalettePseudoLocale {
+    Initialize-KeyboardInput
+    $control = [uint16] 0x11; $keyK = [uint16] 0x4B
+    $null = Resize-CommandPaletteProofWindow 'pseudo-locale palette'
+    foreach ($theme in 'Light', 'Dark') {
+        Set-DialogAppearance $theme
+        Select-Navigation 'NavigateContainers' "Containers before $theme pseudo-locale palette"
+        $anchor = Wait-ForUi { By-Id 'SessionStatusButton' } "$theme pseudo-locale palette focus anchor"
+        $anchor.SetFocus()
+        Assert-ForegroundWindow
+        Send-Chord @($control) $keyK
+        $null = Wait-ForUi { By-Id 'CommandPaletteSearch' } "$theme pseudo-locale command palette"
+        Assert-CommandPaletteDefaultResultsFit "$theme pseudo-locale first open"
+        Assert-CommandPaletteInventoryNotice "$theme pseudo-locale first open"
+        $rows = @(Get-PaletteResults)
+        $pseudoRows = @($rows | Where-Object { $_.Current.Name -match '^\[.+~\]' })
+        if ($pseudoRows.Count -ne $rows.Count) {
+            throw "$theme pseudo-locale palette exposed plain result text."
+        }
+        Save-DetailsScreenshot "command-palette-pseudo-$($theme.ToLowerInvariant())"
+        Close-Dialog 'Pseudo-locale command palette' 'SessionStatusButton' `
+            -Escape -GoneId 'CommandPaletteSearch'
+    }
+    Assert-Calls 0 $startupTrace
+    Write-Host 'PASS: pseudo-locale command palette rows and inventory notice rendered without clipping in Light and Dark; zero dispatch.'
 }
 
 function Assert-VolumesJourney {
@@ -9968,6 +10815,52 @@ public static double MaxContrast(System.IntPtr window, int width, int height, in
             for (int x = left; x < right; x++) { max = System.Math.Max(max, System.Math.Abs(lum(bitmap.GetPixel(x, y)) - background)); }
         }
         return max;
+    }
+}
+// Strongest WCAG contrast between the dominant background and a repeated non-background text color.
+public static double[] TextContrast(System.IntPtr window, int width, int height, int left, int top, int right, int bottom) {
+    if (left < 0 || right > width || top < 0 || bottom > height || bottom <= top || right <= left) { return null; }
+    using (var bitmap = new System.Drawing.Bitmap(width, height))
+    using (var graphics = System.Drawing.Graphics.FromImage(bitmap)) {
+        var dc = graphics.GetHdc();
+        try { if (!PrintWindow(window, dc, 2)) { return null; } } finally { graphics.ReleaseHdc(dc); }
+        var counts = new System.Collections.Generic.Dictionary<int, int>();
+        int background = 0, backgroundCount = 0;
+        for (int y = top; y < bottom; y++) {
+            for (int x = left; x < right; x++) {
+                var color = bitmap.GetPixel(x, y);
+                int value = (color.R << 16) | (color.G << 8) | color.B;
+                int count;
+                counts.TryGetValue(value, out count);
+                count++;
+                counts[value] = count;
+                if (count > backgroundCount) { background = value; backgroundCount = count; }
+            }
+        }
+        int br = (background >> 16) & 0xff, bg = (background >> 8) & 0xff, bb = background & 0xff;
+        System.Func<int, int, int, double> luminance = (r, g, b) => {
+            System.Func<double, double> channel = value => {
+                value /= 255.0;
+                return value <= 0.04045 ? value / 12.92 : System.Math.Pow((value + 0.055) / 1.055, 2.4);
+            };
+            return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+        };
+        double backgroundLuminance = luminance(br, bg, bb), bestRatio = 0;
+        int foreground = background;
+        foreach (var item in counts) {
+            int value = item.Key, fr = (value >> 16) & 0xff, fg = (value >> 8) & 0xff, fb = value & 0xff;
+            int dr = fr - br, dg = fg - bg, db = fb - bb;
+            if (item.Value < 3 || dr * dr + dg * dg + db * db < 24 * 24) { continue; }
+            double foregroundLuminance = luminance(fr, fg, fb);
+            double ratio = (System.Math.Max(backgroundLuminance, foregroundLuminance) + 0.05) /
+                (System.Math.Min(backgroundLuminance, foregroundLuminance) + 0.05);
+            if (ratio > bestRatio) { bestRatio = ratio; foreground = value; }
+        }
+        if (bestRatio == 0) { return null; }
+        return new double[] {
+            bestRatio, br, bg, bb,
+            (foreground >> 16) & 0xff, (foreground >> 8) & 0xff, foreground & 0xff
+        };
     }
 }
 public static int[] ClosestColor(System.IntPtr window, int width, int height, int left, int top, int right, int bottom, int red, int green, int blue, int tolerance) {
@@ -10656,10 +11549,17 @@ function Assert-ConsentLayout([string] $Label, [string] $FirstValue) {
     for ($i = 0; $i -lt $labels.Count; $i++) {
         $labelRect = $labels[$i].Current.BoundingRectangle
         $valueRect = $values[$i].Current.BoundingRectangle
-        if ($labelRect.Right -gt $valueRect.Left + $dialogTolerance) {
-            throw "$Label $($labels[$i].Current.AutomationId) ends at $($labelRect.Right), past its value at $($valueRect.Left)."
+        if ($RightToLeft) {
+            if ($labelRect.Left -lt $valueRect.Right - $dialogTolerance) {
+                throw "$Label $($labels[$i].Current.AutomationId) starts at $($labelRect.Left), past its value at $($valueRect.Right)."
+            }
+            $minGap = [Math]::Min($minGap, $labelRect.Left - $valueRect.Right)
+        } else {
+            if ($labelRect.Right -gt $valueRect.Left + $dialogTolerance) {
+                throw "$Label $($labels[$i].Current.AutomationId) ends at $($labelRect.Right), past its value at $($valueRect.Left)."
+            }
+            $minGap = [Math]::Min($minGap, $valueRect.Left - $labelRect.Right)
         }
-        $minGap = [Math]::Min($minGap, $valueRect.Left - $labelRect.Right)
     }
     $valueBottom = ($values | ForEach-Object { $_.Current.BoundingRectangle.Bottom } | Measure-Object -Maximum).Maximum
     $explanationBounds = $explanation.Current.BoundingRectangle
@@ -10829,7 +11729,11 @@ function Set-DialogAppearance([string] $Theme) {
     $script:phase = "$Theme appearance"
     (Wait-ForUi { By-Id 'NavigateSettings' } 'Settings navigation').
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    $picker = Wait-ForUi { By-Id 'SettingsAppearancePicker' } 'appearance picker'
+    Set-SettingsScrollTop
+    $picker = Wait-InViewport { By-Id 'SettingsAppearancePicker' } 'appearance picker'
+    $picker = Wait-ForUi { $element = By-Id 'SettingsAppearancePicker'; if ($element -and
+        (Test-VisibleBounds $element (Get-ViewportChain $element).Rect)) { $element } } `
+        "$Theme appearance picker visible after Settings navigation"
     $picker.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
     (Wait-ForUi { By-Id "SettingsAppearance$Theme" } "$Theme appearance").
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -10837,6 +11741,7 @@ function Set-DialogAppearance([string] $Theme) {
         $title = By-Id 'PageTitle'
         $title -and $title.Current.ItemStatus.Contains(";Theme=$Theme;")
     } "$Theme theme"
+    Wait-ForSettingsLayoutToSettle "$Theme Settings layout"
     $script:dialogAppearance = $Theme
 }
 
@@ -11005,8 +11910,19 @@ function Assert-TitleBarCaptionAlignment([string] $Label) {
             $Label, $captionGapDip, $searchDipWidth, $searchDipHeight, $titleBarDipWidth)
     }
     $windowRect = $window.Current.BoundingRectangle
-    $regions = Get-NativeTitleBarRegions
+    $regions = Wait-ForUi {
+        $candidate = Get-NativeTitleBarRegions
+        $searchCenterX = $r.Search.Left + $r.Search.Width / 2 - $windowRect.Left
+        $searchCenterY = $r.Search.Top + $r.Search.Height / 2 - $windowRect.Top
+        $sessionCenterX = $r.Session.Left + $r.Session.Width / 2 - $windowRect.Left
+        $sessionCenterY = $r.Session.Top + $r.Session.Height / 2 - $windowRect.Top
+        if (@($candidate.Passthrough | Where-Object { $_.Contains($searchCenterX, $searchCenterY) }).Count -gt 0 -and
+            @($candidate.Passthrough | Where-Object { $_.Contains($sessionCenterX, $sessionCenterY) }).Count -gt 0) {
+            $candidate
+        }
+    } "$Label native passthrough regions to contain the interactive title-bar controls"
     $nativePartRegions = [ordered]@{}
+    $nativeRegionTolerancePixels = 4
     foreach ($part in 'Search', 'Session') {
         $rect = $r[$part]
         $centerX = $rect.Left + $rect.Width / 2 - $windowRect.Left
@@ -11023,7 +11939,9 @@ function Assert-TitleBarCaptionAlignment([string] $Label) {
         $nativePartRegions[$part] = $nativeMatches[0]
         $nativeWidthDelta = [Math]::Abs($nativeMatches[0].Width - $rect.Width)
         $nativeHeightDelta = [Math]::Abs($nativeMatches[0].Height - $rect.Height)
-        if ($nativeWidthDelta -gt 4 -or $nativeHeightDelta -gt 4) {
+        # The native geometry is measured in physical pixels; excess is bounded on both sides so a
+        # passthrough region cannot consume the caption or drag area.
+        if ($nativeWidthDelta -gt $nativeRegionTolerancePixels -or $nativeHeightDelta -gt $nativeRegionTolerancePixels) {
             $failures += "$part native Passthrough size differs by $nativeWidthDelta by $nativeHeightDelta px"
         }
     }
@@ -11132,12 +12050,20 @@ function Assert-TitleBarDimming {
             throw 'Windows declined the harness helper window foreground request; inactive dimming cannot be proven.'
         }
         if ([PodWinSmoke.Keyboard]::GetForegroundWindow() -eq $process.MainWindowHandle) { throw 'PodWin is still the foreground window.' }
-        $inactive = Measure-TitleContrast 'inactive'
-        Write-Host ('MEASURED: inactive/active title contrast ratio={0:F3}' -f ($inactive / $active))
-        if (-not ($inactive -le $active * 0.85 -and $inactive -le $active - 0.08)) {
-            [Console]::Error.WriteLine("TitleDimming gate failed; active=$active; inactive=$inactive")
-            throw 'The title text did not dim when the window was inactive.'
-        }
+            $inactive = Measure-TitleContrast 'inactive'
+            Write-Host ('MEASURED: inactive/active title contrast ratio={0:F3}' -f ($inactive / $active))
+            if ($script:highContrast) {
+                # High contrast owns the caption palette. Windows may intentionally keep active and
+                # inactive caption text identical; requiring luminance dimming would reduce its contract.
+                if ([Math]::Abs($inactive - $active) -gt 0.08) {
+                    [Console]::Error.WriteLine("TitleDimming gate failed; active=$active; inactive=$inactive; highContrast=True")
+                    throw 'The high-contrast title text did not retain the system foreground contrast while inactive.'
+                }
+            }
+            elseif (-not ($inactive -le $active * 0.85 -and $inactive -le $active - 0.08)) {
+                [Console]::Error.WriteLine("TitleDimming gate failed; active=$active; inactive=$inactive; highContrast=False")
+                throw 'The title text did not dim when the window was inactive.'
+            }
     }
     finally { $helper.Close(); $helper.Dispose() }
 
@@ -11148,7 +12074,12 @@ function Assert-TitleBarDimming {
         [Console]::Error.WriteLine("TitleDimming gate failed; active=$active; reactivated=$restored")
         throw 'The title text did not return to its active look.'
     }
-    Write-Host ('PASS: the title text dimmed when inactive (contrast {0:F3} -> {1:F3}) and returned when reactivated ({2:F3}).' -f $active, $inactive, $restored)
+    if ($script:highContrast) {
+        Write-Host ('PASS: the high-contrast title text retained system foreground contrast while inactive ({0:F3} -> {1:F3}) and reactivated ({2:F3}).' -f $active, $inactive, $restored)
+    }
+    else {
+        Write-Host ('PASS: the title text dimmed when inactive (contrast {0:F3} -> {1:F3}) and returned when reactivated ({2:F3}).' -f $active, $inactive, $restored)
+    }
 }
 
 function Format-TitleRect($Rect) { '{0:F0}..{1:F0}' -f $Rect.Left, $Rect.Right }
@@ -11314,12 +12245,35 @@ function Expand-DistributionDetails {
     $null = Wait-ForUi { By-Id 'CheckUpdates' } 'the Check for updates button'
 }
 
-function Get-ResourceValue([string] $Name) {
-    $resourcePath = Join-Path $PSScriptRoot '..\src\PodWin.App\Strings\en-US\Resources.resw'
+function Get-ResourceValue([string] $Name, [string] $Language = 'en-US') {
+    $resourcePath = Join-Path $PSScriptRoot "..\src\PodWin.App\Strings\$Language\Resources.resw"
+    if (-not (Test-Path -LiteralPath $resourcePath)) {
+        throw "Localized resources for '$Language' were not found at '$resourcePath'."
+    }
     $resources = [xml](Get-Content -LiteralPath $resourcePath -Raw -Encoding UTF8)
     $entry = @($resources.root.data | Where-Object { $_.name -eq $Name })[0]
     if (-not $entry) { throw "Resource $Name was not found in Resources.resw." }
     return [string] $entry.value
+}
+
+function Assert-LanguageResources([string] $Language) {
+    $expectedPageTitle = Get-ResourceValue -Name 'ShellPageTitle.Text' -Language $Language
+    $expectedContainers = Get-ResourceValue `
+        -Name 'ShellNavContainers.AutomationProperties.Name' -Language $Language
+    $expectedImages = Get-ResourceValue `
+        -Name 'ShellNavImages.AutomationProperties.Name' -Language $Language
+    $null = Wait-ForUi {
+        $pageTitle = By-Id 'PageTitle'
+        $containers = By-Id 'NavigateContainers'
+        $images = By-Id 'NavigateImages'
+        if ($pageTitle -and $pageTitle.Current.Name -ceq $expectedPageTitle -and
+            $containers -and $containers.Current.Name -ceq $expectedContainers -and
+            $images -and $images.Current.Name -ceq $expectedImages) {
+            $pageTitle
+        }
+    } "the $Language page title and navigation labels"
+    Write-Host ("PASS: $Language localized page title='$expectedPageTitle'; " +
+        "navigation='$expectedContainers','$expectedImages'.")
 }
 
 function ConvertTo-LfText([string] $Text) {
@@ -11962,28 +12916,8 @@ function Assert-DialogGeometryJourney {
 
         # Command palette (keyboard only, foreground-gated).
         $script:phase = "$theme command palette"
-        $connectedFitRestore = $null
-        $connectedFitTarget = $null
         if ($theme -eq 'Dark' -and $connected) {
-            $fitOriginal = $window.Current.BoundingRectangle
-            $work = Get-WindowMonitorWorkRectangle $process.MainWindowHandle
-            $fitTarget = Get-DialogGeometryResizeTarget `
-                $fitOriginal $work (Get-NativeScale).Rasterization
-            if (-not $fitTarget.CanExpand) {
-                [Console]::Error.WriteLine("DialogResizeSkipped; Reason=NoLargerTarget; Label=Dark connected; Minimum=$fitOriginal; Work=($($work.Left),$($work.Top))..($($work.Right),$($work.Bottom)); Target=$($fitTarget.Width)x$($fitTarget.Height)")
-            }
-            else {
-                $connectedFitRestore = $fitOriginal
-                $connectedFitTarget = $fitTarget
-                Resize-DialogGeometryWindow 'Expanded' $connectedFitRestore $connectedFitTarget
-                $anchor = Wait-ForUi { By-Id 'SessionStatusButton' } 'the focus anchor'
-                $anchor.SetFocus()
-                Assert-FocusedId 'SessionStatusButton' 'focus on the anchor before Ctrl+K'
-                Send-Chord @([uint16] 0x11) ([uint16] 0x4B)
-                Assert-CommandPaletteDefaultResultsFit 'Dark connected'
-                Close-Dialog 'Command palette' 'SessionStatusButton' -Escape -GoneId 'CommandPaletteSearch'
-                Resize-DialogGeometryWindow 'Minimum' $connectedFitRestore $connectedFitTarget
-            }
+            Assert-CommandPaletteConnectedFirstOpenFit 'Dark'
         }
         $anchor = Wait-ForUi { By-Id 'SessionStatusButton' } 'the focus anchor'
         $anchor.SetFocus()
@@ -12242,6 +13176,7 @@ function Assert-DialogGeometryJourney {
             $trace = $connectedTrace
             Assert-Calls 2 $trace
             $connected = $true
+            Assert-CommandPaletteConnectedFirstOpenFit 'Light'
         }
         else {
             Open-SessionFlyout
@@ -12335,8 +13270,8 @@ function Assert-DialogGeometryJourney {
         } 'Images page for image details'
         $imageList = Assert-InventoryViewport 'ImageInventory'
         $smokeImage = Wait-ForUi {
-            $element = By-Name 'smoke'
-            if ($element -and (Test-VisibleBounds $element $imageList.Current.BoundingRectangle)) { $element }
+            $row = Find-RowByText $imageList 'smoke'
+            if ($row -and (Test-VisibleBounds $row $imageList.Current.BoundingRectangle)) { $row }
         } 'smoke image row for details'
         (Get-SelectionItemFromAncestor $smokeImage 'The smoke image row').Select()
         $inspectBefore = Get-ImageInspectCount
@@ -12654,6 +13589,9 @@ try {
     if ($AccessKeyTips -and $Maximize) { throw 'AccessKeyTips cannot be combined with Maximize.' }
     if ($LongSessionName -and $Maximize) { throw 'LongSessionName cannot be combined with Maximize.' }
     if ($PseudoLocale -and $Maximize) { throw 'PseudoLocale cannot be combined with Maximize.' }
+    if ($PseudoLocale -and $Language -and $Language -ine 'qps-ploc') {
+        throw 'PseudoLocale cannot be combined with a non-qps-ploc -Language override.'
+    }
     if ($TitleBar -and $Maximize) { throw 'TitleBar cannot be combined with Maximize.' }
     if ($ConsentPreview -and $Maximize) { throw 'ConsentPreview cannot be combined with Maximize.' }
     if ($UpdateRestart -and $Maximize) { throw 'UpdateRestart cannot be combined with Maximize.' }
@@ -12690,6 +13628,7 @@ try {
     if ($PrerequisiteRetry) { $startInfo.Arguments = '--native-smoke-prerequisite-retry' }
     if ($Arm64) { $startInfo.Arguments = '--native-smoke-arm64' }
     if ($OwnedSession) { $startInfo.Arguments = '--native-smoke-owned-session' }
+    if ($Events) { $startInfo.Arguments = '--native-smoke-events' }
     if ($ImagePull) { $startInfo.Arguments = '--native-smoke-owned-session' }
     if ($AgentSandboxes) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-populated' }
     if ($AgentSandboxKill) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-kill' }
@@ -12701,6 +13640,7 @@ try {
     if ($RetainedReusablePlainClose -or $RetainedReusableClose -or $RetainedReusableSettingsClose -or $RetainedReusableCancelRaceClose) { $startInfo.Arguments = '--native-smoke-retained-reusable' }
     if ($LargeInventory) { $startInfo.Arguments = '--native-smoke-large-inventory' }
     if ($ContainerActions) { $startInfo.Arguments = '--native-smoke-container-actions' }
+    if ($ContainerStart) { $startInfo.Arguments = '--native-smoke-container-start' }
     if ($Volumes) { $startInfo.Arguments = '--native-smoke-volumes' }
     if ($LongSessionName) { $startInfo.Arguments = '--native-smoke-long-session-name' }
     if ($SecondInstance) { $startInfo.Arguments = '--native-smoke-single-instance' }
@@ -12710,15 +13650,31 @@ try {
     if ($PseudoLocale -and $Arm64) {
         $startInfo.Arguments = '--native-smoke-arm64 --native-smoke-pseudo-locale'
     }
-    if ($RightToLeft) {
+    if ($RightToLeft -and $TitleBar) {
+        Write-Host 'NOTE: -RightToLeft is combined with -TitleBar; TitleBar runs its own right-to-left phase.'
+    }
+    if ($Language) {
+        $startInfo.Arguments = ($startInfo.Arguments +
+            " --native-smoke-language=$Language").Trim()
+    }
+    if ($RightToLeft -and -not $TitleBar) {
         $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-rtl').Trim()
     }
-    if ($OffscreenPlacement) { $startInfo.Arguments = '--native-smoke-offscreen-placement' }
-    if ($ConsentPreview) { $startInfo.Arguments = '--native-smoke-consent-preview' }
-    if ($UpdateRestart) { $startInfo.Arguments = '--native-smoke-update-restart' }
-    if ($UpdateRestartFailure) { $startInfo.Arguments = '--native-smoke-update-restart-failure' }
+    if ($OffscreenPlacement) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-offscreen-placement').Trim()
+    }
+    if ($ConsentPreview) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-consent-preview').Trim()
+    }
+    if ($UpdateRestart) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-update-restart').Trim()
+    }
+    if ($UpdateRestartFailure) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-update-restart-failure').Trim()
+    }
     if ($CrashPreview) {
-        $startInfo.Arguments = "--native-smoke-crash-preview=$($CrashPreview.ToLowerInvariant())"
+        $startInfo.Arguments = ($startInfo.Arguments +
+            " --native-smoke-crash-preview=$($CrashPreview.ToLowerInvariant())").Trim()
     }
     if ($CloseDialogOwnedSession) {
         $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-owned-session').Trim()
@@ -12742,6 +13698,7 @@ try {
     }
     $phase = 'initial shell readiness'
     $null = Wait-ForInitialShellReadiness
+    if ($Language) { Assert-LanguageResources $Language }
     Save-DetailsScreenshot '001-environment'
     $phase = 'environment'
     $scale = Get-NativeScale
@@ -12771,7 +13728,7 @@ try {
     elseif ($ContainerDetails) {
         'ContainerDetails'
     }
-    elseif ($ContainerActions) {
+    elseif ($ContainerActions -or $ContainerStart) {
         'ContainerDetails'
     }
     elseif ($PSCmdlet.ParameterSetName -eq 'Startup') {
@@ -12848,6 +13805,12 @@ try {
     if ($OwnedSession) {
         $phase = 'owned-session lifecycle journey'
         Assert-OwnedSessionJourney
+        return
+    }
+
+    if ($Events) {
+        $phase = 'owned-session event watch journey'
+        Assert-EventsJourney
         return
     }
 
@@ -12961,6 +13924,10 @@ try {
 
     if ($CommandPalette) {
         $phase = 'command palette keyboard journey'
+        if ($PseudoLocale) {
+            Assert-CommandPalettePseudoLocale
+            return
+        }
         Assert-CommandPalette
         return
     }
@@ -12981,6 +13948,11 @@ try {
     if ($ContainerActions) {
         $phase = 'synthetic container actions'
         Assert-ContainerActions
+        return
+    }
+    if ($ContainerStart) {
+        $phase = 'synthetic container start'
+        Assert-ContainerStart
         return
     }
 
@@ -13258,6 +14230,13 @@ try {
         (Get-ResourceValue 'SessionFlyoutGuidanceExternalCreate') `
         'external connection without an owned target'
     Close-SessionFlyout
+    Assert-SessionFlyoutCapabilityInLight `
+        'Connected · UI smoke' `
+        (Get-ResourceValue 'SessionCapabilityExternal') `
+        (Get-ResourceValue 'SessionFlyoutGuidanceExternalCreate') `
+        'external connection without an owned target' `
+        'session-flyout-capability-external-light' `
+        'NavigateContainers'
 
     $script:phase = 'external network session action'
     Select-Navigation 'NavigateNetworks' 'Networks navigation for the external session'
@@ -13279,8 +14258,8 @@ try {
     } 'Images page after synthetic connection'
     $imageList = Assert-InventoryViewport 'ImageInventory'
     $imageRow = Wait-ForUi {
-        $element = By-Name 'smoke'
-        if ($element -and (Test-VisibleBounds $element $imageList.Current.BoundingRectangle)) { $element }
+        $row = Find-RowByText $imageList 'smoke'
+        if ($row -and (Test-VisibleBounds $row $imageList.Current.BoundingRectangle)) { $row }
     } 'smoke image row inside the image inventory'
     Assert-VisibleBounds $imageRow $imageList.Current.BoundingRectangle 'smoke image row'
     Assert-RowAccessibleName $imageList 'smoke' 'smoke:latest, 1 MB, In use by 1 container' 'ImageListItem' 'smoke image row'
@@ -13374,7 +14353,10 @@ try {
         Set-PointerPosition $resetPoint.X $resetPoint.Y
     }
 
-    $imageRow = Wait-ForUi { By-Name 'smoke' } 'the smoke image row before double-tap'
+    $imageRow = Wait-ForUi {
+        $row = Find-RowByText $hoverInventory 'smoke'
+        if ($row -and (Test-VisibleBounds $row $hoverInventory.Current.BoundingRectangle)) { $row }
+    } 'the smoke image row before double-tap'
     $rowBounds = $imageRow.Current.BoundingRectangle
     $inspectBefore = Get-ImageInspectCount
     Invoke-PointerDoubleClick ([int]($rowBounds.Left + 12)) ([int]($rowBounds.Top + $rowBounds.Height / 2))
@@ -13529,7 +14511,7 @@ finally {
                         Assert-ConsentTone 'Unknown-outcome exit consent' -Caution
                         Invoke-Button 'PrimaryButton'
                     }
-                    elseif ($OwnedSession -or $ImagePull -or $LateTermination) {
+                    elseif ($OwnedSession -or $Events -or $ImagePull -or $LateTermination) {
                         $null = Wait-ForUi { Visible-Name 'Close PodWin and release its session?' } 'owned-session exit consent'
                         if ($OwnedSession -or $LateTermination) {
                             $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Owned exit consent'

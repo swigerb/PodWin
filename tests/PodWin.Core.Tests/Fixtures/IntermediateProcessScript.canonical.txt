@@ -1,0 +1,13 @@
+        var intermediatePath = WriteScript("""
+            trap { [IO.File]::WriteAllText('{statusPath}', ($_ | Format-List * -Force | Out-String)); exit 1 }
+            $current = [Diagnostics.Process]::GetCurrentProcess()
+            [IO.File]::WriteAllLines('{intermediatePidPath}', @([string]$PID, [string]$current.StartTime.ToUniversalTime().Ticks))
+            Add-Type -TypeDefinition @'
+            {launcher}
+            '@
+            $powershell = Join-Path $PSHOME 'powershell.exe'
+            $commandLine = '"' + $powershell + '" -NoProfile -NonInteractive -Command "Start-Sleep -Seconds 60"'
+            $launched = [PodWinInheritedProcessLauncher]::Start($powershell, $commandLine)
+            $identity = $launched.Split(':')
+            [IO.File]::WriteAllLines('{pidPath}', @($identity[0], $identity[1]))
+            """
