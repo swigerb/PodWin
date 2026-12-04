@@ -5100,6 +5100,26 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void ResolvesRequestedNativeSmokeLanguage()
+    {
+        Assert.Null(NativeSmokeRuntime.ResolveLanguageOverride([]));
+        Assert.Equal("es-ES", NativeSmokeRuntime.ResolveLanguageOverride(
+            ["--native-smoke-language=es-ES"]));
+        Assert.Equal("fr-FR", NativeSmokeRuntime.ResolveLanguageOverride(
+            ["--native-smoke-language", "fr-FR"]));
+        Assert.Equal("qps-ploc", NativeSmokeRuntime.ResolveLanguageOverride(
+            ["--native-smoke-pseudo-locale"]));
+        Assert.Equal("qps-ploc", NativeSmokeRuntime.ResolveLanguageOverride(
+            ["--native-smoke-pseudo-locale", "--native-smoke-language=qps-ploc"]));
+        Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.ResolveLanguageOverride(
+            ["--native-smoke-pseudo-locale", "--native-smoke-language=en-US"]));
+        Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.ResolveLanguageOverride(
+            ["--native-smoke-language"]));
+        Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.ResolveLanguageOverride(
+            ["--native-smoke-language="]));
+    }
+
+    [Fact]
     public void PseudoLocaleIsNativeSmokeOnlyAndAppliedBeforeAnyUi()
     {
         var project = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Contracts", "PodWin.App.csproj"));
@@ -5109,6 +5129,7 @@ public sealed class NativeSmokeRuntimeTests
         var program = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupSources", "Program.cs")).ReplaceLineEndings("\n");
         Assert.Matches(@"InitializeComWrappers\(\);\s+#if PODWIN_UI_SMOKE\s+NativeSmokePseudoLocale\.ApplyFromArguments\(Environment\.GetCommandLineArgs\(\)\);\s+#endif", program);
         Assert.Equal("--native-smoke-pseudo-locale", NativeSmokeRuntime.PseudoLocaleArgument);
+        Assert.Equal("--native-smoke-language", NativeSmokeRuntime.LanguageArgument);
         Assert.Equal("qps-ploc", NativeSmokeRuntime.PseudoLocaleTag);
 
         var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
@@ -5123,6 +5144,15 @@ public sealed class NativeSmokeRuntimeTests
             "    [Parameter(ParameterSetName = 'AgentSandboxesPseudoLocale', Mandatory)]\n" +
             "    [Parameter(ParameterSetName = 'ContainerDetailsPseudoLocale', Mandatory)]\n" +
             "    [switch] $PseudoLocale,",
+            script, StringComparison.Ordinal);
+        Assert.Contains(
+            "[ValidatePattern('^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$')]\n    [string] $Language,",
+            script, StringComparison.Ordinal);
+        Assert.Contains(
+            "\" --native-smoke-language=$Language\"",
+            script, StringComparison.Ordinal);
+        Assert.Contains("Assert-LanguageResources $Language", script, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue -Name 'ShellPageTitle.Text' -Language $Language",
             script, StringComparison.Ordinal);
         Assert.Contains(
             "[Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]\n" +
