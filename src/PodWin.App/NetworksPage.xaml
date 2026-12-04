@@ -162,7 +162,8 @@
                                             <TextBlock Text="{x:Bind EndpointsTitle}" TextWrapping="Wrap"
                                                        Style="{ThemeResource BodyStrongTextBlockStyle}" />
                                             <ItemsRepeater ItemsSource="{x:Bind Endpoints}"
-                                                           Visibility="{x:Bind HasEndpoints}">
+                                                           Visibility="{x:Bind HasEndpoints}"
+                                                           TabFocusNavigation="Local">
                                                 <ItemsRepeater.ItemTemplate>
                                                     <DataTemplate x:DataType="presentation:NetworkEndpointListItem">
                                                         <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}">

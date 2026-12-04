@@ -22,7 +22,13 @@ public sealed class EnvironmentDiagnosticsTextTests
             "1.2.3", RuntimeChannel.Store, new Version(10, 0, 26100, 1),
             Architecture.X64, Architecture.Arm64, environment,
             [PrerequisiteFailure.Configuration], DiscoveryFailed: false,
-            ConnectedSession: session, Inventory: inventory, InventoryState: ContainerInventoryState.Ready);
+            ConnectedSession: session, Inventory: inventory, InventoryState: ContainerInventoryState.Ready,
+            Capabilities:
+            [
+                new(EnvironmentCapabilityAction.OwnedImagePull,
+                    EnvironmentCapabilityStatus.NeedsConfirmedRunningOwner,
+                    EnvironmentCapabilityReason.RunningOwnerRequired)
+            ]);
 
         var text = EnvironmentDiagnosticsText.Build(LocalizationTests.English, input);
 
@@ -39,6 +45,8 @@ public sealed class EnvironmentDiagnosticsTextTests
         Assert.Contains("- Inventory state: Ready", text);
         Assert.Contains("- Container count: 1", text);
         Assert.Contains("- Image count: 1", text);
+        Assert.Contains("- Owned-session image pull: Needs a confirmed running owner " +
+            "(Connect to a PodWin-owned session and confirm that it is running first.)", text);
         Assert.DoesNotContain(session.Name, text);
         Assert.DoesNotContain(session.Id.ToString(CultureInfo.InvariantCulture), text);
         Assert.DoesNotContain(path, text);
@@ -55,7 +63,7 @@ public sealed class EnvironmentDiagnosticsTextTests
             Architecture.X64, Architecture.X64,
             new PodWin.Core.RuntimeEnvironment(unsafeVersion, Environment.UserName, []),
             [], DiscoveryFailed: true, ConnectedSession: null, Inventory: null,
-            ContainerInventoryState.Failed);
+            ContainerInventoryState.Failed, []);
 
         var text = EnvironmentDiagnosticsText.Build(input, LocalizationTests.English);
 
@@ -79,5 +87,23 @@ public sealed class EnvironmentDiagnosticsTextTests
         Assert.DoesNotContain("SECRET", numericPrefixSecret);
         Assert.DoesNotContain("TOKEN", numericPrefixSecret);
         Assert.DoesNotContain("path", numericPrefixSecret);
+    }
+
+    [Fact]
+    public void CapabilityCategoriesNeverExposeObservationPayloads()
+    {
+        var secretSessionName = "private-session-DO-NOT-COPY";
+        var model = new EnvironmentViewModel(LocalizationTests.English);
+        model.ConfigureDiagnostics("1.2.3", RuntimeChannel.Direct,
+            new("3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+        model.ApplyDiscovery(new("3.0.4", "3.0.4", [new(69, secretSessionName)]));
+        model.ApplyInventory(new(69, secretSessionName), null, ContainerInventoryState.Failed);
+
+        var text = model.BuildDiagnosticsText();
+
+        Assert.DoesNotContain(secretSessionName, text);
+        Assert.DoesNotContain("69", text);
+        Assert.Contains("Discovery and inventory: Supported on this PC", text);
+        Assert.Contains("Agent sandbox creation: Supported on this PC", text);
     }
 }

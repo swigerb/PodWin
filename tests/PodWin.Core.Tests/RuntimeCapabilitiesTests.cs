@@ -354,6 +354,59 @@ public sealed class RuntimeCapabilitiesTests
     }
 
     [Theory]
+    [InlineData(RuntimeChannel.Direct)]
+    [InlineData(RuntimeChannel.Store)]
+    public void QualifiedWslc305SupportsReadsAndOwnedSandboxButNotOrdinaryMutations(
+        RuntimeChannel channel)
+    {
+        var context = Known with
+        {
+            ClientVersion = "3.0.5",
+            InstalledRuntimeVersion = "3.0.5",
+            WindowsBuild = 26100,
+            Architecture = RuntimeArchitecture.X64,
+            Channel = channel
+        };
+
+        Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.Inventory).IsAvailable);
+        Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.Logs).IsAvailable);
+        Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.PullImage).IsAvailable);
+        Assert.False(RuntimeCapabilities.Evaluate(
+            context, RuntimeOperation.ContainerCreateStartStopDelete).IsAvailable);
+        Assert.True(RuntimeCapabilities.EvaluateSandbox(
+            context, RuntimeOperation.CreateStartEnvironment).IsAvailable);
+    }
+
+    [Theory]
+    [InlineData(RuntimeChannel.Direct)]
+    [InlineData(RuntimeChannel.Store)]
+    public void Arm64AndUnknownVersionsFailEveryUserFacingAction(RuntimeChannel channel)
+    {
+        var arm64 = Known with
+        {
+            ClientVersion = "3.0.5", InstalledRuntimeVersion = "3.0.5",
+            Architecture = RuntimeArchitecture.Arm64, Channel = channel
+        };
+        var unknown = Known with
+        {
+            ClientVersion = null, InstalledRuntimeVersion = null, Channel = channel
+        };
+        var actions = new[]
+        {
+            RuntimeOperation.Inventory, RuntimeOperation.Logs, RuntimeOperation.PullImage,
+            RuntimeOperation.ContainerCreateStartStopDelete, RuntimeOperation.CreateStartEnvironment
+        };
+
+        Assert.All(actions, operation =>
+        {
+            Assert.False(RuntimeCapabilities.Evaluate(arm64, operation).IsAvailable);
+            Assert.False((operation is RuntimeOperation.CreateStartEnvironment
+                ? RuntimeCapabilities.EvaluateSandbox(unknown, operation)
+                : RuntimeCapabilities.Evaluate(unknown, operation)).IsAvailable);
+        });
+    }
+
+    [Theory]
     [InlineData(26100, "3.0.3")]
     [InlineData(26100, "3.0.4")]
     [InlineData(26200, "3.0.3")]

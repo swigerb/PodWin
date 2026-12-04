@@ -148,15 +148,17 @@ public sealed class EnvironmentViewModelTests
     private static SessionStatusInput Input(
         string? ConnectedSessionName = null,
         bool RuntimeReady = true,
-        bool HasSuccessfulDiscovery = true) =>
+        bool HasSuccessfulDiscovery = true,
+        SessionState OwnedState = SessionState.Running,
+        SessionStatusOperation OwnedOperation = SessionStatusOperation.None) =>
         new(
             ConnectedSessionName,
             ConnectedIsOwned: ConnectedSessionName is not null,
             Inventory: ContainerInventoryState.Ready,
             SelectedSessionName: null,
             HasOwnedTarget: true,
-            OwnedState: SessionState.Running,
-            OwnedOperation: SessionStatusOperation.None,
+            OwnedState,
+            OwnedOperation,
             OwnedOutcomeUnknown: false,
             OwnedFlowFailed: false,
             DiscoveryInProgress: false,
@@ -285,6 +287,264 @@ public sealed class EnvironmentViewModelTests
         model.ApplyInventory(session, inventory, ContainerInventoryState.Ready);
         Assert.False(model.IsStatusVisible);
     }
+
+    [Theory]
+    [InlineData(RuntimeChannel.Direct)]
+    [InlineData(RuntimeChannel.Store)]
+    public void Qualified304ObservationsProjectAllFiveActionsWithoutRuntimeCalls(RuntimeChannel channel)
+    {
+        var model = NewModel();
+        model.ConfigureDiagnostics("1.2.3", channel,
+            new(null, null, "3.0.3", 26300, RuntimeArchitecture.X64, channel));
+        Assert.All(model.Capabilities, row =>
+            Assert.Equal(EnvironmentCapabilityStatus.NotChecked, row.Summary.Status));
+
+        model.ApplyDiscovery(new RuntimeEnvironment("3.0.4", "3.0.4", []));
+
+        Assert.Equal(5, model.Capabilities.Count);
+        Assert.All(model.Capabilities.Where(row =>
+                row.Summary.Action != EnvironmentCapabilityAction.OwnedImagePull),
+            row => Assert.Equal(EnvironmentCapabilityStatus.Supported, row.Summary.Status));
+        Assert.Equal(EnvironmentCapabilityStatus.NeedsConfirmedRunningOwner,
+            Capability(model, EnvironmentCapabilityAction.OwnedImagePull).Status);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RediscoveryFailureClearsPreviouslySupportedCapabilities(bool failed)
+    {
+        var model = NewModel();
+        model.ConfigureDiagnostics("1.2.3", RuntimeChannel.Direct,
+            new(null, null, "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+        model.ApplyDiscovery(new("3.0.4", "3.0.4", []));
+        Assert.Contains(model.Capabilities,
+            row => row.Summary.Status == EnvironmentCapabilityStatus.Supported);
+
+        model.ApplyDiscovery(failed ? null : new("", "", []), failed);
+
+        Assert.All(model.Capabilities, row =>
+            Assert.Equal(EnvironmentCapabilityStatus.NotChecked, row.Summary.Status));
+    }
+
+    [Theory]
+    [InlineData(SessionState.Unknown, SessionStatusOperation.Starting)]
+    [InlineData(SessionState.Stopped, SessionStatusOperation.None)]
+    public void StartingOrStoppedConnectedOwnedSessionRequiresAConfirmedRunningOwner(
+        SessionState ownerState, SessionStatusOperation operation)
+    {
+        var model = ProjectedModel(
+            new("3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+        var owner = new RuntimeSession(70, "PodWin");
+        model.ApplyDiscovery(new("3.0.4", "3.0.4", [owner]));
+        model.ApplyInventory(owner, new Inventory([], [], DateTimeOffset.UnixEpoch),
+            ContainerInventoryState.Ready);
+        model.ApplySessionActions(
+            Input(ConnectedSessionName: owner.Name, OwnedState: ownerState, OwnedOperation: operation),
+            "Retry discovery", true, owner);
+
+        Assert.Equal(EnvironmentCapabilityStatus.NeedsConfirmedRunningOwner,
+            Capability(model, EnvironmentCapabilityAction.OwnedImagePull).Status);
+    }
+
+    [Fact]
+    public void InstalledRuntimeCapabilityUsesTheClientVersionLikeTheActionGates()
+    {
+        var model = NewModel();
+        model.ConfigureDiagnostics("1.2.3", RuntimeChannel.Direct,
+            new(null, null, "3.0.3", 26100, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+
+        model.ApplyDiscovery(new("3.0.5", "3.0.4", []));
+
+        Assert.Equal(EnvironmentCapabilityStatus.Supported,
+            Capability(model, EnvironmentCapabilityAction.AgentSandboxCreation).Status);
+    }
+
+    [Fact]
+    public void Arm64AndUnknownVersionsAreNeverPresentedAsSupported()
+    {
+        var arm64 = NewModel();
+        arm64.ConfigureDiagnostics("1.2.3", RuntimeChannel.Store,
+            new("3.0.5", "3.0.5", "3.0.3", 26100, RuntimeArchitecture.Arm64, RuntimeChannel.Store));
+        arm64.ApplyDiscovery(new("3.0.5", "3.0.5", []));
+        Assert.All(arm64.Capabilities, row =>
+            Assert.Equal(EnvironmentCapabilityStatus.NotQualified, row.Summary.Status));
+
+        var unknown = NewModel();
+        unknown.ConfigureDiagnostics("1.2.3", RuntimeChannel.Direct,
+            new(null, null, "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+        unknown.ApplyDiscovery(new("invalid", "", []));
+        Assert.All(unknown.Capabilities, row =>
+            Assert.NotEqual(EnvironmentCapabilityStatus.Supported, row.Summary.Status));
+    }
+
+    [Fact]
+    public void Wslc305AdmitsReadsButNotOrdinaryMutations()
+    {
+        var model = NewModel();
+        model.ConfigureDiagnostics("1.2.3", RuntimeChannel.Direct,
+            new(null, null, "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+        model.ApplyDiscovery(new("3.0.5", "3.0.5", []));
+
+        Assert.Equal(EnvironmentCapabilityStatus.Supported,
+            Capability(model, EnvironmentCapabilityAction.DiscoveryInventory).Status);
+        Assert.Equal(EnvironmentCapabilityStatus.Supported,
+            Capability(model, EnvironmentCapabilityAction.Logs).Status);
+        Assert.Equal(EnvironmentCapabilityStatus.NotQualified,
+            Capability(model, EnvironmentCapabilityAction.OrdinaryContainerActions).Status);
+        Assert.Equal(EnvironmentCapabilityStatus.Supported,
+            Capability(model, EnvironmentCapabilityAction.AgentSandboxCreation).Status);
+    }
+
+    [Theory]
+    [InlineData(RuntimeChannel.Direct)]
+    [InlineData(RuntimeChannel.Store)]
+    public void UnreviewedClientVersionsNeverProjectAnyActionAsSupported(RuntimeChannel channel)
+    {
+        foreach (var version in new[] { "3.0.6", "3.1.0", "3.0.2" })
+        {
+            var model = NewModel();
+            model.ConfigureDiagnostics("1.2.3", channel,
+                new(version, version, "3.0.3", 26300, RuntimeArchitecture.X64, channel));
+            model.ApplyDiscovery(new(version, version, []));
+
+            Assert.All(model.Capabilities, row =>
+                Assert.NotEqual(EnvironmentCapabilityStatus.Supported, row.Summary.Status));
+        }
+    }
+
+    [Theory]
+    [InlineData("3.0.6", EnvironmentCapabilityStatus.NotQualified)]
+    [InlineData("3.0.2", EnvironmentCapabilityStatus.NotQualified)]
+    [InlineData("invalid", EnvironmentCapabilityStatus.NotChecked)]
+    [InlineData("3.0.5-preview", EnvironmentCapabilityStatus.NotChecked)]
+    public void AgentSandboxUsesTheReviewedSandboxClientGate(
+        string clientVersion, EnvironmentCapabilityStatus expectedStatus)
+    {
+        var model = NewModel();
+        model.ConfigureDiagnostics("1.2.3", RuntimeChannel.Direct,
+            new(clientVersion, "3.0.5", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+        model.ApplyDiscovery(new(clientVersion, "3.0.5", []));
+
+        Assert.Equal(expectedStatus,
+            Capability(model, EnvironmentCapabilityAction.AgentSandboxCreation).Status);
+    }
+
+    [Fact]
+    public void CapabilityReasonsUseTypedHostAndVersionChecks()
+    {
+        var arm64 = ProjectedModel(
+            new("3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.Arm64, RuntimeChannel.Direct));
+        Assert.Equal(EnvironmentCapabilityReason.HostNotQualified,
+            Capability(arm64, EnvironmentCapabilityAction.DiscoveryInventory).Reason);
+
+        var oldWindows = ProjectedModel(
+            new("3.0.4", "3.0.4", "3.0.3", 22631, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+        Assert.Equal(EnvironmentCapabilityReason.HostNotQualified,
+            Capability(oldWindows, EnvironmentCapabilityAction.OrdinaryContainerActions).Reason);
+        Assert.Equal(EnvironmentCapabilityReason.HostNotQualified,
+            Capability(oldWindows, EnvironmentCapabilityAction.AgentSandboxCreation).Reason);
+
+        var unreviewed = ProjectedModel(
+            new("3.0.6", "3.0.6", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+        Assert.Equal(EnvironmentCapabilityReason.VersionNotQualified,
+            Capability(unreviewed, EnvironmentCapabilityAction.DiscoveryInventory).Reason);
+
+        var missing = ProjectedModel(
+            new(null, null, "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+        Assert.Equal(EnvironmentCapabilityReason.RuntimeNotObserved,
+            Capability(missing, EnvironmentCapabilityAction.DiscoveryInventory).Reason);
+    }
+
+    [Fact]
+    public void ExplicitlyUnknownSdkVersionRemainsUnknown()
+    {
+        var model = NewModel();
+        model.ConfigureDiagnostics("1.2.3", RuntimeChannel.Direct,
+            new("3.0.4", "3.0.4", null, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+        model.ApplyDiscovery(new("3.0.4", "3.0.4", []));
+
+        Assert.Equal(EnvironmentCapabilityStatus.NotChecked,
+            Capability(model, EnvironmentCapabilityAction.OrdinaryContainerActions).Status);
+    }
+
+    [Fact]
+    public void CapabilityAccessibleNamesIncludeStatus()
+    {
+        var model = ProjectedModel(
+            new("3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+
+        Assert.All(model.Capabilities, row =>
+        {
+            Assert.Contains(row.StatusText, row.AutomationName, StringComparison.Ordinal);
+            Assert.StartsWith($"{row.ActionText}. {row.StatusText}.", row.AutomationName,
+                StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
+    public void SwitchingAwayFromRunningOwnerInvalidatesOwnedAction()
+    {
+        var model = NewModel();
+        model.ConfigureDiagnostics("1.2.3", RuntimeChannel.Direct,
+            new(null, null, "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+        var owner = new RuntimeSession(70, "PodWin");
+        var external = new RuntimeSession(69, "external");
+        model.ApplyDiscovery(new("3.0.4", "3.0.4", [owner, external]));
+        model.ApplyInventory(owner, new Inventory([], [], DateTimeOffset.UnixEpoch), ContainerInventoryState.Ready);
+        model.ApplySessionActions(
+            Input(ConnectedSessionName: owner.Name), "Retry discovery", true, owner);
+        Assert.Equal(EnvironmentCapabilityStatus.Supported,
+            Capability(model, EnvironmentCapabilityAction.OwnedImagePull).Status);
+
+        model.ApplyInventory(external, new Inventory([], [], DateTimeOffset.UnixEpoch), ContainerInventoryState.Ready);
+        model.ApplySessionActions(
+            Input(ConnectedSessionName: external.Name),
+            "Retry discovery", true, owner);
+        Assert.Equal(EnvironmentCapabilityStatus.NeedsConfirmedRunningOwner,
+            Capability(model, EnvironmentCapabilityAction.OwnedImagePull).Status);
+    }
+
+    [Fact]
+    public void ReadingCapabilitiesAndDiagnosticsIsStableAcrossRepeatedCalls()
+    {
+        var model = NewModel();
+        model.ConfigureDiagnostics("1.2.3", RuntimeChannel.Direct,
+            new("3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+        model.ApplyDiscovery(new("3.0.4", "3.0.4", []));
+        var capabilities = model.Capabilities;
+        var diagnostics = model.BuildDiagnosticsText();
+
+        Assert.Same(capabilities, model.Capabilities);
+        Assert.Equal(diagnostics, model.BuildDiagnosticsText());
+    }
+
+    [Fact]
+    public void ViewModelHasNoRuntimeObservationSeamOrOpenHook()
+    {
+        var type = typeof(EnvironmentViewModel);
+        Assert.All(type.GetFields(System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public),
+            field => Assert.False(typeof(Delegate).IsAssignableFrom(field.FieldType)));
+        Assert.DoesNotContain(type.GetConstructors(
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Public),
+            constructor => constructor.GetParameters().Any(parameter =>
+                typeof(Delegate).IsAssignableFrom(parameter.ParameterType)));
+        Assert.Null(type.GetMethod("Open"));
+    }
+
+    private static EnvironmentViewModel ProjectedModel(RuntimeCapabilityContext context)
+    {
+        var model = NewModel();
+        model.ConfigureDiagnostics("1.2.3", context.Channel, context);
+        model.ApplyDiscovery(new(context.ClientVersion ?? "", context.InstalledRuntimeVersion ?? "", []));
+        return model;
+    }
+
+    private static EnvironmentCapabilitySummary Capability(
+        EnvironmentViewModel model, EnvironmentCapabilityAction action) =>
+        model.Capabilities.Single(row => row.Summary.Action == action).Summary;
 
     private static void AssertFlags(EnvironmentViewModel model, bool client, bool manager, bool sessions, bool state, bool inventory) =>
         Assert.Equal([client, manager, sessions, state, inventory],
