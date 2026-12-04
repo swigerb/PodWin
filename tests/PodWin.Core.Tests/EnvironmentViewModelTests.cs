@@ -135,6 +135,30 @@ public sealed class EnvironmentViewModelTests
     }
 
     [Fact]
+    public void ContentHeightReservationUsesLatestConnectedHeightAcrossReconnect()
+    {
+        var guard = new EnvironmentContentHeightGuard();
+
+        Assert.False(guard.TryGetReservedMinHeight(800, 600, connected: true, out var step1));
+        Assert.Equal(0, step1);
+
+        Assert.False(guard.TryGetReservedMinHeight(800, 700, connected: true, out var step2));
+        Assert.Equal(0, step2);
+
+        Assert.False(guard.TryGetReservedMinHeight(800, 560, connected: true, out var step3));
+        Assert.Equal(0, step3);
+
+        Assert.True(guard.TryGetReservedMinHeight(800, 500, connected: false, out var step4));
+        Assert.Equal(560, step4);
+
+        Assert.False(guard.TryGetReservedMinHeight(800, 580, connected: true, out var step5));
+        Assert.Equal(0, step5);
+
+        Assert.True(guard.TryGetReservedMinHeight(800, 500, connected: false, out var step6));
+        Assert.Equal(580, step6);
+    }
+
+    [Fact]
     public void ContentHeightReservationCanBeClearedForTextScaleOrNavigation()
     {
         var guard = new EnvironmentContentHeightGuard();

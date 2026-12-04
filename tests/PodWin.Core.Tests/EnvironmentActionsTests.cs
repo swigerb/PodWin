@@ -167,6 +167,24 @@ public sealed class EnvironmentActionsTests
         Assert.DoesNotContain("Discover", navigation);
     }
 
+    [Fact]
+    public void EnvironmentResetWiringPinsNavigationTextScaleAndConnectedPredicate()
+    {
+        var code = SourceTree.Read(@"src\PodWin.App\EnvironmentPage.xaml.cs");
+
+        var navigatedTo = Method(code, "protected override void OnNavigatedTo");
+        Assert.Contains("ResetContentHeight();", navigatedTo, StringComparison.Ordinal);
+
+        var navigatedFrom = Method(code, "protected override void OnNavigatedFrom");
+        Assert.Contains("ResetContentHeight();", navigatedFrom, StringComparison.Ordinal);
+
+        var textScaleChanged = Method(code, "private void TextScaleFactor_Changed");
+        Assert.Contains("DispatcherQueue.TryEnqueue(ResetContentHeight)", textScaleChanged, StringComparison.Ordinal);
+
+        var sizeChanged = Method(code, "private void EnvironmentContent_SizeChanged");
+        Assert.Contains("ViewModel is { IsSessionStateMeasured: true }", sizeChanged, StringComparison.Ordinal);
+    }
+
     private static string Method(string source, string signature)
     {
         var start = source.IndexOf(signature, StringComparison.Ordinal);
