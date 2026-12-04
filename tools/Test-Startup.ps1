@@ -5125,6 +5125,18 @@ public static class PodWinCrashPreviewNative {
             ForEach-Object { $_.Current.Name }) -join "`n"
         if ($candidate.Contains('PodWin ran into an unexpected error and must close.')) { $candidate }
     } 'the crash dialog message text'
+    $messageElement = @($dialog.FindAll(
+        [System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.Condition]::TrueCondition) |
+        Where-Object {
+            $_.Current.ControlType -ne [System.Windows.Automation.ControlType]::Button -and
+            $_.Current.Name -and
+            $_.Current.Name.Contains('PodWin ran into an unexpected error and must close.') -and
+            -not $_.Current.BoundingRectangle.IsEmpty
+        } | Select-Object -First 1)
+    if ($messageElement.Count -ne 1) {
+        throw 'Could not identify the crash dialog text region for contrast measurement.'
+    }
     $fixture = Join-Path (Split-Path -Parent $path) 'NativeSmokeCrashPreview'
     $commandButtons = @($dialog.FindAll(
         [System.Windows.Automation.TreeScope]::Descendants,
@@ -5196,6 +5208,13 @@ public static class PodWinCrashPreviewNative {
             0x004A, $highContrast.Size, [ref] $highContrast, 0)) {
         throw 'Could not read the system High Contrast state for the crash preview.'
     }
+    try {
+        $registryHighContrastFlags = (Get-ItemProperty `
+            -LiteralPath 'HKCU:\Control Panel\Accessibility\HighContrast' `
+            -ErrorAction Stop).Flags
+        $highContrast.Flags = $highContrast.Flags -bor [uint32]$registryHighContrastFlags
+    }
+    catch { }
     $usesOwnerDrawnDarkPath = $close.Current.AutomationId -ceq '8'
     $usesTaskDialogPath = $close.Current.AutomationId -clike 'CommandButton_*'
     $pathTaken = $null
@@ -5248,6 +5267,27 @@ public static class PodWinCrashPreviewNative {
             }
             $pathTaken = 'light TaskDialog fallback'
         }
+
+        $textBounds = $messageElement[0].Current.BoundingRectangle
+        $textContrast = [PodWinSmoke.Capture]::TextContrast(
+            $process.MainWindowHandle, [int]$outer.Width, [int]$outer.Height,
+            [int][Math]::Floor($textBounds.Left - $outer.Left),
+            [int][Math]::Floor($textBounds.Top - $outer.Top),
+            [int][Math]::Ceiling($textBounds.Right - $outer.Left),
+            [int][Math]::Ceiling($textBounds.Bottom - $outer.Top))
+        if (-not $textContrast -or $textContrast.Length -ne 7) {
+            throw 'Could not measure the crash dialog text contrast.'
+        }
+        $contrastRatio = $textContrast[0]
+        Write-Host ('MEASURED: crash dialog text contrast={0:F2}:1 background=#{1:X2}{2:X2}{3:X2} foreground=#{4:X2}{5:X2}{6:X2}' -f
+            $contrastRatio, [int]$textContrast[1], [int]$textContrast[2], [int]$textContrast[3],
+            [int]$textContrast[4], [int]$textContrast[5], [int]$textContrast[6])
+        if ($contrastRatio -lt 4.5) {
+            throw "The crash dialog body text contrast is below 4.5:1 ($contrastRatio)."
+        }
+    }
+    if ($ExpectHighContrast -and ($highContrast.Flags -band 1) -eq 0) {
+        throw 'The crash preview did not observe High Contrast although -ExpectHighContrast was passed.'
     }
 
     if ($usesOwnerDrawnDarkPath) {
@@ -10079,6 +10119,52 @@ public static double MaxContrast(System.IntPtr window, int width, int height, in
             for (int x = left; x < right; x++) { max = System.Math.Max(max, System.Math.Abs(lum(bitmap.GetPixel(x, y)) - background)); }
         }
         return max;
+    }
+}
+// Strongest WCAG contrast between the dominant background and a repeated non-background text color.
+public static double[] TextContrast(System.IntPtr window, int width, int height, int left, int top, int right, int bottom) {
+    if (left < 0 || right > width || top < 0 || bottom > height || bottom <= top || right <= left) { return null; }
+    using (var bitmap = new System.Drawing.Bitmap(width, height))
+    using (var graphics = System.Drawing.Graphics.FromImage(bitmap)) {
+        var dc = graphics.GetHdc();
+        try { if (!PrintWindow(window, dc, 2)) { return null; } } finally { graphics.ReleaseHdc(dc); }
+        var counts = new System.Collections.Generic.Dictionary<int, int>();
+        int background = 0, backgroundCount = 0;
+        for (int y = top; y < bottom; y++) {
+            for (int x = left; x < right; x++) {
+                var color = bitmap.GetPixel(x, y);
+                int value = (color.R << 16) | (color.G << 8) | color.B;
+                int count;
+                counts.TryGetValue(value, out count);
+                count++;
+                counts[value] = count;
+                if (count > backgroundCount) { background = value; backgroundCount = count; }
+            }
+        }
+        int br = (background >> 16) & 0xff, bg = (background >> 8) & 0xff, bb = background & 0xff;
+        System.Func<int, int, int, double> luminance = (r, g, b) => {
+            System.Func<double, double> channel = value => {
+                value /= 255.0;
+                return value <= 0.04045 ? value / 12.92 : System.Math.Pow((value + 0.055) / 1.055, 2.4);
+            };
+            return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+        };
+        double backgroundLuminance = luminance(br, bg, bb), bestRatio = 0;
+        int foreground = background;
+        foreach (var item in counts) {
+            int value = item.Key, fr = (value >> 16) & 0xff, fg = (value >> 8) & 0xff, fb = value & 0xff;
+            int dr = fr - br, dg = fg - bg, db = fb - bb;
+            if (item.Value < 3 || dr * dr + dg * dg + db * db < 24 * 24) { continue; }
+            double foregroundLuminance = luminance(fr, fg, fb);
+            double ratio = (System.Math.Max(backgroundLuminance, foregroundLuminance) + 0.05) /
+                (System.Math.Min(backgroundLuminance, foregroundLuminance) + 0.05);
+            if (ratio > bestRatio) { bestRatio = ratio; foreground = value; }
+        }
+        if (bestRatio == 0) { return null; }
+        return new double[] {
+            bestRatio, br, bg, bb,
+            (foreground >> 16) & 0xff, (foreground >> 8) & 0xff, foreground & 0xff
+        };
     }
 }
 public static int[] ClosestColor(System.IntPtr window, int width, int height, int left, int top, int right, int bottom, int red, int green, int blue, int tolerance) {

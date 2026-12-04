@@ -243,10 +243,20 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("$close.Current.AutomationId -clike 'CommandButton_*'", body, StringComparison.Ordinal);
         Assert.Contains("MeanLuminance", body, StringComparison.Ordinal);
         Assert.Contains("$mean -gt 0.25", body, StringComparison.Ordinal);
+        Assert.Contains("TextContrast", body, StringComparison.Ordinal);
+        Assert.Contains("$contrastRatio -lt 4.5", body, StringComparison.Ordinal);
+        Assert.Contains("($highContrast.Flags -band 1) -ne 0", body, StringComparison.Ordinal);
+        Assert.Contains("HKCU:\\Control Panel\\Accessibility\\HighContrast", body,
+            StringComparison.Ordinal);
+        Assert.Contains("TaskDialog High Contrast fallback", body, StringComparison.Ordinal);
         Assert.Contains("0x534B0008", body, StringComparison.Ordinal);
         Assert.Contains("GetFocusedWindow($process.MainWindowHandle)", body,
             StringComparison.Ordinal);
         Assert.Contains("MeasureText", body, StringComparison.Ordinal);
+        Assert.Contains("$buttonWidthPixels -lt $measuredTextWidth + 8", body,
+            StringComparison.Ordinal);
+        Assert.Contains("The Dark crash preview did not use the owner-drawn dark path.",
+            body, StringComparison.Ordinal);
         Assert.Contains("$CrashPreviewAppearance -eq 'Dark'", body, StringComparison.Ordinal);
         Assert.Contains("$_.Current.AutomationId -in @('100', '8')", body, StringComparison.Ordinal);
         Assert.Contains("DWMWA", body.Replace("20, [ref] $immersiveDark", "DWMWA"),

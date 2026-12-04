@@ -84,6 +84,19 @@ public sealed class CrashDialogAppearanceTests : IDisposable
             { Appearance.System, true, true, false }
         };
 
+    [Theory]
+    [InlineData(0u, false)]
+    [InlineData(1u, true)]
+    [InlineData(2u, false)]
+    [InlineData(3u, true)]
+    public void SystemColorSelectionUsesTheHighContrastOnFlag(
+        uint highContrastFlags, bool expected)
+    {
+        Assert.Equal(
+            expected,
+            CrashDialogAppearance.ShouldUseSystemColors(highContrastFlags));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(directory))
