@@ -26,19 +26,17 @@ public sealed partial class ContainersPage : Page
     private const string staleContainerStatePillStyle = "ContainerStalePillStyle";
     private const string staleContainerStateDotStyle = "ContainerStaleDotStyle";
     internal const double WideContentWidth = 880;
-    internal const double NarrowPaneShare = 0.4;
-    // One three-line row (about 84 epx) plus selection margin; the pane yields before the list drops below it.
+    // One three-line row (about 84 epx) plus selection margin; ordinary layouts preserve this list allowance.
     internal const double MinListHeight = ResponsiveToolbar.MinListHeight;
     // A compact empty title remains readable while its icon and explanation stay reachable by scrolling.
     internal const double MinEmptyStateHeight = ResponsiveToolbar.MinEmptyStateHeight;
-    // Below one line of body text the details viewport collapses instead of showing a strip.
-    internal const double MinViewportHeight = 20;
+    // The normal-text viewport floor keeps the narrow pane from collapsing into a strip.
+    internal const double MinViewportHeight = ContainerInspectorLayout.DefaultMinimumViewportHeight;
     private readonly UISettings uiSettings = new();
     private readonly double paneColumnSpacing;
     private ShellPages pages = null!;
     private bool synchronizingSelection;
-    private bool refreshRestorePending;
-    private bool refreshUserInteracted;
+    private InventoryRefreshRestore? refreshRestore;
     private Size lastLayoutSize;
     private StackPanel? emptyStateRoot;
     private FontIcon? emptyStateIcon;
@@ -103,7 +101,7 @@ public sealed partial class ContainersPage : Page
 
     private void UpdateToolbarLayout(double hostHeight)
     {
-        var naturalHeight = Math.Max(ContainerToolbar.ActualHeight, ContainerToolbar.DesiredSize.Height);
+        var naturalHeight = ContainerToolbar.ActualHeight;
         var minimumContentHeight = ResponsiveToolbar.CalculateMinimumContentHeight(
             ContainerStatusPanel.ActualHeight,
             ContainersLayout.RowSpacing,
@@ -143,7 +141,8 @@ public sealed partial class ContainersPage : Page
     {
         if (ContainerContentLayout.ActualWidth > 0 && ContainerContentLayout.ActualHeight > 0)
             size = new Size(ContainerContentLayout.ActualWidth, ContainerContentLayout.ActualHeight);
-        var wide = size.Width >= WideContentWidth * Math.Max(1, uiSettings.TextScaleFactor);
+        var textScaleFactor = Math.Max(1, uiSettings.TextScaleFactor);
+        var wide = size.Width >= WideContentWidth * textScaleFactor;
         VisualStateManager.GoToState(this, wide ? "WideContainers" : "NarrowContainers", false);
         lastLayoutSize = size;
         var hasSelection = ViewModel is { HasSelection: true };
@@ -164,12 +163,8 @@ public sealed partial class ContainersPage : Page
             return;
         var roomCap = size.Height - MinListHeight - ContainerInventoryHeader.ActualHeight -
             ContainerContentLayout.RowSpacing - paneChrome;
-        var cap = Math.Max(0, Math.Min(BoundedViewport.Cap(size.Height, NarrowPaneShare), roomCap));
-        if (cap < MinViewportHeight)
-        {
-            cap = MinViewportHeight;
-        }
-        ContainerSelectionViewport.MaxHeight = cap;
+        ContainerSelectionViewport.MaxHeight =
+            ContainerInspectorLayout.NarrowViewportHeight(size.Height, roomCap, textScaleFactor);
     }
 
     private void Inventory_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -330,8 +325,21 @@ public sealed partial class ContainersPage : Page
 
     private void Containers_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!synchronizingSelection && ViewModel is not null)
-            ViewModel.SetSelection(ContainerList.SelectedItems.Cast<ContainerSummary>());
+        if (synchronizingSelection || ViewModel is null)
+            return;
+        ViewModel.SetSelection(ContainerList.SelectedItems.Cast<ContainerSummary>());
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            if (!InventoryRefreshRestore.ShouldBringSelectionIntoView(IsLoaded, ViewModel.HasSingleSelection))
+                return;
+            ContainerSelectionViewport.ChangeView(null, 0, null, true);
+            ContainerSelectionTarget.UpdateLayout();
+            ContainerSelectionTarget.StartBringIntoView(new BringIntoViewOptions
+            {
+                AnimationDesired = false,
+                VerticalAlignmentRatio = 0
+            });
+        });
     }
 
     private void RowActions_Loading(FrameworkElement sender, object args) =>
@@ -547,12 +555,11 @@ public sealed partial class ContainersPage : Page
         var viewport = FindDescendant<ScrollViewer>(ContainerList);
         var offset = viewport?.VerticalOffset;
         var anchorViewportTop = GetRowViewportTop(anchorRow, viewport);
-        refreshRestorePending = true;
-        refreshUserInteracted = false;
+        refreshRestore = new InventoryRefreshRestore();
         void ViewChanged(object? sender, ScrollViewerViewChangedEventArgs args)
         {
-            if (refreshRestorePending && args.IsIntermediate)
-                refreshUserInteracted = true;
+            if (refreshRestore is { } restore)
+                restore.ObserveViewChange(args.IsIntermediate);
         }
         if (viewport is not null)
             viewport.ViewChanged += ViewChanged;
@@ -567,14 +574,14 @@ public sealed partial class ContainersPage : Page
                     RestoreRefreshContext(anchorRow, anchorViewportTop, viewport, offset);
                     if (viewport is not null)
                         viewport.ViewChanged -= ViewChanged;
-                    refreshRestorePending = false;
+                    refreshRestore = null;
                 });
             });
         else
         {
             if (viewport is not null)
                 viewport.ViewChanged -= ViewChanged;
-            refreshRestorePending = false;
+            refreshRestore = null;
         }
     }
 
@@ -587,26 +594,41 @@ public sealed partial class ContainersPage : Page
         if (!IsLoaded || viewport is null || offset is null)
             return;
 
+        var restore = refreshRestore;
+        if (restore is null || !restore.TryStartPass())
+            return;
+
         var targetRow = anchorRow is null ? null : FindItemByIdentity(anchorRow.Id);
         ContainerList.UpdateLayout();
+        var realizeDecision = restore.Decide(
+            offset.Value, viewport.ScrollableHeight, anchorViewportTop, null,
+            targetRow is not null,
+            targetRow is not null && ContainerList.ContainerFromItem(targetRow) is not null);
+        if (realizeDecision.BringAnchorIntoView && targetRow is not null)
+        {
+            // Realize only an off-screen anchor. Scrolling before the calculation regresses #85 for realized rows.
+            ContainerList.ScrollIntoView(targetRow);
+            ContainerList.UpdateLayout();
+        }
         double? anchorContentTop = null;
-        // Virtualization may leave the anchor unrealized; in that case CalculateTarget keeps the raw offset.
+        // Virtualization can still leave an anchor unrealized; the policy then restores the clamped raw offset.
         if (targetRow is not null && ContainerList.ContainerFromItem(targetRow) is UIElement container)
         {
             var currentViewportTop = container.TransformToVisual(viewport).TransformPoint(new Point());
             anchorContentTop = viewport.VerticalOffset + currentViewportTop.Y;
         }
-        var target = RefreshScrollRestore.CalculateTarget(
+        var decision = restore.Decide(
             offset.Value,
             viewport.ScrollableHeight,
             anchorViewportTop,
             anchorContentTop,
-            refreshUserInteracted);
-        if (target is null)
+            targetRow is not null,
+            targetRow is not null && ContainerList.ContainerFromItem(targetRow) is not null);
+        if (decision.Offset is not double target)
             return;
-        if (targetRow is not null)
-            RestoreFocusedRow(targetRow);
-        viewport.ChangeView(null, target.Value, null, true);
+        viewport.ChangeView(null, target, null, true);
+        if (decision.RestoreFocus && targetRow is not null)
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => RestoreFocusedRow(targetRow));
     }
 
     private ContainerSummary? GetFocusedRow()
@@ -637,8 +659,7 @@ public sealed partial class ContainersPage : Page
 
     private void MarkRefreshInteraction(object sender, RoutedEventArgs e)
     {
-        if (refreshRestorePending)
-            refreshUserInteracted = true;
+        refreshRestore?.MarkUserInteraction();
     }
 
     private void RestoreFocusedRow(ContainerSummary row)

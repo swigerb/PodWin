@@ -193,6 +193,13 @@ public sealed class XamlSharedStyleContractTests
         Assert.Contains(
             "RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);",
             source, StringComparison.Ordinal);
+        var navigatedTo = SourceTree.ReadCode(@"src\PodWin.App\ContainersPage.xaml.cs");
+        var start = navigatedTo.IndexOf("protected override void OnNavigatedTo(", StringComparison.Ordinal);
+        Assert.True(start >= 0);
+        var end = navigatedTo.IndexOf("protected override void OnNavigatedFrom(", start, StringComparison.Ordinal);
+        Assert.True(end > start);
+        var navigatedToBody = navigatedTo.Substring(start, end - start);
+        Assert.Contains("UpdateRealizedRowAccessibility();", navigatedToBody, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Reflection;
 using PodWin.Core;
 using PodWin.Core.Contracts;
 using PodWin.Presentation;
@@ -31,9 +32,88 @@ public sealed class ConsentToneTests
     [InlineData("DirectStartup", ConsentTone.Informational)]
     [InlineData("StoreStartup", ConsentTone.Informational)]
     [InlineData("RetainedRemoval", ConsentTone.Caution)]
+    [InlineData("Switch", ConsentTone.Informational)]
+    [InlineData("RepairStorage", ConsentTone.Informational)]
+    [InlineData("RemoveEmptySessionRoot", ConsentTone.Caution)]
+    [InlineData("NetworkRemove", ConsentTone.Caution)]
+    [InlineData("VolumeRemove", ConsentTone.Caution)]
+    [InlineData("ContainerStop", ConsentTone.Caution)]
+    [InlineData("ContainerRestart", ConsentTone.Caution)]
+    [InlineData("ContainerRemove", ConsentTone.Caution)]
     public void EveryConsentFactoryUsesTheExpectedTone(string factory, ConsentTone expected)
     {
         Assert.Equal(expected, Build(factory).Tone);
+    }
+
+    [Fact]
+    public void EveryConsentFactoryHasAnInlineToneRow()
+    {
+        var method = typeof(ConsentToneTests).GetMethod(nameof(EveryConsentFactoryUsesTheExpectedTone))!;
+        var listed = method.GetCustomAttributes(typeof(InlineDataAttribute), inherit: false)
+            .Cast<InlineDataAttribute>()
+            .Select(attribute => (string)attribute.GetData(method).First()[0]!)
+            .ToHashSet(StringComparer.Ordinal);
+
+        var discovered = DiscoverConsentFactoryNames();
+        var missing = discovered.Where(name => !listed.Contains(name)).OrderBy(name => name).ToArray();
+        Assert.True(missing.Length == 0,
+            $"Discovered consent factories have no independent expected-tone row: {string.Join(", ", missing)}");
+
+        var undiscovered = listed.Where(name => !discovered.Contains(name)).OrderBy(name => name).ToArray();
+        Assert.True(undiscovered.Length == 0,
+            $"Expected-tone rows do not correspond to discovered production consent factories: {string.Join(", ", undiscovered)}");
+    }
+
+    private static HashSet<string> DiscoverConsentFactoryNames()
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var type in typeof(ConsentContent).Assembly.GetTypes())
+        {
+            foreach (var factory in type.GetMethods(BindingFlags.Public | BindingFlags.Static)
+                         .Where(method => method.ReturnType == typeof(ConsentContent) ||
+                                          method.ReturnType == typeof(ContainerMutationPrompt)))
+            {
+                if (type == typeof(AgentMcpText) && factory.Name == nameof(AgentMcpText.Operation))
+                    continue;
+
+                var key = $"{type.Name}.{factory.Name}";
+                names.Add(key switch
+                {
+                    "SessionConsentText.Connect" => "Connect",
+                    "SessionConsentText.NetworkRead" => "NetworkRead",
+                    "SessionConsentText.Create" => "Create",
+                    "SessionConsentText.Reconnect" => "Reconnect",
+                    "SessionConsentText.Observe" => "Observe",
+                    "SessionConsentText.Terminate" => "Terminate",
+                    "SessionConsentText.Exit" => "Exit",
+                    "SessionConsentText.UnknownExit" => "UnknownExit",
+                    "SessionConsentText.Switch" => "Switch",
+                    "SessionConsentText.RepairStorage" => "RepairStorage",
+                    "SessionConsentText.RemoveEmptySessionRoot" => "RemoveEmptySessionRoot",
+                    "AgentMcpText.Enable" => "SandboxEnable",
+                    "DistributionConsentText.DirectDownload" => "Download",
+                    "DistributionConsentText.DirectRestart" => "Restart",
+                    "DistributionConsentText.DirectStartup" => "DirectStartup",
+                    "DistributionConsentText.StoreStartup" => "StoreStartup",
+                    "RetainedSandboxStorageText.Consent" => "RetainedRemoval",
+                    "NetworkConsentText.Remove" => "NetworkRemove",
+                    "VolumeConsentText.Remove" => "VolumeRemove",
+                    "ContainerMutationConsentText.Stop" => "ContainerStop",
+                    "ContainerMutationConsentText.Restart" => "ContainerRestart",
+                    "ContainerMutationConsentText.Remove" => "ContainerRemove",
+                    _ => key
+                });
+
+                if (key == "DistributionConsentText.DirectRestart")
+                    names.Add("RestartOwned");
+            }
+        }
+
+        foreach (var operation in Enum.GetNames<SandboxOperation>())
+            names.Add($"Sandbox{operation}");
+
+        return names;
     }
 
     [Fact]
@@ -86,9 +166,77 @@ public sealed class ConsentToneTests
                         "owner-v2.json", false, 1, 2, 1024,
                         new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero))],
                     null)),
+            "Switch" => SessionConsentText.Switch(strings, session, new RuntimeSession(71, "other")),
+            "RepairStorage" => SessionConsentText.RepairStorage(strings, @"C:\Users\alpha\.podwin", "alpha"),
+            "RemoveEmptySessionRoot" => SessionConsentText.RemoveEmptySessionRoot(
+                strings, @"C:\Users\alpha\.podwin\sessions\empty"),
+            "NetworkRemove" => NetworkConsentText.Remove(
+                strings,
+                new NetworkListItem("data", "network-id", "bridge / local", []),
+                NetworkMutationPlanner.CreateRemovePlan(
+                    new NetworkMutationInventory(
+                        session,
+                        [new NetworkMutationInventoryItem(
+                            new NetworkInspect
+                            {
+                                Id = "network-id",
+                                Name = "data",
+                                Created = "",
+                                Driver = "bridge",
+                                Scope = "local",
+                                EnableIPv4 = true,
+                                EnableIPv6 = false,
+                                Internal = false,
+                                Attachable = false,
+                                Ingress = false,
+                                ConfigOnly = false,
+                                ConfigFrom = new() { Network = "" },
+                                IPAM = new() { Driver = "default", Options = [] },
+                                Options = [],
+                                Labels = [],
+                                Containers = [],
+                                Status = System.Text.Json.JsonSerializer.SerializeToElement(new { })
+                            },
+                            0)]),
+                    "data",
+                    new RuntimeCapabilityContext(
+                        "3.0.4", "3.0.4", "3.0.3", 26300,
+                        RuntimeArchitecture.X64, RuntimeChannel.Direct))),
+            "VolumeRemove" => VolumeConsentText.Remove(
+                strings,
+                new VolumeSummary
+                {
+                    Availability = "available", Driver = "local", Group = "local", Labels = "",
+                    Links = "", Mountpoint = "/var/lib/podwin/volumes/data", Name = "data",
+                    Scope = "local", Size = "1 MB", Status = ""
+                },
+                VolumeMutationPlanner.CreateRemovePlan(
+                    new VolumeInventory(
+                        session,
+                        [new VolumeInventoryItem(
+                            new VolumeSummary
+                            {
+                                Availability = "available", Driver = "local", Group = "local", Labels = "",
+                                Links = "", Mountpoint = "/var/lib/podwin/volumes/data", Name = "data",
+                                Scope = "local", Size = "1 MB", Status = ""
+                            },
+                            0)],
+                        DateTimeOffset.UtcNow,
+                        null),
+                    ["data"],
+                    new RuntimeCapabilityContext(
+                        "3.0.4", "3.0.4", "3.0.3", 26300,
+                        RuntimeArchitecture.X64, RuntimeChannel.Direct))),
+            "ContainerStop" => ContainerMutationConsentText.Stop(strings, session, Container()).Content,
+            "ContainerRestart" => ContainerMutationConsentText.Restart(strings, session, Container()).Content,
+            "ContainerRemove" => ContainerMutationConsentText.Remove(strings, session, Container()).Content,
             _ => throw new ArgumentOutOfRangeException(nameof(factory), factory, null)
         };
     }
+
+    private static ContainerSummary Container() =>
+        new("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "web", "example:latest", "running", "Up", "");
 
     private static ConsentContent Operation(SandboxOperation operation) =>
         AgentMcpText.Operation(
