@@ -40,11 +40,27 @@ public sealed class FirstRunSetupViewModelTests
     [InlineData(-1, 0)]
     [InlineData(double.NaN, 0)]
     [InlineData(double.PositiveInfinity, 0)]
-    [InlineData(600, 300)]
-    public void FirstRunCardHeightIsCappedToHalfTheAvailableContent(
+    [InlineData(200, 100)]
+    [InlineData(320, 160)]
+    [InlineData(400, 240)]
+    [InlineData(600, 440)]
+    public void FirstRunCardHeightReservesMeaningfulFrameSpace(
         double availableHeight, double expected)
     {
         Assert.Equal(expected, FirstRunCardLayout.MaxCardHeight(availableHeight));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(200)]
+    [InlineData(320)]
+    [InlineData(400)]
+    public void FirstRunCardHeightAlwaysLeavesThePageFrameVisible(double availableHeight)
+    {
+        var frameHeight = availableHeight - FirstRunCardLayout.MaxCardHeight(availableHeight);
+
+        Assert.True(frameHeight > 0);
+        Assert.True(frameHeight <= FirstRunCardLayout.ReservedFrameHeight);
     }
 
     [Fact]

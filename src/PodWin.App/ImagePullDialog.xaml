@@ -4,7 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     AutomationProperties.AutomationId="ImagePullDialog"
-    DefaultButton="Primary"
+    DefaultButton="Close"
     IsPrimaryButtonEnabled="{x:Bind ViewModel.CanPull, Mode=OneWay}"
     Opened="Dialog_Opened" PrimaryButtonClick="Dialog_PrimaryButtonClick">
     <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
@@ -21,16 +21,15 @@
         <TextBox x:Name="ReferenceBox" x:Uid="ImagePullReference"
                  AutomationProperties.AutomationId="ImagePullReference"
                  IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
+                 Visibility="{x:Bind ViewModel.HasRunningOwner, Mode=OneWay}"
                  Text="{x:Bind ViewModel.Reference, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                  TextChanged="Reference_TextChanged" />
         <TextBlock x:Uid="ImagePullSignpost" TextWrapping="Wrap"
+                   Visibility="{x:Bind ViewModel.HasRunningOwner, Mode=OneWay}"
                    Style="{StaticResource PodWinCaptionStyle}" />
         <InfoBar x:Name="ValidationNotice" x:Uid="ImagePullDialogValidation"
                  AutomationProperties.AutomationId="ImagePullValidation"
                  AutomationProperties.LiveSetting="Assertive"
                  Severity="Error" IsClosable="False" IsOpen="False" />
-        <CheckBox x:Uid="ImagePullAllTags" IsEnabled="False"
-                  AutomationProperties.AutomationId="ImagePullAllTags"
-                  IsChecked="{x:Bind ViewModel.AllTags, Mode=TwoWay}" />
     </StackPanel>
 </ContentDialog>

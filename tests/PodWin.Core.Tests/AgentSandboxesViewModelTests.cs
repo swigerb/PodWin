@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -698,6 +698,16 @@ public sealed class AgentSandboxesViewModelTests
         Assert.Equal("1,5 KB",
             BinarySizeFormatter.Format(1536, CultureInfo.GetCultureInfo("de-DE")));
         Assert.Throws<ArgumentOutOfRangeException>(() => BinarySizeFormatter.Format(-1, CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void BinarySizeFormatterRejectsOverflowingRuntimeText()
+    {
+        const string value = "100000000000000000 PB";
+
+        Assert.False(BinarySizeFormatter.TryParse(value, out var bytes));
+        Assert.Equal(0, bytes);
+        Assert.Equal(value, BinarySizeFormatter.Format(value, CultureInfo.InvariantCulture));
     }
 
     [Fact]

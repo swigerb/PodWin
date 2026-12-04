@@ -29,6 +29,10 @@
                            AutomationProperties.AutomationId="AboutCopyVersionStatus"
                            AutomationProperties.LiveSetting="Polite" />
                 <TextBlock Text="{x:Bind ViewModel.LicenseName}" Style="{StaticResource PodWinCaptionStyle}" />
+                <TextBlock x:Uid="AboutPublisherAttribution"
+                           AutomationProperties.AutomationId="AboutPublisherAttribution"
+                           Style="{StaticResource PodWinCaptionStyle}"
+                           TextWrapping="Wrap" />
             </StackPanel>
         </Grid>
         <InfoBar x:Name="LegalDocumentNotice"

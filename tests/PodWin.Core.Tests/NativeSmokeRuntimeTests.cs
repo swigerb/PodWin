@@ -62,6 +62,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("foreach ($action in 'Stop', 'Delete')", script, StringComparison.Ordinal);
         Assert.Contains("ContainerDeleteForce", script, StringComparison.Ordinal);
         Assert.Contains("ContainerDeleteVolumes", script, StringComparison.Ordinal);
+        Assert.Contains("Save-HoverTooltipScreenshot 'container-delete-confirm-dark'", script,
+            StringComparison.Ordinal);
         Assert.Contains("zero container mutations", script, StringComparison.Ordinal);
     }
 
@@ -1128,7 +1130,6 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("$diagnosticId = $Id -replace '[\\r\\n;]', ' '", selectNavigation, StringComparison.Ordinal);
         Assert.Contains("$diagnosticPhase = ([string] $script:phase) -replace '[\\r\\n;]', ' '",
             selectNavigation, StringComparison.Ordinal);
-
         var palette = FunctionBody(source, "function Assert-CommandPalette {");
         var paletteNavigation = palette.IndexOf("$navigation = By-Id 'NavigateVolumes'", StringComparison.Ordinal);
         Assert.True(paletteNavigation >= 0 &&
@@ -1167,7 +1168,11 @@ public sealed class NativeSmokeRuntimeTests
                      "ImageCopyReferenceAction_", "ImageUsedByAction_" })
             Assert.Contains(prefix, source, StringComparison.Ordinal);
         Assert.Contains("Invoke-PointerDoubleClick", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("Invoke-Button 'ImageDetailsAction_' -Prefix", source,
+        Assert.Contains("Invoke-Button 'ImageDetailsAction_' -Prefix -Popup", source,
+            StringComparison.Ordinal);
+        Assert.Contains("Invoke-Button 'ImagesRowActions_' -Prefix", source,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("Invoke-Button 'ImageRowActions_' -Prefix", source,
             StringComparison.Ordinal);
         Assert.Contains("Double-tapping an image row did not record exactly one image-inspect.", source,
             StringComparison.Ordinal);
@@ -1191,12 +1196,23 @@ public sealed class NativeSmokeRuntimeTests
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         var visible = FunctionBody(source,
-            "function Assert-AboutSetupVisibleWithoutScroll([string] $Theme) {");
-        Assert.Contains("By-Id 'AboutWslcSetupLink'", visible, StringComparison.Ordinal);
-        Assert.Contains("Get-ViewportChain $candidate", visible, StringComparison.Ordinal);
-        Assert.Contains("Test-VisibleBounds $candidate $chain.Rect", visible, StringComparison.Ordinal);
+            "function Assert-AboutSetupVisibleWithoutScroll(");
+        Assert.Contains("Wait-ForAboutRevealElement 'AboutWslcSetupLink'", visible,
+            StringComparison.Ordinal);
         Assert.DoesNotContain("ScrollIntoView", visible, StringComparison.Ordinal);
         Assert.DoesNotContain("SetFocus", visible, StringComparison.Ordinal);
+        var wait = FunctionBody(source, "function Wait-ForAboutRevealElement(");
+        Assert.Contains("By-Id $Id", wait, StringComparison.Ordinal);
+        Assert.Contains("Get-ViewportChain $candidate", wait, StringComparison.Ordinal);
+        Assert.Contains("Test-VisibleBounds $candidate $chain.Rect", wait, StringComparison.Ordinal);
+        Assert.Contains("[int] $MaximumMilliseconds = 1000", wait, StringComparison.Ordinal);
+        Assert.Contains("$ExpandedObserved.ElapsedMilliseconds", wait,
+            StringComparison.Ordinal);
+        var attribution = FunctionBody(
+            source, "function Assert-AboutPublisherAttributionVisible(");
+        Assert.Contains("'AboutPublisherAttribution'", attribution, StringComparison.Ordinal);
+        Assert.Contains("AboutPublisherAttribution.Text", attribution, StringComparison.Ordinal);
+        Assert.Contains("PASS: AboutPublisherAttribution", attribution, StringComparison.Ordinal);
 
         var top = FunctionBody(source, "function Set-SettingsScrollTop {");
         Assert.Contains("Get-SettingsScrollPattern", top, StringComparison.Ordinal);
@@ -1222,7 +1238,14 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("'AboutWslcSetupLink'", sections, StringComparison.Ordinal);
         Assert.Contains("Assert-AboutRevealHasNoCompetingAnimation", sections,
             StringComparison.Ordinal);
-        Assert.Contains("Assert-AboutSetupVisibleWithoutScroll 'Light first'", sections,
+        Assert.Contains(
+            "Assert-AboutSetupVisibleWithoutScroll 'Light first' $aboutExpandedObserved",
+            sections, StringComparison.Ordinal);
+        Assert.Contains("Assert-AboutSetupVisibleWithoutScroll 'post-resize' " +
+            "$postResizeExpandedObserved", sections, StringComparison.Ordinal);
+        Assert.Contains("Assert-AboutPublisherAttributionVisible $aboutExpandedObserved",
+            sections, StringComparison.Ordinal);
+        Assert.Contains("Save-AboutScreenshotAtHead 'Light-first'", sections,
             StringComparison.Ordinal);
         Assert.Contains("Assert-AboutSetupVisibleWithReleaseNotesOpen", sections,
             StringComparison.Ordinal);
@@ -3520,6 +3543,7 @@ public sealed class NativeSmokeRuntimeTests
         var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.AgentSandboxesPopulatedArgument}'";
         Assert.Contains("[Parameter(ParameterSetName = 'AgentSandboxes')]\n" +
             "    [Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]\n" +
+            "    [Parameter(ParameterSetName = 'AgentSandboxesPseudoLocale', Mandatory)]\n" +
             "    [switch] $AgentSandboxes,",
             source, StringComparison.Ordinal);
         Assert.Contains("[Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]\n" +
@@ -3537,9 +3561,22 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal(3, Regex.Count(journey, @"MachineId = '"));
         Assert.Contains("MachineId = '9abcdef0000000000000000000000003'", journey, StringComparison.Ordinal);
         Assert.Contains("foreach ($theme in 'Light', 'Dark')", journey, StringComparison.Ordinal);
-        Assert.Contains("StartsWith('TTL ends '", journey, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'AgentSandboxCaptionDeadline'", journey, StringComparison.Ordinal);
+        Assert.Contains("if ($PseudoLocale) { $captionFormat = Get-PseudoText $captionFormat }",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("$captionFormat.IndexOf('{0}', [StringComparison]::Ordinal)", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("$_.Current.Name.StartsWith($captionPrefix, [StringComparison]::Ordinal)",
+            journey, StringComparison.Ordinal);
         Assert.Contains("[string]::new([char] $sandbox.ContainerCharacter, 64)", journey, StringComparison.Ordinal);
-        Assert.Contains("$expectedName = \"Copy container ID $containerId\"", journey, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'AgentSandboxCopyContainerIdName'", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("$expectedName = $copyContainerNameFormat -f $containerId", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'AgentSandboxContainerIdName'", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("$containerIdTextName = $containerIdTextNameFormat -f $containerId",
+            journey, StringComparison.Ordinal);
         Assert.Contains("Current.IsKeyboardFocusable", journey, StringComparison.Ordinal);
         Assert.Contains("AgentSandboxCopyAdjacencyFailed; Theme=$theme; Id=$($sandbox.MachineId)",
             journey, StringComparison.Ordinal);
@@ -5082,12 +5119,23 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal("qps-ploc", NativeSmokeRuntime.PseudoLocaleTag);
 
         var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
-        var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.PseudoLocaleArgument}'";
+        var argument =
+            $"$startInfo.Arguments = ($startInfo.Arguments + ' {NativeSmokeRuntime.PseudoLocaleArgument}').Trim()";
         var preflight = script.IndexOf("'Test-UiSmokePayload.ps1')", StringComparison.Ordinal);
         var selection = script.IndexOf(argument, StringComparison.Ordinal);
         var launch = script.IndexOf("$process = Invoke-StartupProcess $startInfo", StringComparison.Ordinal);
         Assert.True(preflight >= 0 && preflight < selection && selection < launch);
-        Assert.Contains("[Parameter(ParameterSetName = 'PseudoLocale')]\n    [switch] $PseudoLocale,", script, StringComparison.Ordinal);
+        Assert.Contains(
+            "[Parameter(ParameterSetName = 'PseudoLocale')]\n" +
+            "    [Parameter(ParameterSetName = 'AgentSandboxesPseudoLocale', Mandatory)]\n" +
+            "    [Parameter(ParameterSetName = 'ContainerDetailsPseudoLocale', Mandatory)]\n" +
+            "    [switch] $PseudoLocale,",
+            script, StringComparison.Ordinal);
+        Assert.Contains(
+            "[Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]\n" +
+            "    [Parameter(ParameterSetName = 'AgentSandboxesPseudoLocale', Mandatory)]\n" +
+            "    [switch] $AgentSandboxes,",
+            script, StringComparison.Ordinal);
         Assert.Contains("$marker = '^\\[.+~\\]$'", script, StringComparison.Ordinal);
         Assert.Contains("if ($item.Current.Name -notmatch $marker -or $item.Current.Name -ne $pseudoLabel)", script, StringComparison.Ordinal);
         Assert.Contains("$settledTitle.Current.Name -notmatch $marker", script, StringComparison.Ordinal);
@@ -5126,6 +5174,42 @@ public sealed class NativeSmokeRuntimeTests
             imageEnvironment, StringComparison.Ordinal);
         Assert.DoesNotContain("By-Name 'PATH=", imageEnvironment, StringComparison.Ordinal);
         Assert.DoesNotContain("<redacted>", imageEnvironment, StringComparison.Ordinal);
+
+        var agentSandboxes = FunctionBody(script, "function Assert-AgentSandboxesJourney {");
+        Assert.Contains("Get-ResourceValue 'AgentSandboxCaptionDeadline'", agentSandboxes,
+            StringComparison.Ordinal);
+        Assert.Contains("if ($PseudoLocale) { $captionFormat = Get-PseudoText $captionFormat }",
+            agentSandboxes, StringComparison.Ordinal);
+        Assert.Contains("$captionFormat.IndexOf('{0}', [StringComparison]::Ordinal)",
+            agentSandboxes, StringComparison.Ordinal);
+        Assert.Contains("$_.Current.Name.StartsWith($captionPrefix, [StringComparison]::Ordinal)",
+            agentSandboxes, StringComparison.Ordinal);
+        Assert.DoesNotContain("StartsWith('TTL ends '", agentSandboxes, StringComparison.Ordinal);
+        var alignment = FunctionBody(script, "function Assert-ContainerOverviewAlignment {");
+        Assert.Contains("ContainerDetailsRuntimeImageLabel_Name", alignment,
+            StringComparison.Ordinal);
+        Assert.Contains("ContainerDetailsNetworkingMountsLabel_Ports", alignment,
+            StringComparison.Ordinal);
+        Assert.Contains("PropertyGridAlignmentFailed", alignment, StringComparison.Ordinal);
+        var containerPseudo = FunctionBody(
+            script, "function Assert-PseudoLocaleContainerDetails {");
+        Assert.Contains("Get-PseudoText", containerPseudo, StringComparison.Ordinal);
+        Assert.Contains("Assert-ContainerOverviewAlignment", containerPseudo,
+            StringComparison.Ordinal);
+        Assert.Contains("pseudo-details-overview", containerPseudo, StringComparison.Ordinal);
+        Assert.Contains("pseudo-details-inspect", containerPseudo, StringComparison.Ordinal);
+        Assert.Contains(
+            "[Parameter(ParameterSetName = 'ContainerDetailsPseudoLocale', Mandatory)]\n" +
+            "    [switch] $ContainerDetails,", script, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($PseudoLocale) { Assert-PseudoLocaleContainerDetails }",
+            script, StringComparison.Ordinal);
+        var guidePseudo = FunctionBody(script, "function Assert-PseudoLocaleUserGuide {");
+        Assert.Contains("Getting started", guidePseudo, StringComparison.Ordinal);
+        Assert.Contains("Monospace = '%LOCALAPPDATA%'", guidePseudo, StringComparison.Ordinal);
+        Assert.Contains("pseudo-user-guide", guidePseudo, StringComparison.Ordinal);
+        Assert.Contains("pseudo-user-guide-code", guidePseudo, StringComparison.Ordinal);
+        Assert.Contains("Assert-PseudoLocaleUserGuide", journey, StringComparison.Ordinal);
 
         var resize = FunctionBody(script, "function Assert-ContainersToolbarHeightResize");
         Assert.Contains("Wait-ContainersToolbarScrollState $false", resize, StringComparison.Ordinal);
@@ -5472,6 +5556,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Assert-Calls 0 $terminateTrace", body, StringComparison.Ordinal);
         Assert.Contains("Close-SessionFlyout", body, StringComparison.Ordinal);
         Assert.Contains("Find-RowByText $staleList $longStaleName", body, StringComparison.Ordinal);
+        Assert.Equal(2, body.Split("*last-known snapshot; stale*").Length - 1);
         Assert.Contains("$inspectorName.Current.Name -cne $longStaleName", body, StringComparison.Ordinal);
         Assert.Contains(
             "Select-Navigation 'NavigateContainers' 'Containers after late owned-session termination'",
@@ -6430,6 +6515,24 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void MinimumSizeHarnessProvesEveryConnectedToolbarControlFitsItsViewport()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var alignment = FunctionBody(source, "function Assert-ContainerToolbarAlignment([string] $Theme) {");
+        Assert.Contains("$viewport = Wait-ForUi { By-Id 'ContainersControlsViewport' }",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains("Assert-VisibleBounds $control.Element $viewport.Current.BoundingRectangle",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains("Assert-VisibleBounds $control.Element $window.Current.BoundingRectangle",
+            alignment, StringComparison.Ordinal);
+        var minimum = FunctionBody(source, "function Assert-MinimumSizeContainerToolbar {");
+        Assert.Contains("Assert-Calls 2 $connectedTrace", minimum, StringComparison.Ordinal);
+        Assert.Contains("Assert-ContainerToolbarAlignment 'Light'", minimum, StringComparison.Ordinal);
+        Assert.Contains("Assert-MinimumSizeContainerToolbar", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void PrerequisiteRetryRevealsChecklistAndCheckAgainBeforeItsVisibilityCheck()
     {
         var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
@@ -6862,11 +6965,13 @@ public sealed class NativeSmokeRuntimeTests
 
         var measure = source.IndexOf("if ($MinimumSize) { Measure-PageLayout $destination $destinations[$destination] }",
             StringComparison.Ordinal);
+        var connectedToolbar = source.IndexOf("Assert-MinimumSizeContainerToolbar", measure, StringComparison.Ordinal);
         var passReturn = source.IndexOf(
-            "if ($MinimumSize) { Write-Host 'PASS: minimum-size layout measured on all destinations.'; return }",
-            StringComparison.Ordinal);
+            "Write-Host 'PASS: minimum-size layout measured on all destinations and the connected Containers toolbar.'",
+            connectedToolbar, StringComparison.Ordinal);
         var themes = source.IndexOf("foreach ($theme in 'Light', 'Dark') {", passReturn, StringComparison.Ordinal);
-        Assert.True(measure >= 0 && measure < passReturn && passReturn >= 0 && passReturn < themes);
+        Assert.True(measure >= 0 && measure < connectedToolbar &&
+            connectedToolbar < passReturn && passReturn < themes);
     }
 
     [Fact]
@@ -7706,9 +7811,10 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("-not $message -or -not (Test-VisibleBounds $message $windowRect)", unavailable,
             StringComparison.Ordinal);
-        Assert.Contains("-not $start -or -not (Test-VisibleBounds $start $windowRect)", unavailable,
+        Assert.Contains("($start -and -not $start.Current.IsOffscreen)", unavailable,
             StringComparison.Ordinal);
-        Assert.Contains("$start.Current.IsEnabled", unavailable, StringComparison.Ordinal);
+        Assert.Contains("($reference -and -not $reference.Current.IsOffscreen)", unavailable,
+            StringComparison.Ordinal);
         var cancel = unavailable.IndexOf("Close-Dialog 'Pull unavailable' 'ImagesPullOpenButton'",
             StringComparison.Ordinal);
         var trace = unavailable.IndexOf("Assert-Calls $Calls $Trace", cancel, StringComparison.Ordinal);
@@ -8043,7 +8149,7 @@ public sealed class NativeSmokeRuntimeTests
             "image pull steps must run in the harness order: decline, dispatch-free check, declined status, confirm, completion, absent, refresh, on-screen");
         Assert.DoesNotContain("Invoke-Button 'RefreshButton'", journey, StringComparison.Ordinal);
         Assert.Contains("Refresh to include changes from the image pull", journey, StringComparison.Ordinal);
-        Assert.Contains("$status.Current.Name -eq $afterPullImages", journey, StringComparison.Ordinal);
+        Assert.Contains("-not $status -or $status.Current.IsOffscreen", journey, StringComparison.Ordinal);
 
         var fake = File.ReadAllText(RepoFile("src", "PodWin.App", "NativeSmokeRuntime.cs")).ReplaceLineEndings("\n");
         Assert.Contains("internal const string OwnedPullReference = \"example.invalid/podwin/pulled:fixture\";", fake,
@@ -8107,16 +8213,16 @@ public sealed class NativeSmokeRuntimeTests
         var completedCalls = Step("Assert-Calls 2 $pullTrace", completedShot);
         var failBox = Step("Open-ImagePullDialog 'example.invalid/podwin/failing:fixture'", completedCalls);
         var failConsent = Step("'pull consent title (failure)'", failBox);
-        var failNotice = Step("Wait-ForUi { Visible-Name 'Operation failed' } 'visible failure notice'", failConsent);
+        var failNotice = Step("Wait-ForUi { Visible-Name 'Operation failed' } 'visible failure outcome title'", failConsent);
         var failMessage = Step("Wait-ForUi { By-Name $failedNotice } 'the honest image pull failure message'", failNotice);
-        var failAbsent = Step("'the failed pull has no page outcome banner'", failMessage);
-        var failStatus = Step("'the images inventory marked stale after the failed pull'", failAbsent);
+        var failAbsent = Step("Wait-InViewport { By-Id 'ImagePullRefresh' } 'the failed pull refresh action'", failMessage);
+        var failStatus = Step("'the duplicate stale inventory sentence hidden behind the failed pull outcome'", failAbsent);
         var failCalls = Step("Assert-Calls 2 $failTrace", failStatus);
         var failNoCompletion = Step("if (By-Name $completed) { throw 'A failed pull reported completion.' }", failCalls);
         var cancelBox = Step("Open-ImagePullDialog 'example.invalid/podwin/cancelable:fixture'", failNoCompletion);
         var declineConsent = Step("'pull consent title (decline before cancel)'", cancelBox);
-        var declineNotice = Step("Wait-ForUi { Visible-Name 'Operation failed' } 'the failure notice kept after a declined retry'", declineConsent);
-        var declineMessage = Step("'the failure message kept after a declined retry'", declineNotice);
+        var declineNotice = Step("-not (By-Id 'ImagePullOutcome') -and -not (By-Name $failedNotice)", declineConsent);
+        var declineMessage = Step("'the declined new pull draft leaves no stale outcome'", declineNotice);
         var declineCalls = Step("Assert-Calls 2 $failTrace", declineMessage);
         var cancelConfirm = Step("'pull consent title (cancel)'", declineCalls);
         var cancelProgress = Step("Wait-ForUi { By-NamePrefix 'Downloading: latest layer' } 'the in-flight pull progress'", cancelConfirm);

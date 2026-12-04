@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -42,6 +42,7 @@ public sealed partial class ImagesPage : Page
         supported && otherwiseVisible ? Visibility.Visible : Visibility.Collapsed;
 
     public static Visibility Invert(bool value) => value ? Visibility.Collapsed : Visibility.Visible;
+    public static string FormatImageSize(string size) => ImagesViewModel.FormatSize(size);
     public ImagesPage()
     {
         InitializeComponent();
@@ -130,11 +131,14 @@ public sealed partial class ImagesPage : Page
     {
         if (e.PropertyName == nameof(ImagePullViewModel.IsOwnerRunning))
             UpdatePullOpenAccent();
+        if (e.PropertyName == nameof(ImagePullViewModel.IsPulling))
+            UpdatePullOpenAccent();
     }
 
     private void UpdatePullOpenAccent()
     {
-        var key = ViewModel.Pull.IsOwnerRunning ? "ImagesPullOpenAccentStyle" : "ImagesPullOpenDefaultStyle";
+        var key = ViewModel.Pull.IsOwnerRunning && ViewModel.Pull.IsIdle
+            ? "ImagesPullOpenAccentStyle" : "ImagesPullOpenDefaultStyle";
         var style = (Style)Resources[key];
         if (ReferenceEquals(ImagesPullOpenButton.Style, style))
             return;
@@ -184,12 +188,6 @@ public sealed partial class ImagesPage : Page
         if (sender is not MenuFlyoutItem { Tag: ImageListItem row } || !ViewModel.CanUseIdentity(row))
             return;
         await ShowDetailsAsync(row);
-    }
-
-    private async void SelectedDetails_Click(object sender, RoutedEventArgs e)
-    {
-        if (ViewModel.CanInspectSelected && ViewModel.SelectedImage is { } row)
-            await ShowDetailsAsync(row);
     }
 
     private async void ImageList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)

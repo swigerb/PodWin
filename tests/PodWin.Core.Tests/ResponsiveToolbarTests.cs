@@ -46,18 +46,29 @@ public sealed class ResponsiveToolbarTests
     }
 
     [Fact]
-    public void YieldsOnlyTheHeightNeededToPreserveMinimumContent()
+    public void NeverClipsTheToolbarToPreserveMinimumContent()
     {
         var cap = ResponsiveToolbar.CalculateMaxHeight(
             hostHeight: 300,
             naturalHeight: 220,
             minimumContentHeight: 96 + 24);
 
-        Assert.Equal(180, cap);
+        Assert.Equal(220, cap);
     }
 
     [Fact]
-    public void ReturnsZeroWhenHostIsSmallerThanMinimumContent()
+    public void KeepsBothToolbarRowsVisibleWhenLargeTextLeavesOnlyAPartialViewport()
+    {
+        var cap = ResponsiveToolbar.CalculateMaxHeight(
+            hostHeight: 280,
+            naturalHeight: 101,
+            minimumContentHeight: 226);
+
+        Assert.Equal(101, cap);
+    }
+
+    [Fact]
+    public void RetainsNaturalToolbarHeightWhenHostIsSmallerThanMinimumContent()
     {
         var cap = ResponsiveToolbar.CalculateMaxHeight(
             hostHeight: 80,
@@ -65,7 +76,6 @@ public sealed class ResponsiveToolbarTests
             minimumContentHeight: 96);
 
         Assert.False(double.IsNaN(cap));
-        Assert.True(cap >= 0);
-        Assert.Equal(0, cap);
+        Assert.Equal(160, cap);
     }
 }

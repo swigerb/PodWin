@@ -526,7 +526,8 @@ public sealed class PageViewModelTests
         await Assert.ThrowsAsync<IOException>(() => read);
 
         Assert.Equal(ContainerInventoryState.Stale, model.InventoryState);
-        Assert.StartsWith("Stale:", model.InventoryStatus);
+        Assert.Empty(model.InventoryStatus);
+        Assert.False(model.IsStatusVisible);
         Assert.Equal(captured, model.CapturedAt);
         Assert.Equal(Caption(empty ? "0 of 0 containers (last known)" : "1 of 2 containers (last known)", captured),
             model.ItemCountText);
@@ -577,7 +578,10 @@ public sealed class PageViewModelTests
             model.ReadInventoryAsync(token => Task.FromCanceled<Inventory>(token), cancellation.Token));
         Assert.Equal(retainRows ? ContainerInventoryState.Stale : ContainerInventoryState.Failed, model.InventoryState);
         Assert.False(model.IsLoading);
-        Assert.Contains("canceled", model.InventoryStatus);
+        if (retainRows)
+            Assert.Empty(model.InventoryStatus);
+        else
+            Assert.Contains("canceled", model.InventoryStatus, StringComparison.Ordinal);
         Assert.Equal(retainRows ? new[] { web } : [], model.Items);
     }
 
@@ -771,9 +775,8 @@ public sealed class PageViewModelTests
 
         Assert.Equal(InventoryStaleReason.ImagePull, inventory.StaleReason);
         Assert.Equal(ContainerInventoryState.Stale, inventory.InventoryState);
-        Assert.Contains("An image pull may have changed this inventory",
-            inventory.InventoryStatus, StringComparison.Ordinal);
-        Assert.Contains("current containers", inventory.InventoryStatus, StringComparison.Ordinal);
+        Assert.Empty(inventory.InventoryStatus);
+        Assert.False(inventory.IsStatusVisible);
         Assert.Equal("An image pull may have changed this inventory. Refresh to see current images.",
             images.InventoryStatus);
         Assert.DoesNotContain("read failed", inventory.InventoryStatus, StringComparison.OrdinalIgnoreCase);
@@ -785,7 +788,8 @@ public sealed class PageViewModelTests
                 CancellationToken.None));
 
         Assert.Equal(InventoryStaleReason.ReadFailed, inventory.StaleReason);
-        Assert.Contains("read failed or was canceled", inventory.InventoryStatus, StringComparison.Ordinal);
+        Assert.Empty(inventory.InventoryStatus);
+        Assert.False(inventory.IsStatusVisible);
         Assert.Contains("read failed or was canceled", images.InventoryStatus, StringComparison.Ordinal);
     }
 

@@ -50,6 +50,9 @@
                                           AutomationProperties.AccessibilityView="Raw" />
                             </MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="ActionReasonItem" x:Uid="ContainerActionUnavailableReason"
+                                        IsEnabled="False" Visibility="Collapsed"
+                                        AutomationProperties.AutomationId="ContainerDetailsActionReason" />
                     </MenuFlyout>
                 </Button.Flyout>
             </Button>
@@ -188,6 +191,7 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Uid="ContainerDetailsEnvironmentVariablesHeading"
                                        Style="{ThemeResource SubtitleTextBlockStyle}"
+                                       TextWrapping="WrapWholeWords"
                                        VerticalAlignment="Center" />
                             <Button Grid.Column="1" x:Name="ContainerDetailsReveal" x:Uid="ContainerDetailsReveal"
                                     Click="Reveal_Click" AccessKey="R"
@@ -263,6 +267,7 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Uid="ContainerDetailsRawInspectJsonHeading"
                                        Style="{ThemeResource SubtitleTextBlockStyle}"
+                                       TextWrapping="WrapWholeWords"
                                        VerticalAlignment="Center" />
                             <Button Grid.Column="1" x:Uid="ContainerDetailsCopyJson"
                                     Click="CopyJson_Click" AccessKey="J"
