@@ -320,6 +320,10 @@ param(
     [switch] $ImagePull,
     [Parameter(ParameterSetName = 'Volumes')]
     [switch] $Volumes,
+    [Parameter(ParameterSetName = 'ImageRemove')]
+    [switch] $ImageRemove,
+    [Parameter(ParameterSetName = 'ImagePrune')]
+    [switch] $ImagePrune,
     [Parameter(ParameterSetName = 'AgentSandboxes')]
     [Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]
     [Parameter(ParameterSetName = 'AgentSandboxesPseudoLocale', Mandatory)]
@@ -9475,6 +9479,127 @@ $startupTrace = if ($Arm64) {
 $connectedTrace = "$startupTrace,gate:Inventory,info,containers,images"
 $failedTrace = "$connectedTrace,gate:Inventory,info,containers-fail"
 
+function Assert-ImageRemoveJourney {
+    Open-SessionFlyout
+    $picker = Wait-ForUi { By-Id 'SessionPicker' } 'external image session picker'
+    $picker.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    $sessionItem = Wait-ForUi {
+        $items = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+            [System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::NameProperty, 'UI smoke'))
+        $items | Where-Object {
+            $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ListItem -and
+            $_.Current.ProcessId -eq $process.Id
+        } | Select-Object -First 1
+    } 'UI smoke picker item for image Remove'
+    $sessionItem.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Invoke-Button 'ConnectButton'
+    $null = Wait-ForUi { Visible-Name 'Connect to UI smoke?' } 'image remove connection consent'
+    Invoke-Button 'PrimaryButton'
+    Assert-Calls 2 $connectedTrace
+    Set-DialogAppearance 'Dark'
+    Select-Navigation 'NavigateImages' 'Images navigation for Remove consent'
+    $actions = Wait-ForUi {
+        $element = By-IdPrefix 'ImagesRowActions_'
+        if ($element -and $element.Current.IsEnabled) { $element }
+    } 'enabled synthetic image row actions'
+    $actions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Invoke-Button 'ImageRemoveAction_' -Prefix -Popup
+    $null = Wait-ForUi { By-Id 'ConsentFieldValue0' } 'specific image Remove confirmation'
+    Assert-FocusedId 'CloseButton' 'Cancel is the default image Remove action'
+    if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne 'fedcba987654 smoke:latest' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue1')) -cne 'UI smoke' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'fedcba987654: 1' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue3')) -cne 'No') {
+        throw 'The image Remove confirmation did not name the exact target, session, usage, and --force state.'
+    }
+    $force = Wait-ForUi { By-Id 'ImageRemoveForce' } 'explicit image force option'
+    $force.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+    Save-DetailsScreenshot 'image-remove-confirm-dark'
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'ConsentFieldValue0') } `
+        'image Remove confirmation to close after Cancel'
+    Assert-Calls 2 $connectedTrace
+
+    $actions = Wait-ForUi {
+        $element = By-IdPrefix 'ImagesRowActions_'
+        if ($element -and $element.Current.IsEnabled) { $element }
+    } 'image row actions after Cancel'
+    $actions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Invoke-Button 'ImageRemoveAction_' -Prefix -Popup
+    $null = Wait-ForUi { By-Id 'ConsentFieldValue0' } 'reopened image Remove confirmation'
+    $force = Wait-ForUi { By-Id 'ImageRemoveForce' } 'reopened explicit image force option'
+    $force.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi {
+        $status = By-Id 'ImagesActionStatus'
+        if ($status -and $status.Current.Name.Contains('removed')) { $status }
+    } 'successful image Remove result'
+    $removedTrace = "$connectedTrace,gate:ImageRemove,info,containers,images,image-remove:sha256:fedcba987654,gate:Inventory,info,containers,images"
+    Assert-Calls 6 $removedTrace
+    Write-Host "PASS: image Remove canceled without mutation, then recorded exactly one consented fake mutation; $removedTrace"
+}
+
+function Assert-ImagePruneJourney {
+    Open-SessionFlyout
+    $picker = Wait-ForUi { By-Id 'SessionPicker' } 'external prune session picker'
+    $picker.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    $sessionItem = Wait-ForUi {
+        $items = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+            [System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::NameProperty, 'UI smoke'))
+        foreach ($item in $items) {
+            if ($item.Current.ControlType.Id -eq
+                [System.Windows.Automation.ControlType]::ListItem.Id) { return $item }
+        }
+    } 'fake image prune session'
+    $sessionItem.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Invoke-Button 'ConnectButton'
+    Invoke-Button 'PrimaryButton'
+    Assert-Calls 2 $connectedTrace
+    Set-DialogAppearance 'Dark'
+    Select-Navigation 'NavigateImages' 'Images navigation for prune consent'
+    $prune = Wait-ForUi {
+        $button = By-Id 'ImagesPruneButton'
+        if ($button -and $button.Current.IsEnabled) { $button }
+    } 'enabled unused-image prune action'
+    $prune.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $null = Wait-ForUi { By-Id 'ConsentFieldValue0' } 'exact image prune confirmation'
+    Assert-FocusedId 'CloseButton' 'Cancel is the default image prune action'
+    if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne 'fedcba987654 <none>:<none>' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue1')) -cne 'UI smoke' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'fedcba987654: 0' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue3')) -cne 'No') {
+        throw 'The image prune confirmation did not show the exact preview, session, usage, and no-force state.'
+    }
+    Save-DetailsScreenshot 'image-prune-confirm-dark'
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'ConsentFieldValue0') } 'image prune confirmation to close after Cancel'
+    Assert-Calls 2 $connectedTrace
+
+    Invoke-Button 'ImagesPruneButton'
+    $null = Wait-ForUi { By-Id 'ConsentFieldValue0' } 'reopened image prune confirmation'
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi {
+        $status = By-Id 'ImagesActionStatus'
+        if ($status -and $status.Current.Name.Contains('removed')) { $status }
+    } 'successful image prune result'
+    $prunedTrace = "$connectedTrace,gate:ImageRemove,info,containers,images,image-prune:sha256:fedcba987654,gate:Inventory,info,containers,images"
+    Assert-Calls 6 $prunedTrace
+
+    Invoke-Button 'ImagesPruneButton'
+    $nothing = Wait-ForUi {
+        $status = By-Id 'ImagesActionStatus'
+        if ($status -and $status.Current.Name.Contains('Nothing to remove')) { $status }
+    } 'empty image prune preview'
+    if (By-Id 'ConsentFieldValue0') { throw 'An empty prune preview opened a confirmation dialog.' }
+    Assert-Calls 6 $prunedTrace
+    Write-Host "PASS: image prune showed the exact preview; Cancel made zero mutations; consent recorded exactly one; $prunedTrace"
+    Write-Host 'PASS: empty image prune preview showed Nothing to remove without another mutation.'
+}
+
 $dialogTolerance = 4.0
 $dialogMargins = [System.Collections.Generic.List[double]]::new()
 
@@ -12299,6 +12424,8 @@ try {
     if ($LargeInventory) { $startInfo.Arguments = '--native-smoke-large-inventory' }
     if ($ContainerActions) { $startInfo.Arguments = '--native-smoke-container-actions' }
     if ($Volumes) { $startInfo.Arguments = '--native-smoke-volumes' }
+    if ($ImageRemove) { $startInfo.Arguments = '--native-smoke-image-remove' }
+    if ($ImagePrune) { $startInfo.Arguments = '--native-smoke-image-prune' }
     if ($LongSessionName) { $startInfo.Arguments = '--native-smoke-long-session-name' }
     if ($SecondInstance) { $startInfo.Arguments = '--native-smoke-single-instance' }
     if ($PseudoLocale -and -not $Arm64) {
@@ -12469,6 +12596,18 @@ try {
     if ($Volumes) {
         $phase = 'read-only volume inventory and details'
         Assert-VolumesJourney
+        return
+    }
+
+    if ($ImageRemove) {
+        $phase = 'specific image remove consent'
+        Assert-ImageRemoveJourney
+        return
+    }
+
+    if ($ImagePrune) {
+        $phase = 'exact image prune consent'
+        Assert-ImagePruneJourney
         return
     }
 

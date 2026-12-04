@@ -106,7 +106,8 @@ internal sealed class NativeSmokeRuntime(
     NativeSmokeAgentSandboxScenario agentSandboxScenario = NativeSmokeAgentSandboxScenario.Unavailable,
     TimeSpan? lateTerminationDelayOverride = null, bool retainedReusable = false,
     bool updateRestart = false, bool updateRestartFailure = false, Action<string>? updateApplyDiagnostic = null,
-    bool retainedSandboxStorage = false, bool arm64 = false, bool containerActions = false)
+    bool retainedSandboxStorage = false, bool arm64 = false, bool containerActions = false,
+    bool imageRemove = false, bool imagePrune = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     DirectUpdates.IUpdateBackend, IPrivateStorageRepairer
 {
@@ -122,6 +123,8 @@ internal sealed class NativeSmokeRuntime(
     internal const string LargeInventoryArgument = "--native-smoke-large-inventory";
     internal const string VolumesArgument = "--native-smoke-volumes";
     internal const string ContainerActionsArgument = "--native-smoke-container-actions";
+    internal const string ImageRemoveArgument = "--native-smoke-image-remove";
+    internal const string ImagePruneArgument = "--native-smoke-image-prune";
     internal const int LargeInventoryRows = 1000;
     internal const int VolumeInventoryRows = 40;
     internal const string LongSessionNameArgument = "--native-smoke-long-session-name";
@@ -176,6 +179,7 @@ internal sealed class NativeSmokeRuntime(
     private readonly List<string> trace = [];
     private int discoveryChecks;
     private int inventoryReads;
+    private int imageMutations;
     private int ownedStage;
     private bool ownedRegistered;
     private volatile bool ownedImagePulled;
@@ -190,6 +194,7 @@ internal sealed class NativeSmokeRuntime(
     private AppSettings settings = offscreenPlacement ? new(Placement: OffscreenPlacement) : new();
     private NativeSmokeAgentSandboxSnapshot agentSandbox = AgentSandboxSnapshotFor(agentSandboxScenario);
     internal int InventoryReads => Volatile.Read(ref inventoryReads);
+    internal int ImageMutations => Volatile.Read(ref imageMutations);
     internal int AgentSandboxOperations => Volatile.Read(ref agentSandboxOperations);
     internal bool IsAgentOperationConsent => agentSandboxScenarioMode ==
         NativeSmokeAgentSandboxScenario.OperationConsent;
@@ -276,6 +281,8 @@ internal sealed class NativeSmokeRuntime(
         if (containerActions && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The container-actions native smoke scenario runs alone.", nameof(arguments));
+        var imageRemove = arguments.Contains(ImageRemoveArgument, StringComparer.Ordinal);
+        var imagePrune = arguments.Contains(ImagePruneArgument, StringComparer.Ordinal);
         if ((agentKill || agentMcpEnable || agentOperationConsent) &&
             (retry || succeed || fail || late || large || offscreen || longName || consent))
             throw new ArgumentException("The agent sandbox mutation scenarios run alone.", nameof(arguments));
@@ -283,6 +290,11 @@ internal sealed class NativeSmokeRuntime(
                 agentDisabled || agentServing || agentPopulated || agentKill || agentMcpEnable ||
                 agentOperationConsent))
             throw new ArgumentException("The volumes native smoke scenario runs alone.", nameof(arguments));
+        if ((imageRemove || imagePrune) && (retry || succeed || fail || late || large || offscreen || longName || consent ||
+                containerActions || imageRemove && imagePrune ||
+                volumes || agentDisabled || agentServing || agentPopulated || agentKill || agentMcpEnable ||
+                agentOperationConsent))
+            throw new ArgumentException("The image mutation native smoke scenarios run alone.", nameof(arguments));
         if (retainedReusableScenario && (retry || succeed || fail || late || large || volumes || offscreen || longName || consent ||
                 agentDisabled || agentServing || agentPopulated || agentKill || agentMcpEnable || agentOperationConsent))
             throw new ArgumentException("The retained-reusable native smoke scenario runs alone.", nameof(arguments));
@@ -316,7 +328,8 @@ internal sealed class NativeSmokeRuntime(
             : agentDisabled ? NativeSmokeAgentSandboxScenario.Disabled : NativeSmokeAgentSandboxScenario.Unavailable,
             retainedReusable: retainedReusableScenario, updateRestart: updateRestart,
             updateRestartFailure: updateRestartFailure, updateApplyDiagnostic: updateApplyDiagnostic, retainedSandboxStorage: retainedStorageScenario,
-            arm64: arm64, containerActions: containerActions);
+            arm64: arm64, containerActions: containerActions, imageRemove: imageRemove,
+            imagePrune: imagePrune);
     }
 
     private static NativeSmokeAgentSandboxSnapshot AgentSandboxSnapshotFor(NativeSmokeAgentSandboxScenario scenario) =>
@@ -695,6 +708,18 @@ internal sealed class NativeSmokeRuntime(
             return Task.FromResult(new CommandResult(
                 0, action == "rm" ? ContainerActionsId : "", ""));
         }
+        if (arguments.ToArray() is
+            ["--session", "UI smoke", "image", "remove", SmokeImageId, "--no-prune",
+                .. var imageRemoveOptions] &&
+            (imageRemove && imageRemoveOptions is ["--force"] ||
+             imagePrune && imageRemoveOptions.Length == 0))
+        {
+            if (!imageRemove && !imagePrune)
+                throw new InvalidOperationException("Image removal is not enabled for this native smoke fixture.");
+            Interlocked.Increment(ref imageMutations);
+            Record($"{(imagePrune ? "image-prune" : "image-remove")}:{SmokeImageId[..19]}");
+            return Task.FromResult(new CommandResult(0, $"Deleted: {SmokeImageId}", ""));
+        }
         var containers = arguments.SequenceEqual(
             ["--session", "UI smoke", "container", "list", "--all", "--no-trunc", "--format", "json"]);
         var images = arguments.SequenceEqual(
@@ -705,14 +730,16 @@ internal sealed class NativeSmokeRuntime(
         lock (gate)
         {
             var read = Interlocked.Increment(ref inventoryReads);
-            failRead = !largeInventory && !volumesScenario && read > 2;
+            failRead = !largeInventory && !volumesScenario && !imageRemove && !imagePrune && read > 2;
             trace.Add((containers ? "containers" : "images") + (failRead ? "-fail" : ""));
         }
         Changed?.Invoke();
         return Task.FromResult(failRead
             ? new CommandResult(5, "", "Synthetic inventory failure.")
             : new CommandResult(0, largeInventory ? containers ? largeContainers : largeImages : containers
-                ? containerActions
+                ? imagePrune
+                    ? ""
+                    : containerActions
                     ? $$"""{"ID":"{{ContainerActionsId}}","Names":"smoke-web","Image":"smoke:latest","State":"running","Status":"Up","Ports":""}"""
                     : agentSandboxScenarioMode == NativeSmokeAgentSandboxScenario.ServingPopulated
                         ? string.Join('\n',
@@ -720,7 +747,11 @@ internal sealed class NativeSmokeRuntime(
                             $$"""{"ID":"{{new string('b', 64)}}","Names":"sandbox-b","Image":"ubuntu:24.04","State":"exited","Status":"Exited","Ports":""}""",
                             $$"""{"ID":"{{new string('c', 64)}}","Names":"sandbox-c","Image":"ubuntu:24.04","State":"running","Status":"Up","Ports":""}""")
                     : """{"ID":"smoke-container","Names":"smoke-web","Image":"smoke:latest","State":"running","Status":"Up","Ports":""}"""
-                : $$"""{"ID":"{{SmokeImageId}}","Repository":"smoke","Tag":"latest","Size":"1048576 B"}""", ""));
+                : imageMutations > 0
+                    ? ""
+                    : imagePrune
+                        ? $$"""{"ID":"{{SmokeImageId}}","Repository":"<none>","Tag":"<none>","Size":"1 MB"}"""
+                        : $$"""{"ID":"{{SmokeImageId}}","Repository":"smoke","Tag":"latest","Size":"1 MB"}""", ""));
     }
 
     internal const string ContainerActionsId =
