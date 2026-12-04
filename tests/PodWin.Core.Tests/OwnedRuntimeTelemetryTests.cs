@@ -305,6 +305,20 @@ public sealed class OwnedRuntimeTelemetryTests
     }
 
     [Fact]
+    public async Task SuccessfulStatsSnapshotCanBeEmpty()
+    {
+        await using var harness = await Harness.CreateAsync();
+        harness.Script("exit 0");
+
+        var samples = await harness.Telemetry.ReadStatsSnapshotAsync(
+            harness.Target, default).WaitAsync(timeout);
+
+        Assert.Empty(samples);
+        Assert.Equal([RuntimeOperation.JsonStats], harness.Prerequisites.Calls);
+        Assert.Equal(SessionState.Running, harness.Owner.Lifecycle!.State);
+    }
+
+    [Fact]
     public async Task ProductionSourceDrivesSubscriptionRefreshAndFailureState()
     {
         await using var harness = await Harness.CreateAsync();

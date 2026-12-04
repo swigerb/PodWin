@@ -22,6 +22,10 @@ public sealed partial class EnvironmentViewModel : ObservableObject
     private RuntimeSession? ownedSession;
     private bool canUseRuntime;
     private bool runtimeUnavailableOnThisPc;
+    private RuntimeCapabilityContext capabilityContext = new(
+        null, null, "3.0.3", System.Environment.OSVersion.Version.Build,
+        HostArchitecture.Current(),
+        RuntimeChannel.Unknown);
 
     public EnvironmentViewModel(IUiStrings strings)
     {
@@ -99,6 +103,9 @@ public sealed partial class EnvironmentViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsDiscoveryHelpVisible { get; private set; }
 
+    [ObservableProperty]
+    public partial IReadOnlyList<EnvironmentCapabilityRow> Capabilities { get; private set; } = [];
+
     public string DiscoveryAccessKey => strings.GetString("EnvironmentDiscoverAccessKey");
 
     public string StatusTitle => strings.GetString("EnvironmentStatusTitle");
@@ -113,10 +120,14 @@ public sealed partial class EnvironmentViewModel : ObservableObject
         : strings.GetString("EnvironmentUsageUnknown");
     public string CopyDiagnosticsAction => strings.GetString("EnvironmentCopyDiagnosticsAction");
 
-    public void ConfigureDiagnostics(string? version, RuntimeChannel distributionChannel)
+    public void ConfigureDiagnostics(
+        string? version, RuntimeChannel distributionChannel,
+        RuntimeCapabilityContext? observedContext = null)
     {
         podWinVersion = version;
         channel = distributionChannel;
+        capabilityContext = (observedContext ?? capabilityContext) with { Channel = distributionChannel };
+        ProjectCapabilities();
     }
 
     public void ApplyDiscovery(
@@ -153,6 +164,14 @@ public sealed partial class EnvironmentViewModel : ObservableObject
         OnPropertyChanged(nameof(VolumeStatus));
         OnPropertyChanged(nameof(NetworkStatus));
         OnPropertyChanged(nameof(UsageStatus));
+        capabilityContext = capabilityContext with
+        {
+            ClientVersion = environment?.ClientVersion,
+            // The current action gates use the discovery client version as their
+            // installed-runtime observation until the native SDK version is read.
+            InstalledRuntimeVersion = environment?.ClientVersion
+        };
+        ProjectCapabilities();
     }
 
     public void ApplyInventory(
@@ -202,6 +221,7 @@ public sealed partial class EnvironmentViewModel : ObservableObject
                 : discoveryFailed ? "EnvironmentDiscoveryFailed" : "EnvironmentNotReadYet");
         IsStatusVisible = !runtimeUnavailableOnThisPc && (discoveryFailed || inventoryProblemKey is not null);
         ProjectSessions();
+        ProjectCapabilities();
     }
 
     public string BuildDiagnosticsText() =>
@@ -216,7 +236,8 @@ public sealed partial class EnvironmentViewModel : ObservableObject
             discoveryFailed,
             connectedSession,
             inventory,
-            inventoryState));
+            inventoryState,
+            Capabilities.Select(row => row.Summary).ToArray()));
 
     public void ReportDiagnosticsCopy(bool copied)
     {
@@ -245,6 +266,24 @@ public sealed partial class EnvironmentViewModel : ObservableObject
             ? strings.GetString("EnvironmentDiscoverDisabledHelp")
             : null;
         ProjectSessions();
+        ProjectCapabilities();
+    }
+
+    private void ProjectCapabilities()
+    {
+        var channelPolicy = channel is RuntimeChannel.Direct or RuntimeChannel.Store
+            ? new PodWinChannelCapabilities(channel)
+            : null;
+        var ownerIsConfirmedRunning =
+            ownedSession is not null &&
+            connectedSession == ownedSession &&
+            sessionStatusInput?.ConnectedIsOwned == true &&
+            sessionStatusInput.OwnedState == PodWin.Core.SessionState.Running;
+        Capabilities = EnvironmentCapabilities.Project(
+            strings, capabilityContext with { Channel = channel },
+            channelPolicy?.SupportsImagePull == true,
+            channelPolicy?.SupportsAgentSandboxes == true,
+            ownerIsConfirmedRunning);
     }
 
     private void ProjectSessions()
