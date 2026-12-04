@@ -83,6 +83,32 @@ public sealed class ContainerResourceUsageViewModelTests
     }
 
     [Fact]
+    public async Task TargetChangeDuringConsentDoesNotDispatchTheRead()
+    {
+        var reads = 0;
+        var model = Create((_, _) =>
+        {
+            reads++;
+            return Task.FromResult<IReadOnlyList<ContainerStatsSample>>(
+                [Sample("id", "name", "1%", "1MiB / 1GiB")]);
+        });
+        Eligible(model);
+
+        Assert.False(await model.ReadWithConsentAsync((_, _) =>
+        {
+            model.UpdateContext(new(
+                new RuntimeSession(71, "Other"),
+                new RuntimeSession(71, "Other"),
+                SessionState.Running,
+                true));
+            return Task.FromResult(true);
+        }, default));
+        Assert.Equal(0, reads);
+        Assert.True(model.IsStale);
+        Assert.Empty(model.Rows);
+    }
+
+    [Fact]
     public async Task OwnerLossDuringReadDoesNotPublishPartialOrLateRows()
     {
         var completion = new TaskCompletionSource<IReadOnlyList<ContainerStatsSample>>(
