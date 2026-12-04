@@ -3518,6 +3518,16 @@ function Assert-OwnedSessionJourney {
         [Math]::Abs($connectedDiscoverBounds.Height - $disconnectedDiscoverBounds.Height) -gt 0.1) {
         throw "Environment Retry discovery moved after disconnect: connected=$connectedDiscoverBounds disconnected=$disconnectedDiscoverBounds."
     }
+    foreach ($staleConnectedText in 'Connected to PodWin', '0 containers', '0 images') {
+        $staleConnected = $window.FindFirst(
+            [System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::NameProperty, $staleConnectedText))
+        if ($staleConnected) {
+            throw "Disconnected Environment exposed stale hidden layout text '$staleConnectedText' to UIA."
+        }
+    }
+    Write-Host 'PASS: Environment Retry discovery kept its bounds after disconnect and stale connected metrics stayed out of UIA.'
     Assert-Calls 0 $ownedConnectTrace
 
     Invoke-Button 'EnvironmentDiscoverButton'
