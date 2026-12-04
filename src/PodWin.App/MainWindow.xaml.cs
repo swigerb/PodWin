@@ -63,6 +63,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private Microsoft.UI.Dispatching.DispatcherQueueTimer titleBarActivationRefresh = null!;
     private readonly AppServiceLifetime serviceLifetime;
     private readonly OwnedSessionService ownedSession;
+    private readonly OwnedRuntimeTelemetry ownedTelemetry;
     private readonly ContainerResourceUsageViewModel resourceUsage;
 #if PODWIN_DIRECT
     private RuntimeSession? updateConfirmedTarget;
@@ -104,6 +105,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         this.channelCapabilities = channelCapabilities;
         this.storageRepairer = storageRepairer;
         this.ownedSession = ownedSession;
+        this.ownedTelemetry = telemetry;
         resourceUsage = new(strings, (target, token) =>
         {
 #if PODWIN_UI_SMOKE
@@ -210,12 +212,17 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         titleBarActivationRefresh.Start();
         titleBarPassthroughRefresh = DispatcherQueue.CreateTimer();
         titleBarPassthroughRefresh.Interval = TimeSpan.FromMilliseconds(100);
+        titleBarPassthroughRefresh.IsRepeating = false;
         titleBarPassthroughRefresh.Tick += (_, _) =>
         {
-            titleBarPassthroughRefresh.Stop();
             if (!closing)
                 titleBarInsets.RefreshPassthroughRegions();
         };
+        ShellTitleBar.Loaded += (_, _) => ScheduleTitleBarPassthroughRefresh();
+        ShellTitleBar.SizeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();
+        CommandPaletteButton.SizeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();
+        SessionStatusButton.SizeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();
+        Root.ActualThemeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();
         Activated += Window_Activated;
         sessionFlyout = sessionFlyoutFactory.Create(
             new SessionFlyoutParts(
@@ -647,6 +654,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     private void ScheduleTitleBarPassthroughRefresh()
     {
+        if (closing)
+            return;
         titleBarPassthroughRefresh.Stop();
         titleBarPassthroughRefresh.Start();
     }
@@ -665,6 +674,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     {
         ApplyMinimumSize();
         ApplyTitleBarLayout();
+        ScheduleTitleBarPassthroughRefresh();
     }
 
     private async void PrerequisiteCheckAgain_Click(object sender, RoutedEventArgs e) => await DiscoverAsync();
@@ -1376,6 +1386,68 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 strings.GetString(key), path));
     }
 
+    private async void WatchEvents_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await WatchEventsCoreAsync();
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            ShowOperationFailureNotice(error);
+        }
+    }
+
+    private async Task WatchEventsCoreAsync()
+    {
+        if (ownedSession.Lifecycle is not { State: SessionState.Running } owner ||
+            owner.Target != connectedSession || Root.XamlRoot is not { } root)
+            return;
+        var target = owner.Target;
+#if PODWIN_UI_SMOKE
+        var source = NativeSmokeRuntime.Instance.CreateEventSource();
+#else
+        var source = ownedTelemetry.CreateEventSource(target);
+#endif
+        SessionEventsDialog? active = null;
+        void OwnerChanged(SessionState state)
+        {
+            if (ownedSession.Lifecycle is not { State: SessionState.Running } current ||
+                current.Target != target)
+                DispatcherQueue.TryEnqueue(async () =>
+                {
+                    try
+                    {
+                        if (active is not null)
+                            await active.TargetChangedAsync();
+                    }
+                    catch (Exception error) when (error is not OperationCanceledException)
+                    {
+                        ShowOperationFailureNotice(error);
+                    }
+                });
+        }
+        SessionEventsDialog CreateDialog()
+        {
+            var dialog = new SessionEventsDialog(root, target, source, strings);
+            dialog.OperationFailed += ShowOperationFailureNotice;
+            return active = dialog;
+        }
+        ownedSession.StateChanged += OwnerChanged;
+        try
+        {
+            await ContentDialogPresenter.ShowOwnedAsync(
+                root,
+                CreateDialog,
+                null,
+                lifetime.Token);
+        }
+        finally
+        {
+            ownedSession.StateChanged -= OwnerChanged;
+        }
+    }
+
     private void UpdateControls()
     {
 #if PODWIN_DIRECT
@@ -1399,6 +1471,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         var hasTarget = flowIdle && sessionFlow.Target is not null;
         ObserveOwnedSessionButton.IsEnabled = hasTarget;
         TerminateOwnedSessionButton.IsEnabled = hasTarget && sessionFlow.State != SessionState.Stopped;
+        WatchEventsButton.IsEnabled = canUseRuntime && CanWatchEvents;
         var canRefresh = canUseRuntime && connectedSession is not null;
         viewModel.Containers.CanRefresh = viewModel.Images.CanRefresh = canRefresh;
         viewModel.Containers.SetMutationContext(
@@ -1415,6 +1488,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         // Enabled state and visibility are final here; make sure focus still lives inside an open flyout.
         sessionFlyout.KeepFocus();
     }
+
+    private bool CanWatchEvents =>
+        ownedSession.Lifecycle is { State: SessionState.Running } owner &&
+        owner.Target == connectedSession;
 
     private void UpdateResourceUsageContext()
     {
@@ -1936,7 +2013,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         DispatcherQueue.TryEnqueue(() =>
         {
             if (!closing)
+            {
                 ApplyNavigationPaneTextScale(sender.TextScaleFactor);
+                ScheduleTitleBarPassthroughRefresh();
+            }
         });
 
     private void ApplyNavigationPaneTextScale(double textScaleFactor) =>
