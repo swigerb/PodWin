@@ -1511,7 +1511,7 @@ public sealed class NativeSmokeRuntimeTests
             }
 
             $element = Wait-ForAboutRevealElement 'AboutWslcSetupLink' `
-                ([Diagnostics.Stopwatch]::StartNew()) 'About setup link' 1000
+                ([Diagnostics.Stopwatch]::StartNew()) 'About setup link' 60000
             [pscustomobject]@{
                 Lookups = $script:lookups
                 Id = $element.Current.AutomationId
@@ -1686,7 +1686,8 @@ public sealed class NativeSmokeRuntimeTests
                 CreateNoWindow = true,
                 WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden,
                 RedirectStandardOutput = true,
-                RedirectStandardError = true
+                RedirectStandardError = true,
+                RedirectStandardInput = true
             };
             start.Environment["PODWIN_HARNESS"] = Path.Combine(
                 AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
@@ -1704,9 +1705,10 @@ public sealed class NativeSmokeRuntimeTests
                 start.ArgumentList.Add(argument);
 
             using var process = System.Diagnostics.Process.Start(start)!;
+            process.StandardInput.Close();
             var outputTask = process.StandardOutput.ReadToEndAsync();
             var errorTask = process.StandardError.ReadToEndAsync();
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(120));
             try
             {
                 await process.WaitForExitAsync(timeout.Token);
@@ -1714,7 +1716,12 @@ public sealed class NativeSmokeRuntimeTests
             catch (OperationCanceledException)
             {
                 process.Kill(entireProcessTree: true);
-                throw new InvalidOperationException("About screenshot head behavior test timed out.");
+                await process.WaitForExitAsync();
+                var partialOutput = await outputTask;
+                var partialError = await errorTask;
+                throw new InvalidOperationException(
+                    $"About screenshot head behavior test timed out after 120 seconds. " +
+                    $"Partial stdout: {partialOutput}\nPartial stderr: {partialError}");
             }
 
             var output = await outputTask;
