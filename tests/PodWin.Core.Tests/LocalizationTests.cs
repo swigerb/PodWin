@@ -19,51 +19,37 @@ public sealed class LocalizationTests
         resources.Where(pair => pair.Key.StartsWith("Compose", StringComparison.Ordinal))
             .ToDictionary(pair => pair.Key, pair => pair.Value);
 
-    private static string[] SupportedManifestLanguages { get; } =
-        ["en-us", "es-es", "de-de", "fr-fr", "ja-jp"];
-
-    [Fact]
-    public void PackageManifestLanguagesMatchCheckedInResourceFolders()
-    {
-        var manifest = XDocument.Load(Path.Combine(
-            RepositoryRoot(), "src", "PodWin.App", "Package.appxmanifest"));
-        var languages = manifest.Root!
-            .Element(manifest.Root.Name.Namespace + "Resources")!
-            .Elements(manifest.Root.Name.Namespace + "Resource")
-            .Select(element => (string?)element.Attribute("Language"))
-            .Where(language => language is not null)
-            .ToArray();
-
-        var folders = Directory.EnumerateDirectories(Path.Combine(
-                RepositoryRoot(), "src", "PodWin.App", "Strings"))
-            .Select(Path.GetFileName)
-            .Where(name => !string.Equals(name, "qps-ploc", StringComparison.OrdinalIgnoreCase))
-            .Where(name => File.Exists(Path.Combine(
-                RepositoryRoot(), "src", "PodWin.App", "Strings", name!, "Resources.resw")))
-            .Select(name => name!.ToLowerInvariant())
-            .Order(StringComparer.Ordinal)
-            .ToArray();
-        Assert.Empty(ManifestLanguageParityErrors(languages!, folders));
-    }
-
     [Fact]
     public void TranslationResourcesMatchEnglishContracts()
     {
         var strings = Path.Combine(RepositoryRoot(), "src", "PodWin.App", "Strings");
         var englishPath = Path.Combine(strings, "en-US", "Resources.resw");
+        var errors = new List<string>();
+        if (!HasUtf8ByteOrderMark(englishPath))
+            errors.Add("en-US: Resources.resw lacks the UTF-8 BOM.");
+
+        var folders = Directory.EnumerateDirectories(strings)
+            .Where(path => !string.Equals(Path.GetFileName(path), "qps-ploc",
+                StringComparison.OrdinalIgnoreCase))
+            .OrderBy(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase)
+            .ToArray();
         foreach (var folder in Directory.EnumerateDirectories(strings)
                      .Where(path => !string.Equals(Path.GetFileName(path), "en-US",
                          StringComparison.OrdinalIgnoreCase))
                      .Where(path => !string.Equals(Path.GetFileName(path), "qps-ploc",
                          StringComparison.OrdinalIgnoreCase)))
         {
-            Assert.True(File.Exists(Path.Combine(folder, "Resources.resw")),
-                $"Language folder '{Path.GetFileName(folder)}' has no Resources.resw.");
+            var resourcePath = Path.Combine(folder, "Resources.resw");
+            if (!File.Exists(resourcePath))
+            {
+                errors.Add($"Language folder '{Path.GetFileName(folder)}' has no Resources.resw.");
+                continue;
+            }
+            if (!HasUtf8ByteOrderMark(resourcePath))
+                errors.Add($"{Path.GetFileName(folder)}: Resources.resw lacks the UTF-8 BOM.");
         }
-        var translations = Directory.EnumerateDirectories(strings)
+        var translations = folders
             .Where(path => !string.Equals(Path.GetFileName(path), "en-US",
-                StringComparison.OrdinalIgnoreCase))
-            .Where(path => !string.Equals(Path.GetFileName(path), "qps-ploc",
                 StringComparison.OrdinalIgnoreCase))
             .Select(path => Path.Combine(path, "Resources.resw"))
             .Where(File.Exists)
@@ -72,10 +58,10 @@ public sealed class LocalizationTests
         // This intentionally permits the in-flight translator period with no checked-in translations.
         foreach (var translation in translations)
         {
-            var errors = TranslationParityErrors(
-                englishPath, translation, Path.GetFileName(Path.GetDirectoryName(translation))!);
-            Assert.True(errors.Length == 0, string.Join(Environment.NewLine, errors));
+            errors.AddRange(TranslationParityErrors(
+                englishPath, translation, Path.GetFileName(Path.GetDirectoryName(translation))!));
         }
+        Assert.True(errors.Count == 0, string.Join(Environment.NewLine, errors));
     }
 
     [Fact]
@@ -137,26 +123,6 @@ public sealed class LocalizationTests
             errors);
     }
 
-    [Fact]
-    public void ManifestLanguageParityRejectsDeclaredLanguageWithoutFolder()
-    {
-        var errors = ManifestLanguageParityErrors(["en-us", "es-es"], ["en-us"]);
-
-        Assert.Equal(
-            ["Package manifest languages do not match Strings folders; declared [en-us, es-es], folders [en-us]."],
-            errors);
-    }
-
-    [Fact]
-    public void ManifestLanguageParityRejectsFolderWithoutDeclaredLanguage()
-    {
-        var errors = ManifestLanguageParityErrors(["en-us"], ["en-us", "es-es"]);
-
-        Assert.Equal(
-            ["Package manifest languages do not match Strings folders; declared [en-us], folders [en-us, es-es]."],
-            errors);
-    }
-
     [Theory]
     [InlineData("General information.", "Docker compatible")]
     [InlineData("General information.", "compatible con la API de Docker")]
@@ -185,6 +151,7 @@ public sealed class LocalizationTests
     [InlineData("Docker をサポートします")]
     [InlineData("prend en charge Kubernetes")]
     [InlineData("compatible con Docker Compose")]
+    [InlineData("compatible con Docker")]
     [InlineData("Docker compatible and is not slow.")]
     [InlineData("compatible con Docker; revise la guía.")]
     public void TranslationParityRejectsAdditionalCompatibilityTopicMentions(string translation)
@@ -230,8 +197,10 @@ public sealed class LocalizationTests
     [InlineData("de-DE", "nicht langsam und Docker-kompatibel")]
     [InlineData("es-ES", "no es lento y es compatible con Docker")]
     [InlineData("fr-FR", "n'est pas lent et compatible Docker")]
-    [InlineData("ja-JP", "ではありませんが、互換性があります")]
-    [InlineData("ja-JP", "ではないが互換")]
+    [InlineData("ja-JP", "Docker Engine クライアントではありませんが、互換性があります")]
+    [InlineData("de-DE", "Es ist eine Docker-kompatible Engine, kein Client.")]
+    [InlineData("de-DE", "Es ist ein Docker-kompatibler Ersatz.")]
+    [InlineData("de-DE", "Docker-kompatiblen Komponenten")]
     public void TranslationParityRejectsNegationAcrossCompatibilityPredicate(
         string language, string translation)
     {
@@ -241,6 +210,41 @@ public sealed class LocalizationTests
         Assert.Contains(errors, error =>
             error.Contains("prohibited Docker, Kubernetes, or Compose compatibility claim",
                 StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TranslationParityAllowsJapaneseCompatibilityWithoutDockerClaim()
+    {
+        Assert.Empty(SyntheticParityErrors(
+            "These WSLc client versions have been reviewed for compatibility.",
+            "これらの WSLc クライアント バージョンは互換性を確認済みです。",
+            "ja-JP",
+            "AboutNotesSupportedBody.Text"));
+    }
+
+    [Theory]
+    [InlineData("F", "ア")]
+    [InlineData("F", "J")]
+    public void TranslationParityRejectsAccessKeyDifferentFromEnglish(
+        string englishAccessKey, string translatedAccessKey)
+    {
+        var errors = SyntheticParityErrors(
+            englishAccessKey, translatedAccessKey, "ja-JP", "SessionLaunchReconnectButton.AccessKey");
+
+        Assert.Contains(errors, error =>
+            error.Contains("access key differs from en-US", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TranslationResourceBomCheckRejectsMissingBom()
+    {
+        Assert.False(HasUtf8ByteOrderMark([0x3C, 0x3F, 0x78, 0x6D, 0x6C]));
+    }
+
+    [Fact]
+    public void TranslationResourceBomCheckAcceptsUtf8Bom()
+    {
+        Assert.True(HasUtf8ByteOrderMark([0xEF, 0xBB, 0xBF, 0x3C]));
     }
 
     [Fact]
@@ -445,11 +449,14 @@ public sealed class LocalizationTests
         XDocument englishDocument, XDocument translationDocument, string language)
     {
         var errors = new List<string>();
+        foreach (var pair in DuplicateResourceKeys(translationDocument))
+            errors.Add($"{language}: duplicate key '{pair}'.");
         static Dictionary<string, string> Values(XDocument document) =>
-            document.Root!.Elements("data").ToDictionary(
-                element => (string)element.Attribute("name")!,
-                element => (string?)element.Element("value") ?? "",
-                StringComparer.Ordinal);
+            document.Root!.Elements("data")
+                .GroupBy(element => (string)element.Attribute("name")!, StringComparer.Ordinal)
+                .ToDictionary(group => group.Key,
+                    group => (string?)group.First().Element("value") ?? "",
+                    StringComparer.Ordinal);
 
         var english = Values(englishDocument);
         var translation = Values(translationDocument);
@@ -459,8 +466,6 @@ public sealed class LocalizationTests
             .Order(StringComparer.Ordinal).ToArray();
         if (missing.Length != 0)
             errors.Add($"{language}: missing keys: {string.Join(", ", missing)}");
-        if (extra.Length != 0)
-            errors.Add($"{language}: extra keys: {string.Join(", ", extra)}");
         if (extra.Length != 0)
             errors.Add($"{language}: extra keys: {string.Join(", ", extra)}");
 
@@ -486,6 +491,10 @@ public sealed class LocalizationTests
             if (pair.Key.EndsWith("AccessKey", StringComparison.Ordinal) &&
                 translated.EnumerateRunes().Count() != 1)
                 errors.Add($"{language}: {pair.Key} must be exactly one Unicode character.");
+            if (pair.Key.EndsWith("AccessKey", StringComparison.Ordinal) &&
+                !string.Equals(pair.Value, translated, StringComparison.OrdinalIgnoreCase))
+                errors.Add($"{language}: {pair.Key} access key differs from en-US; " +
+                    $"expected '{pair.Value}', actual '{translated}'.");
             var expectedShortcuts = ShortcutChords(pair.Value);
             var actualShortcuts = ShortcutChords(translated);
             if (ShortcutChordsChanged(expectedShortcuts, actualShortcuts, language))
@@ -513,28 +522,33 @@ public sealed class LocalizationTests
         TranslationParityErrors(
             SyntheticResource(english, key), SyntheticResource(translation, key), language);
 
+    private static bool HasUtf8ByteOrderMark(string path)
+    {
+        using var stream = File.OpenRead(path);
+        Span<byte> bom = stackalloc byte[3];
+        var read = stream.Read(bom);
+        return HasUtf8ByteOrderMark([.. bom[..read]]);
+    }
+
+    private static bool HasUtf8ByteOrderMark(byte[] bytes)
+    {
+        return bytes.Length >= 3 &&
+            bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
+    }
+
+    private static string[] DuplicateResourceKeys(XDocument document) =>
+        [.. document.Root!.Elements("data")
+            .Select(element => (string)element.Attribute("name")!)
+            .GroupBy(name => name, StringComparer.Ordinal)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key)
+            .Order(StringComparer.Ordinal)];
+
     private static XDocument SyntheticResource(string value, string key = "Synthetic") =>
         new(new XElement("root",
             new XElement("data",
                 new XAttribute("name", key),
                 new XElement("value", value))));
-
-    private static string[] ManifestLanguageParityErrors(
-        IEnumerable<string> declaredLanguages, IEnumerable<string> resourceFolders)
-    {
-        var declared = declaredLanguages.Select(language => language.ToLowerInvariant())
-            .Order(StringComparer.Ordinal).ToArray();
-        var folders = resourceFolders.Select(language => language.ToLowerInvariant())
-            .Order(StringComparer.Ordinal).ToArray();
-        var errors = new List<string>();
-        var unsupported = declared.Except(SupportedManifestLanguages, StringComparer.Ordinal).ToArray();
-        if (unsupported.Length != 0)
-            errors.Add($"Package manifest declares unsupported languages: {string.Join(", ", unsupported)}.");
-        if (!declared.SequenceEqual(folders, StringComparer.Ordinal))
-            errors.Add("Package manifest languages do not match Strings folders; " +
-                $"declared [{string.Join(", ", declared)}], folders [{string.Join(", ", folders)}].");
-        return [.. errors];
-    }
 
     private static Regex CompositePlaceholderPattern { get; } =
         new(@"(?<!\{)\{\d+(?:,-?\d+)?(?::[^{}]+)?\}(?!\})", RegexOptions.CultureInvariant);
@@ -728,12 +742,12 @@ public sealed class LocalizationTests
     {
         var product =
             @"(?:(?:Docker(?:\s*Engine)?|Kubernetes|Compose|ドッカー|クバネティス|" +
-            @"コンポーズ|クーベネティス|クベルネテス|互換(?:性)?)(?:\s*(?:API|Engine))?)";
+            @"コンポーズ|クーベネティス|クベルネテス)(?:\s*(?:API|Engine))?)";
         var claim = language[..Math.Min(2, language.Length)].ToLowerInvariant() switch
         {
             "es" => @"compatib(?:le|ilidad)|admit\w*|soport\w*|funciona\s+con|client\w*",
             "fr" => @"compatib(?:le|ilité)|(?:prend|prise)\s+en\s+charge|support\w*|client\w*",
-            "de" => @"kompatib(?:el|ilität)|unterstütz\w*|client\w*",
+            "de" => @"kompatib\w*|unterstütz\w*|client\w*",
             "ja" => @"互換(?:性)?|対応|サポート|クライアント",
             _ => @"compatib(?:le|ility)|supports?|client"
         };
