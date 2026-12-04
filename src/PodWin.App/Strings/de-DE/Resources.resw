@@ -1578,6 +1578,72 @@
   <data name="ShellNotConnectedTitle" xml:space="preserve">
     <value>nicht verbunden</value>
   </data>
+  <data name="SessionEventsAction.Content" xml:space="preserve">
+    <value>Sitzungsereignisse beobachten</value>
+  </data>
+  <data name="SessionEventsAction.AutomationProperties.Name" xml:space="preserve">
+    <value>Sitzungsereignisse der exakten PodWin-eigenen Sitzung beobachten</value>
+  </data>
+  <data name="SessionEventsDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Beobachtung starten</value>
+  </data>
+  <data name="SessionEventsTitle" xml:space="preserve">
+    <value>Sitzungsereignisse beobachten: {0}</value>
+  </data>
+  <data name="SessionEventsConsentExplanation.Text" xml:space="preserve">
+    <value>Mit „Beobachtung starten“ stimmen Sie der Beobachtung zukünftiger Ereignisse von dieser exakten laufenden PodWin-eigenen Sitzung zu, solange dieses Dialogfeld geöffnet ist. Ereignisse vor dem Start sind nicht verfügbar.</value>
+  </data>
+  <data name="SessionEventsSessionLabel.Text" xml:space="preserve">
+    <value>Sitzung</value>
+  </data>
+  <data name="SessionEventsSessionIdLabel.Text" xml:space="preserve">
+    <value>Sitzungs-ID</value>
+  </data>
+  <data name="SessionEventsList.AutomationProperties.Name" xml:space="preserve">
+    <value>Zeitleiste der Sitzungslebenszyklusereignisse</value>
+  </data>
+  <data name="SessionEventsIdleStatus" xml:space="preserve">
+    <value>Beobachtung nicht aktiv. Wählen Sie „Beobachtung starten“, um zuzustimmen.</value>
+  </data>
+  <data name="SessionEventsIdleEmpty" xml:space="preserve">
+    <value>Es sind noch keine Ereignisse verfügbar. Ereignisse vor dem Start werden nicht angezeigt.</value>
+  </data>
+  <data name="SessionEventsWatchingStatus" xml:space="preserve">
+    <value>Diese exakte Sitzung wird beobachtet.</value>
+  </data>
+  <data name="SessionEventsWatchingEmpty" xml:space="preserve">
+    <value>Seit dem Start sind keine Ereignisse eingetroffen.</value>
+  </data>
+  <data name="SessionEventsStoppedStatus" xml:space="preserve">
+    <value>Beobachtung beendet. Starten Sie sie erneut, um eine neue Beobachtung zu öffnen.</value>
+  </data>
+  <data name="SessionEventsStoppedEmpty" xml:space="preserve">
+    <value>Während dieser Beobachtung wurden keine Ereignisse empfangen.</value>
+  </data>
+  <data name="SessionEventsEndedStatus" xml:space="preserve">
+    <value>Ereignisbeobachtung getrennt: Der Datenstrom wurde beendet. Diese Zeitleiste ist unvollständig.</value>
+  </data>
+  <data name="SessionEventsFailedStatus" xml:space="preserve">
+    <value>Ereignisbeobachtung getrennt: Der Datenstrom ist fehlgeschlagen. Diese Zeitleiste ist unvollständig.</value>
+  </data>
+  <data name="SessionEventsDisconnectedStatus" xml:space="preserve">
+    <value>Ereignisbeobachtung getrennt: Die Sitzung oder der Besitzer hat sich geändert. Diese Zeitleiste ist unvollständig.</value>
+  </data>
+  <data name="SessionEventsDisconnectedEmpty" xml:space="preserve">
+    <value>Der Besitzer hat sich geändert, bevor Ereignisse empfangen wurden. Starten Sie eine neue Beobachtung.</value>
+  </data>
+  <data name="SessionEventsCapNote" xml:space="preserve">
+    <value>Die 100 neuesten Ereignisse werden angezeigt. Ältere Ereignisse wurden aus dieser geöffneten Ansicht verworfen.</value>
+  </data>
+  <data name="SessionEventsStart" xml:space="preserve">
+    <value>Beobachtung starten</value>
+  </data>
+  <data name="SessionEventsStop" xml:space="preserve">
+    <value>Beobachtung beenden</value>
+  </data>
+  <data name="SessionEventsClose" xml:space="preserve">
+    <value>Schließen</value>
+  </data>
   <data name="ShellSessionStatusUnknown" xml:space="preserve">
     <value>Sitzungszustand unbekannt</value>
   </data>
@@ -3202,6 +3268,12 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   <data name="ContainersSelectionMultiple" xml:space="preserve">
     <value>Wählen Sie einen Container aus, um seine Zusammenfassung anzuzeigen. „Vollständige IDs kopieren“ kopiert alle ausgewählten Container.</value>
   </data>
+  <data name="ContainerStartAction.Text" xml:space="preserve">
+    <value>Starten</value>
+  </data>
+  <data name="ContainerStartAction.AutomationProperties.Name" xml:space="preserve">
+    <value>Starten</value>
+  </data>
   <data name="ContainerStopAction.Text" xml:space="preserve">
     <value>Beenden</value>
   </data>
@@ -3231,6 +3303,15 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   </data>
   <data name="ContainersActionFieldId" xml:space="preserve">
     <value>Kurz-ID</value>
+  </data>
+  <data name="ContainersStartTitle" xml:space="preserve">
+    <value>Container {0} starten?</value>
+  </data>
+  <data name="ContainersStartExplanation" xml:space="preserve">
+    <value>{0} ({1}) in dieser exakten Sitzung starten. Der vorhandene Container wird gestartet, ohne ihn neu zu erstellen.</value>
+  </data>
+  <data name="ContainersStartConfirm" xml:space="preserve">
+    <value>Container starten</value>
   </data>
   <data name="ContainersStopTitle" xml:space="preserve">
     <value>Container {0} beenden?</value>
@@ -3295,6 +3376,9 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   <data name="ContainersActionUnavailableClient" xml:space="preserve">
     <value>Containermutationen erfordern eine überprüfte WSLc-Clientversion.</value>
   </data>
+  <data name="ContainersActionUnavailableNotStopped" xml:space="preserve">
+    <value>Der Container ist nicht eindeutig angehalten und kann nicht gestartet werden.</value>
+  </data>
   <data name="ContainersActionUnavailableNotRunning" xml:space="preserve">
     <value>Der Container läuft nicht und kann nicht gestoppt werden.</value>
   </data>
@@ -3306,6 +3390,12 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   </data>
   <data name="ContainersActionRefreshUnknown" xml:space="preserve">
     <value>Die Containeraktion war erfolgreich, aber die erforderliche Bestandsaktualisierung ist fehlgeschlagen. Der aktuelle Ausgang ist unbekannt.</value>
+  </data>
+  <data name="ContainersStartSucceeded" xml:space="preserve">
+    <value>Der Container wurde gestartet, und das Inventar bestätigt, dass er ausgeführt wird.</value>
+  </data>
+  <data name="ContainersStartAcceptedExited" xml:space="preserve">
+    <value>Der Container hat den Startbefehl angenommen, aber das Inventar hat festgestellt, dass er beendet wurde. Er wurde nicht automatisch erneut gestartet oder entfernt.</value>
   </data>
   <data name="ContainersStopSucceeded" xml:space="preserve">
     <value>Der Container wurde angehalten und das Inventar aufgefrischt.</value>

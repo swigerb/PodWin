@@ -1138,11 +1138,11 @@ public sealed class LocalizationTests
         Assert.Single(rowActions.Descendants(), element => element.Name.LocalName == "FontIcon");
         var actions = page.Descendants().Where(element =>
             (string?)element.Attribute(xaml + "Uid") is
-                "ContainerCopyIdAction" or "ContainerLogsAction" or "ContainerStopAction" or
+                "ContainerCopyIdAction" or "ContainerLogsAction" or "ContainerStartAction" or "ContainerStopAction" or
                 "ContainerRestartAction" or "ContainerDeleteAction" or
                 "ContainerActionUnavailableReason").ToArray();
 
-        Assert.Equal(6, actions.Length);
+        Assert.Equal(7, actions.Length);
         Assert.True(resources.TryGetValue("ContainerRowDetails.Content", out var detailsLabel));
         Assert.Equal("Details", detailsLabel);
         Assert.False(resources.ContainsKey("ContainerDetailsAction.Text"));
@@ -1156,6 +1156,7 @@ public sealed class LocalizationTests
             {
                 "ContainerCopyIdAction" => "{x:Bind local:ContainerRowText.CopyIdActionId(Id)}",
                 "ContainerLogsAction" => "{x:Bind local:ContainerRowText.LogsActionId(Id)}",
+                "ContainerStartAction" => "{x:Bind local:ContainerRowText.StartActionId(Id)}",
                 "ContainerStopAction" => "{x:Bind local:ContainerRowText.StopActionId(Id)}",
                 "ContainerRestartAction" => "{x:Bind local:ContainerRowText.RestartActionId(Id)}",
                 "ContainerDeleteAction" => "{x:Bind local:ContainerRowText.DeleteActionId(Id)}",
@@ -2433,7 +2434,7 @@ public sealed class LocalizationTests
             "OwnedSessionRecoveryText", "ConnectButton", "SwitchSessionButton",
             "ObserveOwnedSessionButton", "DisconnectButton", "CreateOwnedSessionButton", "RemoveEmptySessionRoot",
             "ReconnectOwnedSessionButton", "CheckAgainButton",
-            "DiscoverButton", "TerminateOwnedSessionButton",
+            "DiscoverButton", "TerminateOwnedSessionButton", "WatchSessionEventsButton",
             "ShellNavigation", "NavigateContainers", "NavigateImages", "NavigateVolumes", "NavigateNetworks",
             "NavigateCompose", "NavigateEnvironment", "NavigateAgentSandboxes", "NavigateHelp",
             "PageTitle", "PageDescription", "SessionStorageRepairAction",
