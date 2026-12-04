@@ -1490,14 +1490,38 @@ function Wait-ForAboutRevealElement(
 
 function Save-AboutScreenshotAtHead([string] $Name) {
     if (-not $EvidenceDirectory) { return }
+    $headSha = $null
     Push-Location -LiteralPath (Join-Path $PSScriptRoot '..')
     try {
-        $headSha = (& git.exe rev-parse --short=12 HEAD).Trim()
-        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($headSha)) {
-            throw 'Could not identify the committed head for the About screenshot.'
+        $git = Get-Command git.exe -ErrorAction SilentlyContinue
+        if ($git) {
+            $gitHead = & git.exe rev-parse --short=12 HEAD 2>$null
+            $gitExitCode = $LASTEXITCODE
+            if ($gitExitCode -eq 0) {
+                $candidate = (@($gitHead) -join "`n").Trim()
+                if ($candidate -cmatch '^[0-9a-f]{12}$') {
+                    $headSha = $candidate
+                }
+            }
         }
     }
     finally { Pop-Location }
+
+    if (-not $headSha) {
+        $headFile = Join-Path $PSScriptRoot '..\podwin-smoke-head.txt'
+        if (Test-Path -LiteralPath $headFile -PathType Leaf) {
+            $fileHead = Get-Content -LiteralPath $headFile -Raw
+            $candidate = if ($null -eq $fileHead) { $null } else { $fileHead.Trim() }
+            if ($candidate -and $candidate -cmatch '^[0-9a-f]{40}$') {
+                $headSha = $candidate.Substring(0, 12)
+            }
+        }
+    }
+
+    $global:LASTEXITCODE = 0
+    if (-not $headSha) {
+        throw 'Could not identify the committed head for the About screenshot.'
+    }
     Save-DetailsScreenshot "settings-about-expanded-$headSha-$Name"
 }
 
