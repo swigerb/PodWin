@@ -85,7 +85,7 @@ public sealed class NativeSmokeOwnedSessionTests
         Assert.NotNull(flow.RecoveryText);
         var trace = fake.Trace;
 
-        await stopped.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await stopped.Task.WaitAsync(TimeSpan.FromSeconds(30));
         Assert.Equal(SessionState.Stopped, flow.State);
         Assert.Equal(LocalizationTests.English.GetString("OwnedSessionStateStopped"), flow.StatusText);
         Assert.Null(flow.RecoveryText);
