@@ -82,11 +82,51 @@ public sealed class ImageRowKeysTests
     {
         const string key = "aaaaaaaaaaaa";
 
+        Assert.Equal("ImageUsageCell_", ImageRowKeys.UsageCellPrefix);
+        Assert.Equal("ImageRepositoryCell_", ImageRowKeys.RepositoryCellPrefix);
+        Assert.Equal("ImageTagCell_", ImageRowKeys.TagCellPrefix);
+        Assert.Equal("ImageIdCell_", ImageRowKeys.IdCellPrefix);
+        Assert.Equal("ImageCreatedCell_", ImageRowKeys.CreatedCellPrefix);
+        Assert.Equal("ImageSizeCell_", ImageRowKeys.SizeCellPrefix);
         Assert.Equal("ImageDetailsAction_" + key, ImageRowKeys.Details(key));
         Assert.Equal("ImageCopyIdAction_" + key, ImageRowKeys.CopyId(key));
         Assert.Equal("ImageCopyReferenceAction_" + key, ImageRowKeys.CopyReference(key));
         Assert.Equal("ImageUsedByAction_" + key, ImageRowKeys.UsedBy(key));
         Assert.Equal("ImageUsage_" + key, ImageRowKeys.Usage(key));
         Assert.Equal("ImageUsageCell_" + key, ImageRowKeys.UsageCell(key));
+        Assert.Equal("ImageRepositoryCell_" + key, ImageRowKeys.RepositoryCell(key));
+        Assert.Equal("ImageTagCell_" + key, ImageRowKeys.TagCell(key));
+        Assert.Equal("ImageIdCell_" + key, ImageRowKeys.IdCell(key));
+        Assert.Equal("ImageCreatedCell_" + key, ImageRowKeys.CreatedCell(key));
+        Assert.Equal("ImageSizeCell_" + key, ImageRowKeys.SizeCell(key));
+    }
+
+    [Fact]
+    public void ListItemAutomationIdsAreDistinctAndDeriveFromTheAssignedRowKey()
+    {
+        const string key = "aaaaaaaaaaaa";
+        var item = new ImageListItem(
+            new ImageSummary(digestA, "example/app", "latest", "1 MB"), 1, "today", "in use",
+            key);
+
+        var ids = new[]
+        {
+            item.RowAutomationId,
+            item.ActionsAutomationId,
+            item.DetailsAutomationId,
+            item.CopyIdAutomationId,
+            item.CopyReferenceAutomationId,
+            item.UsedByAutomationId,
+            item.UsageAutomationId,
+            item.UsageCellAutomationId,
+            item.RepositoryCellAutomationId,
+            item.TagCellAutomationId,
+            item.IdCellAutomationId,
+            item.CreatedCellAutomationId,
+            item.SizeCellAutomationId,
+        };
+
+        Assert.Equal(ids.Length, ids.Distinct(StringComparer.Ordinal).Count());
+        Assert.All(ids, id => Assert.EndsWith(key, id, StringComparison.Ordinal));
     }
 }

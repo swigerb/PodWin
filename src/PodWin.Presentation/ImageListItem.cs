@@ -29,6 +29,11 @@ public sealed record ImageListItem(
     public string UsedByAutomationId => ImageRowKeys.UsedBy(EffectiveKey);
     public string UsageAutomationId => ImageRowKeys.Usage(EffectiveKey);
     public string UsageCellAutomationId => ImageRowKeys.UsageCell(EffectiveKey);
+    public string RepositoryCellAutomationId => ImageRowKeys.RepositoryCell(EffectiveKey);
+    public string TagCellAutomationId => ImageRowKeys.TagCell(EffectiveKey);
+    public string IdCellAutomationId => ImageRowKeys.IdCell(EffectiveKey);
+    public string CreatedCellAutomationId => ImageRowKeys.CreatedCell(EffectiveKey);
+    public string SizeCellAutomationId => ImageRowKeys.SizeCell(EffectiveKey);
 
     private string EffectiveKey => RowKey is { Length: > 0 } ? RowKey : ImageRowKeys.Fallback(Image.Id);
 }
