@@ -51,6 +51,15 @@ public sealed class LocalizationTests
     {
         var strings = Path.Combine(RepositoryRoot(), "src", "PodWin.App", "Strings");
         var englishPath = Path.Combine(strings, "en-US", "Resources.resw");
+        foreach (var folder in Directory.EnumerateDirectories(strings)
+                     .Where(path => !string.Equals(Path.GetFileName(path), "en-US",
+                         StringComparison.OrdinalIgnoreCase))
+                     .Where(path => !string.Equals(Path.GetFileName(path), "qps-ploc",
+                         StringComparison.OrdinalIgnoreCase)))
+        {
+            Assert.True(File.Exists(Path.Combine(folder, "Resources.resw")),
+                $"Language folder '{Path.GetFileName(folder)}' has no Resources.resw.");
+        }
         var translations = Directory.EnumerateDirectories(strings)
             .Where(path => !string.Equals(Path.GetFileName(path), "en-US",
                 StringComparison.OrdinalIgnoreCase))
@@ -196,6 +205,55 @@ public sealed class LocalizationTests
     {
         Assert.Empty(SyntheticParityErrors(
             english, translation, language, "AboutNotesComposeBody.Text"));
+    }
+
+    [Theory]
+    [InlineData("es-ES", "Revise la compatibilidad de PodWin con archivos Compose.")]
+    [InlineData("es-ES", "Revise el soporte de archivos Compose en PodWin.")]
+    [InlineData("fr-FR", "Consultez la prise en charge des fichiers Compose de PodWin.")]
+    [InlineData("ja-JP", "PodWin の Compose ファイル対応範囲を確認します。")]
+    [InlineData("de-DE", "Compose-Dateiunterstützung in PodWin untersuchen.")]
+    public void TranslationParityAllowsEnglishClaimConceptInSource(
+        string language, string translation)
+    {
+        Assert.Empty(SyntheticParityErrors(
+            "Review PodWin's Compose file support.",
+            translation,
+            language,
+            "ShellDescriptionCompose"));
+    }
+
+    [Theory]
+    [InlineData("es-ES",
+        "PodWin no carga ni ejecuta archivos Compose. Es compatible con Docker Engine.")]
+    [InlineData("es-ES",
+        "No es un cliente de Docker Engine sino totalmente compatible.")]
+    [InlineData("de-DE",
+        "PodWin lädt keine Compose-Dateien aus. Es ist mit Docker Engine kompatibel, nicht langsam.")]
+    [InlineData("fr-FR",
+        "Ce n'est pas un client Docker Engine mais il est entièrement compatible.")]
+    [InlineData("de-DE",
+        "Es ist kein Docker-Engine-Client, aber voll kompatibel.")]
+    public void TranslationParityRejectsCrossSentenceAndContrastClaims(
+        string language, string translation)
+    {
+        var errors = SyntheticParityErrors(
+            "PodWin does not load or run Compose files.",
+            translation,
+            language,
+            "CompatibilityMutant");
+        Assert.Contains(errors, error =>
+            error.Contains("prohibited Docker, Kubernetes, or Compose compatibility claim",
+                StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TranslationParityStopsChordTokenAtScriptChange()
+    {
+        Assert.Empty(SyntheticParityErrors(
+            "Press Ctrl+K.",
+            "Ctrl+Kを押します",
+            "ja-JP"));
     }
 
     [Theory]
@@ -365,7 +423,8 @@ public sealed class LocalizationTests
 
             if (CompatibilityTopicCount(translated) > CompatibilityTopicCount(pair.Value))
                 errors.Add($"{language}: {pair.Key} introduces more Docker, Kubernetes, or Compose mentions than en-US.");
-            if (ContainsCompatibilityClaim(translated, language))
+            if (!ContainsCompatibilityClaim(pair.Value, "en-US") &&
+                ContainsCompatibilityClaim(translated, language))
                 errors.Add($"{language}: {pair.Key} makes a prohibited Docker, Kubernetes, or Compose compatibility claim.");
             var expectedNegations = EnglishTopicNegationCount(pair.Value);
             var actualNegations = LocaleNegationCount(translated, language);
@@ -436,13 +495,44 @@ public sealed class LocalizationTests
                     @"(?<chord>(?:[\p{L}\p{N}_←→↑↓-]+\s*(?:\+|＋)\s*)+" +
                     @"(?:[\p{L}\p{N}_←→↑↓-]+|[^\s\p{L}\p{N}_+＋]))",
                     RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)
-                .Select(match => match.Groups["chord"].Value),
+                .Select(match => StopChordAtScriptChange(match.Groups["chord"].Value)),
             .. Regex.Matches(
                     value,
                     @"(?<![\p{L}\p{N}_])(?<key>F(?:1[0-2]|[1-9]))(?![\p{L}\p{N}])",
                     RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)
                 .Select(match => match.Groups["key"].Value)
         ];
+
+    private static string StopChordAtScriptChange(string chord)
+    {
+        var components = Regex.Split(chord, @"\s*(?:\+|＋)\s*");
+        if (components.Length < 2)
+            return chord;
+
+        var key = components[^1];
+        var keyRunes = key.EnumerateRunes().ToArray();
+        var scriptStart = keyRunes.Length == 0 ? null : UnicodeScript(keyRunes[0]);
+        for (var index = 1; index < keyRunes.Length; index++)
+        {
+            if (scriptStart == "Latin" && UnicodeScript(keyRunes[index]) == "CJK")
+            {
+                key = string.Concat(keyRunes[..index].Select(rune => rune.ToString()));
+                break;
+            }
+        }
+        components[^1] = key;
+        return string.Join("+", components);
+    }
+
+    private static string UnicodeScript(System.Text.Rune rune)
+    {
+        if ((rune.Value >= 0x3040 && rune.Value <= 0x30FF) ||
+            rune.Value is >= 0x3400 and <= 0x9FFF)
+            return "CJK";
+        if (rune.Value is (>= 0x0041 and <= 0x005A) or (>= 0x0061 and <= 0x007A))
+            return "Latin";
+        return "Other";
+    }
 
     private static bool ShortcutChordsChanged(
         string[] expected, string[] actual, string language)
@@ -481,7 +571,7 @@ public sealed class LocalizationTests
                     value is "strg" or "umschalt")
                     return value == "strg" ? "Ctrl" : "Shift";
                 if (language.StartsWith("es", StringComparison.OrdinalIgnoreCase) &&
-                    value == "mayús")
+                    value is "mayús" or "mayus")
                     return "Shift";
                 if (language.StartsWith("fr", StringComparison.OrdinalIgnoreCase) &&
                     value == "maj")
@@ -572,26 +662,43 @@ public sealed class LocalizationTests
         {
             "es" => @"compatib(?:le|ilidad)|admit\w*|soport\w*|funciona\s+con|client\w*",
             "fr" => @"compatib(?:le|ilité)|(?:prend|prise)\s+en\s+charge|support\w*|client\w*",
-            "de" => @"kompatib(?:el|ilität)|unterstütz\w*|unterstützung|client\w*",
+            "de" => @"kompatib(?:el|ilität)|unterstütz\w*|client\w*",
             "ja" => @"互換(?:性)?|対応|サポート|クライアント",
             _ => @"compatib(?:le|ility)|supports?|client"
         };
-        var claimPattern = new Regex(
-            $@"(?ix)(?:(?<product>{product}).{{0,40}}(?<claim>{claim})|" +
-            $@"(?<claim>{claim}).{{0,40}}(?<product>{product}))",
-            RegexOptions.CultureInvariant);
-
-        foreach (Match match in claimPattern.Matches(value))
+        var claimPattern = new Regex(claim, RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+        var productPattern = new Regex(product, RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+        var segments = Regex.Split(value,
+            @"[.;!?。！？]\s*|\b(?:aber|mais|sino|pero|but|しかし)\b",
+            RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+        foreach (var clause in segments)
         {
-            var claimMatch = match.Groups["claim"];
-            var productStart = match.Groups["product"].Index;
-            var hasNearbyNegation = HasNegationBefore(value, claimMatch.Index, language) ||
-                                    HasNegationBefore(value, productStart, language);
-            if (language.StartsWith("ja", StringComparison.OrdinalIgnoreCase))
-                hasNearbyNegation |= HasNegationAfter(
-                    value, claimMatch.Index + claimMatch.Length, language);
-            if (!hasNearbyNegation)
-                return true;
+            foreach (Match claimMatch in claimPattern.Matches(clause))
+            {
+                var productMatch = productPattern.Matches(clause)
+                    .Cast<Match>()
+                    .FirstOrDefault(match =>
+                        Math.Abs(match.Index - claimMatch.Index) <= 40);
+                if (productMatch is null)
+                {
+                    var claimOffset = value.IndexOf(clause, StringComparison.Ordinal);
+                    productMatch = productPattern.Matches(value)
+                        .Cast<Match>()
+                        .FirstOrDefault(match =>
+                            claimOffset >= 0 &&
+                            Math.Abs(match.Index - (claimOffset + claimMatch.Index)) <= 40);
+                }
+                if (productMatch is null)
+                    continue;
+
+                var relativeClaimPosition = claimMatch.Index;
+                var hasNearbyNegation = HasNegationBefore(clause, relativeClaimPosition, language);
+                if (language.StartsWith("ja", StringComparison.OrdinalIgnoreCase))
+                    hasNearbyNegation |= HasNegationAfter(
+                        clause, relativeClaimPosition + claimMatch.Length, language);
+                if (!hasNearbyNegation)
+                    return true;
+            }
         }
 
         return false;
@@ -645,7 +752,7 @@ public sealed class LocalizationTests
                 continue;
             count += Regex.Count(
                 sentence,
-                @"(?ix)\b(?:no|not)\b|\b(?:doesn't|don't|isn't|aren't|wasn't|weren't|won't)\b",
+                @"(?ix)\b(?:no|not|never|cannot|can't)\b|\b(?:doesn't|don't|isn't|aren't|wasn't|weren't|won't)\b",
                 RegexOptions.CultureInvariant);
         }
 
@@ -665,12 +772,12 @@ public sealed class LocalizationTests
         var locale = language[..Math.Min(2, language.Length)].ToLowerInvariant();
         return locale switch
         {
-            "es" => @"(?<![\p{L}])(?:no|ni)(?![\p{L}])",
-            "fr" => @"(?<![\p{L}])(?:ne|pas|aucune?)(?![\p{L}])|(?<![\p{L}])n['’]",
-            "de" => @"(?<![\p{L}])(?:nicht|keine?|keinen|keiner|keines|keinem)(?![\p{L}])",
-            "ja" => @"ない|ません",
+            "es" => @"(?<![\p{L}])(?:no|ni|nunca|jamás)(?![\p{L}])",
+            "fr" => @"(?<![\p{L}])(?:ne|pas|aucune?|jamais|rien)(?![\p{L}])|(?<![\p{L}])n['’]",
+            "de" => @"(?<![\p{L}])(?:nicht|nie|niemals|keine?|keinen|keiner|keines|keinem)(?![\p{L}])",
+            "ja" => @"ない|ません|決して",
             _ => @"(?<![\p{L}])(?:no|not)(?![\p{L}])|" +
-                 @"\b(?:doesn't|don't|isn't|aren't|wasn't|weren't|won't)\b"
+                 @"\b(?:never|cannot|can't|doesn't|don't|isn't|aren't|wasn't|weren't|won't)\b"
         };
     }
 
