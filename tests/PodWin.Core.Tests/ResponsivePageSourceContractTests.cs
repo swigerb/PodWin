@@ -392,6 +392,8 @@ public sealed class ResponsivePageSourceContractTests
             (string?)element.Attribute("AutomationProperties.AutomationId") == "ContainerSelectionTarget");
         Assert.Contains(target.Ancestors(), ancestor => ancestor == Named(page, "ContainerSelectionStack"));
         Assert.Equal("{StaticResource PodWinInspectorPaneWidth}", (string?)target.Attribute("MaxWidth"));
+        var compactStackChildren = target.Parent!.Elements().ToList();
+        Assert.True(compactStackChildren.IndexOf(target) < compactStackChildren.IndexOf(actions));
 
         var narrow = page.Descendants(ui + "VisualState").Single(state =>
             (string?)state.Attribute(xaml + "Name") == "NarrowContainers");
@@ -419,28 +421,84 @@ public sealed class ResponsivePageSourceContractTests
 
         var code = SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs");
         Assert.Contains("MinListHeight", code, StringComparison.Ordinal);
-        Assert.Contains("BoundedViewport.Cap(size.Height, NarrowPaneShare)", code, StringComparison.Ordinal);
+        Assert.Contains("ContainerInspectorLayout.NarrowViewportHeight", code, StringComparison.Ordinal);
+        Assert.Contains(
+            "ContainerInspectorLayout",
+            code, StringComparison.Ordinal);
         Assert.Contains("TextScaleFactor", code, StringComparison.Ordinal);
         Assert.Contains("ContainerSelectionTarget.Visibility", code, StringComparison.Ordinal);
+
+        Assert.Contains("ContainerSelectionViewport.ChangeView(null, 0, null, true);", code, StringComparison.Ordinal);
+        Assert.Contains("ContainerSelectionTarget.StartBringIntoView", code, StringComparison.Ordinal);
+        Assert.Matches(
+            @"if\s*\(realizeDecision\.BringAnchorIntoView && targetRow is not null\)\s*\{\s*" +
+            @"\/\/ Realize only an off-screen anchor\.[^}]+ContainerList\.ScrollIntoView\(targetRow\);",
+            code);
+        Assert.DoesNotContain(
+            "ContainerList.ScrollIntoView(targetRow);",
+            Regex.Replace(
+                code,
+                @"if\s*\(realizeDecision\.BringAnchorIntoView && targetRow is not null\)\s*\{.*?\}\s*",
+                string.Empty,
+                RegexOptions.Singleline),
+            StringComparison.Ordinal);
+        Assert.Equal(
+            2,
+            Regex.Count(
+                code,
+                @"restore\.Decide\(\s*" +
+                @"offset\.Value,\s*viewport\.ScrollableHeight,\s*anchorViewportTop,\s*" +
+                @"(?:null|anchorContentTop),\s*" +
+                @"targetRow is not null,\s*" +
+                @"targetRow is not null && ContainerList\.ContainerFromItem\(targetRow\) is not null\s*\)",
+                RegexOptions.Singleline));
+        Assert.Matches(
+            @"AddHandler\(\s*UIElement\.PointerPressedEvent,\s*" +
+            @"new PointerEventHandler\(MarkRefreshInteraction\),\s*true\);",
+            code);
+        Assert.Matches(
+            @"AddHandler\(\s*UIElement\.PointerWheelChangedEvent,\s*" +
+            @"new PointerEventHandler\(MarkRefreshInteraction\),\s*true\);",
+            code);
+        Assert.Matches(
+            @"AddHandler\(\s*UIElement\.KeyDownEvent,\s*" +
+            @"new KeyEventHandler\(MarkRefreshInteraction\),\s*true\);",
+            code);
+        Assert.Matches(
+            @"private void MarkRefreshInteraction\(object sender, RoutedEventArgs e\)\s*\{\s*" +
+            @"refreshRestore\?\.MarkUserInteraction\(\);\s*\}",
+            code);
+        Assert.Matches(
+            @"void ViewChanged\(object\? sender, ScrollViewerViewChangedEventArgs args\)\s*\{\s*" +
+            @"if\s*\(refreshRestore is \{ \} restore\)\s*" +
+            @"restore\.ObserveViewChange\(args\.IsIntermediate\);\s*\}",
+            code);
+        Assert.Matches(
+            @"if\s*\(decision\.RestoreFocus && targetRow is not null\)\s*" +
+            @"DispatcherQueue\.TryEnqueue\(DispatcherQueuePriority\.Low,\s*" +
+            @"\(\) => RestoreFocusedRow\(targetRow\)\);",
+            code);
+        Assert.Matches(
+            @"DispatcherQueue\.TryEnqueue\(DispatcherQueuePriority\.Low,\s*\(\) =>\s*\{\s*" +
+            @"if\s*\(!InventoryRefreshRestore\.ShouldBringSelectionIntoView\(" +
+            @"IsLoaded,\s*ViewModel\.HasSingleSelection\)\)\s*return;",
+            code);
         Assert.Contains("var paneChrome = ContainerSelectionPane.Padding.Top", code, StringComparison.Ordinal);
         Assert.Contains(
             "size.Height - MinListHeight - ContainerInventoryHeader.ActualHeight -",
             code, StringComparison.Ordinal);
         Assert.Contains("ContainerContentLayout.RowSpacing - paneChrome", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("DesiredSize", code, StringComparison.Ordinal);
         Assert.Contains("var viewport = FindDescendant<ScrollViewer>(ContainerList);", code, StringComparison.Ordinal);
         Assert.Contains("var offset = viewport?.VerticalOffset;", code, StringComparison.Ordinal);
         Assert.Contains("ContainerList.SelectedItems.OfType<ContainerSummary>().FirstOrDefault()", code,
             StringComparison.Ordinal);
-        Assert.Contains("RefreshScrollRestore.CalculateTarget(", code, StringComparison.Ordinal);
-        Assert.Matches(
-            @"RefreshScrollRestore\.CalculateTarget\s*\([^;]*?,\s*refreshUserInteracted\s*\);",
-            code);
+        Assert.Contains("InventoryRefreshRestore", code, StringComparison.Ordinal);
+        Assert.Contains("restore.Decide(", code, StringComparison.Ordinal);
         Assert.Contains("TransformToVisual(viewport)", code, StringComparison.Ordinal);
-        Assert.Contains("args.IsIntermediate", code, StringComparison.Ordinal);
-        Assert.DoesNotContain("ContainerList.ScrollIntoView(targetRow);", code, StringComparison.Ordinal);
         Assert.DoesNotContain("if (!IsLoaded || refreshUserInteracted || viewport is null", code,
             StringComparison.Ordinal);
-        Assert.Contains("viewport.ChangeView(null, target.Value, null, true);", code, StringComparison.Ordinal);
+        Assert.Contains("viewport.ChangeView(null, target, null, true);", code, StringComparison.Ordinal);
     }
 
     [Fact]

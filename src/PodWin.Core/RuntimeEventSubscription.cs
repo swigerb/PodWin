@@ -47,7 +47,9 @@ public sealed class RuntimeEventSubscription : IAsyncDisposable
 {
     private readonly IRuntimeEventSource source;
     private readonly Func<CancellationToken, Task> refreshAsync;
+    private readonly Func<RuntimeEvent, CancellationToken, ValueTask> eventReceivedAsync;
     private readonly Func<TimeSpan, CancellationToken, Task> delayAsync;
+    private readonly bool reconnect;
     private readonly TimeSpan refreshWindow;
     private readonly RuntimeEventBackoff backoff;
     private readonly SemaphoreSlim refreshSignal = new(0, 1);
@@ -68,7 +70,9 @@ public sealed class RuntimeEventSubscription : IAsyncDisposable
     public RuntimeEventSubscription(
         IRuntimeEventSource source, Func<CancellationToken, Task> refreshAsync,
         TimeSpan refreshWindow, RuntimeEventBackoff backoff,
-        Func<TimeSpan, CancellationToken, Task>? delayAsync = null)
+        Func<TimeSpan, CancellationToken, Task>? delayAsync = null,
+        Func<RuntimeEvent, CancellationToken, ValueTask>? eventReceivedAsync = null,
+        bool reconnect = true)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(refreshAsync);
@@ -76,9 +80,11 @@ public sealed class RuntimeEventSubscription : IAsyncDisposable
         ArgumentOutOfRangeException.ThrowIfLessThan(refreshWindow, TimeSpan.Zero);
         this.source = source;
         this.refreshAsync = refreshAsync;
+        this.eventReceivedAsync = eventReceivedAsync ?? ((_, _) => ValueTask.CompletedTask);
         this.refreshWindow = refreshWindow;
         this.backoff = backoff;
         this.delayAsync = delayAsync ?? Task.Delay;
+        this.reconnect = reconnect;
     }
 
     /// <summary>Gets the current state and failure from one atomic snapshot.</summary>
@@ -182,9 +188,10 @@ public sealed class RuntimeEventSubscription : IAsyncDisposable
         {
             try
             {
-                await foreach (var _ in source.SubscribeAsync(cancellationToken)
+                await foreach (var runtimeEvent in source.SubscribeAsync(cancellationToken)
                     .WithCancellation(cancellationToken).ConfigureAwait(false))
                 {
+                    await eventReceivedAsync(runtimeEvent, cancellationToken).ConfigureAwait(false);
                     backoff.Reset();
                     SetState(RuntimeEventStreamState.Live, RuntimeEventStreamFailure.None);
                     if (refreshSignal.CurrentCount == 0)
@@ -196,7 +203,7 @@ public sealed class RuntimeEventSubscription : IAsyncDisposable
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { break; }
             catch (Exception) { SetState(RuntimeEventStreamState.Stale, RuntimeEventStreamFailure.StreamFailed); }
 
-            if (cancellationToken.IsCancellationRequested)
+            if (cancellationToken.IsCancellationRequested || !reconnect)
                 break;
             try { await delayAsync(backoff.NextDelay(), cancellationToken).ConfigureAwait(false); }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { break; }

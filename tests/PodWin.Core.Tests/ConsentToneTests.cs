@@ -37,6 +37,7 @@ public sealed class ConsentToneTests
     [InlineData("RemoveEmptySessionRoot", ConsentTone.Caution)]
     [InlineData("NetworkRemove", ConsentTone.Caution)]
     [InlineData("VolumeRemove", ConsentTone.Caution)]
+    [InlineData("ContainerStart", ConsentTone.Caution)]
     [InlineData("ContainerStop", ConsentTone.Caution)]
     [InlineData("ContainerRestart", ConsentTone.Caution)]
     [InlineData("ContainerRemove", ConsentTone.Caution)]
@@ -99,6 +100,7 @@ public sealed class ConsentToneTests
                     "RetainedSandboxStorageText.Consent" => "RetainedRemoval",
                     "NetworkConsentText.Remove" => "NetworkRemove",
                     "VolumeConsentText.Remove" => "VolumeRemove",
+                    "ContainerMutationConsentText.Start" => "ContainerStart",
                     "ContainerMutationConsentText.Stop" => "ContainerStop",
                     "ContainerMutationConsentText.Restart" => "ContainerRestart",
                     "ContainerMutationConsentText.Remove" => "ContainerRemove",
@@ -227,6 +229,7 @@ public sealed class ConsentToneTests
                     new RuntimeCapabilityContext(
                         "3.0.4", "3.0.4", "3.0.3", 26300,
                         RuntimeArchitecture.X64, RuntimeChannel.Direct))),
+            "ContainerStart" => ContainerMutationConsentText.Start(strings, session, Container()).Content,
             "ContainerStop" => ContainerMutationConsentText.Stop(strings, session, Container()).Content,
             "ContainerRestart" => ContainerMutationConsentText.Restart(strings, session, Container()).Content,
             "ContainerRemove" => ContainerMutationConsentText.Remove(strings, session, Container()).Content,
