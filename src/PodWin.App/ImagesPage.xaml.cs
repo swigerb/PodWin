@@ -247,6 +247,14 @@ public sealed partial class ImagesPage : Page
         ImagesActionStatus.Text = ViewModel.MutationStatus;
     }
 
+    private async void Prune_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ViewModel.CanPruneImages)
+            return;
+        await pages.MutateImagesAsync(null, XamlRoot);
+        ImagesActionStatus.Text = ViewModel.MutationStatus;
+    }
+
     private void Copy(string text, string successKey)
     {
         var copied = ClipboardCopy.TryCopy(WindowsClipboardWriter.Instance, () => text,
