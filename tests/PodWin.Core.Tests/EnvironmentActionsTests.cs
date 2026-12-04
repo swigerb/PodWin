@@ -122,7 +122,9 @@ public sealed class EnvironmentActionsTests
 
         var code = SourceTree.Read(@"src\PodWin.App\EnvironmentPage.xaml.cs");
         var sizeChanged = Method(code, "private void EnvironmentContent_SizeChanged");
+        Assert.Contains("e.NewSize.Width, e.NewSize.Height", sizeChanged, StringComparison.Ordinal);
         Assert.Contains("contentHeight.TryGetReservedMinHeight(", sizeChanged, StringComparison.Ordinal);
+        Assert.Contains("EnvironmentContent.MinHeight = minHeight;", sizeChanged, StringComparison.Ordinal);
         Assert.Contains("EnvironmentContent.ClearValue", sizeChanged, StringComparison.Ordinal);
         Assert.Contains("uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;",
             code, StringComparison.Ordinal);
@@ -183,6 +185,21 @@ public sealed class EnvironmentActionsTests
 
         var sizeChanged = Method(code, "private void EnvironmentContent_SizeChanged");
         Assert.Contains("ViewModel is { IsSessionStateMeasured: true }", sizeChanged, StringComparison.Ordinal);
+
+        var propertyChanged = Method(code, "private void ViewModel_PropertyChanged");
+        Assert.Contains("e.PropertyName != nameof(EnvironmentViewModel.IsSessionStateMeasured)",
+            propertyChanged, StringComparison.Ordinal);
+        Assert.Contains("if (!ViewModel.IsSessionStateMeasured)", propertyChanged,
+            StringComparison.Ordinal);
+        Assert.Contains("DispatcherQueue.TryEnqueue", propertyChanged, StringComparison.Ordinal);
+        Assert.Contains("contentHeight.OnSessionStateMeasured();", propertyChanged,
+            StringComparison.Ordinal);
+        Assert.Contains("EnvironmentContent.ClearValue(FrameworkElement.MinHeightProperty)",
+            propertyChanged, StringComparison.Ordinal);
+        Assert.Contains("ViewModel.PropertyChanged += ViewModel_PropertyChanged;",
+            navigatedTo, StringComparison.Ordinal);
+        Assert.Contains("ViewModel.PropertyChanged -= ViewModel_PropertyChanged;",
+            navigatedFrom, StringComparison.Ordinal);
     }
 
     private static string Method(string source, string signature)

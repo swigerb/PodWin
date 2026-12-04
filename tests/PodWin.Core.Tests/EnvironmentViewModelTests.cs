@@ -175,6 +175,45 @@ public sealed class EnvironmentViewModelTests
     }
 
     [Fact]
+    public void ContentHeightReservationSurvivesReconnectWithoutConnectedSizeChange()
+    {
+        var guard = new EnvironmentContentHeightGuard();
+
+        Assert.False(guard.TryGetReservedMinHeight(800, 600, connected: true, out _));
+        Assert.True(guard.TryGetReservedMinHeight(800, 520, connected: false, out var firstDisconnect));
+        Assert.Equal(600, firstDisconnect);
+
+        // Reconnection clears the view's MinHeight without changing the guard's connected measurement.
+        guard.OnSessionStateMeasured();
+
+        Assert.True(guard.TryGetReservedMinHeight(800, 520, connected: false, out var nextDisconnect));
+        Assert.Equal(600, nextDisconnect);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ContentHeightReservationRecordsGrowthAroundReconnectClear(bool sizeChangedFirst)
+    {
+        var guard = new EnvironmentContentHeightGuard();
+
+        Assert.False(guard.TryGetReservedMinHeight(800, 600, connected: true, out _));
+        Assert.True(guard.TryGetReservedMinHeight(800, 520, connected: false, out _));
+
+        if (sizeChangedFirst)
+            Assert.False(guard.TryGetReservedMinHeight(800, 700, connected: true, out _));
+
+        // The UI clears MinHeight here; that operation must not reset the guard.
+        guard.OnSessionStateMeasured();
+
+        if (!sizeChangedFirst)
+            Assert.False(guard.TryGetReservedMinHeight(800, 700, connected: true, out _));
+
+        Assert.True(guard.TryGetReservedMinHeight(800, 520, connected: false, out var reserved));
+        Assert.Equal(700, reserved);
+    }
+
+    [Fact]
     public void SuccessfulEmptyInventoryCanReportMeasuredZeroCounts()
     {
         var model = NewModel();
