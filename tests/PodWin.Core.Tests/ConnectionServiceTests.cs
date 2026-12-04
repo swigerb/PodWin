@@ -268,6 +268,104 @@ public sealed class ConnectionServiceTests
     }
 
     [Fact]
+    public async Task RemoveImagesChecksTheImageRemovePrerequisiteGate()
+    {
+        var imageId =
+            "sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+        var runner = new FakeRunner(discovery)
+        {
+            ImageListOutput =
+                $$"""{"ID":"{{imageId}}","Repository":"<none>","Tag":"<none>","Size":"1 MB"}"""
+        };
+        var prerequisites = new FakeRuntimePrerequisites();
+        var service = new ConnectionService(
+            new(runner),
+            new FakeDialogs((_, _) => Task.FromResult(true)),
+            prerequisites);
+        await service.ConnectAsync(session, default);
+        runner.Calls.Clear();
+        prerequisites.Calls.Clear();
+        var inventory = new Inventory(
+            [],
+            [new(imageId, "<none>", "<none>", "1 MB")],
+            DateTimeOffset.UtcNow);
+        var plan = ImageMutationPlanner.CreateRemovePlan(
+            inventory, [inventory.Images[0].Id]);
+        var capabilities = new RuntimeCapabilityContext(
+            "3.0.4", null, null, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+
+        await service.RemoveImagesAsync(session, plan, capabilities, default);
+
+        Assert.Equal(RuntimeOperation.ImageRemove, Assert.Single(prerequisites.Calls));
+        Assert.Equal(["info", "--format", "json"], runner.Calls[0]);
+        Assert.Equal(["--session", session.Name, "image", "remove", inventory.Images[0].Id, "--no-prune"],
+            runner.Calls[3]);
+    }
+
+    [Fact]
+    public async Task RemoveImagesForwardsCallerCancellationToClientAndRunner()
+    {
+        var imageId =
+            "sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+        var runner = new FakeRunner(discovery)
+        {
+            ImageListOutput =
+                $$"""{"ID":"{{imageId}}","Repository":"<none>","Tag":"<none>","Size":"1 MB"}"""
+        };
+        var service = new ConnectionService(
+            new(runner),
+            new FakeDialogs((_, _) => Task.FromResult(true)),
+            new FakeRuntimePrerequisites());
+        await service.ConnectAsync(session, default);
+        runner.Calls.Clear();
+        runner.ReceivedTokens.Clear();
+        var inventory = new Inventory(
+            [],
+            [new(imageId, "<none>", "<none>", "1 MB")],
+            DateTimeOffset.UtcNow);
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [imageId]);
+        using var cancellation = new CancellationTokenSource();
+        var callerToken = cancellation.Token;
+        var capabilities = new RuntimeCapabilityContext(
+            "3.0.4", null, null, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+
+        await service.RemoveImagesAsync(session, plan, capabilities, callerToken);
+
+        var removeCallIndex = runner.Calls.FindIndex(call =>
+            call.Contains("remove", StringComparer.Ordinal));
+        Assert.True(removeCallIndex >= 0);
+        Assert.Equal(callerToken, runner.ReceivedTokens[removeCallIndex]);
+    }
+
+    [Fact]
+    public async Task PreCanceledRemoveImagesNeverDispatches()
+    {
+        var imageId =
+            "sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+        var runner = new FakeRunner(discovery);
+        var service = new ConnectionService(
+            new(runner),
+            new FakeDialogs((_, _) => Task.FromResult(true)),
+            new FakeRuntimePrerequisites());
+        await service.ConnectAsync(session, default);
+        runner.Calls.Clear();
+        var inventory = new Inventory(
+            [],
+            [new(imageId, "<none>", "<none>", "1 MB")],
+            DateTimeOffset.UtcNow);
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [imageId]);
+        var capabilities = new RuntimeCapabilityContext(
+            "3.0.4", null, null, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            service.RemoveImagesAsync(session, plan, capabilities, cancellation.Token));
+
+        Assert.Empty(runner.Calls);
+    }
+
+    [Fact]
     public async Task InspectRediscoversExactSessionBeforeDispatchAndRejectsReplacement()
     {
         var inspect = File.ReadAllText(Path.Combine(
@@ -613,15 +711,19 @@ public sealed class ConnectionServiceTests
     private sealed class FakeRunner(string environment) : ICommandRunner
     {
         public List<string[]> Calls { get; } = [];
+        public List<CancellationToken> ReceivedTokens { get; } = [];
         public bool FailInventory { get; set; }
         public string InspectOutput { get; set; } = "";
+        public string ImageListOutput { get; set; } = "";
         public string Environment { get; set; } = environment;
         public TaskCompletionSource<CommandResult>? PendingDiscovery { get; set; }
         public Task<CommandResult> RunAsync(IReadOnlyList<string> arguments, CancellationToken token)
         {
             Calls.Add(arguments.ToArray());
+            ReceivedTokens.Add(token);
             return arguments[0] == "info" && PendingDiscovery is not null ? PendingDiscovery.Task
                 : Task.FromResult(arguments[0] == "info" ? new CommandResult(0, Environment, "")
+                : arguments is [_, _, "image", "list", ..] ? new CommandResult(0, ImageListOutput, "")
                 : arguments.Contains("inspect", StringComparer.Ordinal) ? new CommandResult(0, InspectOutput, "")
                 : new CommandResult(FailInventory ? 1 : 0, "", "Inventory unavailable."));
         }

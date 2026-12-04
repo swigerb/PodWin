@@ -42,6 +42,8 @@ public sealed class HarnessParameterBindingTests
             Case("-AltF4Close", "AltF4Close"),
             Case("-CloseWithDialog -CloseDialog UserGuideDialog", "CloseWithDialog"),
             Case("-ImagePull", "ImagePull"),
+            Case("-ImageRemove", "ImageRemove"),
+            Case("-ImagePrune", "ImagePrune"),
             Case("-RetainedStorage", "RetainedStorage"),
             Case("-AgentSandboxKill", "AgentSandboxKill"),
             Case("-AgentSandboxMcpEnable", "AgentSandboxMcpEnable"),
@@ -79,6 +81,9 @@ public sealed class HarnessParameterBindingTests
             Invalid("-CloseDialogFast"),
             Invalid("-MinimumSize -PseudoLocale"),
             Invalid("-MinimumSize -CommandPalette"),
+            Invalid("-ImageRemove -ImagePrune"),
+            Invalid("-ImageRemove -MinimumSize"),
+            Invalid("-ImagePrune -PseudoLocale"),
             Invalid("-PseudoLocale -MinimumSize -AgentSandboxes"),
             Invalid("-TitleBar -DialogGeometry")
         };

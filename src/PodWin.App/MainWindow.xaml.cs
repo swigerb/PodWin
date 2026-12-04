@@ -136,6 +136,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             MutateContainerAsync = MutateContainerAsync,
             InspectVolumeAsync = InspectVolumeAsync,
             DeleteVolumeAsync = DeleteVolumeAsync,
+            MutateImagesAsync = MutateImagesAsync,
             ReadNetworkInventoryAsync = (session, context, token) =>
                 connection.ReadNetworkInventoryAsync(session, context, token),
             DeleteNetworkAsync = DeleteNetworkAsync,
@@ -971,6 +972,27 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 context, token);
         });
 
+    private Task MutateImagesAsync(ImageListItem? row, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            if (connectedSession is not { } session)
+                throw new InvalidOperationException();
+            var context = VolumeCapabilityContext();
+            await viewModel.Images.MutateAsync(
+                row, session, context,
+                (prompt, cancellation) =>
+                    ImageMutationDialog.ConfirmAsync(xamlRoot, prompt, strings, cancellation),
+                (plan, cancellation) =>
+                    connection.RemoveImagesAsync(session, plan, context, cancellation),
+                async cancellation =>
+                {
+                    var fresh = await connection.RefreshAsync(session, cancellation);
+                    ApplyInventory(fresh);
+                    return fresh;
+                },
+                token);
+        });
+
     private RuntimeCapabilityContext VolumeCapabilityContext() => new(
         viewModel.Environment?.ClientVersion, null, null,
         Environment.OSVersion.Version.Build, HostArchitecture.Current(),
@@ -1194,6 +1216,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         viewModel.Containers.Apply(snapshot.Containers, snapshot.CapturedAt);
         viewModel.Containers.SetMutationContext(
             connectedSession, connectedSession, ContainerCapabilityContext());
+        viewModel.Images.SetMutationContext(snapshot, connectedSession!, VolumeCapabilityContext());
         viewModel.Images.Apply(snapshot.Images, snapshot.Containers, snapshot.CapturedAt);
         viewModel.Volumes.SetSessionConnected(true);
         viewModel.Networks.SetSessionConnected(connectedSession);

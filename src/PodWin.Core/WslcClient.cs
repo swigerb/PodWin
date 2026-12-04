@@ -18,6 +18,20 @@ public sealed partial class WslcClient(ICommandRunner runner) :
     public async Task<Inventory> ReadInventoryAsync(RuntimeSession session, CancellationToken cancellationToken) =>
         (await ReadInventoryAsync(session, static () => true, cancellationToken).ConfigureAwait(false))!;
 
+    public Task<ImageMutationExecutionResult> RemoveImagesAsync(
+        RuntimeSession session,
+        ImageMutationPlan plan,
+        RuntimeCapabilityContext capabilities,
+        CancellationToken cancellationToken)
+    {
+        var service = new ImageMutationService(
+            new WslcImageMutationPort(runner, session, capabilities));
+        // The UI confirm delegate has already granted this exact, non-force or force plan.
+        // This short-lived Core token binds that plan at the reviewed execution boundary.
+        var confirmation = plan.Force ? service.ConfirmForce(plan) : service.Confirm(plan);
+        return service.ExecuteAsync(plan, confirmation, cancellationToken);
+    }
+
     /// <summary>Returns null, without dispatching, when <paramref name="mayDispatch"/> refuses a constituent command.</summary>
     internal async Task<Inventory?> ReadInventoryAsync(
         RuntimeSession session, Func<bool> mayDispatch, CancellationToken cancellationToken)

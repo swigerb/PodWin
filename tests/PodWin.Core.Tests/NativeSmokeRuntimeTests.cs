@@ -3733,6 +3733,7 @@ public sealed class NativeSmokeRuntimeTests
             "\"PodWin did not exit within 10 s after CloseMainWindow ($Variant).\"",
             body, StringComparison.Ordinal);
         Assert.DoesNotContain("Invoke-Button 'PrimaryButton'", body, StringComparison.Ordinal);
+
         Assert.DoesNotContain("Assert-Calls", body, StringComparison.Ordinal);
 
         var race = body.IndexOf("if ($Variant -eq 'CancelRace')", StringComparison.Ordinal);
@@ -3747,6 +3748,25 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(
             "Invoke-Button 'CloseButton'\n                if (-not $process.CloseMainWindow())",
             body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ImageMutationHarnessScenariosUseResolverAndRunAlone()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains("\n    [switch] $ImageRemove,", source, StringComparison.Ordinal);
+        Assert.Contains("\n    [switch] $ImagePrune,", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("[Parameter(ParameterSetName", source, StringComparison.Ordinal);
+        Assert.Contains("return $boundScenarios[0]", source, StringComparison.Ordinal);
+        Assert.Contains("elseif ($resolvedScenario -eq 'Startup')", source,
+            StringComparison.Ordinal);
+        Assert.Contains("if ($ImageRemove) {\n        $phase = 'specific image remove consent'",
+            source, StringComparison.Ordinal);
+        Assert.Contains("if ($ImagePrune) {\n        $phase = 'exact image prune consent'",
+            source, StringComparison.Ordinal);
     }
 
     [Fact]
