@@ -210,13 +210,14 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         titleBarActivationRefresh.Start();
         titleBarPassthroughRefresh = DispatcherQueue.CreateTimer();
         titleBarPassthroughRefresh.Interval = TimeSpan.FromMilliseconds(100);
+        titleBarPassthroughRefresh.IsRepeating = false;
         titleBarPassthroughRefresh.Tick += (_, _) =>
         {
             if (!closing)
                 titleBarInsets.RefreshPassthroughRegions();
         };
         ShellTitleBar.Loaded += (_, _) => ScheduleTitleBarPassthroughRefresh();
-        ShellTitleBar.LayoutUpdated += (_, _) => ScheduleTitleBarPassthroughRefresh();
+        ShellTitleBar.SizeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();
         CommandPaletteButton.SizeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();
         SessionStatusButton.SizeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();
         Root.ActualThemeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();

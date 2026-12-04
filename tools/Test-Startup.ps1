@@ -1473,20 +1473,29 @@ function Wait-ForAboutRevealElement(
 
 function Save-AboutScreenshotAtHead([string] $Name) {
     if (-not $EvidenceDirectory) { return }
-    $headSha = 'payload'
+    $root = Join-Path $PSScriptRoot '..'
+    $stagedHeadFile = Join-Path $root 'podwin-smoke-head.txt'
     $command = Get-Command git.exe -ErrorAction SilentlyContinue
-    if (-not $command) {
-        Save-DetailsScreenshot "settings-about-expanded-$headSha-$Name"
-        return
+    if ($command) {
+        Push-Location -LiteralPath $root
+        try {
+            $resolvedHead = (& $command.Source rev-parse HEAD 2>$null).Trim()
+            if ($LASTEXITCODE -ne 0 -or $resolvedHead -cnotmatch '^[0-9a-f]{40}$') {
+                throw 'Could not identify the committed head for the About screenshot.'
+            }
+        }
+        finally { Pop-Location }
     }
-    Push-Location -LiteralPath (Join-Path $PSScriptRoot '..')
-    try {
-        $resolvedHead = (& $command.Source rev-parse --short=12 HEAD 2>$null).Trim()
-        if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($resolvedHead)) {
-            $headSha = $resolvedHead
+    else {
+        if (-not (Test-Path -LiteralPath $stagedHeadFile -PathType Leaf)) {
+            throw 'Could not identify the staged committed head for the About screenshot.'
+        }
+        $resolvedHead = (Get-Content -LiteralPath $stagedHeadFile -Raw).Trim()
+        if ($resolvedHead -cnotmatch '^[0-9a-f]{40}$') {
+            throw 'The staged committed head for the About screenshot is invalid.'
         }
     }
-    finally { Pop-Location }
+    $headSha = $resolvedHead.Substring(0, 12)
     Save-DetailsScreenshot "settings-about-expanded-$headSha-$Name"
 }
 
@@ -10704,6 +10713,7 @@ function Set-DialogAppearance([string] $Theme) {
     $script:phase = "$Theme appearance"
     (Wait-ForUi { By-Id 'NavigateSettings' } 'Settings navigation').
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Set-SettingsScrollTop
     $picker = Wait-InViewport { By-Id 'SettingsAppearancePicker' } 'appearance picker'
     $picker = Wait-ForUi { $element = By-Id 'SettingsAppearancePicker'; if ($element -and
         (Test-VisibleBounds $element (Get-ViewportChain $element).Rect)) { $element } } `

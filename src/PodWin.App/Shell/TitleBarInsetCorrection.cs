@@ -19,6 +19,8 @@ internal sealed class TitleBarInsetCorrection
     private readonly WindowId windowId;
     private readonly nint windowHandle;
     private XamlRoot? xamlRoot;
+    private RectInt32[] lastPassthroughRegions = [];
+    private bool passthroughRegionsInitialized;
 
     public TitleBarInsetCorrection(
         TitleBar titleBar,
@@ -86,13 +88,16 @@ internal sealed class TitleBarInsetCorrection
                     width,
                     height,
                     titleBar.FlowDirection == FlowDirection.RightToLeft))
+            .OfType<RectInt32>()
             .Where(rect => rect.Width > 0 && rect.Height > 0)
             .ToArray();
-        if (regions.Length == 0)
+        if (passthroughRegionsInitialized && regions.SequenceEqual(lastPassthroughRegions))
             return;
 
         InputNonClientPointerSource.GetForWindowId(windowId)
             .SetRegionRects(NonClientRegionKind.Passthrough, regions);
+        lastPassthroughRegions = regions;
+        passthroughRegionsInitialized = true;
     }
 
     public void RestoreActiveStates()
@@ -187,7 +192,7 @@ internal sealed class TitleBarInsetCorrection
             yield return rightHeader;
     }
 
-    private static RectInt32 ToPhysicalRect(
+    private static RectInt32? ToPhysicalRect(
         FrameworkElement element,
         UIElement coordinateRoot,
         double scale,
@@ -199,6 +204,12 @@ internal sealed class TitleBarInsetCorrection
         var topLeft = transform.TransformPoint(new Point(0, 0));
         var bottomRight = transform.TransformPoint(
             new Point(element.ActualWidth, element.ActualHeight));
+        if (!double.IsFinite(topLeft.X) || !double.IsFinite(topLeft.Y) ||
+            !double.IsFinite(bottomRight.X) || !double.IsFinite(bottomRight.Y) ||
+            !double.IsFinite(element.ActualWidth) || !double.IsFinite(element.ActualHeight))
+        {
+            return null;
+        }
         var region = TitleBarLayout.PassthroughRegion(
             topLeft.X,
             topLeft.Y,

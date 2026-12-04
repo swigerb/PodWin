@@ -1335,6 +1335,22 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Assert-SettingsScrollUnchangedAfterResize", sections,
             StringComparison.Ordinal);
         Assert.Contains("settings-about-expanded-$theme", sections, StringComparison.Ordinal);
+        var appearance = FunctionBody(source, "function Set-DialogAppearance(");
+        var settingsScroll = appearance.IndexOf("Set-SettingsScrollTop", StringComparison.Ordinal);
+        var picker = appearance.IndexOf(
+            "By-Id 'SettingsAppearancePicker'", settingsScroll, StringComparison.Ordinal);
+        Assert.True(settingsScroll >= 0 && picker > settingsScroll,
+            "appearance switching must return Settings to the top before reacquiring its picker.");
+        var screenshot = FunctionBody(source, "function Save-AboutScreenshotAtHead(");
+        Assert.Contains("podwin-smoke-head.txt", screenshot, StringComparison.Ordinal);
+        Assert.Contains(
+            "throw 'Could not identify the committed head for the About screenshot.'",
+            screenshot,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "throw 'The staged committed head for the About screenshot is invalid.'",
+            screenshot,
+            StringComparison.Ordinal);
         var releaseNotes = FunctionBody(source,
             "function Assert-AboutSetupVisibleWithReleaseNotesOpen {");
         Assert.Contains("By-Id 'AboutReleaseNotes'", releaseNotes, StringComparison.Ordinal);

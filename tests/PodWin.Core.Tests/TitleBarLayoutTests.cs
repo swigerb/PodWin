@@ -214,6 +214,13 @@ public sealed class TitleBarLayoutTests
         Assert.DoesNotContain(
             "By-Id",
             reachability, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "Find-Element",
+            reachability, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "FindFirst",
+            reachability, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"\$Element\s*=", reachability);
     }
 
     [Fact]
@@ -251,7 +258,7 @@ public sealed class TitleBarLayoutTests
             "SessionStatusButton.SizeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();",
             code, StringComparison.Ordinal);
         Assert.Contains(
-            "ShellTitleBar.LayoutUpdated += (_, _) => ScheduleTitleBarPassthroughRefresh();",
+            "ShellTitleBar.SizeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();",
             code, StringComparison.Ordinal);
         Assert.Contains(
             "Root.ActualThemeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();",
@@ -259,9 +266,23 @@ public sealed class TitleBarLayoutTests
         Assert.Contains(
             "ScheduleTitleBarPassthroughRefresh();\n            }\n        });",
             code, StringComparison.Ordinal);
+        var timerStart = code.IndexOf(
+            "titleBarPassthroughRefresh = DispatcherQueue.CreateTimer();",
+            StringComparison.Ordinal);
+        var timerEnd = code.IndexOf(
+            "ShellTitleBar.Loaded += (_, _) => ScheduleTitleBarPassthroughRefresh();",
+            timerStart,
+            StringComparison.Ordinal);
+        Assert.True(timerStart >= 0 && timerEnd > timerStart);
+        var timerConstruction = code[timerStart..timerEnd];
+        Assert.Contains(
+            "titleBarPassthroughRefresh.IsRepeating = false;",
+            timerConstruction,
+            StringComparison.Ordinal);
         Assert.DoesNotContain(
             "titleBarPassthroughRefresh.IsRepeating = true;",
-            code, StringComparison.Ordinal);
+            timerConstruction,
+            StringComparison.Ordinal);
         Assert.DoesNotContain(
             "SetInteractiveElements(",
             code, StringComparison.Ordinal);
@@ -273,5 +294,13 @@ public sealed class TitleBarLayoutTests
         Assert.Contains("yield return rightHeader;", correction, StringComparison.Ordinal);
         Assert.DoesNotContain("interactiveContent", correction, StringComparison.Ordinal);
         Assert.DoesNotContain("interactiveRightHeader", correction, StringComparison.Ordinal);
+        Assert.Contains(
+            "return new RectInt32(region.Left, region.Top, region.Width, region.Height);",
+            correction,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "regions.SequenceEqual(lastPassthroughRegions)",
+            correction,
+            StringComparison.Ordinal);
     }
 }
