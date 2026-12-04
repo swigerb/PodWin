@@ -1148,7 +1148,6 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("$diagnosticId = $Id -replace '[\\r\\n;]', ' '", selectNavigation, StringComparison.Ordinal);
         Assert.Contains("$diagnosticPhase = ([string] $script:phase) -replace '[\\r\\n;]', ' '",
             selectNavigation, StringComparison.Ordinal);
-
         var palette = FunctionBody(source, "function Assert-CommandPalette {");
         var paletteNavigation = palette.IndexOf("$navigation = By-Id 'NavigateVolumes'", StringComparison.Ordinal);
         Assert.True(paletteNavigation >= 0 &&
@@ -1187,7 +1186,11 @@ public sealed class NativeSmokeRuntimeTests
                      "ImageCopyReferenceAction_", "ImageUsedByAction_" })
             Assert.Contains(prefix, source, StringComparison.Ordinal);
         Assert.Contains("Invoke-PointerDoubleClick", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("Invoke-Button 'ImageDetailsAction_' -Prefix", source,
+        Assert.Contains("Invoke-Button 'ImageDetailsAction_' -Prefix -Popup", source,
+            StringComparison.Ordinal);
+        Assert.Contains("Invoke-Button 'ImagesRowActions_' -Prefix", source,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("Invoke-Button 'ImageRowActions_' -Prefix", source,
             StringComparison.Ordinal);
         Assert.Contains("Double-tapping an image row did not record exactly one image-inspect.", source,
             StringComparison.Ordinal);
@@ -6530,6 +6533,24 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void MinimumSizeHarnessProvesEveryConnectedToolbarControlFitsItsViewport()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var alignment = FunctionBody(source, "function Assert-ContainerToolbarAlignment([string] $Theme) {");
+        Assert.Contains("$viewport = Wait-ForUi { By-Id 'ContainersControlsViewport' }",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains("Assert-VisibleBounds $control.Element $viewport.Current.BoundingRectangle",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains("Assert-VisibleBounds $control.Element $window.Current.BoundingRectangle",
+            alignment, StringComparison.Ordinal);
+        var minimum = FunctionBody(source, "function Assert-MinimumSizeContainerToolbar {");
+        Assert.Contains("Assert-Calls 2 $connectedTrace", minimum, StringComparison.Ordinal);
+        Assert.Contains("Assert-ContainerToolbarAlignment 'Light'", minimum, StringComparison.Ordinal);
+        Assert.Contains("Assert-MinimumSizeContainerToolbar", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void PrerequisiteRetryRevealsChecklistAndCheckAgainBeforeItsVisibilityCheck()
     {
         var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
@@ -6962,11 +6983,13 @@ public sealed class NativeSmokeRuntimeTests
 
         var measure = source.IndexOf("if ($MinimumSize) { Measure-PageLayout $destination $destinations[$destination] }",
             StringComparison.Ordinal);
+        var connectedToolbar = source.IndexOf("Assert-MinimumSizeContainerToolbar", measure, StringComparison.Ordinal);
         var passReturn = source.IndexOf(
-            "if ($MinimumSize) { Write-Host 'PASS: minimum-size layout measured on all destinations.'; return }",
-            StringComparison.Ordinal);
+            "Write-Host 'PASS: minimum-size layout measured on all destinations and the connected Containers toolbar.'",
+            connectedToolbar, StringComparison.Ordinal);
         var themes = source.IndexOf("foreach ($theme in 'Light', 'Dark') {", passReturn, StringComparison.Ordinal);
-        Assert.True(measure >= 0 && measure < passReturn && passReturn >= 0 && passReturn < themes);
+        Assert.True(measure >= 0 && measure < connectedToolbar &&
+            connectedToolbar < passReturn && passReturn < themes);
     }
 
     [Fact]
@@ -7806,9 +7829,10 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("-not $message -or -not (Test-VisibleBounds $message $windowRect)", unavailable,
             StringComparison.Ordinal);
-        Assert.Contains("-not $start -or -not (Test-VisibleBounds $start $windowRect)", unavailable,
+        Assert.Contains("($start -and -not $start.Current.IsOffscreen)", unavailable,
             StringComparison.Ordinal);
-        Assert.Contains("$start.Current.IsEnabled", unavailable, StringComparison.Ordinal);
+        Assert.Contains("($reference -and -not $reference.Current.IsOffscreen)", unavailable,
+            StringComparison.Ordinal);
         var cancel = unavailable.IndexOf("Close-Dialog 'Pull unavailable' 'ImagesPullOpenButton'",
             StringComparison.Ordinal);
         var trace = unavailable.IndexOf("Assert-Calls $Calls $Trace", cancel, StringComparison.Ordinal);
@@ -8143,7 +8167,7 @@ public sealed class NativeSmokeRuntimeTests
             "image pull steps must run in the harness order: decline, dispatch-free check, declined status, confirm, completion, absent, refresh, on-screen");
         Assert.DoesNotContain("Invoke-Button 'RefreshButton'", journey, StringComparison.Ordinal);
         Assert.Contains("Refresh to include changes from the image pull", journey, StringComparison.Ordinal);
-        Assert.Contains("$status.Current.Name -eq $afterPullImages", journey, StringComparison.Ordinal);
+        Assert.Contains("-not $status -or $status.Current.IsOffscreen", journey, StringComparison.Ordinal);
 
         var fake = File.ReadAllText(RepoFile("src", "PodWin.App", "NativeSmokeRuntime.cs")).ReplaceLineEndings("\n");
         Assert.Contains("internal const string OwnedPullReference = \"example.invalid/podwin/pulled:fixture\";", fake,
@@ -8207,16 +8231,16 @@ public sealed class NativeSmokeRuntimeTests
         var completedCalls = Step("Assert-Calls 2 $pullTrace", completedShot);
         var failBox = Step("Open-ImagePullDialog 'example.invalid/podwin/failing:fixture'", completedCalls);
         var failConsent = Step("'pull consent title (failure)'", failBox);
-        var failNotice = Step("Wait-ForUi { Visible-Name 'Operation failed' } 'visible failure notice'", failConsent);
+        var failNotice = Step("Wait-ForUi { Visible-Name 'Operation failed' } 'visible failure outcome title'", failConsent);
         var failMessage = Step("Wait-ForUi { By-Name $failedNotice } 'the honest image pull failure message'", failNotice);
-        var failAbsent = Step("'the failed pull has no page outcome banner'", failMessage);
-        var failStatus = Step("'the images inventory marked stale after the failed pull'", failAbsent);
+        var failAbsent = Step("Wait-InViewport { By-Id 'ImagePullRefresh' } 'the failed pull refresh action'", failMessage);
+        var failStatus = Step("'the duplicate stale inventory sentence hidden behind the failed pull outcome'", failAbsent);
         var failCalls = Step("Assert-Calls 2 $failTrace", failStatus);
         var failNoCompletion = Step("if (By-Name $completed) { throw 'A failed pull reported completion.' }", failCalls);
         var cancelBox = Step("Open-ImagePullDialog 'example.invalid/podwin/cancelable:fixture'", failNoCompletion);
         var declineConsent = Step("'pull consent title (decline before cancel)'", cancelBox);
-        var declineNotice = Step("Wait-ForUi { Visible-Name 'Operation failed' } 'the failure notice kept after a declined retry'", declineConsent);
-        var declineMessage = Step("'the failure message kept after a declined retry'", declineNotice);
+        var declineNotice = Step("-not (By-Id 'ImagePullOutcome') -and -not (By-Name $failedNotice)", declineConsent);
+        var declineMessage = Step("'the declined new pull draft leaves no stale outcome'", declineNotice);
         var declineCalls = Step("Assert-Calls 2 $failTrace", declineMessage);
         var cancelConfirm = Step("'pull consent title (cancel)'", declineCalls);
         var cancelProgress = Step("Wait-ForUi { By-NamePrefix 'Downloading: latest layer' } 'the in-flight pull progress'", cancelConfirm);

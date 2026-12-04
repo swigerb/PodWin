@@ -122,8 +122,6 @@ public sealed class LocalizationLiteralContractTests
         @"src\PodWin.App\StoreStartup\LaunchAtSignInViewModel.cs",
     ];
 
-    private static string[] SizeUnits { get; } = ["KB", "MB", "GB", "TB", "PB", "KIB", "MIB", "GIB", "TIB", "PIB"];
-
     // Exact "path|literal" pairs, in the same format the scanners report, that are
     // technical or never shown to the user.
     private static HashSet<string> TechnicalLiterals { get; } = new(
@@ -222,7 +220,6 @@ public sealed class LocalizationLiteralContractTests
             @"src\PodWin.App\ContainersPage.xaml.cs|ContainersConnectSession",
             @"src\PodWin.App\ContainersPage.xaml.cs|ContainersClearFilters",
             @"src\PodWin.App\ContainersPage.xaml|Auto",
-            @"src\PodWin.App\ImagesPage.xaml|Auto",
             @"src\PodWin.App\ImagesPage.xaml.cs|ImagesConnectSession",
             @"src\PodWin.App\ImagesPage.xaml.cs|ImagesClearFilters",
             @"src\PodWin.App\VolumesPage.xaml.cs|WideVolumes",
@@ -265,7 +262,6 @@ public sealed class LocalizationLiteralContractTests
             @"src\PodWin.Presentation\MainViewModel.cs|Runtime discovery failed. HResult={HResult}.",
             .. new[] { "SchemaVersion", "Theme", "Appearance", "Placement", "AgentSandboxes" }
                 .Select(property => $@"src\PodWin.Presentation\SettingsStore.cs|{property}"),
-            .. SizeUnits.Select(unit => $@"src\PodWin.Presentation\ImagesViewModel.cs|{unit}"),
         ],
         StringComparer.Ordinal);
 

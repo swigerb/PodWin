@@ -19,6 +19,7 @@ public sealed partial class ImagesViewModel : ObservableObject
     {
         this.strings = strings;
         Pull = new ImagePullViewModel(strings);
+        Pull.PropertyChanged += OnPullPropertyChanged;
         this.inventory = inventory;
         if (inventory is not null)
         {
@@ -109,6 +110,7 @@ public sealed partial class ImagesViewModel : ObservableObject
         Items.Count == 0 && RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc;
     public bool IsListVisible => Items.Count > 0;
     public bool IsStatusVisible =>
+        !Pull.IsOutcomeBannerVisible &&
         EmptyStateKind is not (InventoryEmptyKind.NotConnected or InventoryEmptyKind.Loading
             or InventoryEmptyKind.NoItems or InventoryEmptyKind.NoMatches);
     public bool IsConnectActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
@@ -208,6 +210,12 @@ public sealed partial class ImagesViewModel : ObservableObject
             ? null
             : ImageUsage.FindContainersUsing(new(inspect.Id, "", "", ""), imageSnapshot, containerSnapshot);
 
+    private void OnPullPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ImagePullViewModel.IsOutcomeBannerVisible))
+            OnPropertyChanged(nameof(IsStatusVisible));
+    }
+
     private void OnInventoryPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(ContainersViewModel.InventoryState) or nameof(ContainersViewModel.StaleReason))
@@ -262,7 +270,7 @@ public sealed partial class ImagesViewModel : ObservableObject
     public static string RowAccessibleName(ImageListItem item, IUiStrings strings) =>
         string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagesRowAccessibleName"),
             ContainersViewModel.Display(item.Repository, strings), ContainersViewModel.Display(item.Tag, strings),
-            ContainersViewModel.Display(item.Size, strings), item.Usage);
+            ContainersViewModel.Display(FormatSize(item.Size), strings), item.Usage);
 
     private string UsageText(int? count) => count switch
     {
@@ -326,35 +334,9 @@ public sealed partial class ImagesViewModel : ObservableObject
         OnPropertyChanged(nameof(CanInspectSelected));
     }
 
-    private static decimal? SizeValue(string size)
-    {
-        var parts = size.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length is < 1 or > 2 ||
-            !decimal.TryParse(parts[0], NumberStyles.Number, CultureInfo.InvariantCulture, out var value))
-            return null;
-        if (parts.Length == 1)
-            return value;
+    public static string FormatSize(string size) =>
+        BinarySizeFormatter.Format(size, CultureInfo.CurrentCulture);
 
-        var unit = parts[1];
-        var (baseValue, exponent) = unit.ToUpperInvariant() switch
-        {
-            "KB" => (1000m, 1),
-            "MB" => (1000m, 2),
-            "GB" => (1000m, 3),
-            "TB" => (1000m, 4),
-            "PB" => (1000m, 5),
-            "KIB" => (1024m, 1),
-            "MIB" => (1024m, 2),
-            "GIB" => (1024m, 3),
-            "TIB" => (1024m, 4),
-            "PIB" => (1024m, 5),
-            "B" => (1m, 0),
-            _ => (0m, -1)
-        };
-        if (exponent < 0)
-            return null;
-        for (var index = 0; index < exponent; index++)
-            value *= baseValue;
-        return value;
-    }
+    private static long? SizeValue(string size) =>
+        BinarySizeFormatter.TryParse(size, out var bytes) ? bytes : null;
 }

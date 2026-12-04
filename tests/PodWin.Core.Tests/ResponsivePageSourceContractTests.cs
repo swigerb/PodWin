@@ -1,4 +1,4 @@
-using System.Xml.Linq;
+﻿using System.Xml.Linq;
 using System.Text.RegularExpressions;
 
 namespace PodWin.Core.Tests;
@@ -44,9 +44,11 @@ public sealed class ResponsivePageSourceContractTests
             (string?)pull.Attribute("Visibility"));
         Assert.Empty(pull.Descendants(ui + "TextBox"));
         var toolbar = controls.Elements().Last();
-        Assert.Equal(["ImagesSort", "ImagesDangling", "ImagesUsageInfo", "ImagesInventoryStatus", "ImagesDetails"], toolbar.DescendantsAndSelf()
+        Assert.Equal(["ImagesSort", "ImagesDangling", "ImagesUsageInfo", "ImagesInventoryStatus"], toolbar.DescendantsAndSelf()
             .Select(element => (string?)element.Attribute("AutomationProperties.AutomationId"))
             .OfType<string>());
+        Assert.DoesNotContain(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagesDetails");
         var actionStatus = Named(page, "ImagesActionStatus");
         Assert.Equal("Polite", (string?)actionStatus.Attribute("AutomationProperties.LiveSetting"));
         Assert.Equal("{StaticResource PodWinCaptionStyle}", (string?)actionStatus.Attribute("Style"));
@@ -66,7 +68,13 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Equal("{x:Bind ViewModel.IsEmptyStateVisible, Mode=OneWay}",
             (string?)emptyState.Attribute("Visibility"));
 
-        Assert.Equal("ImagesPullOpenButton", (string?)Named(page, "ImagesPullOpenButton").Attribute("AutomationProperties.AutomationId"));
+        var pullOpen = Named(page, "ImagesPullOpenButton");
+        Assert.Equal("ImagesPullOpenButton", (string?)pullOpen.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("{x:Bind ViewModel.Pull.OpenButtonText, Mode=OneWay}",
+            (string?)pullOpen.Attribute("AutomationProperties.Name"));
+        var pullLabel = Assert.Single(pullOpen.Descendants(ui + "TextBlock"));
+        Assert.Equal("{x:Bind ViewModel.Pull.OpenButtonText, Mode=OneWay}",
+            (string?)pullLabel.Attribute("Text"));
     }
 
     [Theory]
@@ -398,8 +406,8 @@ public sealed class ResponsivePageSourceContractTests
                 ["ContainerOnlyRunning.(Grid.Row)"] = "1",
                 ["ContainerOnlyRunning.(Grid.Column)"] = "0",
                 ["ContainerSort.(Grid.Row)"] = "1",
-                ["ContainerSort.(Grid.Column)"] = "0",
-                ["ContainerSort.(Grid.ColumnSpan)"] = "4",
+                ["ContainerSort.(Grid.Column)"] = "1",
+                ["ContainerSort.(Grid.ColumnSpan)"] = "3",
                 ["ContainerSort.HorizontalAlignment"] = "Right",
             },
             narrowSetters);
@@ -450,6 +458,7 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Equal(["0", "1", "2", "3"],
             controls.Select(control => (string?)control.Attribute("Grid.Column") ?? "0"));
         Assert.All(controls, control => Assert.Null(control.Attribute("Grid.Row")));
+        Assert.Equal("Right", (string?)Named(page, "RefreshButton").Attribute("HorizontalAlignment"));
     }
 
     [Fact]
@@ -547,6 +556,33 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Contains("WslcSetupLink.TransformToVisual(content)", about, StringComparison.Ordinal);
         Assert.DoesNotContain("scrollViewer.ChangeView", about, StringComparison.Ordinal);
         Assert.DoesNotContain("StartBringIntoView", about, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SettingsAboutRevealPinsStableCheckCall()
+    {
+        var code = SourceTree.ReadCode(@"src\PodWin.App\SettingsPage.xaml.cs");
+        var method = ExtractMethodBody(code, "private bool ObserveSettledAboutLayout");
+        var normalized = NormalizeWhitespace(method);
+
+        Assert.True(
+            normalized.Contains(
+                "aboutStableChecks=AboutRevealDecision.NextStableChecks(aboutStableChecks,settled,countStableCheck);",
+                StringComparison.Ordinal),
+            "Settings About reveal must call NextStableChecks with countStableCheck.");
+    }
+
+    [Fact]
+    public void SettingsAboutRevealTimerCountsStableChecks()
+    {
+        var code = SourceTree.ReadCode(@"src\PodWin.App\SettingsPage.xaml.cs");
+        var tickHandler = ExtractMethodBody(code, "private void AboutRevealTimer_Tick");
+        var normalized = NormalizeWhitespace(tickHandler);
+
+        Assert.True(normalized.Contains(
+                "RevealAboutExpansionTarget(countStableCheck:true);",
+                StringComparison.Ordinal),
+            "AboutRevealTimer_Tick must count stable checks with named argument countStableCheck: true; positional arguments are not accepted.");
     }
 
     [Fact]
@@ -756,4 +792,33 @@ public sealed class ResponsivePageSourceContractTests
 
     private static XElement Named(XDocument page, string name) =>
         page.Descendants().Single(element => (string?)element.Attribute(xaml + "Name") == name);
+
+    private static string ExtractMethodBody(string source, string signature)
+    {
+        var start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"Settings About reveal must contain the {signature} method.");
+        var method = source[start..];
+        var expression = method.IndexOf("=>", StringComparison.Ordinal);
+        var brace = method.IndexOf('{', StringComparison.Ordinal);
+        if (expression >= 0 && (brace < 0 || expression < brace))
+        {
+            var end = method.IndexOf(';', expression + 2);
+            Assert.True(end >= 0, $"The {signature} expression body must end with a semicolon.");
+            return method[(expression + 2)..(end + 1)];
+        }
+
+        Assert.True(brace >= 0, $"The {signature} method must contain a block or expression body.");
+        var depth = 0;
+        for (var index = brace; index < method.Length; index++)
+        {
+            if (method[index] == '{')
+                depth++;
+            else if (method[index] == '}' && --depth == 0)
+                return method[(brace + 1)..index];
+        }
+        throw new InvalidOperationException($"Unterminated method body: {signature}");
+    }
+
+    private static string NormalizeWhitespace(string source) =>
+        Regex.Replace(source, @"\s+", "").Trim();
 }

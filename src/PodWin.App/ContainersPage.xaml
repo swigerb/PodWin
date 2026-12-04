@@ -34,8 +34,8 @@
                         <Setter Target="ContainerOnlyRunning.(Grid.Row)" Value="1" />
                         <Setter Target="ContainerOnlyRunning.(Grid.Column)" Value="0" />
                         <Setter Target="ContainerSort.(Grid.Row)" Value="1" />
-                        <Setter Target="ContainerSort.(Grid.Column)" Value="0" />
-                        <Setter Target="ContainerSort.(Grid.ColumnSpan)" Value="4" />
+                        <Setter Target="ContainerSort.(Grid.Column)" Value="1" />
+                        <Setter Target="ContainerSort.(Grid.ColumnSpan)" Value="3" />
                         <Setter Target="ContainerSort.HorizontalAlignment" Value="Right" />
                     </VisualState.Setters>
                 </VisualState>
@@ -54,7 +54,7 @@
                       AutomationProperties.AutomationId="ContainersControlsViewport"
                       HorizontalContentAlignment="Stretch" HorizontalScrollMode="Disabled"
                       HorizontalScrollBarVisibility="Disabled"
-                      VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
+                      VerticalScrollMode="Auto" VerticalScrollBarVisibility="Hidden">
             <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
         <Grid x:Name="ContainerToolbar" Style="{StaticResource PodWinCommandLayoutStyle}" RowSpacing="0"
               Visibility="{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}">
@@ -90,6 +90,7 @@
                 <ComboBoxItem x:Uid="ContainerSortState" />
             </ComboBox>
             <Button x:Name="RefreshButton" Grid.Column="3" x:Uid="ContainerRefresh" VerticalAlignment="Center"
+                    HorizontalAlignment="Right"
                     IsEnabled="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
                     Click="Refresh_Click" AutomationProperties.AutomationId="RefreshButton" />
         </Grid>
