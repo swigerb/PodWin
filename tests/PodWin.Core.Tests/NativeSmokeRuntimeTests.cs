@@ -1527,6 +1527,59 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task SettingsAppearanceWaitsForLateLayoutResetBeforeContinuing()
+    {
+        var harnessPath = Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+        var source = File.ReadAllText(harnessPath);
+        var setAppearance = FunctionBody(source, "function Set-DialogAppearance([string] $Theme) {");
+        Assert.Contains("Wait-ForSettingsLayoutToSettle", setAppearance, StringComparison.Ordinal);
+
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-ForSettingsLayoutToSettle", "Get-SettingsScrollPercent"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $script:round = 0
+            $script:resetObserved = $false
+            function By-Id([string] $Id) {
+                if ($Id -ceq 'SettingsAboutDetails') {
+                    $script:round++
+                }
+                $top = 20
+                if ($Id -ceq 'SettingsAboutDetails' -and $script:round -eq 4) {
+                    $top = 40
+                    $script:resetObserved = $true
+                }
+                [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        BoundingRectangle = [System.Windows.Rect]::new(10, $top, 80, 20)
+                    }
+                }
+            }
+            function Get-SettingsScrollPattern {
+                [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        VerticallyScrollable = $true
+                        VerticalScrollPercent = 0
+                    }
+                }
+            }
+
+            Wait-ForSettingsLayoutToSettle 'appearance layout'
+            [pscustomobject]@{
+                Rounds = $script:round
+                ResetObserved = $script:resetObserved
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Settings layout wait failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("ResetObserved").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("Rounds").GetInt32() >= 9,
+            "the wait must survive the late layout reset and settle across a new stable interval");
+    }
+
+    [Fact]
     public async Task AboutScreenshotHeadUsesOnlyValidatedCommittedHead()
     {
         const string valid = "1234567890abcdef1234567890abcdef12345678";
