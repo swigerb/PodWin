@@ -25,7 +25,6 @@ public sealed partial class EnvironmentPage : Page
         FormattableString.Invariant($"EnvironmentSessionConnect_{id}");
     public static string SessionDisconnectAutomationId(long id) =>
         FormattableString.Invariant($"EnvironmentSessionDisconnect_{id}");
-
     private bool? twoColumns;
 
     // Two tile columns once each column can hold a card; one column below that so text never clips.
