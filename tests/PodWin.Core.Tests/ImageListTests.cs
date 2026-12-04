@@ -1,4 +1,4 @@
-using PodWin.Core;
+﻿using PodWin.Core;
 using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
@@ -251,6 +251,61 @@ public sealed class ImageListTests
         Assert.Equal(1, Assert.Single(model.Items, row => row.Tag == "v2").ContainerCount);
     }
 
+    [Theory]
+    [InlineData("10.4 GB", "9.7 GB")]
+    [InlineData("10.4GB", "9.7 GB")]
+    [InlineData("1024 B", "1 KB")]
+    [InlineData("1 KiB", "1 KB")]
+    public void RuntimeSizesUseTheSharedBinaryDisplayFormat(string reported, string expected)
+    {
+        Assert.Equal(expected, ImagesViewModel.FormatSize(reported));
+
+        var model = NewModel();
+        model.Apply([tagged with { Size = reported }], []);
+
+        Assert.Equal(expected,
+            ImagesViewModel.RowAccessibleName(Assert.Single(model.Items), LocalizationTests.English).Split(", ")[1]);
+    }
+
+    [Fact]
+    public async Task PullOutcomeSuppressesTheStaleInlineInventorySentence()
+    {
+        var inventory = new ContainersViewModel(LocalizationTests.English) { CanRefresh = true };
+        var model = new ImagesViewModel(LocalizationTests.English, inventory) { CanRefresh = true };
+        model.Apply([tagged], []);
+        inventory.Invalidate(InventoryStaleReason.ImagePull);
+        Assert.Equal(LocalizationTests.English.GetString("ImagesStaleAfterPull"), model.InventoryStatus);
+        Assert.True(model.IsStatusVisible);
+
+        model.Pull.HasRunningOwner = true;
+        await model.Pull.RunAsync((_, _) => Task.CompletedTask, CancellationToken.None);
+
+        Assert.True(model.Pull.IsOutcomeBannerVisible);
+        Assert.False(model.IsStatusVisible);
+    }
+
+    [Fact]
+    public void ImageColumnsUseSingleLineHeadersAndTheSharedWidthTokens()
+    {
+        var page = System.Xml.Linq.XDocument.Load(Path.Combine(
+            SourceTree.Root(), @"src\PodWin.App\ImagesPage.xaml"));
+        System.Xml.Linq.XNamespace ui = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        System.Xml.Linq.XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var headers = page.Descendants(ui + "TextBlock")
+            .Where(element => ((string?)element.Attribute(x + "Uid"))?
+                .StartsWith("ImagesColumn", StringComparison.Ordinal) == true)
+            .ToArray();
+
+        Assert.Equal(7, headers.Length);
+        Assert.All(headers, element => Assert.Equal("NoWrap", (string?)element.Attribute("TextWrapping")));
+        Assert.DoesNotContain(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagesDetails");
+        Assert.Contains("3*", page.Descendants(ui + "GridLength")
+            .Single(element => (string?)element.Attribute(x + "Key") == "PodWinImageRepositoryColumnWidth").Value);
+        Assert.Contains("72", page.Descendants(ui + "GridLength")
+            .Single(element => (string?)element.Attribute(x + "Key") == "PodWinImageActionsColumnWidth").Value);
+    }
+
     [Fact]
     public async Task ImageInventoryStatesDistinguishEmptyFailedAndStaleSnapshots()
     {
@@ -362,7 +417,7 @@ public sealed class ImageListTests
     public void RowAccessibleNameUsesReadableFieldsAndNeverTheDigest()
     {
         var item = new ImageListItem(
-            new ImageSummary("sha256:fedcba9876543210", "smoke", "latest", "1 MB"), 1, "Not reported", "In use by 1 container");
+            new ImageSummary("sha256:fedcba9876543210", "smoke", "latest", "1048576 B"), 1, "Not reported", "In use by 1 container");
         Assert.Equal("smoke:latest, 1 MB, In use by 1 container",
             ImagesViewModel.RowAccessibleName(item, LocalizationTests.English));
 

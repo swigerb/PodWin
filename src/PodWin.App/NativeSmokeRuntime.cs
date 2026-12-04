@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
@@ -486,7 +486,7 @@ internal sealed class NativeSmokeRuntime(
 
     private static readonly string largeImages = string.Join('\n', Enumerable.Range(0, LargeInventoryRows).Select(index =>
         FormattableString.Invariant(
-            $$"""{"ID":"smoke-image-{{index:D4}}","Repository":"smoke-{{index:D4}}","Tag":"latest","Size":"1 MB"}""")));
+            $$"""{"ID":"smoke-image-{{index:D4}}","Repository":"smoke-{{index:D4}}","Tag":"latest","Size":"1048576 B"}""")));
 
     // Synthetic full digest so the real Image Details dialog accepts the default UI smoke image row.
     internal const string SmokeImageId = "sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
@@ -720,7 +720,7 @@ internal sealed class NativeSmokeRuntime(
                             $$"""{"ID":"{{new string('b', 64)}}","Names":"sandbox-b","Image":"ubuntu:24.04","State":"exited","Status":"Exited","Ports":""}""",
                             $$"""{"ID":"{{new string('c', 64)}}","Names":"sandbox-c","Image":"ubuntu:24.04","State":"running","Status":"Up","Ports":""}""")
                     : """{"ID":"smoke-container","Names":"smoke-web","Image":"smoke:latest","State":"running","Status":"Up","Ports":""}"""
-                : $$"""{"ID":"{{SmokeImageId}}","Repository":"smoke","Tag":"latest","Size":"1 MB"}""", ""));
+                : $$"""{"ID":"{{SmokeImageId}}","Repository":"smoke","Tag":"latest","Size":"1048576 B"}""", ""));
     }
 
     internal const string ContainerActionsId =

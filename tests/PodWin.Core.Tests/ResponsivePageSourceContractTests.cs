@@ -1,4 +1,4 @@
-using System.Xml.Linq;
+﻿using System.Xml.Linq;
 using System.Text.RegularExpressions;
 
 namespace PodWin.Core.Tests;
@@ -44,9 +44,11 @@ public sealed class ResponsivePageSourceContractTests
             (string?)pull.Attribute("Visibility"));
         Assert.Empty(pull.Descendants(ui + "TextBox"));
         var toolbar = controls.Elements().Last();
-        Assert.Equal(["ImagesSort", "ImagesDangling", "ImagesUsageInfo", "ImagesInventoryStatus", "ImagesDetails"], toolbar.DescendantsAndSelf()
+        Assert.Equal(["ImagesSort", "ImagesDangling", "ImagesUsageInfo", "ImagesInventoryStatus"], toolbar.DescendantsAndSelf()
             .Select(element => (string?)element.Attribute("AutomationProperties.AutomationId"))
             .OfType<string>());
+        Assert.DoesNotContain(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagesDetails");
         var actionStatus = Named(page, "ImagesActionStatus");
         Assert.Equal("Polite", (string?)actionStatus.Attribute("AutomationProperties.LiveSetting"));
         Assert.Equal("{StaticResource PodWinCaptionStyle}", (string?)actionStatus.Attribute("Style"));
@@ -66,7 +68,13 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Equal("{x:Bind ViewModel.IsEmptyStateVisible, Mode=OneWay}",
             (string?)emptyState.Attribute("Visibility"));
 
-        Assert.Equal("ImagesPullOpenButton", (string?)Named(page, "ImagesPullOpenButton").Attribute("AutomationProperties.AutomationId"));
+        var pullOpen = Named(page, "ImagesPullOpenButton");
+        Assert.Equal("ImagesPullOpenButton", (string?)pullOpen.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("{x:Bind ViewModel.Pull.OpenButtonText, Mode=OneWay}",
+            (string?)pullOpen.Attribute("AutomationProperties.Name"));
+        var pullLabel = Assert.Single(pullOpen.Descendants(ui + "TextBlock"));
+        Assert.Equal("{x:Bind ViewModel.Pull.OpenButtonText, Mode=OneWay}",
+            (string?)pullLabel.Attribute("Text"));
     }
 
     [Theory]
