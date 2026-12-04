@@ -2744,7 +2744,11 @@ function Open-CloseWithDialog([string] $DialogKind, [switch] $Fast, [switch] $Ow
                 Invoke-Button 'PrimaryButton'
             }
             Select-Navigation 'NavigateImages' 'Images before close-with-dialog'
-            $smokeImage = Wait-ForUi { By-Name 'smoke' } 'smoke image before close-with-dialog'
+            $imageList = Wait-ForUi { By-Id 'ImageInventory' } 'image inventory before close-with-dialog'
+            $smokeImage = Wait-ForUi {
+                $row = Find-RowByText $imageList 'smoke'
+                if ($row -and (Test-VisibleBounds $row $imageList.Current.BoundingRectangle)) { $row }
+            } 'smoke image before close-with-dialog'
             (Get-SelectionItemFromAncestor $smokeImage 'The smoke image row').Select()
             Invoke-Button 'ImagesRowActions_' -Prefix
             Invoke-Button 'ImageDetailsAction_' -Prefix -Popup
@@ -7942,45 +7946,54 @@ function Get-InventoryHeaderEdgeDeltas($HeaderBounds, $CellBounds) {
 }
 
 function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
-    $textCondition = [System.Windows.Automation.PropertyCondition]::new(
-        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-        [System.Windows.Automation.ControlType]::Text)
-    $texts = @($Row.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition))
+    if ($HeaderId -ceq 'ImageInventoryHeader') {
+        $script:imageHeaderLineHeights = @{}
+    }
     switch ($HeaderId) {
         'ContainerInventoryHeader' {
             $cells = @(
                 @{ Header = 'ContainersColumnContainer';
-                   Cell = Find-DescendantByIdPrefix $Row 'ContainerNameCell_'; Label = 'Container' },
+                   Prefix = 'ContainerNameCell_'; Label = 'Container' },
                 @{ Header = 'ContainersColumnState';
-                   Cell = Find-DescendantByIdPrefix $Row 'ContainerStateCell_'; Label = 'State' },
+                   Prefix = 'ContainerStateCell_'; Label = 'State' },
                 @{ Header = 'ContainersColumnPorts';
-                   Cell = Find-DescendantByIdPrefix $Row 'ContainerPortsCell_'; Label = 'Ports' },
+                   Prefix = 'ContainerPortsCell_'; Label = 'Ports' },
                 @{ Header = 'ContainersColumnActions';
-                   Cell = Find-DescendantByIdPrefix $Row 'ContainerActionsCell_'; Label = 'Actions' }
+                   Prefix = 'ContainerActionsCell_'; Label = 'Actions' }
             )
         }
         'ImageInventoryHeader' {
             $cells = @(
-                @{ Header = 'ImagesColumnRepository'; Cell = $texts[0]; Label = 'Repository' },
-                @{ Header = 'ImagesColumnTag'; Cell = $texts[1]; Label = 'Tag' },
-                @{ Header = 'ImagesColumnId'; Cell = $texts[2]; Label = 'ID' },
-                @{ Header = 'ImagesColumnCreated'; Cell = $texts[3]; Label = 'Created' },
-                @{ Header = 'ImagesColumnSize'; Cell = $texts[4]; Label = 'Size' },
+                @{ Header = 'ImagesColumnRepository';
+                   Prefix = 'ImageRepositoryCell_'; Label = 'Repository' },
+                @{ Header = 'ImagesColumnTag';
+                   Prefix = 'ImageTagCell_'; Label = 'Tag' },
+                @{ Header = 'ImagesColumnId';
+                   Prefix = 'ImageIdCell_'; Label = 'ID' },
+                @{ Header = 'ImagesColumnCreated';
+                   Prefix = 'ImageCreatedCell_'; Label = 'Created' },
+                @{ Header = 'ImagesColumnSize';
+                   Prefix = 'ImageSizeCell_'; Label = 'Size' },
                 @{ Header = 'ImagesColumnUsage';
-                   Cell = Find-DescendantByIdPrefix $Row 'ImageUsageCell_'; Label = 'Usage' },
+                   Prefix = 'ImageUsageCell_'; Label = 'Usage' },
                 @{ Header = 'ImagesColumnActions';
-                   Cell = Find-DescendantByIdPrefix $Row 'ImagesRowActions_'; Label = 'Actions' }
+                   Prefix = 'ImagesRowActions_'; Label = 'Actions' }
             )
         }
         'VolumeInventoryHeader' {
             $cells = @(
-                @{ Header = 'VolumesColumnName'; Cell = $texts[0]; Label = 'Name' },
-                @{ Header = 'VolumesColumnDriver'; Cell = $texts[1]; Label = 'Driver' },
-                @{ Header = 'VolumesColumnScope'; Cell = $texts[2]; Label = 'Scope' },
-                @{ Header = 'VolumesColumnMountpoint'; Cell = $texts[3]; Label = 'Mountpoint' },
-                @{ Header = 'VolumesColumnSize'; Cell = $texts[4]; Label = 'Size' },
+                @{ Header = 'VolumesColumnName';
+                   Prefix = 'VolumesNameCell_'; Label = 'Name' },
+                @{ Header = 'VolumesColumnDriver';
+                   Prefix = 'VolumesDriverCell_'; Label = 'Driver' },
+                @{ Header = 'VolumesColumnScope';
+                   Prefix = 'VolumesScopeCell_'; Label = 'Scope' },
+                @{ Header = 'VolumesColumnMountpoint';
+                   Prefix = 'VolumesMountpointCell_'; Label = 'Mountpoint' },
+                @{ Header = 'VolumesColumnSize';
+                   Prefix = 'VolumesSizeCell_'; Label = 'Size' },
                 @{ Header = 'VolumesColumnActions';
-                   Cell = Find-DescendantByIdPrefix $Row 'VolumesRowActionsCell_';
+                   Prefix = 'VolumesRowActionsCell_';
                    DetailsCell = Find-DescendantByIdPrefix $Row 'VolumesRowDetails_';
                    MoreCell = Find-DescendantByIdPrefix $Row 'VolumesRowActions_'; Label = 'Actions' }
             )
@@ -7989,6 +8002,11 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
     }
 
     foreach ($column in $cells) {
+        if ($column.Prefix) {
+            $column.Cell = Wait-ForUi {
+                Find-DescendantByIdPrefix $Row $column.Prefix
+            } "$($column.Label) inventory row cell"
+        }
         $header = Wait-ForUi { By-Id $column.Header } "$($column.Label) inventory column header"
         if (-not $column.Cell) {
             $diagnosticHeader = ([string] $HeaderId) -replace '[\r\n;]', ' '
@@ -8013,7 +8031,6 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
         }
 
         if ($HeaderId -ceq 'ImageInventoryHeader') {
-            if (-not $script:imageHeaderLineHeights) { $script:imageHeaderLineHeights = @{} }
             $script:imageHeaderLineHeights[$column.Header] = $headerBounds.Height
         }
 
@@ -8963,7 +8980,11 @@ function Assert-PseudoLocaleImageEnvironmentFit {
     $script:phase = 'pseudo image details environment'
     Select-Navigation 'NavigateImages' 'pseudo-localized Images navigation'
     $null = Wait-ForUi { By-Id 'ImagesPageReady' } 'pseudo image inventory'
-    $smokeImage = Wait-ForUi { By-Name 'smoke' } 'pseudo image details image row'
+    $imageList = Wait-ForUi { By-Id 'ImageInventory' } 'pseudo image inventory list'
+    $smokeImage = Wait-ForUi {
+        $row = Find-RowByText $imageList 'smoke'
+        if ($row -and (Test-VisibleBounds $row $imageList.Current.BoundingRectangle)) { $row }
+    } 'pseudo image details image row'
     (Get-SelectionItemFromAncestor $smokeImage 'The pseudo image row').Select()
     Invoke-Button 'ImagesRowActions_' -Prefix
     Invoke-Button 'ImageDetailsAction_' -Prefix -Popup
@@ -13115,8 +13136,8 @@ function Assert-DialogGeometryJourney {
         } 'Images page for image details'
         $imageList = Assert-InventoryViewport 'ImageInventory'
         $smokeImage = Wait-ForUi {
-            $element = By-Name 'smoke'
-            if ($element -and (Test-VisibleBounds $element $imageList.Current.BoundingRectangle)) { $element }
+            $row = Find-RowByText $imageList 'smoke'
+            if ($row -and (Test-VisibleBounds $row $imageList.Current.BoundingRectangle)) { $row }
         } 'smoke image row for details'
         (Get-SelectionItemFromAncestor $smokeImage 'The smoke image row').Select()
         $inspectBefore = Get-ImageInspectCount
@@ -14103,8 +14124,8 @@ try {
     } 'Images page after synthetic connection'
     $imageList = Assert-InventoryViewport 'ImageInventory'
     $imageRow = Wait-ForUi {
-        $element = By-Name 'smoke'
-        if ($element -and (Test-VisibleBounds $element $imageList.Current.BoundingRectangle)) { $element }
+        $row = Find-RowByText $imageList 'smoke'
+        if ($row -and (Test-VisibleBounds $row $imageList.Current.BoundingRectangle)) { $row }
     } 'smoke image row inside the image inventory'
     Assert-VisibleBounds $imageRow $imageList.Current.BoundingRectangle 'smoke image row'
     Assert-RowAccessibleName $imageList 'smoke' 'smoke:latest, 1 MB, In use by 1 container' 'ImageListItem' 'smoke image row'
@@ -14198,7 +14219,10 @@ try {
         Set-PointerPosition $resetPoint.X $resetPoint.Y
     }
 
-    $imageRow = Wait-ForUi { By-Name 'smoke' } 'the smoke image row before double-tap'
+    $imageRow = Wait-ForUi {
+        $row = Find-RowByText $hoverInventory 'smoke'
+        if ($row -and (Test-VisibleBounds $row $hoverInventory.Current.BoundingRectangle)) { $row }
+    } 'the smoke image row before double-tap'
     $rowBounds = $imageRow.Current.BoundingRectangle
     $inspectBefore = Get-ImageInspectCount
     Invoke-PointerDoubleClick ([int]($rowBounds.Left + 12)) ([int]($rowBounds.Top + $rowBounds.Height / 2))
