@@ -142,7 +142,7 @@ try {
     Remove-Item -LiteralPath (Join-Path (Split-Path -Parent $missingLocale.Project) 'Strings\es-ES') -Recurse -Force
     Assert-Rejected 'MissingApprovedLocale' {
         & $checker -Pri $missingLocale.Pri -Project $missingLocale.Project -Resw $resw -MakePri $makePri
-    } "^Approved locale 'xx-XX' does not contain Resources\\.resw at '.+\\Strings\\xx-XX\\Resources\\.resw'\\.$"
+    } '^Approved locale ''xx-XX'' does not contain Resources\.resw at ''.+[\\/]Strings[\\/]xx-XX[\\/]Resources\.resw''\.$'
 
     $folderOnly = New-SyntheticPackage 'FolderWithoutManifestEntry' $approvedEs.Pri @('en-US')
     Assert-Rejected 'ManifestFolderWithoutEntry' {
