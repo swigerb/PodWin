@@ -205,7 +205,7 @@ public sealed partial class ContainersPage : Page
             UpdateEmptyStateAnatomy();
         }
         if (e.PropertyName == nameof(ViewModel.ContainerActionStatus))
-            ScheduleStatusAnnouncement(ActionStatus);
+            SetActionStatus(ViewModel.ContainerActionStatus);
     }
 
     private void QueueFilteredListPositionReset() =>

@@ -6409,15 +6409,33 @@ function Assert-ContainerStart {
     $expectedStartStatus = Get-ResourceValue 'ContainersStartSucceeded'
     $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
     $observedStartSucceeded = $false
+    $lastStateDiagnostic = '<unset>'
+    $lastStatusDiagnostic = '<unset>'
     do {
         try {
             $row = By-Id "ContainerItem_$containerStartId"
             $state = if ($row) {
                 Find-DescendantByIdPrefix $row "ContainerStateCell_$containerStartId"
-            } else { $null }
+            } else {
+                By-Id "ContainerStateCell_$containerStartId"
+            }
             $status = By-Id 'ContainerActionStatus'
+            $stateDiagnostic = if ($state) {
+                "$($state.Current.AutomationId)=$($state.Current.Name)"
+            } else { '<missing>' }
+            $statusDiagnostic = if ($status) {
+                Read-ElementText $status
+            } else { '<missing>' }
+            if ($stateDiagnostic -cne $lastStateDiagnostic) {
+                Write-Host "DIAG: Container Start state changed: $stateDiagnostic"
+                $lastStateDiagnostic = $stateDiagnostic
+            }
+            if ($statusDiagnostic -cne $lastStatusDiagnostic) {
+                Write-Host "DIAG: ContainerActionStatus changed: $statusDiagnostic"
+                $lastStatusDiagnostic = $statusDiagnostic
+            }
             if ($state -and $state.Current.Name -ceq 'Running' -and $status -and
-                (Read-ElementText $status) -ceq $expectedStartStatus) {
+                $statusDiagnostic -ceq $expectedStartStatus) {
                 $observedStartSucceeded = $true
                 break
             }
@@ -6438,6 +6456,7 @@ function Assert-ContainerStart {
         $statusText = if ($status) {
             Read-ElementText $status
         } else { '<missing>' }
+        Write-Host "DIAG: Container Start timeout. State cells: $($stateNames -join ', '). Action status: $statusText"
         throw "Timed out waiting for the Start success outcome. State cells: $($stateNames -join ', '). Action status: $statusText"
     }
     $trace += ',gate:ContainerCreateStartStopDelete,info,container-start,gate:Inventory,info,containers,images'
