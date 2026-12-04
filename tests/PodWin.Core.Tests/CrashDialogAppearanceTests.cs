@@ -85,13 +85,16 @@ public sealed class CrashDialogAppearanceTests : IDisposable
         };
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    public void SystemColorSelectionFollowsHighContrast(bool highContrast, bool expected)
+    [InlineData(0u, false)]
+    [InlineData(1u, true)]
+    [InlineData(2u, false)]
+    [InlineData(3u, true)]
+    public void SystemColorSelectionUsesTheHighContrastOnFlag(
+        uint highContrastFlags, bool expected)
     {
         Assert.Equal(
             expected,
-            CrashDialogAppearance.ShouldUseSystemColors(highContrast));
+            CrashDialogAppearance.ShouldUseSystemColors(highContrastFlags));
     }
 
     public void Dispose()

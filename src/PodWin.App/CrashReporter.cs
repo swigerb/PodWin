@@ -10,15 +10,10 @@ internal static class CrashReporter
 #pragma warning disable IDE1006
     private const int IDCLOSE = 8;
     private const ushort TD_ERROR_ICON = 65534;
-    private const uint TDN_CREATED = 0;
-    private const uint DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
     private const uint TDF_ALLOW_DIALOG_CANCELLATION = 0x0008;
     private const uint TDF_SIZE_TO_CONTENT = 0x01000000;
     private const uint TDCBF_CLOSE_BUTTON = 0x0020;
     private const uint SPI_GETHIGHCONTRAST = 0x004A;
-    private const uint HCF_HIGHCONTRASTON = 0x0001;
-    private const uint GW_CHILD = 5;
-    private const uint GW_HWNDNEXT = 2;
 #pragma warning restore IDE1006
     private const int expectedTaskDialogConfigSize = 160;
     private static int reporting;
@@ -87,7 +82,9 @@ internal static class CrashReporter
     {
         try
         {
-            if (TryShowTaskDialog(guidance, useDarkTheme, out var choice))
+            if (useDarkTheme && DarkCrashDialog.TryShow(guidance, out var darkChoice))
+                return darkChoice;
+            if (TryShowTaskDialog(guidance, out var choice))
                 return choice;
         }
         catch (EntryPointNotFoundException) { }
@@ -97,7 +94,7 @@ internal static class CrashReporter
         return ShowMessageBox(guidance);
     }
 
-    private static bool TryShowTaskDialog(CrashGuidance guidance, bool useDarkTheme, out int choice)
+    private static bool TryShowTaskDialog(CrashGuidance guidance, out int choice)
     {
         choice = 0;
         if (Marshal.SizeOf<TaskDialogConfig>() != expectedTaskDialogConfigSize)
@@ -105,7 +102,6 @@ internal static class CrashReporter
 
         nint buttons = 0;
         var buttonsMarshaled = false;
-        TaskDialogCallback? callback = null;
         try
         {
             if (guidance.OffersFolder)
@@ -120,12 +116,6 @@ internal static class CrashReporter
                 buttonsMarshaled = true;
             }
 
-            if (useDarkTheme)
-            {
-                TryEnableDarkModeForApp();
-                callback = OnTaskDialogNotification;
-            }
-
             var config = new TaskDialogConfig
             {
                 Size = (uint)Marshal.SizeOf<TaskDialogConfig>(),
@@ -138,13 +128,11 @@ internal static class CrashReporter
                 ButtonCount = guidance.OffersFolder ? 1u : 0u,
                 Buttons = buttons,
                 DefaultButton = IDCLOSE,
-                Footer = string.IsNullOrEmpty(guidance.Footer) ? null : guidance.Footer,
-                Callback = callback is null ? 0 : Marshal.GetFunctionPointerForDelegate(callback)
+                Footer = string.IsNullOrEmpty(guidance.Footer) ? null : guidance.Footer
             };
 
             var result = TaskDialogIndirect(
                 ref config, out choice, out _, out _);
-            GC.KeepAlive(callback);
             return result == 0;
         }
         finally
@@ -175,9 +163,9 @@ internal static class CrashReporter
     {
         try
         {
-            if (!TryReadHighContrast(out var highContrast) ||
-                CrashDialogAppearance.ShouldUseSystemColors(highContrast))
+            if (!TryReadHighContrast(out var highContrastFlags))
                 return false;
+            var highContrast = CrashDialogAppearance.ShouldUseSystemColors(highContrastFlags);
             var windowsDark = WindowsAppsUseDarkTheme();
             return CrashDialogAppearance.ShouldUseDark(
                 CrashDialogAppearance.Read(settingsDirectory), windowsDark, highContrast);
@@ -188,7 +176,7 @@ internal static class CrashReporter
         }
     }
 
-    private static bool TryReadHighContrast(out bool highContrast)
+    private static bool TryReadHighContrast(out uint highContrastFlags)
     {
         var contrast = new HighContrast
         {
@@ -199,16 +187,16 @@ internal static class CrashReporter
             if (!SystemParametersInfoW(
                     SPI_GETHIGHCONTRAST, contrast.Size, ref contrast, 0))
             {
-                highContrast = false;
+                highContrastFlags = 0;
                 return false;
             }
 
-            highContrast = (contrast.Flags & HCF_HIGHCONTRASTON) != 0;
+            highContrastFlags = contrast.Flags;
             return true;
         }
         catch
         {
-            highContrast = false;
+            highContrastFlags = 0;
             return false;
         }
     }
@@ -227,55 +215,6 @@ internal static class CrashReporter
             return false;
         }
     }
-
-    private static void TryEnableDarkModeForApp()
-    {
-        try { _ = SetPreferredAppMode(2); }
-        catch (EntryPointNotFoundException) { }
-        catch (DllNotFoundException) { }
-        catch { }
-    }
-
-    private static int OnTaskDialogNotification(
-        nint window, uint notification, nint wParam, nint lParam, nint callbackData)
-    {
-        try
-        {
-            if (notification == TDN_CREATED)
-                ApplyDarkTheme(window);
-        }
-        catch { }
-        return 0;
-    }
-
-    private static void ApplyDarkTheme(nint window)
-    {
-        if (window == 0)
-            return;
-
-        var enabled = 1;
-        try { _ = DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE, ref enabled, sizeof(int)); }
-        catch (EntryPointNotFoundException) { }
-        catch (DllNotFoundException) { }
-        catch { }
-
-        try { _ = SetWindowTheme(window, "DarkMode_Explorer", null); }
-        catch { }
-        try { _ = AllowDarkModeForWindow(window, 1); }
-        catch (EntryPointNotFoundException) { }
-        catch (DllNotFoundException) { }
-        catch { }
-        for (var child = GetWindow(window, GW_CHILD);
-             child != 0;
-             child = GetWindow(child, GW_HWNDNEXT))
-        {
-            ApplyDarkTheme(child);
-        }
-    }
-
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
-    private delegate int TaskDialogCallback(
-        nint window, uint notification, nint wParam, nint lParam, nint callbackData);
 
     [StructLayout(LayoutKind.Sequential, Pack = 1, CharSet = CharSet.Unicode)]
     private struct TaskDialogButton
@@ -337,23 +276,6 @@ internal static class CrashReporter
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SystemParametersInfoW(
         uint action, uint parameter, ref HighContrast contrast, uint init);
-
-    [DllImport("user32.dll", ExactSpelling = true)]
-    private static extern nint GetWindow(nint window, uint command);
-
-    [DllImport("dwmapi.dll", ExactSpelling = true)]
-    private static extern int DwmSetWindowAttribute(
-        nint window, uint attribute, ref int value, int size);
-
-    [DllImport("uxtheme.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern int SetWindowTheme(nint window, string? subAppName, string? subIdList);
-
-    [DllImport("uxtheme.dll", EntryPoint = "#135", ExactSpelling = true)]
-    private static extern int SetPreferredAppMode(int mode);
-
-    [DllImport("uxtheme.dll", EntryPoint = "#133", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool AllowDarkModeForWindow(nint window, int enabled);
 
     [DllImport("comctl32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern int TaskDialogIndirect(
