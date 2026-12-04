@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using PodWin.Core;
 using PodWin.Presentation;
+using System.Globalization;
 
 namespace PodWin.Core.Tests;
 
@@ -122,7 +123,9 @@ public sealed class LocalDiagnosticsTests : IDisposable
             .Select(line =>
             {
                 var separator = line.IndexOf(' ');
-                return separator >= 0 ? line[(separator + 1)..] : string.Empty;
+                Assert.True(separator > 0 && DateTimeOffset.TryParseExact(line[..separator], "O",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out _), line);
+                return line[(separator + 1)..];
             })
             .ToArray();
 
