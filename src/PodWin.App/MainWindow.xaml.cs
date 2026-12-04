@@ -1406,18 +1406,31 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         {
             if (ownedSession.Lifecycle is not { State: SessionState.Running } current ||
                 current.Target != target)
-                DispatcherQueue.TryEnqueue(() =>
+                DispatcherQueue.TryEnqueue(async () =>
                 {
-                    if (active is not null)
-                        _ = active.TargetChangedAsync();
+                    try
+                    {
+                        if (active is not null)
+                            await active.TargetChangedAsync();
+                    }
+                    catch (Exception error) when (error is not OperationCanceledException)
+                    {
+                        ShowOperationFailureNotice(error);
+                    }
                 });
+        }
+        SessionEventsDialog CreateDialog()
+        {
+            var dialog = new SessionEventsDialog(root, target, source, strings);
+            dialog.OperationFailed += ShowOperationFailureNotice;
+            return active = dialog;
         }
         ownedSession.StateChanged += OwnerChanged;
         try
         {
             await ContentDialogPresenter.ShowOwnedAsync(
                 root,
-                () => active = new SessionEventsDialog(root, target, source, strings),
+                CreateDialog,
                 null,
                 lifetime.Token);
         }

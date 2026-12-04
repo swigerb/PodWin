@@ -42,8 +42,12 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("--native-smoke-events", source, StringComparison.Ordinal);
         var journey = FunctionBody(source, "function Assert-EventsJourney {");
         Assert.Contains("Assert-FocusedId 'CloseButton'", journey, StringComparison.Ordinal);
+        Assert.Contains("IsKeyboardFocusable", journey, StringComparison.Ordinal);
+        Assert.Contains("Save-DetailsScreenshot 'session-events-owner-loss'", journey,
+            StringComparison.Ordinal);
         Assert.Contains("The 100 most recent events are shown", journey, StringComparison.Ordinal);
         Assert.Contains("the stream ended", journey, StringComparison.Ordinal);
+        Assert.Contains("the session or owner changed.", journey, StringComparison.Ordinal);
         Assert.Contains("Watch stopped.", journey, StringComparison.Ordinal);
         Assert.Contains("fresh idle event dialog", journey, StringComparison.Ordinal);
         Assert.Contains("PASS: event watch", journey, StringComparison.Ordinal);
@@ -55,9 +59,14 @@ public sealed class NativeSmokeRuntimeTests
         var xaml = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "AppSource", "SessionEventsDialog.xaml"));
 
-        Assert.DoesNotContain("{x:Bind", xaml, StringComparison.Ordinal);
+        Assert.Contains("{x:Bind ViewModel.Events}", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"EventList\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("IsTabStop=\"False\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Uid=\"SessionEventsList\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("IsTabStop=\"True\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("AutomationProperties.LiveSetting=\"Polite\"", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Task.Delay", File.ReadAllText(
+            RepoFile("src", "PodWin.App", "SessionEventsDialog.xaml.cs")),
+            StringComparison.Ordinal);
     }
 
     [Fact]

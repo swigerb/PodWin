@@ -17,12 +17,14 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
     private readonly IRuntimeEventSource source;
     private readonly IUiStrings strings;
     private readonly Action<Action> dispatch;
-    private readonly ConcurrentQueue<RuntimeEvent> pendingEvents = new();
+    private readonly ConcurrentQueue<PendingEvent> pendingEvents = new();
+    private readonly ConcurrentDictionary<long, byte> pendingDispatches = new();
     private readonly List<Task> pendingTeardowns = [];
+    private readonly Func<RuntimeEventBackoff> createBackoff;
+    private readonly Func<TimeSpan, CancellationToken, Task> delayAsync;
     private readonly SemaphoreSlim lifetime = new(1, 1);
     private RuntimeEventSubscription? subscription;
     private long generation;
-    private int eventDispatchPending;
     private bool disposed;
 
     public ObservableCollection<SessionEventRow> Events { get; } = [];
@@ -36,11 +38,22 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
 
     public SessionEventsViewModel(
         RuntimeSession target, IRuntimeEventSource source, IUiStrings strings, Action<Action> dispatch)
+        : this(target, source, strings, dispatch,
+            static () => new(TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1)))
+    {
+    }
+
+    internal SessionEventsViewModel(
+        RuntimeSession target, IRuntimeEventSource source, IUiStrings strings, Action<Action> dispatch,
+        Func<RuntimeEventBackoff> createBackoff,
+        Func<TimeSpan, CancellationToken, Task>? delayAsync = null)
     {
         this.target = target;
         this.source = source;
         this.strings = strings;
         this.dispatch = dispatch;
+        this.createBackoff = createBackoff;
+        this.delayAsync = delayAsync ?? Task.Delay;
         Status = strings.GetString("SessionEventsIdleStatus");
         EmptyMessage = strings.GetString("SessionEventsIdleEmpty");
     }
@@ -62,18 +75,23 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
                 pendingTeardowns.Add(DrainAsync(subscription));
                 subscription = null;
             }
-            var current = ++generation;
-            Events.Clear();
-            HasNoEvents = true;
-            DiscardedOlderEvents = false;
+            var current = Interlocked.Increment(ref generation);
+            pendingEvents.Clear();
+            pendingDispatches.Clear();
+            await DispatchAsync(() =>
+            {
+                Events.Clear();
+                HasNoEvents = true;
+                DiscardedOlderEvents = false;
+            }).ConfigureAwait(false);
             var watch = new RuntimeEventSubscription(
                 source, static _ => Task.CompletedTask, TimeSpan.Zero,
-                new(TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1)),
+                createBackoff(),
                 eventReceivedAsync: (runtimeEvent, token) =>
                 {
                     if (Volatile.Read(ref generation) != current)
                         return ValueTask.CompletedTask;
-                    pendingEvents.Enqueue(runtimeEvent);
+                    pendingEvents.Enqueue(new(current, runtimeEvent));
                     ScheduleEventDispatch(current, token);
                     return ValueTask.CompletedTask;
                 },
@@ -89,9 +107,12 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
                 });
             };
             subscription = watch;
-            IsRunning = true;
-            Status = strings.GetString("SessionEventsWatchingStatus");
-            EmptyMessage = strings.GetString("SessionEventsWatchingEmpty");
+            await DispatchAsync(() =>
+            {
+                IsRunning = true;
+                Status = strings.GetString("SessionEventsWatchingStatus");
+                EmptyMessage = strings.GetString("SessionEventsWatchingEmpty");
+            }).ConfigureAwait(false);
             watch.Start(cancellationToken);
             return true;
         }
@@ -104,14 +125,17 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
         await lifetime.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            generation++;
+            Interlocked.Increment(ref generation);
             watch = subscription;
             subscription = null;
-            IsRunning = false;
-            Status = strings.GetString("SessionEventsStoppedStatus");
-            EmptyMessage = Events.Count == 0
-                ? strings.GetString("SessionEventsStoppedEmpty")
-                : "";
+            await DispatchAsync(() =>
+            {
+                IsRunning = false;
+                Status = strings.GetString("SessionEventsStoppedStatus");
+                EmptyMessage = Events.Count == 0
+                    ? strings.GetString("SessionEventsStoppedEmpty")
+                    : "";
+            }).ConfigureAwait(false);
             if (watch is not null)
             {
                 var teardown = DrainAsync(watch);
@@ -121,28 +145,36 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
         }
         finally
         {
+            pendingEvents.Clear();
+            pendingDispatches.Clear();
             lifetime.Release();
         }
     }
 
     public async Task TargetChangedAsync()
     {
-        if (!IsRunning)
+        if (subscription is null)
             return;
         await StopAsync().ConfigureAwait(false);
-        Status = strings.GetString("SessionEventsDisconnectedStatus");
-        EmptyMessage = Events.Count == 0
-            ? strings.GetString("SessionEventsDisconnectedEmpty")
-            : "";
+        await DispatchAsync(() =>
+        {
+            Status = strings.GetString("SessionEventsDisconnectedStatus");
+            EmptyMessage = Events.Count == 0
+                ? strings.GetString("SessionEventsDisconnectedEmpty")
+                : "";
+        }).ConfigureAwait(false);
     }
 
     public void ReportStoppedAfterTeardownFailure()
     {
-        IsRunning = false;
-        Status = strings.GetString("SessionEventsStoppedStatus");
-        EmptyMessage = Events.Count == 0
-            ? strings.GetString("SessionEventsStoppedEmpty")
-            : "";
+        dispatch(() =>
+        {
+            IsRunning = false;
+            Status = strings.GetString("SessionEventsStoppedStatus");
+            EmptyMessage = Events.Count == 0
+                ? strings.GetString("SessionEventsStoppedEmpty")
+                : "";
+        });
     }
 
     public async ValueTask DisposeAsync()
@@ -178,7 +210,7 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
 
     private void ScheduleEventDispatch(long generationAtStart, CancellationToken cancellationToken)
     {
-        if (Interlocked.Exchange(ref eventDispatchPending, 1) != 0)
+        if (!pendingDispatches.TryAdd(generationAtStart, 0))
             return;
         _ = FlushEventsAfterWindowAsync(generationAtStart, cancellationToken);
     }
@@ -188,23 +220,32 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
     {
         try
         {
-            await Task.Delay(TimeSpan.FromMilliseconds(50), cancellationToken).ConfigureAwait(false);
+            await delayAsync(TimeSpan.FromMilliseconds(50), cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            Interlocked.Exchange(ref eventDispatchPending, 0);
+            pendingDispatches.TryRemove(generationAtStart, out _);
             return;
         }
         dispatch(() =>
         {
-            while (pendingEvents.TryDequeue(out var runtimeEvent))
+            try
             {
-                if (!disposed && Volatile.Read(ref generation) == generationAtStart)
-                    AddEvent(runtimeEvent);
+                while (pendingEvents.TryPeek(out var pending) &&
+                    pending.Generation == generationAtStart &&
+                    pendingEvents.TryDequeue(out pending))
+                {
+                    if (!disposed && Volatile.Read(ref generation) == generationAtStart &&
+                        pending.Generation == generationAtStart)
+                        AddEvent(pending.Event);
+                }
             }
-            Interlocked.Exchange(ref eventDispatchPending, 0);
-            if (!pendingEvents.IsEmpty)
-                ScheduleEventDispatch(generationAtStart, cancellationToken);
+            finally
+            {
+                pendingDispatches.TryRemove(generationAtStart, out _);
+                if (!pendingEvents.IsEmpty && Volatile.Read(ref generation) == generationAtStart)
+                    ScheduleEventDispatch(generationAtStart, cancellationToken);
+            }
         });
     }
 
@@ -224,4 +265,31 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
             _ => Status
         };
     }
+
+    private Task DispatchAsync(Action action)
+    {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            dispatch(() =>
+            {
+                try
+                {
+                    action();
+                    completion.TrySetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.TrySetException(exception);
+                }
+            });
+        }
+        catch (Exception exception)
+        {
+            completion.TrySetException(exception);
+        }
+        return completion.Task;
+    }
+
+    private sealed record PendingEvent(long Generation, RuntimeEvent Event);
 }

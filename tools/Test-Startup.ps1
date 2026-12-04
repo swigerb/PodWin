@@ -3655,6 +3655,14 @@ function Assert-EventsJourney {
         'The 100 most recent events are shown. Older events were discarded from this open view.') {
         throw "Unexpected event cap notice: '$(Read-ElementText $notice)'."
     }
+    $list = Wait-ForUi { By-Id 'SessionEventsList' } 'session events list'
+    if (-not $list.Current.IsKeyboardFocusable -or
+        $list.Current.Name -ne 'Session lifecycle event timeline') {
+        throw "The event list was not named or keyboard reachable: '$($list.Current.Name)'."
+    }
+    $list.SetFocus()
+    Assert-FocusWithin 'SessionEventsList' 'keyboard focus can enter the event timeline'
+    Save-DetailsScreenshot 'session-events-watch'
     $ended = Wait-ForUi {
         $status = By-Id 'SessionEventsStatus'
         if ($status -and (Read-ElementText $status).StartsWith('Event watch disconnected: the stream ended.')) { $status }
@@ -3683,8 +3691,18 @@ function Assert-EventsJourney {
     if (By-Id 'SessionEventsCapNotice') {
         throw 'A reopened event dialog retained rows or the discarded-row notice.'
     }
+    Invoke-Button 'PrimaryButton'
+    $ownerLost = Wait-ForUi {
+        $status = By-Id 'SessionEventsStatus'
+        if ($status -and (Read-ElementText $status).StartsWith(
+                'Event watch disconnected: the session or owner changed.')) { $status }
+    } 'owner-loss event status'
+    if ((Read-ElementText $ownerLost) -notlike '*incomplete*') {
+        throw 'Owner loss was not presented as a disconnected, incomplete event watch.'
+    }
+    Save-DetailsScreenshot 'session-events-owner-loss'
     Invoke-Button 'CloseButton'
-    Write-Host 'PASS: event watch required exact-owner Start, bounded the burst, reported EOF incomplete, and reopened idle after Stop.'
+    Write-Host 'PASS: event watch required exact-owner Start, bounded the burst, supported keyboard focus, reported EOF and owner loss incomplete, and reopened idle after Stop.'
 }
 
 function Assert-OwnedStartFailure {
