@@ -8626,7 +8626,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Assert-SessionFlyoutCapabilityInLight", owned, StringComparison.Ordinal);
         Assert.Contains("session-flyout-capability-owned-light", owned, StringComparison.Ordinal);
         Assert.Equal(2, Regex.Count(source, @"Assert-SessionFlyoutCapabilityInLight `"));
-        Assert.Contains("session-flyout-capability-external-light", source, StringComparison.Ordinal);
+        Assert.Contains("session-flyout-capability-light", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -10499,6 +10499,78 @@ public sealed class NativeSmokeRuntimeTests
         {
             throw new TimeoutException(timeoutMessage);
         }
+    }
+
+    [Fact]
+    public void SessionCapabilityPillIsReassertedAfterLightSwitch()
+    {
+        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var external = source.IndexOf(
+            "Save-ShellStatusScreenshots 'shell-status-connected' 'Connected · UI smoke'",
+            StringComparison.Ordinal);
+        var nextPhase = source.IndexOf(
+            "$script:phase = 'external network session action'", external,
+            StringComparison.Ordinal);
+        Assert.True(external >= 0 && nextPhase > external,
+            "the external-connected capability block must exist");
+
+        var block = source[external..nextPhase];
+        var systemAssertion = block.IndexOf(
+            "Assert-SessionFlyoutCapability `", StringComparison.Ordinal);
+        var light = block.IndexOf("Assert-SessionFlyoutCapabilityInLight `", systemAssertion,
+            StringComparison.Ordinal);
+        var screenshot = block.IndexOf(
+            "'session-flyout-capability-light'", light,
+            StringComparison.Ordinal);
+        var lightProof = FunctionBody(
+            source, "function Assert-SessionFlyoutCapabilityInLight(");
+        var lightSwitch = lightProof.IndexOf(
+            "Set-DialogAppearance 'Light'", StringComparison.Ordinal);
+        var lightAssertion = lightProof.IndexOf(
+            "Assert-SessionFlyoutCapability $Badge $Capability $Guidance", lightSwitch,
+            StringComparison.Ordinal);
+        var settled = lightProof.IndexOf(
+            "Wait-ForSessionFlyoutToSettle", lightAssertion, StringComparison.Ordinal);
+        var capture = lightProof.IndexOf(
+            "Save-HoverTooltipScreenshot $ScreenshotName", settled, StringComparison.Ordinal);
+        var restore = lightProof.IndexOf(
+            "Set-DialogAppearance $priorAppearance", capture, StringComparison.Ordinal);
+        Assert.True(
+            systemAssertion >= 0 &&
+            light > systemAssertion &&
+            screenshot > light &&
+            lightSwitch >= 0 &&
+            lightAssertion > lightSwitch &&
+            settled > lightAssertion &&
+            capture > settled &&
+            restore > capture,
+            "the external-connected block must assert in the system theme, switch to Light, " +
+            "reassert, wait for settled bounds, capture the open flyout, and restore the prior theme");
+    }
+
+    [Fact]
+    public void OwnedCheckStateConsentWaitsWithoutTheSessionFlyout()
+    {
+        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        Assert.Equal(2, source.Split(
+            "Wait-ConsentPrimaryWithoutSessionFlyout 'Check state consent'",
+            StringSplitOptions.None).Length - 1);
+        Assert.Contains("Invoke-Button 'ObserveOwnedSessionButton'", source,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MaximizedVerticalPageTitleToDescriptionGapUsesTheEightDipSmallSpacingToken()
+    {
+        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        Assert.Contains("$expectedSmallSpacingDip = 8.0", source, StringComparison.Ordinal);
+        Assert.Contains("$gapToleranceDip = 2.0", source, StringComparison.Ordinal);
+        Assert.Contains("maximize vertical PageTitle-to-PageDescription gap=", source,
+            StringComparison.Ordinal);
+        Assert.Contains("tolerance=±2 DIP; PASS", source, StringComparison.Ordinal);
     }
 
     private static string FunctionBody(string source, string signature)

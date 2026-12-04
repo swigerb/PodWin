@@ -3971,6 +3971,7 @@ function Assert-LateTermination {
 
     Open-SessionFlyout
     Invoke-Button 'ObserveOwnedSessionButton'
+    $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Check state consent'
     $null = Wait-ForUi { Visible-Name $observeTitle } 'late-termination Check-state confirmation after Stopped'
     Invoke-NamedButton $observeConfirm
     Assert-StoppedOwnedSessionFlyout 'late-termination checked stopped session' $true
@@ -4194,6 +4195,58 @@ function Assert-SessionFlyoutCapability(
     Write-Host "PASS: $Description exposed the capability '$Capability' and its expected guidance."
 }
 
+function Wait-ForSessionFlyoutToSettle(
+        [string] $Description,
+        [int] $MinimumStableMilliseconds = 250,
+        [int] $MaximumMilliseconds = 3000) {
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $stableTimer = $null
+    $previous = $null
+    do {
+        $flyout = Find-VisibleSessionFlyoutElement 'SessionFlyout'
+        if ($flyout) {
+            try {
+                $bounds = $flyout.Current.BoundingRectangle
+                $snapshot = if ($bounds.IsEmpty -or
+                    -not (Test-VisibleBounds $flyout $window.Current.BoundingRectangle)) {
+                    $null
+                }
+                else {
+                    $bounds.ToString()
+                }
+                if ($snapshot) {
+                    if ($previous -ceq $snapshot) {
+                        if ($null -eq $stableTimer) {
+                            $stableTimer = [Diagnostics.Stopwatch]::StartNew()
+                        }
+                        if ($stableTimer.ElapsedMilliseconds -ge $MinimumStableMilliseconds) {
+                            return $flyout
+                        }
+                    }
+                    else {
+                        $previous = $snapshot
+                        $stableTimer = [Diagnostics.Stopwatch]::StartNew()
+                    }
+                }
+                else {
+                    $previous = $null
+                    $stableTimer = $null
+                }
+            }
+            catch [System.Windows.Automation.ElementNotAvailableException] {
+                $previous = $null
+                $stableTimer = $null
+            }
+        }
+        else {
+            $previous = $null
+            $stableTimer = $null
+        }
+        Start-Sleep -Milliseconds 50
+    } while ($timer.ElapsedMilliseconds -lt $MaximumMilliseconds)
+    throw "$Description did not become visible with stable bounds within $MaximumMilliseconds ms."
+}
+
 function Assert-SessionFlyoutCapabilityInLight(
         [string] $Badge, [string] $Capability, [string] $Guidance, [string] $Description,
         [string] $ScreenshotName, [string] $ReturnNavigationId) {
@@ -4211,7 +4264,7 @@ function Assert-SessionFlyoutCapabilityInLight(
     try {
         Set-DialogAppearance 'Light'
         Assert-SessionFlyoutCapability $Badge $Capability $Guidance "$Description in Light"
-        $flyout = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionFlyout' } "$Description Light SessionFlyout"
+        $flyout = Wait-ForSessionFlyoutToSettle "$Description Light SessionFlyout"
         Save-HoverTooltipScreenshot $ScreenshotName ($flyout.Current.BoundingRectangle)
         $captureSummary = 'screen capture was not requested'
         if ($EvidenceDirectory) {
@@ -4610,6 +4663,7 @@ function Assert-ImagePullJourney {
     $declinedMessage = 'Confirmation declined. PodWin did not start, read, or stop anything.'
     Open-SessionContext
     Invoke-Button 'ObserveOwnedSessionButton'
+    $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Check state consent'
     $null = Wait-ForUi { Visible-Name 'Check state of PodWin (ID 70)?' } 'check-state consent title (decline)'
     Invoke-Button 'CloseButton'
     Assert-Calls 2 $connectTrace
@@ -13869,6 +13923,20 @@ try {
                 "the $destination title and visible page content"
             Assert-VisibleBounds $content $window.Current.BoundingRectangle "$destination page sentinel"
             Assert-InventoryHeaderHidden $destination
+            if ($Maximize) {
+                $title = Wait-ForUi { By-Id 'PageTitle' } "$destination maximized PageTitle"
+                $description = Wait-ForUi { By-Id 'PageDescription' } "$destination maximized first-content PageDescription"
+                $scale = Get-NativeScale
+                $verticalTitleToDescriptionGapDip = ($description.Current.BoundingRectangle.Top -
+                    $title.Current.BoundingRectangle.Bottom) / $scale.Rasterization
+                $expectedSmallSpacingDip = 8.0
+                $gapToleranceDip = 2.0
+                if ([Math]::Abs($verticalTitleToDescriptionGapDip - $expectedSmallSpacingDip) -gt $gapToleranceDip) {
+                    throw "$destination maximized vertical PageTitle-to-PageDescription gap $verticalTitleToDescriptionGapDip DIP is outside the 8 ±2 DIP token range."
+                }
+                Write-Host ('MEASURED: {0} maximize vertical PageTitle-to-PageDescription gap={1:F1} DIP; expected=8 DIP; tolerance=±2 DIP; PASS' -f
+                    $destination, $verticalTitleToDescriptionGapDip)
+            }
             $disconnectedToolbarIds = switch ($destination) {
                 'Containers' { @('ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') }
                 'Images' { @('ImagesSearch', 'ImagesRefreshButton', 'ImagesSort', 'ImagesDangling') }
@@ -14101,7 +14169,7 @@ try {
         (Get-ResourceValue 'SessionCapabilityExternal') `
         (Get-ResourceValue 'SessionFlyoutGuidanceExternalCreate') `
         'external connection without an owned target' `
-        'session-flyout-capability-external-light' `
+        'session-flyout-capability-light' `
         'NavigateContainers'
 
     $script:phase = 'external network session action'
