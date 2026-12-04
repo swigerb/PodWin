@@ -4199,6 +4199,58 @@ function Assert-SessionFlyoutCapability(
     Write-Host "PASS: $Description exposed the capability '$Capability' and its expected guidance."
 }
 
+function Wait-ForSessionFlyoutToSettle(
+        [string] $Description,
+        [int] $MinimumStableMilliseconds = 250,
+        [int] $MaximumMilliseconds = 3000) {
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $stableTimer = $null
+    $previous = $null
+    do {
+        $flyout = Find-VisibleSessionFlyoutElement 'SessionFlyout'
+        if ($flyout) {
+            try {
+                $bounds = $flyout.Current.BoundingRectangle
+                $snapshot = if ($bounds.IsEmpty -or
+                    -not (Test-VisibleBounds $flyout $window.Current.BoundingRectangle)) {
+                    $null
+                }
+                else {
+                    $bounds.ToString()
+                }
+                if ($snapshot) {
+                    if ($previous -ceq $snapshot) {
+                        if ($null -eq $stableTimer) {
+                            $stableTimer = [Diagnostics.Stopwatch]::StartNew()
+                        }
+                        if ($stableTimer.ElapsedMilliseconds -ge $MinimumStableMilliseconds) {
+                            return $flyout
+                        }
+                    }
+                    else {
+                        $previous = $snapshot
+                        $stableTimer = [Diagnostics.Stopwatch]::StartNew()
+                    }
+                }
+                else {
+                    $previous = $null
+                    $stableTimer = $null
+                }
+            }
+            catch [System.Windows.Automation.ElementNotAvailableException] {
+                $previous = $null
+                $stableTimer = $null
+            }
+        }
+        else {
+            $previous = $null
+            $stableTimer = $null
+        }
+        Start-Sleep -Milliseconds 50
+    } while ($timer.ElapsedMilliseconds -lt $MaximumMilliseconds)
+    throw "$Description did not become visible with stable bounds within $MaximumMilliseconds ms."
+}
+
 function Assert-SessionFlyoutCapabilityInLight(
         [string] $Badge, [string] $Capability, [string] $Guidance, [string] $Description,
         [string] $ScreenshotName, [string] $ReturnNavigationId) {
@@ -4216,7 +4268,7 @@ function Assert-SessionFlyoutCapabilityInLight(
     try {
         Set-DialogAppearance 'Light'
         Assert-SessionFlyoutCapability $Badge $Capability $Guidance "$Description in Light"
-        $flyout = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionFlyout' } "$Description Light SessionFlyout"
+        $flyout = Wait-ForSessionFlyoutToSettle "$Description Light SessionFlyout"
         Save-HoverTooltipScreenshot $ScreenshotName ($flyout.Current.BoundingRectangle)
         $captureSummary = 'screen capture was not requested'
         if ($EvidenceDirectory) {
@@ -13829,15 +13881,15 @@ try {
                 $title = Wait-ForUi { By-Id 'PageTitle' } "$destination maximized PageTitle"
                 $description = Wait-ForUi { By-Id 'PageDescription' } "$destination maximized first-content PageDescription"
                 $scale = Get-NativeScale
-                $titleToDescriptionGapDip = ($description.Current.BoundingRectangle.Top -
+                $verticalTitleToDescriptionGapDip = ($description.Current.BoundingRectangle.Top -
                     $title.Current.BoundingRectangle.Bottom) / $scale.Rasterization
                 $expectedSmallSpacingDip = 8.0
                 $gapToleranceDip = 2.0
-                if ([Math]::Abs($titleToDescriptionGapDip - $expectedSmallSpacingDip) -gt $gapToleranceDip) {
-                    throw "$destination maximized PageTitle-to-first-content gap $titleToDescriptionGapDip DIP is outside the 8 ±2 DIP token range."
+                if ([Math]::Abs($verticalTitleToDescriptionGapDip - $expectedSmallSpacingDip) -gt $gapToleranceDip) {
+                    throw "$destination maximized vertical PageTitle-to-PageDescription gap $verticalTitleToDescriptionGapDip DIP is outside the 8 ±2 DIP token range."
                 }
-                Write-Host ('MEASURED: {0} maximize PageTitle-to-first-content gap={1:F1} DIP; expected=8 DIP; tolerance=±2 DIP; PASS' -f
-                    $destination, $titleToDescriptionGapDip)
+                Write-Host ('MEASURED: {0} maximize vertical PageTitle-to-PageDescription gap={1:F1} DIP; expected=8 DIP; tolerance=±2 DIP; PASS' -f
+                    $destination, $verticalTitleToDescriptionGapDip)
             }
             $disconnectedToolbarIds = switch ($destination) {
                 'Containers' { @('ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') }
@@ -14060,20 +14112,18 @@ try {
     Assert-RowAccessibleName $list 'smoke-web' 'smoke-web, Running, Up, image smoke:latest' 'ContainerSummary' 'smoke-web container row'
     Assert-SessionStatusName 'Connected · UI smoke'
     Save-ShellStatusScreenshots 'shell-status-connected' 'Connected · UI smoke'
-    Set-DialogAppearance 'Light'
     Assert-SessionFlyoutCapability `
         'Connected · UI smoke' `
         (Get-ResourceValue 'SessionCapabilityExternal') `
         (Get-ResourceValue 'SessionFlyoutGuidanceExternalCreate') `
         'external connection without an owned target'
-    Save-DetailsScreenshot 'session-flyout-capability-light'
     Close-SessionFlyout
     Assert-SessionFlyoutCapabilityInLight `
         'Connected · UI smoke' `
         (Get-ResourceValue 'SessionCapabilityExternal') `
         (Get-ResourceValue 'SessionFlyoutGuidanceExternalCreate') `
         'external connection without an owned target' `
-        'session-flyout-capability-external-light' `
+        'session-flyout-capability-light' `
         'NavigateContainers'
 
     $script:phase = 'external network session action'
