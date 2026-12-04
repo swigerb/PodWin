@@ -25,6 +25,7 @@
                  Text="{x:Bind ViewModel.Reference, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                  TextChanged="Reference_TextChanged" />
         <TextBlock x:Uid="ImagePullSignpost" TextWrapping="Wrap"
+                   AutomationProperties.AutomationId="ImagePullSignpost"
                    Visibility="{x:Bind ViewModel.HasRunningOwner, Mode=OneWay}"
                    Style="{StaticResource PodWinCaptionStyle}" />
         <InfoBar x:Name="ValidationNotice" x:Uid="ImagePullDialogValidation"

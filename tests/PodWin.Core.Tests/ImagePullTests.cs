@@ -1,4 +1,4 @@
-﻿using PodWin.Core;
+using PodWin.Core;
 using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
@@ -440,6 +440,8 @@ public sealed class ImagePullTests
         var signpost = Assert.Single(xaml.Descendants(), element =>
             (string?)element.Attribute(x + "Uid") == "ImagePullSignpost");
 
+        Assert.Equal("ImagePullSignpost",
+            (string?)signpost.Attribute("AutomationProperties.AutomationId"));
         Assert.Equal("{x:Bind ViewModel.HasRunningOwner, Mode=OneWay}",
             (string?)reference.Attribute("Visibility"));
         Assert.Equal("{x:Bind ViewModel.HasRunningOwner, Mode=OneWay}",

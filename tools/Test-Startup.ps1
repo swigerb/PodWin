@@ -4293,7 +4293,6 @@ function Assert-ImagePullJourney {
     Invoke-Button 'ConnectButton'
     $null = Wait-ForUi { Visible-Name 'Connect to PodWin?' } 'reconnect consent title'
     Invoke-Button 'PrimaryButton'
-    Assert-Calls 2 $connectTrace
     Assert-SessionStatusName 'Connected · PodWin session'
 
     $script:phase = 'owned image pull'
@@ -4314,6 +4313,24 @@ function Assert-ImagePullJourney {
     if ($pullReference.Current.HelpText -ne "Next, you'll confirm the image and the PodWin-owned session. Nothing downloads until you confirm.") {
         throw 'The image reference field did not announce the separate confirmation.'
     }
+    $signpost = Wait-ForUi { By-Id 'ImagePullSignpost' } 'the image pull signpost'
+    $dialogParts = Wait-ForUi { Get-DialogParts } 'the Pull image dialog card'
+    $dialogBounds = $dialogParts.Root.Current.BoundingRectangle
+    $referenceBounds = $pullReference.Current.BoundingRectangle
+    $signpostBounds = $signpost.Current.BoundingRectangle
+    $reviewBounds = $review.Current.BoundingRectangle
+    $closeButton = Wait-ForUi { By-Id 'CloseButton' } 'the Pull image dialog Close button'
+    $closeBounds = $closeButton.Current.BoundingRectangle
+    Assert-VisibleBounds $signpost $dialogBounds 'the image pull signpost in the dialog card'
+    $referenceOverlap = $signpostBounds.IntersectsWith($referenceBounds)
+    $reviewOverlap = $signpostBounds.IntersectsWith($reviewBounds)
+    $closeOverlap = $signpostBounds.IntersectsWith($closeBounds)
+    if ($referenceOverlap -or $reviewOverlap -or $closeOverlap) {
+        throw "Image pull signpost overlaps dialog content: reference=$referenceOverlap; review=$reviewOverlap; close=$closeOverlap."
+    }
+    Write-Host "MEASURED: image pull signpost dialog=$dialogBounds; signpost=$signpostBounds; reference=$referenceBounds; review=$reviewBounds; close=$closeBounds; overlaps=$referenceOverlap,$reviewOverlap,$closeOverlap."
+    Write-Host 'PASS: image pull signpost is fully inside the dialog card and does not overlap the reference box or dialog buttons.'
+    Save-DetailsScreenshot 'image-pull-signpost-light'
     Assert-Calls 2 $connectTrace
     Invoke-Button 'ImagePullStart'
     $null = Wait-ForUi { Visible-Name 'Pull this image?' } 'pull consent title'

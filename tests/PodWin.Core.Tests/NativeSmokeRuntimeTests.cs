@@ -6026,6 +6026,22 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void ImagePullHarnessPinsSignpostBoundsAndCapture()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var body = FunctionBody(source, "function Assert-ImagePullJourney {");
+        Assert.Contains("Wait-ForUi { By-Id 'ImagePullSignpost' }", body, StringComparison.Ordinal);
+        Assert.Contains("Assert-VisibleBounds $signpost $dialogBounds 'the image pull signpost in the dialog card'",
+            body, StringComparison.Ordinal);
+        Assert.Contains("MEASURED: image pull signpost dialog=", body, StringComparison.Ordinal);
+        Assert.Contains("PASS: image pull signpost is fully inside the dialog card and does not overlap the reference box or dialog buttons.",
+            body, StringComparison.Ordinal);
+        Assert.Contains("Save-DetailsScreenshot 'image-pull-signpost-light'", body,
+            StringComparison.Ordinal);
+    }
+    [Fact]
     public void ImagePullHarnessPinsTruthfulContainersStaleWarning()
     {
         var source = File.ReadAllText(Path.Combine(
