@@ -1507,8 +1507,9 @@ function Save-AboutScreenshotAtHead([string] $Name) {
         if (-not (Test-Path -LiteralPath $stagedHeadFile -PathType Leaf)) {
             throw 'Could not identify the committed head for the About screenshot.'
         }
-        $resolvedHead = (Get-Content -LiteralPath $stagedHeadFile -Raw).Trim()
-        if ($resolvedHead -cnotmatch '^[0-9a-f]{40}$') {
+        $fileHead = Get-Content -LiteralPath $stagedHeadFile -Raw
+        $resolvedHead = if ($null -eq $fileHead) { $null } else { $fileHead.Trim() }
+        if (-not $resolvedHead -or $resolvedHead -cnotmatch '^[0-9a-f]{40}$') {
             throw 'Could not identify the committed head for the About screenshot.'
         }
     }
