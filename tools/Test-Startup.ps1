@@ -13717,8 +13717,10 @@ try {
     elseif ($ContainerActions -or $ContainerStart) {
         'ContainerDetails'
     }
-    elseif ($PSCmdlet.ParameterSetName -eq 'Startup' -and -not $ImageTag) {
-        if ($Maximize) { 'Maximize' } else { 'Default' }
+    elseif ($PSCmdlet.ParameterSetName -eq 'Startup') {
+        if (-not $ImageTag) {
+            if ($Maximize) { 'Maximize' } else { 'Default' }
+        }
     }
     if ($displayScenario) {
         $phase = 'display preflight'
