@@ -464,28 +464,41 @@ public sealed class WslcProcessStreamTests
     public void InheritedLauncherCapturesIdentityBeforeClosingProcessHandle()
     {
         const string launcherSnapshot = @"tests\PodWin.Core.Tests\Fixtures\InheritedProcessLauncher.canonical.txt";
-        const string scriptSnapshot =
-            @"tests\PodWin.Core.Tests\Fixtures\IntermediateProcessScript.canonical.txt";
+        const string fixtureSnapshot =
+            @"tests\PodWin.Core.Tests\Fixtures\EscapedDescendantFixture.canonical.txt";
         const string fixtureReviewMessage =
             "The identity fixture changed. Re-review identity-capture ordering before updating its canonical copy.";
         var source = SourceTree.Read(@"tests\PodWin.Core.Tests\WslcProcessStreamTests.cs");
+        var code = SourceTree.StripCommentsAndLiterals(source);
+        var methodMatches = System.Text.RegularExpressions.Regex.Matches(
+            code,
+            @"Task\s+EarlyDisposalIsBoundedWhenEscapedDescendantKeepsStandardErrorOpen\s*\(");
+        Assert.Single(methodMatches);
+        var methodMatch = methodMatches[0];
+        var processIdsIndex = code.IndexOf("int[] processIds = [];",
+            methodMatch.Index,
+            StringComparison.Ordinal);
+        Assert.True(processIdsIndex >= 0);
+        var fixtureSetupRegion = source[methodMatch.Index..processIdsIndex];
 
         Assert.True(
             NormalizeFixtureWhitespace(inheritedProcessLauncher) ==
             NormalizeFixtureWhitespace(SourceTree.Read(launcherSnapshot)),
             fixtureReviewMessage);
 
-        var intermediateStart = source.IndexOf(
+        // Deliberate reviewed update: whitespace collapsing must not hide // or # comment lines or join scripts onto one line.
+        Assert.True(
+            NormalizeFixtureWhitespace(fixtureSetupRegion) ==
+            NormalizeFixtureWhitespace(SourceTree.Read(fixtureSnapshot)),
+            fixtureReviewMessage);
+
+        var intermediateStart = fixtureSetupRegion.IndexOf(
             "var intermediatePath = WriteScript(\"\"\"", StringComparison.Ordinal);
         Assert.True(intermediateStart >= 0);
-        var intermediateEnd = source.IndexOf(
+        var intermediateEnd = fixtureSetupRegion.IndexOf(
             "\n            .Replace(\"{launcher}\"", intermediateStart, StringComparison.Ordinal);
         Assert.True(intermediateEnd >= 0);
-        var intermediateScript = source[intermediateStart..intermediateEnd];
-        Assert.True(
-            NormalizeFixtureWhitespace(intermediateScript) ==
-            NormalizeFixtureWhitespace(SourceTree.Read(scriptSnapshot)),
-            fixtureReviewMessage);
+        var intermediateScript = fixtureSetupRegion[intermediateStart..intermediateEnd];
 
         var start = inheritedProcessLauncher.IndexOf(
             "public static string Start(", StringComparison.Ordinal);

@@ -1,0 +1,53 @@
+Task EarlyDisposalIsBoundedWhenEscapedDescendantKeepsStandardErrorOpen()
+    {
+        var rootPidPath = Path.Combine(Path.GetTempPath(), $"PodWin-stream-{Guid.NewGuid():N}.root-pid");
+        var intermediatePidPath = Path.Combine(Path.GetTempPath(), $"PodWin-stream-{Guid.NewGuid():N}.intermediate-pid");
+        var pidPath = Path.Combine(Path.GetTempPath(), $"PodWin-stream-{Guid.NewGuid():N}.pid");
+        var statusPath = Path.Combine(Path.GetTempPath(), $"PodWin-stream-{Guid.NewGuid():N}.status");
+        var intermediatePath = WriteScript("""
+            trap { [IO.File]::WriteAllText('{statusPath}', ($_ | Format-List * -Force | Out-String)); exit 1 }
+            $current = [Diagnostics.Process]::GetCurrentProcess()
+            [IO.File]::WriteAllLines('{intermediatePidPath}', @([string]$PID, [string]$current.StartTime.ToUniversalTime().Ticks))
+            Add-Type -TypeDefinition @'
+            {launcher}
+            '@
+            $powershell = Join-Path $PSHOME 'powershell.exe'
+            $commandLine = '"' + $powershell + '" -NoProfile -NonInteractive -Command "Start-Sleep -Seconds 60"'
+            $launched = [PodWinInheritedProcessLauncher]::Start($powershell, $commandLine)
+            $identity = $launched.Split(':')
+            [IO.File]::WriteAllLines('{pidPath}', @($identity[0], $identity[1]))
+            """
+            .Replace("{launcher}", inheritedProcessLauncher, StringComparison.Ordinal)
+            .Replace("{statusPath}", EscapePowerShellString(statusPath), StringComparison.Ordinal)
+            .Replace("{intermediatePidPath}", EscapePowerShellString(intermediatePidPath), StringComparison.Ordinal)
+            .Replace("{pidPath}", EscapePowerShellString(pidPath), StringComparison.Ordinal));
+        var scriptPath = WriteScript("""
+            trap { [IO.File]::WriteAllText('{statusPath}', ($_ | Format-List * -Force | Out-String)); exit 1 }
+            $current = [Diagnostics.Process]::GetCurrentProcess()
+            [IO.File]::WriteAllLines('{rootPidPath}', @([string]$PID, [string]$current.StartTime.ToUniversalTime().Ticks))
+            Add-Type -TypeDefinition @'
+            {launcher}
+            '@
+            $powershell = Join-Path $PSHOME 'powershell.exe'
+            $commandLine = '"' + $powershell + '" -NoProfile -NonInteractive -File "{intermediatePath}"'
+            $launched = [PodWinInheritedProcessLauncher]::Start($powershell, $commandLine)
+            $intermediateId = [int]$launched.Split(':')[0]
+            $deadline = [DateTime]::UtcNow.AddSeconds(60)
+            while (!(Test-Path '{pidPath}') -or (Get-Process -Id $intermediateId -ErrorAction SilentlyContinue)) {
+                if ([DateTime]::UtcNow -gt $deadline) { throw 'Detached process setup timed out after 60 seconds.' }
+                Start-Sleep -Milliseconds 25
+            }
+            $descendantId = [int]([IO.File]::ReadAllLines('{pidPath}')[0])
+            $intermediateIdentity = [IO.File]::ReadAllLines('{intermediatePidPath}')
+            $descendantIdentity = [IO.File]::ReadAllLines('{pidPath}')
+            $current = [Diagnostics.Process]::GetCurrentProcess()
+            [Console]::WriteLine(('{"pids":"' + $PID + ':' + $current.StartTime.ToUniversalTime().Ticks + ' ' + $intermediateId + ':' + $intermediateIdentity[1] + ' ' + $descendantId + ':' + $descendantIdentity[1] + '"}'))
+            Start-Sleep -Seconds 60
+            """
+            .Replace("{launcher}", inheritedProcessLauncher, StringComparison.Ordinal)
+            .Replace("{statusPath}", EscapePowerShellString(statusPath), StringComparison.Ordinal)
+            .Replace("{rootPidPath}", EscapePowerShellString(rootPidPath), StringComparison.Ordinal)
+            .Replace("{intermediatePath}", EscapePowerShellString(intermediatePath), StringComparison.Ordinal)
+            .Replace("{intermediatePidPath}", EscapePowerShellString(intermediatePidPath), StringComparison.Ordinal)
+            .Replace("{pidPath}", EscapePowerShellString(pidPath), StringComparison.Ordinal));
+        
