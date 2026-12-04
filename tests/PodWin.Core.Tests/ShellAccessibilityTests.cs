@@ -750,10 +750,15 @@ public sealed class ShellAccessibilityTests
         Assert.Contains("AutomationProperties.SetHelpText(settingsItem, strings.GetString(\"ShellNavSettingsHelpText\"));", source);
         Assert.Equal("Settings", resources["ShellNavSettingsName"]);
         Assert.Equal("Ctrl+,", resources["ShellNavSettingsHelpText"]);
-        Assert.Contains("settingsItem.AccessKey = \"S\";", source);
+        var rootLoaded = ShellMethod(
+            source,
+            "private async void Root_Loaded(object sender, RoutedEventArgs e)")
+            .ReplaceLineEndings("\n");
         Assert.Contains(
-            "settingsItem.KeyTipPlacementMode = SettingsNavigationKeyTipPlacementMode();",
-            source);
+            "settingsItem.AccessKey = \"S\";\n" +
+            "            settingsItem.KeyTipPlacementMode = SettingsNavigationKeyTipPlacementMode();",
+            rootLoaded,
+            StringComparison.Ordinal);
         Assert.Contains("AccessKeyManager.EnterDisplayMode(xamlRoot);", source);
         Assert.Contains("AccessKeyManager.ExitDisplayMode();", source);
         Assert.Contains("NativeSmokeAccessKeyToggle", source);
