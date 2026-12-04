@@ -9579,6 +9579,23 @@ function Assert-VolumesJourney {
     if (-not $smokeVolume -or $smokeVolume.Current.Name -ne $expectedRowName) {
         throw "The volume row accessible name was '$($smokeVolume.Current.Name)', expected '$expectedRowName'."
     }
+    $volumeInspectBefore = Get-VolumeInspectCount
+    $volumeRowBounds = $smokeVolume.Current.BoundingRectangle
+    Invoke-PointerDoubleClick `
+        ([int]($volumeRowBounds.Left + 12)) `
+        ([int]($volumeRowBounds.Top + $volumeRowBounds.Height / 2))
+    $null = Wait-ForUi { By-Id 'VolumeDetailsStatus' } 'Volume details after a row double-tap'
+    if ((Get-VolumeInspectCount) -ne $volumeInspectBefore + 1) {
+        throw 'Double-tapping a volume row did not record exactly one volume-inspect.'
+    }
+    Close-Dialog 'Volume details after double-tap' 'VolumesRowDetails_' -OpenerPrefix -GoneId 'VolumeDetailsStatus'
+    $null = Wait-ForUi {
+        $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+        $focused -and $focused.Current.ProcessId -eq $process.Id -and
+            ($focused.Current.AutomationId -eq 'VolumesRowDetails_' -or
+             $focused.Current.AutomationId -like 'VolumesRow_*')
+    } 'focus returned to the volume row after closing details'
+    Write-Host 'PASS: double-tapping a volume row opened VolumeDetails with exactly one inspect and restored row focus.'
     $captionCount = Wait-ForUi { By-Id 'VolumesInventoryCount' } 'merged volume snapshot count'
     $captionText = Read-ElementText $captionCount
     if ($captionText -notmatch '^Snapshot · 40 of 40 volumes · .+$') {
@@ -10829,6 +10846,14 @@ function Get-ImageInspectCount {
     $status = $title.Current.ItemStatus
     if ($status -notmatch 'Trace=([^;]*)') { throw "Status has no trace: $status" }
     @($Matches[1].Split(',') | Where-Object { $_ -eq 'image-inspect' }).Count
+}
+
+function Get-VolumeInspectCount {
+    # The fake runtime trace is exposed on PageTitle; count volume-inspect records in its Trace= field.
+    $title = Wait-ForUi { By-Id 'PageTitle' } 'PageTitle for the volume-inspect trace'
+    $status = $title.Current.ItemStatus
+    if ($status -notmatch 'Trace=([^;]*)') { throw "Status has no trace: $status" }
+    @($Matches[1].Split(',') | Where-Object { $_ -eq 'volume-inspect' }).Count
 }
 
 function Wait-DialogOpenerState([string] $Label, [string] $OpenerId, [switch] $Prefix) {
@@ -13468,6 +13493,19 @@ try {
     Close-Dialog 'Image details after double-tap' '' -GoneId 'ImageDetailsTabs'
     $imageTrace = "$connectedTrace,gate:Inspect,info,image-inspect"
     Assert-Calls 2 $imageTrace
+    $rowActions = Wait-ForUi { $element = By-IdPrefix 'ImagesRowActions_'; if ($element -and $element.Current.IsEnabled) { $element } } 'smoke image row actions before negative double-tap'
+    $actionsBounds = $rowActions.Current.BoundingRectangle
+    Invoke-PointerDoubleClick `
+        ([int]($actionsBounds.Left + $actionsBounds.Width / 2)) `
+        ([int]($actionsBounds.Top + $actionsBounds.Height / 2))
+    Start-Sleep -Milliseconds 500
+    if ((Get-ImageInspectCount) -ne $inspectBefore + 1) {
+        throw 'Double-tapping the image row actions button changed the inspect count.'
+    }
+    if (By-Id 'ImageDetailsTabs') {
+        throw 'Double-tapping the image row actions button opened ImageDetailsTabs.'
+    }
+    Write-Host 'PASS: double-tapping the image row actions button left inspect count unchanged and kept ImageDetailsTabs absent.'
     $failedTrace = "$imageTrace,gate:Inventory,info,containers-fail"
 
     Select-Navigation 'NavigateContainers' 'Containers navigation after image inventory'
