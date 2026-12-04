@@ -1,6 +1,9 @@
 Inspect fixture provenance
 ==========================
 
+EscapedDescendantFixture.canonical.txt is the canonical whole setup region,
+including both scripts and every launcher/identity Replace chain.
+
 WSLc 3.0.5 tagged fixtures
 -------------------------
 
