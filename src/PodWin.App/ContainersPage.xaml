@@ -93,12 +93,19 @@
                     IsEnabled="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
                     Click="Refresh_Click" AutomationProperties.AutomationId="RefreshButton" />
         </Grid>
-        <Button x:Name="ContainerReadResourceUsage" x:Uid="ContainerReadResourceUsage"
-                Click="ReadResourceUsage_Click" HorizontalAlignment="Right"
-                IsEnabled="{x:Bind pages.ResourceUsage.CanRead, Mode=OneWay}"
-                AutomationProperties.HelpText="{x:Bind pages.ResourceUsage.UnavailableReason, Mode=OneWay}"
-                ToolTipService.ToolTip="{x:Bind pages.ResourceUsage.UnavailableReason, Mode=OneWay}"
-                AutomationProperties.AutomationId="ContainerReadResourceUsage" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                    Spacing="{StaticResource PodWinSpaceSmall}">
+            <ProgressRing x:Uid="ContainerResourceUsageReading"
+                          IsActive="{x:Bind pages.ResourceUsage.IsBusy, Mode=OneWay}"
+                          Visibility="{x:Bind local:ContainerResourceUsageDialog.Visible(pages.ResourceUsage.IsBusy), Mode=OneWay}"
+                          AutomationProperties.AutomationId="ContainerResourceUsageReading" />
+            <Button x:Name="ContainerReadResourceUsage" x:Uid="ContainerReadResourceUsage"
+                    Click="ReadResourceUsage_Click"
+                    IsEnabled="{x:Bind pages.ResourceUsage.CanRead, Mode=OneWay}"
+                    AutomationProperties.HelpText="{x:Bind pages.ResourceUsage.UnavailableReason, Mode=OneWay}"
+                    ToolTipService.ToolTip="{x:Bind pages.ResourceUsage.UnavailableReason, Mode=OneWay}"
+                    AutomationProperties.AutomationId="ContainerReadResourceUsage" />
+        </StackPanel>
             </StackPanel>
         </ScrollViewer>
         <StackPanel x:Name="ContainerStatusPanel" Grid.Row="1" Spacing="{StaticResource PodWinSpaceSmall}">

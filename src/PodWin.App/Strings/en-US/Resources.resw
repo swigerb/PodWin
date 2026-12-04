@@ -1269,6 +1269,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ResourceUsageCanceled" xml:space="preserve"><value>Resource usage read canceled.</value></data>
   <data name="ResourceUsageFailed" xml:space="preserve"><value>Resource usage read failed or was canceled. Results are unknown.</value></data>
   <data name="ResourceUsageStale" xml:space="preserve"><value>Stale resource usage. The displayed values are from the last completed read, not the current session.</value></data>
+  <data name="ResourceUsageStaleWithoutValues" xml:space="preserve"><value>Resource usage could not be shown because the session context changed before the read completed.</value></data>
   <data name="ResourceUsageCaptured" xml:space="preserve"><value>Captured {0:g}</value></data>
   <data name="ResourceUsageNotReported" xml:space="preserve"><value>Not reported</value></data>
   <data name="ResourceUsageUnavailable" xml:space="preserve"><value>Resource usage is unavailable for the current session.</value></data>
@@ -1289,6 +1290,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerResourceUsageIdHeader.Text" xml:space="preserve"><value>Container ID</value></data>
   <data name="ContainerResourceUsageCpuHeader.Text" xml:space="preserve"><value>CPU</value></data>
   <data name="ContainerResourceUsageMemoryHeader.Text" xml:space="preserve"><value>Memory</value></data>
+  <data name="ContainerResourceUsageReading.AutomationProperties.Name" xml:space="preserve"><value>Reading one resource usage snapshot</value></data>
   <data name="ContainerResourceUsageRefresh.Content" xml:space="preserve"><value>Refresh</value></data>
   <data name="ContainerResourceUsageRefresh.AutomationProperties.Name" xml:space="preserve"><value>Refresh resource usage after confirmation</value></data>
   <data name="ContainerResourceUsageClose.Content" xml:space="preserve"><value>Close</value></data>

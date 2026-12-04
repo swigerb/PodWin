@@ -3272,10 +3272,22 @@ function Assert-OwnedSessionJourney {
     Assert-Calls 0 $networkTrace
     Invoke-Button 'ContainerReadResourceUsage'
     Invoke-Button 'PrimaryButton'
-    $null = Wait-ForUi { By-Id 'ContainerResourceUsageCapture' } 'completed resource usage capture time'
+    $capture = Wait-ForUi { By-Id 'ContainerResourceUsageCapture' } 'completed resource usage capture time'
+    $captureText = Read-ElementText $capture
+    $capturedAt = [DateTime]::MinValue
+    if ($captureText -notmatch '^Captured ' -or
+        -not [DateTime]::TryParse($captureText.Substring('Captured '.Length),
+            [Globalization.CultureInfo]::CurrentCulture,
+            [Globalization.DateTimeStyles]::AllowWhiteSpaces,
+            [ref]$capturedAt) -or
+        [Math]::Abs(((Get-Date) - $capturedAt).TotalMinutes) -gt 5) {
+        throw "The completed resource usage capture text did not show the current local time: '$captureText'."
+    }
+    $null = Wait-ForUi { Visible-Name 'Resource usage' } 'resource usage dialog title'
     $null = Wait-ForUi { By-Name 'Not reported' } 'not reported resource metric'
     $null = Wait-ForUi { By-Name '0.00%' } 'reported zero CPU metric'
     $null = Wait-ForUi { By-Name '0B / 1GiB' } 'reported zero memory metric'
+    Save-DetailsScreenshot 'resource-usage-light'
     $statsTrace = "$networkTrace,owned:stats"
     Assert-Calls 0 $statsTrace
     Invoke-Button 'ContainerResourceUsageRefresh'

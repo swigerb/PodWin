@@ -1019,27 +1019,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     private async Task ReadResourceUsageAsync()
     {
-        UpdateResourceUsageContext();
-        if (!await resourceUsage.ReadWithConsentAsync(
-                (content, token) => ContentDialogPresenter.ConfirmAsync(
-                    Root.XamlRoot, content, token, dialog =>
-                        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(
-                            dialog, ContainerResourceUsageDialog.ConsentAutomationId)),
-                lifetime.Token) &&
-            (!resourceUsage.HasRows || !resourceUsage.HasCapture))
-            return;
-
-        while (!lifetime.IsCancellationRequested)
+        try
         {
-            ContainerResourceUsageDialog? completed = null;
-            if (!await ContentDialogPresenter.ShowOwnedAsync(
-                    Root.XamlRoot,
-                    () => completed = new(resourceUsage),
-                    null, lifetime.Token))
-                return;
-            if (completed is not { RefreshRequested: true } ||
-                lifetime.IsCancellationRequested)
-                return;
             UpdateResourceUsageContext();
             if (!await resourceUsage.ReadWithConsentAsync(
                     (content, token) => ContentDialogPresenter.ConfirmAsync(
@@ -1047,9 +1028,32 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(
                                 dialog, ContainerResourceUsageDialog.ConsentAutomationId)),
                     lifetime.Token) &&
-                !resourceUsage.HasRows)
+                (!resourceUsage.HasRows || !resourceUsage.HasCapture))
                 return;
+
+            while (!lifetime.IsCancellationRequested)
+            {
+                ContainerResourceUsageDialog? completed = null;
+                if (!await ContentDialogPresenter.ShowOwnedAsync(
+                        Root.XamlRoot,
+                        () => completed = new(resourceUsage),
+                        null, lifetime.Token))
+                    return;
+                if (completed is not { RefreshRequested: true } ||
+                    lifetime.IsCancellationRequested)
+                    return;
+                UpdateResourceUsageContext();
+                if (!await resourceUsage.ReadWithConsentAsync(
+                        (content, token) => ContentDialogPresenter.ConfirmAsync(
+                            Root.XamlRoot, content, token, dialog =>
+                                Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(
+                                    dialog, ContainerResourceUsageDialog.ConsentAutomationId)),
+                        lifetime.Token) &&
+                    !resourceUsage.HasRows)
+                    return;
+            }
         }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
     }
 
     private async Task LogsAsync()

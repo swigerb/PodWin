@@ -53,7 +53,8 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
     public ImmutableArray<ContainerResourceUsageRow> Rows { get; private set; } = [];
     public DateTimeOffset? CaptureTime { get; private set; }
     public string CaptureText => CaptureTime is { } value
-        ? string.Format(CultureInfo.CurrentCulture, strings.GetString("ResourceUsageCaptured"), value)
+        ? string.Format(CultureInfo.CurrentCulture, strings.GetString("ResourceUsageCaptured"),
+            TimeZoneInfo.ConvertTime(value, timeProvider.LocalTimeZone))
         : "";
     public string Status => strings.GetString(State switch
     {
@@ -62,7 +63,9 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
         ContainerResourceUsageState.Empty => "ResourceUsageEmpty",
         ContainerResourceUsageState.Canceled => "ResourceUsageCanceled",
         ContainerResourceUsageState.Failed => "ResourceUsageFailed",
-        ContainerResourceUsageState.Stale => "ResourceUsageStale",
+        ContainerResourceUsageState.Stale => HasRows || CaptureTime is not null
+            ? "ResourceUsageStale"
+            : "ResourceUsageStaleWithoutValues",
         _ => "ResourceUsageNotRead"
     });
     public bool CanRead =>
@@ -213,7 +216,7 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
     private static partial Regex CpuPattern();
 
     [GeneratedRegex(
-        @"^\d+(?:\.\d+)?(?:\s)?(?:B|kB|KB|KiB|MiB|GiB|TiB)(?:\s*/\s*\d+(?:\.\d+)?(?:\s)?(?:B|kB|KB|KiB|MiB|GiB|TiB))?$",
+        @"^\d+(?:\.\d+)?(?:\s)?(?:B|kB|KB|MB|GB|TB|KiB|MiB|GiB|TiB|PiB)(?:\s*/\s*\d+(?:\.\d+)?(?:\s)?(?:B|kB|KB|MB|GB|TB|KiB|MiB|GiB|TiB|PiB))?$",
         RegexOptions.CultureInvariant)]
     private static partial Regex MemoryPattern();
 }

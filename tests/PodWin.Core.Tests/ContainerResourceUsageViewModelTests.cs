@@ -1,3 +1,4 @@
+using System.Globalization;
 using PodWin.Core;
 using PodWin.Presentation;
 
@@ -40,6 +41,21 @@ public sealed class ContainerResourceUsageViewModelTests
         Assert.Equal(1, reads);
         Assert.True(await model.ReadWithConsentAsync((_, _) => Task.FromResult(true), default));
         Assert.Equal(2, reads);
+    }
+
+    [Fact]
+    public async Task CaptureTextUsesTheTimeProvidersLocalClock()
+    {
+        var model = Create((_, _) =>
+            Task.FromResult<IReadOnlyList<ContainerStatsSample>>(
+                [Sample("id", "name", "1%", "1GiB / 2GiB")]),
+            new FixedTimeProvider(-5));
+        Eligible(model);
+
+        Assert.True(await model.ReadWithConsentAsync((_, _) => Task.FromResult(true), default));
+
+        var local = new DateTimeOffset(2026, 12, 3, 7, 34, 0, TimeSpan.FromHours(-5));
+        Assert.Equal($"Captured {local.ToString("g", CultureInfo.CurrentCulture)}", model.CaptureText);
     }
 
     [Theory]
@@ -87,6 +103,78 @@ public sealed class ContainerResourceUsageViewModelTests
     }
 
     [Fact]
+    public async Task ContextBounceDuringReadDoesNotPublishTheLateSnapshot()
+    {
+        var completion = new TaskCompletionSource<IReadOnlyList<ContainerStatsSample>>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var model = Create((_, _) => completion.Task);
+        Eligible(model);
+        var reading = model.ReadWithConsentAsync((_, _) => Task.FromResult(true), default);
+        await WaitUntilAsync(() => model.IsBusy);
+
+        var other = new RuntimeSession(71, "Other");
+        model.UpdateContext(new(other, other, SessionState.Running, true));
+        Eligible(model);
+        completion.SetResult([Sample("late", "late", "9%", "9MiB / 1GiB")]);
+
+        Assert.True(await reading);
+        Assert.Empty(model.Rows);
+        Assert.Null(model.CaptureTime);
+        Assert.True(model.IsStale);
+        Assert.Equal(ContainerResourceUsageState.Stale, model.State);
+        Assert.DoesNotContain("displayed values", model.Status, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task BusyReadCannotDispatchASecondSnapshot()
+    {
+        var reads = 0;
+        var completion = new TaskCompletionSource<IReadOnlyList<ContainerStatsSample>>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var model = Create((_, _) =>
+        {
+            reads++;
+            return completion.Task;
+        });
+        Eligible(model);
+        var reading = model.ReadWithConsentAsync((_, _) => Task.FromResult(true), default);
+        await WaitUntilAsync(() => model.IsBusy);
+
+        Assert.False(model.CanRead);
+        Assert.False(await model.ReadWithConsentAsync((_, _) => Task.FromResult(true), default));
+        Assert.Equal(1, reads);
+
+        completion.SetResult([]);
+        Assert.True(await reading);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task CompletedSnapshotBecomesStaleAfterContextLoss(int change)
+    {
+        var model = Create((_, _) =>
+            Task.FromResult<IReadOnlyList<ContainerStatsSample>>(
+                [Sample("id", "name", "1%", "1MiB / 1GiB")]));
+        Eligible(model);
+        Assert.True(await model.ReadWithConsentAsync((_, _) => Task.FromResult(true), default));
+
+        model.UpdateContext(change switch
+        {
+            0 => new(null, target, SessionState.Running, true),
+            1 => new(new RuntimeSession(71, "Other"), new RuntimeSession(71, "Other"), SessionState.Running, true),
+            2 => new(target, new RuntimeSession(69, "Previous"), SessionState.Unknown, true),
+            _ => new(target, target, SessionState.Stopped, true)
+        });
+
+        Assert.True(model.IsStale);
+        Assert.Equal(ContainerResourceUsageState.Stale, model.State);
+        Assert.Contains("stale", model.Status, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task SuccessfulEmptySnapshotIsDistinctFromFailure()
     {
         var model = Create((_, _) =>
@@ -118,6 +206,18 @@ public sealed class ContainerResourceUsageViewModelTests
         Assert.Equal(["0.00%", "0B / 1GiB"], new[] { model.Rows[1].Cpu, model.Rows[1].Memory });
     }
 
+    [Theory]
+    [InlineData("512MB / 1GB")]
+    [InlineData("1.5TB / 2TB")]
+    [InlineData("3PiB")]
+    public void MemoryMetricAcceptsReportedWslcUnits(string value)
+    {
+        var model = Create((_, _) =>
+            Task.FromResult<IReadOnlyList<ContainerStatsSample>>([]));
+
+        Assert.Equal(value, model.MemoryMetric(value));
+    }
+
     [Fact]
     public async Task FailedRefreshMarksPreviousValuesStale()
     {
@@ -138,8 +238,9 @@ public sealed class ContainerResourceUsageViewModelTests
     }
 
     private static ContainerResourceUsageViewModel Create(
-        Func<RuntimeSession, CancellationToken, Task<IReadOnlyList<ContainerStatsSample>>> read) =>
-        new(LocalizationTests.English, read, new FixedTimeProvider());
+        Func<RuntimeSession, CancellationToken, Task<IReadOnlyList<ContainerStatsSample>>> read,
+        TimeProvider? timeProvider = null) =>
+        new(LocalizationTests.English, read, timeProvider ?? new FixedTimeProvider());
 
     private static void Eligible(ContainerResourceUsageViewModel model) =>
         model.UpdateContext(new(target, target, SessionState.Running, true));
@@ -164,8 +265,11 @@ public sealed class ContainerResourceUsageViewModelTests
             await Task.Delay(10, timeout.Token);
     }
 
-    private sealed class FixedTimeProvider : TimeProvider
+    private sealed class FixedTimeProvider(int localOffsetHours = 0) : TimeProvider
     {
+        public override TimeZoneInfo LocalTimeZone { get; } = TimeZoneInfo.CreateCustomTimeZone(
+            $"UTC{localOffsetHours:+0;-0;+0}", TimeSpan.FromHours(localOffsetHours), "Test local time", "Test local time");
+
         public override DateTimeOffset GetUtcNow() =>
             new(2026, 12, 3, 12, 34, 0, TimeSpan.Zero);
     }
