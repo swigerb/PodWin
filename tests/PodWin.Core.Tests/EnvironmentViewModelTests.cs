@@ -80,6 +80,42 @@ public sealed class EnvironmentViewModelTests
     }
 
     [Fact]
+    public void DisconnectKeepsTheLastMeasuredMetricLayoutSlots()
+    {
+        var model = NewModel();
+        var session = new RuntimeSession(70, "PodWin");
+
+        model.ApplyInventory(session, new Inventory([], [], DateTimeOffset.UnixEpoch),
+            ContainerInventoryState.Ready);
+        Assert.Equal("Connected to PodWin", model.SessionStateLayoutText);
+        Assert.Equal("0 containers", model.ContainerCountLayoutText);
+        Assert.Equal("0 images", model.ImageCountLayoutText);
+
+        model.ApplyInventory(null, null, ContainerInventoryState.Unknown);
+
+        Assert.Equal("Not connected", model.SessionState);
+        Assert.Equal("Not read yet", model.ContainerCount);
+        Assert.Equal("Not read yet", model.ImageCount);
+        Assert.Equal("Connected to PodWin", model.SessionStateLayoutText);
+        Assert.Equal("0 containers", model.ContainerCountLayoutText);
+        Assert.Equal("0 images", model.ImageCountLayoutText);
+
+        var xaml = SourceTree.Read(@"src\PodWin.App\EnvironmentPage.xaml");
+        foreach (var binding in new[]
+                 {
+                     "ViewModel.SessionStateLayoutText",
+                     "ViewModel.ContainerCountLayoutText",
+                     "ViewModel.ImageCountLayoutText"
+                 })
+        {
+            Assert.Contains(
+                $"Text=\"{{x:Bind {binding}, Mode=OneWay}}\"" + System.Environment.NewLine +
+                "                                                   Style=\"{StaticResource EnvironmentMetricValueStyle}\"",
+                xaml, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void SuccessfulEmptyInventoryCanReportMeasuredZeroCounts()
     {
         var model = NewModel();

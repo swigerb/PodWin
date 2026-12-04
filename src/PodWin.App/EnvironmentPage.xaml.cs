@@ -15,6 +15,11 @@ public sealed partial class EnvironmentPage : Page
     private readonly FocusRestoration sessionActionFocus = new();
     public EnvironmentViewModel ViewModel { get; private set; } = null!;
     public EnvironmentPage() { InitializeComponent(); NavigationCacheMode = NavigationCacheMode.Required; }
+    private void EnvironmentContent_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.NewSize.Height > EnvironmentContent.MinHeight)
+            EnvironmentContent.MinHeight = e.NewSize.Height;
+    }
     private Style MetricStyle(bool measured) =>
         (Style)Resources[measured ? "EnvironmentMetricValueStyle" : "EnvironmentUnknownValueStyle"];
     public static Visibility StatusVisibility(bool visible) =>

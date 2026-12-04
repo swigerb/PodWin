@@ -104,8 +104,22 @@ public sealed class EnvironmentActionsTests
             "AutomationProperties.AutomationId=\"EnvironmentDiscoverConnectedCaption\"",
             xaml, StringComparison.Ordinal);
         Assert.Contains(
+            "<TextBlock x:Uid=\"EnvironmentDiscoverConnectedCaption\"" + System.Environment.NewLine +
+            "                                           Style=\"{StaticResource PodWinCaptionStyle}\"" +
+            System.Environment.NewLine +
+            "                                           Opacity=\"0\"" + System.Environment.NewLine +
+            "                                           AutomationProperties.AccessibilityView=\"Raw\" />",
+            xaml, StringComparison.Ordinal);
+        Assert.Contains(
             "Visibility=\"{x:Bind local:EnvironmentPage.StatusVisibility(ViewModel.IsDiscoveryHelpVisible), Mode=OneWay}\"",
             xaml, StringComparison.Ordinal);
+        Assert.Contains(
+            "SizeChanged=\"EnvironmentContent_SizeChanged\"", xaml, StringComparison.Ordinal);
+        var page = SourceTree.Read(@"src\PodWin.App\EnvironmentPage.xaml.cs");
+        Assert.Contains(
+            "if (e.NewSize.Height > EnvironmentContent.MinHeight)" + System.Environment.NewLine +
+            "            EnvironmentContent.MinHeight = e.NewSize.Height;",
+            page, StringComparison.Ordinal);
         Assert.Contains(
             "name=\"EnvironmentDiscoverConnectedCaption.Text\"",
             resources, StringComparison.Ordinal);
