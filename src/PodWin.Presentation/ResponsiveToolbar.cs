@@ -30,6 +30,6 @@ public static class ResponsiveToolbar
         if (host - minimum >= natural)
             return double.PositiveInfinity;
 
-        return Math.Max(0, host - minimum);
+        return natural;
     }
 }

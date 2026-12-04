@@ -19,8 +19,7 @@ host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300),
 x64, PodWin can discover sessions, read inventory,
 inspect container and image details, follow bounded container logs, read
 network lists and inspect data, and read volume lists and details in both
-Direct and Store builds. Stats and events are Core-only and are not shown in
-the UI. Both builds can manage their PodWin-owned session (create, reconnect,
+Direct and Store builds. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Events remain Core-only. Both builds can manage their PodWin-owned session (create, reconnect,
 check state, terminate, and close), pull images, and use the qualified
 agent-sandbox route. Network list and inspect reads are supported in either
 build after that channel-owned session is confirmed Running. On WSLc 3.0.5,
@@ -429,10 +428,13 @@ Each Release publish explicitly targets its runtime (``win-x64`` or
 ``win-arm64``), and checks for ``PodWin.pri`` in its architecture-specific
 ``artifacts\ci`` output. A missing resource fails the check.
 ``tools\Test-PriResources.ps1`` then dumps the index with ``makepri`` and
-fails unless every ``Resources.resw`` key is present with its exact en-US
-value; on x64, ``tools\Test-PriResourcesGate.ps1`` proves it rejects changed,
-extra, removed, and corrupt input. This does not replace native ARM64 or
-clean-machine release acceptance.
+fails unless every ``Resources.resw`` key for each approved locale is present
+with its exact value and no unapproved language candidate exists. The
+``PodWinApprovedLocales`` property in ``src\PodWin.App\PodWin.App.csproj`` is
+the release gate; 1.3.0 ships only en-US. On x64,
+``tools\Test-PriResourcesGate.ps1`` proves the check rejects changed, extra,
+removed, unapproved-locale, and corrupt input. This does not replace native
+ARM64 or clean-machine release acceptance.
 Manual runs separately publish ``NativeSmoke`` for x64 and ARM64 and run the
 fake-only native functional checks, including ``-Maximize``, ``-AltF4Close``,
 ``-PrerequisiteRetry``, ``-Arm64``,
@@ -1028,7 +1030,18 @@ Access keys are C, I, V, N, E, A, S, G, W, D, T, 3, 4, and 5.
 Localization uses the MRT Core ``ResourceLoader``, which is wired only in the App
 project. Strings are exposed through ``IUiStrings``, the English resources are in
 ``Strings\en-US\Resources.resw``, and XAML binds them with ``x:Uid``. The crash
-dialog in ``CrashReporter.cs`` stays English-only.
+dialog in ``CrashReporter.cs`` stays English-only. Source resources for de-DE,
+es-ES, fr-FR, and ja-JP remain under ``Strings`` but are excluded from
+Direct and Store PRIs until native-speaker approval.
+
+To add an approved locale, first complete its ``Resources.resw`` file and
+native-speaker review. Then add its locale name to the semicolon-separated
+``PodWinApprovedLocales`` property, add the matching ``Resource Language`` to
+``Package.appxmanifest``, and update the Microsoft Store listing language
+selection and localized copy under ``store-submission``. Keep the project
+property and manifest list in sync; the ``StoreBundleContractTests`` test
+enforces that contract and that locale resources enter PRIs only through the
+unconditional ``IncludePodWinApprovedLocales`` target.
 
 Compose library
 ~~~~~~~~~~~~~~~

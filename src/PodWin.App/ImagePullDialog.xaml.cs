@@ -29,8 +29,11 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     {
         // Distinguish this dialog's review button from the consent dialog's PrimaryButton.
         if (GetTemplateChild("PrimaryButton") is Control primary)
+        {
             AutomationProperties.SetAutomationId(primary, "ImagePullStart");
-        if (ReferenceBox.IsEnabled)
+            primary.Visibility = ViewModel.HasRunningOwner ? Visibility.Visible : Visibility.Collapsed;
+        }
+        if (ReferenceBox.IsEnabled && ViewModel.HasRunningOwner)
         {
             ReferenceBox.Focus(FocusState.Programmatic);
             ReferenceBox.SelectAll();

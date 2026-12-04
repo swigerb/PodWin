@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -19,8 +19,927 @@ public sealed class LocalizationTests
         resources.Where(pair => pair.Key.StartsWith("Compose", StringComparison.Ordinal))
             .ToDictionary(pair => pair.Key, pair => pair.Value);
 
+    [Fact]
+    public void TranslationResourcesMatchEnglishContracts()
+    {
+        var strings = Path.Combine(RepositoryRoot(), "src", "PodWin.App", "Strings");
+        var englishPath = Path.Combine(strings, "en-US", "Resources.resw");
+        var errors = new List<string>();
+        if (!HasUtf8ByteOrderMark(englishPath))
+            errors.Add("en-US: Resources.resw lacks the UTF-8 BOM.");
+
+        var folders = Directory.EnumerateDirectories(strings)
+            .Where(path => !string.Equals(Path.GetFileName(path), "qps-ploc",
+                StringComparison.OrdinalIgnoreCase))
+            .OrderBy(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        foreach (var folder in Directory.EnumerateDirectories(strings)
+                     .Where(path => !string.Equals(Path.GetFileName(path), "en-US",
+                         StringComparison.OrdinalIgnoreCase))
+                     .Where(path => !string.Equals(Path.GetFileName(path), "qps-ploc",
+                         StringComparison.OrdinalIgnoreCase)))
+        {
+            var resourcePath = Path.Combine(folder, "Resources.resw");
+            if (!File.Exists(resourcePath))
+            {
+                errors.Add($"Language folder '{Path.GetFileName(folder)}' has no Resources.resw.");
+                continue;
+            }
+            if (!HasUtf8ByteOrderMark(resourcePath))
+                errors.Add($"{Path.GetFileName(folder)}: Resources.resw lacks the UTF-8 BOM.");
+        }
+        var translations = folders
+            .Where(path => !string.Equals(Path.GetFileName(path), "en-US",
+                StringComparison.OrdinalIgnoreCase))
+            .Select(path => Path.Combine(path, "Resources.resw"))
+            .Where(File.Exists)
+            .ToArray();
+
+        // This intentionally permits the in-flight translator period with no checked-in translations.
+        foreach (var translation in translations)
+        {
+            errors.AddRange(TranslationParityErrors(
+                englishPath, translation, Path.GetFileName(Path.GetDirectoryName(translation))!));
+        }
+        Assert.True(errors.Count == 0, string.Join(Environment.NewLine, errors));
+    }
+
+    [Fact]
+    public void TranslationParityAllowsReorderedPlaceholders()
+    {
+        var errors = SyntheticParityErrors(
+            "Removed {0} ({1})", "(ID {1}) で {0} を削除しました");
+
+        Assert.Empty(errors);
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("empty")]
+    public void SyntheticParityErrorsCoverResourceViolations(string violation)
+    {
+        var english = new XDocument(new XElement("root",
+            new XElement("data",
+                new XAttribute("name", "Synthetic"),
+                new XElement("value", "Expected"))));
+        var translation = new XDocument(new XElement("root",
+            new XElement("data",
+                new XAttribute("name", violation == "missing" ? "Other" : "Synthetic"),
+                new XElement("value", violation == "empty" ? "   " : "Esperado"))));
+
+        var errors = TranslationParityErrors(english, translation, "es-ES");
+
+        if (violation == "missing")
+            Assert.Contains(errors, error => error.Contains("missing keys", StringComparison.Ordinal));
+        else
+            Assert.Contains(errors, error => error.Contains("is empty", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void SyntheticParityErrorsCoverExtraResourceKeys()
+    {
+        var english = SyntheticResource("Expected", "Synthetic");
+        var translation = new XDocument(new XElement("root",
+            new XElement("data",
+                new XAttribute("name", "Synthetic"),
+                new XElement("value", "Esperado")),
+            new XElement("data",
+                new XAttribute("name", "Orphan"),
+                new XElement("value", "Huérfano"))));
+
+        Assert.Contains(
+            TranslationParityErrors(english, translation, "es-ES"),
+            error => error.Contains("extra keys", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TranslationParityRejectsDroppedPlaceholders()
+    {
+        var errors = SyntheticParityErrors(
+            "Removed {0} ({1})", "Removed ({1})");
+
+        Assert.Equal(
+            ["es-ES: Synthetic placeholders differ; expected [{0}, {1}], actual [{1}]."],
+            errors);
+    }
+
+    [Theory]
+    [InlineData("General information.", "Docker compatible")]
+    [InlineData("General information.", "compatible con la API de Docker")]
+    [InlineData("General information.", "compatible avec Docker")]
+    [InlineData("General information.", "Docker-kompatibel")]
+    [InlineData("General information.", "Docker 互換")]
+    [InlineData("General information.", "Docker互換")]
+    [InlineData("General information.", "Kubernetes compatible")]
+    [InlineData("General information.", "Compose-compatible")]
+    [InlineData("General information.", "コンポーズ対応")]
+    [InlineData("General information.", "クーベネティス対応")]
+    [InlineData("General information.", "クベルネテス対応")]
+    public void TranslationParityRejectsCompatibilityClaims(string english, string translation)
+    {
+        var errors = SyntheticParityErrors(english, translation);
+
+        Assert.Contains(
+            errors,
+            error => error.EndsWith(
+                "introduces more Docker, Kubernetes, or Compose mentions than en-US.",
+                StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("PodWin unterstützt Docker.")]
+    [InlineData("Docker をサポートします")]
+    [InlineData("prend en charge Kubernetes")]
+    [InlineData("compatible con Docker Compose")]
+    [InlineData("compatible con Docker")]
+    [InlineData("Docker compatible and is not slow.")]
+    [InlineData("compatible con Docker; revise la guía.")]
+    public void TranslationParityRejectsAdditionalCompatibilityTopicMentions(string translation)
+    {
+        var errors = SyntheticParityErrors("No compatibility details.", translation);
+
+        Assert.Contains(
+            errors,
+            error => error.EndsWith(
+                "introduces more Docker, Kubernetes, or Compose mentions than en-US.",
+                StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TranslationParityAllowsNegatedCompatibilityStatement()
+    {
+        var statement =
+            "PodWin is not a Docker Engine client. It does not provide Docker API, Kubernetes, or Compose compatibility.";
+
+        Assert.Empty(SyntheticParityErrors(statement, statement, "en-US"));
+    }
+
+    [Theory]
+    [InlineData("es-ES", "AboutNotesComposeBody.Text",
+        "It is not a Docker Engine client.", "It is a Docker Engine client.")]
+    [InlineData("es-ES", "AboutNotesComposeBody.Text",
+        "PodWin does not load or run Compose files. It is not a Docker Engine client.",
+        "PodWin carga archivos Compose. Es compatible con Docker Engine.")]
+    [InlineData("en-US", "AboutNotesComposeBody.Text",
+        "PodWin is not Docker compatible.",
+        "PodWin is Docker compatible and is not slow.")]
+    public void TranslationParityRejectsAffirmativeDisclaimerClaims(
+        string language, string key, string english, string translation)
+    {
+        var errors = SyntheticParityErrors(english, translation, language, key);
+
+        Assert.Contains(errors, error =>
+            error.Contains("prohibited Docker, Kubernetes, or Compose compatibility claim",
+                StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("de-DE", "nicht langsam und Docker-kompatibel")]
+    [InlineData("es-ES", "no es lento y es compatible con Docker")]
+    [InlineData("fr-FR", "n'est pas lent et compatible Docker")]
+    [InlineData("ja-JP", "Docker Engine クライアントではありませんが、互換性があります")]
+    [InlineData("de-DE", "Es ist eine Docker-kompatible Engine, kein Client.")]
+    [InlineData("de-DE", "Es ist ein Docker-kompatibler Ersatz.")]
+    [InlineData("de-DE", "Docker-kompatiblen Komponenten")]
+    public void TranslationParityRejectsNegationAcrossCompatibilityPredicate(
+        string language, string translation)
+    {
+        var errors = SyntheticParityErrors(
+            "General information.", translation, language, "CompatibilityMutant");
+
+        Assert.Contains(errors, error =>
+            error.Contains("prohibited Docker, Kubernetes, or Compose compatibility claim",
+                StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TranslationParityAllowsJapaneseCompatibilityWithoutDockerClaim()
+    {
+        Assert.Empty(SyntheticParityErrors(
+            "These WSLc client versions have been reviewed for compatibility.",
+            "これらの WSLc クライアント バージョンは互換性を確認済みです。",
+            "ja-JP",
+            "AboutNotesSupportedBody.Text"));
+    }
+
+    [Theory]
+    [InlineData("F", "ア")]
+    [InlineData("F", "J")]
+    public void TranslationParityRejectsAccessKeyDifferentFromEnglish(
+        string englishAccessKey, string translatedAccessKey)
+    {
+        var errors = SyntheticParityErrors(
+            englishAccessKey, translatedAccessKey, "ja-JP", "SessionLaunchReconnectButton.AccessKey");
+
+        Assert.Contains(errors, error =>
+            error.Contains("access key differs from en-US", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TranslationResourceBomCheckRejectsMissingBom()
+    {
+        Assert.False(HasUtf8ByteOrderMark([0x3C, 0x3F, 0x78, 0x6D, 0x6C]));
+    }
+
+    [Fact]
+    public void TranslationResourceBomCheckAcceptsUtf8Bom()
+    {
+        Assert.True(HasUtf8ByteOrderMark([0xEF, 0xBB, 0xBF, 0x3C]));
+    }
+
+    [Fact]
+    public void TranslationParityRejectsMightyBMisspelling()
+    {
+        var errors = SyntheticParityErrors(
+            "MightyB is the publisher handle.",
+            "Mighty B is the publisher handle.",
+            "de-DE",
+            "AboutPublisherAttribution.Text");
+
+        Assert.Contains(errors, error =>
+            error.Contains("changed technical token 'MightyB'", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("es-ES",
+        "PodWin does not load or run Compose files. It is not a Docker Engine client.",
+        "PodWin no carga ni ejecuta archivos Compose. No es un cliente de Docker Engine.")]
+    [InlineData("fr-FR",
+        "PodWin does not load or run Compose files. It is not a Docker Engine client.",
+        "PodWin ne charge ni n'exécute les fichiers Compose. Ce n'est pas un client Docker Engine.")]
+    [InlineData("ja-JP",
+        "PodWin does not load or run Compose files. It is not a Docker Engine client.",
+        "PodWin は Compose ファイルの読み込みや実行を行いません。Docker Engine クライアントではありません。")]
+    [InlineData("de-DE",
+        "PodWin does not load or run Compose files. It is not a Docker Engine client.",
+        "PodWin lädt Compose-Dateien nicht und führt sie nicht aus. Es ist kein Docker-Engine-Client.")]
+    public void TranslationParityAllowsFaithfulTranslatedDisclaimers(
+        string language, string english, string translation)
+    {
+        Assert.Empty(SyntheticParityErrors(
+            english, translation, language, "AboutNotesComposeBody.Text"));
+    }
+
+    [Theory]
+    [InlineData("es-ES", "Revise la compatibilidad de PodWin con archivos Compose.")]
+    [InlineData("es-ES", "Revise el soporte de archivos Compose en PodWin.")]
+    [InlineData("fr-FR", "Consultez la prise en charge des fichiers Compose de PodWin.")]
+    [InlineData("ja-JP", "PodWin の Compose ファイル対応範囲を確認します。")]
+    [InlineData("de-DE", "Compose-Dateiunterstützung in PodWin untersuchen.")]
+    public void TranslationParityAllowsEnglishClaimConceptInSource(
+        string language, string translation)
+    {
+        Assert.Empty(SyntheticParityErrors(
+            "Review PodWin's Compose file support.",
+            translation,
+            language,
+            "ShellDescriptionCompose"));
+    }
+
+    [Theory]
+    [InlineData("es-ES",
+        "PodWin no carga ni ejecuta archivos Compose. Es compatible con Docker Engine.")]
+    [InlineData("es-ES",
+        "No es un cliente de Docker Engine sino totalmente compatible.")]
+    [InlineData("de-DE",
+        "PodWin lädt keine Compose-Dateien aus. Es ist mit Docker Engine kompatibel, nicht langsam.")]
+    [InlineData("fr-FR",
+        "Ce n'est pas un client Docker Engine mais il est entièrement compatible.")]
+    [InlineData("de-DE",
+        "Es ist kein Docker-Engine-Client, aber voll kompatibel.")]
+    public void TranslationParityRejectsCrossSentenceAndContrastClaims(
+        string language, string translation)
+    {
+        var errors = SyntheticParityErrors(
+            "PodWin does not load or run Compose files.",
+            translation,
+            language,
+            "CompatibilityMutant");
+        Assert.Contains(errors, error =>
+            error.Contains("prohibited Docker, Kubernetes, or Compose compatibility claim",
+                StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TranslationParityStopsChordTokenAtScriptChange()
+    {
+        Assert.Empty(SyntheticParityErrors(
+            "Press Ctrl+K.",
+            "Ctrl+Kを押します",
+            "ja-JP"));
+    }
+
+    [Theory]
+    [InlineData("AboutNotesActivationBody.Text", "es-ES",
+        "A Docker Engine connection is not performed.",
+        "Se realiza una conexión con Docker Engine.")]
+    [InlineData("AboutNotesComposeBody.Text", "fr-FR",
+        "It is not a Docker Engine client.",
+        "C'est un client Docker Engine.")]
+    [InlineData("AboutNotesActivationBody.Text", "de-DE",
+        "A Docker Engine connection is not performed.",
+        "Eine Docker-Engine-Verbindung wird ausgeführt.")]
+    [InlineData("AboutNotesComposeBody.Text", "ja-JP",
+        "It is not a Docker Engine client.",
+        "Docker Engine クライアントです。")]
+    public void TranslationParityRejectsDroppedNegationMarkers(
+        string key, string language, string english, string translation)
+    {
+        Assert.Contains(
+            SyntheticParityErrors(english, translation, language, key),
+            error => error.Contains("negation markers", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("es-ES", "Alt+Left goes back.", "Alt+Izquierda retrocede.")]
+    [InlineData("fr-FR", "Alt+Left goes back.", "Alt+Gauche revient en arrière.")]
+    [InlineData("ja-JP", "Alt+Left goes back.", "Alt+左 で戻ります。")]
+    [InlineData("de-DE", "Alt+Left goes back.", "Alt+Links zurück.")]
+    [InlineData("de-DE", "Press Ctrl+K.", "Drücken Sie Strg+K.")]
+    [InlineData("ja-JP", "Press Ctrl+K.", "Ctrl+K を押します。")]
+    [InlineData("es-ES", "Press Ctrl+Shift+K.", "Presiona Control+Mayús+K.")]
+    [InlineData("es-ES", "Press F5.", "Pulse F5.")]
+    [InlineData("de-DE", "Press Ctrl+,.", "Drücken Sie Strg+,.")]
+    [InlineData("de-DE", "Press Ctrl+.", "Drücken Sie Strg+.")]
+    [InlineData("de-DE", "Press Ctrl+/.", "Drücken Sie Strg+/.")]
+    [InlineData("de-DE", "Press Ctrl+;.", "Drücken Sie Strg+;.")]
+    [InlineData("de-DE", "Press Ctrl+[.", "Drücken Sie Strg+[.")]
+    [InlineData("de-DE", "Press Ctrl+].", "Drücken Sie Strg+].")]
+    [InlineData("de-DE", "Press Ctrl+-.", "Drücken Sie Strg+-.")]
+    [InlineData("de-DE", "Press Ctrl+=.", "Drücken Sie Strg+=.")]
+    [InlineData("de-DE", "Press Ctrl+`.", "Drücken Sie Strg+`.")]
+    public void TranslationParityAllowsLocalizedOrUnchangedShortcuts(
+        string language, string english, string translation)
+    {
+        Assert.Empty(SyntheticParityErrors(english, translation, language));
+    }
+
+    [Theory]
+    [InlineData("es-ES", "Press Ctrl+K.", "Press Ctrl+J.")]
+    [InlineData("es-ES", "Press Ctrl+1.", "Press Ctrl+9.")]
+    [InlineData("es-ES", "Control+K", "Control+J")]
+    [InlineData("es-ES", "Press Ctrl+Shift+K.", "Press Ctrl+Shift+J.")]
+    [InlineData("es-ES", "Press Ctrl+,", "Press Ctrl+")]
+    [InlineData("es-ES", "Press Ctrl+K.", "Press Alt+K.")]
+    [InlineData("es-ES", "Press Ctrl+1.", "Press Alt+1.")]
+    [InlineData("es-ES", "Alt+Left goes back.", "Alt+Right goes back.")]
+    [InlineData("es-ES", "Alt+Left goes back.", "Alt+Derecha vuelve atrás.")]
+    [InlineData("fr-FR", "Alt+Left goes back.", "Alt+Droite revient.")]
+    [InlineData("ja-JP", "Alt+Left goes back.", "Alt+右 で戻ります。")]
+    [InlineData("de-DE", "Alt+Left goes back.", "Alt+Rechts zurück.")]
+    [InlineData("es-ES", "Alt+Left goes back.", "Alt+Sides goes back.")]
+    public void TranslationParityRejectsChangedShortcutKeys(
+        string language, string english, string translation)
+    {
+        var errors = SyntheticParityErrors(english, translation, language);
+
+        Assert.Equal(
+            [$"{language}: Synthetic changed a keyboard shortcut; expected " +
+             $"[{string.Join(", ", ShortcutChords(english))}]."],
+            errors);
+    }
+
+    [Fact]
+    public void TranslationParityNormalizesGermanShortcutAliases()
+    {
+        Assert.Empty(SyntheticParityErrors("Press Ctrl+K.", "Drücken Sie Strg+K.", "de-DE"));
+        Assert.Equal(
+            ["de-DE: Synthetic changed a keyboard shortcut; expected [Ctrl+K]."],
+            SyntheticParityErrors("Press Ctrl+K.", "Drücken Sie Strg+J.", "de-DE"));
+        Assert.Empty(SyntheticParityErrors(
+            "Press Alt+Left.", "Drücken Sie Alt+Nach-links.", "de-DE"));
+        Assert.Equal(
+            ["de-DE: Synthetic changed a keyboard shortcut; expected [Ctrl+K]."],
+            SyntheticParityErrors("Press Ctrl+K.", "Drücken Sie Umschalt+K.", "de-DE"));
+        Assert.Equal(
+            ["de-DE: Synthetic changed a keyboard shortcut; expected [Alt+Left]."],
+            SyntheticParityErrors("Press Alt+Left.", "Drücken Sie Alt+Rechts.", "de-DE"));
+    }
+
+    [Fact]
+    public void TranslationParityRejectsChangedTechnicalToken()
+    {
+        var errors = SyntheticParityErrors(
+            "Connect to WSLc.", "Conectar con WSL.");
+
+        Assert.Equal(
+            ["es-ES: Synthetic changed technical token 'WSLc'."],
+            errors);
+    }
+
+    internal static string[] TranslationParityErrors(
+        string englishPath, string translationPath, string language)
+    {
+        XDocument englishDocument;
+        XDocument translationDocument;
+        try
+        {
+            englishDocument = XDocument.Load(englishPath);
+            translationDocument = XDocument.Load(translationPath);
+        }
+        catch (Exception ex) when (ex is System.Xml.XmlException or IOException or UnauthorizedAccessException)
+        {
+            return [$"{language}: invalid XML/resource file: {ex.Message}"];
+        }
+
+        return TranslationParityErrors(englishDocument, translationDocument, language);
+    }
+
+    private static string[] TranslationParityErrors(
+        XDocument englishDocument, XDocument translationDocument, string language)
+    {
+        var errors = new List<string>();
+        foreach (var pair in DuplicateResourceKeys(translationDocument))
+            errors.Add($"{language}: duplicate key '{pair}'.");
+        static Dictionary<string, string> Values(XDocument document) =>
+            document.Root!.Elements("data")
+                .GroupBy(element => (string)element.Attribute("name")!, StringComparer.Ordinal)
+                .ToDictionary(group => group.Key,
+                    group => (string?)group.First().Element("value") ?? "",
+                    StringComparer.Ordinal);
+
+        var english = Values(englishDocument);
+        var translation = Values(translationDocument);
+        var missing = english.Keys.Except(translation.Keys, StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal).ToArray();
+        var extra = translation.Keys.Except(english.Keys, StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal).ToArray();
+        if (missing.Length != 0)
+            errors.Add($"{language}: missing keys: {string.Join(", ", missing)}");
+        if (extra.Length != 0)
+            errors.Add($"{language}: extra keys: {string.Join(", ", extra)}");
+
+        foreach (var pair in english)
+        {
+            if (!translation.TryGetValue(pair.Key, out var translated))
+                continue;
+            if (!string.IsNullOrEmpty(pair.Value) && string.IsNullOrWhiteSpace(translated))
+                errors.Add($"{language}: {pair.Key} is empty but en-US is not.");
+
+            var expectedPlaceholders = CompositePlaceholders(pair.Value)
+                .Order(StringComparer.Ordinal).ToArray();
+            var actualPlaceholders = CompositePlaceholders(translated)
+                .Order(StringComparer.Ordinal).ToArray();
+            if (!expectedPlaceholders.SequenceEqual(actualPlaceholders, StringComparer.Ordinal))
+                errors.Add($"{language}: {pair.Key} placeholders differ; expected " +
+                    $"[{string.Join(", ", expectedPlaceholders)}], actual [{string.Join(", ", actualPlaceholders)}].");
+
+            foreach (var token in PreservedTechnicalTokens(pair.Value))
+                if (!translated.Contains(token, StringComparison.Ordinal))
+                    errors.Add($"{language}: {pair.Key} changed technical token '{token}'.");
+
+            if (pair.Key.EndsWith("AccessKey", StringComparison.Ordinal) &&
+                translated.EnumerateRunes().Count() != 1)
+                errors.Add($"{language}: {pair.Key} must be exactly one Unicode character.");
+            if (pair.Key.EndsWith("AccessKey", StringComparison.Ordinal) &&
+                !string.Equals(pair.Value, translated, StringComparison.OrdinalIgnoreCase))
+                errors.Add($"{language}: {pair.Key} access key differs from en-US; " +
+                    $"expected '{pair.Value}', actual '{translated}'.");
+            var expectedShortcuts = ShortcutChords(pair.Value);
+            var actualShortcuts = ShortcutChords(translated);
+            if (ShortcutChordsChanged(expectedShortcuts, actualShortcuts, language))
+                errors.Add($"{language}: {pair.Key} changed a keyboard shortcut; expected " +
+                    $"[{string.Join(", ", expectedShortcuts)}].");
+
+            if (CompatibilityTopicCount(translated) > CompatibilityTopicCount(pair.Value))
+                errors.Add($"{language}: {pair.Key} introduces more Docker, Kubernetes, or Compose mentions than en-US.");
+            if (!ContainsCompatibilityClaim(pair.Value, "en-US") &&
+                ContainsCompatibilityClaim(translated, language))
+                errors.Add($"{language}: {pair.Key} makes a prohibited Docker, Kubernetes, or Compose compatibility claim.");
+            var expectedNegations = EnglishTopicNegationCount(pair.Value);
+            var actualNegations = LocaleNegationCount(translated, language);
+            if (expectedNegations > actualNegations)
+                errors.Add($"{language}: {pair.Key} has {actualNegations} negation markers; " +
+                    $"expected at least {expectedNegations}.");
+        }
+
+        ValidateAccessKeySurfaces(english, translation, language, errors);
+        return [.. errors];
+    }
+
+    private static string[] SyntheticParityErrors(
+        string english, string translation, string language = "es-ES", string key = "Synthetic") =>
+        TranslationParityErrors(
+            SyntheticResource(english, key), SyntheticResource(translation, key), language);
+
+    private static bool HasUtf8ByteOrderMark(string path)
+    {
+        using var stream = File.OpenRead(path);
+        Span<byte> bom = stackalloc byte[3];
+        var read = stream.Read(bom);
+        return HasUtf8ByteOrderMark([.. bom[..read]]);
+    }
+
+    private static bool HasUtf8ByteOrderMark(byte[] bytes)
+    {
+        return bytes.Length >= 3 &&
+            bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
+    }
+
+    private static string[] DuplicateResourceKeys(XDocument document) =>
+        [.. document.Root!.Elements("data")
+            .Select(element => (string)element.Attribute("name")!)
+            .GroupBy(name => name, StringComparer.Ordinal)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key)
+            .Order(StringComparer.Ordinal)];
+
+    private static XDocument SyntheticResource(string value, string key = "Synthetic") =>
+        new(new XElement("root",
+            new XElement("data",
+                new XAttribute("name", key),
+                new XElement("value", value))));
+
+    private static Regex CompositePlaceholderPattern { get; } =
+        new(@"(?<!\{)\{\d+(?:,-?\d+)?(?::[^{}]+)?\}(?!\})", RegexOptions.CultureInvariant);
+
+    private static string[] CompositePlaceholders(string value) =>
+        CompositePlaceholderPattern.Matches(value).Select(match => match.Value).ToArray();
+
+    private static HashSet<string> PreservedTechnicalTokens(string value)
+    {
+        var tokens = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var token in new[]
+                 {
+                     "WSLc", "WSL", "MCP", "OCI", "VHDX", "PodWin", "MightyB", "wslc", "--session"
+                 })
+            if (value.Contains(token, StringComparison.Ordinal))
+                tokens.Add(token);
+        foreach (Match match in Regex.Matches(value,
+                     @"`[^`]+`|https?://[^\s<>]+|www\.[^\s<>]+|--[A-Za-z0-9-]+(?:\s+json)?|\bF(?:1[0-2]|[1-9])\b|\b[A-Za-z0-9_-]+\.(?:vhdx|exe|json|yaml|yml|log|png|rst|msix|nupkg)\b",
+                     RegexOptions.CultureInvariant))
+            tokens.Add(match.Value.TrimEnd('.', ',', ';', ':', ')'));
+        return tokens;
+    }
+
+    private static string[] ShortcutChords(string value) =>
+        [
+            .. Regex.Matches(
+                    value,
+                    @"(?<![\p{L}\p{N}_])" +
+                    @"(?<chord>(?:[\p{L}\p{N}_←→↑↓-]+\s*(?:\+|＋)\s*)+" +
+                    @"(?:[\p{L}\p{N}_←→↑↓-]+|[^\s\p{L}\p{N}_+＋]))",
+                    RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)
+                .Select(match => StopChordAtScriptChange(match.Groups["chord"].Value)),
+            .. Regex.Matches(
+                    value,
+                    @"(?<![\p{L}\p{N}_])(?<key>F(?:1[0-2]|[1-9]))(?![\p{L}\p{N}])",
+                    RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)
+                .Select(match => match.Groups["key"].Value)
+        ];
+
+    private static string StopChordAtScriptChange(string chord)
+    {
+        var components = Regex.Split(chord, @"\s*(?:\+|＋)\s*");
+        if (components.Length < 2)
+            return chord;
+
+        var key = components[^1];
+        var keyRunes = key.EnumerateRunes().ToArray();
+        var scriptStart = keyRunes.Length == 0 ? null : UnicodeScript(keyRunes[0]);
+        for (var index = 1; index < keyRunes.Length; index++)
+        {
+            if (scriptStart == "Latin" && UnicodeScript(keyRunes[index]) == "CJK")
+            {
+                key = string.Concat(keyRunes[..index].Select(rune => rune.ToString()));
+                break;
+            }
+        }
+        components[^1] = key;
+        return string.Join("+", components);
+    }
+
+    private static string UnicodeScript(System.Text.Rune rune)
+    {
+        if ((rune.Value >= 0x3040 && rune.Value <= 0x30FF) ||
+            rune.Value is >= 0x3400 and <= 0x9FFF)
+            return "CJK";
+        if (rune.Value is (>= 0x0041 and <= 0x005A) or (>= 0x0061 and <= 0x007A))
+            return "Latin";
+        return "Other";
+    }
+
+    private static bool ShortcutChordsChanged(
+        string[] expected, string[] actual, string language)
+    {
+        if (expected.Length != actual.Length)
+            return true;
+
+        for (var index = 0; index < expected.Length; index++)
+            if (!string.Equals(
+                    NormalizeShortcutChord(expected[index], language),
+                    NormalizeShortcutChord(actual[index], language),
+                    StringComparison.OrdinalIgnoreCase))
+                return true;
+
+        return false;
+    }
+
+    private static string NormalizeShortcutChord(string chord, string language)
+    {
+        var components = Regex.Split(chord, @"\s*(?:\+|＋)\s*")
+            .Select(component => component.Trim())
+            .ToArray();
+        if (components.Length < 2)
+            return chord;
+
+        var normalized = components.Select((component, index) =>
+        {
+            var value = component.ToLowerInvariant();
+            if (index != components.Length - 1)
+            {
+                if (value is "ctrl" or "control")
+                    return "Ctrl";
+                if (value is "shift" or "alt")
+                    return value == "alt" ? "Alt" : "Shift";
+                if (language.StartsWith("de", StringComparison.OrdinalIgnoreCase) &&
+                    value is "strg" or "umschalt")
+                    return value == "strg" ? "Ctrl" : "Shift";
+                if (language.StartsWith("es", StringComparison.OrdinalIgnoreCase) &&
+                    value is "mayús" or "mayus")
+                    return "Shift";
+                if (language.StartsWith("fr", StringComparison.OrdinalIgnoreCase) &&
+                    value == "maj")
+                    return "Shift";
+                return $"UnknownModifier:{component}";
+            }
+
+            if ((component.Length == 1 && char.IsAscii(component[0])) ||
+                Regex.IsMatch(component, @"\AF(?:1[0-2]|[1-9])\z",
+                    RegexOptions.CultureInvariant | RegexOptions.IgnoreCase))
+                return component.ToUpperInvariant();
+
+            var canonical = value switch
+            {
+                "left" => "Left",
+                "right" => "Right",
+                "up" => "Up",
+                "down" => "Down",
+                "esc" or "escape" => "Esc",
+                "enter" => "Enter",
+                "del" or "delete" => "Del",
+                _ => null
+            };
+            if (canonical is not null)
+                return canonical;
+
+            var locale = language[..Math.Min(2, language.Length)].ToLowerInvariant();
+            return locale switch
+            {
+                "es" => value switch
+                {
+                    "izquierda" => "Left",
+                    "derecha" => "Right",
+                    "arriba" => "Up",
+                    "abajo" => "Down",
+                    "entrar" or "intro" => "Enter",
+                    "supr" => "Del",
+                    _ => $"UnknownKey:{component}"
+                },
+                "fr" => value switch
+                {
+                    "gauche" => "Left",
+                    "droite" => "Right",
+                    "haut" => "Up",
+                    "bas" => "Down",
+                    "échapp" or "échap" => "Esc",
+                    "entrée" => "Enter",
+                    "suppr" => "Del",
+                    _ => $"UnknownKey:{component}"
+                },
+                "ja" => value switch
+                {
+                    "左" or "←" => "Left",
+                    "右" or "→" => "Right",
+                    "上" or "↑" => "Up",
+                    "下" or "↓" => "Down",
+                    _ => $"UnknownKey:{component}"
+                },
+                "de" => value switch
+                {
+                    "nach-links" or "links" => "Left",
+                    "nach-rechts" or "rechts" => "Right",
+                    "nach-oben" or "oben" => "Up",
+                    "nach-unten" or "unten" => "Down",
+                    "eingabe" => "Enter",
+                    "entf" => "Del",
+                    _ => $"UnknownKey:{component}"
+                },
+                _ => $"UnknownKey:{component}"
+            };
+        });
+        return string.Join('+', normalized);
+    }
+
+    private static int CompatibilityTopicCount(string value) =>
+        Regex.Count(
+            value,
+            @"Docker(?:\s*Engine)?|Kubernetes|Compose|ドッカー|クバネティス|" +
+            @"コンポーズ|クーベネティス|クベルネテス",
+            RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+    private static bool ContainsCompatibilityClaim(string value, string language)
+    {
+        var product =
+            @"(?:(?:Docker(?:\s*Engine)?|Kubernetes|Compose|ドッカー|クバネティス|" +
+            @"コンポーズ|クーベネティス|クベルネテス)(?:\s*(?:API|Engine))?)";
+        var claim = language[..Math.Min(2, language.Length)].ToLowerInvariant() switch
+        {
+            "es" => @"compatib(?:le|ilidad)|admit\w*|soport\w*|funciona\s+con|client\w*",
+            "fr" => @"compatib(?:le|ilité)|(?:prend|prise)\s+en\s+charge|support\w*|client\w*",
+            "de" => @"kompatib\w*|unterstütz\w*|client\w*",
+            "ja" => @"互換(?:性)?|対応|サポート|クライアント",
+            _ => @"compatib(?:le|ility)|supports?|client"
+        };
+        var claimPattern = new Regex(claim, RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+        var productPattern = new Regex(product, RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+        var segments = Regex.Split(value,
+            @"[.;!?。！？,、，]\s*|\b(?:aber|mais|sino|pero|but|しかし|und|y|et|および)\b|(?:が|けど)",
+            RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+        foreach (var clause in segments)
+        {
+            foreach (Match claimMatch in claimPattern.Matches(clause))
+            {
+                var productMatch = productPattern.Matches(clause)
+                    .Cast<Match>()
+                    .FirstOrDefault(match =>
+                        Math.Abs(match.Index - claimMatch.Index) <= 40);
+                if (productMatch is null)
+                {
+                    var claimOffset = value.IndexOf(clause, StringComparison.Ordinal);
+                    productMatch = productPattern.Matches(value)
+                        .Cast<Match>()
+                        .FirstOrDefault(match =>
+                            claimOffset >= 0 &&
+                            Math.Abs(match.Index - (claimOffset + claimMatch.Index)) <= 40);
+                }
+                if (productMatch is null)
+                    continue;
+
+                var relativeClaimPosition = claimMatch.Index;
+                var hasNearbyNegation = HasNegationBefore(clause, relativeClaimPosition, language);
+                if (language.StartsWith("ja", StringComparison.OrdinalIgnoreCase))
+                    hasNearbyNegation |= HasNegationAfter(
+                        clause, relativeClaimPosition + claimMatch.Length, language);
+                if (!hasNearbyNegation)
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasNegationBefore(string value, int position, string language)
+    {
+        var clauseStart = value.LastIndexOfAny(
+            ['.', '!', '?', ';', '。', '！', '？', '\r', '\n'], Math.Max(0, position - 1)) + 1;
+        var start = Math.Max(clauseStart, position - 32);
+        var prefix = value[start..position];
+        foreach (Match match in Regex.Matches(
+                     prefix, LocaleNegationPattern(language),
+                     RegexOptions.CultureInvariant | RegexOptions.IgnoreCase))
+        {
+            var gap = prefix[(match.Index + match.Length)..];
+            if (!gap.Contains(',') &&
+                Regex.Count(gap, @"[\p{L}\p{N}]+", RegexOptions.CultureInvariant) <= 4)
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool HasNegationAfter(string value, int position, string language)
+    {
+        var clauseEnd = value.IndexOfAny(
+            ['.', '!', '?', ';', '。', '！', '？', '\r', '\n'], position);
+        var end = Math.Min(clauseEnd < 0 ? value.Length : clauseEnd, position + 32);
+        var suffix = value[position..end];
+        foreach (Match match in Regex.Matches(
+                     suffix, LocaleNegationPattern(language),
+                     RegexOptions.CultureInvariant | RegexOptions.IgnoreCase))
+        {
+            var gap = suffix[..match.Index];
+            if (!gap.Contains(',') &&
+                Regex.Count(gap, @"[\p{L}\p{N}]+", RegexOptions.CultureInvariant) <= 2)
+                return true;
+        }
+
+        return false;
+    }
+
+    private static int EnglishTopicNegationCount(string value)
+    {
+        var count = 0;
+        foreach (var sentence in Regex.Split(value, @"[.!?。！？\r\n]+"))
+        {
+            if (!Regex.IsMatch(sentence, @"Docker|Kubernetes|Compose",
+                    RegexOptions.CultureInvariant | RegexOptions.IgnoreCase))
+                continue;
+            count += Regex.Count(
+                sentence,
+                @"(?ix)\b(?:no|not|never|cannot|can't)\b|\b(?:doesn't|don't|isn't|aren't|wasn't|weren't|won't)\b",
+                RegexOptions.CultureInvariant);
+        }
+
+        return count;
+    }
+
+    private static int LocaleNegationCount(string value, string language)
+    {
+        return Regex.Count(
+            value,
+            LocaleNegationPattern(language),
+            RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+    }
+
+    private static string LocaleNegationPattern(string language)
+    {
+        var locale = language[..Math.Min(2, language.Length)].ToLowerInvariant();
+        return locale switch
+        {
+            "es" => @"(?<![\p{L}])(?:no|ni|nunca|jamás)(?![\p{L}])",
+            "fr" => @"(?<![\p{L}])(?:ne|pas|aucune?|jamais|rien)(?![\p{L}])|(?<![\p{L}])n['’]",
+            "de" => @"(?<![\p{L}])(?:nicht|nie|niemals|keine?|keinen|keiner|keines|keinem)(?![\p{L}])",
+            "ja" => @"ない|ません|決して",
+            _ => @"(?<![\p{L}])(?:no|not)(?![\p{L}])|" +
+                 @"\b(?:never|cannot|can't|doesn't|don't|isn't|aren't|wasn't|weren't|won't)\b"
+        };
+    }
+
+    private static void ValidateAccessKeySurfaces(
+        Dictionary<string, string> english,
+        Dictionary<string, string> translation,
+        string language,
+        List<string> errors)
+    {
+        var root = RepositoryRoot();
+        foreach (var xamlPath in Directory.EnumerateFiles(
+                     Path.Combine(root, "src", "PodWin.App"), "*.xaml", SearchOption.AllDirectories)
+                 .Where(path => !path.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj")))
+        {
+            var document = XDocument.Load(xamlPath);
+            var keys = document.Descendants().Attributes(xaml + "Uid").Select(attribute =>
+            {
+                var uid = attribute.Value;
+                return english.ContainsKey(uid + ".AccessKey") ? uid + ".AccessKey" : null;
+            }).Where(key => key is not null).Cast<string>().ToArray();
+            if (keys.Select(key => english[key]).Distinct(StringComparer.OrdinalIgnoreCase).Count() != keys.Length)
+                continue;
+            var localized = keys.Where(translation.ContainsKey).Select(key => translation[key]).ToArray();
+            var duplicates = localized.GroupBy(value => value, StringComparer.OrdinalIgnoreCase)
+                .Where(group => group.Count() > 1).Select(group => group.Key).ToArray();
+            if (duplicates.Length != 0)
+                errors.Add($"{language}: duplicate access keys on {Path.GetRelativePath(root, xamlPath)}: " +
+                    string.Join(", ", duplicates));
+        }
+    }
+
     internal static IUiStrings English { get; } = new ResourceStrings(key =>
         resources.TryGetValue(key, out var value) ? value : "");
+
+    [Fact]
+    public void ImagesUiResourcePropertiesExistOnTheirXamlElements()
+    {
+        var propertiesByType = new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["AutoSuggestBox"] = ["PlaceholderText", "AutomationProperties.Name",
+                "AutomationProperties.HelpText", "ToolTipService.ToolTip"],
+            ["Border"] = ["AutomationProperties.Name"],
+            ["Button"] = ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText",
+                "AccessKey", "ToolTipService.ToolTip"],
+            ["CheckBox"] = ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText"],
+            ["ComboBox"] = ["PlaceholderText", "AutomationProperties.Name", "AutomationProperties.HelpText"],
+            ["ComboBoxItem"] = ["Content"],
+            ["ContentDialog"] = ["Title", "PrimaryButtonText", "CloseButtonText"],
+            ["Grid"] = ["AutomationProperties.Name"],
+            ["InfoBar"] = ["Title", "Message", "AutomationProperties.Name"],
+            ["MenuFlyoutItem"] = ["Text", "AutomationProperties.Name"],
+            ["ProgressBar"] = ["AutomationProperties.Name"],
+            ["TextBlock"] = ["Text", "AutomationProperties.Name", "AutomationProperties.HelpText"],
+            ["TextBox"] = ["Header", "PlaceholderText", "AutomationProperties.Name",
+                "AutomationProperties.HelpText"],
+            ["ListView"] = ["AutomationProperties.Name"],
+        };
+        var failures = new List<string>();
+        foreach (var file in new[] { "ImagesPage.xaml", "ImagePullDialog.xaml" })
+        {
+            var document = XDocument.Load(SourcePath(file));
+            foreach (var element in document.Descendants().Where(element =>
+                         element.Attribute(xaml + "Uid") is not null))
+            {
+                var uid = (string)element.Attribute(xaml + "Uid")!;
+                var properties = propertiesByType.GetValueOrDefault(element.Name.LocalName, []);
+                foreach (var key in resources.Keys.Where(key =>
+                             key.StartsWith(uid + ".", StringComparison.Ordinal)))
+                {
+                    var property = key[(uid.Length + 1)..];
+                    if (!properties.Contains(property, StringComparer.Ordinal))
+                        failures.Add($"{file}: {key} targets {element.Name.LocalName}.{property}");
+                }
+            }
+        }
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
 
     [Fact]
     public void ComposeSourceHasCompleteResourceContracts()
@@ -599,14 +1518,15 @@ public sealed class LocalizationTests
         var cancel = Assert.Single(page.Descendants(), element => (string?)element.Attribute(xaml + "Uid") == "ImagePullCancel");
         Assert.Equal("ImagePullCancel", (string?)cancel.Attribute("AutomationProperties.AutomationId"));
         Assert.False(string.IsNullOrWhiteSpace(resources["ImagePullCancel.AutomationProperties.Name"]));
-        foreach (var uid in new[] { "ImagePullReference", "ImagePullAllTags" })
-        {
-            var control = Assert.Single(dialog.Descendants(), element => (string?)element.Attribute(xaml + "Uid") == uid);
-            Assert.Equal(uid, (string?)control.Attribute("AutomationProperties.AutomationId"));
-            Assert.False(string.IsNullOrWhiteSpace(resources[uid + ".AutomationProperties.Name"]));
-        }
-        var allTags = Assert.Single(dialog.Descendants(), element => (string?)element.Attribute(xaml + "Uid") == "ImagePullAllTags");
-        Assert.Equal("False", (string?)allTags.Attribute("IsEnabled"));
+        var referenceControl = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "ImagePullReference");
+        Assert.Equal("ImagePullReference",
+            (string?)referenceControl.Attribute("AutomationProperties.AutomationId"));
+        Assert.False(string.IsNullOrWhiteSpace(resources["ImagePullReference.AutomationProperties.Name"]));
+        Assert.Equal("{x:Bind ViewModel.HasRunningOwner, Mode=OneWay}",
+            (string?)referenceControl.Attribute("Visibility"));
+        Assert.DoesNotContain(dialog.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "ImagePullAllTags");
         var dialogCode = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ShellSource", "ImagePullDialog.xaml.cs"));
         Assert.Contains("\"ImagePullStart\"", dialogCode, StringComparison.Ordinal);
         Assert.Equal("Review pull…", resources["ImagePullDialog.PrimaryButtonText"]);
@@ -618,6 +1538,11 @@ public sealed class LocalizationTests
         Assert.Equal("Refresh inventory", resources["ImagePullRefresh.Content"]);
         Assert.Equal("Refresh inventory from this pull result",
             resources["ImagePullRefresh.AutomationProperties.Name"]);
+        Assert.Equal("Pulling…", resources["ImagesPullOpenPullingLabel"]);
+        Assert.Equal("{0}: latest layer {1} / {2} (not overall progress)",
+            resources["ImagePullProgressKnownFormatted"]);
+        Assert.Equal("{0}: latest layer {1}; total unknown",
+            resources["ImagePullProgressUnknownFormatted"]);
         Assert.DoesNotContain(dialog.Descendants(), element =>
             (string?)element.Attribute(xaml + "Uid") == "ImagePullDialogIntro");
         var reference = Assert.Single(dialog.Descendants(), element =>
@@ -626,6 +1551,9 @@ public sealed class LocalizationTests
             (string?)element.Attribute(xaml + "Uid") == "ImagePullSignpost");
         Assert.Equal("ImagePullReference", (string?)reference.Attribute(xaml + "Uid"));
         Assert.Equal(reference.ElementsAfterSelf().First(), signpost);
+        Assert.Equal("{x:Bind ViewModel.HasRunningOwner, Mode=OneWay}",
+            (string?)signpost.Attribute("Visibility"));
+        Assert.Equal("Close", (string?)dialog.Root!.Attribute("DefaultButton"));
         Assert.Equal("Next, you'll confirm the image and the PodWin-owned session. Nothing downloads until you confirm.",
             resources["ImagePullSignpost.Text"]);
         Assert.Equal(resources["ImagePullSignpost.Text"],

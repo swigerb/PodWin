@@ -15,7 +15,8 @@ public sealed record EnvironmentDiagnosticsInput(
     bool DiscoveryFailed,
     RuntimeSession? ConnectedSession,
     Inventory? Inventory,
-    ContainerInventoryState InventoryState);
+    ContainerInventoryState InventoryState,
+    IReadOnlyList<EnvironmentCapabilitySummary> Capabilities);
 
 public static class EnvironmentDiagnosticsText
 {
@@ -60,6 +61,13 @@ public static class EnvironmentDiagnosticsText
         if (input.PrerequisiteFailures.Count > 0)
             lines.Insert(9, Line(strings, "EnvironmentDiagnosticsPrerequisiteFailures",
                 string.Join(", ", input.PrerequisiteFailures.Select(failure => failure.ToString()))));
+        foreach (var capability in input.Capabilities)
+        {
+            lines.Add(Line(
+                strings,
+                CapabilityLabel(capability.Action),
+                $"{CapabilityStatus(strings, capability.Status)} ({CapabilityReason(strings, capability.Reason)})"));
+        }
         return string.Join(Environment.NewLine, lines);
     }
 
@@ -90,4 +98,36 @@ public static class EnvironmentDiagnosticsText
 
     private static string Count(IUiStrings strings, int? count) =>
         count?.ToString(CultureInfo.InvariantCulture) ?? strings.GetString("EnvironmentDiagnosticsNotReported");
+
+    private static string CapabilityLabel(EnvironmentCapabilityAction action) => action switch
+    {
+        EnvironmentCapabilityAction.DiscoveryInventory => "EnvironmentCapabilityActionDiscovery",
+        EnvironmentCapabilityAction.Logs => "EnvironmentCapabilityActionLogs",
+        EnvironmentCapabilityAction.OwnedImagePull => "EnvironmentCapabilityActionImagePull",
+        EnvironmentCapabilityAction.OrdinaryContainerActions => "EnvironmentCapabilityActionContainers",
+        EnvironmentCapabilityAction.AgentSandboxCreation => "EnvironmentCapabilityActionAgentSandbox",
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown capability action.")
+    };
+
+    private static string CapabilityStatus(IUiStrings strings, EnvironmentCapabilityStatus status) =>
+        strings.GetString(status switch
+        {
+            EnvironmentCapabilityStatus.Supported => "EnvironmentCapabilityStatusSupported",
+            EnvironmentCapabilityStatus.NeedsConfirmedRunningOwner => "EnvironmentCapabilityStatusNeedsOwner",
+            EnvironmentCapabilityStatus.NotQualified => "EnvironmentCapabilityStatusNotQualified",
+            EnvironmentCapabilityStatus.NotChecked => "EnvironmentCapabilityStatusNotChecked",
+            _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Unknown capability status.")
+        });
+
+    private static string CapabilityReason(IUiStrings strings, EnvironmentCapabilityReason reason) =>
+        strings.GetString(reason switch
+        {
+            EnvironmentCapabilityReason.Reviewed => "EnvironmentCapabilityReasonReviewed",
+            EnvironmentCapabilityReason.RuntimeNotObserved => "EnvironmentCapabilityReasonNotObserved",
+            EnvironmentCapabilityReason.VersionNotQualified => "EnvironmentCapabilityReasonVersion",
+            EnvironmentCapabilityReason.HostNotQualified => "EnvironmentCapabilityReasonHost",
+            EnvironmentCapabilityReason.ChannelNotSupported => "EnvironmentCapabilityReasonChannel",
+            EnvironmentCapabilityReason.RunningOwnerRequired => "EnvironmentCapabilityReasonOwner",
+            _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, "Unknown capability reason.")
+        });
 }

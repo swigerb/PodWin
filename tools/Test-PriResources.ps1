@@ -2,8 +2,8 @@
 param(
     [Parameter(Mandatory, ParameterSetName = 'Pri')][string]$Pri,
     [Parameter(Mandatory, ParameterSetName = 'Package')][string]$Package,
-    [string]$Resw = (Join-Path $PSScriptRoot '..\src\PodWin.App\Strings\en-US\Resources.resw'),
-    [string]$StringsRoot = (Join-Path $PSScriptRoot '..\src\PodWin.App\Strings'),
+    [string]$Project = (Join-Path $PSScriptRoot '..\src\PodWin.App\PodWin.App.csproj'),
+    [string]$Resw,
     [string]$MakePri
 )
 
@@ -11,7 +11,6 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-# Resolve makepri: an explicit path, or the newest x64 copy under the Windows SDK.
 if (-not $MakePri) {
     $programFilesX86 = ${env:ProgramFiles(x86)}
     if ($programFilesX86) {
@@ -28,13 +27,12 @@ if (-not $MakePri -or -not (Test-Path -LiteralPath $MakePri)) {
     throw 'makepri.exe was not found; install the Windows SDK or pass -MakePri.'
 }
 
-$scratch = Join-Path ([IO.Path]::GetTempPath()) "PodWin-PriCheck-$([guid]::NewGuid())"
+$scratch = Join-Path $PSScriptRoot "..\artifacts\pri-check-$(([guid]::NewGuid()).ToString('N'))"
 New-Item $scratch -ItemType Directory | Out-Null
 try {
-    $source = $Pri
+    $source = if ($Pri) { $Pri } else { $Package }
     $priPath = $Pri
     if ($Package) {
-        $source = $Package
         $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $Package).Path)
         try {
             $entry = $zip.GetEntry('resources.pri')
@@ -63,19 +61,86 @@ try {
         }
     }
 
-    $resourceRoot = $StringsRoot
-    $resourceSets = [ordered]@{}
-    $defaultReswPath = (Resolve-Path -LiteralPath $Resw).Path
-    $defaultResw = [xml](Get-Content -LiteralPath $defaultReswPath -Raw)
-    $resourceSets['EN-US'] = $defaultResw
-    foreach ($resource in Get-ChildItem -LiteralPath $resourceRoot -Directory) {
-        if ($resource.Name -ieq 'en-US' -or $resource.Name -ieq 'qps-ploc') { continue }
-        $resourcePath = Join-Path $resource.FullName 'Resources.resw'
-        if (-not (Test-Path -LiteralPath $resourcePath)) {
-            throw "Locale folder '$($resource.FullName)' does not contain Resources.resw."
+    [xml]$projectXml = Get-Content -LiteralPath (Resolve-Path -LiteralPath $Project).Path -Raw
+    $approvedLocales = @(
+        ($projectXml.SelectNodes('/Project/PropertyGroup/PodWinApprovedLocales') |
+            ForEach-Object InnerText) -join ';' -split ';' |
+            ForEach-Object { $_.Trim() } |
+            Where-Object { $_ }
+    )
+    if ($approvedLocales.Count -eq 0) { throw 'PodWinApprovedLocales is empty.' }
+
+    $approvedSet = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($locale in $approvedLocales) { $null = $approvedSet.Add($locale) }
+    $projectDirectory = Split-Path -Parent (Resolve-Path -LiteralPath $Project).Path
+    $stringsDirectory = Join-Path $projectDirectory 'Strings'
+    $defaultReswPath = if ($Resw) {
+        (Resolve-Path -LiteralPath $Resw).Path
+    }
+    else {
+        Join-Path $stringsDirectory 'en-US\Resources.resw'
+    }
+    [xml]$defaultResw = Get-Content -LiteralPath $defaultReswPath -Raw -Encoding UTF8
+    $defaultData = @($defaultResw.SelectNodes('root/data'))
+
+    $approvedData = [ordered]@{}
+    foreach ($locale in $approvedLocales) {
+        $localeResw = if ($locale -ieq 'en-US') {
+            $defaultReswPath
         }
-        $resourceSets[$resource.Name.ToUpperInvariant()] =
-            [xml](Get-Content -LiteralPath $resourcePath -Raw -Encoding UTF8)
+        else {
+            Join-Path $stringsDirectory "$locale\Resources.resw"
+        }
+        if (-not (Test-Path -LiteralPath $localeResw)) {
+            throw "Approved locale '$locale' does not contain Resources.resw at '$localeResw'."
+        }
+        [xml]$localizedResw = Get-Content -LiteralPath $localeResw -Raw -Encoding UTF8
+        $localizedData = @($localizedResw.SelectNodes('root/data'))
+
+        $localizedByName = @{}
+        foreach ($localizedItem in $localizedData) {
+            $localizedByName[$localizedItem.GetAttribute('name')] = $localizedItem
+        }
+
+        foreach ($item in $defaultData) {
+            $key = $item.GetAttribute('name')
+            if (-not $localizedByName.ContainsKey($key)) {
+                throw "Localized resource '$key' is missing for approved locale $locale."
+            }
+            $path = $key -replace '\.', '/'
+            if (-not $map.ContainsKey($path)) { throw "PRI is missing resource: $key" }
+            $candidates = @($map[$path].SelectNodes('Candidate') | Where-Object {
+                @($_.SelectNodes("QualifierSet/Qualifier[@name='Language']") |
+                    Where-Object { $_.GetAttribute('value') -ieq $locale }).Count -eq 1
+            })
+            $expected = $localizedByName[$key].SelectSingleNode('value').InnerText
+            if ($candidates.Count -ne 1 -or $candidates[0].SelectSingleNode('Value').InnerText -cne $expected) {
+                throw "PRI value differs for $locale resource: $key"
+            }
+        }
+
+        $extra = @($localizedByName.Keys | Where-Object {
+            -not $defaultResw.SelectSingleNode("root/data[@name='$_']")
+        })
+        $missing = @($defaultData | ForEach-Object { $_.GetAttribute('name') } |
+            Where-Object { -not $localizedByName.ContainsKey($_) })
+        if ($extra.Count -gt 0 -or $missing.Count -gt 0) {
+            throw "Localized resource inventory differs for $locale; missing keys: $($missing -join ', '); unexpected keys: $($extra -join ', ')."
+        }
+        $approvedData[$locale] = $localizedData
+    }
+
+    if ($map.Count -ne $defaultData.Count) {
+        throw "PRI has $($map.Count) app resources; en-US Resources.resw has $($defaultData.Count)."
+    }
+
+    foreach ($entry in $map.GetEnumerator()) {
+        $unapproved = @($entry.Value.SelectNodes("Candidate/QualifierSet/Qualifier[@name='Language']") |
+            Where-Object { -not $approvedSet.Contains($_.GetAttribute('value')) })
+        if ($unapproved.Count -gt 0) {
+            $language = $unapproved[0].GetAttribute('value').ToUpperInvariant()
+            throw "PRI has unapproved candidate for language $language in resource: $($entry.Key -replace '/', '.')"
+        }
     }
 
     if ($Package) {
@@ -93,57 +158,14 @@ try {
                 '/*[local-name()="Package"]/*[local-name()="Resources"]/*[local-name()="Resource"]') |
                 ForEach-Object { $_.GetAttribute('Language').ToUpperInvariant() } |
                 Sort-Object)
-            $checkedIn = @($resourceSets.Keys | Sort-Object)
-            if (Compare-Object $declared $checkedIn) {
-                throw "Package manifest languages '$($declared -join ', ')' differ from checked-in languages " +
-                    "'$($checkedIn -join ', ')'."
+            $approved = @($approvedLocales | ForEach-Object { $_.ToUpperInvariant() } | Sort-Object)
+            if (Compare-Object $declared $approved) {
+                throw "Package manifest languages '$($declared -join ', ')' differ from approved locales '$($approved -join ', ')'."
             }
         }
         finally { $packageZip.Dispose() }
     }
 
-    $data = @($defaultResw.SelectNodes('root/data'))
-    foreach ($language in $resourceSets.Keys) {
-        $localizedData = @{}
-        foreach ($localizedItem in $resourceSets[$language].SelectNodes('root/data')) {
-            $localizedData[$localizedItem.GetAttribute('name')] = $localizedItem
-        }
-        foreach ($item in $data) {
-            $key = $item.GetAttribute('name')
-            if (-not $localizedData.ContainsKey($key)) {
-                throw "Localized resource '$key' is missing for $language."
-            }
-            $path = $key -replace '\.', '/'
-            if (-not $map.ContainsKey($path)) { throw "PRI is missing resource: $key" }
-            $candidates = @($map[$path].SelectNodes(
-                "Candidate[QualifierSet/Qualifier[@name='Language' and translate(@value, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz')='$($language.ToLowerInvariant())']]"))
-            $expected = $localizedData[$key].SelectSingleNode('value').InnerText
-            if ($candidates.Count -ne 1 -or $candidates[0].SelectSingleNode('Value').InnerText -cne $expected) {
-                $suffix = if ($language -eq 'EN-US') { '' } else { " ($language)" }
-                throw "PRI value differs for resource: $key$suffix"
-            }
-        }
-        if ($localizedData.Count -ne $data.Count) {
-            $extra = @($localizedData.Keys | Where-Object { -not $defaultResw.SelectSingleNode("root/data[@name='$_']") })
-            $missing = @($data | ForEach-Object { $_.GetAttribute('name') } |
-                Where-Object { -not $localizedData.ContainsKey($_) })
-            throw "Localized resource inventory differs for $language; missing keys: $($missing -join ', '); unexpected keys: $($extra -join ', ')."
-        }
-    }
-    if ($map.Count -ne $data.Count) {
-        throw "PRI has $($map.Count) app resources; Resources.resw has $($data.Count)."
-    }
-    foreach ($entry in $map.GetEnumerator()) {
-        $known = @($resourceSets.Keys | ForEach-Object {
-            "translate(@value, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz')!='$($_.ToLowerInvariant())'"
-        })
-        $other = @($entry.Value.SelectNodes(
-            "Candidate/QualifierSet/Qualifier[@name='Language' and $($known -join ' and ')]"))
-        if ($other.Count -gt 0) {
-            $language = $other[0].GetAttribute('value').ToUpperInvariant()
-            throw "PRI has candidate for unchecked-in language $language for resource: $($entry.Key -replace '/', '.')"
-        }
-    }
-    Write-Output "PRI resources passed: $($data.Count) strings in $($resourceSets.Keys -join ', ') ($source)"
+    Write-Output "PRI resources passed: $($defaultData.Count) strings in $($approvedLocales -join ', ') ($source)"
 }
 finally { Remove-Item -LiteralPath $scratch -Recurse -Force }

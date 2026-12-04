@@ -156,11 +156,20 @@ public sealed class NativeSmokeOwnedSessionTests
         await networks.RefreshAsync(context, new NetworkConsent(asked, true), default);
         Assert.Equal(running + ",owned:networks,owned:network-inspect", fake.Trace);
         Assert.Equal(new[] { owned, owned }, asked);
-        var row = Assert.Single(networks.Items);
+        var row = Assert.Single(networks.Items, item => item.Id == OwnedNetworkId);
         Assert.Equal(("podwin-smoke", OwnedNetworkId, "bridge / local"), (row.Name, row.Id, row.Kind));
-        Assert.Empty(row.Endpoints);
+        var deletable = Assert.Single(networks.Items, item => item.Id == OwnedDeletableNetworkId);
+        Assert.Equal(("podwin-empty", OwnedDeletableNetworkId, "bridge / local"),
+            (deletable.Name, deletable.Id, deletable.Kind));
+        Assert.Empty(deletable.Endpoints);
+        Assert.Collection(row.Endpoints,
+            endpoint => Assert.Equal(("smoke-endpoint", OwnedNetworkEndpointContainerId),
+                (endpoint.Name, endpoint.Id)),
+            endpoint => Assert.Equal(("missing-endpoint", OwnedNetworkMissingContainerId),
+                (endpoint.Name, endpoint.Id)));
+        Assert.All(row.Endpoints, endpoint => Assert.False(endpoint.CanViewContainer));
         Assert.Equal(OwnedNetworkId[..12], row.ShortId);
-        Assert.StartsWith("Snapshot · 1 of 1 network · ", networks.Status, StringComparison.Ordinal);
+        Assert.StartsWith("Snapshot · 2 of 2 networks · ", networks.Status, StringComparison.Ordinal);
         Assert.Equal(0, fake.InventoryReads);
         Assert.Equal(0, fake.NetworkMutations);
         await Assert.ThrowsAsync<InvalidOperationException>(() => fake.RunAsync(
@@ -190,8 +199,10 @@ public sealed class NativeSmokeOwnedSessionTests
 
         var capabilities = new RuntimeCapabilityContext(
             "3.0.4", null, null, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
-        string[] removeArguments = ["--session", "PodWin", "network", "remove", OwnedNetworkId];
-        Assert.Equal(removeArguments, NetworkMutationCommandBuilder.BuildRemove(owned, OwnedNetworkId, capabilities));
+        string[] removeArguments =
+            ["--session", "PodWin", "network", "remove", OwnedDeletableNetworkId];
+        Assert.Equal(removeArguments,
+            NetworkMutationCommandBuilder.BuildRemove(owned, OwnedDeletableNetworkId, capabilities));
         Assert.Equal(0, fake.NetworkMutations);
 
         var unregistered = new NativeSmokeRuntime(ownedScenario: NativeSmokeOwnedScenario.Succeed);
@@ -206,7 +217,7 @@ public sealed class NativeSmokeOwnedSessionTests
     }
 
     [Fact]
-    public async Task ConnectedOwnedNetworkRefreshUsesMutationInventoryAndEnablesDelete()
+    public async Task ConnectedOwnedNetworkRefreshUsesMutationInventoryAndDisablesDeleteForEndpoints()
     {
         var (fake, service, flow) = Compose(OwnedSessionArgument);
         Assert.Equal(SessionLaunchFlowState.ReadyForObservation,
@@ -226,13 +237,16 @@ public sealed class NativeSmokeOwnedSessionTests
         await networks.RefreshAsync(
             context, new NetworkConsent([], true), connection.ReadNetworkInventoryAsync, default);
 
-        var row = Assert.Single(networks.Items);
-        Assert.True(row.CanDelete);
-        Assert.Equal("", row.DeleteUnavailableReason);
+        var row = Assert.Single(networks.Items, item => item.Id == OwnedNetworkId);
+        Assert.False(row.CanDelete);
+        Assert.NotEmpty(row.DeleteUnavailableReason);
+        var deletable = Assert.Single(networks.Items, item => item.Id == OwnedDeletableNetworkId);
+        Assert.True(deletable.CanDelete, deletable.DeleteUnavailableReason + "; " + fake.Trace);
+        Assert.Empty(deletable.DeleteUnavailableReason);
         Assert.Equal(0, fake.NetworkMutations);
         Assert.EndsWith(
             ",gate:Inventory,info,owned:containers,owned:images" +
-            ",gate:NetworkInspect,info,owned:networks,owned:network-inspect,owned:containers",
+            ",gate:NetworkInspect,info,owned:networks,owned:network-inspect,owned:network-inspect,owned:containers,owned:container-inspect",
             fake.Trace, StringComparison.Ordinal);
         await service.DisposeAsync();
     }
