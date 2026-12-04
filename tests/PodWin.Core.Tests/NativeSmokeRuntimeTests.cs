@@ -118,6 +118,55 @@ public sealed class NativeSmokeRuntimeTests
     private static readonly TimeSpan automaticVariableCompletionBound = TimeSpan.FromMinutes(5);
 
     [Fact]
+    public async Task EventsScenarioPinsTypedBurstAndHarnessJourney()
+    {
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.EventsArgument]);
+        List<RuntimeEvent> events = [];
+        await foreach (var runtimeEvent in fake.CreateEventSource().SubscribeAsync(default))
+            events.Add(runtimeEvent);
+
+        Assert.True(fake.IsEventsScenario);
+        Assert.Equal(SessionEventsViewModel.EventCapacity + 1, events.Count);
+        Assert.All(events, runtimeEvent =>
+        {
+            Assert.Equal("container", runtimeEvent.Type);
+            Assert.StartsWith("native-smoke-event-", runtimeEvent.Actor.ID);
+            Assert.Empty(runtimeEvent.Actor.Attributes);
+        });
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+        Assert.Contains("--native-smoke-events", source, StringComparison.Ordinal);
+        var journey = FunctionBody(source, "function Assert-EventsJourney {");
+        Assert.Contains("Assert-FocusedId 'SessionEventsList'", journey, StringComparison.Ordinal);
+        Assert.Contains("IsKeyboardFocusable", journey, StringComparison.Ordinal);
+        Assert.Contains("Save-DetailsScreenshot 'session-events-owner-loss'", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("The 100 most recent events are shown", journey, StringComparison.Ordinal);
+        Assert.Contains("the stream ended", journey, StringComparison.Ordinal);
+        Assert.Contains("the session or owner changed.", journey, StringComparison.Ordinal);
+        Assert.Contains("Watch stopped.", journey, StringComparison.Ordinal);
+        Assert.Contains("fresh idle event dialog", journey, StringComparison.Ordinal);
+        Assert.Contains("PASS: event watch", journey, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EventsDialogPinsTheCrashSafePresentationContract()
+    {
+        var xaml = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "AppSource", "SessionEventsDialog.xaml"));
+
+        Assert.Contains("{x:Bind ViewModel.Events}", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Name=\"EventList\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Uid=\"SessionEventsList\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("IsTabStop=\"True\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("AutomationProperties.LiveSetting=\"Polite\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("Opened=\"Dialog_Opened\"", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Task.Delay", File.ReadAllText(
+            RepoFile("src", "PodWin.App", "SessionEventsDialog.xaml.cs")),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void EnvironmentNativeJourneyPinsCapabilityRowsAndZeroCallCopy()
     {
         var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))

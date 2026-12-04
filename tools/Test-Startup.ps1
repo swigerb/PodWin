@@ -304,6 +304,8 @@ param(
     [string] $CrashPreviewAppearance = 'Dark',
     [Parameter(ParameterSetName = 'OwnedSession')]
     [switch] $OwnedSession,
+    [Parameter(ParameterSetName = 'Events')]
+    [switch] $Events,
     [Parameter(ParameterSetName = 'AltF4Close')]
     [switch] $AltF4Close,
     [Parameter(ParameterSetName = 'CloseWithDialog', Mandatory)]
@@ -3919,6 +3921,84 @@ function Assert-LateTermination {
         throw
     }
     Write-Host "PASS: late Terminated changed the unknown outcome to Stopped without input; Check state made no runtime dispatch; $terminateTrace"
+}
+
+function Assert-EventsJourney {
+    $createTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70"
+    $observeTrace = "$createTrace,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images"
+    Open-SessionFlyout
+    Invoke-Button 'CreateOwnedSessionButton'
+    Continue-DefaultSessionSetup 'Events create'
+    $null = Wait-ForUi { Visible-Name "Create & connect 'PodWin'?" } 'events create consent'
+    Invoke-Button 'PrimaryButton'
+    Assert-Calls 0 $observeTrace
+    Assert-SessionStatusName 'Connected · PodWin session'
+
+    Open-SessionFlyout
+    Invoke-Button 'WatchSessionEventsButton'
+    $dialog = Wait-ForUi { By-Id 'SessionEventsDialog' } 'session events dialog'
+    Assert-FocusedId 'SessionEventsList' 'event watch starts with deterministic list focus'
+    $idle = Wait-ForUi { By-Id 'SessionEventsStatus' } 'idle event status'
+    if ((Read-ElementText $idle) -ne 'Not watching. Choose Start watching to consent.') {
+        throw "Unexpected idle event status: '$(Read-ElementText $idle)'."
+    }
+    if (-not (Visible-Name 'No events are available yet. Events before Start are not shown.')) {
+        throw 'The idle event view did not disclose that pre-Start events are unavailable.'
+    }
+    Invoke-Button 'PrimaryButton'
+    $notice = Wait-ForUi { By-Id 'SessionEventsCapNotice' } 'bounded event cap notice'
+    if ((Read-ElementText $notice) -ne
+        'The 100 most recent events are shown. Older events were discarded from this open view.') {
+        throw "Unexpected event cap notice: '$(Read-ElementText $notice)'."
+    }
+    $list = Wait-ForUi { By-Id 'SessionEventsList' } 'session events list'
+    if (-not $list.Current.IsKeyboardFocusable -or
+        $list.Current.Name -ne 'Session lifecycle event timeline') {
+        throw "The event list was not named or keyboard reachable: '$($list.Current.Name)'."
+    }
+    $list.SetFocus()
+    Assert-FocusWithin 'SessionEventsList' 'keyboard focus can enter the event timeline'
+    Save-DetailsScreenshot 'session-events-watch'
+    $ended = Wait-ForUi {
+        $status = By-Id 'SessionEventsStatus'
+        if ($status -and (Read-ElementText $status).StartsWith('Event watch disconnected: the stream ended.')) { $status }
+    } 'honest stream-ended status'
+    if ((Read-ElementText $ended) -notlike '*incomplete*') {
+        throw 'EOF was presented as a complete or empty event result.'
+    }
+    Invoke-Button 'PrimaryButton'
+    $stopped = Wait-ForUi {
+        $status = By-Id 'SessionEventsStatus'
+        if ($status -and (Read-ElementText $status).StartsWith('Watching this exact session.')) { $status }
+    } 'fresh Start after the disconnected watch'
+    if (-not $stopped) { throw 'A fresh watch did not Start explicitly.' }
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi {
+        $status = By-Id 'SessionEventsStatus'
+        if ($status -and (Read-ElementText $status).StartsWith('Watch stopped.')) { $status }
+    } 'explicitly stopped event watch'
+    Invoke-Button 'CloseButton'
+    Open-SessionFlyout
+    Invoke-Button 'WatchSessionEventsButton'
+    $null = Wait-ForUi {
+        $status = By-Id 'SessionEventsStatus'
+        if ($status -and (Read-ElementText $status).StartsWith('Not watching.')) { $status }
+    } 'fresh idle event dialog'
+    if (By-Id 'SessionEventsCapNotice') {
+        throw 'A reopened event dialog retained rows or the discarded-row notice.'
+    }
+    Invoke-Button 'PrimaryButton'
+    $ownerLost = Wait-ForUi {
+        $status = By-Id 'SessionEventsStatus'
+        if ($status -and (Read-ElementText $status).StartsWith(
+                'Event watch disconnected: the session or owner changed.')) { $status }
+    } 'owner-loss event status'
+    if ((Read-ElementText $ownerLost) -notlike '*incomplete*') {
+        throw 'Owner loss was not presented as a disconnected, incomplete event watch.'
+    }
+    Save-DetailsScreenshot 'session-events-owner-loss'
+    Invoke-Button 'CloseButton'
+    Write-Host 'PASS: event watch required exact-owner Start, bounded the burst, supported keyboard focus, reported EOF and owner loss incomplete, and reopened idle after Stop.'
 }
 
 function Assert-OwnedStartFailure {
@@ -13265,6 +13345,7 @@ try {
     if ($PrerequisiteRetry) { $startInfo.Arguments = '--native-smoke-prerequisite-retry' }
     if ($Arm64) { $startInfo.Arguments = '--native-smoke-arm64' }
     if ($OwnedSession) { $startInfo.Arguments = '--native-smoke-owned-session' }
+    if ($Events) { $startInfo.Arguments = '--native-smoke-events' }
     if ($ImagePull) { $startInfo.Arguments = '--native-smoke-owned-session' }
     if ($AgentSandboxes) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-populated' }
     if ($AgentSandboxKill) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-kill' }
@@ -13427,6 +13508,12 @@ try {
     if ($OwnedSession) {
         $phase = 'owned-session lifecycle journey'
         Assert-OwnedSessionJourney
+        return
+    }
+
+    if ($Events) {
+        $phase = 'owned-session event watch journey'
+        Assert-EventsJourney
         return
     }
 
@@ -14124,7 +14211,7 @@ finally {
                         Assert-ConsentTone 'Unknown-outcome exit consent' -Caution
                         Invoke-Button 'PrimaryButton'
                     }
-                    elseif ($OwnedSession -or $ImagePull -or $LateTermination) {
+                    elseif ($OwnedSession -or $Events -or $ImagePull -or $LateTermination) {
                         $null = Wait-ForUi { Visible-Name 'Close PodWin and release its session?' } 'owned-session exit consent'
                         if ($OwnedSession -or $LateTermination) {
                             $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Owned exit consent'

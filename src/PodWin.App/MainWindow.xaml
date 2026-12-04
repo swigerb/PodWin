@@ -281,6 +281,10 @@
                                                     </ResourceDictionary>
                                                 </Button.Resources>
                                             </Button>
+                                            <Button x:Name="WatchEventsButton" x:Uid="SessionEventsAction"
+                                                    HorizontalAlignment="Left" Click="WatchEvents_Click"
+                                                    AutomationProperties.AutomationId="WatchSessionEventsButton"
+                                                    IsEnabled="False" />
                                         </StackPanel>
                                     </StackPanel>
                                 </Grid>
