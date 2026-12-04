@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -6968,13 +6970,19 @@ public sealed class NativeSmokeRuntimeTests
                 $CloseDialogRepeatCount = 1
                 $TimeoutSeconds = $WatchdogTimeoutSeconds
 
+                [Console]::Error.WriteLine("STEP before-start " + [DateTime]::UtcNow.ToString('HH:mm:ss.fff'))
+                [Console]::Error.Flush()
                 Start-CloseWithDialogWatchdog
+                [Console]::Error.WriteLine("STEP after-start " + [DateTime]::UtcNow.ToString('HH:mm:ss.fff'))
+                [Console]::Error.Flush()
                 if ($Mode -eq 'NoFile') {
                     if ($script:closeWithDialogWatchdog) {
                         Stop-CloseWithDialogWatchdog
                         throw 'The non-File invocation armed the watchdog.'
                     }
                     [Console]::Out.WriteLine('WATCHDOG_NOT_ARMED')
+                    [Console]::Error.WriteLine("STEP before-return-nofile " + [DateTime]::UtcNow.ToString('HH:mm:ss.fff'))
+                    [Console]::Error.Flush()
                     return
                 }
 
@@ -6990,9 +6998,13 @@ public sealed class NativeSmokeRuntimeTests
                     Stop-CloseWithDialogWatchdog
                     Start-Sleep -Seconds 4
                     [Console]::Out.WriteLine('NORMAL_CLOSE_WAITED')
+                    [Console]::Error.WriteLine("STEP before-return-normal " + [DateTime]::UtcNow.ToString('HH:mm:ss.fff'))
+                    [Console]::Error.Flush()
                     return
                 }
 
+                [Console]::Error.WriteLine("STEP before-start-sleep-hang " + [DateTime]::UtcNow.ToString('HH:mm:ss.fff'))
+                [Console]::Error.Flush()
                 Start-Sleep -Seconds 12
                 throw 'The armed watchdog did not expire.'
             '@
@@ -7014,10 +7026,13 @@ public sealed class NativeSmokeRuntimeTests
         }
 
         var implementationPaths = new List<string>();
+        var timeline = new List<string>();
+        var testStart = Stopwatch.StartNew();
         try
         {
             foreach (var host in hosts)
             {
+                var hostFileName = Path.GetFileName(host);
                 var implementationPath = Path.Combine(
                     AppContext.BaseDirectory,
                     $"close-watchdog-implementation-{Guid.NewGuid():N}.ps1");
@@ -7043,17 +7058,24 @@ public sealed class NativeSmokeRuntimeTests
                 using var extraction = System.Diagnostics.Process.Start(extract)!;
                 var extractionOutput = extraction.StandardOutput.ReadToEndAsync();
                 var extractionError = extraction.StandardError.ReadToEndAsync();
+                var extractionStarted = testStart.ElapsedMilliseconds;
                 try
                 {
                     await extraction.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
                 }
                 catch (TimeoutException)
                 {
-                    await StopExactProcessAsync(extraction);
-                    throw;
+                    var elapsed = testStart.ElapsedMilliseconds - extractionStarted;
+                    timeline.Add($"{hostFileName} extract start={extractionStarted} elapsed={elapsed}ms timeout");
+                    var message = await BuildTimeoutMessageAsync(
+                        hostFileName, "extract", elapsed, extraction, extractionOutput,
+                        extractionError, timeline);
+                    throw new TimeoutException(message);
                 }
+                timeline.Add($"{hostFileName} extract start={extractionStarted} elapsed={testStart.ElapsedMilliseconds - extractionStarted}ms exit={extraction.ExitCode}");
+                var extractedText = (await extractionOutput) + (await extractionError);
                 Assert.True(extraction.ExitCode == 0,
-                    (await extractionOutput) + (await extractionError));
+                    $"Host: {hostFileName}; mode: extract; timeline:\n{FormatTimeline(timeline)}\n{extractedText}");
 
                 foreach (var mode in new[] { "Hang", "Normal", "NoFile" })
                 {
@@ -7096,45 +7118,61 @@ public sealed class NativeSmokeRuntimeTests
                         using var process = System.Diagnostics.Process.Start(start)!;
                         var outputTask = process.StandardOutput.ReadToEndAsync();
                         var errorTask = process.StandardError.ReadToEndAsync();
+                        var modeStarted = testStart.ElapsedMilliseconds;
                         try
                         {
                             await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
                         }
                         catch (TimeoutException)
                         {
-                            if (!process.HasExited)
-                            {
-                                process.Kill();
-                                await process.WaitForExitAsync();
-                            }
-
-                            throw;
+                            var elapsed = testStart.ElapsedMilliseconds - modeStarted;
+                            timeline.Add($"{hostFileName} {mode} start={modeStarted} elapsed={elapsed}ms timeout");
+                            var message = await BuildTimeoutMessageAsync(
+                                hostFileName, mode, elapsed, process, outputTask,
+                                errorTask, timeline);
+                            throw new TimeoutException(message);
                         }
+                        timeline.Add($"{hostFileName} {mode} start={modeStarted} elapsed={testStart.ElapsedMilliseconds - modeStarted}ms exit={process.ExitCode}");
 
                         var combined = (await outputTask) + (await errorTask);
                         if (mode == "Hang")
                         {
-                            Assert.Equal(1, process.ExitCode);
-                            Assert.Contains(
-                                "Native smoke failed: watchdog expired after 3 seconds.",
-                                combined, StringComparison.Ordinal);
-                            await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+                            Assert.True(process.ExitCode == 1,
+                                $"Host: {hostFileName}; mode: {mode}; timeline:\n{FormatTimeline(timeline)}\n{combined}");
+                            Assert.True(
+                                combined.Contains(
+                                    "Native smoke failed: watchdog expired after 3 seconds.",
+                                    StringComparison.Ordinal),
+                                $"Host: {hostFileName}; mode: {mode}; timeline:\n{FormatTimeline(timeline)}\n{combined}");
+                            try
+                            {
+                                await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+                            }
+                            catch (TimeoutException)
+                            {
+                                throw new TimeoutException(
+                                    $"Host: {hostFileName}; mode: {mode}; elapsed: 5000ms; target process remained alive.\n" +
+                                    $"Timeline:\n{FormatTimeline(timeline)}");
+                            }
                             Assert.True(child.HasExited,
-                                $"{Path.GetFileName(host)} watchdog left its target alive.");
+                                $"{hostFileName} watchdog left its target alive.\nHost: {hostFileName}; mode: {mode}; timeline:\n{FormatTimeline(timeline)}");
                         }
                         else
                         {
-                            Assert.True(process.ExitCode == 0, combined);
+                            Assert.True(process.ExitCode == 0,
+                                $"Host: {hostFileName}; mode: {mode}; timeline:\n{FormatTimeline(timeline)}\n{combined}");
                             Assert.DoesNotContain("Native smoke failed: watchdog expired",
                                 combined, StringComparison.Ordinal);
-                            Assert.Contains(mode == "Normal"
-                                ? "NORMAL_CLOSE_WAITED"
-                                : "WATCHDOG_NOT_ARMED", combined, StringComparison.Ordinal);
+                            Assert.True(
+                                combined.Contains(
+                                    mode == "Normal" ? "NORMAL_CLOSE_WAITED" : "WATCHDOG_NOT_ARMED",
+                                    StringComparison.Ordinal),
+                                $"Host: {hostFileName}; mode: {mode}; timeline:\n{FormatTimeline(timeline)}\n{combined}");
                         }
 
                         sibling.Refresh();
                         Assert.False(sibling.HasExited,
-                            $"{Path.GetFileName(host)} watchdog killed the unrelated sibling.");
+                            $"{hostFileName} watchdog killed the unrelated sibling.\nHost: {hostFileName}; mode: {mode}; timeline:\n{FormatTimeline(timeline)}");
                         var simulationLogPrefix = Environment.GetEnvironmentVariable(
                             "PODWIN_WATCHDOG_SIMULATION_LOG_PREFIX");
                         if (!string.IsNullOrWhiteSpace(simulationLogPrefix))
@@ -10469,6 +10507,160 @@ public sealed class NativeSmokeRuntimeTests
             await process.WaitForExitAsync();
         }
     }
+
+    private static string FormatTimeline(List<string> timeline)
+    {
+        return timeline.Count == 0
+            ? "(none)"
+            : string.Join(Environment.NewLine, timeline);
+    }
+
+    private static async Task<string> BuildTimeoutMessageAsync(
+        string host,
+        string mode,
+        long elapsed,
+        System.Diagnostics.Process process,
+        Task<string> outputTask,
+        Task<string> errorTask,
+        List<string> timeline)
+    {
+        var hasExited = process.HasExited;
+        var children = hasExited
+            ? "(process already exited)"
+            : ListDescendantProcesses(process.Id);
+        if (!hasExited)
+        {
+            try
+            {
+                process.Kill(entireProcessTree: true);
+            }
+            catch (InvalidOperationException)
+            {
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+            }
+        }
+
+        try
+        {
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch (TimeoutException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+
+        var stdout = await CaptureBoundedAsync(outputTask);
+        var stderr = await CaptureBoundedAsync(errorTask);
+        return
+            $"Host: {host}; mode: {mode}; elapsed: {elapsed}ms; HasExited: {process.HasExited} " +
+            $"(observed before kill: {hasExited}).\n" +
+            $"Descendant processes: {children}\n" +
+            $"Timeline:\n{FormatTimeline(timeline)}\n" +
+            $"stdout (first 4000 chars):\n{Truncate(stdout, 4000)}\n" +
+            $"stderr (first 4000 chars):\n{Truncate(stderr, 4000)}";
+    }
+
+    private static async Task<string> CaptureBoundedAsync(Task<string> task)
+    {
+        try
+        {
+            return await task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch (TimeoutException)
+        {
+            return "(read timed out after 5 seconds)";
+        }
+        catch (Exception)
+        {
+            return "(read failed)";
+        }
+    }
+
+    private static string Truncate(string value, int limit)
+    {
+        return value.Length <= limit ? value : value[..limit];
+    }
+
+    private static string ListDescendantProcesses(int rootProcessId)
+    {
+        var snapshot = CreateToolhelp32Snapshot(2, 0);
+        if (snapshot == IntPtr.Zero || snapshot == new IntPtr(-1))
+        {
+            return "(Toolhelp32 snapshot unavailable)";
+        }
+
+        try
+        {
+            var entries = new List<(uint Id, uint ParentId, string Name)>();
+            var entry = new ProcessEntry32 { dwSize = (uint)Marshal.SizeOf<ProcessEntry32>() };
+            if (!Process32First(snapshot, ref entry))
+            {
+                return "(no process entries)";
+            }
+
+            do
+            {
+                entries.Add((entry.th32ProcessID, entry.th32ParentProcessID,
+                    entry.szExeFile));
+                entry = new ProcessEntry32 { dwSize = (uint)Marshal.SizeOf<ProcessEntry32>() };
+            }
+            while (Process32Next(snapshot, ref entry));
+
+            var found = new List<string>();
+            var pending = new Queue<uint>();
+            var seen = new HashSet<uint>();
+            pending.Enqueue((uint)rootProcessId);
+            while (pending.Count != 0)
+            {
+                var parent = pending.Dequeue();
+                foreach (var child in entries.Where(entry =>
+                             entry.ParentId == parent && seen.Add(entry.Id)))
+                {
+                    found.Add($"{child.Name} (id={child.Id}, parent={child.ParentId})");
+                    pending.Enqueue(child.Id);
+                }
+            }
+
+            return found.Count == 0 ? "(none)" : string.Join(", ", found);
+        }
+        finally
+        {
+            CloseHandle(snapshot);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct ProcessEntry32
+    {
+        public uint dwSize;
+        public uint cntUsage;
+        public uint th32ProcessID;
+        public nint th32DefaultHeapID;
+        public uint th32ModuleID;
+        public uint cntThreads;
+        public uint th32ParentProcessID;
+        public int pcPriClassBase;
+        public uint dwFlags;
+
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string szExeFile;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern nint CreateToolhelp32Snapshot(uint flags, uint processId);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool Process32First(nint snapshot, ref ProcessEntry32 entry);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool Process32Next(nint snapshot, ref ProcessEntry32 entry);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(nint handle);
 
     private static string? FindExecutableOnPath(string fileName)
     {
