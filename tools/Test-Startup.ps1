@@ -318,7 +318,7 @@ param(
     [switch] $CloseDialogFast,
     [Parameter(ParameterSetName = 'ImagePull')]
     [switch] $ImagePull,
-    [Parameter(ParameterSetName = 'Volumes')]
+    [Parameter(ParameterSetName = 'Volumes', Mandatory)]
     [switch] $Volumes,
     [Parameter(ParameterSetName = 'AgentSandboxes')]
     [Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]

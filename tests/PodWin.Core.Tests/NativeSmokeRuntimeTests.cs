@@ -7060,6 +7060,10 @@ public sealed class NativeSmokeRuntimeTests
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         Assert.Contains("[Parameter(ParameterSetName = 'MinimumSize')]", source, StringComparison.Ordinal);
         Assert.Contains(
+            "[Parameter(ParameterSetName = 'Volumes', Mandatory)]\n" +
+            "    [switch] $Volumes,",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
             "[Parameter(ParameterSetName = 'LargeInventoryMinimumSize', Mandatory)]\n" +
             "    [Parameter(ParameterSetName = 'Volumes')]\n" +
             "    [switch] $MinimumSize,",
