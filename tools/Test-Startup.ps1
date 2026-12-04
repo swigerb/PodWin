@@ -8058,6 +8058,8 @@ function Assert-ImageHeaderSingleLine($LineHeights, $HeaderScale) {
 function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
     if ($HeaderId -ceq 'ImageInventoryHeader') {
         $script:imageHeaderLineHeights = @{}
+    }
+    if ($HeaderId -ceq 'ImageInventoryHeader') {
         $imageHeaderLineHeights = @{}
         $headerScale = Get-NativeScale
         $textCondition = [System.Windows.Automation.PropertyCondition]::new(
@@ -9110,7 +9112,8 @@ function Assert-PseudoLocaleImageEnvironmentFit {
         $row = Find-RowByText $imageList 'smoke'
         if ($row -and (Test-VisibleBounds $row $imageList.Current.BoundingRectangle)) { $row }
     } 'pseudo image details image row'
-    (Get-SelectionItemFromAncestor $smokeImage 'The pseudo image row').Select()
+    $smokeRow = Get-SelectionItemFromAncestor $smokeImage 'The pseudo image row'
+    $smokeRow.Select()
     Invoke-Button 'ImagesRowActions_' -Prefix
     Invoke-Button 'ImageDetailsAction_' -Prefix -Popup
     $null = Wait-ForUi { By-Id 'ImageDetailsTabs' } 'pseudo image details tabs'
