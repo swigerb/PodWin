@@ -1030,9 +1030,9 @@ Access keys are C, I, V, N, E, A, S, G, W, D, T, 3, 4, and 5.
 Localization uses the MRT Core ``ResourceLoader``, which is wired only in the App
 project. Strings are exposed through ``IUiStrings``, the English resources are in
 ``Strings\en-US\Resources.resw``, and XAML binds them with ``x:Uid``. The crash
-dialog in ``CrashReporter.cs`` stays English-only. Source resources for es-ES,
-fr-FR, and ja-JP remain under ``Strings`` but are excluded from Direct and Store
-PRIs until native-speaker approval. There are no de-DE source resources yet.
+dialog in ``CrashReporter.cs`` stays English-only. Source resources for de-DE,
+es-ES, fr-FR, and ja-JP remain under ``Strings`` but are excluded from
+Direct and Store PRIs until native-speaker approval.
 
 To add an approved locale, first complete its ``Resources.resw`` file and
 native-speaker review. Then add its locale name to the semicolon-separated
