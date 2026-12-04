@@ -180,6 +180,7 @@ public sealed class ConnectionService(WslcClient client, IConnectionDialogs dial
 
         var lifecycleAction = action switch
         {
+            ContainerMutationAction.Start => ContainerLifecycleAction.Start,
             ContainerMutationAction.Stop => ContainerLifecycleAction.Stop,
             ContainerMutationAction.Restart => ContainerLifecycleAction.Restart,
             _ => throw new ArgumentOutOfRangeException(nameof(action))

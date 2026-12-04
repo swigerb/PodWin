@@ -3342,6 +3342,12 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainersSelectionMultiple" xml:space="preserve">
     <value>概要を表示するには、コンテナーを 1 つ選択してください。[ID 全体をコピー] を選択すると、選択したすべてのコンテナーの ID がコピーされます。</value>
   </data>
+  <data name="ContainerStartAction.Text" xml:space="preserve">
+    <value>開始</value>
+  </data>
+  <data name="ContainerStartAction.AutomationProperties.Name" xml:space="preserve">
+    <value>開始</value>
+  </data>
   <data name="ContainerStopAction.Text" xml:space="preserve">
     <value>停止</value>
   </data>
@@ -3371,6 +3377,15 @@ Windows が許可すると、サインインするたびに、自分で開いた
   </data>
   <data name="ContainersActionFieldId" xml:space="preserve">
     <value>短縮 ID</value>
+  </data>
+  <data name="ContainersStartTitle" xml:space="preserve">
+    <value>コンテナー {0} を開始しますか？</value>
+  </data>
+  <data name="ContainersStartExplanation" xml:space="preserve">
+    <value>このセッション内の {0} ({1}) を開始します。既存のコンテナーは再作成せずに開始されます。</value>
+  </data>
+  <data name="ContainersStartConfirm" xml:space="preserve">
+    <value>コンテナーを開始</value>
   </data>
   <data name="ContainersStopTitle" xml:space="preserve">
     <value>コンテナー {0} を停止しますか？</value>
@@ -3435,6 +3450,9 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainersActionUnavailableClient" xml:space="preserve">
     <value>コンテナーを変更するには、レビュー済みのバージョンの WSLc クライアントが必要です。</value>
   </data>
+  <data name="ContainersActionUnavailableNotStopped" xml:space="preserve">
+    <value>コンテナーが確実に停止していないため、開始できません。</value>
+  </data>
   <data name="ContainersActionUnavailableNotRunning" xml:space="preserve">
     <value>コンテナーが実行されていないため、停止できません。</value>
   </data>
@@ -3446,6 +3464,12 @@ Windows が許可すると、サインインするたびに、自分で開いた
   </data>
   <data name="ContainersActionRefreshUnknown" xml:space="preserve">
     <value>コンテナー操作は成功しましたが、必要なインベントリの更新に失敗したため、現在の状態は不明です。</value>
+  </data>
+  <data name="ContainersStartSucceeded" xml:space="preserve">
+    <value>コンテナーを開始し、インベントリで実行中であることを確認しました。</value>
+  </data>
+  <data name="ContainersStartAcceptedExited" xml:space="preserve">
+    <value>コンテナーは開始を受け付けましたが、インベントリでは終了したことが確認されました。自動的な再試行や削除は行われていません。</value>
   </data>
   <data name="ContainersStopSucceeded" xml:space="preserve">
     <value>コンテナーを停止し、インベントリを更新しました。</value>
