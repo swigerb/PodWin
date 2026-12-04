@@ -752,7 +752,7 @@ public sealed class ShellAccessibilityTests
         Assert.Equal("Ctrl+,", resources["ShellNavSettingsHelpText"]);
         Assert.Contains("settingsItem.AccessKey = \"S\";", source);
         Assert.Contains(
-            "settingsItem.KeyTipPlacementMode = NavigationKeyTipPlacementMode();",
+            "settingsItem.KeyTipPlacementMode = SettingsNavigationKeyTipPlacementMode();",
             source);
         Assert.Contains("AccessKeyManager.EnterDisplayMode(xamlRoot);", source);
         Assert.Contains("AccessKeyManager.ExitDisplayMode();", source);
@@ -769,18 +769,36 @@ public sealed class ShellAccessibilityTests
     [Fact]
     public void NavigationKeyTipPlacementMirrorsFlowDirectionChanges()
     {
-        var source = File.ReadAllText(SourcePath("MainWindow.xaml.cs"))
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs")
             .ReplaceLineEndings("\n");
 
         Assert.Contains(
-            "Root.FlowDirection == FlowDirection.RightToLeft\n" +
+            "private KeyTipPlacementMode NavigationKeyTipPlacementMode() =>\n" +
+            "        Root.FlowDirection == FlowDirection.RightToLeft\n" +
             "            ? KeyTipPlacementMode.Top\n" +
             "            : KeyTipPlacementMode.Right;",
             source,
             StringComparison.Ordinal);
         Assert.Contains(
+            "private static KeyTipPlacementMode SettingsNavigationKeyTipPlacementMode() =>\n" +
+            "        KeyTipPlacementMode.Top;",
+            source,
+            StringComparison.Ordinal);
+        var applyPlacement = ShellMethod(source, "private void ApplyNavigationKeyTipPlacement()");
+        Assert.Contains(
+            "HelpNavigationItem.KeyTipPlacementMode = placement;",
+            applyPlacement,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "settingsItem.KeyTipPlacementMode = SettingsNavigationKeyTipPlacementMode();",
+            applyPlacement,
+            StringComparison.Ordinal);
+        Assert.Contains(
             "Root.RegisterPropertyChangedCallback(\n" +
-            "            FrameworkElement.FlowDirectionProperty,",
+            "            FrameworkElement.FlowDirectionProperty,\n" +
+            "            (_, _) =>\n" +
+            "            {\n" +
+            "                ApplyNavigationKeyTipPlacement();",
             source,
             StringComparison.Ordinal);
         Assert.Contains(
@@ -791,7 +809,7 @@ public sealed class ShellAccessibilityTests
         Assert.Contains(
             "foreach (var item in Navigation.MenuItems.OfType<NavigationViewItem>())\n" +
             "            item.KeyTipPlacementMode = placement;",
-            source,
+            applyPlacement,
             StringComparison.Ordinal);
     }
 
