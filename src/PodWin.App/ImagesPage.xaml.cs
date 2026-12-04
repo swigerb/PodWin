@@ -178,14 +178,22 @@ public sealed partial class ImagesPage : Page
             {
                 var id when id == row.CopyReferenceAutomationId => !IsDangling(row),
                 var id when id == row.UsedByAutomationId => row.ContainerCount > 0,
+                var id when id == row.RemoveAutomationId => ViewModel.CanRemove(row),
                 _ => true
             };
+            if (AutomationProperties.GetAutomationId(item) == row.RemoveAutomationId && !item.IsEnabled)
+            {
+                var reason = ViewModel.RemoveUnavailableReason(row);
+                AutomationProperties.SetHelpText(item, reason);
+                ToolTipService.SetToolTip(item, reason);
+            }
         }
     }
 
     private async void Details_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuFlyoutItem { Tag: ImageListItem row } || !ViewModel.CanUseIdentity(row))
+        if (sender is not MenuFlyoutItem { Tag: ImageListItem row } ||
+            !ViewModel.CanUseIdentity(row))
             return;
         await ShowDetailsAsync(row);
     }
@@ -227,6 +235,16 @@ public sealed partial class ImagesPage : Page
             !ViewModel.CanUseIdentity(row) || row.ContainerCount is not > 0)
             return;
         await ShowDetailsAsync(row, selectUsedBy: true);
+    }
+
+    private async void Remove_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: ImageListItem row } ||
+            !ViewModel.CanRemove(row))
+            return;
+        await Task.Yield();
+        await pages.MutateImagesAsync(row, XamlRoot);
+        ImagesActionStatus.Text = ViewModel.MutationStatus;
     }
 
     private void Copy(string text, string successKey)

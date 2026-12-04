@@ -27,6 +27,7 @@ public sealed record ImageListItem(
     public string CopyIdAutomationId => ImageRowKeys.CopyId(EffectiveKey);
     public string CopyReferenceAutomationId => ImageRowKeys.CopyReference(EffectiveKey);
     public string UsedByAutomationId => ImageRowKeys.UsedBy(EffectiveKey);
+    public string RemoveAutomationId => ImageRowKeys.Remove(EffectiveKey);
     public string UsageAutomationId => ImageRowKeys.Usage(EffectiveKey);
     public string UsageCellAutomationId => ImageRowKeys.UsageCell(EffectiveKey);
 

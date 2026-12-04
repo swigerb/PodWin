@@ -86,6 +86,19 @@ public sealed class ConnectionService(WslcClient client, IConnectionDialogs dial
         return inspect;
     }
 
+    public async Task<ImageMutationExecutionResult> RemoveImagesAsync(
+        RuntimeSession session,
+        ImageMutationPlan plan,
+        RuntimeCapabilityContext context,
+        CancellationToken cancellationToken)
+    {
+        var currentGeneration = RequireConnection(session);
+        await ConfirmSessionAsync(
+            session, RuntimeOperation.ImageRemove, cancellationToken, currentGeneration);
+        RequireConnection(session, currentGeneration);
+        return await client.RemoveImagesAsync(session, plan, context, cancellationToken);
+    }
+
     public async Task<IReadOnlyList<VolumeSummary>> ReadVolumesAsync(
         RuntimeSession session, CancellationToken cancellationToken)
     {

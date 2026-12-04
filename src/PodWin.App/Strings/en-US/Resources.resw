@@ -1533,6 +1533,41 @@ Metadata:
   <data name="ImageDetailsUsedByNone" xml:space="preserve"><value>No containers in the current inventory snapshot use this image.</value></data>
   <data name="ImageDetailsUsedByMore" xml:space="preserve"><value>Showing the first 100 of {0:N0} containers using this image.</value></data>
   <data name="ImagesRowAccessibleName" xml:space="preserve"><value>{0}:{1}, {2}, {3}</value><comment>Accessible name of an image row. {0} is the repository, {1} is the tag, {2} is the size, {3} is the usage.</comment></data>
+  <data name="ImagesPrune.Content" xml:space="preserve"><value>Remove unused images…</value></data>
+  <data name="ImagesPrune.AutomationProperties.Name" xml:space="preserve"><value>Remove unused images</value></data>
+  <data name="ImagesPrune.AccessKey" xml:space="preserve"><value>U</value></data>
+  <data name="ImageRemoveAction.Text" xml:space="preserve"><value>Remove…</value></data>
+  <data name="ImageRemoveAction.AutomationProperties.Name" xml:space="preserve"><value>Remove image</value></data>
+  <data name="ImagesRemoveTitle" xml:space="preserve"><value>Remove {0}?</value></data>
+  <data name="ImagesPruneTitle" xml:space="preserve"><value>Remove all unused images in this preview?</value></data>
+  <data name="ImagesMutationFieldTargets" xml:space="preserve"><value>Images</value></data>
+  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>Containers using them</value></data>
+  <data name="ImagesMutationFieldForce" xml:space="preserve"><value>Force removal</value></data>
+  <data name="ImagesRemoveForceEnabled" xml:space="preserve"><value>Yes (--force)</value></data>
+  <data name="ImagesRemoveForceDisabled" xml:space="preserve"><value>No</value></data>
+  <data name="ImagesRemoveExplanation" xml:space="preserve"><value>These exact images will be permanently removed. This action cannot be undone. By default, no force option is used; in-use images are refused unless you select the force checkbox.</value></data>
+  <data name="ImagesRemoveForceExplanation" xml:space="preserve"><value>These exact images will be permanently removed and cannot be undone. You are explicitly allowing --force because an image is in use or its usage is unknown.</value></data>
+  <data name="ImagesRemoveForceOption" xml:space="preserve"><value>Also remove if containers use this image or its usage is unknown. This bypasses in-use protection.</value></data>
+  <data name="ImagesPruneExplanation" xml:space="preserve"><value>Every exact image listed in this preview will be permanently removed and cannot be undone. No force option will be used; no other image will be removed.</value></data>
+  <data name="ImagesRemoveConfirm" xml:space="preserve"><value>Remove image</value></data>
+  <data name="ImagesRemoveUnavailableCapability" xml:space="preserve"><value>Image removal is unavailable for this device, WSLc version, or current inventory state.</value></data>
+  <data name="ImagesRemoveUnavailableLoading" xml:space="preserve"><value>Image removal is unavailable while inventory is loading.</value></data>
+  <data name="ImagesRemoveUnavailableStale" xml:space="preserve"><value>Image removal is unavailable because the current inventory is stale or could not be read.</value></data>
+  <data name="ImagesRemoveUnavailableDisconnected" xml:space="preserve"><value>Image removal is unavailable until a WSLc session is connected.</value></data>
+  <data name="ImagesRemoveUnavailableInventory" xml:space="preserve"><value>Image removal is unavailable because this row is no longer in the current inventory.</value></data>
+  <data name="ImagesPruneUnavailableUnknownUsage" xml:space="preserve"><value>Unused-image pruning is unavailable because an exact usage preview cannot be created.</value></data>
+  <data name="ImagesRemoveForceConfirm" xml:space="preserve"><value>Remove with force</value></data>
+  <data name="ImagesPruneConfirm" xml:space="preserve"><value>Remove unused images</value></data>
+  <data name="ImagesPruneNothingToRemove" xml:space="preserve"><value>Nothing to remove. No unused image matched the exact preview.</value></data>
+  <data name="ImagesMutationRefreshUnknown" xml:space="preserve"><value>Image inventory refresh failed. Current inventory is unknown.</value></data>
+  <data name="ImagesMutationItemSucceeded" xml:space="preserve"><value>{0}: removed.</value></data>
+  <data name="ImagesMutationItemFailed" xml:space="preserve"><value>{0}: removal failed.</value></data>
+  <data name="ImagesMutationItemNotAttempted" xml:space="preserve"><value>{0}: not attempted.</value></data>
+  <data name="ImagesMutationItemUnknown" xml:space="preserve"><value>{0}: outcome unknown.</value></data>
+  <data name="ImagesMutationItemMultipleReferences" xml:space="preserve"><value>{0}: removal failed because the image is referenced by multiple repositories.</value></data>
+  <data name="ImagesMutationItemInUse" xml:space="preserve"><value>{0}: removal failed because the image is in use.</value></data>
+  <data name="ImagesMutationItemSessionMissing" xml:space="preserve"><value>{0}: removal failed because the selected session was not found.</value></data>
+  <data name="ImagesMutationItemMissing" xml:space="preserve"><value>{0}: removal failed because the image was not found.</value></data>
   <data name="PublishedPortRowAccessibleNameSingleHostPart" xml:space="preserve"><value>{0}, {1}</value><comment>Accessible name of a published port row with host text. {0} is the row's primary text and {1} is its host text.</comment></data>
   <data name="NetworksRowAccessibleName" xml:space="preserve"><value>{0}, {1}</value><comment>Accessible name of a network row. {0} is the network name, {1} is the driver and scope.</comment></data>
   <data name="ImagesNotReported" xml:space="preserve"><value>Not reported</value></data>
