@@ -105,7 +105,8 @@ internal sealed class NativeSmokeRuntime(
     bool largeInventory = false, bool volumesScenario = false, bool offscreenPlacement = false,
     bool longSessionName = false, bool consentPreview = false,
     NativeSmokeAgentSandboxScenario agentSandboxScenario = NativeSmokeAgentSandboxScenario.Unavailable,
-    TimeSpan? lateTerminationDelayOverride = null, bool retainedReusable = false,
+    TimeSpan? lateTerminationDelayOverride = null,
+    TaskCompletionSource? lateTerminationGateOverride = null, bool retainedReusable = false,
     bool updateRestart = false, bool updateRestartFailure = false, Action<string>? updateApplyDiagnostic = null,
     bool retainedSandboxStorage = false, bool arm64 = false, bool containerActions = false,
     bool imageRemove = false, bool imagePrune = false, bool containerStart = false,
@@ -232,6 +233,7 @@ internal sealed class NativeSmokeRuntime(
     private readonly bool arm64Mode = arm64;
     private readonly TimeSpan lateTerminationDelay = lateTerminationDelayOverride
         ?? OwnedSessionTerminationConfirmationTimeout + lateTerminationMargin;
+    private readonly TaskCompletionSource? lateTerminationGate = lateTerminationGateOverride;
     private readonly Action<string> updateApplyOutput =
         updateApplyDiagnostic ?? (message => Console.Error.WriteLine(message));
     private AppSettings settings = offscreenPlacement ? new(Placement: OffscreenPlacement) : new();
@@ -1179,7 +1181,10 @@ internal sealed class NativeSmokeRuntime(
             {
                 _ = Task.Run(async () =>
                 {
-                    await Task.Delay(fixture.lateTerminationDelay).ConfigureAwait(false);
+                    if (fixture.lateTerminationGate is not null)
+                        await fixture.lateTerminationGate.Task.ConfigureAwait(false);
+                    else
+                        await Task.Delay(fixture.lateTerminationDelay).ConfigureAwait(false);
                     Terminated?.Invoke();
                 });
                 return;
