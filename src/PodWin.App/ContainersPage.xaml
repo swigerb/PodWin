@@ -345,6 +345,12 @@
                                    AutomationProperties.HeadingLevel="Level2"
                                    Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"
                                    Visibility="Collapsed" />
+                        <TextBlock x:Name="ContainerSelectionTarget"
+                                   Text="{x:Bind ViewModel.SelectionTargetText, Mode=OneWay}"
+                                   AutomationProperties.AutomationId="ContainerSelectionTarget"
+                                   ToolTipService.ToolTip="{x:Bind ViewModel.SelectionTargetText, Mode=OneWay}"
+                                   MaxWidth="{StaticResource PodWinInspectorPaneWidth}" MaxLines="1"
+                                   TextTrimming="CharacterEllipsis" />
                         <Grid x:Name="ContainerSelectionActions" ColumnSpacing="{StaticResource PodWinSpaceSmall}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -414,12 +420,7 @@
                         </Grid>
                         <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}"
                                     Visibility="{x:Bind ViewModel.HasSingleSelection, Mode=OneWay}">
-                            <TextBlock x:Name="ContainerSelectionTarget"
-                                       Text="{x:Bind ViewModel.SelectionTargetText, Mode=OneWay}"
-                                       AutomationProperties.AutomationId="ContainerSelectionTarget"
-                                       ToolTipService.ToolTip="{x:Bind ViewModel.SelectionTargetText, Mode=OneWay}"
-                                       MaxWidth="{StaticResource PodWinInspectorPaneWidth}" MaxLines="1"
-                                       TextTrimming="CharacterEllipsis" />
+
                             <StackPanel x:Name="ContainerInspectorActions" Orientation="Horizontal"
                                         Spacing="{StaticResource PodWinSpaceSmall}">
                                 <Button x:Uid="ContainerInspectorLogs" AutomationProperties.AutomationId="ContainerInspectorLogs"
