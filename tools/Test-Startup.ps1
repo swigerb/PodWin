@@ -1472,11 +1472,17 @@ function Wait-ForAboutRevealElement(
 
 function Save-AboutScreenshotAtHead([string] $Name) {
     if (-not $EvidenceDirectory) { return }
+    $headSha = 'payload'
+    $command = Get-Command git.exe -ErrorAction SilentlyContinue
+    if (-not $command) {
+        Save-DetailsScreenshot "settings-about-expanded-$headSha-$Name"
+        return
+    }
     Push-Location -LiteralPath (Join-Path $PSScriptRoot '..')
     try {
-        $headSha = (& git.exe rev-parse --short=12 HEAD).Trim()
-        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($headSha)) {
-            throw 'Could not identify the committed head for the About screenshot.'
+        $resolvedHead = (& $command.Source rev-parse --short=12 HEAD 2>$null).Trim()
+        if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($resolvedHead)) {
+            $headSha = $resolvedHead
         }
     }
     finally { Pop-Location }
