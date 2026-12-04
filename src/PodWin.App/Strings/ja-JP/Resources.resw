@@ -5161,4 +5161,39 @@ ID: {1}
   <data name="AboutResourcesGroup.Text" xml:space="preserve">
     <value>リソース</value>
   </data>
+  <data name="ImagesPrune.Content" xml:space="preserve"><value>未使用のイメージを削除…</value></data>
+  <data name="ImagesPrune.AutomationProperties.Name" xml:space="preserve"><value>未使用のイメージを削除</value></data>
+  <data name="ImagesPrune.AccessKey" xml:space="preserve"><value>U</value></data>
+  <data name="ImageRemoveAction.Text" xml:space="preserve"><value>削除…</value></data>
+  <data name="ImageRemoveAction.AutomationProperties.Name" xml:space="preserve"><value>イメージを削除</value></data>
+  <data name="ImagesRemoveTitle" xml:space="preserve"><value>{0} を削除しますか?</value></data>
+  <data name="ImagesPruneTitle" xml:space="preserve"><value>このプレビューにある未使用のイメージをすべて削除しますか?</value></data>
+  <data name="ImagesMutationFieldTargets" xml:space="preserve"><value>イメージ</value></data>
+  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>使用しているコンテナー</value></data>
+  <data name="ImagesMutationFieldForce" xml:space="preserve"><value>強制削除</value></data>
+  <data name="ImagesRemoveForceEnabled" xml:space="preserve"><value>はい (--force)</value></data>
+  <data name="ImagesRemoveForceDisabled" xml:space="preserve"><value>いいえ</value></data>
+  <data name="ImagesRemoveExplanation" xml:space="preserve"><value>これらの特定のイメージは完全に削除されます。この操作は元に戻せません。既定では強制オプションは使用されません。強制チェック ボックスを選択しない限り、使用中のイメージは拒否されます。</value></data>
+  <data name="ImagesRemoveForceExplanation" xml:space="preserve"><value>これらの特定のイメージは完全に削除され、復元できません。イメージが使用中か、使用状況が不明なため、明示的に --force を許可しています。</value></data>
+  <data name="ImagesRemoveForceOption" xml:space="preserve"><value>コンテナーがこのイメージを使用している場合、または使用状況が不明な場合も削除します。これは使用中の保護を無効にします。</value></data>
+  <data name="ImagesPruneExplanation" xml:space="preserve"><value>このプレビューに記載されたすべての特定のイメージは完全に削除され、復元できません。強制オプションは使用されず、他のイメージは削除されません。</value></data>
+  <data name="ImagesRemoveConfirm" xml:space="preserve"><value>イメージを削除</value></data>
+  <data name="ImagesRemoveUnavailableCapability" xml:space="preserve"><value>このデバイス、WSLc のバージョン、または現在のインベントリ状態では、イメージを削除できません。</value></data>
+  <data name="ImagesRemoveUnavailableLoading" xml:space="preserve"><value>インベントリの読み込み中は、イメージを削除できません。</value></data>
+  <data name="ImagesRemoveUnavailableStale" xml:space="preserve"><value>現在のインベントリが古いか、読み取れなかったため、イメージを削除できません。</value></data>
+  <data name="ImagesRemoveUnavailableDisconnected" xml:space="preserve"><value>WSLc セッションに接続されるまで、イメージを削除できません。</value></data>
+  <data name="ImagesRemoveUnavailableInventory" xml:space="preserve"><value>この行が現在のインベントリに存在しないため、イメージを削除できません。</value></data>
+  <data name="ImagesPruneUnavailableUnknownUsage" xml:space="preserve"><value>正確な使用状況のプレビューを作成できないため、未使用のイメージを削除できません。</value></data>
+  <data name="ImagesRemoveForceConfirm" xml:space="preserve"><value>強制的に削除</value></data>
+  <data name="ImagesPruneConfirm" xml:space="preserve"><value>未使用のイメージを削除</value></data>
+  <data name="ImagesPruneNothingToRemove" xml:space="preserve"><value>削除するものはありません。正確なプレビューに一致する未使用のイメージがありません。</value></data>
+  <data name="ImagesMutationRefreshUnknown" xml:space="preserve"><value>イメージ インベントリを更新できませんでした。現在のインベントリは不明です。</value></data>
+  <data name="ImagesMutationItemSucceeded" xml:space="preserve"><value>{0}: 削除済み。</value></data>
+  <data name="ImagesMutationItemFailed" xml:space="preserve"><value>{0}: 削除に失敗しました。</value></data>
+  <data name="ImagesMutationItemNotAttempted" xml:space="preserve"><value>{0}: 実行されませんでした。</value></data>
+  <data name="ImagesMutationItemUnknown" xml:space="preserve"><value>{0}: 結果が不明です。</value></data>
+  <data name="ImagesMutationItemMultipleReferences" xml:space="preserve"><value>{0}: 複数のリポジトリから参照されているため、削除に失敗しました。</value></data>
+  <data name="ImagesMutationItemInUse" xml:space="preserve"><value>{0}: イメージが使用中のため、削除に失敗しました。</value></data>
+  <data name="ImagesMutationItemSessionMissing" xml:space="preserve"><value>{0}: 選択したセッションが見つからないため、削除に失敗しました。</value></data>
+  <data name="ImagesMutationItemMissing" xml:space="preserve"><value>{0}: イメージが見つからないため、削除に失敗しました。</value></data>
 </root>

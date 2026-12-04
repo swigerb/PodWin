@@ -9596,7 +9596,26 @@ function Assert-ImageRemoveJourney {
     }
     $force = Wait-ForUi { By-Id 'ImageRemoveForce' } 'explicit image force option'
     $force.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+    $forceValue = Wait-ForUi {
+        $element = By-Id 'ConsentFieldValue3'
+        if ($element -and (Read-ElementText $element) -ceq 'Yes (--force)') { $element }
+    } 'image Remove force consent field after opt-in'
+    $primary = Wait-ForUi { By-Id 'PrimaryButton' } 'image Remove force primary button'
+    if ($forceValue.Current.Name -cne 'Yes (--force)' -or
+        $primary.Current.Name -cne 'Remove with force') {
+        throw 'The opted-in image Remove confirmation did not update its accessible force state and action.'
+    }
     Save-DetailsScreenshot 'image-remove-confirm-dark'
+    $force.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+    $forceValue = Wait-ForUi {
+        $element = By-Id 'ConsentFieldValue3'
+        if ($element -and (Read-ElementText $element) -ceq 'No') { $element }
+    } 'image Remove force consent field after opt-out'
+    $primary = Wait-ForUi { By-Id 'PrimaryButton' } 'image Remove non-force primary button'
+    if ($forceValue.Current.Name -cne 'No' -or
+        $primary.Current.Name -cne 'Remove image') {
+        throw 'The opted-out image Remove confirmation did not restore its accessible force state and action.'
+    }
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (By-Id 'ConsentFieldValue0') } `
         'image Remove confirmation to close after Cancel'

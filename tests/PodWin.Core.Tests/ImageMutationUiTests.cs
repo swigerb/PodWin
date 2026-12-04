@@ -34,6 +34,43 @@ public sealed class ImageMutationUiTests
     }
 
     [Fact]
+    public void RemoveConsentForceToggleUpdatesFieldExplanationAndPrimaryButton()
+    {
+        var inventory = new Inventory(
+            [new("container", "web", "smoke:latest", "running", "Up", "")],
+            [new(imageId, "smoke", "latest", "1 MB")],
+            DateTimeOffset.UtcNow);
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [imageId]);
+        var initial = ImageConsentText.Mutation(
+            LocalizationTests.English, session, inventory, plan);
+
+        var forced = ImageConsentText.WithRemoveForce(
+            LocalizationTests.English, initial, true);
+        Assert.Equal("Yes (--force)", forced.Fields[3].Value);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ImagesRemoveForceExplanation"),
+            forced.Explanation);
+        Assert.Equal("Remove with force", forced.PrimaryButton);
+
+        var notForced = ImageConsentText.WithRemoveForce(
+            LocalizationTests.English, forced, false);
+        Assert.Equal("No", notForced.Fields[3].Value);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ImagesRemoveExplanation"),
+            notForced.Explanation);
+        Assert.Equal("Remove image", notForced.PrimaryButton);
+
+        var dialog = SourceTree.Read(@"src\PodWin.App\ImageMutationDialog.cs")
+            .ReplaceLineEndings("\n");
+        Assert.Contains(
+            "force.Checked += (_, _) => UpdateForceConsent(true);",
+            dialog, StringComparison.Ordinal);
+        Assert.Contains(
+            "force.Unchecked += (_, _) => UpdateForceConsent(false);",
+            dialog, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void SharedConsentPresenterDefaultsEveryImageMutationDialogToCancel()
     {
         var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs")

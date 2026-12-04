@@ -46,6 +46,18 @@ internal static class ImageMutationDialog
             DefaultButton = ContentDialogButton.Close
         };
         AutomationProperties.SetName(dialog, prompt.Content.Title);
+        if (force is not null)
+        {
+            void UpdateForceConsent(bool enabled)
+            {
+                var content = ImageConsentText.WithRemoveForce(strings, prompt.Content, enabled);
+                layout.Children[0] = ConsentLayout.Build(content);
+                dialog.PrimaryButtonText = content.PrimaryButton;
+            }
+
+            force.Checked += (_, _) => UpdateForceConsent(true);
+            force.Unchecked += (_, _) => UpdateForceConsent(false);
+        }
         dialog.Opened += async (_, _) =>
         {
             await Task.Delay(50);

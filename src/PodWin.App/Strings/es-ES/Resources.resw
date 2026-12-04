@@ -5162,4 +5162,39 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="AboutResourcesGroup.Text" xml:space="preserve">
     <value>Recursos</value>
   </data>
+  <data name="ImagesPrune.Content" xml:space="preserve"><value>Eliminar imágenes sin usar…</value></data>
+  <data name="ImagesPrune.AutomationProperties.Name" xml:space="preserve"><value>Eliminar imágenes sin usar</value></data>
+  <data name="ImagesPrune.AccessKey" xml:space="preserve"><value>U</value></data>
+  <data name="ImageRemoveAction.Text" xml:space="preserve"><value>Eliminar…</value></data>
+  <data name="ImageRemoveAction.AutomationProperties.Name" xml:space="preserve"><value>Eliminar imagen</value></data>
+  <data name="ImagesRemoveTitle" xml:space="preserve"><value>¿Eliminar {0}?</value></data>
+  <data name="ImagesPruneTitle" xml:space="preserve"><value>¿Eliminar todas las imágenes sin usar de esta vista previa?</value></data>
+  <data name="ImagesMutationFieldTargets" xml:space="preserve"><value>Imágenes</value></data>
+  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>Contenedores que las usan</value></data>
+  <data name="ImagesMutationFieldForce" xml:space="preserve"><value>Eliminación forzada</value></data>
+  <data name="ImagesRemoveForceEnabled" xml:space="preserve"><value>Sí (--force)</value></data>
+  <data name="ImagesRemoveForceDisabled" xml:space="preserve"><value>No</value></data>
+  <data name="ImagesRemoveExplanation" xml:space="preserve"><value>Estas imágenes concretas se eliminarán de forma permanente. Esta acción no se puede deshacer. De forma predeterminada, no se usa la opción forzada; las imágenes en uso se rechazan a menos que seleccione la casilla de forzado.</value></data>
+  <data name="ImagesRemoveForceExplanation" xml:space="preserve"><value>Estas imágenes concretas se eliminarán de forma permanente y no se podrán recuperar. Está permitiendo explícitamente --force porque una imagen está en uso o se desconoce su uso.</value></data>
+  <data name="ImagesRemoveForceOption" xml:space="preserve"><value>Eliminar también si los contenedores usan esta imagen o se desconoce su uso. Esto omite la protección de imágenes en uso.</value></data>
+  <data name="ImagesPruneExplanation" xml:space="preserve"><value>Todas las imágenes concretas enumeradas en esta vista previa se eliminarán de forma permanente y no se podrán recuperar. No se usará la opción forzada ni se eliminará ninguna otra imagen.</value></data>
+  <data name="ImagesRemoveConfirm" xml:space="preserve"><value>Eliminar imagen</value></data>
+  <data name="ImagesRemoveUnavailableCapability" xml:space="preserve"><value>La eliminación de imágenes no está disponible para este dispositivo, la versión de WSLc o el estado actual del inventario.</value></data>
+  <data name="ImagesRemoveUnavailableLoading" xml:space="preserve"><value>La eliminación de imágenes no está disponible mientras se carga el inventario.</value></data>
+  <data name="ImagesRemoveUnavailableStale" xml:space="preserve"><value>La eliminación de imágenes no está disponible porque el inventario actual está desactualizado o no se pudo leer.</value></data>
+  <data name="ImagesRemoveUnavailableDisconnected" xml:space="preserve"><value>La eliminación de imágenes no está disponible hasta que se conecte una sesión de WSLc.</value></data>
+  <data name="ImagesRemoveUnavailableInventory" xml:space="preserve"><value>La eliminación de imágenes no está disponible porque esta fila ya no forma parte del inventario actual.</value></data>
+  <data name="ImagesPruneUnavailableUnknownUsage" xml:space="preserve"><value>No se pueden eliminar imágenes sin usar porque no es posible crear una vista previa exacta de su uso.</value></data>
+  <data name="ImagesRemoveForceConfirm" xml:space="preserve"><value>Eliminar forzadamente</value></data>
+  <data name="ImagesPruneConfirm" xml:space="preserve"><value>Eliminar imágenes sin usar</value></data>
+  <data name="ImagesPruneNothingToRemove" xml:space="preserve"><value>No hay nada que eliminar. Ninguna imagen sin usar coincide con la vista previa exacta.</value></data>
+  <data name="ImagesMutationRefreshUnknown" xml:space="preserve"><value>No se pudo actualizar el inventario de imágenes. Se desconoce el inventario actual.</value></data>
+  <data name="ImagesMutationItemSucceeded" xml:space="preserve"><value>{0}: eliminada.</value></data>
+  <data name="ImagesMutationItemFailed" xml:space="preserve"><value>{0}: error al eliminar.</value></data>
+  <data name="ImagesMutationItemNotAttempted" xml:space="preserve"><value>{0}: no se intentó.</value></data>
+  <data name="ImagesMutationItemUnknown" xml:space="preserve"><value>{0}: resultado desconocido.</value></data>
+  <data name="ImagesMutationItemMultipleReferences" xml:space="preserve"><value>{0}: no se pudo eliminar porque varios repositorios hacen referencia a la imagen.</value></data>
+  <data name="ImagesMutationItemInUse" xml:space="preserve"><value>{0}: no se pudo eliminar porque la imagen está en uso.</value></data>
+  <data name="ImagesMutationItemSessionMissing" xml:space="preserve"><value>{0}: no se pudo eliminar porque no se encontró la sesión seleccionada.</value></data>
+  <data name="ImagesMutationItemMissing" xml:space="preserve"><value>{0}: no se pudo eliminar porque no se encontró la imagen.</value></data>
 </root>

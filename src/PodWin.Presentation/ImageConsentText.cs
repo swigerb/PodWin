@@ -5,6 +5,34 @@ namespace PodWin.Presentation;
 
 public static class ImageConsentText
 {
+    public static ConsentContent WithRemoveForce(
+        IUiStrings strings,
+        ConsentContent content,
+        bool force)
+    {
+        ArgumentNullException.ThrowIfNull(strings);
+        ArgumentNullException.ThrowIfNull(content);
+        if (content.Fields.Length != 4)
+            throw new ArgumentException("Image Remove consent must contain four fields.", nameof(content));
+
+        var forceField = content.Fields[3] with
+        {
+            Value = strings.GetString(force
+                ? "ImagesRemoveForceEnabled"
+                : "ImagesRemoveForceDisabled")
+        };
+        return content with
+        {
+            Fields = content.Fields.SetItem(3, forceField),
+            Explanation = strings.GetString(force
+                ? "ImagesRemoveForceExplanation"
+                : "ImagesRemoveExplanation"),
+            PrimaryButton = strings.GetString(force
+                ? "ImagesRemoveForceConfirm"
+                : "ImagesRemoveConfirm")
+        };
+    }
+
     public static ConsentContent Mutation(
         IUiStrings strings,
         RuntimeSession session,
