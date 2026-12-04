@@ -1614,6 +1614,72 @@
   <data name="ShellNotConnectedTitle" xml:space="preserve">
     <value>Non connecté</value>
   </data>
+  <data name="SessionEventsAction.Content" xml:space="preserve">
+    <value>Observer les événements de la session</value>
+  </data>
+  <data name="SessionEventsAction.AutomationProperties.Name" xml:space="preserve">
+    <value>Observer les événements de la session exacte appartenant à PodWin</value>
+  </data>
+  <data name="SessionEventsDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Démarrer l’observation</value>
+  </data>
+  <data name="SessionEventsTitle" xml:space="preserve">
+    <value>Observer les événements de la session : {0}</value>
+  </data>
+  <data name="SessionEventsConsentExplanation.Text" xml:space="preserve">
+    <value>Le démarrage autorise l’observation des événements futurs de cette session exacte appartenant à PodWin et en cours d’exécution tant que cette boîte de dialogue reste ouverte. Les événements antérieurs au démarrage ne sont pas disponibles.</value>
+  </data>
+  <data name="SessionEventsSessionLabel.Text" xml:space="preserve">
+    <value>Session</value>
+  </data>
+  <data name="SessionEventsSessionIdLabel.Text" xml:space="preserve">
+    <value>ID de session</value>
+  </data>
+  <data name="SessionEventsList.AutomationProperties.Name" xml:space="preserve">
+    <value>Chronologie des événements du cycle de vie de la session</value>
+  </data>
+  <data name="SessionEventsIdleStatus" xml:space="preserve">
+    <value>Aucune observation en cours. Choisissez Démarrer l’observation pour donner votre consentement.</value>
+  </data>
+  <data name="SessionEventsIdleEmpty" xml:space="preserve">
+    <value>Aucun événement n’est encore disponible. Les événements antérieurs au démarrage ne sont pas affichés.</value>
+  </data>
+  <data name="SessionEventsWatchingStatus" xml:space="preserve">
+    <value>Observation de cette session exacte en cours.</value>
+  </data>
+  <data name="SessionEventsWatchingEmpty" xml:space="preserve">
+    <value>Aucun événement n’est arrivé depuis le démarrage.</value>
+  </data>
+  <data name="SessionEventsStoppedStatus" xml:space="preserve">
+    <value>Observation arrêtée. Redémarrez-la pour ouvrir une nouvelle observation.</value>
+  </data>
+  <data name="SessionEventsStoppedEmpty" xml:space="preserve">
+    <value>Aucun événement n’a été reçu pendant cette observation.</value>
+  </data>
+  <data name="SessionEventsEndedStatus" xml:space="preserve">
+    <value>Observation des événements déconnectée : le flux s’est terminé. Cette chronologie est incomplète.</value>
+  </data>
+  <data name="SessionEventsFailedStatus" xml:space="preserve">
+    <value>Observation des événements déconnectée : le flux a échoué. Cette chronologie est incomplète.</value>
+  </data>
+  <data name="SessionEventsDisconnectedStatus" xml:space="preserve">
+    <value>Observation des événements déconnectée : la session ou son propriétaire a changé. Cette chronologie est incomplète.</value>
+  </data>
+  <data name="SessionEventsDisconnectedEmpty" xml:space="preserve">
+    <value>Le propriétaire a changé avant la réception de tout événement. Démarrez une nouvelle observation.</value>
+  </data>
+  <data name="SessionEventsCapNote" xml:space="preserve">
+    <value>Les 100 événements les plus récents sont affichés. Les événements plus anciens ont été supprimés de cette vue ouverte.</value>
+  </data>
+  <data name="SessionEventsStart" xml:space="preserve">
+    <value>Démarrer l’observation</value>
+  </data>
+  <data name="SessionEventsStop" xml:space="preserve">
+    <value>Arrêter l’observation</value>
+  </data>
+  <data name="SessionEventsClose" xml:space="preserve">
+    <value>Fermer</value>
+  </data>
   <data name="ShellSessionStatusUnknown" xml:space="preserve">
     <value>État de la session inconnu</value>
   </data>
