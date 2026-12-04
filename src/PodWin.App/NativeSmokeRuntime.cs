@@ -549,6 +549,8 @@ internal sealed class NativeSmokeRuntime(
     internal int NetworkMutations => Volatile.Read(ref networkMutations);
     private int containerMutations;
     internal int ContainerMutations => Volatile.Read(ref containerMutations);
+    private int resourceUsageReads;
+    internal int ResourceUsageReads => Volatile.Read(ref resourceUsageReads);
 
     private const string volumeInspectJson = """
         [{"Name":"smoke-volume","Driver":"local","CreatedAt":"2026-01-01T00:00:00Z",
@@ -563,6 +565,36 @@ internal sealed class NativeSmokeRuntime(
         ArgumentNullException.ThrowIfNull(options);
         Record("logs:follow");
         return new SmokeLogSource(options.Since == NaturalLogEndSince);
+    }
+
+    internal Task<IReadOnlyList<ContainerStatsSample>> ReadResourceUsageAsync(
+        RuntimeSession confirmedTarget, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (gate)
+        {
+            if (!ownedRegistered || confirmedTarget != new RuntimeSession(70, "PodWin"))
+                throw new InvalidOperationException("The exact synthetic owned target is required.");
+            Interlocked.Increment(ref resourceUsageReads);
+            trace.Add("owned:stats");
+        }
+        Changed?.Invoke();
+        IReadOnlyList<ContainerStatsSample> rows =
+        [
+            new()
+            {
+                ID = "smoke-stats-missing", Name = "smoke-web",
+                CPUPerc = "", MemUsage = "Not available", MemPerc = "", NetIO = "",
+                BlockIO = "", PIDs = 0
+            },
+            new()
+            {
+                ID = "smoke-stats-zero", Name = "smoke-zero",
+                CPUPerc = "0.00%", MemUsage = "0B / 1GiB", MemPerc = "0.00%", NetIO = "0B / 0B",
+                BlockIO = "0B / 0B", PIDs = 0
+            }
+        ];
+        return Task.FromResult(rows);
     }
 
     internal void CopyInspectText(string text)
