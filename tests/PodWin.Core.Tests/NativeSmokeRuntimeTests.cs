@@ -5635,6 +5635,18 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("ContainerDetailsNetworkingMountsLabel_Ports", alignment,
             StringComparison.Ordinal);
+        Assert.Contains(
+            "$labelLefts.Add($label.Current.BoundingRectangle.Right)",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "$valueLefts.Add($value.Current.BoundingRectangle.Right)",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "$labelLefts.Add($label.Current.BoundingRectangle.Left)",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "$valueLefts.Add($value.Current.BoundingRectangle.Left)",
+            alignment, StringComparison.Ordinal);
         Assert.Contains("PropertyGridAlignmentFailed", alignment, StringComparison.Ordinal);
         var containerPseudo = FunctionBody(
             script, "function Assert-PseudoLocaleContainerDetails {");
@@ -7490,6 +7502,7 @@ public sealed class NativeSmokeRuntimeTests
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         var alignment = FunctionBody(source, "function Assert-InventoryHeaderColumnsAligned(");
+        var edgeDeltas = FunctionBody(source, "function Get-InventoryHeaderEdgeDeltas(");
 
         Assert.Contains(
             "Cell = Find-DescendantByIdPrefix $Row 'VolumesRowActionsCell_';\n" +
@@ -7498,8 +7511,25 @@ public sealed class NativeSmokeRuntimeTests
             alignment, StringComparison.Ordinal);
         Assert.DoesNotContain("RightCell =", alignment, StringComparison.Ordinal);
         Assert.Contains(
-            "$rightDelta = [Math]::Abs($headerBounds.Right - $cellBounds.Right)",
+            "$edgeDeltas = Get-InventoryHeaderEdgeDeltas $headerBounds $cellBounds",
             alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "$leadingDelta = if ($RightToLeft) {\n" +
+            "        [Math]::Abs($HeaderBounds.Right - $CellBounds.Right)\n" +
+            "    } else {\n" +
+            "        [Math]::Abs($HeaderBounds.Left - $CellBounds.Left)\n" +
+            "    }",
+            edgeDeltas, StringComparison.Ordinal);
+        Assert.Contains(
+            "$trailingDelta = if ($RightToLeft) {\n" +
+            "        [Math]::Abs($HeaderBounds.Left - $CellBounds.Left)\n" +
+            "    } else {\n" +
+            "        [Math]::Abs($HeaderBounds.Right - $CellBounds.Right)\n" +
+            "    }",
+            edgeDeltas,
+            StringComparison.Ordinal);
+        Assert.Contains("if ($leadingDelta -gt 2 -or $trailingDelta -gt 2)", alignment,
+            StringComparison.Ordinal);
         Assert.Contains(
             "if ($RightToLeft -and $detailsBounds.Left -lt $moreBounds.Right - 2)",
             alignment, StringComparison.Ordinal);
@@ -8218,12 +8248,101 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void NativeSmokeGeometryAssertionsUseTheMirroredLeadingEdgeInRightToLeft()
+    {
+        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+
+        var consent = FunctionBody(source, "function Assert-ConsentLayout(");
+        Assert.Contains("if ($RightToLeft)", consent, StringComparison.Ordinal);
+        Assert.Contains("$labelRect.Left -lt $valueRect.Right - $dialogTolerance", consent,
+            StringComparison.Ordinal);
+        Assert.Contains("$labelRect.Left - $valueRect.Right", consent, StringComparison.Ordinal);
+        Assert.Contains("$labelRect.Right -gt $valueRect.Left + $dialogTolerance", consent,
+            StringComparison.Ordinal);
+        Assert.Contains("$valueRect.Left - $labelRect.Right", consent, StringComparison.Ordinal);
+
+        var inventory = FunctionBody(source, "function Get-InventoryHeaderEdgeDeltas(");
+        Assert.Contains("$leadingDelta = if ($RightToLeft)", inventory, StringComparison.Ordinal);
+        Assert.Contains("$HeaderBounds.Right - $CellBounds.Right", inventory,
+            StringComparison.Ordinal);
+        Assert.Contains("$HeaderBounds.Left - $CellBounds.Left", inventory,
+            StringComparison.Ordinal);
+        Assert.Contains("$trailingDelta = if ($RightToLeft)", inventory,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($leadingDelta -gt 2 -or $trailingDelta -gt 2)",
+            FunctionBody(source, "function Assert-InventoryHeaderColumnsAligned("),
+            StringComparison.Ordinal);
+
+        var networks = FunctionBody(source, "function Assert-NetworkColumnAlignment(");
+        Assert.Contains("$delta = if ($RightToLeft)", networks, StringComparison.Ordinal);
+        Assert.Contains(
+            "$header.Current.BoundingRectangle.Right - $cell.Current.BoundingRectangle.Right",
+            networks, StringComparison.Ordinal);
+        Assert.Contains(
+            "$header.Current.BoundingRectangle.Left - $cell.Current.BoundingRectangle.Left",
+            networks, StringComparison.Ordinal);
+
+        var sandboxes = FunctionBody(source, "function Assert-AgentSandboxesJourney {");
+        Assert.Contains("$buttonGap = if ($RightToLeft)", sandboxes, StringComparison.Ordinal);
+        Assert.Contains("$idBounds.Left - $buttonBounds.Right", sandboxes,
+            StringComparison.Ordinal);
+        Assert.Contains("$buttonBounds.Left - $idBounds.Right", sandboxes,
+            StringComparison.Ordinal);
+
+        var card = FunctionBody(source, "function Get-DialogCardRect(");
+        Assert.Contains("$client.Left + $left * $scale", card, StringComparison.Ordinal);
+        Assert.DoesNotContain("$client.Right - $left * $scale", card,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task InventoryHeaderEdgeDeltasDetectEachPhysicalEdgeInBothDirections()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-InventoryHeaderEdgeDeltas"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $header = [System.Windows.Rect]::new(100, 100, 400, 50)
+            $leftOnly = [System.Windows.Rect]::new(104, 100, 396, 50)
+            $rightOnly = [System.Windows.Rect]::new(100, 100, 404, 50)
+            $RightToLeft = $false
+            $ltrLeft = Get-InventoryHeaderEdgeDeltas $header $leftOnly
+            $ltrRight = Get-InventoryHeaderEdgeDeltas $header $rightOnly
+            $RightToLeft = $true
+            $rtlLeft = Get-InventoryHeaderEdgeDeltas $header $leftOnly
+            $rtlRight = Get-InventoryHeaderEdgeDeltas $header $rightOnly
+            @(
+                [pscustomobject]@{ Name = 'ltr-left'; Leading = $ltrLeft.Leading; Trailing = $ltrLeft.Trailing }
+                [pscustomobject]@{ Name = 'ltr-right'; Leading = $ltrRight.Leading; Trailing = $ltrRight.Trailing }
+                [pscustomobject]@{ Name = 'rtl-left'; Leading = $rtlLeft.Leading; Trailing = $rtlLeft.Trailing }
+                [pscustomobject]@{ Name = 'rtl-right'; Leading = $rtlRight.Leading; Trailing = $rtlRight.Trailing }
+            ) | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Inventory edge probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(
+            run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Last());
+        var cases = document.RootElement.EnumerateArray()
+            .ToDictionary(element => element.GetProperty("Name").GetString()!,
+                element => (
+                    element.GetProperty("Leading").GetDouble(),
+                    element.GetProperty("Trailing").GetDouble()));
+        Assert.Equal((4.0, 0.0), cases["ltr-left"]);
+        Assert.Equal((0.0, 4.0), cases["ltr-right"]);
+        Assert.Equal((0.0, 4.0), cases["rtl-left"]);
+        Assert.Equal((4.0, 0.0), cases["rtl-right"]);
+    }
+
+    [Fact]
     public async Task DialogGeometryCenterAssertionRejectsVerticalShift()
     {
         var run = await RunExtractedHarnessFunctionsAsync(
             ["Get-DialogCardRect", "Assert-DialogCentered"],
             """
             Add-Type -AssemblyName WindowsBase
+            $RightToLeft = $false
             $centered = [pscustomobject]@{
                 Root = [pscustomobject]@{
                     Current = [pscustomobject]@{
@@ -8237,6 +8356,21 @@ public sealed class NativeSmokeRuntimeTests
                 }
             }
             Assert-DialogCentered 'Container details' 'Light' 'Minimum' $centered
+            $mirrored = [pscustomobject]@{
+                Root = [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        BoundingRectangle = [System.Windows.Rect]::new(100, 100, 900, 640)
+                    }
+                }
+                Close = [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        ItemStatus = 'DialogCardLeft=125;DialogCardTop=40;DialogCardWidth=650;DialogCardHeight=560;RasterizationScale=1'
+                    }
+                }
+            }
+            $RightToLeft = $true
+            Assert-DialogCentered 'Container details' 'Light' 'Minimum (RTL)' $mirrored
+            $RightToLeft = $false
             $shifted = [pscustomobject]@{
                 Root = [pscustomobject]@{
                     Current = [pscustomobject]@{
@@ -8725,6 +8859,11 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(
             "native Passthrough size differs by $nativeWidthDelta by $nativeHeightDelta px",
             alignment, StringComparison.Ordinal);
+        Assert.Contains("$barHeightExcess = $close.Height - $r.Bar.Height", alignment,
+            StringComparison.Ordinal);
+        Assert.Contains("if ($barHeightExcess -gt 2)", alignment, StringComparison.Ordinal);
+        Assert.DoesNotContain("if ([Math]::Abs($barHeightExcess) -gt 2", alignment,
+            StringComparison.Ordinal);
 
         var titleBarJourney = FunctionBody(harness, "function Assert-TitleBarJourney {");
         Assert.Contains("Assert-TitleBarCaptionAlignment 'left-to-right'",
@@ -8735,6 +8874,12 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("Assert-TitleBarCaptionAlignment 'minimum size'",
             FunctionBody(harness, "function Set-MinimumWindow {"),
+            StringComparison.Ordinal);
+        Assert.Contains("if ($RightToLeft -and -not $TitleBar) {", harness,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "NOTE: -RightToLeft is combined with -TitleBar; TitleBar runs its own right-to-left phase.",
+            harness,
             StringComparison.Ordinal);
     }
 

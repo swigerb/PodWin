@@ -2488,7 +2488,11 @@ function Assert-NetworkColumnAlignment($NetworkList) {
         if ($header.Current.BoundingRectangle.Bottom -gt $NetworkList.Current.BoundingRectangle.Top + 2) {
             throw "$($column.Label) network header overlaps the scrolling results list."
         }
-        $delta = [Math]::Abs($header.Current.BoundingRectangle.Left - $cell.Current.BoundingRectangle.Left)
+        $delta = if ($RightToLeft) {
+            [Math]::Abs($header.Current.BoundingRectangle.Right - $cell.Current.BoundingRectangle.Right)
+        } else {
+            [Math]::Abs($header.Current.BoundingRectangle.Left - $cell.Current.BoundingRectangle.Left)
+        }
         if ($delta -gt $alignmentTolerance) {
             $deltaDip = $delta / (Get-NativeScale).Rasterization
             [Console]::Error.WriteLine("NetworkColumnAlignmentFailed; Column=$($column.Label); Delta=$deltaDip; Header=$($header.Current.BoundingRectangle); Cell=$($cell.Current.BoundingRectangle); List=$($NetworkList.Current.BoundingRectangle)")
@@ -5734,7 +5738,11 @@ function Assert-AgentSandboxesJourney {
             $buttonBounds = $copyContainer.Current.BoundingRectangle
             $idCenterY = $idBounds.Top + $idBounds.Height / 2
             $buttonCenterY = $buttonBounds.Top + $buttonBounds.Height / 2
-            $buttonGap = $buttonBounds.Left - $idBounds.Right
+            $buttonGap = if ($RightToLeft) {
+                $idBounds.Left - $buttonBounds.Right
+            } else {
+                $buttonBounds.Left - $idBounds.Right
+            }
             $adjacencyLimit = 14 * $rasterizationScale
             $adjacent = $containerIdText -and $buttonGap -ge -1 -and $buttonGap -le $adjacencyLimit -and
                 [Math]::Abs($buttonCenterY - $idCenterY) -le $centerTolerance
@@ -6563,15 +6571,20 @@ function Assert-ContainerOverviewAlignment {
         $value = Wait-InViewport { By-Id $rows[$row][1] } "$row Overview value"
         Assert-TextElementFits $label "$row label"
         Assert-TextElementFits $value "$row value"
-        $labelLefts.Add($label.Current.BoundingRectangle.Left)
-        $valueLefts.Add($value.Current.BoundingRectangle.Left)
+        if ($RightToLeft) {
+            $labelLefts.Add($label.Current.BoundingRectangle.Right)
+            $valueLefts.Add($value.Current.BoundingRectangle.Right)
+        } else {
+            $labelLefts.Add($label.Current.BoundingRectangle.Left)
+            $valueLefts.Add($value.Current.BoundingRectangle.Left)
+        }
     }
     $labelSpread = $labelLefts | Measure-Object -Maximum -Minimum
     $valueSpread = $valueLefts | Measure-Object -Maximum -Minimum
     if ($labelSpread.Maximum - $labelSpread.Minimum -gt 1 -or
         $valueSpread.Maximum - $valueSpread.Minimum -gt 1) {
         [Console]::Error.WriteLine(
-            "PropertyGridAlignmentFailed; Labels=$($labelLefts -join ','); Values=$($valueLefts -join ',')")
+            "PropertyGridAlignmentFailed; Edges=$($labelLefts -join ','); Values=$($valueLefts -join ','); Direction=$(if ($RightToLeft) { 'RightToLeft' } else { 'LeftToRight' })")
         throw 'Container Overview property labels or values are not column-aligned across cards.'
     }
     Write-Host ("PASS: Container Overview labels x={0:F1} and values x={1:F1} align across Runtime and Networking cards." -f
@@ -7479,6 +7492,23 @@ function Assert-FooterSnapshotText([string] $Scenario) {
     Write-Host "PASS: footer snapshot; Scenario=$Scenario; Text=$actual"
 }
 
+function Get-InventoryHeaderEdgeDeltas($HeaderBounds, $CellBounds) {
+    $leadingDelta = if ($RightToLeft) {
+        [Math]::Abs($HeaderBounds.Right - $CellBounds.Right)
+    } else {
+        [Math]::Abs($HeaderBounds.Left - $CellBounds.Left)
+    }
+    $trailingDelta = if ($RightToLeft) {
+        [Math]::Abs($HeaderBounds.Left - $CellBounds.Left)
+    } else {
+        [Math]::Abs($HeaderBounds.Right - $CellBounds.Right)
+    }
+    [pscustomobject]@{
+        Leading = $leadingDelta
+        Trailing = $trailingDelta
+    }
+}
+
 function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
     $textCondition = [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
@@ -7539,14 +7569,15 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
         Assert-VisibleBounds $column.Cell $List.Current.BoundingRectangle "$($column.Label) inventory row cell"
         $headerBounds = $header.Current.BoundingRectangle
         $cellBounds = $column.Cell.Current.BoundingRectangle
-        $leftDelta = [Math]::Abs($headerBounds.Left - $cellBounds.Left)
-        $rightDelta = [Math]::Abs($headerBounds.Right - $cellBounds.Right)
-        if ($leftDelta -gt 2 -or $rightDelta -gt 2) {
+        $edgeDeltas = Get-InventoryHeaderEdgeDeltas $headerBounds $cellBounds
+        $leadingDelta = $edgeDeltas.Leading
+        $trailingDelta = $edgeDeltas.Trailing
+        if ($leadingDelta -gt 2 -or $trailingDelta -gt 2) {
             $diagnosticHeader = ([string] $HeaderId) -replace '[\r\n;]', ' '
             $diagnosticLabel = ([string] $column.Label) -replace '[\r\n;]', ' '
             [Console]::Error.WriteLine(
-                "InventoryHeaderAlignmentFailed; Header=$diagnosticHeader; Label=$diagnosticLabel; LeftDelta=$leftDelta; RightDelta=$rightDelta; HeaderBounds=$headerBounds; CellBounds=$cellBounds")
-            throw "$($column.Label) header and row differ by left=$leftDelta and right=$rightDelta DIP."
+                "InventoryHeaderAlignmentFailed; Header=$diagnosticHeader; Label=$diagnosticLabel; LeadingDelta=$leadingDelta; TrailingDelta=$trailingDelta; HeaderBounds=$headerBounds; CellBounds=$cellBounds; Direction=$(if ($RightToLeft) { 'RightToLeft' } else { 'LeftToRight' })")
+            throw "$($column.Label) header and row differ by leading=$leadingDelta and trailing=$trailingDelta DIP."
         }
 
         if ($HeaderId -ceq 'ImageInventoryHeader') {
@@ -10736,10 +10767,17 @@ function Assert-ConsentLayout([string] $Label, [string] $FirstValue) {
     for ($i = 0; $i -lt $labels.Count; $i++) {
         $labelRect = $labels[$i].Current.BoundingRectangle
         $valueRect = $values[$i].Current.BoundingRectangle
-        if ($labelRect.Right -gt $valueRect.Left + $dialogTolerance) {
-            throw "$Label $($labels[$i].Current.AutomationId) ends at $($labelRect.Right), past its value at $($valueRect.Left)."
+        if ($RightToLeft) {
+            if ($labelRect.Left -lt $valueRect.Right - $dialogTolerance) {
+                throw "$Label $($labels[$i].Current.AutomationId) starts at $($labelRect.Left), past its value at $($valueRect.Right)."
+            }
+            $minGap = [Math]::Min($minGap, $labelRect.Left - $valueRect.Right)
+        } else {
+            if ($labelRect.Right -gt $valueRect.Left + $dialogTolerance) {
+                throw "$Label $($labels[$i].Current.AutomationId) ends at $($labelRect.Right), past its value at $($valueRect.Left)."
+            }
+            $minGap = [Math]::Min($minGap, $valueRect.Left - $labelRect.Right)
         }
-        $minGap = [Math]::Min($minGap, $valueRect.Left - $labelRect.Right)
     }
     $valueBottom = ($values | ForEach-Object { $_.Current.BoundingRectangle.Bottom } | Measure-Object -Maximum).Maximum
     $explanationBounds = $explanation.Current.BoundingRectangle
@@ -12790,7 +12828,10 @@ try {
     if ($PseudoLocale -and $Arm64) {
         $startInfo.Arguments = '--native-smoke-arm64 --native-smoke-pseudo-locale'
     }
-    if ($RightToLeft) {
+    if ($RightToLeft -and $TitleBar) {
+        Write-Host 'NOTE: -RightToLeft is combined with -TitleBar; TitleBar runs its own right-to-left phase.'
+    }
+    if ($RightToLeft -and -not $TitleBar) {
         $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-rtl').Trim()
     }
     if ($OffscreenPlacement) { $startInfo.Arguments = '--native-smoke-offscreen-placement' }
