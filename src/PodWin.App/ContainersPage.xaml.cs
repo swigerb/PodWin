@@ -200,7 +200,7 @@ public sealed partial class ContainersPage : Page
             UpdateEmptyStateAnatomy();
         }
         if (e.PropertyName == nameof(ViewModel.ContainerActionStatus))
-            ScheduleStatusAnnouncement(ActionStatus);
+            SetActionStatus(ViewModel.ContainerActionStatus);
     }
 
     private void QueueFilteredListPositionReset() =>
@@ -383,6 +383,9 @@ public sealed partial class ContainersPage : Page
             reasonItem.Visibility = reason.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
     }
+
+    private async void Start_Click(object sender, RoutedEventArgs e) =>
+        await MutateAsync(sender, ContainerMutationAction.Start);
 
     private async void Stop_Click(object sender, RoutedEventArgs e) =>
         await MutateAsync(sender, ContainerMutationAction.Stop);

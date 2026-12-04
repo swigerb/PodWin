@@ -1,7 +1,8 @@
-﻿using System.Collections.Immutable;
+using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using PodWin.Core;
 using PodWin.Core.Contracts;
 using PodWin.Presentation;
@@ -107,7 +108,7 @@ internal sealed class NativeSmokeRuntime(
     TimeSpan? lateTerminationDelayOverride = null, bool retainedReusable = false,
     bool updateRestart = false, bool updateRestartFailure = false, Action<string>? updateApplyDiagnostic = null,
     bool retainedSandboxStorage = false, bool arm64 = false, bool containerActions = false,
-    bool imageTag = false)
+    bool containerStart = false, bool eventsScenario = false, bool imageTag = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     DirectUpdates.IUpdateBackend, IPrivateStorageRepairer, IClipboardTextWriter
 {
@@ -123,6 +124,8 @@ internal sealed class NativeSmokeRuntime(
     internal const string LargeInventoryArgument = "--native-smoke-large-inventory";
     internal const string VolumesArgument = "--native-smoke-volumes";
     internal const string ContainerActionsArgument = "--native-smoke-container-actions";
+    internal const string ContainerStartArgument = "--native-smoke-container-start";
+    internal const string EventsArgument = "--native-smoke-events";
     internal const string ImageTagArgument = "--native-smoke-image-tag";
     internal const int LargeInventoryRows = 1000;
     internal const int VolumeInventoryRows = 40;
@@ -162,10 +165,46 @@ internal sealed class NativeSmokeRuntime(
     internal const string RetainedReusableArgument = "--native-smoke-retained-reusable";
     internal const string RetainedSandboxStorageArgument = "--native-smoke-retained-sandbox-storage";
     internal const string PseudoLocaleArgument = "--native-smoke-pseudo-locale";
+    internal const string LanguageArgument = "--native-smoke-language";
     internal const string RightToLeftArgument = "--native-smoke-rtl";
     internal const string CrashPreviewArgument = "--native-smoke-crash-preview=";
     internal const string PseudoLocaleTag = "qps-ploc";
     internal const string OwnedStoragePath = @"NativeSmoke:\Sessions\PodWin";
+    internal static string? ResolveLanguageOverride(IReadOnlyList<string> arguments)
+    {
+        var language = FindLanguageOverride(arguments);
+        var pseudoLocale = arguments.Contains(PseudoLocaleArgument, StringComparer.Ordinal);
+        if (pseudoLocale && language is not null &&
+            !string.Equals(language, PseudoLocaleTag, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Select only one NativeSmoke language override.");
+
+        return pseudoLocale ? PseudoLocaleTag : language;
+    }
+
+    private static string? FindLanguageOverride(IReadOnlyList<string> arguments)
+    {
+        for (var index = 0; index < arguments.Count; index++)
+        {
+            var argument = arguments[index];
+            var prefix = LanguageArgument + "=";
+            string? language;
+            if (argument.StartsWith(prefix, StringComparison.Ordinal))
+                language = argument[prefix.Length..];
+            else if (argument == LanguageArgument)
+                language = index + 1 < arguments.Count
+                    ? arguments[index + 1]
+                    : throw new ArgumentException("The NativeSmoke language override is missing.");
+            else
+                continue;
+
+            if (string.IsNullOrWhiteSpace(language))
+                throw new ArgumentException("The NativeSmoke language override is empty.");
+            return language;
+        }
+
+        return null;
+    }
+
     internal static SessionCreationRequest OwnedRequest { get; } = new("PodWin", 2, 2048);
     // A saved window on a monitor that no longer exists, far outside every virtual-screen coordinate.
     internal static WindowPlacement OffscreenPlacement { get; } = new(1, 20000, 15000, 1200, 800, false,
@@ -180,6 +219,9 @@ internal sealed class NativeSmokeRuntime(
     private int inventoryReads;
     private int ownedStage;
     private bool ownedRegistered;
+    private int eventSubscriptions;
+    private Action? notifyOwnedTerminated;
+    internal bool IsEventsScenario { get; } = eventsScenario;
     private volatile bool ownedImagePulled;
     private readonly bool imageTagScenario = imageTag;
     private readonly HashSet<string> ownedTagReferences =
@@ -280,11 +322,16 @@ internal sealed class NativeSmokeRuntime(
             throw new ArgumentException("Select at most one native smoke agent sandbox snapshot.", nameof(arguments));
         var volumes = arguments.Contains(VolumesArgument, StringComparer.Ordinal);
         var containerActions = arguments.Contains(ContainerActionsArgument, StringComparer.Ordinal);
+        var containerStart = arguments.Contains(ContainerStartArgument, StringComparer.Ordinal);
+        var events = arguments.Contains(EventsArgument, StringComparer.Ordinal);
         var imageTag = arguments.Contains(ImageTagArgument, StringComparer.Ordinal);
         if (imageTag && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The image-tag native smoke scenario runs alone.", nameof(arguments));
-        if (containerActions && arguments.Count(argument =>
+        if (events && arguments.Count(argument =>
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
+            throw new ArgumentException("The events native smoke scenario runs alone.", nameof(arguments));
+        if ((containerActions || containerStart) && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The container-actions native smoke scenario runs alone.", nameof(arguments));
         if ((agentKill || agentMcpEnable || agentOperationConsent) &&
@@ -314,7 +361,7 @@ internal sealed class NativeSmokeRuntime(
                 updateRestart || updateRestartFailure))
             throw new ArgumentException("The Arm64 native smoke scenario runs alone.", nameof(arguments));
         return new(retry,
-            succeed || imageTag ? NativeSmokeOwnedScenario.Succeed
+            succeed || events || imageTag ? NativeSmokeOwnedScenario.Succeed
             : fail ? NativeSmokeOwnedScenario.StartFails
             : late ? NativeSmokeOwnedScenario.LateTermination : NativeSmokeOwnedScenario.Refuse,
             large, volumes, offscreen, longName,
@@ -327,7 +374,42 @@ internal sealed class NativeSmokeRuntime(
             : agentDisabled ? NativeSmokeAgentSandboxScenario.Disabled : NativeSmokeAgentSandboxScenario.Unavailable,
             retainedReusable: retainedReusableScenario, updateRestart: updateRestart,
             updateRestartFailure: updateRestartFailure, updateApplyDiagnostic: updateApplyDiagnostic, retainedSandboxStorage: retainedStorageScenario,
-            arm64: arm64, containerActions: containerActions, imageTag: imageTag);
+            arm64: arm64, containerActions: containerActions, containerStart: containerStart,
+            eventsScenario: events, imageTag: imageTag);
+    }
+
+    internal IRuntimeEventSource CreateEventSource()
+    {
+        if (!IsEventsScenario)
+            throw new InvalidOperationException("The NativeSmoke events source is not enabled for this scenario.");
+        return new NativeSmokeEventSource(this);
+    }
+
+    private sealed class NativeSmokeEventSource(NativeSmokeRuntime fixture) : IRuntimeEventSource
+    {
+        public async IAsyncEnumerable<RuntimeEvent> SubscribeAsync(
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            var subscription = Interlocked.Increment(ref fixture.eventSubscriptions);
+            for (var index = 1; index <= SessionEventsViewModel.EventCapacity + 1; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await Task.Yield();
+                yield return new RuntimeEvent
+                {
+                    Type = "container",
+                    Action = index == 101 ? "remove" : "start",
+                    Actor = new RuntimeEventActor { ID = $"native-smoke-event-{index}", Attributes = [] },
+                    Scope = "local",
+                    Time = 1762214400 + index,
+                    TimeNano = (1762214400 + index) * 1_000_000_000L
+                };
+            }
+            if (subscription >= 3)
+                fixture.LoseOwnedSession();
+            if (subscription >= 2)
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        }
     }
 
     private static NativeSmokeAgentSandboxSnapshot AgentSandboxSnapshotFor(NativeSmokeAgentSandboxScenario scenario) =>
@@ -560,6 +642,7 @@ internal sealed class NativeSmokeRuntime(
     internal int NetworkMutations => Volatile.Read(ref networkMutations);
     private int containerMutations;
     internal int ContainerMutations => Volatile.Read(ref containerMutations);
+    private int containerStarted;
     private int resourceUsageReads;
     internal int ResourceUsageReads => Volatile.Read(ref resourceUsageReads);
 
@@ -715,10 +798,23 @@ internal sealed class NativeSmokeRuntime(
         }
         if (arguments.SequenceEqual(
             ["--session", "UI smoke", "container", "inspect", "--format", "json",
-                containerActions ? ContainerActionsId : "smoke-container"]))
+                (containerActions || containerStart) ? ContainerActionsId : "smoke-container"]))
         {
             Record("inspect");
-            return Task.FromResult(new CommandResult(0, inspectJson, ""));
+            var output = inspectJson;
+            if (containerStart)
+            {
+                var started = Volatile.Read(ref containerStarted) != 0;
+                var container = JsonNode.Parse(output)!.AsArray()[0]!.AsObject();
+                container["Id"] = ContainerActionsId;
+                var state = container["State"]!.AsObject();
+                state["Status"] = started ? "running" : "exited";
+                state["Running"] = started;
+                state["ExitCode"] = started ? 0 : 1;
+                state["FinishedAt"] = started ? "" : "2026-01-01T00:00:02Z";
+                output = container.Parent!.ToJsonString();
+            }
+            return Task.FromResult(new CommandResult(0, output, ""));
         }
         if (arguments.SequenceEqual(["--session", "UI smoke", "image", "inspect", "--format", "json", SmokeImageId]))
         {
@@ -744,12 +840,14 @@ internal sealed class NativeSmokeRuntime(
             Record("volume-remove");
             return Task.FromResult(new CommandResult(0, "", ""));
         }
-        if (containerActions && arguments.ToArray() is
+        if ((containerActions || containerStart) && arguments.ToArray() is
             ["--session", "UI smoke", "container", var action, .. var actionTail] &&
             actionTail.LastOrDefault() == ContainerActionsId &&
-            action is "stop" or "restart" or "rm")
+            action is "start" or "stop" or "restart" or "rm")
         {
             Interlocked.Increment(ref containerMutations);
+            if (action == "start")
+                Interlocked.Exchange(ref containerStarted, 1);
             Record($"container-{action}");
             return Task.FromResult(new CommandResult(
                 0, action == "rm" ? ContainerActionsId : "", ""));
@@ -764,15 +862,17 @@ internal sealed class NativeSmokeRuntime(
         lock (gate)
         {
             var read = Interlocked.Increment(ref inventoryReads);
-            failRead = !largeInventory && !volumesScenario && read > 2;
+            failRead = !largeInventory && !volumesScenario && !containerStart && read > 2;
             trace.Add((containers ? "containers" : "images") + (failRead ? "-fail" : ""));
         }
         Changed?.Invoke();
         return Task.FromResult(failRead
             ? new CommandResult(5, "", "Synthetic inventory failure.")
             : new CommandResult(0, largeInventory ? containers ? largeContainers : largeImages : containers
-                ? containerActions
-                    ? $$"""{"ID":"{{ContainerActionsId}}","Names":"smoke-web","Image":"smoke:latest","State":"running","Status":"Up","Ports":""}"""
+                ? containerActions || containerStart
+                    ? containerStart && Volatile.Read(ref containerStarted) == 0
+                        ? $$"""{"ID":"{{ContainerActionsId}}","Names":"smoke-web","Image":"smoke:latest","State":"exited","Status":"Exited","Ports":""}"""
+                        : $$"""{"ID":"{{ContainerActionsId}}","Names":"smoke-web","Image":"smoke:latest","State":"running","Status":"Up","Ports":""}"""
                     : agentSandboxScenarioMode == NativeSmokeAgentSandboxScenario.ServingPopulated
                         ? string.Join('\n',
                             $$"""{"ID":"{{new string('a', 64)}}","Names":"sandbox-a","Image":"ubuntu:24.04","State":"running","Status":"Up","Ports":""}""",
@@ -1002,7 +1102,9 @@ internal sealed class NativeSmokeRuntime(
     public ISessionOwner Create(SessionCreationRequest request, string storagePath)
     {
         AdvanceOwned(request, storagePath, 2, "owner:create", "Native smoke cannot create an SDK owner.");
-        return new OwnedOwner(this);
+        var owner = new OwnedOwner(this);
+        notifyOwnedTerminated = owner.NotifyTerminated;
+        return owner;
     }
 
     private void AdvanceOwned(SessionCreationRequest request, string? storagePath, int stage, string entry, string refusal)
@@ -1032,6 +1134,12 @@ internal sealed class NativeSmokeRuntime(
         Changed?.Invoke();
         if (fail)
             throw new InvalidOperationException("Synthetic owner start failure.");
+    }
+
+    private void LoseOwnedSession()
+    {
+        SetOwnedRegistration(false);
+        notifyOwnedTerminated?.Invoke();
     }
 
     private sealed class OwnedLease(NativeSmokeRuntime fixture) : ISessionStorageLease
@@ -1073,6 +1181,7 @@ internal sealed class NativeSmokeRuntime(
     private sealed class OwnedOwner(NativeSmokeRuntime fixture) : ISessionOwner, IImagePullOwner
     {
         public event Action? Terminated;
+        public void NotifyTerminated() => Terminated?.Invoke();
         public void Start() => fixture.SetOwnedRegistration(true);
 
         public async Task PullImageAsync(ImagePullRequest request, IProgress<ImagePullProgress> progress,

@@ -178,7 +178,7 @@ try {
             }
             $process | Add-Member ScriptMethod Dispose { $this.Disposals++ }
             $failed = $false; $stderr = $null; $TimeoutSeconds = 1; $caught = $null
-            $OwnedSession = $false; $ImagePull = $false; $ImageTag = $false;
+            $OwnedSession = $false; $ImagePull = $false; $ImageTag = $false; $Events = $false;
             $OwnedStartFailure = $case.Owned;
             $LateTermination = $false; $CrashPreview = $null
             $crashPreviewOwned = $false; $crashPreviewDirectory = $null

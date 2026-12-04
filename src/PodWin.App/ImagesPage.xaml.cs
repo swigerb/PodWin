@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -181,11 +181,7 @@ public sealed partial class ImagesPage : Page
                 var id when id == row.AddTagAutomationId => ShowsImageTag(row),
                 _ => true
             };
-            if (AutomationProperties.GetAutomationId(item) == row.AddTagAutomationId &&
-                !pages.ChannelCapabilities.SupportsImageTag)
-            {
-                item.Text = pages.Strings.GetString("ImageTagActionUnavailable");
-            }
+
         }
     }
 
