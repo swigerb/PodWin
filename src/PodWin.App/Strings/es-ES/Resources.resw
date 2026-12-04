@@ -483,6 +483,60 @@
   <data name="EnvironmentDiagnosticsNo" xml:space="preserve">
     <value>No</value>
   </data>
+  <data name="EnvironmentCapabilitiesHeading.Text" xml:space="preserve">
+    <value>Funciones disponibles en este equipo</value>
+  </data>
+  <data name="EnvironmentCapabilitiesCaption.Text" xml:space="preserve">
+    <value>La compatibilidad procede de observaciones que PodWin ya ha leído. No es consentimiento y no demuestra que WSLc esté en buen estado.</value>
+  </data>
+  <data name="EnvironmentCapabilitiesList.AutomationProperties.Name" xml:space="preserve">
+    <value>Acciones y motivos disponibles de WSLc</value>
+  </data>
+  <data name="EnvironmentCapabilityActionDiscovery" xml:space="preserve">
+    <value>Detección e inventario</value>
+  </data>
+  <data name="EnvironmentCapabilityActionLogs" xml:space="preserve">
+    <value>Registros de contenedores</value>
+  </data>
+  <data name="EnvironmentCapabilityActionImagePull" xml:space="preserve">
+    <value>Extracción de imágenes de la sesión propia</value>
+  </data>
+  <data name="EnvironmentCapabilityActionContainers" xml:space="preserve">
+    <value>Acciones normales con contenedores</value>
+  </data>
+  <data name="EnvironmentCapabilityActionAgentSandbox" xml:space="preserve">
+    <value>Creación de espacios aislados para agentes</value>
+  </data>
+  <data name="EnvironmentCapabilityStatusSupported" xml:space="preserve">
+    <value>Compatible en este equipo</value>
+  </data>
+  <data name="EnvironmentCapabilityStatusNeedsOwner" xml:space="preserve">
+    <value>Necesita un propietario confirmado en ejecución</value>
+  </data>
+  <data name="EnvironmentCapabilityStatusNotQualified" xml:space="preserve">
+    <value>No calificado</value>
+  </data>
+  <data name="EnvironmentCapabilityStatusNotChecked" xml:space="preserve">
+    <value>No comprobado</value>
+  </data>
+  <data name="EnvironmentCapabilityReasonReviewed" xml:space="preserve">
+    <value>La combinación revisada del equipo, el canal y la versión admite esta acción.</value>
+  </data>
+  <data name="EnvironmentCapabilityReasonNotObserved" xml:space="preserve">
+    <value>La observación requerida de la versión de WSLc aún no está disponible.</value>
+  </data>
+  <data name="EnvironmentCapabilityReasonVersion" xml:space="preserve">
+    <value>La versión observada de WSLc no está calificada para esta acción.</value>
+  </data>
+  <data name="EnvironmentCapabilityReasonHost" xml:space="preserve">
+    <value>Esta combinación de Windows, arquitectura o distribución no está calificada.</value>
+  </data>
+  <data name="EnvironmentCapabilityReasonChannel" xml:space="preserve">
+    <value>Esta acción no se ofrece en el canal de distribución actual.</value>
+  </data>
+  <data name="EnvironmentCapabilityReasonOwner" xml:space="preserve">
+    <value>Conéctese a una sesión propiedad de PodWin y confirme primero que está en ejecución.</value>
+  </data>
   <data name="ComposeUnavailableTitle" xml:space="preserve">
     <value>Ejecución de Compose no disponible</value>
     <comment>Informational notice title; do not imply execution is available.</comment>
@@ -3078,6 +3132,111 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   </data>
   <data name="ContainerRefresh.AccessKey" xml:space="preserve">
     <value>R</value>
+  </data>
+  <data name="ContainerReadResourceUsage.Content" xml:space="preserve">
+    <value>Leer el uso de recursos</value>
+  </data>
+  <data name="ContainerReadResourceUsage.AutomationProperties.Name" xml:space="preserve">
+    <value>Leer el uso de recursos de la sesión propiedad</value>
+  </data>
+  <data name="ResourceUsageNotRead" xml:space="preserve">
+    <value>No se ha leído el uso de recursos.</value>
+  </data>
+  <data name="ResourceUsageReading" xml:space="preserve">
+    <value>Leyendo una instantánea del uso de recursos…</value>
+  </data>
+  <data name="ResourceUsageRead" xml:space="preserve">
+    <value>Instantánea del uso de recursos completada.</value>
+  </data>
+  <data name="ResourceUsageEmpty" xml:space="preserve">
+    <value>La sesión no informó de contenedores en ejecución.</value>
+  </data>
+  <data name="ResourceUsageCanceled" xml:space="preserve">
+    <value>Lectura del uso de recursos cancelada.</value>
+  </data>
+  <data name="ResourceUsageFailed" xml:space="preserve">
+    <value>La lectura del uso de recursos falló o se canceló. Se desconocen los resultados.</value>
+  </data>
+  <data name="ResourceUsageStale" xml:space="preserve">
+    <value>Uso de recursos obsoleto. Los valores mostrados proceden de la última lectura completada, no de la sesión actual.</value>
+  </data>
+  <data name="ResourceUsageStaleWithoutValues" xml:space="preserve">
+    <value>No se pudo mostrar el uso de recursos porque el contexto de la sesión cambió antes de completar la lectura.</value>
+  </data>
+  <data name="ResourceUsageCaptured" xml:space="preserve">
+    <value>Capturado el {0:g}</value>
+  </data>
+  <data name="ResourceUsageNotReported" xml:space="preserve">
+    <value>No informado</value>
+  </data>
+  <data name="ResourceUsageUnavailable" xml:space="preserve">
+    <value>El uso de recursos no está disponible para la sesión actual.</value>
+  </data>
+  <data name="ResourceUsageDisconnected" xml:space="preserve">
+    <value>Conéctese a la sesión propiedad de PodWin en ejecución antes de leer el uso de recursos.</value>
+  </data>
+  <data name="ResourceUsageExternal" xml:space="preserve">
+    <value>El uso de recursos solo está disponible para la sesión propiedad de PodWin conectada, no para una sesión externa.</value>
+  </data>
+  <data name="ResourceUsageOwnerNotRunning" xml:space="preserve">
+    <value>Se debe confirmar que la sesión propiedad de PodWin está en ejecución antes de poder leer el uso de recursos.</value>
+  </data>
+  <data name="ResourceUsageUnsupported" xml:space="preserve">
+    <value>Este cliente de WSLc no admite la lectura calificada del uso de recursos.</value>
+  </data>
+  <data name="ResourceUsageConsentTitle" xml:space="preserve">
+    <value>¿Leer el uso de recursos de "{0}" (ID {1})?</value>
+  </data>
+  <data name="ResourceUsageConsentSessionLabel" xml:space="preserve">
+    <value>Sesión</value>
+  </data>
+  <data name="ResourceUsageConsentIdLabel" xml:space="preserve">
+    <value>ID de sesión</value>
+  </data>
+  <data name="ResourceUsageConsentExplanation" xml:space="preserve">
+    <value>PodWin tomará una instantánea finita de CPU y memoria de los contenedores en ejecución de esta sesión exacta propiedad de PodWin. No iniciará la supervisión ni realizará sondeos automáticos.</value>
+  </data>
+  <data name="ResourceUsageConsentConfirm" xml:space="preserve">
+    <value>Leer instantánea</value>
+  </data>
+  <data name="ResourceUsageCancel" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="ContainerResourceUsageDialog.Title" xml:space="preserve">
+    <value>Uso de recursos</value>
+  </data>
+  <data name="ContainerResourceUsageStale.Title" xml:space="preserve">
+    <value>Instantánea obsoleta</value>
+  </data>
+  <data name="ContainerResourceUsageStale.Message" xml:space="preserve">
+    <value>Los valores anteriores no son actuales. Para actualizar se necesita una nueva confirmación para la sesión exacta propia.</value>
+  </data>
+  <data name="ContainerResourceUsageContainerHeader.Text" xml:space="preserve">
+    <value>Contenedor</value>
+  </data>
+  <data name="ContainerResourceUsageIdHeader.Text" xml:space="preserve">
+    <value>ID de contenedor</value>
+  </data>
+  <data name="ContainerResourceUsageCpuHeader.Text" xml:space="preserve">
+    <value>CPU</value>
+  </data>
+  <data name="ContainerResourceUsageMemoryHeader.Text" xml:space="preserve">
+    <value>Memoria</value>
+  </data>
+  <data name="ContainerResourceUsageReading.AutomationProperties.Name" xml:space="preserve">
+    <value>Leyendo una instantánea del uso de recursos</value>
+  </data>
+  <data name="ContainerResourceUsageRefresh.Content" xml:space="preserve">
+    <value>Actualizar</value>
+  </data>
+  <data name="ContainerResourceUsageRefresh.AutomationProperties.Name" xml:space="preserve">
+    <value>Actualizar el uso de recursos después de la confirmación</value>
+  </data>
+  <data name="ContainerResourceUsageClose.Content" xml:space="preserve">
+    <value>Cerrar</value>
+  </data>
+  <data name="ContainerResourceUsageClose.AutomationProperties.Name" xml:space="preserve">
+    <value>Cerrar el uso de recursos</value>
   </data>
   <data name="ContainerOnlyRunning.Content" xml:space="preserve">
     <value>Solo en ejecución</value>
