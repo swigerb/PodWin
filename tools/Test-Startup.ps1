@@ -13806,7 +13806,7 @@ finally {
                         Assert-ConsentTone 'Unknown-outcome exit consent' -Caution
                         Invoke-Button 'PrimaryButton'
                     }
-                    elseif ($OwnedSession -or $ImagePull -or $LateTermination) {
+                    elseif ($OwnedSession -or $ImagePull -or $ImageTag -or $LateTermination) {
                         $null = Wait-ForUi { Visible-Name 'Close PodWin and release its session?' } 'owned-session exit consent'
                         if ($OwnedSession -or $LateTermination) {
                             $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Owned exit consent'
