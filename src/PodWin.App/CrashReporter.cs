@@ -186,17 +186,41 @@ internal static class CrashReporter
         {
             if (!SystemParametersInfoW(
                     SPI_GETHIGHCONTRAST, contrast.Size, ref contrast, 0))
-            {
-                highContrastFlags = 0;
-                return false;
-            }
+                return TryReadHighContrastRegistry(out highContrastFlags);
 
             highContrastFlags = contrast.Flags;
+            if (CrashDialogAppearance.ShouldUseSystemColors(highContrastFlags))
+                return true;
+            if (TryReadHighContrastRegistry(out var registryFlags))
+                highContrastFlags |= registryFlags;
             return true;
         }
         catch
         {
             highContrastFlags = 0;
+            return false;
+        }
+    }
+
+    private static bool TryReadHighContrastRegistry(out uint highContrastFlags)
+    {
+        highContrastFlags = 0;
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(
+                @"Control Panel\Accessibility\HighContrast", writable: false);
+            var value = key?.GetValue("Flags");
+            if (value is string flags && uint.TryParse(flags, out highContrastFlags))
+                return true;
+            if (value is int signedFlags && signedFlags >= 0)
+            {
+                highContrastFlags = (uint)signedFlags;
+                return true;
+            }
+            return false;
+        }
+        catch
+        {
             return false;
         }
     }

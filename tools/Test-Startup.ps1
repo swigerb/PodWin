@@ -4928,6 +4928,13 @@ public static class PodWinCrashPreviewNative {
             0x004A, $highContrast.Size, [ref] $highContrast, 0)) {
         throw 'Could not read the system High Contrast state for the crash preview.'
     }
+    try {
+        $registryHighContrastFlags = (Get-ItemProperty `
+            -LiteralPath 'HKCU:\Control Panel\Accessibility\HighContrast' `
+            -ErrorAction Stop).Flags
+        $highContrast.Flags = $highContrast.Flags -bor [uint32]$registryHighContrastFlags
+    }
+    catch { }
     $usesOwnerDrawnDarkPath = $close.Current.AutomationId -ceq '8'
     $usesTaskDialogPath = $close.Current.AutomationId -clike 'CommandButton_*'
     $pathTaken = $null

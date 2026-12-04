@@ -133,6 +133,10 @@ public sealed class CrashReporterContractTests
             source,
             StringComparison.Ordinal);
         Assert.Contains("DarkCrashDialog.TryShow", source, StringComparison.Ordinal);
+        Assert.Contains("Control Panel\\Accessibility\\HighContrast", source,
+            StringComparison.Ordinal);
+        Assert.Contains("highContrastFlags |= registryFlags", source,
+            StringComparison.Ordinal);
         Assert.Contains(
             "if (TryShowTaskDialog(guidance, out var choice))",
             source,

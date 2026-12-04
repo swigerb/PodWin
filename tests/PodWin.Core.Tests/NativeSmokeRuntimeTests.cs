@@ -191,6 +191,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("TextContrast", body, StringComparison.Ordinal);
         Assert.Contains("$contrastRatio -lt 4.5", body, StringComparison.Ordinal);
         Assert.Contains("($highContrast.Flags -band 1) -ne 0", body, StringComparison.Ordinal);
+        Assert.Contains("HKCU:\\Control Panel\\Accessibility\\HighContrast", body,
+            StringComparison.Ordinal);
         Assert.Contains("TaskDialog High Contrast fallback", body, StringComparison.Ordinal);
         Assert.Contains("0x534B0008", body, StringComparison.Ordinal);
         Assert.Contains("GetFocusedWindow($process.MainWindowHandle)", body,
