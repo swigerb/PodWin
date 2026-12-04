@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
@@ -527,7 +527,7 @@ internal sealed class NativeSmokeRuntime(
 
     private static readonly string largeImages = string.Join('\n', Enumerable.Range(0, LargeInventoryRows).Select(index =>
         FormattableString.Invariant(
-            $$"""{"ID":"smoke-image-{{index:D4}}","Repository":"smoke-{{index:D4}}","Tag":"latest","Size":"1 MB"}""")));
+            $$"""{"ID":"smoke-image-{{index:D4}}","Repository":"smoke-{{index:D4}}","Tag":"latest","Size":"1048576 B"}""")));
 
     // Synthetic full digest so the real Image Details dialog accepts the default UI smoke image row.
     internal const string SmokeImageId = "sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
@@ -590,6 +590,8 @@ internal sealed class NativeSmokeRuntime(
     internal int NetworkMutations => Volatile.Read(ref networkMutations);
     private int containerMutations;
     internal int ContainerMutations => Volatile.Read(ref containerMutations);
+    private int resourceUsageReads;
+    internal int ResourceUsageReads => Volatile.Read(ref resourceUsageReads);
 
     private const string volumeInspectJson = """
         [{"Name":"smoke-volume","Driver":"local","CreatedAt":"2026-01-01T00:00:00Z",
@@ -604,6 +606,36 @@ internal sealed class NativeSmokeRuntime(
         ArgumentNullException.ThrowIfNull(options);
         Record("logs:follow");
         return new SmokeLogSource(options.Since == NaturalLogEndSince);
+    }
+
+    internal Task<IReadOnlyList<ContainerStatsSample>> ReadResourceUsageAsync(
+        RuntimeSession confirmedTarget, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (gate)
+        {
+            if (!ownedRegistered || confirmedTarget != new RuntimeSession(70, "PodWin"))
+                throw new InvalidOperationException("The exact synthetic owned target is required.");
+            Interlocked.Increment(ref resourceUsageReads);
+            trace.Add("owned:stats");
+        }
+        Changed?.Invoke();
+        IReadOnlyList<ContainerStatsSample> rows =
+        [
+            new()
+            {
+                ID = "smoke-stats-missing", Name = "smoke-web",
+                CPUPerc = "", MemUsage = "Not available", MemPerc = "", NetIO = "",
+                BlockIO = "", PIDs = 0
+            },
+            new()
+            {
+                ID = "smoke-stats-zero", Name = "smoke-zero",
+                CPUPerc = "0.00%", MemUsage = "0B / 1GiB", MemPerc = "0.00%", NetIO = "0B / 0B",
+                BlockIO = "0B / 0B", PIDs = 0
+            }
+        ];
+        return Task.FromResult(rows);
     }
 
     internal void CopyInspectText(string text)
@@ -761,7 +793,7 @@ internal sealed class NativeSmokeRuntime(
                             $$"""{"ID":"{{new string('b', 64)}}","Names":"sandbox-b","Image":"ubuntu:24.04","State":"exited","Status":"Exited","Ports":""}""",
                             $$"""{"ID":"{{new string('c', 64)}}","Names":"sandbox-c","Image":"ubuntu:24.04","State":"running","Status":"Up","Ports":""}""")
                     : """{"ID":"smoke-container","Names":"smoke-web","Image":"smoke:latest","State":"running","Status":"Up","Ports":""}"""
-                : $$"""{"ID":"{{SmokeImageId}}","Repository":"smoke","Tag":"latest","Size":"1 MB"}""", ""));
+                : $$"""{"ID":"{{SmokeImageId}}","Repository":"smoke","Tag":"latest","Size":"1048576 B"}""", ""));
     }
 
     internal const string ContainerActionsId =

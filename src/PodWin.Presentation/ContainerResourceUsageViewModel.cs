@@ -1,0 +1,222 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using System.Text.RegularExpressions;
+using CommunityToolkit.Mvvm.ComponentModel;
+using PodWin.Core;
+
+namespace PodWin.Presentation;
+
+public enum ContainerResourceUsageState
+{
+    NotRead,
+    Reading,
+    Ready,
+    Empty,
+    Canceled,
+    Failed,
+    Stale
+}
+
+public sealed record ContainerResourceUsageRow(
+    string Id, string Name, string Cpu, string Memory)
+{
+    public string AccessibleName { get; } = $"{Name}, container ID {Id}, CPU {Cpu}, memory {Memory}";
+}
+
+public sealed record ContainerResourceUsageContext(
+    RuntimeSession? ConnectedTarget, RuntimeSession? OwnerTarget, SessionState OwnerState, bool IsQualified,
+    string? UnavailableReason = null);
+
+public sealed partial class ContainerResourceUsageViewModel : ObservableObject
+{
+    private readonly IUiStrings strings;
+    private readonly Func<RuntimeSession, CancellationToken, Task<IReadOnlyList<ContainerStatsSample>>> read;
+    private readonly TimeProvider timeProvider;
+    private ContainerResourceUsageContext context = new(null, null, SessionState.Unknown, false);
+    private int contextVersion;
+
+    public ContainerResourceUsageViewModel(
+        IUiStrings strings,
+        Func<RuntimeSession, CancellationToken, Task<IReadOnlyList<ContainerStatsSample>>> read,
+        TimeProvider? timeProvider = null)
+    {
+        this.strings = strings;
+        this.read = read;
+        this.timeProvider = timeProvider ?? TimeProvider.System;
+    }
+
+    public ContainerResourceUsageState State { get; private set; }
+    public bool IsBusy { get; private set; }
+    public bool IsStale { get; private set; }
+    public bool HasRows => Rows.Length > 0;
+    public bool HasCapture => CaptureTime is not null;
+    public ImmutableArray<ContainerResourceUsageRow> Rows { get; private set; } = [];
+    public DateTimeOffset? CaptureTime { get; private set; }
+    public string CaptureText => CaptureTime is { } value
+        ? string.Format(CultureInfo.CurrentCulture, strings.GetString("ResourceUsageCaptured"),
+            TimeZoneInfo.ConvertTime(value, timeProvider.LocalTimeZone))
+        : "";
+    public string Status => strings.GetString(State switch
+    {
+        ContainerResourceUsageState.Reading => "ResourceUsageReading",
+        ContainerResourceUsageState.Ready => "ResourceUsageRead",
+        ContainerResourceUsageState.Empty => "ResourceUsageEmpty",
+        ContainerResourceUsageState.Canceled => "ResourceUsageCanceled",
+        ContainerResourceUsageState.Failed => "ResourceUsageFailed",
+        ContainerResourceUsageState.Stale => HasRows || CaptureTime is not null
+            ? "ResourceUsageStale"
+            : "ResourceUsageStaleWithoutValues",
+        _ => "ResourceUsageNotRead"
+    });
+    public bool CanRead =>
+        !IsBusy && TargetIsEligible;
+    public string UnavailableReason => CanRead
+        ? ""
+        : context.UnavailableReason ?? strings.GetString("ResourceUsageUnavailable");
+
+    public void UpdateContext(ContainerResourceUsageContext value)
+    {
+        var changed = value != context;
+        context = value;
+        if (changed)
+        {
+            contextVersion++;
+            if (State is ContainerResourceUsageState.Ready or ContainerResourceUsageState.Empty or
+                ContainerResourceUsageState.Failed or ContainerResourceUsageState.Canceled)
+                MarkStale();
+        }
+        NotifyCanReadChanged();
+    }
+
+    public ConsentContent Consent(RuntimeSession target) => new(
+        string.Format(CultureInfo.CurrentCulture, strings.GetString("ResourceUsageConsentTitle"),
+            target.Name, target.Id),
+        [
+            new(strings.GetString("ResourceUsageConsentSessionLabel"), target.Name),
+            new(strings.GetString("ResourceUsageConsentIdLabel"), target.Id.ToString(CultureInfo.InvariantCulture))
+        ],
+        strings.GetString("ResourceUsageConsentExplanation"),
+        strings.GetString("ResourceUsageConsentConfirm"),
+        strings.GetString("ResourceUsageCancel"));
+
+    public async Task<bool> ReadWithConsentAsync(
+        Func<ConsentContent, CancellationToken, Task<bool>> confirm, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var target = context.ConnectedTarget;
+        if (!CanRead || target is null)
+            return false;
+        if (!await confirm(Consent(target), cancellationToken))
+        {
+            if (HasRows || CaptureTime is not null)
+                MarkStale(ContainerResourceUsageState.Canceled);
+            else
+                SetState(ContainerResourceUsageState.Canceled);
+            return false;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!MatchesTarget(target))
+        {
+            MarkStale();
+            return false;
+        }
+
+        var version = contextVersion;
+        IsBusy = true;
+        NotifyCanReadChanged();
+        SetState(ContainerResourceUsageState.Reading, stale: HasRows || CaptureTime is not null);
+        try
+        {
+            var samples = await read(target, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (version != contextVersion || !MatchesTarget(target))
+            {
+                MarkStale();
+                return true;
+            }
+
+            var rows = samples.Select(sample => new ContainerResourceUsageRow(
+                sample.ID, sample.Name, CpuMetric(sample.CPUPerc), MemoryMetric(sample.MemUsage))).ToImmutableArray();
+            Rows = rows;
+            CaptureTime = timeProvider.GetUtcNow();
+            IsStale = false;
+            SetState(rows.Length == 0 ? ContainerResourceUsageState.Empty : ContainerResourceUsageState.Ready);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            MarkStale(ContainerResourceUsageState.Canceled);
+            throw;
+        }
+        catch (Exception)
+        {
+            MarkStale(ContainerResourceUsageState.Failed);
+            return true;
+        }
+        finally
+        {
+            IsBusy = false;
+            NotifyCanReadChanged();
+        }
+    }
+
+    public string CpuMetric(string? value)
+    {
+        var text = value?.Trim();
+        return text is not null && CpuPattern().IsMatch(text) && TryParseNonnegative(text[..^1], out _)
+            ? text
+            : strings.GetString("ResourceUsageNotReported");
+    }
+
+    public string MemoryMetric(string? value)
+    {
+        var text = value?.Trim();
+        return text is not null && MemoryPattern().IsMatch(text)
+            ? text
+            : strings.GetString("ResourceUsageNotReported");
+    }
+
+    private bool MatchesTarget(RuntimeSession target) =>
+        TargetIsEligible && context.ConnectedTarget == target;
+
+    private bool TargetIsEligible =>
+        context.ConnectedTarget is not null &&
+        context.ConnectedTarget == context.OwnerTarget &&
+        context.OwnerState == SessionState.Running && context.IsQualified;
+
+    private void MarkStale(ContainerResourceUsageState state = ContainerResourceUsageState.Stale) =>
+        SetState(state, stale: state == ContainerResourceUsageState.Stale || HasRows || CaptureTime is not null);
+
+    private void SetState(ContainerResourceUsageState state, bool stale = false)
+    {
+        State = state;
+        IsStale = stale;
+        OnPropertyChanged(nameof(State));
+        OnPropertyChanged(nameof(Status));
+        OnPropertyChanged(nameof(IsStale));
+        OnPropertyChanged(nameof(Rows));
+        OnPropertyChanged(nameof(HasRows));
+        OnPropertyChanged(nameof(CaptureTime));
+        OnPropertyChanged(nameof(HasCapture));
+        OnPropertyChanged(nameof(CaptureText));
+    }
+
+    private void NotifyCanReadChanged()
+    {
+        OnPropertyChanged(nameof(CanRead));
+        OnPropertyChanged(nameof(UnavailableReason));
+        OnPropertyChanged(nameof(IsBusy));
+    }
+
+    private static bool TryParseNonnegative(string text, out decimal value) =>
+        decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out value) && value >= 0;
+
+    [GeneratedRegex(@"^\d+(?:\.\d+)?%$", RegexOptions.CultureInvariant)]
+    private static partial Regex CpuPattern();
+
+    [GeneratedRegex(
+        @"^\d+(?:\.\d+)?(?:\s)?(?:B|kB|KB|MB|GB|TB|KiB|MiB|GiB|TiB|PiB)(?:\s*/\s*\d+(?:\.\d+)?(?:\s)?(?:B|kB|KB|MB|GB|TB|KiB|MiB|GiB|TiB|PiB))?$",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex MemoryPattern();
+}

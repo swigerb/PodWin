@@ -66,6 +66,12 @@ public sealed partial class ContainersViewModel
         ContainerSummary row, ContainerMutationAction action)
         => MutationUnavailableReason(row, action, CanUseIdentity(row));
 
+    public string MutationUnavailableReasonText(ContainerSummary row) =>
+        string.Join(Environment.NewLine, Enum.GetValues<ContainerMutationAction>()
+            .Select(action => MutationUnavailableReason(row, action))
+            .Where(reason => reason.Length > 0)
+            .Distinct(StringComparer.Ordinal));
+
     private string MutationUnavailableReason(
         ContainerSummary row, ContainerMutationAction action, bool currentIdentity)
     {

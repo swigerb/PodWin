@@ -53,4 +53,55 @@ public sealed class AboutRevealDecisionTests
     {
         Assert.False(AboutRevealDecision.TryGetScrollTarget(42.1, 42, out _));
     }
+
+    [Fact]
+    public void SettledNonTickDoesNotAdvanceStableChecks()
+    {
+        Assert.Equal(2, AboutRevealDecision.NextStableChecks(2, settled: true, timerTick: false));
+    }
+
+    [Fact]
+    public void SettledTickAdvancesStableChecksByOne()
+    {
+        Assert.Equal(3, AboutRevealDecision.NextStableChecks(2, settled: true, timerTick: true));
+    }
+
+    [Fact]
+    public void UnsettledObservationResetsStableChecksToOne()
+    {
+        Assert.Equal(1, AboutRevealDecision.NextStableChecks(3, settled: false, timerTick: true));
+    }
+
+    [Fact]
+    public void DeadlineProvidesOneBestEffortTargetForAnUnrevealedScroll()
+    {
+        Assert.True(AboutRevealDecision.TryGetDeadlineScrollTarget(
+            AboutRevealDecision.MaximumDuration,
+            requestedOffset: 240,
+            currentOffset: 80,
+            out var target));
+        Assert.Equal(240, target);
+    }
+
+    [Fact]
+    public void DeadlineDoesNotRequestAnotherScrollForARevealedTarget()
+    {
+        Assert.False(AboutRevealDecision.TryGetDeadlineScrollTarget(
+            AboutRevealDecision.MaximumDuration,
+            requestedOffset: null,
+            currentOffset: 80,
+            out var target));
+        Assert.Equal(80, target);
+    }
+
+    [Fact]
+    public void UnexpiredRevealDoesNotRequestADeadlineScroll()
+    {
+        Assert.False(AboutRevealDecision.TryGetDeadlineScrollTarget(
+            AboutRevealDecision.MaximumDuration - TimeSpan.FromMilliseconds(1),
+            requestedOffset: 240,
+            currentOffset: 80,
+            out var target));
+        Assert.Equal(80, target);
+    }
 }

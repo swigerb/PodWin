@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
   <resheader name="version"><value>2.0</value></resheader>
@@ -161,6 +161,24 @@
   <data name="EnvironmentDiagnosticsUnknown" xml:space="preserve"><value>Unknown</value></data>
   <data name="EnvironmentDiagnosticsYes" xml:space="preserve"><value>Yes</value></data>
   <data name="EnvironmentDiagnosticsNo" xml:space="preserve"><value>No</value></data>
+  <data name="EnvironmentCapabilitiesHeading.Text" xml:space="preserve"><value>What works on this PC</value></data>
+  <data name="EnvironmentCapabilitiesCaption.Text" xml:space="preserve"><value>Compatibility comes from observations PodWin has already read. It is not consent and does not prove that WSLc is healthy.</value></data>
+  <data name="EnvironmentCapabilitiesList.AutomationProperties.Name" xml:space="preserve"><value>Available WSLc actions and reasons</value></data>
+  <data name="EnvironmentCapabilityActionDiscovery" xml:space="preserve"><value>Discovery and inventory</value></data>
+  <data name="EnvironmentCapabilityActionLogs" xml:space="preserve"><value>Container logs</value></data>
+  <data name="EnvironmentCapabilityActionImagePull" xml:space="preserve"><value>Owned-session image pull</value></data>
+  <data name="EnvironmentCapabilityActionContainers" xml:space="preserve"><value>Ordinary container actions</value></data>
+  <data name="EnvironmentCapabilityActionAgentSandbox" xml:space="preserve"><value>Agent sandbox creation</value></data>
+  <data name="EnvironmentCapabilityStatusSupported" xml:space="preserve"><value>Supported on this PC</value></data>
+  <data name="EnvironmentCapabilityStatusNeedsOwner" xml:space="preserve"><value>Needs a confirmed running owner</value></data>
+  <data name="EnvironmentCapabilityStatusNotQualified" xml:space="preserve"><value>Not qualified</value></data>
+  <data name="EnvironmentCapabilityStatusNotChecked" xml:space="preserve"><value>Not checked</value></data>
+  <data name="EnvironmentCapabilityReasonReviewed" xml:space="preserve"><value>The reviewed PC, channel, and version combination admits this action.</value></data>
+  <data name="EnvironmentCapabilityReasonNotObserved" xml:space="preserve"><value>The required WSLc version observation is not available yet.</value></data>
+  <data name="EnvironmentCapabilityReasonVersion" xml:space="preserve"><value>The observed WSLc version is not qualified for this action.</value></data>
+  <data name="EnvironmentCapabilityReasonHost" xml:space="preserve"><value>This Windows, architecture, or distribution combination is not qualified.</value></data>
+  <data name="EnvironmentCapabilityReasonChannel" xml:space="preserve"><value>This action is not offered by the current distribution channel.</value></data>
+  <data name="EnvironmentCapabilityReasonOwner" xml:space="preserve"><value>Connect to a PodWin-owned session and confirm that it is running first.</value></data>
   <data name="ComposeUnavailableTitle" xml:space="preserve">
     <value>Compose execution unavailable</value>
     <comment>Informational notice title; do not imply execution is available.</comment>
@@ -900,6 +918,9 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="AboutLicenseName" xml:space="preserve">
     <value>Apache License 2.0</value>
   </data>
+  <data name="AboutPublisherAttribution.Text" xml:space="preserve">
+    <value>MightyB is the Microsoft Store publisher handle for Brian Swiger (mightybs.com).</value>
+  </data>
   <data name="AboutLicenseAction" xml:space="preserve">
     <value>License</value>
   </data>
@@ -987,7 +1008,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
     <comment>Release notes group title; version numbers must stay unchanged.</comment>
   </data>
   <data name="AboutNotesQualifiedBody.Text" xml:space="preserve">
-    <value>With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. Stats and events are Core-only and are not shown in the UI. Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route. Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running. On WSLc 3.0.5, volume removal works only on the qualified x64 builds 26100, 26200 and 26300; ordinary container actions stay unavailable. On Windows 11 24H2 and 25H2 (builds 26100 and 26200), owned-session, image-pull, and agent-sandbox SDK routes require the installed WSLc 3.0.5 runtime; installed runtimes 3.0.3 and 3.0.4 remain qualified for those SDK routes only on build 26300. CLI reads remain independent of the installed runtime.</value>
+    <value>With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Events remain Core-only. Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route. Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running. On WSLc 3.0.5, volume removal works only on the qualified x64 builds 26100, 26200 and 26300; ordinary container actions stay unavailable. On Windows 11 24H2 and 25H2 (builds 26100 and 26200), owned-session, image-pull, and agent-sandbox SDK routes require the installed WSLc 3.0.5 runtime; installed runtimes 3.0.3 and 3.0.4 remain qualified for those SDK routes only on build 26300. CLI reads remain independent of the installed runtime.</value>
   </data>
   <data name="AboutNotesUnsupportedHeader.Text" xml:space="preserve">
     <value>Other WSLc versions</value>
@@ -1282,6 +1303,41 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerRefresh.Content" xml:space="preserve"><value>Refresh</value></data>
   <data name="ContainerRefresh.AutomationProperties.Name" xml:space="preserve"><value>Refresh containers</value></data>
   <data name="ContainerRefresh.AccessKey" xml:space="preserve"><value>R</value></data>
+  <data name="ContainerReadResourceUsage.Content" xml:space="preserve"><value>Read resource usage</value></data>
+  <data name="ContainerReadResourceUsage.AutomationProperties.Name" xml:space="preserve"><value>Read resource usage for the owned session</value></data>
+  <data name="ResourceUsageNotRead" xml:space="preserve"><value>Resource usage has not been read.</value></data>
+  <data name="ResourceUsageReading" xml:space="preserve"><value>Reading one resource usage snapshot…</value></data>
+  <data name="ResourceUsageRead" xml:space="preserve"><value>Resource usage snapshot complete.</value></data>
+  <data name="ResourceUsageEmpty" xml:space="preserve"><value>The session reported no running containers.</value></data>
+  <data name="ResourceUsageCanceled" xml:space="preserve"><value>Resource usage read canceled.</value></data>
+  <data name="ResourceUsageFailed" xml:space="preserve"><value>Resource usage read failed or was canceled. Results are unknown.</value></data>
+  <data name="ResourceUsageStale" xml:space="preserve"><value>Stale resource usage. The displayed values are from the last completed read, not the current session.</value></data>
+  <data name="ResourceUsageStaleWithoutValues" xml:space="preserve"><value>Resource usage could not be shown because the session context changed before the read completed.</value></data>
+  <data name="ResourceUsageCaptured" xml:space="preserve"><value>Captured {0:g}</value></data>
+  <data name="ResourceUsageNotReported" xml:space="preserve"><value>Not reported</value></data>
+  <data name="ResourceUsageUnavailable" xml:space="preserve"><value>Resource usage is unavailable for the current session.</value></data>
+  <data name="ResourceUsageDisconnected" xml:space="preserve"><value>Connect to the running PodWin-owned session before reading resource usage.</value></data>
+  <data name="ResourceUsageExternal" xml:space="preserve"><value>Resource usage is available only for the connected PodWin-owned session, not an external session.</value></data>
+  <data name="ResourceUsageOwnerNotRunning" xml:space="preserve"><value>The PodWin-owned session must be confirmed running before resource usage can be read.</value></data>
+  <data name="ResourceUsageUnsupported" xml:space="preserve"><value>This WSLc client does not support the qualified resource usage read.</value></data>
+  <data name="ResourceUsageConsentTitle" xml:space="preserve"><value>Read resource usage for '{0}' (ID {1})?</value></data>
+  <data name="ResourceUsageConsentSessionLabel" xml:space="preserve"><value>Session</value></data>
+  <data name="ResourceUsageConsentIdLabel" xml:space="preserve"><value>Session ID</value></data>
+  <data name="ResourceUsageConsentExplanation" xml:space="preserve"><value>PodWin will take one finite CPU and memory snapshot from running containers in this exact PodWin-owned session. It will not start monitoring or poll automatically.</value></data>
+  <data name="ResourceUsageConsentConfirm" xml:space="preserve"><value>Read snapshot</value></data>
+  <data name="ResourceUsageCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="ContainerResourceUsageDialog.Title" xml:space="preserve"><value>Resource usage</value></data>
+  <data name="ContainerResourceUsageStale.Title" xml:space="preserve"><value>Stale snapshot</value></data>
+  <data name="ContainerResourceUsageStale.Message" xml:space="preserve"><value>Previous values are not current. Refresh requires a new confirmation for the exact owned session.</value></data>
+  <data name="ContainerResourceUsageContainerHeader.Text" xml:space="preserve"><value>Container</value></data>
+  <data name="ContainerResourceUsageIdHeader.Text" xml:space="preserve"><value>Container ID</value></data>
+  <data name="ContainerResourceUsageCpuHeader.Text" xml:space="preserve"><value>CPU</value></data>
+  <data name="ContainerResourceUsageMemoryHeader.Text" xml:space="preserve"><value>Memory</value></data>
+  <data name="ContainerResourceUsageReading.AutomationProperties.Name" xml:space="preserve"><value>Reading one resource usage snapshot</value></data>
+  <data name="ContainerResourceUsageRefresh.Content" xml:space="preserve"><value>Refresh</value></data>
+  <data name="ContainerResourceUsageRefresh.AutomationProperties.Name" xml:space="preserve"><value>Refresh resource usage after confirmation</value></data>
+  <data name="ContainerResourceUsageClose.Content" xml:space="preserve"><value>Close</value></data>
+  <data name="ContainerResourceUsageClose.AutomationProperties.Name" xml:space="preserve"><value>Close resource usage</value></data>
   <data name="ContainerOnlyRunning.Content" xml:space="preserve"><value>Running only</value></data>
   <data name="ContainerOnlyRunning.AutomationProperties.Name" xml:space="preserve"><value>Running only</value></data>
   <data name="ContainerSort.PlaceholderText" xml:space="preserve"><value>Sort: Name (A-Z)</value></data>
@@ -1470,9 +1526,6 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ImagesColumnSize.Text" xml:space="preserve"><value>Size</value></data>
   <data name="ImagesColumnUsage.Text" xml:space="preserve"><value>Usage</value></data>
   <data name="ImagesColumnActions.Text" xml:space="preserve"><value>Actions</value></data>
-  <data name="ImagesDetails.Content" xml:space="preserve"><value>Image details</value></data>
-  <data name="ImagesDetails.AutomationProperties.Name" xml:space="preserve"><value>Image details for the selected current image</value></data>
-  <data name="ImagesDetails.AccessKey" xml:space="preserve"><value>K</value></data>
   <data name="ImagesRowActionName" xml:space="preserve"><value>Actions for image {0}:{1}, image ID {2}</value><comment>Accessible name and tooltip of an image row's actions button. {0} is the repository, {1} is the tag, {2} is the image ID.</comment></data>
   <data name="ImageDetailsAction.Text" xml:space="preserve"><value>Image details</value></data>
   <data name="ImageDetailsAction.AutomationProperties.Name" xml:space="preserve"><value>Image details for this current image</value></data>
@@ -1610,8 +1663,6 @@ Metadata:
   <data name="ImagePullReference.PlaceholderText" xml:space="preserve"><value>docker.io/library/alpine:latest</value></data>
   <data name="ImagePullReference.AutomationProperties.Name" xml:space="preserve"><value>Image reference to pull</value></data>
   <data name="ImagePullReference.AutomationProperties.HelpText" xml:space="preserve"><value>Next, you'll confirm the image and the PodWin-owned session. Nothing downloads until you confirm.</value></data>
-  <data name="ImagePullAllTags.Content" xml:space="preserve"><value>All tags (unavailable)</value></data>
-  <data name="ImagePullAllTags.AutomationProperties.Name" xml:space="preserve"><value>Pull all tags, unavailable in the qualified SDK</value></data>
   <data name="ImagePullDialog.Title" xml:space="preserve"><value>Pull an image</value></data>
   <data name="ImagePullDialog.PrimaryButtonText" xml:space="preserve"><value>Review pull…</value><comment>Advances to the separate confirmation. Nothing downloads from this button.</comment></data>
   <data name="ImagePullDialog.CloseButtonText" xml:space="preserve"><value>Cancel</value></data>
@@ -1621,7 +1672,6 @@ Metadata:
   <data name="ImagePullDialogUnavailable.AutomationProperties.Name" xml:space="preserve"><value>Pull unavailable</value></data>
   <data name="ImagePullDialogValidation.AutomationProperties.Name" xml:space="preserve"><value>Image reference problem</value></data>
   <data name="ImagePullDialogInvalidReference" xml:space="preserve"><value>Enter a repository with an optional tag or sha256 digest, without a URL scheme or credentials.</value></data>
-  <data name="ImagePullDialogAllTagsUnsupported" xml:space="preserve"><value>Pulling all tags is not supported. Pull a specific tag instead.</value></data>
   <data name="ImagePullCancel.Content" xml:space="preserve"><value>Cancel pull</value></data>
   <data name="ImagePullCancel.AutomationProperties.Name" xml:space="preserve"><value>Cancel pull: request cancellation of the image pull</value></data>
   <data name="ImagePullCancel.AccessKey" xml:space="preserve"><value>X</value></data>
@@ -1635,16 +1685,12 @@ Metadata:
   <data name="ImagePullStarting" xml:space="preserve"><value>Starting the confirmed image pull...</value></data>
   <data name="ImagePullCanceling" xml:space="preserve"><value>Cancellation requested. Waiting for the native operation to finish; its outcome is not yet known.</value></data>
   <data name="ImagePullCanceled" xml:space="preserve"><value>Cancellation requested; native operation has settled. The image may have been pulled and partial layers may remain. Refresh inventory before retrying.</value></data>
-  <data name="ImagePullFailed" xml:space="preserve"><value>Image pull failed. Check the error notice for next steps. Partial layers may remain; refresh inventory before retrying.</value></data>
   <data name="ImagePullOutcomeSucceededTitle" xml:space="preserve"><value>Pull completed</value></data>
   <data name="ImagePullOutcomeCanceledTitle" xml:space="preserve"><value>Cancellation finished</value></data>
-  <data name="ImagePullOutcomeFailedTitle" xml:space="preserve"><value>Pull failed</value></data>
   <data name="ImagePullOutcome.AutomationProperties.Name" xml:space="preserve"><value>Image pull result</value></data>
   <data name="ImagePullRefresh.Content" xml:space="preserve"><value>Refresh inventory</value></data>
   <data name="ImagePullRefresh.AutomationProperties.Name" xml:space="preserve"><value>Refresh inventory from this pull result</value></data>
   <data name="ImagePullSucceeded" xml:space="preserve"><value>Image pull completed. Refresh inventory to see the current images.</value></data>
-  <data name="ImagePullProgressKnown" xml:space="preserve"><value>{0}: latest layer {1:N0} / {2:N0} bytes (not overall progress)</value></data>
-  <data name="ImagePullProgressUnknown" xml:space="preserve"><value>{0}: latest layer {1:N0} bytes; total unknown</value></data>
   <data name="ImagePullStageUnknown" xml:space="preserve"><value>Unknown stage</value></data>
   <data name="ImagePullStagePulling" xml:space="preserve"><value>Pulling</value></data>
   <data name="ImagePullStageWaiting" xml:space="preserve"><value>Waiting</value></data>
@@ -1857,9 +1903,6 @@ Metadata:
   <data name="AgentSandboxesEmptySubtitleDisabled" xml:space="preserve"><value>Enable MCP for this launch above, then connect a local MCP client. Sandboxes it creates appear here.</value></data>
   <data name="AgentSandboxesEmptySubtitleServing" xml:space="preserve"><value>Use Copy client config above to connect a local MCP client. Sandboxes it creates appear here.</value></data>
   <data name="AgentSandboxesMcpSetupGuideLink" xml:space="preserve"><value>MCP setup guide</value></data>
-  <data name="ImagesPullOpen.Content" xml:space="preserve"><value>Pull image…</value></data>
-  <data name="ImagesPullOpen.AutomationProperties.Name" xml:space="preserve"><value>Pull image</value></data>
-  <data name="ImagesPullOpen.AccessKey" xml:space="preserve"><value>P</value><comment>Access key carried over from the former inline Pull image button; it now opens the pull dialog.</comment></data>
   <data name="ImagesPullOpenAvailableTooltip" xml:space="preserve"><value>Pull an image into the PodWin-owned session</value></data>
   <data name="ImagesPullOpenUnavailableTooltip" xml:space="preserve"><value>Requires a running PodWin-owned session</value></data>
   <data name="AgentSandboxesMcpBadgeOn" xml:space="preserve"><value>MCP on</value></data>
@@ -1957,6 +2000,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="RetainedSandboxPathCopied" xml:space="preserve"><value>Retained sandbox folder path copied.</value></data>
   <data name="RetainedSandboxPathCopyFailed" xml:space="preserve"><value>The clipboard is unavailable. The folder path wasn't copied.</value></data>
   <!-- AUD-05 (Track 2A) -->
+  <data name="ContainersSessionStoppedNoRows" xml:space="preserve"><value>Session stopped — no container rows are available to display.</value></data>
   <data name="ContainersSnapshotTimeUnknown" xml:space="preserve"><value>an unknown time</value></data>
   <data name="ContainersStaleSnapshotAfterPull" xml:space="preserve"><value>An image pull may have changed this inventory — showing last-known snapshot from {0}. Refresh to update container states.</value></data>
   <data name="ContainersStaleSnapshotNotice" xml:space="preserve"><value>Last refresh failed — showing last-known snapshot from {0}. Container states may have changed.</value></data>
@@ -2006,4 +2050,10 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="AboutHelpGroup.Text" xml:space="preserve"><value>Help</value></data>
   <data name="AboutLegalGroup.Text" xml:space="preserve"><value>Legal</value></data>
   <data name="AboutResourcesGroup.Text" xml:space="preserve"><value>Resources</value></data>
+  <!-- AUD-09/10 (Track 2D) -->
+  <data name="ImagePullProgressKnownFormatted" xml:space="preserve"><value>{0}: latest layer {1} / {2} (not overall progress)</value></data>
+  <data name="ImagePullProgressUnknownFormatted" xml:space="preserve"><value>{0}: latest layer {1}; total unknown</value></data>
+  <data name="ImagesPullOpenButton.AccessKey" xml:space="preserve"><value>P</value></data>
+  <data name="ImagesPullOpenIdleLabel" xml:space="preserve"><value>Pull image…</value></data>
+  <data name="ImagesPullOpenPullingLabel" xml:space="preserve"><value>Pulling…</value></data>
 </root>

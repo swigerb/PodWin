@@ -156,6 +156,11 @@ public sealed partial class ContainerDetailsDialog : ContentDialog, IAsyncDispos
             item.IsEnabled = reason.Length == 0;
             AutomationProperties.SetHelpText(item, reason);
         }
+        var combinedReason = containers.MutationUnavailableReasonText(row);
+        ActionReasonItem.Text = combinedReason;
+        ActionReasonItem.Visibility = combinedReason.Length > 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     private void Action_Click(object sender, RoutedEventArgs args)

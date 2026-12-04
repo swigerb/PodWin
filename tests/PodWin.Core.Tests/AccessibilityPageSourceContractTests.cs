@@ -447,7 +447,8 @@ public sealed class AccessibilityPageSourceContractTests
                 (id.StartsWith("Settings", StringComparison.Ordinal) || id.StartsWith("About", StringComparison.Ordinal) ||
                     id.StartsWith("Compose", StringComparison.Ordinal) || id.StartsWith("Environment", StringComparison.Ordinal) ||
                     id.Contains("SessionConnectAutomationId", StringComparison.Ordinal) ||
-                    id.Contains("SessionDisconnectAutomationId", StringComparison.Ordinal))) &&
+                    id.Contains("SessionDisconnectAutomationId", StringComparison.Ordinal) ||
+                    id == "{x:Bind AutomationId}")) &&
             automationIds.Distinct(StringComparer.Ordinal).Count() == automationIds.Length,
             "In-scope pages: stable, unique page-prefixed automation IDs");
 
@@ -482,7 +483,7 @@ public sealed class AccessibilityPageSourceContractTests
         var markup = XDocument.Load(Path.Combine(SourceTree.Root(), "src", "PodWin.App", "ImagesPage.xaml"));
         var template = Assert.Single(markup.Descendants(presentation + "DataTemplate"),
             element => (string?)element.Attribute(xaml + "DataType") == "presentation:ImageListItem");
-        foreach (var binding in new[] { "Repository", "Tag", "ShortId", "CreatedText", "Size" })
+        foreach (var binding in new[] { "Repository", "Tag", "ShortId", "CreatedText" })
         {
             var cell = Assert.Single(template.Descendants(presentation + "TextBlock"),
                 element => (string?)element.Attribute("Text") == "{x:Bind " + binding + "}");
@@ -491,6 +492,13 @@ public sealed class AccessibilityPageSourceContractTests
             Assert.Equal("CharacterEllipsis", (string?)cell.Attribute("TextTrimming"));
             Assert.Equal("Center", (string?)cell.Attribute("VerticalAlignment"));
         }
+        var size = Assert.Single(template.Descendants(presentation + "TextBlock"),
+            element => (string?)element.Attribute("Text") ==
+                "{x:Bind local:ImagesPage.FormatImageSize(Size)}");
+        Assert.Equal("Wrap", (string?)size.Attribute("TextWrapping"));
+        Assert.Equal("1", (string?)size.Attribute("MaxLines"));
+        Assert.Equal("CharacterEllipsis", (string?)size.Attribute("TextTrimming"));
+        Assert.Equal("Center", (string?)size.Attribute("VerticalAlignment"));
         var shortId = Assert.Single(template.Descendants(presentation + "TextBlock"),
             element => (string?)element.Attribute("Text") == "{x:Bind ShortId}");
         Assert.Equal("{x:Bind Id}", (string?)shortId.Attribute("ToolTipService.ToolTip"));

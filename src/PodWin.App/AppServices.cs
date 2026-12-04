@@ -100,8 +100,7 @@ internal static partial class AppServices
 #endif
         services.AddSessionServices();
         services.AddSingleton(provider => new OwnedRuntimeTelemetry(
-            provider.GetRequiredService<OwnedSessionService>(),
-            WslcExecutable,
+            provider.GetRequiredService<OwnedSessionService>(), WslcExecutable,
             provider.GetRequiredService<IRuntimePrerequisites>()));
 #if !PODWIN_UI_SMOKE
         services.AddSandboxServices(storagePaths);
