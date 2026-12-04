@@ -58,6 +58,7 @@ public sealed class UiSourceContractTests
         Assert.Equal("2", (string?)host.Attribute("Grid.Row"));
         Assert.Equal("Auto", (string?)scroll.Attribute("VerticalScrollBarVisibility"));
         Assert.Equal("Disabled", (string?)scroll.Attribute("HorizontalScrollBarVisibility"));
+        Assert.Equal("True", (string?)scroll.Attribute("BringIntoViewOnFocusChange"));
         Assert.NotEqual("2", (string?)card.Attribute("Grid.Row"));
         Assert.NotEqual("2", (string?)frame.Attribute("Grid.Row"));
         Assert.Contains(
@@ -389,6 +390,46 @@ public sealed class UiSourceContractTests
         Assert.Equal("P", localizedResources["PublishedPortSchemePicker.AccessKey"]);
         Assert.Contains(dialog.Descendants(presentation + "FontIcon"), icon =>
             (string?)icon.Attribute("Glyph") == "\uE774");
+    }
+
+    [Fact]
+    public void ContainerDetailsActionsMenuPinsVisibleUnavailableReasonItem()
+    {
+        var dialog = LoadSources()["ContainerDetailsDialog.xaml"];
+        var reason = Assert.Single(dialog.Descendants(presentation + "MenuFlyoutItem"),
+            item => (string?)item.Attribute(xaml + "Name") == "ActionReasonItem");
+        Assert.Equal("ContainerActionUnavailableReason", (string?)reason.Attribute(xaml + "Uid"));
+        Assert.Equal("False", (string?)reason.Attribute("IsEnabled"));
+        Assert.Equal("Collapsed", (string?)reason.Attribute("Visibility"));
+        Assert.Equal("ContainerDetailsActionReason",
+            (string?)reason.Attribute("AutomationProperties.AutomationId"));
+
+        var code = SourceTree.Read(@"src\PodWin.App\ContainerDetailsDialog.xaml.cs")
+            .ReplaceLineEndings("\n");
+        var opening = Assert.Single(Regex.Matches(code,
+            @"private void Actions_Opening\([^)]*\).*?(?=\n    private )", RegexOptions.Singleline))
+            .Value;
+        Assert.Contains("containers.MutationUnavailableReasonText(row)", opening,
+            StringComparison.Ordinal);
+        Assert.Contains("ActionReasonItem.Text = combinedReason", opening, StringComparison.Ordinal);
+        Assert.Contains("ActionReasonItem.Visibility = combinedReason.Length > 0", opening,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ContainerRowActionsMenuPinsVisibleUnavailableReasonItem()
+    {
+        var code = SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs")
+            .ReplaceLineEndings("\n");
+        var opening = Assert.Single(Regex.Matches(code,
+            @"private void RowActions_Opening\([^)]*\).*?(?=\n    private )", RegexOptions.Singleline))
+            .Value;
+
+        Assert.Contains("ViewModel.MutationUnavailableReasonText(row)", opening,
+            StringComparison.Ordinal);
+        Assert.Contains("reasonItem.Text = reason", opening, StringComparison.Ordinal);
+        Assert.Contains("reasonItem.Visibility = reason.Length > 0 ? Visibility.Visible : Visibility.Collapsed",
+            opening, StringComparison.Ordinal);
     }
 
     [Fact]

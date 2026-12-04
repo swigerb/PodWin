@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
   <resheader name="version"><value>2.0</value></resheader>
@@ -878,6 +878,9 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="AboutLicenseName" xml:space="preserve">
     <value>Apache License 2.0</value>
   </data>
+  <data name="AboutPublisherAttribution.Text" xml:space="preserve">
+    <value>MightyB is the Microsoft Store publisher handle for Brian Swiger (mightybs.com).</value>
+  </data>
   <data name="AboutLicenseAction" xml:space="preserve">
     <value>License</value>
   </data>
@@ -1448,9 +1451,6 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ImagesColumnSize.Text" xml:space="preserve"><value>Size</value></data>
   <data name="ImagesColumnUsage.Text" xml:space="preserve"><value>Usage</value></data>
   <data name="ImagesColumnActions.Text" xml:space="preserve"><value>Actions</value></data>
-  <data name="ImagesDetails.Content" xml:space="preserve"><value>Image details</value></data>
-  <data name="ImagesDetails.AutomationProperties.Name" xml:space="preserve"><value>Image details for the selected current image</value></data>
-  <data name="ImagesDetails.AccessKey" xml:space="preserve"><value>K</value></data>
   <data name="ImagesRowActionName" xml:space="preserve"><value>Actions for image {0}:{1}, image ID {2}</value><comment>Accessible name and tooltip of an image row's actions button. {0} is the repository, {1} is the tag, {2} is the image ID.</comment></data>
   <data name="ImageDetailsAction.Text" xml:space="preserve"><value>Image details</value></data>
   <data name="ImageDetailsAction.AutomationProperties.Name" xml:space="preserve"><value>Image details for this current image</value></data>
@@ -1554,8 +1554,6 @@ Metadata:
   <data name="ContainersLoadingInitial" xml:space="preserve"><value>Reading container inventory...</value></data>
   <data name="ContainersLoadingRefresh" xml:space="preserve"><value>Refreshing container inventory. Displayed results are last known, not current.</value></data>
   <data name="ContainersReadFailed" xml:space="preserve"><value>Container inventory read failed or was canceled. Inventory and count are unknown.</value></data>
-  <data name="ContainersReadStale" xml:space="preserve"><value>Stale: Container inventory read failed or was canceled. Displayed results are last known, not current.</value></data>
-  <data name="ContainersStaleAfterPull" xml:space="preserve"><value>An image pull may have changed this inventory. Refresh to see current containers.</value></data>
   <data name="ContainersCountUnknown" xml:space="preserve"><value>Container count unknown</value></data>
   <data name="ContainersCount" xml:space="preserve"><value>{0:N0} of {1:N0} containers</value></data>
   <data name="ContainersCountSingular" xml:space="preserve"><value>{0:N0} of {1:N0} container</value></data>
@@ -1569,6 +1567,7 @@ Metadata:
   <data name="ContainersRowActionName" xml:space="preserve"><value>More read-only actions for {0}, container ID {1}</value></data>
   <data name="ContainersRowDetailsName" xml:space="preserve"><value>Details for {0}, container ID {1}</value></data>
   <data name="ContainersRowAccessibleName" xml:space="preserve"><value>{0}, {1}, {2}, image {3}</value><comment>Accessible name of a container row. {0} is the name, {1} is the state, {2} is the status, {3} is the image.</comment></data>
+  <data name="ContainersRowAccessibleNameStale" xml:space="preserve"><value>{0}, {1}, {2}, image {3}, last-known snapshot; stale</value><comment>Accessible name of a container row when its state may no longer be current. {0} is the name, {1} is the state, {2} is the status, {3} is the image.</comment></data>
   <data name="ContainersRowSummary" xml:space="preserve"><value>{0} · {1}</value></data>
   <data name="ContainersRowFacts" xml:space="preserve"><value>Image: {0} · Ports: {1}</value></data>
   <data name="ContainersRowPorts" xml:space="preserve"><value>Ports: {0}</value></data>
@@ -1589,8 +1588,6 @@ Metadata:
   <data name="ImagePullReference.PlaceholderText" xml:space="preserve"><value>docker.io/library/alpine:latest</value></data>
   <data name="ImagePullReference.AutomationProperties.Name" xml:space="preserve"><value>Image reference to pull</value></data>
   <data name="ImagePullReference.AutomationProperties.HelpText" xml:space="preserve"><value>Next, you'll confirm the image and the PodWin-owned session. Nothing downloads until you confirm.</value></data>
-  <data name="ImagePullAllTags.Content" xml:space="preserve"><value>All tags (unavailable)</value></data>
-  <data name="ImagePullAllTags.AutomationProperties.Name" xml:space="preserve"><value>Pull all tags, unavailable in the qualified SDK</value></data>
   <data name="ImagePullDialog.Title" xml:space="preserve"><value>Pull an image</value></data>
   <data name="ImagePullDialog.PrimaryButtonText" xml:space="preserve"><value>Review pull…</value><comment>Advances to the separate confirmation. Nothing downloads from this button.</comment></data>
   <data name="ImagePullDialog.CloseButtonText" xml:space="preserve"><value>Cancel</value></data>
@@ -1600,7 +1597,6 @@ Metadata:
   <data name="ImagePullDialogUnavailable.AutomationProperties.Name" xml:space="preserve"><value>Pull unavailable</value></data>
   <data name="ImagePullDialogValidation.AutomationProperties.Name" xml:space="preserve"><value>Image reference problem</value></data>
   <data name="ImagePullDialogInvalidReference" xml:space="preserve"><value>Enter a repository with an optional tag or sha256 digest, without a URL scheme or credentials.</value></data>
-  <data name="ImagePullDialogAllTagsUnsupported" xml:space="preserve"><value>Pulling all tags is not supported. Pull a specific tag instead.</value></data>
   <data name="ImagePullCancel.Content" xml:space="preserve"><value>Cancel pull</value></data>
   <data name="ImagePullCancel.AutomationProperties.Name" xml:space="preserve"><value>Cancel pull: request cancellation of the image pull</value></data>
   <data name="ImagePullCancel.AccessKey" xml:space="preserve"><value>X</value></data>
@@ -1614,16 +1610,12 @@ Metadata:
   <data name="ImagePullStarting" xml:space="preserve"><value>Starting the confirmed image pull...</value></data>
   <data name="ImagePullCanceling" xml:space="preserve"><value>Cancellation requested. Waiting for the native operation to finish; its outcome is not yet known.</value></data>
   <data name="ImagePullCanceled" xml:space="preserve"><value>Cancellation requested; native operation has settled. The image may have been pulled and partial layers may remain. Refresh inventory before retrying.</value></data>
-  <data name="ImagePullFailed" xml:space="preserve"><value>Image pull failed. Check the error notice for next steps. Partial layers may remain; refresh inventory before retrying.</value></data>
   <data name="ImagePullOutcomeSucceededTitle" xml:space="preserve"><value>Pull completed</value></data>
   <data name="ImagePullOutcomeCanceledTitle" xml:space="preserve"><value>Cancellation finished</value></data>
-  <data name="ImagePullOutcomeFailedTitle" xml:space="preserve"><value>Pull failed</value></data>
   <data name="ImagePullOutcome.AutomationProperties.Name" xml:space="preserve"><value>Image pull result</value></data>
   <data name="ImagePullRefresh.Content" xml:space="preserve"><value>Refresh inventory</value></data>
   <data name="ImagePullRefresh.AutomationProperties.Name" xml:space="preserve"><value>Refresh inventory from this pull result</value></data>
   <data name="ImagePullSucceeded" xml:space="preserve"><value>Image pull completed. Refresh inventory to see the current images.</value></data>
-  <data name="ImagePullProgressKnown" xml:space="preserve"><value>{0}: latest layer {1:N0} / {2:N0} bytes (not overall progress)</value></data>
-  <data name="ImagePullProgressUnknown" xml:space="preserve"><value>{0}: latest layer {1:N0} bytes; total unknown</value></data>
   <data name="ImagePullStageUnknown" xml:space="preserve"><value>Unknown stage</value></data>
   <data name="ImagePullStagePulling" xml:space="preserve"><value>Pulling</value></data>
   <data name="ImagePullStageWaiting" xml:space="preserve"><value>Waiting</value></data>
@@ -1836,9 +1828,6 @@ Metadata:
   <data name="AgentSandboxesEmptySubtitleDisabled" xml:space="preserve"><value>Enable MCP for this launch above, then connect a local MCP client. Sandboxes it creates appear here.</value></data>
   <data name="AgentSandboxesEmptySubtitleServing" xml:space="preserve"><value>Use Copy client config above to connect a local MCP client. Sandboxes it creates appear here.</value></data>
   <data name="AgentSandboxesMcpSetupGuideLink" xml:space="preserve"><value>MCP setup guide</value></data>
-  <data name="ImagesPullOpen.Content" xml:space="preserve"><value>Pull image…</value></data>
-  <data name="ImagesPullOpen.AutomationProperties.Name" xml:space="preserve"><value>Pull image</value></data>
-  <data name="ImagesPullOpen.AccessKey" xml:space="preserve"><value>P</value><comment>Access key carried over from the former inline Pull image button; it now opens the pull dialog.</comment></data>
   <data name="ImagesPullOpenAvailableTooltip" xml:space="preserve"><value>Pull an image into the PodWin-owned session</value></data>
   <data name="ImagesPullOpenUnavailableTooltip" xml:space="preserve"><value>Requires a running PodWin-owned session</value></data>
   <data name="AgentSandboxesMcpBadgeOn" xml:space="preserve"><value>MCP on</value></data>
@@ -1936,6 +1925,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="RetainedSandboxPathCopied" xml:space="preserve"><value>Retained sandbox folder path copied.</value></data>
   <data name="RetainedSandboxPathCopyFailed" xml:space="preserve"><value>The clipboard is unavailable. The folder path wasn't copied.</value></data>
   <!-- AUD-05 (Track 2A) -->
+  <data name="ContainersSessionStoppedNoRows" xml:space="preserve"><value>Session stopped — no container rows are available to display.</value></data>
   <data name="ContainersSnapshotTimeUnknown" xml:space="preserve"><value>an unknown time</value></data>
   <data name="ContainersStaleSnapshotAfterPull" xml:space="preserve"><value>An image pull may have changed this inventory — showing last-known snapshot from {0}. Refresh to update container states.</value></data>
   <data name="ContainersStaleSnapshotNotice" xml:space="preserve"><value>Last refresh failed — showing last-known snapshot from {0}. Container states may have changed.</value></data>
@@ -1985,4 +1975,10 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="AboutHelpGroup.Text" xml:space="preserve"><value>Help</value></data>
   <data name="AboutLegalGroup.Text" xml:space="preserve"><value>Legal</value></data>
   <data name="AboutResourcesGroup.Text" xml:space="preserve"><value>Resources</value></data>
+  <!-- AUD-09/10 (Track 2D) -->
+  <data name="ImagePullProgressKnownFormatted" xml:space="preserve"><value>{0}: latest layer {1} / {2} (not overall progress)</value></data>
+  <data name="ImagePullProgressUnknownFormatted" xml:space="preserve"><value>{0}: latest layer {1}; total unknown</value></data>
+  <data name="ImagesPullOpenButton.AccessKey" xml:space="preserve"><value>P</value></data>
+  <data name="ImagesPullOpenIdleLabel" xml:space="preserve"><value>Pull image…</value></data>
+  <data name="ImagesPullOpenPullingLabel" xml:space="preserve"><value>Pulling…</value></data>
 </root>

@@ -46,6 +46,9 @@ public sealed class PropertyGridControlContractTests
         var code = SourceTree.Read(@"src\PodWin.App\Controls\PropertyGridControl.xaml.cs");
         Assert.Contains("IReadOnlyList<PropertyRow>", code);
         Assert.Contains("AutomationProperties.SetLabeledBy(value, label)", code);
+        Assert.Contains(
+            "AutomationProperties.SetAutomationId(label, AutomationIdPrefix + \"Label_\" + row.Key)",
+            code);
         Assert.Contains("ToolTipService.SetToolTip(value, row.ValueTooltip)", code);
         Assert.Contains("CopyAutomationIdPrefix + row.Key", code);
         Assert.Contains("CopyRequested?.Invoke(this, row)", code);
@@ -102,6 +105,23 @@ public sealed class PropertyGridControlContractTests
         Assert.Equal(
             ["ContainerDetailsRuntimeImage", "ContainerDetailsNetworkingMounts"],
             controls.Select(control => (string?)control.Attribute("AutomationProperties.AutomationId")));
+    }
+
+    [Fact]
+    public void ContainerDetailsInspectHeadingsWrapWholeWords()
+    {
+        var container = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "ContainerDetailsDialog.xaml"));
+        foreach (var uid in new[]
+                 {
+                     "ContainerDetailsEnvironmentVariablesHeading",
+                     "ContainerDetailsRawInspectJsonHeading"
+                 })
+        {
+            var heading = Assert.Single(container.Descendants(presentation + "TextBlock"),
+                element => (string?)element.Attribute(xaml + "Uid") == uid);
+            Assert.Equal("WrapWholeWords", (string?)heading.Attribute("TextWrapping"));
+        }
     }
 
     [Fact]
