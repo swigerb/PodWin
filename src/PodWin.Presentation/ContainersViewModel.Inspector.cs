@@ -77,12 +77,15 @@ public sealed partial class ContainersViewModel
     public static string RowActionsCellAutomationId(string? id) => RowAutomationId("ContainerActionsCell", id);
     public static string RowCopyIdAutomationId(string? id) => RowAutomationId("ContainerCopyIdAction", id);
     public static string RowLogsAutomationId(string? id) => RowAutomationId("ContainerLogsAction", id);
+    public static string RowStartAutomationId(string? id) => RowAutomationId("ContainerStartAction", id);
     public static string RowStopAutomationId(string? id) => RowAutomationId("ContainerStopAction", id);
     public static string RowRestartAutomationId(string? id) => RowAutomationId("ContainerRestartAction", id);
     public static string RowDeleteAutomationId(string? id) => RowAutomationId("ContainerDeleteAction", id);
     public static string RowActionReasonAutomationId(string? id) => RowAutomationId("ContainerActionReason", id);
     public static ContainerMutationAction? RowMutationAction(string? automationId)
     {
+        if (automationId?.StartsWith("ContainerStartAction_", StringComparison.Ordinal) == true)
+            return ContainerMutationAction.Start;
         if (automationId?.StartsWith("ContainerStopAction_", StringComparison.Ordinal) == true)
             return ContainerMutationAction.Stop;
         if (automationId?.StartsWith("ContainerRestartAction_", StringComparison.Ordinal) == true)

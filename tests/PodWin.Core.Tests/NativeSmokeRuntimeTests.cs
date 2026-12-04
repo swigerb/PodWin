@@ -90,6 +90,62 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task ContainerStartScenarioCountsOneStartAndRefreshObservesRunning()
+    {
+        var fake = NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.ContainerStartArgument]);
+        var session = new RuntimeSession(69, "UI smoke");
+        var context = new RuntimeCapabilityContext(
+            "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        var stopped = await fake.RunAsync(
+            ["--session", session.Name, "container", "list", "--all", "--no-trunc", "--format", "json"],
+            default);
+        var stoppedInspect = await fake.RunAsync(
+            ["--session", session.Name, "container", "inspect", "--format", "json",
+                NativeSmokeRuntime.ContainerActionsId],
+            default);
+
+        Assert.Contains("\"State\":\"exited\"", stopped.StandardOutput, StringComparison.Ordinal);
+        Assert.Equal(0, stoppedInspect.ExitCode);
+        Assert.Contains(NativeSmokeRuntime.ContainerActionsId, stoppedInspect.StandardOutput,
+            StringComparison.Ordinal);
+        Assert.Contains("\"Status\":\"exited\"", stoppedInspect.StandardOutput,
+            StringComparison.Ordinal);
+        await fake.RunAsync(
+            ContainerLifecycleCommandBuilder.BuildStart(
+                session, NativeSmokeRuntime.ContainerActionsId, context),
+            default);
+        var runningInspect = await fake.RunAsync(
+            ["--session", session.Name, "container", "inspect", "--format", "json",
+                NativeSmokeRuntime.ContainerActionsId],
+            default);
+        var running = await fake.RunAsync(
+            ["--session", session.Name, "container", "list", "--all", "--no-trunc", "--format", "json"],
+            default);
+
+        Assert.Equal(1, fake.ContainerMutations);
+        Assert.Contains("container-start", fake.Trace, StringComparison.Ordinal);
+        Assert.DoesNotContain("container-restart", fake.Trace, StringComparison.Ordinal);
+        Assert.Contains("\"Status\":\"running\"", runningInspect.StandardOutput,
+            StringComparison.Ordinal);
+        Assert.Contains("\"State\":\"running\"", running.StandardOutput, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ContainerStartNativeJourneyIsPinnedToRowAndDetailsStart()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains("[switch] $ContainerStart", script, StringComparison.Ordinal);
+        Assert.Contains("--native-smoke-container-start", script, StringComparison.Ordinal);
+        Assert.Contains("ContainerDetailsStart", script, StringComparison.Ordinal);
+        Assert.Contains("ContainerStartAction_", script, StringComparison.Ordinal);
+        Assert.Contains("one exact Start produced an observed Running refresh with no Restart",
+            script, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ResourceUsageNativeScenarioCountsOnlyConfirmedFiniteReads()
     {
         var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.OwnedSessionArgument]);
@@ -243,10 +299,20 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("$close.Current.AutomationId -clike 'CommandButton_*'", body, StringComparison.Ordinal);
         Assert.Contains("MeanLuminance", body, StringComparison.Ordinal);
         Assert.Contains("$mean -gt 0.25", body, StringComparison.Ordinal);
+        Assert.Contains("TextContrast", body, StringComparison.Ordinal);
+        Assert.Contains("$contrastRatio -lt 4.5", body, StringComparison.Ordinal);
+        Assert.Contains("($highContrast.Flags -band 1) -ne 0", body, StringComparison.Ordinal);
+        Assert.Contains("HKCU:\\Control Panel\\Accessibility\\HighContrast", body,
+            StringComparison.Ordinal);
+        Assert.Contains("TaskDialog High Contrast fallback", body, StringComparison.Ordinal);
         Assert.Contains("0x534B0008", body, StringComparison.Ordinal);
         Assert.Contains("GetFocusedWindow($process.MainWindowHandle)", body,
             StringComparison.Ordinal);
         Assert.Contains("MeasureText", body, StringComparison.Ordinal);
+        Assert.Contains("$buttonWidthPixels -lt $measuredTextWidth + 8", body,
+            StringComparison.Ordinal);
+        Assert.Contains("The Dark crash preview did not use the owner-drawn dark path.",
+            body, StringComparison.Ordinal);
         Assert.Contains("$CrashPreviewAppearance -eq 'Dark'", body, StringComparison.Ordinal);
         Assert.Contains("$_.Current.AutomationId -in @('100', '8')", body, StringComparison.Ordinal);
         Assert.Contains("DWMWA", body.Replace("20, [ref] $immersiveDark", "DWMWA"),
@@ -1316,6 +1382,164 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task AboutScreenshotHeadUsesOnlyValidatedCommittedHead()
+    {
+        const string valid = "1234567890abcdef1234567890abcdef12345678";
+        var validScreenshot = "settings-about-expanded-1234567890ab-Behavior";
+        await AssertAboutScreenshotHeadAsync($" \r\n{valid}\t\r\n", validScreenshot);
+
+        foreach (var invalid in new[]
+        {
+            valid.ToUpperInvariant(),
+            "1234567",
+            $"{valid}\n{valid}",
+            ""
+        })
+        {
+            await AssertAboutScreenshotHeadAsync(
+                invalid, null, expectExplicitFailure: true);
+        }
+
+        await AssertAboutScreenshotHeadAsync(
+            null, null, expectExplicitFailure: true);
+        await AssertAboutScreenshotHeadAsync(
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", null, preferGit: true);
+        await AssertAboutScreenshotHeadAsync(
+            valid, validScreenshot,
+            redirectedHeadFile: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+    }
+
+    private static async Task AssertAboutScreenshotHeadAsync(
+        string? fileContent, string? expectedScreenshot, bool expectExplicitFailure = false,
+        bool preferGit = false, string? redirectedHeadFile = null)
+    {
+        var payloadDirectory = Path.Combine(
+            AppContext.BaseDirectory, $"AboutScreenshotHead-{Guid.NewGuid():N}");
+        var toolsDirectory = Path.Combine(payloadDirectory, "tools");
+        Directory.CreateDirectory(toolsDirectory);
+        try
+        {
+            if (fileContent is not null)
+                File.WriteAllText(Path.Combine(payloadDirectory, "podwin-smoke-head.txt"), fileContent);
+            var redirectedPath = Path.Combine(payloadDirectory, "caller-selected-head.txt");
+            if (redirectedHeadFile is not null)
+                File.WriteAllText(redirectedPath, redirectedHeadFile);
+
+            var runnerPath = Path.Combine(toolsDirectory, "Run-AboutScreenshotHead.ps1");
+            File.WriteAllText(runnerPath, """
+                $ErrorActionPreference = 'Stop'
+                Set-StrictMode -Version Latest
+                $tokens = $null
+                $errors = $null
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                    $env:PODWIN_HARNESS, [ref]$tokens, [ref]$errors)
+                if ($errors.Count -ne 0) { throw "Harness parse failed: $($errors -join '; ')" }
+                $functionAst = $ast.Find(
+                    { param($node)
+                        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                        $node.Name -ceq 'Save-AboutScreenshotAtHead'
+                    }, $true)
+                if (-not $functionAst) { throw 'Save-AboutScreenshotAtHead was not found.' }
+                $implementationPath = Join-Path $PSScriptRoot 'Extracted-AboutScreenshotHead.ps1'
+                [IO.File]::WriteAllText($implementationPath, $functionAst.Extent.Text)
+                . $implementationPath
+                $EvidenceDirectory = 'behavior-test'
+                $script:screenshot = $null
+                function Save-DetailsScreenshot([string] $Name) { $script:screenshot = $Name }
+                $expectedFailure = $env:PODWIN_EXPECT_HEAD_FAILURE -eq 'true'
+                $expectedScreenshot = $env:PODWIN_EXPECT_HEAD_SCREENSHOT
+                $expectedGit = $null
+                if ($env:PODWIN_PREFER_GIT -eq 'true') {
+                    Push-Location -LiteralPath (Join-Path $PSScriptRoot '..')
+                    try {
+                        & git.exe init -q 2>$null
+                        & git.exe -c user.name='Brian Swiger' `
+                            -c user.email=1630580+swigerb@users.noreply.github.com `
+                            commit -q --allow-empty -m test
+                        $expectedGit = (& git.exe rev-parse --short=12 HEAD).Trim()
+                    }
+                    finally { Pop-Location }
+                    $expectedScreenshot = "settings-about-expanded-$expectedGit-Behavior"
+                }
+                try {
+                    Save-AboutScreenshotAtHead 'Behavior'
+                    if ($expectedFailure) {
+                        throw 'Save-AboutScreenshotAtHead unexpectedly accepted invalid head input.'
+                    }
+                    if ($script:screenshot -cne $expectedScreenshot) {
+                        throw "Screenshot mismatch; Expected=$expectedScreenshot; Actual=$script:screenshot"
+                    }
+                    [Console]::Out.WriteLine('BEHAVIOR_PASS')
+                }
+                catch {
+                    if (-not $expectedFailure -or
+                        $_.Exception.Message -cne
+                            'Could not identify the committed head for the About screenshot.') {
+                        throw
+                    }
+                    [Console]::Out.WriteLine('EXPLICIT_FAILURE_PASS')
+                }
+                """);
+
+            var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(
+                Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            start.Environment["PODWIN_HARNESS"] = Path.Combine(
+                AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+            start.Environment["PODWIN_EXPECT_HEAD_FAILURE"] =
+                expectExplicitFailure ? "true" : "false";
+            start.Environment["PODWIN_PREFER_GIT"] = preferGit ? "true" : "false";
+            start.Environment["PODWIN_EXPECT_HEAD_SCREENSHOT"] = expectedScreenshot ?? "";
+            start.Environment["PODWIN_HEAD_FILE"] = redirectedPath;
+            if (!preferGit)
+                start.Environment["PATH"] = Path.Combine(payloadDirectory, "no-git");
+            foreach (var argument in new[]
+            {
+                "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", runnerPath
+            })
+                start.ArgumentList.Add(argument);
+
+            using var process = System.Diagnostics.Process.Start(start)!;
+            var outputTask = process.StandardOutput.ReadToEndAsync();
+            var errorTask = process.StandardError.ReadToEndAsync();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            try
+            {
+                await process.WaitForExitAsync(timeout.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                process.Kill(entireProcessTree: true);
+                throw new InvalidOperationException("About screenshot head behavior test timed out.");
+            }
+
+            var output = await outputTask;
+            var error = await errorTask;
+            Assert.True(process.ExitCode == 0, $"Output: {output}\nError: {error}");
+            Assert.Contains(
+                expectExplicitFailure ? "EXPLICIT_FAILURE_PASS" : "BEHAVIOR_PASS",
+                output, StringComparison.Ordinal);
+        }
+        finally
+        {
+            foreach (var path in Directory.EnumerateFiles(
+                payloadDirectory, "*", SearchOption.AllDirectories))
+            {
+                var attributes = File.GetAttributes(path);
+                if ((attributes & FileAttributes.ReadOnly) != 0)
+                    File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
+            }
+            Directory.Delete(payloadDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
     public void MinimumSettingsAboutGateRequiresExpansionToRevealSetupLinkWithoutScrolling()
     {
         var source = File.ReadAllText(Path.Combine(
@@ -2051,6 +2275,75 @@ public sealed class NativeSmokeRuntimeTests
             Assert.Contains("Test-UiElementUnavailable $_.Exception",
                 FunctionBody(source, $"function {function}"), StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public async Task WaitInViewportRejectsBoundsOutsideTheViewportChain()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-InViewport", "Test-RectInside"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $TimeoutSeconds = 0.7
+            function Assert-Running { }
+            $viewport = [System.Windows.Rect]::new(100, 100, 400, 300)
+            $bounds = [System.Windows.Rect]::new(500, 100, 100, 50)
+            $current = [pscustomobject]@{
+                IsOffscreen = $false
+                IsKeyboardFocusable = $false
+                BoundingRectangle = $bounds
+            }
+            $element = [pscustomobject]@{ Current = $current }
+            $element | Add-Member -MemberType ScriptMethod -Name GetSupportedPatterns -Value { @() }
+            $element | Add-Member -MemberType ScriptMethod -Name SetFocus -Value { }
+            function Get-ViewportChain($Element, [scriptblock] $Reacquire, [string] $Description) {
+                [pscustomobject]@{ Element = $Element; Rect = $viewport; Viewers = @() }
+            }
+            try {
+                Wait-InViewport { $element } 'outside test' -PreserveFocus
+            }
+            catch {
+                Write-Output "Caught=$($_.Exception.Message)"
+            }
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Wait-InViewport outside-bound test failed: {run.Output}\n{run.Error}");
+        Assert.Contains("Caught=outside test must settle with positive, on-screen bounds wholly inside its viewport.",
+            run.Output, StringComparison.Ordinal);
+        Assert.Contains("ViewportWaitFailed", run.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WaitInViewportAcceptsFullyContainedBounds()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-InViewport", "Test-RectInside"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $TimeoutSeconds = 2
+            function Assert-Running { }
+            $viewport = [System.Windows.Rect]::new(100, 100, 400, 300)
+            $bounds = [System.Windows.Rect]::new(150, 150, 100, 50)
+            $current = [pscustomobject]@{
+                IsOffscreen = $false
+                IsKeyboardFocusable = $false
+                BoundingRectangle = $bounds
+            }
+            $element = [pscustomobject]@{ Current = $current }
+            $element | Add-Member -MemberType ScriptMethod -Name GetSupportedPatterns -Value { @() }
+            $element | Add-Member -MemberType ScriptMethod -Name SetFocus -Value { }
+            function Get-ViewportChain($Element, [scriptblock] $Reacquire, [string] $Description) {
+                [pscustomobject]@{ Element = $Element; Rect = $viewport; Viewers = @() }
+            }
+            try {
+                Wait-InViewport { $element } 'contained test' -PreserveFocus | Out-Null
+            }
+            catch {
+                throw "Contained bounds unexpectedly failed: $($_.Exception.Message)"
+            }
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Wait-InViewport contained-bound test failed: {run.Output}\n{run.Error}");
     }
 
     [Fact]
@@ -5395,6 +5688,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.True(preflight >= 0 && preflight < selection && selection < launch);
         Assert.Contains(
             "[Parameter(ParameterSetName = 'PseudoLocale')]\n" +
+            "    [Parameter(ParameterSetName = 'CommandPalettePseudoLocale', Mandatory)]\n" +
             "    [Parameter(ParameterSetName = 'AgentSandboxesPseudoLocale', Mandatory)]\n" +
             "    [Parameter(ParameterSetName = 'ContainerDetailsPseudoLocale', Mandatory)]\n" +
             "    [switch] $PseudoLocale,",
@@ -5467,6 +5761,18 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("ContainerDetailsNetworkingMountsLabel_Ports", alignment,
             StringComparison.Ordinal);
+        Assert.Contains(
+            "$labelLefts.Add($label.Current.BoundingRectangle.Right)",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "$valueLefts.Add($value.Current.BoundingRectangle.Right)",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "$labelLefts.Add($label.Current.BoundingRectangle.Left)",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "$valueLefts.Add($value.Current.BoundingRectangle.Left)",
+            alignment, StringComparison.Ordinal);
         Assert.Contains("PropertyGridAlignmentFailed", alignment, StringComparison.Ordinal);
         var containerPseudo = FunctionBody(
             script, "function Assert-PseudoLocaleContainerDetails {");
@@ -7322,6 +7628,7 @@ public sealed class NativeSmokeRuntimeTests
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         var alignment = FunctionBody(source, "function Assert-InventoryHeaderColumnsAligned(");
+        var edgeDeltas = FunctionBody(source, "function Get-InventoryHeaderEdgeDeltas(");
 
         Assert.Contains(
             "Cell = Find-DescendantByIdPrefix $Row 'VolumesRowActionsCell_';\n" +
@@ -7330,8 +7637,25 @@ public sealed class NativeSmokeRuntimeTests
             alignment, StringComparison.Ordinal);
         Assert.DoesNotContain("RightCell =", alignment, StringComparison.Ordinal);
         Assert.Contains(
-            "$rightDelta = [Math]::Abs($headerBounds.Right - $cellBounds.Right)",
+            "$edgeDeltas = Get-InventoryHeaderEdgeDeltas $headerBounds $cellBounds",
             alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "$leadingDelta = if ($RightToLeft) {\n" +
+            "        [Math]::Abs($HeaderBounds.Right - $CellBounds.Right)\n" +
+            "    } else {\n" +
+            "        [Math]::Abs($HeaderBounds.Left - $CellBounds.Left)\n" +
+            "    }",
+            edgeDeltas, StringComparison.Ordinal);
+        Assert.Contains(
+            "$trailingDelta = if ($RightToLeft) {\n" +
+            "        [Math]::Abs($HeaderBounds.Left - $CellBounds.Left)\n" +
+            "    } else {\n" +
+            "        [Math]::Abs($HeaderBounds.Right - $CellBounds.Right)\n" +
+            "    }",
+            edgeDeltas,
+            StringComparison.Ordinal);
+        Assert.Contains("if ($leadingDelta -gt 2 -or $trailingDelta -gt 2)", alignment,
+            StringComparison.Ordinal);
         Assert.Contains(
             "if ($RightToLeft -and $detailsBounds.Left -lt $moreBounds.Right - 2)",
             alignment, StringComparison.Ordinal);
@@ -7549,12 +7873,22 @@ public sealed class NativeSmokeRuntimeTests
         var run = await RunExtractedHarnessFunctionsAsync(
             ["Assert-CommandPaletteDefaultResultsFit"],
             """
+            $PseudoLocale = $false
             $script:visible = $false
             $list = [pscustomobject]@{
                 Current = [pscustomobject]@{
                     BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 0; Width = 600; Height = 300 }
                 }
             }
+            $rows = @(0..7 | ForEach-Object {
+                [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        Name = "Result $_"
+                        IsOffscreen = $false
+                        BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 0; Width = 600; Height = 30; IsEmpty = $false }
+                    }
+                }
+            })
             $row = [pscustomobject]@{
                 Current = [pscustomobject]@{
                     Name = 'Open user guide'
@@ -7563,24 +7897,37 @@ public sealed class NativeSmokeRuntimeTests
                 }
             }
             $script:row = $row
+            $script:scrolled = $false
+            $script:postScrollReads = 0
             $scroll = [pscustomobject]@{}
             $scroll | Add-Member ScriptMethod ScrollIntoView {
                 $script:row.Current.IsOffscreen = $false
                 $script:row.Current.BoundingRectangle =
                     [pscustomobject]@{ Left = 0; Top = 240; Width = 600; Height = 40 }
                 $script:visible = $true
+                $script:scrolled = $true
             }
             $row | Add-Member ScriptMethod TryGetCurrentPattern {
                 param($Pattern, [ref] $Value)
                 $Value.Value = $script:scroll
                 $true
             }
+            $rows += $row
             function By-Id([string] $Id) { $list }
-            function Get-PaletteResults { @($row) }
+            function Get-PaletteResults {
+                if ($script:scrolled) {
+                    $script:postScrollReads++
+                    if ($script:postScrollReads -eq 1) { return @() }
+                }
+                @($rows)
+            }
             function Wait-ForUi([scriptblock] $Probe, [string] $Description) {
-                $result = & $Probe
-                if (-not $result) { throw "$Description did not become available." }
-                $result
+                for ($attempt = 0; $attempt -lt 5; $attempt++) {
+                    $result = & $Probe
+                    if ($result) { return $result }
+                    Start-Sleep -Milliseconds 1
+                }
+                throw "$Description did not become available."
             }
             function Get-UiDiagnosticValue([scriptblock] $Probe) { & $Probe }
             function Test-RectInside($Inner, $Outer) { $script:visible }
@@ -7604,12 +7951,22 @@ public sealed class NativeSmokeRuntimeTests
         var run = await RunExtractedHarnessFunctionsAsync(
             ["Assert-CommandPaletteDefaultResultsFit"],
             """
+            $PseudoLocale = $false
             $script:visible = $false
             $list = [pscustomobject]@{
                 Current = [pscustomobject]@{
                     BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 0; Width = 600; Height = 300 }
                 }
             }
+            $rows = @(0..7 | ForEach-Object {
+                [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        Name = "Result $_"
+                        IsOffscreen = $false
+                        BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 0; Width = 600; Height = 30; IsEmpty = $false }
+                    }
+                }
+            })
             $row = [pscustomobject]@{
                 Current = [pscustomobject]@{
                     Name = 'Open user guide'
@@ -7630,15 +7987,16 @@ public sealed class NativeSmokeRuntimeTests
                 $Value.Value = $script:scroll
                 $true
             }
+            $rows += $row
             function By-Id([string] $Id) { $list }
-            function Get-PaletteResults { @($row) }
+            function Get-PaletteResults { @($rows) }
             function Wait-ForUi([scriptblock] $Probe, [string] $Description) {
                 $result = & $Probe
                 if (-not $result) { throw "$Description did not become available." }
                 $result
             }
             function Get-UiDiagnosticValue([scriptblock] $Probe) { & $Probe }
-            function Test-RectInside($Inner, $Outer) { $script:visible }
+            function Test-RectInside($Inner, $Outer) { -not $Inner.IsEmpty }
             function Get-NativeScale {
                 [pscustomobject]@{ Text = 1.0; TextText = '1.00' }
             }
@@ -7662,15 +8020,70 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task CommandPaletteHarnessRejectsAnyDefaultRowCountOtherThanNine()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-CommandPaletteDefaultResultsFit"],
+            """
+            $PseudoLocale = $false
+            $list = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 0; Width = 600; Height = 300 }
+                }
+            }
+            $rows = @(0..6 | ForEach-Object {
+                [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        Name = "Result $_"
+                        IsOffscreen = $false
+                        BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 0; Width = 600; Height = 30 }
+                    }
+                }
+            })
+            $rows += [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    Name = 'Open user guide'
+                    IsOffscreen = $false
+                    BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 240; Width = 600; Height = 40 }
+                }
+            }
+            function By-Id([string] $Id) { $list }
+            function Get-PaletteResults { @($rows) }
+            function Wait-ForUi([scriptblock] $Probe, [string] $Description) {
+                $result = & $Probe
+                if (-not $result) { throw "$Description did not become available." }
+                $result
+            }
+            function Get-UiDiagnosticValue([scriptblock] $Probe) { & $Probe }
+            function Test-RectInside($Inner, $Outer) { $true }
+            function Get-NativeScale {
+                [pscustomobject]@{ Text = 1.0; TextText = '1.00' }
+            }
+
+            Assert-CommandPaletteDefaultResultsFit 'Default'
+            """);
+
+        Assert.NotEqual(0, run.ExitCode);
+        Assert.Contains(
+            "should contain 9 default result rows; found 8",
+            run.Error,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void CommandPaletteHarnessRunsTheDefaultFixtureByKeyboardWithZeroDispatch()
     {
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
-        Assert.Contains("[Parameter(ParameterSetName = 'CommandPalette')]\n    [switch] $CommandPalette,", source,
+        Assert.Contains("[Parameter(ParameterSetName = 'CommandPalette')]\n" +
+            "    [Parameter(ParameterSetName = 'CommandPalettePseudoLocale', Mandatory)]\n" +
+            "    [switch] $CommandPalette,", source,
             StringComparison.Ordinal);
         Assert.DoesNotMatch(@"if \(\$CommandPalette\) \{ \$startInfo\.Arguments", source);
         Assert.Contains("if ($CommandPalette) {\n        $phase = 'command palette keyboard journey'\n" +
-            "        Assert-CommandPalette\n        return\n    }", source, StringComparison.Ordinal);
+            "        if ($PseudoLocale) {\n            Assert-CommandPalettePseudoLocale\n" +
+            "            return\n        }\n        Assert-CommandPalette\n        return\n    }", source,
+            StringComparison.Ordinal);
         var preflight = source.IndexOf("'Test-UiSmokePayload.ps1')", StringComparison.Ordinal);
         var launch = source.IndexOf("$process = Invoke-StartupProcess $startInfo", StringComparison.Ordinal);
         var dispatch = source.IndexOf("Assert-CommandPalette\n        return", StringComparison.Ordinal);
@@ -7678,28 +8091,45 @@ public sealed class NativeSmokeRuntimeTests
 
         var body = FunctionBody(source, "function Assert-CommandPalette {");
         var fit = FunctionBody(source, "function Assert-CommandPaletteDefaultResultsFit(");
+        Assert.Contains("foreach ($row in $rows)", fit, StringComparison.Ordinal);
         Assert.Contains("$lastRow = $rows[-1]", fit, StringComparison.Ordinal);
         Assert.Contains(
             "$lastName = Get-UiDiagnosticValue { $lastRow.Current.Name }",
             fit, StringComparison.Ordinal);
-        Assert.Contains("if ($lastName -cne 'Open user guide')", fit, StringComparison.Ordinal);
         Assert.Contains(
-            "throw \"$Label command palette's last default result is '$lastName'; expected 'Open user guide'.\"",
+            "$expectedLastName = if ($PseudoLocale) { Get-PseudoText 'Open user guide' } else { 'Open user guide' }",
             fit, StringComparison.Ordinal);
-        Assert.Contains("if (-not $initiallyVisible -and $scale.Text -gt 1.01)", fit,
+        Assert.Contains("if ($lastName -cne $expectedLastName)", fit, StringComparison.Ordinal);
+        Assert.Contains(
+            "throw \"$Label command palette's last default result is '$lastName'; expected '$expectedLastName'.\"",
+            fit, StringComparison.Ordinal);
+        Assert.Contains("$candidate.Current.Name -ceq $expectedLastName", fit, StringComparison.Ordinal);
+        Assert.Contains("if ($scale.Text -le 1.01)", fit,
             StringComparison.Ordinal);
         Assert.Contains(
             "[System.Windows.Automation.ScrollItemPattern]::Pattern, [ref] $scrollIntoView",
             fit, StringComparison.Ordinal);
         Assert.Contains("$scrollIntoView.ScrollIntoView()", fit, StringComparison.Ordinal);
         Assert.Contains(
-            "PASS: $Label command palette's last default result '$lastName' became reachable by scrolling at text scale $($scale.TextText).",
+            "last '$lastName' became reachable by scrolling at text scale $($scale.TextText).",
             fit, StringComparison.Ordinal);
         Assert.Contains("Test-RectInside $lastRow.Current.BoundingRectangle $list.Current.BoundingRectangle",
             fit, StringComparison.Ordinal);
         Assert.Contains(
             "$initiallyVisible = -not $lastRow.Current.IsOffscreen -and",
             fit, StringComparison.Ordinal);
+        Assert.Contains("Test-RectInside $row.Current.BoundingRectangle $list.Current.BoundingRectangle",
+            fit, StringComparison.Ordinal);
+        Assert.Contains("$row.Current.IsOffscreen -or", fit, StringComparison.Ordinal);
+        Assert.Contains("if (-not $initiallyVisible)", fit, StringComparison.Ordinal);
+        var notice = FunctionBody(source, "function Assert-CommandPaletteInventoryNotice(");
+        Assert.Contains("Get-ResourceValue 'CommandPaletteInventoryReady'", notice, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'CommandPaletteInventoryUnknown'", notice, StringComparison.Ordinal);
+        Assert.Contains("Get-PseudoText $expected", notice, StringComparison.Ordinal);
+        Assert.Contains("Assert-CommandPaletteTextFit", notice, StringComparison.Ordinal);
+        Assert.Contains("-not ($rows.Count -eq 9)", fit, StringComparison.Ordinal);
+        Assert.Contains("Assert-CommandPaletteInventoryNotice \"$theme disconnected first open\"",
+            body, StringComparison.Ordinal);
         Assert.Contains("$openButton.Current.IsEnabled", body, StringComparison.Ordinal);
         Assert.Contains("no-such-command-palette-result", body, StringComparison.Ordinal);
         Assert.Contains("'0 results'", body, StringComparison.Ordinal);
@@ -7707,10 +8137,10 @@ public sealed class NativeSmokeRuntimeTests
             "throw 'Enter must keep the command palette open when there are zero results.'",
             body, StringComparison.Ordinal);
         Assert.Contains("Assert-CommandPaletteDefaultResultsFit 'Default'", body, StringComparison.Ordinal);
-        Assert.Equal(4, Regex.Count(body, @"Start-Sleep -Milliseconds 1500"));
-        Assert.Equal(4, Regex.Count(body, @"Find-PodWinToolTip 'Ctrl\+1'"));
-        Assert.Equal(4, Regex.Count(body, @"\$diagnosticPhase = \(\[string\] \$script:phase\) -replace '\[\\r\\n;\]', ' '"));
-        Assert.Equal(4, Regex.Count(body, @"UnexpectedKeyboardAcceleratorTooltip; Phase=\$diagnosticPhase"));
+        Assert.Equal(5, Regex.Count(body, @"Start-Sleep -Milliseconds 1500"));
+        Assert.Equal(5, Regex.Count(body, @"Find-PodWinToolTip 'Ctrl\+1'"));
+        Assert.Equal(5, Regex.Count(body, @"\$diagnosticPhase = \(\[string\] \$script:phase\) -replace '\[\\r\\n;\]', ' '"));
+        Assert.Equal(5, Regex.Count(body, @"UnexpectedKeyboardAcceleratorTooltip; Phase=\$diagnosticPhase"));
         var zeroResults = body.IndexOf(
             "$null = Wait-ForUi {\n        try {\n            $rows = @(Get-PaletteResults)",
             StringComparison.Ordinal);
@@ -7735,7 +8165,7 @@ public sealed class NativeSmokeRuntimeTests
         var programmaticFocusChecks = Regex.Matches(body, Regex.Escape("$anchor.SetFocus()"))
             .Cast<Match>()
             .ToArray();
-        Assert.Equal(4, programmaticFocusChecks.Length);
+        Assert.Equal(5, programmaticFocusChecks.Length);
         Assert.Contains(
             "$anchor.SetFocus()\n    Assert-FocusedId 'SessionStatusButton' " +
             "'focus on PodWin before checking the Ctrl+5 Environment shortcut'",
@@ -7780,34 +8210,37 @@ public sealed class NativeSmokeRuntimeTests
         Assert.DoesNotContain("InvokePattern", body, StringComparison.Ordinal);
 
         var dialogGeometry = FunctionBody(source, "function Assert-DialogGeometryJourney {");
-        var connectedExpand = dialogGeometry.IndexOf(
-            "Resize-DialogGeometryWindow 'Expanded' $connectedFitRestore $connectedFitTarget",
-            StringComparison.Ordinal);
-        var connectedFit = dialogGeometry.IndexOf(
-            "Assert-CommandPaletteDefaultResultsFit 'Dark connected'",
-            StringComparison.Ordinal);
-        var connectedClose = dialogGeometry.IndexOf(
-            "Close-Dialog 'Command palette' 'SessionStatusButton' -Escape -GoneId 'CommandPaletteSearch'",
-            connectedFit, StringComparison.Ordinal);
-        var minimumRestore = dialogGeometry.IndexOf(
-            "Resize-DialogGeometryWindow 'Minimum' $connectedFitRestore $connectedFitTarget",
-            connectedClose, StringComparison.Ordinal);
-        var paletteReopen = dialogGeometry.IndexOf(
-            "Send-Chord @([uint16] 0x11) ([uint16] 0x4B)", minimumRestore, StringComparison.Ordinal);
+        var darkConnectedFit = dialogGeometry.IndexOf(
+            "Assert-CommandPaletteConnectedFirstOpenFit 'Dark'", StringComparison.Ordinal);
+        var lightConnectedFit = dialogGeometry.IndexOf(
+            "Assert-CommandPaletteConnectedFirstOpenFit 'Light'", StringComparison.Ordinal);
         var paletteGeometry = dialogGeometry.IndexOf(
-            "Assert-DialogGeometry 'Command palette'", paletteReopen, StringComparison.Ordinal);
+            "Assert-DialogGeometry 'Command palette'", StringComparison.Ordinal);
         var smokeWebFilter = dialogGeometry.IndexOf("Send-Text 'smoke-web'", StringComparison.Ordinal);
-        Assert.True(connectedExpand >= 0 && connectedFit > connectedExpand && connectedClose > connectedFit &&
-            minimumRestore > connectedClose && paletteReopen > minimumRestore &&
-            paletteGeometry > paletteReopen && smokeWebFilter > paletteGeometry,
-            "the connected command palette must prove expanded first-open fit, close, restore Minimum, reopen, and then run geometry traversal and smoke-web filtering");
-        Assert.Equal(1, Regex.Count(dialogGeometry,
-            @"Resize-DialogGeometryWindow 'Minimum' \$connectedFitRestore \$connectedFitTarget"));
-        Assert.Contains("DialogResizeSkipped; Reason=NoLargerTarget; Label=Dark connected",
-            dialogGeometry, StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "throw 'The connected command palette fit check requires room to expand the window.'",
-            dialogGeometry, StringComparison.Ordinal);
+        Assert.True(darkConnectedFit >= 0 && lightConnectedFit > darkConnectedFit &&
+            paletteGeometry > darkConnectedFit && smokeWebFilter > paletteGeometry,
+            "the connected command palette must prove the 1200 x 800 first-open fit in Dark and Light");
+        var connectedFit = FunctionBody(source, "function Assert-CommandPaletteConnectedFirstOpenFit(");
+        var proofSize = FunctionBody(source, "function Resize-CommandPaletteProofWindow(");
+        Assert.Contains("[Math]::Ceiling(1200 * $scale)", proofSize, StringComparison.Ordinal);
+        Assert.Contains("[Math]::Ceiling(800 * $scale)", proofSize, StringComparison.Ordinal);
+        Assert.Contains("Assert-CommandPaletteDefaultResultsFit", connectedFit, StringComparison.Ordinal);
+        Assert.Contains("Assert-CommandPaletteInventoryNotice \"$Theme connected", connectedFit,
+            StringComparison.Ordinal);
+        Assert.Contains("finally", connectedFit, StringComparison.Ordinal);
+        Assert.Contains("[Parameter(ParameterSetName = 'CommandPalettePseudoLocale', Mandatory)]\n    [switch] $CommandPalette",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            "[Parameter(ParameterSetName = 'CommandPalettePseudoLocale', Mandatory)]\n" +
+            "    [Parameter(ParameterSetName = 'AgentSandboxesPseudoLocale', Mandatory)]\n" +
+            "    [Parameter(ParameterSetName = 'ContainerDetailsPseudoLocale', Mandatory)]\n" +
+            "    [switch] $PseudoLocale",
+            source, StringComparison.Ordinal);
+        var pseudoPalette = FunctionBody(source, "function Assert-CommandPalettePseudoLocale {");
+        Assert.Contains("foreach ($theme in 'Light', 'Dark')", pseudoPalette, StringComparison.Ordinal);
+        Assert.Contains("Assert-CommandPaletteInventoryNotice", pseudoPalette, StringComparison.Ordinal);
+        Assert.Contains("Assert-CommandPaletteDefaultResultsFit", pseudoPalette, StringComparison.Ordinal);
+        Assert.Contains("command-palette-pseudo-", pseudoPalette, StringComparison.Ordinal);
 
         var missingGuide = FunctionBody(source, "function Assert-MissingGuideJourney {");
         Assert.Contains("$errorIcon = By-Id 'UserGuideErrorIcon'", missingGuide, StringComparison.Ordinal);
@@ -7858,6 +8291,32 @@ public sealed class NativeSmokeRuntimeTests
         Assert.DoesNotContain("PostText", source, StringComparison.Ordinal);
         Assert.DoesNotContain("InvokePattern", sendChord, StringComparison.Ordinal);
         Assert.DoesNotContain("ValuePattern", sendText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SessionFlyoutCapabilityIsRepeatedAndCapturedInLightForBothSessionOwners()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var light = FunctionBody(source, "function Assert-SessionFlyoutCapabilityInLight(");
+        Assert.Contains("Set-DialogAppearance 'Light'", light, StringComparison.Ordinal);
+        Assert.Contains("Assert-SessionFlyoutCapability $Badge $Capability $Guidance", light,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Save-HoverTooltipScreenshot $ScreenshotName ($flyout.Current.BoundingRectangle)",
+            light, StringComparison.Ordinal);
+        Assert.Contains("Test-Path -LiteralPath $screenshot -PathType Leaf", light, StringComparison.Ordinal);
+        Assert.DoesNotContain("Save-DetailsScreenshot $ScreenshotName", light, StringComparison.Ordinal);
+        Assert.Contains("finally", light, StringComparison.Ordinal);
+        Assert.Contains("Set-DialogAppearance $priorAppearance", light, StringComparison.Ordinal);
+        Assert.Contains("screen capture was not requested", light, StringComparison.Ordinal);
+        Assert.Contains("open flyout screen capture was saved", light, StringComparison.Ordinal);
+
+        var owned = FunctionBody(source, "function Assert-OwnedSessionJourney {");
+        Assert.Contains("Assert-SessionFlyoutCapabilityInLight", owned, StringComparison.Ordinal);
+        Assert.Contains("session-flyout-capability-owned-light", owned, StringComparison.Ordinal);
+        Assert.Equal(2, Regex.Count(source, @"Assert-SessionFlyoutCapabilityInLight `"));
+        Assert.Contains("session-flyout-capability-external-light", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -8050,12 +8509,101 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void NativeSmokeGeometryAssertionsUseTheMirroredLeadingEdgeInRightToLeft()
+    {
+        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+
+        var consent = FunctionBody(source, "function Assert-ConsentLayout(");
+        Assert.Contains("if ($RightToLeft)", consent, StringComparison.Ordinal);
+        Assert.Contains("$labelRect.Left -lt $valueRect.Right - $dialogTolerance", consent,
+            StringComparison.Ordinal);
+        Assert.Contains("$labelRect.Left - $valueRect.Right", consent, StringComparison.Ordinal);
+        Assert.Contains("$labelRect.Right -gt $valueRect.Left + $dialogTolerance", consent,
+            StringComparison.Ordinal);
+        Assert.Contains("$valueRect.Left - $labelRect.Right", consent, StringComparison.Ordinal);
+
+        var inventory = FunctionBody(source, "function Get-InventoryHeaderEdgeDeltas(");
+        Assert.Contains("$leadingDelta = if ($RightToLeft)", inventory, StringComparison.Ordinal);
+        Assert.Contains("$HeaderBounds.Right - $CellBounds.Right", inventory,
+            StringComparison.Ordinal);
+        Assert.Contains("$HeaderBounds.Left - $CellBounds.Left", inventory,
+            StringComparison.Ordinal);
+        Assert.Contains("$trailingDelta = if ($RightToLeft)", inventory,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($leadingDelta -gt 2 -or $trailingDelta -gt 2)",
+            FunctionBody(source, "function Assert-InventoryHeaderColumnsAligned("),
+            StringComparison.Ordinal);
+
+        var networks = FunctionBody(source, "function Assert-NetworkColumnAlignment(");
+        Assert.Contains("$delta = if ($RightToLeft)", networks, StringComparison.Ordinal);
+        Assert.Contains(
+            "$header.Current.BoundingRectangle.Right - $cell.Current.BoundingRectangle.Right",
+            networks, StringComparison.Ordinal);
+        Assert.Contains(
+            "$header.Current.BoundingRectangle.Left - $cell.Current.BoundingRectangle.Left",
+            networks, StringComparison.Ordinal);
+
+        var sandboxes = FunctionBody(source, "function Assert-AgentSandboxesJourney {");
+        Assert.Contains("$buttonGap = if ($RightToLeft)", sandboxes, StringComparison.Ordinal);
+        Assert.Contains("$idBounds.Left - $buttonBounds.Right", sandboxes,
+            StringComparison.Ordinal);
+        Assert.Contains("$buttonBounds.Left - $idBounds.Right", sandboxes,
+            StringComparison.Ordinal);
+
+        var card = FunctionBody(source, "function Get-DialogCardRect(");
+        Assert.Contains("$client.Left + $left * $scale", card, StringComparison.Ordinal);
+        Assert.DoesNotContain("$client.Right - $left * $scale", card,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task InventoryHeaderEdgeDeltasDetectEachPhysicalEdgeInBothDirections()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-InventoryHeaderEdgeDeltas"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $header = [System.Windows.Rect]::new(100, 100, 400, 50)
+            $leftOnly = [System.Windows.Rect]::new(104, 100, 396, 50)
+            $rightOnly = [System.Windows.Rect]::new(100, 100, 404, 50)
+            $RightToLeft = $false
+            $ltrLeft = Get-InventoryHeaderEdgeDeltas $header $leftOnly
+            $ltrRight = Get-InventoryHeaderEdgeDeltas $header $rightOnly
+            $RightToLeft = $true
+            $rtlLeft = Get-InventoryHeaderEdgeDeltas $header $leftOnly
+            $rtlRight = Get-InventoryHeaderEdgeDeltas $header $rightOnly
+            @(
+                [pscustomobject]@{ Name = 'ltr-left'; Leading = $ltrLeft.Leading; Trailing = $ltrLeft.Trailing }
+                [pscustomobject]@{ Name = 'ltr-right'; Leading = $ltrRight.Leading; Trailing = $ltrRight.Trailing }
+                [pscustomobject]@{ Name = 'rtl-left'; Leading = $rtlLeft.Leading; Trailing = $rtlLeft.Trailing }
+                [pscustomobject]@{ Name = 'rtl-right'; Leading = $rtlRight.Leading; Trailing = $rtlRight.Trailing }
+            ) | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Inventory edge probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(
+            run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Last());
+        var cases = document.RootElement.EnumerateArray()
+            .ToDictionary(element => element.GetProperty("Name").GetString()!,
+                element => (
+                    element.GetProperty("Leading").GetDouble(),
+                    element.GetProperty("Trailing").GetDouble()));
+        Assert.Equal((4.0, 0.0), cases["ltr-left"]);
+        Assert.Equal((0.0, 4.0), cases["ltr-right"]);
+        Assert.Equal((0.0, 4.0), cases["rtl-left"]);
+        Assert.Equal((4.0, 0.0), cases["rtl-right"]);
+    }
+
+    [Fact]
     public async Task DialogGeometryCenterAssertionRejectsVerticalShift()
     {
         var run = await RunExtractedHarnessFunctionsAsync(
             ["Get-DialogCardRect", "Assert-DialogCentered"],
             """
             Add-Type -AssemblyName WindowsBase
+            $RightToLeft = $false
             $centered = [pscustomobject]@{
                 Root = [pscustomobject]@{
                     Current = [pscustomobject]@{
@@ -8069,6 +8617,21 @@ public sealed class NativeSmokeRuntimeTests
                 }
             }
             Assert-DialogCentered 'Container details' 'Light' 'Minimum' $centered
+            $mirrored = [pscustomobject]@{
+                Root = [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        BoundingRectangle = [System.Windows.Rect]::new(100, 100, 900, 640)
+                    }
+                }
+                Close = [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        ItemStatus = 'DialogCardLeft=125;DialogCardTop=40;DialogCardWidth=650;DialogCardHeight=560;RasterizationScale=1'
+                    }
+                }
+            }
+            $RightToLeft = $true
+            Assert-DialogCentered 'Container details' 'Light' 'Minimum (RTL)' $mirrored
+            $RightToLeft = $false
             $shifted = [pscustomobject]@{
                 Root = [pscustomobject]@{
                     Current = [pscustomobject]@{
@@ -8557,6 +9120,11 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(
             "native Passthrough size differs by $nativeWidthDelta by $nativeHeightDelta px",
             alignment, StringComparison.Ordinal);
+        Assert.Contains("$barHeightExcess = $close.Height - $r.Bar.Height", alignment,
+            StringComparison.Ordinal);
+        Assert.Contains("if ($barHeightExcess -gt 2)", alignment, StringComparison.Ordinal);
+        Assert.DoesNotContain("if ([Math]::Abs($barHeightExcess) -gt 2", alignment,
+            StringComparison.Ordinal);
 
         var titleBarJourney = FunctionBody(harness, "function Assert-TitleBarJourney {");
         Assert.Contains("Assert-TitleBarCaptionAlignment 'left-to-right'",
@@ -8567,6 +9135,12 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("Assert-TitleBarCaptionAlignment 'minimum size'",
             FunctionBody(harness, "function Set-MinimumWindow {"),
+            StringComparison.Ordinal);
+        Assert.Contains("if ($RightToLeft -and -not $TitleBar) {", harness,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "NOTE: -RightToLeft is combined with -TitleBar; TitleBar runs its own right-to-left phase.",
+            harness,
             StringComparison.Ordinal);
     }
 

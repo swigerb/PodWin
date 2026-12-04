@@ -58,4 +58,7 @@ public static class CrashDialogAppearance
             _ => false
         };
     }
+
+    public static bool ShouldUseSystemColors(uint highContrastFlags) =>
+        (highContrastFlags & 0x0001) != 0;
 }

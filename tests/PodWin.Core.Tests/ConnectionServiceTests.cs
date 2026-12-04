@@ -14,6 +14,30 @@ public sealed class ConnectionServiceTests
         """{"Client":{"Version":"3.0.3"},"Server":{"SessionManagerVersion":"3.0.3","Sessions":[{"ID":4,"Name":"private-session"},{"ID":5,"Name":"replacement"}]}}""";
     private static readonly ContainerSummary container = new("full-id", "web", "image", "running", "Up", "");
 
+    [Fact]
+    public async Task ContainerStartDispatchesExactlyOneStartAndNoRestart()
+    {
+        var runner = new FakeRunner(discovery);
+        var service = new ConnectionService(
+            new(runner), new FakeDialogs((_, _) => Task.FromResult(true)), new FakeRuntimePrerequisites());
+        await service.ConnectAsync(session, default);
+        runner.Calls.Clear();
+        var context = new RuntimeCapabilityContext(
+            "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        var id = new string('a', 64);
+
+        var result = await service.MutateContainerAsync(
+            session, ContainerMutationAction.Start, id, default, context, default);
+
+        Assert.Equal(ContainerLifecycleItemStatus.Succeeded, result);
+        Assert.Equal(
+            [
+                ["info", "--format", "json"],
+                ["--session", session.Name, "container", "start", id]
+            ],
+            runner.Calls);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -540,6 +564,7 @@ public sealed class ConnectionServiceTests
     }
 
     [Theory]
+    [InlineData(ContainerMutationAction.Start)]
     [InlineData(ContainerMutationAction.Stop)]
     [InlineData(ContainerMutationAction.Restart)]
     [InlineData(ContainerMutationAction.Delete)]
@@ -565,6 +590,8 @@ public sealed class ConnectionServiceTests
             RuntimeOperation.ContainerCreateStartStopDelete,
             Assert.Single(prerequisites.Calls));
         Assert.Equal(["info", "--format", "json"], Assert.Single(runner.Calls));
+        Assert.DoesNotContain(runner.Calls, call =>
+            call.Contains("start", StringComparer.Ordinal));
         Assert.DoesNotContain(runner.Calls, call =>
             call.Contains("stop", StringComparer.Ordinal));
         Assert.DoesNotContain(runner.Calls, call =>
