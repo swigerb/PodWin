@@ -327,6 +327,69 @@ public sealed class ContainersRefreshReuseTests
     }
 
     [Fact]
+    public void N2NoRowsBannerRequiresAnEmptySnapshot()
+    {
+        var model = new ContainersViewModel(LocalizationTests.English);
+        model.Apply([], DateTimeOffset.UtcNow);
+        model.MarkSessionStopped(DateTimeOffset.UtcNow);
+
+        Assert.Empty(model.Items);
+        Assert.Equal(LocalizationTests.English.GetString("ContainersSessionStoppedNoRows"),
+            model.StaleSnapshotMessage);
+        Assert.DoesNotContain("last-known snapshot", model.StaleSnapshotMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void GEmptySnapshotBannerRequiresZeroRows()
+    {
+        var model = new ContainersViewModel(LocalizationTests.English);
+        model.Apply([web], DateTimeOffset.UtcNow);
+        model.MarkSessionStopped(DateTimeOffset.UtcNow);
+
+        Assert.Single(model.Items);
+        Assert.NotEqual(LocalizationTests.English.GetString("ContainersSessionStoppedNoRows"),
+            model.StaleSnapshotMessage);
+        Assert.Contains("last-known snapshot", model.StaleSnapshotMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HNoRowsBannerRequiresSessionStopped()
+    {
+        var model = new ContainersViewModel(LocalizationTests.English);
+        model.Apply([], DateTimeOffset.UtcNow);
+
+        Assert.Empty(model.Items);
+        Assert.False(model.IsSessionStopped);
+        Assert.NotEqual(LocalizationTests.English.GetString("ContainersSessionStoppedNoRows"),
+            model.StaleSnapshotMessage);
+
+        model.Invalidate();
+        Assert.NotEqual(LocalizationTests.English.GetString("ContainersSessionStoppedNoRows"),
+            model.StaleSnapshotMessage);
+    }
+
+    [Fact]
+    public void N3RealizedRowNamesTransitionInPlaceBetweenLiveAndStale()
+    {
+        var model = new ContainersViewModel(LocalizationTests.English);
+        model.Apply([web], DateTimeOffset.UtcNow);
+
+        var liveName = ContainersViewModel.RowAccessibleName(
+            web, LocalizationTests.English, isSnapshotStale: model.IsSnapshotStale);
+        Assert.DoesNotContain("stale", liveName, StringComparison.OrdinalIgnoreCase);
+
+        model.Invalidate();
+        var staleName = ContainersViewModel.RowAccessibleName(
+            web, LocalizationTests.English, isSnapshotStale: model.IsSnapshotStale);
+        Assert.Contains("stale", staleName, StringComparison.OrdinalIgnoreCase);
+
+        model.Apply([web], DateTimeOffset.UtcNow);
+        var restoredName = ContainersViewModel.RowAccessibleName(
+            web, LocalizationTests.English, isSnapshotStale: model.IsSnapshotStale);
+        Assert.DoesNotContain("stale", restoredName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void ImagePullShowsAnImagePullSnapshotWarning()
     {
         var capturedAt = new DateTimeOffset(2026, 12, 2, 18, 30, 0, TimeSpan.Zero);
