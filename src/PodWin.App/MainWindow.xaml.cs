@@ -121,6 +121,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             AppLifetimeToken = lifetime.Token,
             GetWindowId = () => AppWindow.Id,
             RefreshVolumesAsync = RefreshVolumesAsync,
+            MutateContainerAsync = MutateContainerAsync,
             InspectVolumeAsync = InspectVolumeAsync,
             DeleteVolumeAsync = DeleteVolumeAsync,
             ReadNetworkInventoryAsync = (session, context, token) =>
@@ -876,6 +877,36 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         });
     }
 
+    private Task MutateContainerAsync(
+        ContainerSummary row, ContainerMutationAction action, XamlRoot? xamlRoot)
+    {
+        return RunOperationAsync(async token =>
+        {
+            var context = ContainerCapabilityContext();
+            viewModel.Containers.SetManagedContainerIds(
+                pages.AgentSandboxes.Items.Select(item => item.ContainerId));
+            viewModel.Containers.SetMutationContext(
+                connectedSession, connectedSession, context);
+            await viewModel.Containers.MutateAsync(
+                row,
+                action,
+                (prompt, cancellation) =>
+                    ContainerMutationDialog.ConfirmAsync(
+                        xamlRoot, prompt, strings, cancellation),
+                (session, requestedAction, containerId, options, capabilities, cancellation) =>
+                    connection.MutateContainerAsync(
+                        session, requestedAction, containerId, options,
+                        capabilities, cancellation),
+                readToken =>
+                {
+                    if (connectedSession is not { } session)
+                        throw new InvalidOperationException();
+                    return connection.RefreshAsync(session, readToken);
+                },
+                token);
+        });
+    }
+
     private Task DeleteVolumeAsync(VolumeListItem row, XamlRoot? xamlRoot) =>
         RunOperationAsync(async token =>
         {
@@ -921,6 +952,14 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         AppServices.DistributionChannel);
 
     private RuntimeCapabilityContext NetworkCapabilityContext() => VolumeCapabilityContext();
+
+    private RuntimeCapabilityContext ContainerCapabilityContext() => new(
+        viewModel.Environment?.ClientVersion,
+        viewModel.Environment?.ClientVersion,
+        "3.0.3",
+        Environment.OSVersion.Version.Build,
+        HostArchitecture.Current(),
+        AppServices.DistributionChannel);
 
     private async Task PullImageAsync()
     {
@@ -970,14 +1009,20 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             return;
         await ContentDialogPresenter.ShowOwnedAsync(Root.XamlRoot, () => new ContainerDetailsDialog(
             strings,
+            viewModel.Containers,
             new(strings, token => InspectContainerAsync(container, token),
                 viewModel.Containers.CreateInspectReporter(container), container),
             pages.CreatePortLinks(),
+            container,
             (options, token) => CreateLogSourceAsync(container, options, token),
             AppWindow.Id, lifetime.Token)
         {
             RequestedTheme = DialogTheme.Of(Root.XamlRoot)
         }, dialog => dialog.SelectLogsTab(), lifetime.Token);
+        if (viewModel.Containers.TakeRequestedMutation(container) is { } action &&
+            !lifetime.IsCancellationRequested &&
+            viewModel.Containers.CanMutate(container, action))
+            await MutateContainerAsync(container, action, Root.XamlRoot);
     }
 
     private Task<IContainerLogSource> CreateLogSourceAsync(
@@ -1083,6 +1128,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         var previousSnapshotText = SnapshotText.Text;
         inventory = snapshot;
         viewModel.Containers.Apply(snapshot.Containers, snapshot.CapturedAt);
+        viewModel.Containers.SetMutationContext(
+            connectedSession, connectedSession, ContainerCapabilityContext());
         viewModel.Images.Apply(snapshot.Images, snapshot.Containers, snapshot.CapturedAt);
         viewModel.Volumes.SetSessionConnected(true);
         viewModel.Networks.SetSessionConnected(connectedSession);
@@ -1131,6 +1178,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         connectedSession = null;
         inventory = null;
         viewModel.Containers.Apply(null);
+        viewModel.Containers.SetMutationContext(null, null, null);
         viewModel.Images.Apply(null);
         viewModel.Volumes.SetSessionConnected(false);
         viewModel.Networks.SetSessionConnected(null);
@@ -1299,6 +1347,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         TerminateOwnedSessionButton.IsEnabled = hasTarget && sessionFlow.State != SessionState.Stopped;
         var canRefresh = canUseRuntime && connectedSession is not null;
         viewModel.Containers.CanRefresh = viewModel.Images.CanRefresh = canRefresh;
+        viewModel.Containers.SetMutationContext(
+            connectedSession, connectedSession, ContainerCapabilityContext());
         viewModel.Volumes.CanRefresh = canRefresh;
         viewModel.Images.Pull.IsOwnerRunning = channelCapabilities.SupportsImagePull &&
             ownedSession.Lifecycle is { State: SessionState.Running } owner &&

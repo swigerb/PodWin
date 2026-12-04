@@ -25,7 +25,6 @@ public sealed class ContainersInspectorTests
         Assert.Equal("sha256:synthetic-image", model.InspectorImage);
         Assert.Equal("8080->80/tcp", model.InspectorPorts);
         Assert.Equal("Running", model.InspectorStateLabel);
-        Assert.Equal("Up 2 minutes", model.InspectorStateStatus);
         Assert.True(model.IsInspectorStateRunning);
         Assert.False(model.IsInspectorStateAttention);
         Assert.False(model.IsInspectorStateNeutral);

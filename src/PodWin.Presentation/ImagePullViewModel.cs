@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PodWin.Core;
@@ -8,7 +8,7 @@ namespace PodWin.Presentation;
 public enum ImagePullOutcome { None, Succeeded, Canceled, Failed }
 
 // What is wrong with the reference typed into the pull dialog, before any consent is requested.
-public enum ImagePullDraftIssue { None, InvalidReference, AllTagsUnsupported }
+public enum ImagePullDraftIssue { None, InvalidReference }
 
 public sealed partial class ImagePullViewModel(IUiStrings strings) : ObservableObject
 {
@@ -26,6 +26,7 @@ public sealed partial class ImagePullViewModel(IUiStrings strings) : ObservableO
     [NotifyPropertyChangedFor(nameof(CanPull))]
     [NotifyPropertyChangedFor(nameof(CanCancel))]
     [NotifyPropertyChangedFor(nameof(IsActivityVisible))]
+    [NotifyPropertyChangedFor(nameof(OpenButtonText))]
     public partial bool IsPulling { get; private set; }
 
     [ObservableProperty]
@@ -56,16 +57,19 @@ public sealed partial class ImagePullViewModel(IUiStrings strings) : ObservableO
     // Why the pull dialog cannot continue: there is no confirmed running owned environment.
     public bool LacksRunningOwner => !HasRunningOwner;
     public bool HasOutcome => Outcome != ImagePullOutcome.None;
-    public bool IsOutcomeBannerVisible => Outcome is ImagePullOutcome.Succeeded or ImagePullOutcome.Canceled;
+    public bool IsOutcomeBannerVisible => Outcome is
+        ImagePullOutcome.Succeeded or ImagePullOutcome.Canceled or ImagePullOutcome.Failed;
     public bool IsStatusVisible => !HasOutcome;
     // The page shows pull activity only while a pull runs or its result is still current.
     public bool IsActivityVisible => IsPulling || IsOutcomeBannerVisible;
     public bool CanCancel => IsPulling && !IsCancelRequested;
+    public string OpenButtonText => strings.GetString(IsPulling
+        ? "ImagesPullOpenPullingLabel" : "ImagesPullOpenIdleLabel");
     public string OutcomeTitle => Outcome switch
     {
         ImagePullOutcome.Succeeded => strings.GetString("ImagePullOutcomeSucceededTitle"),
         ImagePullOutcome.Canceled => strings.GetString("ImagePullOutcomeCanceledTitle"),
-        ImagePullOutcome.Failed => strings.GetString("ImagePullOutcomeFailedTitle"),
+        ImagePullOutcome.Failed => strings.GetString("OperationFailedTitle"),
         _ => "",
     };
 
@@ -105,14 +109,13 @@ public sealed partial class ImagePullViewModel(IUiStrings strings) : ObservableO
         }
         catch (ImagePullRefusedException)
         {
-            return ImagePullDraftIssue.AllTagsUnsupported;
+            return ImagePullDraftIssue.InvalidReference;
         }
     }
 
     public string DraftIssueMessage(ImagePullDraftIssue issue) => issue switch
     {
         ImagePullDraftIssue.InvalidReference => strings.GetString("ImagePullDialogInvalidReference"),
-        ImagePullDraftIssue.AllTagsUnsupported => strings.GetString("ImagePullDialogAllTagsUnsupported"),
         _ => "",
     };
 
@@ -154,11 +157,10 @@ public sealed partial class ImagePullViewModel(IUiStrings strings) : ObservableO
             if (lifetime.IsCancellationRequested)
                 throw;
         }
-        catch
+        catch (Exception ex)
         {
-            Status = strings.GetString("ImagePullFailed");
+            Status = strings.GetString(FailureMessageKey(ex));
             Outcome = ImagePullOutcome.Failed;
-            throw;
         }
         finally
         {
@@ -168,6 +170,18 @@ public sealed partial class ImagePullViewModel(IUiStrings strings) : ObservableO
         }
     }
 
+    private static string FailureMessageKey(Exception failure) => failure switch
+    {
+        FileNotFoundException or DirectoryNotFoundException => "OperationFailedUnavailable",
+        UnauthorizedAccessException => "OperationFailedAccessDenied",
+        TimeoutException => "OperationFailedTimeout",
+        System.Text.Json.JsonException or FormatException or InvalidDataException => "OperationFailedResponse",
+        WslcCommandException => "OperationFailedRuntime",
+        ImagePullException => "OperationFailedImagePull",
+        IOException => "OperationFailedIo",
+        _ => "OperationFailedImagePull",
+    };
+
     public void UpdateProgress()
     {
         if (!IsPulling || cancellation?.IsCancellationRequested == true ||
@@ -176,8 +190,11 @@ public sealed partial class ImagePullViewModel(IUiStrings strings) : ObservableO
         update = ImagePullProgress.FromNative((int)update.Stage, update.CurrentBytes, update.TotalBytes ?? 0);
         var stage = strings.GetString("ImagePullStage" + update.Stage);
         Status = update.TotalBytes is { } total
-            ? string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagePullProgressKnown"), stage, update.CurrentBytes, total)
-            : string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagePullProgressUnknown"), stage, update.CurrentBytes);
+            ? string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagePullProgressKnownFormatted"), stage,
+                BinarySizeFormatter.Format(update.CurrentBytes, CultureInfo.CurrentCulture),
+                BinarySizeFormatter.Format(total, CultureInfo.CurrentCulture))
+            : string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagePullProgressUnknownFormatted"), stage,
+                BinarySizeFormatter.Format(update.CurrentBytes, CultureInfo.CurrentCulture));
     }
 
     [RelayCommand]

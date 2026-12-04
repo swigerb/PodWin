@@ -39,7 +39,6 @@ public sealed partial class ContainersViewModel
     public string InspectorImage => SelectedContainer is { } row ? Display(row.Image, strings) : "";
     public string InspectorState => SelectedContainer is { } row ? RowSummary(row.State, row.Status, strings) : "";
     public string InspectorStateLabel => SelectedContainer is { } row ? StateLabel(row.State, strings) : "";
-    public string InspectorStateStatus => SelectedContainer is { } row ? Display(row.Status, strings) : "";
     public bool IsInspectorStateRunning => SelectedContainer is { } row && StateTone(row.State) == ContainerStateTone.Running;
     public bool IsInspectorStateAttention => SelectedContainer is { } row && StateTone(row.State) == ContainerStateTone.Attention;
     public bool IsInspectorStateNeutral => SelectedContainer is { } row && StateTone(row.State) == ContainerStateTone.Neutral;
@@ -78,6 +77,22 @@ public sealed partial class ContainersViewModel
     public static string RowActionsCellAutomationId(string? id) => RowAutomationId("ContainerActionsCell", id);
     public static string RowCopyIdAutomationId(string? id) => RowAutomationId("ContainerCopyIdAction", id);
     public static string RowLogsAutomationId(string? id) => RowAutomationId("ContainerLogsAction", id);
+    public static string RowStopAutomationId(string? id) => RowAutomationId("ContainerStopAction", id);
+    public static string RowRestartAutomationId(string? id) => RowAutomationId("ContainerRestartAction", id);
+    public static string RowDeleteAutomationId(string? id) => RowAutomationId("ContainerDeleteAction", id);
+    public static string RowActionReasonAutomationId(string? id) => RowAutomationId("ContainerActionReason", id);
+    public static ContainerMutationAction? RowMutationAction(string? automationId)
+    {
+        if (automationId?.StartsWith("ContainerStopAction_", StringComparison.Ordinal) == true)
+            return ContainerMutationAction.Stop;
+        if (automationId?.StartsWith("ContainerRestartAction_", StringComparison.Ordinal) == true)
+            return ContainerMutationAction.Restart;
+        if (automationId?.StartsWith("ContainerDeleteAction_", StringComparison.Ordinal) == true)
+            return ContainerMutationAction.Delete;
+        return null;
+    }
+    public static bool IsRowActionReason(string? automationId) =>
+        automationId?.StartsWith("ContainerActionReason_", StringComparison.Ordinal) == true;
     public static string ImageUsedByAutomationId(string? id) => RowAutomationId("ImageUsedByView", id);
 
     public static string RowPorts(string? ports, IUiStrings strings) =>
@@ -115,7 +130,6 @@ public sealed partial class ContainersViewModel
         OnPropertyChanged(nameof(InspectorImage));
         OnPropertyChanged(nameof(InspectorState));
         OnPropertyChanged(nameof(InspectorStateLabel));
-        OnPropertyChanged(nameof(InspectorStateStatus));
         OnPropertyChanged(nameof(IsInspectorStateRunning));
         OnPropertyChanged(nameof(IsInspectorStateAttention));
         OnPropertyChanged(nameof(IsInspectorStateNeutral));

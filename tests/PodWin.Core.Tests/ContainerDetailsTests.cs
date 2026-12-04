@@ -102,6 +102,22 @@ public sealed class ContainerDetailsTests
     }
 
     [Fact]
+    public async Task InspectAndCopyPathsUseTheLocalizedRedactionToken()
+    {
+        var localized = new ResourceStrings(key =>
+            key == "SensitiveValueRedacted" ? "[rédacted~~~~]" : LocalizationTests.English.GetString(key));
+        var viewModel = new ContainerDetailsViewModel(localized, _ => Task.FromResult(InspectJson));
+
+        await viewModel.LoadAsync(CancellationToken.None);
+
+        Assert.Equal("FIXTURE=[rédacted~~~~]", GetEnvironmentValue(viewModel.Json));
+        Assert.Equal(["FIXTURE=[rédacted~~~~]"], viewModel.EnvironmentVariables);
+        Assert.Contains("FIXTURE=[rédacted~~~~]", viewModel.CopyJson());
+        Assert.Contains("FIXTURE=[rédacted~~~~]", viewModel.CopyAllEnvironmentVariables());
+        Assert.DoesNotContain("<redacted>", viewModel.Json);
+    }
+
+    [Fact]
     public async Task OverviewIdUsesTwelveCharactersAndCopiesTheFullIdentifier()
     {
         var fullId = new string('a', 64);
@@ -133,7 +149,7 @@ public sealed class ContainerDetailsTests
         Assert.True(viewModel.EnvironmentValuesRevealed);
         Assert.False(viewModel.CanReveal);
         Assert.False(viewModel.IsSensitiveNoticeVisible);
-        Assert.Equal("ContainerDetailsValuesRevealedLabel", viewModel.RevealLabel);
+        Assert.Equal("SensitiveValuesRevealedLabel", viewModel.RevealLabel);
         Assert.Equal("ContainerDetailsValuesRevealedAccessibleName", viewModel.RevealAccessibleName);
         Assert.Equal("FIXTURE=secret-value", Assert.Single(viewModel.EnvironmentVariables));
 
@@ -622,7 +638,7 @@ public sealed class ContainerDetailsTests
         Assert.Contains("ContainerDetailsRevealCheckGlyph", (string?)environment.ToString());
         Assert.Equal(
             "Values revealed",
-            LocalizationTests.English.GetString("ContainerDetailsValuesRevealedLabel"));
+            LocalizationTests.English.GetString("SensitiveValuesRevealedLabel"));
         Assert.Equal(
             "Reveal environment values",
             LocalizationTests.English.GetString("ContainerDetailsRevealText"));
@@ -654,7 +670,8 @@ public sealed class ContainerDetailsTests
 
     private sealed class KeyStrings : IUiStrings
     {
-        public string GetString(string key) => key;
+        public string GetString(string key) =>
+            key == "SensitiveValueRedacted" ? "<redacted>" : key;
     }
 
     private sealed class NoBrowserLauncher : IPortLinkLauncher

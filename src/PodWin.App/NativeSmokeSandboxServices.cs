@@ -10,9 +10,11 @@ namespace PodWin.App;
 public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivitySource, IAgentMcpController,
     IAgentSandboxDispatcher, IRetainedSandboxStore
 {
-    private readonly DispatcherQueue dispatcher = DispatcherQueue.GetForCurrentThread();
-    private readonly NativeSmokeRuntime runtime = NativeSmokeRuntime.Instance;
+    private readonly DispatcherQueue? dispatcher = DispatcherQueue.GetForCurrentThread();
+    private readonly NativeSmokeRuntime runtime;
     private readonly AgentSandboxSession session;
+    private readonly Func<ISandboxAuthorizer> authorizer;
+    private readonly NativeSmokeSandboxOperationGate operations;
     private readonly Lock retainedGate = new();
     private readonly HashSet<Guid> removedRetained = [];
     private static readonly DateTimeOffset retainedCUsed = new(2026, 11, 22, 12, 0, 0, TimeSpan.Zero);
@@ -21,9 +23,15 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
     private static readonly Guid retainedC = Guid.Parse("9a2b3c4d-1111-4222-8333-944455556666");
     private static readonly Guid retainedD = Guid.Parse("b3d4e5f6-2222-4333-9444-a55566667777");
     private static readonly Guid retainedE = Guid.Parse("c4d5e6f7-3333-4444-a555-b66677778888");
-    public NativeSmokeSandboxServices(AgentSandboxSession session)
+    public NativeSmokeSandboxServices(AgentSandboxSession session, Func<ISandboxAuthorizer> authorizer)
+        : this(session, authorizer, NativeSmokeRuntime.Instance) { }
+    internal NativeSmokeSandboxServices(
+        AgentSandboxSession session, Func<ISandboxAuthorizer> authorizer, NativeSmokeRuntime runtime)
     {
         this.session = session;
+        this.authorizer = authorizer;
+        this.runtime = runtime;
+        operations = new NativeSmokeSandboxOperationGate(authorizer, runtime);
         runtime.AgentSandboxChanged += RuntimeAgentSandboxChanged;
     }
     public event EventHandler? Changed;
@@ -31,7 +39,7 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
     public string Status => runtime.AgentSandbox.Status;
     public string ClientConfiguration => runtime.AgentSandbox.ClientConfiguration;
     public AgentMcpState State => runtime.AgentSandbox.State;
-    public bool TryEnqueue(Action action) => dispatcher.TryEnqueue(() => action());
+    public bool TryEnqueue(Action action) => dispatcher?.TryEnqueue(() => action()) == true;
     public async Task EnableAsync(Func<AgentSandboxSettings> defaults, CancellationToken token)
     {
         _ = defaults();
@@ -43,8 +51,12 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
         await runtime.DisableAgentMcpAsync(token);
         session.SetEnabled(false);
     }
-    internal Task RunOperationConsentAsync(AgentSandboxConsent consent, CancellationToken token) =>
-        new NativeSmokeAgentOperationConsentScenario(session, consent, this, runtime).RunAsync(token);
+    internal Task RunOperationConsentAsync(AgentSandboxConsent consent, CancellationToken token)
+    {
+        if (!ReferenceEquals(authorizer(), consent))
+            throw new InvalidOperationException("NativeSmoke authorization is not bound to the consent service.");
+        return new NativeSmokeAgentOperationConsentScenario(session, this, runtime).RunAsync(token);
+    }
     public Task<ImmutableArray<SandboxInstance>> ListAsync(CancellationToken token) =>
         Task.FromResult(runtime.AgentSandbox.SandboxList);
     // Cached fake activity: every seeded sandbox is idle; counts come from the fixed fake snapshot.
@@ -55,33 +67,36 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
     public long? GetOutputBytesUsed(Guid id) =>
         runtime.AgentSandbox.OutputBytesUsed is { } usage &&
             usage.TryGetValue(id, out var bytes) ? bytes : null;
-    public Task<SandboxInstance> CreateAsync(SandboxConfig config, CancellationToken token)
+    public async Task<SandboxInstance> CreateAsync(SandboxConfig config, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (!runtime.IsAgentOperationConsent || config != NativeSmokeRuntime.AgentOperationConfig)
-            return Task.FromException<SandboxInstance>(Refused());
-        runtime.RecordAgentSandboxOperation(SandboxOperation.Create);
-        return Task.FromResult(new SandboxInstance(
-            NativeSmokeRuntime.AgentOperationCreateId, new string('e', 64), SandboxState.Running,
-            DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddSeconds(config.Limits.RuntimeTtlSeconds), null));
+            throw Refused();
+        return await operations.RunAsync(
+            SandboxOperation.Create, config, NativeSmokeRuntime.AgentOperationCreateId, [],
+            () => new SandboxInstance(
+                NativeSmokeRuntime.AgentOperationCreateId, new string('e', 64), SandboxState.Running,
+                DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddSeconds(config.Limits.RuntimeTtlSeconds), null),
+            token);
     }
-    public Task<ExecResult> ExecuteAsync(Guid id, ImmutableArray<string> command, CancellationToken token)
+    public async Task<ExecResult> ExecuteAsync(Guid id, ImmutableArray<string> command, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (!runtime.IsAgentOperationConsent || id != NativeSmokeRuntime.AgentOperationExistingId ||
             !command.SequenceEqual(NativeSmokeRuntime.AgentOperationArgv, StringComparer.Ordinal))
-            return Task.FromException<ExecResult>(Refused());
-        runtime.RecordAgentSandboxOperation(SandboxOperation.Execute);
-        return Task.FromResult(new ExecResult(0, "native-smoke-execute", "", false));
+            throw Refused();
+        return await operations.RunAsync(
+            SandboxOperation.Execute, NativeSmokeRuntime.AgentOperationConfig, id, command,
+            () => new ExecResult(0, "native-smoke-execute", "", false), token);
     }
     public Task KillAsync(Guid id, CancellationToken token) => runtime.StopAgentSandboxAsync(id, token);
-    public Task DestroyAsync(Guid id, CancellationToken token)
+    public async Task DestroyAsync(Guid id, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (!runtime.IsAgentOperationConsent || id != NativeSmokeRuntime.AgentOperationExistingId)
-            return Task.FromException(Refused());
-        runtime.RecordAgentSandboxOperation(SandboxOperation.Destroy);
-        return Task.CompletedTask;
+            throw Refused();
+        await operations.RunAsync(
+            SandboxOperation.Destroy, NativeSmokeRuntime.AgentOperationConfig, id, [], () => { }, token);
     }
     bool IRetainedSandboxStore.IsAvailable => true;
     ImmutableArray<RetainedSandboxStorageEntry> IRetainedSandboxStore.Read(Guid? sandboxId, CancellationToken token)

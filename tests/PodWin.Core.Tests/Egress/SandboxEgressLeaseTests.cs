@@ -11,6 +11,9 @@ namespace PodWin.Core.Tests.Egress;
 public sealed class SandboxEgressLeaseTests
 {
     private static readonly TimeSpan setupWait = TimeSpan.FromSeconds(30);
+    // Separate scheduling safety bound for tests whose product timers use ManualTimeProvider;
+    // contractWait1/contractWait2 continue to bound real-clock product promptness.
+    private static readonly TimeSpan manualClockSettleWait = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan contractWait1 = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan contractWait2 = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan contractWait5 = TimeSpan.FromSeconds(5);
@@ -126,7 +129,7 @@ public sealed class SandboxEgressLeaseTests
 
         var exception = await WaitTaskAsync(
             Assert.ThrowsAsync<SandboxEgressUnavailableException>(() => start),
-            contractWait1,
+            manualClockSettleWait,
             $"Start failure {scenario} did not settle.");
         Assert.Equal(failure, exception.Failure);
         Assert.Equal(failure, lease.Status.Failure);
@@ -430,7 +433,7 @@ public sealed class SandboxEgressLeaseTests
             relay!.Exit(137);
         await WaitTaskAsync(
             Task.WhenAll(first, second),
-            contractWait2,
+            manualClockSettleWait,
             $"Teardown did not finish for {reason}.");
 
         Assert.Equal(reason, lease.ShutdownReason);
@@ -895,7 +898,7 @@ public sealed class SandboxEgressLeaseTests
         await AdvanceAsync(clock, TimeSpan.FromSeconds(1));
         await WaitTaskAsync(
             shutdown,
-            contractWait1,
+            manualClockSettleWait,
             "Teardown did not finish after the 15 second exit wait.");
         Assert.Equal(1, relay!.DisposeCount);
     }
@@ -1015,7 +1018,7 @@ public sealed class SandboxEgressLeaseTests
         relay!.Exit(137);
         await WaitTaskAsync(
             lease.WaitForShutdownAsync(),
-            contractWait1,
+            manualClockSettleWait,
             "The stderr drain test lease did not finish shutdown.");
     }
 
@@ -1058,15 +1061,15 @@ public sealed class SandboxEgressLeaseTests
         await AdvanceAsync(clock, EgressLimits.PipeStallTimeout);
         await WaitForAsync(
             () => stalledLease.ShutdownReason is not null,
-            contractWait1,
+            manualClockSettleWait,
             "The 60 second pipe stall did not trigger teardown.");
         await WaitForAsync(
             () => stalledLease.PendingLoopCount == 1,
-            contractWait1,
+            manualClockSettleWait,
             "Teardown did not leave only the stalled write loop pending.");
         await AdvanceAsync(clock, EgressLimits.LoopDrainTimeout);
         await stalledLease.WaitForShutdownAsync()
-            .WaitAsync(contractWait1);
+            .WaitAsync(manualClockSettleWait);
         Assert.Equal(EgressShutdownReason.RelayStalled, stalledLease.ShutdownReason);
         Assert.Equal(1, stalledLease.PendingLoopCount);
 
@@ -1467,7 +1470,7 @@ public sealed class SandboxEgressLeaseTests
             // Contract: wait for final product teardown.
             await WaitForAsync(
                 () => lease.ShutdownReason is not null,
-                contractWait1);
+                manualClockSettleWait);
         }
     }
 
@@ -1585,9 +1588,10 @@ public sealed class SandboxEgressLeaseTests
                 }
             }
 
+            TimeSpan disposalWait = clock is null ? contractWait2 : manualClockSettleWait;
             await WaitTaskAsync(
                 disposal,
-                contractWait2,
+                disposalWait,
                 $"{testName} could not dispose its egress lease " +
                 "within the bounded teardown window.");
         }

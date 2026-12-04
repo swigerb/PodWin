@@ -22,6 +22,7 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock Text="{x:Bind ViewModel.HeaderName, Mode=OneWay}" Style="{StaticResource PodWinSectionTitleStyle}"
                        IsTextSelectionEnabled="True" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
@@ -31,8 +32,32 @@
                                          Tone="{x:Bind ViewModel.HeaderStateTone, Mode=OneWay}"
                                          AutomationId="ContainerDetailsHeaderState"
                                          VerticalAlignment="Center" />
+            <Button Grid.Column="2" x:Uid="ContainerDetailsActions"
+                    Style="{ThemeResource SubtleButtonStyle}" MinWidth="32" MinHeight="32"
+                    AutomationProperties.AutomationId="ContainerDetailsActions">
+                <FontIcon Glyph="&#xE712;" FontFamily="Segoe Fluent Icons"
+                          AutomationProperties.AccessibilityView="Raw" />
+                <Button.Flyout>
+                    <MenuFlyout Opening="Actions_Opening" Placement="BottomEdgeAlignedRight">
+                        <MenuFlyoutItem x:Uid="ContainerStopAction" Tag="Stop" Click="Action_Click"
+                                        AutomationProperties.AutomationId="ContainerDetailsStop" />
+                        <MenuFlyoutItem x:Uid="ContainerRestartAction" Tag="Restart" Click="Action_Click"
+                                        AutomationProperties.AutomationId="ContainerDetailsRestart" />
+                        <MenuFlyoutItem x:Uid="ContainerDeleteAction" Tag="Delete" Click="Action_Click"
+                                        AutomationProperties.AutomationId="ContainerDetailsDelete">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE74D;" FontFamily="Segoe Fluent Icons"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="ActionReasonItem" x:Uid="ContainerActionUnavailableReason"
+                                        IsEnabled="False" Visibility="Collapsed"
+                                        AutomationProperties.AutomationId="ContainerDetailsActionReason" />
+                    </MenuFlyout>
+                </Button.Flyout>
+            </Button>
             <!-- Icon-only so the name and pill keep the room; MinWidth/MinHeight (not fixed sizes) let it grow with text scale. -->
-            <Button x:Name="HeaderCloseButton" Grid.Column="2" x:Uid="ContainerDetailsHeaderClose" Click="HeaderClose_Click"
+            <Button x:Name="HeaderCloseButton" Grid.Column="3" x:Uid="ContainerDetailsHeaderClose" Click="HeaderClose_Click"
                     Style="{ThemeResource SubtleButtonStyle}" MinWidth="32" MinHeight="32" Padding="8"
                     VerticalAlignment="Center"
                     AutomationProperties.AutomationId="ContainerDetailsHeaderClose">
@@ -166,6 +191,7 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Uid="ContainerDetailsEnvironmentVariablesHeading"
                                        Style="{ThemeResource SubtitleTextBlockStyle}"
+                                       TextWrapping="WrapWholeWords"
                                        VerticalAlignment="Center" />
                             <Button Grid.Column="1" x:Name="ContainerDetailsReveal" x:Uid="ContainerDetailsReveal"
                                     Click="Reveal_Click" AccessKey="R"
@@ -241,6 +267,7 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Uid="ContainerDetailsRawInspectJsonHeading"
                                        Style="{ThemeResource SubtitleTextBlockStyle}"
+                                       TextWrapping="WrapWholeWords"
                                        VerticalAlignment="Center" />
                             <Button Grid.Column="1" x:Uid="ContainerDetailsCopyJson"
                                     Click="CopyJson_Click" AccessKey="J"

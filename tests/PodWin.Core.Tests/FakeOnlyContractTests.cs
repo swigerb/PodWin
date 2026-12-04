@@ -16,6 +16,29 @@ public sealed class FakeOnlyContractTests
     private static readonly Regex shutdown = new("--" + "shut" + "down\\b", RegexOptions.IgnoreCase);
 
     [Fact]
+    public void DirectTestProcessesSuppressConsoleWindows()
+    {
+        string root = Root();
+        string thisFile = Path.GetFullPath(Path.Combine(
+            root, "tests", "PodWin.Core.Tests", nameof(FakeOnlyContractTests) + ".cs"));
+        var sites = Directory.EnumerateFiles(
+                Path.Combine(root, "tests", "PodWin.Core.Tests"), "*.cs", SearchOption.AllDirectories)
+            .Where(path => !Path.GetFullPath(path).Equals(thisFile, StringComparison.OrdinalIgnoreCase))
+            .Select(path => (Path: path, Initializers: FindProcessStartInfoInitializers(File.ReadAllText(path))))
+            .SelectMany(file => file.Initializers
+                .Where(initializer => Regex.IsMatch(initializer, @"\bUseShellExecute\s*=\s*false\b"))
+                .Select(initializer => (file.Path, Initializer: initializer)))
+            .ToArray();
+        var violations = sites
+            .Where(site => !Regex.IsMatch(site.Initializer, @"\bCreateNoWindow\s*=\s*true\b"))
+            .Select(site => Path.GetRelativePath(root, site.Path))
+            .ToArray();
+
+        Assert.NotEmpty(sites);
+        Assert.Empty(violations);
+    }
+
+    [Fact]
     public void AutomatedTestsAndToolsNeverInvokeRealWslOrDocker()
     {
         var root = Root();
@@ -68,6 +91,101 @@ public sealed class FakeOnlyContractTests
         text.Split('\n').Select((line, index) => (line, number: index + 1))
             .Where(item => scriptLaunch.IsMatch(item.line) || shutdown.IsMatch(item.line))
             .Select(item => $"{path}:{item.number}").ToArray();
+
+    private static string[] FindProcessStartInfoInitializers(string source)
+    {
+        var initializers = new List<string>();
+        foreach (Match match in Regex.Matches(source,
+                     @"\bnew\s+(?:System\.Diagnostics\.)?ProcessStartInfo\s*\("))
+        {
+            int closeParenthesis = FindMatchingDelimiter(source, match.Index + match.Length - 1, '(', ')');
+            if (closeParenthesis < 0)
+                continue;
+
+            int brace = closeParenthesis + 1;
+            while (brace < source.Length && char.IsWhiteSpace(source[brace]))
+                brace++;
+            if (brace >= source.Length || source[brace] != '{')
+                continue;
+
+            int closeBrace = FindMatchingDelimiter(source, brace, '{', '}');
+            if (closeBrace >= 0)
+                initializers.Add(source[brace..(closeBrace + 1)]);
+        }
+        return initializers.ToArray();
+    }
+
+    private static int FindMatchingDelimiter(string source, int open, char opening, char closing)
+    {
+        var depth = 0;
+        var inString = false;
+        var inCharacter = false;
+        var inLineComment = false;
+        var inBlockComment = false;
+        for (var index = open; index < source.Length; index++)
+        {
+            char current = source[index];
+            char next = index + 1 < source.Length ? source[index + 1] : '\0';
+            if (inLineComment)
+            {
+                if (current == '\n')
+                    inLineComment = false;
+                continue;
+            }
+            if (inBlockComment)
+            {
+                if (current == '*' && next == '/')
+                {
+                    inBlockComment = false;
+                    index++;
+                }
+                continue;
+            }
+            if (inString)
+            {
+                if (current == '\\')
+                    index++;
+                else if (current == '"')
+                    inString = false;
+                continue;
+            }
+            if (inCharacter)
+            {
+                if (current == '\\')
+                    index++;
+                else if (current == '\'')
+                    inCharacter = false;
+                continue;
+            }
+            if (current == '/' && next == '/')
+            {
+                inLineComment = true;
+                index++;
+                continue;
+            }
+            if (current == '/' && next == '*')
+            {
+                inBlockComment = true;
+                index++;
+                continue;
+            }
+            if (current == '"')
+            {
+                inString = true;
+                continue;
+            }
+            if (current == '\'')
+            {
+                inCharacter = true;
+                continue;
+            }
+            if (current == opening)
+                depth++;
+            else if (current == closing && --depth == 0)
+                return index;
+        }
+        return -1;
+    }
 
     private static string Root()
     {

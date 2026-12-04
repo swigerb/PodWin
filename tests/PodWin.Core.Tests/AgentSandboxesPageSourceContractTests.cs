@@ -61,6 +61,7 @@ public sealed class AgentSandboxesPageSourceContractTests
         Assert.Equal("{x:Bind ViewModel.LastAction, Mode=OneWay}", (string?)infoBar.Attribute("Message"));
         Assert.Equal("{x:Bind local:AgentSandboxesPage.ActionSeverity(ViewModel.HasLastActionError), Mode=OneWay}",
             (string?)infoBar.Attribute("Severity"));
+        Assert.Null(infoBar.Attribute("AutomationProperties.ItemStatus"));
         var detail = Assert.Single(infoBar.Descendants(ui + "Expander"));
         Assert.Equal("{x:Bind ViewModel.HasLastActionError, Mode=OneWay}",
             (string?)detail.Attribute("Visibility"));
@@ -70,6 +71,11 @@ public sealed class AgentSandboxesPageSourceContractTests
         Assert.Contains(
             "public static InfoBarSeverity ActionSeverity(bool hasError) =>\n" +
             "        hasError ? InfoBarSeverity.Error : InfoBarSeverity.Informational;",
+            code, StringComparison.Ordinal);
+        Assert.Contains("#if PODWIN_UI_SMOKE", code, StringComparison.Ordinal);
+        Assert.Contains(
+            "AutomationProperties.SetItemStatus(\n" +
+            "            AgentSandboxesLastAction, ActionSeverity(ViewModel.HasLastActionError).ToString());",
             code, StringComparison.Ordinal);
     }
 
@@ -211,6 +217,7 @@ public sealed class AgentSandboxesPageSourceContractTests
             (string?)logs.Attribute("AutomationProperties.AutomationId"));
         Assert.Equal("AgentSandboxLogs", (string?)logs.Attribute(xaml + "Uid"));
         Assert.Equal("Collapsed", (string?)logs.Attribute("Visibility"));
+        Assert.Equal("LogsButton_Loaded", (string?)logs.Attribute("Loaded"));
         var code = SourceTree.Read(@"src\PodWin.App\AgentSandboxesPage.xaml.cs");
         Assert.Contains("CriticalButtonResources", code, StringComparison.Ordinal);
         Assert.Contains("ms-appx:///Styles/CriticalButtonResources.xaml", code,

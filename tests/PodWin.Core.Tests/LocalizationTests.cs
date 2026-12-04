@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -21,6 +21,50 @@ public sealed class LocalizationTests
 
     internal static IUiStrings English { get; } = new ResourceStrings(key =>
         resources.TryGetValue(key, out var value) ? value : "");
+
+    [Fact]
+    public void ImagesUiResourcePropertiesExistOnTheirXamlElements()
+    {
+        var propertiesByType = new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["AutoSuggestBox"] = ["PlaceholderText", "AutomationProperties.Name",
+                "AutomationProperties.HelpText", "ToolTipService.ToolTip"],
+            ["Border"] = ["AutomationProperties.Name"],
+            ["Button"] = ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText",
+                "AccessKey", "ToolTipService.ToolTip"],
+            ["CheckBox"] = ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText"],
+            ["ComboBox"] = ["PlaceholderText", "AutomationProperties.Name", "AutomationProperties.HelpText"],
+            ["ComboBoxItem"] = ["Content"],
+            ["ContentDialog"] = ["Title", "PrimaryButtonText", "CloseButtonText"],
+            ["Grid"] = ["AutomationProperties.Name"],
+            ["InfoBar"] = ["Title", "Message", "AutomationProperties.Name"],
+            ["MenuFlyoutItem"] = ["Text", "AutomationProperties.Name"],
+            ["ProgressBar"] = ["AutomationProperties.Name"],
+            ["TextBlock"] = ["Text", "AutomationProperties.Name", "AutomationProperties.HelpText"],
+            ["TextBox"] = ["Header", "PlaceholderText", "AutomationProperties.Name",
+                "AutomationProperties.HelpText"],
+            ["ListView"] = ["AutomationProperties.Name"],
+        };
+        var failures = new List<string>();
+        foreach (var file in new[] { "ImagesPage.xaml", "ImagePullDialog.xaml" })
+        {
+            var document = XDocument.Load(SourcePath(file));
+            foreach (var element in document.Descendants().Where(element =>
+                         element.Attribute(xaml + "Uid") is not null))
+            {
+                var uid = (string)element.Attribute(xaml + "Uid")!;
+                var properties = propertiesByType.GetValueOrDefault(element.Name.LocalName, []);
+                foreach (var key in resources.Keys.Where(key =>
+                             key.StartsWith(uid + ".", StringComparison.Ordinal)))
+                {
+                    var property = key[(uid.Length + 1)..];
+                    if (!properties.Contains(property, StringComparer.Ordinal))
+                        failures.Add($"{file}: {key} targets {element.Name.LocalName}.{property}");
+                }
+            }
+        }
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
 
     [Fact]
     public void ComposeSourceHasCompleteResourceContracts()
@@ -218,9 +262,12 @@ public sealed class LocalizationTests
             (string?)rowActions.Attribute("ToolTipService.ToolTip"));
         Assert.Single(rowActions.Descendants(), element => element.Name.LocalName == "FontIcon");
         var actions = page.Descendants().Where(element =>
-            (string?)element.Attribute(xaml + "Uid") is "ContainerCopyIdAction" or "ContainerLogsAction").ToArray();
+            (string?)element.Attribute(xaml + "Uid") is
+                "ContainerCopyIdAction" or "ContainerLogsAction" or "ContainerStopAction" or
+                "ContainerRestartAction" or "ContainerDeleteAction" or
+                "ContainerActionUnavailableReason").ToArray();
 
-        Assert.Equal(2, actions.Length);
+        Assert.Equal(6, actions.Length);
         Assert.True(resources.TryGetValue("ContainerRowDetails.Content", out var detailsLabel));
         Assert.Equal("Details", detailsLabel);
         Assert.False(resources.ContainsKey("ContainerDetailsAction.Text"));
@@ -230,9 +277,15 @@ public sealed class LocalizationTests
             Assert.True(resources.TryGetValue(uid + ".Text", out var text), uid);
             Assert.True(resources.TryGetValue(uid + ".AutomationProperties.Name", out var name), uid);
             Assert.Equal(text, name);
-            var expectedId = uid == "ContainerCopyIdAction"
-                ? "{x:Bind local:ContainerRowText.CopyIdActionId(Id)}"
-                : "{x:Bind local:ContainerRowText.LogsActionId(Id)}";
+            var expectedId = uid switch
+            {
+                "ContainerCopyIdAction" => "{x:Bind local:ContainerRowText.CopyIdActionId(Id)}",
+                "ContainerLogsAction" => "{x:Bind local:ContainerRowText.LogsActionId(Id)}",
+                "ContainerStopAction" => "{x:Bind local:ContainerRowText.StopActionId(Id)}",
+                "ContainerRestartAction" => "{x:Bind local:ContainerRowText.RestartActionId(Id)}",
+                "ContainerDeleteAction" => "{x:Bind local:ContainerRowText.DeleteActionId(Id)}",
+                _ => "{x:Bind local:ContainerRowText.ActionReasonId(Id)}"
+            };
             Assert.Equal(expectedId, (string?)action.Attribute("AutomationProperties.AutomationId"));
         }
     }
@@ -261,8 +314,7 @@ public sealed class LocalizationTests
             "ContainerDetailsPropertyState", "ContainerDetailsPropertyUser",
             "ContainerDetailsPropertyWorkingDirectory", "ContainerDetailsReady",
             "ContainerDetailsRevealAccessibleName", "ContainerDetailsRevealed",
-            "ContainerDetailsRevealText", "ContainerDetailsValuesRevealedAccessibleName",
-            "ContainerDetailsValuesRevealedLabel"
+            "ContainerDetailsRevealText", "ContainerDetailsValuesRevealedAccessibleName"
         ];
         Assert.Equal(expectedKeys, keys);
         Assert.All(keys, key => Assert.True(
@@ -494,8 +546,6 @@ public sealed class LocalizationTests
         Assert.Contains("ImagesReadStale", resources.Keys);
         Assert.Equal("An image pull may have changed this inventory. Refresh to see current images.",
             resources["ImagesStaleAfterPull"]);
-        Assert.Equal("An image pull may have changed this inventory. Refresh to see current containers.",
-            resources["ContainersStaleAfterPull"]);
         Assert.All(page.Descendants(presentation + "ComboBoxItem")
             .Select(element => (string?)element.Attribute(xaml + "Uid"))
             .OfType<string>(), uid =>
@@ -593,14 +643,15 @@ public sealed class LocalizationTests
         var cancel = Assert.Single(page.Descendants(), element => (string?)element.Attribute(xaml + "Uid") == "ImagePullCancel");
         Assert.Equal("ImagePullCancel", (string?)cancel.Attribute("AutomationProperties.AutomationId"));
         Assert.False(string.IsNullOrWhiteSpace(resources["ImagePullCancel.AutomationProperties.Name"]));
-        foreach (var uid in new[] { "ImagePullReference", "ImagePullAllTags" })
-        {
-            var control = Assert.Single(dialog.Descendants(), element => (string?)element.Attribute(xaml + "Uid") == uid);
-            Assert.Equal(uid, (string?)control.Attribute("AutomationProperties.AutomationId"));
-            Assert.False(string.IsNullOrWhiteSpace(resources[uid + ".AutomationProperties.Name"]));
-        }
-        var allTags = Assert.Single(dialog.Descendants(), element => (string?)element.Attribute(xaml + "Uid") == "ImagePullAllTags");
-        Assert.Equal("False", (string?)allTags.Attribute("IsEnabled"));
+        var referenceControl = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "ImagePullReference");
+        Assert.Equal("ImagePullReference",
+            (string?)referenceControl.Attribute("AutomationProperties.AutomationId"));
+        Assert.False(string.IsNullOrWhiteSpace(resources["ImagePullReference.AutomationProperties.Name"]));
+        Assert.Equal("{x:Bind ViewModel.HasRunningOwner, Mode=OneWay}",
+            (string?)referenceControl.Attribute("Visibility"));
+        Assert.DoesNotContain(dialog.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "ImagePullAllTags");
         var dialogCode = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ShellSource", "ImagePullDialog.xaml.cs"));
         Assert.Contains("\"ImagePullStart\"", dialogCode, StringComparison.Ordinal);
         Assert.Equal("Review pull…", resources["ImagePullDialog.PrimaryButtonText"]);
@@ -612,6 +663,11 @@ public sealed class LocalizationTests
         Assert.Equal("Refresh inventory", resources["ImagePullRefresh.Content"]);
         Assert.Equal("Refresh inventory from this pull result",
             resources["ImagePullRefresh.AutomationProperties.Name"]);
+        Assert.Equal("Pulling…", resources["ImagesPullOpenPullingLabel"]);
+        Assert.Equal("{0}: latest layer {1} / {2} (not overall progress)",
+            resources["ImagePullProgressKnownFormatted"]);
+        Assert.Equal("{0}: latest layer {1}; total unknown",
+            resources["ImagePullProgressUnknownFormatted"]);
         Assert.DoesNotContain(dialog.Descendants(), element =>
             (string?)element.Attribute(xaml + "Uid") == "ImagePullDialogIntro");
         var reference = Assert.Single(dialog.Descendants(), element =>
@@ -620,6 +676,9 @@ public sealed class LocalizationTests
             (string?)element.Attribute(xaml + "Uid") == "ImagePullSignpost");
         Assert.Equal("ImagePullReference", (string?)reference.Attribute(xaml + "Uid"));
         Assert.Equal(reference.ElementsAfterSelf().First(), signpost);
+        Assert.Equal("{x:Bind ViewModel.HasRunningOwner, Mode=OneWay}",
+            (string?)signpost.Attribute("Visibility"));
+        Assert.Equal("Close", (string?)dialog.Root!.Attribute("DefaultButton"));
         Assert.Equal("Next, you'll confirm the image and the PodWin-owned session. Nothing downloads until you confirm.",
             resources["ImagePullSignpost.Text"]);
         Assert.Equal(resources["ImagePullSignpost.Text"],
@@ -656,6 +715,8 @@ public sealed class LocalizationTests
         var status = Assert.Single(statusRow.Elements(), element => (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagePullStatus");
         Assert.Equal("{x:Bind ViewModel.Pull.Status, Mode=OneWay}", (string?)status.Attribute("Text"));
         Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("{x:Bind ViewModel.Pull.IsPulling, Mode=OneWay}",
+            (string?)statusRow.Attribute("Visibility"));
         var cancel = Assert.Single(statusRow.Elements(), element => (string?)element.Attribute(xaml + "Uid") == "ImagePullCancel");
         Assert.Equal("{x:Bind ViewModel.Pull.CanCancel, Mode=OneWay}", (string?)cancel.Attribute("IsEnabled"));
         Assert.DoesNotContain(section.Descendants(), element => element.Name.LocalName == "ProgressRing");
@@ -833,10 +894,10 @@ public sealed class LocalizationTests
             p("ContainersReadFailed"), p("ContainersEmptyTitleUnavailable"), p("ContainersEmptySubtitleUnavailable"), countUnknown,
             readyEmpty, p("ContainersEmptyTitleNoItems"), p("ContainersEmptySubtitleNoItems"), readyEmpty,
             p("ContainersLoadingRefresh"), p("ContainersEmptyTitleLoading"), p("ContainersEmptySubtitleLoading"), lastKnownEmpty,
-            p("ContainersReadStale"), p("ContainersEmptyTitleStale"), p("ContainersEmptySubtitleStale"), lastKnownEmpty,
+            "", p("ContainersEmptyTitleStale"), p("ContainersEmptySubtitleStale"), lastKnownEmpty,
             filtered, p("ContainersEmptyTitleNoMatches"), p("ContainersEmptySubtitleNoMatches"), filtered,
             p("ContainersLoadingRefresh"), p("ContainersEmptyTitleLoading"), p("ContainersEmptySubtitleLoading"), filteredLastKnown,
-            p("ContainersReadStale"), p("ContainersEmptyTitleStale"), p("ContainersEmptySubtitleStaleFiltered"), filteredLastKnown,
+            "", p("ContainersEmptyTitleStale"), p("ContainersEmptySubtitleStaleFiltered"), filteredLastKnown,
             readySingle, "",
             p("ContainersSummaryFormat", "c1", "web", "nginx", p("ContainersStateRunning"), "Up", p("ContainersNotReported")),
             p("ContainersSummaryFormat", "c1", "web", "nginx", p("ContainersStateRunning"), "Up", p("ContainersNotReported")),
@@ -884,6 +945,9 @@ public sealed class LocalizationTests
     {
         var row = new ContainerSummary("c1-0123456789ab", "smoke-web", "smoke:latest", "running", "Up", "");
         Assert.Equal("smoke-web, Running, Up, image smoke:latest", ContainersViewModel.RowAccessibleName(row, English));
+        Assert.Equal(
+            "smoke-web, Running, Up, image smoke:latest, last-known snapshot; stale",
+            ContainersViewModel.RowAccessibleName(row, English, isSnapshotStale: true));
 
         var empty = new ContainerSummary("c2-0123456789ab", "", " ", "", "", "");
         Assert.Equal("Not reported, Not reported, Not reported, image Not reported",
@@ -1234,7 +1298,7 @@ public sealed class LocalizationTests
         Assert.Equal(N("Canceled", false, true), DiscoveryNotice.Canceled(strings));
         Assert.Equal(N("Unreviewed", false, true), DiscoveryNotice.FromEnvironment(strings, new("3.0.6", "3.0.6", [])));
         Assert.Equal(N("NoSessions", false, true), DiscoveryNotice.FromEnvironment(strings, new("3.0.4", "3.0.4", [])));
-        Assert.Equal(N("ChooseSession", false, false),
+        Assert.Equal(N("ChooseSession", false, true),
             DiscoveryNotice.FromEnvironment(strings, new("3.0.4", "3.0.4", [new(1, "existing")])));
         foreach (var (error, stem) in new (Exception, string)[]
         {
@@ -1682,7 +1746,7 @@ public sealed class LocalizationTests
         var expectedKeys = new[]
         {
             "AboutAppName", "AboutVersionLine", "AboutVersionNotReported",
-            "AboutLicenseName", "AboutLicenseAction", "AboutNoticeAction",
+            "AboutLicenseName", "AboutPublisherAttribution.Text", "AboutLicenseAction", "AboutNoticeAction",
             "AboutThirdPartyNoticesAction", "AboutLicenseAccessKey", "AboutNoticeAccessKey",
             "AboutThirdPartyNoticesAccessKey", "AboutStatusTitle",
             "AboutDocumentMissing",
@@ -1730,6 +1794,31 @@ public sealed class LocalizationTests
             && !attribute.Value.StartsWith('{'));
         _ = new AboutViewModel(English, new NoOpLegalDocumentLauncher(),
             AboutVersionChannel.Direct, null, null);
+    }
+
+    [Fact]
+    public void AboutPublisherAttributionMatchesReadmeAndIsAccessible()
+    {
+        const string sentence =
+            "MightyB is the Microsoft Store publisher handle for Brian Swiger (mightybs.com).";
+        var readmeLine = Assert.Single(
+            File.ReadLines(Path.Combine(SourceTree.Root(), "README.rst")),
+            line => line.Trim() == sentence);
+        var sourceResources = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "Strings", "en-US", "Resources.resw"));
+        var attributionResource = sourceResources.Root!.Elements("data").Single(element =>
+            (string?)element.Attribute("name") == "AboutPublisherAttribution.Text")
+            .Element("value")!.Value;
+        var page = XDocument.Load(SourcePath("AboutSection.xaml"));
+        var attribution = page.Descendants(presentation + "TextBlock").Single(element =>
+            (string?)element.Attribute(xaml + "Uid") == "AboutPublisherAttribution");
+
+        Assert.Equal(sentence, readmeLine);
+        Assert.Equal(readmeLine, attributionResource);
+        Assert.Equal("AboutPublisherAttribution",
+            (string?)attribution.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("{StaticResource PodWinCaptionStyle}", (string?)attribution.Attribute("Style"));
+        Assert.Equal("Wrap", (string?)attribution.Attribute("TextWrapping"));
     }
 
     [Fact]
@@ -1959,6 +2048,52 @@ public sealed class LocalizationTests
             .Select(usage => usage.Location).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
         Assert.True(missing.Length == 0,
             "GetString keys missing from Strings\\en-US\\Resources.resw: " + string.Join(", ", missing));
+    }
+
+    [Fact]
+    public void DetailsDialogsUseNeutralSharedSensitiveValueResources()
+    {
+        var root = RepositoryRoot();
+        var image = File.ReadAllText(Path.Combine(root, "src", "PodWin.Presentation", "ImageDetailsViewModel.cs"));
+        var volume = File.ReadAllText(Path.Combine(root, "src", "PodWin.Presentation", "VolumeDetailsViewModel.cs"));
+        var container = File.ReadAllText(Path.Combine(
+            root, "src", "PodWin.Presentation", "ContainerDetailsViewModel.cs"));
+        string[] sources = [image, volume, container];
+        string[] dialogs =
+        [
+            File.ReadAllText(Path.Combine(root, "src", "PodWin.App", "ImageDetailsDialog.xaml")),
+            File.ReadAllText(Path.Combine(root, "src", "PodWin.App", "VolumeDetailsDialog.xaml")),
+            File.ReadAllText(Path.Combine(root, "src", "PodWin.App", "ContainerDetailsDialog.xaml"))
+        ];
+
+        Assert.All(sources, source =>
+            Assert.Contains("\"SensitiveValuesRevealedLabel\"", source, StringComparison.Ordinal));
+        Assert.Contains("\"SensitiveValueRedacted\"", image, StringComparison.Ordinal);
+        Assert.Contains("\"SensitiveValueRedacted\"", volume, StringComparison.Ordinal);
+        Assert.All(sources, source =>
+        {
+            Assert.DoesNotContain("\"VolumeDetailsValuesRevealedLabel\"", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("\"ContainerDetailsValuesRevealedLabel\"", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("\"VolumeDetailsRedactedValue\"", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("\"<redacted>\"", source, StringComparison.Ordinal);
+        });
+        Assert.All(dialogs, source =>
+        {
+            Assert.DoesNotContain("VolumeDetailsValuesRevealedLabel", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("ContainerDetailsValuesRevealedLabel", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("VolumeDetailsRedactedValue", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("<redacted>", source, StringComparison.Ordinal);
+        });
+
+        var resourceFile = XDocument.Load(Path.Combine(
+            root, "src", "PodWin.App", "Strings", "en-US", "Resources.resw"));
+        var resources = resourceFile.Root!.Elements("data").ToDictionary(
+            element => (string)element.Attribute("name")!, element => (string?)element.Element("value"));
+        Assert.Equal("<redacted>", resources["SensitiveValueRedacted"]);
+        Assert.Equal("Values revealed", resources["SensitiveValuesRevealedLabel"]);
+        Assert.DoesNotContain("VolumeDetailsRedactedValue", resources.Keys);
+        Assert.DoesNotContain("VolumeDetailsValuesRevealedLabel", resources.Keys);
+        Assert.DoesNotContain("ContainerDetailsValuesRevealedLabel", resources.Keys);
     }
 
     [Fact]

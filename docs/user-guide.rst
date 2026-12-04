@@ -44,7 +44,10 @@ Getting started
 * **Settings location:** It is also available from **Settings > About PodWin > User guide**.
 * **First-run setup:** The first-run card on the default page links to this guide and shows four live steps: prerequisites, session storage, the owned PodWin session, and the connected state.
 * **Owned-session steps:** The owned-session step advances from **Create session** or **Reconnect** to **Check state**, then **Connect**. It uses no browser, network request, or external file association.
-* **Offline behavior:** HTTPS links open in your browser; images are not shown in this view. A missing or unreadable guide shows an error in the dialog and does not change discovery or inventory state.
+* **Offline behavior:** HTTPS links on ``podwin.app``, ``apps.microsoft.com``, and
+  ``learn.microsoft.com`` open in your browser; images are not shown in this view.
+  A missing or unreadable guide shows an error in the dialog and does not change
+  discovery or inventory state.
 
 Install channels
 ~~~~~~~~~~~~~~~~
@@ -460,6 +463,10 @@ separately. The overview provides selectable metadata and a copy action for the 
 Option, label, and status values are redacted by default. **Reveal values** exposes them
 only in that open dialog; the action then reads **Values revealed**. Closing the dialog
 discards the details.
+
+.. figure:: images/synthetic/volumes-light.png
+   :alt: PodWin title bar reading "WSLc container manager"; Volumes page in light theme showing the Filter volumes field, Sort: Name (A-Z), Refresh, and centered Volume inventory not read empty state with a Read volume inventory action.
+   :width: 100%
 
 Refresh and inspect errors are shown as failures, never as successful empty inventories.
 If a refresh fails after a successful read, PodWin keeps the last snapshot visibly marked as

@@ -53,6 +53,10 @@ public static class ContainerRowText
     public static string CopyIdActionId(string? id) => ContainersViewModel.RowCopyIdAutomationId(id);
 
     public static string LogsActionId(string? id) => ContainersViewModel.RowLogsAutomationId(id);
+    public static string StopActionId(string? id) => ContainersViewModel.RowStopAutomationId(id);
+    public static string RestartActionId(string? id) => ContainersViewModel.RowRestartAutomationId(id);
+    public static string DeleteActionId(string? id) => ContainersViewModel.RowDeleteAutomationId(id);
+    public static string ActionReasonId(string? id) => ContainersViewModel.RowActionReasonAutomationId(id);
 
     public static bool IsRunningTone(string? state) =>
         ContainersViewModel.StateTone(state) == ContainerStateTone.Running;

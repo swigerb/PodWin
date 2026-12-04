@@ -88,6 +88,7 @@ public sealed partial class PropertyGridControl : UserControl
             : "PropertyGridValueStyle"];
         AutomationProperties.SetName(value, row.Value);
         AutomationProperties.SetLabeledBy(value, label);
+        AutomationProperties.SetAutomationId(label, AutomationIdPrefix + "Label_" + row.Key);
         ToolTipService.SetToolTip(value, row.ValueTooltip);
         AutomationProperties.SetAutomationId(value, AutomationIdPrefix + "Value_" + row.Key);
         AutomationProperties.SetAutomationId(copy, string.IsNullOrEmpty(CopyAutomationIdPrefix)

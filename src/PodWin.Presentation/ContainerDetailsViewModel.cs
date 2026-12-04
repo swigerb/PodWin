@@ -71,7 +71,7 @@ public sealed partial class ContainerDetailsViewModel(
         HasInspect && !string.IsNullOrEmpty(SelectedEnvironmentVariable);
     public bool IsSensitiveNoticeVisible => !EnvironmentValuesRevealed;
     public string RevealLabel => strings.GetString(EnvironmentValuesRevealed
-        ? "ContainerDetailsValuesRevealedLabel"
+        ? "SensitiveValuesRevealedLabel"
         : "ContainerDetailsRevealText");
     public string RevealAccessibleName => strings.GetString(EnvironmentValuesRevealed
         ? "ContainerDetailsValuesRevealedAccessibleName"
@@ -92,7 +92,9 @@ public sealed partial class ContainerDetailsViewModel(
                 return;
             }
 
-            var nextRedactor = new ContainerInspectRedactor(rawJson);
+            var nextRedactor = new ContainerInspectRedactor(
+                rawJson,
+                strings.GetString("SensitiveValueRedacted"));
             var parsedInspect = WslcJson.ParseContainerInspect(rawJson);
             redactor = nextRedactor;
             inspect = parsedInspect;

@@ -80,6 +80,8 @@ public sealed partial class ContainersPage : Page
         Bindings.Update();
         SynchronizeRows();
         ApplyStatePillAppearances();
+        UpdateRealizedRowAccessibility();
+        ScheduleStaleWarningAnnouncement();
         UpdateContentLayout(new Size(ContainerContentLayout.ActualWidth, ContainerContentLayout.ActualHeight));
         UpdateToolbarLayout(ContainersLayout.ActualHeight);
         UpdateEmptyStateAnatomy();
@@ -193,12 +195,17 @@ public sealed partial class ContainersPage : Page
         else if (e.PropertyName == nameof(ViewModel.SelectedContainers))
             SynchronizeSelection();
         if (e.PropertyName == nameof(ViewModel.IsSnapshotStale))
+        {
             ApplyStatePillAppearances();
+            UpdateRealizedRowAccessibility();
+        }
         if (e.PropertyName is nameof(ViewModel.Items) or nameof(ViewModel.InventoryState))
         {
             SetActionStatus("");
             UpdateEmptyStateAnatomy();
         }
+        if (e.PropertyName == nameof(ViewModel.ContainerActionStatus))
+            ScheduleStatusAnnouncement(ActionStatus);
     }
 
     private void QueueFilteredListPositionReset() =>
@@ -244,7 +251,7 @@ public sealed partial class ContainersPage : Page
     {
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(args.ItemContainer,
             !args.InRecycleQueue && args.Item is ContainerSummary item
-                ? ContainersViewModel.RowAccessibleName(item, pages.Strings)
+                ? ContainersViewModel.RowAccessibleName(item, pages.Strings, ViewModel.IsSnapshotStale)
                 : "");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(args.ItemContainer,
             !args.InRecycleQueue && args.Item is ContainerSummary row
@@ -253,6 +260,33 @@ public sealed partial class ContainersPage : Page
         if (!args.InRecycleQueue)
             ApplyStatePillAppearances(args.ItemContainer.ContentTemplateRoot);
     }
+
+    private void UpdateRealizedRowAccessibility()
+    {
+        for (var index = 0; index < ContainerList.Items.Count; index++)
+        {
+            if (ContainerList.ContainerFromIndex(index) is not DependencyObject container ||
+                ContainerList.Items[index] is not ContainerSummary row)
+                continue;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(
+                container,
+                ContainersViewModel.RowAccessibleName(row, pages.Strings, ViewModel.IsSnapshotStale));
+        }
+    }
+
+    private void ScheduleStaleWarningAnnouncement() =>
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!IsLoaded || !ViewModel.IsSnapshotStale || !ContainersStaleSnapshotWarning.IsOpen ||
+                string.IsNullOrWhiteSpace(ContainersStaleSnapshotWarning.Message))
+                return;
+            ContainersStaleSnapshotWarning.UpdateLayout();
+            if (ContainersStaleSnapshotWarning.ActualHeight <= 0)
+                return;
+            (FrameworkElementAutomationPeer.FromElement(ContainersStaleSnapshotWarning)
+                ?? FrameworkElementAutomationPeer.CreatePeerForElement(ContainersStaleSnapshotWarning))
+                ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        });
 
     public static Visibility StateStatusVisibility(string? state, string? status) =>
         ContainersViewModel.IsSecondaryStatusDistinct(
@@ -312,8 +346,53 @@ public sealed partial class ContainersPage : Page
     {
         if (sender is not MenuFlyout menu)
             return;
-        foreach (var item in menu.Items.OfType<MenuFlyoutItem>())
-            item.IsEnabled = item.Tag is ContainerSummary row && ViewModel.CanUseIdentity(row);
+        ViewModel.SetManagedContainerIds(
+            pages.AgentSandboxes.Items.Select(item => item.ContainerId));
+        var row = menu.Items.OfType<MenuFlyoutItem>()
+            .Select(item => item.Tag as ContainerSummary)
+            .FirstOrDefault(item => item is not null);
+        if (row is null)
+            return;
+        foreach (var item in menu.Items.OfType<MenuFlyoutItem>().Where(item => item.Tag is not null))
+        {
+            var id = AutomationProperties.GetAutomationId(item);
+            var action = ContainersViewModel.RowMutationAction(id);
+            if (action is null)
+            {
+                item.IsEnabled = ViewModel.CanUseIdentity(row);
+                continue;
+            }
+            var reason = ViewModel.MutationUnavailableReason(row, action.Value);
+            item.IsEnabled = reason.Length == 0;
+            AutomationProperties.SetHelpText(item, reason);
+        }
+        var reasonItem = menu.Items.OfType<MenuFlyoutItem>().FirstOrDefault(item =>
+            ContainersViewModel.IsRowActionReason(AutomationProperties.GetAutomationId(item)));
+        if (reasonItem is not null)
+        {
+            var reason = ViewModel.MutationUnavailableReasonText(row);
+            reasonItem.Text = reason;
+            reasonItem.Visibility = reason.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    private async void Stop_Click(object sender, RoutedEventArgs e) =>
+        await MutateAsync(sender, ContainerMutationAction.Stop);
+
+    private async void Restart_Click(object sender, RoutedEventArgs e) =>
+        await MutateAsync(sender, ContainerMutationAction.Restart);
+
+    private async void Delete_Click(object sender, RoutedEventArgs e) =>
+        await MutateAsync(sender, ContainerMutationAction.Delete);
+
+    private async Task MutateAsync(object sender, ContainerMutationAction action)
+    {
+        if (sender is not MenuFlyoutItem { Tag: ContainerSummary row })
+            return;
+        if (!ViewModel.CanMutate(row, action))
+            return;
+        await Task.Yield();
+        await pages.MutateContainerAsync(row, action, XamlRoot);
     }
 
     private async void Details_Click(object sender, RoutedEventArgs e)
@@ -344,15 +423,23 @@ public sealed partial class ContainersPage : Page
             SetActionStatus(pages.Strings.GetString("ContainerDetailsUnavailable"));
             return;
         }
+        ViewModel.SetManagedContainerIds(
+            pages.AgentSandboxes.Items.Select(item => item.ContainerId));
         await ContentDialogPresenter.ShowOwnedAsync(XamlRoot, () => new ContainerDetailsDialog(
             pages.Strings,
+            ViewModel,
             new(pages.Strings, token => pages.InspectAsync(row, token), ViewModel.CreateInspectReporter(row), row),
             pages.CreatePortLinks(),
+            row,
             (options, token) => pages.CreateLogSourceAsync(row, options, token),
             pages.GetWindowId(), pages.AppLifetimeToken)
         {
             RequestedTheme = ActualTheme
         }, dialog => dialog.SelectSection(section), pages.AppLifetimeToken);
+        if (ViewModel.TakeRequestedMutation(row) is { } action &&
+            !pages.AppLifetimeToken.IsCancellationRequested &&
+            ViewModel.CanMutate(row, action))
+            await pages.MutateContainerAsync(row, action, XamlRoot);
         if (!pages.AppLifetimeToken.IsCancellationRequested &&
             XamlRoot is { } root &&
             root.Content is FrameworkElement content &&
