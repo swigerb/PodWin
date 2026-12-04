@@ -14123,6 +14123,135 @@ try {
                     Assert-VisibleBounds $setupCard $window.Current.BoundingRectangle 'first-run setup card'
                     $null = Wait-ForUi { if (-not (By-Id 'ContainersEmptyStateTitle')) { $true } } 'the first-run setup card hidden the Containers connect empty state'
                     Write-Host "PASS: the first-run setup card is the single Containers CTA; the connect empty state is hidden."
+                    if ($MinimumSize -and $EvidenceDirectory) {
+                        Save-DetailsScreenshot 'containers-first-run-minimum-size'
+                    }
+                    if ($MinimumSize) {
+                        $firstFocusable = $null
+                        try {
+                            $focusableCandidates = @($setupCard.FindAll(
+                                [System.Windows.Automation.TreeScope]::Descendants,
+                                [System.Windows.Automation.Condition]::TrueCondition))
+                            foreach ($candidate in $focusableCandidates) {
+                                try {
+                                    if ($candidate.Current.IsEnabled -and
+                                        $candidate.Current.IsKeyboardFocusable) {
+                                        $firstFocusable = $candidate
+                                        break
+                                    }
+                                }
+                                catch [System.Windows.Automation.ElementNotAvailableException] { }
+                            }
+                        }
+                        catch [System.Windows.Automation.ElementNotAvailableException] { }
+                        if (-not $firstFocusable) {
+                            throw 'First-run card keyboard reachability failed: no first focusable control was found under FirstRunSetupCard.'
+                        }
+
+                        Initialize-KeyboardInput
+                        Assert-ForegroundWindow
+                        $firstFocusable.SetFocus()
+                        $startingFocus = Wait-ForUi {
+                            $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+                            if ($focused -and
+                                $focused.Current.ProcessId -eq $process.Id -and
+                                $focused.Current.HasKeyboardFocus -and
+                                [System.Windows.Automation.Automation]::Compare($focused, $firstFocusable)) { $focused }
+                        } 'the first-run card first focusable control'
+                        $tabPath = [System.Collections.Generic.List[string]]::new()
+                        $startingAutomationId = $startingFocus.Current.AutomationId
+                        $startingName = $startingFocus.Current.Name
+                        $tabPath.Add("Tab0:$startingAutomationId [$startingName]")
+
+                        $createSessionReached = $false
+                        for ($tabIndex = 1; $tabIndex -le 8; $tabIndex++) {
+                            Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+                            Start-Sleep -Milliseconds 150
+                            try {
+                                $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+                                $focusedDetails = Format-FocusedElementFailureDetails $focused
+                                $tabPath.Add("Tab${tabIndex}:$focusedDetails")
+                                if ($focused -and $focused.Current.ProcessId -eq $process.Id) {
+                                    $focusedAutomationId = $focused.Current.AutomationId
+                                    $focusedName = $focused.Current.Name
+                                    if ($focusedAutomationId -eq 'FirstRunSessionAction' -and
+                                        $focusedName -eq 'Create session') {
+                                        $createSessionReached = $true
+                                        break
+                                    }
+                                }
+                            }
+                            catch [System.Windows.Automation.ElementNotAvailableException] { }
+                        }
+
+                        if (-not $createSessionReached) {
+                            throw "Tab reachability failed: FirstRunSessionAction (Name 'Create session') was not reached within 8 Tab presses from the first-run card's first control. Tab path=$($tabPath -join '>>')"
+                        }
+
+                        $createSessionVisible = $false
+                        $createSessionBounds = [System.Windows.Rect]::Empty
+                        $createSessionViewportRect = [System.Windows.Rect]::Empty
+                        $createSessionIsOffscreen = $true
+                        $visibilityDeadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+                        while ([DateTime]::UtcNow -lt $visibilityDeadline) {
+                            Assert-Running
+                            $createSession = By-Id 'FirstRunSessionAction'
+                            if ($createSession) {
+                                $createSessionViewport = Get-ViewportChain $createSession {
+                                    By-Id 'FirstRunSessionAction'
+                                } 'Create session after Tab reachability'
+                                $createSession = $createSessionViewport.Element
+                                $createSessionState = $createSession.Current
+                                $createSessionIsOffscreen = $createSessionState.IsOffscreen
+                                $createSessionBounds = $createSessionState.BoundingRectangle
+                                $createSessionViewportRect = $createSessionViewport.Rect
+                                if (-not $createSessionState.IsOffscreen -and
+                                    (Test-RectInside $createSessionBounds $createSessionViewportRect)) {
+                                    $createSessionVisible = $true
+                                    break
+                                }
+                            }
+                            Start-Sleep -Milliseconds 100
+                        }
+                        if (-not $createSessionVisible) {
+                            throw "Create session after Tab reachability must have positive, on-screen bounds wholly inside its card viewport. IsOffscreen=$createSessionIsOffscreen; Bounds=$createSessionBounds; Viewport=$createSessionViewportRect"
+                        }
+
+                        Write-Host "PASS: Tab from the first-run card's first control focused Create session and made it fully visible inside the card viewport at 900x640."
+                        Write-Host "MEASURED: first-run Tab path=$($tabPath -join '>>'); CreateSession bounds=$createSessionBounds; viewport=$createSessionViewportRect"
+
+                        $scrollPattern = $null
+                        $scrollSource = $setupCard
+                        if (-not $scrollSource.TryGetCurrentPattern(
+                            [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scrollPattern)) {
+                            foreach ($scrollCandidate in @($setupCard.FindAll(
+                                [System.Windows.Automation.TreeScope]::Descendants,
+                                [System.Windows.Automation.Condition]::TrueCondition))) {
+                                try {
+                                    if ($scrollCandidate.TryGetCurrentPattern(
+                                        [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scrollPattern)) {
+                                        $scrollSource = $scrollCandidate
+                                        break
+                                    }
+                                }
+                                catch [System.Windows.Automation.ElementNotAvailableException] { }
+                            }
+                        }
+                        if ($scrollPattern) {
+                            $verticalScrollable = [bool]$scrollPattern.Current.VerticallyScrollable
+                            $verticalPercent = [double]$scrollPattern.Current.VerticalScrollPercent
+                            Write-Host ("MEASURED: first-run card VerticallyScrollable={0} VerticalScrollPercent={1}" -f `
+                                $verticalScrollable, $verticalPercent.ToString([System.Globalization.CultureInfo]::InvariantCulture))
+                        }
+
+                        if ($EvidenceDirectory) {
+                            Save-DetailsScreenshot 'containers-first-run-create-session-focused'
+                        }
+                        try {
+                            $firstFocusable.SetFocus()
+                        }
+                        catch [System.Windows.Automation.ElementNotAvailableException] { }
+                    }
                 }
                 else {
                     $null = Assert-InventoryOrEmptyState 'ContainerInventory' 'ContainersEmptyStateTitle'
