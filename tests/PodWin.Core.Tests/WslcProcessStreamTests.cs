@@ -466,9 +466,15 @@ public sealed class WslcProcessStreamTests
         var start = inheritedProcessLauncher.IndexOf(
             "public static string Start(", StringComparison.Ordinal);
         Assert.True(start >= 0);
-        var startBody = inheritedProcessLauncher[start..];
-        var getProcessTimes = startBody.IndexOf(
-            "GetProcessTimes(", StringComparison.Ordinal);
+        var startBody = System.Text.RegularExpressions.Regex.Replace(
+            inheritedProcessLauncher[start..],
+            @"//[^\r\n]*|/\*.*?\*/",
+            string.Empty,
+            System.Text.RegularExpressions.RegexOptions.Singleline);
+        var getProcessTimes = System.Text.RegularExpressions.Regex.Match(
+            startBody,
+            @"GetProcessTimes\(\s*processInformation\.hProcess\s*,",
+            System.Text.RegularExpressions.RegexOptions.None);
         var closeProcessHandle = startBody.IndexOf(
             "CloseHandle(processInformation.hProcess);", StringComparison.Ordinal);
         var source = SourceTree.Read(@"tests\PodWin.Core.Tests\WslcProcessStreamTests.cs");
@@ -478,17 +484,30 @@ public sealed class WslcProcessStreamTests
         var intermediateEnd = source.IndexOf(
             "\n            .Replace(\"{launcher}\"", intermediateStart, StringComparison.Ordinal);
         Assert.True(intermediateEnd >= 0);
-        var intermediateScript = source[intermediateStart..intermediateEnd];
+        var intermediateScript = System.Text.RegularExpressions.Regex.Replace(
+            source[intermediateStart..intermediateEnd],
+            @"#.*$",
+            string.Empty,
+            System.Text.RegularExpressions.RegexOptions.Multiline);
+        var launchLine = intermediateScript.IndexOf(
+            "$launched = [PodWinInheritedProcessLauncher]::Start(", StringComparison.Ordinal);
+        Assert.True(launchLine >= 0);
+        var afterLaunch = intermediateScript[(
+            launchLine + intermediateScript[launchLine..].IndexOf('\n') + 1)..];
 
-        Assert.True(getProcessTimes >= 0);
+        Assert.True(getProcessTimes.Success);
         Assert.True(closeProcessHandle >= 0);
-        Assert.True(getProcessTimes < closeProcessHandle);
+        Assert.True(getProcessTimes.Index < closeProcessHandle);
         Assert.Equal(1, startBody.Split(
             "CloseHandle(processInformation.hProcess);", StringSplitOptions.None).Length - 1);
-        Assert.DoesNotContain("OpenProcess(", inheritedProcessLauncher, StringComparison.Ordinal);
+        Assert.Contains("DateTime.FromFileTimeUtc(creationTime)", startBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("GetProcessById", startBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("Process.", startBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("OpenProcess(", startBody, StringComparison.Ordinal);
         Assert.DoesNotMatch(@"processInformation\s*\.\s*hProcess\s*=", startBody);
-        Assert.DoesNotContain("GetProcessById", intermediateScript, StringComparison.Ordinal);
-        Assert.Contains("$launched = [PodWinInheritedProcessLauncher]::Start(", intermediateScript);
+        Assert.DoesNotMatch(
+            @"(?im)StartTime|Get-Process|GetProcessById|Get-CimInstance|Win32_Process|\$identity\s*\[[^\]]+\]\s*=",
+            afterLaunch);
         Assert.Contains("$identity = $launched.Split(':')", intermediateScript);
         Assert.Contains("@($identity[0], $identity[1])", intermediateScript);
     }
