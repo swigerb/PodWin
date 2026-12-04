@@ -1003,7 +1003,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 ownedSession.Lifecycle is not { State: SessionState.Running } owner ||
                 owner.Target != model.TargetSession ||
                 model.TargetSession != connectedSession)
-                throw new InvalidOperationException(strings.GetString("ImageTagUnavailableReason"));
+            {
+                outcome = ImageTagSessionUnavailable(model.SourceId);
+                return;
+            }
             var content = string.Format(System.Globalization.CultureInfo.CurrentCulture,
                 strings.GetString("ImageTagConfirmationMessage"),
                 model.SourceId, plan.TargetReference, model.TargetSession.Name);
@@ -1018,13 +1021,21 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 DefaultButton = ContentDialogButton.Close
             };
             if (await ContentDialogPresenter.ShowAsync(dialog, token) != ContentDialogResult.Primary)
+            {
+                outcome = new(
+                    [new(model.SourceId, ImageMutationItemStatus.NotAttempted)],
+                    wasCanceled: true);
                 return;
+            }
 
             token.ThrowIfCancellationRequested();
             if (ownedSession.Lifecycle is not { State: SessionState.Running } current ||
                 current.Target != model.TargetSession ||
                 model.TargetSession != connectedSession)
-                throw new InvalidOperationException(strings.GetString("ImageTagUnavailableReason"));
+            {
+                outcome = ImageTagSessionUnavailable(model.SourceId);
+                return;
+            }
 #if PODWIN_UI_SMOKE
             var port = new NativeSmokeImageMutationPort(
                 mutationRunner, model.TargetSession, plan.TargetReference!);
@@ -1050,11 +1061,14 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 var refreshed = await port.ReadInventoryAsync(token);
                 ApplyInventory(refreshed);
             }
-        }, validation: true);
-        return outcome ?? new(
-            [new(model.SourceId, ImageMutationItemStatus.Unknown)],
-            wasCanceled: false);
+        });
+        return outcome ?? ImageTagSessionUnavailable(model.SourceId);
     }
+
+    private static ImageMutationExecutionResult ImageTagSessionUnavailable(string imageId) => new(
+        [new(imageId, ImageMutationItemStatus.NotAttempted,
+            nameof(ImagesPage.ImageTagExecutionOutcome.SessionUnavailable))],
+        wasCanceled: false);
 
     private async Task PullImageAsync()
     {

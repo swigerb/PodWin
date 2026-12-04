@@ -1536,8 +1536,10 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ImageTagCancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="ImageTagAlreadyTagged" xml:space="preserve"><value>Already tagged. The requested reference already points to this image; nothing changed.</value></data>
   <data name="ImageTagSucceeded" xml:space="preserve"><value>Local tag added. The new reference maps to the source image and its existing tags remain.</value></data>
-  <data name="ImageTagUnknownOutcome" xml:space="preserve"><value>Tag outcome is unknown. PodWin could not verify the requested mapping and preserved tags. Refresh before inspecting or retrying.</value></data>
-  <data name="ImageTagCanceled" xml:space="preserve"><value>Tag canceled. Refresh before inspecting or retrying.</value></data>
+  <data name="ImageTagPlanStale" xml:space="preserve"><value>Tag refused. The image inventory changed after review; nothing was dispatched or changed. Refresh and review again.</value></data>
+  <data name="ImageTagSessionUnavailable" xml:space="preserve"><value>Tag unavailable. PodWin could not confirm the required running session; nothing was dispatched.</value></data>
+  <data name="ImageTagUnknownOutcome" xml:space="preserve"><value>Tag outcome is unknown after dispatch. PodWin could not verify the requested mapping and preserved tags. Refresh before inspecting or retrying.</value></data>
+  <data name="ImageTagCanceled" xml:space="preserve"><value>Tag canceled. Nothing was dispatched; no image tags changed.</value></data>
   <data name="ImagesActionIdCopied" xml:space="preserve"><value>Image ID copied. It is excluded from clipboard history and not synced to other devices.</value></data>
   <data name="ImagesActionReferenceCopied" xml:space="preserve"><value>Image reference copied. It is excluded from clipboard history and not synced to other devices.</value></data>
   <data name="ImagesActionClipboardUnavailable" xml:space="preserve"><value>The Windows clipboard is unavailable. Nothing was copied.</value></data>

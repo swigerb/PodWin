@@ -16,6 +16,7 @@ public sealed partial class ImagesPage : Page
     internal enum ImageTagExecutionOutcome
     {
         AlreadyTagged,
+        SessionUnavailable,
         TagPlanStale
     }
 
@@ -248,6 +249,7 @@ public sealed partial class ImagesPage : Page
     {
         if (sender is not MenuFlyoutItem { Tag: ImageListItem row } || !ShowsImageTag(row))
             return;
+        ImagesActionStatus.Text = "";
         var model = pages.CreateImageTagViewModel(row);
         ImageTagDialog? dialog = null;
         var shown = await ContentDialogPresenter.ShowOwnedAsync(XamlRoot,
@@ -259,6 +261,8 @@ public sealed partial class ImagesPage : Page
         ImagesActionStatus.Text = result.Items.Single().ErrorCode switch
         {
             nameof(ImageTagExecutionOutcome.AlreadyTagged) => pages.Strings.GetString("ImageTagAlreadyTagged"),
+            nameof(ImageTagExecutionOutcome.SessionUnavailable) => pages.Strings.GetString("ImageTagSessionUnavailable"),
+            nameof(ImageTagExecutionOutcome.TagPlanStale) => pages.Strings.GetString("ImageTagPlanStale"),
             _ when result.IsSuccess => pages.Strings.GetString("ImageTagSucceeded"),
             _ when result.WasCanceled => pages.Strings.GetString("ImageTagCanceled"),
             _ => pages.Strings.GetString("ImageTagUnknownOutcome")

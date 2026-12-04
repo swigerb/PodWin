@@ -4200,7 +4200,8 @@ function Open-ImageTagDialog([string]$reference) {
     })[0]
     if (-not $more) { throw 'The source image row did not expose its More button.' }
     $more.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-    $add = Wait-ForUi { By-Name 'Add local tag without removing the current tags' } 'Add local tag menu item'
+    $addName = Get-ResourceValue 'ImageAddTagAction.AutomationProperties.Name'
+    $add = Wait-ForUi { By-Name $addName } 'Add local tag menu item'
     $add.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $box = Wait-ForUi { By-Id 'ImageTagTarget' } 'the local tag target box'
     $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($reference)
@@ -4211,11 +4212,57 @@ function Open-ImageTagDialog([string]$reference) {
     return $box
 }
 
+function Get-ImageTagMutationCount {
+    $title = Wait-ForUi {
+        $candidate = By-Id 'PageTitle'
+        if ($candidate -and $candidate.Current.ItemStatus.StartsWith(
+                'NativeSmoke;Reads=', [StringComparison]::Ordinal)) { $candidate }
+    } 'native image-tag mutation trace'
+    $match = [regex]::Match(
+        $title.Current.ItemStatus,
+        '^NativeSmoke;Reads=\d+;Trace=(?<Trace>.*);Theme=')
+    if (-not $match.Success) {
+        throw 'The native smoke state did not expose the image-tag trace.'
+    }
+    return @($match.Groups['Trace'].Value.Split(',') |
+        Where-Object { $_ -ceq 'owned:image-tag' }).Count
+}
+
+function Assert-ImageTagMutationDelta(
+    [int] $Before, [int] $ExpectedDelta, [string] $Description) {
+    $expected = $Before + $ExpectedDelta
+    $null = Wait-ForUi {
+        if ((Get-ImageTagMutationCount) -eq $expected) { By-Id 'PageTitle' }
+    } "$Description mutation count"
+    Start-Sleep -Milliseconds 1000
+    $settled = Get-ImageTagMutationCount
+    if ($settled -ne $expected) {
+        throw "$Description dispatched an unexpected image-tag mutation count: $settled (expected $expected)."
+    }
+}
+
+function Assert-ImageTagStatusCleared([string] $Description) {
+    $null = Wait-ForUi {
+        $status = By-Id 'ImagesActionStatus'
+        if ($status -and $status.Current.Name -ceq '') { $status }
+    } "$Description cleared status"
+}
+
+function Assert-ImageTagStatus([string] $ResourceKey, [string] $Description) {
+    $expected = Get-ResourceValue $ResourceKey
+    $status = Wait-ForUi {
+        $candidate = By-Id 'ImagesActionStatus'
+        if ($candidate -and $candidate.Current.Name -ceq $expected) { $candidate }
+    } "$Description exact resource status"
+    Assert-StatusText $status $window.Current.BoundingRectangle $Description
+}
+
 function Assert-ImageTagJourney {
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
     Continue-DefaultSessionSetup 'Image tag create'
-    $null = Wait-ForUi { Visible-Name 'Create and connect to PodWin?' } 'image tag create consent title'
+    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
+    $null = Wait-ForUi { Visible-Name $createTitle } 'image tag create consent title'
     Invoke-Button 'PrimaryButton'
     Assert-RunningOwnedSessionFlyout 'image-tag owned session' 'Connected · PodWin session'
     Close-SessionFlyout
@@ -4223,48 +4270,66 @@ function Assert-ImageTagJourney {
     $null = Wait-ForUi { By-Id 'ImageInventory' } 'local tag image inventory'
 
     $alias = 'example.invalid/podwin/alias:fixture'
+    $before = Get-ImageTagMutationCount
     $null = Open-ImageTagDialog $alias
+    Assert-ImageTagStatusCleared 'cancel'
     Invoke-Button 'ImageTagReview'
-    $null = Wait-ForUi { Visible-Name 'Add this local image tag?' } 'local tag consent'
-    $null = Wait-ForUi { By-NamePrefix "Add $alias to image sha256:fedcba9876543210" } 'consent source and destination'
-    $null = Wait-ForUi {
-        By-NamePrefix "Add $alias to image sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210 in session PodWin?"
-    } 'consent exact target session'
+    $consentTitle = Get-ResourceValue 'ImageTagConfirmationTitle'
+    $null = Wait-ForUi { Visible-Name $consentTitle } 'local tag consent'
+    $sourceId = 'sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210'
+    $consentMessage = (Get-ResourceValue 'ImageTagConfirmationMessage') -f $sourceId, $alias, 'PodWin'
+    $null = Wait-ForUi { Visible-Name $consentMessage } 'consent exact source, destination, and session'
     Invoke-Button 'CloseButton'
-    if (By-Name 'Local tag added. The new reference maps to the source image and its existing tags remain.') {
-        throw 'Cancel on local tag consent reported a mutation.'
-    }
+    Assert-ImageTagStatus 'ImageTagCanceled' 'cancel'
+    Assert-ImageTagMutationDelta $before 0 'cancel'
 
+    $before = Get-ImageTagMutationCount
     $null = Open-ImageTagDialog 'example.invalid/podwin/collision:fixture'
+    Assert-ImageTagStatusCleared 'collision'
     Invoke-Button 'ImageTagReview'
     $null = Wait-ForUi { By-Id 'ImageTagValidation' } 'collision validation'
-    if (Visible-Name 'Add this local image tag?') { throw 'A colliding local tag opened confirmation.' }
+    $null = Wait-ForUi {
+        By-Name (Get-ResourceValue 'ImageTagInvalidReference')
+    } 'collision exact validation resource'
+    if (Visible-Name $consentTitle) { throw 'A colliding local tag opened confirmation.' }
+    Assert-ImageTagMutationDelta $before 0 'collision'
     Invoke-Button 'CloseButton'
 
+    $before = Get-ImageTagMutationCount
     $null = Open-ImageTagDialog 'example.invalid/podwin/existing:fixture'
+    Assert-ImageTagStatusCleared 'already-tagged'
     Invoke-Button 'ImageTagReview'
-    $null = Wait-ForUi { Visible-Name 'Add this local image tag?' } 'already-tagged confirmation'
+    $null = Wait-ForUi { Visible-Name $consentTitle } 'already-tagged confirmation'
     Invoke-Button 'PrimaryButton'
-    $null = Wait-ForUi { By-Name 'Already tagged. The requested reference already points to this image; nothing changed.' } 'already-tagged status'
+    Assert-ImageTagStatus 'ImageTagAlreadyTagged' 'already-tagged'
+    Assert-ImageTagMutationDelta $before 0 'already-tagged'
 
+    $before = Get-ImageTagMutationCount
     $null = Open-ImageTagDialog $alias
+    Assert-ImageTagStatusCleared 'alias success'
     Invoke-Button 'ImageTagReview'
-    $null = Wait-ForUi { Visible-Name 'Add this local image tag?' } 'alias success confirmation'
+    $null = Wait-ForUi { Visible-Name $consentTitle } 'alias success confirmation'
     Invoke-Button 'PrimaryButton'
-    $null = Wait-ForUi { By-Name 'Local tag added. The new reference maps to the source image and its existing tags remain.' } 'alias success status'
+    Assert-ImageTagStatus 'ImageTagSucceeded' 'alias success'
+    Assert-ImageTagMutationDelta $before 1 'alias success'
 
+    $before = Get-ImageTagMutationCount
     $null = Open-ImageTagDialog 'example.invalid/podwin/stale:fixture'
+    Assert-ImageTagStatusCleared 'stale-plan'
     Invoke-Button 'ImageTagReview'
-    $null = Wait-ForUi { Visible-Name 'Add this local image tag?' } 'stale-plan confirmation'
+    $null = Wait-ForUi { Visible-Name $consentTitle } 'stale-plan confirmation'
     Invoke-Button 'PrimaryButton'
-    $null = Wait-ForUi { By-Name 'Tag outcome is unknown. PodWin could not verify the requested mapping and preserved tags. Refresh before inspecting or retrying.' } 'stale-plan refusal status'
+    Assert-ImageTagStatus 'ImageTagPlanStale' 'stale-plan'
+    Assert-ImageTagMutationDelta $before 0 'stale-plan'
 
+    $before = Get-ImageTagMutationCount
     $null = Open-ImageTagDialog 'example.invalid/podwin/uncertain:fixture'
+    Assert-ImageTagStatusCleared 'uncertain outcome'
     Invoke-Button 'ImageTagReview'
-    $null = Wait-ForUi { Visible-Name 'Add this local image tag?' } 'uncertain outcome confirmation'
+    $null = Wait-ForUi { Visible-Name $consentTitle } 'uncertain outcome confirmation'
     Invoke-Button 'PrimaryButton'
-    $unknown = Wait-ForUi { By-Name 'Tag outcome is unknown. PodWin could not verify the requested mapping and preserved tags. Refresh before inspecting or retrying.' } 'uncertain outcome status'
-    Assert-StatusText $unknown $window.Current.BoundingRectangle 'uncertain local tag status'
+    Assert-ImageTagStatus 'ImageTagUnknownOutcome' 'uncertain outcome'
+    Assert-ImageTagMutationDelta $before 1 'uncertain outcome'
     Write-Host 'PASS: local tag cancel, collision, already-present, alias, stale-plan, and uncertain-outcome journeys completed.'
 }
 

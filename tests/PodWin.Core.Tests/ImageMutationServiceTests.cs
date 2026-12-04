@@ -364,6 +364,26 @@ public sealed class ImageMutationServiceTests
     }
 
     [Fact]
+    public async Task TagRequiresAllExistingSourceReferencesToRemain()
+    {
+        var initial = Inventory(
+            [Image(usedId, "example/web", "stable"),
+             Image(usedId, "example/web", "latest")], []);
+        var after = Inventory(
+            [Image(usedId, "example/web", "stable"),
+             Image(usedId, "example/web", "release")], []);
+        var port = new SequencedPort([initial, initial, after], (_, _) => { });
+        var plan = ImageMutationPlanner.CreateTagPlan(initial, usedId, "example/web:release");
+        var service = new ImageMutationService(port);
+
+        var result = await service.ExecuteAsync(plan, service.Confirm(plan), CancellationToken.None);
+
+        Assert.Equal(ImageMutationItemStatus.Unknown, Assert.Single(result.Items).Status);
+        Assert.Equal("TagOutcomeUnverifiable", Assert.Single(result.Items).ErrorCode);
+        Assert.Equal(1, port.TagCount);
+    }
+
+    [Fact]
     public void GeneralReferenceValidationRemainsConservative()
     {
         Assert.True(ImageReferenceValidator.IsValid("registry.example:5000/team/image:tag"));
