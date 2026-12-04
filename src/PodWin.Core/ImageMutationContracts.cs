@@ -74,6 +74,7 @@ public static class ImageMutationErrorCodes
     public const string InUse = "ImageInUse";
     public const string SessionNotFound = "SessionNotFound";
     public const string ImageNotFound = "ImageNotFound";
+    public const string ImageRemovalConflict = "ImageRemovalConflict";
 }
 
 public sealed record ImageMutationItemResult(

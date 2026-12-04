@@ -34,7 +34,7 @@ public sealed class WslcImageMutationPort(
                 ContainsIgnoreCase(result.StandardError, "no such image"))
                 return new(ImageMutationItemStatus.Failed, ImageMutationErrorCodes.ImageNotFound);
             if (ContainsIgnoreCase(result.StandardError, "conflict"))
-                return new(ImageMutationItemStatus.Failed, "ImageRemovalConflict");
+                return new(ImageMutationItemStatus.Failed, ImageMutationErrorCodes.ImageRemovalConflict);
             return new(ImageMutationItemStatus.Unknown, ImageMutationErrorCodes.UnknownRuntimeOutcome);
         }
 

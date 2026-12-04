@@ -71,7 +71,7 @@ public sealed class ImageMutationUiTests
     }
 
     [Fact]
-    public void SharedConsentPresenterDefaultsEveryImageMutationDialogToCancel()
+    public void SharedConsentPresenterDefaultsConfirmationDialogsToCancel()
     {
         var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs")
             .ReplaceLineEndings("\n");
@@ -79,6 +79,99 @@ public sealed class ImageMutationUiTests
         Assert.Contains("DefaultButton = ContentDialogButton.Close", source, StringComparison.Ordinal);
         Assert.Contains("ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation)",
             SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ImageMutationDialogDefaultsToCancelNotPrimary()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ImageMutationDialog.cs")
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains("DefaultButton = ContentDialogButton.Close", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("ContentDialogButton.Primary", source, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(ImageMutationErrorCodes.InUse, "ImagesMutationItemInUse")]
+    [InlineData(ImageMutationErrorCodes.ImageNotFound, "ImagesMutationItemMissing")]
+    [InlineData(ImageMutationErrorCodes.SessionNotFound, "ImagesMutationItemSessionMissing")]
+    [InlineData(ImageMutationErrorCodes.MultipleReferences, "ImagesMutationItemMultipleReferences")]
+    [InlineData("ImageRemovalConflict", "ImagesMutationItemFailed")]
+    public async Task FailedMutationItemsUseLocalizedFailureNeverSuccess(string errorCode, string resourceKey)
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+
+        await model.MutateAsync(row, session, capabilities,
+            (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+            (_, _) => Task.FromResult(new ImageMutationExecutionResult(
+                [new(imageId, ImageMutationItemStatus.Failed, errorCode)], false)),
+            _ => Task.FromResult(inventory),
+            CancellationToken.None);
+
+        var name = "fedcba987654 <none>:<none>";
+        var expected = LocalizationTests.English.GetString(resourceKey).Replace("{0}", name);
+        Assert.Equal(expected, model.MutationStatus);
+        Assert.DoesNotContain(
+            LocalizationTests.English.GetString("ImagesMutationItemSucceeded"),
+            model.MutationStatus,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PartialFailurePruneHasOneRemovedAndOneFailureLine()
+    {
+        var secondId = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        var inventory = new Inventory(
+            [],
+            [
+                new(imageId, "<none>", "<none>", "1 MB"),
+                new(secondId, "<none>", "<none>", "2 MB")
+            ],
+            DateTimeOffset.UtcNow);
+        var model = new ImagesViewModel(LocalizationTests.English);
+        model.SetMutationContext(inventory, session, capabilities);
+        model.Apply(inventory.Images, inventory.Containers, inventory.CapturedAt);
+        model.DanglingOnly = false;
+
+        await model.MutateAsync(null, session, capabilities,
+            (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+            (_, _) => Task.FromResult(new ImageMutationExecutionResult(
+                [
+                    new(imageId, ImageMutationItemStatus.Succeeded),
+                    new(secondId, ImageMutationItemStatus.Failed, "ImageRemovalConflict")
+                ],
+                false)),
+            _ => Task.FromResult(inventory),
+            CancellationToken.None);
+
+        var lines = model.MutationStatus.Split('\n');
+        Assert.Equal(2, lines.Length);
+        Assert.Equal(1, lines.Count(line => line.Contains("removed", StringComparison.Ordinal)));
+        Assert.Equal(1, lines.Count(line => line.Contains("removal failed", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task CallerCancellationPropagatesWithoutReportingRemoved()
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+        using var cancellation = new CancellationTokenSource();
+        var callerToken = cancellation.Token;
+        var reads = 0;
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            model.MutateAsync(row, session, capabilities,
+                (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+                (_, token) =>
+                {
+                    Assert.Equal(callerToken, token);
+                    cancellation.Cancel();
+                    throw new OperationCanceledException(callerToken);
+                },
+                _ => { reads++; return Task.FromResult(inventory); },
+                callerToken));
+
+        Assert.Equal(0, reads);
+        Assert.DoesNotContain("removed", model.MutationStatus, StringComparison.Ordinal);
     }
 
     [Fact]
