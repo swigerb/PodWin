@@ -328,36 +328,78 @@ public sealed class NativeSmokeRuntimeTests
     {
         var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
             .ReplaceLineEndings("\n");
+        var lines = script.Split('\n');
+        var screenshot = Array.FindIndex(lines,
+            line => line.Trim() == "Save-DetailsScreenshot 'containers-first-run-minimum-size'");
+        Assert.True(screenshot >= 0, "Missing minimum-size first-run screenshot.");
+        var gate = Array.FindIndex(lines, screenshot + 1,
+            line => line.Trim() == "if ($MinimumSize) {");
+        Assert.True(gate > screenshot,
+            "The minimum-size gate must follow the first-run screenshot.");
 
-        Assert.Contains("Save-DetailsScreenshot 'containers-first-run-minimum-size'", script,
+        var firstFocusable = Array.FindIndex(lines, gate + 1,
+            line => line.Trim() == "$firstFocusable = $null");
+        Assert.True(firstFocusable == gate + 1,
+            "The minimum-size gate must immediately precede $firstFocusable = $null.");
+
+        var pass = Array.FindIndex(lines, firstFocusable + 1,
+            line => line.Trim() ==
+                "Write-Host \"PASS: Tab from the first-run card's first control focused Create session and made it fully visible inside the card viewport at 900x640.\"");
+        Assert.True(pass >= 0, "Missing minimum-size Tab PASS line.");
+
+        var tabSlice = string.Join("\n",
+            lines.Skip(gate).Take(pass - gate + 1).Select(line => line.Trim()));
+
+        var automationId = tabSlice.IndexOf(
+            "$focusedAutomationId -eq 'FirstRunSessionAction' -and",
             StringComparison.Ordinal);
-        Assert.Contains("Save-DetailsScreenshot 'containers-first-run-create-session-focused'", script,
+        var createName = tabSlice.IndexOf(
+            "$focusedName -eq 'Create session'",
             StringComparison.Ordinal);
-        Assert.Contains("PASS: Tab from the first-run card's first control focused Create session and made it fully visible inside the card viewport at 900x640.",
-            script, StringComparison.Ordinal);
-        Assert.Contains(
-            "[System.Windows.Automation.Automation]::Compare($focused, $firstFocusable)",
-            script, StringComparison.Ordinal);
-        Assert.Contains("$focusedDetails = Format-FocusedElementFailureDetails $focused",
-            script, StringComparison.Ordinal);
-        Assert.Contains("$tabPath.Add(\"Tab${tabIndex}:$focusedDetails\")",
-            script, StringComparison.Ordinal);
-        Assert.Contains("$createSessionViewport = Get-ViewportChain $createSession",
-            script, StringComparison.Ordinal);
-        Assert.Contains("$createSessionViewportRect = $createSessionViewport.Rect",
-            script, StringComparison.Ordinal);
-        Assert.Contains("-not $createSessionState.IsOffscreen -and", script,
+        Assert.True(automationId >= 0 && createName > automationId,
+            "The Create session AutomationId and Name checks must both exist in order.");
+        Assert.Contains("-not $createSessionState.IsOffscreen -and", tabSlice,
             StringComparison.Ordinal);
         Assert.Contains("Test-RectInside $createSessionBounds $createSessionViewportRect",
-            script, StringComparison.Ordinal);
+            tabSlice, StringComparison.Ordinal);
         Assert.DoesNotContain(
             "Assert-VisibleBounds $createSession $window.Current.BoundingRectangle",
-            script, StringComparison.Ordinal);
-        Assert.Contains("MEASURED: first-run Tab path=", script, StringComparison.Ordinal);
-        Assert.Contains("MEASURED: first-run card VerticallyScrollable=", script,
+            tabSlice, StringComparison.Ordinal);
+        Assert.Contains("$createSessionViewportRect = $createSessionViewport.Rect",
+            tabSlice, StringComparison.Ordinal);
+
+        var reachedThrow = tabSlice.IndexOf(
+            "throw \"Tab reachability failed: FirstRunSessionAction",
             StringComparison.Ordinal);
-        Assert.Contains("Tab reachability failed: FirstRunSessionAction", script,
+        var reachedGate = tabSlice.IndexOf(
+            "if (-not $createSessionReached) {",
             StringComparison.Ordinal);
+        Assert.True(reachedGate >= 0 && reachedThrow > reachedGate,
+            "Missing Create session reachability gate.");
+        Assert.True(
+            tabSlice.Substring(reachedGate).StartsWith(
+                "if (-not $createSessionReached) {\nthrow \"Tab reachability failed: FirstRunSessionAction",
+                StringComparison.Ordinal),
+            "The reachability throw must immediately follow the reachability gate.");
+
+        var visibleThrow = tabSlice.IndexOf(
+            "throw \"Create session after Tab reachability must have positive, on-screen bounds",
+            StringComparison.Ordinal);
+        var visibleGate = tabSlice.IndexOf(
+            "if (-not $createSessionVisible) {",
+            StringComparison.Ordinal);
+        Assert.True(visibleGate >= 0 && visibleThrow > visibleGate,
+            "Missing Create session visibility gate.");
+        Assert.True(
+            tabSlice.Substring(visibleGate).StartsWith(
+                "if (-not $createSessionVisible) {\nthrow \"Create session after Tab reachability must have positive, on-screen bounds",
+                StringComparison.Ordinal),
+            "The visibility throw must immediately follow the visibility gate.");
+        Assert.True(reachedThrow < visibleGate && visibleThrow < tabSlice.Length &&
+            tabSlice.LastIndexOf(
+                "Write-Host \"PASS: Tab from the first-run card's first control focused Create session and made it fully visible inside the card viewport at 900x640.\"",
+                StringComparison.Ordinal) > visibleThrow,
+            "The PASS line must follow both Tab reachability throws.");
     }
 
     [Fact]
@@ -381,6 +423,15 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("throw \"The $mcpTheme Agent Sandboxes empty-state title is below the fold at 900x640.\"",
             foldGate, StringComparison.Ordinal);
         Assert.DoesNotContain("Wait-InViewport", foldGate, StringComparison.Ordinal);
+
+        var lines = foldGate.Split('\n').Select(line => line.Trim()).ToArray();
+        var strictGate = Array.FindIndex(lines,
+            line => line == "if (-not $emptyTitle -or $emptyTitle.Current.IsOffscreen) {");
+        var foldThrow = Array.FindIndex(lines,
+            line => line.Contains("throw \"The $mcpTheme Agent Sandboxes empty-state title is below the fold",
+                StringComparison.Ordinal));
+        Assert.True(strictGate >= 0 && foldThrow == strictGate + 1,
+            "The strict empty-title offscreen gate must immediately precede the fold throw.");
     }
 
     [Theory]
