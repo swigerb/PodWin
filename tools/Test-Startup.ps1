@@ -3616,14 +3616,37 @@ function Assert-SessionFlyoutCapability(
 function Assert-SessionFlyoutCapabilityInLight(
         [string] $Badge, [string] $Capability, [string] $Guidance, [string] $Description,
         [string] $ScreenshotName, [string] $ReturnNavigationId) {
-    $priorAppearance = if (Test-Path variable:script:dialogAppearance) { $script:dialogAppearance } else { $null }
-    Set-DialogAppearance 'Light'
-    Assert-SessionFlyoutCapability $Badge $Capability $Guidance "$Description in Light"
-    Save-DetailsScreenshot $ScreenshotName
-    Close-SessionFlyout
-    Write-Host "PASS: $Description capability and guidance were asserted and captured in Light."
-    if ($priorAppearance -and $priorAppearance -ne 'Light') {
-        Set-DialogAppearance $priorAppearance
+    $priorAppearance = if ((Test-Path variable:script:dialogAppearance) -and $script:dialogAppearance) {
+        $script:dialogAppearance
+    }
+    else {
+        $status = (Wait-ForUi { By-Id 'PageTitle' } "$Description current appearance").Current.ItemStatus
+        $appearance = [regex]::Match($status, ';Theme=([^;]+);')
+        if (-not $appearance.Success) {
+            throw "$Description current appearance could not be read from PageTitle ItemStatus '$status'."
+        }
+        $appearance.Groups[1].Value
+    }
+    try {
+        Set-DialogAppearance 'Light'
+        Assert-SessionFlyoutCapability $Badge $Capability $Guidance "$Description in Light"
+        $flyout = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionFlyout' } "$Description Light SessionFlyout"
+        Save-HoverTooltipScreenshot $ScreenshotName ($flyout.Current.BoundingRectangle)
+        $captureSummary = 'screen capture was not requested'
+        if ($EvidenceDirectory) {
+            $screenshot = Join-Path $EvidenceDirectory "$ScreenshotName.png"
+            if (-not (Test-Path -LiteralPath $screenshot -PathType Leaf)) {
+                throw "$Description Light SessionFlyout screenshot was not written to '$screenshot'."
+            }
+            $captureSummary = "open flyout screen capture was saved to '$screenshot'"
+        }
+        Write-Host "PASS: $Description capability and guidance were asserted in Light; $captureSummary."
+    }
+    finally {
+        Close-SessionFlyout
+        if ($priorAppearance -ne 'Light') {
+            Set-DialogAppearance $priorAppearance
+        }
     }
     (Wait-ForUi { By-Id $ReturnNavigationId } "$Description navigation after Light proof").
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -8166,6 +8189,9 @@ function Assert-CommandPaletteDefaultResultsFit([string] $Label) {
         $results = @(Get-PaletteResults)
         if ($results.Count -gt 0) { $results }
     } "$Label command palette default results")
+    if (-not ($rows.Count -eq 9)) {
+        throw "$Label command palette should contain 9 default result rows; found $($rows.Count)."
+    }
     foreach ($row in $rows) {
         if ($row.Current.IsOffscreen -or
             -not (Test-RectInside $row.Current.BoundingRectangle $list.Current.BoundingRectangle)) {

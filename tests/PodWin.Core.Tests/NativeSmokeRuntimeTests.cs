@@ -7164,6 +7164,9 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Get-ResourceValue 'CommandPaletteInventoryUnknown'", notice, StringComparison.Ordinal);
         Assert.Contains("Get-PseudoText $expected", notice, StringComparison.Ordinal);
         Assert.Contains("Assert-CommandPaletteTextFit", notice, StringComparison.Ordinal);
+        Assert.Contains("-not ($rows.Count -eq 9)", fit, StringComparison.Ordinal);
+        Assert.Contains("Assert-CommandPaletteInventoryNotice \"$theme disconnected first open\"",
+            body, StringComparison.Ordinal);
         Assert.Contains("$openButton.Current.IsEnabled", body, StringComparison.Ordinal);
         Assert.Contains("no-such-command-palette-result", body, StringComparison.Ordinal);
         Assert.Contains("'0 results'", body, StringComparison.Ordinal);
@@ -7311,8 +7314,15 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Set-DialogAppearance 'Light'", light, StringComparison.Ordinal);
         Assert.Contains("Assert-SessionFlyoutCapability $Badge $Capability $Guidance", light,
             StringComparison.Ordinal);
-        Assert.Contains("Save-DetailsScreenshot $ScreenshotName", light, StringComparison.Ordinal);
-        Assert.Contains("PASS:", light, StringComparison.Ordinal);
+        Assert.Contains(
+            "Save-HoverTooltipScreenshot $ScreenshotName ($flyout.Current.BoundingRectangle)",
+            light, StringComparison.Ordinal);
+        Assert.Contains("Test-Path -LiteralPath $screenshot -PathType Leaf", light, StringComparison.Ordinal);
+        Assert.DoesNotContain("Save-DetailsScreenshot $ScreenshotName", light, StringComparison.Ordinal);
+        Assert.Contains("finally", light, StringComparison.Ordinal);
+        Assert.Contains("Set-DialogAppearance $priorAppearance", light, StringComparison.Ordinal);
+        Assert.Contains("screen capture was not requested", light, StringComparison.Ordinal);
+        Assert.Contains("open flyout screen capture was saved", light, StringComparison.Ordinal);
 
         var owned = FunctionBody(source, "function Assert-OwnedSessionJourney {");
         Assert.Contains("Assert-SessionFlyoutCapabilityInLight", owned, StringComparison.Ordinal);
