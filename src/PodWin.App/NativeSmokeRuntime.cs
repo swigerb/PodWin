@@ -108,7 +108,8 @@ internal sealed class NativeSmokeRuntime(
     TimeSpan? lateTerminationDelayOverride = null, bool retainedReusable = false,
     bool updateRestart = false, bool updateRestartFailure = false, Action<string>? updateApplyDiagnostic = null,
     bool retainedSandboxStorage = false, bool arm64 = false, bool containerActions = false,
-    bool imageRemove = false, bool imagePrune = false, bool containerStart = false)
+    bool imageRemove = false, bool imagePrune = false, bool containerStart = false,
+    bool eventsScenario = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     DirectUpdates.IUpdateBackend, IPrivateStorageRepairer, IClipboardTextWriter
 {
@@ -127,6 +128,7 @@ internal sealed class NativeSmokeRuntime(
     internal const string ImageRemoveArgument = "--native-smoke-image-remove";
     internal const string ImagePruneArgument = "--native-smoke-image-prune";
     internal const string ContainerStartArgument = "--native-smoke-container-start";
+    internal const string EventsArgument = "--native-smoke-events";
     internal const int LargeInventoryRows = 1000;
     internal const int VolumeInventoryRows = 40;
     internal const string LongSessionNameArgument = "--native-smoke-long-session-name";
@@ -184,6 +186,9 @@ internal sealed class NativeSmokeRuntime(
     private int imageMutations;
     private int ownedStage;
     private bool ownedRegistered;
+    private int eventSubscriptions;
+    private Action? notifyOwnedTerminated;
+    internal bool IsEventsScenario { get; } = eventsScenario;
     private volatile bool ownedImagePulled;
     private readonly NativeSmokeOwnedScenario ownedScenarioMode = ownedScenario;
     private readonly NativeSmokeAgentSandboxScenario agentSandboxScenarioMode = agentSandboxScenario;
@@ -281,6 +286,10 @@ internal sealed class NativeSmokeRuntime(
         var volumes = arguments.Contains(VolumesArgument, StringComparer.Ordinal);
         var containerActions = arguments.Contains(ContainerActionsArgument, StringComparer.Ordinal);
         var containerStart = arguments.Contains(ContainerStartArgument, StringComparer.Ordinal);
+        var events = arguments.Contains(EventsArgument, StringComparer.Ordinal);
+        if (events && arguments.Count(argument =>
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
+            throw new ArgumentException("The events native smoke scenario runs alone.", nameof(arguments));
         if ((containerActions || containerStart) && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The container-actions native smoke scenario runs alone.", nameof(arguments));
@@ -318,7 +327,7 @@ internal sealed class NativeSmokeRuntime(
                 updateRestart || updateRestartFailure))
             throw new ArgumentException("The Arm64 native smoke scenario runs alone.", nameof(arguments));
         return new(retry,
-            succeed ? NativeSmokeOwnedScenario.Succeed
+            succeed || events ? NativeSmokeOwnedScenario.Succeed
             : fail ? NativeSmokeOwnedScenario.StartFails
             : late ? NativeSmokeOwnedScenario.LateTermination : NativeSmokeOwnedScenario.Refuse,
             large, volumes, offscreen, longName,
@@ -332,7 +341,41 @@ internal sealed class NativeSmokeRuntime(
             retainedReusable: retainedReusableScenario, updateRestart: updateRestart,
             updateRestartFailure: updateRestartFailure, updateApplyDiagnostic: updateApplyDiagnostic, retainedSandboxStorage: retainedStorageScenario,
             arm64: arm64, containerActions: containerActions, imageRemove: imageRemove,
-            imagePrune: imagePrune, containerStart: containerStart);
+            imagePrune: imagePrune, containerStart: containerStart, eventsScenario: events);
+    }
+
+    internal IRuntimeEventSource CreateEventSource()
+    {
+        if (!IsEventsScenario)
+            throw new InvalidOperationException("The NativeSmoke events source is not enabled for this scenario.");
+        return new NativeSmokeEventSource(this);
+    }
+
+    private sealed class NativeSmokeEventSource(NativeSmokeRuntime fixture) : IRuntimeEventSource
+    {
+        public async IAsyncEnumerable<RuntimeEvent> SubscribeAsync(
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            var subscription = Interlocked.Increment(ref fixture.eventSubscriptions);
+            for (var index = 1; index <= SessionEventsViewModel.EventCapacity + 1; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await Task.Yield();
+                yield return new RuntimeEvent
+                {
+                    Type = "container",
+                    Action = index == 101 ? "remove" : "start",
+                    Actor = new RuntimeEventActor { ID = $"native-smoke-event-{index}", Attributes = [] },
+                    Scope = "local",
+                    Time = 1762214400 + index,
+                    TimeNano = (1762214400 + index) * 1_000_000_000L
+                };
+            }
+            if (subscription >= 3)
+                fixture.LoseOwnedSession();
+            if (subscription >= 2)
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        }
     }
 
     private static NativeSmokeAgentSandboxSnapshot AgentSandboxSnapshotFor(NativeSmokeAgentSandboxScenario scenario) =>
@@ -985,7 +1028,9 @@ internal sealed class NativeSmokeRuntime(
     public ISessionOwner Create(SessionCreationRequest request, string storagePath)
     {
         AdvanceOwned(request, storagePath, 2, "owner:create", "Native smoke cannot create an SDK owner.");
-        return new OwnedOwner(this);
+        var owner = new OwnedOwner(this);
+        notifyOwnedTerminated = owner.NotifyTerminated;
+        return owner;
     }
 
     private void AdvanceOwned(SessionCreationRequest request, string? storagePath, int stage, string entry, string refusal)
@@ -1015,6 +1060,12 @@ internal sealed class NativeSmokeRuntime(
         Changed?.Invoke();
         if (fail)
             throw new InvalidOperationException("Synthetic owner start failure.");
+    }
+
+    private void LoseOwnedSession()
+    {
+        SetOwnedRegistration(false);
+        notifyOwnedTerminated?.Invoke();
     }
 
     private sealed class OwnedLease(NativeSmokeRuntime fixture) : ISessionStorageLease
@@ -1056,6 +1107,7 @@ internal sealed class NativeSmokeRuntime(
     private sealed class OwnedOwner(NativeSmokeRuntime fixture) : ISessionOwner, IImagePullOwner
     {
         public event Action? Terminated;
+        public void NotifyTerminated() => Terminated?.Invoke();
         public void Start() => fixture.SetOwnedRegistration(true);
 
         public async Task PullImageAsync(ImagePullRequest request, IProgress<ImagePullProgress> progress,

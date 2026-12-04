@@ -118,6 +118,55 @@ public sealed class NativeSmokeRuntimeTests
     private static readonly TimeSpan automaticVariableCompletionBound = TimeSpan.FromMinutes(5);
 
     [Fact]
+    public async Task EventsScenarioPinsTypedBurstAndHarnessJourney()
+    {
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.EventsArgument]);
+        List<RuntimeEvent> events = [];
+        await foreach (var runtimeEvent in fake.CreateEventSource().SubscribeAsync(default))
+            events.Add(runtimeEvent);
+
+        Assert.True(fake.IsEventsScenario);
+        Assert.Equal(SessionEventsViewModel.EventCapacity + 1, events.Count);
+        Assert.All(events, runtimeEvent =>
+        {
+            Assert.Equal("container", runtimeEvent.Type);
+            Assert.StartsWith("native-smoke-event-", runtimeEvent.Actor.ID);
+            Assert.Empty(runtimeEvent.Actor.Attributes);
+        });
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+        Assert.Contains("--native-smoke-events", source, StringComparison.Ordinal);
+        var journey = FunctionBody(source, "function Assert-EventsJourney {");
+        Assert.Contains("Assert-FocusedId 'SessionEventsList'", journey, StringComparison.Ordinal);
+        Assert.Contains("IsKeyboardFocusable", journey, StringComparison.Ordinal);
+        Assert.Contains("Save-DetailsScreenshot 'session-events-owner-loss'", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("The 100 most recent events are shown", journey, StringComparison.Ordinal);
+        Assert.Contains("the stream ended", journey, StringComparison.Ordinal);
+        Assert.Contains("the session or owner changed.", journey, StringComparison.Ordinal);
+        Assert.Contains("Watch stopped.", journey, StringComparison.Ordinal);
+        Assert.Contains("fresh idle event dialog", journey, StringComparison.Ordinal);
+        Assert.Contains("PASS: event watch", journey, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EventsDialogPinsTheCrashSafePresentationContract()
+    {
+        var xaml = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "AppSource", "SessionEventsDialog.xaml"));
+
+        Assert.Contains("{x:Bind ViewModel.Events}", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Name=\"EventList\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Uid=\"SessionEventsList\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("IsTabStop=\"True\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("AutomationProperties.LiveSetting=\"Polite\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("Opened=\"Dialog_Opened\"", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Task.Delay", File.ReadAllText(
+            RepoFile("src", "PodWin.App", "SessionEventsDialog.xaml.cs")),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void EnvironmentNativeJourneyPinsCapabilityRowsAndZeroCallCopy()
     {
         var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
@@ -1475,6 +1524,59 @@ public sealed class NativeSmokeRuntimeTests
             document.RootElement.GetProperty("Id").GetString());
         Assert.True(document.RootElement.GetProperty("Lookups").GetInt32() >= 3,
             "the About reveal check must prove bounds settle across reacquired UIA elements");
+    }
+
+    [Fact]
+    public async Task SettingsAppearanceWaitsForLateLayoutResetBeforeContinuing()
+    {
+        var harnessPath = Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+        var source = File.ReadAllText(harnessPath);
+        var setAppearance = FunctionBody(source, "function Set-DialogAppearance([string] $Theme) {");
+        Assert.Contains("Wait-ForSettingsLayoutToSettle", setAppearance, StringComparison.Ordinal);
+
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-ForSettingsLayoutToSettle", "Get-SettingsScrollPercent"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $script:round = 0
+            $script:resetObserved = $false
+            function By-Id([string] $Id) {
+                if ($Id -ceq 'SettingsAboutDetails') {
+                    $script:round++
+                }
+                $top = 20
+                if ($Id -ceq 'SettingsAboutDetails' -and $script:round -eq 4) {
+                    $top = 40
+                    $script:resetObserved = $true
+                }
+                [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        BoundingRectangle = [System.Windows.Rect]::new(10, $top, 80, 20)
+                    }
+                }
+            }
+            function Get-SettingsScrollPattern {
+                [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        VerticallyScrollable = $true
+                        VerticalScrollPercent = 0
+                    }
+                }
+            }
+
+            Wait-ForSettingsLayoutToSettle 'appearance layout'
+            [pscustomobject]@{
+                Rounds = $script:round
+                ResetObserved = $script:resetObserved
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Settings layout wait failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("ResetObserved").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("Rounds").GetInt32() >= 9,
+            "the wait must survive the late layout reset and settle across a new stable interval");
     }
 
     [Fact]

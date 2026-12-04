@@ -566,6 +566,28 @@
   <data name="ShellConnectedMessage" xml:space="preserve"><value>Inventory is a point-in-time read. Select a container to view its logs.</value></data>
   <data name="ShellSnapshotDisconnected" xml:space="preserve"><value>Not connected. No inventory has been read.</value></data>
   <data name="ShellNotConnectedTitle" xml:space="preserve"><value>Not connected</value></data>
+  <data name="SessionEventsAction.Content" xml:space="preserve"><value>Watch session events</value></data>
+  <data name="SessionEventsAction.AutomationProperties.Name" xml:space="preserve"><value>Watch session events for the exact PodWin-owned session</value></data>
+  <data name="SessionEventsDialog.PrimaryButtonText" xml:space="preserve"><value>Start watching</value></data>
+  <data name="SessionEventsTitle" xml:space="preserve"><value>Watch session events: {0}</value></data>
+  <data name="SessionEventsConsentExplanation.Text" xml:space="preserve"><value>Start consents to watch future events from this exact Running PodWin-owned session while this dialog is open. Events from before Start are not available.</value></data>
+  <data name="SessionEventsSessionLabel.Text" xml:space="preserve"><value>Session</value></data>
+  <data name="SessionEventsSessionIdLabel.Text" xml:space="preserve"><value>Session ID</value></data>
+  <data name="SessionEventsList.AutomationProperties.Name" xml:space="preserve"><value>Session lifecycle event timeline</value></data>
+  <data name="SessionEventsIdleStatus" xml:space="preserve"><value>Not watching. Choose Start watching to consent.</value></data>
+  <data name="SessionEventsIdleEmpty" xml:space="preserve"><value>No events are available yet. Events before Start are not shown.</value></data>
+  <data name="SessionEventsWatchingStatus" xml:space="preserve"><value>Watching this exact session.</value></data>
+  <data name="SessionEventsWatchingEmpty" xml:space="preserve"><value>No events have arrived since Start.</value></data>
+  <data name="SessionEventsStoppedStatus" xml:space="preserve"><value>Watch stopped. Start again to open a fresh watch.</value></data>
+  <data name="SessionEventsStoppedEmpty" xml:space="preserve"><value>No events were received during this watch.</value></data>
+  <data name="SessionEventsEndedStatus" xml:space="preserve"><value>Event watch disconnected: the stream ended. This timeline is incomplete.</value></data>
+  <data name="SessionEventsFailedStatus" xml:space="preserve"><value>Event watch disconnected: the stream failed. This timeline is incomplete.</value></data>
+  <data name="SessionEventsDisconnectedStatus" xml:space="preserve"><value>Event watch disconnected: the session or owner changed. This timeline is incomplete.</value></data>
+  <data name="SessionEventsDisconnectedEmpty" xml:space="preserve"><value>The owner changed before any events were received. Start a fresh watch.</value></data>
+  <data name="SessionEventsCapNote" xml:space="preserve"><value>The 100 most recent events are shown. Older events were discarded from this open view.</value></data>
+  <data name="SessionEventsStart" xml:space="preserve"><value>Start watching</value></data>
+  <data name="SessionEventsStop" xml:space="preserve"><value>Stop watching</value></data>
+  <data name="SessionEventsClose" xml:space="preserve"><value>Close</value></data>
   <data name="ShellSessionStatusUnknown" xml:space="preserve"><value>Session state unknown</value></data>
   <data name="ShellSessionStatusAttention" xml:space="preserve"><value>Session needs attention</value></data>
   <data name="ShellSessionStatusName" xml:space="preserve"><value>WSLc session details: {0}</value></data>
