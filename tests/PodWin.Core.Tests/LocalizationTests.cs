@@ -87,6 +87,45 @@ public sealed class LocalizationTests
         Assert.Empty(errors);
     }
 
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("empty")]
+    public void SyntheticParityErrorsCoverResourceViolations(string violation)
+    {
+        var english = new XDocument(new XElement("root",
+            new XElement("data",
+                new XAttribute("name", "Synthetic"),
+                new XElement("value", "Expected"))));
+        var translation = new XDocument(new XElement("root",
+            new XElement("data",
+                new XAttribute("name", violation == "missing" ? "Other" : "Synthetic"),
+                new XElement("value", violation == "empty" ? "   " : "Esperado"))));
+
+        var errors = TranslationParityErrors(english, translation, "es-ES");
+
+        if (violation == "missing")
+            Assert.Contains(errors, error => error.Contains("missing keys", StringComparison.Ordinal));
+        else
+            Assert.Contains(errors, error => error.Contains("is empty", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void SyntheticParityErrorsCoverExtraResourceKeys()
+    {
+        var english = SyntheticResource("Expected", "Synthetic");
+        var translation = new XDocument(new XElement("root",
+            new XElement("data",
+                new XAttribute("name", "Synthetic"),
+                new XElement("value", "Esperado")),
+            new XElement("data",
+                new XAttribute("name", "Orphan"),
+                new XElement("value", "Huérfano"))));
+
+        Assert.Contains(
+            TranslationParityErrors(english, translation, "es-ES"),
+            error => error.Contains("extra keys", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void TranslationParityRejectsDroppedPlaceholders()
     {
@@ -185,6 +224,36 @@ public sealed class LocalizationTests
         Assert.Contains(errors, error =>
             error.Contains("prohibited Docker, Kubernetes, or Compose compatibility claim",
                 StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("de-DE", "nicht langsam und Docker-kompatibel")]
+    [InlineData("es-ES", "no es lento y es compatible con Docker")]
+    [InlineData("fr-FR", "n'est pas lent et compatible Docker")]
+    [InlineData("ja-JP", "ではありませんが、互換性があります")]
+    [InlineData("ja-JP", "ではないが互換")]
+    public void TranslationParityRejectsNegationAcrossCompatibilityPredicate(
+        string language, string translation)
+    {
+        var errors = SyntheticParityErrors(
+            "General information.", translation, language, "CompatibilityMutant");
+
+        Assert.Contains(errors, error =>
+            error.Contains("prohibited Docker, Kubernetes, or Compose compatibility claim",
+                StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TranslationParityRejectsMightyBMisspelling()
+    {
+        var errors = SyntheticParityErrors(
+            "MightyB is the publisher handle.",
+            "Mighty B is the publisher handle.",
+            "de-DE",
+            "AboutPublisherAttribution.Text");
+
+        Assert.Contains(errors, error =>
+            error.Contains("changed technical token 'MightyB'", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -392,6 +461,8 @@ public sealed class LocalizationTests
             errors.Add($"{language}: missing keys: {string.Join(", ", missing)}");
         if (extra.Length != 0)
             errors.Add($"{language}: extra keys: {string.Join(", ", extra)}");
+        if (extra.Length != 0)
+            errors.Add($"{language}: extra keys: {string.Join(", ", extra)}");
 
         foreach (var pair in english)
         {
@@ -476,7 +547,7 @@ public sealed class LocalizationTests
         var tokens = new HashSet<string>(StringComparer.Ordinal);
         foreach (var token in new[]
                  {
-                     "WSLc", "WSL", "MCP", "OCI", "VHDX", "PodWin", "wslc", "--session"
+                     "WSLc", "WSL", "MCP", "OCI", "VHDX", "PodWin", "MightyB", "wslc", "--session"
                  })
             if (value.Contains(token, StringComparison.Ordinal))
                 tokens.Add(token);
@@ -657,7 +728,7 @@ public sealed class LocalizationTests
     {
         var product =
             @"(?:(?:Docker(?:\s*Engine)?|Kubernetes|Compose|ドッカー|クバネティス|" +
-            @"コンポーズ|クーベネティス|クベルネテス)(?:\s*(?:API|Engine))?)";
+            @"コンポーズ|クーベネティス|クベルネテス|互換(?:性)?)(?:\s*(?:API|Engine))?)";
         var claim = language[..Math.Min(2, language.Length)].ToLowerInvariant() switch
         {
             "es" => @"compatib(?:le|ilidad)|admit\w*|soport\w*|funciona\s+con|client\w*",
@@ -669,7 +740,7 @@ public sealed class LocalizationTests
         var claimPattern = new Regex(claim, RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
         var productPattern = new Regex(product, RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
         var segments = Regex.Split(value,
-            @"[.;!?。！？]\s*|\b(?:aber|mais|sino|pero|but|しかし)\b",
+            @"[.;!?。！？,、，]\s*|\b(?:aber|mais|sino|pero|but|しかし|und|y|et|および)\b|(?:が|けど)",
             RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
         foreach (var clause in segments)
         {
