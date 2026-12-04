@@ -13,6 +13,102 @@ namespace PodWin.Core.Tests;
 
 public sealed class NativeSmokeRuntimeTests
 {
+    [Fact]
+    public void NativeSmokeDialogOpenersExistInXamlOrCodeBehindAllowlist()
+    {
+        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var xamlIds = Directory.EnumerateFiles(RepoFile("src", "PodWin.App"), "*.xaml",
+                SearchOption.AllDirectories)
+            .SelectMany(path => Regex.Matches(
+                File.ReadAllText(path),
+                @"AutomationProperties\.AutomationId=""([^""]+)""",
+                RegexOptions.CultureInvariant))
+            .Select(match => match.Groups[1].Value)
+            .ToHashSet(StringComparer.Ordinal);
+
+        // Explicitly allow IDs assembled by code-behind instead of declared literally in XAML.
+        var codeBehindAllowlist = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "ContainerDetails_", "VolumesRowDetails_", "ImagesRowActions_", "CloseButton",
+            // Assembled or dynamically assigned from PodWin.App code-behind.
+            "AgentSandboxesMcpSetupGuideLink", "ApplyUpdate", "DownloadUpdate",
+            "DirectStartupToggle", "ImagesPullOpenButton"
+        };
+        var openerPattern = new Regex(
+            @"Close-Dialog\s+'[^'\r\n]*'\s+'([^'\r\n]+)'(?<rest>[^\r\n]*)",
+            RegexOptions.CultureInvariant);
+        foreach (Match match in openerPattern.Matches(source))
+        {
+            var opener = match.Groups[1].Value;
+            var rest = match.Groups["rest"].Value;
+            var openerPrefix = rest.Contains("-OpenerPrefix", StringComparison.Ordinal);
+            var exists = codeBehindAllowlist.Contains(opener) ||
+                xamlIds.Contains(opener) ||
+                (openerPrefix && xamlIds.Any(id => id.StartsWith(opener, StringComparison.Ordinal)));
+            Assert.True(exists, $"Close-Dialog opener '{opener}' is stale or virtualized; add it to XAML or the code-behind allowlist.");
+        }
+    }
+
+    [Fact]
+    public async Task ContainerCreatedUsesRawHelpTextAndIso8601Assertion()
+    {
+        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var created = source.IndexOf(
+            "$rawCreated = $created.Current.HelpText", StringComparison.Ordinal);
+        var assertion = source.IndexOf(
+            "Assert-RawIso8601Timestamp $rawCreated '2026-01-01T00:00:00Z'", created, StringComparison.Ordinal);
+        Assert.True(created >= 0 && assertion > created,
+            "Container details must read the Created HelpText and assert the raw ISO-8601 timestamp.");
+        Assert.Contains("Find-PodWinToolTip '2026-01-01T00:00:00Z'", source,
+            StringComparison.Ordinal);
+
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-RawIso8601Timestamp"],
+            """
+            Assert-RawIso8601Timestamp '2026-01-01T00:00:00Z' '2026-01-01T00:00:00Z'
+            $invalidRejected = $false
+            try {
+                Assert-RawIso8601Timestamp 'January 1, 2026' '2026-01-01T00:00:00Z'
+            } catch {
+                $invalidRejected = $true
+            }
+            [pscustomobject]@{ InvalidRejected = $invalidRejected } | ConvertTo-Json -Compress
+            """);
+        Assert.True(run.ExitCode == 0, $"ISO-8601 behavior probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("InvalidRejected").GetBoolean());
+    }
+
+    [Fact]
+    public async Task ContainerOverviewScrollRevealExposesRuntimeNameOnlyAfterScroll()
+    {
+        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        Assert.Contains(
+            "Resolve-OverviewElement { By-Id $rows[$row][0] } $card",
+            source,
+            StringComparison.Ordinal);
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Scroll-ElementIntoView", "Resolve-OverviewElement"],
+            """
+            $script:scrolled = $false
+            function Scroll-ElementIntoView($Element, [string] $Description) {
+                $script:scrolled = $true
+            }
+            function By-Id([string] $Id) {
+                if ($script:scrolled) { return [pscustomobject]@{ Current = [pscustomobject]@{ Name = 'RuntimeName' } } }
+                return $null
+            }
+            class FakeCard {
+                [bool] TryGetCurrentPattern([object] $pattern, [ref] $scroll) { $scroll = $null; return $false }
+            }
+            $element = Resolve-OverviewElement { By-Id 'RuntimeName' } ([FakeCard]::new()) 'RuntimeName Overview label'
+            [pscustomobject]@{ Scrolled = $script:scrolled; Name = $element.Current.Name } | ConvertTo-Json -Compress
+            """);
+        Assert.True(run.ExitCode == 0, $"Fake scroll reveal failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("Scrolled").GetBoolean());
+    }
+
     private static readonly TimeSpan harnessHelperStartupBound = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan harnessHelperCompletionBound = TimeSpan.FromMinutes(5);
     // The AST audit walks the full 9,000-line native harness; public hosted VMs

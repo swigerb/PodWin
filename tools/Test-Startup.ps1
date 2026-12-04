@@ -1268,6 +1268,69 @@ function Show-Element($Element) {
     $Element.SetFocus()
 }
 
+function Scroll-ElementIntoView($Element, [string] $Description) {
+    if ($null -eq $Element) { throw "$Description could not be realized before scrolling." }
+    $supported = @($Element.GetSupportedPatterns())
+    $scrollPattern = $supported | Where-Object {
+        $_ -and (($_.ToString() -match 'ScrollItem') -or ($_.ProgrammaticName -match 'ScrollItem'))
+    } | Select-Object -First 1
+    if ($scrollPattern) {
+        try {
+            $Element.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+            return
+        }
+        catch {
+            try {
+                $Element.GetCurrentPattern($scrollPattern).ScrollIntoView()
+                return
+            }
+            catch {
+                if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+            }
+        }
+    }
+    Write-Host "$Description has no ScrollItemPattern; bounds=$($Element.Current.BoundingRectangle)"
+}
+
+function Assert-RawIso8601Timestamp([string] $Raw, [string] $Expected) {
+    if ($Raw -notmatch '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$') {
+        throw "Container Created raw value was '$Raw', not an ISO-8601 timestamp."
+    }
+    if ($Raw -cne $Expected) {
+        throw "Container Created raw value was '$Raw', expected '$Expected'."
+    }
+}
+
+function Resolve-OverviewElement([scriptblock] $Find, $Card, [string] $Description) {
+    Scroll-ElementIntoView $Card $Description
+    $parent = $Card
+    for ($depth = 0; $depth -lt 12 -and $parent; $depth++) {
+        try {
+            $parent = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($parent)
+        } catch { break }
+        $scroll = $null
+        if ($parent -and $parent.TryGetCurrentPattern(
+                [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
+                $scroll.Current.VerticallyScrollable) {
+            $position = if ($Description -like 'Runtime*' -or $Description -like '*Runtime*') { 0 } else { 100 }
+            $scroll.SetScrollPercent(
+                [System.Windows.Automation.ScrollPattern]::NoScroll,
+                $position)
+            break
+        }
+    }
+    $element = & $Find
+    if ($null -eq $element) {
+        throw "$Description was not realized after scrolling its overview card."
+    }
+    Scroll-ElementIntoView $element $Description
+    $element = & $Find
+    if ($null -eq $element) {
+        throw "$Description disappeared after scrolling it into the viewport."
+    }
+    return $element
+}
+
 function Assert-StatusText($Element, [System.Windows.Rect] $Viewport, [string] $Description) {
     if ($Element.GetSupportedPatterns() -contains [System.Windows.Automation.ScrollItemPattern]::Pattern) {
         $Element.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
@@ -6652,6 +6715,8 @@ function Assert-TextElementFits($Element, [string] $Label) {
 }
 
 function Assert-ContainerOverviewAlignment {
+    $runtimeCard = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageCard' } 'Runtime and image overview card'
+    $networkCard = Wait-InViewport { By-Id 'ContainerDetailsNetworkingMountsCard' } 'Networking and mounts overview card'
     $rows = [ordered]@{
         RuntimeName = @('ContainerDetailsRuntimeImageLabel_Name', 'ContainerDetailsRuntimeImageValue_Name')
         RuntimeId = @('ContainerDetailsRuntimeImageLabel_Id', 'ContainerDetailsRuntimeImageValue_Id')
@@ -6662,7 +6727,10 @@ function Assert-ContainerOverviewAlignment {
     $labelLefts = [System.Collections.Generic.List[double]]::new()
     $valueLefts = [System.Collections.Generic.List[double]]::new()
     foreach ($row in $rows.Keys) {
+        $card = if ($row -like 'Runtime*') { $runtimeCard } else { $networkCard }
+        $label = Resolve-OverviewElement { By-Id $rows[$row][0] } $card "$row Overview label"
         $label = Wait-InViewport { By-Id $rows[$row][0] } "$row Overview label"
+        $value = Resolve-OverviewElement { By-Id $rows[$row][1] } $card "$row Overview value"
         $value = Wait-InViewport { By-Id $rows[$row][1] } "$row Overview value"
         Assert-TextElementFits $label "$row label"
         Assert-TextElementFits $value "$row value"
@@ -6928,6 +6996,24 @@ function Assert-ContainerDetails {
         if ((Read-ElementText $created).Contains('T00:00:00Z')) {
             throw 'Container created time was not localized.'
         }
+        $rawCreated = $created.Current.HelpText
+        if ([string]::IsNullOrWhiteSpace($rawCreated)) {
+            $createdBounds = $created.Current.BoundingRectangle
+            Set-PointerPosition `
+                ([int]($createdBounds.Left + $createdBounds.Width / 2)) `
+                ([int]($createdBounds.Top + $createdBounds.Height / 2))
+            $tooltip = Wait-ForUiOptional {
+                $candidate = Find-PodWinToolTip '2026-01-01T00:00:00Z'
+                if ($candidate) { $candidate }
+            } 5000
+            if (-not $tooltip) {
+                throw 'The Container Created value did not expose the raw ISO-8601 timestamp as its tooltip.'
+            }
+            $rawCreated = Get-PodWinToolTipText $tooltip
+            $reset = Get-WindowPointerResetPoint $process.MainWindowHandle $window.Current.BoundingRectangle
+            Set-PointerPosition $reset.X $reset.Y
+        }
+        Assert-RawIso8601Timestamp $rawCreated '2026-01-01T00:00:00Z'
         Assert-VisibleBounds $created $window.Current.BoundingRectangle 'structured overview'
         Assert-ContainerOverviewAlignment
         Save-DetailsScreenshot "details-overview-$opening"
@@ -8763,7 +8849,7 @@ function Assert-PseudoLocaleImageEnvironmentFit {
     Write-Host ("PASS: qps-ploc masked and revealed Image details environment values are fully inside ImageDetailsEnvironmentList; " +
         "the revealed long value wraps from {0:F0}px to {1:F0}px." -f
         $maskedHeight, $revealedHeight)
-    Close-Dialog 'pseudo image details' 'ImagesDetails' -GoneId 'ImageDetailsTabs'
+    Close-Dialog 'pseudo image details' 'ImagesRowActions_' -OpenerPrefix -GoneId 'ImageDetailsTabs'
 }
 
 function Assert-PseudoLocaleUserGuide {
