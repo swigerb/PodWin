@@ -39,17 +39,19 @@ public sealed class CrashReporterContractTests
             Regex.Escape("[StructLayout(LayoutKind.Sequential, Pack = 1, CharSet = CharSet.Unicode)]")));
         Assert.Contains("private static extern int TaskDialogIndirect", source, StringComparison.Ordinal);
         Assert.Contains("Flags = TDF_ALLOW_DIALOG_CANCELLATION", source, StringComparison.Ordinal);
+        Assert.Contains("TDF_ALLOW_DIALOG_CANCELLATION | TDF_SIZE_TO_CONTENT", source,
+            StringComparison.Ordinal);
         Assert.Contains("TDCBF_CLOSE_BUTTON = 0x0020", source, StringComparison.Ordinal);
         Assert.Contains("CommonButtons = TDCBF_CLOSE_BUTTON", source, StringComparison.Ordinal);
         Assert.Contains("MainIcon = TD_ERROR_ICON", source, StringComparison.Ordinal);
         Assert.Contains("DefaultButton = IDCLOSE", source, StringComparison.Ordinal);
-        Assert.Contains("TDN_CREATED", source, StringComparison.Ordinal);
-        Assert.Contains("DwmSetWindowAttribute", source, StringComparison.Ordinal);
-        Assert.Contains("DWMWA_USE_IMMERSIVE_DARK_MODE", source, StringComparison.Ordinal);
-        Assert.Contains("SetWindowTheme(window, \"DarkMode_Explorer\", null)", source, StringComparison.Ordinal);
-        Assert.Contains("callback = OnTaskDialogNotification", source, StringComparison.Ordinal);
-        Assert.Contains("Marshal.GetFunctionPointerForDelegate(callback)", source, StringComparison.Ordinal);
-        Assert.Contains("DarkCrashDialog.TryShow(guidance, out var darkChoice)", source, StringComparison.Ordinal);
+        Assert.Contains(
+            "if (useDarkTheme && DarkCrashDialog.TryShow(guidance, out var darkChoice))",
+            source,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("EntryPoint = \"#", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("SetPreferredAppMode", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("AllowDarkModeForWindow", source, StringComparison.Ordinal);
         Assert.Contains("thread.SetApartmentState(ApartmentState.STA)", source, StringComparison.Ordinal);
         Assert.Contains("thread.Join();", source, StringComparison.Ordinal);
         Assert.Contains("catch (EntryPointNotFoundException)", source, StringComparison.Ordinal);
@@ -57,6 +59,10 @@ public sealed class CrashReporterContractTests
         Assert.Contains("return result == 0;", source, StringComparison.Ordinal);
         Assert.Contains("return ShowMessageBox(guidance);", source, StringComparison.Ordinal);
         Assert.Single(Regex.Matches(source, @"CrashGuidance\.OpenFolderCommand\("));
+        Assert.Contains(
+            "CrashGuidance.OpenFolderCommand(\n                    guidance.FolderToOpen, Environment.GetFolderPath",
+            source,
+            StringComparison.Ordinal);
 
         var openCall = source.IndexOf("CrashGuidance.OpenFolderCommand(", StringComparison.Ordinal);
         var openGuard = source[..openCall].LastIndexOf("if (choice", StringComparison.Ordinal);
@@ -93,6 +99,9 @@ public sealed class CrashReporterContractTests
             fallback, StringComparison.Ordinal);
         Assert.Contains("SystemParametersInfoForDpi", fallback, StringComparison.Ordinal);
         Assert.Contains("MeasureButtonWidth(close, \"Close\"", fallback, StringComparison.Ordinal);
+        Assert.Matches(
+            new Regex("112, 148, 104, 18,\\s+CrashGuidance\\.OpenFolderButtonId"),
+            fallback);
         Assert.Contains("EndDialog(window, closeControlId)", fallback, StringComparison.Ordinal);
         Assert.Contains("CF_UNICODETEXT", fallback, StringComparison.Ordinal);
     }
@@ -111,5 +120,26 @@ public sealed class CrashReporterContractTests
         Assert.Contains("single Close button", development, StringComparison.Ordinal);
         Assert.DoesNotContain("Choose OK to open", troubleshooting, StringComparison.Ordinal);
         Assert.DoesNotContain("Choose OK to open", development, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HighContrastUsesNativeSystemColorsAndTaskDialogButtons()
+    {
+        var source = SourceTree.Read("src/PodWin.App/CrashReporter.cs")
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains(
+            "CrashDialogAppearance.ShouldUseSystemColors(highContrastFlags)",
+            source,
+            StringComparison.Ordinal);
+        Assert.Contains("DarkCrashDialog.TryShow", source, StringComparison.Ordinal);
+        Assert.Contains("Control Panel\\Accessibility\\HighContrast", source,
+            StringComparison.Ordinal);
+        Assert.Contains("highContrastFlags |= registryFlags", source,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "if (TryShowTaskDialog(guidance, out var choice))",
+            source,
+            StringComparison.Ordinal);
     }
 }

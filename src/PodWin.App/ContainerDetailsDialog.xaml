@@ -39,6 +39,8 @@
                           AutomationProperties.AccessibilityView="Raw" />
                 <Button.Flyout>
                     <MenuFlyout Opening="Actions_Opening" Placement="BottomEdgeAlignedRight">
+                        <MenuFlyoutItem x:Uid="ContainerStartAction" Tag="Start" Click="Action_Click"
+                                        AutomationProperties.AutomationId="ContainerDetailsStart" />
                         <MenuFlyoutItem x:Uid="ContainerStopAction" Tag="Stop" Click="Action_Click"
                                         AutomationProperties.AutomationId="ContainerDetailsStop" />
                         <MenuFlyoutItem x:Uid="ContainerRestartAction" Tag="Restart" Click="Action_Click"

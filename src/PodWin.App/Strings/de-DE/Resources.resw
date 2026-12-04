@@ -3202,6 +3202,12 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   <data name="ContainersSelectionMultiple" xml:space="preserve">
     <value>Wählen Sie einen Container aus, um seine Zusammenfassung anzuzeigen. „Vollständige IDs kopieren“ kopiert alle ausgewählten Container.</value>
   </data>
+  <data name="ContainerStartAction.Text" xml:space="preserve">
+    <value>Starten</value>
+  </data>
+  <data name="ContainerStartAction.AutomationProperties.Name" xml:space="preserve">
+    <value>Starten</value>
+  </data>
   <data name="ContainerStopAction.Text" xml:space="preserve">
     <value>Beenden</value>
   </data>
@@ -3231,6 +3237,15 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   </data>
   <data name="ContainersActionFieldId" xml:space="preserve">
     <value>Kurz-ID</value>
+  </data>
+  <data name="ContainersStartTitle" xml:space="preserve">
+    <value>Container {0} starten?</value>
+  </data>
+  <data name="ContainersStartExplanation" xml:space="preserve">
+    <value>{0} ({1}) in dieser exakten Sitzung starten. Der vorhandene Container wird gestartet, ohne ihn neu zu erstellen.</value>
+  </data>
+  <data name="ContainersStartConfirm" xml:space="preserve">
+    <value>Container starten</value>
   </data>
   <data name="ContainersStopTitle" xml:space="preserve">
     <value>Container {0} beenden?</value>
@@ -3295,6 +3310,9 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   <data name="ContainersActionUnavailableClient" xml:space="preserve">
     <value>Containermutationen erfordern eine überprüfte WSLc-Clientversion.</value>
   </data>
+  <data name="ContainersActionUnavailableNotStopped" xml:space="preserve">
+    <value>Der Container ist nicht eindeutig angehalten und kann nicht gestartet werden.</value>
+  </data>
   <data name="ContainersActionUnavailableNotRunning" xml:space="preserve">
     <value>Der Container läuft nicht und kann nicht gestoppt werden.</value>
   </data>
@@ -3306,6 +3324,12 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   </data>
   <data name="ContainersActionRefreshUnknown" xml:space="preserve">
     <value>Die Containeraktion war erfolgreich, aber die erforderliche Bestandsaktualisierung ist fehlgeschlagen. Der aktuelle Ausgang ist unbekannt.</value>
+  </data>
+  <data name="ContainersStartSucceeded" xml:space="preserve">
+    <value>Der Container wurde gestartet, und das Inventar bestätigt, dass er ausgeführt wird.</value>
+  </data>
+  <data name="ContainersStartAcceptedExited" xml:space="preserve">
+    <value>Der Container hat den Startbefehl angenommen, aber das Inventar hat festgestellt, dass er beendet wurde. Er wurde nicht automatisch erneut gestartet oder entfernt.</value>
   </data>
   <data name="ContainersStopSucceeded" xml:space="preserve">
     <value>Der Container wurde angehalten und das Inventar aufgefrischt.</value>

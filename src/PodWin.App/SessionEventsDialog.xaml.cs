@@ -1,0 +1,73 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using PodWin.Core;
+using PodWin.Presentation;
+
+namespace PodWin.App;
+
+public sealed partial class SessionEventsDialog : ContentDialog, IAsyncDisposable
+{
+    private readonly IUiStrings strings;
+    private readonly RuntimeSession target;
+    private bool disposed;
+
+    public SessionEventsViewModel ViewModel { get; }
+    public string CapNote => strings.GetString("SessionEventsCapNote");
+    public event Action<Exception>? OperationFailed;
+
+    public SessionEventsDialog(
+        XamlRoot xamlRoot, RuntimeSession target, IRuntimeEventSource source, IUiStrings strings)
+    {
+        ArgumentNullException.ThrowIfNull(xamlRoot);
+        this.target = target;
+        this.strings = strings;
+        ViewModel = new(target, source, strings, action =>
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Normal, () => action()));
+        InitializeComponent();
+        XamlRoot = xamlRoot;
+        RequestedTheme = DialogTheme.Of(xamlRoot);
+        Title = string.Format(System.Globalization.CultureInfo.CurrentCulture,
+            strings.GetString("SessionEventsTitle"), target.Name);
+        PrimaryButtonText = strings.GetString("SessionEventsStart");
+        CloseButtonText = strings.GetString("SessionEventsClose");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(this, "SessionEventsDialog");
+        ViewModel.PropertyChanged += (_, _) => PrimaryButtonText = ViewModel.IsRunning
+            ? strings.GetString("SessionEventsStop")
+            : strings.GetString("SessionEventsStart");
+    }
+
+    public static Visibility Visible(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
+
+    private void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args) =>
+        EventList.Focus(FocusState.Programmatic);
+
+    private async void PrimaryButton_Click(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    {
+        args.Cancel = true;
+        try
+        {
+            if (ViewModel.IsRunning)
+                await ViewModel.StopAsync();
+            else
+                await ViewModel.StartAsync(target);
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportStoppedAfterTeardownFailure();
+            OperationFailed?.Invoke(exception);
+        }
+        PrimaryButtonText = ViewModel.IsRunning
+            ? strings.GetString("SessionEventsStop")
+            : strings.GetString("SessionEventsStart");
+    }
+
+    public async Task TargetChangedAsync() => await ViewModel.TargetChangedAsync();
+
+    public async ValueTask DisposeAsync()
+    {
+        if (disposed)
+            return;
+        disposed = true;
+        await ViewModel.DisposeAsync();
+    }
+}
