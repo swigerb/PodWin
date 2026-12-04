@@ -1,9 +1,47 @@
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace PodWin.Core.Tests;
 
 public sealed class StoreBundleContractTests
 {
+    [Fact]
+    public void ApprovedLocalesMatchTheManifestAndAreAppliedToPriResources()
+    {
+        var project = XDocument.Parse(Read("src", "PodWin.App", "PodWin.App.csproj"));
+        var manifest = XDocument.Parse(Read("src", "PodWin.App", "Package.appxmanifest"));
+        var manifestNamespace = manifest.Root!.Name.Namespace;
+        var approved = Assert.Single(project.Descendants("PodWinApprovedLocales"))
+            .Value
+            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var declared = manifest.Descendants(manifestNamespace + "Resource")
+            .Select(resource => (string?)resource.Attribute("Language"))
+            .Where(language => language is not null)
+            .Cast<string>()
+            .ToArray();
+
+        Assert.Equal(
+            approved.Select(locale => locale.ToUpperInvariant()).Order(),
+            declared.Select(locale => locale.ToUpperInvariant()).Order());
+
+        Assert.Contains(
+            project.Descendants("PodWinApprovedLocale"),
+            locale => (string?)locale.Attribute("Include") == "$(PodWinApprovedLocales)");
+        var target = Assert.Single(
+            project.Descendants("Target"),
+            element => (string?)element.Attribute("Name") == "IncludePodWinApprovedLocales");
+        var localeResources = Assert.Single(target.Descendants("_PodWinApprovedLocaleResource"));
+        Assert.Equal(
+            @"Strings\%(PodWinApprovedLocale.Identity)\**\*.resw",
+            (string?)localeResources.Attribute("Include"));
+        Assert.Equal(
+            "@(_PodWinApprovedLocaleResource)",
+            (string?)Assert.Single(target.Descendants("PRIResource")).Attribute("Include"));
+        Assert.Contains(
+            project.Descendants("DefaultItemExcludes"),
+            excludes => excludes.Value.Contains(@"Strings\**\*.resw", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void StoreBundlePinsTheX64AndArm64ArchitecturePair()
     {

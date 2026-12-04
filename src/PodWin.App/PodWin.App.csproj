@@ -21,6 +21,7 @@
     <PublishTrimmed>false</PublishTrimmed>
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <StartupObject>PodWin.App.Program</StartupObject>
+    <PodWinApprovedLocales>en-US</PodWinApprovedLocales>
   </PropertyGroup>
   <PropertyGroup Condition="'$(PodWinChannel)' == 'Direct'">
     <WindowsPackageType>None</WindowsPackageType>
@@ -60,8 +61,11 @@
     <Compile Remove="NativeSmokeCrashPreview.cs" />
   </ItemGroup>
   <PropertyGroup>
-    <DefaultItemExcludes>$(DefaultItemExcludes);Strings\qps-ploc\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Strings\qps-ploc\**;Strings\**\*.resw</DefaultItemExcludes>
   </PropertyGroup>
+  <ItemGroup>
+    <PodWinApprovedLocale Include="$(PodWinApprovedLocales)" />
+  </ItemGroup>
   <ItemGroup Condition="'$(Configuration)' == 'NativeSmoke'">
     <Compile Remove="PrivateSessionStorage.cs;PrivateStorageRepairer.cs;SdkSessionOwnerFactory.cs;SdkPrerequisiteProbe.cs;DirectUpdates\VelopackUpdateBackend.cs;DirectUpdates\VerifiedUpdateSource.cs;DirectUpdates\VerifiedUpdateManager.cs" />
     <Compile Remove="AgentSandboxes\*.cs" />
@@ -111,6 +115,12 @@
   <Target Name="GeneratePodWinPseudoLocale" BeforeTargets="PrepareForBuild" Condition="'$(Configuration)' == 'NativeSmoke'"
           Inputs="Strings\en-US\Resources.resw;..\..\tools\New-PseudoLocale.ps1" Outputs="Strings\qps-ploc\Resources.resw">
     <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)..\..\tools\New-PseudoLocale.ps1&quot; -Source &quot;$(MSBuildThisFileDirectory)Strings\en-US\Resources.resw&quot; -Output &quot;$(MSBuildThisFileDirectory)Strings\qps-ploc\Resources.resw&quot;" />
+  </Target>
+  <Target Name="IncludePodWinApprovedLocales" BeforeTargets="PrepareForBuild">
+    <ItemGroup>
+      <_PodWinApprovedLocaleResource Include="Strings\%(PodWinApprovedLocale.Identity)\**\*.resw" />
+      <PRIResource Include="@(_PodWinApprovedLocaleResource)" />
+    </ItemGroup>
   </Target>
   <Target Name="IncludePodWinPseudoLocale" BeforeTargets="PrepareForBuild" DependsOnTargets="GeneratePodWinPseudoLocale" Condition="'$(Configuration)' == 'NativeSmoke'">
     <ItemGroup>
