@@ -580,7 +580,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             AutomationProperties.SetName(settingsItem, strings.GetString("ShellNavSettingsName"));
             AutomationProperties.SetHelpText(settingsItem, strings.GetString("ShellNavSettingsHelpText"));
             settingsItem.AccessKey = "S";
-            settingsItem.KeyTipPlacementMode = NavigationKeyTipPlacementMode();
+            settingsItem.KeyTipPlacementMode = SettingsNavigationKeyTipPlacementMode();
         }
         if (!settingsReady)
         {
@@ -608,6 +608,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             ? KeyTipPlacementMode.Top
             : KeyTipPlacementMode.Right;
 
+    private static KeyTipPlacementMode SettingsNavigationKeyTipPlacementMode() =>
+        KeyTipPlacementMode.Top;
+
     private void ApplyNavigationKeyTipPlacement()
     {
         var placement = NavigationKeyTipPlacementMode();
@@ -615,7 +618,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             item.KeyTipPlacementMode = placement;
         HelpNavigationItem.KeyTipPlacementMode = placement;
         if (Navigation.SettingsItem is NavigationViewItem settingsItem)
-            settingsItem.KeyTipPlacementMode = placement;
+            settingsItem.KeyTipPlacementMode = SettingsNavigationKeyTipPlacementMode();
     }
 
     private void Root_SizeChanged(object sender, SizeChangedEventArgs e)
