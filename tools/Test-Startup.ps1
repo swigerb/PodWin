@@ -7968,6 +7968,7 @@ function Assert-ContainerToolbarAlignment([string] $Theme) {
     $running = Wait-ForUi { By-Id 'ContainerOnlyRunning' } "$Theme Running only check box"
     $sort = Wait-ForUi { By-Id 'ContainerSort' } "$Theme container sort"
     $refresh = Wait-ForUi { By-Id 'RefreshButton' } "$Theme container refresh"
+    $viewport = Wait-ForUi { By-Id 'ContainersControlsViewport' } "$Theme container toolbar viewport"
     $scale = Get-NativeScale
     $tolerance = $scale.Rasterization
     $filterRect = $filter.Current.BoundingRectangle
@@ -7982,7 +7983,40 @@ function Assert-ContainerToolbarAlignment([string] $Theme) {
             "ContainerToolbarAlignmentFailed; Theme=$Theme; Filter=$filterRect; Running=$runningRect; Sort=$sortRect; Refresh=$refreshRect; RightDeltaDip=$rightDeltaDip; LeftDeltaDip=$leftDeltaDip")
         throw "The narrow Containers toolbar must align the second row within 1 DIP in $Theme."
     }
+    foreach ($control in @(
+            @{ Id = 'ContainerFilter'; Element = $filter },
+            @{ Id = 'ContainerOnlyRunning'; Element = $running },
+            @{ Id = 'ContainerSort'; Element = $sort },
+            @{ Id = 'RefreshButton'; Element = $refresh })) {
+        Assert-VisibleBounds $control.Element $viewport.Current.BoundingRectangle `
+            "$Theme $($control.Id) inside the Containers toolbar viewport"
+        Assert-VisibleBounds $control.Element $window.Current.BoundingRectangle `
+            "$Theme $($control.Id) inside the minimum-size window"
+    }
     Write-Host "MEASURED: $Theme Containers toolbar row-2 left delta=$([Math]::Round($leftDeltaDip, 2)) DIP; right delta=$([Math]::Round($rightDeltaDip, 2)) DIP."
+    Write-Host "PASS: $Theme Containers toolbar controls are fully contained in the toolbar viewport at the minimum size."
+}
+
+function Assert-MinimumSizeContainerToolbar {
+    Select-Navigation 'NavigateContainers' 'minimum-size Containers navigation'
+    Open-SessionFlyout
+    $picker = Wait-ForUi {
+        $element = By-Id 'SessionPicker'
+        if ($element -and $element.Current.IsEnabled) { $element }
+    } 'minimum-size fake session picker'
+    $picker.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    $session = Wait-ForUi { By-Name 'UI smoke' } 'minimum-size fake session'
+    $session.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Assert-Calls 0 $startupTrace
+    Invoke-Button 'ConnectButton'
+    $null = Wait-ForUi { Visible-Name 'Connect to UI smoke?' } 'minimum-size connection consent'
+    Invoke-Button 'PrimaryButton'
+    Assert-Calls 2 $connectedTrace
+    $null = Wait-ForUi {
+        $refresh = By-Id 'RefreshButton'
+        if ($refresh -and $refresh.Current.IsEnabled) { $refresh }
+    } 'minimum-size connected Containers refresh'
+    Assert-ContainerToolbarAlignment 'Light'
 }
 
 function Assert-PageDescriptionFit([string] $Destination, [switch] $Pseudo) {
@@ -12774,7 +12808,11 @@ try {
         Write-Host "PASS: $destination title and page content are visible."
     }
 
-    if ($MinimumSize) { Write-Host 'PASS: minimum-size layout measured on all destinations.'; return }
+    if ($MinimumSize) {
+        Assert-MinimumSizeContainerToolbar
+        Write-Host 'PASS: minimum-size layout measured on all destinations and the connected Containers toolbar.'
+        return
+    }
 
     foreach ($theme in 'Light', 'Dark') {
         $phase = "native $theme theme"
