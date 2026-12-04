@@ -1220,6 +1220,17 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void AboutScreenshotHeadFallsBackToStagedPayload()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var head = FunctionBody(source, "function Save-AboutScreenshotAtHead(");
+
+        Assert.Contains("podwin-smoke-head.txt", head, StringComparison.Ordinal);
+        Assert.Contains("'^[0-9a-f]{40}$'", head, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void MinimumSettingsAboutGateRequiresExpansionToRevealSetupLinkWithoutScrolling()
     {
         var source = File.ReadAllText(Path.Combine(
