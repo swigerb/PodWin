@@ -17,6 +17,23 @@ public sealed class UiSourceContractTests
             .ToDictionary(element => (string)element.Attribute("name")!, element => (string)element.Element("value")!);
 
     [Fact]
+    public void ContainersPageRestoresContainerActionStatusAfterInventoryChanges()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs")
+            .ReplaceLineEndings("\n");
+        var handler = Assert.Single(
+            Regex.Matches(
+                source,
+                @"private void Inventory_PropertyChanged\(.*?(?=\n    private )",
+                RegexOptions.Singleline).Cast<Match>());
+
+        Assert.Matches(
+            @"if \(e\.PropertyName == nameof\(ViewModel\.ContainerActionStatus\)\)\s*" +
+            @"SetActionStatus\(ViewModel\.ContainerActionStatus\);",
+            handler.Value);
+    }
+
+    [Fact]
     public void MainWindowNamesEachInputToFirstRunSessionMapping()
     {
         var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs")
