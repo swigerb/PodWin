@@ -164,10 +164,46 @@ internal sealed class NativeSmokeRuntime(
     internal const string RetainedReusableArgument = "--native-smoke-retained-reusable";
     internal const string RetainedSandboxStorageArgument = "--native-smoke-retained-sandbox-storage";
     internal const string PseudoLocaleArgument = "--native-smoke-pseudo-locale";
+    internal const string LanguageArgument = "--native-smoke-language";
     internal const string RightToLeftArgument = "--native-smoke-rtl";
     internal const string CrashPreviewArgument = "--native-smoke-crash-preview=";
     internal const string PseudoLocaleTag = "qps-ploc";
     internal const string OwnedStoragePath = @"NativeSmoke:\Sessions\PodWin";
+    internal static string? ResolveLanguageOverride(IReadOnlyList<string> arguments)
+    {
+        var language = FindLanguageOverride(arguments);
+        var pseudoLocale = arguments.Contains(PseudoLocaleArgument, StringComparer.Ordinal);
+        if (pseudoLocale && language is not null &&
+            !string.Equals(language, PseudoLocaleTag, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Select only one NativeSmoke language override.");
+
+        return pseudoLocale ? PseudoLocaleTag : language;
+    }
+
+    private static string? FindLanguageOverride(IReadOnlyList<string> arguments)
+    {
+        for (var index = 0; index < arguments.Count; index++)
+        {
+            var argument = arguments[index];
+            var prefix = LanguageArgument + "=";
+            string? language;
+            if (argument.StartsWith(prefix, StringComparison.Ordinal))
+                language = argument[prefix.Length..];
+            else if (argument == LanguageArgument)
+                language = index + 1 < arguments.Count
+                    ? arguments[index + 1]
+                    : throw new ArgumentException("The NativeSmoke language override is missing.");
+            else
+                continue;
+
+            if (string.IsNullOrWhiteSpace(language))
+                throw new ArgumentException("The NativeSmoke language override is empty.");
+            return language;
+        }
+
+        return null;
+    }
+
     internal static SessionCreationRequest OwnedRequest { get; } = new("PodWin", 2, 2048);
     // A saved window on a monitor that no longer exists, far outside every virtual-screen coordinate.
     internal static WindowPlacement OffscreenPlacement { get; } = new(1, 20000, 15000, 1200, 800, false,

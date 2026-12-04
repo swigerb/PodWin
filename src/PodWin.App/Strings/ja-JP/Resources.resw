@@ -1613,6 +1613,72 @@
   <data name="ShellNotConnectedTitle" xml:space="preserve">
     <value>未接続</value>
   </data>
+  <data name="SessionEventsAction.Content" xml:space="preserve">
+    <value>セッション イベントを監視</value>
+  </data>
+  <data name="SessionEventsAction.AutomationProperties.Name" xml:space="preserve">
+    <value>PodWin が所有するこの特定のセッションのイベントを監視</value>
+  </data>
+  <data name="SessionEventsDialog.PrimaryButtonText" xml:space="preserve">
+    <value>監視を開始</value>
+  </data>
+  <data name="SessionEventsTitle" xml:space="preserve">
+    <value>セッション イベントを監視: {0}</value>
+  </data>
+  <data name="SessionEventsConsentExplanation.Text" xml:space="preserve">
+    <value>監視を開始すると、このダイアログが開いている間、PodWin が所有する実行中のこの特定のセッションからの今後のイベントを監視することに同意したことになります。監視を開始する前のイベントは利用できません。</value>
+  </data>
+  <data name="SessionEventsSessionLabel.Text" xml:space="preserve">
+    <value>セッション</value>
+  </data>
+  <data name="SessionEventsSessionIdLabel.Text" xml:space="preserve">
+    <value>セッション ID</value>
+  </data>
+  <data name="SessionEventsList.AutomationProperties.Name" xml:space="preserve">
+    <value>セッションのライフサイクル イベント タイムライン</value>
+  </data>
+  <data name="SessionEventsIdleStatus" xml:space="preserve">
+    <value>監視していません。[監視を開始] を選択して同意してください。</value>
+  </data>
+  <data name="SessionEventsIdleEmpty" xml:space="preserve">
+    <value>まだイベントを表示できません。監視開始前のイベントは表示されません。</value>
+  </data>
+  <data name="SessionEventsWatchingStatus" xml:space="preserve">
+    <value>この特定のセッションを監視しています。</value>
+  </data>
+  <data name="SessionEventsWatchingEmpty" xml:space="preserve">
+    <value>監視開始後にまだイベントは届いていません。</value>
+  </data>
+  <data name="SessionEventsStoppedStatus" xml:space="preserve">
+    <value>監視を停止しました。もう一度開始すると、新しい監視が始まります。</value>
+  </data>
+  <data name="SessionEventsStoppedEmpty" xml:space="preserve">
+    <value>この監視ではイベントを受信しませんでした。</value>
+  </data>
+  <data name="SessionEventsEndedStatus" xml:space="preserve">
+    <value>イベント監視が切断されました: ストリームが終了しました。このタイムラインは不完全です。</value>
+  </data>
+  <data name="SessionEventsFailedStatus" xml:space="preserve">
+    <value>イベント監視が切断されました: ストリームが失敗しました。このタイムラインは不完全です。</value>
+  </data>
+  <data name="SessionEventsDisconnectedStatus" xml:space="preserve">
+    <value>イベント監視が切断されました: セッションまたは所有者が変更されました。このタイムラインは不完全です。</value>
+  </data>
+  <data name="SessionEventsDisconnectedEmpty" xml:space="preserve">
+    <value>イベントを受信する前に所有者が変更されました。新しく監視を開始してください。</value>
+  </data>
+  <data name="SessionEventsCapNote" xml:space="preserve">
+    <value>最新の 100 件のイベントが表示されています。これより古いイベントは、この開いているビューから破棄されています。</value>
+  </data>
+  <data name="SessionEventsStart" xml:space="preserve">
+    <value>監視を開始</value>
+  </data>
+  <data name="SessionEventsStop" xml:space="preserve">
+    <value>監視を停止</value>
+  </data>
+  <data name="SessionEventsClose" xml:space="preserve">
+    <value>閉じる</value>
+  </data>
   <data name="ShellSessionStatusUnknown" xml:space="preserve">
     <value>セッションの状態は不明です</value>
   </data>
