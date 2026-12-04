@@ -4520,7 +4520,14 @@ function Open-ImagePullDialog([string]$reference) {
 
 function Open-ImageTagDialog([string]$reference) {
     $imageList = Wait-ForUi { By-Id 'ImageInventory' } 'the image inventory list'
-    $row = Wait-ForUi { Find-RowByText $imageList 'smoke' } 'the source image row'
+    $row = Wait-ForUi {
+        foreach ($item in Get-RealizedListItems $imageList) {
+            if ((Get-RowTexts $item) -contains 'smoke') {
+                Scroll-ElementIntoView $item 'the source image row'
+                return $item
+            }
+        }
+    } 'the source image row'
     $buttons = @($row.FindAll([System.Windows.Automation.TreeScope]::Descendants,
         [System.Windows.Automation.Condition]::TrueCondition))
     $more = @($buttons | Where-Object {

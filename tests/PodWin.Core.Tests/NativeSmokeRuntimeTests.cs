@@ -3993,6 +3993,12 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("return $boundScenarios[0]", source, StringComparison.Ordinal);
         Assert.Contains("elseif ($resolvedScenario -eq 'Startup')", source,
             StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($resolvedScenario -eq 'ImageTag') {\n" +
+            "        $phase = 'owned image tag journey'\n" +
+            "        Assert-ImageTagJourney\n" +
+            "        return\n    }",
+            source, StringComparison.Ordinal);
         Assert.Contains("if ($ImageRemove) {\n        $phase = 'specific image remove consent'",
             source, StringComparison.Ordinal);
         Assert.Contains("if ($ImagePrune) {\n        $phase = 'exact image prune consent'",
@@ -8257,8 +8263,16 @@ public sealed class NativeSmokeRuntimeTests
             .ReplaceLineEndings("\n");
 
         Assert.DoesNotContain("By-Name 'smoke'", source, StringComparison.Ordinal);
-        Assert.Equal(6, Regex.Count(
+        Assert.Equal(5, Regex.Count(
             source, @"Find-RowByText \$\w+ 'smoke'", RegexOptions.CultureInvariant));
+        var openTagDialog = FunctionBody(source, "function Open-ImageTagDialog(");
+        Assert.Contains("foreach ($item in Get-RealizedListItems $imageList)", openTagDialog,
+            StringComparison.Ordinal);
+        Assert.Contains("if ((Get-RowTexts $item) -contains 'smoke')", openTagDialog,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Scroll-ElementIntoView $item 'the source image row'\n                return $item",
+            openTagDialog, StringComparison.Ordinal);
         Assert.Contains(
             "Assert-InventoryHeaderColumnsAligned 'ImageInventoryHeader' $imageList $imageRow",
             source, StringComparison.Ordinal);
