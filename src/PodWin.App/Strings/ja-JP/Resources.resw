@@ -3941,9 +3941,6 @@ ID: {1}
   <data name="ImageAddTagAction.AutomationProperties.Name" xml:space="preserve">
     <value>現在のタグを削除せずにローカル タグを追加</value>
   </data>
-  <data name="ImageTagActionUnavailable" xml:space="preserve">
-    <value>ローカル タグを追加 (使用不可: この WSLc イメージ タグ ルートは検証されていません)</value>
-  </data>
   <data name="ImageTagDialog.Title" xml:space="preserve">
     <value>ローカル タグを追加</value>
   </data>

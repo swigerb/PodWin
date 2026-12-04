@@ -411,6 +411,26 @@ public sealed class ImageMutationServiceTests
     }
 
     [Fact]
+    public async Task CancellationDuringTagVerificationRemainsAnUnknownOutcome()
+    {
+        var inventory = Inventory([Image(usedId, "example/web", "stable")], []);
+        var port = new SequencedPort(
+            [inventory, inventory, new OperationCanceledException("verification canceled")],
+            (_, _) => { });
+        var service = new ImageMutationService(port);
+        var plan = ImageMutationPlanner.CreateTagPlan(inventory, usedId, "example/web:release");
+
+        var result = await service.ExecuteAsync(
+            plan, service.Confirm(plan), CancellationToken.None);
+
+        var item = Assert.Single(result.Items);
+        Assert.Equal(ImageMutationItemStatus.Unknown, item.Status);
+        Assert.Equal("CanceledDuringTagVerification", item.ErrorCode);
+        Assert.Equal("ImageTagUnknownOutcome", ImageTagModel().OutcomeText(result));
+        Assert.Equal(1, port.TagCount);
+    }
+
+    [Fact]
     public async Task TagFailedRefreshReportsUnknownRatherThanSuccess()
     {
         var initial = Inventory([Image(usedId, "example/web", "stable")], []);

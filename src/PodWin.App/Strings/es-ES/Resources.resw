@@ -3942,9 +3942,6 @@ Redes: {11}</value>
   <data name="ImageAddTagAction.AutomationProperties.Name" xml:space="preserve">
     <value>Agregar una etiqueta local sin quitar las etiquetas actuales</value>
   </data>
-  <data name="ImageTagActionUnavailable" xml:space="preserve">
-    <value>Agregar etiqueta local (no disponible: esta ruta de etiquetado de imágenes WSLc no está calificada)</value>
-  </data>
   <data name="ImageTagDialog.Title" xml:space="preserve">
     <value>Agregar una etiqueta local</value>
   </data>

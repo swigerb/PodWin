@@ -1545,7 +1545,6 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ImageUsedByAction.AutomationProperties.Name" xml:space="preserve"><value>Show containers using this image in Image details</value></data>
   <data name="ImageAddTagAction.Text" xml:space="preserve"><value>Add local tag</value></data>
   <data name="ImageAddTagAction.AutomationProperties.Name" xml:space="preserve"><value>Add local tag without removing the current tags</value></data>
-  <data name="ImageTagActionUnavailable" xml:space="preserve"><value>Add local tag (unavailable: this WSLc image-tag route is not qualified)</value></data>
   <data name="ImageTagDialog.Title" xml:space="preserve"><value>Add a local tag</value></data>
   <data name="ImageTagDialog.PrimaryButtonText" xml:space="preserve"><value>Review tag…</value></data>
   <data name="ImageTagDialog.CloseButtonText" xml:space="preserve"><value>Cancel</value></data>

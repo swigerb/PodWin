@@ -209,6 +209,17 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void NativeSmokeImageTagRunsAlone()
+    {
+        var error = Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.ImageTagArgument, NativeSmokeRuntime.EventsArgument]));
+        Assert.StartsWith(
+            "The image-tag native smoke scenario runs alone.",
+            error.Message,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void NativeSmokeImageTagJourneyIsPinned()
     {
         var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
@@ -8028,7 +8039,7 @@ public sealed class NativeSmokeRuntimeTests
             .ReplaceLineEndings("\n");
 
         Assert.DoesNotContain("By-Name 'smoke'", source, StringComparison.Ordinal);
-        Assert.Equal(5, Regex.Count(
+        Assert.Equal(6, Regex.Count(
             source, @"Find-RowByText \$\w+ 'smoke'", RegexOptions.CultureInvariant));
         Assert.Contains(
             "Assert-InventoryHeaderColumnsAligned 'ImageInventoryHeader' $imageList $imageRow",

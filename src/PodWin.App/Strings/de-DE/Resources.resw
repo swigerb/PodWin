@@ -3801,9 +3801,6 @@ Netzwerke: {11}</value>
   <data name="ImageAddTagAction.AutomationProperties.Name" xml:space="preserve">
     <value>Lokales Tag hinzufügen, ohne die vorhandenen Tags zu entfernen</value>
   </data>
-  <data name="ImageTagActionUnavailable" xml:space="preserve">
-    <value>Lokales Tag hinzufügen (nicht verfügbar: dieser WSLc-Image-Tag-Pfad ist nicht qualifiziert)</value>
-  </data>
   <data name="ImageTagDialog.Title" xml:space="preserve">
     <value>Lokales Tag hinzufügen</value>
   </data>
