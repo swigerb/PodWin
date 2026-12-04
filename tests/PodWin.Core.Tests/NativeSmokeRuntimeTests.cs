@@ -357,7 +357,16 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("Assert-FocusedId 'VolumeDetailsOptions'", journey, StringComparison.Ordinal);
         Assert.Contains("Invoke-Button 'VolumesReadInventory'", journey, StringComparison.Ordinal);
-        Assert.Contains("Assert-FocusedId 'VolumeInventory'", journey, StringComparison.Ordinal);
+        Assert.Contains("$inventory = Wait-ForUi {", journey, StringComparison.Ordinal);
+        Assert.Contains("$currentList = By-Id 'VolumeInventory'", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("$currentRows = @(Get-ListItems $currentList)", journey,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "$_.Exception -isnot [System.Management.Automation.RuntimeException]",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("$focusedId -eq 'VolumeInventory'", journey, StringComparison.Ordinal);
+        Assert.Contains("$focusedId -like 'VolumesRow_*'", journey, StringComparison.Ordinal);
         Assert.Contains("40 of 40 volumes", journey, StringComparison.Ordinal);
         Assert.Contains("Sort: Size (largest)", journey, StringComparison.Ordinal);
         Assert.Contains("Sort: Size (smallest)", journey, StringComparison.Ordinal);
@@ -365,6 +374,18 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("$smallestFirst", journey, StringComparison.Ordinal);
         Assert.Contains("'smoke-volume-002'", journey, StringComparison.Ordinal);
         Assert.Contains("$captionEdgeDelta", journey, StringComparison.Ordinal);
+        Assert.Contains("$captionHeightDip", journey, StringComparison.Ordinal);
+        Assert.Contains("$singleLineMaxDip = 24 * $captionScale.Text", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("volume caption window=", journey, StringComparison.Ordinal);
+        Assert.Contains("$captionWindow.Width, $captionWindow.Height", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("name sort restored after volume size checks", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("the smoke volume row after restoring name sort",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("foreach ($elementId in @($optionsId, $labelsId, $statusId))",
+            journey, StringComparison.Ordinal);
         Assert.Contains("'VolumesInventoryStatus'", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("Invoke-Button 'VolumesDetails'", journey, StringComparison.Ordinal);
         Assert.Contains("in-use volume deletion guard", journey, StringComparison.Ordinal);
@@ -375,6 +396,14 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Assert-Calls 3 $volumeTrace", journey, StringComparison.Ordinal);
         Assert.Contains("Assert-PinnedInventory 'Volumes' 'VolumeInventoryHeader' 'VolumeInventory'",
             journey, StringComparison.Ordinal);
+        var pinned = FunctionBody(source, "function Assert-PinnedInventory(");
+        Assert.Contains("$midpoint = Wait-ForUi {", pinned, StringComparison.Ordinal);
+        Assert.Contains("$currentList = By-Id $ListId", pinned, StringComparison.Ordinal);
+        Assert.Contains("$currentRow = Get-ListItems $currentList", pinned,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "$_.Exception -isnot [System.Management.Automation.RuntimeException]",
+            pinned, StringComparison.Ordinal);
         Assert.Contains("VolumesRowDetails_' -Prefix", journey, StringComparison.Ordinal);
         Assert.Contains("Connect a WSLc session", journey, StringComparison.Ordinal);
         Assert.Contains("-not (By-Id 'VolumesDetails')", journey, StringComparison.Ordinal);
@@ -1943,6 +1972,13 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("[System.Windows.Automation.ElementNotAvailableException]", classifier,
             StringComparison.Ordinal);
         Assert.Contains("$current = $current.InnerException", classifier, StringComparison.Ordinal);
+
+        var listItems = FunctionBody(source, "function Get-ListItems(");
+        Assert.Contains("catch {", listItems, StringComparison.Ordinal);
+        Assert.Contains("Test-UiElementUnavailable $_.Exception", listItems,
+            StringComparison.Ordinal);
+        Assert.Contains("if ([DateTime]::UtcNow -ge $deadline) { throw }", listItems,
+            StringComparison.Ordinal);
 
         var chain = FunctionBody(source, "function Get-ViewportChain(");
         var loop = chain.IndexOf("for ($attempt = 1; $attempt -le 2; $attempt++)",
@@ -3541,6 +3577,7 @@ public sealed class NativeSmokeRuntimeTests
             source, StringComparison.Ordinal);
         Assert.Contains("[Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]\n" +
             "    [Parameter(ParameterSetName = 'LargeInventoryMinimumSize', Mandatory)]\n" +
+            "    [Parameter(ParameterSetName = 'Volumes')]\n" +
             "    [switch] $MinimumSize,",
             source, StringComparison.Ordinal);
         var preflight = source.IndexOf("'Test-UiSmokePayload.ps1')", StringComparison.Ordinal);
@@ -6930,6 +6967,11 @@ public sealed class NativeSmokeRuntimeTests
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         Assert.Contains("[Parameter(ParameterSetName = 'MinimumSize')]", source, StringComparison.Ordinal);
+        Assert.Contains(
+            "[Parameter(ParameterSetName = 'LargeInventoryMinimumSize', Mandatory)]\n" +
+            "    [Parameter(ParameterSetName = 'Volumes')]\n" +
+            "    [switch] $MinimumSize,",
+            source, StringComparison.Ordinal);
         const string rejection = "if ($MinimumSize -and $Maximize) { throw 'MinimumSize cannot be combined with Maximize.' }";
         Assert.Equal(1, source.Split(rejection).Length - 1);
         var preflight = source.IndexOf("'Test-UiSmokePayload.ps1')", StringComparison.Ordinal);
@@ -6937,6 +6979,10 @@ public sealed class NativeSmokeRuntimeTests
         var launch = source.IndexOf("$process = Invoke-StartupProcess $startInfo", StringComparison.Ordinal);
         Assert.True(preflight >= 0 && preflight < check && check < launch);
         Assert.DoesNotMatch(@"if \(\$MinimumSize\) \{ \$startInfo\.Arguments", source);
+        Assert.Contains("if ($Volumes) { $startInfo.Arguments = '--native-smoke-volumes' }",
+            source, StringComparison.Ordinal);
+        Assert.Contains("[switch] $Maximize,", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("if ($Volumes -and $Maximize)", source, StringComparison.Ordinal);
 
         var measure = source.IndexOf("if ($MinimumSize) { Measure-PageLayout $destination $destinations[$destination] }",
             StringComparison.Ordinal);
@@ -7390,9 +7436,12 @@ public sealed class NativeSmokeRuntimeTests
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         Assert.Contains("[Parameter(ParameterSetName = 'DialogGeometry')]\n    [switch] $DialogGeometry,", source,
             StringComparison.Ordinal);
-        Assert.Contains("if ($DialogGeometry -and $Maximize) { throw", source, StringComparison.Ordinal);
+        Assert.Contains("if ($DialogGeometry -and $Maximize) { throw", source,
+            StringComparison.Ordinal);
         Assert.DoesNotMatch(@"if \(\$DialogGeometry\) \{ \$startInfo\.Arguments", source);
-        Assert.Contains("if ($MinimumSize -or $DialogGeometry -or $PseudoLocale -or $LongSessionName -or $Arm64) { Set-MinimumWindow }", source, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($MinimumSize -or $DialogGeometry -or $PseudoLocale -or $LongSessionName -or $Arm64) { Set-MinimumWindow }",
+            source, StringComparison.Ordinal);
         Assert.Contains("if ($DialogGeometry) {\n        $phase = 'dialog geometry and theme'\n" +
             "        Assert-DialogGeometryJourney\n        return\n    }", source, StringComparison.Ordinal);
 
@@ -7460,6 +7509,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("-IncludeOffscreen", source, StringComparison.Ordinal);
 
         var theme = FunctionBody(source, "function Measure-DialogBackground(");
+        Assert.Contains("$scale = (Get-NativeScale).Rasterization", theme,
+            StringComparison.Ordinal);
         Assert.Contains("PrintWindow", source, StringComparison.Ordinal);
         Assert.Contains("-not ($mean -ge 0.80)", theme, StringComparison.Ordinal);
         Assert.Contains("-not ($mean -le 0.30)", theme, StringComparison.Ordinal);
@@ -7487,7 +7538,10 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("'ImageDetailsTabs'", journey, StringComparison.Ordinal);
         Assert.Contains("Assert-DialogGeometry \"Image details/Overview\" $theme", journey, StringComparison.Ordinal);
         Assert.Contains("By-Id 'ImageDetailsConfigurationValue_Command'", journey, StringComparison.Ordinal);
-        Assert.Contains("By-Name 'PATH=<redacted>'", journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "$value.Current.Name -ceq 'PATH=<redacted>'",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("By-Id 'ImageDetailsEnvironmentValue'", journey, StringComparison.Ordinal);
         Assert.Contains("Invoke-Button 'ImageDetailsReveal'", journey, StringComparison.Ordinal);
         Assert.Contains("Environment values revealed for this image", journey, StringComparison.Ordinal);
         Assert.Contains("the visible image values-revealed label and state", journey, StringComparison.Ordinal);
@@ -7495,8 +7549,50 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(
             "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/podwin/tools:/home/smoke/.local/bin",
             journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-VisibleBounds $masked $list.Current.BoundingRectangle",
+            journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "$list = Wait-ForUi {\n                $element = By-Id $listId",
+            journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-VisibleBounds $revealed $list.Current.BoundingRectangle",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("$revealedHeight -le $maskedHeight", journey, StringComparison.Ordinal);
+        Assert.Contains("Image details environment values fit ImageDetailsEnvironmentList at window",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("$imageWindow.Width, $imageWindow.Height", journey, StringComparison.Ordinal);
         Assert.Contains("By-Id 'ImageDetailsLayerCopy_1'", journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "} 'the accessible inline image layer Copy button'",
+            journey, StringComparison.Ordinal);
         Assert.Contains("Copy layer 1 digest", journey, StringComparison.Ordinal);
+        var maximizedImage = FunctionBody(
+            source, "function Assert-MaximizedImageDetailsEnvironmentAndLayers {");
+        Assert.Contains("By-Id 'ImageDetailsEnvironmentList'", maximizedImage,
+            StringComparison.Ordinal);
+        Assert.Contains("By-Id 'ImageDetailsEnvironmentValue'", maximizedImage,
+            StringComparison.Ordinal);
+        Assert.Contains("Invoke-Button 'ImageDetailsReveal'", maximizedImage,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-VisibleBounds $masked $list.Current.BoundingRectangle",
+            maximizedImage, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-VisibleBounds $revealed $list.Current.BoundingRectangle",
+            maximizedImage, StringComparison.Ordinal);
+        Assert.Contains("$revealedHeight -le $maskedHeight", maximizedImage,
+            StringComparison.Ordinal);
+        Assert.Contains("Image details environment values fit ImageDetailsEnvironmentList",
+            maximizedImage, StringComparison.Ordinal);
+        Assert.Contains("By-Id 'ImageDetailsLayerCopy_1'", maximizedImage,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "the maximized accessible inline image layer Copy button",
+            maximizedImage, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($Maximize) { Assert-MaximizedImageDetailsEnvironmentAndLayers }",
+            source, StringComparison.Ordinal);
         Assert.Contains("UserGuideInitialFocusFailed;", journey, StringComparison.Ordinal);
         Assert.Equal(2, journey.Split("Write-UserGuideInitialFocusFailure", StringSplitOptions.None).Length - 1);
         Assert.Contains("$focused.Current.ClassName -eq 'ListViewItem'", journey, StringComparison.Ordinal);
