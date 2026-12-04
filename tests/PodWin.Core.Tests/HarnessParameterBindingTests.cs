@@ -1,0 +1,228 @@
+using System.Diagnostics;
+using System.Text.Json;
+
+namespace PodWin.Core.Tests;
+
+public sealed class HarnessParameterBindingTests
+{
+    [Fact]
+    public async Task WindowsPowerShellBindsEverySupportedNativeSmokeScenario()
+    {
+        var powershell = Path.Combine(
+            Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+        if (!File.Exists(powershell))
+            return;
+
+        var cases = new[]
+        {
+            Case("default", "Startup"),
+            Case("-Maximize", "Startup"),
+            Case("-MinimumSize", "MinimumSize"),
+            Case("-MinimumSize -ExpectTextScale 2.0", "MinimumSize"),
+            Case("-MinimumSize -ExpectHighContrast", "MinimumSize"),
+            Case("-Volumes", "Volumes"),
+            Case("-Volumes -MinimumSize", "Volumes"),
+            Case("-AgentSandboxes", "AgentSandboxes"),
+            Case("-AgentSandboxes -RightToLeft", "AgentSandboxes"),
+            Case("-AgentSandboxes -MinimumSize", "AgentSandboxesMinimumSize"),
+            Case("-LargeInventory", "LargeInventory"),
+            Case("-LargeInventory -MinimumSize", "LargeInventoryMinimumSize"),
+            Case("-PseudoLocale", "PseudoLocale"),
+            Case("-AgentSandboxes -PseudoLocale", "AgentSandboxesPseudoLocale"),
+            Case("-ContainerDetails -PseudoLocale", "ContainerDetailsPseudoLocale"),
+            Case("-CommandPalette -PseudoLocale", "CommandPalettePseudoLocale"),
+            Case("-ContainerDetails", "ContainerDetails"),
+            Case("-ContainerActions", "ContainerActions"),
+            Case("-ContainerStart", "ContainerStart"),
+            Case("-PrerequisiteRetry", "PrerequisiteRetry"),
+            Case("-CrashPreview Saved", "CrashPreview"),
+            Case("-CrashPreview Saved -CrashPreviewAppearance Light", "CrashPreview"),
+            Case("-OwnedSession", "OwnedSession"),
+            Case("-Events", "Events"),
+            Case("-AltF4Close", "AltF4Close"),
+            Case("-CloseWithDialog -CloseDialog UserGuideDialog", "CloseWithDialog"),
+            Case("-ImagePull", "ImagePull"),
+            Case("-RetainedStorage", "RetainedStorage"),
+            Case("-AgentSandboxKill", "AgentSandboxKill"),
+            Case("-AgentSandboxMcpEnable", "AgentSandboxMcpEnable"),
+            Case("-AgentOperationConsent", "AgentOperationConsent"),
+            Case("-OwnedStartFailure", "OwnedStartFailure"),
+            Case("-LateTermination -RightToLeft", "LateTermination"),
+            Case("-RetainedReusablePlainClose", "RetainedReusablePlainClose"),
+            Case("-RetainedReusableClose", "RetainedReusableClose"),
+            Case("-RetainedReusableSettingsClose", "RetainedReusableSettingsClose"),
+            Case("-RetainedReusableCancelRaceClose", "RetainedReusableCancelRaceClose"),
+            Case("-LongSessionName", "LongSessionName"),
+            Case("-SecondInstance", "SecondInstance"),
+            Case("-CommandPalette", "CommandPalette"),
+            Case("-AccessKeyTips", "AccessKeyTips"),
+            Case("-OffscreenPlacement", "OffscreenPlacement"),
+            Case("-TitleBar", "TitleBar"),
+            Case("-DialogGeometry", "DialogGeometry"),
+            Case("-ConsentPreview", "ConsentPreview"),
+            Case("-UpdateRestart", "UpdateRestart"),
+            Case("-UpdateRestartFailure", "UpdateRestartFailure"),
+            Case("-MissingGuide", "MissingGuide"),
+            Case("-Arm64", "Startup"),
+            Case("-RightToLeft", "Startup"),
+            Case("-ExpectDisplayScale 1.5", "Startup"),
+            Case("-ExpectHighContrast", "Startup"),
+            Case("-ExpectTextScale 2.0", "Startup"),
+            Case("-EvidenceDirectory .", "Startup"),
+            Case("-TimeoutSeconds 5", "Startup"),
+            Invalid("-AgentSandboxes -LargeInventory"),
+            Invalid("-CrashPreviewAppearance Light"),
+            Invalid("-CloseDialog UserGuideDialog"),
+            Invalid("-CloseDialogPath AltF4"),
+            Invalid("-CloseDialogRepeatCount 2"),
+            Invalid("-CloseDialogOwnedSession"),
+            Invalid("-CloseDialogFast"),
+            Invalid("-MinimumSize -PseudoLocale"),
+            Invalid("-MinimumSize -CommandPalette"),
+            Invalid("-PseudoLocale -MinimumSize -AgentSandboxes"),
+            Invalid("-TitleBar -DialogGeometry")
+        };
+
+        var script = """
+            $ErrorActionPreference = 'Stop'
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref]$tokens, [ref]$errors)
+            if ($errors.Count -ne 0) {
+                throw "Harness parse failed: $($errors -join '; ')"
+            }
+            $resolver = $ast.Find(
+                { param($node)
+                    $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                    $node.Name -ceq 'Resolve-NativeSmokeScenario'
+                }, $true)
+            if (-not $resolver) { throw 'Resolve-NativeSmokeScenario was not found.' }
+            $param = $ast.ParamBlock
+            if (-not $param) { throw 'The script param block was not found.' }
+            $attributes = @(
+                $param.Attributes | ForEach-Object { $_.Extent.Text })
+            $stub = [scriptblock]::Create(@(
+                ($attributes -join "`n")
+                $param.Extent.Text
+                $resolver.Extent.Text
+                'Resolve-NativeSmokeScenario $PSBoundParameters'
+            ) -join "`n")
+
+            $declaredSets = New-Object 'System.Collections.Generic.HashSet[string]'
+            $defaultSet = $param.Attributes |
+                Where-Object { $_.TypeName.Name -ceq 'CmdletBinding' } |
+                ForEach-Object {
+                    $_.NamedArguments |
+                        Where-Object { $_.ArgumentName -ceq 'DefaultParameterSetName' } |
+                        ForEach-Object {
+                            [string]$_.Argument.Extent.Text.Trim("'`"")
+                        }
+                }
+            if ($defaultSet) { [void]$declaredSets.Add($defaultSet) }
+            foreach ($parameter in $param.Parameters) {
+                foreach ($attribute in $parameter.Attributes |
+                    Where-Object { $_.TypeName.Name -ceq 'Parameter' }) {
+                    foreach ($argument in $attribute.NamedArguments |
+                        Where-Object { $_.ArgumentName -ceq 'ParameterSetName' }) {
+                        [void]$declaredSets.Add([string]$argument.Argument.Extent.Text.Trim("'`""))
+                    }
+                }
+            }
+            $parameterSetCount = $declaredSets.Count
+            $commonSwitches = @(
+                'Maximize', 'Arm64', 'RightToLeft', 'ExpectHighContrast',
+                'CloseDialogOwnedSession', 'CloseDialogFast')
+            $scenarioSwitches = @(
+                $param.Parameters | Where-Object {
+                    $_.Attributes | Where-Object {
+                        $_ -is [System.Management.Automation.Language.TypeConstraintAst] -and
+                        $_.TypeName.Name -eq 'switch'
+                    }
+                } | ForEach-Object { $_.Name.VariablePath.UserPath } |
+                    Where-Object { $_ -notin $commonSwitches } | Sort-Object -Unique)
+
+            $results = @()
+            foreach ($case in (ConvertFrom-Json $env:PODWIN_BINDING_CASES)) {
+                $scenarioArguments = if ($case.Args -eq 'default') { '' } else { $case.Args }
+                $actual = $null
+                $failure = $null
+                try {
+                    $command =
+                        "& `$stub -Executable 'C:\native-smoke-does-not-run.exe' $scenarioArguments"
+                    $actual = [string](Invoke-Expression $command)
+                }
+                catch { $failure = $_.Exception.Message }
+                if ($case.Valid) {
+                    if ($failure -or $actual -cne $case.Expected) {
+                        throw "Binding '$($case.Args)' failed; expected=$($case.Expected); actual=$actual; error=$failure"
+                    }
+                }
+                elseif (-not $failure) {
+                    throw "Binding '$($case.Args)' unexpectedly resolved to '$actual'."
+                }
+                $results += [pscustomobject]@{
+                    Args = $case.Args
+                    Expected = $case.Expected
+                    Actual = $actual
+                    Rejected = [bool]$failure
+                }
+            }
+
+            $testedScenarioSwitches = @(
+                $results | Where-Object { $_.Rejected -eq $false } |
+                    ForEach-Object { $_.Args -replace '^\-' -split ' ' } |
+                    Where-Object {
+                        $_ -and $_ -notmatch '^[A-Za-z]:\\' -and
+                        $_ -notin @('2.0', '1.5', '.', '5')
+                    })
+            foreach ($scenarioSwitch in $scenarioSwitches) {
+                if ($testedScenarioSwitches -notcontains $scenarioSwitch) {
+                    throw "Scenario switch -$scenarioSwitch is missing a real-binding resolver case."
+                }
+            }
+            [pscustomobject]@{
+                ParameterSetCount = $parameterSetCount
+                ScenarioSwitches = $scenarioSwitches
+                Results = $results
+            } | ConvertTo-Json -Compress -Depth 5
+            """;
+
+        var start = new ProcessStartInfo(powershell)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        start.Environment["PODWIN_HARNESS"] = Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+        start.Environment["PODWIN_BINDING_CASES"] = JsonSerializer.Serialize(cases);
+        foreach (var argument in new[]
+        {
+            "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script
+        })
+            start.ArgumentList.Add(argument);
+
+        using var process = Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        await process.WaitForExitAsync(cancellation.Token);
+        Assert.True(process.ExitCode == 0, $"PowerShell 5.1 binding failed:\n{await error}\n{await output}");
+        using var document = JsonDocument.Parse((await output).Trim());
+        Assert.True(
+            document.RootElement.GetProperty("ParameterSetCount").GetInt32() <= 32,
+            "The harness declares more than Windows PowerShell 5.1's 32 parameter sets.");
+        Assert.NotEmpty(
+            document.RootElement.GetProperty("ScenarioSwitches").EnumerateArray());
+    }
+
+    private static BindingCase Case(string args, string expected) =>
+        new(args, expected, true);
+
+    private static BindingCase Invalid(string args) =>
+        new(args, null, false);
+
+    private sealed record BindingCase(string Args, string? Expected, bool Valid);
+}

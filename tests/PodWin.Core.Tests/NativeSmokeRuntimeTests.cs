@@ -1009,7 +1009,7 @@ public sealed class NativeSmokeRuntimeTests
         var details = source.IndexOf(
             "elseif ($ContainerDetails)", scenario, StringComparison.Ordinal);
         var startup = source.IndexOf(
-            "elseif ($PSCmdlet.ParameterSetName -eq 'Startup')", details, StringComparison.Ordinal);
+            "elseif ($resolvedScenario -eq 'Startup')", details, StringComparison.Ordinal);
         var maximize = source.IndexOf(
             "if ($Maximize) { 'Maximize' } else { 'Default' }", startup, StringComparison.Ordinal);
         var call = source.IndexOf(
@@ -3617,9 +3617,6 @@ public sealed class NativeSmokeRuntimeTests
                      "RetainedReusableSettingsClose", "RetainedReusableCancelRaceClose"
                  })
         {
-            Assert.Contains(
-                $"[Parameter(ParameterSetName = '{scenario}')]\n    [switch] ${scenario},",
-                source, StringComparison.Ordinal);
             Assert.Contains($"if (${scenario} -and $Maximize)", source,
                 StringComparison.Ordinal);
         }
@@ -3677,8 +3674,6 @@ public sealed class NativeSmokeRuntimeTests
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         Assert.Contains(".PARAMETER AltF4Close", source, StringComparison.Ordinal);
-        Assert.Contains("[Parameter(ParameterSetName = 'AltF4Close')]\n    [switch] $AltF4Close,",
-            source, StringComparison.Ordinal);
         Assert.Contains("if ($AltF4Close -and $Maximize)", source, StringComparison.Ordinal);
         Assert.DoesNotMatch(@"if \(\$AltF4Close\) \{ \$startInfo\.Arguments", source);
         Assert.Contains(
@@ -4284,16 +4279,6 @@ public sealed class NativeSmokeRuntimeTests
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.AgentSandboxesPopulatedArgument}'";
-        Assert.Contains("[Parameter(ParameterSetName = 'AgentSandboxes')]\n" +
-            "    [Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]\n" +
-            "    [Parameter(ParameterSetName = 'AgentSandboxesPseudoLocale', Mandatory)]\n" +
-            "    [switch] $AgentSandboxes,",
-            source, StringComparison.Ordinal);
-        Assert.Contains("[Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]\n" +
-            "    [Parameter(ParameterSetName = 'LargeInventoryMinimumSize', Mandatory)]\n" +
-            "    [Parameter(ParameterSetName = 'Volumes')]\n" +
-            "    [switch] $MinimumSize,",
-            source, StringComparison.Ordinal);
         var preflight = source.IndexOf("'Test-UiSmokePayload.ps1')", StringComparison.Ordinal);
         var selection = source.IndexOf(argument, StringComparison.Ordinal);
         var launch = source.IndexOf("$process = Invoke-StartupProcess $startInfo", StringComparison.Ordinal);
@@ -4399,10 +4384,6 @@ public sealed class NativeSmokeRuntimeTests
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
 
-        Assert.Contains(
-            "[Parameter(ParameterSetName = 'AccessKeyTips')]\n    [switch] $AccessKeyTips,",
-            source,
-            StringComparison.Ordinal);
         Assert.Contains("EnumWindowsProc", source, StringComparison.Ordinal);
         Assert.Contains("VisibleTopLevelWindows", source, StringComparison.Ordinal);
         Assert.Contains(
@@ -4473,9 +4454,6 @@ public sealed class NativeSmokeRuntimeTests
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
             .ReplaceLineEndings("\n");
         var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.AgentSandboxesKillArgument}'";
-        Assert.Contains(
-            "[Parameter(ParameterSetName = 'AgentSandboxKill')]\n    [switch] $AgentSandboxKill,",
-            source, StringComparison.Ordinal);
         Assert.Contains("if ($AgentSandboxKill -and $Maximize)", source, StringComparison.Ordinal);
         var preflight = source.IndexOf("'Test-UiSmokePayload.ps1')", StringComparison.Ordinal);
         var selection = source.IndexOf(argument, StringComparison.Ordinal);
@@ -4543,10 +4521,6 @@ public sealed class NativeSmokeRuntimeTests
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
             .ReplaceLineEndings("\n");
         var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.AgentSandboxesMcpEnableArgument}'";
-        Assert.Contains(
-            "[Parameter(ParameterSetName = 'AgentSandboxMcpEnable')]\n    " +
-            "[switch] $AgentSandboxMcpEnable,",
-            source, StringComparison.Ordinal);
         Assert.Contains("if ($AgentSandboxMcpEnable -and $Maximize)", source,
             StringComparison.Ordinal);
         var preflight = source.IndexOf("'Test-UiSmokePayload.ps1')", StringComparison.Ordinal);
@@ -4695,9 +4669,6 @@ public sealed class NativeSmokeRuntimeTests
 
         var source = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
             .ReplaceLineEndings("\n");
-        Assert.Contains(
-            "[Parameter(ParameterSetName = 'RetainedStorage')]\n    [switch] $RetainedStorage,",
-            source, StringComparison.Ordinal);
         Assert.Contains("if ($RetainedStorage -and $Maximize)", source, StringComparison.Ordinal);
         var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.RetainedSandboxStorageArgument}'";
         var preflight = source.IndexOf("'Test-UiSmokePayload.ps1')", StringComparison.Ordinal);
@@ -5869,18 +5840,6 @@ public sealed class NativeSmokeRuntimeTests
         var selection = script.IndexOf(argument, StringComparison.Ordinal);
         var launch = script.IndexOf("$process = Invoke-StartupProcess $startInfo", StringComparison.Ordinal);
         Assert.True(preflight >= 0 && preflight < selection && selection < launch);
-        Assert.Contains(
-            "[Parameter(ParameterSetName = 'PseudoLocale')]\n" +
-            "    [Parameter(ParameterSetName = 'CommandPalettePseudoLocale', Mandatory)]\n" +
-            "    [Parameter(ParameterSetName = 'AgentSandboxesPseudoLocale', Mandatory)]\n" +
-            "    [Parameter(ParameterSetName = 'ContainerDetailsPseudoLocale', Mandatory)]\n" +
-            "    [switch] $PseudoLocale,",
-            script, StringComparison.Ordinal);
-        Assert.Contains(
-            "[Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]\n" +
-            "    [Parameter(ParameterSetName = 'AgentSandboxesPseudoLocale', Mandatory)]\n" +
-            "    [switch] $AgentSandboxes,",
-            script, StringComparison.Ordinal);
         Assert.Contains("$marker = '^\\[.+~\\]$'", script, StringComparison.Ordinal);
         Assert.Contains("if ($item.Current.Name -notmatch $marker -or $item.Current.Name -ne $pseudoLabel)", script, StringComparison.Ordinal);
         Assert.Contains("$settledTitle.Current.Name -notmatch $marker", script, StringComparison.Ordinal);
@@ -5955,9 +5914,6 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("pseudo-details-overview", containerPseudo, StringComparison.Ordinal);
         Assert.Contains("pseudo-details-inspect", containerPseudo, StringComparison.Ordinal);
-        Assert.Contains(
-            "[Parameter(ParameterSetName = 'ContainerDetailsPseudoLocale', Mandatory)]\n" +
-            "    [switch] $ContainerDetails,", script, StringComparison.Ordinal);
         Assert.Contains(
             "if ($PseudoLocale) { Assert-PseudoLocaleContainerDetails }",
             script, StringComparison.Ordinal);
@@ -6145,8 +6101,6 @@ public sealed class NativeSmokeRuntimeTests
         var selection = source.IndexOf(argument, StringComparison.Ordinal);
         var launch = source.IndexOf("$process = Invoke-StartupProcess $startInfo", StringComparison.Ordinal);
         Assert.True(preflight >= 0 && preflight < selection && selection < launch);
-        Assert.Contains("[Parameter(ParameterSetName = 'SecondInstance')]\n    [switch] $SecondInstance,", source,
-            StringComparison.Ordinal);
         Assert.Contains("if ($SecondInstance) {\n        $phase = 'second launch redirection'\n" +
             "        Assert-SecondInstance\n        return\n    }", source, StringComparison.Ordinal);
 
@@ -7058,10 +7012,6 @@ public sealed class NativeSmokeRuntimeTests
             .ReplaceLineEndings("\n");
 
         Assert.Contains(
-            "[Parameter(ParameterSetName = 'CloseWithDialog', Mandatory)]\n" +
-            "    [switch] $CloseWithDialog,",
-            source, StringComparison.Ordinal);
-        Assert.Contains(
             "@('UserGuideDialog', 'ContainerDetailsDialog', 'ImageDetailsDialog', 'CommandPaletteDialog', 'ConsentDialog')",
             source, StringComparison.Ordinal);
         Assert.Contains(
@@ -7426,9 +7376,6 @@ public sealed class NativeSmokeRuntimeTests
     {
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
-        Assert.Contains(
-            "[Parameter(ParameterSetName = 'UpdateRestart')]\n    [switch] $UpdateRestart,",
-            source, StringComparison.Ordinal);
         Assert.Contains("if ($UpdateRestart -and $Maximize)", source, StringComparison.Ordinal);
         Assert.Contains(
             "if ($UpdateRestart) { $startInfo.Arguments = '--native-smoke-update-restart' }",
@@ -7467,9 +7414,6 @@ public sealed class NativeSmokeRuntimeTests
     {
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
-        Assert.Contains(
-            "[Parameter(ParameterSetName = 'UpdateRestartFailure')]\n    [switch] $UpdateRestartFailure,",
-            source, StringComparison.Ordinal);
         Assert.Contains("if ($UpdateRestartFailure -and $Maximize)", source, StringComparison.Ordinal);
         Assert.Contains(
             "if ($UpdateRestartFailure) { $startInfo.Arguments = '--native-smoke-update-restart-failure' }",
@@ -7718,12 +7662,6 @@ public sealed class NativeSmokeRuntimeTests
     {
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
-        Assert.Contains("[Parameter(ParameterSetName = 'MinimumSize')]", source, StringComparison.Ordinal);
-        Assert.Contains(
-            "[Parameter(ParameterSetName = 'LargeInventoryMinimumSize', Mandatory)]\n" +
-            "    [Parameter(ParameterSetName = 'Volumes')]\n" +
-            "    [switch] $MinimumSize,",
-            source, StringComparison.Ordinal);
         const string rejection = "if ($MinimumSize -and $Maximize) { throw 'MinimumSize cannot be combined with Maximize.' }";
         Assert.Equal(1, source.Split(rejection).Length - 1);
         var preflight = source.IndexOf("'Test-UiSmokePayload.ps1')", StringComparison.Ordinal);
@@ -8249,10 +8187,6 @@ public sealed class NativeSmokeRuntimeTests
     {
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
-        Assert.Contains("[Parameter(ParameterSetName = 'CommandPalette')]\n" +
-            "    [Parameter(ParameterSetName = 'CommandPalettePseudoLocale', Mandatory)]\n" +
-            "    [switch] $CommandPalette,", source,
-            StringComparison.Ordinal);
         Assert.DoesNotMatch(@"if \(\$CommandPalette\) \{ \$startInfo\.Arguments", source);
         Assert.Contains("if ($CommandPalette) {\n        $phase = 'command palette keyboard journey'\n" +
             "        if ($PseudoLocale) {\n            Assert-CommandPalettePseudoLocale\n" +
@@ -8402,14 +8336,6 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Assert-CommandPaletteInventoryNotice \"$Theme connected", connectedFit,
             StringComparison.Ordinal);
         Assert.Contains("finally", connectedFit, StringComparison.Ordinal);
-        Assert.Contains("[Parameter(ParameterSetName = 'CommandPalettePseudoLocale', Mandatory)]\n    [switch] $CommandPalette",
-            source, StringComparison.Ordinal);
-        Assert.Contains(
-            "[Parameter(ParameterSetName = 'CommandPalettePseudoLocale', Mandatory)]\n" +
-            "    [Parameter(ParameterSetName = 'AgentSandboxesPseudoLocale', Mandatory)]\n" +
-            "    [Parameter(ParameterSetName = 'ContainerDetailsPseudoLocale', Mandatory)]\n" +
-            "    [switch] $PseudoLocale",
-            source, StringComparison.Ordinal);
         var pseudoPalette = FunctionBody(source, "function Assert-CommandPalettePseudoLocale {");
         Assert.Contains("foreach ($theme in 'Light', 'Dark')", pseudoPalette, StringComparison.Ordinal);
         Assert.Contains("Assert-CommandPaletteInventoryNotice", pseudoPalette, StringComparison.Ordinal);
@@ -8498,8 +8424,6 @@ public sealed class NativeSmokeRuntimeTests
     {
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
-        Assert.Contains("[Parameter(ParameterSetName = 'DialogGeometry')]\n    [switch] $DialogGeometry,", source,
-            StringComparison.Ordinal);
         Assert.Contains("if ($DialogGeometry -and $Maximize) { throw", source,
             StringComparison.Ordinal);
         Assert.DoesNotMatch(@"if \(\$DialogGeometry\) \{ \$startInfo\.Arguments", source);
@@ -9077,8 +9001,6 @@ public sealed class NativeSmokeRuntimeTests
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         Assert.Contains(".PARAMETER TitleBar", source, StringComparison.Ordinal);
-        Assert.Contains("[Parameter(ParameterSetName = 'TitleBar')]\n    [switch] $TitleBar,", source,
-            StringComparison.Ordinal);
         Assert.Contains("if ($TitleBar) {\n        $phase = 'title bar dimming and right-to-left'\n" +
             "        Assert-TitleBarJourney\n        return", source, StringComparison.Ordinal);
 

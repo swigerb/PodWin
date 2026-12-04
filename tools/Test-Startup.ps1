@@ -285,116 +285,115 @@ param(
     [ValidateRange(5, 120)]
     [int] $TimeoutSeconds = 30,
     [switch] $Maximize,
-    [Parameter(ParameterSetName = 'ContainerDetails')]
-    [Parameter(ParameterSetName = 'ContainerDetailsPseudoLocale', Mandatory)]
     [switch] $ContainerDetails,
-    [Parameter(ParameterSetName = 'ContainerActions')]
     [switch] $ContainerActions,
-    [Parameter(ParameterSetName = 'ContainerStart')]
     [switch] $ContainerStart,
-    [Parameter(ParameterSetName = 'PrerequisiteRetry')]
     [switch] $PrerequisiteRetry,
     [switch] $Arm64,
     [switch] $RightToLeft,
-    [Parameter(ParameterSetName = 'CrashPreview')]
     [ValidateSet('Saved', 'Unavailable')]
     [string] $CrashPreview,
-    [Parameter(ParameterSetName = 'CrashPreview')]
     [ValidateSet('Dark', 'Light')]
     [string] $CrashPreviewAppearance = 'Dark',
-    [Parameter(ParameterSetName = 'OwnedSession')]
     [switch] $OwnedSession,
-    [Parameter(ParameterSetName = 'Events')]
     [switch] $Events,
-    [Parameter(ParameterSetName = 'AltF4Close')]
     [switch] $AltF4Close,
-    [Parameter(ParameterSetName = 'CloseWithDialog', Mandatory)]
     [switch] $CloseWithDialog,
-    [Parameter(ParameterSetName = 'CloseWithDialog')]
     [ValidateSet('UserGuideDialog', 'ContainerDetailsDialog', 'ImageDetailsDialog', 'CommandPaletteDialog', 'ConsentDialog', 'All')]
     [string] $CloseDialog = 'All',
-    [Parameter(ParameterSetName = 'CloseWithDialog')]
     [ValidateSet('WmClose', 'AltF4', 'TitleBar', 'All')]
     [string] $CloseDialogPath = 'All',
-    [Parameter(ParameterSetName = 'CloseWithDialog')]
     [ValidateRange(1, 100)]
     [int] $CloseDialogRepeatCount = 1,
-    [Parameter(ParameterSetName = 'CloseWithDialog')]
     [switch] $CloseDialogOwnedSession,
-    [Parameter(ParameterSetName = 'CloseWithDialog')]
     [switch] $CloseDialogFast,
-    [Parameter(ParameterSetName = 'ImagePull')]
     [switch] $ImagePull,
-    [Parameter(ParameterSetName = 'Volumes', Mandatory)]
     [switch] $Volumes,
-    [Parameter(ParameterSetName = 'AgentSandboxes')]
-    [Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]
-    [Parameter(ParameterSetName = 'AgentSandboxesPseudoLocale', Mandatory)]
     [switch] $AgentSandboxes,
-    [Parameter(ParameterSetName = 'RetainedStorage')]
     [switch] $RetainedStorage,
-    [Parameter(ParameterSetName = 'AgentSandboxKill')]
     [switch] $AgentSandboxKill,
-    [Parameter(ParameterSetName = 'AgentSandboxMcpEnable')]
     [switch] $AgentSandboxMcpEnable,
-    [Parameter(ParameterSetName = 'AgentOperationConsent')]
     [switch] $AgentOperationConsent,
-    [Parameter(ParameterSetName = 'OwnedStartFailure')]
     [switch] $OwnedStartFailure,
-    [Parameter(ParameterSetName = 'LateTermination')]
     [switch] $LateTermination,
-    [Parameter(ParameterSetName = 'RetainedReusablePlainClose')]
     [switch] $RetainedReusablePlainClose,
-    [Parameter(ParameterSetName = 'RetainedReusableClose')]
     [switch] $RetainedReusableClose,
-    [Parameter(ParameterSetName = 'RetainedReusableSettingsClose')]
     [switch] $RetainedReusableSettingsClose,
-    [Parameter(ParameterSetName = 'RetainedReusableCancelRaceClose')]
     [switch] $RetainedReusableCancelRaceClose,
-    [Parameter(ParameterSetName = 'LargeInventory')]
-    [Parameter(ParameterSetName = 'LargeInventoryMinimumSize', Mandatory)]
     [switch] $LargeInventory,
-    [Parameter(ParameterSetName = 'LongSessionName')]
     [switch] $LongSessionName,
-    [Parameter(ParameterSetName = 'SecondInstance')]
     [switch] $SecondInstance,
-    [Parameter(ParameterSetName = 'MinimumSize')]
-    [Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]
-    [Parameter(ParameterSetName = 'LargeInventoryMinimumSize', Mandatory)]
-    [Parameter(ParameterSetName = 'Volumes')]
     [switch] $MinimumSize,
-    [Parameter(ParameterSetName = 'CommandPalette')]
-    [Parameter(ParameterSetName = 'CommandPalettePseudoLocale', Mandatory)]
     [switch] $CommandPalette,
-    [Parameter(ParameterSetName = 'AccessKeyTips')]
     [switch] $AccessKeyTips,
-    [Parameter(ParameterSetName = 'DialogGeometry')]
     [switch] $DialogGeometry,
-    [Parameter(ParameterSetName = 'PseudoLocale')]
-    [Parameter(ParameterSetName = 'CommandPalettePseudoLocale', Mandatory)]
-    [Parameter(ParameterSetName = 'AgentSandboxesPseudoLocale', Mandatory)]
-    [Parameter(ParameterSetName = 'ContainerDetailsPseudoLocale', Mandatory)]
     [switch] $PseudoLocale,
-    [Parameter(ParameterSetName = 'OffscreenPlacement')]
     [switch] $OffscreenPlacement,
-    [Parameter(ParameterSetName = 'TitleBar')]
     [switch] $TitleBar,
     [ValidateRange(1.0, 4.0)]
     [double] $ExpectDisplayScale,
     [switch] $ExpectHighContrast,
     [ValidateRange(1.0, 4.0)]
     [double] $ExpectTextScale,
-    [Parameter(ParameterSetName = 'ConsentPreview')]
     [switch] $ConsentPreview,
-    [Parameter(ParameterSetName = 'UpdateRestart')]
     [switch] $UpdateRestart,
-    [Parameter(ParameterSetName = 'UpdateRestartFailure')]
     [switch] $UpdateRestartFailure,
-    [Parameter(ParameterSetName = 'MissingGuide')]
     [switch] $MissingGuide,
     [string] $EvidenceDirectory
 )
 
+function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundParameters) {
+    $scenarioParameters = @(
+        'ContainerDetails', 'ContainerActions', 'ContainerStart', 'PrerequisiteRetry',
+        'CrashPreview', 'OwnedSession', 'Events', 'AltF4Close', 'CloseWithDialog',
+        'ImagePull', 'Volumes', 'AgentSandboxes', 'RetainedStorage', 'AgentSandboxKill',
+        'AgentSandboxMcpEnable', 'AgentOperationConsent', 'OwnedStartFailure',
+        'LateTermination', 'RetainedReusablePlainClose', 'RetainedReusableClose',
+        'RetainedReusableSettingsClose', 'RetainedReusableCancelRaceClose',
+        'LargeInventory', 'LongSessionName', 'SecondInstance', 'MinimumSize',
+        'CommandPalette', 'AccessKeyTips', 'DialogGeometry', 'PseudoLocale',
+        'OffscreenPlacement', 'TitleBar', 'ConsentPreview', 'UpdateRestart',
+        'UpdateRestartFailure', 'MissingGuide')
+    $boundScenarios = @(
+        $scenarioParameters | Where-Object { $BoundParameters.ContainsKey($_) })
+
+    $closeOptions = @(
+        'CloseDialog', 'CloseDialogPath', 'CloseDialogRepeatCount',
+        'CloseDialogOwnedSession', 'CloseDialogFast')
+    $boundCloseOptions = @(
+        $closeOptions | Where-Object { $BoundParameters.ContainsKey($_) })
+    if ($boundCloseOptions.Count -gt 0 -and
+        -not $BoundParameters.ContainsKey('CloseWithDialog')) {
+        throw ("-{0} requires -CloseWithDialog." -f ($boundCloseOptions -join ', -'))
+    }
+    if ($BoundParameters.ContainsKey('CrashPreviewAppearance') -and
+        -not $BoundParameters.ContainsKey('CrashPreview')) {
+        throw '-CrashPreviewAppearance requires -CrashPreview.'
+    }
+
+    $scenarioKey = $boundScenarios -join '+'
+    $combinedScenarios = @{
+        'AgentSandboxes+MinimumSize' = 'AgentSandboxesMinimumSize'
+        'LargeInventory+MinimumSize' = 'LargeInventoryMinimumSize'
+        'AgentSandboxes+PseudoLocale' = 'AgentSandboxesPseudoLocale'
+        'CommandPalette+PseudoLocale' = 'CommandPalettePseudoLocale'
+        'ContainerDetails+PseudoLocale' = 'ContainerDetailsPseudoLocale'
+        'Volumes+MinimumSize' = 'Volumes'
+    }
+    if ($combinedScenarios.ContainsKey($scenarioKey)) {
+        return $combinedScenarios[$scenarioKey]
+    }
+    if ($boundScenarios.Count -eq 0) {
+        return 'Startup'
+    }
+    if ($boundScenarios.Count -eq 1) {
+        return $boundScenarios[0]
+    }
+    throw ("Invalid native smoke scenario combination: -{0}." -f
+        ($boundScenarios -join ' -'))
+}
+
+$resolvedScenario = Resolve-NativeSmokeScenario $PSBoundParameters
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if ($EvidenceDirectory -and -not [IO.Directory]::Exists($EvidenceDirectory)) {
@@ -13493,7 +13492,7 @@ try {
     elseif ($ContainerActions -or $ContainerStart) {
         'ContainerDetails'
     }
-    elseif ($PSCmdlet.ParameterSetName -eq 'Startup') {
+    elseif ($resolvedScenario -eq 'Startup') {
         if ($Maximize) { 'Maximize' } else { 'Default' }
     }
     if ($displayScenario) {
