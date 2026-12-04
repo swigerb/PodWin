@@ -10,6 +10,8 @@ internal sealed record ShellPages(MainViewModel Main, SettingsViewModel Settings
     Func<Task> RefreshAsync, Func<Task> LogsAsync, Func<Task> OpenLogsFolderAsync, Func<Task> PullImageAsync,
     Func<ContainerSummary, CancellationToken, Task<string>> InspectAsync)
 {
+    internal Func<Task> ReadResourceUsageAsync { get; init; } = null!;
+    internal ContainerResourceUsageViewModel ResourceUsage { get; init; } = null!;
     internal AgentSandboxesViewModel AgentSandboxes { get; init; } = null!;
     internal PodWinChannelCapabilities ChannelCapabilities { get; init; } = null!;
     internal string PodWinVersion { get; init; } = "";
@@ -23,6 +25,8 @@ internal sealed record ShellPages(MainViewModel Main, SettingsViewModel Settings
     internal Action<ContainerSummary> ShowContainer { get; init; } = null!;
     internal Func<ImageSummary, CancellationToken, Task<ImageInspect>> InspectImageAsync { get; init; } = null!;
     internal Func<Task> RefreshVolumesAsync { get; init; } = null!;
+    internal Func<ContainerSummary, ContainerMutationAction, XamlRoot?, Task>
+        MutateContainerAsync { get; init; } = null!;
     internal Func<VolumeSummary, CancellationToken, Task<VolumeInspect>> InspectVolumeAsync { get; init; } = null!;
     internal Func<VolumeListItem, XamlRoot?, Task> DeleteVolumeAsync { get; init; } = null!;
     internal Func<RuntimeSession, RuntimeCapabilityContext, CancellationToken,

@@ -17,6 +17,23 @@ public sealed class UiSourceContractTests
             .ToDictionary(element => (string)element.Attribute("name")!, element => (string)element.Element("value")!);
 
     [Fact]
+    public void ContainersPageRestoresContainerActionStatusAfterInventoryChanges()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs")
+            .ReplaceLineEndings("\n");
+        var handler = Assert.Single(
+            Regex.Matches(
+                source,
+                @"private void Inventory_PropertyChanged\(.*?(?=\n    private )",
+                RegexOptions.Singleline).Cast<Match>());
+
+        Assert.Matches(
+            @"if \(e\.PropertyName == nameof\(ViewModel\.ContainerActionStatus\)\)\s*" +
+            @"SetActionStatus\(ViewModel\.ContainerActionStatus\);",
+            handler.Value);
+    }
+
+    [Fact]
     public void MainWindowNamesEachInputToFirstRunSessionMapping()
     {
         var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs")
@@ -58,6 +75,7 @@ public sealed class UiSourceContractTests
         Assert.Equal("2", (string?)host.Attribute("Grid.Row"));
         Assert.Equal("Auto", (string?)scroll.Attribute("VerticalScrollBarVisibility"));
         Assert.Equal("Disabled", (string?)scroll.Attribute("HorizontalScrollBarVisibility"));
+        Assert.Equal("True", (string?)scroll.Attribute("BringIntoViewOnFocusChange"));
         Assert.NotEqual("2", (string?)card.Attribute("Grid.Row"));
         Assert.NotEqual("2", (string?)frame.Attribute("Grid.Row"));
         Assert.Contains(
@@ -294,9 +312,18 @@ public sealed class UiSourceContractTests
         var menu = buttons[1].Element(presentation + "Button.Flyout")!.Element(presentation + "MenuFlyout")!;
         Assert.Equal("RowActions_Opening", (string?)menu.Attribute("Opening"));
         var actions = menu.Elements(presentation + "MenuFlyoutItem").ToArray();
-        Assert.Equal(["CopyRowId_Click", "RowLogs_Click"],
+        Assert.Equal(["CopyRowId_Click", "RowLogs_Click", "Start_Click", "Stop_Click",
+                "Restart_Click", "Delete_Click", null],
             actions.Select(action => (string?)action.Attribute("Click")));
-        Assert.Equal(["{x:Bind local:ContainerRowText.CopyIdActionId(Id)}", "{x:Bind local:ContainerRowText.LogsActionId(Id)}"],
+        Assert.Equal([
+                "{x:Bind local:ContainerRowText.CopyIdActionId(Id)}",
+                "{x:Bind local:ContainerRowText.LogsActionId(Id)}",
+                "{x:Bind local:ContainerRowText.StartActionId(Id)}",
+                "{x:Bind local:ContainerRowText.StopActionId(Id)}",
+                "{x:Bind local:ContainerRowText.RestartActionId(Id)}",
+                "{x:Bind local:ContainerRowText.DeleteActionId(Id)}",
+                "{x:Bind local:ContainerRowText.ActionReasonId(Id)}"
+            ],
             actions.Select(action => (string?)action.Attribute("AutomationProperties.AutomationId")));
         Assert.All(actions, action => Assert.False(string.IsNullOrWhiteSpace(
             (string?)action.Attribute(xaml + "Uid"))));
@@ -353,7 +380,7 @@ public sealed class UiSourceContractTests
             .Select(element => (string?)element.Attribute("AutomationProperties.AutomationId"))
             .Where(id => id is not null)
             .ToArray();
-        Assert.Equal(8, ids.Length);
+        Assert.Equal(13, ids.Length);
         Assert.All(ids, id => Assert.StartsWith("{x:Bind ", id));
     }
 
@@ -382,6 +409,46 @@ public sealed class UiSourceContractTests
         Assert.Equal("P", localizedResources["PublishedPortSchemePicker.AccessKey"]);
         Assert.Contains(dialog.Descendants(presentation + "FontIcon"), icon =>
             (string?)icon.Attribute("Glyph") == "\uE774");
+    }
+
+    [Fact]
+    public void ContainerDetailsActionsMenuPinsVisibleUnavailableReasonItem()
+    {
+        var dialog = LoadSources()["ContainerDetailsDialog.xaml"];
+        var reason = Assert.Single(dialog.Descendants(presentation + "MenuFlyoutItem"),
+            item => (string?)item.Attribute(xaml + "Name") == "ActionReasonItem");
+        Assert.Equal("ContainerActionUnavailableReason", (string?)reason.Attribute(xaml + "Uid"));
+        Assert.Equal("False", (string?)reason.Attribute("IsEnabled"));
+        Assert.Equal("Collapsed", (string?)reason.Attribute("Visibility"));
+        Assert.Equal("ContainerDetailsActionReason",
+            (string?)reason.Attribute("AutomationProperties.AutomationId"));
+
+        var code = SourceTree.Read(@"src\PodWin.App\ContainerDetailsDialog.xaml.cs")
+            .ReplaceLineEndings("\n");
+        var opening = Assert.Single(Regex.Matches(code,
+            @"private void Actions_Opening\([^)]*\).*?(?=\n    private )", RegexOptions.Singleline))
+            .Value;
+        Assert.Contains("containers.MutationUnavailableReasonText(row)", opening,
+            StringComparison.Ordinal);
+        Assert.Contains("ActionReasonItem.Text = combinedReason", opening, StringComparison.Ordinal);
+        Assert.Contains("ActionReasonItem.Visibility = combinedReason.Length > 0", opening,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ContainerRowActionsMenuPinsVisibleUnavailableReasonItem()
+    {
+        var code = SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs")
+            .ReplaceLineEndings("\n");
+        var opening = Assert.Single(Regex.Matches(code,
+            @"private void RowActions_Opening\([^)]*\).*?(?=\n    private )", RegexOptions.Singleline))
+            .Value;
+
+        Assert.Contains("ViewModel.MutationUnavailableReasonText(row)", opening,
+            StringComparison.Ordinal);
+        Assert.Contains("reasonItem.Text = reason", opening, StringComparison.Ordinal);
+        Assert.Contains("reasonItem.Visibility = reason.Length > 0 ? Visibility.Visible : Visibility.Collapsed",
+            opening, StringComparison.Ordinal);
     }
 
     [Fact]

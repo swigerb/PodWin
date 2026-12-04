@@ -63,6 +63,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private Microsoft.UI.Dispatching.DispatcherQueueTimer titleBarActivationRefresh = null!;
     private readonly AppServiceLifetime serviceLifetime;
     private readonly OwnedSessionService ownedSession;
+    private readonly OwnedRuntimeTelemetry ownedTelemetry;
+    private readonly ContainerResourceUsageViewModel resourceUsage;
 #if PODWIN_DIRECT
     private RuntimeSession? updateConfirmedTarget;
     private readonly SessionShutdownCoordinator shutdown;
@@ -76,6 +78,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         IUiStrings strings,
         PodWinChannelCapabilities channelCapabilities,
         Func<PublishedPortLinksViewModel> createPortLinks, OwnedSessionService ownedSession,
+        OwnedRuntimeTelemetry telemetry,
         AppServiceLifetime serviceLifetime, ConnectionService connection, ConnectionDialogsHost connectionDialogs,
         AgentSandboxesViewModel agentSandboxes, IPrivateStorageRepairer storageRepairer
 #if PODWIN_UI_SMOKE
@@ -102,6 +105,15 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         this.channelCapabilities = channelCapabilities;
         this.storageRepairer = storageRepairer;
         this.ownedSession = ownedSession;
+        this.ownedTelemetry = telemetry;
+        resourceUsage = new(strings, (target, token) =>
+        {
+#if PODWIN_UI_SMOKE
+            return NativeSmokeRuntime.Instance.ReadResourceUsageAsync(target, token);
+#else
+            return telemetry.ReadStatsSnapshotAsync(target, token);
+#endif
+        });
         this.serviceLifetime = serviceLifetime;
         close = new(this, ownedSession, serviceLifetime, diagnostics);
         this.connection = connection;
@@ -121,6 +133,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             AppLifetimeToken = lifetime.Token,
             GetWindowId = () => AppWindow.Id,
             RefreshVolumesAsync = RefreshVolumesAsync,
+            MutateContainerAsync = MutateContainerAsync,
             InspectVolumeAsync = InspectVolumeAsync,
             DeleteVolumeAsync = DeleteVolumeAsync,
             ReadNetworkInventoryAsync = (session, context, token) =>
@@ -155,7 +168,12 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             }
         };
 #endif
-        pages = pages with { InspectImageAsync = InspectImageAsync };
+        pages = pages with
+        {
+            InspectImageAsync = InspectImageAsync,
+            ResourceUsage = resourceUsage,
+            ReadResourceUsageAsync = ReadResourceUsageAsync
+        };
         InitializeComponent();
         navigationPaneBaseWidth = Navigation.OpenPaneLength;
         navigationPaneMaximumWidth = (double)Navigation.Tag;
@@ -194,12 +212,17 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         titleBarActivationRefresh.Start();
         titleBarPassthroughRefresh = DispatcherQueue.CreateTimer();
         titleBarPassthroughRefresh.Interval = TimeSpan.FromMilliseconds(100);
+        titleBarPassthroughRefresh.IsRepeating = false;
         titleBarPassthroughRefresh.Tick += (_, _) =>
         {
-            titleBarPassthroughRefresh.Stop();
             if (!closing)
                 titleBarInsets.RefreshPassthroughRegions();
         };
+        ShellTitleBar.Loaded += (_, _) => ScheduleTitleBarPassthroughRefresh();
+        ShellTitleBar.SizeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();
+        CommandPaletteButton.SizeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();
+        SessionStatusButton.SizeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();
+        Root.ActualThemeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();
         Activated += Window_Activated;
         sessionFlyout = sessionFlyoutFactory.Create(
             new SessionFlyoutParts(
@@ -347,7 +370,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 ? AutomationProperties.GetAutomationId(focused)
                 : "";
             var status = FormattableString.Invariant(
-                $"NativeSmoke;Reads={NativeSmokeRuntime.Instance.InventoryReads};Trace={NativeSmokeRuntime.Instance.Trace};Theme={Root.ActualTheme};CaptionTheme={AppWindow.TitleBar.PreferredTheme};Viewport={Root.ActualWidth}x{Root.ActualHeight};RasterizationScale={Root.XamlRoot?.RasterizationScale};TextScale={new Windows.UI.ViewManagement.UISettings().TextScaleFactor};HighContrast={new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast};Frame={ContentFrame.ActualWidth}x{ContentFrame.ActualHeight};Scrolls={scrolls};Close={close.NativeSmokeState};PassthroughRegions={passthroughRegions};CaptionRegions={captionRegions};Focus={focusedId}");
+                $"NativeSmoke;Reads={NativeSmokeRuntime.Instance.InventoryReads};Trace={NativeSmokeRuntime.Instance.Trace};Theme={Root.ActualTheme};CaptionTheme={AppWindow.TitleBar.PreferredTheme};Viewport={Root.ActualWidth}x{Root.ActualHeight};RasterizationScale={Root.XamlRoot?.RasterizationScale};TextScale={new Windows.UI.ViewManagement.UISettings().TextScaleFactor};HighContrast={new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast};Frame={ContentFrame.ActualWidth}x{ContentFrame.ActualHeight};Scrolls={scrolls};Close={close.NativeSmokeState};PassthroughRegions={passthroughRegions};CaptionRegions={captionRegions};Focus={focusedId};EndpointClipboard={NativeSmokeRuntime.Instance.EndpointClipboardText};EndpointClipboardWrites={NativeSmokeRuntime.Instance.EndpointClipboardWrites}");
             if (!string.Equals(AutomationProperties.GetItemStatus(PageTitle), status, StringComparison.Ordinal))
                 AutomationProperties.SetItemStatus(PageTitle, status);
         });
@@ -631,6 +654,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     private void ScheduleTitleBarPassthroughRefresh()
     {
+        if (closing)
+            return;
         titleBarPassthroughRefresh.Stop();
         titleBarPassthroughRefresh.Start();
     }
@@ -649,6 +674,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     {
         ApplyMinimumSize();
         ApplyTitleBarLayout();
+        ScheduleTitleBarPassthroughRefresh();
     }
 
     private async void PrerequisiteCheckAgain_Click(object sender, RoutedEventArgs e) => await DiscoverAsync();
@@ -876,6 +902,36 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         });
     }
 
+    private Task MutateContainerAsync(
+        ContainerSummary row, ContainerMutationAction action, XamlRoot? xamlRoot)
+    {
+        return RunOperationAsync(async token =>
+        {
+            var context = ContainerCapabilityContext();
+            viewModel.Containers.SetManagedContainerIds(
+                pages.AgentSandboxes.Items.Select(item => item.ContainerId));
+            viewModel.Containers.SetMutationContext(
+                connectedSession, connectedSession, context);
+            await viewModel.Containers.MutateAsync(
+                row,
+                action,
+                (prompt, cancellation) =>
+                    ContainerMutationDialog.ConfirmAsync(
+                        xamlRoot, prompt, strings, cancellation),
+                (session, requestedAction, containerId, options, capabilities, cancellation) =>
+                    connection.MutateContainerAsync(
+                        session, requestedAction, containerId, options,
+                        capabilities, cancellation),
+                readToken =>
+                {
+                    if (connectedSession is not { } session)
+                        throw new InvalidOperationException();
+                    return connection.RefreshAsync(session, readToken);
+                },
+                token);
+        });
+    }
+
     private Task DeleteVolumeAsync(VolumeListItem row, XamlRoot? xamlRoot) =>
         RunOperationAsync(async token =>
         {
@@ -922,6 +978,14 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     private RuntimeCapabilityContext NetworkCapabilityContext() => VolumeCapabilityContext();
 
+    private RuntimeCapabilityContext ContainerCapabilityContext() => new(
+        viewModel.Environment?.ClientVersion,
+        viewModel.Environment?.ClientVersion,
+        "3.0.3",
+        Environment.OSVersion.Version.Build,
+        HostArchitecture.Current(),
+        AppServices.DistributionChannel);
+
     private async Task PullImageAsync()
     {
         await RunOperationAsync(async token =>
@@ -963,6 +1027,45 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         }, validation: true);
     }
 
+    private async Task ReadResourceUsageAsync()
+    {
+        try
+        {
+            UpdateResourceUsageContext();
+            if (!await resourceUsage.ReadWithConsentAsync(
+                    (content, token) => ContentDialogPresenter.ConfirmAsync(
+                        Root.XamlRoot, content, token, dialog =>
+                            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(
+                                dialog, ContainerResourceUsageDialog.ConsentAutomationId)),
+                    lifetime.Token) &&
+                (!resourceUsage.HasRows || !resourceUsage.HasCapture))
+                return;
+
+            while (!lifetime.IsCancellationRequested)
+            {
+                ContainerResourceUsageDialog? completed = null;
+                if (!await ContentDialogPresenter.ShowOwnedAsync(
+                        Root.XamlRoot,
+                        () => completed = new(resourceUsage),
+                        null, lifetime.Token))
+                    return;
+                if (completed is not { RefreshRequested: true } ||
+                    lifetime.IsCancellationRequested)
+                    return;
+                UpdateResourceUsageContext();
+                if (!await resourceUsage.ReadWithConsentAsync(
+                        (content, token) => ContentDialogPresenter.ConfirmAsync(
+                            Root.XamlRoot, content, token, dialog =>
+                                Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(
+                                    dialog, ContainerResourceUsageDialog.ConsentAutomationId)),
+                        lifetime.Token) &&
+                    !resourceUsage.HasRows)
+                    return;
+            }
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+    }
+
     private async Task LogsAsync()
     {
         if (!viewModel.Containers.CanReadLogs || connectedSession is null ||
@@ -970,14 +1073,20 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             return;
         await ContentDialogPresenter.ShowOwnedAsync(Root.XamlRoot, () => new ContainerDetailsDialog(
             strings,
+            viewModel.Containers,
             new(strings, token => InspectContainerAsync(container, token),
                 viewModel.Containers.CreateInspectReporter(container), container),
             pages.CreatePortLinks(),
+            container,
             (options, token) => CreateLogSourceAsync(container, options, token),
             AppWindow.Id, lifetime.Token)
         {
             RequestedTheme = DialogTheme.Of(Root.XamlRoot)
         }, dialog => dialog.SelectLogsTab(), lifetime.Token);
+        if (viewModel.Containers.TakeRequestedMutation(container) is { } action &&
+            !lifetime.IsCancellationRequested &&
+            viewModel.Containers.CanMutate(container, action))
+            await MutateContainerAsync(container, action, Root.XamlRoot);
     }
 
     private Task<IContainerLogSource> CreateLogSourceAsync(
@@ -1083,6 +1192,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         var previousSnapshotText = SnapshotText.Text;
         inventory = snapshot;
         viewModel.Containers.Apply(snapshot.Containers, snapshot.CapturedAt);
+        viewModel.Containers.SetMutationContext(
+            connectedSession, connectedSession, ContainerCapabilityContext());
         viewModel.Images.Apply(snapshot.Images, snapshot.Containers, snapshot.CapturedAt);
         viewModel.Volumes.SetSessionConnected(true);
         viewModel.Networks.SetSessionConnected(connectedSession);
@@ -1131,6 +1242,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         connectedSession = null;
         inventory = null;
         viewModel.Containers.Apply(null);
+        viewModel.Containers.SetMutationContext(null, null, null);
         viewModel.Images.Apply(null);
         viewModel.Volumes.SetSessionConnected(false);
         viewModel.Networks.SetSessionConnected(null);
@@ -1274,6 +1386,68 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 strings.GetString(key), path));
     }
 
+    private async void WatchEvents_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await WatchEventsCoreAsync();
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            ShowOperationFailureNotice(error);
+        }
+    }
+
+    private async Task WatchEventsCoreAsync()
+    {
+        if (ownedSession.Lifecycle is not { State: SessionState.Running } owner ||
+            owner.Target != connectedSession || Root.XamlRoot is not { } root)
+            return;
+        var target = owner.Target;
+#if PODWIN_UI_SMOKE
+        var source = NativeSmokeRuntime.Instance.CreateEventSource();
+#else
+        var source = ownedTelemetry.CreateEventSource(target);
+#endif
+        SessionEventsDialog? active = null;
+        void OwnerChanged(SessionState state)
+        {
+            if (ownedSession.Lifecycle is not { State: SessionState.Running } current ||
+                current.Target != target)
+                DispatcherQueue.TryEnqueue(async () =>
+                {
+                    try
+                    {
+                        if (active is not null)
+                            await active.TargetChangedAsync();
+                    }
+                    catch (Exception error) when (error is not OperationCanceledException)
+                    {
+                        ShowOperationFailureNotice(error);
+                    }
+                });
+        }
+        SessionEventsDialog CreateDialog()
+        {
+            var dialog = new SessionEventsDialog(root, target, source, strings);
+            dialog.OperationFailed += ShowOperationFailureNotice;
+            return active = dialog;
+        }
+        ownedSession.StateChanged += OwnerChanged;
+        try
+        {
+            await ContentDialogPresenter.ShowOwnedAsync(
+                root,
+                CreateDialog,
+                null,
+                lifetime.Token);
+        }
+        finally
+        {
+            ownedSession.StateChanged -= OwnerChanged;
+        }
+    }
+
     private void UpdateControls()
     {
 #if PODWIN_DIRECT
@@ -1297,18 +1471,44 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         var hasTarget = flowIdle && sessionFlow.Target is not null;
         ObserveOwnedSessionButton.IsEnabled = hasTarget;
         TerminateOwnedSessionButton.IsEnabled = hasTarget && sessionFlow.State != SessionState.Stopped;
+        WatchEventsButton.IsEnabled = canUseRuntime && CanWatchEvents;
         var canRefresh = canUseRuntime && connectedSession is not null;
         viewModel.Containers.CanRefresh = viewModel.Images.CanRefresh = canRefresh;
+        viewModel.Containers.SetMutationContext(
+            connectedSession, connectedSession, ContainerCapabilityContext());
         viewModel.Volumes.CanRefresh = canRefresh;
         viewModel.Images.Pull.IsOwnerRunning = channelCapabilities.SupportsImagePull &&
             ownedSession.Lifecycle is { State: SessionState.Running } owner &&
             owner.Target == connectedSession;
         viewModel.Images.Pull.HasRunningOwner = canUseRuntime && viewModel.Images.Pull.IsOwnerRunning;
+        UpdateResourceUsageContext();
         BusyRing.IsActive = busy;
         ApplySessionStatus();
         sessionFlyout.ApplyAccent();
         // Enabled state and visibility are final here; make sure focus still lives inside an open flyout.
         sessionFlyout.KeepFocus();
+    }
+
+    private bool CanWatchEvents =>
+        ownedSession.Lifecycle is { State: SessionState.Running } owner &&
+        owner.Target == connectedSession;
+
+    private void UpdateResourceUsageContext()
+    {
+        var owner = ownedSession.Lifecycle;
+        var qualified = viewModel.Environment is not null &&
+            RuntimeCapabilities.Evaluate(ContainerCapabilityContext(), RuntimeOperation.JsonStats).IsAvailable;
+        var reason = connectedSession is null
+            ? strings.GetString("ResourceUsageDisconnected")
+            : owner is null || owner.Target != connectedSession
+                ? strings.GetString("ResourceUsageExternal")
+                : owner.State != SessionState.Running
+                    ? strings.GetString("ResourceUsageOwnerNotRunning")
+                    : !qualified
+                        ? strings.GetString("ResourceUsageUnsupported")
+                        : "";
+        resourceUsage.UpdateContext(new(
+            connectedSession, owner?.Target, owner?.State ?? SessionState.Unknown, qualified, reason));
     }
 
     private bool CanUseRuntime()
@@ -1813,7 +2013,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         DispatcherQueue.TryEnqueue(() =>
         {
             if (!closing)
+            {
                 ApplyNavigationPaneTextScale(sender.TextScaleFactor);
+                ScheduleTitleBarPassthroughRefresh();
+            }
         });
 
     private void ApplyNavigationPaneTextScale(double textScaleFactor) =>

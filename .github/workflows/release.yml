@@ -154,6 +154,8 @@ jobs:
           }
           .\tools\Test-UiSmokePayload.ps1 -Assembly artifacts\publish\PodWin.dll -Mode Production
           if ($LASTEXITCODE -ne 0) { throw 'The published payload contains the test-only smoke runtime.' }
+          .\tools\Test-PriResources.ps1 -Pri artifacts\publish\PodWin.pri
+          if ($LASTEXITCODE -ne 0) { throw 'The published payload contains unapproved UI languages.' }
       - name: Package Direct release artifacts and checksum every deliverable
         run: |
           $ErrorActionPreference = 'Stop'

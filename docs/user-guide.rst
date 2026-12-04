@@ -27,7 +27,7 @@ Getting started
   <https://learn.microsoft.com/windows/wsl/wsl-container>`_ for prerequisites. PodWin
   does not bundle, install, or update WSL or WSLc, and it does not elevate permissions.
 * **Supported WSLc clients:** This version supports WSLc clients 3.0.3 and 3.0.4.
-* **Qualified WSLc 3.0.5:** With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. Stats and events are Core-only and are not shown in the UI.
+* **Qualified WSLc 3.0.5:** With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Events remain Core-only.
 * **PodWin-owned sessions and SDK routes:** Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route. Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running.
 * **Volume and SDK limits:** On WSLc 3.0.5, volume removal works only on the qualified x64 builds 26100, 26200 and 26300; ordinary container actions stay unavailable. On Windows 11 24H2 and 25H2 (builds 26100 and 26200), owned-session, image-pull, and agent-sandbox SDK routes require the installed WSLc 3.0.5 runtime; installed runtimes 3.0.3 and 3.0.4 remain qualified for those SDK routes only on build 26300. CLI reads remain independent of the installed runtime.
 * **Other client versions:** With another client version, PodWin explains the mismatch and does not create the owned session or pull images.
@@ -44,7 +44,10 @@ Getting started
 * **Settings location:** It is also available from **Settings > About PodWin > User guide**.
 * **First-run setup:** The first-run card on the default page links to this guide and shows four live steps: prerequisites, session storage, the owned PodWin session, and the connected state.
 * **Owned-session steps:** The owned-session step advances from **Create session** or **Reconnect** to **Check state**, then **Connect**. It uses no browser, network request, or external file association.
-* **Offline behavior:** HTTPS links open in your browser; images are not shown in this view. A missing or unreadable guide shows an error in the dialog and does not change discovery or inventory state.
+* **Offline behavior:** HTTPS links on ``podwin.app``, ``apps.microsoft.com``, and
+  ``learn.microsoft.com`` open in your browser; images are not shown in this view.
+  A missing or unreadable guide shows an error in the dialog and does not change
+  discovery or inventory state.
 
 Install channels
 ~~~~~~~~~~~~~~~~
@@ -329,6 +332,7 @@ health.
   rows to copy their full IDs. Copy writes to the Windows clipboard, so review IDs before
   you share them. A successful refresh keeps unchanged rows selected and drops changed or
   removed rows. A failed or stale read, or a connection change, clears the selection.
+* Choose **Read resource usage** on the Containers page. The action asks for consent for the exact PodWin-owned session and defaults to **Cancel**. One confirmed read lists CPU and memory for every running container in the PodWin-owned session; the dialog does not live-update or stream stats. Choose **Refresh** only to prompt for consent again and take another snapshot. If the runtime does not report CPU or memory, PodWin shows **Not reported**. A stale banner and stale status mean the displayed snapshot is no longer current for the session context.
 
 Rows are point-in-time results. After a failed refresh, retained rows are labeled last known
 or **Stale**. Copy and log actions need a current successful snapshot.
@@ -460,6 +464,10 @@ separately. The overview provides selectable metadata and a copy action for the 
 Option, label, and status values are redacted by default. **Reveal values** exposes them
 only in that open dialog; the action then reads **Values revealed**. Closing the dialog
 discards the details.
+
+.. figure:: images/synthetic/volumes-light.png
+   :alt: PodWin title bar reading "WSLc container manager"; Volumes page in light theme showing the Filter volumes field, Sort: Name (A-Z), Refresh, and centered Volume inventory not read empty state with a Read volume inventory action.
+   :width: 100%
 
 Refresh and inspect errors are shown as failures, never as successful empty inventories.
 If a refresh fails after a successful read, PodWin keeps the last snapshot visibly marked as

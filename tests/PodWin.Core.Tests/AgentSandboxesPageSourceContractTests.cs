@@ -61,6 +61,7 @@ public sealed class AgentSandboxesPageSourceContractTests
         Assert.Equal("{x:Bind ViewModel.LastAction, Mode=OneWay}", (string?)infoBar.Attribute("Message"));
         Assert.Equal("{x:Bind local:AgentSandboxesPage.ActionSeverity(ViewModel.HasLastActionError), Mode=OneWay}",
             (string?)infoBar.Attribute("Severity"));
+        Assert.Null(infoBar.Attribute("AutomationProperties.ItemStatus"));
         var detail = Assert.Single(infoBar.Descendants(ui + "Expander"));
         Assert.Equal("{x:Bind ViewModel.HasLastActionError, Mode=OneWay}",
             (string?)detail.Attribute("Visibility"));
@@ -70,6 +71,11 @@ public sealed class AgentSandboxesPageSourceContractTests
         Assert.Contains(
             "public static InfoBarSeverity ActionSeverity(bool hasError) =>\n" +
             "        hasError ? InfoBarSeverity.Error : InfoBarSeverity.Informational;",
+            code, StringComparison.Ordinal);
+        Assert.Contains("#if PODWIN_UI_SMOKE", code, StringComparison.Ordinal);
+        Assert.Contains(
+            "AutomationProperties.SetItemStatus(\n" +
+            "            AgentSandboxesLastAction, ActionSeverity(ViewModel.HasLastActionError).ToString());",
             code, StringComparison.Ordinal);
     }
 
@@ -95,6 +101,35 @@ public sealed class AgentSandboxesPageSourceContractTests
             SourceTree.Read(@"src\PodWin.App\AgentSandboxesPage.xaml.cs"), StringComparison.Ordinal);
         Assert.DoesNotContain(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpConnectSession");
+    }
+
+    [Fact]
+    public void EmptyStateStaysAheadOfSecondarySectionsAndFirstRunActionsRemainReachable()
+    {
+        var page = Load();
+        var ordered = page.Descendants().ToList();
+        var emptyState = page.Descendants().Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesEmptyState");
+        var registry = page.Descendants().Single(element =>
+            (string?)element.Attribute(xaml + "Uid") == "AgentSandboxesRegistryHeading");
+        var scope = page.Descendants().Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesPolicyQualifier");
+        var retained = page.Descendants().Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesRetainedHeading");
+
+        Assert.True(ordered.IndexOf(emptyState) < ordered.IndexOf(registry));
+        Assert.True(ordered.IndexOf(emptyState) < ordered.IndexOf(scope));
+        Assert.True(ordered.IndexOf(emptyState) < ordered.IndexOf(retained));
+
+        var shell = Load("MainWindow.xaml");
+        var setupCard = shell.Descendants().Single(element =>
+            (string?)element.Attribute(xaml + "Name") == "FirstRunSetupCard");
+        var setupScroll = Assert.Single(setupCard.Descendants(ui + "ScrollViewer"));
+        Assert.Equal("True", (string?)setupScroll.Attribute("BringIntoViewOnFocusChange"));
+        Assert.All(
+            ["FirstRunCheckAgain", "FirstRunStorageAction", "FirstRunSessionAction"],
+            automationId => Assert.Single(setupScroll.Descendants(), element =>
+                (string?)element.Attribute("AutomationProperties.AutomationId") == automationId));
     }
 
     [Fact]
@@ -211,6 +246,7 @@ public sealed class AgentSandboxesPageSourceContractTests
             (string?)logs.Attribute("AutomationProperties.AutomationId"));
         Assert.Equal("AgentSandboxLogs", (string?)logs.Attribute(xaml + "Uid"));
         Assert.Equal("Collapsed", (string?)logs.Attribute("Visibility"));
+        Assert.Equal("LogsButton_Loaded", (string?)logs.Attribute("Loaded"));
         var code = SourceTree.Read(@"src\PodWin.App\AgentSandboxesPage.xaml.cs");
         Assert.Contains("CriticalButtonResources", code, StringComparison.Ordinal);
         Assert.Contains("ms-appx:///Styles/CriticalButtonResources.xaml", code,
@@ -247,11 +283,11 @@ public sealed class AgentSandboxesPageSourceContractTests
         Assert.Equal("{x:Bind CopyPathName}", (string?)copyPath.Attribute("AutomationProperties.Name"));
     }
 
-    private static XDocument Load()
+    private static XDocument Load(string fileName = "AgentSandboxesPage.xaml")
     {
         using var stream = typeof(AgentSandboxesPageSourceContractTests).Assembly
-            .GetManifestResourceStream("PodWin.UiSource.AgentSandboxesPage.xaml")
-            ?? throw new InvalidOperationException("Missing embedded source: AgentSandboxesPage.xaml");
+            .GetManifestResourceStream($"PodWin.UiSource.{fileName}")
+            ?? throw new InvalidOperationException($"Missing embedded source: {fileName}");
         return XDocument.Load(stream);
     }
 

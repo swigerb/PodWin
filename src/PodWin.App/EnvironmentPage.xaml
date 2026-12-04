@@ -18,7 +18,10 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MaxWidth="{StaticResource PodWinReadingMaxWidth}" />
             </Grid.ColumnDefinitions>
-            <StackPanel Grid.Column="0" Style="{StaticResource PodWinReadingLayoutStyle}">
+            <StackPanel x:Name="EnvironmentContent"
+                        Grid.Column="0"
+                        Style="{StaticResource PodWinReadingLayoutStyle}"
+                        SizeChanged="EnvironmentContent_SizeChanged">
                 <InfoBar x:Name="StatusBar" VerticalAlignment="Top"
                          IsOpen="{x:Bind ViewModel.IsStatusVisible, Mode=OneWay}" IsClosable="False"
                          Severity="Warning" Visibility="{x:Bind ViewModel.IsStatusVisible, Mode=OneWay}"
@@ -97,8 +100,14 @@
                                 <TextBlock x:Uid="EnvironmentSessionLabel"
                                            Style="{StaticResource PodWinCaptionStyle}" />
                                 <Border Style="{StaticResource EnvironmentMetricValueContainerStyle}">
-                                    <TextBlock Text="{x:Bind ViewModel.SessionState, Mode=OneWay}"
-                                               Style="{x:Bind MetricStyle(ViewModel.IsSessionStateMeasured), Mode=OneWay}" />
+                                    <Grid>
+                                        <TextBlock Text="{x:Bind ViewModel.SessionStateLayoutText, Mode=OneWay}"
+                                                   Style="{StaticResource EnvironmentMetricValueStyle}"
+                                                   Opacity="0"
+                                                   AutomationProperties.AccessibilityView="Raw" />
+                                        <TextBlock Text="{x:Bind ViewModel.SessionState, Mode=OneWay}"
+                                                   Style="{x:Bind MetricStyle(ViewModel.IsSessionStateMeasured), Mode=OneWay}" />
+                                    </Grid>
                                 </Border>
                             </StackPanel>
                             <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
@@ -106,16 +115,28 @@
                                            Style="{StaticResource PodWinCaptionStyle}"
                                            AutomationProperties.AutomationId="EnvironmentPageReady" />
                                 <Border Style="{StaticResource EnvironmentMetricValueContainerStyle}">
-                                    <TextBlock Text="{x:Bind ViewModel.ContainerCount, Mode=OneWay}"
-                                               Style="{x:Bind MetricStyle(ViewModel.IsInventoryMeasured), Mode=OneWay}" />
+                                    <Grid>
+                                        <TextBlock Text="{x:Bind ViewModel.ContainerCountLayoutText, Mode=OneWay}"
+                                                   Style="{StaticResource EnvironmentMetricValueStyle}"
+                                                   Opacity="0"
+                                                   AutomationProperties.AccessibilityView="Raw" />
+                                        <TextBlock Text="{x:Bind ViewModel.ContainerCount, Mode=OneWay}"
+                                                   Style="{x:Bind MetricStyle(ViewModel.IsInventoryMeasured), Mode=OneWay}" />
+                                    </Grid>
                                 </Border>
                             </StackPanel>
                             <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
                                 <TextBlock x:Uid="EnvironmentImagesLabel"
                                            Style="{StaticResource PodWinCaptionStyle}" />
                                 <Border Style="{StaticResource EnvironmentMetricValueContainerStyle}">
-                                    <TextBlock Text="{x:Bind ViewModel.ImageCount, Mode=OneWay}"
-                                               Style="{x:Bind MetricStyle(ViewModel.IsInventoryMeasured), Mode=OneWay}" />
+                                    <Grid>
+                                        <TextBlock Text="{x:Bind ViewModel.ImageCountLayoutText, Mode=OneWay}"
+                                                   Style="{StaticResource EnvironmentMetricValueStyle}"
+                                                   Opacity="0"
+                                                   AutomationProperties.AccessibilityView="Raw" />
+                                        <TextBlock Text="{x:Bind ViewModel.ImageCount, Mode=OneWay}"
+                                                   Style="{x:Bind MetricStyle(ViewModel.IsInventoryMeasured), Mode=OneWay}" />
+                                    </Grid>
                                 </Border>
                             </StackPanel>
                             <TextBlock x:Uid="EnvironmentInventorySnapshotCaption"
@@ -160,11 +181,17 @@
                                     </Button>
                                 </Border>
                             </Grid>
-                            <TextBlock x:Name="EnvironmentDiscoverConnectedCaption"
-                                       x:Uid="EnvironmentDiscoverConnectedCaption"
-                                       Style="{StaticResource PodWinCaptionStyle}"
-                                       Visibility="{x:Bind local:EnvironmentPage.StatusVisibility(ViewModel.IsDiscoveryHelpVisible), Mode=OneWay}"
-                                       AutomationProperties.AutomationId="EnvironmentDiscoverConnectedCaption" />
+                            <Grid>
+                                <TextBlock x:Uid="EnvironmentDiscoverConnectedCaption"
+                                           Style="{StaticResource PodWinCaptionStyle}"
+                                           Opacity="0"
+                                           AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock x:Name="EnvironmentDiscoverConnectedCaption"
+                                           x:Uid="EnvironmentDiscoverConnectedCaption"
+                                           Style="{StaticResource PodWinCaptionStyle}"
+                                           Visibility="{x:Bind local:EnvironmentPage.StatusVisibility(ViewModel.IsDiscoveryHelpVisible), Mode=OneWay}"
+                                           AutomationProperties.AutomationId="EnvironmentDiscoverConnectedCaption" />
+                            </Grid>
                             <TextBlock Text="{x:Bind ViewModel.SessionsText, Mode=OneWay}"
                                        Style="{x:Bind MetricStyle(ViewModel.IsSessionListMeasured), Mode=OneWay}"
                                        Visibility="{x:Bind local:EnvironmentPage.Invert(ViewModel.HasSessions), Mode=OneWay}"
@@ -243,6 +270,57 @@
                         </StackPanel>
                     </Border>
                 </Grid>
+                <Border Style="{StaticResource PodWinCardStyle}"
+                        AutomationProperties.AutomationId="EnvironmentCapabilitiesCard">
+                    <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
+                            <FontIcon Glyph="&#xE8A1;" Style="{StaticResource PodWinCardHeaderIconStyle}"
+                                      AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Uid="EnvironmentCapabilitiesHeading"
+                                       Style="{StaticResource PodWinSectionTitleStyle}" />
+                        </StackPanel>
+                        <TextBlock x:Uid="EnvironmentCapabilitiesCaption"
+                                   Style="{StaticResource PodWinCaptionStyle}" />
+                        <ItemsControl x:Name="EnvironmentCapabilitiesList"
+                                      x:Uid="EnvironmentCapabilitiesList"
+                                      IsTabStop="False"
+                                      ItemsSource="{x:Bind ViewModel.Capabilities, Mode=OneWay}"
+                                      AutomationProperties.AutomationId="EnvironmentCapabilitiesList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="presentation:EnvironmentCapabilityRow">
+                                    <Grid Padding="{StaticResource PodWinListRowPadding}"
+                                          ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                                          RowSpacing="{StaticResource PodWinSpaceXSmall}"
+                                          IsTabStop="True"
+                                          FocusVisualPrimaryBrush="{ThemeResource SystemControlFocusVisualPrimaryBrush}"
+                                          FocusVisualSecondaryBrush="{ThemeResource SystemControlFocusVisualSecondaryBrush}"
+                                          FocusVisualPrimaryThickness="2"
+                                          FocusVisualSecondaryThickness="1"
+                                          AutomationProperties.AutomationId="{x:Bind AutomationId}"
+                                          AutomationProperties.Name="{x:Bind AutomationName}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="2*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon Glyph="{x:Bind Glyph}"
+                                                  AutomationProperties.AccessibilityView="Raw" />
+                                        <StackPanel Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
+                                            <TextBlock Text="{x:Bind ActionText}"
+                                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                            <TextBlock Text="{x:Bind ReasonText}"
+                                                       Style="{StaticResource PodWinCaptionStyle}"
+                                                       TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Text="{x:Bind StatusText}"
+                                                   Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                   TextWrapping="Wrap" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </Grid>
     </ScrollViewer>

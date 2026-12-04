@@ -29,6 +29,10 @@
                            AutomationProperties.AutomationId="AboutCopyVersionStatus"
                            AutomationProperties.LiveSetting="Polite" />
                 <TextBlock Text="{x:Bind ViewModel.LicenseName}" Style="{StaticResource PodWinCaptionStyle}" />
+                <TextBlock x:Uid="AboutPublisherAttribution"
+                           AutomationProperties.AutomationId="AboutPublisherAttribution"
+                           Style="{StaticResource PodWinCaptionStyle}"
+                           TextWrapping="Wrap" />
             </StackPanel>
         </Grid>
         <InfoBar x:Name="LegalDocumentNotice"
@@ -45,12 +49,13 @@
                            AutomationProperties.HeadingLevel="Level3"
                            Style="{StaticResource PodWinSettingsHeaderStyle}" />
                 <HyperlinkButton x:Name="UserGuideButton" x:Uid="AboutUserGuideLink"
-                                 HorizontalAlignment="Left" Click="UserGuide_Click"
+                                 MinWidth="0" HorizontalAlignment="Left" Click="UserGuide_Click"
                                  AutomationProperties.AutomationId="AboutUserGuideLink">
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
                         <FontIcon Glyph="&#xE82D;" FontFamily="Segoe Fluent Icons"
                                   AutomationProperties.AccessibilityView="Raw" />
-                        <TextBlock x:Uid="AboutUserGuideLabel" VerticalAlignment="Center" />
+                        <TextBlock x:Uid="AboutUserGuideLabel" VerticalAlignment="Center"
+                                   TextWrapping="Wrap" />
                     </StackPanel>
                 </HyperlinkButton>
                 <Expander x:Uid="AboutReleaseNotes" IsExpanded="False"
@@ -97,7 +102,7 @@
                     </StackPanel>
                 </Expander>
                 <HyperlinkButton x:Name="WslcSetupLink" x:Uid="AboutWslcSetupLink"
-                                 HorizontalAlignment="Left"
+                                 MinWidth="0" HorizontalAlignment="Left"
                                  NavigateUri="{x:Bind presentation:DiscoveryNotice.SetupUri}"
                                  ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
                                  AutomationProperties.AutomationId="AboutWslcSetupLink" />
@@ -109,29 +114,29 @@
                 <HyperlinkButton x:Name="WebsiteLink" x:Uid="AboutWebsiteLink"
                                  NavigateUri="https://podwin.app"
                                  ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
-                                 HorizontalAlignment="Left"
+                                 MinWidth="0" HorizontalAlignment="Left"
                                  AutomationProperties.AutomationId="AboutWebsiteLink" />
                 <HyperlinkButton x:Name="SupportLink" x:Uid="AboutSupportLink"
                                  NavigateUri="https://podwin.app/privacy#support"
                                  ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
-                                 HorizontalAlignment="Left"
+                                 MinWidth="0" HorizontalAlignment="Left"
                                  AutomationProperties.AutomationId="AboutSupportLink" />
                 <HyperlinkButton x:Name="FeedbackLink" x:Uid="AboutFeedbackLink"
                                  NavigateUri="https://github.com/swigerb/PodWin/issues/new/choose"
                                  ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
-                                 HorizontalAlignment="Left"
+                                 MinWidth="0" HorizontalAlignment="Left"
                                  AutomationProperties.AutomationId="AboutFeedbackLink" />
                 <HyperlinkButton x:Name="StoreLink" x:Uid="AboutStoreLink"
                                  NavigateUri="ms-windows-store://pdp/?productid=9P48Q1CXZ8KH"
                                  Visibility="{x:Bind ViewModel.ShowsStoreInstallLink}"
                                  ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
-                                 HorizontalAlignment="Left"
+                                 MinWidth="0" HorizontalAlignment="Left"
                                  AutomationProperties.AutomationId="AboutStoreLink" />
                 <HyperlinkButton x:Name="StoreWebLink" x:Uid="AboutStoreWebLink"
                                  NavigateUri="https://apps.microsoft.com/detail/9P48Q1CXZ8KH"
                                  Visibility="{x:Bind ViewModel.ShowsStoreWebListingLink}"
                                  ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
-                                 HorizontalAlignment="Left"
+                                 MinWidth="0" HorizontalAlignment="Left"
                                  AutomationProperties.AutomationId="AboutStoreWebLink" />
             </StackPanel>
             <StackPanel Grid.Column="2" Spacing="{StaticResource PodWinSpaceXSmall}">
@@ -140,6 +145,7 @@
                            Style="{StaticResource PodWinSettingsHeaderStyle}" />
                 <HyperlinkButton x:Name="LicenseButton"
                                  ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                 MinWidth="0" HorizontalAlignment="Left"
                                  Content="{x:Bind ViewModel.LicenseActionText}"
                                  AutomationProperties.Name="{x:Bind ViewModel.LicenseActionText}"
                                  AutomationProperties.AutomationId="AboutLicenseButton"
@@ -147,6 +153,7 @@
                                  Command="{x:Bind ViewModel.OpenLicenseCommand}" />
                 <HyperlinkButton x:Name="NoticeButton"
                                  ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                 MinWidth="0" HorizontalAlignment="Left"
                                  Content="{x:Bind ViewModel.NoticeActionText}"
                                  AutomationProperties.Name="{x:Bind ViewModel.NoticeActionText}"
                                  AutomationProperties.AutomationId="AboutNoticeButton"
@@ -154,6 +161,7 @@
                                  Command="{x:Bind ViewModel.OpenNoticeCommand}" />
                 <HyperlinkButton x:Name="ThirdPartyNoticesButton"
                                  ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                 MinWidth="0" HorizontalAlignment="Left"
                                  Content="{x:Bind ViewModel.ThirdPartyNoticesActionText}"
                                  AutomationProperties.Name="{x:Bind ViewModel.ThirdPartyNoticesActionText}"
                                  AutomationProperties.AutomationId="AboutThirdPartyNoticesButton"

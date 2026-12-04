@@ -12,6 +12,13 @@ public enum RuntimeOperation
 public enum RuntimeRoute { None, Cli, SdkOwner }
 public enum RuntimeArchitecture { Unknown, X64, Arm64 }
 public enum RuntimeChannel { Unknown, Direct, Store }
+public enum RuntimeHostUnavailableReason
+{
+    UnsupportedWindowsBuild,
+    UnreviewedSdkWindowsBuild,
+    UnsupportedArchitecture,
+    UnknownChannel
+}
 
 public sealed record RuntimeCapabilityContext(
     string? ClientVersion,
@@ -51,6 +58,9 @@ public static class RuntimeCapabilities
 
     public static bool IsReviewedSandboxClientVersion(string? version) =>
         VersionUnavailableReason(version, "WSLc client", sandboxMaxPatch) is null;
+
+    public static bool IsVersionObserved(string? version) =>
+        Version.TryParse(version, out var parsed) && parsed.Build >= 0 && version == parsed.ToString();
 
     /// <summary>
     /// Version baseline for discovery and owned-session identity on the Images pull path. It also admits 3.0.5, which is
@@ -169,7 +179,7 @@ public static class RuntimeCapabilities
         if (evaluateInstalledRuntime && operation == RuntimeOperation.SandboxStreamProcess &&
             runtimeReason is null && !IsPatch5(context.InstalledRuntimeVersion))
             reasons.Add("Stream-mode process IO is qualified only with WSLc runtime 3.0.5.");
-        reasons.AddRange(HostUnavailableReasons(context, route));
+        reasons.AddRange(HostUnavailableReasonCodes(context, route).Select(HostUnavailableReasonMessage));
         if (evaluateInstalledRuntime && route == RuntimeRoute.SdkOwner && runtimeReason is null &&
             IsWslc305OnlySdkWindowsBuild(context.WindowsBuild) &&
             !IsPatch5(context.InstalledRuntimeVersion))
@@ -182,19 +192,34 @@ public static class RuntimeCapabilities
         return new(operation, route, reasons.AsReadOnly());
     }
 
-    internal static IReadOnlyList<string> HostUnavailableReasons(RuntimeCapabilityContext context, RuntimeRoute route)
+    public static IReadOnlyList<RuntimeHostUnavailableReason> HostUnavailableReasonCodes(
+        RuntimeCapabilityContext context, RuntimeRoute route)
     {
-        List<string> reasons = [];
+        ArgumentNullException.ThrowIfNull(context);
+        List<RuntimeHostUnavailableReason> reasons = [];
         if (context.WindowsBuild is not >= 22621)
-            reasons.Add("Windows 11 build 22621 or later is required; the OS build is missing or unsupported.");
+            reasons.Add(RuntimeHostUnavailableReason.UnsupportedWindowsBuild);
         else if (route == RuntimeRoute.SdkOwner && !IsReviewedWslc305WindowsBuild(context.WindowsBuild))
-            reasons.Add("SDK execution is unverified on this OS build; only builds 26100, 26200 and 26300 have reviewed probe evidence.");
+            reasons.Add(RuntimeHostUnavailableReason.UnreviewedSdkWindowsBuild);
         if (context.Architecture != RuntimeArchitecture.X64)
-            reasons.Add("Native execution is qualified only for x64; ARM64 and unknown architectures remain gated.");
+            reasons.Add(RuntimeHostUnavailableReason.UnsupportedArchitecture);
         if (context.Channel is not (RuntimeChannel.Direct or RuntimeChannel.Store))
-            reasons.Add("The distribution channel is unknown.");
+            reasons.Add(RuntimeHostUnavailableReason.UnknownChannel);
         return reasons.AsReadOnly();
     }
+
+    private static string HostUnavailableReasonMessage(RuntimeHostUnavailableReason reason) => reason switch
+    {
+        RuntimeHostUnavailableReason.UnsupportedWindowsBuild =>
+            "Windows 11 build 22621 or later is required; the OS build is missing or unsupported.",
+        RuntimeHostUnavailableReason.UnreviewedSdkWindowsBuild =>
+            "SDK execution is unverified on this OS build; only builds 26100, 26200 and 26300 have reviewed probe evidence.",
+        RuntimeHostUnavailableReason.UnsupportedArchitecture =>
+            "Native execution is qualified only for x64; ARM64 and unknown architectures remain gated.",
+        RuntimeHostUnavailableReason.UnknownChannel =>
+            "The distribution channel is unknown.",
+        _ => throw new ArgumentOutOfRangeException(nameof(reason))
+    };
 
     private static bool IsReviewedWslc305WindowsBuild(int? value) =>
         value is int build && reviewedWslc305WindowsBuilds.Contains(build);
@@ -206,11 +231,11 @@ public static class RuntimeCapabilities
 
     private static string? VersionUnavailableReason(string? value, string axis, int maxPatch)
     {
-        if (!Version.TryParse(value, out var version) || version.Build < 0 ||
-            value != version.ToString())
+        if (!IsVersionObserved(value))
         {
             return $"{axis} version is missing or malformed.";
         }
+        var version = Version.Parse(value!);
         if (version.Major != 3 || version.Minor != 0 ||
             version.Build < 3 || version.Build > maxPatch ||
             version.Revision is not (-1 or 0))

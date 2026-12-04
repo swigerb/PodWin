@@ -92,7 +92,9 @@ public sealed partial class ContainerDetailsViewModel(
                 return;
             }
 
-            var nextRedactor = new ContainerInspectRedactor(rawJson);
+            var nextRedactor = new ContainerInspectRedactor(
+                rawJson,
+                strings.GetString("SensitiveValueRedacted"));
             var parsedInspect = WslcJson.ParseContainerInspect(rawJson);
             redactor = nextRedactor;
             inspect = parsedInspect;

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using PodWin.Core;
 using PodWin.Presentation;
+using System.Globalization;
 
 namespace PodWin.Core.Tests;
 
@@ -67,9 +68,10 @@ public sealed class LocalDiagnosticsTests : IDisposable
         var lines = File.ReadAllLines(LogPath);
         Assert.EndsWith(" SandboxStorageRemoved HResult=none", lines[0], StringComparison.Ordinal);
         Assert.EndsWith(" SandboxStorageRemovalIncomplete HResult=-2147024751", lines[1], StringComparison.Ordinal);
-        Assert.DoesNotContain(id.ToString("N"), File.ReadAllText(LogPath), StringComparison.Ordinal);
-        Assert.DoesNotContain(directory, File.ReadAllText(LogPath), StringComparison.Ordinal);
-        Assert.DoesNotContain("4096", File.ReadAllText(LogPath), StringComparison.Ordinal);
+        var payloads = Payloads(LogPath);
+        Assert.All(payloads, payload => Assert.DoesNotContain(id.ToString("N"), payload, StringComparison.Ordinal));
+        Assert.All(payloads, payload => Assert.DoesNotContain(directory, payload, StringComparison.Ordinal));
+        Assert.All(payloads, payload => Assert.DoesNotContain("4096", payload, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -115,6 +117,17 @@ public sealed class LocalDiagnosticsTests : IDisposable
         logger.Log(LogLevel.Warning, new EventId(id),
             new Dictionary<string, object?> { ["HResult"] = code, ["message"] = "private prose" },
             null, (_, _) => throw new InvalidOperationException("Formatter must never run."));
+
+    private static string[] Payloads(string logPath) =>
+        File.ReadAllLines(logPath)
+            .Select(line =>
+            {
+                var separator = line.IndexOf(' ');
+                Assert.True(separator > 0 && DateTimeOffset.TryParseExact(line[..separator], "O",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out _), line);
+                return line[(separator + 1)..];
+            })
+            .ToArray();
 
     public void Dispose()
     {

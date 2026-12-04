@@ -223,14 +223,17 @@ public sealed class OwnedRuntimeTelemetryTests
         harness.Script($"[Console]::Write({Quote(Fixture(true))}); Start-Sleep -Seconds 60");
         using var cancellation = new CancellationTokenSource();
         var reader = harness.Telemetry.CreateEventSource(harness.Target).SubscribeAsync(cancellation.Token).GetAsyncEnumerator();
+        var pending = reader.MoveNextAsync().AsTask();
+        var bodyFailed = false;
         try
         {
-            Assert.True(await reader.MoveNextAsync().AsTask().WaitAsync(timeout));
-            using var child = Process.GetProcessById(int.Parse(await File.ReadAllTextAsync(harness.Marker), CultureInfo.InvariantCulture));
+            Assert.True(await pending.WaitAsync(timeout));
+            using var child = Process.GetProcessById(int.Parse(await ReadMarkerAsync(harness.Marker), CultureInfo.InvariantCulture));
             if (cancel)
             {
                 cancellation.Cancel();
-                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reader.MoveNextAsync().AsTask().WaitAsync(timeout));
+                pending = reader.MoveNextAsync().AsTask();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending.WaitAsync(timeout));
             }
             await reader.DisposeAsync().AsTask().WaitAsync(timeout);
             await child.WaitForExitAsync().WaitAsync(timeout);
@@ -238,7 +241,15 @@ public sealed class OwnedRuntimeTelemetryTests
             await harness.Owner.DisposeAsync().AsTask().WaitAsync(timeout);
             Assert.True(harness.Native.Disposed);
         }
-        finally { await reader.DisposeAsync(); }
+        catch
+        {
+            bodyFailed = true;
+            throw;
+        }
+        finally
+        {
+            await DisposeIteratorAfterBodyAsync(reader, cancellation, pending, timeout, bodyFailed);
+        }
     }
 
     [Theory]
@@ -248,23 +259,38 @@ public sealed class OwnedRuntimeTelemetryTests
     {
         await using var harness = await Harness.CreateAsync();
         harness.Script("Start-Sleep -Seconds 60");
-        await using var reader = harness.Telemetry.CreateEventSource(harness.Target).SubscribeAsync(default).GetAsyncEnumerator();
+        using var cancellation = new CancellationTokenSource();
+        var reader = harness.Telemetry.CreateEventSource(harness.Target).SubscribeAsync(cancellation.Token).GetAsyncEnumerator();
         var pending = reader.MoveNextAsync().AsTask();
-        await WaitForFile(harness.Marker);
-        using var child = Process.GetProcessById(int.Parse(await File.ReadAllTextAsync(harness.Marker), CultureInfo.InvariantCulture));
-        await using (var helper = await harness.Owner.AcquireHelperLeaseAsync(harness.Target, default).WaitAsync(timeout))
-            Assert.Empty((await helper.ReadInventoryAsync(default).WaitAsync(timeout)).Containers);
-        if (terminated)
-            harness.Native.Terminate();
-        else
-            Assert.Equal(SessionState.Unknown, await harness.Owner.Lifecycle!.ObserveAsync(default).WaitAsync(timeout));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => pending.WaitAsync(timeout));
-        await child.WaitForExitAsync().WaitAsync(timeout);
-        Assert.True(child.HasExited);
-        var checks = harness.Prerequisites.Calls.Count;
-        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Read(true, harness.Target, default));
-        Assert.Equal(checks, harness.Prerequisites.Calls.Count);
-        Assert.Equal(terminated ? SessionState.Stopped : SessionState.Unknown, harness.Owner.Lifecycle!.State);
+        var bodyFailed = false;
+        try
+        {
+            await WaitForFile(harness.Marker);
+            using var child = Process.GetProcessById(int.Parse(await ReadMarkerAsync(harness.Marker), CultureInfo.InvariantCulture));
+            await using (var helper = await harness.Owner.AcquireHelperLeaseAsync(harness.Target, default).WaitAsync(timeout))
+                Assert.Empty((await helper.ReadInventoryAsync(default).WaitAsync(timeout)).Containers);
+            if (terminated)
+                harness.Native.Terminate();
+            else
+                Assert.Equal(SessionState.Unknown, await harness.Owner.Lifecycle!.ObserveAsync(default).WaitAsync(timeout));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => pending.WaitAsync(timeout));
+            await child.WaitForExitAsync().WaitAsync(timeout);
+            Assert.True(child.HasExited);
+            var checks = harness.Prerequisites.Calls.Count;
+            await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Read(true, harness.Target, default));
+            Assert.Equal(checks, harness.Prerequisites.Calls.Count);
+            Assert.Equal(terminated ? SessionState.Stopped : SessionState.Unknown, harness.Owner.Lifecycle!.State);
+        }
+        catch
+        {
+            bodyFailed = true;
+            throw;
+        }
+        finally
+        {
+            await DisposeIteratorAfterBodyAsync(reader, cancellation, pending, timeout,
+                bodyFailed);
+        }
     }
 
     [Fact]
@@ -272,20 +298,34 @@ public sealed class OwnedRuntimeTelemetryTests
     {
         await using var harness = await Harness.CreateAsync();
         harness.Script("Start-Sleep -Seconds 60");
-        await using var reader = harness.Telemetry.CreateEventSource(harness.Target).SubscribeAsync(default).GetAsyncEnumerator();
+        using var cancellation = new CancellationTokenSource();
+        var reader = harness.Telemetry.CreateEventSource(harness.Target).SubscribeAsync(cancellation.Token).GetAsyncEnumerator();
         var pending = reader.MoveNextAsync().AsTask();
-        await WaitForFile(harness.Marker);
-        using var child = Process.GetProcessById(int.Parse(await File.ReadAllTextAsync(harness.Marker), CultureInfo.InvariantCulture));
+        var bodyFailed = false;
+        try
+        {
+            await WaitForFile(harness.Marker);
+            using var child = Process.GetProcessById(int.Parse(await ReadMarkerAsync(harness.Marker), CultureInfo.InvariantCulture));
 
-        var disposal = harness.Owner.DisposeAsync().AsTask();
-        await Assert.ThrowsAsync<InvalidOperationException>(() => pending.WaitAsync(timeout));
-        await disposal.WaitAsync(timeout);
-        await child.WaitForExitAsync().WaitAsync(timeout);
+            var disposal = harness.Owner.DisposeAsync().AsTask();
+            await Assert.ThrowsAsync<InvalidOperationException>(() => pending.WaitAsync(timeout));
+            await disposal.WaitAsync(timeout);
+            await child.WaitForExitAsync().WaitAsync(timeout);
 
-        Assert.True(child.HasExited);
-        Assert.True(harness.Native.Disposed);
-        Assert.Equal(SessionState.Unknown, harness.Owner.Lifecycle!.State);
-        await harness.Owner.DisposeAsync().AsTask().WaitAsync(timeout);
+            Assert.True(child.HasExited);
+            Assert.True(harness.Native.Disposed);
+            Assert.Equal(SessionState.Unknown, harness.Owner.Lifecycle!.State);
+            await harness.Owner.DisposeAsync().AsTask().WaitAsync(timeout);
+        }
+        catch
+        {
+            bodyFailed = true;
+            throw;
+        }
+        finally
+        {
+            await DisposeIteratorAfterBodyAsync(reader, cancellation, pending, timeout, bodyFailed);
+        }
     }
 
     [Fact]
@@ -296,12 +336,26 @@ public sealed class OwnedRuntimeTelemetryTests
         using var cancellation = new CancellationTokenSource();
         var pending = harness.Telemetry.ReadStatsSnapshotAsync(harness.Target, cancellation.Token);
         await WaitForFile(harness.Marker);
-        using var child = Process.GetProcessById(int.Parse(await File.ReadAllTextAsync(harness.Marker), CultureInfo.InvariantCulture));
+        using var child = Process.GetProcessById(int.Parse(await ReadMarkerAsync(harness.Marker), CultureInfo.InvariantCulture));
         cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending.WaitAsync(timeout));
         await child.WaitForExitAsync().WaitAsync(timeout);
         Assert.True(child.HasExited);
         Assert.Equal(SessionState.Unknown, harness.Owner.Lifecycle!.State);
+    }
+
+    [Fact]
+    public async Task SuccessfulStatsSnapshotCanBeEmpty()
+    {
+        await using var harness = await Harness.CreateAsync();
+        harness.Script("exit 0");
+
+        var samples = await harness.Telemetry.ReadStatsSnapshotAsync(
+            harness.Target, default).WaitAsync(timeout);
+
+        Assert.Empty(samples);
+        Assert.Equal([RuntimeOperation.JsonStats], harness.Prerequisites.Calls);
+        Assert.Equal(SessionState.Running, harness.Owner.Lifecycle!.State);
     }
 
     [Fact]
@@ -342,10 +396,54 @@ public sealed class OwnedRuntimeTelemetryTests
         return rows;
     }
 
+    private static async Task DisposeIteratorAfterBodyAsync(
+        IAsyncDisposable reader, CancellationTokenSource cancellation, Task pending,
+        TimeSpan timeout, bool bodyFailed)
+    {
+        cancellation.Cancel();
+        try
+        {
+            await pending.WaitAsync(timeout);
+        }
+        catch (Exception)
+        {
+        }
+
+        try
+        {
+            await reader.DisposeAsync().AsTask().WaitAsync(timeout);
+        }
+        catch (Exception)
+        {
+            if (!bodyFailed)
+                throw;
+        }
+    }
+
     private static async Task WaitForFile(string path)
         => await WaitForFile(
             path, timeout,
             $"The child did not create its startup marker within {timeout.TotalSeconds:0} seconds.");
+
+    private static async Task<string> ReadMarkerAsync(string path)
+    {
+        using var deadline = new CancellationTokenSource(timeout);
+        while (true)
+        {
+            try
+            {
+                await using var stream = new FileStream(
+                    path, FileMode.Open, FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(stream);
+                return await reader.ReadToEndAsync(deadline.Token);
+            }
+            catch (IOException) when (!deadline.IsCancellationRequested)
+            {
+                await Task.Delay(10, deadline.Token);
+            }
+        }
+    }
 
     private static async Task WaitForFile(
         string path, TimeSpan bound, string timeoutMessage, CancellationToken cancellationToken = default)
@@ -354,8 +452,18 @@ public sealed class OwnedRuntimeTelemetryTests
         deadline.CancelAfter(bound);
         try
         {
-            while (!File.Exists(path) || new FileInfo(path).Length == 0)
+            while (true)
+            {
+                try
+                {
+                    if (File.Exists(path) && new FileInfo(path).Length > 0)
+                        return;
+                }
+                catch (IOException)
+                {
+                }
                 await Task.Delay(10, deadline.Token);
+            }
         }
         catch (OperationCanceledException) when (
             !cancellationToken.IsCancellationRequested && deadline.IsCancellationRequested)

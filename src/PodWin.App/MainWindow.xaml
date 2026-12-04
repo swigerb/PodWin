@@ -281,6 +281,10 @@
                                                     </ResourceDictionary>
                                                 </Button.Resources>
                                             </Button>
+                                            <Button x:Name="WatchEventsButton" x:Uid="SessionEventsAction"
+                                                    HorizontalAlignment="Left" Click="WatchEvents_Click"
+                                                    AutomationProperties.AutomationId="WatchSessionEventsButton"
+                                                    IsEnabled="False" />
                                         </StackPanel>
                                     </StackPanel>
                                 </Grid>
@@ -468,7 +472,8 @@
                         Style="{StaticResource PodWinCardStyle}"
                         AutomationProperties.AutomationId="FirstRunSetupCard"
                         AutomationProperties.AccessibilityView="Content">
-                  <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  <ScrollViewer BringIntoViewOnFocusChange="True"
+                                VerticalScrollBarVisibility="Auto"
                                 HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
                         <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">

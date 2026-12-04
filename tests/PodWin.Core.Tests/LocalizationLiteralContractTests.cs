@@ -122,8 +122,6 @@ public sealed class LocalizationLiteralContractTests
         @"src\PodWin.App\StoreStartup\LaunchAtSignInViewModel.cs",
     ];
 
-    private static string[] SizeUnits { get; } = ["KB", "MB", "GB", "TB", "PB", "KIB", "MIB", "GIB", "TIB", "PIB"];
-
     // Exact "path|literal" pairs, in the same format the scanners report, that are
     // technical or never shown to the user.
     private static HashSet<string> TechnicalLiterals { get; } = new(
@@ -148,6 +146,7 @@ public sealed class LocalizationLiteralContractTests
             @"src\PodWin.App\Controls\PropertyGridControl.xaml.cs|PropertyCopy",
             @"src\PodWin.App\Controls\PropertyGridControl.xaml.cs|PropertyGridMonospaceValueStyle",
             @"src\PodWin.App\Controls\PropertyGridControl.xaml.cs|PropertyGridValueStyle",
+            @"src\PodWin.App\Controls\PropertyGridControl.xaml.cs|Label_",
             @"src\PodWin.App\Controls\PropertyGridControl.xaml.cs|Value_",
             @"src\PodWin.App\Controls\PropertyGridControl.xaml.cs|Copy_",
             @"src\PodWin.App\Controls\PropertyGridControl.xaml.cs|LongPropertyValueExpander",
@@ -169,6 +168,7 @@ public sealed class LocalizationLiteralContractTests
             @"src\PodWin.App\EnvironmentPage.xaml.cs|EnvironmentSessionDisconnect_{}",
             @"src\PodWin.App\CommandPaletteDialog.xaml.cs|GroupedResults",
             @"src\PodWin.App\UserGuideDialog.xaml.cs|CloseButton",
+            @"src\PodWin.App\UserGuideDialog.xaml.cs|UserGuideExternalLink",
             @"src\PodWin.App\MainWindow.xaml.cs|Assets",
             @"src\PodWin.App\MainWindow.xaml.cs|PodWin.ico",
             @"src\PodWin.App\MainWindow.xaml.cs|NavigateSettings",
@@ -220,7 +220,6 @@ public sealed class LocalizationLiteralContractTests
             @"src\PodWin.App\ContainersPage.xaml.cs|ContainersConnectSession",
             @"src\PodWin.App\ContainersPage.xaml.cs|ContainersClearFilters",
             @"src\PodWin.App\ContainersPage.xaml|Auto",
-            @"src\PodWin.App\ImagesPage.xaml|Auto",
             @"src\PodWin.App\ImagesPage.xaml.cs|ImagesConnectSession",
             @"src\PodWin.App\ImagesPage.xaml.cs|ImagesClearFilters",
             @"src\PodWin.App\VolumesPage.xaml.cs|WideVolumes",
@@ -236,7 +235,7 @@ public sealed class LocalizationLiteralContractTests
             @"src\PodWin.App\VolumesPage.xaml.cs|VolumesConnectSession",
             @"src\PodWin.App\VolumesPage.xaml.cs|VolumesReadInventory",
             @"src\PodWin.App\VolumesPage.xaml.cs|VolumesClearFilters",
-            @"src\PodWin.App\MainWindow.xaml.cs|NativeSmoke;Reads={};Trace={};Theme={};CaptionTheme={};Viewport={}x{};RasterizationScale={};TextScale={};HighContrast={};Frame={}x{};Scrolls={};Close={};PassthroughRegions={};CaptionRegions={};Focus={}",
+            @"src\PodWin.App\MainWindow.xaml.cs|NativeSmoke;Reads={};Trace={};Theme={};CaptionTheme={};Viewport={}x{};RasterizationScale={};TextScale={};HighContrast={};Frame={}x{};Scrolls={};Close={};PassthroughRegions={};CaptionRegions={};Focus={};EndpointClipboard={};EndpointClipboardWrites={}",
             @"src\PodWin.App\MainWindow.xaml.cs|NativeSmokeAccessKeyToggle",
             @"src\PodWin.App\MainWindow.xaml.cs|CommandPaletteExpanded",
             @"src\PodWin.App\MainWindow.xaml.cs|CommandPaletteCompact",
@@ -263,7 +262,6 @@ public sealed class LocalizationLiteralContractTests
             @"src\PodWin.Presentation\MainViewModel.cs|Runtime discovery failed. HResult={HResult}.",
             .. new[] { "SchemaVersion", "Theme", "Appearance", "Placement", "AgentSandboxes" }
                 .Select(property => $@"src\PodWin.Presentation\SettingsStore.cs|{property}"),
-            .. SizeUnits.Select(unit => $@"src\PodWin.Presentation\ImagesViewModel.cs|{unit}"),
         ],
         StringComparer.Ordinal);
 

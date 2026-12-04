@@ -167,13 +167,23 @@
                             <ColumnDefinition Width="{StaticResource PodWinVolumeActionsColumnWidth}" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="{x:Bind Name}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                   AutomationProperties.AutomationId="{x:Bind NameCellAutomationId}"
+                                   AutomationProperties.AccessibilityView="Content"
                                    Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                        <TextBlock Grid.Column="1" Text="{x:Bind Driver}" TextWrapping="Wrap" />
-                        <TextBlock Grid.Column="2" Text="{x:Bind Scope}" TextWrapping="Wrap" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind Driver}" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="{x:Bind DriverCellAutomationId}"
+                                   AutomationProperties.AccessibilityView="Content" />
+                        <TextBlock Grid.Column="2" Text="{x:Bind Scope}" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="{x:Bind ScopeCellAutomationId}"
+                                   AutomationProperties.AccessibilityView="Content" />
                         <TextBlock Grid.Column="3" Text="{x:Bind Mountpoint}" TextWrapping="NoWrap"
                                    TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Mountpoint}"
+                                   AutomationProperties.AutomationId="{x:Bind MountpointCellAutomationId}"
+                                   AutomationProperties.AccessibilityView="Content"
                                    Style="{ThemeResource CaptionTextBlockStyle}" />
                         <TextBlock Grid.Column="4" Text="{x:Bind Size}" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="{x:Bind SizeCellAutomationId}"
+                                   AutomationProperties.AccessibilityView="Content"
                                    Typography.NumeralAlignment="Tabular" />
                         <Grid Grid.Column="5" ColumnSpacing="{StaticResource PodWinSpaceSmall}"
                               x:Uid="VolumesRowActionsCell"

@@ -1,0 +1,479 @@
+using PodWin.Core;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+public sealed class ContainerMutationViewModelTests
+{
+    private static readonly RuntimeSession session = new(51, "Dev exact");
+    private static readonly RuntimeCapabilityContext capable = new(
+        "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+    private static readonly string containerId =
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+    [Fact]
+    public void StartConsentNamesExactTargetAndSessionWithNoFlags()
+    {
+        var row = Row(state: "exited");
+
+        var prompt = ContainerMutationConsentText.Start(LocalizationTests.English, session, row);
+
+        Assert.Equal("Start container web?", prompt.Content.Title);
+        Assert.Equal(["web", containerId[..12], session.Name],
+            prompt.Content.Fields.Select(field => field.Value));
+        Assert.Contains("without recreating", prompt.Content.Explanation, StringComparison.OrdinalIgnoreCase);
+        Assert.False(prompt.ShowForce);
+        Assert.False(prompt.ShowRemoveVolumes);
+        Assert.Equal("Cancel", prompt.Content.CloseButton);
+    }
+
+    [Fact]
+    public void DeleteConsentNamesTargetSessionAndRunningStateWithOptionalFlagsOffByDefault()
+    {
+        var row = Row(state: "running");
+
+        var prompt = ContainerMutationConsentText.Remove(LocalizationTests.English, session, row);
+
+        Assert.Equal("Delete container web?", prompt.Content.Title);
+        Assert.Equal(["web", containerId[..12], session.Name, "Yes"],
+            prompt.Content.Fields.Select(field => field.Value));
+        Assert.Contains("cannot be undone", prompt.Content.Explanation, StringComparison.OrdinalIgnoreCase);
+        Assert.True(prompt.ShowForce);
+        Assert.True(prompt.ShowRemoveVolumes);
+        Assert.Equal(default, new ContainerMutationOptions());
+    }
+
+    [Theory]
+    [InlineData("managed")]
+    [InlineData("arm64")]
+    [InlineData("capability")]
+    [InlineData("disconnected")]
+    public void AvailabilityExplainsEveryProtectedGatingReason(string gate)
+    {
+        var model = BuildModel();
+        if (gate == "managed")
+            model.SetManagedContainerIds([containerId]);
+        else if (gate == "arm64")
+            model.SetMutationContext(session, session, capable with { Architecture = RuntimeArchitecture.Arm64 });
+        else if (gate == "capability")
+            model.SetMutationContext(session, session, capable with
+            {
+                ClientVersion = "3.0.5",
+                InstalledRuntimeVersion = "3.0.5"
+            });
+        else
+            model.SetMutationContext(null, session, capable);
+        var row = Assert.Single(model.Items);
+
+        Assert.False(model.CanMutate(row, ContainerMutationAction.Delete));
+        Assert.NotEmpty(model.MutationUnavailableReason(row, ContainerMutationAction.Delete));
+        if (gate == "managed")
+            Assert.Contains("Agent Sandboxes", model.MutationUnavailableReason(row, ContainerMutationAction.Delete));
+        if (gate == "arm64")
+            Assert.Contains("ARM64", model.MutationUnavailableReason(row, ContainerMutationAction.Delete));
+        if (gate == "capability")
+            Assert.Contains("Installed", model.MutationUnavailableReason(row, ContainerMutationAction.Delete));
+    }
+
+    [Theory]
+    [InlineData("disconnected", "Connect to the same session that supplied this container inventory.")]
+    [InlineData("arm64", "Container mutations are unavailable on ARM64.")]
+    [InlineData("managed", "Managed in Agent Sandboxes. Use Agent Sandboxes to stop or remove this container.")]
+    [InlineData("identity", "The container needs a unique full ID from a current inventory.")]
+    public void MutationUnavailableReasonTextReturnsExactDistinctReason(
+        string gate,
+        string expectedReason)
+    {
+        var model = new ContainersViewModel(LocalizationTests.English)
+        {
+            CanRefresh = true
+        };
+        var row = gate == "identity"
+            ? new ContainerSummary("short", "web", "example:latest", "running", "Up", "")
+            : Row();
+        model.Apply([row], DateTimeOffset.UtcNow);
+
+        if (gate == "disconnected")
+            model.SetMutationContext(null, session, capable);
+        else if (gate == "arm64")
+            model.SetMutationContext(session, session, capable with
+            {
+                Architecture = RuntimeArchitecture.Arm64
+            });
+        else if (gate == "managed")
+            model.SetManagedContainerIds([containerId]);
+        else
+            model.SetMutationContext(session, session, capable);
+
+        Assert.Equal(expectedReason, model.MutationUnavailableReasonText(row));
+    }
+
+    [Fact]
+    public void MutationUnavailableReasonTextOmitsBlankReasonsAndNonRunningStopReason()
+    {
+        var model = BuildModel();
+        var row = Assert.Single(model.Items);
+        row = new ContainerSummary(
+            row.Id, row.Name, row.Image, "exited", row.Status, row.Ports);
+        model.Apply([row], DateTimeOffset.UtcNow);
+
+        var reason = model.MutationUnavailableReasonText(row);
+
+        Assert.Equal(
+            "The container is not running and cannot be stopped.",
+            reason);
+        Assert.DoesNotContain(Environment.NewLine + Environment.NewLine, reason,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MutationUnavailableReasonTextReturnsOnlyStartReasonWhenOtherActionsAreAvailable()
+    {
+        var model = BuildModel();
+        var row = Assert.Single(model.Items);
+
+        Assert.True(model.CanMutate(row, ContainerMutationAction.Stop));
+        Assert.True(model.CanMutate(row, ContainerMutationAction.Restart));
+        Assert.True(model.CanMutate(row, ContainerMutationAction.Delete));
+        Assert.Equal(
+            LocalizationTests.English.GetString("ContainersActionUnavailableNotStopped"),
+            model.MutationUnavailableReasonText(row));
+    }
+
+    [Fact]
+    public async Task CancelDoesNotExecuteOrReadAfterConsent()
+    {
+        var model = BuildModel();
+        var row = Assert.Single(model.Items);
+        var executed = 0;
+        var reads = 0;
+
+        var result = await model.MutateAsync(
+            row, ContainerMutationAction.Delete,
+            (_, _) => Task.FromResult<ContainerMutationOptions?>(null),
+            (_, _, _, _, _, _) =>
+            {
+                executed++;
+                return Task.FromResult(ContainerLifecycleItemStatus.Succeeded);
+            },
+            _ =>
+            {
+                reads++;
+                return Task.FromResult(Inventory());
+            },
+            default);
+
+        Assert.False(result);
+        Assert.Equal(0, executed);
+        Assert.Equal(0, reads);
+    }
+
+    [Fact]
+    public async Task StartCancelDoesNotExecuteOrReadAfterConsent()
+    {
+        var model = BuildStoppedModel();
+        var row = Assert.Single(model.Items);
+        var mutations = new List<ContainerMutationAction>();
+        var reads = 0;
+
+        var result = await model.MutateAsync(
+            row, ContainerMutationAction.Start,
+            (_, _) => Task.FromResult<ContainerMutationOptions?>(null),
+            (_, action, _, _, _, _) =>
+            {
+                mutations.Add(action);
+                return Task.FromResult(ContainerLifecycleItemStatus.Succeeded);
+            },
+            _ =>
+            {
+                reads++;
+                return Task.FromResult(Inventory());
+            },
+            default);
+
+        Assert.False(result);
+        Assert.Empty(mutations);
+        Assert.Equal(0, reads);
+    }
+
+    [Fact]
+    public async Task StartAcceptDispatchesOneStartAndNoRestartThenRefreshes()
+    {
+        var model = BuildStoppedModel();
+        var row = Assert.Single(model.Items);
+        var mutations = new List<ContainerMutationAction>();
+        var reads = 0;
+
+        var result = await model.MutateAsync(
+            row, ContainerMutationAction.Start,
+            (_, _) => Task.FromResult<ContainerMutationOptions?>(new(false, false)),
+            (observedSession, action, id, options, context, _) =>
+            {
+                Assert.Equal(session, observedSession);
+                Assert.Equal(containerId, id);
+                Assert.Equal(default, options);
+                Assert.Equal(capable, context);
+                mutations.Add(action);
+                return Task.FromResult(ContainerLifecycleItemStatus.Succeeded);
+            },
+            _ =>
+            {
+                reads++;
+                return Task.FromResult(Inventory());
+            },
+            default);
+
+        Assert.True(result);
+        Assert.Equal([ContainerMutationAction.Start], mutations);
+        Assert.DoesNotContain(ContainerMutationAction.Restart, mutations);
+        Assert.Equal(1, reads);
+        Assert.Contains("confirmed it is running", model.ContainerActionStatus, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("stale")]
+    [InlineData("target")]
+    [InlineData("managed")]
+    public async Task StartRevalidatesSnapshotTargetAndManagedStatusAfterConsent(string change)
+    {
+        var model = BuildStoppedModel();
+        var row = Assert.Single(model.Items);
+        var dispatched = 0;
+
+        var result = await model.MutateAsync(
+            row, ContainerMutationAction.Start,
+            (_, _) =>
+            {
+                if (change == "stale")
+                    model.Apply([Row(state: "exited") with { Id = new string('b', 64) }], DateTimeOffset.UtcNow);
+                else if (change == "target")
+                    model.Apply([Row(state: "running")], DateTimeOffset.UtcNow);
+                else
+                    model.SetManagedContainerIds([containerId]);
+                return Task.FromResult<ContainerMutationOptions?>(new(false, false));
+            },
+            (_, _, _, _, _, _) =>
+            {
+                dispatched++;
+                return Task.FromResult(ContainerLifecycleItemStatus.Succeeded);
+            },
+            _ => Task.FromResult(Inventory()),
+            default);
+
+        Assert.False(result);
+        Assert.Equal(0, dispatched);
+        if (change == "managed")
+            Assert.Contains("Agent Sandboxes", model.ContainerActionStatus, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(ContainerLifecycleItemStatus.Failed, "exited", false, "failed")]
+    [InlineData(ContainerLifecycleItemStatus.Unknown, "running", false, "unknown")]
+    [InlineData(ContainerLifecycleItemStatus.Succeeded, "running", true, "confirmed it is running")]
+    [InlineData(ContainerLifecycleItemStatus.Succeeded, "exited", false, "accepted Start")]
+    public async Task StartDistinguishesDispatchAndObservedOutcomes(
+        ContainerLifecycleItemStatus dispatch,
+        string observedState,
+        bool success,
+        string expectedStatus)
+    {
+        var model = BuildStoppedModel();
+        var row = Assert.Single(model.Items);
+
+        var result = await model.MutateAsync(
+            row, ContainerMutationAction.Start,
+            (_, _) => Task.FromResult<ContainerMutationOptions?>(new(false, false)),
+            (_, _, _, _, _, _) => Task.FromResult(dispatch),
+            _ => Task.FromResult(new Inventory(
+                [Row(state: observedState)], [], DateTimeOffset.UtcNow)),
+            default);
+
+        Assert.Equal(success, result);
+        Assert.Contains(expectedStatus, model.ContainerActionStatus, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("duplicated")]
+    public async Task SuccessfulStartRequiresExactlyOneRefreshedTarget(string inventory)
+    {
+        var model = BuildStoppedModel();
+        var row = Assert.Single(model.Items);
+        var refreshedRows = inventory == "missing"
+            ? []
+            : new[] { Row(state: "running"), Row(state: "running") };
+
+        var result = await model.MutateAsync(
+            row, ContainerMutationAction.Start,
+            (_, _) => Task.FromResult<ContainerMutationOptions?>(new(false, false)),
+            (_, _, _, _, _, _) => Task.FromResult(ContainerLifecycleItemStatus.Succeeded),
+            _ => Task.FromResult(new Inventory(
+                refreshedRows, [], DateTimeOffset.UtcNow)),
+            default);
+
+        Assert.False(result);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ContainersActionOutcomeUnknown"),
+            model.ContainerActionStatus);
+    }
+
+    [Theory]
+    [InlineData(ContainerMutationAction.Start, "exited")]
+    [InlineData(ContainerMutationAction.Stop, "running")]
+    public async Task FailedDispatchRemainsFailedWhenRefreshAlsoFails(
+        ContainerMutationAction action, string state)
+    {
+        var model = BuildModel(state);
+        var row = Assert.Single(model.Items);
+
+        var result = await model.MutateAsync(
+            row, action,
+            (_, _) => Task.FromResult<ContainerMutationOptions?>(new(false, false)),
+            (_, _, _, _, _, _) => Task.FromResult(ContainerLifecycleItemStatus.Failed),
+            _ => Task.FromException<Inventory>(new IOException("refresh failed")),
+            default);
+
+        Assert.False(result);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ContainersActionFailed"),
+            model.ContainerActionStatus);
+    }
+
+    [Fact]
+    public async Task SuccessfulStartReportsRefreshUnknownWhenRefreshFails()
+    {
+        var model = BuildStoppedModel();
+        var row = Assert.Single(model.Items);
+
+        var result = await model.MutateAsync(
+            row, ContainerMutationAction.Start,
+            (_, _) => Task.FromResult<ContainerMutationOptions?>(new(false, false)),
+            (_, _, _, _, _, _) => Task.FromResult(ContainerLifecycleItemStatus.Succeeded),
+            _ => Task.FromException<Inventory>(new IOException("refresh failed")),
+            default);
+
+        Assert.False(result);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ContainersActionRefreshUnknown"),
+            model.ContainerActionStatus);
+        Assert.DoesNotContain(
+            "running", model.ContainerActionStatus, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("running")]
+    [InlineData("")]
+    [InlineData("paused")]
+    [InlineData("created")]
+    public void StartIsAvailableOnlyForPositivelyStoppedContainers(string state)
+    {
+        var model = BuildModel(state);
+
+        var row = Assert.Single(model.Items);
+
+        Assert.False(model.CanMutate(row, ContainerMutationAction.Start));
+        Assert.Contains("not positively stopped",
+            model.MutationUnavailableReason(row, ContainerMutationAction.Start),
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task SessionChangeDuringConsentRefusesMutationWithoutDispatch()
+    {
+        var model = BuildModel();
+        var row = Assert.Single(model.Items);
+        var executed = 0;
+
+        var result = await model.MutateAsync(
+            row, ContainerMutationAction.Restart,
+            (_, _) =>
+            {
+                model.SetMutationContext(new(52, "Other"), session, capable);
+                return Task.FromResult<ContainerMutationOptions?>(new(false, false));
+            },
+            (_, _, _, _, _, _) =>
+            {
+                executed++;
+                return Task.FromResult(ContainerLifecycleItemStatus.Succeeded);
+            },
+            _ => Task.FromResult(Inventory()),
+            default);
+
+        Assert.False(result);
+        Assert.Equal(0, executed);
+        Assert.Contains("same session", model.ContainerActionStatus, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task DeleteForwardsExplicitOptionsAndReReadsInventory()
+    {
+        var model = BuildModel();
+        var row = Assert.Single(model.Items);
+        model.CanRefresh = false;
+        ContainerMutationOptions observed = default;
+        var reads = 0;
+
+        var result = await model.MutateAsync(
+            row, ContainerMutationAction.Delete,
+            (_, _) => Task.FromResult<ContainerMutationOptions?>(new(true, true)),
+            (_, action, id, options, capabilities, _) =>
+            {
+                Assert.Equal(ContainerMutationAction.Delete, action);
+                Assert.Equal(containerId, id);
+                Assert.Equal(capable, capabilities);
+                observed = options;
+                return Task.FromResult(ContainerLifecycleItemStatus.Succeeded);
+            },
+            _ =>
+            {
+                reads++;
+                return Task.FromResult(new Inventory([], [], DateTimeOffset.UtcNow));
+            },
+            default);
+
+        Assert.True(result);
+        Assert.Equal(new(true, true), observed);
+        Assert.Equal(1, reads);
+        Assert.Empty(model.Items);
+        Assert.Contains("deleted", model.ContainerActionStatus, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task FailedRefreshNeverTurnsMutationOrInventoryIntoEmptySuccess()
+    {
+        var model = BuildModel();
+        var row = Assert.Single(model.Items);
+
+        var result = await model.MutateAsync(
+            row, ContainerMutationAction.Stop,
+            (_, _) => Task.FromResult<ContainerMutationOptions?>(new(false, false)),
+            (_, _, _, _, _, _) => throw new IOException("private runtime output"),
+            _ => throw new IOException("private refresh output"),
+            default);
+
+        Assert.False(result);
+        Assert.Contains("unknown", model.ContainerActionStatus, StringComparison.OrdinalIgnoreCase);
+        Assert.Single(model.InventoryItems!);
+        Assert.Equal(ContainerInventoryState.Stale, model.InventoryState);
+        Assert.DoesNotContain("private", model.ContainerActionStatus, StringComparison.Ordinal);
+    }
+
+    private static ContainersViewModel BuildStoppedModel() => BuildModel("exited");
+
+    private static ContainersViewModel BuildModel(string state = "running")
+    {
+        var model = new ContainersViewModel(LocalizationTests.English)
+        {
+            CanRefresh = true
+        };
+        model.Apply([Row(state)], DateTimeOffset.UtcNow);
+        model.SetMutationContext(session, session, capable);
+        return model;
+    }
+
+    private static ContainerSummary Row(string state = "running") =>
+        new(containerId, "web", "example:latest", state, "Up", "");
+
+    private static Inventory Inventory() =>
+        new([Row()], [], DateTimeOffset.UtcNow);
+}

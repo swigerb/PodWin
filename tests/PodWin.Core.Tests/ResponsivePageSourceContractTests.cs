@@ -1,4 +1,4 @@
-using System.Xml.Linq;
+﻿using System.Xml.Linq;
 using System.Text.RegularExpressions;
 
 namespace PodWin.Core.Tests;
@@ -44,9 +44,11 @@ public sealed class ResponsivePageSourceContractTests
             (string?)pull.Attribute("Visibility"));
         Assert.Empty(pull.Descendants(ui + "TextBox"));
         var toolbar = controls.Elements().Last();
-        Assert.Equal(["ImagesSort", "ImagesDangling", "ImagesUsageInfo", "ImagesInventoryStatus", "ImagesDetails"], toolbar.DescendantsAndSelf()
+        Assert.Equal(["ImagesSort", "ImagesDangling", "ImagesUsageInfo", "ImagesInventoryStatus"], toolbar.DescendantsAndSelf()
             .Select(element => (string?)element.Attribute("AutomationProperties.AutomationId"))
             .OfType<string>());
+        Assert.DoesNotContain(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagesDetails");
         var actionStatus = Named(page, "ImagesActionStatus");
         Assert.Equal("Polite", (string?)actionStatus.Attribute("AutomationProperties.LiveSetting"));
         Assert.Equal("{StaticResource PodWinCaptionStyle}", (string?)actionStatus.Attribute("Style"));
@@ -66,7 +68,13 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Equal("{x:Bind ViewModel.IsEmptyStateVisible, Mode=OneWay}",
             (string?)emptyState.Attribute("Visibility"));
 
-        Assert.Equal("ImagesPullOpenButton", (string?)Named(page, "ImagesPullOpenButton").Attribute("AutomationProperties.AutomationId"));
+        var pullOpen = Named(page, "ImagesPullOpenButton");
+        Assert.Equal("ImagesPullOpenButton", (string?)pullOpen.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("{x:Bind ViewModel.Pull.OpenButtonText, Mode=OneWay}",
+            (string?)pullOpen.Attribute("AutomationProperties.Name"));
+        var pullLabel = Assert.Single(pullOpen.Descendants(ui + "TextBlock"));
+        Assert.Equal("{x:Bind ViewModel.Pull.OpenButtonText, Mode=OneWay}",
+            (string?)pullLabel.Attribute("Text"));
     }
 
     [Theory]
@@ -124,6 +132,65 @@ public sealed class ResponsivePageSourceContractTests
             element.Name.LocalName is not ("RowDefinition" or "ColumnDefinition" or "ProgressRing")
             && element.Attributes().Any(attribute =>
                 attribute.Name.LocalName != "MaxWidth" && sizeAttributes.Contains(attribute.Name.LocalName)));
+    }
+
+    [Fact]
+    public void AgentSandboxesEmptyStatePrecedesLowerPriorityRegistryControls()
+    {
+        var page = Load("AgentSandboxes");
+        var emptyState = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") ==
+            "AgentSandboxesEmptyState");
+        var registryHeading = Assert.Single(page.Descendants(ui + "TextBlock"), element =>
+            (string?)element.Attribute(xaml + "Uid") == "AgentSandboxesRegistryHeading");
+        var children = emptyState.Parent!.Elements().ToList();
+        var registryContainer = registryHeading.Ancestors().First(
+            ancestor => ancestor.Parent == emptyState.Parent);
+
+        Assert.Equal(emptyState.Parent, registryContainer.Parent);
+        Assert.True(children.IndexOf(emptyState) < children.IndexOf(registryContainer));
+    }
+
+    [Fact]
+    public void AgentSandboxesConnectionHeadingStacksItsStatusAtNarrowWidths()
+    {
+        var page = Load("AgentSandboxes");
+        var narrow = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Name") == "NarrowConnection");
+        var wide = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Name") == "WideConnection");
+        var NarrowSetter = Assert.Single(narrow.Descendants(), element =>
+            (string?)element.Attribute("Target") == "AgentConnectionHeading.Orientation");
+        var WideSetter = Assert.Single(wide.Descendants(), element =>
+            (string?)element.Attribute("Target") == "AgentConnectionHeading.Orientation");
+
+        Assert.Equal("Vertical", (string?)NarrowSetter.Attribute("Value"));
+        Assert.Equal("Horizontal", (string?)WideSetter.Attribute("Value"));
+    }
+
+    [Fact]
+    public void AboutLinksCanWrapWithinTheirColumnAtEnlargedTextScale()
+    {
+        var about = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "AboutSection.xaml"));
+        var links = about.Descendants(ui + "HyperlinkButton").ToArray();
+
+        Assert.NotEmpty(links);
+        Assert.All(links, link =>
+        {
+            Assert.Equal("0", (string?)link.Attribute("MinWidth"));
+            Assert.Equal("Left", (string?)link.Attribute("HorizontalAlignment"));
+            var template = (string?)link.Attribute("ContentTemplate");
+            if (template is not null)
+            {
+                Assert.Equal("{StaticResource PodWinWrappedButtonContentTemplate}", template);
+            }
+            else
+            {
+                var label = Assert.Single(link.Descendants(ui + "TextBlock"));
+                Assert.Equal("Wrap", (string?)label.Attribute("TextWrapping"));
+            }
+        });
     }
 
     [Fact]
@@ -384,6 +451,8 @@ public sealed class ResponsivePageSourceContractTests
             (string?)element.Attribute("AutomationProperties.AutomationId") == "ContainerSelectionTarget");
         Assert.Contains(target.Ancestors(), ancestor => ancestor == Named(page, "ContainerSelectionStack"));
         Assert.Equal("{StaticResource PodWinInspectorPaneWidth}", (string?)target.Attribute("MaxWidth"));
+        var compactStackChildren = target.Parent!.Elements().ToList();
+        Assert.True(compactStackChildren.IndexOf(target) < compactStackChildren.IndexOf(actions));
 
         var narrow = page.Descendants(ui + "VisualState").Single(state =>
             (string?)state.Attribute(xaml + "Name") == "NarrowContainers");
@@ -398,8 +467,8 @@ public sealed class ResponsivePageSourceContractTests
                 ["ContainerOnlyRunning.(Grid.Row)"] = "1",
                 ["ContainerOnlyRunning.(Grid.Column)"] = "0",
                 ["ContainerSort.(Grid.Row)"] = "1",
-                ["ContainerSort.(Grid.Column)"] = "0",
-                ["ContainerSort.(Grid.ColumnSpan)"] = "4",
+                ["ContainerSort.(Grid.Column)"] = "1",
+                ["ContainerSort.(Grid.ColumnSpan)"] = "3",
                 ["ContainerSort.HorizontalAlignment"] = "Right",
             },
             narrowSetters);
@@ -411,28 +480,84 @@ public sealed class ResponsivePageSourceContractTests
 
         var code = SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs");
         Assert.Contains("MinListHeight", code, StringComparison.Ordinal);
-        Assert.Contains("BoundedViewport.Cap(size.Height, NarrowPaneShare)", code, StringComparison.Ordinal);
+        Assert.Contains("ContainerInspectorLayout.NarrowViewportHeight", code, StringComparison.Ordinal);
+        Assert.Contains(
+            "ContainerInspectorLayout",
+            code, StringComparison.Ordinal);
         Assert.Contains("TextScaleFactor", code, StringComparison.Ordinal);
         Assert.Contains("ContainerSelectionTarget.Visibility", code, StringComparison.Ordinal);
+
+        Assert.Contains("ContainerSelectionViewport.ChangeView(null, 0, null, true);", code, StringComparison.Ordinal);
+        Assert.Contains("ContainerSelectionTarget.StartBringIntoView", code, StringComparison.Ordinal);
+        Assert.Matches(
+            @"if\s*\(realizeDecision\.BringAnchorIntoView && targetRow is not null\)\s*\{\s*" +
+            @"\/\/ Realize only an off-screen anchor\.[^}]+ContainerList\.ScrollIntoView\(targetRow\);",
+            code);
+        Assert.DoesNotContain(
+            "ContainerList.ScrollIntoView(targetRow);",
+            Regex.Replace(
+                code,
+                @"if\s*\(realizeDecision\.BringAnchorIntoView && targetRow is not null\)\s*\{.*?\}\s*",
+                string.Empty,
+                RegexOptions.Singleline),
+            StringComparison.Ordinal);
+        Assert.Equal(
+            2,
+            Regex.Count(
+                code,
+                @"restore\.Decide\(\s*" +
+                @"offset\.Value,\s*viewport\.ScrollableHeight,\s*anchorViewportTop,\s*" +
+                @"(?:null|anchorContentTop),\s*" +
+                @"targetRow is not null,\s*" +
+                @"targetRow is not null && ContainerList\.ContainerFromItem\(targetRow\) is not null\s*\)",
+                RegexOptions.Singleline));
+        Assert.Matches(
+            @"AddHandler\(\s*UIElement\.PointerPressedEvent,\s*" +
+            @"new PointerEventHandler\(MarkRefreshInteraction\),\s*true\);",
+            code);
+        Assert.Matches(
+            @"AddHandler\(\s*UIElement\.PointerWheelChangedEvent,\s*" +
+            @"new PointerEventHandler\(MarkRefreshInteraction\),\s*true\);",
+            code);
+        Assert.Matches(
+            @"AddHandler\(\s*UIElement\.KeyDownEvent,\s*" +
+            @"new KeyEventHandler\(MarkRefreshInteraction\),\s*true\);",
+            code);
+        Assert.Matches(
+            @"private void MarkRefreshInteraction\(object sender, RoutedEventArgs e\)\s*\{\s*" +
+            @"refreshRestore\?\.MarkUserInteraction\(\);\s*\}",
+            code);
+        Assert.Matches(
+            @"void ViewChanged\(object\? sender, ScrollViewerViewChangedEventArgs args\)\s*\{\s*" +
+            @"if\s*\(refreshRestore is \{ \} restore\)\s*" +
+            @"restore\.ObserveViewChange\(args\.IsIntermediate\);\s*\}",
+            code);
+        Assert.Matches(
+            @"if\s*\(decision\.RestoreFocus && targetRow is not null\)\s*" +
+            @"DispatcherQueue\.TryEnqueue\(DispatcherQueuePriority\.Low,\s*" +
+            @"\(\) => RestoreFocusedRow\(targetRow\)\);",
+            code);
+        Assert.Matches(
+            @"DispatcherQueue\.TryEnqueue\(DispatcherQueuePriority\.Low,\s*\(\) =>\s*\{\s*" +
+            @"if\s*\(!InventoryRefreshRestore\.ShouldBringSelectionIntoView\(" +
+            @"IsLoaded,\s*ViewModel\.HasSingleSelection\)\)\s*return;",
+            code);
         Assert.Contains("var paneChrome = ContainerSelectionPane.Padding.Top", code, StringComparison.Ordinal);
         Assert.Contains(
             "size.Height - MinListHeight - ContainerInventoryHeader.ActualHeight -",
             code, StringComparison.Ordinal);
         Assert.Contains("ContainerContentLayout.RowSpacing - paneChrome", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("DesiredSize", code, StringComparison.Ordinal);
         Assert.Contains("var viewport = FindDescendant<ScrollViewer>(ContainerList);", code, StringComparison.Ordinal);
         Assert.Contains("var offset = viewport?.VerticalOffset;", code, StringComparison.Ordinal);
         Assert.Contains("ContainerList.SelectedItems.OfType<ContainerSummary>().FirstOrDefault()", code,
             StringComparison.Ordinal);
-        Assert.Contains("RefreshScrollRestore.CalculateTarget(", code, StringComparison.Ordinal);
-        Assert.Matches(
-            @"RefreshScrollRestore\.CalculateTarget\s*\([^;]*?,\s*refreshUserInteracted\s*\);",
-            code);
+        Assert.Contains("InventoryRefreshRestore", code, StringComparison.Ordinal);
+        Assert.Contains("restore.Decide(", code, StringComparison.Ordinal);
         Assert.Contains("TransformToVisual(viewport)", code, StringComparison.Ordinal);
-        Assert.Contains("args.IsIntermediate", code, StringComparison.Ordinal);
-        Assert.DoesNotContain("ContainerList.ScrollIntoView(targetRow);", code, StringComparison.Ordinal);
         Assert.DoesNotContain("if (!IsLoaded || refreshUserInteracted || viewport is null", code,
             StringComparison.Ordinal);
-        Assert.Contains("viewport.ChangeView(null, target.Value, null, true);", code, StringComparison.Ordinal);
+        Assert.Contains("viewport.ChangeView(null, target, null, true);", code, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -450,6 +575,7 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Equal(["0", "1", "2", "3"],
             controls.Select(control => (string?)control.Attribute("Grid.Column") ?? "0"));
         Assert.All(controls, control => Assert.Null(control.Attribute("Grid.Row")));
+        Assert.Equal("Right", (string?)Named(page, "RefreshButton").Attribute("HorizontalAlignment"));
     }
 
     [Fact]
@@ -510,8 +636,28 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Contains("Stopwatch.StartNew()", code, StringComparison.Ordinal);
         Assert.Contains("DispatcherTimer", code, StringComparison.Ordinal);
         Assert.DoesNotContain("CompositionTarget.Rendering", code, StringComparison.Ordinal);
+        Assert.Contains("SettingsScrollViewer.LayoutUpdated += AboutRevealLayoutUpdated",
+            code, StringComparison.Ordinal);
+        Assert.Contains("SettingsScrollViewer.LayoutUpdated -= AboutRevealLayoutUpdated",
+            code, StringComparison.Ordinal);
+        Assert.Contains(
+            "private void AboutRevealLayoutUpdated(object? sender, object e)\n" +
+            "    {\n" +
+            "        if (aboutRevealClock is null)\n" +
+            "            return;\n" +
+            "        RevealAboutExpansionTarget();\n" +
+            "    }",
+            code.ReplaceLineEndings("\n"),
+            StringComparison.Ordinal);
+        Assert.Contains("SettingsScrollViewer.ExtentHeight", code, StringComparison.Ordinal);
+        Assert.Contains("AboutRevealDecision.RequiredStableChecks", code,
+            StringComparison.Ordinal);
         Assert.Contains("CancelAboutExpansionReveal()", code, StringComparison.Ordinal);
         Assert.Contains("AboutRevealDecision.ShouldContinue", code, StringComparison.Ordinal);
+        Assert.Contains("AboutRevealDecision.TryGetDeadlineScrollTarget",
+            code, StringComparison.Ordinal);
+        Assert.Contains("SettingsScrollViewer.ChangeView(null, deadlineOffset, null, true);",
+            code, StringComparison.Ordinal);
         Assert.Contains("SettingsScrollViewer.ChangeView", code, StringComparison.Ordinal);
         Assert.DoesNotContain("bringExpandedAboutIntoView", code, StringComparison.Ordinal);
         Assert.DoesNotContain("AboutContent_SizeChanged", code, StringComparison.Ordinal);
@@ -527,6 +673,33 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Contains("WslcSetupLink.TransformToVisual(content)", about, StringComparison.Ordinal);
         Assert.DoesNotContain("scrollViewer.ChangeView", about, StringComparison.Ordinal);
         Assert.DoesNotContain("StartBringIntoView", about, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SettingsAboutRevealPinsStableCheckCall()
+    {
+        var code = SourceTree.ReadCode(@"src\PodWin.App\SettingsPage.xaml.cs");
+        var method = ExtractMethodBody(code, "private bool ObserveSettledAboutLayout");
+        var normalized = NormalizeWhitespace(method);
+
+        Assert.True(
+            normalized.Contains(
+                "aboutStableChecks=AboutRevealDecision.NextStableChecks(aboutStableChecks,settled,countStableCheck);",
+                StringComparison.Ordinal),
+            "Settings About reveal must call NextStableChecks with countStableCheck.");
+    }
+
+    [Fact]
+    public void SettingsAboutRevealTimerCountsStableChecks()
+    {
+        var code = SourceTree.ReadCode(@"src\PodWin.App\SettingsPage.xaml.cs");
+        var tickHandler = ExtractMethodBody(code, "private void AboutRevealTimer_Tick");
+        var normalized = NormalizeWhitespace(tickHandler);
+
+        Assert.True(normalized.Contains(
+                "RevealAboutExpansionTarget(countStableCheck:true);",
+                StringComparison.Ordinal),
+            "AboutRevealTimer_Tick must count stable checks with named argument countStableCheck: true; positional arguments are not accepted.");
     }
 
     [Fact]
@@ -682,6 +855,8 @@ public sealed class ResponsivePageSourceContractTests
         var page = Load("Images");
         var pullOpen = Named(page, "ImagesPullOpenButton");
         Assert.Equal("{StaticResource ImagesPullOpenDefaultStyle}", (string?)pullOpen.Attribute("Style"));
+        Assert.DoesNotContain((string?)pullOpen.Attribute("Style") ?? "", "AccentButtonStyle",
+            StringComparison.Ordinal);
         Assert.Equal(
             "{x:Bind local:ImagesPage.ImagePullOpenVisibility(ShowsImagePull, ViewModel.EmptyStateAction), Mode=OneWay}",
             (string?)pullOpen.Attribute("Visibility"));
@@ -691,6 +866,9 @@ public sealed class ResponsivePageSourceContractTests
             (string?)emptyState.Attribute("IsActionVisible"));
         var code = SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml.cs");
         Assert.Contains("if (e.PropertyName == nameof(ImagePullViewModel.IsOwnerRunning))", code);
+        Assert.Contains("e.PropertyName == nameof(ImagePullViewModel.IsPulling)", code);
+        Assert.Contains("ViewModel.Pull.IsOwnerRunning && ViewModel.Pull.IsIdle", code);
+        Assert.Contains("\"ImagesPullOpenDefaultStyle\"", code);
         Assert.Contains("ImagesPullOpenButton.Style = style;", code);
         Assert.Contains("if (focus != FocusState.Unfocused)", code);
     }
@@ -736,4 +914,33 @@ public sealed class ResponsivePageSourceContractTests
 
     private static XElement Named(XDocument page, string name) =>
         page.Descendants().Single(element => (string?)element.Attribute(xaml + "Name") == name);
+
+    private static string ExtractMethodBody(string source, string signature)
+    {
+        var start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"Settings About reveal must contain the {signature} method.");
+        var method = source[start..];
+        var expression = method.IndexOf("=>", StringComparison.Ordinal);
+        var brace = method.IndexOf('{', StringComparison.Ordinal);
+        if (expression >= 0 && (brace < 0 || expression < brace))
+        {
+            var end = method.IndexOf(';', expression + 2);
+            Assert.True(end >= 0, $"The {signature} expression body must end with a semicolon.");
+            return method[(expression + 2)..(end + 1)];
+        }
+
+        Assert.True(brace >= 0, $"The {signature} method must contain a block or expression body.");
+        var depth = 0;
+        for (var index = brace; index < method.Length; index++)
+        {
+            if (method[index] == '{')
+                depth++;
+            else if (method[index] == '}' && --depth == 0)
+                return method[(brace + 1)..index];
+        }
+        throw new InvalidOperationException($"Unterminated method body: {signature}");
+    }
+
+    private static string NormalizeWhitespace(string source) =>
+        Regex.Replace(source, @"\s+", "").Trim();
 }

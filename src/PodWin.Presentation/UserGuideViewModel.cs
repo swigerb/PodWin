@@ -9,6 +9,7 @@ public sealed partial class UserGuideViewModel(
 {
     public const string AgentSandboxesSectionTitle = "Agent Sandboxes and opt-in MCP";
     public const string LimitsSectionTitle = "Limits";
+    public const string ExternalLinkGlyph = "\uE8A7";
     private UserGuideSection? retainedSelection;
 
     public static string RowAccessibleName(UserGuideSection item) => item.Title;
@@ -16,9 +17,6 @@ public sealed partial class UserGuideViewModel(
     public string ExternalLinkAccessibleName(string label) =>
         string.Format(CultureInfo.CurrentCulture,
             strings.GetString("UserGuideExternalLinkName"), label);
-
-    public string ExternalLinkGlyph { get; } =
-        strings.GetString("UserGuideExternalLinkGlyph");
 
     [ObservableProperty]
     public partial string Content { get; private set; } = "";

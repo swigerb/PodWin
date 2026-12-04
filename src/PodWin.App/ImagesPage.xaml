@@ -1,4 +1,4 @@
-<Page
+﻿<Page
     x:Class="PodWin.App.ImagesPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -11,13 +11,14 @@
                BasedOn="{StaticResource AccentButtonStyle}" />
         <Style x:Key="ImagesPullOpenDefaultStyle" TargetType="Button"
                BasedOn="{StaticResource DefaultButtonStyle}" />
-        <GridLength x:Key="PodWinImageRepositoryColumnWidth">1.5*</GridLength>
-        <GridLength x:Key="PodWinImageTagColumnWidth">*</GridLength>
-        <GridLength x:Key="PodWinImageIdColumnWidth">1.8*</GridLength>
-        <GridLength x:Key="PodWinImageCreatedColumnWidth">1.2*</GridLength>
-        <GridLength x:Key="PodWinImageSizeColumnWidth">*</GridLength>
-        <GridLength x:Key="PodWinImageUsageColumnWidth">1.8*</GridLength>
-        <GridLength x:Key="PodWinImageActionsColumnWidth">Auto</GridLength>
+        <x:Double x:Key="PodWinImageRepositoryColumnMinWidth">240</x:Double>
+        <GridLength x:Key="PodWinImageRepositoryColumnWidth">3*</GridLength>
+        <GridLength x:Key="PodWinImageTagColumnWidth">0.6*</GridLength>
+        <GridLength x:Key="PodWinImageIdColumnWidth">116</GridLength>
+        <GridLength x:Key="PodWinImageCreatedColumnWidth">116</GridLength>
+        <GridLength x:Key="PodWinImageSizeColumnWidth">88</GridLength>
+        <GridLength x:Key="PodWinImageUsageColumnWidth">1.5*</GridLength>
+        <GridLength x:Key="PodWinImageActionsColumnWidth">72</GridLength>
     </Page.Resources>
     <Grid x:Name="ImagesLayout" x:Uid="ImagesPageContent"
           Style="{StaticResource PodWinInventoryLayoutStyle}"
@@ -52,13 +53,16 @@
                             AccessKey="R"
                             IsEnabled="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
                             Click="Refresh_Click" />
-                    <Button Grid.Column="2" x:Name="ImagesPullOpenButton" x:Uid="ImagesPullOpen"
+                    <Button Grid.Column="2" x:Name="ImagesPullOpenButton" x:Uid="ImagesPullOpenButton"
                             Style="{StaticResource ImagesPullOpenDefaultStyle}" VerticalAlignment="Center"
                             IsEnabled="{x:Bind local:ImagesPage.Both(ViewModel.CanRefresh, ViewModel.Pull.IsIdle), Mode=OneWay}"
                             Visibility="{x:Bind local:ImagesPage.ImagePullOpenVisibility(ShowsImagePull, ViewModel.EmptyStateAction), Mode=OneWay}"
                             ToolTipService.ToolTip="{x:Bind local:ImageRowText.PullOpenTooltip(ViewModel.Pull.IsOwnerRunning), Mode=OneWay}"
                             AutomationProperties.AutomationId="ImagesPullOpenButton"
-                            Click="Pull_Click" />
+                            AutomationProperties.Name="{x:Bind ViewModel.Pull.OpenButtonText, Mode=OneWay}"
+                            Click="Pull_Click">
+                        <TextBlock Text="{x:Bind ViewModel.Pull.OpenButtonText, Mode=OneWay}" />
+                    </Button>
                 </Grid>
                 <TextBlock x:Name="ImagesActionStatus"
                            AutomationProperties.AutomationId="ImagesActionStatus"
@@ -112,7 +116,6 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <ComboBox x:Uid="ImagesSort"
                               AutomationProperties.AutomationId="ImagesSort"
@@ -156,9 +159,6 @@
                                AutomationProperties.AutomationId="ImagesInventoryStatus"
                                Style="{StaticResource PodWinCaptionStyle}" VerticalAlignment="Center"
                                AutomationProperties.LiveSetting="Polite" />
-                    <Button Grid.Column="3" x:Uid="ImagesDetails" Click="SelectedDetails_Click"
-                            IsEnabled="{x:Bind ViewModel.CanInspectSelected, Mode=OneWay}"
-                            AutomationProperties.AutomationId="ImagesDetails" />
                 </Grid>
             </StackPanel>
         </ScrollViewer>
@@ -174,7 +174,8 @@
                   ColumnSpacing="{StaticResource PodWinSpaceMedium}"
                   Visibility="{x:Bind ViewModel.IsListVisible, Mode=OneWay}">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="{StaticResource PodWinImageRepositoryColumnWidth}" />
+                    <ColumnDefinition Width="{StaticResource PodWinImageRepositoryColumnWidth}"
+                                      MinWidth="{StaticResource PodWinImageRepositoryColumnMinWidth}" />
                     <ColumnDefinition Width="{StaticResource PodWinImageTagColumnWidth}" />
                     <ColumnDefinition Width="{StaticResource PodWinImageIdColumnWidth}" />
                     <ColumnDefinition Width="{StaticResource PodWinImageCreatedColumnWidth}" />
@@ -184,25 +185,25 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Uid="ImagesColumnRepository"
                            AutomationProperties.AutomationId="ImagesColumnRepository"
-                           TextWrapping="Wrap" />
+                           TextWrapping="NoWrap" />
                 <TextBlock x:Uid="ImagesColumnTag" Grid.Column="1"
                            AutomationProperties.AutomationId="ImagesColumnTag"
-                           TextWrapping="Wrap" />
+                           TextWrapping="NoWrap" />
                 <TextBlock x:Uid="ImagesColumnId" Grid.Column="2"
                            AutomationProperties.AutomationId="ImagesColumnId"
-                           TextWrapping="Wrap" />
+                           TextWrapping="NoWrap" />
                 <TextBlock x:Uid="ImagesColumnCreated" Grid.Column="3"
                            AutomationProperties.AutomationId="ImagesColumnCreated"
-                           TextWrapping="Wrap" />
+                           TextWrapping="NoWrap" />
                 <TextBlock x:Uid="ImagesColumnSize" Grid.Column="4"
                            AutomationProperties.AutomationId="ImagesColumnSize"
-                           TextWrapping="Wrap" />
+                           TextWrapping="NoWrap" />
                 <TextBlock x:Uid="ImagesColumnUsage" Grid.Column="5"
                            AutomationProperties.AutomationId="ImagesColumnUsage"
-                           TextWrapping="Wrap" ToolTipService.ToolTip="{x:Bind ViewModel.UsageNote}" />
+                           TextWrapping="NoWrap" ToolTipService.ToolTip="{x:Bind ViewModel.UsageNote}" />
                 <TextBlock x:Uid="ImagesColumnActions" Grid.Column="6"
                            AutomationProperties.AutomationId="ImagesColumnActions"
-                           TextWrapping="Wrap" />
+                           TextWrapping="NoWrap" />
             </Grid>
             <ListView x:Name="ImageList" Grid.Row="1" SelectionMode="Single"
                       Visibility="{x:Bind ViewModel.IsListVisible, Mode=OneWay}"
@@ -225,7 +226,8 @@
                 <DataTemplate x:DataType="presentation:ImageListItem">
                     <Grid Padding="{StaticResource PodWinListRowPadding}" ColumnSpacing="{StaticResource PodWinSpaceMedium}">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{StaticResource PodWinImageRepositoryColumnWidth}" />
+                            <ColumnDefinition Width="{StaticResource PodWinImageRepositoryColumnWidth}"
+                                              MinWidth="{StaticResource PodWinImageRepositoryColumnMinWidth}" />
                             <ColumnDefinition Width="{StaticResource PodWinImageTagColumnWidth}" />
                             <ColumnDefinition Width="{StaticResource PodWinImageIdColumnWidth}" />
                             <ColumnDefinition Width="{StaticResource PodWinImageCreatedColumnWidth}" />
@@ -236,21 +238,31 @@
                         <TextBlock Text="{x:Bind Repository}" TextWrapping="Wrap" MaxLines="1"
                                    TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Repository}"
                                    VerticalAlignment="Center"
+                                   AutomationProperties.AutomationId="{x:Bind RepositoryCellAutomationId}"
+                                   AutomationProperties.AccessibilityView="Content"
                                    Style="{ThemeResource BodyStrongTextBlockStyle}" />
                         <TextBlock Grid.Column="1" Text="{x:Bind Tag}" TextWrapping="Wrap" MaxLines="1"
                                    TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Tag}"
-                                   VerticalAlignment="Center" />
+                                   VerticalAlignment="Center"
+                                   AutomationProperties.AutomationId="{x:Bind TagCellAutomationId}"
+                                   AutomationProperties.AccessibilityView="Content" />
                         <TextBlock Grid.Column="2" Text="{x:Bind ShortId}" TextWrapping="Wrap" MaxLines="1"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                    ToolTipService.ToolTip="{x:Bind Id}"
                                    FontFamily="{StaticResource PodWinMonospaceFont}"
+                                   AutomationProperties.AutomationId="{x:Bind IdCellAutomationId}"
+                                   AutomationProperties.AccessibilityView="Content"
                                    Style="{ThemeResource CaptionTextBlockStyle}" />
                         <TextBlock Grid.Column="3" Text="{x:Bind CreatedText}" TextWrapping="Wrap" MaxLines="1"
                                    TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind CreatedText}"
-                                   VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="4" Text="{x:Bind Size}" TextWrapping="Wrap" MaxLines="1"
-                                   TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Size}"
-                                   VerticalAlignment="Center" />
+                                   VerticalAlignment="Center"
+                                   AutomationProperties.AutomationId="{x:Bind CreatedCellAutomationId}"
+                                   AutomationProperties.AccessibilityView="Content" />
+                        <TextBlock Grid.Column="4" Text="{x:Bind local:ImagesPage.FormatImageSize(Size)}" TextWrapping="Wrap" MaxLines="1"
+                                   TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind local:ImagesPage.FormatImageSize(Size)}"
+                                   VerticalAlignment="Center"
+                                   AutomationProperties.AutomationId="{x:Bind SizeCellAutomationId}"
+                                   AutomationProperties.AccessibilityView="Content" />
                         <Border Grid.Column="5" HorizontalAlignment="Stretch" VerticalAlignment="Center"
                                 AutomationProperties.AutomationId="{x:Bind UsageCellAutomationId}"
                                 AutomationProperties.Name="{x:Bind Usage}"
@@ -272,7 +284,7 @@
                             </StackPanel>
                             </Grid>
                         </Border>
-                        <Button Grid.Column="6" VerticalAlignment="Center"
+                        <Button Grid.Column="6" HorizontalAlignment="Stretch" VerticalAlignment="Center"
                                 AutomationProperties.Name="{x:Bind local:ImageRowText.ActionName(Repository, Tag, Id)}"
                                 ToolTipService.ToolTip="{x:Bind local:ImageRowText.ActionName(Repository, Tag, Id)}"
                                 AutomationProperties.AutomationId="{x:Bind ActionsAutomationId}">
