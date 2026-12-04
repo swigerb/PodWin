@@ -4440,6 +4440,24 @@ function Open-ImagePullDialog([string]$reference) {
     return $box
 }
 
+function Assert-ImagePullSignpostNoOverlap(
+    [System.Windows.Rect] $SignpostBounds,
+    [System.Windows.Rect] $ReferenceBounds,
+    [System.Windows.Rect] $ReviewBounds,
+    [System.Windows.Rect] $CloseBounds) {
+    $referenceOverlap = $SignpostBounds.IntersectsWith($ReferenceBounds)
+    $reviewOverlap = $SignpostBounds.IntersectsWith($ReviewBounds)
+    $closeOverlap = $SignpostBounds.IntersectsWith($CloseBounds)
+    if ($referenceOverlap -or $reviewOverlap -or $closeOverlap) {
+        throw "Image pull signpost overlaps dialog content: reference=$referenceOverlap; review=$reviewOverlap; close=$closeOverlap."
+    }
+    [pscustomobject]@{
+        Reference = $referenceOverlap
+        Review = $reviewOverlap
+        Close = $closeOverlap
+    }
+}
+
 function Assert-ImagePullJourney {
     $viewport = $window.Current.BoundingRectangle
     $observeTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images"
@@ -4553,6 +4571,7 @@ function Assert-ImagePullJourney {
     Invoke-Button 'ConnectButton'
     $null = Wait-ForUi { Visible-Name 'Connect to PodWin?' } 'reconnect consent title'
     Invoke-Button 'PrimaryButton'
+    Assert-Calls 2 $connectTrace
     Assert-SessionStatusName 'Connected · PodWin session'
 
     $script:phase = 'owned image pull'
@@ -4575,20 +4594,16 @@ function Assert-ImagePullJourney {
     }
     $signpost = Wait-ForUi { By-Id 'ImagePullSignpost' } 'the image pull signpost'
     $dialogParts = Wait-ForUi { Get-DialogParts } 'the Pull image dialog card'
-    $dialogBounds = $dialogParts.Root.Current.BoundingRectangle
+    $dialogCardBounds = $dialogParts.Host.Current.BoundingRectangle
     $referenceBounds = $pullReference.Current.BoundingRectangle
     $signpostBounds = $signpost.Current.BoundingRectangle
     $reviewBounds = $review.Current.BoundingRectangle
     $closeButton = Wait-ForUi { By-Id 'CloseButton' } 'the Pull image dialog Close button'
     $closeBounds = $closeButton.Current.BoundingRectangle
-    Assert-VisibleBounds $signpost $dialogBounds 'the image pull signpost in the dialog card'
-    $referenceOverlap = $signpostBounds.IntersectsWith($referenceBounds)
-    $reviewOverlap = $signpostBounds.IntersectsWith($reviewBounds)
-    $closeOverlap = $signpostBounds.IntersectsWith($closeBounds)
-    if ($referenceOverlap -or $reviewOverlap -or $closeOverlap) {
-        throw "Image pull signpost overlaps dialog content: reference=$referenceOverlap; review=$reviewOverlap; close=$closeOverlap."
-    }
-    Write-Host "MEASURED: image pull signpost dialog=$dialogBounds; signpost=$signpostBounds; reference=$referenceBounds; review=$reviewBounds; close=$closeBounds; overlaps=$referenceOverlap,$reviewOverlap,$closeOverlap."
+    Assert-VisibleBounds $signpost $dialogCardBounds 'the image pull signpost in the dialog card'
+    $overlaps = Assert-ImagePullSignpostNoOverlap `
+        $signpostBounds $referenceBounds $reviewBounds $closeBounds
+    Write-Host "MEASURED: image pull signpost card=$dialogCardBounds; signpost=$signpostBounds; reference=$referenceBounds; review=$reviewBounds; close=$closeBounds; overlaps=$($overlaps.Reference),$($overlaps.Review),$($overlaps.Close)."
     Write-Host 'PASS: image pull signpost is fully inside the dialog card and does not overlap the reference box or dialog buttons.'
     Save-DetailsScreenshot 'image-pull-signpost-light'
     Assert-Calls 2 $connectTrace
@@ -7948,8 +7963,23 @@ function Get-InventoryHeaderEdgeDeltas($HeaderBounds, $CellBounds) {
     }
 }
 
+function Assert-ImageHeaderSingleLine($LineHeights, $HeaderScale) {
+    $singleLineMaxDip = 24 * $HeaderScale.Text
+    $wrapped = @($LineHeights.GetEnumerator() |
+        Where-Object { $_.Value -gt $singleLineMaxDip } |
+        ForEach-Object { '{0}={1:F1}DIP' -f $_.Key, $_.Value })
+    $heights = @($LineHeights.GetEnumerator() |
+        Sort-Object Key | ForEach-Object { '{0}={1:F1}DIP' -f $_.Key, $_.Value })
+    Write-Host "MEASURED: Images headers single-line limit=$singleLineMaxDip DIP; heights=$($heights -join ', ')."
+    if ($wrapped.Count -gt 0) {
+        throw "Images headers exceeded one caption line: $($wrapped -join ', '); limit=$singleLineMaxDip DIP."
+    }
+    Write-Host 'PASS: every ImagesColumn header rendered on one line within the caption-line height limit.'
+}
+
 function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
     $imageHeaderLineHeights = @{}
+    $headerScale = if ($HeaderId -ceq 'ImageInventoryHeader') { Get-NativeScale }
     $textCondition = [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
         [System.Windows.Automation.ControlType]::Text)
@@ -8027,7 +8057,6 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
         }
 
         if ($HeaderId -ceq 'ImageInventoryHeader') {
-            $headerScale = Get-NativeScale
             $imageHeaderLineHeights[$column.Header] =
                 $headerBounds.Height / $headerScale.Rasterization
         }
@@ -8053,18 +8082,7 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
     }
 
     if ($HeaderId -ceq 'ImageInventoryHeader') {
-        $headerScale = Get-NativeScale
-        $singleLineMaxDip = 24 * $headerScale.Text
-        $wrapped = @($imageHeaderLineHeights.GetEnumerator() |
-            Where-Object { $_.Value -gt $singleLineMaxDip } |
-            ForEach-Object { '{0}={1:F1}DIP' -f $_.Key, $_.Value })
-        $heights = @($imageHeaderLineHeights.GetEnumerator() |
-            Sort-Object Key | ForEach-Object { '{0}={1:F1}DIP' -f $_.Key, $_.Value })
-        Write-Host "MEASURED: Images headers single-line limit=$singleLineMaxDip DIP; heights=$($heights -join ', ')."
-        if ($wrapped.Count -gt 0) {
-            throw "Images headers exceeded one caption line: $($wrapped -join ', '); limit=$singleLineMaxDip DIP."
-        }
-        Write-Host 'PASS: every ImagesColumn header rendered on one line within the caption-line height limit.'
+        Assert-ImageHeaderSingleLine $imageHeaderLineHeights $headerScale
     }
 }
 

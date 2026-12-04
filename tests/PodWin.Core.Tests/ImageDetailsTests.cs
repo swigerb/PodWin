@@ -374,7 +374,7 @@ public sealed class ImageDetailsTests
     [Fact]
     public async Task TableAndDetailsUseTheSameReadableImageSize()
     {
-        const long sizeBytes = 1_048_576;
+        const long sizeBytes = 10_400_000_000;
         var inspect = CreateInspect([], size: sizeBytes);
         var viewModel = new ImageDetailsViewModel(LocalizationTests.English,
             _ => Task.FromResult(inspect), _ => []);
@@ -383,7 +383,7 @@ public sealed class ImageDetailsTests
 
         var tableSize = ImagesViewModel.FormatSize(sizeBytes.ToString(CultureInfo.InvariantCulture) + " B");
         var detailsSize = viewModel.OverviewRows.Single(row => row.Key == "Size").Value;
-        Assert.Equal("1 MB", tableSize);
+        Assert.Equal("9.7 GB", tableSize);
         Assert.StartsWith(tableSize + " (", detailsSize, StringComparison.Ordinal);
     }
 
