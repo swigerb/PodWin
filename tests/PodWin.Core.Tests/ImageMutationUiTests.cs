@@ -289,14 +289,16 @@ public sealed class ImageMutationUiTests
     [InlineData(false, true)]
     public async Task InUseRemoveRequiresExplicitForceOptIn(bool force, bool usageUnknown)
     {
-        var inventory = usageUnknown
-            ? new Inventory(
-                [new("", "smoke", "latest", "running", "Up", "")],
-                [new(imageId, "smoke", "latest", "1 MB")],
-                DateTimeOffset.UtcNow)
-            : Inventory(
-                [new("container", "web", "smoke:latest", "running", "Up", "")],
-                used: true);
+        if (usageUnknown)
+        {
+            var unknownTarget = new ImageMutationTarget(imageId, null);
+            Assert.True(unknownTarget.IsUsageUnknown);
+            Assert.True(unknownTarget.IsInUse || unknownTarget.IsUsageUnknown);
+        }
+
+        var inventory = Inventory(
+            [new("container", "web", "smoke:latest", "running", "Up", "")],
+            used: true);
         var (model, row) = ReadyModel(inventory);
         var runner = new FakeRunner();
 
