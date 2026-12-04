@@ -1260,6 +1260,30 @@ function Show-Element($Element) {
     $Element.SetFocus()
 }
 
+function Scroll-ElementIntoView($Element, [string] $Description) {
+    if ($null -eq $Element) { throw "$Description could not be realized before scrolling." }
+    $supported = @($Element.GetSupportedPatterns())
+    $scrollPattern = $supported | Where-Object {
+        $_ -and (($_.ToString() -match 'ScrollItem') -or ($_.ProgrammaticName -match 'ScrollItem'))
+    } | Select-Object -First 1
+    if ($scrollPattern) {
+        try {
+            $Element.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+            return
+        }
+        catch {
+            try {
+                $Element.GetCurrentPattern($scrollPattern).ScrollIntoView()
+                return
+            }
+            catch {
+                if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+            }
+        }
+    }
+    Write-Host "$Description has no ScrollItemPattern; bounds=$($Element.Current.BoundingRectangle)"
+}
+
 function Assert-StatusText($Element, [System.Windows.Rect] $Viewport, [string] $Description) {
     if ($Element.GetSupportedPatterns() -contains [System.Windows.Automation.ScrollItemPattern]::Pattern) {
         $Element.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
@@ -6273,6 +6297,24 @@ function Assert-TextElementFits($Element, [string] $Label) {
 }
 
 function Assert-ContainerOverviewAlignment {
+    $runtimeCard = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageCard' } 'Runtime and image overview card'
+    Scroll-ElementIntoView $runtimeCard 'Runtime and image overview card'
+    $runtimeParent = $runtimeCard
+    for ($depth = 0; $depth -lt 12 -and $runtimeParent; $depth++) {
+        try {
+            $runtimeParent = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($runtimeParent)
+        } catch { break }
+        $runtimeScroll = $null
+        if ($runtimeParent -and $runtimeParent.TryGetCurrentPattern(
+                [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $runtimeScroll) -and
+                $runtimeScroll.Current.VerticallyScrollable) {
+            $runtimeScroll.SetScrollPercent(
+                [System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+            break
+        }
+    }
+    $networkCard = Wait-InViewport { By-Id 'ContainerDetailsNetworkingMountsCard' } 'Networking and mounts overview card'
+    Scroll-ElementIntoView $networkCard 'Networking and mounts overview card'
     $rows = [ordered]@{
         RuntimeName = @('ContainerDetailsRuntimeImageLabel_Name', 'ContainerDetailsRuntimeImageValue_Name')
         RuntimeId = @('ContainerDetailsRuntimeImageLabel_Id', 'ContainerDetailsRuntimeImageValue_Id')
@@ -6440,6 +6482,29 @@ function Assert-ContainerDetails {
         } 'localized Created value'
         if ((Read-ElementText $created).Contains('T00:00:00Z')) {
             throw 'Container created time was not localized.'
+        }
+        $rawCreated = $created.Current.HelpText
+        if ([string]::IsNullOrWhiteSpace($rawCreated)) {
+            $createdBounds = $created.Current.BoundingRectangle
+            Set-PointerPosition `
+                ([int]($createdBounds.Left + $createdBounds.Width / 2)) `
+                ([int]($createdBounds.Top + $createdBounds.Height / 2))
+            $tooltip = Wait-ForUiOptional {
+                $candidate = Find-PodWinToolTip '2026-01-01T00:00:00Z'
+                if ($candidate) { $candidate }
+            } 5000
+            if (-not $tooltip) {
+                throw 'The Container Created value did not expose the raw ISO-8601 timestamp as its tooltip.'
+            }
+            $rawCreated = Get-PodWinToolTipText $tooltip
+            $reset = Get-WindowPointerResetPoint $process.MainWindowHandle $window.Current.BoundingRectangle
+            Set-PointerPosition $reset.X $reset.Y
+        }
+        if ($rawCreated -notmatch '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$') {
+            throw "Container Created raw value was '$rawCreated', not an ISO-8601 timestamp."
+        }
+        if ($rawCreated -cne '2026-01-01T00:00:00Z') {
+            throw "Container Created raw value was '$rawCreated', expected '2026-01-01T00:00:00Z'."
         }
         Assert-VisibleBounds $created $window.Current.BoundingRectangle 'structured overview'
         Assert-ContainerOverviewAlignment
@@ -8225,7 +8290,7 @@ function Assert-PseudoLocaleImageEnvironmentFit {
     Write-Host ("PASS: qps-ploc masked and revealed Image details environment values are fully inside ImageDetailsEnvironmentList; " +
         "the revealed long value wraps from {0:F0}px to {1:F0}px." -f
         $maskedHeight, $revealedHeight)
-    Close-Dialog 'pseudo image details' 'ImagesDetails' -GoneId 'ImageDetailsTabs'
+    Close-Dialog 'pseudo image details' 'ImagesRowActions_' -OpenerPrefix -GoneId 'ImageDetailsTabs'
 }
 
 function Assert-PseudoLocaleUserGuide {
