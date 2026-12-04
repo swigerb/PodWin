@@ -167,7 +167,9 @@ public sealed partial class EnvironmentViewModel : ObservableObject
         capabilityContext = capabilityContext with
         {
             ClientVersion = environment?.ClientVersion,
-            InstalledRuntimeVersion = environment?.ManagerVersion
+            // The current action gates use the discovery client version as their
+            // installed-runtime observation until the native SDK version is read.
+            InstalledRuntimeVersion = environment?.ClientVersion
         };
         ProjectCapabilities();
     }

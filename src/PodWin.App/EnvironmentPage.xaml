@@ -265,12 +265,16 @@
                                           ColumnSpacing="{StaticResource PodWinSpaceMedium}"
                                           RowSpacing="{StaticResource PodWinSpaceXSmall}"
                                           IsTabStop="True"
+                                          FocusVisualPrimaryBrush="{ThemeResource SystemControlFocusVisualPrimaryBrush}"
+                                          FocusVisualSecondaryBrush="{ThemeResource SystemControlFocusVisualSecondaryBrush}"
+                                          FocusVisualPrimaryThickness="2"
+                                          FocusVisualSecondaryThickness="1"
                                           AutomationProperties.AutomationId="{x:Bind AutomationId}"
                                           AutomationProperties.Name="{x:Bind AutomationName}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="2*" />
                                             <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <FontIcon Glyph="{x:Bind Glyph}"
                                                   AutomationProperties.AccessibilityView="Raw" />
