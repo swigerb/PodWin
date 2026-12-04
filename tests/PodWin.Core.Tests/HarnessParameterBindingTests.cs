@@ -130,6 +130,19 @@ public sealed class HarnessParameterBindingTests
                 }
             }
             $parameterSetCount = $declaredSets.Count
+            $parametersWithParameterSetName = @(
+                $param.Parameters |
+                    ForEach-Object {
+                        $_.Attributes |
+                            Where-Object {
+                                $_ -is [System.Management.Automation.Language.AttributeAst] -and
+                                $_.TypeName.Name -ceq 'Parameter'
+                            } |
+                            ForEach-Object {
+                                $_.NamedArguments |
+                                    Where-Object { $_.ArgumentName -ceq 'ParameterSetName' }
+                            }
+                    })
             $commonSwitches = @(
                 'Maximize', 'Arm64', 'RightToLeft', 'ExpectHighContrast',
                 'CloseDialogOwnedSession', 'CloseDialogFast')
@@ -141,6 +154,16 @@ public sealed class HarnessParameterBindingTests
                     }
                 } | ForEach-Object { $_.Name.VariablePath.UserPath } |
                     Where-Object { $_ -notin $commonSwitches } | Sort-Object -Unique)
+            $allowedPairKeys = @(
+                $resolver.FindAll(
+                { param($node)
+                    $node -is [System.Management.Automation.Language.HashtableAst]
+                }, $true) |
+                ForEach-Object {
+                    $_.KeyValuePairs | ForEach-Object {
+                        [string]$_.Item1.SafeGetValue()
+                    }
+                } | Where-Object { $_ })
 
             $results = @()
             $cases = [System.Collections.ArrayList]@()
@@ -157,6 +180,25 @@ public sealed class HarnessParameterBindingTests
                         Expected = $scenarioSwitch
                         Valid = $true
                     })
+                }
+            }
+            foreach ($scenarioSwitch in $scenarioSwitches) {
+                foreach ($otherScenarioSwitch in $scenarioSwitches) {
+                    if ($otherScenarioSwitch -ceq $scenarioSwitch) { continue }
+                    $pairKey = (@($scenarioSwitch, $otherScenarioSwitch) |
+                        Sort-Object -Unique) -join '+'
+                    if ($allowedPairKeys -notcontains $pairKey) {
+                        $standalone = "-$scenarioSwitch"
+                        $invalidArgs = "-$scenarioSwitch -$otherScenarioSwitch"
+                        if (-not @($cases | Where-Object { $_.Args -eq $invalidArgs })) {
+                            [void]$cases.Add([pscustomobject]@{
+                                Args = $invalidArgs
+                                Expected = $null
+                                Valid = $false
+                            })
+                        }
+                        break
+                    }
                 }
             }
             foreach ($case in $cases) {
@@ -199,6 +241,7 @@ public sealed class HarnessParameterBindingTests
             }
             [pscustomobject]@{
                 ParameterSetCount = $parameterSetCount
+                ParameterSetNameParameterCount = $parametersWithParameterSetName.Count
                 ScenarioSwitches = $scenarioSwitches
                 Results = $results
             } | ConvertTo-Json -Compress -Depth 5
@@ -228,8 +271,11 @@ public sealed class HarnessParameterBindingTests
         Assert.True(process.ExitCode == 0, $"PowerShell 5.1 binding failed:\n{await error}\n{await output}");
         using var document = JsonDocument.Parse((await output).Trim());
         Assert.True(
-            document.RootElement.GetProperty("ParameterSetCount").GetInt32() <= 32,
-            "The harness declares more than Windows PowerShell 5.1's 32 parameter sets.");
+            document.RootElement.GetProperty("ParameterSetNameParameterCount").GetInt32() == 0,
+            "A harness parameter declares ParameterSetName.");
+        Assert.True(
+            document.RootElement.GetProperty("ParameterSetCount").GetInt32() == 1,
+            "The harness must declare exactly one parameter set (Startup).");
         Assert.NotEmpty(
             document.RootElement.GetProperty("ScenarioSwitches").EnumerateArray());
     }
