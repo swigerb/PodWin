@@ -9754,6 +9754,18 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("opened ImageDetailsTabs", source, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void MaximizedPageTitleGapUsesTheEightDipSmallSpacingToken()
+    {
+        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        Assert.Contains("$expectedSmallSpacingDip = 8.0", source, StringComparison.Ordinal);
+        Assert.Contains("$gapToleranceDip = 2.0", source, StringComparison.Ordinal);
+        Assert.Contains("maximize PageTitle-to-first-content gap=", source,
+            StringComparison.Ordinal);
+        Assert.Contains("tolerance=±2 DIP; PASS", source, StringComparison.Ordinal);
+    }
+
     private static string FunctionBody(string source, string signature)
     {
         var start = source.IndexOf(signature, StringComparison.Ordinal);

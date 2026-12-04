@@ -13138,6 +13138,20 @@ try {
                 "the $destination title and visible page content"
             Assert-VisibleBounds $content $window.Current.BoundingRectangle "$destination page sentinel"
             Assert-InventoryHeaderHidden $destination
+            if ($Maximize) {
+                $title = Wait-ForUi { By-Id 'PageTitle' } "$destination maximized PageTitle"
+                $description = Wait-ForUi { By-Id 'PageDescription' } "$destination maximized first-content PageDescription"
+                $scale = Get-NativeScale
+                $titleToDescriptionGapDip = ($description.Current.BoundingRectangle.Top -
+                    $title.Current.BoundingRectangle.Bottom) / $scale.Rasterization
+                $expectedSmallSpacingDip = 8.0
+                $gapToleranceDip = 2.0
+                if ([Math]::Abs($titleToDescriptionGapDip - $expectedSmallSpacingDip) -gt $gapToleranceDip) {
+                    throw "$destination maximized PageTitle-to-first-content gap $titleToDescriptionGapDip DIP is outside the 8 ±2 DIP token range."
+                }
+                Write-Host ('MEASURED: {0} maximize PageTitle-to-first-content gap={1:F1} DIP; expected=8 DIP; tolerance=±2 DIP; PASS' -f
+                    $destination, $titleToDescriptionGapDip)
+            }
             $disconnectedToolbarIds = switch ($destination) {
                 'Containers' { @('ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') }
                 'Images' { @('ImagesSearch', 'ImagesRefreshButton', 'ImagesSort', 'ImagesDangling') }
