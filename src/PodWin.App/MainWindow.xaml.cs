@@ -197,10 +197,14 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         titleBarPassthroughRefresh.Interval = TimeSpan.FromMilliseconds(100);
         titleBarPassthroughRefresh.Tick += (_, _) =>
         {
-            titleBarPassthroughRefresh.Stop();
             if (!closing)
                 titleBarInsets.RefreshPassthroughRegions();
         };
+        ShellTitleBar.Loaded += (_, _) => ScheduleTitleBarPassthroughRefresh();
+        ShellTitleBar.LayoutUpdated += (_, _) => ScheduleTitleBarPassthroughRefresh();
+        CommandPaletteButton.SizeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();
+        SessionStatusButton.SizeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();
+        Root.ActualThemeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();
         Activated += Window_Activated;
         sessionFlyout = sessionFlyoutFactory.Create(
             new SessionFlyoutParts(
@@ -632,6 +636,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     private void ScheduleTitleBarPassthroughRefresh()
     {
+        if (closing)
+            return;
         titleBarPassthroughRefresh.Stop();
         titleBarPassthroughRefresh.Start();
     }
@@ -650,6 +656,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     {
         ApplyMinimumSize();
         ApplyTitleBarLayout();
+        ScheduleTitleBarPassthroughRefresh();
     }
 
     private async void PrerequisiteCheckAgain_Click(object sender, RoutedEventArgs e) => await DiscoverAsync();
@@ -1863,7 +1870,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         DispatcherQueue.TryEnqueue(() =>
         {
             if (!closing)
+            {
                 ApplyNavigationPaneTextScale(sender.TextScaleFactor);
+                ScheduleTitleBarPassthroughRefresh();
+            }
         });
 
     private void ApplyNavigationPaneTextScale(double textScaleFactor) =>

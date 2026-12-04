@@ -199,29 +199,16 @@ internal sealed class TitleBarInsetCorrection
         var topLeft = transform.TransformPoint(new Point(0, 0));
         var bottomRight = transform.TransformPoint(
             new Point(element.ActualWidth, element.ActualHeight));
-        var left = Math.Clamp(
-            (int)Math.Floor(Math.Min(topLeft.X, bottomRight.X) * scale),
-            0,
-            contentWidth);
-        var top = Math.Clamp(
-            (int)Math.Floor(Math.Min(topLeft.Y, bottomRight.Y) * scale),
-            0,
-            contentHeight);
-        var right = Math.Clamp(
-            (int)Math.Ceiling(Math.Max(topLeft.X, bottomRight.X) * scale),
-            0,
-            contentWidth);
-        var bottom = Math.Clamp(
-            (int)Math.Ceiling(Math.Max(topLeft.Y, bottomRight.Y) * scale),
-            0,
-            contentHeight);
-        var width = Math.Max(0, right - left);
-        var mirroredLeft = TitleBarLayout.MirrorRegionLeft(
-            left,
-            width,
+        var region = TitleBarLayout.PassthroughRegion(
+            topLeft.X,
+            topLeft.Y,
+            bottomRight.X,
+            bottomRight.Y,
+            scale,
             contentWidth,
+            contentHeight,
             rightToLeft);
-        return new RectInt32(mirroredLeft, top, width, Math.Max(0, bottom - top));
+        return new RectInt32(region.Left, region.Top, region.Width, region.Height);
     }
     private static Grid? FindLayoutRoot(DependencyObject parent)
     {

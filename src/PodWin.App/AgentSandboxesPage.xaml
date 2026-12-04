@@ -14,6 +14,8 @@
                     <VisualState x:Name="NarrowConnection">
                         <VisualState.Setters>
                             <Setter Target="AgentConnectionHeading.(Grid.ColumnSpan)" Value="2" />
+                            <Setter Target="AgentConnectionHeading.Orientation" Value="Vertical" />
+                            <Setter Target="AgentConnectionHeading.HorizontalAlignment" Value="Left" />
                             <Setter Target="AgentConnectionActions.(Grid.Row)" Value="1" />
                             <Setter Target="AgentConnectionActions.(Grid.Column)" Value="0" />
                             <Setter Target="AgentConnectionActions.(Grid.ColumnSpan)" Value="2" />
@@ -23,6 +25,8 @@
                     <VisualState x:Name="WideConnection">
                         <VisualState.Setters>
                             <Setter Target="AgentConnectionHeading.(Grid.ColumnSpan)" Value="1" />
+                            <Setter Target="AgentConnectionHeading.Orientation" Value="Horizontal" />
+                            <Setter Target="AgentConnectionHeading.HorizontalAlignment" Value="Stretch" />
                             <Setter Target="AgentConnectionActions.(Grid.Row)" Value="0" />
                             <Setter Target="AgentConnectionActions.(Grid.Column)" Value="1" />
                             <Setter Target="AgentConnectionActions.(Grid.ColumnSpan)" Value="1" />
@@ -100,6 +104,16 @@
                         </StackPanel>
                     </StackPanel>
                 </Border>
+                <controls:EmptyStateView AutomationProperties.AutomationId="AgentSandboxesEmptyState"
+                                         TitleAutomationId="AgentSandboxesEmptyStateTitle"
+                                         Visibility="{x:Bind ViewModel.IsEmptyStateVisible, Mode=OneWay}"
+                                         Glyph="&#xE7F4;"
+                                         Title="{x:Bind ViewModel.EmptyStateTitle, Mode=OneWay}"
+                                         Subtitle="{x:Bind ViewModel.EmptyStateSubtitle, Mode=OneWay}"
+                                         IsActionVisible="False"
+                                         LinkText="{x:Bind ViewModel.EmptyStateLinkText, Mode=OneWay}"
+                                         LinkAutomationId="AgentSandboxesMcpSetupGuideLink"
+                                         LinkClick="RuntimeUnavailableGuide_Click" />
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource PodWinSpaceMedium}">
                     <TextBlock x:Uid="AgentSandboxesRegistryHeading" Style="{StaticResource PodWinSectionTitleStyle}" VerticalAlignment="Center" />
                     <Button x:Uid="AgentSandboxesRefresh" Command="{x:Bind ViewModel.RefreshCommand}"
@@ -152,16 +166,6 @@
                                    AutomationProperties.AutomationId="AgentSandboxesLastActionDetail" />
                     </Expander>
                 </InfoBar>
-                <controls:EmptyStateView AutomationProperties.AutomationId="AgentSandboxesEmptyState"
-                                         TitleAutomationId="AgentSandboxesEmptyStateTitle"
-                                         Visibility="{x:Bind ViewModel.IsEmptyStateVisible, Mode=OneWay}"
-                                         Glyph="&#xE7F4;"
-                                         Title="{x:Bind ViewModel.EmptyStateTitle, Mode=OneWay}"
-                                         Subtitle="{x:Bind ViewModel.EmptyStateSubtitle, Mode=OneWay}"
-                                         IsActionVisible="False"
-                                         LinkText="{x:Bind ViewModel.EmptyStateLinkText, Mode=OneWay}"
-                                         LinkAutomationId="AgentSandboxesMcpSetupGuideLink"
-                                         LinkClick="RuntimeUnavailableGuide_Click" />
                 <ItemsControl x:Uid="AgentSandboxesList" Visibility="{x:Bind ViewModel.IsListVisible, Mode=OneWay}" ItemsSource="{x:Bind ViewModel.Items, Mode=OneWay}"
                               AutomationProperties.AutomationId="AgentSandboxesList" IsTabStop="False">
                     <ItemsControl.ItemTemplate>
