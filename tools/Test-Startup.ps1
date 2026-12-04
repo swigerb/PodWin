@@ -13332,11 +13332,13 @@ try {
     Assert-RowAccessibleName $list 'smoke-web' 'smoke-web, Running, Up, image smoke:latest' 'ContainerSummary' 'smoke-web container row'
     Assert-SessionStatusName 'Connected · UI smoke'
     Save-ShellStatusScreenshots 'shell-status-connected' 'Connected · UI smoke'
+    Set-DialogAppearance 'Light'
     Assert-SessionFlyoutCapability `
         'Connected · UI smoke' `
         (Get-ResourceValue 'SessionCapabilityExternal') `
         (Get-ResourceValue 'SessionFlyoutGuidanceExternalCreate') `
         'external connection without an owned target'
+    Save-DetailsScreenshot 'session-flyout-capability-light'
     Close-SessionFlyout
 
     $script:phase = 'external network session action'

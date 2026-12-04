@@ -9707,6 +9707,25 @@ public sealed class NativeSmokeRuntimeTests
         }
     }
 
+    [Fact]
+    public void SessionCapabilityPillIsReassertedAfterLightSwitch()
+    {
+        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var external = source.IndexOf(
+            "Assert-SessionStatusName 'Connected · UI smoke'",
+            StringComparison.Ordinal);
+        var light = source.IndexOf("Set-DialogAppearance 'Light'", external,
+            StringComparison.Ordinal);
+        var assertion = source.IndexOf("Assert-SessionFlyoutCapability", light,
+            StringComparison.Ordinal);
+        var screenshot = source.IndexOf(
+            "Save-DetailsScreenshot 'session-flyout-capability-light'", assertion,
+            StringComparison.Ordinal);
+        Assert.True(light >= 0 && assertion > light && screenshot > assertion,
+            "the external journey must switch to Light, reassert capability, and capture it");
+    }
+
     private static string FunctionBody(string source, string signature)
     {
         var start = source.IndexOf(signature, StringComparison.Ordinal);
