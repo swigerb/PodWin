@@ -318,7 +318,7 @@ param(
     [switch] $CloseDialogFast,
     [Parameter(ParameterSetName = 'ImagePull')]
     [switch] $ImagePull,
-    [Parameter(ParameterSetName = 'Volumes')]
+    [Parameter(ParameterSetName = 'Volumes', Mandatory)]
     [switch] $Volumes,
     [Parameter(ParameterSetName = 'AgentSandboxes')]
     [Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]
@@ -1697,6 +1697,52 @@ function Set-SettingsScrollTop {
     $null = Wait-ForUi {
         [Math]::Abs((Get-SettingsScrollPercent (Get-SettingsScrollPattern))) -lt 0.1
     } 'the Settings scroller at 0%'
+}
+
+function Wait-ForSettingsLayoutToSettle(
+    [string] $Description,
+    [int] $MinimumStableMilliseconds = 250,
+    [int] $MaximumMilliseconds = 3000) {
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $stableTimer = $null
+    $previous = $null
+    do {
+        $about = By-Id 'SettingsAboutDetails'
+        $picker = By-Id 'SettingsAppearancePicker'
+        $scroll = Get-SettingsScrollPattern
+        if ($about -and $picker -and $scroll) {
+            $aboutBounds = $about.Current.BoundingRectangle
+            $pickerBounds = $picker.Current.BoundingRectangle
+            $snapshot = if ($aboutBounds.IsEmpty -or $pickerBounds.IsEmpty) { $null } else {
+                "{0}|{1}|{2:F3}" -f
+                    $aboutBounds, $pickerBounds, (Get-SettingsScrollPercent $scroll)
+            }
+            if ($snapshot) {
+                if ($previous -ceq $snapshot) {
+                    if ($null -eq $stableTimer) {
+                        $stableTimer = [Diagnostics.Stopwatch]::StartNew()
+                    }
+                    if ($stableTimer.ElapsedMilliseconds -ge $MinimumStableMilliseconds) {
+                        return
+                    }
+                }
+                else {
+                    $previous = $snapshot
+                    $stableTimer = [Diagnostics.Stopwatch]::StartNew()
+                }
+            }
+            else {
+                $previous = $null
+                $stableTimer = $null
+            }
+        }
+        else {
+            $previous = $null
+            $stableTimer = $null
+        }
+        Start-Sleep -Milliseconds 50
+    } while ($timer.ElapsedMilliseconds -lt $MaximumMilliseconds)
+    throw "$Description did not finish laying out within $MaximumMilliseconds ms."
 }
 
 function Assert-SettingsScrollUnchangedAfterResize {
@@ -10917,6 +10963,7 @@ function Set-DialogAppearance([string] $Theme) {
         $title = By-Id 'PageTitle'
         $title -and $title.Current.ItemStatus.Contains(";Theme=$Theme;")
     } "$Theme theme"
+    Wait-ForSettingsLayoutToSettle "$Theme Settings layout"
     $script:dialogAppearance = $Theme
 }
 
