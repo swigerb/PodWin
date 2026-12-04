@@ -1284,6 +1284,45 @@ function Scroll-ElementIntoView($Element, [string] $Description) {
     Write-Host "$Description has no ScrollItemPattern; bounds=$($Element.Current.BoundingRectangle)"
 }
 
+function Assert-RawIso8601Timestamp([string] $Raw, [string] $Expected) {
+    if ($Raw -notmatch '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$') {
+        throw "Container Created raw value was '$Raw', not an ISO-8601 timestamp."
+    }
+    if ($Raw -cne $Expected) {
+        throw "Container Created raw value was '$Raw', expected '$Expected'."
+    }
+}
+
+function Resolve-OverviewElement([scriptblock] $Find, $Card, [string] $Description) {
+    Scroll-ElementIntoView $Card $Description
+    $parent = $Card
+    for ($depth = 0; $depth -lt 12 -and $parent; $depth++) {
+        try {
+            $parent = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($parent)
+        } catch { break }
+        $scroll = $null
+        if ($parent -and $parent.TryGetCurrentPattern(
+                [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
+                $scroll.Current.VerticallyScrollable) {
+            $position = if ($Description -like 'Runtime*' -or $Description -like '*Runtime*') { 0 } else { 100 }
+            $scroll.SetScrollPercent(
+                [System.Windows.Automation.ScrollPattern]::NoScroll,
+                $position)
+            break
+        }
+    }
+    $element = & $Find
+    if ($null -eq $element) {
+        throw "$Description was not realized after scrolling its overview card."
+    }
+    Scroll-ElementIntoView $element $Description
+    $element = & $Find
+    if ($null -eq $element) {
+        throw "$Description disappeared after scrolling it into the viewport."
+    }
+    return $element
+}
+
 function Assert-StatusText($Element, [System.Windows.Rect] $Viewport, [string] $Description) {
     if ($Element.GetSupportedPatterns() -contains [System.Windows.Automation.ScrollItemPattern]::Pattern) {
         $Element.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
@@ -6298,23 +6337,7 @@ function Assert-TextElementFits($Element, [string] $Label) {
 
 function Assert-ContainerOverviewAlignment {
     $runtimeCard = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageCard' } 'Runtime and image overview card'
-    Scroll-ElementIntoView $runtimeCard 'Runtime and image overview card'
-    $runtimeParent = $runtimeCard
-    for ($depth = 0; $depth -lt 12 -and $runtimeParent; $depth++) {
-        try {
-            $runtimeParent = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($runtimeParent)
-        } catch { break }
-        $runtimeScroll = $null
-        if ($runtimeParent -and $runtimeParent.TryGetCurrentPattern(
-                [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $runtimeScroll) -and
-                $runtimeScroll.Current.VerticallyScrollable) {
-            $runtimeScroll.SetScrollPercent(
-                [System.Windows.Automation.ScrollPattern]::NoScroll, 0)
-            break
-        }
-    }
     $networkCard = Wait-InViewport { By-Id 'ContainerDetailsNetworkingMountsCard' } 'Networking and mounts overview card'
-    Scroll-ElementIntoView $networkCard 'Networking and mounts overview card'
     $rows = [ordered]@{
         RuntimeName = @('ContainerDetailsRuntimeImageLabel_Name', 'ContainerDetailsRuntimeImageValue_Name')
         RuntimeId = @('ContainerDetailsRuntimeImageLabel_Id', 'ContainerDetailsRuntimeImageValue_Id')
@@ -6325,7 +6348,10 @@ function Assert-ContainerOverviewAlignment {
     $labelLefts = [System.Collections.Generic.List[double]]::new()
     $valueLefts = [System.Collections.Generic.List[double]]::new()
     foreach ($row in $rows.Keys) {
+        $card = if ($row -like 'Runtime*') { $runtimeCard } else { $networkCard }
+        $label = Resolve-OverviewElement { By-Id $rows[$row][0] } $card "$row Overview label"
         $label = Wait-InViewport { By-Id $rows[$row][0] } "$row Overview label"
+        $value = Resolve-OverviewElement { By-Id $rows[$row][1] } $card "$row Overview value"
         $value = Wait-InViewport { By-Id $rows[$row][1] } "$row Overview value"
         Assert-TextElementFits $label "$row label"
         Assert-TextElementFits $value "$row value"
@@ -6500,12 +6526,7 @@ function Assert-ContainerDetails {
             $reset = Get-WindowPointerResetPoint $process.MainWindowHandle $window.Current.BoundingRectangle
             Set-PointerPosition $reset.X $reset.Y
         }
-        if ($rawCreated -notmatch '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$') {
-            throw "Container Created raw value was '$rawCreated', not an ISO-8601 timestamp."
-        }
-        if ($rawCreated -cne '2026-01-01T00:00:00Z') {
-            throw "Container Created raw value was '$rawCreated', expected '2026-01-01T00:00:00Z'."
-        }
+        Assert-RawIso8601Timestamp $rawCreated '2026-01-01T00:00:00Z'
         Assert-VisibleBounds $created $window.Current.BoundingRectangle 'structured overview'
         Assert-ContainerOverviewAlignment
         Save-DetailsScreenshot "details-overview-$opening"

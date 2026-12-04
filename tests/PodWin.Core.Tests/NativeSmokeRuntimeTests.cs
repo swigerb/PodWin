@@ -50,17 +50,33 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
-    public void ContainerCreatedUsesRawHelpTextAndIso8601Assertion()
+    public async Task ContainerCreatedUsesRawHelpTextAndIso8601Assertion()
     {
         var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         var created = source.IndexOf(
             "$rawCreated = $created.Current.HelpText", StringComparison.Ordinal);
         var assertion = source.IndexOf(
-            "Container Created raw value was '$rawCreated'", created, StringComparison.Ordinal);
+            "Assert-RawIso8601Timestamp $rawCreated '2026-01-01T00:00:00Z'", created, StringComparison.Ordinal);
         Assert.True(created >= 0 && assertion > created,
             "Container details must read the Created HelpText and assert the raw ISO-8601 timestamp.");
         Assert.Contains("Find-PodWinToolTip '2026-01-01T00:00:00Z'", source,
             StringComparison.Ordinal);
+
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-RawIso8601Timestamp"],
+            """
+            Assert-RawIso8601Timestamp '2026-01-01T00:00:00Z' '2026-01-01T00:00:00Z'
+            $invalidRejected = $false
+            try {
+                Assert-RawIso8601Timestamp 'January 1, 2026' '2026-01-01T00:00:00Z'
+            } catch {
+                $invalidRejected = $true
+            }
+            [pscustomobject]@{ InvalidRejected = $invalidRejected } | ConvertTo-Json -Compress
+            """);
+        Assert.True(run.ExitCode == 0, $"ISO-8601 behavior probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("InvalidRejected").GetBoolean());
     }
 
     [Fact]
@@ -68,36 +84,25 @@ public sealed class NativeSmokeRuntimeTests
     {
         var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         Assert.Contains(
-            "Scroll-ElementIntoView $runtimeCard 'Runtime and image overview card'",
-            source,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "Scroll-ElementIntoView $networkCard 'Networking and mounts overview card'",
+            "Resolve-OverviewElement { By-Id $rows[$row][0] } $card",
             source,
             StringComparison.Ordinal);
         var run = await RunExtractedHarnessFunctionsAsync(
-            ["Scroll-ElementIntoView"],
+            ["Scroll-ElementIntoView", "Resolve-OverviewElement"],
             """
-            Add-Type -AssemblyName UIAutomationClient
-            Add-Type -AssemblyName UIAutomationTypes
             $script:scrolled = $false
-            class FakeScrollPattern {
-                FakeScrollPattern() { $script:scrolled = $true }
-                [void] ScrollIntoView() { $script:scrolled = $true }
+            function Scroll-ElementIntoView($Element, [string] $Description) {
+                $script:scrolled = $true
             }
-            class FakeElement {
-                [object] $Current
-                FakeElement([object] $current) { $this.Current = $current }
-                [object] GetSupportedPatterns() {
-                    return @('ScrollItemPattern')
-                }
-                [object] GetCurrentPattern([object] $pattern) {
-                    return [FakeScrollPattern]::new()
-                }
+            function By-Id([string] $Id) {
+                if ($script:scrolled) { return [pscustomobject]@{ Current = [pscustomobject]@{ Name = 'RuntimeName' } } }
+                return $null
             }
-            $element = [FakeElement]::new([pscustomobject]@{ BoundingRectangle = 'before' })
-            Scroll-ElementIntoView $element 'RuntimeName'
-            [pscustomobject]@{ Scrolled = $script:scrolled } | ConvertTo-Json -Compress
+            class FakeCard {
+                [bool] TryGetCurrentPattern([object] $pattern, [ref] $scroll) { $scroll = $null; return $false }
+            }
+            $element = Resolve-OverviewElement { By-Id 'RuntimeName' } ([FakeCard]::new()) 'RuntimeName Overview label'
+            [pscustomobject]@{ Scrolled = $script:scrolled; Name = $element.Current.Name } | ConvertTo-Json -Compress
             """);
         Assert.True(run.ExitCode == 0, $"Fake scroll reveal failed: {run.Output}\n{run.Error}");
         using var document = JsonDocument.Parse(run.Output.Trim());
