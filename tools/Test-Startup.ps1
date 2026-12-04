@@ -277,6 +277,9 @@ with Esc and requires focus back on the opener and no runtime dispatch. The
 source payload is never modified; only the owned copy is removed afterward.
 .EXAMPLE
 powershell -NoProfile -File .\tools\Test-Startup.ps1 -Executable .\artifacts\native-smoke\PodWin.exe -PrerequisiteRetry -Maximize
+.NOTES
+The -Language parameter and Assert-LanguageResources are implemented in this script,
+but they are not currently invoked by GitHub Actions or the native VM lane.
 #>
 [CmdletBinding(DefaultParameterSetName = 'Startup')]
 param(
@@ -284,6 +287,8 @@ param(
     [string] $Executable,
     [ValidateRange(5, 120)]
     [int] $TimeoutSeconds = 30,
+    [ValidatePattern('^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$')]
+    [string] $Language,
     [switch] $Maximize,
     [Parameter(ParameterSetName = 'ContainerDetails')]
     [Parameter(ParameterSetName = 'ContainerDetailsPseudoLocale', Mandatory)]
@@ -397,6 +402,19 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+if ($Language -ieq 'qps-ploc') { $PseudoLocale = $true }
+if ($Language -and $Language -ine 'qps-ploc') {
+    [xml]$projectXml = Get-Content -LiteralPath (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\src\PodWin.App\PodWin.App.csproj')).Path -Raw
+    $approvedLocales = @(
+        ($projectXml.SelectNodes('/Project/PropertyGroup/PodWinApprovedLocales') |
+            ForEach-Object InnerText) -join ';' -split ';' |
+            ForEach-Object { $_.Trim() } |
+            Where-Object { $_ }
+    )
+    if ($approvedLocales -notcontains $Language) {
+        throw "-Language '$Language' is not approved by PodWinApprovedLocales."
+    }
+}
 if ($EvidenceDirectory -and -not [IO.Directory]::Exists($EvidenceDirectory)) {
     [Console]::Error.WriteLine(
         "-EvidenceDirectory '$EvidenceDirectory' does not exist; create it before running the harness.")
@@ -12047,12 +12065,35 @@ function Expand-DistributionDetails {
     $null = Wait-ForUi { By-Id 'CheckUpdates' } 'the Check for updates button'
 }
 
-function Get-ResourceValue([string] $Name) {
-    $resourcePath = Join-Path $PSScriptRoot '..\src\PodWin.App\Strings\en-US\Resources.resw'
+function Get-ResourceValue([string] $Name, [string] $Language = 'en-US') {
+    $resourcePath = Join-Path $PSScriptRoot "..\src\PodWin.App\Strings\$Language\Resources.resw"
+    if (-not (Test-Path -LiteralPath $resourcePath)) {
+        throw "Localized resources for '$Language' were not found at '$resourcePath'."
+    }
     $resources = [xml](Get-Content -LiteralPath $resourcePath -Raw -Encoding UTF8)
     $entry = @($resources.root.data | Where-Object { $_.name -eq $Name })[0]
     if (-not $entry) { throw "Resource $Name was not found in Resources.resw." }
     return [string] $entry.value
+}
+
+function Assert-LanguageResources([string] $Language) {
+    $expectedPageTitle = Get-ResourceValue -Name 'ShellPageTitle.Text' -Language $Language
+    $expectedContainers = Get-ResourceValue `
+        -Name 'ShellNavContainers.AutomationProperties.Name' -Language $Language
+    $expectedImages = Get-ResourceValue `
+        -Name 'ShellNavImages.AutomationProperties.Name' -Language $Language
+    $null = Wait-ForUi {
+        $pageTitle = By-Id 'PageTitle'
+        $containers = By-Id 'NavigateContainers'
+        $images = By-Id 'NavigateImages'
+        if ($pageTitle -and $pageTitle.Current.Name -ceq $expectedPageTitle -and
+            $containers -and $containers.Current.Name -ceq $expectedContainers -and
+            $images -and $images.Current.Name -ceq $expectedImages) {
+            $pageTitle
+        }
+    } "the $Language page title and navigation labels"
+    Write-Host ("PASS: $Language localized page title='$expectedPageTitle'; " +
+        "navigation='$expectedContainers','$expectedImages'.")
 }
 
 function ConvertTo-LfText([string] $Text) {
@@ -13368,6 +13409,9 @@ try {
     if ($AccessKeyTips -and $Maximize) { throw 'AccessKeyTips cannot be combined with Maximize.' }
     if ($LongSessionName -and $Maximize) { throw 'LongSessionName cannot be combined with Maximize.' }
     if ($PseudoLocale -and $Maximize) { throw 'PseudoLocale cannot be combined with Maximize.' }
+    if ($PseudoLocale -and $Language -and $Language -ine 'qps-ploc') {
+        throw 'PseudoLocale cannot be combined with a non-qps-ploc -Language override.'
+    }
     if ($TitleBar -and $Maximize) { throw 'TitleBar cannot be combined with Maximize.' }
     if ($ConsentPreview -and $Maximize) { throw 'ConsentPreview cannot be combined with Maximize.' }
     if ($UpdateRestart -and $Maximize) { throw 'UpdateRestart cannot be combined with Maximize.' }
@@ -13429,15 +13473,28 @@ try {
     if ($RightToLeft -and $TitleBar) {
         Write-Host 'NOTE: -RightToLeft is combined with -TitleBar; TitleBar runs its own right-to-left phase.'
     }
+    if ($Language) {
+        $startInfo.Arguments = ($startInfo.Arguments +
+            " --native-smoke-language=$Language").Trim()
+    }
     if ($RightToLeft -and -not $TitleBar) {
         $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-rtl').Trim()
     }
-    if ($OffscreenPlacement) { $startInfo.Arguments = '--native-smoke-offscreen-placement' }
-    if ($ConsentPreview) { $startInfo.Arguments = '--native-smoke-consent-preview' }
-    if ($UpdateRestart) { $startInfo.Arguments = '--native-smoke-update-restart' }
-    if ($UpdateRestartFailure) { $startInfo.Arguments = '--native-smoke-update-restart-failure' }
+    if ($OffscreenPlacement) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-offscreen-placement').Trim()
+    }
+    if ($ConsentPreview) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-consent-preview').Trim()
+    }
+    if ($UpdateRestart) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-update-restart').Trim()
+    }
+    if ($UpdateRestartFailure) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-update-restart-failure').Trim()
+    }
     if ($CrashPreview) {
-        $startInfo.Arguments = "--native-smoke-crash-preview=$($CrashPreview.ToLowerInvariant())"
+        $startInfo.Arguments = ($startInfo.Arguments +
+            " --native-smoke-crash-preview=$($CrashPreview.ToLowerInvariant())").Trim()
     }
     if ($CloseDialogOwnedSession) {
         $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-owned-session').Trim()
@@ -13461,6 +13518,7 @@ try {
     }
     $phase = 'initial shell readiness'
     $null = Wait-ForInitialShellReadiness
+    if ($Language) { Assert-LanguageResources $Language }
     Save-DetailsScreenshot '001-environment'
     $phase = 'environment'
     $scale = Get-NativeScale
