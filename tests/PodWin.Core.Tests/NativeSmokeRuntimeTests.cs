@@ -6089,8 +6089,13 @@ public sealed class NativeSmokeRuntimeTests
             "UpdateRestartFailure" => NativeSmokeRuntime.UpdateRestartFailureArgument,
             _ => throw new ArgumentOutOfRangeException(nameof(switchName)),
         };
-        var argument = $"$startInfo.Arguments = '{constant}'";
-        Assert.Contains($"if (${switchName}) {{ {argument} }}", source, StringComparison.Ordinal);
+        var preservesEarlierArguments = switchName is
+            "ConsentPreview" or "UpdateRestart" or "UpdateRestartFailure";
+        var argument = preservesEarlierArguments
+            ? $"$startInfo.Arguments = ($startInfo.Arguments + ' {constant}').Trim()"
+            : $"$startInfo.Arguments = '{constant}'";
+        Assert.Contains($"if (${switchName})", source, StringComparison.Ordinal);
+        Assert.Contains(argument, source, StringComparison.Ordinal);
         var preflight = source.IndexOf("'Test-UiSmokePayload.ps1')", StringComparison.Ordinal);
         var selection = source.IndexOf(argument, StringComparison.Ordinal);
         var launch = source.IndexOf("$process = Invoke-StartupProcess $startInfo", StringComparison.Ordinal);
@@ -7257,7 +7262,7 @@ public sealed class NativeSmokeRuntimeTests
             source, StringComparison.Ordinal);
         Assert.Contains("if ($UpdateRestart -and $Maximize)", source, StringComparison.Ordinal);
         Assert.Contains(
-            "if ($UpdateRestart) { $startInfo.Arguments = '--native-smoke-update-restart' }",
+            "$startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-update-restart').Trim()",
             source, StringComparison.Ordinal);
 
         var body = FunctionBody(source, "function Assert-UpdateRestartJourney {");
@@ -7298,7 +7303,7 @@ public sealed class NativeSmokeRuntimeTests
             source, StringComparison.Ordinal);
         Assert.Contains("if ($UpdateRestartFailure -and $Maximize)", source, StringComparison.Ordinal);
         Assert.Contains(
-            "if ($UpdateRestartFailure) { $startInfo.Arguments = '--native-smoke-update-restart-failure' }",
+            "$startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-update-restart-failure').Trim()",
             source, StringComparison.Ordinal);
 
         var body = FunctionBody(source, "function Assert-UpdateRestartFailureJourney {");
