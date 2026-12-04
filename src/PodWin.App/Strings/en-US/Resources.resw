@@ -161,6 +161,24 @@
   <data name="EnvironmentDiagnosticsUnknown" xml:space="preserve"><value>Unknown</value></data>
   <data name="EnvironmentDiagnosticsYes" xml:space="preserve"><value>Yes</value></data>
   <data name="EnvironmentDiagnosticsNo" xml:space="preserve"><value>No</value></data>
+  <data name="EnvironmentCapabilitiesHeading.Text" xml:space="preserve"><value>What works on this PC</value></data>
+  <data name="EnvironmentCapabilitiesCaption.Text" xml:space="preserve"><value>Compatibility comes from observations PodWin has already read. It is not consent and does not prove that WSLc is healthy.</value></data>
+  <data name="EnvironmentCapabilitiesList.AutomationProperties.Name" xml:space="preserve"><value>Available WSLc actions and reasons</value></data>
+  <data name="EnvironmentCapabilityActionDiscovery" xml:space="preserve"><value>Discovery and inventory</value></data>
+  <data name="EnvironmentCapabilityActionLogs" xml:space="preserve"><value>Container logs</value></data>
+  <data name="EnvironmentCapabilityActionImagePull" xml:space="preserve"><value>Owned-session image pull</value></data>
+  <data name="EnvironmentCapabilityActionContainers" xml:space="preserve"><value>Ordinary container actions</value></data>
+  <data name="EnvironmentCapabilityActionAgentSandbox" xml:space="preserve"><value>Agent sandbox creation</value></data>
+  <data name="EnvironmentCapabilityStatusSupported" xml:space="preserve"><value>Supported on this PC</value></data>
+  <data name="EnvironmentCapabilityStatusNeedsOwner" xml:space="preserve"><value>Needs a confirmed running owner</value></data>
+  <data name="EnvironmentCapabilityStatusNotQualified" xml:space="preserve"><value>Not qualified</value></data>
+  <data name="EnvironmentCapabilityStatusNotChecked" xml:space="preserve"><value>Not checked</value></data>
+  <data name="EnvironmentCapabilityReasonReviewed" xml:space="preserve"><value>The reviewed PC, channel, and version combination admits this action.</value></data>
+  <data name="EnvironmentCapabilityReasonNotObserved" xml:space="preserve"><value>The required WSLc version observation is not available yet.</value></data>
+  <data name="EnvironmentCapabilityReasonVersion" xml:space="preserve"><value>The observed WSLc version is not qualified for this action.</value></data>
+  <data name="EnvironmentCapabilityReasonHost" xml:space="preserve"><value>This Windows, architecture, or distribution combination is not qualified.</value></data>
+  <data name="EnvironmentCapabilityReasonChannel" xml:space="preserve"><value>This action is not offered by the current distribution channel.</value></data>
+  <data name="EnvironmentCapabilityReasonOwner" xml:space="preserve"><value>Connect to a PodWin-owned session and confirm that it is running first.</value></data>
   <data name="ComposeUnavailableTitle" xml:space="preserve">
     <value>Compose execution unavailable</value>
     <comment>Informational notice title; do not imply execution is available.</comment>

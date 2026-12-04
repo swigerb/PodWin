@@ -299,6 +299,7 @@ public sealed class ImagePullTests
         { new UnauthorizedAccessException(), "Access was denied. Review permissions with your administrator before trying again. PodWin will not elevate." },
         { new TimeoutException(), "The operation did not finish in time. Its outcome is unknown. Refresh the exact session before deciding whether to retry." },
         { new IOException(), "PodWin could not complete the input or output operation. Choose Discover and reconnect to the exact session before trying again." },
+        { new WslcCommandException(5, "private stderr"), "WSLc reported a failure. Its outcome is unknown. Refresh the exact session before deciding whether to retry." },
     };
 
     [Fact]

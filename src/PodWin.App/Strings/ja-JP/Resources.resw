@@ -482,6 +482,60 @@
   <data name="EnvironmentDiagnosticsNo" xml:space="preserve">
     <value>いいえ</value>
   </data>
+  <data name="EnvironmentCapabilitiesHeading.Text" xml:space="preserve">
+    <value>この PC で利用できる機能</value>
+  </data>
+  <data name="EnvironmentCapabilitiesCaption.Text" xml:space="preserve">
+    <value>互換性は PodWin が取得済みの観測結果に基づきます。これは同意ではなく、WSLc が正常であることを証明するものではありません。</value>
+  </data>
+  <data name="EnvironmentCapabilitiesList.AutomationProperties.Name" xml:space="preserve">
+    <value>利用可能な WSLc 操作と理由</value>
+  </data>
+  <data name="EnvironmentCapabilityActionDiscovery" xml:space="preserve">
+    <value>検出とインベントリ</value>
+  </data>
+  <data name="EnvironmentCapabilityActionLogs" xml:space="preserve">
+    <value>コンテナー ログ</value>
+  </data>
+  <data name="EnvironmentCapabilityActionImagePull" xml:space="preserve">
+    <value>所有セッションでのイメージのプル</value>
+  </data>
+  <data name="EnvironmentCapabilityActionContainers" xml:space="preserve">
+    <value>通常のコンテナー操作</value>
+  </data>
+  <data name="EnvironmentCapabilityActionAgentSandbox" xml:space="preserve">
+    <value>エージェント サンドボックスの作成</value>
+  </data>
+  <data name="EnvironmentCapabilityStatusSupported" xml:space="preserve">
+    <value>この PC でサポートされています</value>
+  </data>
+  <data name="EnvironmentCapabilityStatusNeedsOwner" xml:space="preserve">
+    <value>実行中であることが確認された所有者が必要です</value>
+  </data>
+  <data name="EnvironmentCapabilityStatusNotQualified" xml:space="preserve">
+    <value>未検証</value>
+  </data>
+  <data name="EnvironmentCapabilityStatusNotChecked" xml:space="preserve">
+    <value>未確認</value>
+  </data>
+  <data name="EnvironmentCapabilityReasonReviewed" xml:space="preserve">
+    <value>確認済みの PC、チャネル、バージョンの組み合わせでは、この操作が許可されています。</value>
+  </data>
+  <data name="EnvironmentCapabilityReasonNotObserved" xml:space="preserve">
+    <value>WSLc バージョンの必要な観測結果がまだありません。</value>
+  </data>
+  <data name="EnvironmentCapabilityReasonVersion" xml:space="preserve">
+    <value>観測された WSLc バージョンは、この操作について未検証です。</value>
+  </data>
+  <data name="EnvironmentCapabilityReasonHost" xml:space="preserve">
+    <value>この Windows、アーキテクチャ、ディストリビューションの組み合わせは未検証です。</value>
+  </data>
+  <data name="EnvironmentCapabilityReasonChannel" xml:space="preserve">
+    <value>この操作は現在の配布チャネルでは提供されていません。</value>
+  </data>
+  <data name="EnvironmentCapabilityReasonOwner" xml:space="preserve">
+    <value>まず PodWin が所有するセッションに接続し、実行中であることを確認してください。</value>
+  </data>
   <data name="ComposeUnavailableTitle" xml:space="preserve">
     <value>Compose は実行できません</value>
     <comment>Informational notice title; do not imply execution is available.</comment>
@@ -3077,6 +3131,111 @@ Windows が許可すると、サインインするたびに、自分で開いた
   </data>
   <data name="ContainerRefresh.AccessKey" xml:space="preserve">
     <value>R</value>
+  </data>
+  <data name="ContainerReadResourceUsage.Content" xml:space="preserve">
+    <value>リソース使用状況を読み取る</value>
+  </data>
+  <data name="ContainerReadResourceUsage.AutomationProperties.Name" xml:space="preserve">
+    <value>所有セッションのリソース使用状況を読み取る</value>
+  </data>
+  <data name="ResourceUsageNotRead" xml:space="preserve">
+    <value>リソース使用状況はまだ読み取られていません。</value>
+  </data>
+  <data name="ResourceUsageReading" xml:space="preserve">
+    <value>リソース使用状況のスナップショットを 1 つ読み取っています…</value>
+  </data>
+  <data name="ResourceUsageRead" xml:space="preserve">
+    <value>リソース使用状況のスナップショットが完了しました。</value>
+  </data>
+  <data name="ResourceUsageEmpty" xml:space="preserve">
+    <value>セッションから実行中のコンテナーは報告されませんでした。</value>
+  </data>
+  <data name="ResourceUsageCanceled" xml:space="preserve">
+    <value>リソース使用状況の読み取りがキャンセルされました。</value>
+  </data>
+  <data name="ResourceUsageFailed" xml:space="preserve">
+    <value>リソース使用状況の読み取りに失敗したか、キャンセルされました。結果は不明です。</value>
+  </data>
+  <data name="ResourceUsageStale" xml:space="preserve">
+    <value>古いリソース使用状況です。表示値は現在のセッションではなく、最後に完了した読み取り時の値です。</value>
+  </data>
+  <data name="ResourceUsageStaleWithoutValues" xml:space="preserve">
+    <value>読み取りが完了する前にセッション コンテキストが変更されたため、リソース使用状況を表示できませんでした。</value>
+  </data>
+  <data name="ResourceUsageCaptured" xml:space="preserve">
+    <value>取得日時 {0:g}</value>
+  </data>
+  <data name="ResourceUsageNotReported" xml:space="preserve">
+    <value>報告なし</value>
+  </data>
+  <data name="ResourceUsageUnavailable" xml:space="preserve">
+    <value>現在のセッションではリソース使用状況を利用できません。</value>
+  </data>
+  <data name="ResourceUsageDisconnected" xml:space="preserve">
+    <value>リソース使用状況を読み取る前に、実行中の PodWin が所有するセッションに接続してください。</value>
+  </data>
+  <data name="ResourceUsageExternal" xml:space="preserve">
+    <value>リソース使用状況は、接続中の PodWin が所有するセッションでのみ利用できます。外部セッションでは利用できません。</value>
+  </data>
+  <data name="ResourceUsageOwnerNotRunning" xml:space="preserve">
+    <value>リソース使用状況を読み取るには、PodWin が所有するセッションが実行中であることを確認する必要があります。</value>
+  </data>
+  <data name="ResourceUsageUnsupported" xml:space="preserve">
+    <value>この WSLc クライアントは、検証済みのリソース使用状況の読み取りをサポートしていません。</value>
+  </data>
+  <data name="ResourceUsageConsentTitle" xml:space="preserve">
+    <value>「{0}」(ID {1}) のリソース使用状況を読み取りますか？</value>
+  </data>
+  <data name="ResourceUsageConsentSessionLabel" xml:space="preserve">
+    <value>セッション</value>
+  </data>
+  <data name="ResourceUsageConsentIdLabel" xml:space="preserve">
+    <value>セッション ID</value>
+  </data>
+  <data name="ResourceUsageConsentExplanation" xml:space="preserve">
+    <value>PodWin は、この PodWin 所有セッションで実行中のコンテナーから、CPU とメモリの有限スナップショットを 1 つだけ取得します。監視を開始したり、自動的にポーリングしたりすることはありません。</value>
+  </data>
+  <data name="ResourceUsageConsentConfirm" xml:space="preserve">
+    <value>スナップショットを読み取る</value>
+  </data>
+  <data name="ResourceUsageCancel" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="ContainerResourceUsageDialog.Title" xml:space="preserve">
+    <value>リソース使用状況</value>
+  </data>
+  <data name="ContainerResourceUsageStale.Title" xml:space="preserve">
+    <value>古いスナップショット</value>
+  </data>
+  <data name="ContainerResourceUsageStale.Message" xml:space="preserve">
+    <value>以前の値は現在の値ではありません。更新するには、この所有セッションを対象に新しい確認が必要です。</value>
+  </data>
+  <data name="ContainerResourceUsageContainerHeader.Text" xml:space="preserve">
+    <value>コンテナー</value>
+  </data>
+  <data name="ContainerResourceUsageIdHeader.Text" xml:space="preserve">
+    <value>コンテナー ID</value>
+  </data>
+  <data name="ContainerResourceUsageCpuHeader.Text" xml:space="preserve">
+    <value>CPU</value>
+  </data>
+  <data name="ContainerResourceUsageMemoryHeader.Text" xml:space="preserve">
+    <value>メモリ</value>
+  </data>
+  <data name="ContainerResourceUsageReading.AutomationProperties.Name" xml:space="preserve">
+    <value>リソース使用状況のスナップショットを 1 つ読み取っています</value>
+  </data>
+  <data name="ContainerResourceUsageRefresh.Content" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="ContainerResourceUsageRefresh.AutomationProperties.Name" xml:space="preserve">
+    <value>確認後にリソース使用状況を更新する</value>
+  </data>
+  <data name="ContainerResourceUsageClose.Content" xml:space="preserve">
+    <value>閉じる</value>
+  </data>
+  <data name="ContainerResourceUsageClose.AutomationProperties.Name" xml:space="preserve">
+    <value>リソース使用状況を閉じる</value>
   </data>
   <data name="ContainerOnlyRunning.Content" xml:space="preserve">
     <value>実行中のみ</value>

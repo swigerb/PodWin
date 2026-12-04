@@ -49,6 +49,7 @@ public sealed class KeyboardReachableDetailsSourceContractTests
         var repeater = Assert.Single(flyout.Descendants(ui + "ItemsRepeater"));
         Assert.Equal("{x:Bind Endpoints}", (string?)repeater.Attribute("ItemsSource"));
         Assert.Equal("{x:Bind HasEndpoints}", (string?)repeater.Attribute("Visibility"));
+        Assert.Equal("Local", (string?)repeater.Attribute("TabFocusNavigation"));
         var endpointTemplate = Assert.Single(repeater.Descendants(ui + "DataTemplate"));
         Assert.Equal("presentation:NetworkEndpointListItem",
             (string?)endpointTemplate.Attribute(xaml + "DataType"));

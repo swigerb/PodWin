@@ -9,20 +9,20 @@ Set-StrictMode -Version Latest
 $checker = Join-Path $PSScriptRoot 'Test-PriResources.ps1'
 $resw = Join-Path $PSScriptRoot '..\src\PodWin.App\Strings\en-US\Resources.resw'
 & $checker -Pri $Pri
-$scratch = Join-Path ([IO.Path]::GetTempPath()) "PodWin-PriGate-$([guid]::NewGuid())"
+$scratch = Join-Path $PSScriptRoot "..\artifacts\pri-gate-$(([guid]::NewGuid()).ToString('N'))"
 New-Item $scratch -ItemType Directory | Out-Null
 try {
     [xml]$reswXml = Get-Content -LiteralPath (Resolve-Path -LiteralPath $resw).Path -Raw
     $data = @($reswXml.SelectNodes('root/data'))
     $firstKey = $data[0].GetAttribute('name')
     $cases = @(
-        @{ Name = 'ChangedValue'; Expected = "PRI value differs for resource: $([regex]::Escape($firstKey))$" }
+        @{ Name = 'ChangedValue'; Expected = "PRI value differs for en-US resource: $([regex]::Escape($firstKey))$" }
         @{ Name = 'ExtraKey'; Expected = 'PRI is missing resource: PodWinGateMissingKey$' }
-        @{ Name = 'RemovedKey'; Expected = 'PRI has \d+ app resources; Resources\.resw has \d+\.$' }
+        @{ Name = 'RemovedKey'; Expected = 'PRI has \d+ app resources; en-US Resources\.resw has \d+\.$' }
         @{ Name = 'CorruptPri'; Expected = 'makepri dump failed with exit code' }
     )
     if ($LocalizedPri) {
-        $cases += @{ Name = 'LocalizedCandidate'; Expected = 'PRI has non-en-US candidate for resource: \S+$' }
+        $cases += @{ Name = 'LocalizedCandidate'; Expected = 'PRI has unapproved candidate for resource: \S+$' }
     }
     foreach ($case in $cases) {
         $reswCopy = Join-Path $scratch "$($case.Name).resw"

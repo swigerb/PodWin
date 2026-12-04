@@ -90,13 +90,21 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     private void CopyId_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: NetworkListItem row })
+#if PODWIN_UI_SMOKE
+            ViewModel.CopyId(row, NativeSmokeRuntime.Instance);
+#else
             ViewModel.CopyId(row, WindowsClipboardWriter.Instance);
+#endif
     }
 
     private void CopyEndpointId_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: NetworkEndpointListItem endpoint })
+#if PODWIN_UI_SMOKE
+            ViewModel.CopyEndpointId(endpoint, NativeSmokeRuntime.Instance);
+#else
             ViewModel.CopyEndpointId(endpoint, WindowsClipboardWriter.Instance);
+#endif
     }
 
     private void ViewEndpointInContainers_Click(object sender, RoutedEventArgs e)

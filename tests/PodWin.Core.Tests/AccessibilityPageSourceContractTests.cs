@@ -447,7 +447,8 @@ public sealed class AccessibilityPageSourceContractTests
                 (id.StartsWith("Settings", StringComparison.Ordinal) || id.StartsWith("About", StringComparison.Ordinal) ||
                     id.StartsWith("Compose", StringComparison.Ordinal) || id.StartsWith("Environment", StringComparison.Ordinal) ||
                     id.Contains("SessionConnectAutomationId", StringComparison.Ordinal) ||
-                    id.Contains("SessionDisconnectAutomationId", StringComparison.Ordinal))) &&
+                    id.Contains("SessionDisconnectAutomationId", StringComparison.Ordinal) ||
+                    id == "{x:Bind AutomationId}")) &&
             automationIds.Distinct(StringComparer.Ordinal).Count() == automationIds.Length,
             "In-scope pages: stable, unique page-prefixed automation IDs");
 
