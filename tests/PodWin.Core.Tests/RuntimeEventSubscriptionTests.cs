@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using PodWin.Core;
+using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
 
@@ -370,11 +371,119 @@ public sealed class RuntimeEventSubscriptionTests
         Assert.Equal(1, callbackCountAfterRejection);
     }
 
-    private static RuntimeEvent Event(string action) => new()
+    [Fact]
+    public async Task FiniteWatchConsumesTypedEventOnceAndDoesNotReconnect()
+    {
+        var source = new ScriptedEventSource(new(Event("start")), new(Event("late")));
+        RuntimeEvent? accepted = null;
+        await using var subscription = new RuntimeEventSubscription(
+            source, _ => Task.CompletedTask, TimeSpan.Zero,
+            new(TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1)),
+            eventReceivedAsync: (runtimeEvent, _) =>
+            {
+                accepted = runtimeEvent;
+                return ValueTask.CompletedTask;
+            },
+            reconnect: false);
+
+        subscription.Start();
+        await source.WaitForConsumedAsync(1);
+        await Task.Delay(50);
+
+        Assert.Equal("start", accepted?.Action);
+        Assert.Equal(1, source.SubscribeCount);
+        Assert.Equal(RuntimeEventStreamFailure.StreamEnded, subscription.Failure);
+    }
+
+    [Fact]
+    public async Task SessionTimelineRequiresExactConsentAndBoundsBurst()
+    {
+        var source = new FakeEventSource();
+        await using var view = new SessionEventsViewModel(
+            new(44, "PodWin"), source, new KeyStrings(), action => action());
+
+        Assert.False(await view.StartAsync(null));
+        Assert.False(await view.StartAsync(new(45, "PodWin")));
+        Assert.Equal(0, source.ActiveReaders);
+        await view.StartAsync(new(44, "PodWin"));
+        for (var index = 0; index <= SessionEventsViewModel.EventCapacity; index++)
+            source.Publish(Event($"event-{index}", $"id-{index}"));
+        await source.WaitForConsumedAsync(SessionEventsViewModel.EventCapacity + 1);
+
+        Assert.Equal(SessionEventsViewModel.EventCapacity, view.Events.Count);
+        Assert.Equal("id-1", view.Events[0].Identifier);
+        Assert.True(view.DiscardedOlderEvents);
+        await view.StopAsync();
+    }
+
+    [Fact]
+    public async Task SessionTimelineShowsMidStreamFailureAsDisconnectedNotEmpty()
+    {
+        var source = new FakeEventSource(new InvalidDataException("secret"));
+        await using var view = new SessionEventsViewModel(
+            new(44, "PodWin"), source, new KeyStrings(), action => action());
+
+        await view.StartAsync(new(44, "PodWin"));
+        await WaitUntil(() => view.Status == "Disconnected");
+
+        Assert.False(view.IsRunning);
+        Assert.Contains("Disconnected", view.Status, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(view.Events);
+    }
+
+    [Fact]
+    public async Task SessionTimelineShowsEofAsIncompleteRatherThanNoEvents()
+    {
+        var source = new FakeEventSource();
+        await using var view = new SessionEventsViewModel(
+            new(44, "PodWin"), source, new KeyStrings(), action => action());
+        await view.StartAsync(new(44, "PodWin"));
+        await source.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        source.End();
+        await WaitUntil(() => view.Status == "SessionEventsEndedStatus");
+
+        Assert.False(view.IsRunning);
+        Assert.NotEqual("SessionEventsStoppedEmpty", view.Status);
+        Assert.Empty(view.Events);
+    }
+
+    [Fact]
+    public async Task SessionTimelineRapidStopNavigationAndTargetSwitchDrainReadersAndRejectLateRows()
+    {
+        foreach (var teardown in new[] { "stop", "navigation", "target" })
+        {
+            var queued = new List<Action>();
+            var source = new FakeEventSource();
+            await using var view = new SessionEventsViewModel(
+                new(44, "PodWin"), source, new KeyStrings(), queued.Add);
+            await view.StartAsync(new(44, "PodWin"));
+            await source.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            source.Publish(Event("accepted"));
+            await source.WaitForConsumedAsync(1);
+            var rowsBeforeTeardown = view.Events.Count;
+            if (teardown == "stop")
+                await view.StopAsync();
+            else if (teardown == "navigation")
+                await view.DisposeAsync();
+            else
+                await view.TargetChangedAsync();
+            source.Publish(Event("late"));
+            foreach (var action in queued.ToArray())
+                action();
+
+            await WaitUntil(() => source.ActiveReaders == 0);
+            Assert.Equal(0, source.ActiveReaders);
+            Assert.Equal(rowsBeforeTeardown, view.Events.Count);
+            Assert.DoesNotContain(view.Events, row => row.Action == "late");
+        }
+    }
+
+    private static RuntimeEvent Event(string action, string? identifier = null) => new()
     {
         Type = "container",
         Action = action,
-        Actor = new RuntimeEventActor { ID = "synthetic", Attributes = [] },
+        Actor = new RuntimeEventActor { ID = identifier ?? "synthetic", Attributes = [] },
         Scope = "local",
         Time = 0,
         TimeNano = 0
@@ -384,11 +493,16 @@ public sealed class RuntimeEventSubscriptionTests
     {
         private readonly Channel<RuntimeEvent> events = Channel.CreateUnbounded<RuntimeEvent>();
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int ActiveReaders => Volatile.Read(ref activeReaders);
+        private int activeReaders;
 
         public async IAsyncEnumerable<RuntimeEvent> SubscribeAsync(
             [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             Started.TrySetResult();
+            Interlocked.Increment(ref activeReaders);
+            try
+            {
             if (failure is not null)
                 throw failure;
             await foreach (var item in events.Reader.ReadAllAsync(cancellationToken))
@@ -396,6 +510,8 @@ public sealed class RuntimeEventSubscriptionTests
                 yield return item;
                 MarkConsumed();
             }
+            }
+            finally { Interlocked.Decrement(ref activeReaders); }
         }
 
         public void Publish(RuntimeEvent value) => events.Writer.TryWrite(value);
@@ -432,6 +548,20 @@ public sealed class RuntimeEventSubscriptionTests
             }
             changed.TrySetResult();
         }
+    }
+
+    private sealed class KeyStrings : IUiStrings
+    {
+        public string GetString(string key) => key == "SessionEventsFailedStatus"
+            ? "Disconnected"
+            : key;
+    }
+
+    private static async Task WaitUntil(Func<bool> condition)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        while (!condition())
+            await Task.Delay(10, timeout.Token);
     }
 
     private sealed class ScriptedEventSource(params StreamAttempt[] attempts) : IRuntimeEventSource

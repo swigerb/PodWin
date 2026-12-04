@@ -1505,7 +1505,7 @@ public sealed class LocalizationTests
             "OwnedSessionRecoveryText", "ConnectButton", "SwitchSessionButton",
             "ObserveOwnedSessionButton", "DisconnectButton", "CreateOwnedSessionButton", "RemoveEmptySessionRoot",
             "ReconnectOwnedSessionButton", "CheckAgainButton",
-            "DiscoverButton", "TerminateOwnedSessionButton",
+            "DiscoverButton", "TerminateOwnedSessionButton", "WatchSessionEventsButton",
             "ShellNavigation", "NavigateContainers", "NavigateImages", "NavigateVolumes", "NavigateNetworks",
             "NavigateCompose", "NavigateEnvironment", "NavigateAgentSandboxes", "NavigateHelp",
             "PageTitle", "PageDescription", "SessionStorageRepairAction",

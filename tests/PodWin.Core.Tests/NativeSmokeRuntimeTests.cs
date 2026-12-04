@@ -22,6 +22,34 @@ public sealed class NativeSmokeRuntimeTests
     private static readonly TimeSpan automaticVariableCompletionBound = TimeSpan.FromMinutes(5);
 
     [Fact]
+    public async Task EventsScenarioPinsTypedBurstAndHarnessJourney()
+    {
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.EventsArgument]);
+        List<RuntimeEvent> events = [];
+        await foreach (var runtimeEvent in fake.CreateEventSource().SubscribeAsync(default))
+            events.Add(runtimeEvent);
+
+        Assert.True(fake.IsEventsScenario);
+        Assert.Equal(SessionEventsViewModel.EventCapacity + 1, events.Count);
+        Assert.All(events, runtimeEvent =>
+        {
+            Assert.Equal("container", runtimeEvent.Type);
+            Assert.StartsWith("native-smoke-event-", runtimeEvent.Actor.ID);
+            Assert.Empty(runtimeEvent.Actor.Attributes);
+        });
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+        Assert.Contains("--native-smoke-events", source, StringComparison.Ordinal);
+        var journey = FunctionBody(source, "function Assert-EventsJourney {");
+        Assert.Contains("Assert-FocusedId 'CloseButton'", journey, StringComparison.Ordinal);
+        Assert.Contains("The 100 most recent events are shown", journey, StringComparison.Ordinal);
+        Assert.Contains("the stream ended", journey, StringComparison.Ordinal);
+        Assert.Contains("Watch stopped.", journey, StringComparison.Ordinal);
+        Assert.Contains("fresh idle event dialog", journey, StringComparison.Ordinal);
+        Assert.Contains("PASS: event watch", journey, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ContainerActionScenarioUsesAFullIdAndCountsOnlyDispatchedMutations()
     {
         var fake = NativeSmokeRuntime.FromArguments(
