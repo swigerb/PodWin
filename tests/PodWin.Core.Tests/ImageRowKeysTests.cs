@@ -104,7 +104,7 @@ public sealed class ImageRowKeysTests
     [Fact]
     public void ListItemAutomationIdsAreDistinctAndDeriveFromTheAssignedRowKey()
     {
-        const string key = "aaaaaaaaaaaa";
+        const string key = "row-key-0001";
         var item = new ImageListItem(
             new ImageSummary(digestA, "example/app", "latest", "1 MB"), 1, "today", "in use",
             key);
@@ -127,6 +127,30 @@ public sealed class ImageRowKeysTests
         };
 
         Assert.Equal(ids.Length, ids.Distinct(StringComparer.Ordinal).Count());
-        Assert.All(ids, id => Assert.EndsWith(key, id, StringComparison.Ordinal));
+        Assert.Equal("ImagesRow_" + key, item.RowAutomationId);
+        Assert.Equal("ImagesRowActions_" + key, item.ActionsAutomationId);
+        Assert.Equal("ImageDetailsAction_" + key, item.DetailsAutomationId);
+        Assert.Equal("ImageCopyIdAction_" + key, item.CopyIdAutomationId);
+        Assert.Equal("ImageCopyReferenceAction_" + key, item.CopyReferenceAutomationId);
+        Assert.Equal("ImageUsedByAction_" + key, item.UsedByAutomationId);
+        Assert.Equal("ImageUsage_" + key, item.UsageAutomationId);
+        Assert.Equal("ImageUsageCell_" + key, item.UsageCellAutomationId);
+        Assert.Equal("ImageRepositoryCell_" + key, item.RepositoryCellAutomationId);
+        Assert.Equal("ImageTagCell_" + key, item.TagCellAutomationId);
+        Assert.Equal("ImageIdCell_" + key, item.IdCellAutomationId);
+        Assert.Equal("ImageCreatedCell_" + key, item.CreatedCellAutomationId);
+        Assert.Equal("ImageSizeCell_" + key, item.SizeCellAutomationId);
+
+        const string otherKey = "row-key-0002";
+        var otherItem = new ImageListItem(
+            new ImageSummary(digestA, "example/app", "stable", "1 MB"), 1, "today", "in use",
+            otherKey);
+
+        Assert.NotEqual(item.RepositoryCellAutomationId, otherItem.RepositoryCellAutomationId);
+        Assert.NotEqual(item.TagCellAutomationId, otherItem.TagCellAutomationId);
+        Assert.NotEqual(item.IdCellAutomationId, otherItem.IdCellAutomationId);
+        Assert.NotEqual(item.CreatedCellAutomationId, otherItem.CreatedCellAutomationId);
+        Assert.NotEqual(item.SizeCellAutomationId, otherItem.SizeCellAutomationId);
+        Assert.NotEqual(item.UsageCellAutomationId, otherItem.UsageCellAutomationId);
     }
 }
