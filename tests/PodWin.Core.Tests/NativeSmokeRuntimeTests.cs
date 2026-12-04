@@ -122,6 +122,66 @@ public sealed class NativeSmokeRuntimeTests
             journey, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void MinimumSizeFirstRunCardPinsPostResizeAndKeyboardReachabilityEvidence()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains("Save-DetailsScreenshot 'containers-first-run-minimum-size'", script,
+            StringComparison.Ordinal);
+        Assert.Contains("Save-DetailsScreenshot 'containers-first-run-create-session-focused'", script,
+            StringComparison.Ordinal);
+        Assert.Contains("PASS: Tab from the first-run card's first control focused Create session and made it fully visible inside the card viewport at 900x640.",
+            script, StringComparison.Ordinal);
+        Assert.Contains(
+            "[System.Windows.Automation.Automation]::Compare($focused, $firstFocusable)",
+            script, StringComparison.Ordinal);
+        Assert.Contains("$focusedDetails = Format-FocusedElementFailureDetails $focused",
+            script, StringComparison.Ordinal);
+        Assert.Contains("$tabPath.Add(\"Tab${tabIndex}:$focusedDetails\")",
+            script, StringComparison.Ordinal);
+        Assert.Contains("$createSessionViewport = Get-ViewportChain $createSession",
+            script, StringComparison.Ordinal);
+        Assert.Contains("$createSessionViewportRect = $createSessionViewport.Rect",
+            script, StringComparison.Ordinal);
+        Assert.Contains("-not $createSessionState.IsOffscreen -and", script,
+            StringComparison.Ordinal);
+        Assert.Contains("Test-RectInside $createSessionBounds $createSessionViewportRect",
+            script, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "Assert-VisibleBounds $createSession $window.Current.BoundingRectangle",
+            script, StringComparison.Ordinal);
+        Assert.Contains("MEASURED: first-run Tab path=", script, StringComparison.Ordinal);
+        Assert.Contains("MEASURED: first-run card VerticallyScrollable=", script,
+            StringComparison.Ordinal);
+        Assert.Contains("Tab reachability failed: FirstRunSessionAction", script,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MinimumSizeAgentSandboxesPinsStrictEmptyStateFoldCheck()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var screenshot = script.IndexOf(
+            "Save-DetailsScreenshot \"agentsandboxes-mcp-unavailable-$mcpTheme\"",
+            StringComparison.Ordinal);
+        Assert.True(screenshot >= 0, "Missing minimum-size Agent Sandboxes screenshot.");
+        var titleCheck = script.IndexOf("$emptyTitle = By-Id 'AgentSandboxesEmptyStateTitle'",
+            screenshot, StringComparison.Ordinal);
+        Assert.True(titleCheck > screenshot, "Missing strict Agent Sandboxes title lookup.");
+        var boundsCheck = script.IndexOf(
+            "Assert-VisibleBounds $emptyTitle $window.Current.BoundingRectangle",
+            titleCheck, StringComparison.Ordinal);
+
+        Assert.True(boundsCheck > titleCheck, "Missing Agent Sandboxes title bounds assertion.");
+        var foldGate = script[screenshot..boundsCheck];
+        Assert.Contains("throw \"The $mcpTheme Agent Sandboxes empty-state title is below the fold at 900x640.\"",
+            foldGate, StringComparison.Ordinal);
+        Assert.DoesNotContain("Wait-InViewport", foldGate, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("ContainersClearFilters", "ContainerFilter", "no-container-matches-this")]
     [InlineData("ImagesClearFilters", "ImagesSearch", "no-image-matches-this")]
@@ -3921,11 +3981,7 @@ public sealed class NativeSmokeRuntimeTests
             "    [Parameter(ParameterSetName = 'AgentSandboxesPseudoLocale', Mandatory)]\n" +
             "    [switch] $AgentSandboxes,",
             source, StringComparison.Ordinal);
-        Assert.Contains("[Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]\n" +
-            "    [Parameter(ParameterSetName = 'LargeInventoryMinimumSize', Mandatory)]\n" +
-            "    [Parameter(ParameterSetName = 'Volumes')]\n" +
-            "    [switch] $MinimumSize,",
-            source, StringComparison.Ordinal);
+        Assert.Contains("    [switch] $MinimumSize,", source, StringComparison.Ordinal);
         var preflight = source.IndexOf("'Test-UiSmokePayload.ps1')", StringComparison.Ordinal);
         var selection = source.IndexOf(argument, StringComparison.Ordinal);
         var launch = source.IndexOf("$process = Invoke-StartupProcess $startInfo", StringComparison.Ordinal);
@@ -7337,11 +7393,9 @@ public sealed class NativeSmokeRuntimeTests
     {
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
-        Assert.Contains("[Parameter(ParameterSetName = 'MinimumSize')]", source, StringComparison.Ordinal);
-        Assert.Contains(
-            "[Parameter(ParameterSetName = 'LargeInventoryMinimumSize', Mandatory)]\n" +
-            "    [Parameter(ParameterSetName = 'Volumes')]\n" +
-            "    [switch] $MinimumSize,",
+        Assert.Contains("    [switch] $MinimumSize,", source, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "[Parameter(ParameterSetName = 'MinimumSize')]\n    [Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]",
             source, StringComparison.Ordinal);
         const string rejection = "if ($MinimumSize -and $Maximize) { throw 'MinimumSize cannot be combined with Maximize.' }";
         Assert.Equal(1, source.Split(rejection).Length - 1);
