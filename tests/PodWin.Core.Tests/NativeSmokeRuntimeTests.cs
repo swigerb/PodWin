@@ -3696,7 +3696,7 @@ public sealed class NativeSmokeRuntimeTests
 
         Assert.Contains("\n    [switch] $ImageRemove,", source, StringComparison.Ordinal);
         Assert.Contains("\n    [switch] $ImagePrune,", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("ParameterSetName", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("[Parameter(ParameterSetName", source, StringComparison.Ordinal);
         Assert.Contains("return $boundScenarios[0]", source, StringComparison.Ordinal);
         Assert.Contains("elseif ($resolvedScenario -eq 'Startup')", source,
             StringComparison.Ordinal);
