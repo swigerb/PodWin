@@ -463,14 +463,34 @@ public sealed class WslcProcessStreamTests
     [Fact]
     public void InheritedLauncherCapturesIdentityBeforeClosingProcessHandle()
     {
-        var getProcessTimes = inheritedProcessLauncher.IndexOf(
+        var start = inheritedProcessLauncher.IndexOf(
+            "public static string Start(", StringComparison.Ordinal);
+        Assert.True(start >= 0);
+        var startBody = inheritedProcessLauncher[start..];
+        var getProcessTimes = startBody.IndexOf(
             "GetProcessTimes(", StringComparison.Ordinal);
-        var closeProcessHandle = inheritedProcessLauncher.IndexOf(
+        var closeProcessHandle = startBody.IndexOf(
             "CloseHandle(processInformation.hProcess);", StringComparison.Ordinal);
+        var source = SourceTree.Read(@"tests\PodWin.Core.Tests\WslcProcessStreamTests.cs");
+        var intermediateStart = source.IndexOf(
+            "var intermediatePath = WriteScript(\"\"\"", StringComparison.Ordinal);
+        Assert.True(intermediateStart >= 0);
+        var intermediateEnd = source.IndexOf(
+            "\n            .Replace(\"{launcher}\"", intermediateStart, StringComparison.Ordinal);
+        Assert.True(intermediateEnd >= 0);
+        var intermediateScript = source[intermediateStart..intermediateEnd];
 
         Assert.True(getProcessTimes >= 0);
         Assert.True(closeProcessHandle >= 0);
         Assert.True(getProcessTimes < closeProcessHandle);
+        Assert.Equal(1, startBody.Split(
+            "CloseHandle(processInformation.hProcess);", StringSplitOptions.None).Length - 1);
+        Assert.DoesNotContain("OpenProcess(", inheritedProcessLauncher, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"processInformation\s*\.\s*hProcess\s*=", startBody);
+        Assert.DoesNotContain("GetProcessById", intermediateScript, StringComparison.Ordinal);
+        Assert.Contains("$launched = [PodWinInheritedProcessLauncher]::Start(", intermediateScript);
+        Assert.Contains("$identity = $launched.Split(':')", intermediateScript);
+        Assert.Contains("@($identity[0], $identity[1])", intermediateScript);
     }
 
     [Fact]
