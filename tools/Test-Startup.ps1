@@ -277,126 +277,144 @@ with Esc and requires focus back on the opener and no runtime dispatch. The
 source payload is never modified; only the owned copy is removed afterward.
 .EXAMPLE
 powershell -NoProfile -File .\tools\Test-Startup.ps1 -Executable .\artifacts\native-smoke\PodWin.exe -PrerequisiteRetry -Maximize
+.NOTES
+The -Language parameter and Assert-LanguageResources are implemented in this script,
+but they are not currently invoked by GitHub Actions or the native VM lane.
 #>
 [CmdletBinding(DefaultParameterSetName = 'Startup')]
+# Scenario switches stay plain: add a switch for a new scenario, then add any
+# allowed pair to Resolve-NativeSmokeScenario; unrelated pairs are rejected.
+# Shared modifiers and scoped options belong in the resolver's exclusion list.
 param(
     [Parameter(Mandatory)]
     [string] $Executable,
     [ValidateRange(5, 120)]
     [int] $TimeoutSeconds = 30,
+    [ValidatePattern('^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$')]
+    [string] $Language,
     [switch] $Maximize,
-    [Parameter(ParameterSetName = 'ContainerDetails')]
-    [Parameter(ParameterSetName = 'ContainerDetailsPseudoLocale', Mandatory)]
     [switch] $ContainerDetails,
-    [Parameter(ParameterSetName = 'ContainerActions')]
     [switch] $ContainerActions,
-    [Parameter(ParameterSetName = 'ContainerStart')]
     [switch] $ContainerStart,
-    [Parameter(ParameterSetName = 'PrerequisiteRetry')]
     [switch] $PrerequisiteRetry,
     [switch] $Arm64,
     [switch] $RightToLeft,
-    [Parameter(ParameterSetName = 'CrashPreview')]
     [ValidateSet('Saved', 'Unavailable')]
     [string] $CrashPreview,
-    [Parameter(ParameterSetName = 'CrashPreview')]
     [ValidateSet('Dark', 'Light')]
     [string] $CrashPreviewAppearance = 'Dark',
-    [Parameter(ParameterSetName = 'OwnedSession')]
     [switch] $OwnedSession,
-    [Parameter(ParameterSetName = 'Events')]
     [switch] $Events,
-    [Parameter(ParameterSetName = 'AltF4Close')]
     [switch] $AltF4Close,
-    [Parameter(ParameterSetName = 'CloseWithDialog', Mandatory)]
     [switch] $CloseWithDialog,
-    [Parameter(ParameterSetName = 'CloseWithDialog')]
     [ValidateSet('UserGuideDialog', 'ContainerDetailsDialog', 'ImageDetailsDialog', 'CommandPaletteDialog', 'ConsentDialog', 'All')]
     [string] $CloseDialog = 'All',
-    [Parameter(ParameterSetName = 'CloseWithDialog')]
     [ValidateSet('WmClose', 'AltF4', 'TitleBar', 'All')]
     [string] $CloseDialogPath = 'All',
-    [Parameter(ParameterSetName = 'CloseWithDialog')]
     [ValidateRange(1, 100)]
     [int] $CloseDialogRepeatCount = 1,
-    [Parameter(ParameterSetName = 'CloseWithDialog')]
     [switch] $CloseDialogOwnedSession,
-    [Parameter(ParameterSetName = 'CloseWithDialog')]
     [switch] $CloseDialogFast,
-    [Parameter(ParameterSetName = 'ImagePull')]
     [switch] $ImagePull,
-    [Parameter(ParameterSetName = 'Volumes', Mandatory)]
     [switch] $Volumes,
-    [Parameter(ParameterSetName = 'AgentSandboxes')]
-    [Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]
-    [Parameter(ParameterSetName = 'AgentSandboxesPseudoLocale', Mandatory)]
+    [switch] $ImageRemove,
+    [switch] $ImagePrune,
     [switch] $AgentSandboxes,
-    [Parameter(ParameterSetName = 'RetainedStorage')]
     [switch] $RetainedStorage,
-    [Parameter(ParameterSetName = 'AgentSandboxKill')]
     [switch] $AgentSandboxKill,
-    [Parameter(ParameterSetName = 'AgentSandboxMcpEnable')]
     [switch] $AgentSandboxMcpEnable,
-    [Parameter(ParameterSetName = 'AgentOperationConsent')]
     [switch] $AgentOperationConsent,
-    [Parameter(ParameterSetName = 'OwnedStartFailure')]
     [switch] $OwnedStartFailure,
-    [Parameter(ParameterSetName = 'LateTermination')]
     [switch] $LateTermination,
-    [Parameter(ParameterSetName = 'RetainedReusablePlainClose')]
     [switch] $RetainedReusablePlainClose,
-    [Parameter(ParameterSetName = 'RetainedReusableClose')]
     [switch] $RetainedReusableClose,
-    [Parameter(ParameterSetName = 'RetainedReusableSettingsClose')]
     [switch] $RetainedReusableSettingsClose,
-    [Parameter(ParameterSetName = 'RetainedReusableCancelRaceClose')]
     [switch] $RetainedReusableCancelRaceClose,
-    [Parameter(ParameterSetName = 'LargeInventory')]
-    [Parameter(ParameterSetName = 'LargeInventoryMinimumSize', Mandatory)]
     [switch] $LargeInventory,
-    [Parameter(ParameterSetName = 'LongSessionName')]
     [switch] $LongSessionName,
-    [Parameter(ParameterSetName = 'SecondInstance')]
     [switch] $SecondInstance,
-    [Parameter(ParameterSetName = 'MinimumSize')]
-    [Parameter(ParameterSetName = 'AgentSandboxesMinimumSize', Mandatory)]
-    [Parameter(ParameterSetName = 'LargeInventoryMinimumSize', Mandatory)]
-    [Parameter(ParameterSetName = 'Volumes')]
     [switch] $MinimumSize,
-    [Parameter(ParameterSetName = 'CommandPalette')]
-    [Parameter(ParameterSetName = 'CommandPalettePseudoLocale', Mandatory)]
     [switch] $CommandPalette,
-    [Parameter(ParameterSetName = 'AccessKeyTips')]
     [switch] $AccessKeyTips,
-    [Parameter(ParameterSetName = 'DialogGeometry')]
     [switch] $DialogGeometry,
-    [Parameter(ParameterSetName = 'PseudoLocale')]
-    [Parameter(ParameterSetName = 'CommandPalettePseudoLocale', Mandatory)]
-    [Parameter(ParameterSetName = 'AgentSandboxesPseudoLocale', Mandatory)]
-    [Parameter(ParameterSetName = 'ContainerDetailsPseudoLocale', Mandatory)]
     [switch] $PseudoLocale,
-    [Parameter(ParameterSetName = 'OffscreenPlacement')]
     [switch] $OffscreenPlacement,
-    [Parameter(ParameterSetName = 'TitleBar')]
     [switch] $TitleBar,
     [ValidateRange(1.0, 4.0)]
     [double] $ExpectDisplayScale,
     [switch] $ExpectHighContrast,
     [ValidateRange(1.0, 4.0)]
     [double] $ExpectTextScale,
-    [Parameter(ParameterSetName = 'ConsentPreview')]
     [switch] $ConsentPreview,
-    [Parameter(ParameterSetName = 'UpdateRestart')]
     [switch] $UpdateRestart,
-    [Parameter(ParameterSetName = 'UpdateRestartFailure')]
     [switch] $UpdateRestartFailure,
-    [Parameter(ParameterSetName = 'MissingGuide')]
     [switch] $MissingGuide,
     [string] $EvidenceDirectory
 )
 
+function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundParameters) {
+    $nonScenarioParameters = @(
+        'Executable', 'TimeoutSeconds', 'Language', 'Maximize', 'Arm64', 'RightToLeft',
+        'ExpectDisplayScale', 'ExpectHighContrast', 'ExpectTextScale', 'EvidenceDirectory',
+        'CrashPreviewAppearance', 'CloseDialog', 'CloseDialogPath',
+        'CloseDialogRepeatCount', 'CloseDialogOwnedSession', 'CloseDialogFast')
+    $boundScenarios = @(
+        $BoundParameters.Keys |
+            Where-Object { $_ -notin $nonScenarioParameters } |
+            Sort-Object)
+
+    $closeOptions = @(
+        'CloseDialog', 'CloseDialogPath', 'CloseDialogRepeatCount',
+        'CloseDialogOwnedSession', 'CloseDialogFast')
+    $boundCloseOptions = @(
+        $closeOptions | Where-Object { $BoundParameters.ContainsKey($_) })
+    if ($boundCloseOptions.Count -gt 0 -and
+        -not $BoundParameters.ContainsKey('CloseWithDialog')) {
+        throw ("-{0} requires -CloseWithDialog." -f ($boundCloseOptions -join ', -'))
+    }
+    if ($BoundParameters.ContainsKey('CrashPreviewAppearance') -and
+        -not $BoundParameters.ContainsKey('CrashPreview')) {
+        throw '-CrashPreviewAppearance requires -CrashPreview.'
+    }
+
+    $scenarioKey = $boundScenarios -join '+'
+    $combinedScenarios = @{
+        'AgentSandboxes+MinimumSize' = 'AgentSandboxesMinimumSize'
+        'LargeInventory+MinimumSize' = 'LargeInventoryMinimumSize'
+        'AgentSandboxes+PseudoLocale' = 'AgentSandboxesPseudoLocale'
+        'CommandPalette+PseudoLocale' = 'CommandPalettePseudoLocale'
+        'ContainerDetails+PseudoLocale' = 'ContainerDetailsPseudoLocale'
+        'MinimumSize+Volumes' = 'Volumes'
+    }
+    if ($combinedScenarios.ContainsKey($scenarioKey)) {
+        return $combinedScenarios[$scenarioKey]
+    }
+    if ($boundScenarios.Count -eq 0) {
+        return 'Startup'
+    }
+    if ($boundScenarios.Count -eq 1) {
+        return $boundScenarios[0]
+    }
+    throw ("Invalid native smoke scenario combination: -{0}." -f
+        ($boundScenarios -join ' -'))
+}
+
+$resolvedScenario = Resolve-NativeSmokeScenario $PSBoundParameters
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+if ($Language -ieq 'qps-ploc') { $PseudoLocale = $true }
+if ($Language -and $Language -ine 'qps-ploc') {
+    [xml]$projectXml = Get-Content -LiteralPath (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\src\PodWin.App\PodWin.App.csproj')).Path -Raw
+    $approvedLocales = @(
+        ($projectXml.SelectNodes('/Project/PropertyGroup/PodWinApprovedLocales') |
+            ForEach-Object InnerText) -join ';' -split ';' |
+            ForEach-Object { $_.Trim() } |
+            Where-Object { $_ }
+    )
+    if ($approvedLocales -notcontains $Language) {
+        throw "-Language '$Language' is not approved by PodWinApprovedLocales."
+    }
+}
 if ($EvidenceDirectory -and -not [IO.Directory]::Exists($EvidenceDirectory)) {
     [Console]::Error.WriteLine(
         "-EvidenceDirectory '$EvidenceDirectory' does not exist; create it before running the harness.")
@@ -1562,38 +1580,30 @@ function Wait-ForAboutRevealElement(
 
 function Save-AboutScreenshotAtHead([string] $Name) {
     if (-not $EvidenceDirectory) { return }
-    $headSha = $null
-    Push-Location -LiteralPath (Join-Path $PSScriptRoot '..')
-    try {
-        $git = Get-Command git.exe -ErrorAction SilentlyContinue
-        if ($git) {
-            $gitHead = & git.exe rev-parse --short=12 HEAD 2>$null
-            $gitExitCode = $LASTEXITCODE
-            if ($gitExitCode -eq 0) {
-                $candidate = (@($gitHead) -join "`n").Trim()
-                if ($candidate -cmatch '^[0-9a-f]{12}$') {
-                    $headSha = $candidate
-                }
+    $root = Join-Path $PSScriptRoot '..'
+    $stagedHeadFile = Join-Path $root 'podwin-smoke-head.txt'
+    $command = Get-Command git.exe -ErrorAction SilentlyContinue
+    if ($command) {
+        Push-Location -LiteralPath $root
+        try {
+            $resolvedHead = (& $command.Source rev-parse HEAD 2>$null).Trim()
+            if ($LASTEXITCODE -ne 0 -or $resolvedHead -cnotmatch '^[0-9a-f]{40}$') {
+                throw 'Could not identify the committed head for the About screenshot.'
             }
         }
+        finally { Pop-Location }
     }
-    finally { Pop-Location }
-
-    if (-not $headSha) {
-        $headFile = Join-Path $PSScriptRoot '..\podwin-smoke-head.txt'
-        if (Test-Path -LiteralPath $headFile -PathType Leaf) {
-            $fileHead = Get-Content -LiteralPath $headFile -Raw
-            $candidate = if ($null -eq $fileHead) { $null } else { $fileHead.Trim() }
-            if ($candidate -and $candidate -cmatch '^[0-9a-f]{40}$') {
-                $headSha = $candidate.Substring(0, 12)
-            }
+    else {
+        if (-not (Test-Path -LiteralPath $stagedHeadFile -PathType Leaf)) {
+            throw 'Could not identify the committed head for the About screenshot.'
+        }
+        $fileHead = Get-Content -LiteralPath $stagedHeadFile -Raw
+        $resolvedHead = if ($null -eq $fileHead) { $null } else { $fileHead.Trim() }
+        if (-not $resolvedHead -or $resolvedHead -cnotmatch '^[0-9a-f]{40}$') {
+            throw 'Could not identify the committed head for the About screenshot.'
         }
     }
-
-    $global:LASTEXITCODE = 0
-    if (-not $headSha) {
-        throw 'Could not identify the committed head for the About screenshot.'
-    }
+    $headSha = $resolvedHead.Substring(0, 12)
     Save-DetailsScreenshot "settings-about-expanded-$headSha-$Name"
 }
 
@@ -2734,7 +2744,11 @@ function Open-CloseWithDialog([string] $DialogKind, [switch] $Fast, [switch] $Ow
                 Invoke-Button 'PrimaryButton'
             }
             Select-Navigation 'NavigateImages' 'Images before close-with-dialog'
-            $smokeImage = Wait-ForUi { By-Name 'smoke' } 'smoke image before close-with-dialog'
+            $imageList = Wait-ForUi { By-Id 'ImageInventory' } 'image inventory before close-with-dialog'
+            $smokeImage = Wait-ForUi {
+                $row = Find-RowByText $imageList 'smoke'
+                if ($row -and (Test-VisibleBounds $row $imageList.Current.BoundingRectangle)) { $row }
+            } 'smoke image before close-with-dialog'
             (Get-SelectionItemFromAncestor $smokeImage 'The smoke image row').Select()
             Invoke-Button 'ImagesRowActions_' -Prefix
             Invoke-Button 'ImageDetailsAction_' -Prefix -Popup
@@ -3506,6 +3520,16 @@ function Assert-OwnedSessionJourney {
         [Math]::Abs($connectedDiscoverBounds.Height - $disconnectedDiscoverBounds.Height) -gt 0.1) {
         throw "Environment Retry discovery moved after disconnect: connected=$connectedDiscoverBounds disconnected=$disconnectedDiscoverBounds."
     }
+    foreach ($staleConnectedText in 'Connected to PodWin', '0 containers', '0 images') {
+        $staleConnected = $window.FindFirst(
+            [System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::NameProperty, $staleConnectedText))
+        if ($staleConnected) {
+            throw "Disconnected Environment exposed stale hidden layout text '$staleConnectedText' to UIA."
+        }
+    }
+    Write-Host 'PASS: Environment Retry discovery kept its bounds after disconnect and stale connected metrics stayed out of UIA.'
     Assert-Calls 0 $ownedConnectTrace
 
     Invoke-Button 'EnvironmentDiscoverButton'
@@ -3957,6 +3981,7 @@ function Assert-LateTermination {
 
     Open-SessionFlyout
     Invoke-Button 'ObserveOwnedSessionButton'
+    $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Check state consent'
     $null = Wait-ForUi { Visible-Name $observeTitle } 'late-termination Check-state confirmation after Stopped'
     Invoke-NamedButton $observeConfirm
     Assert-StoppedOwnedSessionFlyout 'late-termination checked stopped session' $true
@@ -4180,6 +4205,58 @@ function Assert-SessionFlyoutCapability(
     Write-Host "PASS: $Description exposed the capability '$Capability' and its expected guidance."
 }
 
+function Wait-ForSessionFlyoutToSettle(
+        [string] $Description,
+        [int] $MinimumStableMilliseconds = 250,
+        [int] $MaximumMilliseconds = 3000) {
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $stableTimer = $null
+    $previous = $null
+    do {
+        $flyout = Find-VisibleSessionFlyoutElement 'SessionFlyout'
+        if ($flyout) {
+            try {
+                $bounds = $flyout.Current.BoundingRectangle
+                $snapshot = if ($bounds.IsEmpty -or
+                    -not (Test-VisibleBounds $flyout $window.Current.BoundingRectangle)) {
+                    $null
+                }
+                else {
+                    $bounds.ToString()
+                }
+                if ($snapshot) {
+                    if ($previous -ceq $snapshot) {
+                        if ($null -eq $stableTimer) {
+                            $stableTimer = [Diagnostics.Stopwatch]::StartNew()
+                        }
+                        if ($stableTimer.ElapsedMilliseconds -ge $MinimumStableMilliseconds) {
+                            return $flyout
+                        }
+                    }
+                    else {
+                        $previous = $snapshot
+                        $stableTimer = [Diagnostics.Stopwatch]::StartNew()
+                    }
+                }
+                else {
+                    $previous = $null
+                    $stableTimer = $null
+                }
+            }
+            catch [System.Windows.Automation.ElementNotAvailableException] {
+                $previous = $null
+                $stableTimer = $null
+            }
+        }
+        else {
+            $previous = $null
+            $stableTimer = $null
+        }
+        Start-Sleep -Milliseconds 50
+    } while ($timer.ElapsedMilliseconds -lt $MaximumMilliseconds)
+    throw "$Description did not become visible with stable bounds within $MaximumMilliseconds ms."
+}
+
 function Assert-SessionFlyoutCapabilityInLight(
         [string] $Badge, [string] $Capability, [string] $Guidance, [string] $Description,
         [string] $ScreenshotName, [string] $ReturnNavigationId) {
@@ -4197,7 +4274,7 @@ function Assert-SessionFlyoutCapabilityInLight(
     try {
         Set-DialogAppearance 'Light'
         Assert-SessionFlyoutCapability $Badge $Capability $Guidance "$Description in Light"
-        $flyout = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionFlyout' } "$Description Light SessionFlyout"
+        $flyout = Wait-ForSessionFlyoutToSettle "$Description Light SessionFlyout"
         Save-HoverTooltipScreenshot $ScreenshotName ($flyout.Current.BoundingRectangle)
         $captureSummary = 'screen capture was not requested'
         if ($EvidenceDirectory) {
@@ -4628,6 +4705,7 @@ function Assert-ImagePullJourney {
     $declinedMessage = 'Confirmation declined. PodWin did not start, read, or stop anything.'
     Open-SessionContext
     Invoke-Button 'ObserveOwnedSessionButton'
+    $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Check state consent'
     $null = Wait-ForUi { Visible-Name 'Check state of PodWin (ID 70)?' } 'check-state consent title (decline)'
     Invoke-Button 'CloseButton'
     Assert-Calls 2 $connectTrace
@@ -7978,53 +8056,66 @@ function Assert-ImageHeaderSingleLine($LineHeights, $HeaderScale) {
 }
 
 function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
-    $imageHeaderLineHeights = @{}
-    $headerScale = if ($HeaderId -ceq 'ImageInventoryHeader') { Get-NativeScale }
-    $textCondition = [System.Windows.Automation.PropertyCondition]::new(
-        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-        [System.Windows.Automation.ControlType]::Text)
-    $texts = @($Row.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition))
-    if ($HeaderId -ceq 'ImageInventoryHeader' -and $texts.Count -lt 5) {
-        $rowId = if ($Row) { [string]$Row.Current.AutomationId } else { '<missing>' }
-        $rowName = if ($Row) { [string]$Row.Current.Name } else { '<missing>' }
-        [Console]::Error.WriteLine("InventoryHeaderRowCellsFailed; Header=$HeaderId; RowId=$rowId; RowName=$rowName; TextCount=$($texts.Count)")
-        throw "Images inventory row did not expose the five expected text cells; Header=$HeaderId; TextCount=$($texts.Count)."
+    if ($HeaderId -ceq 'ImageInventoryHeader') {
+        $script:imageHeaderLineHeights = @{}
+        $imageHeaderLineHeights = @{}
+        $headerScale = Get-NativeScale
+        $textCondition = [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::Text)
+        $texts = @($Row.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition))
+        if ($texts.Count -lt 5) {
+            $rowId = if ($Row) { [string]$Row.Current.AutomationId } else { '<missing>' }
+            $rowName = if ($Row) { [string]$Row.Current.Name } else { '<missing>' }
+            [Console]::Error.WriteLine("InventoryHeaderRowCellsFailed; Header=$HeaderId; RowId=$rowId; RowName=$rowName; TextCount=$($texts.Count)")
+            throw "Images inventory row did not expose the five expected text cells; Header=$HeaderId; TextCount=$($texts.Count)."
+        }
     }
     switch ($HeaderId) {
         'ContainerInventoryHeader' {
             $cells = @(
                 @{ Header = 'ContainersColumnContainer';
-                   Cell = Find-DescendantByIdPrefix $Row 'ContainerNameCell_'; Label = 'Container' },
+                   Prefix = 'ContainerNameCell_'; Label = 'Container' },
                 @{ Header = 'ContainersColumnState';
-                   Cell = Find-DescendantByIdPrefix $Row 'ContainerStateCell_'; Label = 'State' },
+                   Prefix = 'ContainerStateCell_'; Label = 'State' },
                 @{ Header = 'ContainersColumnPorts';
-                   Cell = Find-DescendantByIdPrefix $Row 'ContainerPortsCell_'; Label = 'Ports' },
+                   Prefix = 'ContainerPortsCell_'; Label = 'Ports' },
                 @{ Header = 'ContainersColumnActions';
-                   Cell = Find-DescendantByIdPrefix $Row 'ContainerActionsCell_'; Label = 'Actions' }
+                   Prefix = 'ContainerActionsCell_'; Label = 'Actions' }
             )
         }
         'ImageInventoryHeader' {
             $cells = @(
-                @{ Header = 'ImagesColumnRepository'; Cell = $texts[0]; Label = 'Repository' },
-                @{ Header = 'ImagesColumnTag'; Cell = $texts[1]; Label = 'Tag' },
-                @{ Header = 'ImagesColumnId'; Cell = $texts[2]; Label = 'ID' },
-                @{ Header = 'ImagesColumnCreated'; Cell = $texts[3]; Label = 'Created' },
-                @{ Header = 'ImagesColumnSize'; Cell = $texts[4]; Label = 'Size' },
+                @{ Header = 'ImagesColumnRepository';
+                   Prefix = 'ImageRepositoryCell_'; Label = 'Repository' },
+                @{ Header = 'ImagesColumnTag';
+                   Prefix = 'ImageTagCell_'; Label = 'Tag' },
+                @{ Header = 'ImagesColumnId';
+                   Prefix = 'ImageIdCell_'; Label = 'ID' },
+                @{ Header = 'ImagesColumnCreated';
+                   Prefix = 'ImageCreatedCell_'; Label = 'Created' },
+                @{ Header = 'ImagesColumnSize';
+                   Prefix = 'ImageSizeCell_'; Label = 'Size' },
                 @{ Header = 'ImagesColumnUsage';
-                   Cell = Find-DescendantByIdPrefix $Row 'ImageUsageCell_'; Label = 'Usage' },
+                   Prefix = 'ImageUsageCell_'; Label = 'Usage' },
                 @{ Header = 'ImagesColumnActions';
-                   Cell = Find-DescendantByIdPrefix $Row 'ImagesRowActions_'; Label = 'Actions' }
+                   Prefix = 'ImagesRowActions_'; Label = 'Actions' }
             )
         }
         'VolumeInventoryHeader' {
             $cells = @(
-                @{ Header = 'VolumesColumnName'; Cell = $texts[0]; Label = 'Name' },
-                @{ Header = 'VolumesColumnDriver'; Cell = $texts[1]; Label = 'Driver' },
-                @{ Header = 'VolumesColumnScope'; Cell = $texts[2]; Label = 'Scope' },
-                @{ Header = 'VolumesColumnMountpoint'; Cell = $texts[3]; Label = 'Mountpoint' },
-                @{ Header = 'VolumesColumnSize'; Cell = $texts[4]; Label = 'Size' },
+                @{ Header = 'VolumesColumnName';
+                   Prefix = 'VolumesNameCell_'; Label = 'Name' },
+                @{ Header = 'VolumesColumnDriver';
+                   Prefix = 'VolumesDriverCell_'; Label = 'Driver' },
+                @{ Header = 'VolumesColumnScope';
+                   Prefix = 'VolumesScopeCell_'; Label = 'Scope' },
+                @{ Header = 'VolumesColumnMountpoint';
+                   Prefix = 'VolumesMountpointCell_'; Label = 'Mountpoint' },
+                @{ Header = 'VolumesColumnSize';
+                   Prefix = 'VolumesSizeCell_'; Label = 'Size' },
                 @{ Header = 'VolumesColumnActions';
-                   Cell = Find-DescendantByIdPrefix $Row 'VolumesRowActionsCell_';
+                   Prefix = 'VolumesRowActionsCell_';
                    DetailsCell = Find-DescendantByIdPrefix $Row 'VolumesRowDetails_';
                    MoreCell = Find-DescendantByIdPrefix $Row 'VolumesRowActions_'; Label = 'Actions' }
             )
@@ -8033,6 +8124,11 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
     }
 
     foreach ($column in $cells) {
+        if ($column.Prefix) {
+            $column.Cell = Wait-ForUi {
+                Find-DescendantByIdPrefix $Row $column.Prefix
+            } "$($column.Label) inventory row cell"
+        }
         $header = Wait-ForUi { By-Id $column.Header } "$($column.Label) inventory column header"
         if (-not $column.Cell) {
             $diagnosticHeader = ([string] $HeaderId) -replace '[\r\n;]', ' '
@@ -8057,6 +8153,7 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
         }
 
         if ($HeaderId -ceq 'ImageInventoryHeader') {
+            $script:imageHeaderLineHeights[$column.Header] = $headerBounds.Height
             $imageHeaderLineHeights[$column.Header] =
                 $headerBounds.Height / $headerScale.Rasterization
         }
@@ -8082,7 +8179,15 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
     }
 
     if ($HeaderId -ceq 'ImageInventoryHeader') {
+        $oneLineHeight = ($script:imageHeaderLineHeights.Values | Measure-Object -Minimum).Minimum
+        $wrapped = @($script:imageHeaderLineHeights.GetEnumerator() |
+            Where-Object { $_.Value -gt $oneLineHeight + 1 } |
+            ForEach-Object { "$($_.Key)=$($_.Value)" })
+        if ($wrapped.Count -gt 0) {
+            throw "Images headers did not stay on one caption line: $($wrapped -join ', '); baseline=$oneLineHeight."
+        }
         Assert-ImageHeaderSingleLine $imageHeaderLineHeights $headerScale
+        $script:imageHeaderLineHeights = $null
     }
 }
 
@@ -8603,6 +8708,7 @@ function Wait-InViewport([scriptblock] $Find, [string] $Description, [switch] $P
 
 function Measure-Reachability($Element, [string] $Destination, [string] $State, $Scrolled, [ref] $ScrolledCount) {
     $types = [System.Windows.Automation.ControlType]
+    # Keep the enumerated AutomationElement reference: AutomationId values are not unique in WinUI templates.
     $current = $Element.Current
     if (-not $current.IsEnabled) { return [pscustomobject]@{ Outcome = 'skipped' } }
     # Caption buttons are system chrome owned by the window frame, not by PodWin UI.
@@ -8647,6 +8753,8 @@ function Measure-Reachability($Element, [string] $Destination, [string] $State, 
             Start-Sleep -Milliseconds 150
             $ScrolledCount.Value++
             Write-Host ('MEASURED: {0} ({1}) scrolled into view: AutomationId=''{2}''; Name=''{3}''' -f $Destination, $State, $current.AutomationId, $current.Name)
+
+
             $chain = Get-ViewportChain $Element
             $viewportRect = $chain.Rect
             $now = $Element.Current
@@ -8997,9 +9105,12 @@ function Assert-PseudoLocaleImageEnvironmentFit {
     $script:phase = 'pseudo image details environment'
     Select-Navigation 'NavigateImages' 'pseudo-localized Images navigation'
     $null = Wait-ForUi { By-Id 'ImagesPageReady' } 'pseudo image inventory'
-    $smokeImage = Wait-ForUi { By-Name 'smoke' } 'pseudo image details image row'
-    $smokeRow = Get-SelectionItemFromAncestor $smokeImage 'The pseudo image row'
-    $smokeRow.Select()
+    $imageList = Wait-ForUi { By-Id 'ImageInventory' } 'pseudo image inventory list'
+    $smokeImage = Wait-ForUi {
+        $row = Find-RowByText $imageList 'smoke'
+        if ($row -and (Test-VisibleBounds $row $imageList.Current.BoundingRectangle)) { $row }
+    } 'pseudo image details image row'
+    (Get-SelectionItemFromAncestor $smokeImage 'The pseudo image row').Select()
     Invoke-Button 'ImagesRowActions_' -Prefix
     Invoke-Button 'ImageDetailsAction_' -Prefix -Popup
     $null = Wait-ForUi { By-Id 'ImageDetailsTabs' } 'pseudo image details tabs'
@@ -10585,6 +10696,146 @@ $startupTrace = if ($Arm64) {
 $connectedTrace = "$startupTrace,gate:Inventory,info,containers,images"
 $failedTrace = "$connectedTrace,gate:Inventory,info,containers-fail"
 
+function Assert-ImageRemoveJourney {
+    Open-SessionFlyout
+    $picker = Wait-ForUi { By-Id 'SessionPicker' } 'external image session picker'
+    $picker.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    $sessionItem = Wait-ForUi {
+        $items = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+            [System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::NameProperty, 'UI smoke'))
+        $items | Where-Object {
+            $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ListItem -and
+            $_.Current.ProcessId -eq $process.Id
+        } | Select-Object -First 1
+    } 'UI smoke picker item for image Remove'
+    $sessionItem.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Invoke-Button 'ConnectButton'
+    $null = Wait-ForUi { Visible-Name 'Connect to UI smoke?' } 'image remove connection consent'
+    Invoke-Button 'PrimaryButton'
+    Assert-Calls 2 $connectedTrace
+    Set-DialogAppearance 'Dark'
+    Select-Navigation 'NavigateImages' 'Images navigation for Remove consent'
+    $actions = Wait-ForUi {
+        $element = By-IdPrefix 'ImagesRowActions_'
+        if ($element -and $element.Current.IsEnabled) { $element }
+    } 'enabled synthetic image row actions'
+    $actions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Invoke-Button 'ImageRemoveAction_' -Prefix -Popup
+    $null = Wait-ForUi { By-Id 'ConsentFieldValue0' } 'specific image Remove confirmation'
+    Assert-FocusedId 'CloseButton' 'Cancel is the default image Remove action'
+    if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne 'fedcba987654 smoke:latest' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue1')) -cne 'UI smoke' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'fedcba987654: 1' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue3')) -cne 'No') {
+        throw 'The image Remove confirmation did not name the exact target, session, usage, and --force state.'
+    }
+    $force = Wait-ForUi { By-Id 'ImageRemoveForce' } 'explicit image force option'
+    $force.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+    $forceValue = Wait-ForUi {
+        $element = By-Id 'ConsentFieldValue3'
+        if ($element -and (Read-ElementText $element) -ceq 'Yes (--force)') { $element }
+    } 'image Remove force consent field after opt-in'
+    $primary = Wait-ForUi { By-Id 'PrimaryButton' } 'image Remove force primary button'
+    if ($forceValue.Current.Name -cne 'Yes (--force)' -or
+        $primary.Current.Name -cne 'Remove with force') {
+        throw 'The opted-in image Remove confirmation did not update its accessible force state and action.'
+    }
+    Save-DetailsScreenshot 'image-remove-confirm-dark'
+    $force.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+    $forceValue = Wait-ForUi {
+        $element = By-Id 'ConsentFieldValue3'
+        if ($element -and (Read-ElementText $element) -ceq 'No') { $element }
+    } 'image Remove force consent field after opt-out'
+    $primary = Wait-ForUi { By-Id 'PrimaryButton' } 'image Remove non-force primary button'
+    if ($forceValue.Current.Name -cne 'No' -or
+        $primary.Current.Name -cne 'Remove image') {
+        throw 'The opted-out image Remove confirmation did not restore its accessible force state and action.'
+    }
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'ConsentFieldValue0') } `
+        'image Remove confirmation to close after Cancel'
+    Assert-Calls 2 $connectedTrace
+
+    $actions = Wait-ForUi {
+        $element = By-IdPrefix 'ImagesRowActions_'
+        if ($element -and $element.Current.IsEnabled) { $element }
+    } 'image row actions after Cancel'
+    $actions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Invoke-Button 'ImageRemoveAction_' -Prefix -Popup
+    $null = Wait-ForUi { By-Id 'ConsentFieldValue0' } 'reopened image Remove confirmation'
+    $force = Wait-ForUi { By-Id 'ImageRemoveForce' } 'reopened explicit image force option'
+    $force.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi {
+        $status = By-Id 'ImagesActionStatus'
+        if ($status -and $status.Current.Name.Contains('removed')) { $status }
+    } 'successful image Remove result'
+    $removedTrace = "$connectedTrace,gate:ImageRemove,info,containers,images,image-remove:sha256:fedcba987654,gate:Inventory,info,containers,images"
+    Assert-Calls 6 $removedTrace
+    Write-Host "PASS: image Remove canceled without mutation, then recorded exactly one consented fake mutation; $removedTrace"
+}
+
+function Assert-ImagePruneJourney {
+    Open-SessionFlyout
+    $picker = Wait-ForUi { By-Id 'SessionPicker' } 'external prune session picker'
+    $picker.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    $sessionItem = Wait-ForUi {
+        $items = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+            [System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::NameProperty, 'UI smoke'))
+        foreach ($item in $items) {
+            if ($item.Current.ControlType.Id -eq
+                [System.Windows.Automation.ControlType]::ListItem.Id) { return $item }
+        }
+    } 'fake image prune session'
+    $sessionItem.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Invoke-Button 'ConnectButton'
+    Invoke-Button 'PrimaryButton'
+    Assert-Calls 2 $connectedTrace
+    Set-DialogAppearance 'Dark'
+    Select-Navigation 'NavigateImages' 'Images navigation for prune consent'
+    $prune = Wait-ForUi {
+        $button = By-Id 'ImagesPruneButton'
+        if ($button -and $button.Current.IsEnabled) { $button }
+    } 'enabled unused-image prune action'
+    $prune.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $null = Wait-ForUi { By-Id 'ConsentFieldValue0' } 'exact image prune confirmation'
+    Assert-FocusedId 'CloseButton' 'Cancel is the default image prune action'
+    if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne 'fedcba987654 <none>:<none>' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue1')) -cne 'UI smoke' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'fedcba987654: 0' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue3')) -cne 'No') {
+        throw 'The image prune confirmation did not show the exact preview, session, usage, and no-force state.'
+    }
+    Save-DetailsScreenshot 'image-prune-confirm-dark'
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'ConsentFieldValue0') } 'image prune confirmation to close after Cancel'
+    Assert-Calls 2 $connectedTrace
+
+    Invoke-Button 'ImagesPruneButton'
+    $null = Wait-ForUi { By-Id 'ConsentFieldValue0' } 'reopened image prune confirmation'
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi {
+        $status = By-Id 'ImagesActionStatus'
+        if ($status -and $status.Current.Name.Contains('removed')) { $status }
+    } 'successful image prune result'
+    $prunedTrace = "$connectedTrace,gate:ImageRemove,info,containers,images,image-prune:sha256:fedcba987654,gate:Inventory,info,containers,images"
+    Assert-Calls 6 $prunedTrace
+
+    Invoke-Button 'ImagesPruneButton'
+    $nothing = Wait-ForUi {
+        $status = By-Id 'ImagesActionStatus'
+        if ($status -and $status.Current.Name.Contains('Nothing to remove')) { $status }
+    } 'empty image prune preview'
+    if (By-Id 'ConsentFieldValue0') { throw 'An empty prune preview opened a confirmation dialog.' }
+    Assert-Calls 6 $prunedTrace
+    Write-Host "PASS: image prune showed the exact preview; Cancel made zero mutations; consent recorded exactly one; $prunedTrace"
+    Write-Host 'PASS: empty image prune preview showed Nothing to remove without another mutation.'
+}
+
 $dialogTolerance = 4.0
 $dialogMargins = [System.Collections.Generic.List[double]]::new()
 
@@ -11610,7 +11861,11 @@ function Set-DialogAppearance([string] $Theme) {
     $script:phase = "$Theme appearance"
     (Wait-ForUi { By-Id 'NavigateSettings' } 'Settings navigation').
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    $picker = Wait-ForUi { By-Id 'SettingsAppearancePicker' } 'appearance picker'
+    Set-SettingsScrollTop
+    $picker = Wait-InViewport { By-Id 'SettingsAppearancePicker' } 'appearance picker'
+    $picker = Wait-ForUi { $element = By-Id 'SettingsAppearancePicker'; if ($element -and
+        (Test-VisibleBounds $element (Get-ViewportChain $element).Rect)) { $element } } `
+        "$Theme appearance picker visible after Settings navigation"
     $picker.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
     (Wait-ForUi { By-Id "SettingsAppearance$Theme" } "$Theme appearance").
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -11787,8 +12042,19 @@ function Assert-TitleBarCaptionAlignment([string] $Label) {
             $Label, $captionGapDip, $searchDipWidth, $searchDipHeight, $titleBarDipWidth)
     }
     $windowRect = $window.Current.BoundingRectangle
-    $regions = Get-NativeTitleBarRegions
+    $regions = Wait-ForUi {
+        $candidate = Get-NativeTitleBarRegions
+        $searchCenterX = $r.Search.Left + $r.Search.Width / 2 - $windowRect.Left
+        $searchCenterY = $r.Search.Top + $r.Search.Height / 2 - $windowRect.Top
+        $sessionCenterX = $r.Session.Left + $r.Session.Width / 2 - $windowRect.Left
+        $sessionCenterY = $r.Session.Top + $r.Session.Height / 2 - $windowRect.Top
+        if (@($candidate.Passthrough | Where-Object { $_.Contains($searchCenterX, $searchCenterY) }).Count -gt 0 -and
+            @($candidate.Passthrough | Where-Object { $_.Contains($sessionCenterX, $sessionCenterY) }).Count -gt 0) {
+            $candidate
+        }
+    } "$Label native passthrough regions to contain the interactive title-bar controls"
     $nativePartRegions = [ordered]@{}
+    $nativeRegionTolerancePixels = 4
     foreach ($part in 'Search', 'Session') {
         $rect = $r[$part]
         $centerX = $rect.Left + $rect.Width / 2 - $windowRect.Left
@@ -11805,7 +12071,9 @@ function Assert-TitleBarCaptionAlignment([string] $Label) {
         $nativePartRegions[$part] = $nativeMatches[0]
         $nativeWidthDelta = [Math]::Abs($nativeMatches[0].Width - $rect.Width)
         $nativeHeightDelta = [Math]::Abs($nativeMatches[0].Height - $rect.Height)
-        if ($nativeWidthDelta -gt 4 -or $nativeHeightDelta -gt 4) {
+        # The native geometry is measured in physical pixels; excess is bounded on both sides so a
+        # passthrough region cannot consume the caption or drag area.
+        if ($nativeWidthDelta -gt $nativeRegionTolerancePixels -or $nativeHeightDelta -gt $nativeRegionTolerancePixels) {
             $failures += "$part native Passthrough size differs by $nativeWidthDelta by $nativeHeightDelta px"
         }
     }
@@ -11914,12 +12182,20 @@ function Assert-TitleBarDimming {
             throw 'Windows declined the harness helper window foreground request; inactive dimming cannot be proven.'
         }
         if ([PodWinSmoke.Keyboard]::GetForegroundWindow() -eq $process.MainWindowHandle) { throw 'PodWin is still the foreground window.' }
-        $inactive = Measure-TitleContrast 'inactive'
-        Write-Host ('MEASURED: inactive/active title contrast ratio={0:F3}' -f ($inactive / $active))
-        if (-not ($inactive -le $active * 0.85 -and $inactive -le $active - 0.08)) {
-            [Console]::Error.WriteLine("TitleDimming gate failed; active=$active; inactive=$inactive")
-            throw 'The title text did not dim when the window was inactive.'
-        }
+            $inactive = Measure-TitleContrast 'inactive'
+            Write-Host ('MEASURED: inactive/active title contrast ratio={0:F3}' -f ($inactive / $active))
+            if ($script:highContrast) {
+                # High contrast owns the caption palette. Windows may intentionally keep active and
+                # inactive caption text identical; requiring luminance dimming would reduce its contract.
+                if ([Math]::Abs($inactive - $active) -gt 0.08) {
+                    [Console]::Error.WriteLine("TitleDimming gate failed; active=$active; inactive=$inactive; highContrast=True")
+                    throw 'The high-contrast title text did not retain the system foreground contrast while inactive.'
+                }
+            }
+            elseif (-not ($inactive -le $active * 0.85 -and $inactive -le $active - 0.08)) {
+                [Console]::Error.WriteLine("TitleDimming gate failed; active=$active; inactive=$inactive; highContrast=False")
+                throw 'The title text did not dim when the window was inactive.'
+            }
     }
     finally { $helper.Close(); $helper.Dispose() }
 
@@ -11930,7 +12206,12 @@ function Assert-TitleBarDimming {
         [Console]::Error.WriteLine("TitleDimming gate failed; active=$active; reactivated=$restored")
         throw 'The title text did not return to its active look.'
     }
-    Write-Host ('PASS: the title text dimmed when inactive (contrast {0:F3} -> {1:F3}) and returned when reactivated ({2:F3}).' -f $active, $inactive, $restored)
+    if ($script:highContrast) {
+        Write-Host ('PASS: the high-contrast title text retained system foreground contrast while inactive ({0:F3} -> {1:F3}) and reactivated ({2:F3}).' -f $active, $inactive, $restored)
+    }
+    else {
+        Write-Host ('PASS: the title text dimmed when inactive (contrast {0:F3} -> {1:F3}) and returned when reactivated ({2:F3}).' -f $active, $inactive, $restored)
+    }
 }
 
 function Format-TitleRect($Rect) { '{0:F0}..{1:F0}' -f $Rect.Left, $Rect.Right }
@@ -12096,12 +12377,35 @@ function Expand-DistributionDetails {
     $null = Wait-ForUi { By-Id 'CheckUpdates' } 'the Check for updates button'
 }
 
-function Get-ResourceValue([string] $Name) {
-    $resourcePath = Join-Path $PSScriptRoot '..\src\PodWin.App\Strings\en-US\Resources.resw'
+function Get-ResourceValue([string] $Name, [string] $Language = 'en-US') {
+    $resourcePath = Join-Path $PSScriptRoot "..\src\PodWin.App\Strings\$Language\Resources.resw"
+    if (-not (Test-Path -LiteralPath $resourcePath)) {
+        throw "Localized resources for '$Language' were not found at '$resourcePath'."
+    }
     $resources = [xml](Get-Content -LiteralPath $resourcePath -Raw -Encoding UTF8)
     $entry = @($resources.root.data | Where-Object { $_.name -eq $Name })[0]
     if (-not $entry) { throw "Resource $Name was not found in Resources.resw." }
     return [string] $entry.value
+}
+
+function Assert-LanguageResources([string] $Language) {
+    $expectedPageTitle = Get-ResourceValue -Name 'ShellPageTitle.Text' -Language $Language
+    $expectedContainers = Get-ResourceValue `
+        -Name 'ShellNavContainers.AutomationProperties.Name' -Language $Language
+    $expectedImages = Get-ResourceValue `
+        -Name 'ShellNavImages.AutomationProperties.Name' -Language $Language
+    $null = Wait-ForUi {
+        $pageTitle = By-Id 'PageTitle'
+        $containers = By-Id 'NavigateContainers'
+        $images = By-Id 'NavigateImages'
+        if ($pageTitle -and $pageTitle.Current.Name -ceq $expectedPageTitle -and
+            $containers -and $containers.Current.Name -ceq $expectedContainers -and
+            $images -and $images.Current.Name -ceq $expectedImages) {
+            $pageTitle
+        }
+    } "the $Language page title and navigation labels"
+    Write-Host ("PASS: $Language localized page title='$expectedPageTitle'; " +
+        "navigation='$expectedContainers','$expectedImages'.")
 }
 
 function ConvertTo-LfText([string] $Text) {
@@ -13098,8 +13402,8 @@ function Assert-DialogGeometryJourney {
         } 'Images page for image details'
         $imageList = Assert-InventoryViewport 'ImageInventory'
         $smokeImage = Wait-ForUi {
-            $element = By-Name 'smoke'
-            if ($element -and (Test-VisibleBounds $element $imageList.Current.BoundingRectangle)) { $element }
+            $row = Find-RowByText $imageList 'smoke'
+            if ($row -and (Test-VisibleBounds $row $imageList.Current.BoundingRectangle)) { $row }
         } 'smoke image row for details'
         (Get-SelectionItemFromAncestor $smokeImage 'The smoke image row').Select()
         $inspectBefore = Get-ImageInspectCount
@@ -13417,6 +13721,9 @@ try {
     if ($AccessKeyTips -and $Maximize) { throw 'AccessKeyTips cannot be combined with Maximize.' }
     if ($LongSessionName -and $Maximize) { throw 'LongSessionName cannot be combined with Maximize.' }
     if ($PseudoLocale -and $Maximize) { throw 'PseudoLocale cannot be combined with Maximize.' }
+    if ($PseudoLocale -and $Language -and $Language -ine 'qps-ploc') {
+        throw 'PseudoLocale cannot be combined with a non-qps-ploc -Language override.'
+    }
     if ($TitleBar -and $Maximize) { throw 'TitleBar cannot be combined with Maximize.' }
     if ($ConsentPreview -and $Maximize) { throw 'ConsentPreview cannot be combined with Maximize.' }
     if ($UpdateRestart -and $Maximize) { throw 'UpdateRestart cannot be combined with Maximize.' }
@@ -13467,6 +13774,8 @@ try {
     if ($ContainerActions) { $startInfo.Arguments = '--native-smoke-container-actions' }
     if ($ContainerStart) { $startInfo.Arguments = '--native-smoke-container-start' }
     if ($Volumes) { $startInfo.Arguments = '--native-smoke-volumes' }
+    if ($ImageRemove) { $startInfo.Arguments = '--native-smoke-image-remove' }
+    if ($ImagePrune) { $startInfo.Arguments = '--native-smoke-image-prune' }
     if ($LongSessionName) { $startInfo.Arguments = '--native-smoke-long-session-name' }
     if ($SecondInstance) { $startInfo.Arguments = '--native-smoke-single-instance' }
     if ($PseudoLocale -and -not $Arm64) {
@@ -13478,15 +13787,28 @@ try {
     if ($RightToLeft -and $TitleBar) {
         Write-Host 'NOTE: -RightToLeft is combined with -TitleBar; TitleBar runs its own right-to-left phase.'
     }
+    if ($Language) {
+        $startInfo.Arguments = ($startInfo.Arguments +
+            " --native-smoke-language=$Language").Trim()
+    }
     if ($RightToLeft -and -not $TitleBar) {
         $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-rtl').Trim()
     }
-    if ($OffscreenPlacement) { $startInfo.Arguments = '--native-smoke-offscreen-placement' }
-    if ($ConsentPreview) { $startInfo.Arguments = '--native-smoke-consent-preview' }
-    if ($UpdateRestart) { $startInfo.Arguments = '--native-smoke-update-restart' }
-    if ($UpdateRestartFailure) { $startInfo.Arguments = '--native-smoke-update-restart-failure' }
+    if ($OffscreenPlacement) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-offscreen-placement').Trim()
+    }
+    if ($ConsentPreview) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-consent-preview').Trim()
+    }
+    if ($UpdateRestart) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-update-restart').Trim()
+    }
+    if ($UpdateRestartFailure) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-update-restart-failure').Trim()
+    }
     if ($CrashPreview) {
-        $startInfo.Arguments = "--native-smoke-crash-preview=$($CrashPreview.ToLowerInvariant())"
+        $startInfo.Arguments = ($startInfo.Arguments +
+            " --native-smoke-crash-preview=$($CrashPreview.ToLowerInvariant())").Trim()
     }
     if ($CloseDialogOwnedSession) {
         $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-owned-session').Trim()
@@ -13510,6 +13832,7 @@ try {
     }
     $phase = 'initial shell readiness'
     $null = Wait-ForInitialShellReadiness
+    if ($Language) { Assert-LanguageResources $Language }
     Save-DetailsScreenshot '001-environment'
     $phase = 'environment'
     $scale = Get-NativeScale
@@ -13542,7 +13865,7 @@ try {
     elseif ($ContainerActions -or $ContainerStart) {
         'ContainerDetails'
     }
-    elseif ($PSCmdlet.ParameterSetName -eq 'Startup') {
+    elseif ($resolvedScenario -eq 'Startup') {
         if ($Maximize) { 'Maximize' } else { 'Default' }
     }
     if ($displayScenario) {
@@ -13646,6 +13969,18 @@ try {
     if ($Volumes) {
         $phase = 'read-only volume inventory and details'
         Assert-VolumesJourney
+        return
+    }
+
+    if ($ImageRemove) {
+        $phase = 'specific image remove consent'
+        Assert-ImageRemoveJourney
+        return
+    }
+
+    if ($ImagePrune) {
+        $phase = 'exact image prune consent'
+        Assert-ImagePruneJourney
         return
     }
 
@@ -13814,6 +14149,20 @@ try {
                 "the $destination title and visible page content"
             Assert-VisibleBounds $content $window.Current.BoundingRectangle "$destination page sentinel"
             Assert-InventoryHeaderHidden $destination
+            if ($Maximize) {
+                $title = Wait-ForUi { By-Id 'PageTitle' } "$destination maximized PageTitle"
+                $description = Wait-ForUi { By-Id 'PageDescription' } "$destination maximized first-content PageDescription"
+                $scale = Get-NativeScale
+                $verticalTitleToDescriptionGapDip = ($description.Current.BoundingRectangle.Top -
+                    $title.Current.BoundingRectangle.Bottom) / $scale.Rasterization
+                $expectedSmallSpacingDip = 8.0
+                $gapToleranceDip = 2.0
+                if ([Math]::Abs($verticalTitleToDescriptionGapDip - $expectedSmallSpacingDip) -gt $gapToleranceDip) {
+                    throw "$destination maximized vertical PageTitle-to-PageDescription gap $verticalTitleToDescriptionGapDip DIP is outside the 8 ±2 DIP token range."
+                }
+                Write-Host ('MEASURED: {0} maximize vertical PageTitle-to-PageDescription gap={1:F1} DIP; expected=8 DIP; tolerance=±2 DIP; PASS' -f
+                    $destination, $verticalTitleToDescriptionGapDip)
+            }
             $disconnectedToolbarIds = switch ($destination) {
                 'Containers' { @('ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') }
                 'Images' { @('ImagesSearch', 'ImagesRefreshButton', 'ImagesSort', 'ImagesDangling') }
@@ -13836,6 +14185,135 @@ try {
                     Assert-VisibleBounds $setupCard $window.Current.BoundingRectangle 'first-run setup card'
                     $null = Wait-ForUi { if (-not (By-Id 'ContainersEmptyStateTitle')) { $true } } 'the first-run setup card hidden the Containers connect empty state'
                     Write-Host "PASS: the first-run setup card is the single Containers CTA; the connect empty state is hidden."
+                    if ($MinimumSize -and $EvidenceDirectory) {
+                        Save-DetailsScreenshot 'containers-first-run-minimum-size'
+                    }
+                    if ($MinimumSize) {
+                        $firstFocusable = $null
+                        try {
+                            $focusableCandidates = @($setupCard.FindAll(
+                                [System.Windows.Automation.TreeScope]::Descendants,
+                                [System.Windows.Automation.Condition]::TrueCondition))
+                            foreach ($candidate in $focusableCandidates) {
+                                try {
+                                    if ($candidate.Current.IsEnabled -and
+                                        $candidate.Current.IsKeyboardFocusable) {
+                                        $firstFocusable = $candidate
+                                        break
+                                    }
+                                }
+                                catch [System.Windows.Automation.ElementNotAvailableException] { }
+                            }
+                        }
+                        catch [System.Windows.Automation.ElementNotAvailableException] { }
+                        if (-not $firstFocusable) {
+                            throw 'First-run card keyboard reachability failed: no first focusable control was found under FirstRunSetupCard.'
+                        }
+
+                        Initialize-KeyboardInput
+                        Assert-ForegroundWindow
+                        $firstFocusable.SetFocus()
+                        $startingFocus = Wait-ForUi {
+                            $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+                            if ($focused -and
+                                $focused.Current.ProcessId -eq $process.Id -and
+                                $focused.Current.HasKeyboardFocus -and
+                                [System.Windows.Automation.Automation]::Compare($focused, $firstFocusable)) { $focused }
+                        } 'the first-run card first focusable control'
+                        $tabPath = [System.Collections.Generic.List[string]]::new()
+                        $startingAutomationId = $startingFocus.Current.AutomationId
+                        $startingName = $startingFocus.Current.Name
+                        $tabPath.Add("Tab0:$startingAutomationId [$startingName]")
+
+                        $createSessionReached = $false
+                        for ($tabIndex = 1; $tabIndex -le 8; $tabIndex++) {
+                            Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+                            Start-Sleep -Milliseconds 150
+                            try {
+                                $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+                                $focusedDetails = Format-FocusedElementFailureDetails $focused
+                                $tabPath.Add("Tab${tabIndex}:$focusedDetails")
+                                if ($focused -and $focused.Current.ProcessId -eq $process.Id) {
+                                    $focusedAutomationId = $focused.Current.AutomationId
+                                    $focusedName = $focused.Current.Name
+                                    if ($focusedAutomationId -eq 'FirstRunSessionAction' -and
+                                        $focusedName -eq 'Create session') {
+                                        $createSessionReached = $true
+                                        break
+                                    }
+                                }
+                            }
+                            catch [System.Windows.Automation.ElementNotAvailableException] { }
+                        }
+
+                        if (-not $createSessionReached) {
+                            throw "Tab reachability failed: FirstRunSessionAction (Name 'Create session') was not reached within 8 Tab presses from the first-run card's first control. Tab path=$($tabPath -join '>>')"
+                        }
+
+                        $createSessionVisible = $false
+                        $createSessionBounds = [System.Windows.Rect]::Empty
+                        $createSessionViewportRect = [System.Windows.Rect]::Empty
+                        $createSessionIsOffscreen = $true
+                        $visibilityDeadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+                        while ([DateTime]::UtcNow -lt $visibilityDeadline) {
+                            Assert-Running
+                            $createSession = By-Id 'FirstRunSessionAction'
+                            if ($createSession) {
+                                $createSessionViewport = Get-ViewportChain $createSession {
+                                    By-Id 'FirstRunSessionAction'
+                                } 'Create session after Tab reachability'
+                                $createSession = $createSessionViewport.Element
+                                $createSessionState = $createSession.Current
+                                $createSessionIsOffscreen = $createSessionState.IsOffscreen
+                                $createSessionBounds = $createSessionState.BoundingRectangle
+                                $createSessionViewportRect = $createSessionViewport.Rect
+                                if (-not $createSessionState.IsOffscreen -and
+                                    (Test-RectInside $createSessionBounds $createSessionViewportRect)) {
+                                    $createSessionVisible = $true
+                                    break
+                                }
+                            }
+                            Start-Sleep -Milliseconds 100
+                        }
+                        if (-not $createSessionVisible) {
+                            throw "Create session after Tab reachability must have positive, on-screen bounds wholly inside its card viewport. IsOffscreen=$createSessionIsOffscreen; Bounds=$createSessionBounds; Viewport=$createSessionViewportRect"
+                        }
+
+                        Write-Host "PASS: Tab from the first-run card's first control focused Create session and made it fully visible inside the card viewport at 900x640."
+                        Write-Host "MEASURED: first-run Tab path=$($tabPath -join '>>'); CreateSession bounds=$createSessionBounds; viewport=$createSessionViewportRect"
+
+                        $scrollPattern = $null
+                        $scrollSource = $setupCard
+                        if (-not $scrollSource.TryGetCurrentPattern(
+                            [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scrollPattern)) {
+                            foreach ($scrollCandidate in @($setupCard.FindAll(
+                                [System.Windows.Automation.TreeScope]::Descendants,
+                                [System.Windows.Automation.Condition]::TrueCondition))) {
+                                try {
+                                    if ($scrollCandidate.TryGetCurrentPattern(
+                                        [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scrollPattern)) {
+                                        $scrollSource = $scrollCandidate
+                                        break
+                                    }
+                                }
+                                catch [System.Windows.Automation.ElementNotAvailableException] { }
+                            }
+                        }
+                        if ($scrollPattern) {
+                            $verticalScrollable = [bool]$scrollPattern.Current.VerticallyScrollable
+                            $verticalPercent = [double]$scrollPattern.Current.VerticalScrollPercent
+                            Write-Host ("MEASURED: first-run card VerticallyScrollable={0} VerticalScrollPercent={1}" -f `
+                                $verticalScrollable, $verticalPercent.ToString([System.Globalization.CultureInfo]::InvariantCulture))
+                        }
+
+                        if ($EvidenceDirectory) {
+                            Save-DetailsScreenshot 'containers-first-run-create-session-focused'
+                        }
+                        try {
+                            $firstFocusable.SetFocus()
+                        }
+                        catch [System.Windows.Automation.ElementNotAvailableException] { }
+                    }
                 }
                 else {
                     $null = Assert-InventoryOrEmptyState 'ContainerInventory' 'ContainersEmptyStateTitle'
@@ -14046,7 +14524,7 @@ try {
         (Get-ResourceValue 'SessionCapabilityExternal') `
         (Get-ResourceValue 'SessionFlyoutGuidanceExternalCreate') `
         'external connection without an owned target' `
-        'session-flyout-capability-external-light' `
+        'session-flyout-capability-light' `
         'NavigateContainers'
 
     $script:phase = 'external network session action'
@@ -14069,8 +14547,8 @@ try {
     } 'Images page after synthetic connection'
     $imageList = Assert-InventoryViewport 'ImageInventory'
     $imageRow = Wait-ForUi {
-        $element = By-Name 'smoke'
-        if ($element -and (Test-VisibleBounds $element $imageList.Current.BoundingRectangle)) { $element }
+        $row = Find-RowByText $imageList 'smoke'
+        if ($row -and (Test-VisibleBounds $row $imageList.Current.BoundingRectangle)) { $row }
     } 'smoke image row inside the image inventory'
     Assert-VisibleBounds $imageRow $imageList.Current.BoundingRectangle 'smoke image row'
     Assert-RowAccessibleName $imageList 'smoke' 'smoke:latest, 1 MB, In use by 1 container' 'ImageListItem' 'smoke image row'
@@ -14164,7 +14642,10 @@ try {
         Set-PointerPosition $resetPoint.X $resetPoint.Y
     }
 
-    $imageRow = Wait-ForUi { By-Name 'smoke' } 'the smoke image row before double-tap'
+    $imageRow = Wait-ForUi {
+        $row = Find-RowByText $hoverInventory 'smoke'
+        if ($row -and (Test-VisibleBounds $row $hoverInventory.Current.BoundingRectangle)) { $row }
+    } 'the smoke image row before double-tap'
     $rowBounds = $imageRow.Current.BoundingRectangle
     $inspectBefore = Get-ImageInspectCount
     Invoke-PointerDoubleClick ([int]($rowBounds.Left + 12)) ([int]($rowBounds.Top + $rowBounds.Height / 2))

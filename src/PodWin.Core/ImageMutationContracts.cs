@@ -65,6 +65,18 @@ public sealed class ImageMutationConfirmationToken
 
 public sealed record ImageMutationPortResult(ImageMutationItemStatus Status, string? ErrorCode = null);
 
+public static class ImageMutationErrorCodes
+{
+    public const string InventoryChanged = "InventoryChanged";
+    public const string UnknownRuntimeOutcome = "UnknownRuntimeOutcome";
+    public const string ConfirmationRequired = "ConfirmationRequired";
+    public const string MultipleReferences = "ImageReferencedMultipleTimes";
+    public const string InUse = "ImageInUse";
+    public const string SessionNotFound = "SessionNotFound";
+    public const string ImageNotFound = "ImageNotFound";
+    public const string ImageRemovalConflict = "ImageRemovalConflict";
+}
+
 public sealed record ImageMutationItemResult(
     string ImageId,
     ImageMutationItemStatus Status,
@@ -86,7 +98,7 @@ public sealed class ImageMutationExecutionResult(
                 return ImageMutationOverallStatus.Canceled;
             if (Items.All(item => item.Status == ImageMutationItemStatus.Succeeded))
                 return ImageMutationOverallStatus.Succeeded;
-            if (Items.All(item => item.Status is ImageMutationItemStatus.Failed or ImageMutationItemStatus.Unknown))
+            if (!Items.Any(item => item.Status == ImageMutationItemStatus.Succeeded))
                 return ImageMutationOverallStatus.Failed;
             return ImageMutationOverallStatus.PartialFailure;
         }

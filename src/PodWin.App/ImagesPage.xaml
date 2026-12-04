@@ -39,6 +39,7 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <AutoSuggestBox x:Name="ImagesSearch" x:Uid="ImagesSearch" VerticalAlignment="Center"
                                     AutomationProperties.AutomationId="ImagesSearch"
@@ -53,7 +54,14 @@
                             AccessKey="R"
                             IsEnabled="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
                             Click="Refresh_Click" />
-                    <Button Grid.Column="2" x:Name="ImagesPullOpenButton" x:Uid="ImagesPullOpenButton"
+                    <Button Grid.Column="2" x:Uid="ImagesPrune"
+                            Style="{ThemeResource SubtleButtonStyle}"
+                            IsEnabled="{x:Bind ViewModel.CanPruneImages, Mode=OneWay}"
+                            ToolTipService.ToolTip="{x:Bind ViewModel.PruneUnavailableReason, Mode=OneWay}"
+                            AutomationProperties.HelpText="{x:Bind ViewModel.PruneUnavailableReason, Mode=OneWay}"
+                            AutomationProperties.AutomationId="ImagesPruneButton"
+                            Click="Prune_Click" />
+                    <Button Grid.Column="3" x:Name="ImagesPullOpenButton" x:Uid="ImagesPullOpenButton"
                             Style="{StaticResource ImagesPullOpenDefaultStyle}" VerticalAlignment="Center"
                             IsEnabled="{x:Bind local:ImagesPage.Both(ViewModel.CanRefresh, ViewModel.Pull.IsIdle), Mode=OneWay}"
                             Visibility="{x:Bind local:ImagesPage.ImagePullOpenVisibility(ShowsImagePull, ViewModel.EmptyStateAction), Mode=OneWay}"
@@ -238,21 +246,31 @@
                         <TextBlock Text="{x:Bind Repository}" TextWrapping="Wrap" MaxLines="1"
                                    TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Repository}"
                                    VerticalAlignment="Center"
+                                   AutomationProperties.AutomationId="{x:Bind RepositoryCellAutomationId}"
+                                   AutomationProperties.AccessibilityView="Content"
                                    Style="{ThemeResource BodyStrongTextBlockStyle}" />
                         <TextBlock Grid.Column="1" Text="{x:Bind Tag}" TextWrapping="Wrap" MaxLines="1"
                                    TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Tag}"
-                                   VerticalAlignment="Center" />
+                                   VerticalAlignment="Center"
+                                   AutomationProperties.AutomationId="{x:Bind TagCellAutomationId}"
+                                   AutomationProperties.AccessibilityView="Content" />
                         <TextBlock Grid.Column="2" Text="{x:Bind ShortId}" TextWrapping="Wrap" MaxLines="1"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                    ToolTipService.ToolTip="{x:Bind Id}"
                                    FontFamily="{StaticResource PodWinMonospaceFont}"
+                                   AutomationProperties.AutomationId="{x:Bind IdCellAutomationId}"
+                                   AutomationProperties.AccessibilityView="Content"
                                    Style="{ThemeResource CaptionTextBlockStyle}" />
                         <TextBlock Grid.Column="3" Text="{x:Bind CreatedText}" TextWrapping="Wrap" MaxLines="1"
                                    TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind CreatedText}"
-                                   VerticalAlignment="Center" />
+                                   VerticalAlignment="Center"
+                                   AutomationProperties.AutomationId="{x:Bind CreatedCellAutomationId}"
+                                   AutomationProperties.AccessibilityView="Content" />
                         <TextBlock Grid.Column="4" Text="{x:Bind local:ImagesPage.FormatImageSize(Size)}" TextWrapping="Wrap" MaxLines="1"
                                    TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind local:ImagesPage.FormatImageSize(Size)}"
-                                   VerticalAlignment="Center" />
+                                   VerticalAlignment="Center"
+                                   AutomationProperties.AutomationId="{x:Bind SizeCellAutomationId}"
+                                   AutomationProperties.AccessibilityView="Content" />
                         <Border Grid.Column="5" HorizontalAlignment="Stretch" VerticalAlignment="Center"
                                 AutomationProperties.AutomationId="{x:Bind UsageCellAutomationId}"
                                 AutomationProperties.Name="{x:Bind Usage}"
@@ -310,6 +328,14 @@
                                                     Click="UsedBy_Click">
                                         <MenuFlyoutItem.Icon>
                                             <FontIcon Glyph="&#xE7C3;" FontFamily="Segoe Fluent Icons"
+                                                      AutomationProperties.AccessibilityView="Raw" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem x:Uid="ImageRemoveAction" Tag="{x:Bind}"
+                                                    AutomationProperties.AutomationId="{x:Bind RemoveAutomationId}"
+                                                    Click="Remove_Click">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE74D;" FontFamily="Segoe Fluent Icons"
                                                       AutomationProperties.AccessibilityView="Raw" />
                                         </MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>

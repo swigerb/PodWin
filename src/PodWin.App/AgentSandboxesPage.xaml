@@ -14,6 +14,8 @@
                     <VisualState x:Name="NarrowConnection">
                         <VisualState.Setters>
                             <Setter Target="AgentConnectionHeading.(Grid.ColumnSpan)" Value="2" />
+                            <Setter Target="AgentConnectionHeading.Orientation" Value="Vertical" />
+                            <Setter Target="AgentConnectionHeading.HorizontalAlignment" Value="Left" />
                             <Setter Target="AgentConnectionActions.(Grid.Row)" Value="1" />
                             <Setter Target="AgentConnectionActions.(Grid.Column)" Value="0" />
                             <Setter Target="AgentConnectionActions.(Grid.ColumnSpan)" Value="2" />
@@ -23,6 +25,8 @@
                     <VisualState x:Name="WideConnection">
                         <VisualState.Setters>
                             <Setter Target="AgentConnectionHeading.(Grid.ColumnSpan)" Value="1" />
+                            <Setter Target="AgentConnectionHeading.Orientation" Value="Horizontal" />
+                            <Setter Target="AgentConnectionHeading.HorizontalAlignment" Value="Stretch" />
                             <Setter Target="AgentConnectionActions.(Grid.Row)" Value="0" />
                             <Setter Target="AgentConnectionActions.(Grid.Column)" Value="1" />
                             <Setter Target="AgentConnectionActions.(Grid.ColumnSpan)" Value="1" />

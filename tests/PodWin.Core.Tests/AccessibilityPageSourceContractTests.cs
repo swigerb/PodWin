@@ -517,6 +517,27 @@ public sealed class AccessibilityPageSourceContractTests
     }
 
     [Theory]
+    [InlineData("Images", "presentation:ImageListItem",
+        "RepositoryCellAutomationId,TagCellAutomationId,IdCellAutomationId,CreatedCellAutomationId,SizeCellAutomationId,UsageCellAutomationId")]
+    [InlineData("Volumes", "presentation:VolumeListItem",
+        "NameCellAutomationId,DriverCellAutomationId,ScopeCellAutomationId,MountpointCellAutomationId,SizeCellAutomationId,ActionsCellAutomationId")]
+    public void InventoryCellsBindTheirOwnAutomationIds(
+        string page, string dataType, string expectedBindings)
+    {
+        var markup = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", $"{page}Page.xaml"));
+        var template = Assert.Single(markup.Descendants(presentation + "DataTemplate"),
+            element => (string?)element.Attribute(xaml + "DataType") == dataType);
+
+        foreach (var binding in expectedBindings.Split(','))
+        {
+            Assert.Single(template.Descendants(),
+                element => (string?)element.Attribute("AutomationProperties.AutomationId") ==
+                    $"{{x:Bind {binding}}}");
+        }
+    }
+
+    [Theory]
     [InlineData("ImageDetailsEnvironmentList")]
     [InlineData("ImageDetailsLayerList")]
     [InlineData("ImageDetailsUsedByList")]

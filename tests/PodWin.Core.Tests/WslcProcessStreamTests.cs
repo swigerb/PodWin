@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using PodWin.Core;
 
@@ -39,6 +40,9 @@ public sealed class WslcProcessStreamTests
                 string application, StringBuilder commandLine, IntPtr processAttributes, IntPtr threadAttributes,
                 bool inheritHandles, uint creationFlags, IntPtr environment, string currentDirectory,
                 ref StartupInfo startupInfo, out ProcessInformation processInformation);
+            [DllImport("kernel32.dll", SetLastError = true)]
+            private static extern bool GetProcessTimes(
+                IntPtr process, out long creationTime, out long exitTime, out long kernelTime, out long userTime);
             [DllImport("kernel32.dll")] private static extern IntPtr GetStdHandle(int standardHandle);
             [DllImport("kernel32.dll")] private static extern IntPtr GetCurrentProcess();
             [DllImport("kernel32.dll", SetLastError = true)]
@@ -47,7 +51,7 @@ public sealed class WslcProcessStreamTests
                 uint desiredAccess, bool inheritHandle, uint options);
             [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr handle);
 
-            public static int Start(string application, string commandLine)
+            public static string Start(string application, string commandLine)
             {
                 var currentProcess = GetCurrentProcess();
                 IntPtr output;
@@ -72,8 +76,26 @@ public sealed class WslcProcessStreamTests
                         IntPtr.Zero, null, ref startupInfo, out processInformation))
                         throw new Win32Exception(Marshal.GetLastWin32Error());
                     CloseHandle(processInformation.hThread);
-                    CloseHandle(processInformation.hProcess);
-                    return processInformation.dwProcessId;
+                    try
+                    {
+                        long creationTime;
+                        long exitTime;
+                        long kernelTime;
+                        long userTime;
+                        if (!GetProcessTimes(
+                            processInformation.hProcess,
+                            out creationTime,
+                            out exitTime,
+                            out kernelTime,
+                            out userTime))
+                            throw new Win32Exception(Marshal.GetLastWin32Error());
+                        return processInformation.dwProcessId + ":" +
+                            DateTime.FromFileTimeUtc(creationTime).Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    }
+                    finally
+                    {
+                        CloseHandle(processInformation.hProcess);
+                    }
                 }
                 finally
                 {
@@ -438,6 +460,129 @@ public sealed class WslcProcessStreamTests
         }
     }
 
+    [Fact]
+    public void InheritedLauncherCapturesIdentityBeforeClosingProcessHandle()
+    {
+        const string launcherSnapshot = @"tests\PodWin.Core.Tests\Fixtures\InheritedProcessLauncher.canonical.txt";
+        const string fixtureSnapshot =
+            @"tests\PodWin.Core.Tests\Fixtures\EscapedDescendantFixture.canonical.txt";
+        const string fixtureReviewMessage =
+            "The identity fixture changed. Re-review identity-capture ordering before updating its canonical copy.";
+        var source = SourceTree.Read(@"tests\PodWin.Core.Tests\WslcProcessStreamTests.cs");
+        var code = SourceTree.StripCommentsAndLiterals(source);
+        var methodMatches = System.Text.RegularExpressions.Regex.Matches(
+            code,
+            @"Task\s+EarlyDisposalIsBoundedWhenEscapedDescendantKeepsStandardErrorOpen\s*\(");
+        Assert.Single(methodMatches);
+        var methodMatch = methodMatches[0];
+        var processIdsIndex = code.IndexOf("int[] processIds = [];",
+            methodMatch.Index,
+            StringComparison.Ordinal);
+        Assert.True(processIdsIndex >= 0);
+        var fixtureSetupRegion = source[methodMatch.Index..processIdsIndex];
+
+        Assert.True(
+            NormalizeFixtureWhitespace(inheritedProcessLauncher) ==
+            NormalizeFixtureWhitespace(SourceTree.Read(launcherSnapshot)),
+            fixtureReviewMessage);
+
+        // Deliberate reviewed update: whitespace collapsing must not hide // or # comment lines or join scripts onto one line.
+        Assert.True(
+            NormalizeFixtureWhitespace(fixtureSetupRegion) ==
+            NormalizeFixtureWhitespace(SourceTree.Read(fixtureSnapshot)),
+            fixtureReviewMessage);
+
+        var intermediateStart = fixtureSetupRegion.IndexOf(
+            "var intermediatePath = WriteScript(\"\"\"", StringComparison.Ordinal);
+        Assert.True(intermediateStart >= 0);
+        var intermediateEnd = fixtureSetupRegion.IndexOf(
+            "\n            .Replace(\"{launcher}\"", intermediateStart, StringComparison.Ordinal);
+        Assert.True(intermediateEnd >= 0);
+        var intermediateScript = fixtureSetupRegion[intermediateStart..intermediateEnd];
+
+        var start = inheritedProcessLauncher.IndexOf(
+            "public static string Start(", StringComparison.Ordinal);
+        Assert.True(start >= 0);
+        var startBody = inheritedProcessLauncher[start..];
+        var normalizedStartBody = NormalizeFixtureWhitespace(startBody);
+        var getProcessTimes = normalizedStartBody.IndexOf(
+            "GetProcessTimes( processInformation.hProcess,", StringComparison.Ordinal);
+        var closeProcessHandle = normalizedStartBody.IndexOf(
+            "CloseHandle(processInformation.hProcess);", StringComparison.Ordinal);
+        var launchLine = intermediateScript.IndexOf(
+            "$launched = [PodWinInheritedProcessLauncher]::Start(", StringComparison.Ordinal);
+        Assert.True(launchLine >= 0);
+        var afterLaunch = intermediateScript[(
+            launchLine + intermediateScript[launchLine..].IndexOf('\n') + 1)..];
+
+        Assert.True(getProcessTimes >= 0);
+        Assert.True(closeProcessHandle >= 0);
+        Assert.True(getProcessTimes < closeProcessHandle);
+        Assert.Equal(1, startBody.Split(
+            "CloseHandle(processInformation.hProcess);", StringSplitOptions.None).Length - 1);
+        Assert.Contains("DateTime.FromFileTimeUtc(creationTime)", startBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("GetProcessById", startBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("Process.", startBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("OpenProcess(", startBody, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"processInformation\s*\.\s*hProcess\s*=", startBody);
+        Assert.DoesNotMatch(
+            @"(?im)StartTime|Get-Process|GetProcessById|Get-CimInstance|Win32_Process|\$identity\s*\[[^\]]+\]\s*=",
+            afterLaunch);
+        Assert.Contains("$identity = $launched.Split(':')", intermediateScript);
+        Assert.Contains("@($identity[0], $identity[1])", intermediateScript);
+    }
+
+    private static string NormalizeFixtureWhitespace(string value) =>
+        System.Text.RegularExpressions.Regex.Replace(
+            value.ReplaceLineEndings("\n"),
+            @"\s+",
+            " ").Trim();
+
+    [Fact]
+    public void ReportedProcessIdentityDoesNotAdoptAReusedPid()
+    {
+        var start = new ProcessStartInfo(powerShell)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        start.ArgumentList.Add("-NoLogo");
+        start.ArgumentList.Add("-NoProfile");
+        start.ArgumentList.Add("-NonInteractive");
+        start.ArgumentList.Add("-Command");
+        start.ArgumentList.Add("Start-Sleep -Seconds 30");
+
+        using var replacement = Process.Start(start)
+            ?? throw new InvalidOperationException("The replacement process did not start.");
+        try
+        {
+            var staleStartTimeTicks = replacement.StartTime.ToUniversalTime().Ticks - 1;
+            var value = "{\"pids\":\"" +
+                replacement.Id.ToString(CultureInfo.InvariantCulture) + ":" +
+                staleStartTimeTicks.ToString(CultureInfo.InvariantCulture) + "\"}";
+            TestProcessIdentity[] identities = [];
+            try
+            {
+                identities = OpenProcesses(value).ToArray();
+                Assert.Empty(identities);
+                replacement.Refresh();
+                Assert.False(replacement.HasExited);
+            }
+            finally
+            {
+                foreach (var identity in identities)
+                    identity.Dispose();
+            }
+        }
+        finally
+        {
+            replacement.Refresh();
+            if (!replacement.HasExited)
+                replacement.Kill(entireProcessTree: true);
+            replacement.WaitForExit(5_000);
+        }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -446,6 +591,7 @@ public sealed class WslcProcessStreamTests
         var path = WriteScript(ProcessTreeScript());
         using var cancellation = new CancellationTokenSource();
         int[] processIds = [];
+        List<TestProcessIdentity> processIdentities = [];
         var stream = WslcProcessStreamReader.ReadAsync(
             powerShell, session, session, new FakeRuntimePrerequisites(), RuntimeOperation.JsonEvents,
             ["events"], Parse, Prefix(path), cancellationToken: cancellation.Token).GetAsyncEnumerator();
@@ -459,6 +605,7 @@ public sealed class WslcProcessStreamTests
                 $"The child process tree did not produce a first record within {startupBound.TotalSeconds:0} seconds."));
             pendingMove = null;
             processIds = ReadProcessIds(stream.Current.Value!.Text);
+            processIdentities.AddRange(OpenProcesses(stream.Current.Value!.Text));
 
             if (cancel)
             {
@@ -477,12 +624,12 @@ public sealed class WslcProcessStreamTests
                     disposal, completionBound,
                     $"Early disposal did not complete within {completionBound.TotalSeconds:0} seconds after it started.");
             }
-            await AssertProcessesExit(processIds);
+            await AssertProcessesExit(processIdentities);
         }
         finally
         {
             cancellation.Cancel();
-            StopProcesses(processIds);
+            StopProcesses(processIdentities);
             if (await SettlePendingMoveAsync(pendingMove))
                 await SettleDisposalAsync(stream, disposal);
             File.Delete(path);
@@ -498,14 +645,16 @@ public sealed class WslcProcessStreamTests
         var statusPath = Path.Combine(Path.GetTempPath(), $"PodWin-stream-{Guid.NewGuid():N}.status");
         var intermediatePath = WriteScript("""
             trap { [IO.File]::WriteAllText('{statusPath}', ($_ | Format-List * -Force | Out-String)); exit 1 }
-            [IO.File]::WriteAllText('{intermediatePidPath}', [string]$PID)
+            $current = [Diagnostics.Process]::GetCurrentProcess()
+            [IO.File]::WriteAllLines('{intermediatePidPath}', @([string]$PID, [string]$current.StartTime.ToUniversalTime().Ticks))
             Add-Type -TypeDefinition @'
             {launcher}
             '@
             $powershell = Join-Path $PSHOME 'powershell.exe'
             $commandLine = '"' + $powershell + '" -NoProfile -NonInteractive -Command "Start-Sleep -Seconds 60"'
-            $descendantId = [PodWinInheritedProcessLauncher]::Start($powershell, $commandLine)
-            [IO.File]::WriteAllText('{pidPath}', [string]$descendantId)
+            $launched = [PodWinInheritedProcessLauncher]::Start($powershell, $commandLine)
+            $identity = $launched.Split(':')
+            [IO.File]::WriteAllLines('{pidPath}', @($identity[0], $identity[1]))
             """
             .Replace("{launcher}", inheritedProcessLauncher, StringComparison.Ordinal)
             .Replace("{statusPath}", EscapePowerShellString(statusPath), StringComparison.Ordinal)
@@ -513,28 +662,35 @@ public sealed class WslcProcessStreamTests
             .Replace("{pidPath}", EscapePowerShellString(pidPath), StringComparison.Ordinal));
         var scriptPath = WriteScript("""
             trap { [IO.File]::WriteAllText('{statusPath}', ($_ | Format-List * -Force | Out-String)); exit 1 }
-            [IO.File]::WriteAllText('{rootPidPath}', [string]$PID)
+            $current = [Diagnostics.Process]::GetCurrentProcess()
+            [IO.File]::WriteAllLines('{rootPidPath}', @([string]$PID, [string]$current.StartTime.ToUniversalTime().Ticks))
             Add-Type -TypeDefinition @'
             {launcher}
             '@
             $powershell = Join-Path $PSHOME 'powershell.exe'
             $commandLine = '"' + $powershell + '" -NoProfile -NonInteractive -File "{intermediatePath}"'
-            $intermediateId = [PodWinInheritedProcessLauncher]::Start($powershell, $commandLine)
+            $launched = [PodWinInheritedProcessLauncher]::Start($powershell, $commandLine)
+            $intermediateId = [int]$launched.Split(':')[0]
             $deadline = [DateTime]::UtcNow.AddSeconds(60)
             while (!(Test-Path '{pidPath}') -or (Get-Process -Id $intermediateId -ErrorAction SilentlyContinue)) {
                 if ([DateTime]::UtcNow -gt $deadline) { throw 'Detached process setup timed out after 60 seconds.' }
                 Start-Sleep -Milliseconds 25
             }
-            $descendantId = [int][IO.File]::ReadAllText('{pidPath}')
-            [Console]::WriteLine(('{"pids":"' + $PID + ' ' + $intermediateId + ' ' + $descendantId + '"}'))
+            $descendantId = [int]([IO.File]::ReadAllLines('{pidPath}')[0])
+            $intermediateIdentity = [IO.File]::ReadAllLines('{intermediatePidPath}')
+            $descendantIdentity = [IO.File]::ReadAllLines('{pidPath}')
+            $current = [Diagnostics.Process]::GetCurrentProcess()
+            [Console]::WriteLine(('{"pids":"' + $PID + ':' + $current.StartTime.ToUniversalTime().Ticks + ' ' + $intermediateId + ':' + $intermediateIdentity[1] + ' ' + $descendantId + ':' + $descendantIdentity[1] + '"}'))
             Start-Sleep -Seconds 60
             """
             .Replace("{launcher}", inheritedProcessLauncher, StringComparison.Ordinal)
             .Replace("{statusPath}", EscapePowerShellString(statusPath), StringComparison.Ordinal)
             .Replace("{rootPidPath}", EscapePowerShellString(rootPidPath), StringComparison.Ordinal)
             .Replace("{intermediatePath}", EscapePowerShellString(intermediatePath), StringComparison.Ordinal)
+            .Replace("{intermediatePidPath}", EscapePowerShellString(intermediatePidPath), StringComparison.Ordinal)
             .Replace("{pidPath}", EscapePowerShellString(pidPath), StringComparison.Ordinal));
         int[] processIds = [];
+        List<TestProcessIdentity> processIdentities = [];
         using var cancellation = new CancellationTokenSource();
         var stream = WslcProcessStreamReader.ReadAsync(
             powerShell, session, session, new FakeRuntimePrerequisites(), RuntimeOperation.JsonEvents,
@@ -556,7 +712,16 @@ public sealed class WslcProcessStreamTests
                 throw new InvalidOperationException(File.ReadAllText(statusPath));
             }
             processIds = ReadProcessIds(stream.Current.Value!.Text);
-            Assert.True(IsRunning(processIds[^1]));
+            processIdentities.AddRange(OpenProcesses(stream.Current.Value!.Text));
+            foreach (var identityPath in new[] { rootPidPath, intermediatePidPath, pidPath })
+            {
+                var identity = TestProcessIdentity.OpenFile(identityPath, "powershell");
+                if (identity is not null)
+                    processIdentities.Add(identity);
+            }
+            var descendant = processIdentities.LastOrDefault(identity => identity.ProcessId == processIds[^1]);
+            Assert.NotNull(descendant);
+            Assert.True(descendant.IsRunning());
 
             disposeTask = stream.DisposeAsync().AsTask();
             await AwaitWithinAsync(
@@ -566,16 +731,16 @@ public sealed class WslcProcessStreamTests
         finally
         {
             cancellation.Cancel();
-            var knownProcessIds = processIds.ToList();
             foreach (var path in new[] { rootPidPath, intermediatePidPath, pidPath })
             {
-                if (File.Exists(path) && int.TryParse(File.ReadAllText(path), out var processId))
-                    knownProcessIds.Add(processId);
+                var identity = TestProcessIdentity.OpenFile(path, "powershell");
+                if (identity is not null)
+                    processIdentities.Add(identity);
             }
 
             try
             {
-                StopProcesses(knownProcessIds.Distinct());
+                StopProcesses(processIdentities);
                 if (await SettlePendingMoveAsync(pendingMove))
                     await SettleDisposalAsync(stream, disposeTask);
             }
@@ -648,20 +813,42 @@ public sealed class WslcProcessStreamTests
 
     private static string ProcessTreeScript() => """
         $child = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList '-NoProfile','-NonInteractive','-Command','Start-Sleep -Seconds 60' -WindowStyle Hidden -PassThru
-        [Console]::WriteLine(('{"pids":"' + $PID + ' ' + $child.Id + '"}'))
+        $root = [Diagnostics.Process]::GetCurrentProcess()
+        [Console]::WriteLine(('{"pids":"' + $PID + ':' + $root.StartTime.ToUniversalTime().Ticks + ' ' + $child.Id + ':' + $child.StartTime.ToUniversalTime().Ticks + '"}'))
         Start-Sleep -Seconds 60
         """;
 
     private static int[] ReadProcessIds(string value) =>
         System.Text.Json.JsonElement.Parse(value.TrimEnd('\r')).GetProperty("pids")
-            .GetString()!.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray();
+            .GetString()!.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(value => int.Parse(value.Split(':', 2)[0], CultureInfo.InvariantCulture)).ToArray();
 
-    private static async Task AssertProcessesExit(IEnumerable<int> processIds)
+    private static IEnumerable<TestProcessIdentity> OpenProcesses(string value)
+    {
+        var identities = System.Text.Json.JsonElement.Parse(value.TrimEnd('\r')).GetProperty("pids")
+            .GetString()!.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        foreach (var identity in identities)
+        {
+            var values = identity.Split(':', 2);
+            if (values.Length == 2 &&
+                int.TryParse(values[0], out var processId) &&
+                long.TryParse(values[1], out var startTimeTicks))
+            {
+                var process = TestProcessIdentity.Open(
+                    processId, new DateTime(startTimeTicks, DateTimeKind.Utc), "powershell");
+                if (process is not null)
+                    yield return process;
+            }
+        }
+    }
+
+    private static async Task AssertProcessesExit(IEnumerable<TestProcessIdentity> identities)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        while (processIds.Any(IsRunning))
+        var processes = identities.ToArray();
+        while (processes.Any(identity => identity.IsRunning()))
             await Task.Delay(50, timeout.Token);
-        Assert.All(processIds, id => Assert.False(IsRunning(id)));
+        Assert.All(processes, identity => Assert.False(identity.IsRunning()));
     }
 
     private static async Task<T> AwaitWithinAsync<T>(Task<T> task, TimeSpan bound, string timeoutMessage)
@@ -716,27 +903,12 @@ public sealed class WslcProcessStreamTests
         }
     }
 
-    private static bool IsRunning(int processId)
+    private static void StopProcesses(IEnumerable<TestProcessIdentity> identities)
     {
-        try
+        foreach (var identity in identities)
         {
-            using var process = Process.GetProcessById(processId);
-            return !process.HasExited;
-        }
-        catch (ArgumentException) { return false; }
-    }
-
-    private static void StopProcesses(IEnumerable<int> processIds)
-    {
-        foreach (var processId in processIds)
-        {
-            try
-            {
-                using var process = Process.GetProcessById(processId);
-                if (!process.HasExited)
-                    process.Kill(entireProcessTree: true);
-            }
-            catch (ArgumentException) { }
+            using (identity)
+                identity.StopProcessTree();
         }
     }
 

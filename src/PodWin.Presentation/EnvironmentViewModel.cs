@@ -50,10 +50,19 @@ public sealed partial class EnvironmentViewModel : ObservableObject
     public partial string SessionState { get; private set; } = "";
 
     [ObservableProperty]
+    public partial string SessionStateLayoutText { get; private set; } = "";
+
+    [ObservableProperty]
     public partial string ContainerCount { get; private set; } = "";
 
     [ObservableProperty]
+    public partial string ContainerCountLayoutText { get; private set; } = "";
+
+    [ObservableProperty]
     public partial string ImageCount { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string ImageCountLayoutText { get; private set; } = "";
 
     [ObservableProperty]
     public partial string StatusMessage { get; private set; } = "";
@@ -194,6 +203,12 @@ public sealed partial class EnvironmentViewModel : ObservableObject
             "EnvironmentContainerCount", "EnvironmentContainerCountOne", state);
         ImageCount = FormatCount(inventory?.Images.Count,
             "EnvironmentImageCount", "EnvironmentImageCountOne", state);
+        if (session is not null || string.IsNullOrEmpty(SessionStateLayoutText))
+            SessionStateLayoutText = SessionState;
+        if (inventory is not null || string.IsNullOrEmpty(ContainerCountLayoutText))
+            ContainerCountLayoutText = ContainerCount;
+        if (inventory is not null || string.IsNullOrEmpty(ImageCountLayoutText))
+            ImageCountLayoutText = ImageCount;
         if (runtimeUnavailableOnThisPc)
         {
             ContainerCount = ImageCount = strings.GetString("EnvironmentRuntimeUnavailableValue");

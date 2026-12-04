@@ -136,6 +136,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             MutateContainerAsync = MutateContainerAsync,
             InspectVolumeAsync = InspectVolumeAsync,
             DeleteVolumeAsync = DeleteVolumeAsync,
+            MutateImagesAsync = MutateImagesAsync,
             ReadNetworkInventoryAsync = (session, context, token) =>
                 connection.ReadNetworkInventoryAsync(session, context, token),
             DeleteNetworkAsync = DeleteNetworkAsync,
@@ -212,12 +213,17 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         titleBarActivationRefresh.Start();
         titleBarPassthroughRefresh = DispatcherQueue.CreateTimer();
         titleBarPassthroughRefresh.Interval = TimeSpan.FromMilliseconds(100);
+        titleBarPassthroughRefresh.IsRepeating = false;
         titleBarPassthroughRefresh.Tick += (_, _) =>
         {
-            titleBarPassthroughRefresh.Stop();
             if (!closing)
                 titleBarInsets.RefreshPassthroughRegions();
         };
+        ShellTitleBar.Loaded += (_, _) => ScheduleTitleBarPassthroughRefresh();
+        ShellTitleBar.SizeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();
+        CommandPaletteButton.SizeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();
+        SessionStatusButton.SizeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();
+        Root.ActualThemeChanged += (_, _) => ScheduleTitleBarPassthroughRefresh();
         Activated += Window_Activated;
         sessionFlyout = sessionFlyoutFactory.Create(
             new SessionFlyoutParts(
@@ -570,7 +576,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             AutomationProperties.SetName(settingsItem, strings.GetString("ShellNavSettingsName"));
             AutomationProperties.SetHelpText(settingsItem, strings.GetString("ShellNavSettingsHelpText"));
             settingsItem.AccessKey = "S";
-            settingsItem.KeyTipPlacementMode = NavigationKeyTipPlacementMode();
+            settingsItem.KeyTipPlacementMode = SettingsNavigationKeyTipPlacementMode();
         }
         if (!settingsReady)
         {
@@ -598,6 +604,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             ? KeyTipPlacementMode.Top
             : KeyTipPlacementMode.Right;
 
+    private static KeyTipPlacementMode SettingsNavigationKeyTipPlacementMode() =>
+        KeyTipPlacementMode.Top;
+
     private void ApplyNavigationKeyTipPlacement()
     {
         var placement = NavigationKeyTipPlacementMode();
@@ -605,7 +614,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             item.KeyTipPlacementMode = placement;
         HelpNavigationItem.KeyTipPlacementMode = placement;
         if (Navigation.SettingsItem is NavigationViewItem settingsItem)
-            settingsItem.KeyTipPlacementMode = placement;
+            settingsItem.KeyTipPlacementMode = SettingsNavigationKeyTipPlacementMode();
     }
 
     private void Root_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -649,6 +658,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     private void ScheduleTitleBarPassthroughRefresh()
     {
+        if (closing)
+            return;
         titleBarPassthroughRefresh.Stop();
         titleBarPassthroughRefresh.Start();
     }
@@ -667,6 +678,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     {
         ApplyMinimumSize();
         ApplyTitleBarLayout();
+        ScheduleTitleBarPassthroughRefresh();
     }
 
     private async void PrerequisiteCheckAgain_Click(object sender, RoutedEventArgs e) => await DiscoverAsync();
@@ -963,6 +975,27 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 context, token);
         });
 
+    private Task MutateImagesAsync(ImageListItem? row, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            if (connectedSession is not { } session)
+                throw new InvalidOperationException();
+            var context = VolumeCapabilityContext();
+            await viewModel.Images.MutateAsync(
+                row, session, context,
+                (prompt, cancellation) =>
+                    ImageMutationDialog.ConfirmAsync(xamlRoot, prompt, strings, cancellation),
+                (plan, cancellation) =>
+                    connection.RemoveImagesAsync(session, plan, context, cancellation),
+                async cancellation =>
+                {
+                    var fresh = await connection.RefreshAsync(session, cancellation);
+                    ApplyInventory(fresh);
+                    return fresh;
+                },
+                token);
+        });
+
     private RuntimeCapabilityContext VolumeCapabilityContext() => new(
         viewModel.Environment?.ClientVersion, null, null,
         Environment.OSVersion.Version.Build, HostArchitecture.Current(),
@@ -1186,6 +1219,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         viewModel.Containers.Apply(snapshot.Containers, snapshot.CapturedAt);
         viewModel.Containers.SetMutationContext(
             connectedSession, connectedSession, ContainerCapabilityContext());
+        viewModel.Images.SetMutationContext(snapshot, connectedSession!, VolumeCapabilityContext());
         viewModel.Images.Apply(snapshot.Images, snapshot.Containers, snapshot.CapturedAt);
         viewModel.Volumes.SetSessionConnected(true);
         viewModel.Networks.SetSessionConnected(connectedSession);
@@ -2005,7 +2039,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         DispatcherQueue.TryEnqueue(() =>
         {
             if (!closing)
+            {
                 ApplyNavigationPaneTextScale(sender.TextScaleFactor);
+                ScheduleTitleBarPassthroughRefresh();
+            }
         });
 
     private void ApplyNavigationPaneTextScale(double textScaleFactor) =>

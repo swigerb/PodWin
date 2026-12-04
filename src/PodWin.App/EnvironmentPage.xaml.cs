@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -6,15 +7,44 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using PodWin.Core;
 using PodWin.Presentation;
+using Windows.UI.ViewManagement;
 
 namespace PodWin.App;
 
 public sealed partial class EnvironmentPage : Page
 {
     private ShellPages pages = null!;
+    private readonly EnvironmentContentHeightGuard contentHeight = new();
     private readonly FocusRestoration sessionActionFocus = new();
+    private readonly UISettings uiSettings = new();
     public EnvironmentViewModel ViewModel { get; private set; } = null!;
     public EnvironmentPage() { InitializeComponent(); NavigationCacheMode = NavigationCacheMode.Required; }
+    private void EnvironmentContent_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (contentHeight.TryGetReservedMinHeight(
+                e.NewSize.Width, e.NewSize.Height, ViewModel is { IsSessionStateMeasured: true },
+                out var minHeight))
+            EnvironmentContent.MinHeight = minHeight;
+        else
+            EnvironmentContent.ClearValue(FrameworkElement.MinHeightProperty);
+    }
+    private void ResetContentHeight()
+    {
+        contentHeight.Reset();
+        EnvironmentContent.ClearValue(FrameworkElement.MinHeightProperty);
+    }
+    private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(EnvironmentViewModel.IsSessionStateMeasured))
+            return;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!ViewModel.IsSessionStateMeasured)
+                return;
+            contentHeight.OnSessionStateMeasured();
+            EnvironmentContent.ClearValue(FrameworkElement.MinHeightProperty);
+        });
+    }
     private Style MetricStyle(bool measured) =>
         (Style)Resources[measured ? "EnvironmentMetricValueStyle" : "EnvironmentUnknownValueStyle"];
     public static Visibility StatusVisibility(bool visible) =>
@@ -52,6 +82,9 @@ public sealed partial class EnvironmentPage : Page
     {
         pages = (ShellPages)e.Parameter;
         ViewModel = pages.Main.EnvironmentPage;
+        ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+        uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
+        ResetContentHeight();
         ViewModel.ConfigureDiagnostics(pages.PodWinVersion, pages.DiagnosticsChannel);
         Bindings.Update();
     }
@@ -59,8 +92,14 @@ public sealed partial class EnvironmentPage : Page
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         sessionActionFocus.Cancel();
+        ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
+        uiSettings.TextScaleFactorChanged -= TextScaleFactor_Changed;
+        ResetContentHeight();
         base.OnNavigatedFrom(e);
     }
+
+    private void TextScaleFactor_Changed(UISettings sender, object args) =>
+        DispatcherQueue.TryEnqueue(ResetContentHeight);
 
     private void CopyDiagnostics_Click(object sender, RoutedEventArgs e)
     {

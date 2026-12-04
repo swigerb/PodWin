@@ -1,6 +1,7 @@
 using PodWin.Core;
 using PodWin.Presentation;
 using System.Globalization;
+using System.Xml.Linq;
 
 namespace PodWin.Core.Tests;
 
@@ -77,6 +78,139 @@ public sealed class EnvironmentViewModelTests
         Assert.Equal("Retry discovery", model.DiscoveryActionLabel);
         Assert.False(model.IsDiscoveryHelpVisible);
         Assert.Null(model.DiscoveryHelpText);
+    }
+
+    [Fact]
+    public void DisconnectReservesMetricLayoutWithoutExposingStaleText()
+    {
+        var model = NewModel();
+        var session = new RuntimeSession(70, "PodWin");
+
+        model.ApplyInventory(session, new Inventory([], [], DateTimeOffset.UnixEpoch),
+            ContainerInventoryState.Ready);
+        Assert.Equal("Connected to PodWin", model.SessionStateLayoutText);
+        Assert.Equal("0 containers", model.ContainerCountLayoutText);
+        Assert.Equal("0 images", model.ImageCountLayoutText);
+
+        model.ApplyInventory(null, null, ContainerInventoryState.Unknown);
+
+        Assert.Equal("Not connected", model.SessionState);
+        Assert.Equal("Not read yet", model.ContainerCount);
+        Assert.Equal("Not read yet", model.ImageCount);
+        Assert.Equal("Connected to PodWin", model.SessionStateLayoutText);
+        Assert.Equal("0 containers", model.ContainerCountLayoutText);
+        Assert.Equal("0 images", model.ImageCountLayoutText);
+
+        var document = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\EnvironmentPage.xaml"));
+        var ui = document.Root!.Name.Namespace;
+        var slots = new[]
+        {
+            "ViewModel.SessionStateLayoutText",
+            "ViewModel.ContainerCountLayoutText",
+            "ViewModel.ImageCountLayoutText"
+        };
+        foreach (var binding in slots)
+        {
+            var slot = Assert.Single(document.Descendants(ui + "TextBlock"), element =>
+                (string?)element.Attribute("Text") ==
+                $"{{x:Bind {binding}, Mode=OneWay}}");
+            Assert.Equal("{StaticResource EnvironmentMetricValueStyle}",
+                (string?)slot.Attribute("Style"));
+            Assert.Equal("0", (string?)slot.Attribute("Opacity"));
+            Assert.Equal("Raw", (string?)slot.Attribute("AutomationProperties.AccessibilityView"));
+        }
+    }
+
+    [Fact]
+    public void ContentHeightReservationResetsWhenWidthChanges()
+    {
+        var guard = new EnvironmentContentHeightGuard();
+
+        Assert.False(guard.TryGetReservedMinHeight(800, 600, connected: true, out _));
+        Assert.True(guard.TryGetReservedMinHeight(800, 520, connected: false, out var beforeResize));
+        Assert.Equal(600, beforeResize);
+
+        Assert.False(guard.TryGetReservedMinHeight(960, 600, connected: false, out _));
+        Assert.False(guard.TryGetReservedMinHeight(960, 500, connected: false, out _));
+    }
+
+    [Fact]
+    public void ContentHeightReservationUsesLatestConnectedHeightAcrossReconnect()
+    {
+        var guard = new EnvironmentContentHeightGuard();
+
+        Assert.False(guard.TryGetReservedMinHeight(800, 600, connected: true, out var step1));
+        Assert.Equal(0, step1);
+
+        Assert.False(guard.TryGetReservedMinHeight(800, 700, connected: true, out var step2));
+        Assert.Equal(0, step2);
+
+        Assert.False(guard.TryGetReservedMinHeight(800, 560, connected: true, out var step3));
+        Assert.Equal(0, step3);
+
+        Assert.True(guard.TryGetReservedMinHeight(800, 500, connected: false, out var step4));
+        Assert.Equal(560, step4);
+
+        Assert.False(guard.TryGetReservedMinHeight(800, 580, connected: true, out var step5));
+        Assert.Equal(0, step5);
+
+        Assert.True(guard.TryGetReservedMinHeight(800, 500, connected: false, out var step6));
+        Assert.Equal(580, step6);
+    }
+
+    [Fact]
+    public void ContentHeightReservationCanBeClearedForTextScaleOrNavigation()
+    {
+        var guard = new EnvironmentContentHeightGuard();
+
+        Assert.False(guard.TryGetReservedMinHeight(800, 600, connected: true, out _));
+        Assert.True(guard.TryGetReservedMinHeight(800, 520, connected: false, out _));
+
+        guard.Reset();
+
+        Assert.False(guard.TryGetReservedMinHeight(800, 420, connected: false, out _));
+        Assert.False(guard.TryGetReservedMinHeight(800, 500, connected: true, out _));
+        Assert.True(guard.TryGetReservedMinHeight(800, 450, connected: false, out var afterReconnect));
+        Assert.Equal(500, afterReconnect);
+    }
+
+    [Fact]
+    public void ContentHeightReservationSurvivesReconnectWithoutConnectedSizeChange()
+    {
+        var guard = new EnvironmentContentHeightGuard();
+
+        Assert.False(guard.TryGetReservedMinHeight(800, 600, connected: true, out _));
+        Assert.True(guard.TryGetReservedMinHeight(800, 520, connected: false, out var firstDisconnect));
+        Assert.Equal(600, firstDisconnect);
+
+        // Reconnection clears the view's MinHeight without changing the guard's connected measurement.
+        guard.OnSessionStateMeasured();
+
+        Assert.True(guard.TryGetReservedMinHeight(800, 520, connected: false, out var nextDisconnect));
+        Assert.Equal(600, nextDisconnect);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ContentHeightReservationRecordsGrowthAroundReconnectClear(bool sizeChangedFirst)
+    {
+        var guard = new EnvironmentContentHeightGuard();
+
+        Assert.False(guard.TryGetReservedMinHeight(800, 600, connected: true, out _));
+        Assert.True(guard.TryGetReservedMinHeight(800, 520, connected: false, out _));
+
+        if (sizeChangedFirst)
+            Assert.False(guard.TryGetReservedMinHeight(800, 700, connected: true, out _));
+
+        // The UI clears MinHeight here; that operation must not reset the guard.
+        guard.OnSessionStateMeasured();
+
+        if (!sizeChangedFirst)
+            Assert.False(guard.TryGetReservedMinHeight(800, 700, connected: true, out _));
+
+        Assert.True(guard.TryGetReservedMinHeight(800, 520, connected: false, out var reserved));
+        Assert.Equal(700, reserved);
     }
 
     [Fact]

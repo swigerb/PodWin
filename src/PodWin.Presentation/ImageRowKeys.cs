@@ -15,8 +15,14 @@ public static class ImageRowKeys
     public const string CopyIdPrefix = "ImageCopyIdAction_";
     public const string CopyReferencePrefix = "ImageCopyReferenceAction_";
     public const string UsedByPrefix = "ImageUsedByAction_";
+    public const string RemovePrefix = "ImageRemoveAction_";
     public const string UsagePrefix = "ImageUsage_";
     public const string UsageCellPrefix = "ImageUsageCell_";
+    public const string RepositoryCellPrefix = "ImageRepositoryCell_";
+    public const string TagCellPrefix = "ImageTagCell_";
+    public const string IdCellPrefix = "ImageIdCell_";
+    public const string CreatedCellPrefix = "ImageCreatedCell_";
+    public const string SizeCellPrefix = "ImageSizeCell_";
 
     private const string digestPrefix = "sha256:";
     private const string unidentified = "unidentified";
@@ -27,8 +33,14 @@ public static class ImageRowKeys
     public static string CopyId(string key) => CopyIdPrefix + key;
     public static string CopyReference(string key) => CopyReferencePrefix + key;
     public static string UsedBy(string key) => UsedByPrefix + key;
+    public static string Remove(string key) => RemovePrefix + key;
     public static string Usage(string key) => UsagePrefix + key;
     public static string UsageCell(string key) => UsageCellPrefix + key;
+    public static string RepositoryCell(string key) => RepositoryCellPrefix + key;
+    public static string TagCell(string key) => TagCellPrefix + key;
+    public static string IdCell(string key) => IdCellPrefix + key;
+    public static string CreatedCell(string key) => CreatedCellPrefix + key;
+    public static string SizeCell(string key) => SizeCellPrefix + key;
 
     // Assigns one unique key per snapshot row, independent of how the rows are later sorted or filtered.
     public static string[] Assign(IReadOnlyList<ImageSummary> rows)

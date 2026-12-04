@@ -1,0 +1,588 @@
+using PodWin.Core;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+public sealed class ImageMutationUiTests
+{
+    private static readonly string imageId =
+        "sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+    private static readonly RuntimeSession session = new(69, "UI smoke");
+    private static readonly RuntimeCapabilityContext capabilities =
+        new("3.0.4", null, null, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+
+    [Fact]
+    public void RemoveConsentNamesExactImageSessionAndForceState()
+    {
+        var inventory = new Inventory(
+            [new("container", "web", "smoke:latest", "running", "Up", "")],
+            [new(imageId, "smoke", "latest", "1 MB")],
+            DateTimeOffset.UtcNow);
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [imageId], force: true);
+
+        var consent = ImageConsentText.Mutation(
+            LocalizationTests.English, new(69, "UI smoke"), inventory, plan);
+
+        Assert.Equal("Cancel", consent.CloseButton);
+        Assert.Equal("Remove with force", consent.PrimaryButton);
+        Assert.Equal("fedcba987654 smoke:latest", consent.Fields[0].Value);
+        Assert.Equal("UI smoke", consent.Fields[1].Value);
+        Assert.Equal("fedcba987654: 1", consent.Fields[2].Value);
+        Assert.Equal("Yes (--force)", consent.Fields[3].Value);
+        Assert.Contains("fedcba987654 smoke:latest", consent.Title, StringComparison.Ordinal);
+        Assert.Contains("--force", consent.Explanation, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RemoveConsentForceToggleUpdatesFieldExplanationAndPrimaryButton()
+    {
+        var inventory = new Inventory(
+            [new("container", "web", "smoke:latest", "running", "Up", "")],
+            [new(imageId, "smoke", "latest", "1 MB")],
+            DateTimeOffset.UtcNow);
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [imageId]);
+        var initial = ImageConsentText.Mutation(
+            LocalizationTests.English, session, inventory, plan);
+
+        var forced = ImageConsentText.WithRemoveForce(
+            LocalizationTests.English, initial, true);
+        Assert.Equal("Yes (--force)", forced.Fields[3].Value);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ImagesRemoveForceExplanation"),
+            forced.Explanation);
+        Assert.Equal("Remove with force", forced.PrimaryButton);
+
+        var notForced = ImageConsentText.WithRemoveForce(
+            LocalizationTests.English, forced, false);
+        Assert.Equal("No", notForced.Fields[3].Value);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ImagesRemoveExplanation"),
+            notForced.Explanation);
+        Assert.Equal("Remove image", notForced.PrimaryButton);
+
+        var dialog = SourceTree.Read(@"src\PodWin.App\ImageMutationDialog.cs")
+            .ReplaceLineEndings("\n");
+        Assert.Contains(
+            "force.Checked += (_, _) => UpdateForceConsent(true);",
+            dialog, StringComparison.Ordinal);
+        Assert.Contains(
+            "force.Unchecked += (_, _) => UpdateForceConsent(false);",
+            dialog, StringComparison.Ordinal);
+        Assert.Contains(
+            "ImageMutationResultMapping.ForceSelected(force?.IsChecked)",
+            dialog, StringComparison.Ordinal);
+        Assert.DoesNotContain("new(result == ContentDialogResult.Primary, force", dialog,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SharedConsentPresenterDefaultsConfirmationDialogsToCancel()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs")
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains("DefaultButton = ContentDialogButton.Close", source, StringComparison.Ordinal);
+        Assert.Contains("ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation)",
+            SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ImageMutationDialogDefaultsToCancelNotPrimary()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ImageMutationDialog.cs")
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains("DefaultButton = ContentDialogButton.Close", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("ContentDialogButton.Primary", source, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(null, false)]
+    public void ImageMutationDialogMapsForceFromCheckedState(bool? isChecked, bool expected)
+    {
+        Assert.Equal(expected, ImageMutationResultMapping.ForceSelected(isChecked));
+    }
+
+    [Theory]
+    [InlineData(ImageMutationErrorCodes.InUse, "ImagesMutationItemInUse")]
+    [InlineData(ImageMutationErrorCodes.ImageNotFound, "ImagesMutationItemMissing")]
+    [InlineData(ImageMutationErrorCodes.SessionNotFound, "ImagesMutationItemSessionMissing")]
+    [InlineData(ImageMutationErrorCodes.MultipleReferences, "ImagesMutationItemMultipleReferences")]
+    [InlineData("ImageRemovalConflict", "ImagesMutationItemFailed")]
+    public async Task FailedMutationItemsUseLocalizedFailureNeverSuccess(string errorCode, string resourceKey)
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+
+        await model.MutateAsync(row, session, capabilities,
+            (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+            (_, _) => Task.FromResult(new ImageMutationExecutionResult(
+                [new(imageId, ImageMutationItemStatus.Failed, errorCode)], false)),
+            _ => Task.FromResult(inventory),
+            CancellationToken.None);
+
+        var name = "fedcba987654 <none>:<none>";
+        var expected = LocalizationTests.English.GetString(resourceKey).Replace("{0}", name);
+        Assert.Equal(expected, model.MutationStatus);
+        Assert.DoesNotContain(
+            LocalizationTests.English.GetString("ImagesMutationItemSucceeded"),
+            model.MutationStatus,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PartialFailurePruneHasOneRemovedAndOneFailureLine()
+    {
+        var secondId = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        var inventory = new Inventory(
+            [],
+            [
+                new(imageId, "<none>", "<none>", "1 MB"),
+                new(secondId, "<none>", "<none>", "2 MB")
+            ],
+            DateTimeOffset.UtcNow);
+        var model = new ImagesViewModel(LocalizationTests.English);
+        model.SetMutationContext(inventory, session, capabilities);
+        model.Apply(inventory.Images, inventory.Containers, inventory.CapturedAt);
+        model.DanglingOnly = false;
+
+        await model.MutateAsync(null, session, capabilities,
+            (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+            (_, _) => Task.FromResult(new ImageMutationExecutionResult(
+                [
+                    new(imageId, ImageMutationItemStatus.Succeeded),
+                    new(secondId, ImageMutationItemStatus.Failed, "ImageRemovalConflict")
+                ],
+                false)),
+            _ => Task.FromResult(inventory),
+            CancellationToken.None);
+
+        var lines = model.MutationStatus.Split('\n');
+        Assert.Equal(2, lines.Length);
+        Assert.Equal(1, lines.Count(line => line.Contains("removed", StringComparison.Ordinal)));
+        Assert.Equal(1, lines.Count(line => line.Contains("removal failed", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task CallerCancellationPropagatesWithoutReportingRemoved()
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+        using var cancellation = new CancellationTokenSource();
+        var callerToken = cancellation.Token;
+        var reads = 0;
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            model.MutateAsync(row, session, capabilities,
+                (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+                (_, token) =>
+                {
+                    Assert.Equal(callerToken, token);
+                    cancellation.Cancel();
+                    throw new OperationCanceledException(callerToken);
+                },
+                _ => { reads++; return Task.FromResult(inventory); },
+                callerToken));
+
+        Assert.Equal(0, reads);
+        Assert.DoesNotContain("removed", model.MutationStatus, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PruneConsentListsEveryPreviewedImageAndNeverUsesForce()
+    {
+        var secondId = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        var inventory = new Inventory(
+            [],
+            [
+                new(imageId, "<none>", "<none>", "1 MB"),
+                new(secondId, "<none>", "<none>", "2 MB")
+            ],
+            DateTimeOffset.UtcNow);
+        var plan = ImageMutationPlanner.CreatePrunePreview(inventory);
+
+        var consent = ImageConsentText.Mutation(
+            LocalizationTests.English, new(69, "UI smoke"), inventory, plan);
+
+        Assert.Equal("aaaaaaaaaaaa <none>:<none>\nfedcba987654 <none>:<none>",
+            consent.Fields[0].Value.ReplaceLineEndings("\n"));
+        Assert.Equal("aaaaaaaaaaaa: 0\nfedcba987654: 0",
+            consent.Fields[2].Value.ReplaceLineEndings("\n"));
+        Assert.Equal("No", consent.Fields[3].Value);
+        Assert.Equal("Cancel", consent.CloseButton);
+        Assert.DoesNotContain("--force", consent.Explanation, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ConnectedEligibleImageCanOpenRemoveConsent()
+    {
+        var model = new ImagesViewModel(LocalizationTests.English);
+        var inventory = new Inventory(
+            [],
+            [new(imageId, "smoke", "latest", "1 MB")],
+            DateTimeOffset.UtcNow);
+        model.SetMutationContext(
+            inventory,
+            new(69, "UI smoke"),
+            new("3.0.4", null, null, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+        model.Apply(inventory.Images, inventory.Containers, inventory.CapturedAt);
+        model.CanRefresh = true;
+
+        var row = Assert.Single(model.Items);
+
+        Assert.True(model.CanRemove(row));
+    }
+
+    [Fact]
+    public async Task RemoveCancelDoesNotExecute()
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+        var confirms = 0;
+        var executions = 0;
+        var reads = 0;
+
+        await model.MutateAsync(row, session, capabilities,
+            (_, _) => { confirms++; return Task.FromResult(new ImageMutationConsent(false)); },
+            (_, _) => { executions++; return Task.FromResult(Success(inventory)); },
+            _ => { reads++; return Task.FromResult(inventory); },
+            CancellationToken.None);
+
+        Assert.Equal(1, confirms);
+        Assert.Equal(0, executions);
+        Assert.Equal(0, reads);
+    }
+
+    [Fact]
+    public async Task PruneCancelDoesNotExecute()
+    {
+        var (model, inventory) = ReadyPruneModel();
+        var executions = 0;
+
+        await model.MutateAsync(null, session, capabilities,
+            (_, _) => Task.FromResult(new ImageMutationConsent(false)),
+            (_, _) => { executions++; return Task.FromResult(Success(inventory)); },
+            _ => Task.FromResult(inventory),
+            CancellationToken.None);
+
+        Assert.Equal(0, executions);
+    }
+
+    [Fact]
+    public async Task UnusedRemoveDefaultsToNoForce()
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+        ImageMutationPlan? executed = null;
+
+        await model.MutateAsync(row, session, capabilities,
+            (prompt, _) =>
+            {
+                Assert.False(prompt.ShowForce);
+                return Task.FromResult(new ImageMutationConsent(true));
+            },
+            (plan, _) =>
+            {
+                executed = plan;
+                return Task.FromResult(Success(inventory));
+            },
+            _ => Task.FromResult(inventory),
+            CancellationToken.None);
+
+        Assert.NotNull(executed);
+        Assert.False(executed.Force);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task InUseRemoveRequiresExplicitForceOptIn(bool force, bool usageUnknown)
+    {
+        var inventory = Inventory(
+            [new(
+                "container",
+                "web",
+                usageUnknown ? "missing/image:latest" : "smoke:latest",
+                "running",
+                "Up",
+                "")],
+            used: true);
+        var (model, row) = ReadyModel(inventory);
+        var runner = new FakeRunner();
+
+        await model.MutateAsync(row, session, capabilities,
+            (prompt, _) =>
+            {
+                Assert.True(prompt.ShowForce);
+                return Task.FromResult(new ImageMutationConsent(true, Force: force));
+            },
+            async (plan, cancellation) =>
+            {
+                var target = Assert.Single(plan.Targets);
+                Assert.Equal(usageUnknown, target.IsUsageUnknown);
+                Assert.Equal(!usageUnknown, target.IsInUse);
+                var portResult = await new WslcImageMutationPort(
+                    runner, session, capabilities)
+                    .RemoveImageAsync(target.ImageId, plan.Force, cancellation);
+                return new ImageMutationExecutionResult(
+                    [new(target.ImageId, portResult.Status, portResult.ErrorCode)], false);
+            },
+            _ => Task.FromResult(inventory),
+            CancellationToken.None);
+
+        var expected = new List<string>
+            { "--session", session.Name, "image", "remove", imageId, "--no-prune" };
+        if (force)
+            expected.Add("--force");
+        var arguments = Assert.Single(runner.Arguments);
+        Assert.Equal(expected, arguments);
+        Assert.Equal(force ? 1 : 0, arguments.Count(argument => argument == "--force"));
+        if (force)
+        {
+            Assert.Contains("removed", model.MutationStatus, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Contains("not attempted", model.MutationStatus, StringComparison.Ordinal);
+            Assert.DoesNotContain("removed", model.MutationStatus, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task EmptyPrunePreviewShowsNothingToRemoveWithoutConsentOrExecution()
+    {
+        var inventory = new Inventory([], [], DateTimeOffset.UtcNow);
+        var model = new ImagesViewModel(LocalizationTests.English);
+        model.SetMutationContext(inventory, session, capabilities);
+        model.Apply(inventory.Images, inventory.Containers, inventory.CapturedAt);
+        model.CanRefresh = false;
+        var confirms = 0;
+        var executions = 0;
+
+        Assert.True(model.CanPruneImages);
+        await model.MutateAsync(null, session, capabilities,
+            (_, _) => { confirms++; return Task.FromResult(new ImageMutationConsent(true)); },
+            (_, _) => { executions++; return Task.FromResult(Success(inventory)); },
+            _ => Task.FromResult(inventory),
+            CancellationToken.None);
+
+        Assert.Equal(0, confirms);
+        Assert.Equal(0, executions);
+        Assert.Equal("Nothing to remove. No unused image matched the exact preview.",
+            model.MutationStatus);
+    }
+
+    [Fact]
+    public async Task UnknownMutationOutcomeIsNeverReportedAsRemoved()
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+
+        await model.MutateAsync(row, session, capabilities,
+            (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+            (_, _) => Task.FromResult(new ImageMutationExecutionResult(
+                [new(imageId, ImageMutationItemStatus.Unknown,
+                    ImageMutationErrorCodes.UnknownRuntimeOutcome)], false)),
+            _ => Task.FromResult(inventory),
+            CancellationToken.None);
+
+        Assert.Contains("outcome unknown", model.MutationStatus, StringComparison.Ordinal);
+        Assert.DoesNotContain("removed", model.MutationStatus, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CapabilityAndArm64GatesDisableRemoveAndPrune(bool arm64)
+    {
+        var context = arm64
+            ? capabilities with { Architecture = RuntimeArchitecture.Arm64 }
+            : capabilities with { ClientVersion = "missing" };
+        var (model, inventory) = ReadyPruneModel(context);
+
+        Assert.All(model.Items, row => Assert.False(model.CanRemove(row)));
+        Assert.False(model.CanPruneImages);
+        Assert.NotEmpty(model.RemoveUnavailableReason(Assert.Single(model.Items)));
+        Assert.NotEmpty(model.PruneUnavailableReason);
+        Assert.NotEmpty(inventory.Images);
+    }
+
+    [Fact]
+    public async Task StalePlanIsNotAttemptedAndInventoryIsReadAgain()
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+        var reads = 0;
+
+        await model.MutateAsync(row, session, capabilities,
+            (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+            (_, _) => throw new ImageMutationPlanStaleException(),
+            _ => { reads++; return Task.FromResult(inventory); },
+            CancellationToken.None);
+
+        Assert.Equal(1, reads);
+        Assert.Contains("not attempted", model.MutationStatus, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task InventoryChangeDuringConsentRefusesBeforeExecutionAndRereads()
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+        var changed = inventory with
+        {
+            Images = [new(imageId, "changed", "latest", "1 MB")]
+        };
+        var executions = 0;
+        var reads = 0;
+
+        await model.MutateAsync(row, session, capabilities,
+            (_, _) =>
+            {
+                model.SetMutationContext(changed, session, capabilities);
+                model.Apply(changed.Images, changed.Containers, changed.CapturedAt);
+                return Task.FromResult(new ImageMutationConsent(true));
+            },
+            (_, _) => { executions++; return Task.FromResult(Success(changed)); },
+            _ => { reads++; return Task.FromResult(changed); },
+            CancellationToken.None);
+
+        Assert.Equal(0, executions);
+        Assert.Equal(1, reads);
+        Assert.Contains("not attempted", model.MutationStatus, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task FailedRefreshReportsUnknownCurrentInventory()
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+
+        await model.MutateAsync(row, session, capabilities,
+            (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+            (_, _) => Task.FromResult(Success(inventory)),
+            _ => throw new IOException("fake refresh failure"),
+            CancellationToken.None);
+
+        Assert.Contains("Current inventory is unknown",
+            model.MutationStatus, StringComparison.Ordinal);
+        Assert.Equal(ContainerInventoryState.Stale, model.InventoryState);
+    }
+
+    [Fact]
+    public async Task PreDispatchInUseRefusalIsHonestNotAttempted()
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+
+        await model.MutateAsync(row, session, capabilities,
+            (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+            (_, _) => throw new ImageMutationInUseException(),
+            _ => Task.FromResult(inventory),
+            CancellationToken.None);
+
+        Assert.Contains("not attempted", model.MutationStatus, StringComparison.Ordinal);
+        Assert.DoesNotContain("outcome unknown", model.MutationStatus, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PreDispatchConfirmationRefusalIsHonestNotAttempted()
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+
+        await model.MutateAsync(row, session, capabilities,
+            (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+            (_, _) => throw new ImageMutationConfirmationRequiredException("fake"),
+            _ => Task.FromResult(inventory),
+            CancellationToken.None);
+
+        Assert.Contains("not attempted", model.MutationStatus, StringComparison.Ordinal);
+        Assert.DoesNotContain("outcome unknown", model.MutationStatus, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task MutationRequiresReadyInventory()
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+        model.Apply(null);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            model.MutateAsync(row, session, capabilities,
+                (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+                (_, _) => Task.FromResult(Success(inventory)),
+                _ => Task.FromResult(inventory), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ReadyMutationToleratesOperationBusyDisablingRefresh()
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+        model.CanRefresh = false;
+        var executions = 0;
+
+        await model.MutateAsync(row, session, capabilities,
+            (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+            (_, _) => { executions++; return Task.FromResult(Success(inventory)); },
+            _ => Task.FromResult(inventory), CancellationToken.None);
+
+        Assert.Equal(1, executions);
+    }
+
+    [Fact]
+    public void ImageMenuHandlersRestoreCurrentRowGuards()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml.cs");
+
+        Assert.Contains(
+            """!ViewModel.CanRemove(row)""",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            """!ViewModel.CanUseIdentity(row))""",
+            source, StringComparison.Ordinal);
+    }
+
+    private static (ImagesViewModel Model, ImageListItem Row, Inventory Inventory) ReadyRemoveModel()
+    {
+        var inventory = Inventory([]);
+        var (model, row) = ReadyModel(inventory);
+        return (model, row, inventory);
+    }
+
+    private static (ImagesViewModel Model, Inventory Inventory) ReadyPruneModel(
+        RuntimeCapabilityContext? context = null)
+    {
+        var inventory = Inventory([]);
+        var (model, _) = ReadyModel(inventory, context ?? capabilities);
+        model.DanglingOnly = false;
+        return (model, inventory);
+    }
+
+    private static (ImagesViewModel Model, ImageListItem Row) ReadyModel(
+        Inventory inventory, RuntimeCapabilityContext? context = null)
+    {
+        var model = new ImagesViewModel(LocalizationTests.English);
+        context ??= capabilities;
+        model.SetMutationContext(inventory, session, context);
+        model.Apply(inventory.Images, inventory.Containers, inventory.CapturedAt);
+        model.CanRefresh = true;
+        return (model, Assert.Single(model.Items));
+    }
+
+    private static Inventory Inventory(
+        IReadOnlyList<ContainerSummary> containers, bool used = false) =>
+        new(containers,
+            [new(imageId, used ? "smoke" : "<none>", used ? "latest" : "<none>", "1 MB")],
+            DateTimeOffset.UtcNow);
+
+    private static ImageMutationExecutionResult Success(Inventory inventory) =>
+        new([new(inventory.Images[0].Id, ImageMutationItemStatus.Succeeded)], false);
+
+    private sealed class FakeRunner : ICommandRunner
+    {
+        public List<IReadOnlyList<string>> Arguments { get; } = [];
+
+        public Task<CommandResult> RunAsync(
+            IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+        {
+            Arguments.Add(arguments.ToArray());
+            if (!arguments.Contains("--force"))
+                return Task.FromResult(new CommandResult(1, "", "image is in use"));
+            return Task.FromResult(new CommandResult(0, $"Deleted: {imageId}\n", ""));
+        }
+    }
+}
