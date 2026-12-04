@@ -1288,6 +1288,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("[int] $MaximumMilliseconds = 1000", wait, StringComparison.Ordinal);
         Assert.Contains("$ExpandedObserved.ElapsedMilliseconds", wait,
             StringComparison.Ordinal);
+        Assert.Contains("$previousBounds.Equals($bounds)", wait, StringComparison.Ordinal);
+        Assert.Contains("$stableReads -ge 3", wait, StringComparison.Ordinal);
         var attribution = FunctionBody(
             source, "function Assert-AboutPublisherAttributionVisible(");
         Assert.Contains("'AboutPublisherAttribution'", attribution, StringComparison.Ordinal);

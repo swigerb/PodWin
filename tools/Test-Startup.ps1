@@ -1453,14 +1453,25 @@ function Wait-ForAboutRevealElement(
     [string] $Description,
     [int] $MaximumMilliseconds = 1000) {
     $candidate = $null
+    $previousBounds = [System.Windows.Rect]::Empty
+    $stableReads = 0
     do {
         Assert-Running
         $candidate = By-Id $Id
         if ($candidate) {
             $chain = Get-ViewportChain $candidate
-            if ((Test-VisibleBounds $candidate $chain.Rect) -and
-                ($ExpandedObserved.ElapsedMilliseconds -le $MaximumMilliseconds)) {
-                return $candidate
+            if ((Test-VisibleBounds $candidate $chain.Rect)) {
+                $bounds = $candidate.Current.BoundingRectangle
+                if ($previousBounds.Equals($bounds)) { $stableReads++ } else { $stableReads = 1 }
+                $previousBounds = $bounds
+                if (($stableReads -ge 3) -and
+                    ($ExpandedObserved.ElapsedMilliseconds -le $MaximumMilliseconds)) {
+                    return $candidate
+                }
+            }
+            else {
+                $previousBounds = [System.Windows.Rect]::Empty
+                $stableReads = 0
             }
         }
         $remaining = $MaximumMilliseconds - $ExpandedObserved.ElapsedMilliseconds
