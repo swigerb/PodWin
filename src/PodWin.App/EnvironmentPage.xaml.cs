@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -31,6 +32,18 @@ public sealed partial class EnvironmentPage : Page
     {
         contentHeight.Reset();
         EnvironmentContent.ClearValue(FrameworkElement.MinHeightProperty);
+    }
+    private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(EnvironmentViewModel.IsSessionStateMeasured))
+            return;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!ViewModel.IsSessionStateMeasured)
+                return;
+            contentHeight.OnSessionStateMeasured();
+            EnvironmentContent.ClearValue(FrameworkElement.MinHeightProperty);
+        });
     }
     private Style MetricStyle(bool measured) =>
         (Style)Resources[measured ? "EnvironmentMetricValueStyle" : "EnvironmentUnknownValueStyle"];
@@ -69,6 +82,7 @@ public sealed partial class EnvironmentPage : Page
     {
         pages = (ShellPages)e.Parameter;
         ViewModel = pages.Main.EnvironmentPage;
+        ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
         ResetContentHeight();
         ViewModel.ConfigureDiagnostics(pages.PodWinVersion, pages.DiagnosticsChannel);
@@ -78,6 +92,7 @@ public sealed partial class EnvironmentPage : Page
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         sessionActionFocus.Cancel();
+        ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
         uiSettings.TextScaleFactorChanged -= TextScaleFactor_Changed;
         ResetContentHeight();
         base.OnNavigatedFrom(e);
