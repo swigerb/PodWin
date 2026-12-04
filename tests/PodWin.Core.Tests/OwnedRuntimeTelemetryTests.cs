@@ -228,7 +228,7 @@ public sealed class OwnedRuntimeTelemetryTests
         try
         {
             Assert.True(await pending.WaitAsync(timeout));
-            using var child = Process.GetProcessById(int.Parse(await ReadMarkerAsync(harness.Marker), CultureInfo.InvariantCulture));
+            using var child = Process.GetProcessById(int.Parse(await ReadMarkerWithRetryAsync(harness.Marker), CultureInfo.InvariantCulture));
             if (cancel)
             {
                 cancellation.Cancel();
@@ -248,7 +248,7 @@ public sealed class OwnedRuntimeTelemetryTests
         }
         finally
         {
-            await DisposeIteratorAfterBodyAsync(reader, cancellation, pending, timeout, bodyFailed);
+            await CancelDrainAndDisposeIteratorAsync(reader, cancellation, pending, timeout, bodyFailed);
         }
     }
 
@@ -266,7 +266,7 @@ public sealed class OwnedRuntimeTelemetryTests
         try
         {
             await WaitForFile(harness.Marker);
-            using var child = Process.GetProcessById(int.Parse(await ReadMarkerAsync(harness.Marker), CultureInfo.InvariantCulture));
+            using var child = Process.GetProcessById(int.Parse(await ReadMarkerWithRetryAsync(harness.Marker), CultureInfo.InvariantCulture));
             await using (var helper = await harness.Owner.AcquireHelperLeaseAsync(harness.Target, default).WaitAsync(timeout))
                 Assert.Empty((await helper.ReadInventoryAsync(default).WaitAsync(timeout)).Containers);
             if (terminated)
@@ -288,7 +288,7 @@ public sealed class OwnedRuntimeTelemetryTests
         }
         finally
         {
-            await DisposeIteratorAfterBodyAsync(reader, cancellation, pending, timeout,
+            await CancelDrainAndDisposeIteratorAsync(reader, cancellation, pending, timeout,
                 bodyFailed);
         }
     }
@@ -305,7 +305,7 @@ public sealed class OwnedRuntimeTelemetryTests
         try
         {
             await WaitForFile(harness.Marker);
-            using var child = Process.GetProcessById(int.Parse(await ReadMarkerAsync(harness.Marker), CultureInfo.InvariantCulture));
+            using var child = Process.GetProcessById(int.Parse(await ReadMarkerWithRetryAsync(harness.Marker), CultureInfo.InvariantCulture));
 
             var disposal = harness.Owner.DisposeAsync().AsTask();
             await Assert.ThrowsAsync<InvalidOperationException>(() => pending.WaitAsync(timeout));
@@ -324,7 +324,7 @@ public sealed class OwnedRuntimeTelemetryTests
         }
         finally
         {
-            await DisposeIteratorAfterBodyAsync(reader, cancellation, pending, timeout, bodyFailed);
+            await CancelDrainAndDisposeIteratorAsync(reader, cancellation, pending, timeout, bodyFailed);
         }
     }
 
@@ -336,7 +336,7 @@ public sealed class OwnedRuntimeTelemetryTests
         using var cancellation = new CancellationTokenSource();
         var pending = harness.Telemetry.ReadStatsSnapshotAsync(harness.Target, cancellation.Token);
         await WaitForFile(harness.Marker);
-        using var child = Process.GetProcessById(int.Parse(await ReadMarkerAsync(harness.Marker), CultureInfo.InvariantCulture));
+        using var child = Process.GetProcessById(int.Parse(await ReadMarkerWithRetryAsync(harness.Marker), CultureInfo.InvariantCulture));
         cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending.WaitAsync(timeout));
         await child.WaitForExitAsync().WaitAsync(timeout);
@@ -396,7 +396,7 @@ public sealed class OwnedRuntimeTelemetryTests
         return rows;
     }
 
-    private static async Task DisposeIteratorAfterBodyAsync(
+    private static async Task CancelDrainAndDisposeIteratorAsync(
         IAsyncDisposable reader, CancellationTokenSource cancellation, Task pending,
         TimeSpan timeout, bool bodyFailed)
     {
@@ -425,7 +425,7 @@ public sealed class OwnedRuntimeTelemetryTests
             path, timeout,
             $"The child did not create its startup marker within {timeout.TotalSeconds:0} seconds.");
 
-    private static async Task<string> ReadMarkerAsync(string path)
+    private static async Task<string> ReadMarkerWithRetryAsync(string path)
     {
         using var deadline = new CancellationTokenSource(timeout);
         while (true)
