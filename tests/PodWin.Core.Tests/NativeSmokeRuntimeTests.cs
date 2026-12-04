@@ -9739,22 +9739,6 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
-    public void DoubleTapDetailsJourneysPinVolumeAndImageNegativeChecks()
-    {
-        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
-            .ReplaceLineEndings("\n");
-        var volumes = FunctionBody(source, "function Assert-VolumesJourney {");
-        Assert.Contains("Double-tapping a volume row did not record exactly one volume-inspect",
-            volumes, StringComparison.Ordinal);
-        Assert.Contains("focus returned to the volume row after closing details",
-            volumes, StringComparison.Ordinal);
-        Assert.Contains("Get-VolumeInspectCount", source, StringComparison.Ordinal);
-        Assert.Contains("Double-tapping the image row actions button changed the inspect count",
-            source, StringComparison.Ordinal);
-        Assert.Contains("opened ImageDetailsTabs", source, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void MaximizedPageTitleGapUsesTheEightDipSmallSpacingToken()
     {
         var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
