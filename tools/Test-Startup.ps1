@@ -404,7 +404,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if ($ImageTag) {
-    $imageTagOtherScenarios = @(
+    $imageTagOtherScenarios = @(@(
         'ContainerDetails', 'ContainerActions', 'ContainerStart', 'PrerequisiteRetry', 'Arm64',
         'RightToLeft', 'CrashPreview', 'OwnedSession', 'Events', 'AltF4Close', 'CloseWithDialog',
         'ImagePull', 'Volumes', 'AgentSandboxes', 'RetainedStorage', 'AgentSandboxKill',
@@ -414,7 +414,7 @@ if ($ImageTag) {
         'MinimumSize', 'CommandPalette', 'AccessKeyTips', 'DialogGeometry', 'PseudoLocale',
         'OffscreenPlacement', 'TitleBar', 'ConsentPreview', 'UpdateRestart', 'UpdateRestartFailure',
         'MissingGuide'
-    ) | Where-Object { $PSBoundParameters.ContainsKey($_) }
+    ) | Where-Object { $PSBoundParameters.ContainsKey($_) })
     if ($imageTagOtherScenarios.Count -gt 0) {
         [Console]::Error.WriteLine("-ImageTag must run alone; also selected: $($imageTagOtherScenarios -join ', ').")
         exit 1
