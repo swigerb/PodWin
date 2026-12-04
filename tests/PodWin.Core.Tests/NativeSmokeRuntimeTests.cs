@@ -349,6 +349,13 @@ public sealed class NativeSmokeRuntimeTests
 
         var tabSlice = string.Join("\n",
             lines.Skip(gate).Take(pass - gate + 1).Select(line => line.Trim()));
+        var postPassStart = pass;
+        var finalSetFocus = Array.FindIndex(lines, pass + 1,
+            line => line.Trim() == "$firstFocusable.SetFocus()");
+        Assert.True(finalSetFocus > pass,
+            "Missing final $firstFocusable.SetFocus() anchor after the minimum-size Tab PASS line.");
+        var postPassSlice = string.Join("\n",
+            lines.Skip(postPassStart).Take(finalSetFocus - postPassStart + 1).Select(line => line.Trim()));
 
         var automationId = tabSlice.IndexOf(
             "$focusedAutomationId -eq 'FirstRunSessionAction' -and",
@@ -358,6 +365,55 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.True(automationId >= 0 && createName > automationId,
             "The Create session AutomationId and Name checks must both exist in order.");
+
+        var loopHeader = "for ($tabIndex = 1; $tabIndex -le 8; $tabIndex++) {";
+        var loopHeaderIndex = tabSlice.IndexOf(loopHeader, StringComparison.Ordinal);
+        Assert.True(loopHeaderIndex >= 0, "Missing minimum-size Tab loop header.");
+        Assert.Equal(1, tabSlice.Split('\n').Count(line => line == loopHeader));
+
+        var startingCompare = "[System.Windows.Automation.Automation]::Compare($focused, $firstFocusable)";
+        var startingCompareIndex = tabSlice.IndexOf(startingCompare, StringComparison.Ordinal);
+        Assert.True(startingCompareIndex >= 0 && startingCompareIndex < loopHeaderIndex,
+            "The starting-focus proof must exist before the Tab loop.");
+
+        var focusedDetails = "$focusedDetails = Format-FocusedElementFailureDetails $focused";
+        var tabPathAdd = "$tabPath.Add(\"Tab${tabIndex}:$focusedDetails\")";
+        var loopDetailsIndex = tabSlice.IndexOf(focusedDetails, StringComparison.Ordinal);
+        var loopPathIndex = tabSlice.IndexOf(tabPathAdd, StringComparison.Ordinal);
+        Assert.True(loopDetailsIndex > loopHeaderIndex &&
+            loopPathIndex > loopDetailsIndex,
+            "The Tab loop must record focused-element details and append the Tab path in order.");
+
+        var createViewport = "$createSessionViewport = Get-ViewportChain $createSession";
+        Assert.Contains(createViewport, tabSlice, StringComparison.Ordinal);
+
+        var reachedFalse = "$createSessionReached = $false";
+        var reachedTrue = "$createSessionReached = $true";
+        var reachedFalseIndex = tabSlice.IndexOf(reachedFalse, StringComparison.Ordinal);
+        var reachedTrueIndex = tabSlice.IndexOf(reachedTrue, StringComparison.Ordinal);
+        Assert.True(reachedFalseIndex >= 0 && reachedFalseIndex < loopHeaderIndex,
+            "The $createSessionReached initializer must exist before the Tab loop.");
+        Assert.True(reachedTrueIndex > createName &&
+            reachedTrueIndex > automationId,
+            "The $createSessionReached success assignment must follow the Create session identity checks.");
+        Assert.Equal(1, tabSlice.Split('\n').Count(line => line == reachedFalse));
+        Assert.Equal(1, tabSlice.Split('\n').Count(line => line == reachedTrue));
+
+        var visibleFalse = "$createSessionVisible = $false";
+        var visibleTrue = "$createSessionVisible = $true";
+        var visibilityWhile = "while ([DateTime]::UtcNow -lt $visibilityDeadline) {";
+        var visibleFalseIndex = tabSlice.IndexOf(visibleFalse, StringComparison.Ordinal);
+        var visibleTrueIndex = tabSlice.IndexOf(visibleTrue, StringComparison.Ordinal);
+        var visibilityWhileIndex = tabSlice.IndexOf(visibilityWhile, StringComparison.Ordinal);
+        Assert.True(visibleFalseIndex >= 0 && visibleFalseIndex < visibilityWhileIndex,
+            "The $createSessionVisible initializer must exist before the visibility loop.");
+        Assert.True(visibleTrueIndex >= 0 &&
+            tabSlice.IndexOf("Test-RectInside $createSessionBounds $createSessionViewportRect",
+                StringComparison.Ordinal) < visibleTrueIndex,
+            "The $createSessionVisible success assignment must follow the viewport rect check.");
+        Assert.Equal(1, tabSlice.Split('\n').Count(line => line == visibleFalse));
+        Assert.Equal(1, tabSlice.Split('\n').Count(line => line == visibleTrue));
+
         Assert.Contains("-not $createSessionState.IsOffscreen -and", tabSlice,
             StringComparison.Ordinal);
         Assert.Contains("Test-RectInside $createSessionBounds $createSessionViewportRect",
@@ -400,6 +456,19 @@ public sealed class NativeSmokeRuntimeTests
                 "Write-Host \"PASS: Tab from the first-run card's first control focused Create session and made it fully visible inside the card viewport at 900x640.\"",
                 StringComparison.Ordinal) > visibleThrow,
             "The PASS line must follow both Tab reachability throws.");
+
+        Assert.Contains(
+            "Write-Host \"MEASURED: first-run Tab path=",
+            postPassSlice,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "MEASURED: first-run card VerticallyScrollable=",
+            postPassSlice,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Save-DetailsScreenshot 'containers-first-run-create-session-focused'",
+            postPassSlice,
+            StringComparison.Ordinal);
     }
 
     [Fact]
