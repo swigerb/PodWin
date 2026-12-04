@@ -3137,7 +3137,7 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
     <value>Leer el uso de recursos</value>
   </data>
   <data name="ContainerReadResourceUsage.AutomationProperties.Name" xml:space="preserve">
-    <value>Leer el uso de recursos de la sesión propiedad</value>
+    <value>Leer el uso de recursos de la sesión propia</value>
   </data>
   <data name="ResourceUsageNotRead" xml:space="preserve">
     <value>No se ha leído el uso de recursos.</value>

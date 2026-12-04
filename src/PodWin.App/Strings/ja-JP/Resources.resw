@@ -534,7 +534,7 @@
     <value>この操作は現在の配布チャネルでは提供されていません。</value>
   </data>
   <data name="EnvironmentCapabilityReasonOwner" xml:space="preserve">
-    <value>PodWin が所有するセッションに接続し、最初に実行中であることを確認してください。</value>
+    <value>まず PodWin が所有するセッションに接続し、実行中であることを確認してください。</value>
   </data>
   <data name="ComposeUnavailableTitle" xml:space="preserve">
     <value>Compose は実行できません</value>
@@ -3157,7 +3157,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>リソース使用状況の読み取りに失敗したか、キャンセルされました。結果は不明です。</value>
   </data>
   <data name="ResourceUsageStale" xml:space="preserve">
-    <value>古いリソース使用状況です。表示値は現在のセッションではなく、最後に正常完了した読み取り時の値です。</value>
+    <value>古いリソース使用状況です。表示値は現在のセッションではなく、最後に完了した読み取り時の値です。</value>
   </data>
   <data name="ResourceUsageStaleWithoutValues" xml:space="preserve">
     <value>読み取りが完了する前にセッション コンテキストが変更されたため、リソース使用状況を表示できませんでした。</value>
@@ -3181,7 +3181,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>リソース使用状況を読み取るには、PodWin が所有するセッションが実行中であることを確認する必要があります。</value>
   </data>
   <data name="ResourceUsageUnsupported" xml:space="preserve">
-    <value>この WSLc クライアントでは、リソース使用状況の読み取りは未検証です。</value>
+    <value>この WSLc クライアントは、検証済みのリソース使用状況の読み取りをサポートしていません。</value>
   </data>
   <data name="ResourceUsageConsentTitle" xml:space="preserve">
     <value>「{0}」(ID {1}) のリソース使用状況を読み取りますか？</value>
@@ -3193,7 +3193,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>セッション ID</value>
   </data>
   <data name="ResourceUsageConsentExplanation" xml:space="preserve">
-    <value>PodWin は、特定の PodWin 所有セッションで実行中のコンテナーから、CPU とメモリの有限スナップショットを取得します。監視を開始したり、自動的にポーリングしたりすることはありません。</value>
+    <value>PodWin は、この PodWin 所有セッションで実行中のコンテナーから、CPU とメモリの有限スナップショットを 1 つだけ取得します。監視を開始したり、自動的にポーリングしたりすることはありません。</value>
   </data>
   <data name="ResourceUsageConsentConfirm" xml:space="preserve">
     <value>スナップショットを読み取る</value>

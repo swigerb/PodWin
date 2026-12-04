@@ -3209,7 +3209,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <value>Instantané obsolète</value>
   </data>
   <data name="ContainerResourceUsageStale.Message" xml:space="preserve">
-    <value>Les valeurs précédentes ne sont pas à jour. Une nouvelle confirmation est nécessaire pour la session exacte appartenant à PodWin.</value>
+    <value>Les valeurs précédentes ne sont pas à jour. Pour actualiser, une nouvelle confirmation est nécessaire pour la session exacte appartenant à PodWin.</value>
   </data>
   <data name="ContainerResourceUsageContainerHeader.Text" xml:space="preserve">
     <value>Conteneur</value>
