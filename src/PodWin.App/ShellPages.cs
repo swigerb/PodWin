@@ -10,6 +10,8 @@ internal sealed record ShellPages(MainViewModel Main, SettingsViewModel Settings
     Func<Task> RefreshAsync, Func<Task> LogsAsync, Func<Task> OpenLogsFolderAsync, Func<Task> PullImageAsync,
     Func<ContainerSummary, CancellationToken, Task<string>> InspectAsync)
 {
+    internal Func<Task> ReadResourceUsageAsync { get; init; } = null!;
+    internal ContainerResourceUsageViewModel ResourceUsage { get; init; } = null!;
     internal AgentSandboxesViewModel AgentSandboxes { get; init; } = null!;
     internal PodWinChannelCapabilities ChannelCapabilities { get; init; } = null!;
     internal string PodWinVersion { get; init; } = "";

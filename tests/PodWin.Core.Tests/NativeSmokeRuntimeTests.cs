@@ -67,6 +67,39 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("zero container mutations", script, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task ResourceUsageNativeScenarioCountsOnlyConfirmedFiniteReads()
+    {
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.OwnedSessionArgument]);
+        await using var service = new OwnedSessionService(fake, fake, new WslcClient(fake));
+        await service.CreateAsync(
+            NativeSmokeRuntime.OwnedRequest, NativeSmokeRuntime.OwnedRequest, default);
+        var target = new RuntimeSession(70, "PodWin");
+
+        Assert.Equal(0, fake.ResourceUsageReads);
+        var rows = await fake.ReadResourceUsageAsync(target, default);
+        Assert.Equal(2, rows.Count);
+        Assert.Equal(1, fake.ResourceUsageReads);
+        Assert.EndsWith(",owned:stats", fake.Trace, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ResourceUsageNativeJourneyPinsOpenCancelReadAndRefreshDispatches()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var journey = FunctionBody(script, "function Assert-OwnedSessionJourney {");
+
+        Assert.Contains("Invoke-Button 'ContainerReadResourceUsage'", journey, StringComparison.Ordinal);
+        Assert.Contains("Assert-Calls 0 $networkTrace", journey, StringComparison.Ordinal);
+        Assert.Contains("'Not reported'", journey, StringComparison.Ordinal);
+        Assert.Contains("'0.00%'", journey, StringComparison.Ordinal);
+        Assert.Contains("Invoke-Button 'ContainerResourceUsageRefresh'", journey, StringComparison.Ordinal);
+        Assert.Contains("$statsTrace = \"$statsTrace,owned:stats\"", journey, StringComparison.Ordinal);
+        Assert.Contains("Cancel dispatched zero; each confirmed read dispatched exactly once",
+            journey, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("ContainersClearFilters", "ContainerFilter", "no-container-matches-this")]
     [InlineData("ImagesClearFilters", "ImagesSearch", "no-image-matches-this")]
@@ -7247,6 +7280,124 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task CommandPaletteHarnessScrollsTheLastDefaultResultIntoViewAtTwoHundredPercentText()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-CommandPaletteDefaultResultsFit"],
+            """
+            $script:visible = $false
+            $list = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 0; Width = 600; Height = 300 }
+                }
+            }
+            $row = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    Name = 'Open user guide'
+                    IsOffscreen = $true
+                    BoundingRectangle = [pscustomobject]@{ IsEmpty = $true }
+                }
+            }
+            $script:row = $row
+            $scroll = [pscustomobject]@{}
+            $scroll | Add-Member ScriptMethod ScrollIntoView {
+                $script:row.Current.IsOffscreen = $false
+                $script:row.Current.BoundingRectangle =
+                    [pscustomobject]@{ Left = 0; Top = 240; Width = 600; Height = 40 }
+                $script:visible = $true
+            }
+            $row | Add-Member ScriptMethod TryGetCurrentPattern {
+                param($Pattern, [ref] $Value)
+                $Value.Value = $script:scroll
+                $true
+            }
+            function By-Id([string] $Id) { $list }
+            function Get-PaletteResults { @($row) }
+            function Wait-ForUi([scriptblock] $Probe, [string] $Description) {
+                $result = & $Probe
+                if (-not $result) { throw "$Description did not become available." }
+                $result
+            }
+            function Get-UiDiagnosticValue([scriptblock] $Probe) { & $Probe }
+            function Test-RectInside($Inner, $Outer) { $script:visible }
+            function Get-NativeScale {
+                [pscustomobject]@{ Text = 2.0; TextText = '2.00' }
+            }
+
+            Assert-CommandPaletteDefaultResultsFit 'Default'
+            """);
+
+        Assert.True(run.ExitCode == 0, $"200% text fit/reachability failed: {run.Output}\n{run.Error}");
+        Assert.Contains(
+            "became reachable by scrolling at text scale 2.00",
+            run.Output,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CommandPaletteHarnessRejectsAClippedLastResultAtOneHundredPercentText()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-CommandPaletteDefaultResultsFit"],
+            """
+            $script:visible = $false
+            $list = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 0; Width = 600; Height = 300 }
+                }
+            }
+            $row = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    Name = 'Open user guide'
+                    IsOffscreen = $true
+                    BoundingRectangle = [pscustomobject]@{ IsEmpty = $true }
+                }
+            }
+            $script:row = $row
+            $scroll = [pscustomobject]@{}
+            $scroll | Add-Member ScriptMethod ScrollIntoView {
+                $script:row.Current.IsOffscreen = $false
+                $script:row.Current.BoundingRectangle =
+                    [pscustomobject]@{ Left = 0; Top = 240; Width = 600; Height = 40 }
+                $script:visible = $true
+            }
+            $row | Add-Member ScriptMethod TryGetCurrentPattern {
+                param($Pattern, [ref] $Value)
+                $Value.Value = $script:scroll
+                $true
+            }
+            function By-Id([string] $Id) { $list }
+            function Get-PaletteResults { @($row) }
+            function Wait-ForUi([scriptblock] $Probe, [string] $Description) {
+                $result = & $Probe
+                if (-not $result) { throw "$Description did not become available." }
+                $result
+            }
+            function Get-UiDiagnosticValue([scriptblock] $Probe) { & $Probe }
+            function Test-RectInside($Inner, $Outer) { $script:visible }
+            function Get-NativeScale {
+                [pscustomobject]@{ Text = 1.0; TextText = '1.00' }
+            }
+
+            Assert-CommandPaletteDefaultResultsFit 'Default'
+            """);
+
+        Assert.NotEqual(0, run.ExitCode);
+        Assert.Contains(
+            "CommandPaletteResultClipped; Label=Default",
+            run.Error,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "is clipped by the results list viewport",
+            run.Error,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "became reachable by scrolling",
+            run.Output,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void CommandPaletteHarnessRunsTheDefaultFixtureByKeyboardWithZeroDispatch()
     {
         var source = File.ReadAllText(Path.Combine(
@@ -7264,9 +7415,27 @@ public sealed class NativeSmokeRuntimeTests
         var body = FunctionBody(source, "function Assert-CommandPalette {");
         var fit = FunctionBody(source, "function Assert-CommandPaletteDefaultResultsFit(");
         Assert.Contains("$lastRow = $rows[-1]", fit, StringComparison.Ordinal);
+        Assert.Contains(
+            "$lastName = Get-UiDiagnosticValue { $lastRow.Current.Name }",
+            fit, StringComparison.Ordinal);
+        Assert.Contains("if ($lastName -cne 'Open user guide')", fit, StringComparison.Ordinal);
+        Assert.Contains(
+            "throw \"$Label command palette's last default result is '$lastName'; expected 'Open user guide'.\"",
+            fit, StringComparison.Ordinal);
+        Assert.Contains("if (-not $initiallyVisible -and $scale.Text -gt 1.01)", fit,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "[System.Windows.Automation.ScrollItemPattern]::Pattern, [ref] $scrollIntoView",
+            fit, StringComparison.Ordinal);
+        Assert.Contains("$scrollIntoView.ScrollIntoView()", fit, StringComparison.Ordinal);
+        Assert.Contains(
+            "PASS: $Label command palette's last default result '$lastName' became reachable by scrolling at text scale $($scale.TextText).",
+            fit, StringComparison.Ordinal);
         Assert.Contains("Test-RectInside $lastRow.Current.BoundingRectangle $list.Current.BoundingRectangle",
             fit, StringComparison.Ordinal);
-        Assert.Contains("$lastRow.Current.IsOffscreen -or", fit, StringComparison.Ordinal);
+        Assert.Contains(
+            "$initiallyVisible = -not $lastRow.Current.IsOffscreen -and",
+            fit, StringComparison.Ordinal);
         Assert.Contains("$openButton.Current.IsEnabled", body, StringComparison.Ordinal);
         Assert.Contains("no-such-command-palette-result", body, StringComparison.Ordinal);
         Assert.Contains("'0 results'", body, StringComparison.Ordinal);
@@ -7278,6 +7447,27 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal(4, Regex.Count(body, @"Find-PodWinToolTip 'Ctrl\+1'"));
         Assert.Equal(4, Regex.Count(body, @"\$diagnosticPhase = \(\[string\] \$script:phase\) -replace '\[\\r\\n;\]', ' '"));
         Assert.Equal(4, Regex.Count(body, @"UnexpectedKeyboardAcceleratorTooltip; Phase=\$diagnosticPhase"));
+        var zeroResults = body.IndexOf(
+            "$null = Wait-ForUi {\n        try {\n            $rows = @(Get-PaletteResults)",
+            StringComparison.Ordinal);
+        var zeroOpenDisabled = body.IndexOf("if ($openButton.Current.IsEnabled)", zeroResults, StringComparison.Ordinal);
+        var zeroEnter = body.IndexOf("Send-Chord @() $enter", zeroOpenDisabled, StringComparison.Ordinal);
+        var zeroEnterWait = body.IndexOf(
+            "if (-not (Wait-ForUiOptional { By-Id 'CommandPaletteSearch' } 3000))",
+            zeroEnter,
+            StringComparison.Ordinal);
+        var zeroEnterThrow = body.IndexOf(
+            "throw 'Enter must keep the command palette open when there are zero results.'",
+            zeroEnterWait,
+            StringComparison.Ordinal);
+        var zeroCallsSettled = body.IndexOf("Assert-Calls 0 $startupTrace", zeroEnterThrow, StringComparison.Ordinal);
+        Assert.True(zeroResults >= 0 &&
+            zeroOpenDisabled > zeroResults &&
+            zeroEnter > zeroOpenDisabled &&
+            zeroEnterWait > zeroEnter &&
+            zeroEnterThrow > zeroEnterWait &&
+            zeroCallsSettled > zeroEnterThrow,
+            "Assert-CommandPalette must pin zero-results -> open-disabled -> Enter -> still-open -> no runtime calls.");
         var programmaticFocusChecks = Regex.Matches(body, Regex.Escape("$anchor.SetFocus()"))
             .Cast<Match>()
             .ToArray();
