@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'Pri')][string]$Pri,
     [Parameter(Mandatory, ParameterSetName = 'Package')][string]$Package,
     [string]$Resw = (Join-Path $PSScriptRoot '..\src\PodWin.App\Strings\en-US\Resources.resw'),
+    [string]$StringsRoot = (Join-Path $PSScriptRoot '..\src\PodWin.App\Strings'),
     [string]$MakePri
 )
 
@@ -62,7 +63,7 @@ try {
         }
     }
 
-    $resourceRoot = Join-Path $PSScriptRoot '..\src\PodWin.App\Strings'
+    $resourceRoot = $StringsRoot
     $resourceSets = [ordered]@{}
     $defaultReswPath = (Resolve-Path -LiteralPath $Resw).Path
     $defaultResw = [xml](Get-Content -LiteralPath $defaultReswPath -Raw)
@@ -70,10 +71,11 @@ try {
     foreach ($resource in Get-ChildItem -LiteralPath $resourceRoot -Directory) {
         if ($resource.Name -ieq 'en-US' -or $resource.Name -ieq 'qps-ploc') { continue }
         $resourcePath = Join-Path $resource.FullName 'Resources.resw'
-        if (Test-Path -LiteralPath $resourcePath) {
-            $resourceSets[$resource.Name.ToUpperInvariant()] =
-                [xml](Get-Content -LiteralPath $resourcePath -Raw -Encoding UTF8)
+        if (-not (Test-Path -LiteralPath $resourcePath)) {
+            throw "Locale folder '$($resource.FullName)' does not contain Resources.resw."
         }
+        $resourceSets[$resource.Name.ToUpperInvariant()] =
+            [xml](Get-Content -LiteralPath $resourcePath -Raw -Encoding UTF8)
     }
 
     if ($Package) {
@@ -114,7 +116,7 @@ try {
             $path = $key -replace '\.', '/'
             if (-not $map.ContainsKey($path)) { throw "PRI is missing resource: $key" }
             $candidates = @($map[$path].SelectNodes(
-                "Candidate[QualifierSet/Qualifier[@name='Language' and @value='$language']]"))
+                "Candidate[QualifierSet/Qualifier[@name='Language' and translate(@value, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz')='$($language.ToLowerInvariant())']]"))
             $expected = $localizedData[$key].SelectSingleNode('value').InnerText
             if ($candidates.Count -ne 1 -or $candidates[0].SelectSingleNode('Value').InnerText -cne $expected) {
                 $suffix = if ($language -eq 'EN-US') { '' } else { " ($language)" }
@@ -123,18 +125,23 @@ try {
         }
         if ($localizedData.Count -ne $data.Count) {
             $extra = @($localizedData.Keys | Where-Object { -not $defaultResw.SelectSingleNode("root/data[@name='$_']") })
-            throw "Localized resource inventory differs for $language; unexpected keys: $($extra -join ', ')."
+            $missing = @($data | ForEach-Object { $_.GetAttribute('name') } |
+                Where-Object { -not $localizedData.ContainsKey($_) })
+            throw "Localized resource inventory differs for $language; missing keys: $($missing -join ', '); unexpected keys: $($extra -join ', ')."
         }
     }
     if ($map.Count -ne $data.Count) {
         throw "PRI has $($map.Count) app resources; Resources.resw has $($data.Count)."
     }
     foreach ($entry in $map.GetEnumerator()) {
-        $known = @($resourceSets.Keys | ForEach-Object { "@value!='$_'" })
+        $known = @($resourceSets.Keys | ForEach-Object {
+            "translate(@value, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz')!='$($_.ToLowerInvariant())'"
+        })
         $other = @($entry.Value.SelectNodes(
             "Candidate/QualifierSet/Qualifier[@name='Language' and $($known -join ' and ')]"))
         if ($other.Count -gt 0) {
-            throw "PRI has non-en-US candidate for resource: $($entry.Key -replace '/', '.')"
+            $language = $other[0].GetAttribute('value').ToUpperInvariant()
+            throw "PRI has candidate for unchecked-in language $language for resource: $($entry.Key -replace '/', '.')"
         }
     }
     Write-Output "PRI resources passed: $($data.Count) strings in $($resourceSets.Keys -join ', ') ($source)"

@@ -274,6 +274,9 @@ with Esc and requires focus back on the opener and no runtime dispatch. The
 source payload is never modified; only the owned copy is removed afterward.
 .EXAMPLE
 powershell -NoProfile -File .\tools\Test-Startup.ps1 -Executable .\artifacts\native-smoke\PodWin.exe -PrerequisiteRetry -Maximize
+.NOTES
+The -Language parameter and Assert-LanguageResources are implemented in this script,
+but they are not currently invoked by GitHub Actions or the native VM lane.
 #>
 [CmdletBinding(DefaultParameterSetName = 'Startup')]
 param(
