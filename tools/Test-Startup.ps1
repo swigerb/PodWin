@@ -7497,10 +7497,17 @@ function Assert-FooterSnapshotText([string] $Scenario) {
 }
 
 function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
+    $imageHeaderLineHeights = @{}
     $textCondition = [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
         [System.Windows.Automation.ControlType]::Text)
     $texts = @($Row.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition))
+    if ($HeaderId -ceq 'ImageInventoryHeader' -and $texts.Count -lt 5) {
+        $rowId = if ($Row) { [string]$Row.Current.AutomationId } else { '<missing>' }
+        $rowName = if ($Row) { [string]$Row.Current.Name } else { '<missing>' }
+        [Console]::Error.WriteLine("InventoryHeaderRowCellsFailed; Header=$HeaderId; RowId=$rowId; RowName=$rowName; TextCount=$($texts.Count)")
+        throw "Images inventory row did not expose the five expected text cells; Header=$HeaderId; TextCount=$($texts.Count)."
+    }
     switch ($HeaderId) {
         'ContainerInventoryHeader' {
             $cells = @(
@@ -7567,8 +7574,9 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
         }
 
         if ($HeaderId -ceq 'ImageInventoryHeader') {
-            if (-not $script:imageHeaderLineHeights) { $script:imageHeaderLineHeights = @{} }
-            $script:imageHeaderLineHeights[$column.Header] = $headerBounds.Height
+            $headerScale = Get-NativeScale
+            $imageHeaderLineHeights[$column.Header] =
+                $headerBounds.Height / $headerScale.Rasterization
         }
 
         if ($column.ContainsKey('DetailsCell')) {
@@ -7592,14 +7600,18 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
     }
 
     if ($HeaderId -ceq 'ImageInventoryHeader') {
-        $oneLineHeight = ($script:imageHeaderLineHeights.Values | Measure-Object -Minimum).Minimum
-        $wrapped = @($script:imageHeaderLineHeights.GetEnumerator() |
-            Where-Object { $_.Value -gt $oneLineHeight + 1 } |
-            ForEach-Object { "$($_.Key)=$($_.Value)" })
+        $headerScale = Get-NativeScale
+        $singleLineMaxDip = 24 * $headerScale.Text
+        $wrapped = @($imageHeaderLineHeights.GetEnumerator() |
+            Where-Object { $_.Value -gt $singleLineMaxDip } |
+            ForEach-Object { '{0}={1:F1}DIP' -f $_.Key, $_.Value })
+        $heights = @($imageHeaderLineHeights.GetEnumerator() |
+            Sort-Object Key | ForEach-Object { '{0}={1:F1}DIP' -f $_.Key, $_.Value })
+        Write-Host "MEASURED: Images headers single-line limit=$singleLineMaxDip DIP; heights=$($heights -join ', ')."
         if ($wrapped.Count -gt 0) {
-            throw "Images headers did not stay on one caption line: $($wrapped -join ', '); baseline=$oneLineHeight."
+            throw "Images headers exceeded one caption line: $($wrapped -join ', '); limit=$singleLineMaxDip DIP."
         }
-        $script:imageHeaderLineHeights = $null
+        Write-Host 'PASS: every ImagesColumn header rendered on one line within the caption-line height limit.'
     }
 }
 
@@ -8515,7 +8527,8 @@ function Assert-PseudoLocaleImageEnvironmentFit {
     Select-Navigation 'NavigateImages' 'pseudo-localized Images navigation'
     $null = Wait-ForUi { By-Id 'ImagesPageReady' } 'pseudo image inventory'
     $smokeImage = Wait-ForUi { By-Name 'smoke' } 'pseudo image details image row'
-    (Get-SelectionItemFromAncestor $smokeImage 'The pseudo image row').Select()
+    $smokeRow = Get-SelectionItemFromAncestor $smokeImage 'The pseudo image row'
+    $smokeRow.Select()
     Invoke-Button 'ImagesRowActions_' -Prefix
     Invoke-Button 'ImageDetailsAction_' -Prefix -Popup
     $null = Wait-ForUi { By-Id 'ImageDetailsTabs' } 'pseudo image details tabs'
@@ -8551,7 +8564,8 @@ function Assert-PseudoLocaleImageEnvironmentFit {
     Write-Host ("PASS: qps-ploc masked and revealed Image details environment values are fully inside ImageDetailsEnvironmentList; " +
         "the revealed long value wraps from {0:F0}px to {1:F0}px." -f
         $maskedHeight, $revealedHeight)
-    Close-Dialog 'pseudo image details' 'ImagesDetails' -GoneId 'ImageDetailsTabs'
+    Close-Dialog 'pseudo image details' 'ImagesRowActions_' -OpenerPrefix -GoneId 'ImageDetailsTabs'
+    Write-Host 'PASS: qps-ploc Image details opened from the row menu, closed, and restored focus to its row menu button.'
 }
 
 function Assert-PseudoLocaleUserGuide {

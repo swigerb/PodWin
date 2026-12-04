@@ -6026,6 +6026,35 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void ImagesHarnessPinsPseudoLocaleMenuFocusAndSingleLineHeaders()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var pseudo = FunctionBody(source, "function Assert-PseudoLocaleImageEnvironmentFit {");
+        Assert.Contains("$smokeRow = Get-SelectionItemFromAncestor", pseudo, StringComparison.Ordinal);
+        Assert.Contains("Close-Dialog 'pseudo image details' 'ImagesRowActions_' -OpenerPrefix -GoneId 'ImageDetailsTabs'",
+            pseudo, StringComparison.Ordinal);
+        Assert.Contains("PASS: qps-ploc Image details opened from the row menu, closed, and restored focus to its row menu button.",
+            pseudo, StringComparison.Ordinal);
+
+        var headers = FunctionBody(source, "function Assert-InventoryHeaderColumnsAligned(");
+        Assert.Contains("$singleLineMaxDip = 24 * $headerScale.Text", headers,
+            StringComparison.Ordinal);
+        Assert.Contains("$headerBounds.Height / $headerScale.Rasterization", headers,
+            StringComparison.Ordinal);
+        Assert.Contains("MEASURED: Images headers single-line limit=", headers,
+            StringComparison.Ordinal);
+        Assert.Contains("PASS: every ImagesColumn header rendered on one line within the caption-line height limit.",
+            headers, StringComparison.Ordinal);
+
+        var large = FunctionBody(source, "function Assert-LargeInventory {");
+        Assert.Contains("Assert-PinnedInventory 'Images' 'ImageInventoryHeader' 'ImageInventory'",
+            large, StringComparison.Ordinal);
+        Assert.Contains("Assert-InventoryHeaderColumnsAligned 'ImageInventoryHeader'", source,
+            StringComparison.Ordinal);
+    }
+    [Fact]
     public void ImagePullHarnessPinsSignpostBoundsAndCapture()
     {
         var source = File.ReadAllText(Path.Combine(
