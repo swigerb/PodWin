@@ -28,7 +28,7 @@
     <value>Benutzerführungsabschnitte</value>
   </data>
   <data name="UserGuideFilter.PlaceholderText" xml:space="preserve">
-    <value>Filterthemen</value>
+    <value>Themen filtern</value>
   </data>
   <data name="UserGuideFilter.AutomationProperties.Name" xml:space="preserve">
     <value>Filter-Benutzerhandbuchthemen</value>
@@ -292,7 +292,7 @@
     <value>PodWin konnte seinen privaten Sitzungsspeicher nicht erstellen oder öffnen. Die Sitzung-Aktion hat keine Sitzung gestartet.</value>
   </data>
   <data name="SessionStorageRetainedSessionUnusable" xml:space="preserve">
-    <value>PodWin fand beibehaltene Sitzungsdaten oder einen unvollständigen Sitzungsordner auf diesem PC, den er nicht wiederverwenden kann. PodWin löscht es nie. Um neu zu beginnen, schließen Sie PodWin und folgen Sie dem Abschnitt Kanäle installieren des Benutzerhandbuchs für Entfernungsschritte.</value>
+    <value>PodWin fand beibehaltene Sitzungsdaten oder einen unvollständigen Sitzungsordner auf diesem PC, den er nicht wiederverwenden kann. PodWin löscht sie nie. Um neu zu beginnen, schließen Sie PodWin und folgen Sie dem Abschnitt „Installationskanäle“ des Benutzerhandbuchs für Entfernungsschritte.</value>
   </data>
   <data name="SessionStorageEmptyPrivateRoot" xml:space="preserve">
     <value>Ein leerer privater Sitzungsordner blockiert die Erstellung. Entfernen Sie den leeren Ordner und wählen Sie dann Sitzung erstellen.</value>
@@ -483,7 +483,7 @@
   <data name="EnvironmentDiagnosticsNo" xml:space="preserve">
     <value>Nein</value>
   </data>
-  <data name="EnvironmentCapabilitiesHeading.Text" xml:space="preserve"><value>Funktioniert auf diesem PC</value></data>
+  <data name="EnvironmentCapabilitiesHeading.Text" xml:space="preserve"><value>Was auf diesem PC funktioniert</value></data>
   <data name="EnvironmentCapabilitiesCaption.Text" xml:space="preserve"><value>Die Kompatibilität basiert auf Beobachtungen, die PodWin bereits gelesen hat. Dies ist keine Zustimmung und beweist nicht, dass WSLc fehlerfrei funktioniert.</value></data>
   <data name="EnvironmentCapabilitiesList.AutomationProperties.Name" xml:space="preserve"><value>Verfügbare WSLc-Aktionen und Gründe</value></data>
   <data name="EnvironmentCapabilityActionDiscovery" xml:space="preserve"><value>Ermittlung und Inventar</value></data>
@@ -1453,7 +1453,7 @@
     <value>Virtual Machine Platform fehlt</value>
   </data>
   <data name="DiscoveryPrerequisitePlatformMissingMessage" xml:space="preserve">
-    <value>Die Voraussetzungenprüfung meldet, dass das Windows-Feature „Virtual Machine Platform“ fehlt. Lesen Sie die Microsoft-Anleitung zur WSL-Einrichtung und wählen Sie dann „Erneut prüfen“; nehmen Sie Windows-Änderungen außerhalb von PodWin vor.</value>
+    <value>Die Voraussetzungsprüfung meldet, dass das Windows-Feature „Virtual Machine Platform“ fehlt. Lesen Sie die Microsoft-Anleitung zur WSL-Einrichtung und wählen Sie dann „Erneut prüfen“; nehmen Sie Windows-Änderungen außerhalb von PodWin vor.</value>
   </data>
   <data name="DiscoveryPrerequisiteWslPackageMissingTitle" xml:space="preserve">
     <value>Microsoft WSL-Paket fehlt</value>
@@ -1465,7 +1465,7 @@
     <value>WSLc SDK braucht Aufmerksamkeit</value>
   </data>
   <data name="DiscoveryPrerequisiteSdkNeedsUpdateMessage" xml:space="preserve">
-    <value>Das WSLc SDK meldet, dass eine unterstützte Versionsänderung erforderlich ist. Überprüfen Sie die Microsoft WSLc-Anleitung und die unterstützte PodWin/Runtime-Kombination, bevor Sie etwas außerhalb von PodWin ändern; wählen Sie dann erneut Überprüfen.</value>
+    <value>Das WSLc SDK meldet, dass eine unterstützte Versionsänderung erforderlich ist. Überprüfen Sie die Microsoft WSLc-Anleitung und die unterstützte PodWin/Laufzeit-Kombination, bevor Sie etwas außerhalb von PodWin ändern; wählen Sie dann erneut Überprüfen.</value>
   </data>
   <data name="DiscoveryPrerequisiteUnknownComponentTitle" xml:space="preserve">
     <value>WSLc meldete unbekannte fehlende Komponente</value>
@@ -2692,7 +2692,7 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
     <value>Datenschutz</value>
   </data>
   <data name="AboutNotesPrivacyBody.Text" xml:space="preserve">
-    <value>WSLc ist eine separate Microsoft Runtime mit eigener Datenverarbeitung.</value>
+    <value>WSLc ist eine separate Microsoft-Laufzeit mit eigener Datenverarbeitung.</value>
   </data>
   <data name="AboutNotesUpdatesHeader.Text" xml:space="preserve">
     <value>Direkte Updates und Versionsfeed</value>
@@ -2815,7 +2815,7 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
     <value>Updates erfordern einen installierten Direct Build. Dieser Entwicklungs- oder Ordner-Build kann nicht aktualisiert werden.</value>
   </data>
   <data name="UpdatesChecking" xml:space="preserve">
-    <value>GitHub Releases überprüfen...</value>
+    <value>GitHub Releases wird überprüft…</value>
   </data>
   <data name="UpdatesNoNewerRelease" xml:space="preserve">
     <value>Es ist keine neuere stabile Version verfügbar.</value>
@@ -3077,7 +3077,7 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
     <value>Logs konnten nicht gespeichert werden.</value>
   </data>
   <data name="ContainerFilter.PlaceholderText" xml:space="preserve">
-    <value>Container filtern</value>
+    <value>Container filtern…</value>
   </data>
   <data name="ContainerFilter.AutomationProperties.Name" xml:space="preserve">
     <value>Container filtern</value>
@@ -3388,7 +3388,7 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
     <value>Ports</value>
   </data>
   <data name="ContainerDetailsPropertyMountDestinations" xml:space="preserve">
-    <value>Mount Destinationen</value>
+    <value>Einhängeziele</value>
   </data>
   <data name="ContainerDetailsPropertyNetworks" xml:space="preserve">
     <value>Netzwerke</value>
@@ -3573,7 +3573,7 @@ Netzwerke: {11}</value>
     <value>Image-Abruf-Status</value>
   </data>
   <data name="ImagesSearch.PlaceholderText" xml:space="preserve">
-    <value>Images filtern</value>
+    <value>Images filtern…</value>
   </data>
   <data name="ImagesSearch.AutomationProperties.Name" xml:space="preserve">
     <value>Images filtern</value>
@@ -4234,7 +4234,7 @@ Ports: {5}</value>
     <value>Netzwerke lesen</value>
   </data>
   <data name="NetworksSearch.PlaceholderText" xml:space="preserve">
-    <value>Netzwerke filtern</value>
+    <value>Netzwerke filtern…</value>
   </data>
   <data name="NetworksSearch.AutomationProperties.Name" xml:space="preserve">
     <value>Netzwerke filtern</value>
@@ -4601,7 +4601,7 @@ Ports: {5}</value>
     <value>Ausgabebudget der Sandbox (MiB)</value>
   </data>
   <data name="AgentSandboxSettingsOutputBudgetDescription.Text" xml:space="preserve">
-    <value>Kumulative Ausgabezulage für jede neue Agenten-Sandbox.</value>
+    <value>Kumulatives Ausgabekontingent für jede neue Agenten-Sandbox.</value>
   </data>
   <data name="AgentSandboxSettingsDefaultsNote.Text" xml:space="preserve">
     <value>Standardeinstellungen gelten nur für neue Agent-Sandboxes. Ausgeführte Sandboxes und die PodWin-eigene Sitzung werden nicht in ihrer Größe geändert.</value>
@@ -5182,8 +5182,8 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerReadResourceUsage.Content" xml:space="preserve"><value>Ressourcenverbrauch lesen</value></data>
   <data name="ContainerReadResourceUsage.AutomationProperties.Name" xml:space="preserve"><value>Ressourcenverbrauch für die eigene Sitzung lesen</value></data>
   <data name="ResourceUsageNotRead" xml:space="preserve"><value>Der Ressourcenverbrauch wurde nicht gelesen.</value></data>
-  <data name="ResourceUsageReading" xml:space="preserve"><value>Ein Ressourcenverbrauchsmomentaufnahme wird gelesen…</value></data>
-  <data name="ResourceUsageRead" xml:space="preserve"><value>Ressourcenverbrauchsmomentaufnahme abgeschlossen.</value></data>
+  <data name="ResourceUsageReading" xml:space="preserve"><value>Eine Momentaufnahme des Ressourcenverbrauchs wird gelesen…</value></data>
+  <data name="ResourceUsageRead" xml:space="preserve"><value>Momentaufnahme des Ressourcenverbrauchs abgeschlossen.</value></data>
   <data name="ResourceUsageEmpty" xml:space="preserve"><value>Die Sitzung hat keine laufenden Container gemeldet.</value></data>
   <data name="ResourceUsageCanceled" xml:space="preserve"><value>Das Lesen des Ressourcenverbrauchs wurde abgebrochen.</value></data>
   <data name="ResourceUsageFailed" xml:space="preserve"><value>Das Lesen des Ressourcenverbrauchs ist fehlgeschlagen oder wurde abgebrochen. Die Ergebnisse sind unbekannt.</value></data>
@@ -5195,16 +5195,16 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ResourceUsageDisconnected" xml:space="preserve"><value>Verbinden Sie sich mit der laufenden PodWin-eigenen Sitzung, bevor Sie den Ressourcenverbrauch lesen.</value></data>
   <data name="ResourceUsageExternal" xml:space="preserve"><value>Der Ressourcenverbrauch ist nur für die verbundene PodWin-eigene Sitzung verfügbar, nicht für eine externe Sitzung.</value></data>
   <data name="ResourceUsageOwnerNotRunning" xml:space="preserve"><value>Die PodWin-eigene Sitzung muss als laufend bestätigt sein, bevor der Ressourcenverbrauch gelesen werden kann.</value></data>
-  <data name="ResourceUsageUnsupported" xml:space="preserve"><value>Dieser WSLc-Client unterstützt den qualifizierten Ressourcenverbrauch-Lesedurchgang nicht.</value></data>
+  <data name="ResourceUsageUnsupported" xml:space="preserve"><value>Dieser WSLc-Client unterstützt das qualifizierte Lesen des Ressourcenverbrauchs nicht.</value></data>
   <data name="ResourceUsageConsentTitle" xml:space="preserve"><value>Ressourcenverbrauch für „{0}“ (ID {1}) lesen?</value></data>
   <data name="ResourceUsageConsentSessionLabel" xml:space="preserve"><value>Sitzung</value></data>
   <data name="ResourceUsageConsentIdLabel" xml:space="preserve"><value>Sitzungs-ID</value></data>
-  <data name="ResourceUsageConsentExplanation" xml:space="preserve"><value>PodWin nimmt eine endliche Momentaufnahme der CPU- und Speicherauslastung laufender Container in dieser genauen PodWin-eigenen Sitzung vor. Es startet keine Überwachung und fragt nicht automatisch ab.</value></data>
+  <data name="ResourceUsageConsentExplanation" xml:space="preserve"><value>PodWin nimmt eine endliche Momentaufnahme der CPU- und Speicherauslastung laufender Container in dieser exakten PodWin-eigenen Sitzung vor. Es startet keine Überwachung und fragt nicht automatisch ab.</value></data>
   <data name="ResourceUsageConsentConfirm" xml:space="preserve"><value>Momentaufnahme lesen</value></data>
   <data name="ResourceUsageCancel" xml:space="preserve"><value>Abbrechen</value></data>
   <data name="ContainerResourceUsageDialog.Title" xml:space="preserve"><value>Ressourcenverbrauch</value></data>
   <data name="ContainerResourceUsageStale.Title" xml:space="preserve"><value>Veraltete Momentaufnahme</value></data>
-  <data name="ContainerResourceUsageStale.Message" xml:space="preserve"><value>Vorherige Werte sind nicht aktuell. Das Aktualisieren erfordert eine neue Bestätigung für die genaue eigene Sitzung.</value></data>
+  <data name="ContainerResourceUsageStale.Message" xml:space="preserve"><value>Vorherige Werte sind nicht aktuell. Das Aktualisieren erfordert eine neue Bestätigung für genau diese eigene Sitzung.</value></data>
   <data name="ContainerResourceUsageContainerHeader.Text" xml:space="preserve"><value>Container</value></data>
   <data name="ContainerResourceUsageIdHeader.Text" xml:space="preserve"><value>Container-ID</value></data>
   <data name="ContainerResourceUsageCpuHeader.Text" xml:space="preserve"><value>CPU</value></data>
