@@ -8,6 +8,9 @@ published-port rows.
 ContainerActions selects a full-ID, running synthetic container in Dark theme,
 opens and cancels Stop and Delete confirmations, verifies their exact target and
 default-off Delete options, and requires zero container mutations.
+ContainerStart selects a full-ID, exited synthetic container, verifies Start is
+offered in row and details actions, accepts exact-target consent, and requires one
+Start and a refresh that observes Running.
 Copy buttons use a fixture-whitelisted in-memory sink; the Windows clipboard is
 neither read nor changed. Close/reopen resets reveal.
 EvidenceDirectory, when supplied, must already exist and receives only images
@@ -287,6 +290,8 @@ param(
     [switch] $ContainerDetails,
     [Parameter(ParameterSetName = 'ContainerActions')]
     [switch] $ContainerActions,
+    [Parameter(ParameterSetName = 'ContainerStart')]
+    [switch] $ContainerStart,
     [Parameter(ParameterSetName = 'PrerequisiteRetry')]
     [switch] $PrerequisiteRetry,
     [switch] $Arm64,
@@ -6695,6 +6700,109 @@ function Assert-PseudoLocaleContainerDetails {
     Write-Host 'PASS: pseudo-localized Container details Overview and Inspect cards render aligned, wrapped, and inside the 900x640 dialog with zero extra dispatch.'
 }
 
+function Assert-ContainerStart {
+    Set-DialogAppearance 'Dark'
+    (Wait-ForUi { By-Id 'NavigateContainers' } 'the Containers navigation item').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    (Open-SessionPickerReady).GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-ForUi { By-Name 'UI smoke' } 'fake container-start session').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Invoke-Button 'ConnectButton'
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi { -not (By-Id 'PrimaryButton') } `
+        'connection confirmation to finish closing'
+    Start-Sleep -Milliseconds 250
+    $trace = $connectedTrace
+    Assert-Calls 2 $trace
+
+    Invoke-Button 'ContainerDetails_' -Prefix
+    Invoke-Button 'ContainerDetailsActions'
+    $detailsStart = Wait-ForUi { By-Id 'ContainerDetailsStart' } 'enabled details Start action'
+    if (-not $detailsStart.Current.IsEnabled) {
+        throw "Container details Start was disabled: $($detailsStart.Current.HelpText)"
+    }
+    Invoke-Button 'ContainerDetailsHeaderClose'
+    $null = Wait-ForUi { -not (By-Id 'ContainerDetailsTabs') } `
+        'container-start details to close'
+    $trace += ',gate:Inspect,info,inspect,details:closed'
+    Assert-Calls 2 $trace
+
+    Invoke-Button 'ContainerActions_' -Prefix
+    $start = Wait-ForUi { By-IdPrefix 'ContainerStartAction_' } 'enabled row Start action'
+    if (-not $start.Current.IsEnabled) {
+        throw "Container row Start was disabled: $($start.Current.HelpText)"
+    }
+    Invoke-Button 'ContainerStartAction_' -Prefix
+    $null = Wait-ForUi { By-Id 'ConsentFieldValue0' } `
+        'specific synthetic container Start confirmation'
+    Start-Sleep -Milliseconds 250
+    Assert-FocusedId 'CloseButton' 'Cancel is the default container Start action'
+    if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne 'smoke-web' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue1')) -cne 'aaaaaaaaaaaa' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'UI smoke') {
+        throw 'The container Start confirmation did not name the exact target and session.'
+    }
+    Invoke-Button 'PrimaryButton'
+    $containerStartId = [string]::new([char] 'a', 64)
+    $expectedStartStatus = Get-ResourceValue 'ContainersStartSucceeded'
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    $observedStartSucceeded = $false
+    $lastStateDiagnostic = '<unset>'
+    $lastStatusDiagnostic = '<unset>'
+    do {
+        try {
+            $row = By-Id "ContainerItem_$containerStartId"
+            $state = if ($row) {
+                Find-DescendantByIdPrefix $row "ContainerStateCell_$containerStartId"
+            } else {
+                By-Id "ContainerStateCell_$containerStartId"
+            }
+            $status = By-Id 'ContainerActionStatus'
+            $stateDiagnostic = if ($state) {
+                "$($state.Current.AutomationId)=$($state.Current.Name)"
+            } else { '<missing>' }
+            $statusDiagnostic = if ($status) {
+                Read-ElementText $status
+            } else { '<missing>' }
+            if ($stateDiagnostic -cne $lastStateDiagnostic) {
+                Write-Host "DIAG: Container Start state changed: $stateDiagnostic"
+                $lastStateDiagnostic = $stateDiagnostic
+            }
+            if ($statusDiagnostic -cne $lastStatusDiagnostic) {
+                Write-Host "DIAG: ContainerActionStatus changed: $statusDiagnostic"
+                $lastStatusDiagnostic = $statusDiagnostic
+            }
+            if ($state -and $state.Current.Name -ceq 'Running' -and $status -and
+                $statusDiagnostic -ceq $expectedStartStatus) {
+                $observedStartSucceeded = $true
+                break
+            }
+        }
+        catch { }
+        Start-Sleep -Milliseconds 100
+    } while ([DateTime]::UtcNow -lt $deadline)
+    if (-not $observedStartSucceeded) {
+        $stateNames = @($window.FindAll(
+            [System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.Condition]::TrueCondition) |
+                Where-Object {
+                    ([string] $_.Current.AutomationId).StartsWith(
+                        'ContainerStateCell_', [StringComparison]::Ordinal)
+                } |
+                ForEach-Object { "$($_.Current.AutomationId)=$($_.Current.Name)" })
+        $status = By-Id 'ContainerActionStatus'
+        $statusText = if ($status) {
+            Read-ElementText $status
+        } else { '<missing>' }
+        Write-Host "DIAG: Container Start timeout. State cells: $($stateNames -join ', '). Action status: $statusText"
+        throw "Timed out waiting for the Start success outcome. State cells: $($stateNames -join ', '). Action status: $statusText"
+    }
+    $trace += ',gate:ContainerCreateStartStopDelete,info,container-start,gate:Inventory,info,containers,images'
+    Assert-Calls 4 $trace
+    Write-Host "PASS: row and details offered Start; one exact Start produced an observed Running refresh with no Restart; $trace"
+}
+
+
 function Assert-ContainerDetails {
     (Wait-ForUi { By-Id 'NavigateSettings' } 'Settings navigation').
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -12905,6 +13013,7 @@ try {
     if ($RetainedReusablePlainClose -or $RetainedReusableClose -or $RetainedReusableSettingsClose -or $RetainedReusableCancelRaceClose) { $startInfo.Arguments = '--native-smoke-retained-reusable' }
     if ($LargeInventory) { $startInfo.Arguments = '--native-smoke-large-inventory' }
     if ($ContainerActions) { $startInfo.Arguments = '--native-smoke-container-actions' }
+    if ($ContainerStart) { $startInfo.Arguments = '--native-smoke-container-start' }
     if ($Volumes) { $startInfo.Arguments = '--native-smoke-volumes' }
     if ($LongSessionName) { $startInfo.Arguments = '--native-smoke-long-session-name' }
     if ($SecondInstance) { $startInfo.Arguments = '--native-smoke-single-instance' }
@@ -12978,7 +13087,7 @@ try {
     elseif ($ContainerDetails) {
         'ContainerDetails'
     }
-    elseif ($ContainerActions) {
+    elseif ($ContainerActions -or $ContainerStart) {
         'ContainerDetails'
     }
     elseif ($PSCmdlet.ParameterSetName -eq 'Startup') {
@@ -13188,6 +13297,11 @@ try {
     if ($ContainerActions) {
         $phase = 'synthetic container actions'
         Assert-ContainerActions
+        return
+    }
+    if ($ContainerStart) {
+        $phase = 'synthetic container start'
+        Assert-ContainerStart
         return
     }
 

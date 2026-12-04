@@ -90,6 +90,62 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task ContainerStartScenarioCountsOneStartAndRefreshObservesRunning()
+    {
+        var fake = NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.ContainerStartArgument]);
+        var session = new RuntimeSession(69, "UI smoke");
+        var context = new RuntimeCapabilityContext(
+            "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        var stopped = await fake.RunAsync(
+            ["--session", session.Name, "container", "list", "--all", "--no-trunc", "--format", "json"],
+            default);
+        var stoppedInspect = await fake.RunAsync(
+            ["--session", session.Name, "container", "inspect", "--format", "json",
+                NativeSmokeRuntime.ContainerActionsId],
+            default);
+
+        Assert.Contains("\"State\":\"exited\"", stopped.StandardOutput, StringComparison.Ordinal);
+        Assert.Equal(0, stoppedInspect.ExitCode);
+        Assert.Contains(NativeSmokeRuntime.ContainerActionsId, stoppedInspect.StandardOutput,
+            StringComparison.Ordinal);
+        Assert.Contains("\"Status\":\"exited\"", stoppedInspect.StandardOutput,
+            StringComparison.Ordinal);
+        await fake.RunAsync(
+            ContainerLifecycleCommandBuilder.BuildStart(
+                session, NativeSmokeRuntime.ContainerActionsId, context),
+            default);
+        var runningInspect = await fake.RunAsync(
+            ["--session", session.Name, "container", "inspect", "--format", "json",
+                NativeSmokeRuntime.ContainerActionsId],
+            default);
+        var running = await fake.RunAsync(
+            ["--session", session.Name, "container", "list", "--all", "--no-trunc", "--format", "json"],
+            default);
+
+        Assert.Equal(1, fake.ContainerMutations);
+        Assert.Contains("container-start", fake.Trace, StringComparison.Ordinal);
+        Assert.DoesNotContain("container-restart", fake.Trace, StringComparison.Ordinal);
+        Assert.Contains("\"Status\":\"running\"", runningInspect.StandardOutput,
+            StringComparison.Ordinal);
+        Assert.Contains("\"State\":\"running\"", running.StandardOutput, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ContainerStartNativeJourneyIsPinnedToRowAndDetailsStart()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains("[switch] $ContainerStart", script, StringComparison.Ordinal);
+        Assert.Contains("--native-smoke-container-start", script, StringComparison.Ordinal);
+        Assert.Contains("ContainerDetailsStart", script, StringComparison.Ordinal);
+        Assert.Contains("ContainerStartAction_", script, StringComparison.Ordinal);
+        Assert.Contains("one exact Start produced an observed Running refresh with no Restart",
+            script, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ResourceUsageNativeScenarioCountsOnlyConfirmedFiniteReads()
     {
         var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.OwnedSessionArgument]);

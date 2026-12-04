@@ -3343,6 +3343,12 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ContainersSelectionMultiple" xml:space="preserve">
     <value>Sélectionnez un seul conteneur pour voir son résumé. Copier les ID complets copie tous les conteneurs sélectionnés.</value>
   </data>
+  <data name="ContainerStartAction.Text" xml:space="preserve">
+    <value>Démarrer</value>
+  </data>
+  <data name="ContainerStartAction.AutomationProperties.Name" xml:space="preserve">
+    <value>Démarrer</value>
+  </data>
   <data name="ContainerStopAction.Text" xml:space="preserve">
     <value>Arrêter</value>
   </data>
@@ -3372,6 +3378,15 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   </data>
   <data name="ContainersActionFieldId" xml:space="preserve">
     <value>ID court</value>
+  </data>
+  <data name="ContainersStartTitle" xml:space="preserve">
+    <value>Démarrer le conteneur {0} ?</value>
+  </data>
+  <data name="ContainersStartExplanation" xml:space="preserve">
+    <value>Démarrer {0} ({1}) dans cette session précise. Le conteneur existant sera démarré sans être recréé.</value>
+  </data>
+  <data name="ContainersStartConfirm" xml:space="preserve">
+    <value>Démarrer le conteneur</value>
   </data>
   <data name="ContainersStopTitle" xml:space="preserve">
     <value>Arrêter le conteneur {0} ?</value>
@@ -3436,6 +3451,9 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ContainersActionUnavailableClient" xml:space="preserve">
     <value>Les mutations de conteneur nécessitent une version validée du client WSLc.</value>
   </data>
+  <data name="ContainersActionUnavailableNotStopped" xml:space="preserve">
+    <value>Le conteneur n'est pas formellement arrêté et ne peut pas être démarré.</value>
+  </data>
   <data name="ContainersActionUnavailableNotRunning" xml:space="preserve">
     <value>Le conteneur n'est pas en cours d'exécution et ne peut pas être arrêté.</value>
   </data>
@@ -3447,6 +3465,12 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   </data>
   <data name="ContainersActionRefreshUnknown" xml:space="preserve">
     <value>L'action du conteneur a réussi, mais l'actualisation de l'inventaire requise a échoué. Le résultat actuel est inconnu.</value>
+  </data>
+  <data name="ContainersStartSucceeded" xml:space="preserve">
+    <value>Le conteneur a été démarré et l'inventaire a confirmé qu'il est en cours d'exécution.</value>
+  </data>
+  <data name="ContainersStartAcceptedExited" xml:space="preserve">
+    <value>Le conteneur a accepté le démarrage, mais l'inventaire a constaté qu'il s'était arrêté. Il n'a été ni relancé ni supprimé automatiquement.</value>
   </data>
   <data name="ContainersStopSucceeded" xml:space="preserve">
     <value>Le conteneur a été arrêté et l'inventaire a été actualisé.</value>
