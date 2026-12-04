@@ -91,6 +91,12 @@ public sealed class ImageMutationUiTests
         Assert.DoesNotContain("ContentDialogButton.Primary", source, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void ImageMutationDialogUncheckedForceMapsToFalse()
+    {
+        Assert.False(ImageMutationResultMapping.ForceSelected(false));
+    }
+
     [Theory]
     [InlineData(ImageMutationErrorCodes.InUse, "ImagesMutationItemInUse")]
     [InlineData(ImageMutationErrorCodes.ImageNotFound, "ImagesMutationItemMissing")]
@@ -278,13 +284,19 @@ public sealed class ImageMutationUiTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task InUseRemoveRequiresExplicitForceOptIn(bool force)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task InUseRemoveRequiresExplicitForceOptIn(bool force, bool usageUnknown)
     {
-        var inventory = Inventory(
-            [new("container", "web", "smoke:latest", "running", "Up", "")],
-            used: true);
+        var inventory = usageUnknown
+            ? new Inventory(
+                [new("", "smoke", "latest", "running", "Up", "")],
+                [new(imageId, "smoke", "latest", "1 MB")],
+                DateTimeOffset.UtcNow)
+            : Inventory(
+                [new("container", "web", "smoke:latest", "running", "Up", "")],
+                used: true);
         var (model, row) = ReadyModel(inventory);
         var runner = new FakeRunner();
 

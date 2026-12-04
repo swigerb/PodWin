@@ -66,7 +66,8 @@ internal static class ImageMutationDialog
             FocusClose(dialog);
         };
         var result = await ContentDialogPresenter.ShowAsync(dialog, cancellationToken);
-        return new(result == ContentDialogResult.Primary, force?.IsChecked == true);
+        return new(result == ContentDialogResult.Primary,
+            ImageMutationResultMapping.ForceSelected(force?.IsChecked));
     }
 
     private static void FocusClose(ContentDialog dialog) =>
