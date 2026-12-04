@@ -23,6 +23,7 @@ internal static class DarkCrashDialog
     private const uint WM_DESTROY = 0x0002;
     private const uint WM_KEYDOWN = 0x0100;
     private const uint WM_SETFONT = 0x0030;
+    private const uint WM_APP_LAYOUT = 0x8000;
     private const uint WM_CTLCOLORDLG = 0x0136;
     private const uint WM_CTLCOLORSTATIC = 0x0138;
     private const uint DM_SETDEFID = 0x0401;
@@ -198,8 +199,12 @@ internal static class DarkCrashDialog
                     ApplyMessageFontAndLayout(window);
                     SetDlgItemTextW(window, contentControlId, activeText);
                     _ = SendMessageW(window, DM_SETDEFID, closeControlId, 0);
+                    _ = PostMessageW(window, WM_APP_LAYOUT, 0, 0);
                     _ = SetFocus(GetDlgItem(window, closeControlId));
                     return 0;
+                case WM_APP_LAYOUT:
+                    ApplyMessageFontAndLayout(window);
+                    return 1;
                 case WM_CTLCOLORDLG:
                 case WM_CTLCOLORSTATIC:
                     _ = SetTextColor(wParam, darkForegroundColor);
@@ -261,6 +266,11 @@ internal static class DarkCrashDialog
 
     private static void ApplyMessageFontAndLayout(nint dialog)
     {
+        if (messageFont != 0)
+        {
+            _ = DeleteObject(messageFont);
+            messageFont = 0;
+        }
         var metrics = new NonClientMetrics
         {
             Size = (uint)Marshal.SizeOf<NonClientMetrics>()
@@ -519,6 +529,10 @@ internal static class DarkCrashDialog
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern nint SendMessageW(nint window, uint message, nint wParam, nint lParam);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool PostMessageW(nint window, uint message, nint wParam, nint lParam);
 
     [DllImport("user32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
