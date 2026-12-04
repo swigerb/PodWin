@@ -223,14 +223,17 @@ public sealed class OwnedRuntimeTelemetryTests
         harness.Script($"[Console]::Write({Quote(Fixture(true))}); Start-Sleep -Seconds 60");
         using var cancellation = new CancellationTokenSource();
         var reader = harness.Telemetry.CreateEventSource(harness.Target).SubscribeAsync(cancellation.Token).GetAsyncEnumerator();
+        var pending = reader.MoveNextAsync().AsTask();
+        var bodyFailed = false;
         try
         {
-            Assert.True(await reader.MoveNextAsync().AsTask().WaitAsync(timeout));
+            Assert.True(await pending.WaitAsync(timeout));
             using var child = Process.GetProcessById(int.Parse(await ReadMarkerAsync(harness.Marker), CultureInfo.InvariantCulture));
             if (cancel)
             {
                 cancellation.Cancel();
-                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reader.MoveNextAsync().AsTask().WaitAsync(timeout));
+                pending = reader.MoveNextAsync().AsTask();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending.WaitAsync(timeout));
             }
             await reader.DisposeAsync().AsTask().WaitAsync(timeout);
             await child.WaitForExitAsync().WaitAsync(timeout);
@@ -238,7 +241,15 @@ public sealed class OwnedRuntimeTelemetryTests
             await harness.Owner.DisposeAsync().AsTask().WaitAsync(timeout);
             Assert.True(harness.Native.Disposed);
         }
-        finally { await reader.DisposeAsync(); }
+        catch
+        {
+            bodyFailed = true;
+            throw;
+        }
+        finally
+        {
+            await DisposeIteratorAfterBodyAsync(reader, cancellation, pending, timeout, bodyFailed);
+        }
     }
 
     [Theory]
@@ -251,6 +262,7 @@ public sealed class OwnedRuntimeTelemetryTests
         using var cancellation = new CancellationTokenSource();
         var reader = harness.Telemetry.CreateEventSource(harness.Target).SubscribeAsync(cancellation.Token).GetAsyncEnumerator();
         var pending = reader.MoveNextAsync().AsTask();
+        var bodyFailed = false;
         try
         {
             await WaitForFile(harness.Marker);
@@ -269,23 +281,15 @@ public sealed class OwnedRuntimeTelemetryTests
             Assert.Equal(checks, harness.Prerequisites.Calls.Count);
             Assert.Equal(terminated ? SessionState.Stopped : SessionState.Unknown, harness.Owner.Lifecycle!.State);
         }
+        catch
+        {
+            bodyFailed = true;
+            throw;
+        }
         finally
         {
-            cancellation.Cancel();
-            try
-            {
-                await pending.WaitAsync(timeout);
-            }
-            catch (Exception)
-            {
-            }
-            try
-            {
-                await reader.DisposeAsync().AsTask().WaitAsync(timeout);
-            }
-            catch (Exception)
-            {
-            }
+            await DisposeIteratorAfterBodyAsync(reader, cancellation, pending, timeout,
+                bodyFailed);
         }
     }
 
@@ -297,6 +301,7 @@ public sealed class OwnedRuntimeTelemetryTests
         using var cancellation = new CancellationTokenSource();
         var reader = harness.Telemetry.CreateEventSource(harness.Target).SubscribeAsync(cancellation.Token).GetAsyncEnumerator();
         var pending = reader.MoveNextAsync().AsTask();
+        var bodyFailed = false;
         try
         {
             await WaitForFile(harness.Marker);
@@ -312,23 +317,14 @@ public sealed class OwnedRuntimeTelemetryTests
             Assert.Equal(SessionState.Unknown, harness.Owner.Lifecycle!.State);
             await harness.Owner.DisposeAsync().AsTask().WaitAsync(timeout);
         }
+        catch
+        {
+            bodyFailed = true;
+            throw;
+        }
         finally
         {
-            cancellation.Cancel();
-            try
-            {
-                await pending.WaitAsync(timeout);
-            }
-            catch (Exception)
-            {
-            }
-            try
-            {
-                await reader.DisposeAsync().AsTask().WaitAsync(timeout);
-            }
-            catch (Exception)
-            {
-            }
+            await DisposeIteratorAfterBodyAsync(reader, cancellation, pending, timeout, bodyFailed);
         }
     }
 
@@ -398,6 +394,30 @@ public sealed class OwnedRuntimeTelemetryTests
         await foreach (var row in stream)
             rows.Add(row);
         return rows;
+    }
+
+    private static async Task DisposeIteratorAfterBodyAsync(
+        IAsyncDisposable reader, CancellationTokenSource cancellation, Task pending,
+        TimeSpan timeout, bool bodyFailed)
+    {
+        cancellation.Cancel();
+        try
+        {
+            await pending.WaitAsync(timeout);
+        }
+        catch (Exception)
+        {
+        }
+
+        try
+        {
+            await reader.DisposeAsync().AsTask().WaitAsync(timeout);
+        }
+        catch (Exception)
+        {
+            if (!bodyFailed)
+                throw;
+        }
     }
 
     private static async Task WaitForFile(string path)

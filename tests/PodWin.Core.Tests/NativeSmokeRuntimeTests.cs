@@ -1650,11 +1650,12 @@ public sealed class NativeSmokeRuntimeTests
                 if ($env:PODWIN_PREFER_GIT -eq 'true') {
                     Push-Location -LiteralPath (Join-Path $PSScriptRoot '..')
                     try {
-                        & git.exe init -q 2>$null
-                        & git.exe -c user.name='Brian Swiger' `
-                            -c user.email=1630580+swigerb@users.noreply.github.com `
+                        & git.exe -c commit.gpgsign=false -c core.hooksPath= init -q 2>$null
+                        & git.exe -c commit.gpgsign=false -c core.hooksPath= `
+                            -c user.name='PodWinTest' `
+                            -c user.email='test@example.invalid' `
                             commit -q --allow-empty -m test
-                        $expectedGit = (& git.exe rev-parse --short=12 HEAD).Trim()
+                        $expectedGit = (& git.exe -c commit.gpgsign=false -c core.hooksPath= rev-parse --short=12 HEAD).Trim()
                     }
                     finally { Pop-Location }
                     $expectedScreenshot = "settings-about-expanded-$expectedGit-Behavior"
@@ -1689,6 +1690,11 @@ public sealed class NativeSmokeRuntimeTests
                 RedirectStandardError = true,
                 RedirectStandardInput = true
             };
+            start.Environment["PSModulePath"] =
+                Path.Combine(Path.GetDirectoryName(start.FileName)!, "Modules");
+            start.Environment["GIT_TERMINAL_PROMPT"] = "0";
+            start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
+            start.Environment["GIT_CONFIG_GLOBAL"] = "NUL";
             start.Environment["PODWIN_HARNESS"] = Path.Combine(
                 AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
             start.Environment["PODWIN_EXPECT_HEAD_FAILURE"] =
@@ -1708,7 +1714,9 @@ public sealed class NativeSmokeRuntimeTests
             process.StandardInput.Close();
             var outputTask = process.StandardOutput.ReadToEndAsync();
             var errorTask = process.StandardError.ReadToEndAsync();
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+            var processTimeout = TimeSpan.FromSeconds(120);
+            var streamTimeout = TimeSpan.FromSeconds(10);
+            using var timeout = new CancellationTokenSource(processTimeout);
             try
             {
                 await process.WaitForExitAsync(timeout.Token);
@@ -1716,16 +1724,64 @@ public sealed class NativeSmokeRuntimeTests
             catch (OperationCanceledException)
             {
                 process.Kill(entireProcessTree: true);
-                await process.WaitForExitAsync();
-                var partialOutput = await outputTask;
-                var partialError = await errorTask;
+                try
+                {
+                    await process.WaitForExitAsync().WaitAsync(streamTimeout);
+                }
+                catch (TimeoutException)
+                {
+                }
+
+                string partialOutput;
+                string partialError;
+                try
+                {
+                    await Task.WhenAll(outputTask, errorTask).WaitAsync(streamTimeout);
+                    partialOutput = outputTask.IsCompletedSuccessfully
+                        ? await outputTask
+                        : "<stream still open>";
+                    partialError = errorTask.IsCompletedSuccessfully
+                        ? await errorTask
+                        : "<stream still open>";
+                }
+                catch (Exception)
+                {
+                    partialOutput = outputTask.IsCompletedSuccessfully
+                        ? await outputTask
+                        : "<stream still open>";
+                    partialError = errorTask.IsCompletedSuccessfully
+                        ? await errorTask
+                        : "<stream still open>";
+                }
                 throw new InvalidOperationException(
-                    $"About screenshot head behavior test timed out after 120 seconds. " +
+                    $"About screenshot head behavior test timed out after {processTimeout.TotalSeconds:0} seconds. " +
                     $"Partial stdout: {partialOutput}\nPartial stderr: {partialError}");
             }
 
-            var output = await outputTask;
-            var error = await errorTask;
+            string output;
+            string error;
+            try
+            {
+                await Task.WhenAll(outputTask, errorTask).WaitAsync(streamTimeout);
+                output = outputTask.IsCompletedSuccessfully
+                    ? await outputTask
+                    : "<stream still open>";
+                error = errorTask.IsCompletedSuccessfully
+                    ? await errorTask
+                    : "<stream still open>";
+            }
+            catch (TimeoutException)
+            {
+                output = outputTask.IsCompletedSuccessfully
+                    ? await outputTask
+                    : "<stream still open>";
+                error = errorTask.IsCompletedSuccessfully
+                    ? await errorTask
+                    : "<stream still open>";
+                throw new InvalidOperationException(
+                    $"About screenshot head behavior test stream read timed out after {streamTimeout.TotalSeconds:0} seconds. " +
+                    $"Partial stdout: {output}\nPartial stderr: {error}");
+            }
             Assert.True(process.ExitCode == 0, $"Output: {output}\nError: {error}");
             Assert.Contains(
                 expectExplicitFailure ? "EXPLICIT_FAILURE_PASS" : "BEHAVIOR_PASS",
