@@ -2054,6 +2054,75 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task WaitInViewportRejectsBoundsOutsideTheViewportChain()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-InViewport", "Test-RectInside"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $TimeoutSeconds = 0.7
+            function Assert-Running { }
+            $viewport = [System.Windows.Rect]::new(100, 100, 400, 300)
+            $bounds = [System.Windows.Rect]::new(500, 100, 100, 50)
+            $current = [pscustomobject]@{
+                IsOffscreen = $false
+                IsKeyboardFocusable = $false
+                BoundingRectangle = $bounds
+            }
+            $element = [pscustomobject]@{ Current = $current }
+            $element | Add-Member -MemberType ScriptMethod -Name GetSupportedPatterns -Value { @() }
+            $element | Add-Member -MemberType ScriptMethod -Name SetFocus -Value { }
+            function Get-ViewportChain($Element, [scriptblock] $Reacquire, [string] $Description) {
+                [pscustomobject]@{ Element = $Element; Rect = $viewport; Viewers = @() }
+            }
+            try {
+                Wait-InViewport { $element } 'outside test' -PreserveFocus
+            }
+            catch {
+                Write-Output "Caught=$($_.Exception.Message)"
+            }
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Wait-InViewport outside-bound test failed: {run.Output}\n{run.Error}");
+        Assert.Contains("Caught=outside test must settle with positive, on-screen bounds wholly inside its viewport.",
+            run.Output, StringComparison.Ordinal);
+        Assert.Contains("ViewportWaitFailed", run.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WaitInViewportAcceptsFullyContainedBounds()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-InViewport", "Test-RectInside"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $TimeoutSeconds = 2
+            function Assert-Running { }
+            $viewport = [System.Windows.Rect]::new(100, 100, 400, 300)
+            $bounds = [System.Windows.Rect]::new(150, 150, 100, 50)
+            $current = [pscustomobject]@{
+                IsOffscreen = $false
+                IsKeyboardFocusable = $false
+                BoundingRectangle = $bounds
+            }
+            $element = [pscustomobject]@{ Current = $current }
+            $element | Add-Member -MemberType ScriptMethod -Name GetSupportedPatterns -Value { @() }
+            $element | Add-Member -MemberType ScriptMethod -Name SetFocus -Value { }
+            function Get-ViewportChain($Element, [scriptblock] $Reacquire, [string] $Description) {
+                [pscustomobject]@{ Element = $Element; Rect = $viewport; Viewers = @() }
+            }
+            try {
+                Wait-InViewport { $element } 'contained test' -PreserveFocus | Out-Null
+            }
+            catch {
+                throw "Contained bounds unexpectedly failed: $($_.Exception.Message)"
+            }
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Wait-InViewport contained-bound test failed: {run.Output}\n{run.Error}");
+    }
+
+    [Fact]
     public async Task ViewportWalkRetriesUiElementLossOnceAndReportsExhaustion()
     {
         var run = await RunExtractedHarnessFunctionsAsync(
