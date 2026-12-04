@@ -419,7 +419,10 @@ public sealed class ResponsivePageSourceContractTests
 
         var code = SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs");
         Assert.Contains("MinListHeight", code, StringComparison.Ordinal);
-        Assert.Contains("BoundedViewport.Cap(size.Height, NarrowPaneShare)", code, StringComparison.Ordinal);
+        Assert.Contains("ContainerInspectorLayout.NarrowViewportHeight", code, StringComparison.Ordinal);
+        Assert.Contains(
+            "ContainerInspectorLayout",
+            code, StringComparison.Ordinal);
         Assert.Contains("TextScaleFactor", code, StringComparison.Ordinal);
         Assert.Contains("ContainerSelectionTarget.Visibility", code, StringComparison.Ordinal);
         Assert.Contains("var paneChrome = ContainerSelectionPane.Padding.Top", code, StringComparison.Ordinal);
@@ -427,6 +430,7 @@ public sealed class ResponsivePageSourceContractTests
             "size.Height - MinListHeight - ContainerInventoryHeader.ActualHeight -",
             code, StringComparison.Ordinal);
         Assert.Contains("ContainerContentLayout.RowSpacing - paneChrome", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("DesiredSize", code, StringComparison.Ordinal);
         Assert.Contains("var viewport = FindDescendant<ScrollViewer>(ContainerList);", code, StringComparison.Ordinal);
         Assert.Contains("var offset = viewport?.VerticalOffset;", code, StringComparison.Ordinal);
         Assert.Contains("ContainerList.SelectedItems.OfType<ContainerSummary>().FirstOrDefault()", code,
