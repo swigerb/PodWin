@@ -1,5 +1,6 @@
 using PodWin.Core;
 using PodWin.Presentation;
+using System.Xml.Linq;
 
 namespace PodWin.Core.Tests;
 
@@ -96,32 +97,41 @@ public sealed class EnvironmentActionsTests
 
         var xaml = SourceTree.Read(@"src\PodWin.App\EnvironmentPage.xaml");
         var resources = SourceTree.Read(@"src\PodWin.App\Strings\en-US\Resources.resw");
-        Assert.Contains(
-            "x:Uid=\"EnvironmentDiscoverConnectedCaption\"", xaml, StringComparison.Ordinal);
-        Assert.Contains(
-            "Style=\"{StaticResource PodWinCaptionStyle}\"", xaml, StringComparison.Ordinal);
-        Assert.Contains(
-            "AutomationProperties.AutomationId=\"EnvironmentDiscoverConnectedCaption\"",
-            xaml, StringComparison.Ordinal);
-        Assert.Contains(
-            "<TextBlock x:Uid=\"EnvironmentDiscoverConnectedCaption\"" + System.Environment.NewLine +
-            "                                           Style=\"{StaticResource PodWinCaptionStyle}\"" +
-            System.Environment.NewLine +
-            "                                           Opacity=\"0\"" + System.Environment.NewLine +
-            "                                           AutomationProperties.AccessibilityView=\"Raw\" />",
-            xaml, StringComparison.Ordinal);
-        Assert.Contains(
-            "Visibility=\"{x:Bind local:EnvironmentPage.StatusVisibility(ViewModel.IsDiscoveryHelpVisible), Mode=OneWay}\"",
-            xaml, StringComparison.Ordinal);
-        Assert.Contains(
-            "SizeChanged=\"EnvironmentContent_SizeChanged\"", xaml, StringComparison.Ordinal);
-        var page = SourceTree.Read(@"src\PodWin.App\EnvironmentPage.xaml.cs");
-        Assert.Contains(
-            "if (e.NewSize.Height > EnvironmentContent.MinHeight)" + System.Environment.NewLine +
-            "            EnvironmentContent.MinHeight = e.NewSize.Height;",
-            page, StringComparison.Ordinal);
-        Assert.Contains(
-            "name=\"EnvironmentDiscoverConnectedCaption.Text\"",
+        var document = XDocument.Parse(xaml);
+        var ui = document.Root!.Name.Namespace;
+        var xamlNamespace = XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml");
+        var caption = Assert.Single(document.Descendants(ui + "TextBlock"), element =>
+            (string?)element.Attribute(xamlNamespace + "Uid") == "EnvironmentDiscoverConnectedCaption" &&
+            (string?)element.Attribute("Opacity") == "0");
+        Assert.Equal("{StaticResource PodWinCaptionStyle}", (string?)caption.Attribute("Style"));
+        Assert.Equal("Raw", (string?)caption.Attribute("AutomationProperties.AccessibilityView"));
+        Assert.Null(caption.Attribute("IsTextSelectionEnabled"));
+
+        var visibleCaption = Assert.Single(document.Descendants(ui + "TextBlock"), element =>
+            (string?)element.Attribute(xamlNamespace + "Name") == "EnvironmentDiscoverConnectedCaption");
+        Assert.Equal(
+            "{x:Bind local:EnvironmentPage.StatusVisibility(ViewModel.IsDiscoveryHelpVisible), Mode=OneWay}",
+            (string?)visibleCaption.Attribute("Visibility"));
+        Assert.Equal(
+            "EnvironmentDiscoverConnectedCaption",
+            (string?)visibleCaption.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("EnvironmentContent_SizeChanged",
+            (string?)Assert.Single(document.Descendants(ui + "StackPanel"), element =>
+                (string?)element.Attribute(xamlNamespace + "Name") == "EnvironmentContent")
+                .Attribute("SizeChanged"));
+
+        var code = SourceTree.Read(@"src\PodWin.App\EnvironmentPage.xaml.cs");
+        var sizeChanged = Method(code, "private void EnvironmentContent_SizeChanged");
+        Assert.Contains("contentHeight.TryGetReservedMinHeight(", sizeChanged, StringComparison.Ordinal);
+        Assert.Contains("EnvironmentContent.ClearValue", sizeChanged, StringComparison.Ordinal);
+        Assert.Contains("uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;",
+            code, StringComparison.Ordinal);
+        Assert.Contains("uiSettings.TextScaleFactorChanged -= TextScaleFactor_Changed;",
+            code, StringComparison.Ordinal);
+        var reset = Method(code, "private void ResetContentHeight");
+        Assert.Contains("contentHeight.Reset()", reset, StringComparison.Ordinal);
+        Assert.Contains("EnvironmentContent.ClearValue", reset, StringComparison.Ordinal);
+        Assert.Contains("name=\"EnvironmentDiscoverConnectedCaption.Text\"",
             resources, StringComparison.Ordinal);
     }
 
