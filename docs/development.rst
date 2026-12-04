@@ -428,10 +428,13 @@ Each Release publish explicitly targets its runtime (``win-x64`` or
 ``win-arm64``), and checks for ``PodWin.pri`` in its architecture-specific
 ``artifacts\ci`` output. A missing resource fails the check.
 ``tools\Test-PriResources.ps1`` then dumps the index with ``makepri`` and
-fails unless every ``Resources.resw`` key is present with its exact en-US
-value; on x64, ``tools\Test-PriResourcesGate.ps1`` proves it rejects changed,
-extra, removed, and corrupt input. This does not replace native ARM64 or
-clean-machine release acceptance.
+fails unless every ``Resources.resw`` key for each approved locale is present
+with its exact value and no unapproved language candidate exists. The
+``PodWinApprovedLocales`` property in ``src\PodWin.App\PodWin.App.csproj`` is
+the release gate; 1.3.0 ships only en-US. On x64,
+``tools\Test-PriResourcesGate.ps1`` proves the check rejects changed, extra,
+removed, unapproved-locale, and corrupt input. This does not replace native
+ARM64 or clean-machine release acceptance.
 Manual runs separately publish ``NativeSmoke`` for x64 and ARM64 and run the
 fake-only native functional checks, including ``-Maximize``, ``-AltF4Close``,
 ``-PrerequisiteRetry``, ``-Arm64``,
@@ -1027,7 +1030,18 @@ Access keys are C, I, V, N, E, A, S, G, W, D, T, 3, 4, and 5.
 Localization uses the MRT Core ``ResourceLoader``, which is wired only in the App
 project. Strings are exposed through ``IUiStrings``, the English resources are in
 ``Strings\en-US\Resources.resw``, and XAML binds them with ``x:Uid``. The crash
-dialog in ``CrashReporter.cs`` stays English-only.
+dialog in ``CrashReporter.cs`` stays English-only. Source resources for es-ES,
+fr-FR, and ja-JP remain under ``Strings`` but are excluded from Direct and Store
+PRIs until native-speaker approval. There are no de-DE source resources yet.
+
+To add an approved locale, first complete its ``Resources.resw`` file and
+native-speaker review. Then add its locale name to the semicolon-separated
+``PodWinApprovedLocales`` property, add the matching ``Resource Language`` to
+``Package.appxmanifest``, and update the Microsoft Store listing language
+selection and localized copy under ``store-submission``. Keep the project
+property and manifest list in sync; the ``StoreBundleContractTests`` test
+enforces that contract and that locale resources enter PRIs only through the
+unconditional ``IncludePodWinApprovedLocales`` target.
 
 Compose library
 ~~~~~~~~~~~~~~~

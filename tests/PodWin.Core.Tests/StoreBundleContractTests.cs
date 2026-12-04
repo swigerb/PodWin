@@ -30,6 +30,7 @@ public sealed class StoreBundleContractTests
         var target = Assert.Single(
             project.Descendants("Target"),
             element => (string?)element.Attribute("Name") == "IncludePodWinApprovedLocales");
+        Assert.Null(target.Attribute("Condition"));
         var localeResources = Assert.Single(target.Descendants("_PodWinApprovedLocaleResource"));
         Assert.Equal(
             @"Strings\%(PodWinApprovedLocale.Identity)\**\*.resw",
@@ -40,6 +41,19 @@ public sealed class StoreBundleContractTests
         Assert.Contains(
             project.Descendants("DefaultItemExcludes"),
             excludes => excludes.Value.Contains(@"Strings\**\*.resw", StringComparison.Ordinal));
+
+        var allowedLocaleResourceTargets = new HashSet<string>(
+            ["IncludePodWinApprovedLocales", "IncludePodWinPseudoLocale"],
+            StringComparer.Ordinal);
+        var localeResourceItems = project.Descendants("PRIResource")
+            .Where(item => ((string?)item.Attribute("Include"))?.StartsWith(
+                @"Strings\",
+                StringComparison.OrdinalIgnoreCase) is true);
+        Assert.All(localeResourceItems, item =>
+        {
+            var owner = item.Ancestors("Target").Single();
+            Assert.Contains(owner.Attribute("Name")!.Value, allowedLocaleResourceTargets);
+        });
     }
 
     [Fact]
