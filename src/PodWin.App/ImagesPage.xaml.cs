@@ -13,13 +13,6 @@ namespace PodWin.App;
 
 public sealed partial class ImagesPage : Page
 {
-    internal enum ImageTagExecutionOutcome
-    {
-        AlreadyTagged,
-        SessionUnavailable,
-        TagPlanStale
-    }
-
     private ShellPages pages = null!;
     private bool synchronizingRows;
     private readonly FocusRestoration pullFocus = new();
@@ -258,15 +251,7 @@ public sealed partial class ImagesPage : Page
         if (!shown || dialog?.AcceptedPlan is not { } plan)
             return;
         var result = await pages.TagImageAsync(model, plan, XamlRoot);
-        ImagesActionStatus.Text = result.Items.Single().ErrorCode switch
-        {
-            nameof(ImageTagExecutionOutcome.AlreadyTagged) => pages.Strings.GetString("ImageTagAlreadyTagged"),
-            nameof(ImageTagExecutionOutcome.SessionUnavailable) => pages.Strings.GetString("ImageTagSessionUnavailable"),
-            nameof(ImageTagExecutionOutcome.TagPlanStale) => pages.Strings.GetString("ImageTagPlanStale"),
-            _ when result.IsSuccess => pages.Strings.GetString("ImageTagSucceeded"),
-            _ when result.WasCanceled => pages.Strings.GetString("ImageTagCanceled"),
-            _ => pages.Strings.GetString("ImageTagUnknownOutcome")
-        };
+        ImagesActionStatus.Text = model.OutcomeText(result);
     }
 
     private void Copy(string text, string successKey)

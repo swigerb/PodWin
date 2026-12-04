@@ -3,6 +3,14 @@ using PodWin.Core;
 
 namespace PodWin.Presentation;
 
+public enum ImageTagExecutionOutcome
+{
+    AlreadyTagged,
+    SessionUnavailable,
+    TagPlanStale,
+    NotStarted
+}
+
 public sealed partial class ImageTagViewModel(
     IUiStrings strings,
     Inventory inventory,
@@ -36,4 +44,20 @@ public sealed partial class ImageTagViewModel(
 
     public string DraftError(Exception error) =>
         error is ArgumentException ? strings.GetString("ImageTagInvalidReference") : error.Message;
+
+    public string OutcomeText(ImageMutationExecutionResult result)
+    {
+        var item = result.Items.Single();
+        return item.ErrorCode switch
+        {
+            nameof(ImageTagExecutionOutcome.AlreadyTagged) => strings.GetString("ImageTagAlreadyTagged"),
+            nameof(ImageTagExecutionOutcome.SessionUnavailable) => strings.GetString("ImageTagSessionUnavailable"),
+            nameof(ImageTagExecutionOutcome.TagPlanStale) => strings.GetString("ImageTagPlanStale"),
+            nameof(ImageTagExecutionOutcome.NotStarted) => strings.GetString("ImageTagNotStarted"),
+            _ when result.IsSuccess => strings.GetString("ImageTagSucceeded"),
+            _ when item.Status == ImageMutationItemStatus.NotAttempted && result.WasCanceled =>
+                strings.GetString("ImageTagCanceled"),
+            _ => strings.GetString("ImageTagUnknownOutcome")
+        };
+    }
 }

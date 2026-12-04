@@ -1,4 +1,5 @@
 using PodWin.Core;
+using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
 
@@ -316,13 +317,45 @@ public sealed class ImageMutationServiceTests
     }
 
     [Fact]
-    public void UiSurfacesAStalePlanAsUnknownWithoutRetry()
+    public void TagOutcomeTextDistinguishesEveryPreAndPostDispatchState()
     {
-        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
-        Assert.Contains("catch (ImageMutationPlanStaleException)", source, StringComparison.Ordinal);
-        Assert.Contains("ImageTagExecutionOutcome.TagPlanStale", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("ExecuteAsync(plan, service.Confirm(plan), token);\\n            ExecuteAsync",
-            source, StringComparison.Ordinal);
+        var model = new ImageTagViewModel(
+            new KeyStrings(), new([], [], DateTimeOffset.UtcNow),
+            Image(usedId, "example/web", "stable"), new(70, "PodWin"), true, "");
+
+        Assert.Equal("ImageTagAlreadyTagged", model.OutcomeText(TagResult(
+            ImageMutationItemStatus.Succeeded, nameof(ImageTagExecutionOutcome.AlreadyTagged))));
+        Assert.Equal("ImageTagSucceeded", model.OutcomeText(TagResult(
+            ImageMutationItemStatus.Succeeded)));
+        Assert.Equal("ImageTagPlanStale", model.OutcomeText(TagResult(
+            ImageMutationItemStatus.NotAttempted, nameof(ImageTagExecutionOutcome.TagPlanStale))));
+        Assert.Equal("ImageTagSessionUnavailable", model.OutcomeText(TagResult(
+            ImageMutationItemStatus.NotAttempted, nameof(ImageTagExecutionOutcome.SessionUnavailable))));
+        Assert.Equal("ImageTagNotStarted", model.OutcomeText(TagResult(
+            ImageMutationItemStatus.NotAttempted, nameof(ImageTagExecutionOutcome.NotStarted))));
+        Assert.Equal("ImageTagCanceled", model.OutcomeText(TagResult(
+            ImageMutationItemStatus.NotAttempted, wasCanceled: true)));
+        Assert.Equal("ImageTagUnknownOutcome", model.OutcomeText(TagResult(
+            ImageMutationItemStatus.Unknown, "PortOutcomeUnknown")));
+        Assert.Equal("ImageTagUnknownOutcome", model.OutcomeText(TagResult(
+            ImageMutationItemStatus.Unknown, "CanceledDuringMutation", wasCanceled: true)));
+    }
+
+    [Fact]
+    public async Task CancellationAfterTagDispatchRemainsAnUnknownOutcome()
+    {
+        var inventory = Inventory([Image(usedId, "example/web", "stable")], []);
+        var port = new CancelingTagPort(inventory);
+        var service = new ImageMutationService(port);
+        var plan = ImageMutationPlanner.CreateTagPlan(inventory, usedId, "example/web:release");
+
+        var result = await service.ExecuteAsync(plan, service.Confirm(plan), CancellationToken.None);
+
+        Assert.True(result.WasCanceled);
+        var item = Assert.Single(result.Items);
+        Assert.Equal(ImageMutationItemStatus.Unknown, item.Status);
+        Assert.Equal("CanceledDuringMutation", item.ErrorCode);
+        Assert.Equal("ImageTagUnknownOutcome", ImageTagModel().OutcomeText(result));
     }
 
     [Fact]
@@ -683,6 +716,16 @@ public sealed class ImageMutationServiceTests
 
     private static string Digest(char character) => "sha256:" + new string(character, 64);
 
+    private static ImageTagViewModel ImageTagModel() => new(
+        new KeyStrings(), new([], [], DateTimeOffset.UtcNow),
+        Image(usedId, "example/web", "stable"), new(70, "PodWin"), true, "");
+
+    private static ImageMutationExecutionResult TagResult(
+        ImageMutationItemStatus status,
+        string? errorCode = null,
+        bool wasCanceled = false) =>
+        new([new(usedId, status, errorCode)], wasCanceled);
+
     private sealed class FakePort(Inventory inventory) : IImageMutationPort
     {
         private Inventory current = inventory;
@@ -738,6 +781,25 @@ public sealed class ImageMutationServiceTests
         private DateTimeOffset now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
         public override DateTimeOffset GetUtcNow() => now;
         public void Advance(TimeSpan by) => now += by;
+    }
+
+    private sealed class KeyStrings : IUiStrings
+    {
+        public string GetString(string key) => key;
+    }
+
+    private sealed class CancelingTagPort(Inventory inventory) : IImageMutationPort
+    {
+        public Task<Inventory> ReadInventoryAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(inventory);
+
+        public Task<ImageMutationPortResult> RemoveImageAsync(
+            string exactImageId, bool force, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException();
+
+        public Task<ImageMutationPortResult> TagImageAsync(
+            string exactImageId, string targetReference, CancellationToken cancellationToken) =>
+            Task.FromException<ImageMutationPortResult>(new OperationCanceledException());
     }
 
     private sealed class CountingPort(Inventory inventory) : IImageMutationPort

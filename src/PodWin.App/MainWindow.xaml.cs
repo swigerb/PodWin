@@ -1051,8 +1051,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             catch (ImageMutationPlanStaleException)
             {
                 outcome = new(
-                    [new(model.SourceId, ImageMutationItemStatus.Unknown,
-                        nameof(ImagesPage.ImageTagExecutionOutcome.TagPlanStale))],
+                    [new(model.SourceId, ImageMutationItemStatus.NotAttempted,
+                        nameof(ImageTagExecutionOutcome.TagPlanStale))],
                     wasCanceled: false);
                 return;
             }
@@ -1062,12 +1062,17 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 ApplyInventory(refreshed);
             }
         });
-        return outcome ?? ImageTagSessionUnavailable(model.SourceId);
+        return outcome ?? ImageTagNotStarted(model.SourceId);
     }
 
     private static ImageMutationExecutionResult ImageTagSessionUnavailable(string imageId) => new(
         [new(imageId, ImageMutationItemStatus.NotAttempted,
-            nameof(ImagesPage.ImageTagExecutionOutcome.SessionUnavailable))],
+            nameof(ImageTagExecutionOutcome.SessionUnavailable))],
+        wasCanceled: false);
+
+    private static ImageMutationExecutionResult ImageTagNotStarted(string imageId) => new(
+        [new(imageId, ImageMutationItemStatus.NotAttempted,
+            nameof(ImageTagExecutionOutcome.NotStarted))],
         wasCanceled: false);
 
     private async Task PullImageAsync()
