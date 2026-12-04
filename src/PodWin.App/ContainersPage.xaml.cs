@@ -385,6 +385,9 @@ public sealed partial class ContainersPage : Page
     private async void Restart_Click(object sender, RoutedEventArgs e) =>
         await MutateAsync(sender, ContainerMutationAction.Restart);
 
+    private async void ReadResourceUsage_Click(object sender, RoutedEventArgs e) =>
+        await pages.ReadResourceUsageAsync();
+
     private async void Delete_Click(object sender, RoutedEventArgs e) =>
         await MutateAsync(sender, ContainerMutationAction.Delete);
 
