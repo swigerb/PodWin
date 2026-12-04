@@ -1220,14 +1220,161 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
-    public void AboutScreenshotHeadFallsBackToStagedPayload()
+    public async Task AboutScreenshotHeadUsesOnlyValidatedCommittedHead()
     {
-        var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
-        var head = FunctionBody(source, "function Save-AboutScreenshotAtHead(");
+        const string valid = "1234567890abcdef1234567890abcdef12345678";
+        var validScreenshot = "settings-about-expanded-1234567890ab-Behavior";
+        await AssertAboutScreenshotHeadAsync($" \r\n{valid}\t\r\n", validScreenshot);
 
-        Assert.Contains("podwin-smoke-head.txt", head, StringComparison.Ordinal);
-        Assert.Contains("'^[0-9a-f]{40}$'", head, StringComparison.Ordinal);
+        foreach (var invalid in new[]
+        {
+            valid.ToUpperInvariant(),
+            "1234567",
+            $"{valid}\n{valid}",
+            ""
+        })
+        {
+            await AssertAboutScreenshotHeadAsync(
+                invalid, null, expectExplicitFailure: true);
+        }
+
+        await AssertAboutScreenshotHeadAsync(
+            null, null, expectExplicitFailure: true);
+        await AssertAboutScreenshotHeadAsync(
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", null, preferGit: true);
+        await AssertAboutScreenshotHeadAsync(
+            valid, validScreenshot,
+            redirectedHeadFile: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+    }
+
+    private static async Task AssertAboutScreenshotHeadAsync(
+        string? fileContent, string? expectedScreenshot, bool expectExplicitFailure = false,
+        bool preferGit = false, string? redirectedHeadFile = null)
+    {
+        var payloadDirectory = Path.Combine(
+            AppContext.BaseDirectory, $"AboutScreenshotHead-{Guid.NewGuid():N}");
+        var toolsDirectory = Path.Combine(payloadDirectory, "tools");
+        Directory.CreateDirectory(toolsDirectory);
+        try
+        {
+            if (fileContent is not null)
+                File.WriteAllText(Path.Combine(payloadDirectory, "podwin-smoke-head.txt"), fileContent);
+            var redirectedPath = Path.Combine(payloadDirectory, "caller-selected-head.txt");
+            if (redirectedHeadFile is not null)
+                File.WriteAllText(redirectedPath, redirectedHeadFile);
+
+            var runnerPath = Path.Combine(toolsDirectory, "Run-AboutScreenshotHead.ps1");
+            File.WriteAllText(runnerPath, """
+                $ErrorActionPreference = 'Stop'
+                Set-StrictMode -Version Latest
+                $tokens = $null
+                $errors = $null
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                    $env:PODWIN_HARNESS, [ref]$tokens, [ref]$errors)
+                if ($errors.Count -ne 0) { throw "Harness parse failed: $($errors -join '; ')" }
+                $functionAst = $ast.Find(
+                    { param($node)
+                        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                        $node.Name -ceq 'Save-AboutScreenshotAtHead'
+                    }, $true)
+                if (-not $functionAst) { throw 'Save-AboutScreenshotAtHead was not found.' }
+                $implementationPath = Join-Path $PSScriptRoot 'Extracted-AboutScreenshotHead.ps1'
+                [IO.File]::WriteAllText($implementationPath, $functionAst.Extent.Text)
+                . $implementationPath
+                $EvidenceDirectory = 'behavior-test'
+                $script:screenshot = $null
+                function Save-DetailsScreenshot([string] $Name) { $script:screenshot = $Name }
+                $expectedFailure = $env:PODWIN_EXPECT_HEAD_FAILURE -eq 'true'
+                $expectedScreenshot = $env:PODWIN_EXPECT_HEAD_SCREENSHOT
+                $expectedGit = $null
+                if ($env:PODWIN_PREFER_GIT -eq 'true') {
+                    Push-Location -LiteralPath (Join-Path $PSScriptRoot '..')
+                    try {
+                        & git.exe init -q 2>$null
+                        & git.exe -c user.name='Brian Swiger' `
+                            -c user.email=1630580+swigerb@users.noreply.github.com `
+                            commit -q --allow-empty -m test
+                        $expectedGit = (& git.exe rev-parse --short=12 HEAD).Trim()
+                    }
+                    finally { Pop-Location }
+                    $expectedScreenshot = "settings-about-expanded-$expectedGit-Behavior"
+                }
+                try {
+                    Save-AboutScreenshotAtHead 'Behavior'
+                    if ($expectedFailure) {
+                        throw 'Save-AboutScreenshotAtHead unexpectedly accepted invalid head input.'
+                    }
+                    if ($script:screenshot -cne $expectedScreenshot) {
+                        throw "Screenshot mismatch; Expected=$expectedScreenshot; Actual=$script:screenshot"
+                    }
+                    [Console]::Out.WriteLine('BEHAVIOR_PASS')
+                }
+                catch {
+                    if (-not $expectedFailure -or
+                        $_.Exception.Message -cne
+                            'Could not identify the committed head for the About screenshot.') {
+                        throw
+                    }
+                    [Console]::Out.WriteLine('EXPLICIT_FAILURE_PASS')
+                }
+                """);
+
+            var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(
+                Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            start.Environment["PODWIN_HARNESS"] = Path.Combine(
+                AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+            start.Environment["PODWIN_EXPECT_HEAD_FAILURE"] =
+                expectExplicitFailure ? "true" : "false";
+            start.Environment["PODWIN_PREFER_GIT"] = preferGit ? "true" : "false";
+            start.Environment["PODWIN_EXPECT_HEAD_SCREENSHOT"] = expectedScreenshot ?? "";
+            start.Environment["PODWIN_HEAD_FILE"] = redirectedPath;
+            if (!preferGit)
+                start.Environment["PATH"] = Path.Combine(payloadDirectory, "no-git");
+            foreach (var argument in new[]
+            {
+                "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", runnerPath
+            })
+                start.ArgumentList.Add(argument);
+
+            using var process = System.Diagnostics.Process.Start(start)!;
+            var outputTask = process.StandardOutput.ReadToEndAsync();
+            var errorTask = process.StandardError.ReadToEndAsync();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            try
+            {
+                await process.WaitForExitAsync(timeout.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                process.Kill(entireProcessTree: true);
+                throw new InvalidOperationException("About screenshot head behavior test timed out.");
+            }
+
+            var output = await outputTask;
+            var error = await errorTask;
+            Assert.True(process.ExitCode == 0, $"Output: {output}\nError: {error}");
+            Assert.Contains(
+                expectExplicitFailure ? "EXPLICIT_FAILURE_PASS" : "BEHAVIOR_PASS",
+                output, StringComparison.Ordinal);
+        }
+        finally
+        {
+            foreach (var path in Directory.EnumerateFiles(
+                payloadDirectory, "*", SearchOption.AllDirectories))
+            {
+                var attributes = File.GetAttributes(path);
+                if ((attributes & FileAttributes.ReadOnly) != 0)
+                    File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
+            }
+            Directory.Delete(payloadDirectory, recursive: true);
+        }
     }
 
     [Fact]

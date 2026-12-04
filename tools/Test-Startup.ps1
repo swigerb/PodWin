@@ -1481,7 +1481,7 @@ function Save-AboutScreenshotAtHead([string] $Name) {
             $gitExitCode = $LASTEXITCODE
             if ($gitExitCode -eq 0) {
                 $candidate = (@($gitHead) -join "`n").Trim()
-                if ($candidate -match '^[0-9a-f]{12}$') {
+                if ($candidate -cmatch '^[0-9a-f]{12}$') {
                     $headSha = $candidate
                 }
             }
@@ -1492,8 +1492,9 @@ function Save-AboutScreenshotAtHead([string] $Name) {
     if (-not $headSha) {
         $headFile = Join-Path $PSScriptRoot '..\podwin-smoke-head.txt'
         if (Test-Path -LiteralPath $headFile -PathType Leaf) {
-            $candidate = (Get-Content -LiteralPath $headFile -Raw).Trim()
-            if ($candidate -match '^[0-9a-f]{40}$') {
+            $fileHead = Get-Content -LiteralPath $headFile -Raw
+            $candidate = if ($null -eq $fileHead) { $null } else { $fileHead.Trim() }
+            if ($candidate -and $candidate -cmatch '^[0-9a-f]{40}$') {
                 $headSha = $candidate.Substring(0, 12)
             }
         }
