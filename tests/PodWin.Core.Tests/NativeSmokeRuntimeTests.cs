@@ -1187,6 +1187,51 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task AboutRevealWaitsForReacquiredBoundsToSettleWithoutScrolling()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-ForAboutRevealElement"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $script:lookups = 0
+            function Assert-Running { }
+            function By-Id([string] $Id) {
+                $script:lookups++
+                [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        AutomationId = $Id
+                        IsOffscreen = $false
+                        BoundingRectangle = [System.Windows.Rect]::new(10, 10, 80, 20)
+                    }
+                }
+            }
+            function Get-ViewportChain($Element) {
+                [pscustomobject]@{
+                    Rect = [System.Windows.Rect]::new(0, 0, 100, 100)
+                }
+            }
+            function Test-VisibleBounds($Element, $ViewportRect) {
+                -not $Element.Current.IsOffscreen -and
+                    -not $Element.Current.BoundingRectangle.IsEmpty
+            }
+
+            $element = Wait-ForAboutRevealElement 'AboutWslcSetupLink' `
+                ([Diagnostics.Stopwatch]::StartNew()) 'About setup link' 1000
+            [pscustomobject]@{
+                Lookups = $script:lookups
+                Id = $element.Current.AutomationId
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"About reveal wait failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal("AboutWslcSetupLink",
+            document.RootElement.GetProperty("Id").GetString());
+        Assert.True(document.RootElement.GetProperty("Lookups").GetInt32() >= 3,
+            "the About reveal check must prove bounds settle across reacquired UIA elements");
+    }
+
+    [Fact]
     public void MinimumSettingsAboutGateRequiresExpansionToRevealSetupLinkWithoutScrolling()
     {
         var source = File.ReadAllText(Path.Combine(
@@ -1232,6 +1277,12 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("'AboutResourcesGroup'", sections, StringComparison.Ordinal);
         Assert.Contains("'AboutLegalGroup'", sections, StringComparison.Ordinal);
         Assert.Contains("'AboutWslcSetupLink'", sections, StringComparison.Ordinal);
+        Assert.Contains("if ($id -eq 'SettingsPrivacyDetails')", sections,
+            StringComparison.Ordinal);
+        Assert.Contains("Wait-InViewport {\n                            By-Id $childId",
+            sections, StringComparison.Ordinal);
+        Assert.Contains("\"$id child $childId\" -PreserveFocus", sections,
+            StringComparison.Ordinal);
         Assert.Contains("Assert-AboutRevealHasNoCompetingAnimation", sections,
             StringComparison.Ordinal);
         Assert.Contains(
