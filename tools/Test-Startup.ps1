@@ -1580,38 +1580,30 @@ function Wait-ForAboutRevealElement(
 
 function Save-AboutScreenshotAtHead([string] $Name) {
     if (-not $EvidenceDirectory) { return }
-    $headSha = $null
-    Push-Location -LiteralPath (Join-Path $PSScriptRoot '..')
-    try {
-        $git = Get-Command git.exe -ErrorAction SilentlyContinue
-        if ($git) {
-            $gitHead = & git.exe rev-parse --short=12 HEAD 2>$null
-            $gitExitCode = $LASTEXITCODE
-            if ($gitExitCode -eq 0) {
-                $candidate = (@($gitHead) -join "`n").Trim()
-                if ($candidate -cmatch '^[0-9a-f]{12}$') {
-                    $headSha = $candidate
-                }
+    $root = Join-Path $PSScriptRoot '..'
+    $stagedHeadFile = Join-Path $root 'podwin-smoke-head.txt'
+    $command = Get-Command git.exe -ErrorAction SilentlyContinue
+    if ($command) {
+        Push-Location -LiteralPath $root
+        try {
+            $resolvedHead = (& $command.Source rev-parse HEAD 2>$null).Trim()
+            if ($LASTEXITCODE -ne 0 -or $resolvedHead -cnotmatch '^[0-9a-f]{40}$') {
+                throw 'Could not identify the committed head for the About screenshot.'
             }
         }
+        finally { Pop-Location }
     }
-    finally { Pop-Location }
-
-    if (-not $headSha) {
-        $headFile = Join-Path $PSScriptRoot '..\podwin-smoke-head.txt'
-        if (Test-Path -LiteralPath $headFile -PathType Leaf) {
-            $fileHead = Get-Content -LiteralPath $headFile -Raw
-            $candidate = if ($null -eq $fileHead) { $null } else { $fileHead.Trim() }
-            if ($candidate -and $candidate -cmatch '^[0-9a-f]{40}$') {
-                $headSha = $candidate.Substring(0, 12)
-            }
+    else {
+        if (-not (Test-Path -LiteralPath $stagedHeadFile -PathType Leaf)) {
+            throw 'Could not identify the committed head for the About screenshot.'
+        }
+        $fileHead = Get-Content -LiteralPath $stagedHeadFile -Raw
+        $resolvedHead = if ($null -eq $fileHead) { $null } else { $fileHead.Trim() }
+        if (-not $resolvedHead -or $resolvedHead -cnotmatch '^[0-9a-f]{40}$') {
+            throw 'Could not identify the committed head for the About screenshot.'
         }
     }
-
-    $global:LASTEXITCODE = 0
-    if (-not $headSha) {
-        throw 'Could not identify the committed head for the About screenshot.'
-    }
+    $headSha = $resolvedHead.Substring(0, 12)
     Save-DetailsScreenshot "settings-about-expanded-$headSha-$Name"
 }
 
@@ -8574,6 +8566,7 @@ function Wait-InViewport([scriptblock] $Find, [string] $Description, [switch] $P
 
 function Measure-Reachability($Element, [string] $Destination, [string] $State, $Scrolled, [ref] $ScrolledCount) {
     $types = [System.Windows.Automation.ControlType]
+    # Keep the enumerated AutomationElement reference: AutomationId values are not unique in WinUI templates.
     $current = $Element.Current
     if (-not $current.IsEnabled) { return [pscustomobject]@{ Outcome = 'skipped' } }
     # Caption buttons are system chrome owned by the window frame, not by PodWin UI.
@@ -8618,6 +8611,8 @@ function Measure-Reachability($Element, [string] $Destination, [string] $State, 
             Start-Sleep -Milliseconds 150
             $ScrolledCount.Value++
             Write-Host ('MEASURED: {0} ({1}) scrolled into view: AutomationId=''{2}''; Name=''{3}''' -f $Destination, $State, $current.AutomationId, $current.Name)
+
+
             $chain = Get-ViewportChain $Element
             $viewportRect = $chain.Rect
             $now = $Element.Current
@@ -11579,7 +11574,11 @@ function Set-DialogAppearance([string] $Theme) {
     $script:phase = "$Theme appearance"
     (Wait-ForUi { By-Id 'NavigateSettings' } 'Settings navigation').
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    $picker = Wait-ForUi { By-Id 'SettingsAppearancePicker' } 'appearance picker'
+    Set-SettingsScrollTop
+    $picker = Wait-InViewport { By-Id 'SettingsAppearancePicker' } 'appearance picker'
+    $picker = Wait-ForUi { $element = By-Id 'SettingsAppearancePicker'; if ($element -and
+        (Test-VisibleBounds $element (Get-ViewportChain $element).Rect)) { $element } } `
+        "$Theme appearance picker visible after Settings navigation"
     $picker.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
     (Wait-ForUi { By-Id "SettingsAppearance$Theme" } "$Theme appearance").
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -11756,8 +11755,19 @@ function Assert-TitleBarCaptionAlignment([string] $Label) {
             $Label, $captionGapDip, $searchDipWidth, $searchDipHeight, $titleBarDipWidth)
     }
     $windowRect = $window.Current.BoundingRectangle
-    $regions = Get-NativeTitleBarRegions
+    $regions = Wait-ForUi {
+        $candidate = Get-NativeTitleBarRegions
+        $searchCenterX = $r.Search.Left + $r.Search.Width / 2 - $windowRect.Left
+        $searchCenterY = $r.Search.Top + $r.Search.Height / 2 - $windowRect.Top
+        $sessionCenterX = $r.Session.Left + $r.Session.Width / 2 - $windowRect.Left
+        $sessionCenterY = $r.Session.Top + $r.Session.Height / 2 - $windowRect.Top
+        if (@($candidate.Passthrough | Where-Object { $_.Contains($searchCenterX, $searchCenterY) }).Count -gt 0 -and
+            @($candidate.Passthrough | Where-Object { $_.Contains($sessionCenterX, $sessionCenterY) }).Count -gt 0) {
+            $candidate
+        }
+    } "$Label native passthrough regions to contain the interactive title-bar controls"
     $nativePartRegions = [ordered]@{}
+    $nativeRegionTolerancePixels = 4
     foreach ($part in 'Search', 'Session') {
         $rect = $r[$part]
         $centerX = $rect.Left + $rect.Width / 2 - $windowRect.Left
@@ -11774,7 +11784,9 @@ function Assert-TitleBarCaptionAlignment([string] $Label) {
         $nativePartRegions[$part] = $nativeMatches[0]
         $nativeWidthDelta = [Math]::Abs($nativeMatches[0].Width - $rect.Width)
         $nativeHeightDelta = [Math]::Abs($nativeMatches[0].Height - $rect.Height)
-        if ($nativeWidthDelta -gt 4 -or $nativeHeightDelta -gt 4) {
+        # The native geometry is measured in physical pixels; excess is bounded on both sides so a
+        # passthrough region cannot consume the caption or drag area.
+        if ($nativeWidthDelta -gt $nativeRegionTolerancePixels -or $nativeHeightDelta -gt $nativeRegionTolerancePixels) {
             $failures += "$part native Passthrough size differs by $nativeWidthDelta by $nativeHeightDelta px"
         }
     }
@@ -11883,12 +11895,20 @@ function Assert-TitleBarDimming {
             throw 'Windows declined the harness helper window foreground request; inactive dimming cannot be proven.'
         }
         if ([PodWinSmoke.Keyboard]::GetForegroundWindow() -eq $process.MainWindowHandle) { throw 'PodWin is still the foreground window.' }
-        $inactive = Measure-TitleContrast 'inactive'
-        Write-Host ('MEASURED: inactive/active title contrast ratio={0:F3}' -f ($inactive / $active))
-        if (-not ($inactive -le $active * 0.85 -and $inactive -le $active - 0.08)) {
-            [Console]::Error.WriteLine("TitleDimming gate failed; active=$active; inactive=$inactive")
-            throw 'The title text did not dim when the window was inactive.'
-        }
+            $inactive = Measure-TitleContrast 'inactive'
+            Write-Host ('MEASURED: inactive/active title contrast ratio={0:F3}' -f ($inactive / $active))
+            if ($script:highContrast) {
+                # High contrast owns the caption palette. Windows may intentionally keep active and
+                # inactive caption text identical; requiring luminance dimming would reduce its contract.
+                if ([Math]::Abs($inactive - $active) -gt 0.08) {
+                    [Console]::Error.WriteLine("TitleDimming gate failed; active=$active; inactive=$inactive; highContrast=True")
+                    throw 'The high-contrast title text did not retain the system foreground contrast while inactive.'
+                }
+            }
+            elseif (-not ($inactive -le $active * 0.85 -and $inactive -le $active - 0.08)) {
+                [Console]::Error.WriteLine("TitleDimming gate failed; active=$active; inactive=$inactive; highContrast=False")
+                throw 'The title text did not dim when the window was inactive.'
+            }
     }
     finally { $helper.Close(); $helper.Dispose() }
 
@@ -11899,7 +11919,12 @@ function Assert-TitleBarDimming {
         [Console]::Error.WriteLine("TitleDimming gate failed; active=$active; reactivated=$restored")
         throw 'The title text did not return to its active look.'
     }
-    Write-Host ('PASS: the title text dimmed when inactive (contrast {0:F3} -> {1:F3}) and returned when reactivated ({2:F3}).' -f $active, $inactive, $restored)
+    if ($script:highContrast) {
+        Write-Host ('PASS: the high-contrast title text retained system foreground contrast while inactive ({0:F3} -> {1:F3}) and reactivated ({2:F3}).' -f $active, $inactive, $restored)
+    }
+    else {
+        Write-Host ('PASS: the title text dimmed when inactive (contrast {0:F3} -> {1:F3}) and returned when reactivated ({2:F3}).' -f $active, $inactive, $restored)
+    }
 }
 
 function Format-TitleRect($Rect) { '{0:F0}..{1:F0}' -f $Rect.Left, $Rect.Right }

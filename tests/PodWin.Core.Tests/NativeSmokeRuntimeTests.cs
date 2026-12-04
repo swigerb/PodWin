@@ -1755,6 +1755,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("[int] $MaximumMilliseconds = 1000", wait, StringComparison.Ordinal);
         Assert.Contains("$ExpandedObserved.ElapsedMilliseconds", wait,
             StringComparison.Ordinal);
+        Assert.Contains("$previousBounds.Equals($bounds)", wait, StringComparison.Ordinal);
+        Assert.Contains("$stableCount -ge 3", wait, StringComparison.Ordinal);
         var attribution = FunctionBody(
             source, "function Assert-AboutPublisherAttributionVisible(");
         Assert.Contains("'AboutPublisherAttribution'", attribution, StringComparison.Ordinal);
@@ -1808,6 +1810,22 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Assert-SettingsScrollUnchangedAfterResize", sections,
             StringComparison.Ordinal);
         Assert.Contains("settings-about-expanded-$theme", sections, StringComparison.Ordinal);
+        var appearance = FunctionBody(source, "function Set-DialogAppearance(");
+        var settingsScroll = appearance.IndexOf("Set-SettingsScrollTop", StringComparison.Ordinal);
+        var picker = appearance.IndexOf(
+            "By-Id 'SettingsAppearancePicker'", settingsScroll, StringComparison.Ordinal);
+        Assert.True(settingsScroll >= 0 && picker > settingsScroll,
+            "appearance switching must return Settings to the top before reacquiring its picker.");
+        var screenshot = FunctionBody(source, "function Save-AboutScreenshotAtHead(");
+        Assert.Contains("podwin-smoke-head.txt", screenshot, StringComparison.Ordinal);
+        Assert.Contains(
+            "throw 'Could not identify the committed head for the About screenshot.'",
+            screenshot,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "$resolvedHead -cnotmatch '^[0-9a-f]{40}$'",
+            screenshot,
+            StringComparison.Ordinal);
         var releaseNotes = FunctionBody(source,
             "function Assert-AboutSetupVisibleWithReleaseNotesOpen {");
         Assert.Contains("By-Id 'AboutReleaseNotes'", releaseNotes, StringComparison.Ordinal);
@@ -7784,6 +7802,10 @@ public sealed class NativeSmokeRuntimeTests
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         Assert.Contains("[Parameter(ParameterSetName = 'MinimumSize')]", source, StringComparison.Ordinal);
         Assert.Contains(
+            "[Parameter(ParameterSetName = 'Volumes', Mandatory)]\n" +
+            "    [switch] $Volumes,",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
             "[Parameter(ParameterSetName = 'LargeInventoryMinimumSize', Mandatory)]\n" +
             "    [Parameter(ParameterSetName = 'Volumes')]\n" +
             "    [switch] $MinimumSize,",
@@ -9178,7 +9200,13 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         var alignment = FunctionBody(source,
             "function Assert-TitleBarCaptionAlignment([string] $Label) {");
-        Assert.Contains("$nativeMatches[0].Width - $rect.Width", alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "$nativeMatches[0].Width - $rect.Width",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains("$nativeWidthDelta -gt $nativeRegionTolerancePixels", alignment,
+            StringComparison.Ordinal);
+        Assert.Contains("$nativeHeightDelta -gt $nativeRegionTolerancePixels", alignment,
+            StringComparison.Ordinal);
         Assert.Contains(
             "$nativePartRegions.Search.IntersectsWith($nativePartRegions.Session)",
             alignment, StringComparison.Ordinal);
@@ -9296,7 +9324,7 @@ public sealed class NativeSmokeRuntimeTests
             host, StringComparison.Ordinal);
         Assert.Contains("element.TransformToVisual(coordinateRoot)",
             host, StringComparison.Ordinal);
-        Assert.Contains("TitleBarLayout.MirrorRegionLeft(", host, StringComparison.Ordinal);
+        Assert.Contains("TitleBarLayout.PassthroughRegion(", host, StringComparison.Ordinal);
         Assert.Contains("titleBarPassthroughRefresh.Interval = TimeSpan.FromMilliseconds(100);",
             window, StringComparison.Ordinal);
     }
@@ -9357,6 +9385,9 @@ public sealed class NativeSmokeRuntimeTests
             alignment, StringComparison.Ordinal);
         Assert.Contains(
             "native Passthrough size differs by $nativeWidthDelta by $nativeHeightDelta px",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "$Label native passthrough regions to contain the interactive title-bar controls",
             alignment, StringComparison.Ordinal);
         Assert.Contains("$barHeightExcess = $close.Height - $r.Bar.Height", alignment,
             StringComparison.Ordinal);
