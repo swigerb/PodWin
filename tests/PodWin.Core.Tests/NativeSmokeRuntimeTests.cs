@@ -16,6 +16,34 @@ namespace PodWin.Core.Tests;
 public sealed class NativeSmokeRuntimeTests
 {
     [Fact]
+    public void AssertFocusedIdRetriesTornDownElementsAndPreservesTimeoutFailure()
+    {
+        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var function = FunctionBody(source, "function Assert-FocusedId(");
+
+        Assert.Contains(
+            "catch [System.Windows.Automation.ElementNotAvailableException]",
+            function,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "$focused = Wait-ForUiOptional",
+            function,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "catch [System.Windows.Automation.ElementNotAvailableException] { $null }",
+            function,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($focused) { return }",
+            function,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "throw \"The focused UIA element did not match $Id.\"",
+            function,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void NativeSmokeDialogOpenersExistInXamlOrCodeBehindAllowlist()
     {
         var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
