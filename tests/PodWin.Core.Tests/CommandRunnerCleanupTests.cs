@@ -128,6 +128,47 @@ public sealed class CommandRunnerCleanupTests
     }
 
     [Fact]
+    public void StaleProcessIdentityDoesNotKillALiveProcessAndExitedIdentityIsSkipped()
+    {
+        var start = new ProcessStartInfo(PowerShell)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        start.ArgumentList.Add("-NoLogo");
+        start.ArgumentList.Add("-NoProfile");
+        start.ArgumentList.Add("-NonInteractive");
+        start.ArgumentList.Add("-Command");
+        start.ArgumentList.Add("Start-Sleep -Seconds 30");
+
+        using var child = Process.Start(start) ?? throw new InvalidOperationException("The child did not start.");
+        try
+        {
+            var actualStartTime = child.StartTime.ToUniversalTime();
+            using var stale = TestProcessIdentity.Open(child.Id, actualStartTime.AddTicks(1), "powershell");
+            using var current = TestProcessIdentity.Open(child.Id, actualStartTime, "powershell");
+            Assert.NotNull(stale);
+            Assert.NotNull(current);
+
+            Assert.False(stale.StopProcessTree());
+            child.Refresh();
+            Assert.False(child.HasExited);
+
+            child.Kill(entireProcessTree: true);
+            child.WaitForExit(5_000);
+
+            Assert.False(current.StopProcessTree());
+        }
+        finally
+        {
+            child.Refresh();
+            if (!child.HasExited)
+                child.Kill(entireProcessTree: true);
+            child.WaitForExit(5_000);
+        }
+    }
+
+    [Fact]
     public async Task OutputLimitStillKillsTheChildAndKeepsItsMessage()
     {
         var tracker = new ChildTracker();
@@ -477,7 +518,7 @@ public sealed class CommandRunnerCleanupTests
 
     private sealed class ChildTracker
     {
-        private int processId;
+        private TestProcessIdentity? identity;
         private int killCalls;
         private readonly TaskCompletionSource cleanupAttempted =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -487,7 +528,8 @@ public sealed class CommandRunnerCleanupTests
 
         public Action<Process> Track(Action<Process> kill) => process =>
         {
-            Volatile.Write(ref processId, process.Id);
+            var observed = TestProcessIdentity.Capture(process);
+            Interlocked.Exchange(ref identity, observed)?.Dispose();
             Interlocked.Increment(ref killCalls);
             cleanupAttempted.TrySetResult();
             kill(process);
@@ -495,20 +537,8 @@ public sealed class CommandRunnerCleanupTests
 
         public void StopChild()
         {
-            var id = Volatile.Read(ref processId);
-            if (id == 0)
-                return;
-            try
-            {
-                using var child = Process.GetProcessById(id);
-                if (string.Equals(child.ProcessName, "powershell", StringComparison.OrdinalIgnoreCase))
-                    child.Kill(entireProcessTree: true);
-            }
-            catch (Exception exception) when (
-                exception is ArgumentException or InvalidOperationException or Win32Exception)
-            {
-                // The child already exited.
-            }
+            using var child = Interlocked.Exchange(ref identity, null);
+            child?.StopProcessTree();
         }
     }
 }

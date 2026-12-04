@@ -72,18 +72,23 @@ public sealed class ContainerLogSourceTests
         string pidPath = Path.Combine(directory, "child.pid");
         string escapedPidPath = pidPath.Replace("'", "''", StringComparison.Ordinal);
         var (_, script) = CreateScript(
-            $"[IO.File]::WriteAllText('{escapedPidPath}', [Diagnostics.Process]::GetCurrentProcess().Id); " +
+            "$current = [Diagnostics.Process]::GetCurrentProcess(); " +
+            $"[IO.File]::WriteAllLines('{escapedPidPath}', @([string]$current.Id, [string]$current.StartTime.ToUniversalTime().Ticks)); " +
             "[Console]::Write('ready`n'); Start-Sleep -Seconds 30", directory);
         using var cancellation = new CancellationTokenSource();
         var source = new WslcContainerLogSource(PowerShell, session, "id", new(Follow: true),
             ["-NoLogo", "-NoProfile", "-File", script]);
         var enumerator = source.ReadAsync(cancellation.Token).GetAsyncEnumerator();
         int processId = 0;
+        TestProcessIdentity? processIdentity = null;
         try
         {
             Assert.True(await enumerator.MoveNextAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5)));
             await WaitForFileAsync(pidPath);
-            processId = int.Parse(await File.ReadAllTextAsync(pidPath), System.Globalization.CultureInfo.InvariantCulture);
+            // The fixture's recorded start time protects the PID/file-to-handle gap.
+            processIdentity = ReadProcessIdentity(pidPath);
+            Assert.NotNull(processIdentity);
+            processId = processIdentity.ProcessId;
             if (cancel)
             {
                 await cancellation.CancelAsync();
@@ -102,7 +107,7 @@ public sealed class ContainerLogSourceTests
             await cancellation.CancelAsync();
             try { await enumerator.DisposeAsync(); }
             catch (Exception) { }
-            StopTestProcess(processId);
+            StopTestProcess(processIdentity);
             Directory.Delete(directory, recursive: true);
         }
     }
@@ -176,18 +181,31 @@ public sealed class ContainerLogSourceTests
         catch (ArgumentException) { return false; }
     }
 
-    private static void StopTestProcess(int processId)
+    private static TestProcessIdentity? ReadProcessIdentity(string path)
     {
-        if (processId == 0)
-            return;
         try
         {
-            using var process = Process.GetProcessById(processId);
-            if (!process.HasExited)
-                process.Kill(entireProcessTree: true);
-            process.WaitForExit(5000);
+            var values = File.ReadAllLines(path);
+            if (values.Length < 2 ||
+                !int.TryParse(values[0], out var processId) ||
+                !long.TryParse(values[1], out var startTimeTicks))
+            {
+                return null;
+            }
+
+            return TestProcessIdentity.Open(
+                processId, new DateTime(startTimeTicks, DateTimeKind.Utc), "powershell");
         }
-        catch (ArgumentException) { }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
+
+    private static void StopTestProcess(TestProcessIdentity? identity)
+    {
+        using (identity)
+            identity?.StopProcessTree();
     }
 
     private sealed class EmptySource : IContainerLogSource
