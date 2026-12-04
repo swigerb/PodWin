@@ -8579,13 +8579,36 @@ function Assert-CommandPaletteDefaultResultsFit([string] $Label) {
         if ($results.Count -gt 0) { $results }
     } "$Label command palette default results")
     $lastRow = $rows[-1]
-    if ($lastRow.Current.IsOffscreen -or
-        -not (Test-RectInside $lastRow.Current.BoundingRectangle $list.Current.BoundingRectangle)) {
+    $lastName = Get-UiDiagnosticValue { $lastRow.Current.Name }
+    if ($lastName -cne 'Open user guide') {
+        throw "$Label command palette's last default result is '$lastName'; expected 'Open user guide'."
+    }
+    $initiallyVisible = -not $lastRow.Current.IsOffscreen -and
+        (Test-RectInside $lastRow.Current.BoundingRectangle $list.Current.BoundingRectangle)
+    $scale = Get-NativeScale
+    if (-not $initiallyVisible -and $scale.Text -gt 1.01) {
+        $scrollIntoView = $null
+        if (-not $lastRow.TryGetCurrentPattern(
+                [System.Windows.Automation.ScrollItemPattern]::Pattern, [ref] $scrollIntoView)) {
+            throw "$Label command palette's last default result does not expose ScrollItemPattern."
+        }
+        $scrollIntoView.ScrollIntoView()
+        $lastRow = Wait-ForUi {
+            $candidate = @(Get-PaletteResults)[-1]
+            if ($candidate -and $candidate.Current.Name -ceq 'Open user guide' -and
+                -not $candidate.Current.IsOffscreen -and
+                (Test-RectInside $candidate.Current.BoundingRectangle $list.Current.BoundingRectangle)) {
+                $candidate
+            }
+        } "$Label command palette's last default result to scroll into the results viewport"
+        Write-Host "PASS: $Label command palette's last default result '$lastName' became reachable by scrolling at text scale $($scale.TextText)."
+        return
+    }
+    if (-not $initiallyVisible) {
         [Console]::Error.WriteLine(
-                "CommandPaletteResultClipped; Label=$Label; Last=$($lastRow.Current.Name); LastBounds=$($lastRow.Current.BoundingRectangle); List=$($list.Current.BoundingRectangle); IsOffscreen=$($lastRow.Current.IsOffscreen)")
+                "CommandPaletteResultClipped; Label=$Label; Last=$lastName; LastBounds=$($lastRow.Current.BoundingRectangle); List=$($list.Current.BoundingRectangle); IsOffscreen=$($lastRow.Current.IsOffscreen)")
         throw "$Label command palette's last default result is clipped by the results list viewport."
     }
-    $lastName = Get-UiDiagnosticValue { $lastRow.Current.Name }
     Write-Host "PASS: $Label command palette's last default result '$lastName' is fully inside the results list viewport."
 }
 

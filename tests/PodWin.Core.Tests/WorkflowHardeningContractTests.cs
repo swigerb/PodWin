@@ -211,6 +211,20 @@ public sealed class WorkflowHardeningContractTests
     }
 
     [Fact]
+    public void StopFailureRecheckRejectsMutantThatMisreportsAliveProcess()
+    {
+        var script = SourceTree.Read(@"tools\Stop-HostedForegroundIntruders.ps1")
+            .ReplaceLineEndings("\n");
+        var mutated = script.Replace(
+            "$alive = if ($null -ne $recheckProcess) { 'True' } else { 'False' }",
+            "$alive = 'False'",
+            StringComparison.Ordinal);
+        Assert.NotEqual(script, mutated);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertStopFailureRecheck(mutated));
+    }
+
+    [Fact]
     public void HostedForegroundIntruderScriptTimestampsEveryLogLine()
     {
         var script = SourceTree.Read(@"tools\Stop-HostedForegroundIntruders.ps1")
@@ -658,6 +672,10 @@ public sealed class WorkflowHardeningContractTests
     {
         Assert.Contains(
             "Get-Process -Id $processId -ErrorAction SilentlyContinue",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "$alive = if ($null -ne $recheckProcess) { 'True' } else { 'False' }",
             script,
             StringComparison.Ordinal);
         Assert.Contains(
