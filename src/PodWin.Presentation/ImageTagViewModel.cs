@@ -11,6 +11,28 @@ public enum ImageTagExecutionOutcome
     NotStarted
 }
 
+public static class ImageTagOutcomeFactory
+{
+    public static ImageMutationExecutionResult ConsentCanceled(string imageId) => new(
+        [new(imageId, ImageMutationItemStatus.NotAttempted)],
+        wasCanceled: true);
+
+    public static ImageMutationExecutionResult SessionUnavailable(string imageId) => new(
+        [new(imageId, ImageMutationItemStatus.NotAttempted,
+            nameof(ImageTagExecutionOutcome.SessionUnavailable))],
+        wasCanceled: false);
+
+    public static ImageMutationExecutionResult PlanStale(string imageId) => new(
+        [new(imageId, ImageMutationItemStatus.NotAttempted,
+            nameof(ImageTagExecutionOutcome.TagPlanStale))],
+        wasCanceled: false);
+
+    public static ImageMutationExecutionResult NotStarted(string imageId) => new(
+        [new(imageId, ImageMutationItemStatus.NotAttempted,
+            nameof(ImageTagExecutionOutcome.NotStarted))],
+        wasCanceled: false);
+}
+
 public sealed partial class ImageTagViewModel(
     IUiStrings strings,
     Inventory inventory,
@@ -43,7 +65,9 @@ public sealed partial class ImageTagViewModel(
     }
 
     public string DraftError(Exception error) =>
-        error is ArgumentException ? strings.GetString("ImageTagInvalidReference") : error.Message;
+        strings.GetString(error is ArgumentException
+            ? "ImageTagInvalidReference"
+            : "ImageTagDraftError");
 
     public string OutcomeText(ImageMutationExecutionResult result)
     {

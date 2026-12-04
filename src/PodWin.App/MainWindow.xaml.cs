@@ -1004,7 +1004,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 owner.Target != model.TargetSession ||
                 model.TargetSession != connectedSession)
             {
-                outcome = ImageTagSessionUnavailable(model.SourceId);
+                outcome = ImageTagOutcomeFactory.SessionUnavailable(model.SourceId);
                 return;
             }
             var content = string.Format(System.Globalization.CultureInfo.CurrentCulture,
@@ -1022,9 +1022,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             };
             if (await ContentDialogPresenter.ShowAsync(dialog, token) != ContentDialogResult.Primary)
             {
-                outcome = new(
-                    [new(model.SourceId, ImageMutationItemStatus.NotAttempted)],
-                    wasCanceled: true);
+                outcome = ImageTagOutcomeFactory.ConsentCanceled(model.SourceId);
                 return;
             }
 
@@ -1033,7 +1031,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 current.Target != model.TargetSession ||
                 model.TargetSession != connectedSession)
             {
-                outcome = ImageTagSessionUnavailable(model.SourceId);
+                outcome = ImageTagOutcomeFactory.SessionUnavailable(model.SourceId);
                 return;
             }
 #if PODWIN_UI_SMOKE
@@ -1050,10 +1048,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             }
             catch (ImageMutationPlanStaleException)
             {
-                outcome = new(
-                    [new(model.SourceId, ImageMutationItemStatus.NotAttempted,
-                        nameof(ImageTagExecutionOutcome.TagPlanStale))],
-                    wasCanceled: false);
+                outcome = ImageTagOutcomeFactory.PlanStale(model.SourceId);
                 return;
             }
             if (outcome.IsSuccess)
@@ -1062,18 +1057,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 ApplyInventory(refreshed);
             }
         });
-        return outcome ?? ImageTagNotStarted(model.SourceId);
+        return outcome ?? ImageTagOutcomeFactory.NotStarted(model.SourceId);
     }
-
-    private static ImageMutationExecutionResult ImageTagSessionUnavailable(string imageId) => new(
-        [new(imageId, ImageMutationItemStatus.NotAttempted,
-            nameof(ImageTagExecutionOutcome.SessionUnavailable))],
-        wasCanceled: false);
-
-    private static ImageMutationExecutionResult ImageTagNotStarted(string imageId) => new(
-        [new(imageId, ImageMutationItemStatus.NotAttempted,
-            nameof(ImageTagExecutionOutcome.NotStarted))],
-        wasCanceled: false);
 
     private async Task PullImageAsync()
     {

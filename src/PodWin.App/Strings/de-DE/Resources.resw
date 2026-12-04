@@ -3705,6 +3705,93 @@ Netzwerke: {11}</value>
   <data name="ImageUsedByAction.AutomationProperties.Name" xml:space="preserve">
     <value>Container mit diesem Image in Imagedetails anzeigen</value>
   </data>
+  <data name="ImageAddTagAction.Text" xml:space="preserve">
+    <value>Lokales Tag hinzufügen</value>
+  </data>
+  <data name="ImageAddTagAction.AutomationProperties.Name" xml:space="preserve">
+    <value>Lokales Tag hinzufügen, ohne die vorhandenen Tags zu entfernen</value>
+  </data>
+  <data name="ImageTagActionUnavailable" xml:space="preserve">
+    <value>Lokales Tag hinzufügen (nicht verfügbar: dieser WSLc-Image-Tag-Pfad ist nicht qualifiziert)</value>
+  </data>
+  <data name="ImageTagDialog.Title" xml:space="preserve">
+    <value>Lokales Tag hinzufügen</value>
+  </data>
+  <data name="ImageTagDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Tag überprüfen…</value>
+  </data>
+  <data name="ImageTagDialog.CloseButtonText" xml:space="preserve">
+    <value>Abbrechen</value>
+  </data>
+  <data name="ImageTagDialog.AutomationProperties.Name" xml:space="preserve">
+    <value>Lokales Image-Tag hinzufügen</value>
+  </data>
+  <data name="ImageTagUnavailable.Title" xml:space="preserve">
+    <value>Lokales Tagging nicht verfügbar</value>
+  </data>
+  <data name="ImageTagUnavailable.AutomationProperties.Name" xml:space="preserve">
+    <value>Lokales Tagging nicht verfügbar</value>
+  </data>
+  <data name="ImageTagUnavailableReason" xml:space="preserve">
+    <value>Zum Tagging sind die aktuell ausgeführte, PodWin gehörende Sitzung und ein qualifizierter Adapter erforderlich. Der produktive WSLc-Tag-Pfad ist nicht qualifiziert.</value>
+  </data>
+  <data name="ImageTagSourceLabel.Text" xml:space="preserve">
+    <value>Quell-Image-ID</value>
+  </data>
+  <data name="ImageTagTarget.Header" xml:space="preserve">
+    <value>Neues Repository und Tag</value>
+  </data>
+  <data name="ImageTagTarget.PlaceholderText" xml:space="preserve">
+    <value>example/web:local</value>
+  </data>
+  <data name="ImageTagTarget.AutomationProperties.Name" xml:space="preserve">
+    <value>Neues Repository und Tag</value>
+  </data>
+  <data name="ImageTagTargetHelp" xml:space="preserve">
+    <value>Geben Sie ein eindeutiges repository:tag ein. Ziele mit Digest werden nicht akzeptiert.</value>
+  </data>
+  <data name="ImageTagValidation.AutomationProperties.Name" xml:space="preserve">
+    <value>Problem mit dem lokalen Image-Tag</value>
+  </data>
+  <data name="ImageTagInvalidReference" xml:space="preserve">
+    <value>Geben Sie ein gültiges, eindeutiges repository:tag ein. Verwenden Sie weder einen Digest noch eine Referenz, die bereits einem anderen Image zugewiesen ist.</value>
+  </data>
+  <data name="ImageTagDraftError" xml:space="preserve">
+    <value>Das Tag konnte nicht vorbereitet werden. Überprüfen Sie das Quell-Image, und versuchen Sie es erneut.</value>
+  </data>
+  <data name="ImageTagConfirmationTitle" xml:space="preserve">
+    <value>Dieses lokale Image-Tag hinzufügen?</value>
+  </data>
+  <data name="ImageTagConfirmationMessage" xml:space="preserve">
+    <value>{1} zum Image {0} in der Sitzung {2} hinzufügen? Vorhandene Tags bleiben erhalten. PodWin wird nichts pushen, löschen, enttaggen, bereinigen oder erzwingen.</value>
+  </data>
+  <data name="ImageTagConfirm" xml:space="preserve">
+    <value>Lokales Tag hinzufügen</value>
+  </data>
+  <data name="ImageTagCancel" xml:space="preserve">
+    <value>Abbrechen</value>
+  </data>
+  <data name="ImageTagAlreadyTagged" xml:space="preserve">
+    <value>Bereits getaggt. Die angeforderte Referenz verweist bereits auf dieses Image; es wurde nichts geändert.</value>
+  </data>
+  <data name="ImageTagSucceeded" xml:space="preserve">
+    <value>Lokales Tag hinzugefügt. Die neue Referenz verweist auf das Quell-Image und dessen vorhandene Tags bleiben erhalten.</value>
+  </data>
+  <data name="ImageTagPlanStale" xml:space="preserve">
+    <value>Tag abgelehnt. Der Imagebestand hat sich nach der Überprüfung geändert; es wurde nichts abgesendet oder geändert. Aktualisieren und erneut überprüfen.</value>
+  </data>
+  <data name="ImageTagSessionUnavailable" xml:space="preserve">
+    <value>Tag nicht verfügbar. PodWin konnte die erforderliche laufende Sitzung nicht bestätigen; es wurde nichts abgesendet.</value>
+  </data>
+  <data name="ImageTagUnknownOutcome" xml:space="preserve">
+    <value>Das Ergebnis des Tags ist nach dem Absenden unbekannt. PodWin konnte die angeforderte Zuordnung und die erhaltenen Tags nicht überprüfen. Aktualisieren Sie, bevor Sie prüfen oder es erneut versuchen.</value>
+  </data>
+  <data name="ImageTagCanceled" xml:space="preserve">
+    <value>Tag abgebrochen. Es wurde nichts abgesendet; keine Image-Tags wurden geändert.</value>
+  </data>
+  <data name="ImageTagNotStarted" xml:space="preserve">
+    <value>Tagging nicht gestartet. Der Vorgang konnte nicht beginnen; es wurde nichts abgesendet oder geändert.</value>
+  </data>
   <data name="ImagesActionIdCopied" xml:space="preserve">
     <value>Die Image-ID wurde kopiert. Sie ist aus dem Zwischenablageverlauf ausgeschlossen und wird nicht mit anderen Geräten synchronisiert.</value>
   </data>

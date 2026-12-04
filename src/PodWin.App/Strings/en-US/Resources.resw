@@ -1530,6 +1530,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ImageTagTargetHelp" xml:space="preserve"><value>Enter an explicit repository:tag. Digest destinations are not accepted.</value></data>
   <data name="ImageTagValidation.AutomationProperties.Name" xml:space="preserve"><value>Local image tag problem</value></data>
   <data name="ImageTagInvalidReference" xml:space="preserve"><value>Enter a valid, explicit repository:tag. Do not use a digest or a reference already assigned to another image.</value></data>
+  <data name="ImageTagDraftError" xml:space="preserve"><value>The tag could not be prepared. Review the source image and try again.</value></data>
   <data name="ImageTagConfirmationTitle" xml:space="preserve"><value>Add this local image tag?</value></data>
   <data name="ImageTagConfirmationMessage" xml:space="preserve"><value>Add {1} to image {0} in session {2}? Existing tags will remain. PodWin will not push, delete, untag, prune, or force.</value></data>
   <data name="ImageTagConfirm" xml:space="preserve"><value>Add local tag</value></data>

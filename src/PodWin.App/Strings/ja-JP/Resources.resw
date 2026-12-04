@@ -3845,6 +3845,93 @@ ID: {1}
   <data name="ImageUsedByAction.AutomationProperties.Name" xml:space="preserve">
     <value>このイメージを使用しているコンテナーを [イメージの詳細] で表示</value>
   </data>
+  <data name="ImageAddTagAction.Text" xml:space="preserve">
+    <value>ローカル タグを追加</value>
+  </data>
+  <data name="ImageAddTagAction.AutomationProperties.Name" xml:space="preserve">
+    <value>現在のタグを削除せずにローカル タグを追加</value>
+  </data>
+  <data name="ImageTagActionUnavailable" xml:space="preserve">
+    <value>ローカル タグを追加 (使用不可: この WSLc イメージ タグ ルートは検証されていません)</value>
+  </data>
+  <data name="ImageTagDialog.Title" xml:space="preserve">
+    <value>ローカル タグを追加</value>
+  </data>
+  <data name="ImageTagDialog.PrimaryButtonText" xml:space="preserve">
+    <value>タグを確認…</value>
+  </data>
+  <data name="ImageTagDialog.CloseButtonText" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="ImageTagDialog.AutomationProperties.Name" xml:space="preserve">
+    <value>ローカル イメージ タグを追加</value>
+  </data>
+  <data name="ImageTagUnavailable.Title" xml:space="preserve">
+    <value>ローカル タグ付けを使用できません</value>
+  </data>
+  <data name="ImageTagUnavailable.AutomationProperties.Name" xml:space="preserve">
+    <value>ローカル タグ付けを使用できません</value>
+  </data>
+  <data name="ImageTagUnavailableReason" xml:space="preserve">
+    <value>タグ付けには、PodWin が所有する現在実行中のセッションと、検証済みアダプターが必要です。運用環境の WSLc タグ付けルートは検証されていません。</value>
+  </data>
+  <data name="ImageTagSourceLabel.Text" xml:space="preserve">
+    <value>ソース イメージ ID</value>
+  </data>
+  <data name="ImageTagTarget.Header" xml:space="preserve">
+    <value>新しいリポジトリとタグ</value>
+  </data>
+  <data name="ImageTagTarget.PlaceholderText" xml:space="preserve">
+    <value>example/web:local</value>
+  </data>
+  <data name="ImageTagTarget.AutomationProperties.Name" xml:space="preserve">
+    <value>新しいリポジトリとタグ</value>
+  </data>
+  <data name="ImageTagTargetHelp" xml:space="preserve">
+    <value>明示的な repository:tag を入力してください。ダイジェスト形式の対象先は使用できません。</value>
+  </data>
+  <data name="ImageTagValidation.AutomationProperties.Name" xml:space="preserve">
+    <value>ローカル イメージ タグの問題</value>
+  </data>
+  <data name="ImageTagInvalidReference" xml:space="preserve">
+    <value>有効な明示的 repository:tag を入力してください。ダイジェストや、別のイメージに既に割り当てられた参照は使用しないでください。</value>
+  </data>
+  <data name="ImageTagDraftError" xml:space="preserve">
+    <value>タグを準備できませんでした。ソース イメージを確認して、もう一度お試しください。</value>
+  </data>
+  <data name="ImageTagConfirmationTitle" xml:space="preserve">
+    <value>このローカル イメージ タグを追加しますか?</value>
+  </data>
+  <data name="ImageTagConfirmationMessage" xml:space="preserve">
+    <value>セッション {2} のイメージ {0} に {1} を追加しますか? 既存のタグは保持されます。PodWin はプッシュ、削除、タグ解除、整理、強制実行を行いません。</value>
+  </data>
+  <data name="ImageTagConfirm" xml:space="preserve">
+    <value>ローカル タグを追加</value>
+  </data>
+  <data name="ImageTagCancel" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="ImageTagAlreadyTagged" xml:space="preserve">
+    <value>タグ付け済みです。要求された参照は既にこのイメージを指しているため、変更はありませんでした。</value>
+  </data>
+  <data name="ImageTagSucceeded" xml:space="preserve">
+    <value>ローカル タグを追加しました。新しい参照はソース イメージを指し、既存のタグは保持されています。</value>
+  </data>
+  <data name="ImageTagPlanStale" xml:space="preserve">
+    <value>タグを追加できませんでした。確認後にイメージのインベントリが変更されたため、何も送信も変更もされていません。更新して、もう一度確認してください。</value>
+  </data>
+  <data name="ImageTagSessionUnavailable" xml:space="preserve">
+    <value>タグを使用できません。PodWin は必要な実行中セッションを確認できませんでした。何も送信されていません。</value>
+  </data>
+  <data name="ImageTagUnknownOutcome" xml:space="preserve">
+    <value>送信後のタグの結果は不明です。PodWin は要求された対応関係とタグの保持を確認できませんでした。確認または再試行の前に更新してください。</value>
+  </data>
+  <data name="ImageTagCanceled" xml:space="preserve">
+    <value>タグ付けをキャンセルしました。何も送信されず、イメージ タグは変更されていません。</value>
+  </data>
+  <data name="ImageTagNotStarted" xml:space="preserve">
+    <value>タグ付けは開始されていません。操作を開始できなかったため、何も送信も変更もされていません。</value>
+  </data>
   <data name="ImagesActionIdCopied" xml:space="preserve">
     <value>イメージ ID をコピーしました。クリップボードの履歴には残らず、他のデバイスにも同期されません。</value>
   </data>

@@ -342,6 +342,34 @@ public sealed class ImageMutationServiceTests
     }
 
     [Fact]
+    public void TagOutcomeFactoryPreservesPreDispatchFacts()
+    {
+        AssertPreDispatchOutcome(
+            ImageTagOutcomeFactory.ConsentCanceled(usedId),
+            wasCanceled: true);
+        AssertPreDispatchOutcome(
+            ImageTagOutcomeFactory.SessionUnavailable(usedId),
+            nameof(ImageTagExecutionOutcome.SessionUnavailable));
+        AssertPreDispatchOutcome(
+            ImageTagOutcomeFactory.PlanStale(usedId),
+            nameof(ImageTagExecutionOutcome.TagPlanStale));
+        AssertPreDispatchOutcome(
+            ImageTagOutcomeFactory.NotStarted(usedId),
+            nameof(ImageTagExecutionOutcome.NotStarted));
+    }
+
+    [Fact]
+    public void ImageTagDraftErrorsHideNonArgumentDetails()
+    {
+        var model = ImageTagModel();
+
+        Assert.Equal("ImageTagInvalidReference",
+            model.DraftError(new ArgumentException("invalid detail")));
+        Assert.Equal("ImageTagDraftError",
+            model.DraftError(new InvalidOperationException("private runtime detail")));
+    }
+
+    [Fact]
     public async Task CancellationAfterTagDispatchRemainsAnUnknownOutcome()
     {
         var inventory = Inventory([Image(usedId, "example/web", "stable")], []);
@@ -786,6 +814,18 @@ public sealed class ImageMutationServiceTests
     private sealed class KeyStrings : IUiStrings
     {
         public string GetString(string key) => key;
+    }
+
+    private static void AssertPreDispatchOutcome(
+        ImageMutationExecutionResult result,
+        string? errorCode = null,
+        bool wasCanceled = false)
+    {
+        var item = Assert.Single(result.Items);
+        Assert.Equal(usedId, item.ImageId);
+        Assert.Equal(ImageMutationItemStatus.NotAttempted, item.Status);
+        Assert.Equal(errorCode, item.ErrorCode);
+        Assert.Equal(wasCanceled, result.WasCanceled);
     }
 
     private sealed class CancelingTagPort(Inventory inventory) : IImageMutationPort
