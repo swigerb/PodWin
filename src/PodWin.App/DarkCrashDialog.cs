@@ -126,13 +126,13 @@ internal static class DarkCrashDialog
             WriteControl(
                 writer,
                 WS_CHILD | WS_VISIBLE | WS_TABSTOP,
-                151, 148, 78, 14,
+                112, 148, 104, 18,
                 CrashGuidance.OpenFolderButtonId, buttonClass, "Open diagnostics folder");
         }
         WriteControl(
             writer,
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
-            235, 148, 73, 14,
+            224, 148, 84, 18,
             closeControlId, buttonClass, "Close");
 
         writer.Flush();

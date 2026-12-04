@@ -99,6 +99,9 @@ public sealed class CrashReporterContractTests
             fallback, StringComparison.Ordinal);
         Assert.Contains("SystemParametersInfoForDpi", fallback, StringComparison.Ordinal);
         Assert.Contains("MeasureButtonWidth(close, \"Close\"", fallback, StringComparison.Ordinal);
+        Assert.Matches(
+            new Regex("112, 148, 104, 18,\\s+CrashGuidance\\.OpenFolderButtonId"),
+            fallback);
         Assert.Contains("EndDialog(window, closeControlId)", fallback, StringComparison.Ordinal);
         Assert.Contains("CF_UNICODETEXT", fallback, StringComparison.Ordinal);
     }
