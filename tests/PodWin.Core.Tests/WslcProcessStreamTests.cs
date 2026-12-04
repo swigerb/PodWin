@@ -463,41 +463,48 @@ public sealed class WslcProcessStreamTests
     [Fact]
     public void InheritedLauncherCapturesIdentityBeforeClosingProcessHandle()
     {
-        var start = inheritedProcessLauncher.IndexOf(
-            "public static string Start(", StringComparison.Ordinal);
-        Assert.True(start >= 0);
-        var startBody = System.Text.RegularExpressions.Regex.Replace(
-            inheritedProcessLauncher[start..],
-            @"//[^\r\n]*|/\*.*?\*/",
-            string.Empty,
-            System.Text.RegularExpressions.RegexOptions.Singleline);
-        var getProcessTimes = System.Text.RegularExpressions.Regex.Match(
-            startBody,
-            @"GetProcessTimes\(\s*processInformation\.hProcess\s*,",
-            System.Text.RegularExpressions.RegexOptions.None);
-        var closeProcessHandle = startBody.IndexOf(
-            "CloseHandle(processInformation.hProcess);", StringComparison.Ordinal);
+        const string launcherSnapshot = @"tests\PodWin.Core.Tests\Fixtures\InheritedProcessLauncher.canonical.txt";
+        const string scriptSnapshot =
+            @"tests\PodWin.Core.Tests\Fixtures\IntermediateProcessScript.canonical.txt";
+        const string fixtureReviewMessage =
+            "The identity fixture changed. Re-review identity-capture ordering before updating its canonical copy.";
         var source = SourceTree.Read(@"tests\PodWin.Core.Tests\WslcProcessStreamTests.cs");
+
+        Assert.True(
+            NormalizeFixtureWhitespace(inheritedProcessLauncher) ==
+            NormalizeFixtureWhitespace(SourceTree.Read(launcherSnapshot)),
+            fixtureReviewMessage);
+
         var intermediateStart = source.IndexOf(
             "var intermediatePath = WriteScript(\"\"\"", StringComparison.Ordinal);
         Assert.True(intermediateStart >= 0);
         var intermediateEnd = source.IndexOf(
             "\n            .Replace(\"{launcher}\"", intermediateStart, StringComparison.Ordinal);
         Assert.True(intermediateEnd >= 0);
-        var intermediateScript = System.Text.RegularExpressions.Regex.Replace(
-            source[intermediateStart..intermediateEnd],
-            @"#.*$",
-            string.Empty,
-            System.Text.RegularExpressions.RegexOptions.Multiline);
+        var intermediateScript = source[intermediateStart..intermediateEnd];
+        Assert.True(
+            NormalizeFixtureWhitespace(intermediateScript) ==
+            NormalizeFixtureWhitespace(SourceTree.Read(scriptSnapshot)),
+            fixtureReviewMessage);
+
+        var start = inheritedProcessLauncher.IndexOf(
+            "public static string Start(", StringComparison.Ordinal);
+        Assert.True(start >= 0);
+        var startBody = inheritedProcessLauncher[start..];
+        var normalizedStartBody = NormalizeFixtureWhitespace(startBody);
+        var getProcessTimes = normalizedStartBody.IndexOf(
+            "GetProcessTimes( processInformation.hProcess,", StringComparison.Ordinal);
+        var closeProcessHandle = normalizedStartBody.IndexOf(
+            "CloseHandle(processInformation.hProcess);", StringComparison.Ordinal);
         var launchLine = intermediateScript.IndexOf(
             "$launched = [PodWinInheritedProcessLauncher]::Start(", StringComparison.Ordinal);
         Assert.True(launchLine >= 0);
         var afterLaunch = intermediateScript[(
             launchLine + intermediateScript[launchLine..].IndexOf('\n') + 1)..];
 
-        Assert.True(getProcessTimes.Success);
+        Assert.True(getProcessTimes >= 0);
         Assert.True(closeProcessHandle >= 0);
-        Assert.True(getProcessTimes.Index < closeProcessHandle);
+        Assert.True(getProcessTimes < closeProcessHandle);
         Assert.Equal(1, startBody.Split(
             "CloseHandle(processInformation.hProcess);", StringSplitOptions.None).Length - 1);
         Assert.Contains("DateTime.FromFileTimeUtc(creationTime)", startBody, StringComparison.Ordinal);
@@ -511,6 +518,12 @@ public sealed class WslcProcessStreamTests
         Assert.Contains("$identity = $launched.Split(':')", intermediateScript);
         Assert.Contains("@($identity[0], $identity[1])", intermediateScript);
     }
+
+    private static string NormalizeFixtureWhitespace(string value) =>
+        System.Text.RegularExpressions.Regex.Replace(
+            value.ReplaceLineEndings("\n"),
+            @"\s+",
+            " ").Trim();
 
     [Fact]
     public void ReportedProcessIdentityDoesNotAdoptAReusedPid()
