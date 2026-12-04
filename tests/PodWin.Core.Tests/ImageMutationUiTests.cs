@@ -184,30 +184,42 @@ public sealed class ImageMutationUiTests
         Assert.False(executed.Force);
     }
 
-    [Fact]
-    public async Task InUseRemoveRequiresExplicitForceOptIn()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InUseRemoveRequiresExplicitForceOptIn(bool force)
     {
         var inventory = Inventory(
             [new("container", "web", "smoke:latest", "running", "Up", "")],
             used: true);
         var (model, row) = ReadyModel(inventory);
-        var executions = new List<bool>();
+        var runner = new FakeRunner();
 
         await model.MutateAsync(row, session, capabilities,
             (prompt, _) =>
             {
                 Assert.True(prompt.ShowForce);
-                return Task.FromResult(new ImageMutationConsent(true, Force: true));
+                return Task.FromResult(new ImageMutationConsent(true, Force: force));
             },
-            (plan, _) =>
+            async (plan, cancellation) =>
             {
-                executions.Add(plan.Force);
-                return Task.FromResult(Success(inventory));
+                var target = Assert.Single(plan.Targets);
+                var portResult = await new WslcImageMutationPort(
+                    runner, session, capabilities)
+                    .RemoveImageAsync(target.ImageId, plan.Force, cancellation);
+                return new ImageMutationExecutionResult(
+                    [new(target.ImageId, portResult.Status, portResult.ErrorCode)], false);
             },
             _ => Task.FromResult(inventory),
             CancellationToken.None);
 
-        Assert.Equal([true], executions);
+        var expected = new List<string>
+            { "--session", session.Name, "image", "remove", imageId, "--no-prune" };
+        if (force)
+            expected.Add("--force");
+        var arguments = Assert.Single(runner.Arguments);
+        Assert.Equal(expected, arguments);
+        Assert.Equal(force ? 1 : 0, arguments.Count(argument => argument == "--force"));
     }
 
     [Fact]
@@ -433,4 +445,16 @@ public sealed class ImageMutationUiTests
 
     private static ImageMutationExecutionResult Success(Inventory inventory) =>
         new([new(inventory.Images[0].Id, ImageMutationItemStatus.Succeeded)], false);
+
+    private sealed class FakeRunner : ICommandRunner
+    {
+        public List<IReadOnlyList<string>> Arguments { get; } = [];
+
+        public Task<CommandResult> RunAsync(
+            IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+        {
+            Arguments.Add(arguments.ToArray());
+            return Task.FromResult(new CommandResult(0, $"Deleted: {imageId}\n", ""));
+        }
+    }
 }

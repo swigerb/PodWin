@@ -40,6 +40,8 @@ public sealed class ConsentToneTests
     [InlineData("ContainerStop", ConsentTone.Caution)]
     [InlineData("ContainerRestart", ConsentTone.Caution)]
     [InlineData("ContainerRemove", ConsentTone.Caution)]
+    [InlineData("ImageConsentText.Mutation", ConsentTone.Caution)]
+    [InlineData("ImageConsentText.WithRemoveForce", ConsentTone.Caution)]
     public void EveryConsentFactoryUsesTheExpectedTone(string factory, ConsentTone expected)
     {
         Assert.Equal(expected, Build(factory).Tone);
@@ -230,8 +232,27 @@ public sealed class ConsentToneTests
             "ContainerStop" => ContainerMutationConsentText.Stop(strings, session, Container()).Content,
             "ContainerRestart" => ContainerMutationConsentText.Restart(strings, session, Container()).Content,
             "ContainerRemove" => ContainerMutationConsentText.Remove(strings, session, Container()).Content,
+            "ImageConsentText.Mutation" => ImageMutationConsent(),
+            "ImageConsentText.WithRemoveForce" => ImageConsentText.WithRemoveForce(
+                strings, ImageMutationConsent(), true),
             _ => throw new ArgumentOutOfRangeException(nameof(factory), factory, null)
         };
+    }
+
+    private static ConsentContent ImageMutationConsent()
+    {
+        var inventory = new Inventory(
+            [],
+            [new("sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "smoke", "latest", "1 MB")],
+            DateTimeOffset.UtcNow);
+        return ImageConsentText.Mutation(
+            LocalizationTests.English,
+            new(70, "alpha-7"),
+            inventory,
+            ImageMutationPlanner.CreateRemovePlan(
+                inventory,
+                ["sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]));
     }
 
     private static ContainerSummary Container() =>
