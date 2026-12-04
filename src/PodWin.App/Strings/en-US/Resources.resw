@@ -1263,6 +1263,41 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerRefresh.Content" xml:space="preserve"><value>Refresh</value></data>
   <data name="ContainerRefresh.AutomationProperties.Name" xml:space="preserve"><value>Refresh containers</value></data>
   <data name="ContainerRefresh.AccessKey" xml:space="preserve"><value>R</value></data>
+  <data name="ContainerReadResourceUsage.Content" xml:space="preserve"><value>Read resource usage</value></data>
+  <data name="ContainerReadResourceUsage.AutomationProperties.Name" xml:space="preserve"><value>Read resource usage for the owned session</value></data>
+  <data name="ResourceUsageNotRead" xml:space="preserve"><value>Resource usage has not been read.</value></data>
+  <data name="ResourceUsageReading" xml:space="preserve"><value>Reading one resource usage snapshot…</value></data>
+  <data name="ResourceUsageRead" xml:space="preserve"><value>Resource usage snapshot complete.</value></data>
+  <data name="ResourceUsageEmpty" xml:space="preserve"><value>The session reported no running containers.</value></data>
+  <data name="ResourceUsageCanceled" xml:space="preserve"><value>Resource usage read canceled.</value></data>
+  <data name="ResourceUsageFailed" xml:space="preserve"><value>Resource usage read failed or was canceled. Results are unknown.</value></data>
+  <data name="ResourceUsageStale" xml:space="preserve"><value>Stale resource usage. The displayed values are from the last completed read, not the current session.</value></data>
+  <data name="ResourceUsageStaleWithoutValues" xml:space="preserve"><value>Resource usage could not be shown because the session context changed before the read completed.</value></data>
+  <data name="ResourceUsageCaptured" xml:space="preserve"><value>Captured {0:g}</value></data>
+  <data name="ResourceUsageNotReported" xml:space="preserve"><value>Not reported</value></data>
+  <data name="ResourceUsageUnavailable" xml:space="preserve"><value>Resource usage is unavailable for the current session.</value></data>
+  <data name="ResourceUsageDisconnected" xml:space="preserve"><value>Connect to the running PodWin-owned session before reading resource usage.</value></data>
+  <data name="ResourceUsageExternal" xml:space="preserve"><value>Resource usage is available only for the connected PodWin-owned session, not an external session.</value></data>
+  <data name="ResourceUsageOwnerNotRunning" xml:space="preserve"><value>The PodWin-owned session must be confirmed running before resource usage can be read.</value></data>
+  <data name="ResourceUsageUnsupported" xml:space="preserve"><value>This WSLc client does not support the qualified resource usage read.</value></data>
+  <data name="ResourceUsageConsentTitle" xml:space="preserve"><value>Read resource usage for '{0}' (ID {1})?</value></data>
+  <data name="ResourceUsageConsentSessionLabel" xml:space="preserve"><value>Session</value></data>
+  <data name="ResourceUsageConsentIdLabel" xml:space="preserve"><value>Session ID</value></data>
+  <data name="ResourceUsageConsentExplanation" xml:space="preserve"><value>PodWin will take one finite CPU and memory snapshot from running containers in this exact PodWin-owned session. It will not start monitoring or poll automatically.</value></data>
+  <data name="ResourceUsageConsentConfirm" xml:space="preserve"><value>Read snapshot</value></data>
+  <data name="ResourceUsageCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="ContainerResourceUsageDialog.Title" xml:space="preserve"><value>Resource usage</value></data>
+  <data name="ContainerResourceUsageStale.Title" xml:space="preserve"><value>Stale snapshot</value></data>
+  <data name="ContainerResourceUsageStale.Message" xml:space="preserve"><value>Previous values are not current. Refresh requires a new confirmation for the exact owned session.</value></data>
+  <data name="ContainerResourceUsageContainerHeader.Text" xml:space="preserve"><value>Container</value></data>
+  <data name="ContainerResourceUsageIdHeader.Text" xml:space="preserve"><value>Container ID</value></data>
+  <data name="ContainerResourceUsageCpuHeader.Text" xml:space="preserve"><value>CPU</value></data>
+  <data name="ContainerResourceUsageMemoryHeader.Text" xml:space="preserve"><value>Memory</value></data>
+  <data name="ContainerResourceUsageReading.AutomationProperties.Name" xml:space="preserve"><value>Reading one resource usage snapshot</value></data>
+  <data name="ContainerResourceUsageRefresh.Content" xml:space="preserve"><value>Refresh</value></data>
+  <data name="ContainerResourceUsageRefresh.AutomationProperties.Name" xml:space="preserve"><value>Refresh resource usage after confirmation</value></data>
+  <data name="ContainerResourceUsageClose.Content" xml:space="preserve"><value>Close</value></data>
+  <data name="ContainerResourceUsageClose.AutomationProperties.Name" xml:space="preserve"><value>Close resource usage</value></data>
   <data name="ContainerOnlyRunning.Content" xml:space="preserve"><value>Running only</value></data>
   <data name="ContainerOnlyRunning.AutomationProperties.Name" xml:space="preserve"><value>Running only</value></data>
   <data name="ContainerSort.PlaceholderText" xml:space="preserve"><value>Sort: Name (A-Z)</value></data>
