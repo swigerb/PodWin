@@ -3936,6 +3936,41 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task EndpointActionOrderUsesPhysicalDirectionEdges()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-EndpointActionOrder"],
+            """
+            function Bounds($Left, $Right) {
+                [pscustomobject]@{ Left = $Left; Right = $Right }
+            }
+
+            $ltrValid = Test-EndpointActionOrder (Bounds 100 150) (Bounds 200 250) (Bounds 300 350) $false
+            $ltrInvalid = Test-EndpointActionOrder (Bounds 300 350) (Bounds 200 250) (Bounds 100 150) $false
+            $rtlDescendingLeft = Test-EndpointActionOrder (Bounds 300 900) (Bounds 200 700) (Bounds 100 500) $true
+            $rtlAscendingLeft = Test-EndpointActionOrder (Bounds 100 900) (Bounds 200 700) (Bounds 300 500) $true
+            $rtlInvalid = Test-EndpointActionOrder (Bounds 100 500) (Bounds 200 700) (Bounds 300 900) $true
+            [pscustomobject]@{
+                LtrValid = $ltrValid
+                LtrInvalid = $ltrInvalid
+                RtlDescendingLeft = $rtlDescendingLeft
+                RtlAscendingLeft = $rtlAscendingLeft
+                RtlInvalid = $rtlInvalid
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Endpoint order probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(
+            run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Last());
+        var result = document.RootElement;
+        Assert.True(result.GetProperty("LtrValid").GetBoolean());
+        Assert.False(result.GetProperty("LtrInvalid").GetBoolean());
+        Assert.True(result.GetProperty("RtlDescendingLeft").GetBoolean());
+        Assert.True(result.GetProperty("RtlAscendingLeft").GetBoolean());
+        Assert.False(result.GetProperty("RtlInvalid").GetBoolean());
+    }
+
+    [Fact]
     public async Task OwnedNetworkFixturePinsOneResolvableAndOneMissingEndpoint()
     {
         var fake = new NativeSmokeRuntime(ownedScenario: NativeSmokeOwnedScenario.Succeed);
