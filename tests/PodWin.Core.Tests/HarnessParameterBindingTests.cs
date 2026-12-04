@@ -219,6 +219,9 @@ public sealed class HarnessParameterBindingTests
                 elseif (-not $failure) {
                     throw "Binding '$($case.Args)' unexpectedly resolved to '$actual'."
                 }
+                elseif ($failure -notmatch 'Invalid native smoke scenario combination|requires -') {
+                    throw "Binding '$($case.Args)' rejected with an unexpected error: $failure"
+                }
                 $results += [pscustomobject]@{
                     Args = $case.Args
                     Expected = $case.Expected
@@ -278,6 +281,126 @@ public sealed class HarnessParameterBindingTests
             "The harness must declare exactly one parameter set (Startup).");
         Assert.NotEmpty(
             document.RootElement.GetProperty("ScenarioSwitches").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task TopLevelResolverCallIsTheFirstExecutableNativeSmokeStatement()
+    {
+        var powershell = Path.Combine(
+            Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+        if (!File.Exists(powershell))
+            return;
+
+        var script = """
+            $ErrorActionPreference = 'Stop'
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref]$tokens, [ref]$errors)
+            if ($errors.Count -ne 0) {
+                throw "Harness parse failed: $($errors -join '; ')"
+            }
+            $firstExecutable = @(
+                $ast.EndBlock.Statements |
+                    Where-Object {
+                        $_ -isnot [System.Management.Automation.Language.FunctionDefinitionAst]
+                    })[0]
+            if ($firstExecutable -isnot [System.Management.Automation.Language.AssignmentStatementAst]) {
+                throw "The first executable top-level statement is not the resolved scenario assignment."
+            }
+            if ($firstExecutable.Left.VariablePath.UserPath -cne 'resolvedScenario') {
+                throw "The first assignment does not assign `$resolvedScenario."
+            }
+            if ($firstExecutable.Right -isnot [System.Management.Automation.Language.PipelineAst] -or
+                $firstExecutable.Right.PipelineElements.Count -ne 1) {
+                throw "`$resolvedScenario is not assigned from a single command pipeline."
+            }
+            $command = $firstExecutable.Right.PipelineElements[0]
+            if ($command -isnot [System.Management.Automation.Language.CommandAst] -or
+                $command.CommandElements.Count -ne 2) {
+                throw "`$resolvedScenario is not assigned from an exact resolver command."
+            }
+            $resolverName = $command.CommandElements[0]
+            $boundParameters = $command.CommandElements[1]
+            if ($resolverName -isnot [System.Management.Automation.Language.StringConstantExpressionAst] -or
+                $resolverName.Value -cne 'Resolve-NativeSmokeScenario') {
+                throw "The resolved scenario assignment does not invoke Resolve-NativeSmokeScenario."
+            }
+            if ($boundParameters -isnot [System.Management.Automation.Language.VariableExpressionAst] -or
+                $boundParameters.VariablePath.UserPath -cne 'PSBoundParameters') {
+                throw "Resolve-NativeSmokeScenario is not invoked with `$PSBoundParameters."
+            }
+            'ok'
+            """;
+
+        var start = new ProcessStartInfo(powershell)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        start.Environment["PODWIN_HARNESS"] = FindSourceFile("tools", "Test-Startup.ps1");
+        foreach (var argument in new[]
+        {
+            "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script
+        })
+            start.ArgumentList.Add(argument);
+
+        using var process = Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await process.WaitForExitAsync(cancellation.Token);
+        Assert.True(process.ExitCode == 0, $"Resolver top-level AST pin failed:\n{await error}\n{await output}");
+        Assert.Equal("ok", (await output).Trim());
+    }
+
+    [Fact]
+    public async Task InvalidResolverPairStopsBeforeHarnessLaunch()
+    {
+        var powershell = Path.Combine(
+            Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+        if (!File.Exists(powershell))
+            return;
+
+        var start = new ProcessStartInfo(powershell)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        foreach (var argument in new[]
+        {
+            "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+            FindSourceFile("tools", "Test-Startup.ps1"),
+            "-TitleBar", "-DialogGeometry", "-Executable",
+            Path.Combine(Path.GetTempPath(), "podwin-native-smoke-does-not-exist.exe")
+        })
+            start.ArgumentList.Add(argument);
+
+        using var process = Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await process.WaitForExitAsync(cancellation.Token);
+        Assert.True(process.ExitCode == 1, $"Expected guard exit 1; stdout:\n{await output}\nstderr:\n{await error}");
+        Assert.Contains(
+            "Invalid native smoke scenario combination",
+            await error,
+            StringComparison.Ordinal);
+    }
+
+    private static string FindSourceFile(params string[] parts)
+    {
+        for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            var solution = Path.Combine(directory.FullName, "PodWin.slnx");
+            if (File.Exists(solution))
+                return Path.Combine([directory.FullName, .. parts]);
+        }
+        throw new FileNotFoundException("PodWin.slnx");
     }
 
     private static BindingCase Case(string args, string expected) =>
