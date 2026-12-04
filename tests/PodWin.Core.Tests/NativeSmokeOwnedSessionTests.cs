@@ -59,13 +59,18 @@ public sealed class NativeSmokeOwnedSessionTests
     [Fact]
     public async Task LateTerminationWaitsForTheBackgroundEventAndCheckStateNeedsNoDispatch()
     {
+        var lateTerminationGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var fake = new NativeSmokeRuntime(
             ownedScenario: NativeSmokeOwnedScenario.LateTermination,
-            lateTerminationDelayOverride: TimeSpan.FromMilliseconds(500));
+            lateTerminationDelayOverride: TimeSpan.FromMilliseconds(500),
+            lateTerminationGateOverride: lateTerminationGate);
         await using var service = new OwnedSessionService(fake, fake, new WslcClient(fake))
         {
             TerminationConfirmationTimeout = TimeSpan.FromMilliseconds(20)
         };
+        var previousSynchronizationContext = SynchronizationContext.Current;
+        var dispatchContext = new ImmediateSynchronizationContext();
+        SynchronizationContext.SetSynchronizationContext(dispatchContext);
         var flow = new SessionLaunchFlowViewModel(
             new OwnedSessionLaunchFlowActions(service, new SessionLaunchCoordinator(service)),
             LocalizationTests.English, PodWinChannelCapabilities.Direct);
@@ -79,21 +84,44 @@ public sealed class NativeSmokeOwnedSessionTests
                 stopped.TrySetResult();
         };
 
-        Assert.Equal(SessionLaunchFlowState.OutcomeUnknown, await flow.TerminateAsync(Answer(true), default));
-        Assert.Equal(SessionState.Unknown, flow.State);
-        Assert.Equal(LocalizationTests.English.GetString("SessionLaunchOutcomeUnknown"), flow.StatusText);
-        Assert.NotNull(flow.RecoveryText);
-        var trace = fake.Trace;
+        try
+        {
+            Assert.Equal(SessionLaunchFlowState.OutcomeUnknown, await flow.TerminateAsync(Answer(true), default));
+            Assert.Equal(SessionState.Unknown, flow.State);
+            Assert.Equal(LocalizationTests.English.GetString("SessionLaunchOutcomeUnknown"), flow.StatusText);
+            Assert.NotNull(flow.RecoveryText);
+            var trace = fake.Trace;
+            var dispatchesBeforeLateEvent = dispatchContext.PostCount;
 
-        await stopped.Task.WaitAsync(TimeSpan.FromSeconds(2));
-        Assert.Equal(SessionState.Stopped, flow.State);
-        Assert.Equal(LocalizationTests.English.GetString("OwnedSessionStateStopped"), flow.StatusText);
-        Assert.Null(flow.RecoveryText);
-        Assert.Equal(trace, fake.Trace);
+            lateTerminationGate.TrySetResult();
+            await stopped.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            Assert.Equal(dispatchesBeforeLateEvent + 1, dispatchContext.PostCount);
+            Assert.Equal(SessionState.Stopped, flow.State);
+            Assert.Equal(LocalizationTests.English.GetString("OwnedSessionStateStopped"), flow.StatusText);
+            Assert.Null(flow.RecoveryText);
+            Assert.Equal(trace, fake.Trace);
 
-        Assert.Equal(SessionLaunchFlowState.Stopped, await flow.ObserveAsync(Answer(true), default));
-        Assert.Equal(trace, fake.Trace);
-        Assert.Equal(0, fake.InventoryReads);
+            Assert.Equal(SessionLaunchFlowState.Stopped, await flow.ObserveAsync(Answer(true), default));
+            Assert.Equal(trace, fake.Trace);
+            Assert.Equal(0, fake.InventoryReads);
+        }
+        finally
+        {
+            lateTerminationGate.TrySetResult();
+            SynchronizationContext.SetSynchronizationContext(previousSynchronizationContext);
+        }
+    }
+
+    private sealed class ImmediateSynchronizationContext : SynchronizationContext
+    {
+        private int postCount;
+        public int PostCount => Volatile.Read(ref postCount);
+
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+            Interlocked.Increment(ref postCount);
+            d(state);
+        }
     }
 
     [Fact]
