@@ -2677,7 +2677,7 @@ public sealed class DocsContractTests
     [Fact]
     public void PublicDocsStateTheClient305Scope()
     {
-        const string reads = "With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. PodWin can read one on-demand resource usage snapshot per container on the Containers page after consent for the exact PodWin-owned session. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as \"Not reported\". Events remain Core-only.";
+        const string reads = "With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as \"Not reported\". Events remain Core-only.";
         const string networks = "Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running.";
         const string ownership = "Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route.";
         const string unavailable = "On WSLc 3.0.5, volume removal works only on the qualified x64 builds 26100, 26200 and 26300; ordinary container actions stay unavailable.";
@@ -2726,8 +2726,15 @@ public sealed class DocsContractTests
     [Fact]
     public void Client305CopyKeepsOneShotResourceUsageInEveryReleaseNote()
     {
-        const string scope = "PodWin can read one on-demand resource usage snapshot per container on the Containers page after consent for the exact PodWin-owned session. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as \"Not reported\". Events remain Core-only.";
+        const string scope = "PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as \"Not reported\". Events remain Core-only.";
         const string oldScope = "Stats and events are Core-only and are not shown in the UI.";
+        string[] oldSnapshotPhrases =
+        [
+            "snapshot per container",
+            "per-container snapshot",
+            "each container's snapshot",
+            "exact container row",
+        ];
         (string Name, string Text)[] releaseNotes =
         [
             ("README", Read("README.rst")),
@@ -2743,6 +2750,8 @@ public sealed class DocsContractTests
             string flat = Flat(releaseNote.Text);
             Assert.Contains(scope, flat, StringComparison.Ordinal);
             Assert.DoesNotContain(oldScope, flat, StringComparison.Ordinal);
+            foreach (string oldSnapshotPhrase in oldSnapshotPhrases)
+                Assert.DoesNotContain(oldSnapshotPhrase, flat, StringComparison.OrdinalIgnoreCase);
             foreach (string sentence in Regex.Split(flat, @"(?<=[.!?])\s+"))
             {
                 bool mentionsLive = sentence.Contains("live", StringComparison.OrdinalIgnoreCase);

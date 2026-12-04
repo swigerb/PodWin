@@ -73,8 +73,8 @@ Get started
      sessions, read inventory, inspect container and image details, follow
      bounded container logs, read network lists and inspect data, and read
      volume lists and details in both Direct and Store builds. PodWin can read
-     one on-demand resource usage snapshot per container on the Containers page
-     after consent for the exact PodWin-owned session. This is a single snapshot
+     one on-demand, session-wide resource usage snapshot of the running containers
+     in the exact PodWin-owned session after consent. This is a single snapshot
      with no live, auto-refreshing, or streaming stats; runtime metrics that are
      not reported are shown as "Not reported". Events remain Core-only. Both
      builds can manage their
