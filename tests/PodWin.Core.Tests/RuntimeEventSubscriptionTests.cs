@@ -409,6 +409,7 @@ public sealed class RuntimeEventSubscriptionTests
         for (var index = 0; index <= SessionEventsViewModel.EventCapacity; index++)
             source.Publish(Event($"event-{index}", $"id-{index}"));
         await source.WaitForConsumedAsync(SessionEventsViewModel.EventCapacity + 1);
+        await WaitUntil(() => view.Events.Count == SessionEventsViewModel.EventCapacity);
 
         Assert.Equal(SessionEventsViewModel.EventCapacity, view.Events.Count);
         Assert.Equal("id-1", view.Events[0].Identifier);

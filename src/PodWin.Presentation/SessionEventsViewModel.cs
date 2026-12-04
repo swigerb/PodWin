@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -16,9 +17,12 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
     private readonly IRuntimeEventSource source;
     private readonly IUiStrings strings;
     private readonly Action<Action> dispatch;
+    private readonly ConcurrentQueue<RuntimeEvent> pendingEvents = new();
+    private readonly List<Task> pendingTeardowns = [];
     private readonly SemaphoreSlim lifetime = new(1, 1);
     private RuntimeEventSubscription? subscription;
     private long generation;
+    private int eventDispatchPending;
     private bool disposed;
 
     public ObservableCollection<SessionEventRow> Events { get; } = [];
@@ -52,7 +56,12 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             if (subscription is not null)
-                return false;
+            {
+                if (IsRunning)
+                    return false;
+                pendingTeardowns.Add(DrainAsync(subscription));
+                subscription = null;
+            }
             var current = ++generation;
             Events.Clear();
             HasNoEvents = true;
@@ -60,15 +69,12 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
             var watch = new RuntimeEventSubscription(
                 source, static _ => Task.CompletedTask, TimeSpan.Zero,
                 new(TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1)),
-                eventReceivedAsync: (runtimeEvent, _) =>
+                eventReceivedAsync: (runtimeEvent, token) =>
                 {
                     if (Volatile.Read(ref generation) != current)
                         return ValueTask.CompletedTask;
-                    dispatch(() =>
-                    {
-                        if (!disposed && Volatile.Read(ref generation) == current)
-                            AddEvent(runtimeEvent);
-                    });
+                    pendingEvents.Enqueue(runtimeEvent);
+                    ScheduleEventDispatch(current, token);
                     return ValueTask.CompletedTask;
                 },
                 reconnect: false);
@@ -102,17 +108,15 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
             watch = subscription;
             subscription = null;
             IsRunning = false;
+            Status = strings.GetString("SessionEventsStoppedStatus");
+            EmptyMessage = Events.Count == 0
+                ? strings.GetString("SessionEventsStoppedEmpty")
+                : "";
             if (watch is not null)
             {
-                await watch.StopAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
-                await watch.DisposeAsync().ConfigureAwait(false);
-            }
-            if (!disposed)
-            {
-                Status = strings.GetString("SessionEventsStoppedStatus");
-                EmptyMessage = Events.Count == 0
-                    ? strings.GetString("SessionEventsStoppedEmpty")
-                    : "";
+                var teardown = DrainAsync(watch);
+                pendingTeardowns.Add(teardown);
+                await teardown.WaitAsync(cancellationToken).ConfigureAwait(false);
             }
         }
         finally
@@ -132,14 +136,30 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
             : "";
     }
 
+    public void ReportStoppedAfterTeardownFailure()
+    {
+        IsRunning = false;
+        Status = strings.GetString("SessionEventsStoppedStatus");
+        EmptyMessage = Events.Count == 0
+            ? strings.GetString("SessionEventsStoppedEmpty")
+            : "";
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (disposed)
             return;
         disposed = true;
         await StopAsync().ConfigureAwait(false);
+        await Task.WhenAll(pendingTeardowns).ConfigureAwait(false);
         lifetime.Dispose();
         GC.SuppressFinalize(this);
+    }
+
+    private static async Task DrainAsync(RuntimeEventSubscription subscription)
+    {
+        await subscription.StopAsync().ConfigureAwait(false);
+        await subscription.DisposeAsync().ConfigureAwait(false);
     }
 
     private void AddEvent(RuntimeEvent runtimeEvent)
@@ -154,6 +174,38 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
             DiscardedOlderEvents = true;
         }
         EmptyMessage = "";
+    }
+
+    private void ScheduleEventDispatch(long generationAtStart, CancellationToken cancellationToken)
+    {
+        if (Interlocked.Exchange(ref eventDispatchPending, 1) != 0)
+            return;
+        _ = FlushEventsAfterWindowAsync(generationAtStart, cancellationToken);
+    }
+
+    private async Task FlushEventsAfterWindowAsync(
+        long generationAtStart, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(50), cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            Interlocked.Exchange(ref eventDispatchPending, 0);
+            return;
+        }
+        dispatch(() =>
+        {
+            while (pendingEvents.TryDequeue(out var runtimeEvent))
+            {
+                if (!disposed && Volatile.Read(ref generation) == generationAtStart)
+                    AddEvent(runtimeEvent);
+            }
+            Interlocked.Exchange(ref eventDispatchPending, 0);
+            if (!pendingEvents.IsEmpty)
+                ScheduleEventDispatch(generationAtStart, cancellationToken);
+        });
     }
 
     private void ApplyStatus(RuntimeEventStreamState state, RuntimeEventStreamFailure failure)
@@ -171,7 +223,5 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
             RuntimeEventStreamFailure.StreamFailed => strings.GetString("SessionEventsFailedStatus"),
             _ => Status
         };
-        if (failure is RuntimeEventStreamFailure.StreamEnded or RuntimeEventStreamFailure.StreamFailed)
-            subscription = null;
     }
 }

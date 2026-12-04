@@ -50,6 +50,17 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void EventsDialogPinsTheCrashSafePresentationContract()
+    {
+        var xaml = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "AppSource", "SessionEventsDialog.xaml"));
+
+        Assert.DoesNotContain("{x:Bind", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Name=\"EventList\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("IsTabStop=\"False\"", xaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ContainerActionScenarioUsesAFullIdAndCountsOnlyDispatchedMutations()
     {
         var fake = NativeSmokeRuntime.FromArguments(

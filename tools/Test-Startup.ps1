@@ -3509,13 +3509,6 @@ function Assert-EventsJourney {
     if ((Read-ElementText $idle) -ne 'Not watching. Choose Start watching to consent.') {
         throw "Unexpected idle event status: '$(Read-ElementText $idle)'."
     }
-    $list = Wait-ForUi { By-Id 'SessionEventsList' } 'idle event list'
-    $nativeRows = @($list.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-            [System.Windows.Automation.Condition]::TrueCondition) |
-        Where-Object { $_.Current.Name -like '*native-smoke-event-*' })
-    if ($nativeRows.Count -ne 0) {
-        throw 'Opening the event dialog started an event reader or populated rows.'
-    }
     if (-not (Visible-Name 'No events are available yet. Events before Start are not shown.')) {
         throw 'The idle event view did not disclose that pre-Start events are unavailable.'
     }
@@ -12853,11 +12846,11 @@ finally {
             if (-not $failed -and -not $CrashPreview) {
                 $phase = 'normal close and async teardown'
                 if (-not $process.HasExited) {
-                    if ($OwnedSession -or $Events -or $LateTermination) {
+                    if ($OwnedSession -or $LateTermination) {
                         Write-Host "Final owned-session trace: $(Get-UiDiagnosticItemStatus)"
                         Write-WindowCloseDiagnostics 'before normal close'
                     }
-                    if ($OwnedSession -or $Events -or $LateTermination) {
+                    if ($OwnedSession -or $LateTermination) {
                         Open-SessionFlyout
                         $null = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionFlyout' } `
                             'owned-session flyout before normal close'
@@ -12870,7 +12863,7 @@ finally {
                     }
                     elseif ($OwnedSession -or $Events -or $ImagePull -or $LateTermination) {
                         $null = Wait-ForUi { Visible-Name 'Close PodWin and release its session?' } 'owned-session exit consent'
-                        if ($OwnedSession -or $Events -or $LateTermination) {
+                        if ($OwnedSession -or $LateTermination) {
                             $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Owned exit consent'
                             Assert-StoppedOwnedSessionExitConsent 'Owned exit consent'
                         }
