@@ -23,10 +23,22 @@ internal sealed class TestProcessIdentity : IDisposable
     public static TestProcessIdentity? Open(
         int processId, DateTime startTimeUtc, string? expectedProcessName = null)
     {
+        Process? process = null;
         try
         {
-            var process = Process.GetProcessById(processId);
+            process = Process.GetProcessById(processId);
+            // Accessing SafeHandle opens and retains an OS handle in the Process instance.
+            // From this point until disposal, Windows cannot reuse the process ID.
+            _ = process.SafeHandle;
             if (process.HasExited)
+            {
+                process.Dispose();
+                return null;
+            }
+
+            if (process.StartTime.ToUniversalTime() != startTimeUtc ||
+                (expectedProcessName is not null &&
+                 !string.Equals(process.ProcessName, expectedProcessName, StringComparison.OrdinalIgnoreCase)))
             {
                 process.Dispose();
                 return null;
@@ -36,40 +48,39 @@ internal sealed class TestProcessIdentity : IDisposable
         }
         catch (ArgumentException)
         {
+            process?.Dispose();
             return null;
         }
         catch (InvalidOperationException)
         {
+            process?.Dispose();
             return null;
         }
         catch (Win32Exception)
         {
+            process?.Dispose();
             return null;
         }
     }
 
-    public static TestProcessIdentity? CaptureCurrent(int processId)
+    public static TestProcessIdentity? OpenFile(string path, string? expectedProcessName = null)
     {
         try
         {
-            using var process = Process.GetProcessById(processId);
-            if (process.HasExited)
+            if (!File.Exists(path))
                 return null;
 
-            return Open(
-                processId,
-                process.StartTime.ToUniversalTime(),
-                process.ProcessName);
+            var values = File.ReadAllLines(path);
+            if (values.Length < 2 ||
+                !int.TryParse(values[0], out var processId) ||
+                !long.TryParse(values[1], out var startTimeTicks))
+            {
+                return null;
+            }
+
+            return Open(processId, new DateTime(startTimeTicks, DateTimeKind.Utc), expectedProcessName);
         }
-        catch (ArgumentException)
-        {
-            return null;
-        }
-        catch (InvalidOperationException)
-        {
-            return null;
-        }
-        catch (Win32Exception)
+        catch (IOException)
         {
             return null;
         }
@@ -79,7 +90,11 @@ internal sealed class TestProcessIdentity : IDisposable
     {
         try
         {
-            return Open(process.Id, process.StartTime.ToUniversalTime(), process.ProcessName);
+            // The caller supplies a Process it started, whose handle proves ownership.
+            var processId = process.Id;
+            var startTimeUtc = process.StartTime.ToUniversalTime();
+            var processName = process.ProcessName;
+            return Open(processId, startTimeUtc, processName);
         }
         catch (ArgumentException)
         {
@@ -115,6 +130,23 @@ internal sealed class TestProcessIdentity : IDisposable
         catch (ArgumentException)
         {
             return false;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+        catch (Win32Exception)
+        {
+            return false;
+        }
+    }
+
+    public bool IsRunning()
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        try
+        {
+            return !process.HasExited;
         }
         catch (InvalidOperationException)
         {

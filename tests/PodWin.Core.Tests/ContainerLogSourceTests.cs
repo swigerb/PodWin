@@ -86,7 +86,7 @@ public sealed class ContainerLogSourceTests
             Assert.True(await enumerator.MoveNextAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5)));
             await WaitForFileAsync(pidPath);
             // The fixture's recorded start time protects the PID/file-to-handle gap.
-            processIdentity = ReadProcessIdentity(pidPath);
+            processIdentity = TestProcessIdentity.OpenFile(pidPath, "powershell");
             Assert.NotNull(processIdentity);
             processId = processIdentity.ProcessId;
             if (cancel)
@@ -179,27 +179,6 @@ public sealed class ContainerLogSourceTests
     {
         try { return !Process.GetProcessById(processId).HasExited; }
         catch (ArgumentException) { return false; }
-    }
-
-    private static TestProcessIdentity? ReadProcessIdentity(string path)
-    {
-        try
-        {
-            var values = File.ReadAllLines(path);
-            if (values.Length < 2 ||
-                !int.TryParse(values[0], out var processId) ||
-                !long.TryParse(values[1], out var startTimeTicks))
-            {
-                return null;
-            }
-
-            return TestProcessIdentity.Open(
-                processId, new DateTime(startTimeTicks, DateTimeKind.Utc), "powershell");
-        }
-        catch (IOException)
-        {
-            return null;
-        }
     }
 
     private static void StopTestProcess(TestProcessIdentity? identity)
