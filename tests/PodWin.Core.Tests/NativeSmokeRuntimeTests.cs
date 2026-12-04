@@ -22,6 +22,28 @@ public sealed class NativeSmokeRuntimeTests
     private static readonly TimeSpan automaticVariableCompletionBound = TimeSpan.FromMinutes(5);
 
     [Fact]
+    public void EnvironmentNativeJourneyPinsCapabilityRowsAndZeroCallCopy()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var journey = FunctionBody(script, "function Assert-EnvironmentActions {");
+
+        foreach (var id in new[]
+                 {
+                     "EnvironmentCapability_DiscoveryInventory",
+                     "EnvironmentCapability_Logs",
+                     "EnvironmentCapability_OwnedImagePull",
+                     "EnvironmentCapability_OrdinaryContainerActions",
+                     "EnvironmentCapability_AgentSandboxCreation"
+                 })
+            Assert.Contains(id, journey, StringComparison.Ordinal);
+        Assert.Contains("Invoke-Button 'EnvironmentCopyDiagnosticsButton'", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("Assert-Calls 0 $startupTrace", journey, StringComparison.Ordinal);
+        Assert.Contains("opening/copying dispatches nothing", journey, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ContainerActionScenarioUsesAFullIdAndCountsOnlyDispatchedMutations()
     {
         var fake = NativeSmokeRuntime.FromArguments(
