@@ -3335,6 +3335,52 @@ function Assert-OwnedSessionJourney {
     Assert-Calls 0 $networkTrace
     Write-Host "PASS: owned network read used the mutation inventory path; Cancel recorded zero network mutations; $networkTrace"
 
+    $script:phase = 'owned resource usage snapshot'
+    (Wait-ForUi { By-Id 'NavigateContainers' } 'Containers navigation for resource usage').`
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $resourceUsage = Wait-ForUi {
+        $element = By-Id 'ContainerReadResourceUsage'
+        if ($element -and $element.Current.IsEnabled) { $element }
+    } 'enabled resource usage action'
+    Assert-Calls 0 $networkTrace
+    Invoke-Button 'ContainerReadResourceUsage'
+    $null = Wait-ForUi { Visible-Name "Read resource usage for 'PodWin' (ID 70)?" } 'resource usage consent title'
+    Assert-FocusedId 'CloseButton' 'Cancel is the default resource usage action'
+    Assert-ConsentLayout 'Resource usage consent' 'PodWin'
+    Invoke-Button 'CloseButton'
+    Assert-Calls 0 $networkTrace
+    Invoke-Button 'ContainerReadResourceUsage'
+    Invoke-Button 'PrimaryButton'
+    $capture = Wait-ForUi { By-Id 'ContainerResourceUsageCapture' } 'completed resource usage capture time'
+    $captureText = Read-ElementText $capture
+    $capturedAt = [DateTime]::MinValue
+    if ($captureText -notmatch '^Captured ' -or
+        -not [DateTime]::TryParse($captureText.Substring('Captured '.Length),
+            [Globalization.CultureInfo]::CurrentCulture,
+            [Globalization.DateTimeStyles]::AllowWhiteSpaces,
+            [ref]$capturedAt) -or
+        [Math]::Abs(((Get-Date) - $capturedAt).TotalMinutes) -gt 5) {
+        throw "The completed resource usage capture text did not show the current local time: '$captureText'."
+    }
+    $null = Wait-ForUi { Visible-Name 'Resource usage' } 'resource usage dialog title'
+    $null = Wait-ForUi { By-Name 'Not reported' } 'not reported resource metric'
+    $null = Wait-ForUi { By-Name '0.00%' } 'reported zero CPU metric'
+    $null = Wait-ForUi { By-Name '0B / 1GiB' } 'reported zero memory metric'
+    Save-DetailsScreenshot 'resource-usage-light'
+    $statsTrace = "$networkTrace,owned:stats"
+    Assert-Calls 0 $statsTrace
+    Invoke-Button 'ContainerResourceUsageRefresh'
+    $null = Wait-ForUi { Visible-Name "Read resource usage for 'PodWin' (ID 70)?" } 'resource usage refresh consent title'
+    Assert-FocusedId 'CloseButton' 'Cancel is the default resource usage refresh action'
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi { By-Id 'ContainerResourceUsageCapture' } 'refreshed resource usage capture time'
+    $statsTrace = "$statsTrace,owned:stats"
+    Assert-Calls 0 $statsTrace
+    Invoke-Button 'ContainerResourceUsageClose'
+    $networkTrace = $statsTrace
+    $terminateTrace = "$networkTrace,owner:terminate"
+    Write-Host "PASS: resource usage opened without a sample; Cancel dispatched zero; each confirmed read dispatched exactly once; $statsTrace"
+
     Open-SessionFlyout
     Invoke-Button 'DisconnectButton'
     Assert-SessionStatusName 'Session running (detached)'
@@ -7972,6 +8018,7 @@ function Assert-ContainerToolbarAlignment([string] $Theme) {
     $running = Wait-ForUi { By-Id 'ContainerOnlyRunning' } "$Theme Running only check box"
     $sort = Wait-ForUi { By-Id 'ContainerSort' } "$Theme container sort"
     $refresh = Wait-ForUi { By-Id 'RefreshButton' } "$Theme container refresh"
+    $viewport = Wait-ForUi { By-Id 'ContainersControlsViewport' } "$Theme container toolbar viewport"
     $scale = Get-NativeScale
     $tolerance = $scale.Rasterization
     $filterRect = $filter.Current.BoundingRectangle
@@ -7986,7 +8033,40 @@ function Assert-ContainerToolbarAlignment([string] $Theme) {
             "ContainerToolbarAlignmentFailed; Theme=$Theme; Filter=$filterRect; Running=$runningRect; Sort=$sortRect; Refresh=$refreshRect; RightDeltaDip=$rightDeltaDip; LeftDeltaDip=$leftDeltaDip")
         throw "The narrow Containers toolbar must align the second row within 1 DIP in $Theme."
     }
+    foreach ($control in @(
+            @{ Id = 'ContainerFilter'; Element = $filter },
+            @{ Id = 'ContainerOnlyRunning'; Element = $running },
+            @{ Id = 'ContainerSort'; Element = $sort },
+            @{ Id = 'RefreshButton'; Element = $refresh })) {
+        Assert-VisibleBounds $control.Element $viewport.Current.BoundingRectangle `
+            "$Theme $($control.Id) inside the Containers toolbar viewport"
+        Assert-VisibleBounds $control.Element $window.Current.BoundingRectangle `
+            "$Theme $($control.Id) inside the minimum-size window"
+    }
     Write-Host "MEASURED: $Theme Containers toolbar row-2 left delta=$([Math]::Round($leftDeltaDip, 2)) DIP; right delta=$([Math]::Round($rightDeltaDip, 2)) DIP."
+    Write-Host "PASS: $Theme Containers toolbar controls are fully contained in the toolbar viewport at the minimum size."
+}
+
+function Assert-MinimumSizeContainerToolbar {
+    Select-Navigation 'NavigateContainers' 'minimum-size Containers navigation'
+    Open-SessionFlyout
+    $picker = Wait-ForUi {
+        $element = By-Id 'SessionPicker'
+        if ($element -and $element.Current.IsEnabled) { $element }
+    } 'minimum-size fake session picker'
+    $picker.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    $session = Wait-ForUi { By-Name 'UI smoke' } 'minimum-size fake session'
+    $session.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Assert-Calls 0 $startupTrace
+    Invoke-Button 'ConnectButton'
+    $null = Wait-ForUi { Visible-Name 'Connect to UI smoke?' } 'minimum-size connection consent'
+    Invoke-Button 'PrimaryButton'
+    Assert-Calls 2 $connectedTrace
+    $null = Wait-ForUi {
+        $refresh = By-Id 'RefreshButton'
+        if ($refresh -and $refresh.Current.IsEnabled) { $refresh }
+    } 'minimum-size connected Containers refresh'
+    Assert-ContainerToolbarAlignment 'Light'
 }
 
 function Assert-PageDescriptionFit([string] $Destination, [switch] $Pseudo) {
@@ -12913,7 +12993,11 @@ try {
         Write-Host "PASS: $destination title and page content are visible."
     }
 
-    if ($MinimumSize) { Write-Host 'PASS: minimum-size layout measured on all destinations.'; return }
+    if ($MinimumSize) {
+        Assert-MinimumSizeContainerToolbar
+        Write-Host 'PASS: minimum-size layout measured on all destinations and the connected Containers toolbar.'
+        return
+    }
 
     foreach ($theme in 'Light', 'Dark') {
         $phase = "native $theme theme"

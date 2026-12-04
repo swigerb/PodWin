@@ -406,8 +406,8 @@ public sealed class ResponsivePageSourceContractTests
                 ["ContainerOnlyRunning.(Grid.Row)"] = "1",
                 ["ContainerOnlyRunning.(Grid.Column)"] = "0",
                 ["ContainerSort.(Grid.Row)"] = "1",
-                ["ContainerSort.(Grid.Column)"] = "0",
-                ["ContainerSort.(Grid.ColumnSpan)"] = "4",
+                ["ContainerSort.(Grid.Column)"] = "1",
+                ["ContainerSort.(Grid.ColumnSpan)"] = "3",
                 ["ContainerSort.HorizontalAlignment"] = "Right",
             },
             narrowSetters);
@@ -458,6 +458,7 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Equal(["0", "1", "2", "3"],
             controls.Select(control => (string?)control.Attribute("Grid.Column") ?? "0"));
         Assert.All(controls, control => Assert.Null(control.Attribute("Grid.Row")));
+        Assert.Equal("Right", (string?)Named(page, "RefreshButton").Attribute("HorizontalAlignment"));
     }
 
     [Fact]

@@ -63,6 +63,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private Microsoft.UI.Dispatching.DispatcherQueueTimer titleBarActivationRefresh = null!;
     private readonly AppServiceLifetime serviceLifetime;
     private readonly OwnedSessionService ownedSession;
+    private readonly ContainerResourceUsageViewModel resourceUsage;
 #if PODWIN_DIRECT
     private RuntimeSession? updateConfirmedTarget;
     private readonly SessionShutdownCoordinator shutdown;
@@ -76,6 +77,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         IUiStrings strings,
         PodWinChannelCapabilities channelCapabilities,
         Func<PublishedPortLinksViewModel> createPortLinks, OwnedSessionService ownedSession,
+        OwnedRuntimeTelemetry telemetry,
         AppServiceLifetime serviceLifetime, ConnectionService connection, ConnectionDialogsHost connectionDialogs,
         AgentSandboxesViewModel agentSandboxes, IPrivateStorageRepairer storageRepairer
 #if PODWIN_UI_SMOKE
@@ -102,6 +104,14 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         this.channelCapabilities = channelCapabilities;
         this.storageRepairer = storageRepairer;
         this.ownedSession = ownedSession;
+        resourceUsage = new(strings, (target, token) =>
+        {
+#if PODWIN_UI_SMOKE
+            return NativeSmokeRuntime.Instance.ReadResourceUsageAsync(target, token);
+#else
+            return telemetry.ReadStatsSnapshotAsync(target, token);
+#endif
+        });
         this.serviceLifetime = serviceLifetime;
         close = new(this, ownedSession, serviceLifetime, diagnostics);
         this.connection = connection;
@@ -157,7 +167,12 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             }
         };
 #endif
-        pages = pages with { InspectImageAsync = InspectImageAsync };
+        pages = pages with
+        {
+            InspectImageAsync = InspectImageAsync,
+            ResourceUsage = resourceUsage,
+            ReadResourceUsageAsync = ReadResourceUsageAsync
+        };
         InitializeComponent();
         navigationPaneBaseWidth = Navigation.OpenPaneLength;
         navigationPaneMaximumWidth = (double)Navigation.Tag;
@@ -1024,6 +1039,45 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         }, validation: true);
     }
 
+    private async Task ReadResourceUsageAsync()
+    {
+        try
+        {
+            UpdateResourceUsageContext();
+            if (!await resourceUsage.ReadWithConsentAsync(
+                    (content, token) => ContentDialogPresenter.ConfirmAsync(
+                        Root.XamlRoot, content, token, dialog =>
+                            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(
+                                dialog, ContainerResourceUsageDialog.ConsentAutomationId)),
+                    lifetime.Token) &&
+                (!resourceUsage.HasRows || !resourceUsage.HasCapture))
+                return;
+
+            while (!lifetime.IsCancellationRequested)
+            {
+                ContainerResourceUsageDialog? completed = null;
+                if (!await ContentDialogPresenter.ShowOwnedAsync(
+                        Root.XamlRoot,
+                        () => completed = new(resourceUsage),
+                        null, lifetime.Token))
+                    return;
+                if (completed is not { RefreshRequested: true } ||
+                    lifetime.IsCancellationRequested)
+                    return;
+                UpdateResourceUsageContext();
+                if (!await resourceUsage.ReadWithConsentAsync(
+                        (content, token) => ContentDialogPresenter.ConfirmAsync(
+                            Root.XamlRoot, content, token, dialog =>
+                                Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(
+                                    dialog, ContainerResourceUsageDialog.ConsentAutomationId)),
+                        lifetime.Token) &&
+                    !resourceUsage.HasRows)
+                    return;
+            }
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+    }
+
     private async Task LogsAsync()
     {
         if (!viewModel.Containers.CanReadLogs || connectedSession is null ||
@@ -1377,11 +1431,30 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             ownedSession.Lifecycle is { State: SessionState.Running } owner &&
             owner.Target == connectedSession;
         viewModel.Images.Pull.HasRunningOwner = canUseRuntime && viewModel.Images.Pull.IsOwnerRunning;
+        UpdateResourceUsageContext();
         BusyRing.IsActive = busy;
         ApplySessionStatus();
         sessionFlyout.ApplyAccent();
         // Enabled state and visibility are final here; make sure focus still lives inside an open flyout.
         sessionFlyout.KeepFocus();
+    }
+
+    private void UpdateResourceUsageContext()
+    {
+        var owner = ownedSession.Lifecycle;
+        var qualified = viewModel.Environment is not null &&
+            RuntimeCapabilities.Evaluate(ContainerCapabilityContext(), RuntimeOperation.JsonStats).IsAvailable;
+        var reason = connectedSession is null
+            ? strings.GetString("ResourceUsageDisconnected")
+            : owner is null || owner.Target != connectedSession
+                ? strings.GetString("ResourceUsageExternal")
+                : owner.State != SessionState.Running
+                    ? strings.GetString("ResourceUsageOwnerNotRunning")
+                    : !qualified
+                        ? strings.GetString("ResourceUsageUnsupported")
+                        : "";
+        resourceUsage.UpdateContext(new(
+            connectedSession, owner?.Target, owner?.State ?? SessionState.Unknown, qualified, reason));
     }
 
     private bool CanUseRuntime()
