@@ -26,13 +26,12 @@ public sealed partial class ContainersPage : Page
     private const string staleContainerStatePillStyle = "ContainerStalePillStyle";
     private const string staleContainerStateDotStyle = "ContainerStaleDotStyle";
     internal const double WideContentWidth = 880;
-    internal const double NarrowPaneShare = 0.4;
-    // One three-line row (about 84 epx) plus selection margin; the pane yields before the list drops below it.
+    // One three-line row (about 84 epx) plus selection margin; ordinary layouts preserve this list allowance.
     internal const double MinListHeight = ResponsiveToolbar.MinListHeight;
     // A compact empty title remains readable while its icon and explanation stay reachable by scrolling.
     internal const double MinEmptyStateHeight = ResponsiveToolbar.MinEmptyStateHeight;
-    // Below one line of body text the details viewport collapses instead of showing a strip.
-    internal const double MinViewportHeight = 20;
+    // The normal-text viewport floor keeps the narrow pane from collapsing into a strip.
+    internal const double MinViewportHeight = ContainerInspectorLayout.DefaultMinimumViewportHeight;
     private readonly UISettings uiSettings = new();
     private readonly double paneColumnSpacing;
     private ShellPages pages = null!;
@@ -102,7 +101,7 @@ public sealed partial class ContainersPage : Page
 
     private void UpdateToolbarLayout(double hostHeight)
     {
-        var naturalHeight = Math.Max(ContainerToolbar.ActualHeight, ContainerToolbar.DesiredSize.Height);
+        var naturalHeight = ContainerToolbar.ActualHeight;
         var minimumContentHeight = ResponsiveToolbar.CalculateMinimumContentHeight(
             ContainerStatusPanel.ActualHeight,
             ContainersLayout.RowSpacing,
@@ -142,7 +141,8 @@ public sealed partial class ContainersPage : Page
     {
         if (ContainerContentLayout.ActualWidth > 0 && ContainerContentLayout.ActualHeight > 0)
             size = new Size(ContainerContentLayout.ActualWidth, ContainerContentLayout.ActualHeight);
-        var wide = size.Width >= WideContentWidth * Math.Max(1, uiSettings.TextScaleFactor);
+        var textScaleFactor = Math.Max(1, uiSettings.TextScaleFactor);
+        var wide = size.Width >= WideContentWidth * textScaleFactor;
         VisualStateManager.GoToState(this, wide ? "WideContainers" : "NarrowContainers", false);
         lastLayoutSize = size;
         var hasSelection = ViewModel is { HasSelection: true };
@@ -163,9 +163,8 @@ public sealed partial class ContainersPage : Page
             return;
         var roomCap = size.Height - MinListHeight - ContainerInventoryHeader.ActualHeight -
             ContainerContentLayout.RowSpacing - paneChrome;
-        var cap = Math.Max(0, Math.Min(BoundedViewport.Cap(size.Height, NarrowPaneShare), roomCap));
-        cap = Math.Max(cap, Math.Max(MinViewportHeight, ContainerSelectionTarget.DesiredSize.Height));
-        ContainerSelectionViewport.MaxHeight = cap;
+        ContainerSelectionViewport.MaxHeight =
+            ContainerInspectorLayout.NarrowViewportHeight(size.Height, roomCap, textScaleFactor);
     }
 
     private void Inventory_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -201,7 +200,7 @@ public sealed partial class ContainersPage : Page
             UpdateEmptyStateAnatomy();
         }
         if (e.PropertyName == nameof(ViewModel.ContainerActionStatus))
-            ScheduleStatusAnnouncement(ActionStatus);
+            SetActionStatus(ViewModel.ContainerActionStatus);
     }
 
     private void QueueFilteredListPositionReset() =>
@@ -384,6 +383,9 @@ public sealed partial class ContainersPage : Page
             reasonItem.Visibility = reason.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
     }
+
+    private async void Start_Click(object sender, RoutedEventArgs e) =>
+        await MutateAsync(sender, ContainerMutationAction.Start);
 
     private async void Stop_Click(object sender, RoutedEventArgs e) =>
         await MutateAsync(sender, ContainerMutationAction.Stop);

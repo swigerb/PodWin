@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using PodWin.Core;
+using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
 
@@ -370,11 +371,257 @@ public sealed class RuntimeEventSubscriptionTests
         Assert.Equal(1, callbackCountAfterRejection);
     }
 
-    private static RuntimeEvent Event(string action) => new()
+    [Fact]
+    public async Task FiniteWatchConsumesTypedEventOnceAndDoesNotReconnect()
+    {
+        var source = new ScriptedEventSource(new(Event("start")), new(Event("late")));
+        RuntimeEvent? accepted = null;
+        await using var subscription = new RuntimeEventSubscription(
+            source, _ => Task.CompletedTask, TimeSpan.Zero,
+            new(TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1)),
+            eventReceivedAsync: (runtimeEvent, _) =>
+            {
+                accepted = runtimeEvent;
+                return ValueTask.CompletedTask;
+            },
+            reconnect: false);
+
+        subscription.Start();
+        await source.WaitForConsumedAsync(1);
+        await Task.Delay(50);
+
+        Assert.Equal("start", accepted?.Action);
+        Assert.Equal(1, source.SubscribeCount);
+        Assert.Equal(RuntimeEventStreamFailure.StreamEnded, subscription.Failure);
+    }
+
+    [Fact]
+    public async Task SessionTimelineRequiresExactConsentAndBoundsBurst()
+    {
+        var source = new FakeEventSource();
+        await using var view = new SessionEventsViewModel(
+            new(44, "PodWin"), source, new KeyStrings(), action => action());
+
+        Assert.False(await view.StartAsync(null));
+        Assert.False(await view.StartAsync(new(45, "PodWin")));
+        Assert.Equal(0, source.ActiveReaders);
+        await view.StartAsync(new(44, "PodWin"));
+        for (var index = 0; index <= SessionEventsViewModel.EventCapacity; index++)
+            source.Publish(Event($"event-{index}", $"id-{index}"));
+        await source.WaitForConsumedAsync(SessionEventsViewModel.EventCapacity + 1);
+        await WaitUntil(() => view.Events.Count == SessionEventsViewModel.EventCapacity);
+
+        Assert.Equal(SessionEventsViewModel.EventCapacity, view.Events.Count);
+        Assert.Equal("id-1", view.Events[0].Identifier);
+        Assert.True(view.DiscardedOlderEvents);
+        await view.StopAsync();
+    }
+
+    [Fact]
+    public async Task SessionTimelineShowsMidStreamFailureAsDisconnectedNotEmpty()
+    {
+        var source = new FakeEventSource(new InvalidDataException("secret"));
+        await using var view = new SessionEventsViewModel(
+            new(44, "PodWin"), source, new KeyStrings(), action => action());
+
+        await view.StartAsync(new(44, "PodWin"));
+        await WaitUntil(() => view.Status == "Disconnected");
+
+        Assert.False(view.IsRunning);
+        Assert.Contains("Disconnected", view.Status, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(view.Events);
+    }
+
+    [Fact]
+    public async Task SessionTimelineShowsEofAsIncompleteRatherThanNoEvents()
+    {
+        var source = new FakeEventSource();
+        await using var view = new SessionEventsViewModel(
+            new(44, "PodWin"), source, new KeyStrings(), action => action());
+        await view.StartAsync(new(44, "PodWin"));
+        await source.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        source.End();
+        await WaitUntil(() => view.Status == "SessionEventsEndedStatus");
+
+        Assert.False(view.IsRunning);
+        Assert.NotEqual("SessionEventsStoppedEmpty", view.Status);
+        Assert.Empty(view.Events);
+    }
+
+    [Fact]
+    public async Task SessionTimelineRapidStopNavigationAndTargetSwitchDrainReadersAndRejectLateRows()
+    {
+        foreach (var teardown in new[] { "stop", "navigation", "target" })
+        {
+            var queued = new List<Action>();
+            var queueDispatches = false;
+            var source = new FakeEventSource();
+            await using var view = new SessionEventsViewModel(
+                new(44, "PodWin"), source, new KeyStrings(), action =>
+                {
+                    if (queueDispatches)
+                        queued.Add(action);
+                    else
+                        action();
+                });
+            await view.StartAsync(new(44, "PodWin"));
+            await source.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            queueDispatches = true;
+            source.Publish(Event("accepted"));
+            await source.WaitForConsumedAsync(1);
+            var rowsBeforeTeardown = view.Events.Count;
+            queueDispatches = false;
+            if (teardown == "stop")
+                await view.StopAsync();
+            else if (teardown == "navigation")
+                await view.DisposeAsync();
+            else
+                await view.TargetChangedAsync();
+            source.Publish(Event("late"));
+            foreach (var action in queued.ToArray())
+                action();
+
+            await WaitUntil(() => source.ActiveReaders == 0);
+            Assert.Equal(0, source.ActiveReaders);
+            Assert.Equal(rowsBeforeTeardown, view.Events.Count);
+            Assert.DoesNotContain(view.Events, row => row.Action == "late");
+        }
+    }
+
+    [Fact]
+    public async Task SessionTimelinePublishesContendedStartAndTargetChangeOnUiThread()
+    {
+        using var dispatcher = new ThreadAffinityDispatcher();
+        var source = new SlowStopEventSource();
+        await using var view = new SessionEventsViewModel(
+            new(44, "PodWin"), source, new KeyStrings(), dispatcher.Enqueue);
+        view.PropertyChanged += (_, args) =>
+            Assert.True(dispatcher.IsCurrentThread, $"'{args.PropertyName}' changed off the UI thread.");
+        view.Events.CollectionChanged += (_, _) =>
+            Assert.True(dispatcher.IsCurrentThread, "The event collection changed off the UI thread.");
+
+        Assert.True(await dispatcher.RunAsync(() => view.StartAsync(new(44, "PodWin"))));
+        source.Publish(Event("ui-thread"));
+        await WaitUntil(() => view.Events.Count == 1);
+        var stop = dispatcher.RunAsync(() => view.StopAsync());
+        await source.Stopping.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var start = view.StartAsync(new(44, "PodWin"));
+        source.ReleaseStop.TrySetResult();
+        await stop;
+        Assert.True(await start);
+        await dispatcher.RunAsync(() => view.TargetChangedAsync());
+
+        Assert.Equal("SessionEventsDisconnectedStatus", view.Status);
+        Assert.Equal(0, source.ActiveReaders);
+    }
+
+    [Fact]
+    public async Task SessionTimelineDoesNotCarryBufferedRowsIntoFreshWatch()
+    {
+        var source = new FakeEventSource();
+        await using var view = new SessionEventsViewModel(
+            new(44, "PodWin"), source, new KeyStrings(), action => action());
+        await view.StartAsync(new(44, "PodWin"));
+        source.Publish(Event("old"));
+        await source.WaitForConsumedAsync(1);
+        await view.StopAsync();
+
+        await view.StartAsync(new(44, "PodWin"));
+        source.Publish(Event("new"));
+        await source.WaitForConsumedAsync(2);
+        await WaitUntil(() => view.Events.Any(row => row.Action == "new"));
+
+        Assert.DoesNotContain(view.Events, row => row.Action == "old");
+    }
+
+    [Fact]
+    public async Task SessionTimelineDoesNotReceiveEventsAfterItsGenerationEnds()
+    {
+        var source = new LateYieldEventSource();
+        var flushes = 0;
+        await using var view = new SessionEventsViewModel(
+            new(44, "PodWin"), source, new KeyStrings(), action => action(),
+            static () => new(TimeSpan.FromMilliseconds(1), TimeSpan.FromMilliseconds(1)),
+            (_, _) =>
+            {
+                Interlocked.Increment(ref flushes);
+                return Task.CompletedTask;
+            });
+        await view.StartAsync(new(44, "PodWin"));
+        await source.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var stop = view.StopAsync();
+        await source.Canceled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        source.Release.TrySetResult();
+        await stop;
+
+        Assert.Equal(0, Volatile.Read(ref flushes));
+        Assert.Empty(view.Events);
+    }
+
+    [Fact]
+    public async Task SessionTimelineDoesNotFlushQueuedRowsAfterItsGenerationEnds()
+    {
+        var queued = new List<Action>();
+        var queueDispatches = false;
+        Action<Action> dispatch = action =>
+        {
+            lock (queued)
+            {
+                if (queueDispatches)
+                {
+                    queued.Add(action);
+                    return;
+                }
+            }
+            action();
+        };
+        var source = new SlowStopEventSource();
+        await using var view = new SessionEventsViewModel(
+            new(44, "PodWin"), source, new KeyStrings(), dispatch);
+        await view.StartAsync(new(44, "PodWin"));
+        queueDispatches = true;
+        source.Publish(Event("stale"));
+        await WaitUntil(() =>
+        {
+            lock (queued)
+                return queued.Count > 1;
+        });
+        queueDispatches = false;
+        var stop = view.StopAsync();
+        await source.Stopping.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Action[] pending;
+        lock (queued)
+            pending = queued.ToArray();
+        foreach (var action in pending)
+            action();
+        source.ReleaseStop.TrySetResult();
+        await stop;
+
+        Assert.DoesNotContain(view.Events, row => row.Action == "stale");
+    }
+
+    [Fact]
+    public async Task SessionTimelineNeverReconnectsAfterEof()
+    {
+        var source = new ScriptedEventSource(new StreamAttempt(Event("only")));
+        await using var view = new SessionEventsViewModel(
+            new(44, "PodWin"), source, new KeyStrings(), action => action(),
+            static () => new(TimeSpan.FromMilliseconds(1), TimeSpan.FromMilliseconds(1)));
+        await view.StartAsync(new(44, "PodWin"));
+        await WaitUntil(() => view.Status == "SessionEventsEndedStatus");
+        await Task.Delay(100);
+
+        Assert.Equal(1, source.SubscribeCount);
+        Assert.False(view.IsRunning);
+    }
+
+    private static RuntimeEvent Event(string action, string? identifier = null) => new()
     {
         Type = "container",
         Action = action,
-        Actor = new RuntimeEventActor { ID = "synthetic", Attributes = [] },
+        Actor = new RuntimeEventActor { ID = identifier ?? "synthetic", Attributes = [] },
         Scope = "local",
         Time = 0,
         TimeNano = 0
@@ -384,11 +631,16 @@ public sealed class RuntimeEventSubscriptionTests
     {
         private readonly Channel<RuntimeEvent> events = Channel.CreateUnbounded<RuntimeEvent>();
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int ActiveReaders => Volatile.Read(ref activeReaders);
+        private int activeReaders;
 
         public async IAsyncEnumerable<RuntimeEvent> SubscribeAsync(
             [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             Started.TrySetResult();
+            Interlocked.Increment(ref activeReaders);
+            try
+            {
             if (failure is not null)
                 throw failure;
             await foreach (var item in events.Reader.ReadAllAsync(cancellationToken))
@@ -396,6 +648,8 @@ public sealed class RuntimeEventSubscriptionTests
                 yield return item;
                 MarkConsumed();
             }
+            }
+            finally { Interlocked.Decrement(ref activeReaders); }
         }
 
         public void Publish(RuntimeEvent value) => events.Writer.TryWrite(value);
@@ -432,6 +686,146 @@ public sealed class RuntimeEventSubscriptionTests
             }
             changed.TrySetResult();
         }
+    }
+
+    private sealed class KeyStrings : IUiStrings
+    {
+        public string GetString(string key) => key == "SessionEventsFailedStatus"
+            ? "Disconnected"
+            : key;
+    }
+
+    private sealed class SlowStopEventSource : IRuntimeEventSource
+    {
+        private readonly Channel<RuntimeEvent> events = Channel.CreateUnbounded<RuntimeEvent>();
+        public TaskCompletionSource Stopping { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource ReleaseStop { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int ActiveReaders => Volatile.Read(ref activeReaders);
+        private int activeReaders;
+
+        public async IAsyncEnumerable<RuntimeEvent> SubscribeAsync(
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref activeReaders);
+            try
+            {
+                await foreach (var runtimeEvent in events.Reader.ReadAllAsync(cancellationToken))
+                    yield return runtimeEvent;
+            }
+            finally
+            {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    Stopping.TrySetResult();
+                    await ReleaseStop.Task;
+                }
+                Interlocked.Decrement(ref activeReaders);
+            }
+        }
+
+        public void Publish(RuntimeEvent value) => events.Writer.TryWrite(value);
+    }
+
+    private sealed class LateYieldEventSource : IRuntimeEventSource
+    {
+        public TaskCompletionSource Started { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Canceled { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async IAsyncEnumerable<RuntimeEvent> SubscribeAsync(
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            cancellationToken.Register(() => Canceled.TrySetResult());
+            Started.TrySetResult();
+            await Release.Task;
+            yield return Event("late");
+        }
+    }
+
+    private sealed class ThreadAffinityDispatcher : IDisposable
+    {
+        private readonly BlockingCollection<Action> actions = [];
+        private readonly Thread thread;
+
+        public ThreadAffinityDispatcher()
+        {
+            thread = new Thread(Run);
+            thread.Start();
+        }
+
+        public bool IsCurrentThread => Thread.CurrentThread == thread;
+
+        public void Enqueue(Action action) => actions.Add(action);
+
+        public Task<bool> RunAsync(Func<Task<bool>> action) =>
+            RunCoreAsync(async () =>
+            {
+                await action();
+                return true;
+            });
+
+        public Task RunAsync(Func<Task> action) => RunCoreAsync(action);
+
+        public void Dispose()
+        {
+            actions.CompleteAdding();
+            thread.Join();
+            actions.Dispose();
+        }
+
+        private Task RunCoreAsync(Func<Task> action)
+        {
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Enqueue(async () =>
+            {
+                try
+                {
+                    await action();
+                    completion.TrySetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.TrySetException(exception);
+                }
+            });
+            return completion.Task;
+        }
+
+        private async Task<bool> RunCoreAsync(Func<Task<bool>> action)
+        {
+            var completion = new TaskCompletionSource<bool>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            Enqueue(async () =>
+            {
+                try
+                {
+                    completion.TrySetResult(await action());
+                }
+                catch (Exception exception)
+                {
+                    completion.TrySetException(exception);
+                }
+            });
+            return await completion.Task;
+        }
+
+        private void Run()
+        {
+            foreach (var action in actions.GetConsumingEnumerable())
+                action();
+        }
+    }
+
+    private static async Task WaitUntil(Func<bool> condition)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        while (!condition())
+            await Task.Delay(10, timeout.Token);
     }
 
     private sealed class ScriptedEventSource(params StreamAttempt[] attempts) : IRuntimeEventSource
