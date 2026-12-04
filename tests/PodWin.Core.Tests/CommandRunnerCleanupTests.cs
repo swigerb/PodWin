@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Pipes;
+using System.Reflection;
 using System.Runtime.InteropServices;
 
 namespace PodWin.Core.Tests;
@@ -126,6 +127,30 @@ public sealed class CommandRunnerCleanupTests
             tracker.StopChild();
             await Settle(run);
         }
+    }
+
+    [Fact]
+    public void OpenRetainsHandleBeforeStartTimeValidation()
+    {
+        using var child = StartSleepingProcess();
+        var handleWasRetained = false;
+        using var identity = TestProcessIdentity.Open(
+            child.Id,
+            child.StartTime.ToUniversalTime(),
+            child.ProcessName,
+            processId => Process.GetProcessById(processId),
+            process =>
+            {
+                var field = typeof(Process).GetField(
+                    "_haveProcessHandle",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                handleWasRetained = field?.GetValue(process) as bool? == true;
+            });
+
+        Assert.True(handleWasRetained);
+        Assert.NotNull(identity);
+        Assert.True(identity.StopProcessTree());
+        child.WaitForExit(5_000);
     }
 
     [Fact]

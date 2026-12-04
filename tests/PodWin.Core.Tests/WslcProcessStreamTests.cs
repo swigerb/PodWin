@@ -40,6 +40,9 @@ public sealed class WslcProcessStreamTests
                 string application, StringBuilder commandLine, IntPtr processAttributes, IntPtr threadAttributes,
                 bool inheritHandles, uint creationFlags, IntPtr environment, string currentDirectory,
                 ref StartupInfo startupInfo, out ProcessInformation processInformation);
+            [DllImport("kernel32.dll", SetLastError = true)]
+            private static extern bool GetProcessTimes(
+                IntPtr process, out long creationTime, out long exitTime, out long kernelTime, out long userTime);
             [DllImport("kernel32.dll")] private static extern IntPtr GetStdHandle(int standardHandle);
             [DllImport("kernel32.dll")] private static extern IntPtr GetCurrentProcess();
             [DllImport("kernel32.dll", SetLastError = true)]
@@ -48,7 +51,7 @@ public sealed class WslcProcessStreamTests
                 uint desiredAccess, bool inheritHandle, uint options);
             [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr handle);
 
-            public static int Start(string application, string commandLine)
+            public static string Start(string application, string commandLine)
             {
                 var currentProcess = GetCurrentProcess();
                 IntPtr output;
@@ -73,8 +76,26 @@ public sealed class WslcProcessStreamTests
                         IntPtr.Zero, null, ref startupInfo, out processInformation))
                         throw new Win32Exception(Marshal.GetLastWin32Error());
                     CloseHandle(processInformation.hThread);
-                    CloseHandle(processInformation.hProcess);
-                    return processInformation.dwProcessId;
+                    try
+                    {
+                        long creationTime;
+                        long exitTime;
+                        long kernelTime;
+                        long userTime;
+                        if (!GetProcessTimes(
+                            processInformation.hProcess,
+                            out creationTime,
+                            out exitTime,
+                            out kernelTime,
+                            out userTime))
+                            throw new Win32Exception(Marshal.GetLastWin32Error());
+                        return processInformation.dwProcessId + ":" +
+                            DateTime.FromFileTimeUtc(creationTime).Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    }
+                    finally
+                    {
+                        CloseHandle(processInformation.hProcess);
+                    }
                 }
                 finally
                 {
@@ -440,6 +461,19 @@ public sealed class WslcProcessStreamTests
     }
 
     [Fact]
+    public void InheritedLauncherCapturesIdentityBeforeClosingProcessHandle()
+    {
+        var getProcessTimes = inheritedProcessLauncher.IndexOf(
+            "GetProcessTimes(", StringComparison.Ordinal);
+        var closeProcessHandle = inheritedProcessLauncher.IndexOf(
+            "CloseHandle(processInformation.hProcess);", StringComparison.Ordinal);
+
+        Assert.True(getProcessTimes >= 0);
+        Assert.True(closeProcessHandle >= 0);
+        Assert.True(getProcessTimes < closeProcessHandle);
+    }
+
+    [Fact]
     public void ReportedProcessIdentityDoesNotAdoptAReusedPid()
     {
         var start = new ProcessStartInfo(powerShell)
@@ -553,10 +587,9 @@ public sealed class WslcProcessStreamTests
             '@
             $powershell = Join-Path $PSHOME 'powershell.exe'
             $commandLine = '"' + $powershell + '" -NoProfile -NonInteractive -Command "Start-Sleep -Seconds 60"'
-            $descendantId = [PodWinInheritedProcessLauncher]::Start($powershell, $commandLine)
-            $descendant = [Diagnostics.Process]::GetProcessById($descendantId)
-            [IO.File]::WriteAllLines('{pidPath}', @([string]$descendantId, [string]$descendant.StartTime.ToUniversalTime().Ticks))
-            $descendant.Dispose()
+            $launched = [PodWinInheritedProcessLauncher]::Start($powershell, $commandLine)
+            $identity = $launched.Split(':')
+            [IO.File]::WriteAllLines('{pidPath}', @($identity[0], $identity[1]))
             """
             .Replace("{launcher}", inheritedProcessLauncher, StringComparison.Ordinal)
             .Replace("{statusPath}", EscapePowerShellString(statusPath), StringComparison.Ordinal)
@@ -571,7 +604,8 @@ public sealed class WslcProcessStreamTests
             '@
             $powershell = Join-Path $PSHOME 'powershell.exe'
             $commandLine = '"' + $powershell + '" -NoProfile -NonInteractive -File "{intermediatePath}"'
-            $intermediateId = [PodWinInheritedProcessLauncher]::Start($powershell, $commandLine)
+            $launched = [PodWinInheritedProcessLauncher]::Start($powershell, $commandLine)
+            $intermediateId = [int]$launched.Split(':')[0]
             $deadline = [DateTime]::UtcNow.AddSeconds(60)
             while (!(Test-Path '{pidPath}') -or (Get-Process -Id $intermediateId -ErrorAction SilentlyContinue)) {
                 if ([DateTime]::UtcNow -gt $deadline) { throw 'Detached process setup timed out after 60 seconds.' }
@@ -802,16 +836,6 @@ public sealed class WslcProcessStreamTests
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
         }
-    }
-
-    private static bool IsRunning(int processId)
-    {
-        try
-        {
-            using var process = Process.GetProcessById(processId);
-            return !process.HasExited;
-        }
-        catch (ArgumentException) { return false; }
     }
 
     private static void StopProcesses(IEnumerable<TestProcessIdentity> identities)

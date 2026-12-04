@@ -23,13 +23,29 @@ internal sealed class TestProcessIdentity : IDisposable
     public static TestProcessIdentity? Open(
         int processId, DateTime startTimeUtc, string? expectedProcessName = null)
     {
+        return Open(
+            processId,
+            startTimeUtc,
+            expectedProcessName,
+            null,
+            null);
+    }
+
+    internal static TestProcessIdentity? Open(
+        int processId,
+        DateTime startTimeUtc,
+        string? expectedProcessName,
+        Func<int, Process>? processProvider,
+        Action<Process>? beforeValidation)
+    {
         Process? process = null;
         try
         {
-            process = Process.GetProcessById(processId);
+            process = processProvider?.Invoke(processId) ?? Process.GetProcessById(processId);
             // Accessing SafeHandle opens and retains an OS handle in the Process instance.
             // From this point until disposal, Windows cannot reuse the process ID.
             _ = process.SafeHandle;
+            beforeValidation?.Invoke(process);
             if (process.HasExited)
             {
                 process.Dispose();
