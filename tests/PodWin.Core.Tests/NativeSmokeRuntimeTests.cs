@@ -800,7 +800,7 @@ public sealed class NativeSmokeRuntimeTests
         var assertion = FunctionBody(source, "function Assert-FooterSnapshotText(");
 
         Assert.Contains("By-Id 'SnapshotText'", assertion, StringComparison.Ordinal);
-        Assert.Contains("^1,001 container · 1,000 images · Read (?<Time>.+)$", assertion,
+        Assert.Contains("^1,000 containers · 1,000 images · Read (?<Time>.+)$", assertion,
             StringComparison.Ordinal);
         Assert.Contains("^1 container · 1 image · Read (?<Time>.+)$", assertion,
             StringComparison.Ordinal);
@@ -3503,6 +3503,16 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Current.Name.Contains($resolvableId)", network, StringComparison.Ordinal);
         Assert.Contains("EndpointClipboard=(?<Id>[0-9a-f]{64})", network, StringComparison.Ordinal);
         Assert.Contains("Assert-FocusedId $resolvableViewId", network, StringComparison.Ordinal);
+        Assert.Contains("Send-Chord ([uint16[]] @(0x10)) ([uint16] 0x09)", network,
+            StringComparison.Ordinal);
+        Assert.Contains("Assert-FocusedId $resolvableCopyId \"$Theme endpoint Copy ID after Shift+Tab from View in Containers\"",
+            network, StringComparison.Ordinal);
+        Assert.Contains("Shift+Tab reverses from View in Containers to Copy ID", network,
+            StringComparison.Ordinal);
+        Assert.Contains("Tab from the last endpoint control left the endpoint repeater", network,
+            StringComparison.Ordinal);
+        Assert.Contains("$focused.Current.AutomationId -eq 'PodWinInfoFlyout'", network,
+            StringComparison.Ordinal);
         Assert.Contains("$missingView.Current.IsEnabled", network, StringComparison.Ordinal);
         Assert.Contains("$missingView.SetFocus()", network, StringComparison.Ordinal);
         Assert.Contains("$missingInvoke.Invoke()", network, StringComparison.Ordinal);
@@ -3516,8 +3526,8 @@ public sealed class NativeSmokeRuntimeTests
         var ownedJourney = FunctionBody(source, "function Assert-OwnedSessionJourney {");
         Assert.Contains("$button.Current.Name -ceq 'Refresh networks of the owned session'",
             ownedJourney, StringComparison.Ordinal);
-        Assert.Contains("^Snapshot · 1 of 1 network · ", ownedJourney, StringComparison.Ordinal);
-        Assert.Contains("^Snapshot · 0 of 1 network · ", ownedJourney, StringComparison.Ordinal);
+        Assert.Contains("^Snapshot · 2 of 2 networks · ", ownedJourney, StringComparison.Ordinal);
+        Assert.Contains("^Snapshot · 0 of 2 networks · ", ownedJourney, StringComparison.Ordinal);
         Assert.Contains("Assert-Calls 0 $detachedNetworkTrace", ownedJourney,
             StringComparison.Ordinal);
         var confirmedNetwork = ownedJourney.IndexOf("$networkList = & $networkViewport $networkResults[0]",
@@ -3528,10 +3538,22 @@ public sealed class NativeSmokeRuntimeTests
             themeLoop, StringComparison.Ordinal);
         var endpointAssertion = ownedJourney.IndexOf("Assert-OwnedNetworkEndpoints $revisitedList $endpointTheme $networkTrace",
             containerInventoryBinding, StringComparison.Ordinal);
-        var terminate = ownedJourney.IndexOf("Invoke-Button 'TerminateOwnedSessionButton'", endpointAssertion, StringComparison.Ordinal);
+        var endpointGuard = ownedJourney.IndexOf("endpoint-bearing network delete disabled", endpointAssertion,
+            StringComparison.Ordinal);
+        var deleteDialog = ownedJourney.IndexOf("Visible-Name 'Delete network podwin-empty?'", endpointGuard,
+            StringComparison.Ordinal);
+        var cancel = ownedJourney.IndexOf("Invoke-Button 'CloseButton'", deleteDialog, StringComparison.Ordinal);
+        var noMutation = ownedJourney.IndexOf("Assert-Calls 0 $networkTrace", cancel, StringComparison.Ordinal);
+        var terminate = ownedJourney.IndexOf("Invoke-Button 'TerminateOwnedSessionButton'", noMutation,
+            StringComparison.Ordinal);
         Assert.True(confirmedNetwork >= 0 && themeLoop > confirmedNetwork && containerInventoryBinding > themeLoop
-            && endpointAssertion > containerInventoryBinding && terminate > endpointAssertion,
-            "the connected inventory must bind before endpoint assertions run in both themes");
+            && endpointAssertion > containerInventoryBinding && endpointGuard > endpointAssertion
+            && deleteDialog > endpointGuard && cancel > deleteDialog && noMutation > cancel && terminate > noMutation,
+            "the connected inventory must bind before endpoint assertions and the Delete-confirmation proof");
+        Assert.Contains("Save-DetailsScreenshot 'network-delete-confirm-dark'", ownedJourney,
+            StringComparison.Ordinal);
+        Assert.Contains("ConsentFieldValue1')) -cne 'cccccccccccc'", ownedJourney,
+            StringComparison.Ordinal);
 
         var usage = FunctionBody(source, "function Assert-ImagesUsageInfo(");
         Assert.Contains("Assert-InfoFlyoutKeyboard 'ImagesUsageInfo' 'About image usage counts'", usage,
@@ -3566,6 +3588,10 @@ public sealed class NativeSmokeRuntimeTests
             ["--session", "PodWin", "network", "inspect", "--format", "json",
                 NativeSmokeRuntime.OwnedNetworkId], default);
         var network = WslcJson.ParseNetworkInspect(networkResult.StandardOutput);
+        var deletableNetworkResult = await fake.RunAsync(
+            ["--session", "PodWin", "network", "inspect", "--format", "json",
+                NativeSmokeRuntime.OwnedDeletableNetworkId], default);
+        var deletableNetwork = WslcJson.ParseNetworkInspect(deletableNetworkResult.StandardOutput);
 
         Assert.Contains(network.Containers,
             endpoint => endpoint.Key == NativeSmokeRuntime.OwnedNetworkEndpointContainerId &&
@@ -3579,6 +3605,9 @@ public sealed class NativeSmokeRuntimeTests
         Assert.DoesNotContain(containers,
             container => container.Id == NativeSmokeRuntime.OwnedNetworkMissingContainerId);
         Assert.All(network.Containers.Keys, id => Assert.Equal(64, id.Length));
+        Assert.Equal(NativeSmokeRuntime.OwnedDeletableNetworkId, deletableNetwork.Id);
+        Assert.Equal("podwin-empty", deletableNetwork.Name);
+        Assert.Empty(deletableNetwork.Containers);
     }
 
     [Fact]
@@ -5821,7 +5850,7 @@ public sealed class NativeSmokeRuntimeTests
             "$ownedReconnectTrace = \"$detachedNetworkTrace,gate:Inventory,info,owned:containers,owned:images\"",
             source, StringComparison.Ordinal);
         Assert.Contains(
-            "$networkTrace = \"$ownedReconnectTrace,gate:NetworkInspect,info,owned:networks,owned:network-inspect,owned:containers\"",
+            "$networkTrace = \"$ownedReconnectTrace,gate:NetworkInspect,info,owned:networks,owned:network-inspect,owned:network-inspect,owned:containers,owned:container-inspect\"",
             source, StringComparison.Ordinal);
         Assert.Contains("$terminateTrace = \"$networkTrace,owner:terminate\"", source, StringComparison.Ordinal);
         Assert.Contains(
@@ -5848,18 +5877,26 @@ public sealed class NativeSmokeRuntimeTests
         var detachedTrace = journey.IndexOf("Assert-Calls 0 $detachedNetworkTrace", confirmButton, StringComparison.Ordinal);
         var reconnect = journey.IndexOf("'owned reconnect consent title'", detachedTrace, StringComparison.Ordinal);
         var connectedRead = journey.IndexOf("'connected network re-read consent title'", reconnect, StringComparison.Ordinal);
-        var actions = journey.IndexOf("By-IdPrefix 'NetworkActions_'", connectedRead, StringComparison.Ordinal);
+        var actions = journey.IndexOf("By-Id 'NetworkActions_0123456789ab'", connectedRead, StringComparison.Ordinal);
         var disabled = journey.IndexOf("$deleteAction.Current.IsEnabled", actions, StringComparison.Ordinal);
-        var noMutation = journey.IndexOf("Assert-Calls 0 $networkTrace", disabled, StringComparison.Ordinal);
+        var guardPass = journey.IndexOf("endpoint-bearing owned network read used the mutation inventory path",
+            disabled, StringComparison.Ordinal);
+        var deleteDialog = journey.IndexOf("Visible-Name 'Delete network podwin-empty?'", guardPass,
+            StringComparison.Ordinal);
+        var cancel = journey.IndexOf("Invoke-Button 'CloseButton'", deleteDialog, StringComparison.Ordinal);
+        var noMutation = journey.IndexOf("Assert-Calls 0 $networkTrace", cancel, StringComparison.Ordinal);
         var finalDisconnect = journey.IndexOf("Invoke-Button 'DisconnectButton'", noMutation, StringComparison.Ordinal);
         var terminate = journey.IndexOf("Invoke-Button 'TerminateOwnedSessionButton'", finalDisconnect, StringComparison.Ordinal);
         Assert.True(initialConnection >= 0 && initialDisconnect > initialConnection && networkPhase > initialDisconnect
             && emptyStateRead > networkPhase && decline > emptyStateRead && canceled > decline && toolbarRead > canceled
             && confirmButton > toolbarRead && detachedTrace > confirmButton && reconnect > detachedTrace
             && connectedRead > reconnect && actions > connectedRead && disabled > actions
-            && noMutation > disabled && finalDisconnect > noMutation && terminate > finalDisconnect,
-            "the owned journey must prove detached reads, reconnect and re-read, then the endpoint guard before termination");
+            && guardPass > disabled && deleteDialog > guardPass && cancel > deleteDialog && noMutation > cancel
+            && finalDisconnect > noMutation && terminate > finalDisconnect,
+            "the owned journey must prove detached reads, reconnect and re-read, the endpoint guard, and canceled Delete");
         Assert.Contains("endpoint-bearing network action menu closed", journey, StringComparison.Ordinal);
+        Assert.Contains("Save-DetailsScreenshot 'network-delete-confirm-dark'", journey, StringComparison.Ordinal);
+        Assert.Contains("Cancel was default and recorded zero mutations", journey, StringComparison.Ordinal);
         Assert.Contains("SKIP: owned network read and Delete dialog are x64-only on this host.", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("owned:network-remove", journey, StringComparison.Ordinal);
     }

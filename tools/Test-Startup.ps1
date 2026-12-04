@@ -2303,13 +2303,15 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
     Assert-FocusedId $resolvableCopyId "$Theme endpoint Copy ID focus before Tab"
     Send-Chord ([uint16[]] @()) ([uint16] 0x09)
     Assert-FocusedId $resolvableViewId "$Theme endpoint View in Containers after Copy ID"
+    Send-Chord ([uint16[]] @(0x10)) ([uint16] 0x09)
+    Assert-FocusedId $resolvableCopyId "$Theme endpoint Copy ID after Shift+Tab from View in Containers"
     if ($resolvableRenderedId.Current.BoundingRectangle.Left -ge
             $resolvableCopy.Current.BoundingRectangle.Left -or
         $resolvableCopy.Current.BoundingRectangle.Left -ge
             $resolvableView.Current.BoundingRectangle.Left) {
         throw "$Theme endpoint row did not order name, Copy ID, and View in Containers left to right."
     }
-    Write-Host "PASS: $Theme endpoint keyboard order is name, Copy ID, then View in Containers."
+    Write-Host "PASS: $Theme endpoint keyboard order is name, Copy ID, then View in Containers; Shift+Tab reverses from View in Containers to Copy ID."
 
     if (-not $missingCopy.Current.IsEnabled -or $missingView.Current.IsEnabled) {
         [Console]::Error.WriteLine("NetworkEndpointMissingContainerFailed; Theme=$Theme; CopyEnabled=$($missingCopy.Current.IsEnabled); ViewEnabled=$($missingView.Current.IsEnabled)")
@@ -2326,6 +2328,34 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
     Assert-Calls 0 $Trace
     Write-Host "PASS: $Theme missing-container View in Containers is disabled; focus and invocation attempts made zero runtime calls."
 
+    $missingCopy.SetFocus()
+    Assert-FocusedId $missingCopyId "$Theme last endpoint control before Tab leaves the repeater"
+    Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+    $focusAfterEndpointRepeater = Wait-ForUiOptional {
+        try {
+            $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+            if ($focused -and
+                $focused.Current.AutomationId -eq 'PodWinInfoFlyout') { $focused }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { $null }
+    } 5000
+    if (-not $focusAfterEndpointRepeater) {
+        $focused = try {
+            [System.Windows.Automation.AutomationElement]::FocusedElement
+        }
+        catch { $null }
+        $focusedDetails = Format-FocusedElementFailureDetails $focused
+        [Console]::Error.WriteLine(
+            "NetworkEndpointsTabExitFailed; Theme=$Theme; $focusedDetails; LastControl=$missingCopyId")
+        throw "$Theme Tab from the last endpoint control did not leave the endpoint repeater."
+    }
+    Write-Host "PASS: $Theme Tab from the last endpoint control left the endpoint repeater."
+
+    $endpoint = Wait-ForUiOptional { By-Id $endpointId } ($TimeoutSeconds * 1000)
+    if (-not $endpoint) { throw "$Theme network endpoint button disappeared after the Tab-out check." }
+    $endpoint.SetFocus()
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+    $resolvableView = Wait-ForUi { By-Id $resolvableViewId } "$Theme reopened endpoint View in Containers"
     $resolvableView.SetFocus()
     Assert-FocusedId $resolvableViewId "$Theme endpoint View in Containers before keyboard activation"
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
@@ -3116,7 +3146,7 @@ function Assert-OwnedSessionJourney {
     $rediscoveredTrace = "$ownedConnectTrace,gate:Discover,info"
     $detachedNetworkTrace = "$rediscoveredTrace,owned:networks,owned:network-inspect"
     $ownedReconnectTrace = "$detachedNetworkTrace,gate:Inventory,info,owned:containers,owned:images"
-    $networkTrace = "$ownedReconnectTrace,gate:NetworkInspect,info,owned:networks,owned:network-inspect,owned:containers"
+    $networkTrace = "$ownedReconnectTrace,gate:NetworkInspect,info,owned:networks,owned:network-inspect,owned:network-inspect,owned:containers,owned:container-inspect"
     $terminateTrace = "$networkTrace,owner:terminate"
 
     Open-SessionFlyout
@@ -3323,7 +3353,7 @@ function Assert-OwnedSessionJourney {
     Invoke-Button 'PrimaryButton'
     $null = Wait-ForUi {
         $status = By-Id 'NetworksStatus'
-        if ($status -and $status.Current.Name -match '^Snapshot · 1 of 1 network · ') { $status }
+        if ($status -and $status.Current.Name -match '^Snapshot · 2 of 2 networks · ') { $status }
     } 'the singular network snapshot caption with time'
     $networkRead = Wait-ForUi {
         $button = By-Id 'NetworksRead'
@@ -3335,7 +3365,7 @@ function Assert-OwnedSessionJourney {
         'no-network-matches-this')
     $null = Wait-ForUi {
         $status = By-Id 'NetworksStatus'
-        if ($status -and $status.Current.Name -match '^Snapshot · 0 of 1 network · ') { $status }
+        if ($status -and $status.Current.Name -match '^Snapshot · 0 of 2 networks · ') { $status }
     } 'the network snapshot caption after filtering out the only row'
     $null = Wait-ForUi { By-Id 'NetworksClearFilters' } 'the Networks Clear filters action'
     Invoke-Button 'NetworksClearFilters'
@@ -3402,7 +3432,7 @@ function Assert-OwnedSessionJourney {
     Invoke-Button 'PrimaryButton'
     $null = Wait-ForUi {
         $status = By-Id 'NetworksStatus'
-        if ($status -and $status.Current.Name -match '^Snapshot · 1 of 1 network · ') { $status }
+        if ($status -and $status.Current.Name -match '^Snapshot · 2 of 2 networks · ') { $status }
     } 'connected network re-read snapshot caption'
     Assert-Calls 0 $networkTrace
 
@@ -3423,10 +3453,8 @@ function Assert-OwnedSessionJourney {
     }
 
     $script:phase = 'endpoint-bearing network delete disabled'
-    $networkActions = Wait-ForUi {
-        $element = By-IdPrefix 'NetworkActions_'
-        if ($element -and $element.Current.IsEnabled) { $element }
-    } 'enabled owned network Actions button'
+    $networkActions = Wait-ForUi { By-Id 'NetworkActions_0123456789ab' } `
+        'enabled endpoint-bearing owned network Actions button'
     $networkActions.GetCurrentPattern(
         [System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $deleteId = $networkActions.Current.AutomationId.Replace(
@@ -3439,6 +3467,35 @@ function Assert-OwnedSessionJourney {
     $null = Wait-ForUi { -not (By-Id $deleteId) } 'endpoint-bearing network action menu closed'
     Assert-Calls 0 $networkTrace
     Write-Host "PASS: endpoint-bearing owned network read used the mutation inventory path and kept Delete disabled with zero mutations; $networkTrace"
+
+    $script:phase = 'endpoint-free network delete confirmation'
+    $networkActions = Wait-ForUi { By-Id 'NetworkActions_cccccccccccc' } `
+        'enabled endpoint-free owned network Actions button'
+    $networkActions.GetCurrentPattern(
+        [System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $deleteAction = Wait-ForUi { By-Id 'NetworkDelete_cccccccccccc' } `
+        'endpoint-free owned network Delete action'
+    if (-not $deleteAction.Current.IsEnabled) {
+        throw 'Network Delete was disabled for the endpoint-free connected synthetic network.'
+    }
+    Invoke-Button 'NetworkDelete_cccccccccccc'
+    $null = Wait-ForUi {
+        Visible-Name 'Delete network podwin-empty?'
+    } 'specific endpoint-free synthetic network Delete confirmation'
+    Assert-FocusedId 'CloseButton' 'Cancel is the default endpoint-free network Delete action'
+    if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne 'podwin-empty' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue1')) -cne 'cccccccccccc' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'bridge' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue3')) -cne 'PodWin') {
+        throw 'The network Delete confirmation did not name the exact target, ID, driver, and session.'
+    }
+    Save-DetailsScreenshot 'network-delete-confirm-dark'
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi {
+        -not (Visible-Name 'Delete network podwin-empty?')
+    } 'endpoint-free network Delete confirmation to close after Cancel'
+    Assert-Calls 0 $networkTrace
+    Write-Host "PASS: endpoint-free owned network Delete confirmation named podwin-empty, cccccccccccc, bridge, and PodWin; Cancel was default and recorded zero mutations; $networkTrace"
 
     Open-SessionFlyout
     Invoke-Button 'DisconnectButton'
@@ -7254,7 +7311,7 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
 
 function Assert-FooterSnapshotText([string] $Scenario) {
     $expectedPattern = if ($Scenario -eq 'LargeInventory') {
-        '^1,001 container · 1,000 images · Read (?<Time>.+)$'
+        '^1,000 containers · 1,000 images · Read (?<Time>.+)$'
     }
     elseif ($Scenario -eq 'Default') {
         '^1 container · 1 image · Read (?<Time>.+)$'
