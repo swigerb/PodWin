@@ -3815,6 +3815,7 @@ function Assert-LateTermination {
 
     Open-SessionFlyout
     Invoke-Button 'ObserveOwnedSessionButton'
+    $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Check state consent'
     $null = Wait-ForUi { Visible-Name $observeTitle } 'late-termination Check-state confirmation after Stopped'
     Invoke-NamedButton $observeConfirm
     Assert-StoppedOwnedSessionFlyout 'late-termination checked stopped session' $true
@@ -4336,6 +4337,7 @@ function Assert-ImagePullJourney {
     $declinedMessage = 'Confirmation declined. PodWin did not start, read, or stop anything.'
     Open-SessionContext
     Invoke-Button 'ObserveOwnedSessionButton'
+    $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Check state consent'
     $null = Wait-ForUi { Visible-Name 'Check state of PodWin (ID 70)?' } 'check-state consent title (decline)'
     Invoke-Button 'CloseButton'
     Assert-Calls 2 $connectTrace

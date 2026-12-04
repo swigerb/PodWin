@@ -9726,6 +9726,18 @@ public sealed class NativeSmokeRuntimeTests
             "the external journey must switch to Light, reassert capability, and capture it");
     }
 
+    [Fact]
+    public void OwnedCheckStateConsentWaitsWithoutTheSessionFlyout()
+    {
+        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        Assert.Equal(2, source.Split(
+            "Wait-ConsentPrimaryWithoutSessionFlyout 'Check state consent'",
+            StringSplitOptions.None).Length - 1);
+        Assert.Contains("Invoke-Button 'ObserveOwnedSessionButton'", source,
+            StringComparison.Ordinal);
+    }
+
     private static string FunctionBody(string source, string signature)
     {
         var start = source.IndexOf(signature, StringComparison.Ordinal);
