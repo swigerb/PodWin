@@ -17,6 +17,49 @@ public static class TitleBarLayout
         bool rightToLeft) =>
         rightToLeft ? contentWidth - left - width : left;
 
+    public static (int Left, int Top, int Width, int Height) PassthroughRegion(
+        double firstX,
+        double firstY,
+        double secondX,
+        double secondY,
+        double rasterizationScale,
+        int contentWidth,
+        int contentHeight,
+        bool rightToLeft)
+    {
+        if (!double.IsFinite(firstX) || !double.IsFinite(firstY) ||
+            !double.IsFinite(secondX) || !double.IsFinite(secondY) ||
+            !double.IsFinite(rasterizationScale) || rasterizationScale <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(rasterizationScale));
+        }
+        if (contentWidth <= 0 || contentHeight <= 0)
+            throw new ArgumentOutOfRangeException(nameof(contentWidth));
+
+        var left = Math.Clamp(
+            (int)Math.Floor(Math.Min(firstX, secondX) * rasterizationScale),
+            0,
+            contentWidth);
+        var top = Math.Clamp(
+            (int)Math.Floor(Math.Min(firstY, secondY) * rasterizationScale),
+            0,
+            contentHeight);
+        var right = Math.Clamp(
+            (int)Math.Ceiling(Math.Max(firstX, secondX) * rasterizationScale),
+            0,
+            contentWidth);
+        var bottom = Math.Clamp(
+            (int)Math.Ceiling(Math.Max(firstY, secondY) * rasterizationScale),
+            0,
+            contentHeight);
+        var width = Math.Max(0, right - left);
+        return (
+            MirrorRegionLeft(left, width, contentWidth, rightToLeft),
+            top,
+            width,
+            Math.Max(0, bottom - top));
+    }
+
     public static (double Left, double Right) CorrectedInsets(
         double leftInsetPixels,
         double rightInsetPixels,

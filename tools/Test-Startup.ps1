@@ -277,6 +277,9 @@ with Esc and requires focus back on the opener and no runtime dispatch. The
 source payload is never modified; only the owned copy is removed afterward.
 .EXAMPLE
 powershell -NoProfile -File .\tools\Test-Startup.ps1 -Executable .\artifacts\native-smoke\PodWin.exe -PrerequisiteRetry -Maximize
+.NOTES
+The -Language parameter and Assert-LanguageResources are implemented in this script,
+but they are not currently invoked by GitHub Actions or the native VM lane.
 #>
 [CmdletBinding(DefaultParameterSetName = 'Startup')]
 param(
@@ -284,6 +287,8 @@ param(
     [string] $Executable,
     [ValidateRange(5, 120)]
     [int] $TimeoutSeconds = 30,
+    [ValidatePattern('^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$')]
+    [string] $Language,
     [switch] $Maximize,
     [Parameter(ParameterSetName = 'ContainerDetails')]
     [Parameter(ParameterSetName = 'ContainerDetailsPseudoLocale', Mandatory)]
@@ -401,6 +406,19 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+if ($Language -ieq 'qps-ploc') { $PseudoLocale = $true }
+if ($Language -and $Language -ine 'qps-ploc') {
+    [xml]$projectXml = Get-Content -LiteralPath (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\src\PodWin.App\PodWin.App.csproj')).Path -Raw
+    $approvedLocales = @(
+        ($projectXml.SelectNodes('/Project/PropertyGroup/PodWinApprovedLocales') |
+            ForEach-Object InnerText) -join ';' -split ';' |
+            ForEach-Object { $_.Trim() } |
+            Where-Object { $_ }
+    )
+    if ($approvedLocales -notcontains $Language) {
+        throw "-Language '$Language' is not approved by PodWinApprovedLocales."
+    }
+}
 if ($EvidenceDirectory -and -not [IO.Directory]::Exists($EvidenceDirectory)) {
     [Console]::Error.WriteLine(
         "-EvidenceDirectory '$EvidenceDirectory' does not exist; create it before running the harness.")
@@ -1566,38 +1584,30 @@ function Wait-ForAboutRevealElement(
 
 function Save-AboutScreenshotAtHead([string] $Name) {
     if (-not $EvidenceDirectory) { return }
-    $headSha = $null
-    Push-Location -LiteralPath (Join-Path $PSScriptRoot '..')
-    try {
-        $git = Get-Command git.exe -ErrorAction SilentlyContinue
-        if ($git) {
-            $gitHead = & git.exe rev-parse --short=12 HEAD 2>$null
-            $gitExitCode = $LASTEXITCODE
-            if ($gitExitCode -eq 0) {
-                $candidate = (@($gitHead) -join "`n").Trim()
-                if ($candidate -cmatch '^[0-9a-f]{12}$') {
-                    $headSha = $candidate
-                }
+    $root = Join-Path $PSScriptRoot '..'
+    $stagedHeadFile = Join-Path $root 'podwin-smoke-head.txt'
+    $command = Get-Command git.exe -ErrorAction SilentlyContinue
+    if ($command) {
+        Push-Location -LiteralPath $root
+        try {
+            $resolvedHead = (& $command.Source rev-parse HEAD 2>$null).Trim()
+            if ($LASTEXITCODE -ne 0 -or $resolvedHead -cnotmatch '^[0-9a-f]{40}$') {
+                throw 'Could not identify the committed head for the About screenshot.'
             }
         }
+        finally { Pop-Location }
     }
-    finally { Pop-Location }
-
-    if (-not $headSha) {
-        $headFile = Join-Path $PSScriptRoot '..\podwin-smoke-head.txt'
-        if (Test-Path -LiteralPath $headFile -PathType Leaf) {
-            $fileHead = Get-Content -LiteralPath $headFile -Raw
-            $candidate = if ($null -eq $fileHead) { $null } else { $fileHead.Trim() }
-            if ($candidate -and $candidate -cmatch '^[0-9a-f]{40}$') {
-                $headSha = $candidate.Substring(0, 12)
-            }
+    else {
+        if (-not (Test-Path -LiteralPath $stagedHeadFile -PathType Leaf)) {
+            throw 'Could not identify the committed head for the About screenshot.'
+        }
+        $fileHead = Get-Content -LiteralPath $stagedHeadFile -Raw
+        $resolvedHead = if ($null -eq $fileHead) { $null } else { $fileHead.Trim() }
+        if (-not $resolvedHead -or $resolvedHead -cnotmatch '^[0-9a-f]{40}$') {
+            throw 'Could not identify the committed head for the About screenshot.'
         }
     }
-
-    $global:LASTEXITCODE = 0
-    if (-not $headSha) {
-        throw 'Could not identify the committed head for the About screenshot.'
-    }
+    $headSha = $resolvedHead.Substring(0, 12)
     Save-DetailsScreenshot "settings-about-expanded-$headSha-$Name"
 }
 
@@ -2392,6 +2402,16 @@ function Get-SessionFlyoutRect {
     (Find-VisibleSessionFlyoutElement 'SessionFlyout').Current.BoundingRectangle
 }
 
+function Test-EndpointActionOrder($RenderedIdBounds, $CopyBounds, $ViewBounds, [bool] $IsRightToLeft) {
+    if ($IsRightToLeft) {
+        return $RenderedIdBounds.Right -gt $CopyBounds.Right -and
+            $CopyBounds.Right -gt $ViewBounds.Right
+    }
+
+    return $RenderedIdBounds.Left -lt $CopyBounds.Left -and
+        $CopyBounds.Left -lt $ViewBounds.Left
+}
+
 function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $Trace) {
     $resolvableId = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
     $missingId = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
@@ -2491,11 +2511,13 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
     Assert-FocusedId $resolvableViewId "$Theme endpoint View in Containers after Copy ID"
     Send-Chord ([uint16[]] @(0x10)) ([uint16] 0x09)
     Assert-FocusedId $resolvableCopyId "$Theme endpoint Copy ID after Shift+Tab from View in Containers"
-    if ($resolvableRenderedId.Current.BoundingRectangle.Left -ge
-            $resolvableCopy.Current.BoundingRectangle.Left -or
-        $resolvableCopy.Current.BoundingRectangle.Left -ge
-            $resolvableView.Current.BoundingRectangle.Left) {
-        throw "$Theme endpoint row did not order name, Copy ID, and View in Containers left to right."
+    if (-not (Test-EndpointActionOrder `
+            $resolvableRenderedId.Current.BoundingRectangle `
+            $resolvableCopy.Current.BoundingRectangle `
+            $resolvableView.Current.BoundingRectangle `
+            $RightToLeft)) {
+        $direction = if ($RightToLeft) { 'right to left' } else { 'left to right' }
+        throw "$Theme endpoint row did not order name, Copy ID, and View in Containers $direction."
     }
     Write-Host "PASS: $Theme endpoint keyboard order is name, Copy ID, then View in Containers; Shift+Tab reverses from View in Containers to Copy ID."
 
@@ -8548,6 +8570,7 @@ function Wait-InViewport([scriptblock] $Find, [string] $Description, [switch] $P
 
 function Measure-Reachability($Element, [string] $Destination, [string] $State, $Scrolled, [ref] $ScrolledCount) {
     $types = [System.Windows.Automation.ControlType]
+    # Keep the enumerated AutomationElement reference: AutomationId values are not unique in WinUI templates.
     $current = $Element.Current
     if (-not $current.IsEnabled) { return [pscustomobject]@{ Outcome = 'skipped' } }
     # Caption buttons are system chrome owned by the window frame, not by PodWin UI.
@@ -8592,6 +8615,8 @@ function Measure-Reachability($Element, [string] $Destination, [string] $State, 
             Start-Sleep -Milliseconds 150
             $ScrolledCount.Value++
             Write-Host ('MEASURED: {0} ({1}) scrolled into view: AutomationId=''{2}''; Name=''{3}''' -f $Destination, $State, $current.AutomationId, $current.Name)
+
+
             $chain = Get-ViewportChain $Element
             $viewportRect = $chain.Rect
             $now = $Element.Current
@@ -11693,7 +11718,11 @@ function Set-DialogAppearance([string] $Theme) {
     $script:phase = "$Theme appearance"
     (Wait-ForUi { By-Id 'NavigateSettings' } 'Settings navigation').
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    $picker = Wait-ForUi { By-Id 'SettingsAppearancePicker' } 'appearance picker'
+    Set-SettingsScrollTop
+    $picker = Wait-InViewport { By-Id 'SettingsAppearancePicker' } 'appearance picker'
+    $picker = Wait-ForUi { $element = By-Id 'SettingsAppearancePicker'; if ($element -and
+        (Test-VisibleBounds $element (Get-ViewportChain $element).Rect)) { $element } } `
+        "$Theme appearance picker visible after Settings navigation"
     $picker.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
     (Wait-ForUi { By-Id "SettingsAppearance$Theme" } "$Theme appearance").
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -11870,8 +11899,19 @@ function Assert-TitleBarCaptionAlignment([string] $Label) {
             $Label, $captionGapDip, $searchDipWidth, $searchDipHeight, $titleBarDipWidth)
     }
     $windowRect = $window.Current.BoundingRectangle
-    $regions = Get-NativeTitleBarRegions
+    $regions = Wait-ForUi {
+        $candidate = Get-NativeTitleBarRegions
+        $searchCenterX = $r.Search.Left + $r.Search.Width / 2 - $windowRect.Left
+        $searchCenterY = $r.Search.Top + $r.Search.Height / 2 - $windowRect.Top
+        $sessionCenterX = $r.Session.Left + $r.Session.Width / 2 - $windowRect.Left
+        $sessionCenterY = $r.Session.Top + $r.Session.Height / 2 - $windowRect.Top
+        if (@($candidate.Passthrough | Where-Object { $_.Contains($searchCenterX, $searchCenterY) }).Count -gt 0 -and
+            @($candidate.Passthrough | Where-Object { $_.Contains($sessionCenterX, $sessionCenterY) }).Count -gt 0) {
+            $candidate
+        }
+    } "$Label native passthrough regions to contain the interactive title-bar controls"
     $nativePartRegions = [ordered]@{}
+    $nativeRegionTolerancePixels = 4
     foreach ($part in 'Search', 'Session') {
         $rect = $r[$part]
         $centerX = $rect.Left + $rect.Width / 2 - $windowRect.Left
@@ -11888,7 +11928,9 @@ function Assert-TitleBarCaptionAlignment([string] $Label) {
         $nativePartRegions[$part] = $nativeMatches[0]
         $nativeWidthDelta = [Math]::Abs($nativeMatches[0].Width - $rect.Width)
         $nativeHeightDelta = [Math]::Abs($nativeMatches[0].Height - $rect.Height)
-        if ($nativeWidthDelta -gt 4 -or $nativeHeightDelta -gt 4) {
+        # The native geometry is measured in physical pixels; excess is bounded on both sides so a
+        # passthrough region cannot consume the caption or drag area.
+        if ($nativeWidthDelta -gt $nativeRegionTolerancePixels -or $nativeHeightDelta -gt $nativeRegionTolerancePixels) {
             $failures += "$part native Passthrough size differs by $nativeWidthDelta by $nativeHeightDelta px"
         }
     }
@@ -11997,12 +12039,20 @@ function Assert-TitleBarDimming {
             throw 'Windows declined the harness helper window foreground request; inactive dimming cannot be proven.'
         }
         if ([PodWinSmoke.Keyboard]::GetForegroundWindow() -eq $process.MainWindowHandle) { throw 'PodWin is still the foreground window.' }
-        $inactive = Measure-TitleContrast 'inactive'
-        Write-Host ('MEASURED: inactive/active title contrast ratio={0:F3}' -f ($inactive / $active))
-        if (-not ($inactive -le $active * 0.85 -and $inactive -le $active - 0.08)) {
-            [Console]::Error.WriteLine("TitleDimming gate failed; active=$active; inactive=$inactive")
-            throw 'The title text did not dim when the window was inactive.'
-        }
+            $inactive = Measure-TitleContrast 'inactive'
+            Write-Host ('MEASURED: inactive/active title contrast ratio={0:F3}' -f ($inactive / $active))
+            if ($script:highContrast) {
+                # High contrast owns the caption palette. Windows may intentionally keep active and
+                # inactive caption text identical; requiring luminance dimming would reduce its contract.
+                if ([Math]::Abs($inactive - $active) -gt 0.08) {
+                    [Console]::Error.WriteLine("TitleDimming gate failed; active=$active; inactive=$inactive; highContrast=True")
+                    throw 'The high-contrast title text did not retain the system foreground contrast while inactive.'
+                }
+            }
+            elseif (-not ($inactive -le $active * 0.85 -and $inactive -le $active - 0.08)) {
+                [Console]::Error.WriteLine("TitleDimming gate failed; active=$active; inactive=$inactive; highContrast=False")
+                throw 'The title text did not dim when the window was inactive.'
+            }
     }
     finally { $helper.Close(); $helper.Dispose() }
 
@@ -12013,7 +12063,12 @@ function Assert-TitleBarDimming {
         [Console]::Error.WriteLine("TitleDimming gate failed; active=$active; reactivated=$restored")
         throw 'The title text did not return to its active look.'
     }
-    Write-Host ('PASS: the title text dimmed when inactive (contrast {0:F3} -> {1:F3}) and returned when reactivated ({2:F3}).' -f $active, $inactive, $restored)
+    if ($script:highContrast) {
+        Write-Host ('PASS: the high-contrast title text retained system foreground contrast while inactive ({0:F3} -> {1:F3}) and reactivated ({2:F3}).' -f $active, $inactive, $restored)
+    }
+    else {
+        Write-Host ('PASS: the title text dimmed when inactive (contrast {0:F3} -> {1:F3}) and returned when reactivated ({2:F3}).' -f $active, $inactive, $restored)
+    }
 }
 
 function Format-TitleRect($Rect) { '{0:F0}..{1:F0}' -f $Rect.Left, $Rect.Right }
@@ -12179,12 +12234,35 @@ function Expand-DistributionDetails {
     $null = Wait-ForUi { By-Id 'CheckUpdates' } 'the Check for updates button'
 }
 
-function Get-ResourceValue([string] $Name) {
-    $resourcePath = Join-Path $PSScriptRoot '..\src\PodWin.App\Strings\en-US\Resources.resw'
+function Get-ResourceValue([string] $Name, [string] $Language = 'en-US') {
+    $resourcePath = Join-Path $PSScriptRoot "..\src\PodWin.App\Strings\$Language\Resources.resw"
+    if (-not (Test-Path -LiteralPath $resourcePath)) {
+        throw "Localized resources for '$Language' were not found at '$resourcePath'."
+    }
     $resources = [xml](Get-Content -LiteralPath $resourcePath -Raw -Encoding UTF8)
     $entry = @($resources.root.data | Where-Object { $_.name -eq $Name })[0]
     if (-not $entry) { throw "Resource $Name was not found in Resources.resw." }
     return [string] $entry.value
+}
+
+function Assert-LanguageResources([string] $Language) {
+    $expectedPageTitle = Get-ResourceValue -Name 'ShellPageTitle.Text' -Language $Language
+    $expectedContainers = Get-ResourceValue `
+        -Name 'ShellNavContainers.AutomationProperties.Name' -Language $Language
+    $expectedImages = Get-ResourceValue `
+        -Name 'ShellNavImages.AutomationProperties.Name' -Language $Language
+    $null = Wait-ForUi {
+        $pageTitle = By-Id 'PageTitle'
+        $containers = By-Id 'NavigateContainers'
+        $images = By-Id 'NavigateImages'
+        if ($pageTitle -and $pageTitle.Current.Name -ceq $expectedPageTitle -and
+            $containers -and $containers.Current.Name -ceq $expectedContainers -and
+            $images -and $images.Current.Name -ceq $expectedImages) {
+            $pageTitle
+        }
+    } "the $Language page title and navigation labels"
+    Write-Host ("PASS: $Language localized page title='$expectedPageTitle'; " +
+        "navigation='$expectedContainers','$expectedImages'.")
 }
 
 function ConvertTo-LfText([string] $Text) {
@@ -13500,6 +13578,9 @@ try {
     if ($AccessKeyTips -and $Maximize) { throw 'AccessKeyTips cannot be combined with Maximize.' }
     if ($LongSessionName -and $Maximize) { throw 'LongSessionName cannot be combined with Maximize.' }
     if ($PseudoLocale -and $Maximize) { throw 'PseudoLocale cannot be combined with Maximize.' }
+    if ($PseudoLocale -and $Language -and $Language -ine 'qps-ploc') {
+        throw 'PseudoLocale cannot be combined with a non-qps-ploc -Language override.'
+    }
     if ($TitleBar -and $Maximize) { throw 'TitleBar cannot be combined with Maximize.' }
     if ($ConsentPreview -and $Maximize) { throw 'ConsentPreview cannot be combined with Maximize.' }
     if ($UpdateRestart -and $Maximize) { throw 'UpdateRestart cannot be combined with Maximize.' }
@@ -13563,15 +13644,28 @@ try {
     if ($RightToLeft -and $TitleBar) {
         Write-Host 'NOTE: -RightToLeft is combined with -TitleBar; TitleBar runs its own right-to-left phase.'
     }
+    if ($Language) {
+        $startInfo.Arguments = ($startInfo.Arguments +
+            " --native-smoke-language=$Language").Trim()
+    }
     if ($RightToLeft -and -not $TitleBar) {
         $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-rtl').Trim()
     }
-    if ($OffscreenPlacement) { $startInfo.Arguments = '--native-smoke-offscreen-placement' }
-    if ($ConsentPreview) { $startInfo.Arguments = '--native-smoke-consent-preview' }
-    if ($UpdateRestart) { $startInfo.Arguments = '--native-smoke-update-restart' }
-    if ($UpdateRestartFailure) { $startInfo.Arguments = '--native-smoke-update-restart-failure' }
+    if ($OffscreenPlacement) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-offscreen-placement').Trim()
+    }
+    if ($ConsentPreview) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-consent-preview').Trim()
+    }
+    if ($UpdateRestart) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-update-restart').Trim()
+    }
+    if ($UpdateRestartFailure) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-update-restart-failure').Trim()
+    }
     if ($CrashPreview) {
-        $startInfo.Arguments = "--native-smoke-crash-preview=$($CrashPreview.ToLowerInvariant())"
+        $startInfo.Arguments = ($startInfo.Arguments +
+            " --native-smoke-crash-preview=$($CrashPreview.ToLowerInvariant())").Trim()
     }
     if ($CloseDialogOwnedSession) {
         $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-owned-session').Trim()
@@ -13595,6 +13689,7 @@ try {
     }
     $phase = 'initial shell readiness'
     $null = Wait-ForInitialShellReadiness
+    if ($Language) { Assert-LanguageResources $Language }
     Save-DetailsScreenshot '001-environment'
     $phase = 'environment'
     $scale = Get-NativeScale
