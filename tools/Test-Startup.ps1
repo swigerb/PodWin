@@ -1452,7 +1452,8 @@ function Wait-ForAboutRevealElement(
     [Diagnostics.Stopwatch] $ExpandedObserved,
     [string] $Description,
     [int] $MaximumMilliseconds = 1000) {
-    $candidate = $null
+    $previousBounds = $null
+    $stableCount = 0
     do {
         Assert-Running
         $candidate = By-Id $Id
@@ -1460,8 +1461,24 @@ function Wait-ForAboutRevealElement(
             $chain = Get-ViewportChain $candidate
             if ((Test-VisibleBounds $candidate $chain.Rect) -and
                 ($ExpandedObserved.ElapsedMilliseconds -le $MaximumMilliseconds)) {
-                return $candidate
+                $bounds = $candidate.Current.BoundingRectangle
+                if ($null -ne $previousBounds -and $previousBounds.Equals($bounds)) {
+                    $stableCount++
+                }
+                else {
+                    $stableCount = 1
+                }
+                $previousBounds = $bounds
+                if ($stableCount -ge 3) { return $candidate }
             }
+            else {
+                $previousBounds = $null
+                $stableCount = 0
+            }
+        }
+        else {
+            $previousBounds = $null
+            $stableCount = 0
         }
         $remaining = $MaximumMilliseconds - $ExpandedObserved.ElapsedMilliseconds
         if ($remaining -le 0) { break }
@@ -1716,7 +1733,14 @@ function Assert-SecondarySections([string] $Destination) {
             }
             if ($requiredChildren.ContainsKey($id)) {
                 foreach ($childId in $requiredChildren[$id]) {
-                    $child = Wait-ForUi { By-Id $childId } "$id child $childId"
+                    if ($id -eq 'SettingsPrivacyDetails') {
+                        $child = Wait-InViewport {
+                            By-Id $childId
+                        } "$id child $childId" -PreserveFocus
+                    }
+                    else {
+                        $child = Wait-ForUi { By-Id $childId } "$id child $childId"
+                    }
                     if ([string]::IsNullOrWhiteSpace($child.Current.Name)) { throw "$childId has no accessible name." }
                 }
             }
