@@ -90,7 +90,7 @@ public sealed class ImageMutationService(IImageMutationPort port, TimeProvider? 
             catch (ImageMutationInUseException)
             {
                 results.Add(new(
-                    target.ImageId, ImageMutationItemStatus.Failed, "ImageInUse"));
+                    target.ImageId, ImageMutationItemStatus.Failed, ImageMutationErrorCodes.InUse));
                 AddNotAttempted(results, plan.Targets, index + 1);
                 break;
             }

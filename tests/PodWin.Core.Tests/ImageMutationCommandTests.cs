@@ -120,6 +120,21 @@ public sealed class ImageMutationCommandTests
         Assert.DoesNotContain("--force", Assert.Single(runner.Arguments));
     }
 
+    [Theory]
+    [InlineData("image is referenced in multiple repositories", "ImageReferencedMultipleTimes")]
+    [InlineData("session Dev & Test not found", "SessionNotFound")]
+    [InlineData("image session-cache not found", "ImageNotFound")]
+    [InlineData("runtime conflict deleting image", "ImageRemovalConflict")]
+    public async Task CliPortLabelsRuntimeFailureReasonsPrecisely(string error, string expectedCode)
+    {
+        var result = await new WslcImageMutationPort(
+                new FakeRunner(new(1, "", error)), session, capable)
+            .RemoveImageAsync(imageId, false, CancellationToken.None);
+
+        Assert.Equal(ImageMutationItemStatus.Failed, result.Status);
+        Assert.Equal(expectedCode, result.ErrorCode);
+    }
+
     [Fact]
     public async Task CliPortCarriesExplicitForceOptIn()
     {

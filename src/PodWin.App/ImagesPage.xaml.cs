@@ -179,15 +179,22 @@ public sealed partial class ImagesPage : Page
                 var id when id == row.CopyReferenceAutomationId => !IsDangling(row),
                 var id when id == row.UsedByAutomationId => row.ContainerCount > 0,
                 var id when id == row.AddTagAutomationId => ShowsImageTag(row),
+                var id when id == row.RemoveAutomationId => ViewModel.CanRemove(row),
                 _ => true
             };
-
+            if (AutomationProperties.GetAutomationId(item) == row.RemoveAutomationId && !item.IsEnabled)
+            {
+                var reason = ViewModel.RemoveUnavailableReason(row);
+                AutomationProperties.SetHelpText(item, reason);
+                ToolTipService.SetToolTip(item, reason);
+            }
         }
     }
 
     private async void Details_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuFlyoutItem { Tag: ImageListItem row } || !ViewModel.CanUseIdentity(row))
+        if (sender is not MenuFlyoutItem { Tag: ImageListItem row } ||
+            !ViewModel.CanUseIdentity(row))
             return;
         await ShowDetailsAsync(row);
     }
@@ -248,6 +255,24 @@ public sealed partial class ImagesPage : Page
             return;
         var result = await pages.TagImageAsync(model, plan, XamlRoot);
         ImagesActionStatus.Text = model.OutcomeText(result);
+    }
+
+    private async void Remove_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: ImageListItem row } ||
+            !ViewModel.CanRemove(row))
+            return;
+        await Task.Yield();
+        await pages.MutateImagesAsync(row, XamlRoot);
+        ImagesActionStatus.Text = ViewModel.MutationStatus;
+    }
+
+    private async void Prune_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ViewModel.CanPruneImages)
+            return;
+        await pages.MutateImagesAsync(null, XamlRoot);
+        ImagesActionStatus.Text = ViewModel.MutationStatus;
     }
 
     private void Copy(string text, string successKey)

@@ -13,6 +13,9 @@ public sealed partial class ImagesViewModel : ObservableObject
     private ImageListItem[]? images;
     private IReadOnlyList<ImageSummary>? imageSnapshot;
     private IReadOnlyList<ContainerSummary>? containerSnapshot;
+    private Inventory? mutationInventory;
+    private RuntimeCapabilityContext? mutationCapabilities;
+    private RuntimeSession? mutationSession;
     private DateTimeOffset? capturedAt;
 
     public ImagesViewModel(IUiStrings strings, ContainersViewModel? inventory = null)
@@ -122,6 +125,16 @@ public sealed partial class ImagesViewModel : ObservableObject
     public bool IsCountVisible => images is not null;
     public bool CanUseRows => CanRefresh && InventoryState == ContainerInventoryState.Ready;
     public bool CanInspectSelected => SelectedImage is { } row && CanUseIdentity(row);
+    public string MutationStatus { get; private set; } = "";
+    public bool CanPruneImages => InventoryState == ContainerInventoryState.Ready &&
+        CurrentMutationInventory() is not null &&
+        mutationCapabilities is not null &&
+        RuntimeCapabilities.Evaluate(mutationCapabilities, RuntimeOperation.ImageRemove).IsAvailable &&
+        TryCreatePrunePlan() is not null;
+    public string PruneUnavailableReason => MutationUnavailableReason() ??
+        (TryCreatePrunePlan() is null
+            ? strings.GetString("ImagesPruneUnavailableUnknownUsage")
+            : "");
 
     [RelayCommand]
     private void ClearFilters()
@@ -143,9 +156,25 @@ public sealed partial class ImagesViewModel : ObservableObject
 
     // capturedAt is when the runtime inventory was read. It is shown only when the caller has one;
     // the view model never substitutes the time of this call.
+    public void SetMutationContext(
+        Inventory snapshot,
+        RuntimeSession session,
+        RuntimeCapabilityContext capabilities)
+    {
+        mutationInventory = snapshot;
+        mutationSession = session;
+        mutationCapabilities = capabilities;
+    }
+
     public void Apply(IReadOnlyList<ImageSummary>? rows, IReadOnlyList<ContainerSummary>? containers = null,
         DateTimeOffset? capturedAt = null)
     {
+        if (rows is null)
+        {
+            mutationInventory = null;
+            mutationSession = null;
+            mutationCapabilities = null;
+        }
         rows = ReuseUnchangedImages(rows);
         imageSnapshot = rows;
         containerSnapshot = containers;
@@ -171,6 +200,231 @@ public sealed partial class ImagesViewModel : ObservableObject
         else
             Filter();
     }
+
+    public bool CanRemove(ImageListItem row) =>
+        CanUseIdentity(row) &&
+        CurrentMutationInventory() is not null &&
+        mutationCapabilities is not null &&
+        RuntimeCapabilities.Evaluate(mutationCapabilities, RuntimeOperation.ImageRemove).IsAvailable;
+
+    public string RemoveUnavailableReason(ImageListItem row)
+    {
+        if (!CanUseIdentity(row))
+            return strings.GetString("ImagesRemoveUnavailableInventory");
+        return MutationUnavailableReason() ?? "";
+    }
+
+    public async Task MutateAsync(
+        ImageListItem? row,
+        RuntimeSession session,
+        RuntimeCapabilityContext capabilities,
+        Func<ImageMutationPrompt, CancellationToken, Task<ImageMutationConsent>> confirm,
+        Func<ImageMutationPlan, CancellationToken, Task<ImageMutationExecutionResult>> execute,
+        Func<CancellationToken, Task<Inventory>> read,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(confirm);
+        ArgumentNullException.ThrowIfNull(execute);
+        ArgumentNullException.ThrowIfNull(read);
+        if (InventoryState != ContainerInventoryState.Ready)
+            throw new InvalidOperationException("Image mutations require current Ready inventory.");
+        if (row is not null && !IsCurrentIdentity(row))
+            throw new InvalidOperationException("Select a current image from the Ready inventory.");
+        if (mutationSession != session || mutationCapabilities != capabilities)
+            throw new InvalidOperationException("Reconnect before changing images.");
+        var currentInventory = CurrentMutationInventory();
+        if (currentInventory is null)
+            throw new InvalidOperationException("Read current image inventory before changing images.");
+        var plan = row is null
+            ? TryCreatePrunePlan() ?? throw new InvalidOperationException("Prune preview is unavailable.")
+            : ImageMutationPlanner.CreateRemovePlan(
+                currentInventory, [row.Id]);
+        if (plan.Targets.Count == 0)
+        {
+            MutationStatus = strings.GetString("ImagesPruneNothingToRemove");
+            OnPropertyChanged(nameof(MutationStatus));
+            return;
+        }
+        if (!PlanMatchesCurrentInventory(plan, row, currentInventory))
+        {
+            await RefreshAfterPreDispatchRefusalAsync(
+                plan, ImageMutationErrorCodes.InventoryChanged, session, capabilities, read, cancellationToken);
+            return;
+        }
+        var consent = await confirm(new(
+            ImageConsentText.Mutation(strings, session, currentInventory, plan),
+            plan.Kind == ImageMutationKind.Remove &&
+            plan.Targets.Any(target => target.IsInUse || target.IsUsageUnknown)), cancellationToken);
+        if (!consent.Confirmed)
+            return;
+        if (consent.Force)
+        {
+            if (plan.Kind != ImageMutationKind.Remove ||
+                !plan.Targets.Any(target => target.IsInUse || target.IsUsageUnknown))
+                throw new InvalidOperationException("Force was not offered for this image mutation.");
+            plan = ImageMutationPlanner.CreateRemovePlan(currentInventory, [row!.Id], force: true);
+        }
+        if (!PlanMatchesCurrentInventory(plan, row, CurrentMutationInventory()))
+        {
+            await RefreshAfterPreDispatchRefusalAsync(
+                plan, ImageMutationErrorCodes.InventoryChanged, session, capabilities, read, cancellationToken);
+            return;
+        }
+        var statusInventory = currentInventory;
+
+        ImageMutationExecutionResult result;
+        try
+        {
+            result = await execute(plan, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (ImageMutationPlanStaleException)
+        {
+            result = new(plan.Targets.Select(target =>
+                new ImageMutationItemResult(
+                    target.ImageId, ImageMutationItemStatus.NotAttempted,
+                    ImageMutationErrorCodes.InventoryChanged)).ToArray(),
+                false);
+        }
+        catch (ImageMutationInUseException)
+        {
+            result = new(plan.Targets.Select(target =>
+                new ImageMutationItemResult(
+                    target.ImageId, ImageMutationItemStatus.NotAttempted,
+                    ImageMutationErrorCodes.InUse)).ToArray(),
+                false);
+        }
+        catch (ImageMutationConfirmationRequiredException)
+        {
+            result = new(plan.Targets.Select(target =>
+                new ImageMutationItemResult(
+                    target.ImageId, ImageMutationItemStatus.NotAttempted,
+                    ImageMutationErrorCodes.ConfirmationRequired)).ToArray(),
+                false);
+        }
+        catch (Exception)
+        {
+            result = new(plan.Targets.Select(target =>
+                new ImageMutationItemResult(
+                    target.ImageId, ImageMutationItemStatus.Unknown,
+                    ImageMutationErrorCodes.UnknownRuntimeOutcome)).ToArray(),
+                false);
+        }
+
+        bool refreshed = false;
+        try
+        {
+            var fresh = await read(cancellationToken);
+            SetMutationContext(fresh, session, capabilities);
+            Apply(fresh.Images, fresh.Containers, fresh.CapturedAt);
+            refreshed = true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            SetState(ContainerInventoryState.Stale);
+        }
+
+        MutationStatus = string.Join(Environment.NewLine,
+            result.Items.Select(item => MutationItemStatus(item, statusInventory)));
+        if (!refreshed)
+            MutationStatus += Environment.NewLine + strings.GetString("ImagesMutationRefreshUnknown");
+        OnPropertyChanged(nameof(MutationStatus));
+    }
+
+    private static bool PlanMatchesCurrentInventory(
+        ImageMutationPlan plan, ImageListItem? row, Inventory? inventory)
+    {
+        if (inventory is null)
+            return false;
+        try
+        {
+            var current = plan.Kind == ImageMutationKind.Prune
+                ? ImageMutationPlanner.CreatePrunePreview(inventory)
+                : ImageMutationPlanner.CreateRemovePlan(
+                    inventory, [row!.Id], force: plan.Force);
+            return string.Equals(
+                current.InventoryFingerprint, plan.InventoryFingerprint, StringComparison.Ordinal) &&
+                current.Targets.Select(target => target.ImageId)
+                    .SequenceEqual(plan.Targets.Select(target => target.ImageId), StringComparer.Ordinal);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private async Task RefreshAfterPreDispatchRefusalAsync(
+        ImageMutationPlan plan,
+        string errorCode,
+        RuntimeSession session,
+        RuntimeCapabilityContext capabilities,
+        Func<CancellationToken, Task<Inventory>> read,
+        CancellationToken cancellationToken)
+    {
+        var result = new ImageMutationExecutionResult(plan.Targets.Select(target =>
+            new ImageMutationItemResult(
+                target.ImageId, ImageMutationItemStatus.NotAttempted, errorCode)).ToArray(), false);
+        var refreshed = false;
+        try
+        {
+            var fresh = await read(cancellationToken);
+            SetMutationContext(fresh, session, capabilities);
+            Apply(fresh.Images, fresh.Containers, fresh.CapturedAt);
+            refreshed = true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            SetState(ContainerInventoryState.Stale);
+        }
+        MutationStatus = string.Join(Environment.NewLine,
+            result.Items.Select(item => MutationItemStatus(item, null)));
+        if (!refreshed)
+            MutationStatus += Environment.NewLine + strings.GetString("ImagesMutationRefreshUnknown");
+        OnPropertyChanged(nameof(MutationStatus));
+    }
+
+    private string? MutationUnavailableReason()
+    {
+        if (InventoryState != ContainerInventoryState.Ready)
+            return InventoryState switch
+            {
+                ContainerInventoryState.Loading => strings.GetString("ImagesRemoveUnavailableLoading"),
+                ContainerInventoryState.Stale or ContainerInventoryState.Failed =>
+                    strings.GetString("ImagesRemoveUnavailableStale"),
+                _ => strings.GetString("ImagesRemoveUnavailableDisconnected")
+            };
+        if (mutationInventory is null || mutationCapabilities is null)
+            return strings.GetString("ImagesRemoveUnavailableInventory");
+        var capability = RuntimeCapabilities.Evaluate(
+            mutationCapabilities, RuntimeOperation.ImageRemove);
+        return capability.IsAvailable
+            ? null
+            : string.Join(" ", capability.UnavailableReasons);
+    }
+
+    private ImageMutationPlan? TryCreatePrunePlan()
+    {
+        var inventory = CurrentMutationInventory();
+        try { return inventory is null
+            ? null
+            : ImageMutationPlanner.CreatePrunePreview(inventory); }
+        catch { return null; }
+    }
+
+    // Consent and dispatch always use the exact inventory that the shell registered through
+    // SetMutationContext; row rendering snapshots are never promoted into mutation authority.
+    private Inventory? CurrentMutationInventory() => mutationInventory;
 
     private IReadOnlyList<ImageSummary>? ReuseUnchangedImages(IReadOnlyList<ImageSummary>? rows)
     {
@@ -199,11 +453,17 @@ public sealed partial class ImagesViewModel : ObservableObject
     }
 
     public bool CanUseIdentity(ImageListItem row) =>
-        CanUseRows && Items.Any(item => ReferenceEquals(item, row)) && CanUseIdentity(row.Image);
+        CanUseRows && IsCurrentIdentity(row);
 
     public bool CanUseIdentity(ImageSummary image) =>
         CanUseRows && ImageUsage.IsFullDigest(image.Id) &&
         imageSnapshot?.Any(candidate => ReferenceEquals(candidate, image)) == true;
+
+    private bool IsCurrentIdentity(ImageListItem row) =>
+        InventoryState == ContainerInventoryState.Ready &&
+        Items.Any(item => ReferenceEquals(item, row)) &&
+        ImageUsage.IsFullDigest(row.Image.Id) &&
+        imageSnapshot?.Any(candidate => ReferenceEquals(candidate, row.Image)) == true;
 
     public IReadOnlyList<ContainerSummary>? FindContainersUsing(ImageInspect inspect) =>
         imageSnapshot is null || containerSnapshot is null
@@ -332,6 +592,32 @@ public sealed partial class ImagesViewModel : ObservableObject
         OnPropertyChanged(nameof(IsStatusVisible));
         OnPropertyChanged(nameof(CanUseRows));
         OnPropertyChanged(nameof(CanInspectSelected));
+        OnPropertyChanged(nameof(CanPruneImages));
+        OnPropertyChanged(nameof(PruneUnavailableReason));
+        OnPropertyChanged(nameof(MutationStatus));
+    }
+
+    private string MutationItemStatus(ImageMutationItemResult result, Inventory? inventory)
+    {
+        var references = inventory?.Images
+            .Where(image => image.Id == result.ImageId)
+            .Select(image => $"{image.Repository}:{image.Tag}");
+        var name = $"{ImageIdText.Shorten(result.ImageId)} {string.Join(", ", references ?? [])}";
+        var key = result.Status switch
+        {
+            ImageMutationItemStatus.Succeeded => "ImagesMutationItemSucceeded",
+            ImageMutationItemStatus.NotAttempted => "ImagesMutationItemNotAttempted",
+            ImageMutationItemStatus.Unknown => "ImagesMutationItemUnknown",
+            _ => result.ErrorCode switch
+            {
+                ImageMutationErrorCodes.MultipleReferences => "ImagesMutationItemMultipleReferences",
+                ImageMutationErrorCodes.InUse => "ImagesMutationItemInUse",
+                ImageMutationErrorCodes.SessionNotFound => "ImagesMutationItemSessionMissing",
+                ImageMutationErrorCodes.ImageNotFound => "ImagesMutationItemMissing",
+                _ => "ImagesMutationItemFailed"
+            }
+        };
+        return string.Format(CultureInfo.CurrentCulture, strings.GetString(key), name);
     }
 
     public static string FormatSize(string size) =>

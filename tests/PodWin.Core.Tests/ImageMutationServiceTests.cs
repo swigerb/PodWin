@@ -177,6 +177,30 @@ public sealed class ImageMutationServiceTests
         Assert.Equal([danglingId, secondDanglingId, thirdDanglingId],
             result.Items.Select(item => item.ImageId));
         Assert.Equal(2, port.Mutations.Count);
+        Assert.Equal(ImageMutationOverallStatus.PartialFailure, result.Status);
+        Assert.False(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task FirstTargetInUseReportsFailedInsteadOfPartialFailure()
+    {
+        var inventory = Inventory(
+            [Image(danglingId, "<none>", "<none>"), Image(Digest('e'), "<none>", "<none>")], []);
+        var plan = ImageMutationPlanner.CreatePrunePreview(inventory);
+        var port = new FakePort(inventory)
+        {
+            OnRemove = (_, _) => throw new ImageMutationInUseException()
+        };
+        var service = new ImageMutationService(port);
+
+        var result = await service.ExecuteAsync(
+            plan, service.Confirm(plan), CancellationToken.None);
+
+        Assert.Equal(
+            [ImageMutationItemStatus.Failed, ImageMutationItemStatus.NotAttempted],
+            result.Items.Select(item => item.Status));
+        Assert.Equal(ImageMutationOverallStatus.Failed, result.Status);
+        Assert.Single(port.Mutations);
         Assert.False(result.IsSuccess);
     }
 

@@ -26,20 +26,26 @@ public sealed class WslcImageMutationPort(
         {
             if (!force && IsInUse(result.StandardError))
                 throw new ImageMutationInUseException();
+            if (IsSessionNotFound(result.StandardError, session.Name))
+                return new(ImageMutationItemStatus.Failed, ImageMutationErrorCodes.SessionNotFound);
+            if (ContainsIgnoreCase(result.StandardError, "referenced in multiple repositories"))
+                return new(ImageMutationItemStatus.Failed, ImageMutationErrorCodes.MultipleReferences);
             if (ContainsIgnoreCase(result.StandardError, "not found") ||
                 ContainsIgnoreCase(result.StandardError, "no such image"))
-                return new(ImageMutationItemStatus.Failed, "ImageNotFound");
-            return new(ImageMutationItemStatus.Unknown, "UnknownRuntimeOutcome");
+                return new(ImageMutationItemStatus.Failed, ImageMutationErrorCodes.ImageNotFound);
+            if (ContainsIgnoreCase(result.StandardError, "conflict"))
+                return new(ImageMutationItemStatus.Failed, ImageMutationErrorCodes.ImageRemovalConflict);
+            return new(ImageMutationItemStatus.Unknown, ImageMutationErrorCodes.UnknownRuntimeOutcome);
         }
 
         if (!string.IsNullOrWhiteSpace(result.StandardError))
-            return new(ImageMutationItemStatus.Unknown, "UnknownRuntimeOutcome");
+            return new(ImageMutationItemStatus.Unknown, ImageMutationErrorCodes.UnknownRuntimeOutcome);
         var confirmed = result.StandardOutput.Split(
                 ['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Any(line => line.EndsWith($": {exactImageId}", StringComparison.Ordinal));
         return confirmed
             ? new(ImageMutationItemStatus.Succeeded)
-            : new(ImageMutationItemStatus.Unknown, "UnknownRuntimeOutcome");
+            : new(ImageMutationItemStatus.Unknown, ImageMutationErrorCodes.UnknownRuntimeOutcome);
     }
 
     public Task<ImageMutationPortResult> TagImageAsync(
@@ -59,8 +65,16 @@ public sealed class WslcImageMutationPort(
     private static bool IsInUse(string error) =>
         ContainsIgnoreCase(error, "being used") ||
         ContainsIgnoreCase(error, "in use") ||
-        ContainsIgnoreCase(error, "sharing violation") ||
-        ContainsIgnoreCase(error, "conflict");
+        ContainsIgnoreCase(error, "sharing violation");
+
+    private static bool IsSessionNotFound(string error, string sessionName)
+    {
+        if (ContainsIgnoreCase(error, "no such session"))
+            return true;
+        return ContainsIgnoreCase(error, $"session {sessionName} not found") ||
+            ContainsIgnoreCase(error, $"session '{sessionName}' not found") ||
+            ContainsIgnoreCase(error, $"session \"{sessionName}\" not found");
+    }
 
     private static bool ContainsIgnoreCase(string value, string text) =>
         value.Contains(text, StringComparison.OrdinalIgnoreCase);

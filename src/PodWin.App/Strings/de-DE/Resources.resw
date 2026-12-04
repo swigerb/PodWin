@@ -4066,7 +4066,111 @@ Metadaten:
     <value>{0}:{1}, {2}, {3}</value>
     <comment>Accessible name of an image row. {0} is the repository, {1} is the tag, {2} is the size, {3} is the usage.</comment>
   </data>
-  <data name="PublishedPortRowAccessibleNameSingleHostPart" xml:space="preserve">
+  <data name="ImagesPrune.Content" xml:space="preserve">
+    <value>Ungenutzte Images entfernen…</value>
+  </data>
+  <data name="ImagesPrune.AutomationProperties.Name" xml:space="preserve">
+    <value>Ungenutzte Images entfernen</value>
+  </data>
+  <data name="ImagesPrune.AccessKey" xml:space="preserve">
+    <value>U</value>
+  </data>
+  <data name="ImageRemoveAction.Text" xml:space="preserve">
+    <value>Entfernen…</value>
+  </data>
+  <data name="ImageRemoveAction.AutomationProperties.Name" xml:space="preserve">
+    <value>Image entfernen</value>
+  </data>
+  <data name="ImagesRemoveTitle" xml:space="preserve">
+    <value>{0} entfernen?</value>
+  </data>
+  <data name="ImagesPruneTitle" xml:space="preserve">
+    <value>Alle ungenutzten Images in dieser Vorschau entfernen?</value>
+  </data>
+  <data name="ImagesMutationFieldTargets" xml:space="preserve">
+    <value>Images</value>
+  </data>
+  <data name="ImagesMutationFieldContainers" xml:space="preserve">
+    <value>Container, die sie verwenden</value>
+  </data>
+  <data name="ImagesMutationFieldForce" xml:space="preserve">
+    <value>Entfernen erzwingen</value>
+  </data>
+  <data name="ImagesRemoveForceEnabled" xml:space="preserve">
+    <value>Ja (--force)</value>
+  </data>
+  <data name="ImagesRemoveForceDisabled" xml:space="preserve">
+    <value>Nein</value>
+  </data>
+  <data name="ImagesRemoveExplanation" xml:space="preserve">
+    <value>Diese genau bestimmten Images werden dauerhaft entfernt. Diese Aktion kann nicht rückgängig gemacht werden. Standardmäßig wird keine Force-Option verwendet; verwendete Images werden abgelehnt, sofern Sie das Kontrollkästchen für erzwungenes Entfernen nicht auswählen.</value>
+  </data>
+  <data name="ImagesRemoveForceExplanation" xml:space="preserve">
+    <value>Diese genau bestimmten Images werden dauerhaft entfernt und können nicht wiederhergestellt werden. Sie erlauben ausdrücklich --force, da ein Image verwendet wird oder seine Verwendung unbekannt ist.</value>
+  </data>
+  <data name="ImagesRemoveForceOption" xml:space="preserve">
+    <value>Auch entfernen, wenn Container dieses Image verwenden oder seine Verwendung unbekannt ist. Dadurch wird der Schutz für verwendete Images umgangen.</value>
+  </data>
+  <data name="ImagesPruneExplanation" xml:space="preserve">
+    <value>Jedes in dieser Vorschau aufgeführte Image wird dauerhaft entfernt und kann nicht wiederhergestellt werden. Es wird keine Force-Option verwendet; kein anderes Image wird entfernt.</value>
+  </data>
+  <data name="ImagesRemoveConfirm" xml:space="preserve">
+    <value>Image entfernen</value>
+  </data>
+  <data name="ImagesRemoveUnavailableCapability" xml:space="preserve">
+    <value>Das Entfernen von Images ist für dieses Gerät, diese WSLc-Version oder den aktuellen Inventarstatus nicht verfügbar.</value>
+  </data>
+  <data name="ImagesRemoveUnavailableLoading" xml:space="preserve">
+    <value>Das Entfernen von Images ist während des Ladens des Inventars nicht verfügbar.</value>
+  </data>
+  <data name="ImagesRemoveUnavailableStale" xml:space="preserve">
+    <value>Das Entfernen von Images ist nicht verfügbar, da das aktuelle Inventar veraltet ist oder nicht gelesen werden konnte.</value>
+  </data>
+  <data name="ImagesRemoveUnavailableDisconnected" xml:space="preserve">
+    <value>Das Entfernen von Images ist nicht verfügbar, bis eine WSLc-Sitzung verbunden ist.</value>
+  </data>
+  <data name="ImagesRemoveUnavailableInventory" xml:space="preserve">
+    <value>Das Entfernen von Images ist nicht verfügbar, da diese Zeile nicht mehr im aktuellen Inventar enthalten ist.</value>
+  </data>
+  <data name="ImagesPruneUnavailableUnknownUsage" xml:space="preserve">
+    <value>Das Entfernen ungenutzter Images ist nicht verfügbar, da keine genaue Verwendungsvorschau erstellt werden kann.</value>
+  </data>
+  <data name="ImagesRemoveForceConfirm" xml:space="preserve">
+    <value>Erzwungen entfernen</value>
+  </data>
+  <data name="ImagesPruneConfirm" xml:space="preserve">
+    <value>Ungenutzte Images entfernen</value>
+  </data>
+  <data name="ImagesPruneNothingToRemove" xml:space="preserve">
+    <value>Nichts zu entfernen. Kein ungenutztes Image entspricht der genauen Vorschau.</value>
+  </data>
+  <data name="ImagesMutationRefreshUnknown" xml:space="preserve">
+    <value>Die Aktualisierung des Image-Inventars ist fehlgeschlagen. Das aktuelle Inventar ist unbekannt.</value>
+  </data>
+  <data name="ImagesMutationItemSucceeded" xml:space="preserve">
+    <value>{0}: entfernt.</value>
+  </data>
+  <data name="ImagesMutationItemFailed" xml:space="preserve">
+    <value>{0}: Entfernen fehlgeschlagen.</value>
+  </data>
+  <data name="ImagesMutationItemNotAttempted" xml:space="preserve">
+    <value>{0}: nicht versucht.</value>
+  </data>
+  <data name="ImagesMutationItemUnknown" xml:space="preserve">
+    <value>{0}: Ergebnis unbekannt.</value>
+  </data>
+  <data name="ImagesMutationItemMultipleReferences" xml:space="preserve">
+    <value>{0}: Das Entfernen ist fehlgeschlagen, da das Image von mehreren Repositorys referenziert wird.</value>
+  </data>
+  <data name="ImagesMutationItemInUse" xml:space="preserve">
+    <value>{0}: Das Entfernen ist fehlgeschlagen, da das Image verwendet wird.</value>
+  </data>
+  <data name="ImagesMutationItemSessionMissing" xml:space="preserve">
+    <value>{0}: Das Entfernen ist fehlgeschlagen, da die ausgewählte Sitzung nicht gefunden wurde.</value>
+  </data>
+  <data name="ImagesMutationItemMissing" xml:space="preserve">
+    <value>{0}: Das Entfernen ist fehlgeschlagen, da das Image nicht gefunden wurde.</value>
+  </data>  <data name="PublishedPortRowAccessibleNameSingleHostPart" xml:space="preserve">
     <value>{0}, {1}</value>
     <comment>Accessible name of a published port row with host text. {0} is the row's primary text and {1} is its host text.</comment>
   </data>
