@@ -12817,12 +12817,21 @@ try {
     if ($RightToLeft) {
         $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-rtl').Trim()
     }
-    if ($OffscreenPlacement) { $startInfo.Arguments = '--native-smoke-offscreen-placement' }
-    if ($ConsentPreview) { $startInfo.Arguments = '--native-smoke-consent-preview' }
-    if ($UpdateRestart) { $startInfo.Arguments = '--native-smoke-update-restart' }
-    if ($UpdateRestartFailure) { $startInfo.Arguments = '--native-smoke-update-restart-failure' }
+    if ($OffscreenPlacement) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-offscreen-placement').Trim()
+    }
+    if ($ConsentPreview) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-consent-preview').Trim()
+    }
+    if ($UpdateRestart) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-update-restart').Trim()
+    }
+    if ($UpdateRestartFailure) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-update-restart-failure').Trim()
+    }
     if ($CrashPreview) {
-        $startInfo.Arguments = "--native-smoke-crash-preview=$($CrashPreview.ToLowerInvariant())"
+        $startInfo.Arguments = ($startInfo.Arguments +
+            " --native-smoke-crash-preview=$($CrashPreview.ToLowerInvariant())").Trim()
     }
     if ($CloseDialogOwnedSession) {
         $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-owned-session').Trim()

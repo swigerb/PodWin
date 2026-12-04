@@ -82,6 +82,24 @@ try {
     [xml]$enXml = Get-Content -LiteralPath $resw -Raw -Encoding UTF8
     $firstKey = $enXml.SelectNodes('root/data')[0].GetAttribute('name')
 
+    $changedEn = [xml]$enXml.Clone()
+    $changedEnValue = $changedEn.SelectNodes('root/data')[0].SelectSingleNode('value')
+    $changedEnValue.InnerText = "$($changedEnValue.InnerText) (changed)"
+    $changedEnPath = Join-Path $scratch 'ChangedEnResources.resw'
+    $changedEn.Save($changedEnPath)
+    Assert-Rejected 'ChangedValue' {
+        & $checker -Pri $Pri -Project $project -Resw $changedEnPath -MakePri $makePri
+    } "^PRI value differs for en-US resource: $([regex]::Escape($firstKey))$"
+
+    $removedEn = [xml]$enXml.Clone()
+    $removedEnItem = $removedEn.SelectNodes('root/data')[0]
+    $null = $removedEn.DocumentElement.RemoveChild($removedEnItem)
+    $removedEnPath = Join-Path $scratch 'RemovedEnResources.resw'
+    $removedEn.Save($removedEnPath)
+    Assert-Rejected 'RemovedKey' {
+        & $checker -Pri $Pri -Project $project -Resw $removedEnPath -MakePri $makePri
+    } '^PRI has \d+ app resources; en-US Resources\.resw has \d+\.$'
+
     $approvedEs = New-SyntheticProject 'ApprovedEs' 'en-US;es-ES' $enXml $enXml
     $approvedEsOutput = & pwsh -NoProfile -File $checker -Pri $approvedEs.Pri -Project $approvedEs.Project -Resw $resw -MakePri $makePri 2>&1
     if ($LASTEXITCODE -ne 0) { throw "Approved es-ES baseline failed: $($approvedEsOutput|Out-String)" }
@@ -111,7 +129,7 @@ try {
     $changedValue = $changedEs.SelectNodes('root/data')[0].SelectSingleNode('value')
     $changedValue.InnerText = "$($changedValue.InnerText) (changed)"
     $changed = New-SyntheticProject 'ChangedValue' 'en-US;es-ES' $enXml $changedEs
-    Assert-Rejected 'ChangedValue' {
+    Assert-Rejected 'LocalizedChangedValue' {
         & $checker -Pri $approvedEs.Pri -Project $changed.Project -Resw $resw -MakePri $makePri
     } "PRI value differs for ES-ES resource: $([regex]::Escape($firstKey))"
 
@@ -120,16 +138,28 @@ try {
         & $checker -Pri $unapproved.Pri -Project $unapproved.Project -Resw $resw -MakePri $makePri
     } 'PRI has unapproved candidate for language ES-ES in resource:'
 
+    $missingLocale = New-SyntheticProject 'MissingApprovedLocale' 'en-US;xx-XX' $enXml $enXml
+    Remove-Item -LiteralPath (Join-Path (Split-Path -Parent $missingLocale.Project) 'Strings\es-ES') -Recurse -Force
+    Assert-Rejected 'MissingApprovedLocale' {
+        & $checker -Pri $missingLocale.Pri -Project $missingLocale.Project -Resw $resw -MakePri $makePri
+    } "^Approved locale 'xx-XX' does not contain Resources\\.resw at '.+\\Strings\\xx-XX\\Resources\\.resw'\\.$"
+
     $folderOnly = New-SyntheticPackage 'FolderWithoutManifestEntry' $approvedEs.Pri @('en-US')
     Assert-Rejected 'ManifestFolderWithoutEntry' {
         & $checker -Package $folderOnly -Project $approvedEs.Project -Resw $resw -MakePri $makePri
-    } 'Package manifest languages .* differ from approved locales .*'
+    } "^Package manifest languages 'EN-US' differ from approved locales 'EN-US, ES-ES'\.$"
 
     $manifestOnly = New-SyntheticPackage 'ManifestEntryWithoutFolder' $Pri @('en-US', 'es-ES')
     $approvedOnly = New-SyntheticProject 'ManifestOnly' 'en-US' $enXml $enXml
     Assert-Rejected 'ManifestEntryWithoutFolder' {
         & $checker -Package $manifestOnly -Project $approvedOnly.Project -Resw $resw -MakePri $makePri
-    } 'Package manifest languages .* differ from approved locales .*'
+    } "^Package manifest languages 'EN-US, ES-ES' differ from approved locales 'EN-US'\.$"
+
+    if ($LocalizedPri) {
+        Assert-Rejected 'LocalizedPri' {
+            & $checker -Pri $LocalizedPri -Project $project -Resw $resw -MakePri $makePri
+        } '^PRI has unapproved candidate for language QPS-PLOC in resource:'
+    }
 
     $corrupt = Join-Path $scratch 'CorruptPri.pri'
     [IO.File]::WriteAllBytes($corrupt, [Text.Encoding]::Unicode.GetBytes('not a resource index'))

@@ -5345,6 +5345,35 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void StartupHarnessPreservesLanguageForEveryMode()
+    {
+        var script = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var language = script.IndexOf(
+            "\" --native-smoke-language=$Language\"", StringComparison.Ordinal);
+        var launch = script.IndexOf("$process = Invoke-StartupProcess $startInfo",
+            StringComparison.Ordinal);
+        Assert.True(language >= 0 && language < launch);
+
+        var launchArguments = script[language..launch];
+        foreach (var argument in new[]
+        {
+            "--native-smoke-offscreen-placement",
+            "--native-smoke-consent-preview",
+            "--native-smoke-update-restart",
+            "--native-smoke-update-restart-failure"
+        })
+        {
+            Assert.Contains($"($startInfo.Arguments + ' {argument}').Trim()",
+                launchArguments, StringComparison.Ordinal);
+        }
+        Assert.Contains(
+            "\" --native-smoke-crash-preview=$($CrashPreview.ToLowerInvariant())\").Trim()",
+            launchArguments, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void PseudoLocaleIsNativeSmokeOnlyAndAppliedBeforeAnyUi()
     {
         var project = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Contracts", "PodWin.App.csproj"));
