@@ -20,6 +20,12 @@ public sealed class NativeSmokeRuntimeTests
     {
         var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         var function = FunctionBody(source, "function Assert-FocusedId(");
+        var normalizedFunction = NormalizeWhitespace(function);
+        Assert.True(
+            normalizedFunction.StartsWith(
+                "function Assert-FocusedId([string] $Id, [string] $Description, [switch] $Prefix) { $focused = Wait-ForUiOptional {",
+                StringComparison.Ordinal),
+            "Assert-FocusedId must start by assigning the Wait-ForUiOptional retry before any early return.");
 
         var conditionStart = function.IndexOf("$focused = Wait-ForUiOptional {", StringComparison.Ordinal);
         Assert.True(conditionStart >= 0, "Assert-FocusedId retry condition was not found.");
@@ -30,16 +36,19 @@ public sealed class NativeSmokeRuntimeTests
         Assert.True(timeoutStart >= 0, "Assert-FocusedId caller timeout was not found.");
 
         var condition = function[conditionStart..timeoutStart];
-        var uncommentedCondition = Regex.Replace(
-            condition,
-            @"(?ms)<#.*?#>|(?m)#.*$",
-            string.Empty,
-            RegexOptions.CultureInvariant);
+        Assert.DoesNotContain("trap", condition, StringComparison.OrdinalIgnoreCase);
         Assert.Single(
-            Regex.Matches(uncommentedCondition, @"\bcatch\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+            Regex.Matches(condition, @"\bcatch\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
         Assert.Matches(
             @"catch\s+\[System\.Windows\.Automation\.ElementNotAvailableException\]\s*\{\s*\$null\s*\}",
-            uncommentedCondition);
+            condition);
+
+        var waitForUiOptional = NormalizeWhitespace(
+            FunctionBody(source, "function Wait-ForUiOptional("));
+        Assert.Contains(
+            "function Wait-ForUiOptional([scriptblock] $Condition, [int] $Milliseconds) { $optionalDeadline = [DateTime]::UtcNow.AddMilliseconds($Milliseconds) while ([DateTime]::UtcNow -lt $optionalDeadline) {",
+            waitForUiOptional,
+            StringComparison.Ordinal);
 
         var tail = NormalizeWhitespace(function[timeoutStart..]);
         Assert.Single(
