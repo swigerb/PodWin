@@ -302,10 +302,16 @@
                                     MaxWidth="{StaticResource PodWinDialogActionMaxWidth}"
                                     IsEnabled="{x:Bind ViewModel.HasInspect, Mode=OneWay}"
                                     AutomationProperties.AutomationId="ContainerDetailsCopyJson">
-                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceCompact}">
+                                <Grid ColumnSpacing="{StaticResource PodWinSpaceCompact}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
                                     <FontIcon Glyph="&#xE8C8;" FontFamily="Segoe Fluent Icons" />
-                                    <TextBlock x:Uid="ContainerDetailsCopyJsonLabel" TextWrapping="Wrap" />
-                                </StackPanel>
+                                    <TextBlock Grid.Column="1" x:Uid="ContainerDetailsCopyJsonLabel"
+                                               AutomationProperties.AutomationId="ContainerDetailsCopyJsonLabel"
+                                               TextWrapping="Wrap" />
+                                </Grid>
                             </Button>
                         </Grid>
                         <!-- Fixed height: the box scrolls its own payload instead of measuring it inside the section scroller. -->

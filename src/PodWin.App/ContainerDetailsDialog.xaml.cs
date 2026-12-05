@@ -41,6 +41,9 @@ public sealed partial class ContainerDetailsDialog : ContentDialog, IAsyncDispos
         NativeSmokeTextLayoutProbe.Attach(
             DialogBody,
             NativeSmokeTextLayoutProbe.ContainerDetailsRevealLabelAutomationId);
+        NativeSmokeTextLayoutProbe.Attach(
+            DialogBody,
+            NativeSmokeTextLayoutProbe.ContainerDetailsCopyJsonLabelAutomationId);
 #endif
         Bindings.Update();
         DetailsTabs.SelectedItem = OverviewTab;

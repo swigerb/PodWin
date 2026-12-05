@@ -11,6 +11,9 @@ namespace PodWin.App;
 internal static class NativeSmokeTextLayoutProbe
 {
     public const string ContainerDetailsRevealLabelAutomationId = "ContainerDetailsRevealLabel";
+    public const string ContainerDetailsCopyJsonLabelAutomationId = "ContainerDetailsCopyJsonLabel";
+    public const string NetworksEndpointsLabelAutomationId = "NetworksEndpointsLabel";
+    public const string NetworksCopyIdLabelAutomationId = "NetworksCopyIdLabel";
 
     public static void Attach(FrameworkElement root, string automationId)
     {

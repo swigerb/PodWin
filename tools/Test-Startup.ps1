@@ -2636,6 +2636,14 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
     }
     Assert-VisibleBounds $endpoint $window.Current.BoundingRectangle "$Theme network endpoints button"
     Assert-VisibleBounds $endpoint $NetworkList.Current.BoundingRectangle "$Theme network endpoints button in results list"
+    $endpointsLabel = Wait-InViewport {
+        By-Id 'NetworksEndpointsLabel'
+    } "$Theme network endpoints label"
+    $copyIdLabel = Wait-InViewport {
+        By-Id 'NetworksCopyIdLabel'
+    } "$Theme network Copy ID label"
+    Assert-NativeSmokeTextElementFits $endpointsLabel "$Theme network endpoints label"
+    Assert-NativeSmokeTextElementFits $copyIdLabel "$Theme network Copy ID label"
 
     $row.SetFocus()
     $rowFocused = Wait-ForUiOptional {
@@ -7602,6 +7610,13 @@ function Assert-PseudoLocaleContainerDetails {
             Write-Host ('MEASURED: Pseudo Container details Reveal label bounds={0}; environment card bounds={1}.' -f
                 $labelRect, $cardRect)
             Save-DetailsScreenshot 'pseudo-details-inspect-environment'
+        } else {
+            $copyJsonLabel = Wait-InViewport {
+                By-Id 'ContainerDetailsCopyJsonLabel'
+            } 'pseudo Copy JSON label'
+            Assert-NativeSmokeTextElementFits $copyJsonLabel 'pseudo Copy JSON label'
+            Assert-VisibleBounds $copyJsonLabel $card.Current.BoundingRectangle `
+                'pseudo Copy JSON label'
         }
         Assert-VisibleBounds $card $window.Current.BoundingRectangle "pseudo $cardId"
     }
@@ -8251,9 +8266,15 @@ function Assert-ContainerDetails {
                 throw 'A visible environment variable row is outside the environment card viewport.'
             }
         }
-        $rawInspectJsonCard = Wait-ForUi {
+        $rawInspectJsonCard = Wait-InViewport {
             By-Id 'ContainerDetailsRawInspectJsonCard'
         } 'raw inspect JSON card'
+        $copyJsonLabel = Wait-InViewport {
+            By-Id 'ContainerDetailsCopyJsonLabel'
+        } 'Container details Copy JSON label'
+        Assert-NativeSmokeTextElementFits $copyJsonLabel 'Container details Copy JSON label'
+        Assert-VisibleBounds $copyJsonLabel $rawInspectJsonCard.Current.BoundingRectangle `
+            'Container details Copy JSON label'
         foreach ($actionId in 'ContainerDetailsReveal', 'ContainerDetailsCopyVariable', 'ContainerDetailsCopyAll') {
             $action = Wait-ForUi { By-Id $actionId } "$actionId in environment variables card"
             if (-not (Test-ElementWithin $action $environmentCard)) {

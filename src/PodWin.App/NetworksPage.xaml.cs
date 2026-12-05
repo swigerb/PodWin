@@ -19,6 +19,12 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         InitializeComponent();
         NavigationCacheMode = NavigationCacheMode.Required;
         BoundedViewport.Attach(NetworksHeaderViewport, NetworksLayout);
+#if PODWIN_UI_SMOKE
+        NativeSmokeTextLayoutProbe.Attach(this,
+            NativeSmokeTextLayoutProbe.NetworksEndpointsLabelAutomationId);
+        NativeSmokeTextLayoutProbe.Attach(this,
+            NativeSmokeTextLayoutProbe.NetworksCopyIdLabelAutomationId);
+#endif
         NetworksToolbar.SizeChanged += (_, args) => UpdateToolbarLayout(args.NewSize.Width);
     }
     protected override void OnNavigatedTo(NavigationEventArgs e)
