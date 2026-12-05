@@ -9,7 +9,10 @@ Add-Type -AssemblyName System.Reflection.Metadata
 $gate = Join-Path $PSScriptRoot 'Test-UiSmokePayload.ps1'
 & $gate -Assembly $SmokeAssembly -Mode NativeSmoke
 & $gate -Assembly $ProductionAssembly -Mode Production
-$scratch = Join-Path ([IO.Path]::GetTempPath()) "PodWin-SmokeGate-$([guid]::NewGuid()).dll"
+$repo = Split-Path -Parent $PSScriptRoot
+$scratchRoot = Join-Path $repo 'artifacts\ui-smoke-payload-gate'
+[IO.Directory]::CreateDirectory($scratchRoot) | Out-Null
+$scratch = Join-Path $scratchRoot "PodWin-SmokeGate-$([guid]::NewGuid()).dll"
 function Replace-TypeName([byte[]] $Bytes, [string] $OldName, [string] $NewName) {
     if ($NewName.Length -gt $OldName.Length) { throw 'Mutation exceeds metadata string slot.' }
     $stream = [IO.MemoryStream]::new($Bytes)
@@ -43,9 +46,11 @@ try {
     )
     $adapters = 'CommandRunner', 'SdkSessionOwnerFactory', 'PrivateSessionStorage', 'JsonSettingsStore', 'VelopackUpdateBackend', 'VerifiedUpdateSource', 'VerifiedUpdateManager', 'VelopackApp',
         'SdkPrerequisiteProbe', 'RuntimePrerequisites', 'WslcService',
-        'AgentMcpHost', 'AgentMcpController', 'WinUiSandboxConsent', 'WinUiSandboxDispatcher',
+        'AgentMcpHost', 'AgentMcpController',
         'SdkSandboxOwnerFactory', 'SdkRelayProcess', 'SystemEgressResolver', 'SocketEgressConnector',
         'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore'
+    # WinUiSandboxConsent and WinUiSandboxDispatcher are intentionally compiled into NativeSmoke
+    # since aa41975; NativeSmoke wires the real presentation consent dialog.
     # Every denied name must be a real Direct production type, so a misspelled entry cannot pass silently.
     $stream = [IO.File]::OpenRead((Resolve-Path -LiteralPath $ProductionAssembly).Path)
     $pe = [System.Reflection.PortableExecutable.PEReader]::new($stream)
@@ -72,7 +77,7 @@ try {
         if (-not $failure -or -not $failure.Contains($case.Expected)) {
             throw "Smoke boundary missed regression: $($case.Expected)"
         }
-        Write-Output "Rejected: $($case.Expected)"
+        Write-Output "DETECTED (killed): $($case.Expected)"
     }
 }
 finally { Remove-Item -LiteralPath $scratch -Force }
