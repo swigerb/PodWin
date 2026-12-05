@@ -21,25 +21,38 @@ public sealed class NativeSmokeRuntimeTests
         var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         var function = FunctionBody(source, "function Assert-FocusedId(");
 
+        var conditionStart = function.IndexOf("$focused = Wait-ForUiOptional {", StringComparison.Ordinal);
+        Assert.True(conditionStart >= 0, "Assert-FocusedId retry condition was not found.");
+        conditionStart += "$focused = Wait-ForUiOptional {".Length;
+
+        var timeoutArgument = "} ($TimeoutSeconds * 1000)";
+        var timeoutStart = function.IndexOf(timeoutArgument, conditionStart, StringComparison.Ordinal);
+        Assert.True(timeoutStart >= 0, "Assert-FocusedId caller timeout was not found.");
+
+        var condition = function[conditionStart..timeoutStart];
+        var uncommentedCondition = Regex.Replace(
+            condition,
+            @"(?ms)<#.*?#>|(?m)#.*$",
+            string.Empty,
+            RegexOptions.CultureInvariant);
+        Assert.Single(
+            Regex.Matches(uncommentedCondition, @"\bcatch\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+        Assert.Matches(
+            @"catch\s+\[System\.Windows\.Automation\.ElementNotAvailableException\]\s*\{\s*\$null\s*\}",
+            uncommentedCondition);
+
+        var tail = NormalizeWhitespace(function[timeoutStart..]);
+        Assert.Single(
+            Regex.Matches(tail, @"\(\$TimeoutSeconds \* 1000\)", RegexOptions.CultureInvariant));
         Assert.Contains(
-            "catch [System.Windows.Automation.ElementNotAvailableException]",
-            function,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "$focused = Wait-ForUiOptional",
-            function,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "catch [System.Windows.Automation.ElementNotAvailableException] { $null }",
-            function,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "if ($focused) { return }",
-            function,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "throw \"The focused UIA element did not match $Id.\"",
-            function,
+            NormalizeWhitespace(
+                "} ($TimeoutSeconds * 1000)\n" +
+                "if ($focused) { return }\n" +
+                "$actual = try { [System.Windows.Automation.AutomationElement]::FocusedElement } catch { $null }\n" +
+                "$focusedDetails = Format-FocusedElementFailureDetails $actual\n" +
+                "[Console]::Error.WriteLine(\"FocusedIdFailed; Expected=$Id; $focusedDetails; Description=$Description\")\n" +
+                "throw \"The focused UIA element did not match $Id.\""),
+            tail,
             StringComparison.Ordinal);
     }
 
@@ -10973,6 +10986,9 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("tolerance=±2 DIP; PASS", source, StringComparison.Ordinal);
     }
+
+    private static string NormalizeWhitespace(string text) =>
+        Regex.Replace(text.ReplaceLineEndings(" "), @"\s+", " ", RegexOptions.CultureInvariant).Trim();
 
     private static string FunctionBody(string source, string signature)
     {
