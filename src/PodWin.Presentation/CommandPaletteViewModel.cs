@@ -15,7 +15,15 @@ public enum CommandPaletteResultKind
 public enum CommandPaletteAction
 {
     OpenSessionControls,
-    OpenUserGuide
+    OpenUserGuide,
+    RefreshInventory
+}
+
+public interface ICommandPaletteInventoryRefresh
+{
+    bool CanExecute { get; }
+
+    Task ExecuteAsync();
 }
 
 public static class NavigationGlyphs
@@ -40,6 +48,7 @@ public static class ActionGlyphs
     {
         CommandPaletteAction.OpenSessionControls => "\uE703",
         CommandPaletteAction.OpenUserGuide => "\uE897",
+        CommandPaletteAction.RefreshInventory => "\uE72C",
         _ => throw new ArgumentOutOfRangeException(nameof(action))
     };
 }
@@ -163,12 +172,21 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
         string? query,
         ContainerInventoryState inventoryState,
         IReadOnlyList<ContainerSummary>? containers,
-        IReadOnlyList<ImageListItem>? images)
+        IReadOnlyList<ImageListItem>? images,
+        ICommandPaletteInventoryRefresh? inventoryRefresh = null)
     {
         var previousSelection = SelectedResult;
         var term = query?.Trim() ?? "";
         var matches = navigationResults.Where(result => Matches(result.SearchText, term))
             .Concat(actionResults.Where(result => Matches(result.SearchText, term)));
+        if (inventoryRefresh?.CanExecute == true)
+        {
+            var refresh = ActionResult(
+                CommandPaletteAction.RefreshInventory,
+                "CommandPaletteActionRefreshInventory");
+            if (Matches(refresh.SearchText, term))
+                matches = matches.Concat([refresh]);
+        }
 
         if (term.Length > 0 && inventoryState is ContainerInventoryState.Ready or
             ContainerInventoryState.Stale or ContainerInventoryState.Loading)
@@ -202,6 +220,16 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
     {
         result = SelectedResult is { } selected && Results.Contains(selected) ? selected : null;
         return result is not null;
+    }
+
+    public static async Task<bool> TryExecuteInventoryRefreshAsync(
+        ICommandPaletteInventoryRefresh? inventoryRefresh)
+    {
+        if (inventoryRefresh?.CanExecute != true)
+            return false;
+
+        await inventoryRefresh.ExecuteAsync();
+        return true;
     }
 
     private CommandPaletteResult ContainerResult(ContainerSummary row, bool lastKnown)

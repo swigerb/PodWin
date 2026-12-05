@@ -65,7 +65,8 @@ internal sealed class ShellCommandPaletteHost
             return;
 
         var previousFocus = FocusManager.GetFocusedElement(root) as Control;
-        var dialog = new CommandPaletteDialog(commandPalette, main, root)
+        var dialog = new CommandPaletteDialog(
+            commandPalette, main, root, () => contentFrame.Content as ICommandPaletteInventoryRefresh)
         {
             RequestedTheme = DialogTheme.Of(root)
         };
@@ -106,6 +107,11 @@ internal sealed class ShellCommandPaletteHost
             case CommandPaletteResultKind.Action when
                 result.Action == CommandPaletteAction.OpenUserGuide:
                 await OpenUserGuideAsync(previousFocus);
+                break;
+            case CommandPaletteResultKind.Action when
+                result.Action == CommandPaletteAction.RefreshInventory:
+                await CommandPaletteViewModel.TryExecuteInventoryRefreshAsync(
+                    contentFrame.Content as ICommandPaletteInventoryRefresh);
                 break;
             default:
                 throw new InvalidOperationException("The selected command palette result is incomplete.");

@@ -11,7 +11,7 @@ using PodWin.Presentation;
 
 namespace PodWin.App;
 
-public sealed partial class ImagesPage : Page
+public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
 {
     private ShellPages pages = null!;
     private bool synchronizingRows;
@@ -95,7 +95,9 @@ public sealed partial class ImagesPage : Page
     }
 
     private void EmptyStateConnect_Click(object sender, RoutedEventArgs e) => pages.ConnectOrOpenSession();
-    private async void Refresh_Click(object sender, RoutedEventArgs e) => await pages.RefreshAsync();
+    private async void Refresh_Click(object sender, RoutedEventArgs e) => await ExecuteAsync();
+    public bool CanExecute => ViewModel?.CanRefresh == true;
+    public Task ExecuteAsync() => pages.RefreshAsync();
     internal void FocusPaletteResult(ImageListItem image)
     {
         ViewModel.SearchForPaletteResult(image);

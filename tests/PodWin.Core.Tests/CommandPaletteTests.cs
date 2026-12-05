@@ -370,6 +370,12 @@ public sealed class CommandPaletteTests
         Assert.Contains("openSessionControls();", activationMethod.Value);
         Assert.Contains("result.Action == CommandPaletteAction.OpenUserGuide", activationMethod.Value);
         Assert.Contains("await OpenUserGuideAsync(previousFocus);", activationMethod.Value);
+        Assert.Contains(
+            "result.Action == CommandPaletteAction.RefreshInventory",
+            activationMethod.Value);
+        Assert.Single(Regex.Matches(
+            activationMethod.Value,
+            @"CommandPaletteViewModel\.TryExecuteInventoryRefreshAsync"));
         Assert.DoesNotContain("ReadInventoryAsync", activationMethod.Value);
         Assert.DoesNotContain("DiscoverAsync", activationMethod.Value);
 
@@ -737,6 +743,63 @@ public sealed class CommandPaletteTests
     }
 
     [Theory]
+    [InlineData(true, false, true, true, true)]
+    [InlineData(false, false, true, true, false)]
+    [InlineData(true, true, true, true, false)]
+    [InlineData(true, false, false, true, false)]
+    [InlineData(true, false, true, false, false)]
+    public void RefreshInventoryVisibilityMatchesConnectionBusyPageAndCommandState(
+        bool connected,
+        bool busy,
+        bool pageHasInventoryRefresh,
+        bool canExecute,
+        bool expected)
+    {
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+        ICommandPaletteInventoryRefresh? command = pageHasInventoryRefresh
+            ? new InventoryRefreshStub(connected && !busy && canExecute)
+            : null;
+
+        palette.Search("", ContainerInventoryState.Ready, [], [], command);
+
+        Assert.Equal(
+            expected,
+            palette.Results.Any(result =>
+                result.Action == CommandPaletteAction.RefreshInventory));
+    }
+
+    [Fact]
+    public void SearchMatchesRefreshInventoryLabelWithTheRefreshGlyph()
+    {
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+
+        palette.Search("inventory", ContainerInventoryState.Ready, [], [],
+            new InventoryRefreshStub(true));
+
+        var action = Assert.Single(palette.Results,
+            result => result.Action == CommandPaletteAction.RefreshInventory);
+        Assert.Equal("Refresh inventory", action.Title);
+        Assert.Equal("\uE72C", action.Glyph);
+        Assert.Equal(action.Title, action.AccessibleName);
+    }
+
+    [Fact]
+    public async Task RefreshInventoryDispatchesExactlyOncePerInvoke()
+    {
+        var command = new InventoryRefreshStub(true);
+
+        Assert.True(await CommandPaletteViewModel.TryExecuteInventoryRefreshAsync(command));
+        Assert.Equal(1, command.DispatchCount);
+
+        Assert.True(await CommandPaletteViewModel.TryExecuteInventoryRefreshAsync(command));
+        Assert.Equal(2, command.DispatchCount);
+
+        var disabled = new InventoryRefreshStub(false);
+        Assert.False(await CommandPaletteViewModel.TryExecuteInventoryRefreshAsync(disabled));
+        Assert.Equal(0, disabled.DispatchCount);
+    }
+
+    [Theory]
     [InlineData("session controls", CommandPaletteAction.OpenSessionControls, "Open session controls")]
     [InlineData("user guide", CommandPaletteAction.OpenUserGuide, "Open user guide")]
     public void SearchMatchesQuickActions(
@@ -925,11 +988,24 @@ public sealed class CommandPaletteTests
 
         var expected = CountText.Format(
             ShortcutDestinations(PodWinChannelCapabilities.Direct).Length +
-            Enum.GetValues<CommandPaletteAction>().Length,
+            2,
             "CommandPaletteResultCountOne",
             "CommandPaletteResultCountMany",
             LocalizationTests.English);
         Assert.Equal(expected, palette.ResultSummary);
+    }
+
+    private sealed class InventoryRefreshStub(bool canExecute) : ICommandPaletteInventoryRefresh
+    {
+        public bool CanExecute { get; } = canExecute;
+
+        public int DispatchCount { get; private set; }
+
+        public Task ExecuteAsync()
+        {
+            DispatchCount++;
+            return Task.CompletedTask;
+        }
     }
 
     private static NavigationDestination?[] ShortcutDestinations(
