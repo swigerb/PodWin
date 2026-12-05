@@ -159,13 +159,19 @@ public sealed class ResponsivePageSourceContractTests
             (string?)element.Attribute(xaml + "Name") == "NarrowConnection");
         var wide = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute(xaml + "Name") == "WideConnection");
-        var NarrowSetter = Assert.Single(narrow.Descendants(), element =>
-            (string?)element.Attribute("Target") == "AgentConnectionHeading.Orientation");
-        var WideSetter = Assert.Single(wide.Descendants(), element =>
-            (string?)element.Attribute("Target") == "AgentConnectionHeading.Orientation");
+        var narrowRow = Assert.Single(narrow.Descendants(), element =>
+            (string?)element.Attribute("Target") == "AgentMcpBadgeContainer.(Grid.Row)");
+        var wideRow = Assert.Single(wide.Descendants(), element =>
+            (string?)element.Attribute("Target") == "AgentMcpBadgeContainer.(Grid.Row)");
+        var narrowColumnSpan = Assert.Single(narrow.Descendants(), element =>
+            (string?)element.Attribute("Target") == "AgentMcpBadgeContainer.(Grid.ColumnSpan)");
+        var wideColumn = Assert.Single(wide.Descendants(), element =>
+            (string?)element.Attribute("Target") == "AgentMcpBadgeContainer.(Grid.Column)");
 
-        Assert.Equal("Vertical", (string?)NarrowSetter.Attribute("Value"));
-        Assert.Equal("Horizontal", (string?)WideSetter.Attribute("Value"));
+        Assert.Equal("1", (string?)narrowRow.Attribute("Value"));
+        Assert.Equal("2", (string?)narrowColumnSpan.Attribute("Value"));
+        Assert.Equal("0", (string?)wideRow.Attribute("Value"));
+        Assert.Equal("1", (string?)wideColumn.Attribute("Value"));
     }
 
     [Fact]
