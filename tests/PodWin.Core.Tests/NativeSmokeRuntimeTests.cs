@@ -16,6 +16,56 @@ namespace PodWin.Core.Tests;
 public sealed class NativeSmokeRuntimeTests
 {
     [Fact]
+    public void AssertFocusedIdRetriesTornDownElementsAndPreservesTimeoutFailure()
+    {
+        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var function = FunctionBody(source, "function Assert-FocusedId(");
+        var normalizedFunction = NormalizeWhitespace(function);
+        Assert.True(
+            normalizedFunction.StartsWith(
+                "function Assert-FocusedId([string] $Id, [string] $Description, [switch] $Prefix) { $focused = Wait-ForUiOptional {",
+                StringComparison.Ordinal),
+            "Assert-FocusedId must start by assigning the Wait-ForUiOptional retry before any early return.");
+
+        var conditionStart = function.IndexOf("$focused = Wait-ForUiOptional {", StringComparison.Ordinal);
+        Assert.True(conditionStart >= 0, "Assert-FocusedId retry condition was not found.");
+        conditionStart += "$focused = Wait-ForUiOptional {".Length;
+
+        var timeoutArgument = "} ($TimeoutSeconds * 1000)";
+        var timeoutStart = function.IndexOf(timeoutArgument, conditionStart, StringComparison.Ordinal);
+        Assert.True(timeoutStart >= 0, "Assert-FocusedId caller timeout was not found.");
+
+        var condition = function[conditionStart..timeoutStart];
+        Assert.DoesNotContain("trap", condition, StringComparison.OrdinalIgnoreCase);
+        Assert.Single(
+            Regex.Matches(condition, @"\bcatch\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+        Assert.Matches(
+            @"catch\s+\[System\.Windows\.Automation\.ElementNotAvailableException\]\s*\{\s*\$null\s*\}",
+            condition);
+
+        var waitForUiOptional = NormalizeWhitespace(
+            FunctionBody(source, "function Wait-ForUiOptional("));
+        Assert.Contains(
+            "function Wait-ForUiOptional([scriptblock] $Condition, [int] $Milliseconds) { $optionalDeadline = [DateTime]::UtcNow.AddMilliseconds($Milliseconds) while ([DateTime]::UtcNow -lt $optionalDeadline) {",
+            waitForUiOptional,
+            StringComparison.Ordinal);
+
+        var tail = NormalizeWhitespace(function[timeoutStart..]);
+        Assert.Single(
+            Regex.Matches(tail, @"\(\$TimeoutSeconds \* 1000\)", RegexOptions.CultureInvariant));
+        Assert.Contains(
+            NormalizeWhitespace(
+                "} ($TimeoutSeconds * 1000)\n" +
+                "if ($focused) { return }\n" +
+                "$actual = try { [System.Windows.Automation.AutomationElement]::FocusedElement } catch { $null }\n" +
+                "$focusedDetails = Format-FocusedElementFailureDetails $actual\n" +
+                "[Console]::Error.WriteLine(\"FocusedIdFailed; Expected=$Id; $focusedDetails; Description=$Description\")\n" +
+                "throw \"The focused UIA element did not match $Id.\""),
+            tail,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void NativeSmokeDialogOpenersExistInXamlOrCodeBehindAllowlist()
     {
         var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
@@ -79,6 +129,36 @@ public sealed class NativeSmokeRuntimeTests
         Assert.True(run.ExitCode == 0, $"ISO-8601 behavior probe failed: {run.Output}\n{run.Error}");
         using var document = JsonDocument.Parse(run.Output.Trim());
         Assert.True(document.RootElement.GetProperty("InvalidRejected").GetBoolean());
+    }
+
+    [Fact]
+    public async Task ListItemEnumerationTreatsMissingListAsEmptyAndReturnsPresentItems()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-UiElementUnavailable", "Get-ListItems"],
+            """
+            $fakeList = [pscustomobject]@{}
+            $fakeList | Add-Member -MemberType ScriptMethod -Name FindAll -Value {
+                param($Scope, $Condition)
+                @('first', 'second')
+            }
+            $missingItems = @(Get-ListItems $null)
+            $presentItems = @(Get-ListItems $fakeList)
+            [pscustomobject]@{
+                MissingCount = $missingItems.Count
+                PresentCount = $presentItems.Count
+                PresentItems = $presentItems
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"List enumeration probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal(0, document.RootElement.GetProperty("MissingCount").GetInt32());
+        Assert.Equal(2, document.RootElement.GetProperty("PresentCount").GetInt32());
+        Assert.Equal(
+            ["first", "second"],
+            document.RootElement.GetProperty("PresentItems").EnumerateArray()
+                .Select(item => item.GetString()));
     }
 
     [Fact]
@@ -11209,6 +11289,9 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("tolerance=±2 DIP; PASS", source, StringComparison.Ordinal);
     }
+
+    private static string NormalizeWhitespace(string text) =>
+        Regex.Replace(text.ReplaceLineEndings(" "), @"\s+", " ", RegexOptions.CultureInvariant).Trim();
 
     private static string FunctionBody(string source, string signature)
     {

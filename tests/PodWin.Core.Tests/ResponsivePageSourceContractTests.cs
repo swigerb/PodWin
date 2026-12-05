@@ -110,6 +110,10 @@ public sealed class ResponsivePageSourceContractTests
             Assert.Contains("ContainersLayout.SizeChanged += (_, args) => " +
                 "UpdateToolbarLayout(args.NewSize.Height);", code, StringComparison.Ordinal);
         }
+        else if (pageName == "Images")
+            Assert.Contains(
+                "hostHeight => ImagesVerticalBudget.ControlCap(hostHeight, uiSettings.TextScaleFactor)",
+                code, StringComparison.Ordinal);
         else
             Assert.Contains($"BoundedViewport.Attach({viewportName}, {layoutName});", code,
                 StringComparison.Ordinal);
