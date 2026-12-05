@@ -110,6 +110,16 @@ internal sealed class ShellCommandPaletteHost
                 break;
             case CommandPaletteResultKind.Action when
                 result.Action == CommandPaletteAction.RefreshInventory:
+                var refreshRoot = xamlRoot();
+                if (refreshRoot is not null)
+                {
+                    var focusParkedByPalette = FocusManager.GetFocusedElement(refreshRoot);
+                    FocusRestorer.TryRestoreAfterDialogNow(
+                        previousFocus,
+                        refreshRoot,
+                        focused => ReferenceEquals(focused, focusParkedByPalette),
+                        closing);
+                }
                 await CommandPaletteViewModel.TryExecuteInventoryRefreshAsync(
                     contentFrame.Content as ICommandPaletteInventoryRefresh);
                 break;

@@ -373,9 +373,26 @@ public sealed class CommandPaletteTests
         Assert.Contains(
             "result.Action == CommandPaletteAction.RefreshInventory",
             activationMethod.Value);
+        var refreshBranch = Regex.Match(activationMethod.Value,
+            @"(?ms)case CommandPaletteResultKind\.Action when\s+result\.Action == " +
+            @"CommandPaletteAction\.RefreshInventory:.*?break;");
+        Assert.True(refreshBranch.Success, "Refresh inventory must keep its own activation branch.");
+        Assert.Contains("FocusRestorer.TryRestoreAfterDialogNow(", refreshBranch.Value);
+        Assert.Contains("previousFocus,", refreshBranch.Value);
+        Assert.Contains("ReferenceEquals(focused, focusParkedByPalette)", refreshBranch.Value);
+        Assert.True(
+            refreshBranch.Value.IndexOf("FocusRestorer.TryRestoreAfterDialogNow(",
+                StringComparison.Ordinal) <
+            refreshBranch.Value.IndexOf(
+                "CommandPaletteViewModel.TryExecuteInventoryRefreshAsync(",
+                StringComparison.Ordinal),
+            "the palette must restore focus before dispatching Refresh inventory");
         Assert.Single(Regex.Matches(
             activationMethod.Value,
             @"CommandPaletteViewModel\.TryExecuteInventoryRefreshAsync"));
+        Assert.Contains(
+            "contentFrame.Content as ICommandPaletteInventoryRefresh",
+            refreshBranch.Value);
         Assert.DoesNotContain("ReadInventoryAsync", activationMethod.Value);
         Assert.DoesNotContain("DiscoverAsync", activationMethod.Value);
 
@@ -743,21 +760,17 @@ public sealed class CommandPaletteTests
     }
 
     [Theory]
-    [InlineData(true, false, true, true, true)]
-    [InlineData(false, false, true, true, false)]
-    [InlineData(true, true, true, true, false)]
-    [InlineData(true, false, false, true, false)]
-    [InlineData(true, false, true, false, false)]
-    public void RefreshInventoryVisibilityMatchesConnectionBusyPageAndCommandState(
-        bool connected,
-        bool busy,
+    [InlineData(true, true, true)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    public void RefreshInventoryVisibilityMatchesPageAndCommandState(
         bool pageHasInventoryRefresh,
         bool canExecute,
         bool expected)
     {
         var palette = new CommandPaletteViewModel(LocalizationTests.English);
         ICommandPaletteInventoryRefresh? command = pageHasInventoryRefresh
-            ? new InventoryRefreshStub(connected && !busy && canExecute)
+            ? new InventoryRefreshStub(canExecute)
             : null;
 
         palette.Search("", ContainerInventoryState.Ready, [], [], command);
@@ -766,6 +779,62 @@ public sealed class CommandPaletteTests
             expected,
             palette.Results.Any(result =>
                 result.Action == CommandPaletteAction.RefreshInventory));
+    }
+
+    [Fact]
+    public void RefreshInventoryPageBoundariesPinConnectionAndBusyState()
+    {
+        foreach (var pagePath in new[]
+                 {
+                     @"src\PodWin.App\ContainersPage.xaml.cs",
+                     @"src\PodWin.App\ImagesPage.xaml.cs",
+                     @"src\PodWin.App\VolumesPage.xaml.cs",
+                 })
+        {
+            var pageSource = SourceTree.Read(pagePath);
+            Assert.Contains(
+                "public bool CanExecute => ViewModel?.CanRefresh == true;",
+                pageSource);
+        }
+
+        var windowSource = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        Assert.Contains(
+            "var canRefresh = canUseRuntime && connectedSession is not null;",
+            windowSource);
+        var canUseRuntime = Regex.Match(
+            windowSource,
+            @"(?ms)^    private bool CanUseRuntime\(\)\s*\{.*?^    \}");
+        Assert.True(canUseRuntime.Success);
+        Assert.Contains("!busy && !closing && !closePending", canUseRuntime.Value);
+    }
+
+    [Fact]
+    public void RefreshInventoryUsesOneExistingPagePathPerPage()
+    {
+        AssertRefreshPageContract(
+            @"src\PodWin.App\ContainersPage.xaml.cs",
+            "pages.RefreshAsync();");
+        AssertRefreshPageContract(
+            @"src\PodWin.App\ImagesPage.xaml.cs",
+            "pages.RefreshAsync();");
+        AssertRefreshPageContract(
+            @"src\PodWin.App\VolumesPage.xaml.cs",
+            "pages.RefreshVolumesAsync();");
+    }
+
+    [Fact]
+    public void ContainerRefreshPinsTheFocusedRowBeforeReadingInventory()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs");
+        var execute = Regex.Match(
+            source,
+            @"(?ms)^    public async Task ExecuteAsync\(\)\s*\{.*?^    \}");
+        Assert.True(execute.Success);
+        Assert.Contains("var focusedRow = GetFocusedRow();", execute.Value);
+        Assert.True(
+            execute.Value.IndexOf("GetFocusedRow()", StringComparison.Ordinal) <
+            execute.Value.IndexOf("pages.RefreshAsync()", StringComparison.Ordinal),
+            "the focused row must be captured before refreshing inventory");
     }
 
     [Fact]
@@ -988,11 +1057,32 @@ public sealed class CommandPaletteTests
 
         var expected = CountText.Format(
             ShortcutDestinations(PodWinChannelCapabilities.Direct).Length +
+            // Open session controls and user guide; Refresh inventory is conditional.
             2,
             "CommandPaletteResultCountOne",
             "CommandPaletteResultCountMany",
             LocalizationTests.English);
         Assert.Equal(expected, palette.ResultSummary);
+    }
+
+    private static void AssertRefreshPageContract(string pagePath, string expectedRead)
+    {
+        var source = SourceTree.Read(pagePath);
+        Assert.Contains(
+            "private async void Refresh_Click(object sender, RoutedEventArgs e) => await ExecuteAsync();",
+            source);
+
+        var execute = Regex.Match(
+            source,
+            @"(?ms)^    public (?:async )?Task ExecuteAsync\(\).*?" +
+            @"(?=^    (?:public|private|internal|protected))");
+        Assert.True(execute.Success, $"{pagePath} must expose the shared ExecuteAsync path.");
+        Assert.Single(Regex.Matches(execute.Value, Regex.Escape(expectedRead)));
+        Assert.DoesNotContain(
+            expectedRead == "pages.RefreshVolumesAsync();"
+                ? "pages.RefreshAsync();"
+                : "pages.RefreshVolumesAsync();",
+            execute.Value);
     }
 
     private sealed class InventoryRefreshStub(bool canExecute) : ICommandPaletteInventoryRefresh
