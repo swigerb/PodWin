@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -9750,31 +9750,22 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
-    public void OwnedImagePullJourneyKeepsTheExternalConnectionUntilASwitchIsAccepted()
+    public void OwnedImagePullJourneyDisconnectsBeforeConnectingTheOwnedSession()
     {
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         var journey = FunctionBody(source, "function Assert-ImagePullJourney {");
-        var externalConnect = journey.IndexOf(
-            "Assert-Calls 2 $externalConnectTrace", StringComparison.Ordinal);
-        var pendingRow = journey.IndexOf(
-            "external row after picking PodWin", externalConnect, StringComparison.Ordinal);
-        var cancel = journey.IndexOf(
-            "Wait-ConsentPrimaryWithoutSessionFlyout 'Switch session consent (cancel)'",
-            pendingRow, StringComparison.Ordinal);
-        var restored = journey.IndexOf(
-            "Switch remained visible after Cancel restored the connected picker.",
-            cancel, StringComparison.Ordinal);
-        var confirm = journey.IndexOf(
-            "Wait-ConsentPrimaryWithoutSessionFlyout 'Switch session consent (confirm)'",
-            restored, StringComparison.Ordinal);
-        var switched = journey.IndexOf("Assert-Calls 2 $switchTrace", confirm, StringComparison.Ordinal);
+        var externalConnect = journey.IndexOf("Assert-Calls 2 $externalConnectTrace", StringComparison.Ordinal);
+        var disconnect = journey.IndexOf("Invoke-Button 'DisconnectButton'", externalConnect, StringComparison.Ordinal);
+        var cleared = journey.IndexOf("PASS: ImagePull Disconnect cleared the external picker selection.",
+            disconnect, StringComparison.Ordinal);
+        var connect = journey.IndexOf("Invoke-Button 'ConnectButton'", cleared, StringComparison.Ordinal);
+        var switched = journey.IndexOf("Assert-Calls 2 $switchTrace", connect, StringComparison.Ordinal);
 
-        Assert.DoesNotContain(-1, new[] { externalConnect, pendingRow, cancel, restored, confirm, switched });
-        Assert.True(new[] { externalConnect, pendingRow, cancel, restored, confirm, switched }
-            .Zip(new[] { externalConnect, pendingRow, cancel, restored, confirm, switched }.Skip(1))
+        Assert.DoesNotContain(-1, new[] { externalConnect, disconnect, cleared, connect, switched });
+        Assert.True(new[] { externalConnect, disconnect, cleared, connect, switched }
+            .Zip(new[] { externalConnect, disconnect, cleared, connect, switched }.Skip(1))
             .All(pair => pair.First < pair.Second));
-        Assert.Contains("'SwitchSessionButton'", source, StringComparison.Ordinal);
         var accent = FunctionBody(source, "function Measure-CommandPaletteAccentFill([string] $Theme) {");
         Assert.Contains(
             "Close-Dialog 'Command palette accent reference' 'SessionStatusButton' -Escape -GoneId 'CommandPaletteSearch'",
@@ -10058,6 +10049,74 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Save-DetailsScreenshot 'agent-operation-consent'", journey, StringComparison.Ordinal);
         Assert.Contains("agent:sandbox:create", journey, StringComparison.Ordinal);
         Assert.Contains(NativeSmokeRuntime.AgentOperationConsentArgument, harness, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EmptyPickerArgumentReportsNoExternalSessions()
+    {
+        var runtime = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.EmptyPickerArgument]);
+
+        var result = await runtime.RunAsync(["info", "--format", "json"], CancellationToken.None);
+
+        using var document = JsonDocument.Parse(result.StandardOutput);
+        Assert.Empty(document.RootElement
+            .GetProperty("Server")
+            .GetProperty("Sessions")
+            .EnumerateArray());
+        Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.EmptyPickerArgument, NativeSmokeRuntime.ConsentPreviewArgument]));
+        NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.EmptyPickerArgument, NativeSmokeRuntime.OwnedSessionArgument]);
+    }
+
+    [Fact]
+    public void EmptyPickerHarnessAssertsDiscoveryThenVisibleAccessiblePlaceholder()
+    {
+        var harness = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var assertion = FunctionBody(harness, "function Assert-EmptySessionPicker(");
+
+        Assert.Contains("SessionPickerEmptyPlaceholder", assertion, StringComparison.Ordinal);
+        Assert.Contains("No external WSLc sessions discovered", assertion, StringComparison.Ordinal);
+        Assert.Contains("$picker.Current.IsEnabled", assertion, StringComparison.Ordinal);
+        Assert.Contains("Current.HelpText", assertion, StringComparison.Ordinal);
+        var gatedStartup = harness.IndexOf("Assert-Calls 0 $startupTrace", StringComparison.Ordinal);
+        var emptyCall = harness.IndexOf(
+            "Assert-EmptySessionPicker 'Disconnected with no external sessions'",
+            gatedStartup, StringComparison.Ordinal);
+        Assert.True(gatedStartup >= 0 && emptyCall > gatedStartup);
+        Assert.Contains("--native-smoke-empty-picker", harness, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SessionPickerHarnessNeverDiscoversWhileOpeningTheFlyout()
+    {
+        var harness = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var openReady = FunctionBody(harness, "function Open-SessionPickerReady {");
+
+        Assert.DoesNotContain("DiscoverButton", openReady, StringComparison.Ordinal);
+        Assert.Contains("Open-SessionFlyout", openReady, StringComparison.Ordinal);
+        Assert.Contains("The session picker is disabled", openReady, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ImagePullHarnessSwitchesExternalToOwnedThroughDisconnectThenConnect()
+    {
+        var harness = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var journey = FunctionBody(harness, "function Assert-ImagePullJourney {");
+        var disconnect = journey.IndexOf("Invoke-Button 'DisconnectButton'", StringComparison.Ordinal);
+        var connect = journey.IndexOf("Invoke-Button 'ConnectButton'", disconnect, StringComparison.Ordinal);
+        var pass = journey.IndexOf(
+            "PASS: ImagePull Disconnect -> Connect switched external to the owned PodWin session.",
+            connect, StringComparison.Ordinal);
+
+        Assert.True(disconnect >= 0 && connect > disconnect && pass > connect);
+        Assert.DoesNotContain("Find-PodWinPickerItem", journey, StringComparison.Ordinal);
     }
 
     private static string ResourceValue(XDocument document, string name) =>

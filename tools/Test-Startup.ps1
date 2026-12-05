@@ -146,6 +146,9 @@ On x64 it reconnects, re-reads through the production mutation-inventory path,
 then opens the unused synthetic network's Dark Delete confirmation, verifies
 Cancel is the default, and requires zero network mutations. Non-x64 hosts skip
 the network read and Delete step with an explicit log line.
+.PARAMETER EmptyPicker
+Uses a NativeSmoke runtime with no external WSLc sessions. With -OwnedSession,
+also verifies that the connected PodWin-owned session is excluded.
 .PARAMETER AltF4Close
 Starts without an owned session, opens and dismisses the session flyout with
 Escape, then closes with SendInput Alt+F4 and requires a clean exit. It relaunches
@@ -304,6 +307,7 @@ param(
     [ValidateSet('Dark', 'Light')]
     [string] $CrashPreviewAppearance = 'Dark',
     [switch] $OwnedSession,
+    [switch] $EmptyPicker,
     [switch] $Events,
     [switch] $AltF4Close,
     [switch] $CloseWithDialog,
@@ -385,6 +389,7 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
         'AgentSandboxes+PseudoLocale' = 'AgentSandboxesPseudoLocale'
         'CommandPalette+PseudoLocale' = 'CommandPalettePseudoLocale'
         'ContainerDetails+PseudoLocale' = 'ContainerDetailsPseudoLocale'
+        'EmptyPicker+OwnedSession' = 'OwnedSessionEmptyPicker'
         'MinimumSize+Volumes' = 'Volumes'
     }
     if ($combinedScenarios.ContainsKey($scenarioKey)) {
@@ -844,9 +849,40 @@ function Find-PodWinPickerItem([object[]] $TopLevel = $null) {
 
 function Open-SessionPickerReady {
     Open-SessionFlyout
-    $pickerNow = By-Id 'SessionPicker'
-    if (-not ($pickerNow -and $pickerNow.Current.IsEnabled)) { $null = Invoke-Button 'DiscoverButton' }
-    Wait-ForUi { $element = By-Id 'SessionPicker'; if ($element -and $element.Current.IsEnabled) { $element } } 'session picker'
+    $picker = By-Id 'SessionPicker'
+    if (-not $picker) { throw 'The session picker is not present in the open flyout.' }
+    if (-not $picker.Current.IsEnabled) {
+        throw "The session picker is disabled: $($picker.Current.Name)."
+    }
+    $picker
+}
+
+function Assert-EmptySessionPicker([string] $Description) {
+    Open-SessionFlyout
+    $expected = 'No external WSLc sessions discovered'
+    $picker = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionPicker' } "$Description SessionPicker"
+    if ($picker.Current.IsEnabled) { throw "$Description SessionPicker must be disabled." }
+    if ($picker.Current.Name -cne $expected) {
+        throw "$Description SessionPicker name was '$($picker.Current.Name)', expected '$expected'."
+    }
+    if ($picker.Current.HelpText -cne $expected) {
+        throw "$Description SessionPicker help was '$($picker.Current.HelpText)', expected '$expected'."
+    }
+    $placeholder = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionPickerEmptyPlaceholder' } `
+        "$Description SessionPicker placeholder"
+    if ($placeholder.Current.Name -cne $expected -or
+        $placeholder.Current.BoundingRectangle.IsEmpty -or $placeholder.Current.IsOffscreen) {
+        throw "$Description SessionPicker placeholder is not visibly rendered."
+    }
+    $items = $picker.FindAll(
+        [System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::ListItem))
+    if ($items -and $items.Count -gt 0) {
+        throw "$Description SessionPicker unexpectedly lists $($items.Count) sessions."
+    }
+    Write-Host "PASS: $Description SessionPicker shows its visible disabled empty state and lists no owned session."
 }
 
 function Close-SessionFlyout {
@@ -3540,6 +3576,17 @@ function Assert-OwnedSessionJourney {
     Assert-SessionStatusName 'Connected · PodWin session'
     Open-SessionFlyout
     Assert-RunningOwnedSessionFlyout 'created, verified, and connected session' 'Connected · PodWin session'
+    if ($EmptyPicker) {
+        Assert-EmptySessionPicker 'Connected owned session with no external sessions'
+        Assert-Calls 0 $ownedConnectTrace
+        Invoke-Button 'TerminateOwnedSessionButton'
+        $null = Wait-ForUi { Visible-Name 'Terminate PodWin (ID 70)?' } 'empty-picker owned termination title'
+        Invoke-Button 'PrimaryButton'
+        Assert-StoppedOwnedSessionFlyout 'empty-picker owned session stopped'
+        Assert-Calls 0 "$ownedConnectTrace,owner:terminate"
+        Write-Host 'PASS: connected owned session remained connected while its excluded picker showed the disabled empty state.'
+        return
+    }
     Assert-FooterSnapshotText 'Owned'
     Close-SessionFlyout
     (Wait-ForUi { By-Id 'NavigateEnvironment' } 'Environment navigation while owned session is connected').
@@ -4818,51 +4865,27 @@ function Assert-ImagePullJourney {
         (Get-ResourceValue 'SessionFlyoutGuidanceOwned') `
         'external connection with a held PodWin owner'
 
-    $script:phase = 'pick PodWin without disconnecting'
+    $script:phase = 'disconnect the external session before connecting PodWin'
     Open-SessionFlyout
-    $picker = Wait-ForUi { By-Id 'SessionPicker' } 'session picker for the pending switch'
-    $picker.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
-    (Wait-ForUi { Find-PodWinPickerItem } 'the owned PodWin session in the pending picker').
-        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Invoke-Button 'DisconnectButton'
+    Assert-SessionStatusName 'Session running (detached)'
     Assert-Calls 2 $externalConnectTrace
-    Assert-SessionStatusName 'Connected · UI smoke'
-    $null = Wait-ForUi {
-        $footer = By-Id 'SnapshotText'
-        if ($footer -and $footer.Current.Name -ceq $externalFooter) { $footer }
-    } 'external footer after picking PodWin'
-    $null = Wait-ForUi { Visible-Name 'smoke-web' } 'external row after picking PodWin'
-    Assert-VisibleBounds $externalRow $window.Current.BoundingRectangle 'external row while PodWin is only picked'
-    Assert-SessionFlyoutActions -Present 'SwitchSessionButton', 'ObserveOwnedSessionButton',
-        'DisconnectButton', 'TerminateOwnedSessionButton' `
-        -Absent 'ConnectButton', 'CreateOwnedSessionButton', 'ReconnectOwnedSessionButton' 'pending owned switch'
-
-    $script:phase = 'cancel the owned-session switch'
-    Invoke-Button 'SwitchSessionButton'
-    $null = Wait-ForUi { Visible-Name 'Connect to PodWin?' } 'switch consent title'
-    $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Switch session consent (cancel)'
-    $null = Wait-ForUi { By-NamePrefix 'PodWin disconnects from UI smoke first.' } 'switch disconnect warning'
-    Invoke-Button 'CloseButton'
-    Assert-Calls 2 $externalConnectTrace
-    Assert-SessionStatusName 'Connected · UI smoke'
-    $null = Wait-ForUi {
-        $footer = By-Id 'SnapshotText'
-        if ($footer -and $footer.Current.Name -ceq $externalFooter) { $footer }
-    } 'external footer after canceling the switch'
-    $null = Wait-ForUi { Visible-Name 'smoke-web' } 'external row after canceling the switch'
     Open-SessionFlyout
-    Assert-ButtonAbsentOrDisabled 'SwitchSessionButton' 'Switch remained visible after Cancel restored the connected picker.'
+    $null = Wait-ForUi {
+        $picker = Find-VisibleSessionFlyoutElement 'SessionPicker'
+        $picker -and $picker.GetCurrentPattern(
+            [System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection().Count -eq 0
+    } 'external picker selection cleared by Disconnect'
+    Write-Host 'PASS: ImagePull Disconnect cleared the external picker selection.'
 
-    $script:phase = 'confirm the owned-session switch'
-    $picker = Wait-ForUi { By-Id 'SessionPicker' } 'session picker for the confirmed switch'
-    $picker.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
-    (Wait-ForUi { Find-PodWinPickerItem } 'the owned PodWin session for the confirmed switch').
-        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    Invoke-Button 'SwitchSessionButton'
-    $null = Wait-ForUi { Visible-Name 'Connect to PodWin?' } 'switch consent title (confirm)'
-    $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Switch session consent (confirm)'
+    $script:phase = 'connect the owned session after Disconnect'
+    Invoke-Button 'ConnectButton'
+    $null = Wait-ForUi { Visible-Name 'Connect to PodWin?' } 'owned connection consent after external disconnect'
+    $null = Wait-ConsentPrimaryWithoutSessionFlyout 'owned connection consent after external disconnect'
     Invoke-Button 'PrimaryButton'
     Assert-Calls 2 $switchTrace
     Assert-SessionStatusName 'Connected · PodWin session'
+    Write-Host 'PASS: ImagePull Disconnect -> Connect switched external to the owned PodWin session.'
     Assert-SessionFlyoutCapability `
         'Connected · PodWin session' `
         (Get-ResourceValue 'SessionCapabilityOwned') `
@@ -12643,12 +12666,20 @@ function Wait-UpdateStatus([string] $Expected, [string] $What) {
     } $What
 }
 
-function Assert-ConsentFieldText([string] $Channel, [string] $Impact, [string] $Explanation) {
+function Assert-ConsentFieldText(
+    [string] $Channel, [string] $SourceEffect, [string] $Impact,
+    [string] $Explanation, [string] $Command = '') {
     $expected = [ordered]@{
         ConsentFieldLabel0 = 'Channel'
         ConsentFieldValue0 = $Channel
-        ConsentFieldLabel1 = 'Impact'
-        ConsentFieldValue1 = $Impact
+        ConsentFieldLabel1 = 'Source / Effect'
+        ConsentFieldValue1 = $SourceEffect
+        ConsentFieldLabel2 = 'Impact'
+        ConsentFieldValue2 = $Impact
+    }
+    if ($Command) {
+        $expected.ConsentFieldLabel3 = 'Command'
+        $expected.ConsentFieldValue3 = $Command
     }
     foreach ($id in $expected.Keys) {
         $element = Wait-ForUi {
@@ -12743,16 +12774,19 @@ function Assert-ConsentPreviewJourney {
     $downloadTitle = 'Download PodWin 1.2.3?'
     $restartTitle = 'Restart and apply PodWin 1.2.3?'
     $startupTitle = 'Register PodWin to start at sign-in?'
-    $downloadChannel = 'Direct version · GitHub Releases'
-    $restartChannel = 'Direct version · Closes PodWin'
-    $startupChannel = 'Direct version · Windows Run key'
+    $downloadChannel = 'Direct'
+    $restartChannel = 'Direct'
+    $startupChannel = 'Direct'
+    $downloadSourceEffect = 'GitHub Releases'
+    $restartSourceEffect = 'Restarts PodWin'
+    $startupSourceEffect = 'Windows Run key'
     $downloadSummary = 'Downloads the update from GitHub Releases without installing it or restarting PodWin.'
     $restartSummary = 'Closes PodWin now, applies the downloaded update, and restarts PodWin.'
     $startupSummary = 'Registers the displayed command in your Windows Run key if Windows allows startup.'
     $startupCommand = '"C:\Example\PodWin.exe"'
     $downloadExplanation = Get-ResourceValue 'ShellUpdateDownloadMessage'
     $restartExplanation = (Get-ResourceValue 'ShellUpdateRestartNoOwned') + "`n`n" + (Get-ResourceValue 'ShellUpdateRestartMessage')
-    $startupExplanation = (Get-ResourceValue 'DirectStartupConsentMessage').Replace('{0}', $startupCommand)
+    $startupExplanation = Get-ResourceValue 'DirectStartupConsentMessage'
 
     $script:phase = 'consent preview setup'
     Set-MinimumWindow
@@ -12773,9 +12807,9 @@ function Assert-ConsentPreviewJourney {
         $script:phase = "$theme consent preview download decline"
         Invoke-Button 'DownloadUpdate'
         $null = Wait-ForUi { Visible-Name $downloadTitle } 'the download confirmation title'
-        Assert-ConsentFieldText $downloadChannel $downloadSummary $downloadExplanation
+        Assert-ConsentFieldText $downloadChannel $downloadSourceEffect $downloadSummary $downloadExplanation
         Assert-ConsentBoundsSettled 'Download update' $theme
-        Assert-DialogGeometry 'Download update' $theme -Ids @('ConsentFieldLabel0', 'ConsentFieldValue0', 'ConsentFieldLabel1', 'ConsentFieldValue1', 'ConsentExplanation') `
+        Assert-DialogGeometry 'Download update' $theme -Ids @('ConsentFieldLabel0', 'ConsentFieldValue0', 'ConsentFieldLabel1', 'ConsentFieldValue1', 'ConsentFieldLabel2', 'ConsentFieldValue2', 'ConsentExplanation') `
             -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
         Assert-FocusedId 'CloseButton' "$theme download consent initial focus on Close"
         Assert-ConsentTone 'Download update'
@@ -12806,9 +12840,9 @@ function Assert-ConsentPreviewJourney {
         $script:phase = "$theme consent preview restart decline"
         Invoke-Button 'ApplyUpdate'
         $null = Wait-ForUi { Visible-Name $restartTitle } 'the restart confirmation title'
-        Assert-ConsentFieldText $restartChannel $restartSummary $restartExplanation
+        Assert-ConsentFieldText $restartChannel $restartSourceEffect $restartSummary $restartExplanation
         Assert-ConsentBoundsSettled 'Restart and apply update' $theme
-        Assert-DialogGeometry 'Restart and apply update' $theme -Ids @('ConsentFieldLabel0', 'ConsentFieldValue0', 'ConsentFieldLabel1', 'ConsentFieldValue1', 'ConsentExplanation') `
+        Assert-DialogGeometry 'Restart and apply update' $theme -Ids @('ConsentFieldLabel0', 'ConsentFieldValue0', 'ConsentFieldLabel1', 'ConsentFieldValue1', 'ConsentFieldLabel2', 'ConsentFieldValue2', 'ConsentExplanation') `
             -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
         Assert-ConsentTone 'Restart and apply update'
         Close-Dialog 'Restart and apply update' 'ApplyUpdate'
@@ -12821,13 +12855,13 @@ function Assert-ConsentPreviewJourney {
         $toggle.SetFocus()
         $toggle.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
         $null = Wait-ForUi { Visible-Name $startupTitle } 'the startup confirmation title'
-        Assert-ConsentFieldText $startupChannel $startupSummary $startupExplanation
+        Assert-ConsentFieldText $startupChannel $startupSourceEffect $startupSummary $startupExplanation $startupCommand
         Assert-ConsentBoundsSettled 'Start at sign-in Direct' $theme
         $explanation = Wait-ForUi { By-Id 'ConsentExplanation' } 'startup ConsentExplanation'
-        if (-not (Read-ElementText $explanation).Contains($startupCommand)) {
-            throw "Startup ConsentExplanation does not contain $startupCommand."
+        if ((Read-ElementText $explanation).Contains($startupCommand)) {
+            throw "Startup ConsentExplanation contains the separately displayed command $startupCommand."
         }
-        Assert-DialogGeometry 'Start at sign-in Direct' $theme -Ids @('ConsentFieldLabel0', 'ConsentFieldValue0', 'ConsentFieldLabel1', 'ConsentFieldValue1', 'ConsentExplanation') `
+        Assert-DialogGeometry 'Start at sign-in Direct' $theme -Ids @('ConsentFieldLabel0', 'ConsentFieldValue0', 'ConsentFieldLabel1', 'ConsentFieldValue1', 'ConsentFieldLabel2', 'ConsentFieldValue2', 'ConsentFieldLabel3', 'ConsentFieldValue3', 'ConsentExplanation') `
             -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
         Assert-ConsentTone 'Start at sign-in Direct'
         Close-Dialog 'Start at sign-in Direct' 'DirectStartupToggle'
@@ -13983,6 +14017,9 @@ try {
     if ($PrerequisiteRetry) { $startInfo.Arguments = '--native-smoke-prerequisite-retry' }
     if ($Arm64) { $startInfo.Arguments = '--native-smoke-arm64' }
     if ($OwnedSession) { $startInfo.Arguments = '--native-smoke-owned-session' }
+    if ($EmptyPicker) {
+        $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-empty-picker').Trim()
+    }
     if ($Events) { $startInfo.Arguments = '--native-smoke-events' }
     if ($ImagePull) { $startInfo.Arguments = '--native-smoke-owned-session' }
     if ($resolvedScenario -eq 'ImageTag') { $startInfo.Arguments = '--native-smoke-image-tag' }
@@ -14111,6 +14148,16 @@ try {
     $phase = 'gated startup discovery'
     Assert-Calls 0 $startupTrace
     Write-Host "PASS: startup ran the fake Discover gate before info; zero inventory reads."
+    if ($EmptyPicker) {
+        $phase = 'disconnected empty session picker'
+        Assert-EmptySessionPicker 'Disconnected with no external sessions'
+        Close-SessionFlyout
+    }
+
+    if ($EmptyPicker -and -not $OwnedSession) {
+        $phase = 'disconnected empty-picker journey complete'
+        return
+    }
 
     if ($RetainedReusablePlainClose) {
         $phase = 'retained reusable plain close'
