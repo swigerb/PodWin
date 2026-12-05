@@ -148,6 +148,27 @@ public sealed class ImageMutationCommandTests
         Assert.Equal("--force", arguments[^1]);
     }
 
+    [Fact]
+    public async Task CliPortKeepsImageTagRouteUnqualified()
+    {
+        var runner = new FakeRunner(new(0, "", ""));
+
+        var result = await new WslcImageMutationPort(runner, session, capable)
+            .TagImageAsync(imageId, "example/web:local", CancellationToken.None);
+
+        Assert.Equal(ImageMutationItemStatus.Unknown, result.Status);
+        Assert.Equal("ImageTagCliNotQualified", result.ErrorCode);
+        Assert.Empty(runner.Arguments);
+    }
+
+    [Fact]
+    public void TagPlannerKeepsAnExplicitDigestDestinationGuard()
+    {
+        var source = SourceTree.Read(@"src\PodWin.Core\ImageMutationPlanner.cs");
+        Assert.Contains("targetReference.Contains('@')", source, StringComparison.Ordinal);
+        Assert.Contains("Tag destinations cannot contain a digest.", source, StringComparison.Ordinal);
+    }
+
     private sealed class FakeRunner(CommandResult result) : ICommandRunner
     {
         public List<IReadOnlyList<string>> Arguments { get; } = [];

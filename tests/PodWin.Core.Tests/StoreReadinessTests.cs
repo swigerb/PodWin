@@ -184,6 +184,21 @@ public sealed class StoreReadinessTests
     }
 
     [Fact]
+    public void ProductionChannelsKeepLocalImageTagDisabled()
+    {
+        Assert.False(PodWinChannelCapabilities.Direct.SupportsImageTag);
+        Assert.False(PodWinChannelCapabilities.Direct.ShowsImageTag);
+        Assert.False(PodWinChannelCapabilities.Store.SupportsImageTag);
+        Assert.False(PodWinChannelCapabilities.Store.ShowsImageTag);
+        var services = SourceTree.Read(@"src\PodWin.App\AppServices.cs");
+        Assert.Contains("#if PODWIN_UI_SMOKE", services, StringComparison.Ordinal);
+        Assert.Contains("private static bool SupportsImageTag", services, StringComparison.Ordinal);
+        Assert.Contains("DistributionChannel, SupportsImageTag", services, StringComparison.Ordinal);
+        var port = SourceTree.Read(@"src\PodWin.Core\WslcImageMutationPort.cs");
+        Assert.Contains("\"ImageTagCliNotQualified\"", port, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void StoreNetworkReadsRemainAvailableWithoutSessionMutations()
     {
         var context = new RuntimeCapabilityContext(
@@ -242,7 +257,7 @@ public sealed class StoreReadinessTests
             SourceTree.Read(@"src\PodWin.App\AppServices.cs"), "PODWIN_STORE");
 
         Assert.Contains(
-            "services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel));",
+            "services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel, SupportsImageTag));",
             storeServices,
             StringComparison.Ordinal);
         Assert.DoesNotContain(

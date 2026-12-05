@@ -178,6 +178,7 @@ public sealed partial class ImagesPage : Page
             {
                 var id when id == row.CopyReferenceAutomationId => !IsDangling(row),
                 var id when id == row.UsedByAutomationId => row.ContainerCount > 0,
+                var id when id == row.AddTagAutomationId => ShowsImageTag(row),
                 var id when id == row.RemoveAutomationId => ViewModel.CanRemove(row),
                 _ => true
             };
@@ -235,6 +236,25 @@ public sealed partial class ImagesPage : Page
             !ViewModel.CanUseIdentity(row) || row.ContainerCount is not > 0)
             return;
         await ShowDetailsAsync(row, selectUsedBy: true);
+    }
+
+    private bool ShowsImageTag(ImageListItem row) =>
+        pages.ChannelCapabilities.ShowsImageTag && ViewModel.CanUseIdentity(row);
+
+    private async void AddTag_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: ImageListItem row } || !ShowsImageTag(row))
+            return;
+        ImagesActionStatus.Text = "";
+        var model = pages.CreateImageTagViewModel(row);
+        ImageTagDialog? dialog = null;
+        var shown = await ContentDialogPresenter.ShowOwnedAsync(XamlRoot,
+            () => dialog = new ImageTagDialog(model) { RequestedTheme = ActualTheme },
+            prepare: null, pages.AppLifetimeToken);
+        if (!shown || dialog?.AcceptedPlan is not { } plan)
+            return;
+        var result = await pages.TagImageAsync(model, plan, XamlRoot);
+        ImagesActionStatus.Text = model.OutcomeText(result);
     }
 
     private async void Remove_Click(object sender, RoutedEventArgs e)
