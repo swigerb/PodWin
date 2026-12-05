@@ -1263,15 +1263,6 @@
   <data name="ShellPageDescription.Text" xml:space="preserve">
     <value>Su entorno de WSLc.</value>
   </data>
-  <data name="ShellSessionPicker.Header" xml:space="preserve">
-    <value>Sesión de WSLc existente</value>
-  </data>
-  <data name="ShellSessionPicker.PlaceholderText" xml:space="preserve">
-    <value>Detecte primero las sesiones</value>
-  </data>
-  <data name="ShellSessionPicker.AutomationProperties.Name" xml:space="preserve">
-    <value>Sesión de WSLc existente</value>
-  </data>
   <data name="ShellDiscoverButton.AutomationProperties.HelpText" xml:space="preserve">
     <value>Detectar las sesiones de WSLc existentes sin abrir ninguna sesión.</value>
   </data>
@@ -5541,6 +5532,10 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="SessionPickerExternalHelpText" xml:space="preserve"><value>Elija una sesión externa de WSLc a la que conectarse.</value></data>
   <data name="SessionPickerExternalName" xml:space="preserve"><value>Sesión de WSLc existente</value></data>
   <data name="SessionPickerNoExternalSessions" xml:space="preserve"><value>No se detectaron sesiones externas de WSLc</value></data>
+  <data name="SessionPickerHeaderText" xml:space="preserve"><value>Sesión de WSLc existente</value></data>
+  <data name="SessionPickerDiscoveryNotStarted" xml:space="preserve"><value>La detección de sesiones no ha comenzado</value></data>
+  <data name="SessionPickerDiscoveryInProgress" xml:space="preserve"><value>Detectando sesiones…</value></data>
+  <data name="SessionPickerDiscoveryFailed" xml:space="preserve"><value>No se pudieron detectar sesiones</value></data>
   <data name="ShellUpdateDownloadSourceEffect" xml:space="preserve"><value>GitHub Releases</value></data>
   <data name="ShellUpdateRestartSourceEffect" xml:space="preserve"><value>Reinicia PodWin</value></data>
 </root>

@@ -1262,15 +1262,6 @@
   <data name="ShellPageDescription.Text" xml:space="preserve">
     <value>お使いの WSLc 環境です。</value>
   </data>
-  <data name="ShellSessionPicker.Header" xml:space="preserve">
-    <value>既存の WSLc セッション</value>
-  </data>
-  <data name="ShellSessionPicker.PlaceholderText" xml:space="preserve">
-    <value>先にセッションを検出してください</value>
-  </data>
-  <data name="ShellSessionPicker.AutomationProperties.Name" xml:space="preserve">
-    <value>既存の WSLc セッション</value>
-  </data>
   <data name="ShellDiscoverButton.AutomationProperties.HelpText" xml:space="preserve">
     <value>セッションを開かずに既存の WSLc セッションを検出します。</value>
   </data>
@@ -5540,6 +5531,10 @@ ID: {1}
   <data name="SessionPickerExternalHelpText" xml:space="preserve"><value>接続する外部 WSLc セッションを選択します。</value></data>
   <data name="SessionPickerExternalName" xml:space="preserve"><value>既存の WSLc セッション</value></data>
   <data name="SessionPickerNoExternalSessions" xml:space="preserve"><value>外部 WSLc セッションは検出されませんでした</value></data>
+  <data name="SessionPickerHeaderText" xml:space="preserve"><value>既存の WSLc セッション</value></data>
+  <data name="SessionPickerDiscoveryNotStarted" xml:space="preserve"><value>セッションの検出はまだ開始されていません</value></data>
+  <data name="SessionPickerDiscoveryInProgress" xml:space="preserve"><value>セッションを検出しています…</value></data>
+  <data name="SessionPickerDiscoveryFailed" xml:space="preserve"><value>セッションを検出できませんでした</value></data>
   <data name="ShellUpdateDownloadSourceEffect" xml:space="preserve"><value>GitHub Releases</value></data>
   <data name="ShellUpdateRestartSourceEffect" xml:space="preserve"><value>PodWin を再起動します</value></data>
 </root>

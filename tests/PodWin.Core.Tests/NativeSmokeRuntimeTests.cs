@@ -10286,10 +10286,13 @@ public sealed class NativeSmokeRuntimeTests
             .ReplaceLineEndings("\n");
         var assertion = FunctionBody(harness, "function Assert-EmptySessionPicker(");
 
-        Assert.Contains("SessionPickerEmptyPlaceholder", assertion, StringComparison.Ordinal);
+        Assert.DoesNotContain("SessionPickerEmptyPlaceholder", assertion, StringComparison.Ordinal);
         Assert.Contains("No external WSLc sessions discovered", assertion, StringComparison.Ordinal);
         Assert.Contains("$picker.Current.IsEnabled", assertion, StringComparison.Ordinal);
         Assert.Contains("Current.HelpText", assertion, StringComparison.Ordinal);
+        Assert.Contains("SessionPickerHeader", assertion, StringComparison.Ordinal);
+        Assert.Contains("IntersectsWith", assertion, StringComparison.Ordinal);
+        Assert.Contains("$visibleText.Count -ne 1", assertion, StringComparison.Ordinal);
         var gatedStartup = harness.IndexOf("Assert-Calls 0 $startupTrace", StringComparison.Ordinal);
         var emptyCall = harness.IndexOf(
             "Assert-EmptySessionPicker 'Disconnected with no external sessions'",

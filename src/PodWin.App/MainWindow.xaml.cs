@@ -22,9 +22,6 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     , DirectUpdates.IUpdateConsent
 #endif
 {
-    public static Visibility SessionPickerEmptyVisibility(bool hasExternalSessions) =>
-        hasExternalSessions ? Visibility.Collapsed : Visibility.Visible;
-
     private readonly CancellationTokenSource lifetime = new();
     private readonly WslcClient client;
     private readonly ICommandRunner mutationRunner;
@@ -732,7 +729,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             ClearConnection();
             viewModel.Environment = null;
             viewModel.EnvironmentPage.ApplyDiscovery(null);
-            sessionFlow.ApplyDiscoveredSessions(null);
+            sessionFlow.BeginDiscovery();
             SetRuntimeVersion(null);
             discoveryFailed = false;
             discoveryInProgress = true;
@@ -1275,6 +1272,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     discoveryFailed = true;
                 if (discovery)
                 {
+                    sessionFlow.FailDiscovery();
                     SetRuntimeVersion(null);
                     viewModel.EnvironmentPage.ApplyDiscovery(null, failed: true,
                         ex is RuntimePrerequisiteException prerequisiteFailure

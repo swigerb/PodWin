@@ -716,13 +716,8 @@ public sealed class SessionFlyoutStateTests
         Assert.Contains(
             "IsEnabled=\"{x:Bind sessionFlow.SessionPickerIsEnabled, Mode=OneWay}\"",
             windowXaml, StringComparison.Ordinal);
-        Assert.Contains(
-            "Visibility=\"{x:Bind local:MainWindow.SessionPickerEmptyVisibility(sessionFlow.HasExternalSessions), Mode=OneWay}\"",
-            windowXaml, StringComparison.Ordinal);
-        Assert.Contains(
-            "public static Visibility SessionPickerEmptyVisibility(bool hasExternalSessions) =>\n" +
-            "        hasExternalSessions ? Visibility.Collapsed : Visibility.Visible;",
-            window.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.DoesNotContain("SessionPickerEmptyPlaceholder", windowXaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("SessionPickerEmptyVisibility", window, StringComparison.Ordinal);
         var picker = XDocument.Parse(windowXaml).Descendants()
             .Single(element => (string?)element.Attribute(xaml + "Name") == "SessionPicker");
         var wrapper = Assert.Single(picker.Ancestors(), element => element.Name.LocalName == "ContentControl");

@@ -861,7 +861,7 @@ function Open-SessionPickerReady {
     $picker
 }
 
-function Assert-EmptySessionPicker([string] $Description) {
+function Assert-EmptySessionPicker([string] $Description, [switch] $CaptureDarkTheme) {
     Open-SessionFlyout
     $expected = 'No external WSLc sessions discovered'
     $picker = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionPicker' } "$Description SessionPicker"
@@ -872,11 +872,25 @@ function Assert-EmptySessionPicker([string] $Description) {
     if ($picker.Current.HelpText -cne $expected) {
         throw "$Description SessionPicker help was '$($picker.Current.HelpText)', expected '$expected'."
     }
-    $placeholder = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionPickerEmptyPlaceholder' } `
-        "$Description SessionPicker placeholder"
-    if ($placeholder.Current.Name -cne $expected -or
-        $placeholder.Current.BoundingRectangle.IsEmpty -or $placeholder.Current.IsOffscreen) {
-        throw "$Description SessionPicker placeholder is not visibly rendered."
+    $flyout = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionFlyout' } "$Description SessionFlyout"
+    $textCondition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::NameProperty, $expected)
+    $visibleText = @($flyout.FindAll(
+        [System.Windows.Automation.TreeScope]::Descendants, $textCondition) | Where-Object {
+            -not $_.Current.IsOffscreen -and -not $_.Current.BoundingRectangle.IsEmpty
+        })
+    if ($visibleText.Count -ne 1) {
+        throw "$Description SessionPicker renders $($visibleText.Count) visible copies of '$expected', expected exactly one."
+    }
+    $placeholder = $visibleText[0]
+    $header = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionPickerHeader' } `
+        "$Description SessionPicker header"
+    if ($header.Current.Name -cne 'Existing WSLc session' -or
+        $header.Current.BoundingRectangle.IsEmpty) {
+        throw "$Description SessionPicker header is not visibly rendered."
+    }
+    if ($placeholder.Current.BoundingRectangle.IntersectsWith($header.Current.BoundingRectangle)) {
+        throw "$Description SessionPicker placeholder intersects its header."
     }
     $items = $picker.FindAll(
         [System.Windows.Automation.TreeScope]::Descendants,
@@ -886,7 +900,25 @@ function Assert-EmptySessionPicker([string] $Description) {
     if ($items -and $items.Count -gt 0) {
         throw "$Description SessionPicker unexpectedly lists $($items.Count) sessions."
     }
-    Write-Host "PASS: $Description SessionPicker shows its visible disabled empty state and lists no owned session."
+    $appearance = if ((Test-Path variable:script:dialogAppearance) -and $script:dialogAppearance) {
+        $script:dialogAppearance
+    } else {
+        'Light'
+    }
+    $slug = ($Description -replace '[^A-Za-z0-9]+', '-').Trim('-').ToLowerInvariant()
+    if ($EvidenceDirectory) {
+        Save-DetailsScreenshot "session-picker-$slug-$($appearance.ToLowerInvariant())"
+    }
+    Write-Host "PASS: $Description SessionPicker shows one visible disabled placeholder inside the box and lists no owned session."
+
+    if ($CaptureDarkTheme -and $EvidenceDirectory) {
+        Close-SessionFlyout
+        Set-DialogAppearance 'Dark'
+        Assert-EmptySessionPicker "$Description Dark"
+        Close-SessionFlyout
+        Set-DialogAppearance $appearance
+        Assert-EmptySessionPicker "$Description $appearance restored"
+    }
 }
 
 function Close-SessionFlyout {
@@ -3609,7 +3641,7 @@ function Assert-OwnedSessionJourney {
     Open-SessionFlyout
     Assert-RunningOwnedSessionFlyout 'created, verified, and connected session' 'Connected · PodWin session'
     if ($EmptyPicker) {
-        Assert-EmptySessionPicker 'Connected owned session with no external sessions'
+        Assert-EmptySessionPicker 'Connected owned session with no external sessions' -CaptureDarkTheme
         Assert-Calls 0 $ownedConnectTrace
         Invoke-Button 'TerminateOwnedSessionButton'
         $null = Wait-ForUi { Visible-Name 'Terminate PodWin (ID 70)?' } 'empty-picker owned termination title'

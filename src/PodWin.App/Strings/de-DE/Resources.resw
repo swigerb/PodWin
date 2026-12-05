@@ -1227,15 +1227,6 @@
   <data name="ShellPageDescription.Text" xml:space="preserve">
     <value>Ihre WSLc-Umgebung.</value>
   </data>
-  <data name="ShellSessionPicker.Header" xml:space="preserve">
-    <value>Bestehende WSLc-Sitzung</value>
-  </data>
-  <data name="ShellSessionPicker.PlaceholderText" xml:space="preserve">
-    <value>Zuerst Sitzungen ermitteln</value>
-  </data>
-  <data name="ShellSessionPicker.AutomationProperties.Name" xml:space="preserve">
-    <value>Bestehende WSLc-Sitzung</value>
-  </data>
   <data name="ShellDiscoverButton.AutomationProperties.HelpText" xml:space="preserve">
     <value>Entdecken Sie vorhandene WSLc-Sitzungen, ohne eine Sitzung zu öffnen.</value>
   </data>
@@ -5503,6 +5494,10 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="SessionPickerExternalHelpText" xml:space="preserve"><value>Wählen Sie eine externe WSLc-Sitzung aus, um eine Verbindung herzustellen.</value></data>
   <data name="SessionPickerExternalName" xml:space="preserve"><value>Vorhandene WSLc-Sitzung</value></data>
   <data name="SessionPickerNoExternalSessions" xml:space="preserve"><value>Keine externen WSLc-Sitzungen gefunden</value></data>
+  <data name="SessionPickerHeaderText" xml:space="preserve"><value>Bestehende WSLc-Sitzung</value></data>
+  <data name="SessionPickerDiscoveryNotStarted" xml:space="preserve"><value>Die Sitzungssuche wurde noch nicht gestartet</value></data>
+  <data name="SessionPickerDiscoveryInProgress" xml:space="preserve"><value>Sitzungen werden gesucht…</value></data>
+  <data name="SessionPickerDiscoveryFailed" xml:space="preserve"><value>Sitzungen konnten nicht gefunden werden</value></data>
   <data name="ShellUpdateDownloadSourceEffect" xml:space="preserve"><value>GitHub Releases</value></data>
   <data name="ShellUpdateRestartSourceEffect" xml:space="preserve"><value>Startet PodWin neu</value></data>
 </root>

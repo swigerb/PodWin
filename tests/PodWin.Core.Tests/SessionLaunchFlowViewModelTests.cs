@@ -907,6 +907,45 @@ public sealed class SessionLaunchFlowViewModelTests
     }
 
     [Fact]
+    public void SessionPickerProjectsNotStartedAndInProgressDiscoveryStates()
+    {
+        var viewModel = CreateViewModel(new FakeActions());
+
+        Assert.Equal(SessionDiscoveryState.NotStarted, viewModel.SessionDiscoveryState);
+        Assert.False(viewModel.SessionPickerIsEnabled);
+        Assert.Equal("Session discovery has not started", viewModel.SessionPickerPlaceholderText);
+
+        viewModel.BeginDiscovery();
+
+        Assert.Equal(SessionDiscoveryState.Discovering, viewModel.SessionDiscoveryState);
+        Assert.False(viewModel.SessionPickerIsEnabled);
+        Assert.Equal("Discovering sessions…", viewModel.SessionPickerName);
+        Assert.Equal("Discovering sessions…", viewModel.SessionPickerHelpText);
+        Assert.Equal("Discovering sessions…", viewModel.SessionPickerPlaceholderText);
+    }
+
+    [Fact]
+    public void FailedDiscoveryClearsSuccessfulPickerProjection()
+    {
+        var viewModel = CreateViewModel(new FakeActions());
+        var external = new RuntimeSession(41, "external");
+        viewModel.ApplyDiscoveredSessions([external]);
+        Assert.True(viewModel.SessionPickerIsEnabled);
+        Assert.Equal([external], viewModel.ExternalSessions);
+
+        viewModel.FailDiscovery();
+
+        Assert.Equal(SessionDiscoveryState.Failed, viewModel.SessionDiscoveryState);
+        Assert.Empty(viewModel.ExternalSessions);
+        Assert.False(viewModel.HasExternalSessions);
+        Assert.False(viewModel.SessionPickerIsEnabled);
+        Assert.True(viewModel.SessionPickerShowsEmptyState);
+        Assert.Equal("Couldn't discover sessions", viewModel.SessionPickerName);
+        Assert.Equal("Couldn't discover sessions", viewModel.SessionPickerHelpText);
+        Assert.Equal("Couldn't discover sessions", viewModel.SessionPickerPlaceholderText);
+    }
+
+    [Fact]
     public void SessionPickerExcludesTheOwnedTargetAndKeepsExternalTargets()
     {
         var viewModel = CreateViewModel(new FakeActions { Target = target, State = SessionState.Running });
@@ -991,6 +1030,47 @@ public sealed class SessionLaunchFlowViewModelTests
 
         Assert.Equal(0, changes);
         Assert.Equal([new RuntimeSession(41, "external")], viewModel.ExternalSessions);
+    }
+
+    [Fact]
+    public async Task ConnectionTargetResolutionRejectsExternalSessionsWhileBusy()
+    {
+        var observation = new TaskCompletionSource<SessionState>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var actions = new FakeActions
+        {
+            Target = target,
+            State = SessionState.Running,
+            ObservationTask = observation.Task
+        };
+        var viewModel = CreateViewModel(actions);
+        var external = new RuntimeSession(41, "external");
+        viewModel.ApplyDiscoveredSessions([target, external]);
+
+        var pending = viewModel.ObserveAsync((_, _) => Task.FromResult(true), default);
+
+        Assert.True(viewModel.IsBusy);
+        Assert.Equal(SessionPickerConnectionTarget.Invalid, viewModel.ResolveConnectionTarget(external));
+
+        observation.SetResult(SessionState.Running);
+        await pending;
+    }
+
+    [Fact]
+    public async Task FlowStateChangeRefreshesTheOwnedSessionPickerFilter()
+    {
+        var actions = new FakeActions
+        {
+            LaunchOutcome = Success(target)
+        };
+        var viewModel = CreateViewModel(actions);
+        var external = new RuntimeSession(41, "external");
+        viewModel.ApplyDiscoveredSessions([target, external]);
+        Assert.Equal([target, external], viewModel.ExternalSessions);
+
+        await viewModel.CreateAsync(request, (_, _) => Task.FromResult(true), default);
+
+        Assert.Equal([external], viewModel.ExternalSessions);
     }
 
     [Fact]

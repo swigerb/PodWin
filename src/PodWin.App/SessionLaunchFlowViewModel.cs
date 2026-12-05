@@ -7,6 +7,7 @@ namespace PodWin.App;
 
 public enum SessionLaunchAction { Create, Reconnect, Observe, Terminate }
 public enum SessionPickerConnectionTarget { External, Owned, Invalid }
+public enum SessionDiscoveryState { NotStarted, Discovering, Failed, Succeeded }
 
 internal static class RetainedSessionRequestResolver
 {
@@ -136,6 +137,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     private bool canUseRuntime = true;
     private IReadOnlyList<RuntimeSession> discoveredSessions = [];
     private IReadOnlyList<RuntimeSession> externalSessions = [];
+    private SessionDiscoveryState sessionDiscoveryState = SessionDiscoveryState.NotStarted;
     private int disposed;
 
     public SessionLaunchFlowViewModel(
@@ -163,16 +165,23 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     public IReadOnlyList<RuntimeSession> ExternalSessions => externalSessions;
     public bool HasExternalSessions => ExternalSessions.Count > 0;
     public bool CanUseRuntime => canUseRuntime;
-    public bool SessionPickerIsEnabled => HasExternalSessions && CanUseRuntime;
-    public bool SessionPickerShowsEmptyState => !HasExternalSessions;
-    public string SessionPickerName => strings.GetString(HasExternalSessions
-        ? "SessionPickerExternalName"
-        : "SessionPickerNoExternalSessions");
-    public string SessionPickerHelpText => strings.GetString(HasExternalSessions
-        ? "SessionPickerExternalHelpText"
-        : "SessionPickerNoExternalSessions");
+    public SessionDiscoveryState SessionDiscoveryState => sessionDiscoveryState;
+    public bool SessionPickerIsEnabled =>
+        sessionDiscoveryState == SessionDiscoveryState.Succeeded && HasExternalSessions && CanUseRuntime;
+    public bool SessionPickerShowsEmptyState => !SessionPickerIsEnabled;
+    public string SessionPickerHeader => strings.GetString("SessionPickerHeaderText");
+    public string SessionPickerName => strings.GetString(
+        sessionDiscoveryState == SessionDiscoveryState.Succeeded && HasExternalSessions
+            ? "SessionPickerExternalName"
+            : SessionPickerTextKey);
+    public string SessionPickerHelpText => strings.GetString(
+        sessionDiscoveryState == SessionDiscoveryState.Succeeded && HasExternalSessions
+            ? "SessionPickerExternalHelpText"
+            : SessionPickerTextKey);
     public string SessionPickerPlaceholderText => strings.GetString(
-        HasExternalSessions ? "ShellSessionsChoose" : "SessionPickerNoExternalSessions");
+        HasExternalSessions && sessionDiscoveryState == SessionDiscoveryState.Succeeded
+            ? "ShellSessionsChoose"
+            : SessionPickerTextKey);
     public string? RepairableStoragePath => repairableStoragePath;
     public SessionState State => stateUncertain ? SessionState.Unknown : state;
     public string? RecoveryText => FlowState == SessionLaunchFlowState.OutcomeUnknown
@@ -215,10 +224,29 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         OnPropertyChanged(nameof(SessionPickerIsEnabled));
     }
 
-    public void ApplyDiscoveredSessions(IReadOnlyList<RuntimeSession>? sessions)
+    public void BeginDiscovery()
     {
-        discoveredSessions = sessions?.ToArray() ?? [];
+        sessionDiscoveryState = SessionDiscoveryState.Discovering;
+        discoveredSessions = [];
         RefreshExternalSessions();
+        NotifySessionPickerState();
+    }
+
+    public void ApplyDiscoveredSessions(IReadOnlyList<RuntimeSession> sessions)
+    {
+        ArgumentNullException.ThrowIfNull(sessions);
+        sessionDiscoveryState = SessionDiscoveryState.Succeeded;
+        discoveredSessions = sessions.ToArray();
+        RefreshExternalSessions();
+        NotifySessionPickerState();
+    }
+
+    public void FailDiscovery()
+    {
+        sessionDiscoveryState = SessionDiscoveryState.Failed;
+        discoveredSessions = [];
+        RefreshExternalSessions();
+        NotifySessionPickerState();
     }
 
     public void RefreshExternalSessions()
@@ -238,11 +266,32 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
 
     public SessionPickerConnectionTarget ResolveConnectionTarget(RuntimeSession requested)
     {
+        if (IsBusy)
+            return SessionPickerConnectionTarget.Invalid;
         if (Target == requested && State == SessionState.Running && !IsBusy)
             return SessionPickerConnectionTarget.Owned;
         return ExternalSessions.Contains(requested)
             ? SessionPickerConnectionTarget.External
             : SessionPickerConnectionTarget.Invalid;
+    }
+
+    private string SessionPickerTextKey => sessionDiscoveryState switch
+    {
+        SessionDiscoveryState.NotStarted => "SessionPickerDiscoveryNotStarted",
+        SessionDiscoveryState.Discovering => "SessionPickerDiscoveryInProgress",
+        SessionDiscoveryState.Failed => "SessionPickerDiscoveryFailed",
+        SessionDiscoveryState.Succeeded => "SessionPickerNoExternalSessions",
+        _ => throw new InvalidOperationException("Unknown session discovery state.")
+    };
+
+    private void NotifySessionPickerState()
+    {
+        OnPropertyChanged(nameof(SessionDiscoveryState));
+        OnPropertyChanged(nameof(SessionPickerIsEnabled));
+        OnPropertyChanged(nameof(SessionPickerShowsEmptyState));
+        OnPropertyChanged(nameof(SessionPickerName));
+        OnPropertyChanged(nameof(SessionPickerHelpText));
+        OnPropertyChanged(nameof(SessionPickerPlaceholderText));
     }
 
     public Task<SessionLaunchFlowState> CreateAsync(
@@ -558,6 +607,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
             ? unresolvedFlow ??
                 (FlowState == SessionLaunchFlowState.Stopped ? SessionLaunchFlowState.Stopped : value)
             : value;
+        RefreshExternalSessions();
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(RecoveryText));
         return value;

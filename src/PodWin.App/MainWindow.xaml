@@ -177,8 +177,16 @@
                                                                 HorizontalContentAlignment="Stretch"
                                                                 IsTabStop="False"
                                                                 IsEnabled="{x:Bind sessionFlow.SessionPickerIsEnabled, Mode=OneWay}">
-                                                    <Grid>
-                                                        <ComboBox x:Name="SessionPicker" x:Uid="ShellSessionPicker"
+                                                    <Grid RowSpacing="{StaticResource PodWinSpaceSmall}">
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="Auto" />
+                                                            <RowDefinition Height="Auto" />
+                                                        </Grid.RowDefinitions>
+                                                        <TextBlock x:Name="SessionPickerHeader"
+                                                                   Text="{x:Bind sessionFlow.SessionPickerHeader, Mode=OneWay}"
+                                                                   Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                                   AutomationProperties.AutomationId="SessionPickerHeader" />
+                                                        <ComboBox x:Name="SessionPicker" Grid.Row="1"
                                                                   DisplayMemberPath="Name"
                                                                   HorizontalAlignment="Stretch"
                                                                   PlaceholderText="{x:Bind sessionFlow.SessionPickerPlaceholderText, Mode=OneWay}"
@@ -186,17 +194,6 @@
                                                                   AutomationProperties.AutomationId="SessionPicker"
                                                                   AutomationProperties.Name="{x:Bind sessionFlow.SessionPickerName, Mode=OneWay}"
                                                                   AutomationProperties.HelpText="{x:Bind sessionFlow.SessionPickerHelpText, Mode=OneWay}" />
-                                                        <Border IsHitTestVisible="False"
-                                                                Padding="{StaticResource PodWinValueWellPadding}"
-                                                                Visibility="{x:Bind local:MainWindow.SessionPickerEmptyVisibility(sessionFlow.HasExternalSessions), Mode=OneWay}">
-                                                            <TextBlock x:Name="SessionPickerEmptyPlaceholder"
-                                                                       Text="{x:Bind sessionFlow.SessionPickerPlaceholderText, Mode=OneWay}"
-                                                                       Foreground="{ThemeResource TextFillColorDisabledBrush}"
-                                                                       Style="{StaticResource BodyTextBlockStyle}"
-                                                                       AutomationProperties.AutomationId="SessionPickerEmptyPlaceholder"
-                                                                       AutomationProperties.Name="{x:Bind sessionFlow.SessionPickerPlaceholderText, Mode=OneWay}"
-                                                                       AutomationProperties.AccessibilityView="Content" />
-                                                        </Border>
                                                     </Grid>
                                                 </ContentControl>
                                                 <TextBlock x:Name="RuntimeText" Visibility="Collapsed"

@@ -449,9 +449,6 @@
   <data name="ShellPaneFooterChannelStore" xml:space="preserve"><value>Microsoft Store</value></data>
   <data name="ShellPageTitle.Text" xml:space="preserve"><value>Containers</value></data>
   <data name="ShellPageDescription.Text" xml:space="preserve"><value>Your WSLc environment.</value></data>
-  <data name="ShellSessionPicker.Header" xml:space="preserve"><value>Existing WSLc session</value></data>
-  <data name="ShellSessionPicker.PlaceholderText" xml:space="preserve"><value>Discover sessions first</value></data>
-  <data name="ShellSessionPicker.AutomationProperties.Name" xml:space="preserve"><value>Existing WSLc session</value></data>
   <data name="ShellDiscoverButton.AutomationProperties.HelpText" xml:space="preserve"><value>Discover existing WSLc sessions without opening a session.</value></data>
   <data name="ShellConnectButton.Content" xml:space="preserve"><value>Connect</value></data>
   <data name="ShellConnectButton.AutomationProperties.Name" xml:space="preserve"><value>Connect to selected session</value></data>
@@ -2136,6 +2133,10 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="SessionPickerExternalHelpText" xml:space="preserve"><value>Choose an external WSLc session to connect to.</value></data>
   <data name="SessionPickerExternalName" xml:space="preserve"><value>Existing WSLc session</value></data>
   <data name="SessionPickerNoExternalSessions" xml:space="preserve"><value>No external WSLc sessions discovered</value></data>
+  <data name="SessionPickerHeaderText" xml:space="preserve"><value>Existing WSLc session</value></data>
+  <data name="SessionPickerDiscoveryNotStarted" xml:space="preserve"><value>Session discovery has not started</value></data>
+  <data name="SessionPickerDiscoveryInProgress" xml:space="preserve"><value>Discovering sessions…</value></data>
+  <data name="SessionPickerDiscoveryFailed" xml:space="preserve"><value>Couldn't discover sessions</value></data>
   <data name="ShellUpdateDownloadSourceEffect" xml:space="preserve"><value>GitHub Releases</value></data>
   <data name="ShellUpdateRestartSourceEffect" xml:space="preserve"><value>Restarts PodWin</value></data>
 </root>
