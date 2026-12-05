@@ -1073,12 +1073,21 @@ function Assert-SessionFlyoutContentWidth([string] $Label) {
 
 function Test-VisibleBounds(
     [System.Windows.Automation.AutomationElement] $Element,
-    [System.Windows.Rect] $ViewportRect) {
+    [System.Windows.Rect] $ViewportRect,
+    [switch] $UseRoundingTolerance) {
     if (-not $Element -or $Element.Current.IsOffscreen -or $ViewportRect.IsEmpty) { return $false }
     $bounds = $Element.Current.BoundingRectangle
-    -not $bounds.IsEmpty -and $bounds.Width -gt 0 -and $bounds.Height -gt 0 -and
-        $bounds.Left -ge $ViewportRect.Left -and $bounds.Top -ge $ViewportRect.Top -and
-        $bounds.Right -le $ViewportRect.Right -and $bounds.Bottom -le $ViewportRect.Bottom
+    return Test-BoundsInViewport $bounds $ViewportRect -UseRoundingTolerance:$UseRoundingTolerance
+}
+
+function Test-BoundsInViewport(
+    [System.Windows.Rect] $Bounds,
+    [System.Windows.Rect] $Viewport,
+    [switch] $UseRoundingTolerance) {
+    if ($UseRoundingTolerance) { return Test-RectInside $Bounds $Viewport }
+    -not $Bounds.IsEmpty -and $Bounds.Width -gt 0 -and $Bounds.Height -gt 0 -and
+        $Bounds.Left -ge $Viewport.Left -and $Bounds.Top -ge $Viewport.Top -and
+        $Bounds.Right -le $Viewport.Right -and $Bounds.Bottom -le $Viewport.Bottom
 }
 
 function Get-InventoryRowHeightThreshold([object[]] $Rows) {
@@ -1092,8 +1101,9 @@ function Get-InventoryRowHeightThreshold([object[]] $Rows) {
 function Assert-VisibleBounds(
     [System.Windows.Automation.AutomationElement] $Element,
     [System.Windows.Rect] $ViewportRect,
-    [string] $Description) {
-    if (Test-VisibleBounds $Element $ViewportRect) { return }
+    [string] $Description,
+    [switch] $UseRoundingTolerance) {
+    if (Test-VisibleBounds $Element $ViewportRect -UseRoundingTolerance:$UseRoundingTolerance) { return }
     $bounds = if ($Element) { $Element.Current.BoundingRectangle } else { [System.Windows.Rect]::Empty }
     $offscreen = if ($Element) { $Element.Current.IsOffscreen } else { $true }
     [Console]::Error.WriteLine("VisibleBoundsFailed; IsOffscreen=$offscreen; Bounds=$bounds; Viewport=$ViewportRect")
@@ -1328,6 +1338,13 @@ function Assert-RawIso8601Timestamp([string] $Raw, [string] $Expected) {
 
 function Resolve-OverviewElement([scriptblock] $Find, $Card, [string] $Description) {
     Scroll-ElementIntoView $Card $Description
+    $element = & $Find
+    if ($element) {
+        Scroll-ElementIntoView $element $Description
+        $element = & $Find
+        if ($null -ne $element) { return $element }
+        throw "$Description disappeared after scrolling it into the viewport."
+    }
     $parent = $Card
     for ($depth = 0; $depth -lt 12 -and $parent; $depth++) {
         try {
@@ -1337,16 +1354,27 @@ function Resolve-OverviewElement([scriptblock] $Find, $Card, [string] $Descripti
         if ($parent -and $parent.TryGetCurrentPattern(
                 [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
                 $scroll.Current.VerticallyScrollable) {
-            $position = if ($Description -like 'Runtime*' -or $Description -like '*Runtime*') { 0 } else { 100 }
-            $scroll.SetScrollPercent(
-                [System.Windows.Automation.ScrollPattern]::NoScroll,
-                $position)
+            $positions = if ($Description -like 'Runtime*' -or $Description -like '*Runtime*') {
+                @(0)
+            } else {
+                @(0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100)
+            }
+            foreach ($position in $positions) {
+                $scroll.SetScrollPercent(
+                    [System.Windows.Automation.ScrollPattern]::NoScroll,
+                    $position)
+                Start-Sleep -Milliseconds 75
+                $element = & $Find
+                if ($element) { break }
+            }
             break
         }
     }
-    $element = & $Find
     if ($null -eq $element) {
-        throw "$Description was not realized after scrolling its overview card."
+        $element = & $Find
+    }
+    if ($null -eq $element) {
+        throw "$Description was not realized while stepping through its overview card."
     }
     Scroll-ElementIntoView $element $Description
     $element = & $Find
@@ -1463,7 +1491,9 @@ function Invoke-Button([string] $Id, [switch] $Popup, [switch] $DialogFooter, [s
     $isPopup = $Popup -or ($SessionFlyoutControlIds -contains $Id)
     $button = Wait-ForUi { $element = & $lookup; if ($element -and $element.Current.IsEnabled) { $element } } $Id
     if ($isPopup) {
-        Show-Element $button
+        if ($button.Current.ControlType -ne [System.Windows.Automation.ControlType]::MenuItem) {
+            Show-Element $button
+        }
         $button = Wait-ForUi {
             $element = & $lookup
             if ($element) {
@@ -1794,9 +1824,15 @@ function Wait-ForSettingsLayoutToSettle(
     [string] $Description,
     [int] $MinimumStableMilliseconds = 250,
     [int] $MaximumMilliseconds = 3000) {
+    $textScale = [Math]::Max(1.0, (Get-NativeScale).Text)
+    $MaximumMilliseconds = [int][Math]::Min(
+        10000, [Math]::Ceiling($MaximumMilliseconds * $textScale))
     $timer = [Diagnostics.Stopwatch]::StartNew()
     $stableTimer = $null
-    $previous = $null
+    $previousAboutBounds = $null
+    $previousPickerBounds = $null
+    $previousScrollPercent = $null
+    $lastSnapshot = '<none>'
     do {
         $about = By-Id 'SettingsAboutDetails'
         $picker = By-Id 'SettingsAppearancePicker'
@@ -1804,35 +1840,46 @@ function Wait-ForSettingsLayoutToSettle(
         if ($about -and $picker -and $scroll) {
             $aboutBounds = $about.Current.BoundingRectangle
             $pickerBounds = $picker.Current.BoundingRectangle
-            $snapshot = if ($aboutBounds.IsEmpty -or $pickerBounds.IsEmpty) { $null } else {
-                "{0}|{1}|{2:F3}" -f
-                    $aboutBounds, $pickerBounds, (Get-SettingsScrollPercent $scroll)
+            $scrollPercent = Get-SettingsScrollPercent $scroll
+            if (-not $aboutBounds.IsEmpty -or -not $pickerBounds.IsEmpty) {
+                $lastSnapshot = "{0}|{1}|{2:F3}" -f
+                    $aboutBounds, $pickerBounds, $scrollPercent
+                $stableBounds = $previousAboutBounds -and
+                    $previousPickerBounds -and
+                    $previousAboutBounds.Equals($aboutBounds) -and
+                    $previousPickerBounds.Equals($pickerBounds) -and
+                    [Math]::Abs($scrollPercent - $previousScrollPercent) -le 0.01
             }
-            if ($snapshot) {
-                if ($previous -ceq $snapshot) {
-                    if ($null -eq $stableTimer) {
-                        $stableTimer = [Diagnostics.Stopwatch]::StartNew()
-                    }
-                    if ($stableTimer.ElapsedMilliseconds -ge $MinimumStableMilliseconds) {
-                        return
-                    }
-                }
-                else {
-                    $previous = $snapshot
+            else {
+                $lastSnapshot = "<empty bounds>|{0:F3}" -f $scrollPercent
+                $stableBounds = $false
+            }
+            $previousAboutBounds = $aboutBounds
+            $previousPickerBounds = $pickerBounds
+            $previousScrollPercent = $scrollPercent
+            if ($stableBounds) {
+                if ($null -eq $stableTimer) {
                     $stableTimer = [Diagnostics.Stopwatch]::StartNew()
+                }
+                if ($stableTimer.ElapsedMilliseconds -ge $MinimumStableMilliseconds) {
+                    return
                 }
             }
             else {
-                $previous = $null
                 $stableTimer = $null
             }
         }
         else {
-            $previous = $null
+            $lastSnapshot = '<missing element>'
+            $previousAboutBounds = $null
+            $previousPickerBounds = $null
+            $previousScrollPercent = $null
             $stableTimer = $null
         }
         Start-Sleep -Milliseconds 50
     } while ($timer.ElapsedMilliseconds -lt $MaximumMilliseconds)
+    [Console]::Error.WriteLine(
+        "SettingsLayoutSettleFailed; Last=$lastSnapshot")
     throw "$Description did not finish laying out within $MaximumMilliseconds ms."
 }
 
@@ -3882,7 +3929,7 @@ function Assert-OwnedSessionJourney {
     if (-not $deleteAction.Current.IsEnabled) {
         throw 'Network Delete was disabled for the endpoint-free connected synthetic network.'
     }
-    Invoke-Button 'NetworkDelete_cccccccccccc'
+    Invoke-Button 'NetworkDelete_cccccccccccc' -Popup
     $null = Wait-ForUi {
         Visible-Name 'Delete network podwin-empty?'
     } 'specific endpoint-free synthetic network Delete confirmation'
@@ -4107,6 +4154,7 @@ function Assert-LateTermination {
             $warning
         }
     } 'stale Containers snapshot warning after late owned-session termination'
+    Save-DetailsScreenshot 'containers-stale-banner'
     $staleList = Wait-ForUi { By-Id 'ContainerInventory' } 'populated stale container inventory'
     $staleScroll = $staleList.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
     $staleScroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
@@ -4861,6 +4909,33 @@ function Assert-ImageTagJourney {
     Write-Host 'PASS: local tag cancel, collision, already-present, alias, stale-plan, and uncertain-outcome journeys completed.'
 }
 
+function Assert-ImagePullSignpostNoOverlap(
+    [System.Windows.Rect] $SignpostBounds,
+    [System.Windows.Rect] $ReferenceBounds,
+    [System.Windows.Rect] $ReviewBounds,
+    [System.Windows.Rect] $CloseBounds) {
+    foreach ($rect in @(
+        @{ Name = 'signpost'; Bounds = $SignpostBounds },
+        @{ Name = 'reference'; Bounds = $ReferenceBounds },
+        @{ Name = 'review'; Bounds = $ReviewBounds },
+        @{ Name = 'close'; Bounds = $CloseBounds })) {
+        if ($rect.Bounds.IsEmpty -or $rect.Bounds.Width -le 0 -or $rect.Bounds.Height -le 0) {
+            throw "Image pull signpost overlap check requires positive $($rect.Name) bounds."
+        }
+    }
+    $referenceOverlap = $SignpostBounds.IntersectsWith($ReferenceBounds)
+    $reviewOverlap = $SignpostBounds.IntersectsWith($ReviewBounds)
+    $closeOverlap = $SignpostBounds.IntersectsWith($CloseBounds)
+    if ($referenceOverlap -or $reviewOverlap -or $closeOverlap) {
+        throw "Image pull signpost overlaps dialog content: reference=$referenceOverlap; review=$reviewOverlap; close=$closeOverlap."
+    }
+    [pscustomobject]@{
+        Reference = $referenceOverlap
+        Review = $reviewOverlap
+        Close = $closeOverlap
+    }
+}
+
 function Assert-ImagePullJourney {
     $viewport = $window.Current.BoundingRectangle
     $observeTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images"
@@ -5002,31 +5077,6 @@ function Assert-ImagePullJourney {
     }
     $pullReference = Open-ImagePullDialog $reference
     $review = Wait-ForUi { By-Id 'ImagePullStart' } 'the image pull review button'
-    $signpost = Wait-ForUi { By-Id 'ImagePullSignpost' } 'the image pull signpost'
-    $dialog = Wait-ForUi { By-Id 'ImagePullDialog' } 'the image pull dialog'
-    $close = Wait-ForUi { By-Id 'CloseButton' } 'the image pull dialog Close button'
-    $signpostRect = $signpost.Current.BoundingRectangle
-    $dialogRect = $dialog.Current.BoundingRectangle
-    $referenceRect = $pullReference.Current.BoundingRectangle
-    $reviewRect = $review.Current.BoundingRectangle
-    $closeRect = $close.Current.BoundingRectangle
-    $overlapsReference = $signpostRect.Right -gt $referenceRect.Left -and $signpostRect.Left -lt $referenceRect.Right -and
-        $signpostRect.Bottom -gt $referenceRect.Top -and $signpostRect.Top -lt $referenceRect.Bottom
-    $overlapsButtons = (($signpostRect.Right -gt $reviewRect.Left -and $signpostRect.Left -lt $reviewRect.Right -and
-        $signpostRect.Bottom -gt $reviewRect.Top -and $signpostRect.Top -lt $reviewRect.Bottom) -or
-        ($signpostRect.Right -gt $closeRect.Left -and $signpostRect.Left -lt $closeRect.Right -and
-        $signpostRect.Bottom -gt $closeRect.Top -and $signpostRect.Top -lt $closeRect.Bottom))
-    if (-not (Test-RectInside $signpostRect $dialogRect) -or $overlapsReference -or $overlapsButtons) {
-        throw "ImagePullSignpost bounds=$signpostRect dialog=$dialogRect reference=$referenceRect review=$reviewRect close=$closeRect overlapReference=$overlapsReference overlapButtons=$overlapsButtons"
-    }
-    if ($PseudoLocale) {
-        $textPattern = $signpost.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern)
-        $lineRects = @($textPattern.DocumentRange.GetBoundingRectangles())
-        $uniqueTops = @($lineRects | ForEach-Object { [math]::Round($_.Top) } | Sort-Object -Unique)
-        if ($uniqueTops.Count -lt 2) { throw "Pseudo-locale ImagePullSignpost wrapped to only $($uniqueTops.Count) line(s)." }
-    }
-    Save-DetailsScreenshot 'image-pull-signpost'
-    Write-Host 'PASS: ImagePullSignpost is inside the dialog and does not overlap the reference or action buttons.'
     $expectedReviewName = Get-ExpectedUiText (Get-ResourceValue 'ImagePullDialog.PrimaryButtonText')
     if ($review.Current.Name -ne $expectedReviewName) {
         throw "The image pull review button read '$($review.Current.Name)'."
@@ -5036,6 +5086,27 @@ function Assert-ImagePullJourney {
     if ($pullReference.Current.HelpText -ne $expectedPullHelp) {
         throw 'The image reference field did not announce the separate confirmation.'
     }
+    $script:phase = 'image pull signpost'
+    $signpost = Wait-ForUi { By-Id 'ImagePullSignpost' } 'the image pull signpost'
+    $dialogParts = Wait-ForUi { Get-DialogParts } 'the Pull image dialog card'
+    $dialogCardBounds = $dialogParts.Host.Current.BoundingRectangle
+    $referenceBounds = $pullReference.Current.BoundingRectangle
+    $signpostBounds = $signpost.Current.BoundingRectangle
+    $reviewBounds = $review.Current.BoundingRectangle
+    $closeButton = Wait-ForUi { By-Id 'CloseButton' } 'the Pull image dialog Close button'
+    $closeBounds = $closeButton.Current.BoundingRectangle
+    Assert-VisibleBounds $signpost $dialogCardBounds 'the image pull signpost in the dialog card' -UseRoundingTolerance
+    $overlaps = Assert-ImagePullSignpostNoOverlap `
+        $signpostBounds $referenceBounds $reviewBounds $closeBounds
+    if ($PseudoLocale) {
+        $textPattern = $signpost.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern)
+        $lineRects = @($textPattern.DocumentRange.GetBoundingRectangles())
+        $uniqueTops = @($lineRects | ForEach-Object { [math]::Round($_.Top) } | Sort-Object -Unique)
+        if ($uniqueTops.Count -lt 2) { throw "Pseudo-locale ImagePullSignpost wrapped to only $($uniqueTops.Count) line(s)." }
+    }
+    Write-Host "MEASURED: image pull signpost card=$dialogCardBounds; signpost=$signpostBounds; reference=$referenceBounds; review=$reviewBounds; close=$closeBounds; overlaps=$($overlaps.Reference),$($overlaps.Review),$($overlaps.Close)."
+    Write-Host 'PASS: image pull signpost is fully inside the dialog card and does not overlap the reference box or dialog buttons.'
+    Save-DetailsScreenshot 'image-pull-signpost'
     Assert-Calls 2 $connectTrace
     Invoke-Button 'ImagePullStart'
     $pullConsentTitle = Get-ExpectedUiText (Get-ResourceValue 'ImagePullConfirmationTitle')
@@ -7335,6 +7406,65 @@ function Assert-TextElementFits($Element, [string] $Label) {
     Write-Host "MEASURED: $Label text lines=$($rectangles.Count) fit=$bounds"
 }
 
+function Assert-NativeSmokeTextLayoutProbe(
+    [string] $Status,
+    [double] $UiWidthPixels,
+    [int] $LineCount,
+    [string] $Label) {
+    if (-not $Status.StartsWith(
+        'NativeSmokeTextLayout;', [StringComparison]::Ordinal)) {
+        throw "$Label did not publish the NativeSmoke text layout probe."
+    }
+    $values = @{}
+    foreach ($field in $Status.Split(';') | Select-Object -Skip 1) {
+        $pair = $field.Split('=', 2)
+        if ($pair.Count -eq 2) { $values[$pair[0]] = $pair[1] }
+    }
+    foreach ($name in 'NaturalWidth', 'RenderedWidth', 'IsTextTrimmed',
+        'RasterizationScale') {
+        if (-not $values.ContainsKey($name)) {
+            throw "$Label NativeSmoke text layout probe is missing $name."
+        }
+    }
+    $naturalWidth = [double]::Parse(
+        $values['NaturalWidth'], [Globalization.CultureInfo]::InvariantCulture)
+    $renderedWidth = [double]::Parse(
+        $values['RenderedWidth'], [Globalization.CultureInfo]::InvariantCulture)
+    $scale = [double]::Parse(
+        $values['RasterizationScale'], [Globalization.CultureInfo]::InvariantCulture)
+    if ($scale -le 0 -or $naturalWidth -le 0 -or $renderedWidth -le 0) {
+        throw "$Label NativeSmoke text layout probe reported invalid dimensions."
+    }
+    $uiaWidthDip = $UiWidthPixels / $scale
+    if ([Math]::Abs($uiaWidthDip - $renderedWidth) -gt 2) {
+        throw "$Label UIA width $uiaWidthDip DIP does not match rendered width $renderedWidth DIP."
+    }
+    if ($values['IsTextTrimmed'] -ceq 'True') {
+        throw "$Label reports trimmed text in the NativeSmoke layout probe."
+    }
+    if ($LineCount -le 1 -and $naturalWidth -gt ($renderedWidth + 1)) {
+        [Console]::Error.WriteLine(
+            "NativeSmokeTextClipped; Label=$Label; NaturalWidth=$naturalWidth; RenderedWidth=$renderedWidth; Lines=$LineCount")
+        throw "$Label natural width $naturalWidth DIP exceeds rendered width $renderedWidth DIP on one line."
+    }
+    Write-Host ("MEASURED: {0} natural={1:F1} DIP rendered={2:F1} DIP UIA={3:F1} DIP lines={4} trimmed={5}." -f
+        $Label, $naturalWidth, $renderedWidth, $uiaWidthDip, $LineCount,
+        $values['IsTextTrimmed'])
+}
+
+function Assert-NativeSmokeTextElementFits($Element, [string] $Label) {
+    $pattern = $Element.GetCurrentPattern(
+        [System.Windows.Automation.TextPattern]::Pattern)
+    $lineCount = @($pattern.DocumentRange.GetBoundingRectangles() |
+        Where-Object { -not $_.IsEmpty }).Count
+    if ($lineCount -eq 0) { $lineCount = 1 }
+    Assert-NativeSmokeTextLayoutProbe `
+        ([string] $Element.Current.ItemStatus) `
+        $Element.Current.BoundingRectangle.Width `
+        $lineCount `
+        $Label
+}
+
 function Assert-ContainerOverviewAlignment {
     $runtimeCard = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageCard' } 'Runtime and image overview card'
     $networkCard = Wait-InViewport { By-Id 'ContainerDetailsNetworkingMountsCard' } 'Networking and mounts overview card'
@@ -7426,9 +7556,22 @@ function Assert-PseudoLocaleContainerDetails {
             @('ContainerDetailsReveal', 'ContainerDetailsCopyAll',
                 'ContainerDetailsCopyVariable')
         } else { @('ContainerDetailsCopyJson') })) {
-            Assert-VisibleBounds (Wait-ForUi {
-                By-Id $actionId
-            } "pseudo $actionId") $window.Current.BoundingRectangle "pseudo $actionId"
+            $action = Wait-InViewport { By-Id $actionId } "pseudo $actionId"
+            Assert-VisibleBounds $action $window.Current.BoundingRectangle "pseudo $actionId"
+        }
+        if ($cardId -eq 'ContainerDetailsEnvironmentVariablesCard') {
+            $revealLabel = Wait-InViewport {
+                By-Id 'ContainerDetailsRevealLabel'
+            } 'pseudo Reveal environment values label'
+            Assert-TextElementFits $revealLabel 'pseudo Reveal environment values label'
+            Assert-NativeSmokeTextElementFits $revealLabel 'pseudo Reveal environment values label'
+            Assert-VisibleBounds $revealLabel $card.Current.BoundingRectangle `
+                'pseudo Reveal environment values label'
+            $labelRect = $revealLabel.Current.BoundingRectangle
+            $cardRect = $card.Current.BoundingRectangle
+            Write-Host ('MEASURED: Pseudo Container details Reveal label bounds={0}; environment card bounds={1}.' -f
+                $labelRect, $cardRect)
+            Save-DetailsScreenshot 'pseudo-details-inspect-environment'
         }
         Assert-VisibleBounds $card $window.Current.BoundingRectangle "pseudo $cardId"
     }
@@ -7630,8 +7773,9 @@ function Assert-ContainerDetails {
         $overview = Wait-ForUi { By-Name 'Structured container configuration' } 'synthetic structured overview'
         $overviewParts = Get-DialogParts
         $overviewCard = Get-DialogCardRect $overviewParts
+        $overviewCardWidth = $overviewCard.Rect.Width / $overviewCard.Scale
         Write-Host ('MEASURED: Container details Overview dialog width={0:F1} DIP opening={1}.' -f
-            ($overviewCard.Rect.Width / $overviewCard.Scale), $opening)
+            $overviewCardWidth, $opening)
         $overviewValues = [ordered]@{
             ContainerDetailsRuntimeImageValue_Name = 'smoke-web'
             ContainerDetailsRuntimeImageValue_Id = 'smoke-contai'
@@ -8034,10 +8178,36 @@ function Assert-ContainerDetails {
         } 'environment variables card'
         $inspectParts = Get-DialogParts
         $inspectCard = Get-DialogCardRect $inspectParts
+        $inspectCardWidth = $inspectCard.Rect.Width / $inspectCard.Scale
+        $inspectContainerWidth = $inspectSection.Current.BoundingRectangle.Width / $inspectCard.Scale
         $environmentCardWidth = $environmentCard.Current.BoundingRectangle.Width / $inspectCard.Scale
+        $inspectWidthDelta = [Math]::Abs($inspectCardWidth - $overviewCardWidth)
+        if ($inspectWidthDelta -gt 1) {
+            throw "Container details Inspect width $inspectCardWidth DIP differs from Overview width $overviewCardWidth DIP by $inspectWidthDelta DIP."
+        }
+        if ($environmentCardWidth -gt $inspectContainerWidth) {
+            throw "Container details environment card width $environmentCardWidth DIP exceeds its $inspectContainerWidth DIP Inspect container."
+        }
         Write-Host ('MEASURED: Container details Inspect dialog width={0:F1} DIP; environment card width={1:F1} DIP; opening={2}.' -f
-            ($inspectCard.Rect.Width / $inspectCard.Scale),
+            $inspectCardWidth,
             $environmentCardWidth,
+            $opening)
+        $revealLabel = Wait-ForUi { By-Id 'ContainerDetailsRevealLabel' } 'Reveal environment values label'
+        Assert-TextElementFits $revealLabel 'Container details Reveal environment values label'
+        Assert-NativeSmokeTextElementFits $revealLabel 'Container details Reveal environment values label'
+        Assert-VisibleBounds $revealLabel $environmentCard.Current.BoundingRectangle `
+            'Container details Reveal environment values label'
+        $revealLabelRect = $revealLabel.Current.BoundingRectangle
+        $environmentCardRect = $environmentCard.Current.BoundingRectangle
+        Write-Host ('MEASURED: Container details Reveal label bounds L={0:F1},T={1:F1},R={2:F1},B={3:F1} DIP; environment card bounds L={4:F1},T={5:F1},R={6:F1},B={7:F1} DIP; opening={8}.' -f
+            ($revealLabelRect.Left / $inspectCard.Scale),
+            ($revealLabelRect.Top / $inspectCard.Scale),
+            ($revealLabelRect.Right / $inspectCard.Scale),
+            ($revealLabelRect.Bottom / $inspectCard.Scale),
+            ($environmentCardRect.Left / $inspectCard.Scale),
+            ($environmentCardRect.Top / $inspectCard.Scale),
+            ($environmentCardRect.Right / $inspectCard.Scale),
+            ($environmentCardRect.Bottom / $inspectCard.Scale),
             $opening)
         $environmentList = Wait-ForUi { By-Id 'ContainerDetailsEnvironment' } 'environment variables list'
         $visibleEnvironmentRows = @(Get-ListItems $environmentList)
@@ -8498,9 +8668,35 @@ function Get-InventoryHeaderEdgeDeltas($HeaderBounds, $CellBounds) {
     }
 }
 
+function Assert-ImageHeaderSingleLine($LineHeights, $HeaderScale) {
+    $singleLineMaxDip = 24 * $HeaderScale.Text
+    $wrapped = @($LineHeights.GetEnumerator() |
+        Where-Object { $_.Value -gt $singleLineMaxDip } |
+        ForEach-Object { '{0}={1:F1}DIP' -f $_.Key, $_.Value })
+    $heights = @($LineHeights.GetEnumerator() |
+        Sort-Object Key | ForEach-Object { '{0}={1:F1}DIP' -f $_.Key, $_.Value })
+    Write-Host "MEASURED: Images headers single-line limit=$singleLineMaxDip DIP; heights=$($heights -join ', ')."
+    if ($wrapped.Count -gt 0) {
+        throw "Images headers exceeded one caption line: $($wrapped -join ', '); limit=$singleLineMaxDip DIP."
+    }
+    Write-Host 'PASS: every ImagesColumn header rendered on one line within the caption-line height limit.'
+}
+
 function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
     if ($HeaderId -ceq 'ImageInventoryHeader') {
         $script:imageHeaderLineHeights = @{}
+        $imageHeaderLineHeights = @{}
+        $headerScale = Get-NativeScale
+        $textCondition = [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::Text)
+        $texts = @($Row.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition))
+        if ($texts.Count -lt 5) {
+            $rowId = if ($Row) { [string]$Row.Current.AutomationId } else { '<missing>' }
+            $rowName = if ($Row) { [string]$Row.Current.Name } else { '<missing>' }
+            [Console]::Error.WriteLine("InventoryHeaderRowCellsFailed; Header=$HeaderId; RowId=$rowId; RowName=$rowName; TextCount=$($texts.Count)")
+            throw "Images inventory row did not expose the five expected text cells; Header=$HeaderId; TextCount=$($texts.Count)."
+        }
     }
     switch ($HeaderId) {
         'ContainerInventoryHeader' {
@@ -8585,6 +8781,8 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
 
         if ($HeaderId -ceq 'ImageInventoryHeader') {
             $script:imageHeaderLineHeights[$column.Header] = $headerBounds.Height
+            $imageHeaderLineHeights[$column.Header] =
+                $headerBounds.Height / $headerScale.Rasterization
         }
 
         if ($column.ContainsKey('DetailsCell')) {
@@ -8615,6 +8813,7 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
         if ($wrapped.Count -gt 0) {
             throw "Images headers did not stay on one caption line: $($wrapped -join ', '); baseline=$oneLineHeight."
         }
+        Assert-ImageHeaderSingleLine $imageHeaderLineHeights $headerScale
         $script:imageHeaderLineHeights = $null
     }
 }
@@ -9578,7 +9777,8 @@ function Assert-PseudoLocaleImageEnvironmentFit {
         $row = Find-RowByText $imageList 'smoke'
         if ($row -and (Test-VisibleBounds $row $imageList.Current.BoundingRectangle)) { $row }
     } 'pseudo image details image row'
-    (Get-SelectionItemFromAncestor $smokeImage 'The pseudo image row').Select()
+    $smokeRow = Get-SelectionItemFromAncestor $smokeImage 'The pseudo image row'
+    $smokeRow.Select()
     Invoke-Button 'ImagesRowActions_' -Prefix
     Invoke-Button 'ImageDetailsAction_' -Prefix -Popup
     $null = Wait-ForUi { By-Id 'ImageDetailsTabs' } 'pseudo image details tabs'
@@ -9623,6 +9823,7 @@ function Assert-PseudoLocaleImageEnvironmentFit {
         "the revealed long value wraps from {0:F0}px to {1:F0}px." -f
         $maskedHeight, $revealedHeight)
     Close-Dialog 'pseudo image details' 'ImagesRowActions_' -OpenerPrefix -GoneId 'ImageDetailsTabs'
+    Write-Host 'PASS: qps-ploc Image details opened from the row menu, closed, and restored focus to its row menu button.'
 }
 
 function Assert-PseudoLocaleUserGuide {
@@ -12412,7 +12613,9 @@ function Assert-DetailTabStrip([string] $Label, [string] $TabsId, [string[]] $Ta
                 }
             }
             catch {
-                $script:lastDetailTabState = "ReadFailed=$readStep;$($_.Exception.GetType().Name)"
+                if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+                $script:lastDetailTabState =
+                    "ReadUnavailable=$readStep;$($_.Exception.GetType().Name)"
             }
         } "$Label section bar to realize its exact items and one footer Close"
     }
@@ -12578,6 +12781,11 @@ function Measure-TitleContrast([string] $Label) {
     } "a stable $Label title contrast sample"
     Write-Host ('MEASURED: {0} title text contrast={1:F3} (box x={2}..{3}, y={4}..{5})' -f $Label, $script:sample, $left, $right, $top, $bottom)
     return $script:sample
+}
+
+function Get-NavigationPaneOpenWidth([double] $TextScale) {
+    $growth = [Math]::Min([Math]::Max($TextScale - 1, 0), 1)
+    return 220 + (280 - 220) * $growth
 }
 
 function Get-NativeScale {
@@ -15074,7 +15282,8 @@ try {
                 $scale = Get-NativeScale
                 $titleRect = $title.Current.BoundingRectangle
                 $paneRect = $pane.Current.BoundingRectangle
-                $paneEdgeDip = $paneRect.Left / $scale.Rasterization + 220
+                $paneEdgeDip = $paneRect.Left / $scale.Rasterization +
+                    (Get-NavigationPaneOpenWidth $scale.Text)
                 $gapDip = [Math]::Abs(($titleRect.Left / $scale.Rasterization) - $paneEdgeDip)
                 Write-Host "MEASURED: $destination PageTitle-to-pane gap=$($gapDip.ToString('F1')) DIP"
                 if ([Math]::Abs($gapDip - 24) -gt 4) {
