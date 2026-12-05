@@ -73,14 +73,10 @@ public sealed class NativeSmokeLabelFitTests
         AssertInSmokeRegion(networkSource,
             @"NativeSmokeTextLayoutProbe\.AttachAll\s*\(\s*NetworksList\s*,\s*NativeSmokeTextLayoutProbe\.NetworksCopyIdLabelAutomationId\s*\)");
 
-        var attachAllStart = probeSource.IndexOf("public static void AttachAll", StringComparison.Ordinal);
-        var attachAllEnd = probeSource.IndexOf("    private static void Publish", attachAllStart, StringComparison.Ordinal);
-        Assert.True(attachAllStart >= 0 && attachAllEnd > attachAllStart, "AttachAll is missing.");
-        var attachAll = probeSource.Substring(attachAllStart, attachAllEnd - attachAllStart);
-        Assert.Matches(@"ConditionalWeakTable<TextBlock, object>", attachAll);
-        Assert.Matches(@"root\.LayoutUpdated \+= TryAttachAll", attachAll);
-        Assert.Matches(@"foreach \(var target in FindAllByAutomationId\(root, automationId\)\)", attachAll);
-        Assert.Matches(@"if \(!attached\.TryAdd\(target, new object\(\)\)\)", attachAll);
+        AssertLf199CSharpConstructorCalls(containerSource, "ContainerDetailsDialog",
+            "#if PODWIN_UI_SMOKE\n        NativeSmokeTextLayoutProbe.Attach(\n            DialogBody,\n            NativeSmokeTextLayoutProbe.ContainerDetailsRevealLabelAutomationId);\n        NativeSmokeTextLayoutProbe.Attach(\n            DialogBody,\n            NativeSmokeTextLayoutProbe.ContainerDetailsCopyJsonLabelAutomationId);\n#endif");
+        AssertLf199CSharpConstructorCalls(networkSource, "NetworksPage",
+            "#if PODWIN_UI_SMOKE\n        NativeSmokeTextLayoutProbe.AttachAll(NetworksList,\n            NativeSmokeTextLayoutProbe.NetworksEndpointsLabelAutomationId);\n        NativeSmokeTextLayoutProbe.AttachAll(NetworksList,\n            NativeSmokeTextLayoutProbe.NetworksCopyIdLabelAutomationId);\n#endif");
 
         AssertProbeConstantMatchesXaml(probeSource, "ContainerDetailsCopyJsonLabelAutomationId",
             @"src\PodWin.App\ContainerDetailsDialog.xaml", "ContainerDetailsCopyJsonLabel");
@@ -89,37 +85,92 @@ public sealed class NativeSmokeLabelFitTests
         AssertProbeConstantMatchesXaml(probeSource, "NetworksCopyIdLabelAutomationId",
             @"src\PodWin.App\NetworksPage.xaml", "NetworksCopyIdLabel");
 
-        var attachStart = probeSource.IndexOf("public static void Attach", StringComparison.Ordinal);
-        var attachEnd = probeSource.IndexOf("\n    public static void AttachAll", attachStart, StringComparison.Ordinal);
-        Assert.True(attachStart >= 0 && attachEnd > attachStart,
-            "NativeSmokeTextLayoutProbe.Attach is no longer followed by AttachAll.");
-        Assert.Equal("CFF80EE258580B6CBEB4D0A391F330F5D4EA7FB7BE5C059BA8B282863AA1163F",
-            Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-                probeSource.Substring(attachStart, attachEnd - attachStart).TrimEnd()))));
+        AssertLf199NormalizedHash(probeSource, "public static void Attach",
+            "    public static void AttachAll", "CFF80EE258580B6CBEB4D0A391F330F5D4EA7FB7BE5C059BA8B282863AA1163F");
+        AssertLf199NormalizedHash(probeSource, "public static void AttachAll",
+            "    private static void Publish", "30E77F076046F4F257320F611B183DF48C2ECA754F8E676ABFA39548038FB6DE");
+        AssertLf199NormalizedHash(probeSource, "private static IEnumerable<TextBlock> FindAllByAutomationId",
+            "    private static TextBlock? FindByAutomationId", "75A23E167C16E016B62789407EE507B0C8D3A52EAF7A190CC808FD4E37C972E1");
     }
 
     [Fact]
     public async Task HarnessChecksEveryNewLabelInTheOwningScenarioThroughLiveAst()
     {
         var analysis = await ReadHarnessAnalysisAsync();
-        Assert.Equal(1, Assert.Single(analysis.FunctionCounts,
-            item => item.Name.Equals("Assert-ContainerDetails", StringComparison.OrdinalIgnoreCase)).Count);
-        Assert.Equal(1, Assert.Single(analysis.FunctionCounts,
-            item => item.Name.Equals("Assert-OwnedNetworkEndpoints", StringComparison.OrdinalIgnoreCase)).Count);
+        foreach (var function in new[]
+                 {
+                     "Assert-ContainerDetails",
+                     "Assert-PseudoLocaleContainerDetails",
+                     "Assert-OwnedNetworkEndpoints",
+                     "Assert-NativeSmokeTextElementFits"
+                 })
+        {
+            Assert.Equal(1, Assert.Single(analysis.FunctionCounts,
+                item => item.Name.Equals(function, StringComparison.OrdinalIgnoreCase)).Count);
+        }
 
         AssertHarnessCall(analysis.Calls, "Assert-ContainerDetails",
             "Assert-NativeSmokeTextElementFits $copyJsonLabel 'Container details Copy JSON label'",
-            "copyJsonLabel", "By-Id", "ContainerDetailsCopyJsonLabel");
+            "copyJsonLabel", "By-Id 'ContainerDetailsCopyJsonLabel'");
         AssertHarnessCall(analysis.Calls, "Assert-PseudoLocaleContainerDetails",
             "Assert-NativeSmokeTextElementFits $copyJsonLabel 'pseudo Copy JSON label'",
-            "copyJsonLabel", "By-Id", "ContainerDetailsCopyJsonLabel");
+            "copyJsonLabel", "By-Id 'ContainerDetailsCopyJsonLabel'");
         AssertHarnessCall(analysis.Calls, "Assert-OwnedNetworkEndpoints",
             "Assert-NativeSmokeTextElementFits $endpointsLabel \"$Theme network endpoints label\"",
-            "endpointsLabel", "Find-DescendantByIdPrefix $endpoint", "NetworksEndpointsLabel");
+            "endpointsLabel", "Find-DescendantByIdPrefix $endpoint 'NetworksEndpointsLabel'");
         AssertHarnessCall(analysis.Calls, "Assert-OwnedNetworkEndpoints",
             "Assert-NativeSmokeTextElementFits $copyIdLabel \"$Theme network Copy ID label\"",
-            "copyIdLabel", "Find-DescendantByIdPrefix $copyButton", "NetworksCopyIdLabel");
+            "copyIdLabel", "Find-DescendantByIdPrefix $copyButton 'NetworksCopyIdLabel'");
     }
+
+    private static void AssertLf199CSharpConstructorCalls(
+        string source, string className, string expectedRegion)
+    {
+        var normalized = Lf199NormalizeLines(source);
+        var region = Lf199NormalizeLines(expectedRegion);
+        Assert.True(normalized.Contains($"public sealed partial class {className}", StringComparison.Ordinal),
+            $"{className} class was not found.");
+        var constructorMatch = Regex.Match(normalized,
+            $@"(?m)^    public {Regex.Escape(className)}\(", RegexOptions.CultureInvariant);
+        Assert.True(constructorMatch.Success, $"{className} constructor was not found.");
+        var constructorStart = constructorMatch.Index;
+        var constructorEnd = Lf199MatchingBraceEnd(normalized, normalized.IndexOf('{', constructorStart));
+        var constructor = normalized.Substring(constructorStart, constructorEnd - constructorStart + 1);
+        Assert.Contains(region, constructor, StringComparison.Ordinal);
+        var directives = region.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Where(line => Regex.IsMatch(line, @"^\s*#(if|elif|else|define|undef)\b", RegexOptions.CultureInvariant))
+            .ToArray();
+        Assert.Single(directives);
+        Assert.Equal("#if PODWIN_UI_SMOKE", directives[0].Trim());
+        Assert.EndsWith("\n#endif", region.TrimEnd(), StringComparison.Ordinal);
+        Assert.Equal(2, Regex.Count(constructor, @"NativeSmokeTextLayoutProbe\.Attach(?:All)?\s*\(",
+            RegexOptions.CultureInvariant));
+    }
+
+    private static int Lf199MatchingBraceEnd(string source, int openBrace)
+    {
+        Assert.True(openBrace >= 0 && source[openBrace] == '{', "Missing opening brace.");
+        var depth = 0;
+        for (var index = openBrace; index < source.Length; index++)
+        {
+            if (source[index] == '{') depth++;
+            if (source[index] == '}' && --depth == 0) return index;
+        }
+        throw new InvalidOperationException("Missing closing brace.");
+    }
+
+    private static void AssertLf199NormalizedHash(
+        string source, string startMarker, string endMarker, string expected)
+    {
+        var start = source.IndexOf(startMarker, StringComparison.Ordinal);
+        var end = source.IndexOf(endMarker, start, StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start, $"Missing {startMarker}.");
+        var body = Lf199NormalizeLines(source.Substring(start, end - start).TrimEnd());
+        Assert.Equal(expected, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(body))));
+    }
+
+    private static string Lf199NormalizeLines(string value) =>
+        value.Replace("\r\n", "\n").Replace('\r', '\n');
 
     private static void AssertLabelInStarColumn(XElement control, string automationId)
     {
@@ -177,16 +228,14 @@ public sealed class NativeSmokeLabelFitTests
         string function,
         string expected,
         string variable,
-        params string[] lookupParts)
+        string expectedLookup)
     {
         var call = Assert.Single(calls, item => item.Function.Equals(function, StringComparison.OrdinalIgnoreCase) &&
             Normalize(item.Text) == Normalize(expected));
         Assert.False(call.Dead, $"The {function} call is dead: {call.Text}");
         Assert.True(call.Lookups.TryGetValue(variable, out var lookup),
             $"No live AST assignment feeds ${variable} into {call.Text}.");
-        var normalizedLookup = Normalize(lookup!);
-        foreach (var part in lookupParts)
-            Assert.Contains(Normalize(part), normalizedLookup, StringComparison.Ordinal);
+        Assert.Equal(Normalize(expectedLookup), Normalize(lookup!));
     }
 
     private static string Normalize(string value) => Regex.Replace(value.Trim(), @"\s+", " ");
@@ -200,59 +249,111 @@ public sealed class NativeSmokeLabelFitTests
             $ast = [System.Management.Automation.Language.Parser]::ParseFile('{{scriptPath.Replace("'", "''")}}', [ref] $tokens, [ref] $errors)
             if ($errors.Count) { throw ($errors | Out-String) }
 
-            function Test-ConstantFalse([System.Management.Automation.Language.Ast] $Expression) {
-                if ($null -eq $Expression) { return $false }
-                $text = $Expression.Extent.Text.Trim()
-                while ($text.Length -ge 2 -and $text[0] -eq '(' -and $text[$text.Length - 1] -eq ')') {
-                    $text = $text.Substring(1, $text.Length - 2).Trim()
-                }
-                $compact = ($text -replace '\s+', '')
-                return $text -eq '$false' -or $text -eq '0' -or $text -eq '$null' -or $compact -eq '-not$true'
+            function Test-Lf199Normalize([string] $Text) {
+                return (($Text.Trim() -replace '\s+', ' '))
             }
-            function Test-Contains([System.Management.Automation.Language.Ast] $Outer, [System.Management.Automation.Language.Ast] $Inner) {
+            function Test-Lf199ConditionTrue([System.Management.Automation.Language.Ast] $Expression) {
+                if ($null -eq $Expression) { return $false }
+                $text = Test-Lf199Normalize $Expression.Extent.Text
+                while ($text.StartsWith('(') -and $text.EndsWith(')')) {
+                    $text = Test-Lf199Normalize $text.Substring(1, $text.Length - 2)
+                }
+                return $text -eq '$true' -or $text -eq '1' -or ($text -replace '\s+', '') -eq '-not$false'
+            }
+            function Test-Lf199StatementTerminates([System.Management.Automation.Language.Ast] $Statement) {
+                if (Test-Lf199Terminating $Statement) { return $true }
+                if ($Statement -is [System.Management.Automation.Language.IfStatementAst]) {
+                    foreach ($clause in $Statement.Clauses) {
+                        if ((Test-Lf199ConditionTrue $clause.Item1) -and
+                            @($clause.Item2.Statements | Where-Object { Test-Lf199StatementTerminates $_ }).Count -gt 0) {
+                            return $true
+                        }
+                    }
+                    return $false
+                }
+                if ($Statement.PSObject.Properties.Name -contains 'Statements') {
+                    return @($Statement.Statements | Where-Object { Test-Lf199StatementTerminates $_ }).Count -gt 0
+                }
+                return $false
+            }
+            function Test-Lf199Contains([System.Management.Automation.Language.Ast] $Outer, [System.Management.Automation.Language.Ast] $Inner) {
                 return $Inner.Extent.StartOffset -ge $Outer.Extent.StartOffset -and
                     $Inner.Extent.EndOffset -le $Outer.Extent.EndOffset
             }
-            function Test-TerminatingStatement([System.Management.Automation.Language.Ast] $Statement) {
+            function Test-Lf199Terminating([System.Management.Automation.Language.Ast] $Statement) {
                 return $Statement -is [System.Management.Automation.Language.ReturnStatementAst] -or
                     $Statement -is [System.Management.Automation.Language.ThrowStatementAst] -or
                     $Statement -is [System.Management.Automation.Language.ExitStatementAst] -or
                     $Statement -is [System.Management.Automation.Language.BreakStatementAst] -or
                     $Statement -is [System.Management.Automation.Language.ContinueStatementAst]
             }
-            function Test-CallDead([System.Management.Automation.Language.CommandAst] $Call,
+            function Test-Lf199Reachable([System.Management.Automation.Language.Ast] $Node,
                 [System.Management.Automation.Language.FunctionDefinitionAst] $Owner) {
-                $parent = $Call.Parent
-                while ($parent -and $parent -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) {
-                    if ($parent -is [System.Management.Automation.Language.ScriptBlockExpressionAst]) { return $true }
+                $parent = $Node.Parent
+                while ($parent -and $parent -ne $Owner) {
+                    if ($parent -is [System.Management.Automation.Language.ScriptBlockExpressionAst] -or
+                        $parent -is [System.Management.Automation.Language.LoopStatementAst] -or
+                        $parent -is [System.Management.Automation.Language.SwitchStatementAst] -or
+                        $parent -is [System.Management.Automation.Language.TrapStatementAst] -or
+                        $parent -is [System.Management.Automation.Language.TryStatementAst] -or
+                        $parent -is [System.Management.Automation.Language.FunctionDefinitionAst]) { return $false }
                     if ($parent -is [System.Management.Automation.Language.IfStatementAst]) {
-                        foreach ($clause in $parent.Clauses) {
-                            if ((Test-Contains $clause.Item2 $Call) -and (Test-ConstantFalse $clause.Item1)) { return $true }
-                        }
+                        $condition = Test-Lf199Normalize $parent.Clauses[0].Item1.Extent.Text
+                        $allowedPseudo = $Owner.Name -ieq 'Assert-PseudoLocaleContainerDetails' -and
+                            $condition -eq "`$cardId -eq 'ContainerDetailsEnvironmentVariablesCard'" -and
+                            $parent.ElseClause -and (Test-Lf199Contains $parent.ElseClause $Node)
+                        if (-not $allowedPseudo) { return $false }
                     }
-                    if ($parent -is [System.Management.Automation.Language.StatementBlockAst]) {
+                    if ($parent.PSObject.Properties.Name -contains 'Statements') {
                         $containingIndex = -1
                         for ($i = 0; $i -lt $parent.Statements.Count; $i++) {
-                            if (Test-Contains $parent.Statements[$i] $Call) { $containingIndex = $i; break }
+                            if (Test-Lf199Contains $parent.Statements[$i] $Node) { $containingIndex = $i; break }
                         }
-                        if ($containingIndex -gt 0) {
-                            for ($i = 0; $i -lt $containingIndex; $i++) {
-                                if (Test-TerminatingStatement $parent.Statements[$i]) { return $true }
-                            }
+                        for ($i = 0; $i -lt $containingIndex; $i++) {
+                            if (Test-Lf199StatementTerminates $parent.Statements[$i]) { return $false }
                         }
                     }
                     $parent = $parent.Parent
                 }
-                return $false
+                return $parent -eq $Owner
+            }
+            function Test-Lf199VariableUnsafe([System.Management.Automation.Language.FunctionDefinitionAst] $Owner,
+                [string] $Variable) {
+                $braced = @($Owner.Body.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                    $node.VariablePath.UserPath -ieq $Variable -and
+                    $node.Extent.Text -like '${*}'
+                }, $true))
+                $commands = @($Owner.Body.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -iin @('Set-Variable', 'New-Variable', 'Remove-Variable') -and
+                    $node.Extent.Text -match ('(?i)(^|[^A-Za-z0-9_])' + [regex]::Escape($Variable) + '([^A-Za-z0-9_]|$)')
+                }, $true))
+                $refs = @($Owner.Body.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                    $node.VariablePath.UserPath -ieq $Variable -and
+                    $Owner.Extent.Text.Substring(0, $node.Extent.StartOffset - $Owner.Extent.StartOffset) -match '\[ref\]\s*$'
+                }, $true))
+                return $braced.Count -gt 0 -or $commands.Count -gt 0 -or $refs.Count -gt 0
             }
 
+            $pinnedFunctions = @(
+                'Assert-ContainerDetails',
+                'Assert-PseudoLocaleContainerDetails',
+                'Assert-OwnedNetworkEndpoints',
+                'Assert-NativeSmokeTextElementFits'
+            )
             $definitions = @($ast.FindAll({
                 param($node)
                 $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
-                ($node.Name -ieq 'Assert-ContainerDetails' -or $node.Name -ieq 'Assert-OwnedNetworkEndpoints')
+                $node.Name -iin $pinnedFunctions
             }, $true))
-            $counts = @($definitions | Group-Object { $_.Name.ToLowerInvariant() } | ForEach-Object {
-                [pscustomobject]@{ Name = $_.Group[0].Name; Count = $_.Count }
+            $counts = @($pinnedFunctions | ForEach-Object {
+                $name = $_
+                [pscustomobject]@{ Name = $name; Count = @($definitions | Where-Object { $_.Name -ieq $name }).Count }
             })
             $calls = @($ast.FindAll({
                 param($node)
@@ -262,20 +363,37 @@ public sealed class NativeSmokeLabelFitTests
                 $call = $_
                 $owner = $call.Parent
                 while ($owner -and $owner -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $owner = $owner.Parent }
-                $lookups = @($owner.Body.FindAll({
-                    param($node)
-                    $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
-                    $node.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and
-                    $node.Extent.EndOffset -le $call.Extent.StartOffset -and
-                    ($node.Left.VariablePath.UserPath -in @('copyJsonLabel', 'endpointsLabel', 'copyIdLabel'))
-                }, $true) | Group-Object { $_.Left.VariablePath.UserPath } | ForEach-Object {
-                    $latest = $_.Group | Sort-Object { $_.Extent.StartOffset } -Descending | Select-Object -First 1
-                    [pscustomobject]@{ Name = $latest.Left.VariablePath.UserPath; Text = $latest.Right.Extent.Text }
-                })
+                $dead = -not (Test-Lf199Reachable $call $owner)
+                $lookups = @()
+                foreach ($argument in @($call.CommandElements | Where-Object {
+                    $_ -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                    $_.VariablePath.UserPath -iin @('copyJsonLabel', 'endpointsLabel', 'copyIdLabel')
+                })) {
+                    $variable = $argument.VariablePath.UserPath
+                    $assignments = @($owner.Body.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                        $node.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                        $node.Left.VariablePath.UserPath -ieq $variable
+                    }, $true))
+                    if ($assignments.Count -ne 1 -or
+                        -not (Test-Lf199Reachable $assignments[0] $owner) -or
+                        (Test-Lf199VariableUnsafe $owner $variable)) {
+                        $dead = $true
+                        continue
+                    }
+                    $lookupCommands = @($assignments[0].Right.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.CommandAst] -and
+                        $node.GetCommandName() -iin @('By-Id', 'Find-DescendantByIdPrefix')
+                    }, $true))
+                    if ($lookupCommands.Count -ne 1) { $dead = $true; continue }
+                    $lookups += [pscustomobject]@{ Name = $variable; Text = $lookupCommands[0].Extent.Text }
+                }
                 [pscustomobject]@{
                     Function = $owner.Name
                     Text = $call.Extent.Text
-                    Dead = Test-CallDead $call $owner
+                    Dead = $dead
                     Lookups = $lookups
                 }
             })

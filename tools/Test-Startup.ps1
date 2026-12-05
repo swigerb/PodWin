@@ -7701,18 +7701,18 @@ function Assert-PseudoLocaleContainerDetails {
             Write-Host ('MEASURED: Pseudo Container details Reveal label bounds={0}; environment card bounds={1}.' -f
                 $labelRect, $cardRect)
             Save-DetailsScreenshot 'pseudo-details-inspect-environment'
-        } else {
-            $copyJsonLabel = Wait-InViewport {
-                By-Id 'ContainerDetailsCopyJsonLabel'
-            } 'pseudo Copy JSON label'
-            Assert-NativeSmokeTextElementFits $copyJsonLabel 'pseudo Copy JSON label'
-            $copyJsonMeasurement = Get-UiDiagnosticValue { $copyJsonLabel.Current.ItemStatus }
-            Write-Host "MEASURED: Pseudo Container details Copy JSON label $copyJsonMeasurement"
-            Assert-VisibleBounds $copyJsonLabel $card.Current.BoundingRectangle `
-                'pseudo Copy JSON label'
         }
         Assert-VisibleBounds $card $window.Current.BoundingRectangle "pseudo $cardId"
     }
+    $copyJsonCard = Wait-InViewport { By-Id 'ContainerDetailsRawInspectJsonCard' } 'pseudo raw inspect JSON card'
+    $copyJsonLabel = Wait-InViewport {
+        By-Id 'ContainerDetailsCopyJsonLabel'
+    } 'pseudo Copy JSON label'
+    Assert-NativeSmokeTextElementFits $copyJsonLabel 'pseudo Copy JSON label'
+    $copyJsonMeasurement = Get-UiDiagnosticValue { $copyJsonLabel.Current.ItemStatus }
+    Write-Host "MEASURED: Pseudo Container details Copy JSON label $copyJsonMeasurement"
+    Assert-VisibleBounds $copyJsonLabel $copyJsonCard.Current.BoundingRectangle `
+        'pseudo Copy JSON label'
     Assert-Calls 2 $trace
     Save-DetailsScreenshot 'pseudo-details-inspect'
     try {
@@ -8362,14 +8362,6 @@ function Assert-ContainerDetails {
         $rawInspectJsonCard = Wait-InViewport {
             By-Id 'ContainerDetailsRawInspectJsonCard'
         } 'raw inspect JSON card'
-        $copyJsonLabel = Wait-InViewport {
-            By-Id 'ContainerDetailsCopyJsonLabel'
-        } 'Container details Copy JSON label'
-        Assert-NativeSmokeTextElementFits $copyJsonLabel 'Container details Copy JSON label'
-        $copyJsonMeasurement = Get-UiDiagnosticValue { $copyJsonLabel.Current.ItemStatus }
-        Write-Host "MEASURED: Container details Copy JSON label $copyJsonMeasurement"
-        Assert-VisibleBounds $copyJsonLabel $rawInspectJsonCard.Current.BoundingRectangle `
-            'Container details Copy JSON label'
         foreach ($actionId in 'ContainerDetailsReveal', 'ContainerDetailsCopyVariable', 'ContainerDetailsCopyAll') {
             $action = Wait-ForUi { By-Id $actionId } "$actionId in environment variables card"
             if (-not (Test-ElementWithin $action $environmentCard)) {
@@ -8463,12 +8455,30 @@ function Assert-ContainerDetails {
                 Assert-Calls 2 $trace
             }
         }
-        Invoke-Button 'CloseButton' -DialogFooter
-        $null = Wait-ForUi { -not (By-Id 'ContainerDetailsTabs') } 'details close'
-        $trace += ',details:closed'
-        Assert-Calls 2 $trace
-        Write-Host "PASS: $opening details overview, three tabs, redaction and fake clipboard projections."
+        if ($opening -eq 'initial') {
+            Invoke-Button 'CloseButton' -DialogFooter
+            $null = Wait-ForUi { -not (By-Id 'ContainerDetailsTabs') } 'initial details close'
+            $trace += ',details:closed'
+            Assert-Calls 2 $trace
+            Write-Host "PASS: initial details overview, three tabs, redaction and fake clipboard projections."
+        }
     }
+    $rawInspectJsonCard = Wait-InViewport {
+        By-Id 'ContainerDetailsRawInspectJsonCard'
+    } 'raw inspect JSON card after resets'
+    $copyJsonLabel = Wait-InViewport {
+        By-Id 'ContainerDetailsCopyJsonLabel'
+    } 'Container details Copy JSON label'
+    Assert-NativeSmokeTextElementFits $copyJsonLabel 'Container details Copy JSON label'
+    $copyJsonMeasurement = Get-UiDiagnosticValue { $copyJsonLabel.Current.ItemStatus }
+    Write-Host "MEASURED: Container details Copy JSON label $copyJsonMeasurement"
+    Assert-VisibleBounds $copyJsonLabel $rawInspectJsonCard.Current.BoundingRectangle `
+        'Container details Copy JSON label'
+    Invoke-Button 'CloseButton' -DialogFooter
+    $null = Wait-ForUi { -not (By-Id 'ContainerDetailsTabs') } 'reset details close'
+    $trace += ',details:closed'
+    Assert-Calls 2 $trace
+    Write-Host "PASS: reset details overview, three tabs, redaction and fake clipboard projections."
     Write-Host "PASS: Light details reveal and close/reopen reset; Windows clipboard untouched; $(Get-UiDiagnosticItemStatus)"
 }
 
