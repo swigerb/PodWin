@@ -1555,6 +1555,8 @@ public sealed class LocalizationTests
         Assert.Equal("{x:Bind ViewModel.HasRunningOwner, Mode=OneWay}",
             (string?)signpost.Attribute("Visibility"));
         Assert.Equal("Close", (string?)dialog.Root!.Attribute("DefaultButton"));
+        Assert.Equal("ImagePullSignpost",
+            (string?)signpost.Attribute("AutomationProperties.AutomationId"));
         Assert.Equal("Next, you'll confirm the image and the PodWin-owned session. Nothing downloads until you confirm.",
             resources["ImagePullSignpost.Text"]);
         Assert.Equal(resources["ImagePullSignpost.Text"],

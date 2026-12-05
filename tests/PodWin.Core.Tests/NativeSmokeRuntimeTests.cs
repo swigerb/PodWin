@@ -886,6 +886,7 @@ public sealed class NativeSmokeRuntimeTests
     {
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+        source = source.ReplaceLineEndings("\n");
         var journey = FunctionBody(source, "function Assert-VolumesJourney {");
         var reveal = journey.IndexOf("Invoke-Button 'VolumeDetailsReveal'", StringComparison.Ordinal);
         var firstClose = journey.IndexOf(
@@ -920,16 +921,18 @@ public sealed class NativeSmokeRuntimeTests
             rowOpen > secondCalls && rowClose > rowOpen && rowClosed > rowClose &&
             rowCalls > rowClosed && disconnect > rowCalls && reconnect > disconnect,
             "each volume close token must be awaited before the journey continues");
-        Assert.Equal(4, Regex.Count(journey, @"\bvolume-details:closed\b"));
+        Assert.Equal(5, Regex.Count(journey, @"\bvolume-details:closed\b"));
         Assert.DoesNotContain("\n    $phase =", journey, StringComparison.Ordinal);
         Assert.Contains("$script:phase = 'reopened volume details remain redacted'", journey,
             StringComparison.Ordinal);
-        Assert.Contains("Volume inventory not read", journey, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'VolumesEmptyTitleNotRead'", journey,
+            StringComparison.Ordinal);
         Assert.Contains("VolumeDetailsOverviewValue_Mountpoint", journey, StringComparison.Ordinal);
         Assert.Contains("VolumeDetailsOverviewCopy_Mountpoint", journey, StringComparison.Ordinal);
         Assert.Contains("copy:volume-mountpoint", journey, StringComparison.Ordinal);
-        Assert.Contains("Values revealed for this volume", journey, StringComparison.Ordinal);
-        Assert.Contains("Sensitive values are revealed for this dialog only.", journey,
+        Assert.Contains("Get-ResourceValue 'VolumeDetailsValuesRevealedAccessibleName'", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'VolumeDetailsRevealed'", journey,
             StringComparison.Ordinal);
         Assert.Contains("Assert-FocusedId 'VolumeDetailsOptions'", journey, StringComparison.Ordinal);
         Assert.Contains("Invoke-Button 'VolumesReadInventory'", journey, StringComparison.Ordinal);
@@ -943,9 +946,11 @@ public sealed class NativeSmokeRuntimeTests
             journey, StringComparison.Ordinal);
         Assert.Contains("$focusedId -eq 'VolumeInventory'", journey, StringComparison.Ordinal);
         Assert.Contains("$focusedId -like 'VolumesRow_*'", journey, StringComparison.Ordinal);
-        Assert.Contains("40 of 40 volumes", journey, StringComparison.Ordinal);
-        Assert.Contains("Sort: Size (largest)", journey, StringComparison.Ordinal);
-        Assert.Contains("Sort: Size (smallest)", journey, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'VolumesCount'", journey, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'VolumesSortSizeLargest.Content'", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'VolumesSortSizeSmallest.Content'", journey,
+            StringComparison.Ordinal);
         Assert.Contains("$largestFirst", journey, StringComparison.Ordinal);
         Assert.Contains("$smallestFirst", journey, StringComparison.Ordinal);
         Assert.Contains("'smoke-volume-002'", journey, StringComparison.Ordinal);
@@ -966,7 +971,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.DoesNotContain("Invoke-Button 'VolumesDetails'", journey, StringComparison.Ordinal);
         Assert.Contains("in-use volume deletion guard", journey, StringComparison.Ordinal);
         Assert.Contains("dark volume delete confirmation", journey, StringComparison.Ordinal);
-        Assert.Contains("Delete volume smoke-volume?", journey, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'VolumesDeleteTitle'", journey, StringComparison.Ordinal);
         Assert.Contains("Assert-FocusedId 'CloseButton'", journey, StringComparison.Ordinal);
         Assert.Contains("volume-delete-confirm-dark", journey, StringComparison.Ordinal);
         Assert.Contains("Assert-Calls 3 $volumeTrace", journey, StringComparison.Ordinal);
@@ -981,7 +986,8 @@ public sealed class NativeSmokeRuntimeTests
             "$_.Exception -isnot [System.Management.Automation.RuntimeException]",
             pinned, StringComparison.Ordinal);
         Assert.Contains("VolumesRowDetails_' -Prefix", journey, StringComparison.Ordinal);
-        Assert.Contains("Connect a WSLc session", journey, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'VolumesEmptyTitleNotConnected'", journey,
+            StringComparison.Ordinal);
         Assert.Contains("-not (By-Id 'VolumesDetails')", journey, StringComparison.Ordinal);
         var reconnectBlock = journey[reconnect..];
         var noRows = reconnectBlock.IndexOf(
@@ -6183,6 +6189,7 @@ public sealed class NativeSmokeRuntimeTests
     {
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+        source = source.ReplaceLineEndings("\n");
         var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.PrerequisiteRetryArgument}'";
         Assert.Contains("if ($PrerequisiteRetry) { " + argument + " }", source, StringComparison.Ordinal);
         var preflight = source.IndexOf("'Test-UiSmokePayload.ps1')", StringComparison.Ordinal);
@@ -6241,6 +6248,109 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("Wait-VisiblePageContent $pageName $page[1]", arm64,
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AddedNativeHarnessPinsArePreserved()
+    {
+        var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory,
+            "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+
+        Assert.Contains("Wait-ConsentPrimaryWithoutSessionFlyout 'Check state consent'",
+            script, StringComparison.Ordinal);
+        Assert.Contains("Assert-VisibleBounds $connect $viewport 'EnvironmentSessionConnect_69'",
+            script, StringComparison.Ordinal);
+        Assert.Contains("$row = $null", script, StringComparison.Ordinal);
+        Assert.Contains("$depth -lt 16", script, StringComparison.Ordinal);
+        Assert.Contains("[System.Windows.Automation.ControlType]::Group",
+            script, StringComparison.Ordinal);
+        Assert.Contains(
+            "throw 'The environment session Connect action was not contained by a discoverable session row.'",
+            script, StringComparison.Ordinal);
+        Assert.Contains("Save-DetailsScreenshot 'environment-session-row'",
+            script, StringComparison.Ordinal);
+        Assert.Contains("MEASURED: $destination PageTitle-to-pane gap=$($gapDip.ToString('F1')) DIP",
+            script, StringComparison.Ordinal);
+        Assert.Matches(@"if \(\[Math\]::Abs\(\$gapDip - 24\) -gt 4\)", script);
+        Assert.Contains("$pane = Wait-ForUi { By-Id 'ShellNavigation' }", script, StringComparison.Ordinal);
+        Assert.Contains("$paneEdgeDip = $paneRect.Left / $scale.Rasterization + 220",
+            script, StringComparison.Ordinal);
+        Assert.Contains("MEASURED: Settings last-item bottom clearance=$($bottomGapDip.ToString('F1')) DIP",
+            script, StringComparison.Ordinal);
+        Assert.Matches(@"if \(\$bottomGapDip -lt 8\)", script);
+        Assert.Contains("Initialize-KeyboardInput\n    Initialize-PointerInput\n    (Wait-ForUi", script, StringComparison.Ordinal);
+        var volumeJourney = FunctionBody(script, "function Assert-VolumesJourney");
+        Assert.DoesNotContain("$smokeVolume.SetFocus()", volumeJourney, StringComparison.Ordinal);
+        Assert.Matches(@"Assert-FocusedId \$smokeVolume\.Current\.AutomationId 'keyboard focus returned to the double-clicked volume row'",
+            volumeJourney);
+        Assert.Contains("PASS: double-clicking the Images row More button opened no dialog",
+            script, StringComparison.Ordinal);
+        Assert.Contains("Pointer double-clicking the image row More button added an image-inspect trace",
+            script, StringComparison.Ordinal);
+        Assert.Contains("Get-VolumeInspectCount",
+            script, StringComparison.Ordinal);
+        Assert.Contains("Pointer double-clicking a volume row did not add exactly one volume-inspect trace",
+            script, StringComparison.Ordinal);
+        Assert.Contains("keyboard focus returned to the double-clicked volume row",
+            script, StringComparison.Ordinal);
+        var doubleClickTrace = volumeJourney.IndexOf(
+            "$doubleClickTrace = \"$volumeTrace,gate:Inspect,info,volume-inspect,volume-details:closed\"",
+            StringComparison.Ordinal);
+        Assert.True(doubleClickTrace >= 0, "the double-click trace must be explicit");
+        var downstreamJourney = volumeJourney[doubleClickTrace..];
+        Assert.Contains("Assert-Calls 3 $doubleClickTrace", downstreamJourney,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("Assert-Calls 3 $volumeTrace", downstreamJourney,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "$deleteTrace = \"$doubleClickTrace,gate:Inspect,info,volume-inspect,volume-details:closed\"",
+            downstreamJourney, StringComparison.Ordinal);
+        Assert.Contains(
+            "Get-ExpectedUiText (Get-ResourceValue 'SessionSetupDialog.Title')",
+            script, StringComparison.Ordinal);
+        Assert.Contains(
+            "(Get-ExpectedUiText (Get-ResourceValue 'ShellConnectTitle')) -f 'UI smoke'",
+            volumeJourney, StringComparison.Ordinal);
+        Assert.Contains("Get-FilterEdit 'VolumesSearch' $volumeFilterName", volumeJourney,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "Wait-ForUi { Visible-Name 'Connect to UI smoke?' } 'volume connection consent'",
+            volumeJourney, StringComparison.Ordinal);
+        Assert.Contains("By-Id 'ImagePullSignpost'",
+            script, StringComparison.Ordinal);
+        Assert.Contains("ImagePullSignpost bounds=$signpostRect",
+            script, StringComparison.Ordinal);
+        Assert.Contains("uniqueTops.Count -lt 2",
+            script, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'VolumesSearch.PlaceholderText'",
+            volumeJourney, StringComparison.Ordinal);
+        Assert.Contains(
+            "PASS: pseudo-locale Volumes Filter placeholder is localized and visible.",
+            volumeJourney, StringComparison.Ordinal);
+        Assert.DoesNotContain("Current.Name -cne $volumeFilterName",
+            volumeJourney, StringComparison.Ordinal);
+        Assert.Contains("pseudo-locale volume details header",
+            script, StringComparison.Ordinal);
+
+        var badge = FunctionBody(script, "function Assert-SessionFlyoutBadge(");
+        Assert.DoesNotContain(".IndexOf(", badge, StringComparison.Ordinal);
+        Assert.Contains("Get-ExpectedUiText (Get-ResourceValue 'SessionCapabilityBadgeName')",
+            badge, StringComparison.Ordinal);
+        Assert.Contains("$pseudoBadge = Get-ExpectedUiText $Expected",
+            badge, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'SessionStatusConnected'",
+            badge, StringComparison.Ordinal);
+        Assert.Contains("if ($observed -ceq $pseudoBadge) { return }",
+            badge, StringComparison.Ordinal);
+        Assert.Contains(
+            "Get-ResourceValue 'SessionCapabilityBadgeName'",
+            badge, StringComparison.Ordinal);
+
+        var dialog = XDocument.Load(RepoFile("src", "PodWin.App", "ImagePullDialog.xaml"));
+        var signpost = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagePullSignpost");
+        Assert.Equal("ImagePullSignpost", (string?)signpost.Attribute("AutomationProperties.AutomationId"));
+        Assert.Contains("By-Id 'ImagePullSignpost'", script, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -6857,11 +6967,10 @@ public sealed class NativeSmokeRuntimeTests
             "Select-Navigation 'NavigateContainers' 'Containers after owned image pull'",
             body, StringComparison.Ordinal);
         Assert.Contains(
-            "$pullStaleWarning.Current.Name.Contains('An image pull may have changed this inventory')",
+            "$containersStale = Get-ExpectedUiText (Get-ResourceValue 'ContainersStaleSnapshotAfterPull')",
             body, StringComparison.Ordinal);
         Assert.Contains(
-            "if ($pullStaleWarning.Current.Name.StartsWith('Session stopped', " +
-            "[StringComparison]::Ordinal) -or",
+            "$pullStaleWarning.Current.Name.StartsWith($containersStalePrefix,",
             body, StringComparison.Ordinal);
         Assert.Contains(
             "if ([string]::IsNullOrWhiteSpace($pullStaleWarning.Current.Name))",
@@ -6925,8 +7034,9 @@ public sealed class NativeSmokeRuntimeTests
         var discover = journey.IndexOf("Invoke-Button 'DiscoverButton'", StringComparison.Ordinal);
         Assert.True(disconnect >= 0 && discover > disconnect,
             "the connected owner must be explicitly detached before Discover becomes available");
-        Assert.Contains("Assert-SessionFlyoutBadge 'Detached · Running'", journey,
-            StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-SessionFlyoutBadge (Get-ResourceValue 'SessionFlyoutBadgeDetachedRunning')",
+            journey, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -9876,14 +9986,19 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("$pullTrace = \"$connectTrace,owned:image-pull\"", journey, StringComparison.Ordinal);
         Assert.Contains("$refreshTrace = \"$pullTrace,gate:Inventory,info,owned:containers,owned:images\"", journey,
             StringComparison.Ordinal);
-        Assert.Contains("$review.Current.Name -ne 'Review pull…'", journey, StringComparison.Ordinal);
-        Assert.Contains("$pullReference.Current.HelpText -ne \"Next, you'll confirm the image and the PodWin-owned session. Nothing downloads until you confirm.\"", journey,
+        Assert.Contains(
+            "$expectedReviewName = Get-ExpectedUiText (Get-ResourceValue 'ImagePullDialog.PrimaryButtonText')",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("Get-ExpectedUiText (", journey, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'ImagePullReference.AutomationProperties.HelpText'", journey,
             StringComparison.Ordinal);
 
-        var consent = journey.IndexOf("Visible-Name 'Pull this image?' } 'pull consent title'", StringComparison.Ordinal);
+        var consent = journey.IndexOf(
+            "Visible-Name $pullConsentTitle } 'pull consent title'", StringComparison.Ordinal);
         var decline = journey.IndexOf("Invoke-Button 'CloseButton'", consent, StringComparison.Ordinal);
         var declineTrace = journey.IndexOf("Assert-Calls 2 $connectTrace", decline, StringComparison.Ordinal);
-        var declinedStatus = journey.IndexOf("if (By-Name 'Image pull completed. Refresh inventory to see the current images.') { throw 'Declined pull reported completion.' }",
+        var declinedStatus = journey.IndexOf(
+            "if (By-Name $pullCompleted) { throw 'Declined pull reported completion.' }",
             declineTrace, StringComparison.Ordinal);
         var declinedRead = journey.IndexOf("$null = Read-OwnedStatus $declinedMessage 'declined check state (before the confirmed pull)'",
             declinedStatus, StringComparison.Ordinal);
@@ -9907,7 +10022,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.True(steps.Zip(steps.Skip(1)).All(pair => pair.First < pair.Second),
             "image pull steps must run in the harness order: decline, dispatch-free check, declined status, confirm, completion, absent, refresh, on-screen");
         Assert.DoesNotContain("Invoke-Button 'RefreshButton'", journey, StringComparison.Ordinal);
-        Assert.Contains("Refresh to include changes from the image pull", journey, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'ShellSnapshotStaleAfterPull'", journey,
+            StringComparison.Ordinal);
         Assert.Contains("-not $status -or $status.Current.IsOffscreen", journey, StringComparison.Ordinal);
 
         var fake = File.ReadAllText(RepoFile("src", "PodWin.App", "NativeSmokeRuntime.cs")).ReplaceLineEndings("\n");
@@ -9949,12 +10065,14 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("$finalTrace = \"$cancelTrace,gate:Inventory,info,owned:containers,owned:images\"", journey,
             StringComparison.Ordinal);
 
-        var resources = XDocument.Load(RepoFile("src", "PodWin.App", "Strings", "en-US", "Resources.resw"));
-        string ValueOf(string key) => resources.Root!.Elements("data")
-            .Single(element => (string?)element.Attribute("name") == key).Element("value")!.Value;
-        Assert.Contains($"$completed = '{ValueOf("ImagePullSucceeded")}'", journey, StringComparison.Ordinal);
-        Assert.Contains($"$failedNotice = '{ValueOf("OperationFailedImagePull")}'", journey, StringComparison.Ordinal);
-        Assert.Contains($"$canceledStatus = '{ValueOf("ImagePullCanceled")}'", journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "$completed = $pullCompleted", journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "$failedNotice = Get-ExpectedUiText (Get-ResourceValue 'OperationFailedImagePull')",
+            journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "$canceledStatus = Get-ExpectedUiText (Get-ResourceValue 'ImagePullCanceled')",
+            journey, StringComparison.Ordinal);
         Assert.DoesNotContain("$failedStatus", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("the image pull failure status", journey, StringComparison.Ordinal);
 
@@ -9972,7 +10090,9 @@ public sealed class NativeSmokeRuntimeTests
         var completedCalls = Step("Assert-Calls 2 $pullTrace", completedShot);
         var failBox = Step("Open-ImagePullDialog 'example.invalid/podwin/failing:fixture'", completedCalls);
         var failConsent = Step("'pull consent title (failure)'", failBox);
-        var failNotice = Step("Wait-ForUi { Visible-Name 'Operation failed' } 'visible failure outcome title'", failConsent);
+        var failNotice = Step(
+            "Wait-ForUi { Visible-Name $operationFailedTitle } 'visible failure outcome title'",
+            failConsent);
         var failMessage = Step("Wait-ForUi { By-Name $failedNotice } 'the honest image pull failure message'", failNotice);
         var failAbsent = Step("Wait-InViewport { By-Id 'ImagePullRefresh' } 'the failed pull refresh action'", failMessage);
         var failStatus = Step("'the duplicate stale inventory sentence hidden behind the failed pull outcome'", failAbsent);
@@ -9984,7 +10104,9 @@ public sealed class NativeSmokeRuntimeTests
         var declineMessage = Step("'the declined new pull draft leaves no stale outcome'", declineNotice);
         var declineCalls = Step("Assert-Calls 2 $failTrace", declineMessage);
         var cancelConfirm = Step("'pull consent title (cancel)'", declineCalls);
-        var cancelProgress = Step("Wait-ForUi { By-NamePrefix 'Downloading: latest layer' } 'the in-flight pull progress'", cancelConfirm);
+        var cancelProgress = Step(
+            "Wait-ForUi { By-NamePrefix $progressPrefix } 'the in-flight pull progress'",
+            cancelConfirm);
         var clearedNotice = Step("'the previous pull failure notice cleared on the confirmed retry'", cancelProgress);
         var inProgressShot = Step("Save-DetailsScreenshot 'image-pull-in-progress'", clearedNotice);
         var cancelInvoke = Step("Invoke-Button 'ImagePullCancel'", inProgressShot);
