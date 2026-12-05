@@ -19,7 +19,7 @@ host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300),
 x64, PodWin can discover sessions, read inventory,
 inspect container and image details, follow bounded container logs, read
 network lists and inspect data, and read volume lists and details in both
-Direct and Store builds. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Events remain Core-only. Both builds can manage their PodWin-owned session (create, reconnect,
+Direct and Store builds. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete. Both builds can manage their PodWin-owned session (create, reconnect,
 check state, terminate, and close), pull images, and use the qualified
 agent-sandbox route. Network list and inspect reads are supported in either
 build after that channel-owned session is confirmed Running. On WSLc 3.0.5,
