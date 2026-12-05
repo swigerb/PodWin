@@ -7960,6 +7960,17 @@ function Get-RealizedListItems($List) {
     @($List.FindAll([System.Windows.Automation.TreeScope]::Children, $condition))
 }
 
+function Assert-ImageRealizedRowMinimum(
+    $List,
+    [int] $Minimum,
+    [string] $Description) {
+    $rows = @(Wait-ForUi {
+        $current = @(Get-RealizedListItems $List)
+        if ($current.Count -ge $Minimum) { $current }
+    } "$Description to realize at least $Minimum image rows")
+    Write-Host "PASS: $Description realized $($rows.Count) image rows (minimum $Minimum)."
+}
+
 function Get-RowTexts($Row) {
     $text = [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text)
@@ -8694,7 +8705,8 @@ function Assert-LargeInventory {
     $script:phase = 'images unchanged refresh retention'
     Select-Navigation 'NavigateImages' 'Images navigation after containers refresh retention'
     $null = Wait-ForUi { $title = By-Id 'PageTitle'; $title -and $title.Current.Name -eq 'Images' } 'the Images page'
-    $null = Assert-InventoryViewport 'ImageInventory'
+    $imageList = Assert-InventoryViewport 'ImageInventory'
+    Assert-ImageRealizedRowMinimum $imageList 2 'LargeInventory Images Text200'
     Assert-PinnedInventory 'Images' 'ImageInventoryHeader' 'ImageInventory'
     Assert-CompactUnknownImageUsage (By-Id 'ImageInventory')
     $largeImageTrace = "$connectedTrace,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images"
@@ -9301,6 +9313,7 @@ function Assert-PseudoLocaleImageEnvironmentFit {
     Select-Navigation 'NavigateImages' 'pseudo-localized Images navigation'
     $null = Wait-ForUi { By-Id 'ImagesPageReady' } 'pseudo image inventory'
     $imageList = Wait-ForUi { By-Id 'ImageInventory' } 'pseudo image inventory list'
+    Assert-ImageRealizedRowMinimum $imageList 1 'Pseudo-locale Images at 900x640 Text200'
     $smokeImage = Wait-ForUi {
         $row = Find-RowByText $imageList 'smoke'
         if ($row -and (Test-VisibleBounds $row $imageList.Current.BoundingRectangle)) { $row }

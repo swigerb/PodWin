@@ -26,4 +26,11 @@ internal static class BoundedViewport
         Func<double> share) =>
         host.SizeChanged += (_, args) => viewport.MaxHeight =
             Cap(args.NewSize.Height, share());
+
+    public static void Attach(
+        ScrollViewer viewport,
+        FrameworkElement host,
+        Func<double, double> maximumHeight) =>
+        host.SizeChanged += (_, args) => viewport.MaxHeight =
+            maximumHeight(args.NewSize.Height);
 }
