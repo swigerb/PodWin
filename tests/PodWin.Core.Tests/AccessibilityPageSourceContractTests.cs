@@ -551,6 +551,7 @@ public sealed class AccessibilityPageSourceContractTests
         Assert.Contains(
             "uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;",
             code, StringComparison.Ordinal);
+        AssertSingleMethodHeader(code, "TextScaleFactor_Changed");
         var scaleChange = Regex.Match(code,
             @"(?ms)^    private void TextScaleFactor_Changed\(.*?^    \}").Value;
         var expectedScaleChange = """
@@ -565,6 +566,7 @@ public sealed class AccessibilityPageSourceContractTests
         Assert.Equal(
             NormalizeMethodBody(expectedScaleChange),
             NormalizeMethodBody(scaleChange));
+        AssertSingleMethodHeader(code, "UpdateImagesControlsCap");
         var update = Regex.Match(code,
             @"(?ms)^    private void UpdateImagesControlsCap\(.*?^    \}").Value;
         var expectedUpdate = """
@@ -741,6 +743,20 @@ public sealed class AccessibilityPageSourceContractTests
 
     private static XElement? Named(XDocument document, string name) =>
         document.Descendants().SingleOrDefault(element => (string?)element.Attribute(xaml + "Name") == name);
+
+    private static void AssertSingleMethodHeader(string code, string methodName)
+    {
+        MatchCollection matches = Regex.Matches(
+            code, $@"(?m)^    private void {Regex.Escape(methodName)}\(");
+        string locations = matches.Count == 0
+            ? "none"
+            : string.Join(", ", matches.Cast<Match>().Select(
+                match => code[..match.Index].Count(character => character == '\n') + 1));
+
+        Assert.True(
+            matches.Count == 1,
+            $"Expected exactly one live '{methodName}' header; found {matches.Count} at line(s) {locations}.");
+    }
 
     private static string NormalizeMethodBody(string body) =>
         string.Join('\n',
