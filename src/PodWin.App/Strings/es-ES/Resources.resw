@@ -1816,13 +1816,13 @@
     <value>Descargar</value>
   </data>
   <data name="ShellUpdateDownloadBadge" xml:space="preserve">
-    <value>Versión Direct · GitHub Releases</value>
+    <value>Direct</value>
   </data>
   <data name="ShellUpdateDownloadSummary" xml:space="preserve">
     <value>Descarga la actualización desde GitHub Releases sin instalarla ni reiniciar PodWin.</value>
   </data>
   <data name="ShellUpdateRestartBadge" xml:space="preserve">
-    <value>Versión Direct · Cierra PodWin</value>
+    <value>Direct</value>
   </data>
   <data name="ShellUpdateRestartSummary" xml:space="preserve">
     <value>Cierra PodWin ahora, aplica la actualización descargada y reinicia PodWin.</value>
@@ -2576,7 +2576,7 @@
     <value>Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si lo hubiera abierto usted mismo. Puede desactivarlo aquí, en Configuración &gt; Aplicaciones &gt; Inicio, o en la pestaña Aplicaciones de inicio del Administrador de tareas.</value>
   </data>
   <data name="LaunchAtSignInConsentBadge" xml:space="preserve">
-    <value>Versión de Microsoft Store · Tarea de inicio de Windows</value>
+    <value>Microsoft Store</value>
   </data>
   <data name="LaunchAtSignInConsentSummary" xml:space="preserve">
     <value>Pide a Windows que inicie PodWin al iniciar sesión.</value>
@@ -2639,13 +2639,13 @@
     <value>¿Registrar PodWin para que se inicie al iniciar sesión?</value>
   </data>
   <data name="DirectStartupConsentBadge" xml:space="preserve">
-    <value>Versión Direct · Clave Run de Windows</value>
+    <value>Direct</value>
   </data>
   <data name="DirectStartupConsentSummary" xml:space="preserve">
     <value>Registra el comando mostrado en su clave Run de Windows si Windows permite el inicio.</value>
   </data>
   <data name="DirectStartupConsentMessage" xml:space="preserve">
-    <value>Permita que PodWin registre este comando en su clave Run de Windows: {0}
+    <value>Permita que PodWin registre el comando mostrado en su clave Run de Windows.
 
 Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si lo abriera usted mismo. Esto no se conecta a un entorno de contenedores. Puede desactivarlo aquí o en Configuración de Windows &gt; Aplicaciones &gt; Inicio o en Administrador de tareas &gt; Aplicaciones de inicio. No se invalidarán las restricciones de Windows existentes.</value>
   </data>
@@ -5530,4 +5530,14 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ImagesMutationItemInUse" xml:space="preserve"><value>{0}: no se pudo eliminar porque la imagen está en uso.</value></data>
   <data name="ImagesMutationItemSessionMissing" xml:space="preserve"><value>{0}: no se pudo eliminar porque no se encontró la sesión seleccionada.</value></data>
   <data name="ImagesMutationItemMissing" xml:space="preserve"><value>{0}: no se pudo eliminar porque no se encontró la imagen.</value></data>
+  <!-- AUD-19 (Track 4) -->
+  <data name="DirectStartupConsentCommandLabel" xml:space="preserve"><value>Comando</value></data>
+  <data name="DirectStartupConsentSourceEffect" xml:space="preserve"><value>Clave Run de Windows</value></data>
+  <data name="DistributionConsentSourceEffectLabel" xml:space="preserve"><value>Origen / efecto</value></data>
+  <data name="LaunchAtSignInConsentSourceEffect" xml:space="preserve"><value>Tarea de inicio de Windows</value></data>
+  <data name="SessionPickerExternalHelpText" xml:space="preserve"><value>Elija una sesión externa de WSLc a la que conectarse.</value></data>
+  <data name="SessionPickerExternalName" xml:space="preserve"><value>Sesión de WSLc existente</value></data>
+  <data name="SessionPickerNoExternalSessions" xml:space="preserve"><value>No se detectaron sesiones externas de WSLc</value></data>
+  <data name="ShellUpdateDownloadSourceEffect" xml:space="preserve"><value>GitHub Releases</value></data>
+  <data name="ShellUpdateRestartSourceEffect" xml:space="preserve"><value>Reinicia PodWin</value></data>
 </root>

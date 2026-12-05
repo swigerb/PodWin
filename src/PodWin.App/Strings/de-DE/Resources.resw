@@ -1780,13 +1780,13 @@
     <value>Herunterladen</value>
   </data>
   <data name="ShellUpdateDownloadBadge" xml:space="preserve">
-    <value>Direktversion · GitHub Releases</value>
+    <value>Direkt</value>
   </data>
   <data name="ShellUpdateDownloadSummary" xml:space="preserve">
     <value>Laden Sie das Update von GitHub Releases herunter, ohne es zu installieren oder PodWin neu zu starten.</value>
   </data>
   <data name="ShellUpdateRestartBadge" xml:space="preserve">
-    <value>Direct-Version · Schließt PodWin</value>
+    <value>Direkt</value>
   </data>
   <data name="ShellUpdateRestartSummary" xml:space="preserve">
     <value>Schließt PodWin jetzt, wendet das heruntergeladene Update an und startet PodWin neu.</value>
@@ -2540,7 +2540,7 @@
     <value>Wenn Windows dies zulässt, startet PodWin jedes Mal, wenn Sie sich anmelden, so als hätten Sie es selbst geöffnet. Sie können dies hier, in Einstellungen > Apps > Autostart oder auf der Registerkarte „Autostart-Apps“ im Task-Manager deaktivieren.</value>
   </data>
   <data name="LaunchAtSignInConsentBadge" xml:space="preserve">
-    <value>Microsoft Store Version · Windows-Startaufgabe</value>
+    <value>Microsoft Store</value>
   </data>
   <data name="LaunchAtSignInConsentSummary" xml:space="preserve">
     <value>Fordert Windows auf, PodWin zu starten, wenn Sie sich anmelden.</value>
@@ -2603,13 +2603,13 @@
     <value>PodWin für den Start bei der Anmeldung registrieren?</value>
   </data>
   <data name="DirectStartupConsentBadge" xml:space="preserve">
-    <value>Direktversion · Windows Run Key</value>
+    <value>Direkt</value>
   </data>
   <data name="DirectStartupConsentSummary" xml:space="preserve">
     <value>Registriert den angezeigten Befehl in Ihrem Windows Run-Schlüssel, wenn Windows das Starten erlaubt.</value>
   </data>
   <data name="DirectStartupConsentMessage" xml:space="preserve">
-    <value>Darf PodWin diesen Befehl in Ihrem Windows-Ausführungsschlüssel registrieren: {0}
+    <value>Darf PodWin den angezeigten Befehl in Ihrem Windows-Ausführungsschlüssel registrieren.
 
 Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten Sie es selbst geöffnet. Dadurch wird keine Verbindung mit einer Containerumgebung hergestellt. Sie können dies hier oder unter Windows-Einstellungen &gt; Apps &gt; Autostart bzw. Task-Manager &gt; Autostart-Apps deaktivieren. Bestehende Windows-Einschränkungen werden nicht außer Kraft gesetzt.</value>
   </data>
@@ -5492,4 +5492,14 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerResourceUsageRefresh.AutomationProperties.Name" xml:space="preserve"><value>Ressourcenverbrauch nach Bestätigung aktualisieren</value></data>
   <data name="ContainerResourceUsageClose.Content" xml:space="preserve"><value>Schließen</value></data>
   <data name="ContainerResourceUsageClose.AutomationProperties.Name" xml:space="preserve"><value>Ressourcenverbrauch schließen</value></data>
+  <!-- AUD-19 (Track 4) -->
+  <data name="DirectStartupConsentCommandLabel" xml:space="preserve"><value>Befehl</value></data>
+  <data name="DirectStartupConsentSourceEffect" xml:space="preserve"><value>Windows-Ausführungsschlüssel</value></data>
+  <data name="DistributionConsentSourceEffectLabel" xml:space="preserve"><value>Quelle / Auswirkung</value></data>
+  <data name="LaunchAtSignInConsentSourceEffect" xml:space="preserve"><value>Windows-Startaufgabe</value></data>
+  <data name="SessionPickerExternalHelpText" xml:space="preserve"><value>Wählen Sie eine externe WSLc-Sitzung aus, um eine Verbindung herzustellen.</value></data>
+  <data name="SessionPickerExternalName" xml:space="preserve"><value>Vorhandene WSLc-Sitzung</value></data>
+  <data name="SessionPickerNoExternalSessions" xml:space="preserve"><value>Keine externen WSLc-Sitzungen gefunden</value></data>
+  <data name="ShellUpdateDownloadSourceEffect" xml:space="preserve"><value>GitHub Releases</value></data>
+  <data name="ShellUpdateRestartSourceEffect" xml:space="preserve"><value>Startet PodWin neu</value></data>
 </root>

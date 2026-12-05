@@ -1815,13 +1815,13 @@
     <value>ダウンロード</value>
   </data>
   <data name="ShellUpdateDownloadBadge" xml:space="preserve">
-    <value>直接配布版 · GitHub Releases</value>
+    <value>直接配布</value>
   </data>
   <data name="ShellUpdateDownloadSummary" xml:space="preserve">
     <value>GitHub Releases から更新プログラムをダウンロードします。インストールや PodWin の再起動は行いません。</value>
   </data>
   <data name="ShellUpdateRestartBadge" xml:space="preserve">
-    <value>直接配布版 · PodWin を閉じます</value>
+    <value>直接配布</value>
   </data>
   <data name="ShellUpdateRestartSummary" xml:space="preserve">
     <value>PodWin を今すぐ閉じ、ダウンロード済みの更新プログラムを適用してから、PodWin を再起動します。</value>
@@ -2575,7 +2575,7 @@
     <value>Windows が許可すると、サインインするたびに、自分で開いた場合と同じように PodWin が起動します。この設定は、この画面、[設定] &gt; [アプリ] &gt; [スタートアップ]、またはタスク マネージャーの [スタートアップ アプリ] タブでオフにできます。</value>
   </data>
   <data name="LaunchAtSignInConsentBadge" xml:space="preserve">
-    <value>Microsoft Store 版 · Windows スタートアップ タスク</value>
+    <value>Microsoft Store</value>
   </data>
   <data name="LaunchAtSignInConsentSummary" xml:space="preserve">
     <value>サインイン時に PodWin を起動するよう Windows に要求します。</value>
@@ -2638,13 +2638,13 @@
     <value>サインイン時に起動するよう PodWin を登録しますか？</value>
   </data>
   <data name="DirectStartupConsentBadge" xml:space="preserve">
-    <value>直接配布版 · Windows Run キー</value>
+    <value>直接配布</value>
   </data>
   <data name="DirectStartupConsentSummary" xml:space="preserve">
     <value>Windows がスタートアップを許可する場合、表示されたコマンドを Windows Run キーに登録します。</value>
   </data>
   <data name="DirectStartupConsentMessage" xml:space="preserve">
-    <value>PodWin が次のコマンドを Windows Run キーに登録することを許可しますか？ {0}
+    <value>PodWin が表示されたコマンドを Windows Run キーに登録することを許可しますか。
 
 Windows が許可すると、サインインするたびに、自分で開いた場合と同じように PodWin が起動します。コンテナー環境には接続しません。この設定は、この画面、Windows の [設定] &gt; [アプリ] &gt; [スタートアップ]、またはタスク マネージャーの [スタートアップ アプリ] でオフにできます。既存の Windows の制限は上書きされません。</value>
   </data>
@@ -5529,4 +5529,14 @@ ID: {1}
   <data name="ImagesMutationItemInUse" xml:space="preserve"><value>{0}: イメージが使用中のため、削除に失敗しました。</value></data>
   <data name="ImagesMutationItemSessionMissing" xml:space="preserve"><value>{0}: 選択したセッションが見つからないため、削除に失敗しました。</value></data>
   <data name="ImagesMutationItemMissing" xml:space="preserve"><value>{0}: イメージが見つからないため、削除に失敗しました。</value></data>
+  <!-- AUD-19 (Track 4) -->
+  <data name="DirectStartupConsentCommandLabel" xml:space="preserve"><value>コマンド</value></data>
+  <data name="DirectStartupConsentSourceEffect" xml:space="preserve"><value>Windows Run キー</value></data>
+  <data name="DistributionConsentSourceEffectLabel" xml:space="preserve"><value>ソース / 効果</value></data>
+  <data name="LaunchAtSignInConsentSourceEffect" xml:space="preserve"><value>Windows スタートアップ タスク</value></data>
+  <data name="SessionPickerExternalHelpText" xml:space="preserve"><value>接続する外部 WSLc セッションを選択します。</value></data>
+  <data name="SessionPickerExternalName" xml:space="preserve"><value>既存の WSLc セッション</value></data>
+  <data name="SessionPickerNoExternalSessions" xml:space="preserve"><value>外部 WSLc セッションは検出されませんでした</value></data>
+  <data name="ShellUpdateDownloadSourceEffect" xml:space="preserve"><value>GitHub Releases</value></data>
+  <data name="ShellUpdateRestartSourceEffect" xml:space="preserve"><value>PodWin を再起動します</value></data>
 </root>

@@ -890,6 +890,104 @@ public sealed class SessionLaunchFlowViewModelTests
         return viewModel;
     }
 
+    [Fact]
+    public void SessionPickerProjectsVisibleAccessibleEmptyState()
+    {
+        var viewModel = CreateViewModel(new FakeActions());
+
+        viewModel.ApplyDiscoveredSessions([]);
+
+        Assert.Empty(viewModel.ExternalSessions);
+        Assert.False(viewModel.HasExternalSessions);
+        Assert.False(viewModel.SessionPickerIsEnabled);
+        Assert.True(viewModel.SessionPickerShowsEmptyState);
+        Assert.Equal("No external WSLc sessions discovered", viewModel.SessionPickerName);
+        Assert.Equal("No external WSLc sessions discovered", viewModel.SessionPickerHelpText);
+        Assert.Equal("No external WSLc sessions discovered", viewModel.SessionPickerPlaceholderText);
+    }
+
+    [Fact]
+    public void SessionPickerExcludesTheOwnedTargetAndKeepsExternalTargets()
+    {
+        var viewModel = CreateViewModel(new FakeActions { Target = target, State = SessionState.Running });
+        var external = new RuntimeSession(41, "external");
+
+        viewModel.ApplyDiscoveredSessions([target, external]);
+
+        Assert.Equal([external], viewModel.ExternalSessions);
+        Assert.True(viewModel.HasExternalSessions);
+        Assert.True(viewModel.SessionPickerIsEnabled);
+        Assert.False(viewModel.SessionPickerShowsEmptyState);
+        Assert.Equal("Existing WSLc session", viewModel.SessionPickerName);
+        Assert.Equal("Choose an external WSLc session to connect to.", viewModel.SessionPickerHelpText);
+
+        viewModel.ApplyDiscoveredSessions([target]);
+
+        Assert.Empty(viewModel.ExternalSessions);
+        Assert.False(viewModel.HasExternalSessions);
+    }
+
+    [Theory]
+    [InlineData("connecting")]
+    [InlineData("closing")]
+    [InlineData("busy")]
+    [InlineData("updating")]
+    public void SessionPickerIsDisabledWhileTheShellCannotUseTheRuntime(string shellState)
+    {
+        var viewModel = CreateViewModel(new FakeActions());
+        viewModel.ApplyDiscoveredSessions([new RuntimeSession(41, "external")]);
+
+        viewModel.SetCanUseRuntime(false);
+
+        Assert.False(viewModel.CanUseRuntime, shellState);
+        Assert.False(viewModel.SessionPickerIsEnabled, shellState);
+        Assert.True(viewModel.HasExternalSessions, shellState);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void SessionPickerRequiresExternalSessionsAndRuntimeAvailability(
+        bool hasExternalSessions, bool canUseRuntime)
+    {
+        var viewModel = CreateViewModel(new FakeActions());
+        viewModel.ApplyDiscoveredSessions(
+            hasExternalSessions ? [new RuntimeSession(41, "external")] : []);
+        viewModel.SetCanUseRuntime(canUseRuntime);
+
+        Assert.Equal(hasExternalSessions && canUseRuntime, viewModel.SessionPickerIsEnabled);
+    }
+
+    [Fact]
+    public void OwnedTargetChangeRefreshesTheFilteredPicker()
+    {
+        var actions = new FakeActions();
+        var viewModel = CreateViewModel(actions);
+        var external = new RuntimeSession(41, "external");
+        viewModel.ApplyDiscoveredSessions([target, external]);
+        Assert.Equal([target, external], viewModel.ExternalSessions);
+
+        actions.Target = target;
+        actions.SignalStateChanged(SessionState.Running);
+
+        Assert.Equal([external], viewModel.ExternalSessions);
+    }
+
+    [Fact]
+    public void OwnedConnectionRequestUsesOwnedPathWhileExternalRequestsUsePicker()
+    {
+        var actions = new FakeActions { Target = target, State = SessionState.Running };
+        var viewModel = CreateViewModel(actions);
+        var external = new RuntimeSession(41, "external");
+        viewModel.ApplyDiscoveredSessions([target, external]);
+
+        Assert.Equal(SessionPickerConnectionTarget.Owned, viewModel.ResolveConnectionTarget(target));
+        Assert.Equal(SessionPickerConnectionTarget.External, viewModel.ResolveConnectionTarget(external));
+        Assert.Equal(SessionPickerConnectionTarget.Invalid,
+            viewModel.ResolveConnectionTarget(new RuntimeSession(42, "stale")));
+    }
+
     // Mirrors MainWindow.ApplySessionStatus so the projection tests exercise the production mapping.
     private static SessionStatusSummary ProjectConnected(SessionLaunchFlowViewModel viewModel, RuntimeSession connected) =>
         SessionStatusViewModel.Calculate(new SessionStatusInput(

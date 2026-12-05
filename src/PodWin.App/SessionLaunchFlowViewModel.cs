@@ -6,6 +6,7 @@ using PodWin.Presentation;
 namespace PodWin.App;
 
 public enum SessionLaunchAction { Create, Reconnect, Observe, Terminate }
+public enum SessionPickerConnectionTarget { External, Owned, Invalid }
 
 internal static class RetainedSessionRequestResolver
 {
@@ -132,6 +133,9 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     private string? storageFailureMessage;
     private string? repairableStoragePath;
     private bool consolidatedConnectAuthorized;
+    private bool canUseRuntime = true;
+    private IReadOnlyList<RuntimeSession> discoveredSessions = [];
+    private IReadOnlyList<RuntimeSession> externalSessions = [];
     private int disposed;
 
     public SessionLaunchFlowViewModel(
@@ -156,6 +160,19 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     }
 
     public RuntimeSession? Target => actions.Target;
+    public IReadOnlyList<RuntimeSession> ExternalSessions => externalSessions;
+    public bool HasExternalSessions => ExternalSessions.Count > 0;
+    public bool CanUseRuntime => canUseRuntime;
+    public bool SessionPickerIsEnabled => HasExternalSessions && CanUseRuntime;
+    public bool SessionPickerShowsEmptyState => !HasExternalSessions;
+    public string SessionPickerName => strings.GetString(HasExternalSessions
+        ? "SessionPickerExternalName"
+        : "SessionPickerNoExternalSessions");
+    public string SessionPickerHelpText => strings.GetString(HasExternalSessions
+        ? "SessionPickerExternalHelpText"
+        : "SessionPickerNoExternalSessions");
+    public string SessionPickerPlaceholderText => strings.GetString(
+        HasExternalSessions ? "ShellSessionsChoose" : "SessionPickerNoExternalSessions");
     public string? RepairableStoragePath => repairableStoragePath;
     public SessionState State => stateUncertain ? SessionState.Unknown : state;
     public string? RecoveryText => FlowState == SessionLaunchFlowState.OutcomeUnknown
@@ -188,6 +205,45 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
 
     [ObservableProperty]
     public partial SessionLaunchFlowState FlowState { get; private set; }
+
+    public void SetCanUseRuntime(bool value)
+    {
+        if (canUseRuntime == value)
+            return;
+        canUseRuntime = value;
+        OnPropertyChanged(nameof(CanUseRuntime));
+        OnPropertyChanged(nameof(SessionPickerIsEnabled));
+    }
+
+    public void ApplyDiscoveredSessions(IReadOnlyList<RuntimeSession>? sessions)
+    {
+        discoveredSessions = sessions?.ToArray() ?? [];
+        RefreshExternalSessions();
+    }
+
+    public void RefreshExternalSessions()
+    {
+        var refreshed = discoveredSessions.Where(session => session != Target).ToArray();
+        if (externalSessions.SequenceEqual(refreshed))
+            return;
+        externalSessions = refreshed;
+        OnPropertyChanged(nameof(ExternalSessions));
+        OnPropertyChanged(nameof(HasExternalSessions));
+        OnPropertyChanged(nameof(SessionPickerIsEnabled));
+        OnPropertyChanged(nameof(SessionPickerShowsEmptyState));
+        OnPropertyChanged(nameof(SessionPickerName));
+        OnPropertyChanged(nameof(SessionPickerHelpText));
+        OnPropertyChanged(nameof(SessionPickerPlaceholderText));
+    }
+
+    public SessionPickerConnectionTarget ResolveConnectionTarget(RuntimeSession requested)
+    {
+        if (Target == requested && State == SessionState.Running && !IsBusy)
+            return SessionPickerConnectionTarget.Owned;
+        return ExternalSessions.Contains(requested)
+            ? SessionPickerConnectionTarget.External
+            : SessionPickerConnectionTarget.Invalid;
+    }
 
     public Task<SessionLaunchFlowState> CreateAsync(
         SessionCreationRequest request, Func<SessionLaunchConfirmation, CancellationToken, Task<bool>> confirm,
@@ -434,15 +490,20 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
 
     private void OnActionsStateChanged(SessionState changedState)
     {
-        if (changedState != SessionState.Stopped)
-            return;
         if (synchronizationContext is not null &&
             !ReferenceEquals(SynchronizationContext.Current, synchronizationContext))
         {
-            synchronizationContext.Post(_ => ApplyAuthoritativeStopped(), null);
+            synchronizationContext.Post(_ =>
+            {
+                RefreshExternalSessions();
+                if (changedState == SessionState.Stopped)
+                    ApplyAuthoritativeStopped();
+            }, null);
             return;
         }
-        ApplyAuthoritativeStopped();
+        RefreshExternalSessions();
+        if (changedState == SessionState.Stopped)
+            ApplyAuthoritativeStopped();
     }
 
     private void ApplyAuthoritativeStopped()

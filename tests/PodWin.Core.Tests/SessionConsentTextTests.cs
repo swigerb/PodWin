@@ -239,7 +239,7 @@ public sealed class SessionConsentTextTests
 
         var stopped = SessionConsentText.Exit(LocalizationTests.English, target, SessionState.Stopped);
         Assert.Equal(
-            "This session is stopped. Closing releases PodWin's owner of it. Disks are retained. External sessions are not terminated.",
+            "This session is stopped. Closing releases PodWin's ownership of it. Disks are retained. External sessions are not terminated.",
             stopped.Explanation);
         Assert.Equal(
             LocalizationTests.English.GetString("OwnedSessionExitStoppedExplanation"),
@@ -254,6 +254,7 @@ public sealed class SessionConsentTextTests
         Assert.Equal(
             LocalizationTests.English.GetString("OwnedSessionExitExplanation"),
             unknown.Explanation);
+        Assert.Contains("PodWin's ownership of this session", unknown.Explanation);
     }
 
     [Fact]

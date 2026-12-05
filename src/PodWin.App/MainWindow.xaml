@@ -2,6 +2,7 @@
     x:Class="PodWin.App.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:PodWin.App"
     xmlns:presentation="using:PodWin.Presentation"
     Title="PodWin">
     <Grid x:Name="Root" Loaded="Root_Loaded" SizeChanged="Root_SizeChanged"
@@ -172,11 +173,32 @@
                                                                Style="{StaticResource PodWinCaptionStyle}"
                                                                AutomationProperties.AutomationId="SessionCapabilityText" />
                                                 </Border>
-                                                <ComboBox x:Name="SessionPicker" x:Uid="ShellSessionPicker"
-                                                          DisplayMemberPath="Name"
-                                                          HorizontalAlignment="Stretch"
-                                                          AccessKey="W"
-                                                          AutomationProperties.AutomationId="SessionPicker" />
+                                                <ContentControl HorizontalAlignment="Stretch"
+                                                                HorizontalContentAlignment="Stretch"
+                                                                IsTabStop="False"
+                                                                IsEnabled="{x:Bind sessionFlow.SessionPickerIsEnabled, Mode=OneWay}">
+                                                    <Grid>
+                                                        <ComboBox x:Name="SessionPicker" x:Uid="ShellSessionPicker"
+                                                                  DisplayMemberPath="Name"
+                                                                  HorizontalAlignment="Stretch"
+                                                                  PlaceholderText="{x:Bind sessionFlow.SessionPickerPlaceholderText, Mode=OneWay}"
+                                                                  AccessKey="W"
+                                                                  AutomationProperties.AutomationId="SessionPicker"
+                                                                  AutomationProperties.Name="{x:Bind sessionFlow.SessionPickerName, Mode=OneWay}"
+                                                                  AutomationProperties.HelpText="{x:Bind sessionFlow.SessionPickerHelpText, Mode=OneWay}" />
+                                                        <Border IsHitTestVisible="False"
+                                                                Padding="{StaticResource PodWinValueWellPadding}"
+                                                                Visibility="{x:Bind local:MainWindow.SessionPickerEmptyVisibility(sessionFlow.HasExternalSessions), Mode=OneWay}">
+                                                            <TextBlock x:Name="SessionPickerEmptyPlaceholder"
+                                                                       Text="{x:Bind sessionFlow.SessionPickerPlaceholderText, Mode=OneWay}"
+                                                                       Foreground="{ThemeResource TextFillColorDisabledBrush}"
+                                                                       Style="{StaticResource BodyTextBlockStyle}"
+                                                                       AutomationProperties.AutomationId="SessionPickerEmptyPlaceholder"
+                                                                       AutomationProperties.Name="{x:Bind sessionFlow.SessionPickerPlaceholderText, Mode=OneWay}"
+                                                                       AutomationProperties.AccessibilityView="Content" />
+                                                        </Border>
+                                                    </Grid>
+                                                </ContentControl>
                                                 <TextBlock x:Name="RuntimeText" Visibility="Collapsed"
                                                            TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
                                                            AutomationProperties.AutomationId="RuntimeText" />

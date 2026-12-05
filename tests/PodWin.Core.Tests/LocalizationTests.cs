@@ -2429,7 +2429,8 @@ public sealed class LocalizationTests
         // has no UIA peer, so neither is asserted here.
         string[] expectedAutomationIds = ["CommandPaletteButton", "SessionStatusButton",
             "SessionFlyoutScroll", "SessionFlyoutHeading",
-            "SessionFlyoutStatusBadge", "SessionCapabilityText", "SessionPicker", "RuntimeText",
+            "SessionFlyoutStatusBadge", "SessionCapabilityText", "SessionPicker",
+            "SessionPickerEmptyPlaceholder", "RuntimeText",
             "SessionFlyoutGuidance", "RetainedSessionStatusText", "OwnedSessionStatusText",
             "OwnedSessionRecoveryText", "ConnectButton", "SwitchSessionButton",
             "ObserveOwnedSessionButton", "DisconnectButton", "CreateOwnedSessionButton", "RemoveEmptySessionRoot",
@@ -2484,7 +2485,6 @@ public sealed class LocalizationTests
             ("ShellRuntimeVersion", "WSLc {0}"),
             ("ShellDisconnectHelp", "Clears PodWin's connection only. Nothing is read, stopped, or changed in the session."),
             ("ShellDisconnectedMessage", "PodWin cleared its connection. Nothing was read, stopped, or changed in the session. Choose Connect to read a session again."),
-            ("ShellSessionsNone", "No existing sessions"),
             ("ShellSessionsChoose", "Choose a session"),
             ("ShellDialogCancel", "Cancel"),
             ("ShellUpdateBusyTitle", "Update in progress"),
@@ -2528,6 +2528,7 @@ public sealed class LocalizationTests
         var source =
             SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs") +
             SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs") +
+            SourceTree.Read(@"src\PodWin.App\SessionLaunchFlowViewModel.cs") +
             SourceTree.Read(@"src\PodWin.Presentation\ShellFooterText.cs") +
             SourceTree.Read(@"src\PodWin.Presentation\CountText.cs") +
             SourceTree.Read(@"src\PodWin.Presentation\PaneFooterText.cs");
@@ -2988,6 +2989,15 @@ public sealed class LocalizationTests
         Assert.Equal(["Foo.Text"], literals.Select(literal => literal.Key));
     }
 
+    [Fact]
+    public void GetStringLiteralKeysDetectNestedSwitchAndMethodConditionArms()
+    {
+        var literals = GetStringLiteralKeys(
+            """strings.GetString(state switch { Ready => "ReadyKey.Text", _ => (x.Equals(true) ? "Nested.Text" : "Other") })""");
+
+        Assert.Equal(["ReadyKey.Text", "Nested.Text", "Other"], literals.Select(literal => literal.Key));
+    }
+
     private static List<(int Offset, string Key)> GetStringLiteralKeys(string source)
     {
         var literals = new List<(int Offset, string Key)>();
@@ -3018,7 +3028,8 @@ public sealed class LocalizationTests
         var depth = 1;
         for (var index = open + 1; index < source.Length && depth > 0; index++)
         {
-            if (TrySkipTriviaOrString(source, ref index, depth == 1, out var literal))
+            var captureLiteral = depth == 1 || IsConditionalLiteral(source, open, index);
+            if (TrySkipTriviaOrString(source, ref index, captureLiteral, out var literal))
             {
                 if (literal.HasValue)
                     literals.Add(literal.Value);
@@ -3031,6 +3042,14 @@ public sealed class LocalizationTests
                 return index;
         }
         return open;
+    }
+
+    private static bool IsConditionalLiteral(string source, int open, int index)
+    {
+        var expression = source.AsSpan((open + 1)..index);
+        return expression.IndexOf('?') >= 0 ||
+            expression.Contains(" switch ", StringComparison.Ordinal) ||
+            expression.IndexOf("=>", StringComparison.Ordinal) >= 0;
     }
 
     private static bool TrySkipTriviaOrString(
@@ -3089,8 +3108,10 @@ public sealed class LocalizationTests
         while (previous >= 0 && char.IsWhiteSpace(source[previous]))
             previous--;
         concatenated |= previous >= 0 && source[previous] == '+';
-        if (captureLiteral && !concatenated)
-            literal = (quote, verbatim ? raw.Replace("\"\"", "\"", StringComparison.Ordinal) : Regex.Unescape(raw));
+        var value = verbatim ? raw.Replace("\"\"", "\"", StringComparison.Ordinal) : Regex.Unescape(raw);
+        if (captureLiteral && !concatenated &&
+            Regex.IsMatch(value, @"\A[A-Za-z0-9_./-]+\z", RegexOptions.CultureInvariant))
+            literal = (quote, value);
         index = end;
         return true;
     }

@@ -633,9 +633,9 @@
   <data name="ShellUpdateDownloadTitle" xml:space="preserve"><value>Download PodWin {0}?</value></data>
   <data name="ShellUpdateDownloadMessage" xml:space="preserve"><value>Download this stable release from GitHub Releases? GitHub receives the request and your network address. No account or token is sent. Downloading does not install or restart PodWin.</value></data>
   <data name="ShellUpdateDownloadConfirm" xml:space="preserve"><value>Download</value></data>
-  <data name="ShellUpdateDownloadBadge" xml:space="preserve"><value>Direct version · GitHub Releases</value></data>
+  <data name="ShellUpdateDownloadBadge" xml:space="preserve"><value>Direct</value></data>
   <data name="ShellUpdateDownloadSummary" xml:space="preserve"><value>Downloads the update from GitHub Releases without installing it or restarting PodWin.</value></data>
-  <data name="ShellUpdateRestartBadge" xml:space="preserve"><value>Direct version · Closes PodWin</value></data>
+  <data name="ShellUpdateRestartBadge" xml:space="preserve"><value>Direct</value></data>
   <data name="ShellUpdateRestartSummary" xml:space="preserve"><value>Closes PodWin now, applies the downloaded update, and restarts PodWin.</value></data>
   <data name="ShellUpdateRestartSummaryOwned" xml:space="preserve"><value>Closes PodWin, terminates its owned session '{0}', applies the update, and restarts PodWin.</value></data>
   <data name="DistributionConsentChannelLabel" xml:space="preserve"><value>Channel</value></data>
@@ -873,7 +873,7 @@
   <data name="LaunchAtSignInNotApplied" xml:space="preserve"><value>Windows did not apply the change. The status above shows what Windows reports now.</value></data>
   <data name="LaunchAtSignInConsentTitle" xml:space="preserve"><value>Start PodWin when you sign in to Windows?</value></data>
   <data name="LaunchAtSignInConsentMessage" xml:space="preserve"><value>If Windows allows it, PodWin will start each time you sign in, just as if you had opened it yourself. You can turn this off here, in Settings &gt; Apps &gt; Startup, or on the Startup apps tab in Task Manager.</value></data>
-  <data name="LaunchAtSignInConsentBadge" xml:space="preserve"><value>Microsoft Store version · Windows startup task</value></data>
+  <data name="LaunchAtSignInConsentBadge" xml:space="preserve"><value>Microsoft Store</value></data>
   <data name="LaunchAtSignInConsentSummary" xml:space="preserve"><value>Asks Windows to start PodWin when you sign in.</value></data>
   <data name="LaunchAtSignInConsentPrimary" xml:space="preserve"><value>Start at sign-in</value></data>
   <data name="LaunchAtSignInConsentClose" xml:space="preserve"><value>Cancel</value></data>
@@ -894,9 +894,9 @@
   <data name="DirectStartupFailureRegistryAccess" xml:space="preserve"><value>The Windows startup setting could not be read or changed. Reopen Settings to check again.</value></data>
   <data name="DirectStartupConsentFailed" xml:space="preserve"><value>The startup confirmation could not be shown. Try again after closing other dialogs.</value></data>
   <data name="DirectStartupConsentTitle" xml:space="preserve"><value>Register PodWin to start at sign-in?</value></data>
-  <data name="DirectStartupConsentBadge" xml:space="preserve"><value>Direct version · Windows Run key</value></data>
+  <data name="DirectStartupConsentBadge" xml:space="preserve"><value>Direct</value></data>
   <data name="DirectStartupConsentSummary" xml:space="preserve"><value>Registers the displayed command in your Windows Run key if Windows allows startup.</value></data>
-  <data name="DirectStartupConsentMessage" xml:space="preserve"><value>Allow PodWin to register this command in your Windows Run key: {0}
+  <data name="DirectStartupConsentMessage" xml:space="preserve"><value>Allow PodWin to register the displayed command in your Windows Run key.
 
 If Windows allows it, PodWin will start each time you sign in, just as if you opened it yourself. This does not connect to a container environment. You can turn it off here or in Windows Settings &gt; Apps &gt; Startup or Task Manager &gt; Startup apps. Existing Windows restrictions will not be overridden.</value></data>
   <data name="AboutAppName" xml:space="preserve">
@@ -1878,8 +1878,8 @@ Metadata:
   <data name="NetworksConfirmRead" xml:space="preserve"><value>Read networks</value></data>
   <data name="NetworksConfirmCancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="OwnedSessionExitTitle" xml:space="preserve"><value>Close PodWin and release its session?</value></data>
-  <data name="OwnedSessionExitExplanation" xml:space="preserve"><value>Closing releases PodWin's owner of this session and may interrupt its workloads. Helper reads finish before release. Disks are retained. External sessions are not terminated. Background workload continuation is not guaranteed.</value></data>
-  <data name="OwnedSessionExitStoppedExplanation" xml:space="preserve"><value>This session is stopped. Closing releases PodWin's owner of it. Disks are retained. External sessions are not terminated.</value></data>
+  <data name="OwnedSessionExitExplanation" xml:space="preserve"><value>Closing releases PodWin's ownership of this session and may interrupt its workloads. Helper reads finish before release. Disks are retained. External sessions are not terminated. Background workload continuation is not guaranteed.</value></data>
+  <data name="OwnedSessionExitStoppedExplanation" xml:space="preserve"><value>This session is stopped. Closing releases PodWin's ownership of it. Disks are retained. External sessions are not terminated.</value></data>
   <data name="OwnedSessionUnknownExitTitle" xml:space="preserve"><value>Close PodWin and release its session after an unknown outcome?</value></data>      <data name="OwnedSessionUnknownExitExplanation" xml:space="preserve"><value>PodWin could not confirm the runtime identity or state of its requested session. Closing releases PodWin's retained owner handle and may interrupt workloads. Disks are retained. External sessions are not terminated. This does not confirm that the session stopped, and background workload continuation is not guaranteed.</value></data>
   <data name="OwnedSessionExitConfirm" xml:space="preserve"><value>Release and close</value></data>
   <data name="ShutdownClosingTitle" xml:space="preserve"><value>Closing PodWin</value></data>
@@ -2127,4 +2127,14 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ImagesPullOpenButton.AccessKey" xml:space="preserve"><value>P</value></data>
   <data name="ImagesPullOpenIdleLabel" xml:space="preserve"><value>Pull image…</value></data>
   <data name="ImagesPullOpenPullingLabel" xml:space="preserve"><value>Pulling…</value></data>
+  <!-- AUD-19 (Track 4) -->
+  <data name="DirectStartupConsentCommandLabel" xml:space="preserve"><value>Command</value></data>
+  <data name="DirectStartupConsentSourceEffect" xml:space="preserve"><value>Windows Run key</value></data>
+  <data name="DistributionConsentSourceEffectLabel" xml:space="preserve"><value>Source / Effect</value></data>
+  <data name="LaunchAtSignInConsentSourceEffect" xml:space="preserve"><value>Windows startup task</value></data>
+  <data name="SessionPickerExternalHelpText" xml:space="preserve"><value>Choose an external WSLc session to connect to.</value></data>
+  <data name="SessionPickerExternalName" xml:space="preserve"><value>Existing WSLc session</value></data>
+  <data name="SessionPickerNoExternalSessions" xml:space="preserve"><value>No external WSLc sessions discovered</value></data>
+  <data name="ShellUpdateDownloadSourceEffect" xml:space="preserve"><value>GitHub Releases</value></data>
+  <data name="ShellUpdateRestartSourceEffect" xml:space="preserve"><value>Restarts PodWin</value></data>
 </root>

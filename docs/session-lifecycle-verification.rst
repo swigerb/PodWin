@@ -132,7 +132,7 @@ Record the result of each step as **Pass** or **Fail**, with the observed text.
 8. **Close after a successful create.** With the session held, close PodWin.
    The dialog title is "Close PodWin and release its session?" and the fields
    identify the exact session and ID. The message reads "Closing releases
-   PodWin's owner of this session and may interrupt its workloads. Helper reads
+   PodWin's ownership of this session and may interrupt its workloads. Helper reads
    finish before release. Disks are retained. External sessions are not
    terminated. Background workload continuation is not guaranteed." Releasing
    the owner also releases the WSLc session registration while retaining the
