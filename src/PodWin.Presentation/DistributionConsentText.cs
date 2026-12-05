@@ -12,6 +12,7 @@ public static class DistributionConsentText
         strings,
         Format(strings, "ShellUpdateDownloadTitle", version),
         strings.GetString("ShellUpdateDownloadBadge"),
+        strings.GetString("ShellUpdateDownloadSourceEffect"),
         strings.GetString("ShellUpdateDownloadSummary"),
         strings.GetString("ShellUpdateDownloadMessage"),
         strings.GetString("ShellUpdateDownloadConfirm"),
@@ -21,6 +22,7 @@ public static class DistributionConsentText
         strings,
         Format(strings, "ShellUpdateRestartTitle", version),
         strings.GetString("ShellUpdateRestartBadge"),
+        strings.GetString("ShellUpdateRestartSourceEffect"),
         owned is null
             ? strings.GetString("ShellUpdateRestartSummary")
             : Format(strings, "ShellUpdateRestartSummaryOwned", owned.Name),
@@ -35,26 +37,32 @@ public static class DistributionConsentText
         strings,
         strings.GetString("DirectStartupConsentTitle"),
         strings.GetString("DirectStartupConsentBadge"),
+        strings.GetString("DirectStartupConsentSourceEffect"),
         strings.GetString("DirectStartupConsentSummary"),
-        Format(strings, "DirectStartupConsentMessage", command),
+        strings.GetString("DirectStartupConsentMessage"),
         strings.GetString("LaunchAtSignInConsentPrimary"),
-        strings.GetString("LaunchAtSignInConsentClose"));
+        strings.GetString("LaunchAtSignInConsentClose"),
+        new ConsentField(strings.GetString("DirectStartupConsentCommandLabel"), command, Monospace: true));
 
     public static ConsentContent StoreStartup(IUiStrings strings) => Build(
         strings,
         strings.GetString("LaunchAtSignInConsentTitle"),
         strings.GetString("LaunchAtSignInConsentBadge"),
+        strings.GetString("LaunchAtSignInConsentSourceEffect"),
         strings.GetString("LaunchAtSignInConsentSummary"),
         strings.GetString("LaunchAtSignInConsentMessage"),
         strings.GetString("LaunchAtSignInConsentPrimary"),
         strings.GetString("LaunchAtSignInConsentClose"));
 
     private static ConsentContent Build(
-        IUiStrings strings, string title, string badge, string summary, string details, string primary, string close) => new(
+        IUiStrings strings, string title, string channel, string sourceEffect, string summary,
+        string details, string primary, string close, ConsentField? additional = null) => new(
         title,
         [
-            new ConsentField(strings.GetString("DistributionConsentChannelLabel"), badge),
-            new ConsentField(strings.GetString("DistributionConsentImpactLabel"), summary)
+            new ConsentField(strings.GetString("DistributionConsentChannelLabel"), channel),
+            new ConsentField(strings.GetString("DistributionConsentSourceEffectLabel"), sourceEffect),
+            new ConsentField(strings.GetString("DistributionConsentImpactLabel"), summary),
+            .. (additional is { } value ? new[] { value } : Array.Empty<ConsentField>())
         ],
         details, primary, close);
 

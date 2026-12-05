@@ -190,13 +190,12 @@ internal sealed class SessionFlyoutPresenter : IDisposable
 
     private void Picker_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (disposed || isSelectingSession)
+        if (disposed || isSelectingSession || parts.Picker.SelectedItem is not RuntimeSession)
             return;
-        if (callbacks.ConnectedSession() is null)
+        if (callbacks.ConnectedSession() is null && !callbacks.IsBusy())
         {
             callbacks.ClearConnection();
-            if (!callbacks.IsBusy())
-                callbacks.ShowDisconnectedSelectionNotice();
+            callbacks.ShowDisconnectedSelectionNotice();
         }
         callbacks.UpdateControls();
     }
@@ -340,6 +339,11 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         if (disposed || callbacks.IsClosing())
             return;
 
+        if (args.PropertyName == nameof(SessionLaunchFlowViewModel.FlowState))
+            sessionFlow.RefreshExternalSessions();
+        else if (args.PropertyName == nameof(SessionLaunchFlowViewModel.ExternalSessions))
+            SynchronizePicker();
+
         if (args.PropertyName == nameof(SessionLaunchFlowViewModel.FlowState) &&
             sessionFlow is { IsBusy: false, FlowState: SessionLaunchFlowState.Stopped })
             callbacks.ReportSessionFlow(SessionLaunchFlowState.Stopped);
@@ -475,22 +479,14 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         // the shell's explicit consent path. The guard keeps the resulting picker update from looking user-driven.
         if (!callbacks.CanUseRuntime() || callbacks.ConnectedSession() is not null)
             return;
-        var target = callbacks.DiscoveredSessions()?.FirstOrDefault(session => session == requested);
-        if (target is null)
+        var target = sessionFlow.ResolveConnectionTarget(requested);
+        if (target == SessionPickerConnectionTarget.Invalid)
         {
             callbacks.InvalidSelection();
             return;
         }
 
-        isSelectingSession = true;
-        try
-        {
-            parts.Picker.SelectedItem = target;
-        }
-        finally
-        {
-            isSelectingSession = false;
-        }
+        Select(target == SessionPickerConnectionTarget.Owned ? null : requested);
         await callbacks.ConnectSelectedAsync();
     }
 
@@ -656,7 +652,33 @@ internal sealed class SessionFlyoutPresenter : IDisposable
     private void Disconnect()
     {
         if (callbacks.CanUseRuntime() && callbacks.ConnectedSession() is not null)
+        {
             callbacks.Disconnect();
+            Select(null);
+        }
+    }
+
+    public void SelectConnectedSession(RuntimeSession? selected) => Select(selected);
+
+    private void SynchronizePicker()
+    {
+        var selected = parts.Picker.SelectedItem as RuntimeSession;
+        Select(sessionFlow.ExternalSessions.FirstOrDefault(session => session == selected));
+    }
+
+    private void Select(RuntimeSession? selectedItem)
+    {
+        isSelectingSession = true;
+        try
+        {
+            parts.Picker.ItemsSource = sessionFlow.ExternalSessions;
+            parts.Picker.PlaceholderText = sessionFlow.SessionPickerPlaceholderText;
+            parts.Picker.SelectedItem = selectedItem;
+        }
+        finally
+        {
+            isSelectingSession = false;
+        }
     }
 
     private static void SetValueIfChanged<T>(T current, T value, Action<T> apply)

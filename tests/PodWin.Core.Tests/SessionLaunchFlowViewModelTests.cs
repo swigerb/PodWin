@@ -890,6 +890,237 @@ public sealed class SessionLaunchFlowViewModelTests
         return viewModel;
     }
 
+    [Fact]
+    public void SessionPickerProjectsVisibleAccessibleEmptyState()
+    {
+        var viewModel = CreateViewModel(new FakeActions());
+
+        viewModel.ApplyDiscoveredSessions([]);
+
+        Assert.Empty(viewModel.ExternalSessions);
+        Assert.False(viewModel.HasExternalSessions);
+        Assert.False(viewModel.SessionPickerIsEnabled);
+        Assert.True(viewModel.SessionPickerShowsEmptyState);
+        Assert.Equal("No external WSLc sessions discovered", viewModel.SessionPickerName);
+        Assert.Equal("No external WSLc sessions discovered", viewModel.SessionPickerHelpText);
+        Assert.Equal("No external WSLc sessions discovered", viewModel.SessionPickerPlaceholderText);
+    }
+
+    [Fact]
+    public void SessionPickerProjectsNotStartedAndInProgressDiscoveryStates()
+    {
+        var viewModel = CreateViewModel(new FakeActions());
+
+        Assert.Equal(SessionDiscoveryState.NotStarted, viewModel.SessionDiscoveryState);
+        Assert.False(viewModel.SessionPickerIsEnabled);
+        Assert.Equal("Session discovery has not started", viewModel.SessionPickerPlaceholderText);
+
+        viewModel.BeginDiscovery();
+
+        Assert.Equal(SessionDiscoveryState.Discovering, viewModel.SessionDiscoveryState);
+        Assert.False(viewModel.SessionPickerIsEnabled);
+        Assert.Equal("Discovering sessions…", viewModel.SessionPickerName);
+        Assert.Equal("Discovering sessions…", viewModel.SessionPickerHelpText);
+        Assert.Equal("Discovering sessions…", viewModel.SessionPickerPlaceholderText);
+    }
+
+    [Fact]
+    public void FailedDiscoveryClearsSuccessfulPickerProjection()
+    {
+        var viewModel = CreateViewModel(new FakeActions());
+        var external = new RuntimeSession(41, "external");
+        viewModel.ApplyDiscoveredSessions([external]);
+        Assert.True(viewModel.SessionPickerIsEnabled);
+        Assert.Equal([external], viewModel.ExternalSessions);
+
+        viewModel.FailDiscovery();
+
+        Assert.Equal(SessionDiscoveryState.Failed, viewModel.SessionDiscoveryState);
+        Assert.Empty(viewModel.ExternalSessions);
+        Assert.False(viewModel.HasExternalSessions);
+        Assert.False(viewModel.SessionPickerIsEnabled);
+        Assert.True(viewModel.SessionPickerShowsEmptyState);
+        Assert.Equal("Couldn't discover sessions", viewModel.SessionPickerName);
+        Assert.Equal("Couldn't discover sessions", viewModel.SessionPickerHelpText);
+        Assert.Equal("Couldn't discover sessions", viewModel.SessionPickerPlaceholderText);
+    }
+
+    [Fact]
+    public void BeginDiscoveryClearsSuccessfulPickerProjection()
+    {
+        var viewModel = CreateViewModel(new FakeActions());
+        viewModel.ApplyDiscoveredSessions([new RuntimeSession(41, "external")]);
+        Assert.True(viewModel.SessionPickerIsEnabled);
+
+        viewModel.BeginDiscovery();
+
+        Assert.Equal(SessionDiscoveryState.Discovering, viewModel.SessionDiscoveryState);
+        Assert.Empty(viewModel.ExternalSessions);
+        Assert.False(viewModel.HasExternalSessions);
+        Assert.False(viewModel.SessionPickerIsEnabled);
+        Assert.Equal("Discovering sessions…", viewModel.SessionPickerPlaceholderText);
+    }
+
+    [Fact]
+    public void SessionPickerExcludesTheOwnedTargetAndKeepsExternalTargets()
+    {
+        var viewModel = CreateViewModel(new FakeActions { Target = target, State = SessionState.Running });
+        var external = new RuntimeSession(41, "external");
+
+        viewModel.ApplyDiscoveredSessions([target, external]);
+
+        Assert.Equal([external], viewModel.ExternalSessions);
+        Assert.True(viewModel.HasExternalSessions);
+        Assert.True(viewModel.SessionPickerIsEnabled);
+        Assert.False(viewModel.SessionPickerShowsEmptyState);
+        Assert.Equal("Existing WSLc session", viewModel.SessionPickerName);
+        Assert.Equal("Choose an external WSLc session to connect to.", viewModel.SessionPickerHelpText);
+
+        viewModel.ApplyDiscoveredSessions([target]);
+
+        Assert.Empty(viewModel.ExternalSessions);
+        Assert.False(viewModel.HasExternalSessions);
+    }
+
+    [Theory]
+    [InlineData("connecting")]
+    [InlineData("closing")]
+    [InlineData("busy")]
+    [InlineData("updating")]
+    public void SessionPickerIsDisabledWhileTheShellCannotUseTheRuntime(string shellState)
+    {
+        var viewModel = CreateViewModel(new FakeActions());
+        viewModel.ApplyDiscoveredSessions([new RuntimeSession(41, "external")]);
+
+        viewModel.SetCanUseRuntime(false);
+
+        Assert.False(viewModel.CanUseRuntime, shellState);
+        Assert.False(viewModel.SessionPickerIsEnabled, shellState);
+        Assert.True(viewModel.HasExternalSessions, shellState);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void SessionPickerRequiresExternalSessionsAndRuntimeAvailability(
+        bool hasExternalSessions, bool canUseRuntime)
+    {
+        var viewModel = CreateViewModel(new FakeActions());
+        viewModel.ApplyDiscoveredSessions(
+            hasExternalSessions ? [new RuntimeSession(41, "external")] : []);
+        viewModel.SetCanUseRuntime(canUseRuntime);
+
+        Assert.Equal(hasExternalSessions && canUseRuntime, viewModel.SessionPickerIsEnabled);
+    }
+
+    [Fact]
+    public void OwnedTargetChangeRefreshesTheFilteredPicker()
+    {
+        var actions = new FakeActions();
+        var viewModel = CreateViewModel(actions);
+        var external = new RuntimeSession(41, "external");
+        viewModel.ApplyDiscoveredSessions([target, external]);
+        Assert.Equal([target, external], viewModel.ExternalSessions);
+
+        actions.Target = target;
+        actions.SignalStateChanged(SessionState.Running);
+
+        Assert.Equal([external], viewModel.ExternalSessions);
+    }
+
+    [Fact]
+    public void UnchangedDiscoveredSessionsDoNotProjectAnotherPickerChange()
+    {
+        var viewModel = CreateViewModel(new FakeActions { Target = target });
+        var sessions = new RuntimeSession[] { target, new(41, "external") };
+        viewModel.ApplyDiscoveredSessions(sessions);
+        var changes = 0;
+        viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(viewModel.ExternalSessions))
+                changes++;
+        };
+
+        viewModel.RefreshExternalSessions();
+
+        Assert.Equal(0, changes);
+        Assert.Equal([new RuntimeSession(41, "external")], viewModel.ExternalSessions);
+    }
+
+    [Fact]
+    public async Task ConnectionTargetResolutionRejectsExternalSessionsWhileBusy()
+    {
+        var observation = new TaskCompletionSource<SessionState>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var actions = new FakeActions
+        {
+            Target = target,
+            State = SessionState.Running,
+            ObservationTask = observation.Task
+        };
+        var viewModel = CreateViewModel(actions);
+        var external = new RuntimeSession(41, "external");
+        viewModel.ApplyDiscoveredSessions([target, external]);
+
+        var pending = viewModel.ObserveAsync((_, _) => Task.FromResult(true), default);
+
+        Assert.True(viewModel.IsBusy);
+        Assert.Equal(SessionPickerConnectionTarget.Invalid, viewModel.ResolveConnectionTarget(external));
+
+        observation.SetResult(SessionState.Running);
+        await pending;
+    }
+
+    [Fact]
+    public async Task FlowStateChangeRefreshesTheOwnedSessionPickerFilter()
+    {
+        var actions = new FakeActions
+        {
+            LaunchOutcome = Success(target)
+        };
+        var viewModel = CreateViewModel(actions);
+        var external = new RuntimeSession(41, "external");
+        viewModel.ApplyDiscoveredSessions([target, external]);
+        Assert.Equal([target, external], viewModel.ExternalSessions);
+
+        await viewModel.CreateAsync(request, (_, _) => Task.FromResult(true), default);
+
+        Assert.Equal([external], viewModel.ExternalSessions);
+    }
+
+    [Fact]
+    public void PostedOwnedTargetChangesRefreshTheFilteredPicker()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\SessionLaunchFlowViewModel.cs")
+            .ReplaceLineEndings("\n");
+        var start = source.IndexOf(
+            "private void OnActionsStateChanged", StringComparison.Ordinal);
+        var end = source.IndexOf("private void ApplyAuthoritativeStopped", start, StringComparison.Ordinal);
+        var method = source[start..end];
+
+        Assert.Contains("synchronizationContext.Post", method, StringComparison.Ordinal);
+        var post = method[
+            method.IndexOf("synchronizationContext.Post", StringComparison.Ordinal)..
+            method.IndexOf("}, null);", StringComparison.Ordinal)];
+        Assert.Contains("RefreshExternalSessions();", post, StringComparison.Ordinal);
+        Assert.Contains("ApplyAuthoritativeStopped();", method, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OwnedConnectionRequestUsesOwnedPathWhileExternalRequestsUsePicker()
+    {
+        var actions = new FakeActions { Target = target, State = SessionState.Running };
+        var viewModel = CreateViewModel(actions);
+        var external = new RuntimeSession(41, "external");
+        viewModel.ApplyDiscoveredSessions([target, external]);
+
+        Assert.Equal(SessionPickerConnectionTarget.Owned, viewModel.ResolveConnectionTarget(target));
+        Assert.Equal(SessionPickerConnectionTarget.External, viewModel.ResolveConnectionTarget(external));
+        Assert.Equal(SessionPickerConnectionTarget.Invalid,
+            viewModel.ResolveConnectionTarget(new RuntimeSession(42, "stale")));
+    }
+
     // Mirrors MainWindow.ApplySessionStatus so the projection tests exercise the production mapping.
     private static SessionStatusSummary ProjectConnected(SessionLaunchFlowViewModel viewModel, RuntimeSession connected) =>
         SessionStatusViewModel.Calculate(new SessionStatusInput(

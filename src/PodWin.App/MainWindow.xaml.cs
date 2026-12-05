@@ -729,7 +729,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             ClearConnection();
             viewModel.Environment = null;
             viewModel.EnvironmentPage.ApplyDiscovery(null);
-            SessionPicker.ItemsSource = null;
+            sessionFlow.BeginDiscovery();
             SetRuntimeVersion(null);
             discoveryFailed = false;
             discoveryInProgress = true;
@@ -746,8 +746,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             var environment = viewModel.Environment
                 ?? throw new IOException("Runtime discovery did not return an environment.");
             viewModel.EnvironmentPage.ApplyDiscovery(environment);
-            SessionPicker.ItemsSource = environment.Sessions;
-            SessionPicker.PlaceholderText = environment.Sessions.Count == 0 ? strings.GetString("ShellSessionsNone") : strings.GetString("ShellSessionsChoose");
+            sessionFlow.ApplyDiscoveredSessions(environment.Sessions);
             SetRuntimeVersion(environment.ClientVersion);
             SetNotice(environment.MeetsBaseline ? InfoBarSeverity.Informational : InfoBarSeverity.Warning,
                 viewModel.Discovery.Title, viewModel.Discovery.Message, discoveryNotice: true);
@@ -862,7 +861,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         }
         else if (current is not null && current != selected)
         {
-            SessionPicker.SelectedItem = connectedSession;
+            sessionFlyout.SelectConnectedSession(connectedSession);
         }
         sessionFlyout.RestoreFocus();
         return accepted;
@@ -1273,6 +1272,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     discoveryFailed = true;
                 if (discovery)
                 {
+                    sessionFlow.FailDiscovery();
                     SetRuntimeVersion(null);
                     viewModel.EnvironmentPage.ApplyDiscovery(null, failed: true,
                         ex is RuntimePrerequisiteException prerequisiteFailure
@@ -1564,10 +1564,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         pages.Updates.RestartCommand.NotifyCanExecuteChanged();
 #endif
         var canUseRuntime = CanUseRuntime();
+        sessionFlow.SetCanUseRuntime(canUseRuntime);
         DiscoverButton.IsEnabled = canUseRuntime;
         PrerequisiteCheckAgain.IsEnabled = DiscoverButton.IsEnabled;
         DisconnectButton.IsEnabled = canUseRuntime && connectedSession is not null;
-        SessionPicker.IsEnabled = canUseRuntime;
         ConnectButton.IsEnabled = canUseRuntime && viewModel.Environment?.MeetsBaseline == true && HasConnectTarget;
         SwitchSessionButton.IsEnabled = canUseRuntime &&
             viewModel.Environment?.MeetsBaseline == true && HasPendingSessionSwitch;

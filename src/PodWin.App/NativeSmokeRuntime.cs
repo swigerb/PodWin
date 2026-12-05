@@ -110,7 +110,7 @@ internal sealed class NativeSmokeRuntime(
     bool updateRestart = false, bool updateRestartFailure = false, Action<string>? updateApplyDiagnostic = null,
     bool retainedSandboxStorage = false, bool arm64 = false, bool containerActions = false,
     bool imageRemove = false, bool imagePrune = false, bool containerStart = false,
-    bool eventsScenario = false, bool imageTag = false)
+    bool eventsScenario = false, bool imageTag = false, bool emptyPicker = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     DirectUpdates.IUpdateBackend, IPrivateStorageRepairer, IClipboardTextWriter
 {
@@ -131,6 +131,7 @@ internal sealed class NativeSmokeRuntime(
     internal const string ContainerStartArgument = "--native-smoke-container-start";
     internal const string EventsArgument = "--native-smoke-events";
     internal const string ImageTagArgument = "--native-smoke-image-tag";
+    internal const string EmptyPickerArgument = "--native-smoke-empty-picker";
     internal const int LargeInventoryRows = 1000;
     internal const int VolumeInventoryRows = 40;
     internal const string LongSessionNameArgument = "--native-smoke-long-session-name";
@@ -298,6 +299,7 @@ internal sealed class NativeSmokeRuntime(
         Action<string>? updateApplyDiagnostic = null)
     {
         var succeed = arguments.Contains(OwnedSessionArgument, StringComparer.Ordinal);
+        var emptyPicker = arguments.Contains(EmptyPickerArgument, StringComparer.Ordinal);
         var fail = arguments.Contains(OwnedStartFailureArgument, StringComparer.Ordinal);
         var late = arguments.Contains(LateTerminationArgument, StringComparer.Ordinal);
         if ((succeed ? 1 : 0) + (fail ? 1 : 0) + (late ? 1 : 0) > 1)
@@ -316,6 +318,12 @@ internal sealed class NativeSmokeRuntime(
         if (longName && (retry || succeed || fail || late || large || offscreen))
             throw new ArgumentException("The long-session-name native smoke scenario runs alone.", nameof(arguments));
         var consent = arguments.Contains(ConsentPreviewArgument, StringComparer.Ordinal);
+        if (emptyPicker && arguments
+                .Where(argument => argument.StartsWith("--native-smoke-", StringComparison.Ordinal))
+                .Any(argument => argument != EmptyPickerArgument && argument != OwnedSessionArgument))
+            throw new ArgumentException(
+                "The empty-picker native smoke scenario runs alone or with the owned-session scenario.",
+                nameof(arguments));
         if (consent && (retry || succeed || fail || late || large || offscreen || longName))
             throw new ArgumentException("The consent-preview native smoke scenario runs alone.", nameof(arguments));
         var agentDisabled = arguments.Contains(AgentSandboxesDisabledArgument, StringComparer.Ordinal);
@@ -390,7 +398,7 @@ internal sealed class NativeSmokeRuntime(
             updateRestartFailure: updateRestartFailure, updateApplyDiagnostic: updateApplyDiagnostic, retainedSandboxStorage: retainedStorageScenario,
             arm64: arm64, containerActions: containerActions, imageRemove: imageRemove,
             imagePrune: imagePrune, containerStart: containerStart, eventsScenario: events,
-            imageTag: imageTag);
+            imageTag: imageTag, emptyPicker: emptyPicker);
     }
 
     internal IRuntimeEventSource CreateEventSource()
@@ -789,14 +797,18 @@ internal sealed class NativeSmokeRuntime(
                 trace.Add("info");
             }
             Changed?.Invoke();
+            var sessions = new List<string>();
+            if (!emptyPicker)
+                sessions.Add("""{"ID":69,"Name":"UI smoke"}""");
+            if (!emptyPicker && longSessionName)
+                sessions.Add($$"""{"ID":71,"Name":"{{LongSessionName}}"}""");
+            if (registered)
+                sessions.Add("""{"ID":70,"Name":"PodWin"}""");
+            if (!emptyPicker && retainedSandboxStorage)
+                sessions.Add("""{"ID":72,"Name":"9a2b3c4d111142228333944455556666"}""");
             return Task.FromResult(new CommandResult(0,
-                """{"Client":{"Version":"3.0.4"},"Server":{"SessionManagerVersion":"3.0.4","Sessions":[{"ID":69,"Name":"UI smoke"}""" +
-                (longSessionName ? $$"""
-                ,{"ID":71,"Name":"{{LongSessionName}}"}
-                """.Trim() : "") +
-                (registered ? """,{"ID":70,"Name":"PodWin"}""" : "") +
-                (retainedSandboxStorage ? """,{"ID":72,"Name":"9a2b3c4d111142228333944455556666"}""" : "") +
-                "]}}", ""));
+                """{"Client":{"Version":"3.0.4"},"Server":{"SessionManagerVersion":"3.0.4","Sessions":[""" +
+                string.Join(',', sessions) + "]}}", ""));
         }
         if (OwnedRead(arguments) is { } owned)
         {

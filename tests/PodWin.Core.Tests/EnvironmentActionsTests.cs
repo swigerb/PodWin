@@ -151,12 +151,14 @@ public sealed class EnvironmentActionsTests
         Assert.Contains("internal Func<RuntimeSession, Task> ConnectToSession", pages);
 
         var connect = Method(presenter, "public async Task ConnectAsync");
-        Assert.Contains("isSelectingSession = true", connect);
-        Assert.Contains("parts.Picker.SelectedItem = target;", connect);
+        Assert.Contains("sessionFlow.ResolveConnectionTarget(requested)", connect);
+        Assert.Contains("Select(target == SessionPickerConnectionTarget.Owned ? null : requested);", connect);
         Assert.Contains("await callbacks.ConnectSelectedAsync();", connect);
         Assert.DoesNotContain("RunConnectAsync", connect);
 
-        Assert.Contains("if (disposed || isSelectingSession)", presenter);
+        Assert.Contains(
+            "if (disposed || isSelectingSession || parts.Picker.SelectedItem is not RuntimeSession)",
+            presenter);
         var disconnect = Method(app, "private void DisconnectSession()");
         Assert.Contains("ClearConnection();", disconnect);
         Assert.DoesNotContain("RunOperationAsync", disconnect);
