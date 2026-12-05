@@ -1041,8 +1041,8 @@ function Assert-SessionFlyoutFit([string] $Label) {
     Assert-SessionFlyoutContentWidth $Label
 }
 
-# Panels and Borders have no UI Automation peer, so the content Grid is unreachable. Measure three reachable proxies:
-# the SessionFlyout presenter, the DiscoverButton that spans the content Grid, and the SessionPicker for its own cap.
+# Panels and Borders have no UI Automation peer, so the content Grid is unreachable. Measure three reachable controls:
+# the SessionFlyout presenter, the direct-child SessionFlyoutScroll that spans the content Grid, and the SessionPicker for its own cap.
 function Assert-SessionFlyoutContentWidth([string] $Label) {
     if (-not ('PodWinSmoke.FlyoutDpi' -as [type])) {
         Add-Type -Namespace PodWinSmoke -Name FlyoutDpi -MemberDefinition @'
@@ -1053,9 +1053,12 @@ function Assert-SessionFlyoutContentWidth([string] $Label) {
     # Half a DIP of measurement tolerance on each stretched control.
     $contentMeasuredCapDip = $contentCapDip + 0.5
     $pickerCapDip = $contentCapDip + 0.5
+    $presenterChromeMinPerSideDip = 16.0
+    $presenterChromeMaxPerSideDip = 20.0
+    $presenterChromeSymmetryToleranceDip = 1.0
 
     $presenter = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionFlyout' } "$Label SessionFlyout presenter visible"
-    $content = Wait-ForUi { Find-VisibleSessionFlyoutElement 'DiscoverButton' } "$Label SessionFlyout content visible for width"
+    $content = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionFlyoutScroll' } "$Label SessionFlyout content visible for width"
     $picker = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionPicker' } "$Label SessionPicker visible for width"
     $scale = [PodWinSmoke.FlyoutDpi]::GetDpiForWindow($process.MainWindowHandle) / 96.0
     $presenterRect = $presenter.Current.BoundingRectangle
@@ -1076,6 +1079,14 @@ function Assert-SessionFlyoutContentWidth([string] $Label) {
     if ($pickerDip -gt $pickerCapDip) {
         [Console]::Error.WriteLine("SessionFlyoutPickerWidthFailed; $widthDetails")
         throw "$Label SessionPicker is $pickerDip DIP wide; the picker cap is $contentCapDip DIP."
+    }
+    if ($presenterBorderPaddingLeftDip -lt $presenterChromeMinPerSideDip -or
+        $presenterBorderPaddingRightDip -lt $presenterChromeMinPerSideDip -or
+        $presenterBorderPaddingLeftDip -gt $presenterChromeMaxPerSideDip -or
+        $presenterBorderPaddingRightDip -gt $presenterChromeMaxPerSideDip -or
+        [Math]::Abs($presenterBorderPaddingLeftDip - $presenterBorderPaddingRightDip) -gt $presenterChromeSymmetryToleranceDip) {
+        [Console]::Error.WriteLine("SessionFlyoutChromeWidthFailed; $widthDetails")
+        throw "$Label SessionFlyout presenter chrome is implausible: left $presenterBorderPaddingLeftDip DIP, right $presenterBorderPaddingRightDip DIP; expected $presenterChromeMinPerSideDip-$presenterChromeMaxPerSideDip DIP per side and at most $presenterChromeSymmetryToleranceDip DIP asymmetry."
     }
     if ($presenterDip -gt ($presenterAllowanceDip + $widthToleranceDip)) {
         [Console]::Error.WriteLine("SessionFlyoutPresenterWidthFailed; $widthDetails")
