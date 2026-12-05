@@ -1924,6 +1924,7 @@ Metadata:
   <data name="CommandPaletteResultCountMany" xml:space="preserve"><value>{0:N0} results</value></data>
   <data name="CommandPaletteActionOpenSessionControls" xml:space="preserve"><value>Open session controls</value></data>
   <data name="CommandPaletteActionOpenUserGuide" xml:space="preserve"><value>Open user guide</value></data>
+  <data name="CommandPaletteActionRefreshInventory" xml:space="preserve"><value>Refresh inventory</value></data>
   <data name="EmptyStateConnectActionText" xml:space="preserve"><value>Connect WSLc session</value></data>
   <data name="ContainersEmptyTitleNotConnected" xml:space="preserve"><value>Connect a WSLc session</value></data>
   <data name="ContainersEmptySubtitleNotConnected" xml:space="preserve"><value>Containers appear here after you connect.</value></data>

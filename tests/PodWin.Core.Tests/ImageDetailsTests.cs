@@ -165,7 +165,8 @@ public sealed class ImageDetailsTests
         Assert.Same(layers, viewModel.Layers);
         Assert.Equal(10_000, viewModel.LayerRows.Count);
 
-        var dialog = XDocument.Load(AppSource("ImageDetailsDialog.xaml"));
+        var dialog = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "ImageDetailsDialog.xaml"));
         var layersSection = Assert.Single(dialog.Descendants(), element =>
             (string?)element.Attribute(Xaml + "Name") == "LayersSection");
         var list = Assert.Single(layersSection.Descendants(), element =>
@@ -175,6 +176,38 @@ public sealed class ImageDetailsTests
         Assert.NotNull(list.Element(Presentation + "ListView.ItemsPanel")?
             .Descendants(Presentation + "ItemsStackPanel").SingleOrDefault());
         Assert.DoesNotContain(list.Ancestors(), element => element.Name.LocalName == "ScrollViewer");
+    }
+
+    [Fact]
+    public void EnvironmentSectionScrollsControlsAndKeepsARealizedListAtDoubleText()
+    {
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var dialog = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "ImageDetailsDialog.xaml"));
+        var section = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Name") == "EnvironmentSection");
+        Assert.Equal("ScrollViewer", section.Name.LocalName);
+
+        var list = Assert.Single(section.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") ==
+                "ImageDetailsEnvironmentList");
+        Assert.Equal("{StaticResource PodWinDetailsListMinHeight}",
+            (string?)list.Attribute("MinHeight"));
+        Assert.Equal("{StaticResource PodWinDetailsListMaxHeight}",
+            (string?)list.Attribute("MaxHeight"));
+        Assert.Contains(section, list.Ancestors());
+
+        var reveal = Assert.Single(section.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ImageDetailsReveal");
+        Assert.Equal("{StaticResource PodWinDialogActionMaxWidth}",
+            (string?)reveal.Attribute("MaxWidth"));
+        Assert.Equal("Left", (string?)reveal.Attribute("HorizontalAlignment"));
+        var revealLayout = Assert.IsAssignableFrom<XElement>(reveal.Elements().Single(
+            element => element.Name.LocalName == "Grid"));
+        Assert.Contains(revealLayout.Descendants(Presentation + "ColumnDefinition"),
+            column => (string?)column.Attribute("Width") == "*");
+        var revealLabel = Assert.Single(revealLayout.Descendants(Presentation + "TextBlock"));
+        Assert.Equal("Wrap", (string?)revealLabel.Attribute("TextWrapping"));
     }
 
     [Fact]
@@ -374,7 +407,7 @@ public sealed class ImageDetailsTests
     [Fact]
     public async Task TableAndDetailsUseTheSameReadableImageSize()
     {
-        const long sizeBytes = 1_048_576;
+        const long sizeBytes = 10_400_000_000;
         var inspect = CreateInspect([], size: sizeBytes);
         var viewModel = new ImageDetailsViewModel(LocalizationTests.English,
             _ => Task.FromResult(inspect), _ => []);
@@ -383,7 +416,7 @@ public sealed class ImageDetailsTests
 
         var tableSize = ImagesViewModel.FormatSize(sizeBytes.ToString(CultureInfo.InvariantCulture) + " B");
         var detailsSize = viewModel.OverviewRows.Single(row => row.Key == "Size").Value;
-        Assert.Equal("1 MB", tableSize);
+        Assert.Equal("9.7 GB", tableSize);
         Assert.StartsWith(tableSize + " (", detailsSize, StringComparison.Ordinal);
     }
 

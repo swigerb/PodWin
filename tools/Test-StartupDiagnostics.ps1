@@ -304,10 +304,11 @@ try {
     $oracleFunctions = @($smokeAst.FindAll({
         param($node)
         $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
-        $node.Name -in @('Test-VisibleBounds', 'Assert-VisibleBounds', 'Get-InventoryViewport', 'Assert-EnvironmentContent',
+        $node.Name -in @('Test-VisibleBounds', 'Test-BoundsInViewport', 'Test-RectInside', 'Assert-VisibleBounds',
+            'Get-InventoryViewport', 'Assert-EnvironmentContent',
             'Wait-ForUi', 'Assert-DisabledButton', 'Assert-ButtonAbsentOrDisabled', 'Assert-PrerequisiteRetry')
     }, $true))
-    Assert ($oracleFunctions.Count -eq 8) 'Native oracle helpers are present exactly once'
+    Assert ($oracleFunctions.Count -eq 10) 'Native oracle helpers are present exactly once'
     # The production helpers bind real AutomationElement values. These geometry-only probes use
     # structural PSCustomObject fixtures, so strip only the element type in the extracted copies.
     $elementConstraint =
@@ -316,24 +317,35 @@ try {
         $elementConstraint, '$Element')
     . ([scriptblock]::Create($oracleSource))
 
-    $boundsFunction = $oracleFunctions | Where-Object Name -eq 'Test-VisibleBounds'
-    $boundsSource = $boundsFunction.Extent.Text.Replace($elementConstraint, '$Element')
+    $visibleBoundsFunction = $oracleFunctions | Where-Object Name -eq 'Test-VisibleBounds'
+    $boundsFunction = $oracleFunctions | Where-Object Name -eq 'Test-BoundsInViewport'
+    $boundsSource = $boundsFunction.Extent.Text
     $zeroDimensionMutation = $boundsSource.Replace(
-        '$bounds.Width -gt 0 -and $bounds.Height -gt 0',
-        '$bounds.Width -ge 0 -and $bounds.Height -ge 0')
+        '$Bounds.Width -gt 0 -and $Bounds.Height -gt 0',
+        '$Bounds.Width -ge 0 -and $Bounds.Height -ge 0')
     Assert ($zeroDimensionMutation -ne $boundsSource) 'Zero-dimension mutation target exists'
     $zeroDimensionMutation = $zeroDimensionMutation.Replace(
-        'function Test-VisibleBounds(', 'function Test-VisibleBoundsWeak(')
+        'function Test-BoundsInViewport(', 'function Test-BoundsInViewportWeak(')
     . ([scriptblock]::Create($zeroDimensionMutation))
+    $zeroDimensionVisibleMutation = $visibleBoundsFunction.Extent.Text.Replace(
+        $elementConstraint, '$Element').Replace(
+        'Test-BoundsInViewport', 'Test-BoundsInViewportWeak').Replace(
+        'function Test-VisibleBounds(', 'function Test-VisibleBoundsWeak(')
+    . ([scriptblock]::Create($zeroDimensionVisibleMutation))
 
     $containmentMutation = [regex]::Replace(
         $boundsSource,
-        '\$bounds\.Left -ge \$ViewportRect\.Left -and \$bounds\.Top -ge \$ViewportRect\.Top -and\s+\$bounds\.Right -le \$ViewportRect\.Right -and \$bounds\.Bottom -le \$ViewportRect\.Bottom',
+        '\$Bounds\.Left -ge \$Viewport\.Left -and \$Bounds\.Top -ge \$Viewport\.Top -and\s+\$Bounds\.Right -le \$Viewport\.Right -and \$Bounds\.Bottom -le \$Viewport\.Bottom',
         '$true')
     Assert ($containmentMutation -ne $boundsSource) 'Containment mutation target exists'
     $containmentMutation = $containmentMutation.Replace(
-        'function Test-VisibleBounds(', 'function Test-VisibleBoundsContainmentWeak(')
+        'function Test-BoundsInViewport(', 'function Test-BoundsInViewportContainmentWeak(')
     . ([scriptblock]::Create($containmentMutation))
+    $containmentVisibleMutation = $visibleBoundsFunction.Extent.Text.Replace(
+        $elementConstraint, '$Element').Replace(
+        'Test-BoundsInViewport', 'Test-BoundsInViewportContainmentWeak').Replace(
+        'function Test-VisibleBounds(', 'function Test-VisibleBoundsContainmentWeak(')
+    . ([scriptblock]::Create($containmentVisibleMutation))
 
     $windowBounds = [System.Windows.Rect]::new(10, 20, 100, 80)
     function New-TestElement([System.Windows.Rect] $Bounds, [bool] $Offscreen = $false) {

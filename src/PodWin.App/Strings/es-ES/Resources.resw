@@ -4957,6 +4957,9 @@ Puertos: {5}</value>
   <data name="CommandPaletteActionOpenUserGuide" xml:space="preserve">
     <value>Abrir la guía del usuario</value>
   </data>
+  <data name="CommandPaletteActionRefreshInventory" xml:space="preserve">
+    <value>Actualizar inventario</value>
+  </data>
   <data name="EmptyStateConnectActionText" xml:space="preserve">
     <value>Conectar sesión de WSLc</value>
   </data>
