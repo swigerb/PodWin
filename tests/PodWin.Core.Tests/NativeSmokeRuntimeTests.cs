@@ -661,6 +661,23 @@ public sealed class NativeSmokeRuntimeTests
         }
     }
 
+    [Fact]
+    public void NativeSmokeFilterLookupsResolveLocalizedAccessibleNames()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var hardCodedNames = Regex.Matches(
+                script,
+                @"Get-FilterEdit\s+'[^'\r\n]+'\s+(['""])(?<Name>[^\r\n]+?)\1",
+                RegexOptions.CultureInvariant)
+            .Cast<Match>()
+            .ToArray();
+
+        Assert.True(hardCodedNames.Length == 0,
+            $"Get-FilterEdit calls must resolve product UI names: " +
+            string.Join(", ", hardCodedNames.Select(match => match.Groups["Name"].Value)));
+    }
+
     [Theory]
     [InlineData("saved")]
     [InlineData("unavailable")]
@@ -4719,7 +4736,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("MachineId = '9abcdef0000000000000000000000003'", journey, StringComparison.Ordinal);
         Assert.Contains("foreach ($theme in 'Light', 'Dark')", journey, StringComparison.Ordinal);
         Assert.Contains("Get-ResourceValue 'AgentSandboxCaptionDeadline'", journey, StringComparison.Ordinal);
-        Assert.Contains("if ($PseudoLocale) { $captionFormat = Get-PseudoText $captionFormat }",
+        Assert.Contains("$captionFormat = Get-ExpectedUiText (Get-ResourceValue 'AgentSandboxCaptionDeadline')",
             journey, StringComparison.Ordinal);
         Assert.Contains("$captionFormat.IndexOf('{0}', [StringComparison]::Ordinal)", journey,
             StringComparison.Ordinal);
@@ -6480,7 +6497,7 @@ public sealed class NativeSmokeRuntimeTests
         var agentSandboxes = FunctionBody(script, "function Assert-AgentSandboxesJourney {");
         Assert.Contains("Get-ResourceValue 'AgentSandboxCaptionDeadline'", agentSandboxes,
             StringComparison.Ordinal);
-        Assert.Contains("if ($PseudoLocale) { $captionFormat = Get-PseudoText $captionFormat }",
+        Assert.Contains("$captionFormat = Get-ExpectedUiText (Get-ResourceValue 'AgentSandboxCaptionDeadline')",
             agentSandboxes, StringComparison.Ordinal);
         Assert.Contains("$captionFormat.IndexOf('{0}', [StringComparison]::Ordinal)",
             agentSandboxes, StringComparison.Ordinal);
