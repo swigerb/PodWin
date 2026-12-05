@@ -81,24 +81,25 @@
                         CopyRequested="Configuration_CopyRequested" />
                 </StackPanel>
         </ScrollViewer>
-        <Grid x:Name="EnvironmentSection" Visibility="Collapsed" RowSpacing="{StaticResource PodWinSpaceSmall}">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
+        <ScrollViewer x:Name="EnvironmentSection" Visibility="Collapsed">
+            <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
                 <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
                            AutomationProperties.AutomationId="ImageDetailsEnvironmentStatus"
                            AutomationProperties.LiveSetting="Polite" />
-                <TextBlock Grid.Row="1" x:Uid="ImageDetailsEnvironmentNotice"
+                <TextBlock x:Uid="ImageDetailsEnvironmentNotice"
                            Text="{x:Bind ViewModel.EnvironmentNotice, Mode=OneWay}"
                            Style="{StaticResource PodWinDescriptionStyle}" />
-                <Button Grid.Row="2" x:Uid="ImageDetailsReveal" Click="Reveal_Click"
+                <Button x:Uid="ImageDetailsReveal" Click="Reveal_Click"
+                        MaxWidth="{StaticResource PodWinDialogActionMaxWidth}"
+                        HorizontalAlignment="Left"
                         IsEnabled="{x:Bind ViewModel.CanReveal, Mode=OneWay}"
                         AutomationProperties.Name="{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}"
                         AutomationProperties.AutomationId="ImageDetailsReveal">
-                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceCompact}">
+                    <Grid ColumnSpacing="{StaticResource PodWinSpaceCompact}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
                         <FontIcon Glyph="&#xE72E;" FontFamily="Segoe Fluent Icons"
                                   Visibility="{x:Bind ViewModel.IsSensitiveNoticeVisible, Mode=OneWay}"
                                   AutomationProperties.AutomationId="ImageDetailsRevealLockGlyph"
@@ -107,10 +108,13 @@
                                   Visibility="{x:Bind ViewModel.EnvironmentValuesRevealed, Mode=OneWay}"
                                   AutomationProperties.AutomationId="ImageDetailsRevealCheckGlyph"
                                   AutomationProperties.AccessibilityView="Raw" />
-                        <TextBlock Text="{x:Bind ViewModel.RevealLabel, Mode=OneWay}" />
-                    </StackPanel>
+                        <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.RevealLabel, Mode=OneWay}"
+                                   TextWrapping="Wrap" />
+                    </Grid>
                 </Button>
-                <ListView Grid.Row="3" x:Uid="ImageDetailsEnvironmentList" ItemsSource="{x:Bind ViewModel.EnvironmentVariables, Mode=OneWay}"
+                <ListView x:Uid="ImageDetailsEnvironmentList" ItemsSource="{x:Bind ViewModel.EnvironmentVariables, Mode=OneWay}"
+                          MinHeight="{StaticResource PodWinDetailsListMinHeight}"
+                          MaxHeight="{StaticResource PodWinDetailsListMaxHeight}"
                           AutomationProperties.AutomationId="ImageDetailsEnvironmentList">
                     <ListView.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -132,7 +136,8 @@
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>
-        </Grid>
+            </StackPanel>
+        </ScrollViewer>
         <Grid x:Name="LayersSection" Visibility="Collapsed" RowSpacing="{StaticResource PodWinSpaceSmall}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
