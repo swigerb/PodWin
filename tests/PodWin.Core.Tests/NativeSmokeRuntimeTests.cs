@@ -2483,11 +2483,17 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public async Task SettingsLayoutSettleScalesTimeoutAndResetsForScrollChangesBeyondTolerance()
     {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+        var settle = FunctionBody(source, "function Wait-ForSettingsLayoutToSettle(");
+        Assert.Contains("$MaximumMilliseconds * $textScale", settle, StringComparison.Ordinal);
+
         var run = await RunExtractedHarnessFunctionsAsync(
             ["Wait-ForSettingsLayoutToSettle"],
             """
             Add-Type -AssemblyName WindowsBase
             $script:poll = 0
+            $script:clock = 0
             function Get-NativeScale { [pscustomobject]@{ Text = 2.0 } }
             function By-Id([string] $Id) {
                 [pscustomobject]@{ Current = [pscustomobject]@{
@@ -2500,10 +2506,10 @@ public sealed class NativeSmokeRuntimeTests
                 if ($script:poll -lt 3) { 10.0 } else { 10.1 }
             }
             function Start-Sleep([int] $Milliseconds) {
-                [System.Threading.Thread]::Sleep(60)
+                $script:clock += 60
             }
 
-            Wait-ForSettingsLayoutToSettle 'scaled fake layout' 80 250
+            Wait-ForSettingsLayoutToSettle 'scaled fake layout' 80 1000 -Clock { $script:clock }
             [pscustomobject]@{ Polls = $script:poll } | ConvertTo-Json -Compress
             """);
 
@@ -2520,6 +2526,7 @@ public sealed class NativeSmokeRuntimeTests
             """
             Add-Type -AssemblyName WindowsBase
             $script:poll = 0
+            $script:clock = 0
             function Get-NativeScale { [pscustomobject]@{ Text = 1.0 } }
             function By-Id([string] $Id) {
                 [pscustomobject]@{ Current = [pscustomobject]@{
@@ -2532,10 +2539,10 @@ public sealed class NativeSmokeRuntimeTests
                 if ($script:poll -lt 3) { 10.0 } else { 10.005 }
             }
             function Start-Sleep([int] $Milliseconds) {
-                [System.Threading.Thread]::Sleep(60)
+                $script:clock += 60
             }
 
-            Wait-ForSettingsLayoutToSettle 'tolerant fake layout' 80 500
+            Wait-ForSettingsLayoutToSettle 'tolerant fake layout' 80 4000 -Clock { $script:clock }
             [pscustomobject]@{ Polls = $script:poll } | ConvertTo-Json -Compress
             """);
 
@@ -2552,6 +2559,7 @@ public sealed class NativeSmokeRuntimeTests
             """
             Add-Type -AssemblyName WindowsBase
             $script:poll = 0
+            $script:clock = 0
             function Get-NativeScale { [pscustomobject]@{ Text = 2.0 } }
             function By-Id([string] $Id) {
                 $bounds = if ($script:poll -lt 3) {
@@ -2564,10 +2572,10 @@ public sealed class NativeSmokeRuntimeTests
             function Get-SettingsScrollPattern { [pscustomobject]@{} }
             function Get-SettingsScrollPercent($Scroll) { $script:poll++; 0.0 }
             function Start-Sleep([int] $Milliseconds) {
-                [System.Threading.Thread]::Sleep(60)
+                $script:clock += 60
             }
 
-            Wait-ForSettingsLayoutToSettle 'empty-bound fake layout' 80 240
+            Wait-ForSettingsLayoutToSettle 'empty-bound fake layout' 80 4000 -Clock { $script:clock }
             [pscustomobject]@{ Polls = $script:poll } | ConvertTo-Json -Compress
             """);
 
@@ -2584,6 +2592,7 @@ public sealed class NativeSmokeRuntimeTests
             """
             Add-Type -AssemblyName WindowsBase
             $script:poll = 0
+            $script:clock = 0
             function Get-NativeScale { [pscustomobject]@{ Text = 1.0 } }
             function By-Id([string] $Id) {
                 $bounds = if ($Id -ceq 'SettingsAboutDetails') {
@@ -2596,10 +2605,10 @@ public sealed class NativeSmokeRuntimeTests
             function Get-SettingsScrollPattern { [pscustomobject]@{} }
             function Get-SettingsScrollPercent($Scroll) { $script:poll++; 0.0 }
             function Start-Sleep([int] $Milliseconds) {
-                [System.Threading.Thread]::Sleep(60)
+                $script:clock += 60
             }
 
-            Wait-ForSettingsLayoutToSettle 'collapsed-about fake layout' 80 400
+            Wait-ForSettingsLayoutToSettle 'collapsed-about fake layout' 80 4000 -Clock { $script:clock }
             [pscustomobject]@{ Polls = $script:poll } | ConvertTo-Json -Compress
             """);
 
@@ -2616,6 +2625,7 @@ public sealed class NativeSmokeRuntimeTests
             """
             Add-Type -AssemblyName WindowsBase
             $script:poll = 0
+            $script:clock = 0
             function Get-NativeScale { [pscustomobject]@{ Text = 1.0 } }
             function By-Id([string] $Id) {
                 $left = 10 + $script:poll
@@ -2626,22 +2636,30 @@ public sealed class NativeSmokeRuntimeTests
             function Get-SettingsScrollPattern { [pscustomobject]@{} }
             function Get-SettingsScrollPercent($Scroll) { $script:poll++; 0.0 }
             function Start-Sleep([int] $Milliseconds) {
-                [System.Threading.Thread]::Sleep(40)
+                $script:clock += 40
             }
 
             $thrown = $false
+            $timeoutMessage = ''
             try {
-                Wait-ForSettingsLayoutToSettle 'never-stable fake layout' 250 100
+                Wait-ForSettingsLayoutToSettle 'never-stable fake layout' 250 100 -Clock { $script:clock }
             } catch {
                 $thrown = $true
+                $timeoutMessage = $_.Exception.Message
             }
-            [pscustomobject]@{ Thrown = $thrown } | ConvertTo-Json -Compress
+            [pscustomobject]@{
+                Thrown = $thrown
+                TimeoutMessage = $timeoutMessage
+            } | ConvertTo-Json -Compress
             """);
 
         Assert.True(run.ExitCode == 0, $"Never-stable settle probe failed: {run.Output}\n{run.Error}");
         using var document = JsonDocument.Parse(run.Output.Trim());
         Assert.True(document.RootElement.GetProperty("Thrown").GetBoolean());
         Assert.Contains("SettingsLayoutSettleFailed; Last=", run.Error, StringComparison.Ordinal);
+        Assert.Equal(
+            "never-stable fake layout did not finish laying out within 100 ms.",
+            document.RootElement.GetProperty("TimeoutMessage").GetString());
     }
 
     [Fact]
