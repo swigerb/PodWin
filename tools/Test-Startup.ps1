@@ -3787,6 +3787,39 @@ function Assert-OwnedSessionJourney {
         $list = & $networkViewport $element
         if ($element -and $list -and (Test-VisibleBounds $element $list.Current.BoundingRectangle)) { $element }
     } 'restored owned network row inside the results list after clearing the filter'
+    try {
+        Assert-NetworkColumnAlignment $networkList
+        Save-DetailsScreenshot 'networks-inventory-dark'
+        $ownedNetworkOriginalBounds = $window.Current.BoundingRectangle
+        Set-MinimumWindow
+        $networkList = & $networkViewport (Wait-ForUi {
+            By-Name 'podwin-smoke'
+        } 'Dark owned network row at 900 x 640')
+        Assert-NetworkColumnAlignment $networkList
+        Save-DetailsScreenshot 'networks-inventory-minimum-dark'
+        $ownedNetworkTransform = $window.GetCurrentPattern(
+            [System.Windows.Automation.TransformPattern]::Pattern)
+        $ownedNetworkTransform.Resize(
+            $ownedNetworkOriginalBounds.Width, $ownedNetworkOriginalBounds.Height)
+        $null = Wait-ForUi {
+            $bounds = $window.Current.BoundingRectangle
+            if ([Math]::Abs($bounds.Width - $ownedNetworkOriginalBounds.Width) -le 2 -and
+                [Math]::Abs($bounds.Height - $ownedNetworkOriginalBounds.Height) -le 2) {
+                $bounds
+            }
+        } 'owned network window restored from 900 x 640'
+    }
+    catch {
+        [Console]::Error.WriteLine(
+            "H2cNetworksDarkMinimumLayoutFailed; Error=$($_.Exception.Message)")
+        throw
+    }
+    Set-DialogAppearance 'Light'
+    (Wait-ForUi { By-Id 'NavigateNetworks' } 'Networks navigation after Dark evidence').`
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $networkList = & $networkViewport (Wait-ForUi {
+        By-Name 'podwin-smoke'
+    } 'Light owned network row after restoring appearance')
     Assert-NetworkColumnAlignment $networkList
     Assert-RowAccessibleName $networkList 'podwin-smoke' 'podwin-smoke, bridge / local' 'NetworkListItem' 'owned network row'
     Write-Host "PASS: detached owned network read declined without dispatch, then confirmed and shown; $detachedNetworkTrace"
@@ -7401,9 +7434,70 @@ function Assert-PseudoLocaleContainerDetails {
     }
     Assert-Calls 2 $trace
     Save-DetailsScreenshot 'pseudo-details-inspect'
+    try {
+        Select-DialogTab 'ContainerDetailsLogsTab'
+        $tabResources = [ordered]@{
+            ContainerDetailsOverviewTab =
+                'ContainerDetailsOverviewTab.AutomationProperties.Name'
+            ContainerDetailsInspectTab =
+                'ContainerDetailsInspectTab.AutomationProperties.Name'
+            ContainerDetailsLogsTab =
+                'ContainerDetailsLogsTab.AutomationProperties.Name'
+        }
+        foreach ($tabId in $tabResources.Keys) {
+            $tab = Wait-InViewport { By-Id $tabId } "pseudo-locale $tabId"
+            $expected = Get-ExpectedUiText (Get-ResourceValue $tabResources[$tabId])
+            if ($tab.Current.Name -cne $expected) {
+                throw "$tabId name '$($tab.Current.Name)' did not equal '$expected'."
+            }
+        }
+        $controlResources = [ordered]@{
+            ContainerLogsFollowPrompt =
+                'ContainerLogsFollowPrompt.AutomationProperties.Name'
+            ContainerLogsSearch = 'ContainerLogsSearch.AutomationProperties.Name'
+            ContainerLogsOptions = 'ContainerLogsOptions.AutomationProperties.Name'
+            ContainerLogsCopy = 'ContainerLogsCopy.AutomationProperties.Name'
+            ContainerLogsSave = 'ContainerLogsSave.AutomationProperties.Name'
+        }
+        foreach ($controlId in $controlResources.Keys) {
+            $control = Wait-InViewport { By-Id $controlId } `
+                "pseudo-locale $controlId control"
+            $expected = Get-ExpectedUiText (Get-ResourceValue $controlResources[$controlId])
+            if ($control.Current.Name -cne $expected) {
+                throw "$controlId name '$($control.Current.Name)' did not equal '$expected'."
+            }
+        }
+        $options = Wait-InViewport { By-Id 'ContainerLogsOptions' } `
+            'pseudo-locale Logs options'
+        $options.GetCurrentPattern(
+            [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+        $dialogRoot = (Get-DialogParts).Root
+        foreach ($textResource in @(
+            'ContainerDetailsLogsTab.Text',
+            'ContainerLogsIdlePromptText.Text',
+            'ContainerLogsReadOptionsNextFollowNote.Text',
+            'ContainerLogsExportHeading.Text',
+            'ContainerLogsSecretsWarning.Text',
+            'ContainerLogsCopyLabel.Text',
+            'ContainerLogsSaveLabel.Text')) {
+            $expectedText = Get-ExpectedUiText (Get-ResourceValue $textResource)
+            $textElement = Wait-InViewport {
+                Find-DescendantByExactName $dialogRoot $expectedText
+            } "pseudo-locale Logs text $textResource"
+            Assert-TextElementFits $textElement "pseudo-locale Logs $textResource"
+            Assert-VisibleBounds $textElement $window.Current.BoundingRectangle `
+                "pseudo-locale Logs $textResource"
+        }
+        Save-DetailsScreenshot 'container-logs-ploc'
+    }
+    catch {
+        [Console]::Error.WriteLine(
+            "H2cPseudoLocaleLogsFailed; Error=$($_.Exception.Message)")
+        throw
+    }
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (By-Id 'ContainerDetailsTabs') } 'pseudo details close'
-    Write-Host 'PASS: pseudo-localized Container details Overview and Inspect cards render aligned, wrapped, and inside the 900x640 dialog with zero extra dispatch.'
+    Write-Host 'PASS: pseudo-localized Container details Overview, Inspect, and Logs render aligned, wrapped, and inside the 900x640 dialog with zero extra dispatch.'
 }
 
 function Assert-ContainerStart {
@@ -8525,6 +8619,34 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
     }
 }
 
+function Assert-H2cSelectedContainerHeaderAlignment([string] $Context) {
+    try {
+        $list = Wait-ForUi { By-Id 'ContainerInventory' } "$Context selected container inventory"
+        $row = Wait-ForUi { By-Name 'smoke-web' } "$Context selected container row"
+        Assert-VisibleBounds $row $list.Current.BoundingRectangle "$Context selected container row"
+        $row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $null = Wait-ForUi {
+            $candidate = By-Name 'smoke-web'
+            if ($candidate -and $candidate.GetCurrentPattern(
+                    [System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) {
+                $candidate
+            }
+        } "$Context container row selection"
+        $row = Wait-ForUi { By-Name 'smoke-web' } "$Context selected container row after selection"
+        Assert-InventoryHeaderColumnsAligned 'ContainerInventoryHeader' $list $row
+    }
+    catch {
+        $marker = if ($Context -eq 'Maximize') {
+            'H2cMaximizeContainerHeaderFailed'
+        } else {
+            'H2cMinimumSizeContainerHeaderFailed'
+        }
+        [Console]::Error.WriteLine("$marker; Context=$Context; Error=$($_.Exception.Message)")
+        throw
+    }
+    Write-Host "PASS: $Context selected container row headers align within 2 DIP."
+}
+
 function Assert-PinnedInventory([string] $Label, [string] $HeaderId, [string] $ListId) {
     $list = Wait-ForUi { By-Id $ListId } "$Label inventory list"
     $header = Wait-ForUi { By-Id $HeaderId } "$Label pinned inventory header"
@@ -9273,6 +9395,7 @@ function Assert-MinimumSizeContainerToolbar {
         if ($refresh -and $refresh.Current.IsEnabled) { $refresh }
     } 'minimum-size connected Containers refresh'
     Assert-ContainerToolbarAlignment 'Light'
+    Assert-H2cSelectedContainerHeaderAlignment 'MinimumSize'
 }
 
 function Assert-PageDescriptionFit([string] $Destination, [switch] $Pseudo) {
@@ -10601,11 +10724,43 @@ function Assert-CommandPalettePseudoLocale {
     Write-Host 'PASS: pseudo-locale command palette rows and inventory notice rendered without clipping in Light and Dark; zero dispatch.'
 }
 
+function Assert-H2cVolumeDetailsLayout([string] $Theme) {
+    try {
+        $ids = @(
+            'VolumeDetailsHeaderName',
+            'VolumeDetailsHeaderBadge',
+            'VolumeDetailsOptions',
+            'VolumeDetailsOptionsValue_0',
+            'VolumeDetailsLabels',
+            'VolumeDetailsLabelsValue_0',
+            'VolumeDetailsInspectStatus',
+            'VolumeDetailsInspectStatusValue_0'
+        )
+        foreach ($id in $ids) {
+            $element = Wait-InViewport { By-Id $id } "$Theme Volume details $id"
+            Assert-VisibleBounds $element $window.Current.BoundingRectangle "$Theme Volume details $id"
+        }
+        Save-DetailsScreenshot "volume-details-$($Theme.ToLowerInvariant())"
+    }
+    catch {
+        [Console]::Error.WriteLine(
+            "H2cVolumeDetails$($Theme)LayoutFailed; Theme=$Theme; Error=$($_.Exception.Message)")
+        throw
+    }
+    Write-Host "PASS: $Theme Volume details header and all structured/redacted cards fit the dialog."
+}
+
 function Assert-VolumesJourney {
     Initialize-KeyboardInput
     Initialize-PointerInput
     (Wait-ForUi { By-Id 'NavigateContainers' } 'Containers navigation for volume setup').
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $volumeAppearance = Get-Variable dialogAppearance -Scope Script -ErrorAction SilentlyContinue
+    $volumeOriginalAppearance = if ($volumeAppearance -and $volumeAppearance.Value) {
+        $volumeAppearance.Value
+    } else {
+        'Light'
+    }
     Open-SessionFlyout
     (Wait-ForUi { $picker = By-Id 'SessionPicker'; if ($picker -and $picker.Current.IsEnabled) { $picker } } 'volume session picker').
         GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
@@ -10894,6 +11049,36 @@ function Assert-VolumesJourney {
     Assert-Calls 3 $doubleClickTrace
     Save-DetailsScreenshot 'volumes-inventory'
 
+    try {
+        Set-DialogAppearance 'Dark'
+        (Wait-ForUi { By-Id 'NavigateVolumes' } 'Dark Volumes navigation').`
+            GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $darkList = Wait-ForUi { By-Id 'VolumeInventory' } 'Dark Volumes inventory list'
+        $darkScroll = $darkList.GetCurrentPattern(
+            [System.Windows.Automation.ScrollPattern]::Pattern)
+        $darkScroll.SetScrollPercent(
+            [System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+        $darkRow = Wait-ForUi {
+            Find-RowByText $darkList 'smoke-volume'
+        } 'Dark Volumes smoke-volume row'
+        $darkRow.GetCurrentPattern(
+            [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        Assert-VisibleBounds $darkList $window.Current.BoundingRectangle 'Dark Volumes inventory'
+        Assert-VisibleBounds $darkRow $darkList.Current.BoundingRectangle 'Dark Volumes selected row'
+        Assert-PinnedInventory 'Volumes Dark' 'VolumeInventoryHeader' 'VolumeInventory'
+        Assert-RowAccessibleName $darkList 'smoke-volume' $expectedRowName 'VolumeListItem' `
+            'Dark Volumes row'
+        Save-DetailsScreenshot 'volumes-inventory-dark'
+    }
+    catch {
+        [Console]::Error.WriteLine(
+            "H2cVolumesDarkLayoutFailed; Theme=Dark; Error=$($_.Exception.Message)")
+        throw
+    }
+    Set-DialogAppearance $volumeOriginalAppearance
+    (Wait-ForUi { By-Id 'NavigateVolumes' } 'Volumes navigation after restoring appearance').`
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+
     Assert-Calls 3 $doubleClickTrace
     $volumeList = Wait-ForUi { By-Id 'VolumeInventory' } 'volume list before scroll reset'
     $volumeScroll = $volumeList.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
@@ -11015,6 +11200,7 @@ function Assert-VolumesJourney {
     $inspectTrace += ',copy:volume-mountpoint'
     if (By-Name 'synthetic-list-secret') { throw 'The volume list label secret leaked in the details dialog.' }
     Assert-Calls 3 $inspectTrace
+    Assert-H2cVolumeDetailsLayout 'Dark'
     Save-DetailsScreenshot 'volume-details-redacted'
 
     Invoke-Button 'VolumeDetailsReveal'
@@ -11044,6 +11230,9 @@ function Assert-VolumesJourney {
     Close-Dialog 'Volume details' 'VolumesRowDetails_' -OpenerPrefix -GoneId 'VolumeDetailsStatus'
     $inspectTrace += ',volume-details:closed'
     Assert-Calls 3 $inspectTrace
+    Set-DialogAppearance $volumeOriginalAppearance
+    (Wait-ForUi { By-Id 'NavigateVolumes' } 'Volumes navigation after restoring detail appearance').`
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
 
     $script:phase = 'reopened volume details remain redacted'
     Invoke-Button 'VolumesRowDetails_' -Prefix
@@ -11067,6 +11256,7 @@ function Assert-VolumesJourney {
         throw 'Reopened volume details did not restore the hidden-values notice.'
     }
     Assert-Calls 3 $reopenedInspectTrace
+    Assert-H2cVolumeDetailsLayout $volumeOriginalAppearance
     Close-Dialog 'Volume details' 'VolumesRowDetails_' -OpenerPrefix -GoneId 'VolumeDetailsStatus'
     $reopenedInspectTrace += ',volume-details:closed'
     Assert-Calls 3 $reopenedInspectTrace
@@ -15012,6 +15202,9 @@ try {
     } 'smoke-web row inside the container inventory'
     Assert-VisibleBounds $containerRow $list.Current.BoundingRectangle 'smoke-web row'
     Assert-RowAccessibleName $list 'smoke-web' 'smoke-web, Running, Up, image smoke:latest' 'ContainerSummary' 'smoke-web container row'
+    if ($Maximize) {
+        Assert-H2cSelectedContainerHeaderAlignment 'Maximize'
+    }
     Assert-SessionStatusName 'Connected · UI smoke'
     Save-ShellStatusScreenshots 'shell-status-connected' 'Connected · UI smoke'
     Assert-SessionFlyoutCapability `

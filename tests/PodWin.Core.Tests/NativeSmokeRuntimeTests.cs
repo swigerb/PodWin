@@ -1018,6 +1018,85 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void HarnessH2cPinsDarkAlignmentAndPseudoLocaleLogsEvidence()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var volumes = FunctionBody(source, "function Assert-VolumesJourney {");
+        Assert.Contains("H2cVolumesDarkLayoutFailed", volumes, StringComparison.Ordinal);
+        Assert.Contains("volumes-inventory-dark", volumes, StringComparison.Ordinal);
+        Assert.Contains(
+            "try {\n        Set-DialogAppearance 'Dark'\n        (Wait-ForUi { By-Id 'NavigateVolumes' }",
+            volumes, StringComparison.Ordinal);
+        Assert.Contains(
+            "Set-DialogAppearance $volumeOriginalAppearance", volumes, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-H2cVolumeDetailsLayout 'Dark'", volumes, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-H2cVolumeDetailsLayout $volumeOriginalAppearance",
+            volumes, StringComparison.Ordinal);
+
+        var volumeDetails = FunctionBody(
+            source, "function Assert-H2cVolumeDetailsLayout(");
+        Assert.Contains(
+            "H2cVolumeDetails$($Theme)LayoutFailed", volumeDetails,
+            StringComparison.Ordinal);
+        Assert.Contains("VolumeDetailsInspectStatusValue_0", volumeDetails,
+            StringComparison.Ordinal);
+
+        var owned = FunctionBody(source, "function Assert-OwnedSessionJourney {");
+        Assert.Contains("H2cNetworksDarkMinimumLayoutFailed", owned,
+            StringComparison.Ordinal);
+        Assert.Contains("networks-inventory-minimum-dark", owned,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "$ownedNetworkOriginalBounds = $window.Current.BoundingRectangle\n        Set-MinimumWindow\n        $networkList",
+            owned, StringComparison.Ordinal);
+        Assert.Contains(
+            "Set-DialogAppearance 'Light'", owned, StringComparison.Ordinal);
+        Assert.True(
+            Regex.Count(owned, @"Assert-NetworkColumnAlignment \$networkList") >= 3,
+            "Networks alignment must run for Dark, 900x640, and restored Light.");
+
+        var selectedHeader = FunctionBody(
+            source, "function Assert-H2cSelectedContainerHeaderAlignment(");
+        Assert.Contains("H2cMaximizeContainerHeaderFailed", selectedHeader,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "H2cMinimumSizeContainerHeaderFailed", selectedHeader,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-InventoryHeaderColumnsAligned 'ContainerInventoryHeader' $list $row",
+            selectedHeader, StringComparison.Ordinal);
+        Assert.Contains(
+            "$row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()",
+            selectedHeader, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-H2cSelectedContainerHeaderAlignment 'Maximize'",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-H2cSelectedContainerHeaderAlignment 'MinimumSize'",
+            source, StringComparison.Ordinal);
+
+        var logs = FunctionBody(
+            source, "function Assert-PseudoLocaleContainerDetails {");
+        Assert.Contains("H2cPseudoLocaleLogsFailed", logs, StringComparison.Ordinal);
+        Assert.Contains("container-logs-ploc", logs, StringComparison.Ordinal);
+        Assert.Contains(
+            "Select-DialogTab 'ContainerDetailsLogsTab'\n        $tabResources",
+            logs, StringComparison.Ordinal);
+        Assert.Contains(
+            "ContainerDetailsLogsTab.AutomationProperties.Name",
+            logs, StringComparison.Ordinal);
+        Assert.Contains(
+            "Get-ExpectedUiText (Get-ResourceValue $controlResources[$controlId])",
+            logs, StringComparison.Ordinal);
+        Assert.Contains("Assert-TextElementFits $textElement", logs,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task VolumesScenarioProvidesAMultirowScrollableFixtureThroughProductionParsing()
     {
         var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.VolumesArgument]);
