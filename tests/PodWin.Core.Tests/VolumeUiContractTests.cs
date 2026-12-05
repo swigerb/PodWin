@@ -169,6 +169,33 @@ public sealed class VolumeUiContractTests
     }
 
     [Fact]
+    public void DetailsRevealFocusUsesTheNonSelectableOptionsHeading()
+    {
+        var dialog = Load("VolumeDetailsDialog.xaml");
+        var optionsHeading = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Name") == "VolumeDetailsOptionsFocus");
+        Assert.NotEqual("True", (string?)optionsHeading.Attribute("IsTextSelectionEnabled"));
+        Assert.Equal("True", (string?)optionsHeading.Attribute("IsTabStop"));
+        Assert.Equal("VolumeDetailsOptions",
+            (string?)optionsHeading.Attribute("AutomationProperties.AutomationId"));
+
+        var code = SourceTree.Read(@"src\PodWin.App\VolumeDetailsDialog.xaml.cs");
+        Assert.Contains(
+            "ViewModel.RevealValues();\n        VolumeDetailsOptionsFocus.Focus(FocusState.Programmatic);",
+            code.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DetailsDialogHasAStableWidthAcrossRevealStates()
+    {
+        var dialogBody = Assert.Single(Load("VolumeDetailsDialog.xaml").Descendants(), element =>
+            (string?)element.Attribute(xaml + "Name") == "DialogBody");
+
+        Assert.Equal("560", (string?)dialogBody.Attribute("Width"));
+        Assert.Equal("560", (string?)dialogBody.Attribute("MinWidth"));
+    }
+
+    [Fact]
     public void VolumePageUsesOneCaptionAndSharesAllDetailsEntryPoints()
     {
         var page = Load("VolumesPage.xaml");
