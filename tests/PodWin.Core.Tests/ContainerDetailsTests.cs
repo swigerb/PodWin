@@ -627,10 +627,20 @@ public sealed class ContainerDetailsTests
                 == "ContainerDetailsEnvironment");
         Assert.Equal("{StaticResource PodWinDetailsListMinHeight}", (string?)variables.Attribute("MinHeight"));
         Assert.Equal("{StaticResource PodWinDetailsListMaxHeight}", (string?)variables.Attribute("MaxHeight"));
+        Assert.Equal("Disabled", (string?)variables.Attribute("ScrollViewer.HorizontalScrollMode"));
+        Assert.Equal("Disabled", (string?)variables.Attribute("ScrollViewer.HorizontalScrollBarVisibility"));
         Assert.Equal("Single", (string?)variables.Attribute("SelectionMode"));
         var variableText = Assert.Single(variables.Descendants(presentation + "TextBlock"));
         Assert.Equal("{StaticResource PodWinMonospaceFont}", (string?)variableText.Attribute("FontFamily"));
+        Assert.Equal("Wrap", (string?)variableText.Attribute("TextWrapping"));
         Assert.Null(variableText.Attribute("IsTextSelectionEnabled"));
+        var copyVariable = Assert.Single(environment.Descendants(presentation + "Button"),
+            element => (string?)element.Attribute("AutomationProperties.AutomationId")
+                == "ContainerDetailsCopyVariable");
+        Assert.Equal("{StaticResource PodWinDialogActionMaxWidth}", (string?)copyVariable.Attribute("MaxWidth"));
+        var copyVariableLabel = Assert.Single(copyVariable.Descendants(presentation + "TextBlock"),
+            element => (string?)element.Attribute(xaml + "Uid") == "ContainerDetailsCopyVariableLabel");
+        Assert.Equal("Wrap", (string?)copyVariableLabel.Attribute("TextWrapping"));
         var reveal = Assert.Single(environment.Descendants(presentation + "Button"),
             element => (string?)element.Attribute("AutomationProperties.AutomationId")
                 == "ContainerDetailsReveal");
@@ -658,6 +668,20 @@ public sealed class ContainerDetailsTests
             "ContainerDetailsReveal.ToolTipService.ToolTip");
         Assert.Contains("variable list", revealTooltip, StringComparison.Ordinal);
         Assert.Contains("raw inspect JSON", revealTooltip, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void InspectTabBodyWidthCannotGrowWithTextScale()
+    {
+        XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var dialog = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "ContainerDetailsDialog.xaml"));
+        var body = Assert.Single(dialog.Descendants(presentation + "Grid"),
+            element => (string?)element.Attribute(xaml + "Name") == "DialogBody");
+
+        Assert.Equal("{StaticResource PodWinDetailsDialogBodyWidth}", (string?)body.Attribute("MinWidth"));
+        Assert.Equal("{StaticResource PodWinDetailsDialogBodyWidth}", (string?)body.Attribute("MaxWidth"));
     }
 
     [Fact]

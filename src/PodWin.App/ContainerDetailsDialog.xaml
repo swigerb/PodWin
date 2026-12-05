@@ -10,7 +10,8 @@
     <!-- The header (name, state pill, Close) and section bar stay pinned; each section below scrolls (or scrolls its
          own list). DialogViewport bounds the body so it never outgrows the window. The header Close is a convenience
          beside the pill: the footer Close and Escape dismiss the same way. -->
-    <Grid x:Name="DialogBody" MinWidth="560" MinHeight="640" MaxHeight="820"
+    <Grid x:Name="DialogBody" MinWidth="{StaticResource PodWinDetailsDialogBodyWidth}"
+          MaxWidth="{StaticResource PodWinDetailsDialogBodyWidth}" MinHeight="640" MaxHeight="820"
           RowSpacing="{StaticResource PodWinSpaceSmall}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -235,6 +236,8 @@
                             <ListView x:Name="EnvironmentVariablesList" x:Uid="ContainerDetailsEnvironment"
                                       MinHeight="{StaticResource PodWinDetailsListMinHeight}"
                                       MaxHeight="{StaticResource PodWinDetailsListMaxHeight}"
+                                      ScrollViewer.HorizontalScrollMode="Disabled"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                       ItemsSource="{x:Bind ViewModel.EnvironmentVariables, Mode=OneWay}"
                                       SelectedItem="{x:Bind ViewModel.SelectedEnvironmentVariable, Mode=TwoWay}"
                                       SelectionMode="Single"
@@ -249,11 +252,12 @@
                             </ListView>
                             <Button Grid.Column="1" x:Uid="ContainerDetailsCopyVariable"
                                     Click="CopyVariable_Click" AccessKey="V"
+                                    MaxWidth="{StaticResource PodWinDialogActionMaxWidth}"
                                     IsEnabled="{x:Bind ViewModel.CanCopyEnvironmentVariable, Mode=OneWay}"
                                     AutomationProperties.AutomationId="ContainerDetailsCopyVariable">
                                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceCompact}">
                                     <FontIcon Glyph="&#xE8C8;" FontFamily="Segoe Fluent Icons" />
-                                    <TextBlock x:Uid="ContainerDetailsCopyVariableLabel" />
+                                    <TextBlock x:Uid="ContainerDetailsCopyVariableLabel" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Button>
                         </Grid>

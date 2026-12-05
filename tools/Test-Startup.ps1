@@ -7417,6 +7417,10 @@ function Assert-ContainerDetails {
         $trace += ',gate:Inspect,info,inspect'
         Assert-Calls 2 $trace
         $overview = Wait-ForUi { By-Name 'Structured container configuration' } 'synthetic structured overview'
+        $overviewParts = Get-DialogParts
+        $overviewCard = Get-DialogCardRect $overviewParts
+        Write-Host ('MEASURED: Container details Overview dialog width={0:F1} DIP opening={1}.' -f
+            ($overviewCard.Rect.Width / $overviewCard.Scale), $opening)
         $overviewValues = [ordered]@{
             ContainerDetailsRuntimeImageValue_Name = 'smoke-web'
             ContainerDetailsRuntimeImageValue_Id = 'smoke-contai'
@@ -7817,6 +7821,12 @@ function Assert-ContainerDetails {
         $environmentCard = Wait-ForUi {
             By-Id 'ContainerDetailsEnvironmentVariablesCard'
         } 'environment variables card'
+        $inspectParts = Get-DialogParts
+        $inspectCard = Get-DialogCardRect $inspectParts
+        Write-Host ('MEASURED: Container details Inspect dialog width={0:F1} DIP; environment card width={1:F1} DIP; opening={2}.' -f
+            ($inspectCard.Rect.Width / $inspectCard.Scale),
+            ($environmentCard.Current.BoundingRectangle.Width / $inspectCard.Scale),
+            $opening)
         $environmentList = Wait-ForUi { By-Id 'ContainerDetailsEnvironment' } 'environment variables list'
         $visibleEnvironmentRows = @(Get-ListItems $environmentList)
         if ($visibleEnvironmentRows.Count -lt 5) {
