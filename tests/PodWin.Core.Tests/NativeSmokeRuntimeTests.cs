@@ -10087,6 +10087,9 @@ public sealed class NativeSmokeRuntimeTests
             gatedStartup, StringComparison.Ordinal);
         Assert.True(gatedStartup >= 0 && emptyCall > gatedStartup);
         Assert.Contains("--native-smoke-empty-picker", harness, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-StoppedOwnedSessionFlyout 'empty-picker owned session stopped' $true",
+            harness, StringComparison.Ordinal);
     }
 
     [Fact]

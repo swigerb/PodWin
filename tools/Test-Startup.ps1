@@ -3582,7 +3582,7 @@ function Assert-OwnedSessionJourney {
         Invoke-Button 'TerminateOwnedSessionButton'
         $null = Wait-ForUi { Visible-Name 'Terminate PodWin (ID 70)?' } 'empty-picker owned termination title'
         Invoke-Button 'PrimaryButton'
-        Assert-StoppedOwnedSessionFlyout 'empty-picker owned session stopped'
+        Assert-StoppedOwnedSessionFlyout 'empty-picker owned session stopped' $true
         Assert-Calls 0 "$ownedConnectTrace,owner:terminate"
         Write-Host 'PASS: connected owned session remained connected while its excluded picker showed the disabled empty state.'
         return
