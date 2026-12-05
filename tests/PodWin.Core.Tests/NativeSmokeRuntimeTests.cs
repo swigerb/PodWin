@@ -10119,6 +10119,22 @@ public sealed class NativeSmokeRuntimeTests
         Assert.DoesNotContain("Find-PodWinPickerItem", journey, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void ConsentAndUpdateHarnessWaitsForViewportAndLongThemeSettling()
+    {
+        var harness = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var updateStatus = FunctionBody(harness, "function Wait-UpdateStatus(");
+        var appearance = FunctionBody(harness, "function Set-DialogAppearance(");
+
+        Assert.Contains("Wait-InViewport {", updateStatus, StringComparison.Ordinal);
+        Assert.Contains("$settleMaximumMilliseconds = if ($ConsentPreview)", appearance,
+            StringComparison.Ordinal);
+        Assert.Contains("-MaximumMilliseconds $settleMaximumMilliseconds", appearance,
+            StringComparison.Ordinal);
+    }
+
     private static string ResourceValue(XDocument document, string name) =>
         Assert.Single(
             document.Descendants(),

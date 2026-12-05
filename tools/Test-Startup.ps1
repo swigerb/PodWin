@@ -12119,7 +12119,9 @@ function Set-DialogAppearance([string] $Theme) {
         $title = By-Id 'PageTitle'
         $title -and $title.Current.ItemStatus.Contains(";Theme=$Theme;")
     } "$Theme theme"
-    Wait-ForSettingsLayoutToSettle "$Theme Settings layout"
+    $settleMaximumMilliseconds = if ($ConsentPreview) { 10000 } else { 3000 }
+    Wait-ForSettingsLayoutToSettle "$Theme Settings layout" `
+        -MaximumMilliseconds $settleMaximumMilliseconds
     $script:dialogAppearance = $Theme
 }
 
@@ -12660,7 +12662,7 @@ function ConvertTo-LfText([string] $Text) {
 
 function Wait-UpdateStatus([string] $Expected, [string] $What) {
     # The status TextBlock's AutomationProperties.Name is the fixed "Update status" label, so read its text instead.
-    $null = Wait-ForUi {
+    $null = Wait-InViewport {
         $status = Visible-Name 'Update status'
         if ($status -and (Read-ElementText $status) -ceq $Expected) { $status }
     } $What
