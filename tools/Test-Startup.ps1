@@ -1463,7 +1463,9 @@ function Invoke-Button([string] $Id, [switch] $Popup, [switch] $DialogFooter, [s
     $isPopup = $Popup -or ($SessionFlyoutControlIds -contains $Id)
     $button = Wait-ForUi { $element = & $lookup; if ($element -and $element.Current.IsEnabled) { $element } } $Id
     if ($isPopup) {
-        Show-Element $button
+        if ($button.Current.ControlType -ne [System.Windows.Automation.ControlType]::MenuItem) {
+            Show-Element $button
+        }
         $button = Wait-ForUi {
             $element = & $lookup
             if ($element) {
@@ -3845,7 +3847,7 @@ function Assert-OwnedSessionJourney {
     if (-not $deleteAction.Current.IsEnabled) {
         throw 'Network Delete was disabled for the endpoint-free connected synthetic network.'
     }
-    Invoke-Button 'NetworkDelete_cccccccccccc'
+    Invoke-Button 'NetworkDelete_cccccccccccc' -Popup
     $null = Wait-ForUi {
         Visible-Name 'Delete network podwin-empty?'
     } 'specific endpoint-free synthetic network Delete confirmation'
