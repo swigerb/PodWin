@@ -6553,6 +6553,40 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task MaximizedPaneGapUsesTheTextScaledOpenPaneWidth()
+    {
+        var script = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains(
+            "$paneEdgeDip = $paneRect.Left / $scale.Rasterization +",
+            script, StringComparison.Ordinal);
+        Assert.Contains(
+            "(Get-NavigationPaneOpenWidth $scale.Text)",
+            script, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "$paneEdgeDip = $paneRect.Left / $scale.Rasterization + 220",
+            script, StringComparison.Ordinal);
+
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-NavigationPaneOpenWidth"],
+            """
+            [pscustomobject]@{
+                Text100 = Get-NavigationPaneOpenWidth 1
+                Text150 = Get-NavigationPaneOpenWidth 1.5
+                Text200 = Get-NavigationPaneOpenWidth 2
+            } | ConvertTo-Json -Compress
+            """);
+        Assert.True(run.ExitCode == 0,
+            $"Navigation pane width probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal(220, document.RootElement.GetProperty("Text100").GetDouble());
+        Assert.Equal(250, document.RootElement.GetProperty("Text150").GetDouble());
+        Assert.Equal(280, document.RootElement.GetProperty("Text200").GetDouble());
+    }
+
+    [Fact]
     public void AddedNativeHarnessPinsArePreserved()
     {
         var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory,
@@ -6575,8 +6609,6 @@ public sealed class NativeSmokeRuntimeTests
             script, StringComparison.Ordinal);
         Assert.Matches(@"if \(\[Math\]::Abs\(\$gapDip - 24\) -gt 4\)", script);
         Assert.Contains("$pane = Wait-ForUi { By-Id 'ShellNavigation' }", script, StringComparison.Ordinal);
-        Assert.Contains("$paneEdgeDip = $paneRect.Left / $scale.Rasterization + 220",
-            script, StringComparison.Ordinal);
         Assert.Contains("MEASURED: Settings last-item bottom clearance=$($bottomGapDip.ToString('F1')) DIP",
             script, StringComparison.Ordinal);
         Assert.Matches(@"if \(\$bottomGapDip -lt 8\)", script);

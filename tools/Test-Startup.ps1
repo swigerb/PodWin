@@ -12494,6 +12494,11 @@ function Measure-TitleContrast([string] $Label) {
     return $script:sample
 }
 
+function Get-NavigationPaneOpenWidth([double] $TextScale) {
+    $growth = [Math]::Min([Math]::Max($TextScale - 1, 0), 1)
+    return 220 + (280 - 220) * $growth
+}
+
 function Get-NativeScale {
     $status = Wait-ForUi {
         $title = By-Id 'PageTitle'
@@ -14988,7 +14993,8 @@ try {
                 $scale = Get-NativeScale
                 $titleRect = $title.Current.BoundingRectangle
                 $paneRect = $pane.Current.BoundingRectangle
-                $paneEdgeDip = $paneRect.Left / $scale.Rasterization + 220
+                $paneEdgeDip = $paneRect.Left / $scale.Rasterization +
+                    (Get-NavigationPaneOpenWidth $scale.Text)
                 $gapDip = [Math]::Abs(($titleRect.Left / $scale.Rasterization) - $paneEdgeDip)
                 Write-Host "MEASURED: $destination PageTitle-to-pane gap=$($gapDip.ToString('F1')) DIP"
                 if ([Math]::Abs($gapDip - 24) -gt 4) {
