@@ -2878,9 +2878,9 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
     }
     Write-Host "PASS: $Theme Tab from the last endpoint control left the endpoint repeater."
 
-    $endpoint = Wait-ForUiOptional { By-Id $endpointId } ($TimeoutSeconds * 1000)
-    if (-not $endpoint) { throw "$Theme network endpoint button disappeared after the Tab-out check." }
-    $endpoint.SetFocus()
+    $revisitedEndpoint = Wait-ForUiOptional { By-Id $endpointId } ($TimeoutSeconds * 1000)
+    if (-not $revisitedEndpoint) { throw "$Theme network endpoint button disappeared after the Tab-out check." }
+    $revisitedEndpoint.SetFocus()
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
     $resolvableView = Wait-ForUi { By-Id $resolvableViewId } "$Theme reopened endpoint View in Containers"
     $resolvableView.SetFocus()
@@ -2910,8 +2910,8 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
 
     (Wait-ForUi { By-Id 'NavigateNetworks' } "$Theme Networks navigation after endpoint View in Containers").
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    $endpoint = Wait-ForUi { By-Id $endpointId } "$Theme fresh endpoint flyout button after navigation"
-    $endpoint.SetFocus()
+    $freshEndpoint = Wait-ForUi { By-Id $endpointId } "$Theme fresh endpoint flyout button after navigation"
+    $freshEndpoint.SetFocus()
     Assert-FocusedId $endpointId "$Theme fresh network endpoint button"
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
     $resolvableCopy = Wait-ForUi { By-Id $resolvableCopyId } "$Theme fresh endpoint Copy ID"
