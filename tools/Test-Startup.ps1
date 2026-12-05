@@ -1069,9 +1069,11 @@ function Assert-SessionFlyoutContentWidth([string] $Label) {
 
 function Test-VisibleBounds(
     [System.Windows.Automation.AutomationElement] $Element,
-    [System.Windows.Rect] $ViewportRect) {
+    [System.Windows.Rect] $ViewportRect,
+    [switch] $UseRoundingTolerance) {
     if (-not $Element -or $Element.Current.IsOffscreen -or $ViewportRect.IsEmpty) { return $false }
     $bounds = $Element.Current.BoundingRectangle
+    if ($UseRoundingTolerance) { return Test-RectInside $bounds $ViewportRect }
     -not $bounds.IsEmpty -and $bounds.Width -gt 0 -and $bounds.Height -gt 0 -and
         $bounds.Left -ge $ViewportRect.Left -and $bounds.Top -ge $ViewportRect.Top -and
         $bounds.Right -le $ViewportRect.Right -and $bounds.Bottom -le $ViewportRect.Bottom
@@ -1088,8 +1090,9 @@ function Get-InventoryRowHeightThreshold([object[]] $Rows) {
 function Assert-VisibleBounds(
     [System.Windows.Automation.AutomationElement] $Element,
     [System.Windows.Rect] $ViewportRect,
-    [string] $Description) {
-    if (Test-VisibleBounds $Element $ViewportRect) { return }
+    [string] $Description,
+    [switch] $UseRoundingTolerance) {
+    if (Test-VisibleBounds $Element $ViewportRect -UseRoundingTolerance:$UseRoundingTolerance) { return }
     $bounds = if ($Element) { $Element.Current.BoundingRectangle } else { [System.Windows.Rect]::Empty }
     $offscreen = if ($Element) { $Element.Current.IsOffscreen } else { $true }
     [Console]::Error.WriteLine("VisibleBoundsFailed; IsOffscreen=$offscreen; Bounds=$bounds; Viewport=$ViewportRect")
@@ -4932,7 +4935,7 @@ function Assert-ImagePullJourney {
     $reviewBounds = $review.Current.BoundingRectangle
     $closeButton = Wait-ForUi { By-Id 'CloseButton' } 'the Pull image dialog Close button'
     $closeBounds = $closeButton.Current.BoundingRectangle
-    Assert-VisibleBounds $signpost $dialogCardBounds 'the image pull signpost in the dialog card'
+    Assert-VisibleBounds $signpost $dialogCardBounds 'the image pull signpost in the dialog card' -UseRoundingTolerance
     $overlaps = Assert-ImagePullSignpostNoOverlap `
         $signpostBounds $referenceBounds $reviewBounds $closeBounds
     Write-Host "MEASURED: image pull signpost card=$dialogCardBounds; signpost=$signpostBounds; reference=$referenceBounds; review=$reviewBounds; close=$closeBounds; overlaps=$($overlaps.Reference),$($overlaps.Review),$($overlaps.Close)."
