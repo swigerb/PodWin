@@ -1756,6 +1756,44 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void InvokeButtonPopupWaitPinsVisibilityAndOwnedSessionDeleteCallSite()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var invokeButton = FunctionBody(source, "function Invoke-Button(");
+        var popup = invokeButton.IndexOf("if ($isPopup) {", StringComparison.Ordinal);
+        var popupWait = invokeButton.IndexOf("$button = Wait-ForUi {", popup, StringComparison.Ordinal);
+        var popupWaitEnd = invokeButton.IndexOf("} \"$Id visible after focus request\"", popupWait, StringComparison.Ordinal);
+        Assert.True(popup >= 0 && popupWait > popup && popupWaitEnd > popupWait,
+            "Invoke-Button must contain a popup wait.");
+        var sameProcess = invokeButton.IndexOf(
+            "$element.Current.ProcessId -eq $process.Id", popupWait, StringComparison.Ordinal);
+        Assert.True(sameProcess > popupWait && sameProcess < popupWaitEnd,
+            "the popup wait must pin the target process.");
+        var notOffscreen = invokeButton.IndexOf(
+            "-not $element.Current.IsOffscreen", sameProcess, StringComparison.Ordinal);
+        Assert.True(notOffscreen > sameProcess,
+            "the popup wait must require -not IsOffscreen.");
+        var positiveWidth = invokeButton.IndexOf(
+            "$bounds.Width -gt 0", notOffscreen, StringComparison.Ordinal);
+        Assert.True(positiveWidth > notOffscreen,
+            "the popup wait must require a positive width.");
+        var positiveHeight = invokeButton.IndexOf(
+            "$bounds.Height -gt 0", positiveWidth, StringComparison.Ordinal);
+        Assert.True(positiveHeight > positiveWidth,
+            "the popup wait must require a positive height.");
+
+        Assert.Contains(
+            "if ($button.Current.ControlType -ne [System.Windows.Automation.ControlType]::MenuItem)",
+            invokeButton, StringComparison.Ordinal);
+
+        var ownedSession = FunctionBody(source, "function Assert-OwnedSessionJourney");
+        Assert.Contains(
+            "Invoke-Button 'NetworkDelete_cccccccccccc' -Popup",
+            ownedSession, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void NavigationSelectionsWaitAfterThemeSwitchAndDialogReRealization()
     {
         var source = File.ReadAllText(Path.Combine(
@@ -1831,14 +1869,6 @@ public sealed class NativeSmokeRuntimeTests
             Assert.Contains(prefix, source, StringComparison.Ordinal);
         Assert.Contains("Invoke-PointerDoubleClick", source, StringComparison.Ordinal);
         Assert.Contains("Invoke-Button 'ImageDetailsAction_' -Prefix -Popup", source,
-            StringComparison.Ordinal);
-        var popupInvoke = FunctionBody(source, "function Invoke-Button(");
-        Assert.Contains(
-            "if ($button.Current.ControlType -ne [System.Windows.Automation.ControlType]::MenuItem)",
-            popupInvoke, StringComparison.Ordinal);
-        Assert.Contains("Invoke-Button 'NetworkDelete_cccccccccccc' -Popup", source,
-            StringComparison.Ordinal);
-        Assert.DoesNotContain("Invoke-Button 'NetworkDelete_cccccccccccc'\n", source.Replace("\r\n", "\n"),
             StringComparison.Ordinal);
         Assert.Contains("Invoke-Button 'ImagesRowActions_' -Prefix", source,
             StringComparison.Ordinal);
