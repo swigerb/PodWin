@@ -195,16 +195,23 @@
                                        Style="{ThemeResource SubtitleTextBlockStyle}"
                                        TextWrapping="WrapWholeWords"
                                        VerticalAlignment="Center" />
-                            <StackPanel Grid.Row="1" Orientation="Horizontal"
-                                        HorizontalAlignment="Right"
-                                        Spacing="{StaticResource PodWinSpaceSmall}">
+                            <Grid Grid.Row="1" ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                                  HorizontalAlignment="Stretch">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
                                 <Button x:Name="ContainerDetailsReveal" x:Uid="ContainerDetailsReveal"
                                         Click="Reveal_Click" AccessKey="R"
-                                        MaxWidth="{StaticResource PodWinDialogActionMaxWidth}"
                                         IsEnabled="{x:Bind ViewModel.CanReveal, Mode=OneWay}"
                                         AutomationProperties.Name="{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}"
+                                        HorizontalAlignment="Stretch"
                                         AutomationProperties.AutomationId="ContainerDetailsReveal">
-                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceCompact}">
+                                    <Grid ColumnSpacing="{StaticResource PodWinSpaceCompact}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
                                         <FontIcon Glyph="&#xE7B3;" FontFamily="Segoe Fluent Icons"
                                                   Visibility="{x:Bind ViewModel.IsSensitiveNoticeVisible, Mode=OneWay}"
                                                   AutomationProperties.AutomationId="ContainerDetailsRevealLockGlyph"
@@ -213,20 +220,29 @@
                                                   Visibility="{x:Bind ViewModel.EnvironmentValuesRevealed, Mode=OneWay}"
                                                   AutomationProperties.AutomationId="ContainerDetailsRevealCheckGlyph"
                                                   AutomationProperties.AccessibilityView="Raw" />
-                                        <TextBlock Text="{x:Bind ViewModel.RevealLabel, Mode=OneWay}"
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{x:Bind ViewModel.RevealLabel, Mode=OneWay}"
+                                                   AutomationProperties.AutomationId="ContainerDetailsRevealLabel"
                                                    TextWrapping="Wrap" />
-                                    </StackPanel>
+                                    </Grid>
                                 </Button>
-                                <Button x:Uid="ContainerDetailsCopyAll" Click="CopyAll_Click" AccessKey="A"
+                                <Button Grid.Column="1" x:Uid="ContainerDetailsCopyAll"
+                                        Click="CopyAll_Click" AccessKey="A"
                                         MaxWidth="{StaticResource PodWinDialogActionMaxWidth}"
                                         IsEnabled="{x:Bind ViewModel.HasInspect, Mode=OneWay}"
+                                        HorizontalAlignment="Right"
                                         AutomationProperties.AutomationId="ContainerDetailsCopyAll">
-                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceCompact}">
+                                    <Grid ColumnSpacing="{StaticResource PodWinSpaceCompact}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
                                         <FontIcon Glyph="&#xE8C8;" FontFamily="Segoe Fluent Icons" />
-                                        <TextBlock x:Uid="ContainerDetailsCopyAllLabel" TextWrapping="Wrap" />
-                                    </StackPanel>
+                                        <TextBlock Grid.Column="1" x:Uid="ContainerDetailsCopyAllLabel"
+                                                   TextWrapping="Wrap" />
+                                    </Grid>
                                 </Button>
-                            </StackPanel>
+                            </Grid>
                         </Grid>
                         <Grid RowSpacing="{StaticResource PodWinSpaceSmall}">
                             <Grid.RowDefinitions>

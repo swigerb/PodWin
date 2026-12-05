@@ -6099,6 +6099,78 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void ContainerDetailsRevealLabelWrapAndCopyVariableAccessKeyArePinned()
+    {
+        XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        var dialog = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "ContainerDetailsDialog.xaml"));
+        var reveal = Assert.Single(dialog.Descendants(presentation + "Button"),
+            element => (string?)element.Attribute("AutomationProperties.AutomationId")
+                == "ContainerDetailsReveal");
+        Assert.Equal("{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}",
+            (string?)reveal.Attribute("AutomationProperties.Name"));
+        var label = Assert.Single(reveal.Descendants(presentation + "TextBlock"),
+            element => (string?)element.Attribute("AutomationProperties.AutomationId")
+                == "ContainerDetailsRevealLabel");
+        Assert.Equal("Wrap", (string?)label.Attribute("TextWrapping"));
+        Assert.Equal("Grid", label.Parent?.Name.LocalName);
+        Assert.Equal("*", (string?)Assert.Single(label.Parent!.Descendants(presentation + "ColumnDefinition"),
+            column => (string?)column.Attribute("Width") == "*").Attribute("Width"));
+        var actionRow = Assert.IsAssignableFrom<XElement>(reveal.Parent);
+        Assert.Equal("Grid", actionRow.Name.LocalName);
+        Assert.Equal(
+            ["*", "Auto"],
+            actionRow.Element(presentation + "Grid.ColumnDefinitions")!
+                .Elements(presentation + "ColumnDefinition")
+                .Select(column => (string?)column.Attribute("Width")));
+        Assert.Equal("Stretch", (string?)reveal.Attribute("HorizontalAlignment"));
+
+        var copyVariable = Assert.Single(dialog.Descendants(presentation + "Button"),
+            element => (string?)element.Attribute("AutomationProperties.AutomationId")
+                == "ContainerDetailsCopyVariable");
+        Assert.Equal("V", (string?)copyVariable.Attribute("AccessKey"));
+    }
+
+    [Fact]
+    public async Task NativeSmokeRevealLabelProbeRejectsSingleLineClipping()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-NativeSmokeTextLayoutProbe"],
+            """
+            $status = 'NativeSmokeTextLayout;NaturalWidth=240;RenderedWidth=190;IsTextTrimmed=False;RasterizationScale=1'
+            try {
+                Assert-NativeSmokeTextLayoutProbe $status 190 1 'Reveal label'
+                $singleRejected = $false
+            } catch {
+                $singleRejected = $true
+            }
+            Assert-NativeSmokeTextLayoutProbe $status 190 2 'Reveal label'
+            $wrappedAccepted = $true
+            $trimmedStatus = $status.Replace('False', 'True')
+            try {
+                Assert-NativeSmokeTextLayoutProbe $trimmedStatus 190 1 'Trimmed label'
+                $invalidAccepted = $true
+            } catch {
+                $invalidAccepted = $false
+            }
+            [pscustomobject]@{
+                SingleRejected = $singleRejected
+                WrappedAccepted = $wrappedAccepted
+                InvalidAccepted = $invalidAccepted
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Reveal label probe failed: {run.Output}\n{run.Error}");
+        var json = run.Output.ReplaceLineEndings("\n").Split('\n').Last(line => line.StartsWith('{'));
+        using var document = JsonDocument.Parse(json);
+        Assert.True(document.RootElement.GetProperty("SingleRejected").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("WrappedAccepted").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("InvalidAccepted").GetBoolean());
+    }
+
+    [Fact]
     public void ContainerDetailsHarnessChecksPublishedPortAccessibleNamesInOrder()
     {
         var source = File.ReadAllText(Path.Combine(
@@ -6591,6 +6663,7 @@ public sealed class NativeSmokeRuntimeTests
     {
         var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory,
             "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var containerDetails = FunctionBody(script, "function Assert-ContainerDetails {");
 
         Assert.Contains("Wait-ConsentPrimaryWithoutSessionFlyout 'Check state consent'",
             script, StringComparison.Ordinal);
@@ -6612,6 +6685,53 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("MEASURED: Settings last-item bottom clearance=$($bottomGapDip.ToString('F1')) DIP",
             script, StringComparison.Ordinal);
         Assert.Matches(@"if \(\$bottomGapDip -lt 8\)", script);
+        Assert.Contains(
+            "$inspectWidthDelta = [Math]::Abs($inspectCardWidth - $overviewCardWidth)",
+            containerDetails, StringComparison.Ordinal);
+        Assert.Contains("if ($inspectWidthDelta -gt 1) {", containerDetails,
+            StringComparison.Ordinal);
+        Assert.Contains("if ($environmentCardWidth -gt $inspectContainerWidth) {",
+            containerDetails, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-TextElementFits $revealLabel 'Container details Reveal environment values label'",
+            containerDetails, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-VisibleBounds $revealLabel $environmentCard.Current.BoundingRectangle `",
+            containerDetails, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-NativeSmokeTextElementFits $revealLabel 'Container details Reveal environment values label'",
+            containerDetails, StringComparison.Ordinal);
+        Assert.Contains(
+            "throw \"Container details Inspect width $inspectCardWidth DIP differs from Overview width $overviewCardWidth DIP by $inspectWidthDelta DIP.\"",
+            containerDetails, StringComparison.Ordinal);
+        var probe = FunctionBody(script, "function Assert-NativeSmokeTextLayoutProbe(");
+        Assert.Contains(
+            "if ($LineCount -le 1 -and $naturalWidth -gt ($renderedWidth + 1)) {",
+            probe, StringComparison.Ordinal);
+        Assert.Contains(
+            "throw \"$Label natural width $naturalWidth DIP exceeds rendered width $renderedWidth DIP on one line.\"",
+            probe, StringComparison.Ordinal);
+        var pseudoDetails = FunctionBody(script, "function Assert-PseudoLocaleContainerDetails {");
+        Assert.Contains(
+            "$action = Wait-InViewport { By-Id $actionId } \"pseudo $actionId\"",
+            pseudoDetails, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-VisibleBounds $action $window.Current.BoundingRectangle \"pseudo $actionId\"",
+            pseudoDetails, StringComparison.Ordinal);
+        Assert.Contains(
+            "$revealLabel = Wait-InViewport {\n" +
+            "                By-Id 'ContainerDetailsRevealLabel'\n" +
+            "            } 'pseudo Reveal environment values label'",
+            pseudoDetails, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-NativeSmokeTextElementFits $revealLabel 'pseudo Reveal environment values label'",
+            pseudoDetails, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-VisibleBounds $revealLabel $card.Current.BoundingRectangle `\n" +
+            "                'pseudo Reveal environment values label'",
+            pseudoDetails, StringComparison.Ordinal);
+        Assert.Contains("Save-DetailsScreenshot 'pseudo-details-inspect-environment'",
+            pseudoDetails, StringComparison.Ordinal);
         Assert.Contains("Initialize-KeyboardInput\n    Initialize-PointerInput\n    (Wait-ForUi", script, StringComparison.Ordinal);
         var volumeJourney = FunctionBody(script, "function Assert-VolumesJourney");
         Assert.DoesNotContain("$smokeVolume.SetFocus()", volumeJourney, StringComparison.Ordinal);
