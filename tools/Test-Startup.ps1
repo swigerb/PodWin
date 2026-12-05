@@ -1928,11 +1928,17 @@ function Set-SettingsScrollTop {
 function Wait-ForSettingsLayoutToSettle(
     [string] $Description,
     [int] $MinimumStableMilliseconds = 250,
-    [int] $MaximumMilliseconds = 3000) {
+    [int] $MaximumMilliseconds = 3000,
+    [scriptblock] $Clock = $null) {
     $textScale = [Math]::Max(1.0, (Get-NativeScale).Text)
     $MaximumMilliseconds = [int][Math]::Min(
         10000, [Math]::Ceiling($MaximumMilliseconds * $textScale))
     $timer = [Diagnostics.Stopwatch]::StartNew()
+    $startMilliseconds = if ($null -ne $Clock) {
+        [int64](& $Clock)
+    } else {
+        $timer.ElapsedMilliseconds
+    }
     $stableTimer = $null
     $previousAboutBounds = $null
     $previousPickerBounds = $null
@@ -1964,9 +1970,18 @@ function Wait-ForSettingsLayoutToSettle(
             $previousScrollPercent = $scrollPercent
             if ($stableBounds) {
                 if ($null -eq $stableTimer) {
-                    $stableTimer = [Diagnostics.Stopwatch]::StartNew()
+                    $stableTimer = if ($null -ne $Clock) {
+                        [int64](& $Clock)
+                    } else {
+                        [Diagnostics.Stopwatch]::StartNew()
+                    }
                 }
-                if ($stableTimer.ElapsedMilliseconds -ge $MinimumStableMilliseconds) {
+                $stableElapsedMilliseconds = if ($null -ne $Clock) {
+                    [int64](& $Clock) - [int64]$stableTimer
+                } else {
+                    $stableTimer.ElapsedMilliseconds
+                }
+                if ($stableElapsedMilliseconds -ge $MinimumStableMilliseconds) {
                     return
                 }
             }
@@ -1982,7 +1997,12 @@ function Wait-ForSettingsLayoutToSettle(
             $stableTimer = $null
         }
         Start-Sleep -Milliseconds 50
-    } while ($timer.ElapsedMilliseconds -lt $MaximumMilliseconds)
+        $elapsedMilliseconds = if ($null -ne $Clock) {
+            [int64](& $Clock) - $startMilliseconds
+        } else {
+            $timer.ElapsedMilliseconds
+        }
+    } while ($elapsedMilliseconds -lt $MaximumMilliseconds)
     [Console]::Error.WriteLine(
         "SettingsLayoutSettleFailed; Last=$lastSnapshot")
     throw "$Description did not finish laying out within $MaximumMilliseconds ms."
