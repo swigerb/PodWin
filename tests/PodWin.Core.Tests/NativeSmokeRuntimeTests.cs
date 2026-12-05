@@ -1062,6 +1062,140 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void HarnessH2cPinsDarkAlignmentAndPseudoLocaleLogsEvidence()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var volumes = FunctionBody(source, "function Assert-VolumesJourney {");
+        Assert.Contains("H2cVolumesDarkLayoutFailed", volumes, StringComparison.Ordinal);
+        Assert.Contains("volumes-inventory-dark", volumes, StringComparison.Ordinal);
+        Assert.Contains(
+            "try {\n        Set-DialogAppearance 'Dark'\n        (Wait-ForUi { By-Id 'NavigateVolumes' }",
+            volumes, StringComparison.Ordinal);
+        Assert.Contains(
+            "Set-DialogAppearance $volumeOriginalAppearance\n    (Wait-ForUi { By-Id 'NavigateVolumes' } 'Volumes navigation after restoring appearance').`",
+            volumes, StringComparison.Ordinal);
+        Assert.Contains(
+            "Set-DialogAppearance $volumeOriginalAppearance\n    (Wait-ForUi { By-Id 'NavigateVolumes' } 'Volumes navigation after restoring detail appearance').",
+            volumes, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-PinnedInventory 'Volumes Dark' 'VolumeInventoryHeader' 'VolumeInventory'",
+            volumes, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-H2cVolumeDetailsLayout 'Dark'", volumes, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-H2cVolumeDetailsLayout $volumeOriginalAppearance",
+            volumes, StringComparison.Ordinal);
+
+        var volumeDetails = FunctionBody(
+            source, "function Assert-H2cVolumeDetailsLayout(");
+        Assert.Contains(
+            "H2cVolumeDetails$($Theme)LayoutFailed", volumeDetails,
+            StringComparison.Ordinal);
+        Assert.Contains("VolumeDetailsInspectStatusValue_0", volumeDetails,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($title -and $title.Current.ItemStatus.Contains(\";Theme=$Theme;\")) { $title }",
+            volumeDetails, StringComparison.Ordinal);
+        Assert.Contains("\"$Theme theme for Volume details\"", volumeDetails,
+            StringComparison.Ordinal);
+
+        var owned = FunctionBody(source, "function Assert-OwnedSessionJourney {");
+        Assert.Contains("H2cNetworksDarkMinimumLayoutFailed", owned,
+            StringComparison.Ordinal);
+        Assert.Contains("networks-inventory-minimum-dark", owned,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "$ownedNetworkOriginalBounds = $window.Current.BoundingRectangle\n        Set-MinimumWindow\n        $networkList",
+            owned, StringComparison.Ordinal);
+        Assert.Contains(
+            "$ownedNetworkAppearance = Get-Variable dialogAppearance -Scope Script -ErrorAction SilentlyContinue\n" +
+            "    $ownedNetworkOriginalAppearance = if ($ownedNetworkAppearance -and $ownedNetworkAppearance.Value)",
+            owned, StringComparison.Ordinal);
+        Assert.Contains(
+            "Set-DialogAppearance $ownedNetworkOriginalAppearance\n" +
+            "    (Wait-ForUi { By-Id 'NavigateNetworks' } 'Networks navigation after Dark evidence').`",
+            owned, StringComparison.Ordinal);
+        Assert.Contains(
+            "[Math]::Abs($bounds.Width - $ownedNetworkOriginalBounds.Width) -le 2 -and\n" +
+            "                [Math]::Abs($bounds.Height - $ownedNetworkOriginalBounds.Height) -le 2",
+            owned, StringComparison.Ordinal);
+        Assert.True(
+            Regex.Count(owned, @"Assert-NetworkColumnAlignment \$networkList") >= 3,
+            "Networks alignment must run for Dark, 900x640, and restored Light.");
+
+        var selectedHeader = FunctionBody(
+            source, "function Assert-H2cSelectedContainerHeaderAlignment(");
+        Assert.Contains("H2cMaximizeContainerHeaderFailed", selectedHeader,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "H2cMinimumSizeContainerHeaderFailed", selectedHeader,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-InventoryHeaderColumnsAligned 'ContainerInventoryHeader' $list $row",
+            selectedHeader, StringComparison.Ordinal);
+        Assert.Contains(
+            "$row = Wait-ForUi { Find-RowByText $list 'smoke-web' }",
+            selectedHeader, StringComparison.Ordinal);
+        Assert.DoesNotContain("By-Name 'smoke-web'", selectedHeader,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "$row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()",
+            selectedHeader, StringComparison.Ordinal);
+        var selection = selectedHeader.IndexOf(
+            "$row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()",
+            StringComparison.Ordinal);
+        var reacquire = selectedHeader.IndexOf(
+            "$row = Wait-ForUi {\n            Find-RowByText $list 'smoke-web'\n        } \"$Context selected container row after selection\"",
+            StringComparison.Ordinal);
+        Assert.True(selection >= 0 && reacquire > selection,
+            "The selected row must be reacquired after selection and before header alignment.");
+        Assert.Contains(
+            "if ($Maximize) {\n        Assert-H2cSelectedContainerHeaderAlignment 'Maximize'\n    }",
+            source, StringComparison.Ordinal);
+        var minimum = FunctionBody(
+            source, "function Assert-MinimumSizeContainerToolbar {");
+        Assert.Contains(
+            "Assert-H2cSelectedContainerHeaderAlignment 'MinimumSize'",
+            minimum, StringComparison.Ordinal);
+
+        var logs = FunctionBody(
+            source, "function Assert-PseudoLocaleContainerDetails {");
+        Assert.Contains("H2cPseudoLocaleLogsFailed", logs, StringComparison.Ordinal);
+        Assert.Contains("container-logs-ploc", logs, StringComparison.Ordinal);
+        Assert.Contains(
+            "Select-DialogTab 'ContainerDetailsLogsTab'\n        $tabResources",
+            logs, StringComparison.Ordinal);
+        Assert.Contains(
+            "ContainerDetailsLogsTab.AutomationProperties.Name",
+            logs, StringComparison.Ordinal);
+        Assert.Contains(
+            "Get-ExpectedUiText (Get-ResourceValue $controlResources[$controlId])",
+            logs, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($control.Current.Name -cne $expected) {\n" +
+            "                throw \"$controlId name '$($control.Current.Name)' did not equal '$expected'.\"\n" +
+            "            }",
+            logs, StringComparison.Ordinal);
+        Assert.Contains(
+            "$options.GetCurrentPattern(\n" +
+            "            [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()",
+            logs, StringComparison.Ordinal);
+        Assert.Contains("Assert-TextElementFits $textElement", logs,
+            StringComparison.Ordinal);
+        var logsScreenshot = logs.IndexOf(
+            "Save-DetailsScreenshot 'container-logs-ploc'", StringComparison.Ordinal);
+        var finalDispatch = logs.IndexOf("Assert-Calls 2 $trace", logsScreenshot,
+            StringComparison.Ordinal);
+        var close = logs.IndexOf("Invoke-Button 'CloseButton'", finalDispatch,
+            StringComparison.Ordinal);
+        Assert.True(logsScreenshot >= 0 && finalDispatch > logsScreenshot &&
+            close > finalDispatch,
+            "Logs must prove zero extra dispatch before closing Container details.");
+    }
+
+    [Fact]
     public async Task VolumesScenarioProvidesAMultirowScrollableFixtureThroughProductionParsing()
     {
         var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.VolumesArgument]);
