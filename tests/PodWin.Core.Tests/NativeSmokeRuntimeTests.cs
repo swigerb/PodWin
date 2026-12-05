@@ -6147,6 +6147,16 @@ public sealed class NativeSmokeRuntimeTests
                 $singleRejected = $true
             }
 
+            $naturalStatus = 'NativeSmokeTextLayout;NaturalWidth=240;RenderedWidth=190;IsTextTrimmed=False;RasterizationScale=1'
+            try {
+                Assert-NativeSmokeTextLayoutProbe $naturalStatus 190 1 'Reveal label'
+                $naturalRejected = $false
+            } catch {
+                $naturalRejected = $true
+            }
+            Assert-NativeSmokeTextLayoutProbe $naturalStatus 190 2 'Reveal label'
+            $wrappedAccepted = $true
+
             $scaledStatus = 'NativeSmokeTextLayout;NaturalWidth=240;RenderedWidth=240;IsTextTrimmed=False;RasterizationScale=1.5'
             try {
                 Assert-NativeSmokeTextLayoutProbe $scaledStatus 285 1 'Reveal label at 150%'
@@ -6168,6 +6178,8 @@ public sealed class NativeSmokeRuntimeTests
 
             [pscustomobject]@{
                 SingleRejected = $singleRejected
+                NaturalRejected = $naturalRejected
+                WrappedAccepted = $wrappedAccepted
                 ScaledRejected = $scaledRejected
                 ScaledAccepted = $scaledAccepted
                 TrimmedRejected = $trimmedRejected
@@ -6178,6 +6190,8 @@ public sealed class NativeSmokeRuntimeTests
         var json = run.Output.ReplaceLineEndings("\n").Split('\n').Last(line => line.StartsWith('{'));
         using var document = JsonDocument.Parse(json);
         Assert.True(document.RootElement.GetProperty("SingleRejected").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("NaturalRejected").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("WrappedAccepted").GetBoolean());
         Assert.True(document.RootElement.GetProperty("ScaledRejected").GetBoolean());
         Assert.True(document.RootElement.GetProperty("ScaledAccepted").GetBoolean());
         Assert.True(document.RootElement.GetProperty("TrimmedRejected").GetBoolean());
