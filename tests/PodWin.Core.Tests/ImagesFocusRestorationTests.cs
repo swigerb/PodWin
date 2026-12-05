@@ -55,6 +55,22 @@ public sealed class ImagesFocusRestorationTests
     }
 
     [Fact]
+    public void RefreshedRowIdentityFallbackUsesRepository()
+    {
+        var original = CreateRow("a", "alpha", tag: "latest", rowKey: "old");
+        var differentRepository = CreateRow("a", "beta", tag: "latest", rowKey: "other");
+        var replacement = CreateRow("a", "alpha", tag: "latest", rowKey: "new");
+
+        var target = ImagesFocusRestoration.SelectTarget(
+            original, [differentRepository, replacement],
+            candidate => ReferenceEquals(candidate, replacement) ? "replacement-actions" : null,
+            _ => "replacement-row",
+            "fallback");
+
+        Assert.Equal("replacement-actions", target);
+    }
+
+    [Fact]
     public void MissingActionsControlUsesTheReplacementRow()
     {
         var original = CreateRow("a", "alpha", rowKey: "stable");
