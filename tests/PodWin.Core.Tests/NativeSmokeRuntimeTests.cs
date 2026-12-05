@@ -9151,13 +9151,49 @@ public sealed class NativeSmokeRuntimeTests
         var widthBody = FunctionBody(source, "function Assert-SessionFlyoutContentWidth(");
         Assert.Contains("Find-VisibleSessionFlyoutElement 'SessionPicker'", widthBody, StringComparison.Ordinal);
         Assert.Contains("Find-VisibleSessionFlyoutElement 'SessionFlyout'", widthBody, StringComparison.Ordinal);
+        Assert.Contains("Find-VisibleSessionFlyoutElement 'SessionFlyoutScroll'", widthBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("Find-VisibleSessionFlyoutElement 'DiscoverButton'", widthBody, StringComparison.Ordinal);
         Assert.Contains("$pickerCapDip = $contentCapDip + 0.5", widthBody, StringComparison.Ordinal);
         Assert.Contains("$pickerDip -gt $pickerCapDip", widthBody, StringComparison.Ordinal);
         Assert.Contains("$contentCapDip = 420.0", widthBody, StringComparison.Ordinal);
+        Assert.Contains("$contentMeasuredCapDip = $contentCapDip + 0.5", widthBody, StringComparison.Ordinal);
+        Assert.Contains("$contentDip -gt $contentMeasuredCapDip", widthBody, StringComparison.Ordinal);
+        Assert.Contains("$presenterChromeMinPerSideDip = 16.0", widthBody, StringComparison.Ordinal);
+        Assert.Contains("$presenterChromeMaxPerSideDip = 20.0", widthBody, StringComparison.Ordinal);
+        Assert.Contains("$presenterChromeSymmetryToleranceDip = 1.0", widthBody, StringComparison.Ordinal);
         Assert.Contains("$widthToleranceDip = 1.0", widthBody, StringComparison.Ordinal);
         Assert.Contains(
-            "$contentCapDip + $presenterPaddingAllowanceDip + $widthToleranceDip",
+            "$presenterBorderPaddingLeftDip = ($contentRect.Left - $presenterRect.Left) / $scale",
             widthBody, StringComparison.Ordinal);
+        Assert.Contains(
+            "$presenterBorderPaddingRightDip = ($presenterRect.Right - $contentRect.Right) / $scale",
+            widthBody, StringComparison.Ordinal);
+        Assert.Contains(
+            "$presenterBorderPaddingDip = $presenterBorderPaddingLeftDip + $presenterBorderPaddingRightDip",
+            widthBody, StringComparison.Ordinal);
+        Assert.Contains("$presenterBorderPaddingLeftDip -lt $presenterChromeMinPerSideDip", widthBody, StringComparison.Ordinal);
+        Assert.Contains("$presenterBorderPaddingRightDip -lt $presenterChromeMinPerSideDip", widthBody, StringComparison.Ordinal);
+        Assert.Contains("$presenterBorderPaddingLeftDip -gt $presenterChromeMaxPerSideDip", widthBody, StringComparison.Ordinal);
+        Assert.Contains("$presenterBorderPaddingRightDip -gt $presenterChromeMaxPerSideDip", widthBody, StringComparison.Ordinal);
+        Assert.Contains(
+            "[Math]::Abs($presenterBorderPaddingLeftDip - $presenterBorderPaddingRightDip) -gt $presenterChromeSymmetryToleranceDip",
+            widthBody, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(
+            widthBody,
+            @"^\s*\$presenterAllowanceDip = \$contentCapDip \+ \$presenterBorderPaddingDip\s*$",
+            RegexOptions.Multiline));
+        Assert.Single(Regex.Matches(
+            widthBody,
+            @"^\s*\$presenterAllowanceDip\s*(?:[+\-*/%]?=|\+\+|--)",
+            RegexOptions.Multiline));
+        Assert.Contains("""[Console]::Error.WriteLine("SessionFlyoutContentWidthFailed; $widthDetails")""", widthBody, StringComparison.Ordinal);
+        Assert.Contains("""[Console]::Error.WriteLine("SessionFlyoutPickerWidthFailed; $widthDetails")""", widthBody, StringComparison.Ordinal);
+        Assert.Contains("""[Console]::Error.WriteLine("SessionFlyoutChromeWidthFailed; $widthDetails")""", widthBody, StringComparison.Ordinal);
+        Assert.Contains("""[Console]::Error.WriteLine("SessionFlyoutPresenterWidthFailed; $widthDetails")""", widthBody, StringComparison.Ordinal);
+        Assert.Contains(
+            "BorderPaddingDip=$presenterBorderPaddingDip",
+            widthBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("(2 * 16) + 1", widthBody, StringComparison.Ordinal);
     }
 
     [Fact]
