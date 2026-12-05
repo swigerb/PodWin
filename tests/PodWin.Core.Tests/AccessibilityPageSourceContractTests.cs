@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
 namespace PodWin.Core.Tests;
@@ -514,6 +515,32 @@ public sealed class AccessibilityPageSourceContractTests
         Assert.Contains("IsInsideButton(source)", code, StringComparison.Ordinal);
         Assert.Contains("source.DataContext is ImageListItem row", code, StringComparison.Ordinal);
         Assert.Contains("await ShowDetailsAsync(row);", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ImageDetailsRestoresFocusToActionsRowOrList()
+    {
+        var code = SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml.cs");
+        var restore = Regex.Match(code,
+            @"(?ms)^    private void RestoreImageDetailsFocus\(.*?^    \}").Value;
+
+        Assert.Contains("RestoreImageDetailsFocus(row);", code, StringComparison.Ordinal);
+        Assert.Contains("row.ActionsAutomationId", restore, StringComparison.Ordinal);
+        Assert.Contains("?? rowContainer", restore, StringComparison.Ordinal);
+        Assert.Contains("Control target = ImageList;", restore, StringComparison.Ordinal);
+        Assert.Contains("FocusRestorer.RestoreAfterDialog(", restore, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ImagesControlsViewportUsesTheScaleAwareRowBudget()
+    {
+        var code = SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml.cs");
+
+        Assert.Contains(
+            "BoundedViewport.Attach(ImagesControlsViewport, ImagesLayout,\n" +
+            "            hostHeight => ImagesVerticalBudget.ControlCap(hostHeight, uiSettings.TextScaleFactor));",
+            code.ReplaceLineEndings("\n"),
+            StringComparison.Ordinal);
     }
 
     [Theory]

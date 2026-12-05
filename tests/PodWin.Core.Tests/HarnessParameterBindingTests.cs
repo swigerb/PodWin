@@ -30,6 +30,9 @@ public sealed class HarnessParameterBindingTests
             Case("-PseudoLocale", "PseudoLocale"),
             Case("-AgentSandboxes -PseudoLocale", "AgentSandboxesPseudoLocale"),
             Case("-ContainerDetails -PseudoLocale", "ContainerDetailsPseudoLocale"),
+            Case("-ContainerActions -PseudoLocale", "ContainerActions"),
+            Case("-Volumes -PseudoLocale", "Volumes"),
+            Case("-ImagePull -PseudoLocale", "ImagePull"),
             Case("-CommandPalette -PseudoLocale", "CommandPalettePseudoLocale"),
             Case("-ContainerDetails", "ContainerDetails"),
             Case("-ContainerActions", "ContainerActions"),
@@ -292,6 +295,96 @@ public sealed class HarnessParameterBindingTests
     }
 
     [Fact]
+    public async Task PowerShellEnginesBindDocumentedArgumentCombinations()
+    {
+        var cases = new[]
+        {
+            "default",
+            "-Volumes",
+            "-ImagePull",
+            "-Maximize",
+            "-MinimumSize",
+            "-MinimumSize -Volumes",
+            "-MinimumSize -Maximize",
+            "-DialogGeometry",
+            "-Volumes -PseudoLocale",
+            "-ImagePull -PseudoLocale",
+            "-ContainerDetails -PseudoLocale",
+            "-ContainerActions -PseudoLocale",
+            "-AccessKeyTips",
+            "-CommandPalette",
+            "-LargeInventory -MinimumSize",
+            "-ImageTag"
+        };
+        var engines = new[]
+        {
+            Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+            FindPowerShellOnPath()
+        }.Distinct(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var engine in engines)
+        {
+            Assert.True(File.Exists(engine), $"PowerShell engine not found: {engine}");
+            var script = """
+                $ErrorActionPreference = 'Stop'
+                $tokens = $null
+                $errors = $null
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                    $env:PODWIN_HARNESS, [ref]$tokens, [ref]$errors)
+                if ($errors.Count -ne 0) {
+                    throw "Harness parse failed: $($errors -join '; ')"
+                }
+                $param = $ast.ParamBlock
+                $attributes = @(
+                    $param.Attributes | ForEach-Object { $_.Extent.Text })
+                $stub = [scriptblock]::Create(@(
+                    ($attributes -join "`n")
+                    $param.Extent.Text
+                    "'bound'"
+                ) -join "`n")
+                foreach ($scenario in (ConvertFrom-Json $env:PODWIN_BINDING_MATRIX)) {
+                    $arguments = if ($scenario -eq 'default') { '' } else { $scenario }
+                    try {
+                        $command = "& `$stub -Executable 'C:\native-smoke-does-not-run.exe' $arguments"
+                        $actual = [string](Invoke-Expression $command)
+                    }
+                    catch {
+                        throw "Binding '$scenario' failed in $($PSVersionTable.PSVersion): $($_.Exception.Message)"
+                    }
+                    if ($actual -cne 'bound') {
+                        throw "Binding '$scenario' returned '$actual' instead of 'bound'."
+                    }
+                }
+                'ok'
+                """;
+            var start = new ProcessStartInfo(engine)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            start.Environment["PODWIN_HARNESS"] = Path.Combine(
+                AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+            start.Environment["PODWIN_BINDING_MATRIX"] = JsonSerializer.Serialize(cases);
+            foreach (var argument in new[]
+            {
+                "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script
+            })
+                start.ArgumentList.Add(argument);
+
+            using var process = Process.Start(start)!;
+            var output = process.StandardOutput.ReadToEndAsync();
+            var error = process.StandardError.ReadToEndAsync();
+            using var cancellation = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+            await process.WaitForExitAsync(cancellation.Token);
+            Assert.True(process.ExitCode == 0,
+                $"{engine} binding failed:\n{await error}\n{await output}");
+            Assert.Equal("ok", (await output).Trim());
+        }
+    }
+
+    [Fact]
     public async Task TopLevelResolverCallIsTheFirstExecutableNativeSmokeStatement()
     {
         var powershell = Path.Combine(
@@ -409,6 +502,18 @@ public sealed class HarnessParameterBindingTests
                 return Path.Combine([directory.FullName, .. parts]);
         }
         throw new FileNotFoundException("PodWin.slnx");
+    }
+
+    private static string FindPowerShellOnPath()
+    {
+        foreach (var directory in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var candidate = Path.Combine(directory, "pwsh.exe");
+            if (File.Exists(candidate))
+                return candidate;
+        }
+        throw new FileNotFoundException("pwsh.exe");
     }
 
     private static BindingCase Case(string args, string expected) =>
