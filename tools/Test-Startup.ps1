@@ -2710,20 +2710,25 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
     $missingCopyId = "NetworkEndpointCopyId_0123456789ab_$($missingId.Substring(0, 12))"
     $missingViewId = "NetworkEndpointViewContainer_0123456789ab_$($missingId.Substring(0, 12))"
     $endpoint = Wait-ForUiOptional { By-Id $endpointId } ($TimeoutSeconds * 1000)
-    if (-not $row -or -not $endpoint) {
-        [Console]::Error.WriteLine("NetworkEndpointsReachabilityFailed; Theme=$Theme; Row=$([bool]$row); Endpoint=$([bool]$endpoint)")
-        throw 'The owned network row did not expose its endpoints disclosure button.'
+    $copyButton = Wait-ForUiOptional { By-Id $copyId } ($TimeoutSeconds * 1000)
+    if (-not $row -or -not $endpoint -or -not $copyButton) {
+        [Console]::Error.WriteLine("NetworkEndpointsReachabilityFailed; Theme=$Theme; Row=$([bool]$row); Endpoint=$([bool]$endpoint); Copy=$([bool]$copyButton)")
+        throw 'The owned network row did not expose its endpoints and Copy ID buttons.'
     }
     Assert-VisibleBounds $endpoint $window.Current.BoundingRectangle "$Theme network endpoints button"
     Assert-VisibleBounds $endpoint $NetworkList.Current.BoundingRectangle "$Theme network endpoints button in results list"
     $endpointsLabel = Wait-InViewport {
-        By-Id 'NetworksEndpointsLabel'
+        Find-DescendantByIdPrefix $endpoint 'NetworksEndpointsLabel'
     } "$Theme network endpoints label"
     $copyIdLabel = Wait-InViewport {
-        By-Id 'NetworksCopyIdLabel'
+        Find-DescendantByIdPrefix $copyButton 'NetworksCopyIdLabel'
     } "$Theme network Copy ID label"
     Assert-NativeSmokeTextElementFits $endpointsLabel "$Theme network endpoints label"
     Assert-NativeSmokeTextElementFits $copyIdLabel "$Theme network Copy ID label"
+    $endpointsMeasurement = Get-UiDiagnosticValue { $endpointsLabel.Current.ItemStatus }
+    $copyIdMeasurement = Get-UiDiagnosticValue { $copyIdLabel.Current.ItemStatus }
+    Write-Host "MEASURED: $Theme network endpoints label $endpointsMeasurement"
+    Write-Host "MEASURED: $Theme network Copy ID label $copyIdMeasurement"
 
     $row.SetFocus()
     $rowFocused = Wait-ForUiOptional {
@@ -7681,6 +7686,8 @@ function Assert-PseudoLocaleContainerDetails {
                 By-Id 'ContainerDetailsCopyJsonLabel'
             } 'pseudo Copy JSON label'
             Assert-NativeSmokeTextElementFits $copyJsonLabel 'pseudo Copy JSON label'
+            $copyJsonMeasurement = Get-UiDiagnosticValue { $copyJsonLabel.Current.ItemStatus }
+            Write-Host "MEASURED: Pseudo Container details Copy JSON label $copyJsonMeasurement"
             Assert-VisibleBounds $copyJsonLabel $card.Current.BoundingRectangle `
                 'pseudo Copy JSON label'
         }
@@ -8339,6 +8346,8 @@ function Assert-ContainerDetails {
             By-Id 'ContainerDetailsCopyJsonLabel'
         } 'Container details Copy JSON label'
         Assert-NativeSmokeTextElementFits $copyJsonLabel 'Container details Copy JSON label'
+        $copyJsonMeasurement = Get-UiDiagnosticValue { $copyJsonLabel.Current.ItemStatus }
+        Write-Host "MEASURED: Container details Copy JSON label $copyJsonMeasurement"
         Assert-VisibleBounds $copyJsonLabel $rawInspectJsonCard.Current.BoundingRectangle `
             'Container details Copy JSON label'
         foreach ($actionId in 'ContainerDetailsReveal', 'ContainerDetailsCopyVariable', 'ContainerDetailsCopyAll') {

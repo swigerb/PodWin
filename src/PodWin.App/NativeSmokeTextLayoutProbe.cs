@@ -1,5 +1,6 @@
 #if PODWIN_UI_SMOKE
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -28,6 +29,24 @@ internal static class NativeSmokeTextLayoutProbe
             root.LayoutUpdated -= TryAttach;
             target.LayoutUpdated += (_, _) => Publish(target);
             Publish(target);
+        }
+    }
+
+    public static void AttachAll(FrameworkElement root, string automationId)
+    {
+        var attached = new ConditionalWeakTable<TextBlock, object>();
+        root.LayoutUpdated += TryAttachAll;
+        TryAttachAll(root, EventArgs.Empty);
+
+        void TryAttachAll(object? sender, object args)
+        {
+            foreach (var target in FindAllByAutomationId(root, automationId))
+            {
+                if (!attached.TryAdd(target, new object()))
+                    continue;
+                target.LayoutUpdated += (_, _) => Publish(target);
+                Publish(target);
+            }
         }
     }
 
@@ -65,6 +84,23 @@ internal static class NativeSmokeTextLayoutProbe
             $"RenderedHeight={Format(text.ActualHeight)};IsTextTrimmed={text.IsTextTrimmed};" +
             $"RasterizationScale={Format(scale)}";
         AutomationProperties.SetItemStatus(text, status);
+    }
+
+    private static IEnumerable<TextBlock> FindAllByAutomationId(
+        DependencyObject parent, string automationId)
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is TextBlock text &&
+                string.Equals(
+                    AutomationProperties.GetAutomationId(text),
+                    automationId,
+                    StringComparison.Ordinal))
+                yield return text;
+            foreach (var descendant in FindAllByAutomationId(child, automationId))
+                yield return descendant;
+        }
     }
 
     private static TextBlock? FindByAutomationId(DependencyObject parent, string automationId)
