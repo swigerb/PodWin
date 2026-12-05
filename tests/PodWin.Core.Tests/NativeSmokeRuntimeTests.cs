@@ -2509,7 +2509,7 @@ public sealed class NativeSmokeRuntimeTests
                 $script:clock += 60
             }
 
-            Wait-ForSettingsLayoutToSettle 'scaled fake layout' 80 1000 -Clock { $script:clock }
+            Wait-ForSettingsLayoutToSettle 'scaled fake layout' 80 160 -Clock { $script:clock }
             [pscustomobject]@{ Polls = $script:poll } | ConvertTo-Json -Compress
             """);
 
@@ -2562,7 +2562,7 @@ public sealed class NativeSmokeRuntimeTests
             $script:clock = 0
             function Get-NativeScale { [pscustomobject]@{ Text = 2.0 } }
             function By-Id([string] $Id) {
-                $bounds = if ($script:poll -lt 3) {
+                $bounds = if ($script:poll -lt 5) {
                     [System.Windows.Rect]::Empty
                 } else {
                     [System.Windows.Rect]::new(10, 20, 300, 400)
@@ -2581,7 +2581,7 @@ public sealed class NativeSmokeRuntimeTests
 
         Assert.True(run.ExitCode == 0, $"Empty-bound settle probe failed: {run.Output}\n{run.Error}");
         using var document = JsonDocument.Parse(run.Output.Trim());
-        Assert.True(document.RootElement.GetProperty("Polls").GetInt32() >= 7);
+        Assert.True(document.RootElement.GetProperty("Polls").GetInt32() >= 9);
     }
 
     [Fact]
