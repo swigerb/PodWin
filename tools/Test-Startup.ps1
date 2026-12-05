@@ -1982,6 +1982,110 @@ function Assert-EnvironmentActions {
         @('EnvironmentCapability_OwnedImagePull', 'Owned-session image pull. Needs a confirmed running owner.'),
         @('EnvironmentCapability_OrdinaryContainerActions', 'Ordinary container actions. Supported on this PC.'),
         @('EnvironmentCapability_AgentSandboxCreation', 'Agent sandbox creation. Supported on this PC.'))
+    Initialize-KeyboardInput
+    Assert-ForegroundWindow
+    $keyboardAnchor = Wait-InViewport {
+        $element = By-Id 'EnvironmentDiscoverButton'
+        if ($element -and $element.Current.IsEnabled) { $element }
+    } 'Environment keyboard focus anchor'
+    $keyboardAnchor.SetFocus()
+    $null = Wait-ForUi {
+        $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+        if ($focused -and $focused.Current.AutomationId -eq 'EnvironmentDiscoverButton') { $focused }
+    } 'Environment keyboard focus anchor'
+
+    $capabilityRow = $null
+    for ($tabCount = 1; $tabCount -le 30; $tabCount++) {
+        Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+        Start-Sleep -Milliseconds 120
+        $focused = try { [System.Windows.Automation.AutomationElement]::FocusedElement } catch { $null }
+        if ($focused -and $focused.Current.AutomationId -eq 'EnvironmentCapability_DiscoveryInventory') {
+            $capabilityRow = $focused
+            break
+        }
+    }
+    if (-not $capabilityRow) {
+        for ($tabCount = 1; $tabCount -le 30; $tabCount++) {
+            Send-Chord ([uint16[]] ([uint16] 0x10)) ([uint16] 0x09)
+            Start-Sleep -Milliseconds 120
+            $focused = try { [System.Windows.Automation.AutomationElement]::FocusedElement } catch { $null }
+            if ($focused -and $focused.Current.AutomationId -eq 'EnvironmentCapability_DiscoveryInventory') {
+                $capabilityRow = $focused
+                break
+            }
+        }
+    }
+    if (-not $capabilityRow) {
+        throw 'Keyboard Tab/Shift+Tab traversal did not reach EnvironmentCapability_DiscoveryInventory within 30 Tab presses.'
+    }
+    if (-not $capabilityRow.Current.IsKeyboardFocusable) {
+        throw 'EnvironmentCapability_DiscoveryInventory was reached by UIA but is not keyboard-focusable.'
+    }
+    if ($capabilityRow.Current.IsOffscreen) {
+        throw 'EnvironmentCapability_DiscoveryInventory is keyboard-focused but offscreen.'
+    }
+    $capabilityRow = Wait-InViewport {
+        $element = By-Id 'EnvironmentCapability_DiscoveryInventory'
+        if ($element -and $element.Current.HasKeyboardFocus -and -not $element.Current.IsOffscreen) { $element }
+    } 'focused Environment capability row'
+
+    Initialize-DialogCapture
+    $outer = $window.Current.BoundingRectangle
+    $rect = $capabilityRow.Current.BoundingRectangle
+    $left = [int][Math]::Max(0, [Math]::Floor($rect.Left - $outer.Left))
+    $top = [int][Math]::Max(0, [Math]::Floor($rect.Top - $outer.Top))
+    $right = [int][Math]::Min([int]$outer.Width, [Math]::Ceiling($rect.Right - $outer.Left))
+    $bottom = [int][Math]::Min([int]$outer.Height, [Math]::Ceiling($rect.Bottom - $outer.Top))
+    $baselinePath = Join-Path $PSScriptRoot '..\artifacts\environment-capability-focus-before.png'
+    $null = [System.IO.Directory]::CreateDirectory((Split-Path -Parent $baselinePath))
+    Remove-Item -LiteralPath $baselinePath -Force -ErrorAction SilentlyContinue
+
+    $keyboardAnchor.SetFocus()
+    $null = Wait-ForUi {
+        $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+        if ($focused -and $focused.Current.AutomationId -eq 'EnvironmentDiscoverButton') { $focused }
+    } 'Environment keyboard anchor for focus-visual baseline'
+    Start-Sleep -Milliseconds 180
+    $baseline = [PodWinSmoke.Capture]::BorderPixelDifference(
+        $process.MainWindowHandle, [int]$outer.Width, [int]$outer.Height,
+        $left, $top, $right, $bottom, $baselinePath)
+    if ($baseline -ne -1) {
+        throw 'Environment capability focus baseline capture did not initialize.'
+    }
+
+    $returnTabCount = 0
+    $focusedAgain = $false
+    for ($tabCount = 1; $tabCount -le 30; $tabCount++) {
+        Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+        Start-Sleep -Milliseconds 120
+        $focused = try { [System.Windows.Automation.AutomationElement]::FocusedElement } catch { $null }
+        if ($focused -and $focused.Current.AutomationId -eq 'EnvironmentCapability_DiscoveryInventory') {
+            $returnTabCount = $tabCount
+            $focusedAgain = $true
+            break
+        }
+    }
+    if (-not $focusedAgain) {
+        throw 'Keyboard Tab traversal could not return to EnvironmentCapability_DiscoveryInventory within 30 Tab presses.'
+    }
+    $afterRect = Wait-InViewport {
+        $element = By-Id 'EnvironmentCapability_DiscoveryInventory'
+        if ($element -and $element.Current.HasKeyboardFocus -and -not $element.Current.IsOffscreen) { $element }
+    } 'refocused Environment capability row'
+    $after = $afterRect.Current.BoundingRectangle
+    $left = [int][Math]::Max(0, [Math]::Floor($after.Left - $outer.Left))
+    $top = [int][Math]::Max(0, [Math]::Floor($after.Top - $outer.Top))
+    $right = [int][Math]::Min([int]$outer.Width, [Math]::Ceiling($after.Right - $outer.Left))
+    $bottom = [int][Math]::Min([int]$outer.Height, [Math]::Ceiling($after.Bottom - $outer.Top))
+    $changedBorderPixels = [PodWinSmoke.Capture]::BorderPixelDifference(
+        $process.MainWindowHandle, [int]$outer.Width, [int]$outer.Height,
+        $left, $top, $right, $bottom, $baselinePath)
+    Remove-Item -LiteralPath $baselinePath -Force -ErrorAction SilentlyContinue
+    if ($changedBorderPixels -lt 20) {
+        throw "EnvironmentCapability_DiscoveryInventory gained keyboard focus but showed no measurable focus border change (changed=$changedBorderPixels)."
+    }
+    Write-Host "PASS: Keyboard Tab reached EnvironmentCapability_DiscoveryInventory within $returnTabCount Tab press(es) and drew a visible focus border (changed=$changedBorderPixels border pixels)."
+
     foreach ($expectation in $capabilityExpectations) {
         $row = Wait-InViewport { By-Id $expectation[0] } "$($expectation[0]) capability row"
         if (-not $row.Current.Name.StartsWith($expectation[1], [System.StringComparison]::Ordinal)) {
@@ -10847,6 +10951,36 @@ public static double MeanLuminance(System.IntPtr window, int width, int height, 
         }
         return count == 0 ? -1 : sum / count;
     }
+}
+// Captures the row border on the first call and compares the second capture with that baseline.
+// Returns -1 after baseline initialization and a changed-pixel count after focus.
+public static int BorderPixelDifference(System.IntPtr window, int width, int height, int left, int top, int right, int bottom, string baselinePath) {
+        using (var bitmap = new System.Drawing.Bitmap(width, height))
+        using (var graphics = System.Drawing.Graphics.FromImage(bitmap)) {
+            var dc = graphics.GetHdc();
+            try { if (!PrintWindow(window, dc, 2)) { return -1; } } finally { graphics.ReleaseHdc(dc); }
+            if (!System.IO.File.Exists(baselinePath)) {
+                bitmap.Save(baselinePath, System.Drawing.Imaging.ImageFormat.Png);
+                return -1;
+            }
+            using (var baseline = new System.Drawing.Bitmap(baselinePath)) {
+                if (baseline.Width != width || baseline.Height != height) { return -1; }
+                int ring = 4, changed = 0;
+                for (int y = System.Math.Max(0, top); y < System.Math.Min(height, bottom); y++) {
+                    for (int x = System.Math.Max(0, left); x < System.Math.Min(width, right); x++) {
+                        bool border = y - top < ring || bottom - y <= ring || x - left < ring || right - x <= ring;
+                        if (!border) { continue; }
+                        var before = baseline.GetPixel(x, y);
+                        var after = bitmap.GetPixel(x, y);
+                        int distance = System.Math.Abs(before.R - after.R) +
+                            System.Math.Abs(before.G - after.G) +
+                            System.Math.Abs(before.B - after.B);
+                        if (distance >= 30) { changed++; }
+                    }
+                }
+                return changed;
+            }
+        }
 }
 // Dominant interior color for a button, ignoring border pixels and text that cover too few pixels to become the mode.
 public static int[] DominantColor(System.IntPtr window, int width, int height, int left, int top, int right, int bottom) {

@@ -995,6 +995,11 @@ public sealed class NativeSmokeRuntimeTests
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         var actions = FunctionBody(source, "function Assert-EnvironmentActions {");
 
+        Assert.Contains("EnvironmentCapability_DiscoveryInventory", actions);
+        Assert.Contains("Send-Chord ([uint16[]] @()) ([uint16] 0x09)", actions);
+        Assert.Contains("BorderPixelDifference", actions);
+        Assert.Contains("30 Tab press", actions);
+        Assert.Contains("visible focus border", actions);
         Assert.Contains("By-Id 'EnvironmentDiscoverButton'", actions);
         Assert.Contains("By-Id 'EnvironmentSessionConnect_69'", actions);
         Assert.Contains("Visible-Name 'Connect to UI smoke?'", actions);
