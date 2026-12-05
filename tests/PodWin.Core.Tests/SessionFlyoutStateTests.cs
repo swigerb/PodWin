@@ -677,8 +677,11 @@ public sealed class SessionFlyoutStateTests
         var confirmation = MethodBody(source,
             "async Task<bool> IConnectionDialogs.ConfirmConnectionAsync(");
 
-        Assert.Contains("callbacks.ConnectedSession() is null && !callbacks.IsBusy()", selection);
+        Assert.Contains(
+            "callbacks.ConnectedSession() is null && !callbacks.IsBusy()", selection);
+        Assert.Contains("parts.Picker.SelectedItem is not RuntimeSession", selection);
         Assert.Equal(1, Regex.Count(selection, @"callbacks\.ClearConnection\(\);"));
+        Assert.Contains("callbacks.ShowDisconnectedSelectionNotice();", selection);
         Assert.Contains("SessionConsentText.Switch", confirmation);
         Assert.Contains("sessionFlyout.SelectConnectedSession(connectedSession);", confirmation);
         Assert.Contains("ClearConnection();", confirmation);
@@ -694,6 +697,7 @@ public sealed class SessionFlyoutStateTests
         var disconnect = MethodBody(presenter, "private void Disconnect()");
 
         Assert.DoesNotContain("SessionPicker.ItemsSource", window, StringComparison.Ordinal);
+        Assert.DoesNotContain("ShellSessionsNone", window, StringComparison.Ordinal);
         Assert.Single(Regex.Matches(presenter, @"parts\.Picker\.ItemsSource\s*="));
         Assert.Contains("parts.Picker.ItemsSource = sessionFlow.ExternalSessions;", sync);
         Assert.DoesNotContain("Discover", flyoutOpen, StringComparison.Ordinal);
@@ -706,20 +710,23 @@ public sealed class SessionFlyoutStateTests
     [Fact]
     public void SessionPickerUsesTheViewModelForSingleOwnerGatingAndEmptyProjection()
     {
-        var xaml = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml");
+        var windowXaml = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml");
         var window = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
 
         Assert.Contains(
             "IsEnabled=\"{x:Bind sessionFlow.SessionPickerIsEnabled, Mode=OneWay}\"",
-            xaml, StringComparison.Ordinal);
+            windowXaml, StringComparison.Ordinal);
         Assert.Contains(
             "Visibility=\"{x:Bind local:MainWindow.SessionPickerEmptyVisibility(sessionFlow.HasExternalSessions), Mode=OneWay}\"",
-            xaml, StringComparison.Ordinal);
+            windowXaml, StringComparison.Ordinal);
         Assert.Contains(
             "public static Visibility SessionPickerEmptyVisibility(bool hasExternalSessions) =>\n" +
             "        hasExternalSessions ? Visibility.Collapsed : Visibility.Visible;",
             window.ReplaceLineEndings("\n"), StringComparison.Ordinal);
-        Assert.Contains("IsTabStop=\"False\"", xaml, StringComparison.Ordinal);
+        var picker = XDocument.Parse(windowXaml).Descendants()
+            .Single(element => (string?)element.Attribute(xaml + "Name") == "SessionPicker");
+        var wrapper = Assert.Single(picker.Ancestors(), element => element.Name.LocalName == "ContentControl");
+        Assert.Equal("False", (string?)wrapper.Attribute("IsTabStop"));
         Assert.DoesNotContain("SessionPicker.IsEnabled", window, StringComparison.Ordinal);
         Assert.Contains("sessionFlow.SetCanUseRuntime(canUseRuntime);", window, StringComparison.Ordinal);
     }

@@ -975,6 +975,43 @@ public sealed class SessionLaunchFlowViewModelTests
     }
 
     [Fact]
+    public void UnchangedDiscoveredSessionsDoNotProjectAnotherPickerChange()
+    {
+        var viewModel = CreateViewModel(new FakeActions { Target = target });
+        var sessions = new RuntimeSession[] { target, new(41, "external") };
+        viewModel.ApplyDiscoveredSessions(sessions);
+        var changes = 0;
+        viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(viewModel.ExternalSessions))
+                changes++;
+        };
+
+        viewModel.RefreshExternalSessions();
+
+        Assert.Equal(0, changes);
+        Assert.Equal([new RuntimeSession(41, "external")], viewModel.ExternalSessions);
+    }
+
+    [Fact]
+    public void PostedOwnedTargetChangesRefreshTheFilteredPicker()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\SessionLaunchFlowViewModel.cs")
+            .ReplaceLineEndings("\n");
+        var start = source.IndexOf(
+            "private void OnActionsStateChanged", StringComparison.Ordinal);
+        var end = source.IndexOf("private void ApplyAuthoritativeStopped", start, StringComparison.Ordinal);
+        var method = source[start..end];
+
+        Assert.Contains("synchronizationContext.Post", method, StringComparison.Ordinal);
+        var post = method[
+            method.IndexOf("synchronizationContext.Post", StringComparison.Ordinal)..
+            method.IndexOf("}, null);", StringComparison.Ordinal)];
+        Assert.Contains("RefreshExternalSessions();", post, StringComparison.Ordinal);
+        Assert.Contains("ApplyAuthoritativeStopped();", method, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void OwnedConnectionRequestUsesOwnedPathWhileExternalRequestsUsePicker()
     {
         var actions = new FakeActions { Target = target, State = SessionState.Running };
