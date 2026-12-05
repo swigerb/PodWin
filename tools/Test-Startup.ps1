@@ -3834,6 +3834,12 @@ function Assert-OwnedSessionJourney {
         $list = & $networkViewport $element
         if ($element -and $list -and (Test-VisibleBounds $element $list.Current.BoundingRectangle)) { $element }
     } 'restored owned network row inside the results list after clearing the filter'
+    $ownedNetworkAppearance = Get-Variable dialogAppearance -Scope Script -ErrorAction SilentlyContinue
+    $ownedNetworkOriginalAppearance = if ($ownedNetworkAppearance -and $ownedNetworkAppearance.Value) {
+        $ownedNetworkAppearance.Value
+    } else {
+        'Light'
+    }
     try {
         Assert-NetworkColumnAlignment $networkList
         Save-DetailsScreenshot 'networks-inventory-dark'
@@ -3861,7 +3867,7 @@ function Assert-OwnedSessionJourney {
             "H2cNetworksDarkMinimumLayoutFailed; Error=$($_.Exception.Message)")
         throw
     }
-    Set-DialogAppearance 'Light'
+    Set-DialogAppearance $ownedNetworkOriginalAppearance
     (Wait-ForUi { By-Id 'NavigateNetworks' } 'Networks navigation after Dark evidence').`
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $networkList = & $networkViewport (Wait-ForUi {
@@ -7638,6 +7644,7 @@ function Assert-PseudoLocaleContainerDetails {
             "H2cPseudoLocaleLogsFailed; Error=$($_.Exception.Message)")
         throw
     }
+    Assert-Calls 2 $trace
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (By-Id 'ContainerDetailsTabs') } 'pseudo details close'
     Write-Host 'PASS: pseudo-localized Container details Overview, Inspect, and Logs render aligned, wrapped, and inside the 900x640 dialog with zero extra dispatch.'
@@ -8821,17 +8828,19 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
 function Assert-H2cSelectedContainerHeaderAlignment([string] $Context) {
     try {
         $list = Wait-ForUi { By-Id 'ContainerInventory' } "$Context selected container inventory"
-        $row = Wait-ForUi { By-Name 'smoke-web' } "$Context selected container row"
+        $row = Wait-ForUi { Find-RowByText $list 'smoke-web' } "$Context selected container row"
         Assert-VisibleBounds $row $list.Current.BoundingRectangle "$Context selected container row"
         $row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         $null = Wait-ForUi {
-            $candidate = By-Name 'smoke-web'
+            $candidate = Find-RowByText $list 'smoke-web'
             if ($candidate -and $candidate.GetCurrentPattern(
                     [System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) {
                 $candidate
             }
         } "$Context container row selection"
-        $row = Wait-ForUi { By-Name 'smoke-web' } "$Context selected container row after selection"
+        $row = Wait-ForUi {
+            Find-RowByText $list 'smoke-web'
+        } "$Context selected container row after selection"
         Assert-InventoryHeaderColumnsAligned 'ContainerInventoryHeader' $list $row
     }
     catch {
@@ -10927,6 +10936,10 @@ function Assert-CommandPalettePseudoLocale {
 
 function Assert-H2cVolumeDetailsLayout([string] $Theme) {
     try {
+        $null = Wait-ForUi {
+            $title = By-Id 'PageTitle'
+            if ($title -and $title.Current.ItemStatus.Contains(";Theme=$Theme;")) { $title }
+        } "$Theme theme for Volume details"
         $ids = @(
             'VolumeDetailsHeaderName',
             'VolumeDetailsHeaderBadge',
