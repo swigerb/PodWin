@@ -561,12 +561,31 @@ public sealed class AccessibilityPageSourceContractTests
             StringComparison.Ordinal);
         var update = Regex.Match(code,
             @"(?ms)^    private void UpdateImagesControlsCap\(.*?^    \}").Value;
-        Assert.Contains("var cap = imagesControlsCap.TryApply(", update,
+        var normalizedUpdate = update.ReplaceLineEndings("\n");
+        Assert.Contains(
+            "var cap = imagesControlsCap.TryApply(\n" +
+            "            ImagesLayout.ActualHeight, uiSettings.TextScaleFactor);",
+            normalizedUpdate,
             StringComparison.Ordinal);
         Assert.Contains(
             "if (cap is { } appliedCap)\n" +
             "            ImagesControlsViewport.MaxHeight = appliedCap;",
-            update.ReplaceLineEndings("\n"),
+            normalizedUpdate,
+            StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(
+            normalizedUpdate,
+            @"ImagesControlsViewport\.MaxHeight\s*=",
+            RegexOptions.CultureInvariant));
+
+        var boundedViewport = SourceTree.Read(@"src\PodWin.App\BoundedViewport.cs")
+            .ReplaceLineEndings("\n");
+        Assert.Contains(
+            "host.SizeChanged += (_, args) =>\n" +
+            "        {\n" +
+            "            if (maximumHeight(args.NewSize.Height) is { } cap)\n" +
+            "                viewport.MaxHeight = cap;\n" +
+            "        };",
+            boundedViewport,
             StringComparison.Ordinal);
         var navigation = Regex.Match(code,
             @"(?ms)^    protected override void OnNavigatedTo\(.*?^    \}").Value;
