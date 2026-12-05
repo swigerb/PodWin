@@ -661,6 +661,23 @@ public sealed class NativeSmokeRuntimeTests
         }
     }
 
+    [Fact]
+    public void NativeSmokeFilterLookupsResolveLocalizedAccessibleNames()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var hardCodedNames = Regex.Matches(
+                script,
+                @"Get-FilterEdit\s+'[^'\r\n]+'\s+(['""])(?<Name>[^\r\n]+?)\1",
+                RegexOptions.CultureInvariant)
+            .Cast<Match>()
+            .ToArray();
+
+        Assert.True(hardCodedNames.Length == 0,
+            $"Get-FilterEdit calls must resolve product UI names: " +
+            string.Join(", ", hardCodedNames.Select(match => match.Groups["Name"].Value)));
+    }
+
     [Theory]
     [InlineData("saved")]
     [InlineData("unavailable")]
@@ -1781,6 +1798,14 @@ public sealed class NativeSmokeRuntimeTests
             Assert.Contains(prefix, source, StringComparison.Ordinal);
         Assert.Contains("Invoke-PointerDoubleClick", source, StringComparison.Ordinal);
         Assert.Contains("Invoke-Button 'ImageDetailsAction_' -Prefix -Popup", source,
+            StringComparison.Ordinal);
+        var popupInvoke = FunctionBody(source, "function Invoke-Button(");
+        Assert.Contains(
+            "if ($button.Current.ControlType -ne [System.Windows.Automation.ControlType]::MenuItem)",
+            popupInvoke, StringComparison.Ordinal);
+        Assert.Contains("Invoke-Button 'NetworkDelete_cccccccccccc' -Popup", source,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("Invoke-Button 'NetworkDelete_cccccccccccc'\n", source.Replace("\r\n", "\n"),
             StringComparison.Ordinal);
         Assert.Contains("Invoke-Button 'ImagesRowActions_' -Prefix", source,
             StringComparison.Ordinal);
@@ -4719,7 +4744,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("MachineId = '9abcdef0000000000000000000000003'", journey, StringComparison.Ordinal);
         Assert.Contains("foreach ($theme in 'Light', 'Dark')", journey, StringComparison.Ordinal);
         Assert.Contains("Get-ResourceValue 'AgentSandboxCaptionDeadline'", journey, StringComparison.Ordinal);
-        Assert.Contains("if ($PseudoLocale) { $captionFormat = Get-PseudoText $captionFormat }",
+        Assert.Contains("$captionFormat = Get-ExpectedUiText (Get-ResourceValue 'AgentSandboxCaptionDeadline')",
             journey, StringComparison.Ordinal);
         Assert.Contains("$captionFormat.IndexOf('{0}', [StringComparison]::Ordinal)", journey,
             StringComparison.Ordinal);
@@ -6318,7 +6343,7 @@ public sealed class NativeSmokeRuntimeTests
             volumeJourney, StringComparison.Ordinal);
         Assert.Contains("By-Id 'ImagePullSignpost'",
             script, StringComparison.Ordinal);
-        Assert.Contains("ImagePullSignpost bounds=$signpostRect",
+        Assert.Contains("MEASURED: image pull signpost card=$dialogCardBounds;",
             script, StringComparison.Ordinal);
         Assert.Contains("uniqueTops.Count -lt 2",
             script, StringComparison.Ordinal);
@@ -6480,7 +6505,7 @@ public sealed class NativeSmokeRuntimeTests
         var agentSandboxes = FunctionBody(script, "function Assert-AgentSandboxesJourney {");
         Assert.Contains("Get-ResourceValue 'AgentSandboxCaptionDeadline'", agentSandboxes,
             StringComparison.Ordinal);
-        Assert.Contains("if ($PseudoLocale) { $captionFormat = Get-PseudoText $captionFormat }",
+        Assert.Contains("$captionFormat = Get-ExpectedUiText (Get-ResourceValue 'AgentSandboxCaptionDeadline')",
             agentSandboxes, StringComparison.Ordinal);
         Assert.Contains("$captionFormat.IndexOf('{0}', [StringComparison]::Ordinal)",
             agentSandboxes, StringComparison.Ordinal);
@@ -6963,6 +6988,338 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("By-Id 'ContainerSelectionCount'", body, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void ImagesHarnessPinsPseudoLocaleMenuFocusAndSingleLineHeaders()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var pseudo = FunctionBody(source, "function Assert-PseudoLocaleImageEnvironmentFit {");
+        Assert.Contains("$smokeRow = Get-SelectionItemFromAncestor", pseudo, StringComparison.Ordinal);
+        Assert.Contains("Close-Dialog 'pseudo image details' 'ImagesRowActions_' -OpenerPrefix -GoneId 'ImageDetailsTabs'",
+            pseudo, StringComparison.Ordinal);
+        Assert.Contains("PASS: qps-ploc Image details opened from the row menu, closed, and restored focus to its row menu button.",
+            pseudo, StringComparison.Ordinal);
+
+        var headers = FunctionBody(source, "function Assert-ImageHeaderSingleLine(");
+        Assert.Contains("$singleLineMaxDip = 24 * $HeaderScale.Text", headers,
+            StringComparison.Ordinal);
+        Assert.Contains("Where-Object { $_.Value -gt $singleLineMaxDip }", headers,
+            StringComparison.Ordinal);
+        Assert.Contains("if ($wrapped.Count -gt 0)", headers, StringComparison.Ordinal);
+        Assert.Contains("throw \"Images headers exceeded one caption line:", headers,
+            StringComparison.Ordinal);
+        Assert.Contains("MEASURED: Images headers single-line limit=", headers,
+            StringComparison.Ordinal);
+        Assert.Contains("PASS: every ImagesColumn header rendered on one line within the caption-line height limit.",
+            headers, StringComparison.Ordinal);
+        var alignment = FunctionBody(source, "function Assert-InventoryHeaderColumnsAligned(");
+        Assert.Equal(1, alignment.Split("Get-NativeScale").Length - 1);
+        Assert.Contains("Assert-ImageHeaderSingleLine $imageHeaderLineHeights $headerScale",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "$imageHeaderLineHeights[$column.Header] =\n" +
+            "                $headerBounds.Height / $headerScale.Rasterization",
+            alignment, StringComparison.Ordinal);
+
+        var large = FunctionBody(source, "function Assert-LargeInventory {");
+        Assert.Contains("Assert-PinnedInventory 'Images' 'ImageInventoryHeader' 'ImageInventory'",
+            large, StringComparison.Ordinal);
+        Assert.Contains("Assert-InventoryHeaderColumnsAligned 'ImageInventoryHeader'", source,
+            StringComparison.Ordinal);
+    }
+    [Fact]
+    public void ImagePullHarnessPinsSignpostBoundsAndCapture()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var body = FunctionBody(source, "function Assert-ImagePullJourney {");
+        Assert.Contains("Wait-ForUi { By-Id 'ImagePullSignpost' }", body, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(body,
+            @"Wait-ForUi \{ By-Id 'ImagePullSignpost' \}", RegexOptions.CultureInvariant));
+        Assert.Contains("$dialogCardBounds = $dialogParts.Host.Current.BoundingRectangle",
+            body, StringComparison.Ordinal);
+        Assert.DoesNotContain("$dialogParts.Root.Current.BoundingRectangle", body,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-VisibleBounds $signpost $dialogCardBounds 'the image pull signpost in the dialog card' -UseRoundingTolerance",
+            body, StringComparison.Ordinal);
+        Assert.Contains(
+            "$overlaps = Assert-ImagePullSignpostNoOverlap `\n" +
+            "        $signpostBounds $referenceBounds $reviewBounds $closeBounds",
+            body, StringComparison.Ordinal);
+        Assert.Contains(
+            "overlaps=$($overlaps.Reference),$($overlaps.Review),$($overlaps.Close).",
+            body, StringComparison.Ordinal);
+        Assert.Contains("MEASURED: image pull signpost card=$dialogCardBounds;", body,
+            StringComparison.Ordinal);
+        Assert.Contains("PASS: image pull signpost is fully inside the dialog card and does not overlap the reference box or dialog buttons.",
+            body, StringComparison.Ordinal);
+        Assert.Contains("uniqueTops.Count -lt 2", body, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(body,
+            @"Save-DetailsScreenshot 'image-pull-signpost'", RegexOptions.CultureInvariant));
+        Assert.DoesNotContain("Save-DetailsScreenshot 'image-pull-signpost-light'", body,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("$overlapsReference =",
+            body, StringComparison.Ordinal);
+        Assert.DoesNotContain("$overlapsButtons =",
+            body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ImagePullHarnessPinsRealOverlapCallByAst()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-ImagePullSignpostNoOverlap"],
+            """
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref] $tokens, [ref] $errors)
+            if ($errors.Count -ne 0) { throw ($errors | Out-String) }
+            $journey = $ast.Find({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                    $node.Name -ceq 'Assert-ImagePullJourney'
+            }, $true)
+            if (-not $journey) { throw 'Assert-ImagePullJourney was not found.' }
+            $assignments = @($journey.Body.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                    $node.Left.Extent.Text -ceq '$overlaps'
+            }, $true))
+            if ($assignments.Count -ne 1) {
+                throw "Expected one overlap result assignment, found $($assignments.Count)."
+            }
+            $commands = @($assignments[0].Right.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -ceq 'Assert-ImagePullSignpostNoOverlap'
+            }, $true))
+            if ($commands.Count -ne 1) {
+                throw "Expected the real overlap call, found $($commands.Count)."
+            }
+            $members = @($journey.Body.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.MemberExpressionAst] -and
+                    $node.Expression.Extent.Text -ceq '$overlaps'
+            }, $true) | ForEach-Object { $_.Member.Value } | Sort-Object)
+            [pscustomobject]@{
+                Arguments = @($commands[0].CommandElements | Select-Object -Skip 1 |
+                    ForEach-Object { $_.Extent.Text })
+                Members = $members
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Image pull overlap AST pin failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal(
+            ["$signpostBounds", "$referenceBounds", "$reviewBounds", "$closeBounds"],
+            document.RootElement.GetProperty("Arguments").EnumerateArray()
+                .Select(value => value.GetString()));
+        Assert.Equal(
+            ["Close", "Reference", "Review"],
+            document.RootElement.GetProperty("Members").EnumerateArray()
+                .Select(value => value.GetString()));
+    }
+
+    [Fact]
+    public async Task ImagePullHarnessPinsVisibleBoundsToleranceDelegationByAst()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-VisibleBounds", "Test-BoundsInViewport", "Test-RectInside"],
+            """
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref] $tokens, [ref] $errors)
+            if ($errors.Count -ne 0) { throw ($errors | Out-String) }
+            $visible = $ast.Find({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                    $node.Name -ceq 'Test-VisibleBounds'
+            }, $true)
+            if (-not $visible) { throw 'Test-VisibleBounds was not found.' }
+            $commands = @($visible.Body.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -ceq 'Test-BoundsInViewport'
+            }, $true))
+            if ($commands.Count -ne 1) {
+                throw "Expected one bounds helper call, found $($commands.Count)."
+            }
+            $returns = @($visible.Body.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.ReturnStatementAst]
+            }, $true) | ForEach-Object { $_.Extent.Text } | Sort-Object)
+            [pscustomobject]@{
+                Arguments = @($commands[0].CommandElements | Select-Object -Skip 1 |
+                    ForEach-Object { $_.Extent.Text })
+                Returns = $returns
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Visible bounds delegation AST pin failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal(
+            ["$bounds", "$ViewportRect", "-UseRoundingTolerance:$UseRoundingTolerance"],
+            document.RootElement.GetProperty("Arguments").EnumerateArray()
+                .Select(value => value.GetString()));
+        Assert.Equal(
+            ["return $false", "return Test-BoundsInViewport $bounds $ViewportRect -UseRoundingTolerance:$UseRoundingTolerance"],
+            document.RootElement.GetProperty("Returns").EnumerateArray()
+                .Select(value => value.GetString()));
+    }
+
+    [Fact]
+    public async Task ImagePullSignpostRoundingToleranceRejectsOutsideBounds()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-BoundsInViewport", "Test-RectInside"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $card = [System.Windows.Rect]::new(685, 411, 549, 150)
+            [pscustomobject]@{
+                OnePixelStrict = Test-BoundsInViewport `
+                    ([System.Windows.Rect]::new(686, 534, 549, 16)) $card
+                OnePixelTolerant = Test-BoundsInViewport `
+                    ([System.Windows.Rect]::new(686, 534, 549, 16)) $card -UseRoundingTolerance
+                TwoPixelsRightTolerant = Test-BoundsInViewport `
+                    ([System.Windows.Rect]::new(687, 534, 549, 16)) $card -UseRoundingTolerance
+                TwoPixelsBottomTolerant = Test-BoundsInViewport `
+                    ([System.Windows.Rect]::new(685, 545, 549, 18)) $card -UseRoundingTolerance
+                EmptyStrict = Test-BoundsInViewport ([System.Windows.Rect]::Empty) $card
+                EmptyTolerant = Test-BoundsInViewport `
+                    ([System.Windows.Rect]::Empty) $card -UseRoundingTolerance
+                InsideStrict = Test-BoundsInViewport `
+                    ([System.Windows.Rect]::new(685, 534, 549, 16)) $card
+                InsideTolerant = Test-BoundsInViewport `
+                    ([System.Windows.Rect]::new(685, 534, 549, 16)) $card -UseRoundingTolerance
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Image pull tolerance behavior failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.False(document.RootElement.GetProperty("OnePixelStrict").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("OnePixelTolerant").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("TwoPixelsRightTolerant").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("TwoPixelsBottomTolerant").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("EmptyStrict").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("EmptyTolerant").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("InsideStrict").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("InsideTolerant").GetBoolean());
+    }
+
+    [Fact]
+    public async Task ImagePullSignpostOverlapGuardRejectsSyntheticIntersection()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-ImagePullSignpostNoOverlap"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $cases = @(
+                @(
+                    [System.Windows.Rect]::new(0, 0, 10, 10),
+                    [System.Windows.Rect]::new(5, 5, 10, 10),
+                    [System.Windows.Rect]::new(20, 20, 10, 10),
+                    [System.Windows.Rect]::new(30, 30, 10, 10)),
+                @(
+                    [System.Windows.Rect]::new(0, 0, 10, 10),
+                    [System.Windows.Rect]::new(20, 20, 10, 10),
+                    [System.Windows.Rect]::new(5, 5, 10, 10),
+                    [System.Windows.Rect]::new(30, 30, 10, 10)),
+                @(
+                    [System.Windows.Rect]::new(0, 0, 10, 10),
+                    [System.Windows.Rect]::new(20, 20, 10, 10),
+                    [System.Windows.Rect]::new(30, 30, 10, 10),
+                    [System.Windows.Rect]::new(5, 5, 10, 10)))
+            $caught = @()
+            foreach ($case in $cases) {
+                try {
+                    Assert-ImagePullSignpostNoOverlap $case[0] $case[1] $case[2] $case[3] |
+                        Out-Null
+                    $caught += '<none>'
+                }
+                catch {
+                    $caught += $_.Exception.Message
+                }
+            }
+            [pscustomobject]@{ Caught = $caught } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Image pull overlap guard failed: {run.Output}\n{run.Error}");
+        Assert.Contains(
+            "Image pull signpost overlaps dialog content: reference=True; review=False; close=False.",
+            run.Output, StringComparison.Ordinal);
+        Assert.Contains(
+            "Image pull signpost overlaps dialog content: reference=False; review=True; close=False.",
+            run.Output, StringComparison.Ordinal);
+        Assert.Contains(
+            "Image pull signpost overlaps dialog content: reference=False; review=False; close=True.",
+            run.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ImagePullSignpostOverlapGuardRejectsEmptyBounds()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-ImagePullSignpostNoOverlap"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $empty = [System.Windows.Rect]::Empty
+            $valid = [System.Windows.Rect]::new(0, 0, 10, 10)
+            $cases = @(
+                @($empty, $valid, $valid, $valid),
+                @($valid, $empty, $valid, $valid),
+                @($valid, $valid, $empty, $valid),
+                @($valid, $valid, $valid, $empty))
+            $caught = @()
+            foreach ($case in $cases) {
+                try {
+                    Assert-ImagePullSignpostNoOverlap $case[0] $case[1] $case[2] $case[3] |
+                        Out-Null
+                    $caught += '<none>'
+                }
+                catch {
+                    $caught += $_.Exception.Message
+                }
+            }
+            [pscustomobject]@{ Caught = $caught } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Image pull empty bounds guard failed: {run.Output}\n{run.Error}");
+        foreach (var name in new[] { "signpost", "reference", "review", "close" })
+            Assert.Contains(
+                $"Image pull signpost overlap check requires positive {name} bounds.",
+                run.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ImageHeaderGuardRejectsSyntheticWrappedHeader()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-ImageHeaderSingleLine"],
+            """
+            try {
+                Assert-ImageHeaderSingleLine `
+                    ([ordered]@{ Repository = 19.0; Actions = 24.1 }) `
+                    ([pscustomobject]@{ Text = 1.0 })
+                $caught = '<none>'
+            }
+            catch {
+                $caught = $_.Exception.Message
+            }
+            [pscustomobject]@{ Caught = $caught } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Image header guard failed: {run.Output}\n{run.Error}");
+        Assert.Contains("MEASURED: Images headers single-line limit=24 DIP;", run.Output,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Images headers exceeded one caption line: Actions=24.1DIP; limit=24 DIP.",
+            run.Output, StringComparison.Ordinal);
+    }
     [Fact]
     public void ImagePullHarnessPinsTruthfulContainersStaleWarning()
     {
@@ -8445,7 +8802,13 @@ public sealed class NativeSmokeRuntimeTests
 
         Assert.DoesNotContain("$texts[", alignment, StringComparison.Ordinal);
         Assert.Contains(
-            "if ($HeaderId -ceq 'ImageInventoryHeader') {\n        $script:imageHeaderLineHeights = @{}\n    }",
+            "if ($HeaderId -ceq 'ImageInventoryHeader') {\n" +
+            "        $script:imageHeaderLineHeights = @{}\n" +
+            "        $imageHeaderLineHeights = @{}",
+            alignment, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "$script:imageHeaderLineHeights = @{}\n    }\n" +
+            "    if ($HeaderId -ceq 'ImageInventoryHeader')",
             alignment, StringComparison.Ordinal);
         Assert.DoesNotContain("if (-not $script:imageHeaderLineHeights)", alignment,
             StringComparison.Ordinal);
