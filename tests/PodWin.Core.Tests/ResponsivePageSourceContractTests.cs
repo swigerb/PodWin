@@ -112,8 +112,10 @@ public sealed class ResponsivePageSourceContractTests
         }
         else if (pageName == "Images")
             Assert.Contains(
-                "hostHeight => ImagesVerticalBudget.ControlCap(hostHeight, uiSettings.TextScaleFactor)",
-                code, StringComparison.Ordinal);
+                "hostHeight => imagesControlsCap.TryApply(\n" +
+                "                hostHeight, uiSettings.TextScaleFactor)",
+                code.ReplaceLineEndings("\n"),
+                StringComparison.Ordinal);
         else
             Assert.Contains($"BoundedViewport.Attach({viewportName}, {layoutName});", code,
                 StringComparison.Ordinal);

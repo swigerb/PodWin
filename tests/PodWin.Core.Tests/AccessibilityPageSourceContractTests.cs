@@ -544,18 +544,30 @@ public sealed class AccessibilityPageSourceContractTests
 
         Assert.Contains(
             "BoundedViewport.Attach(ImagesControlsViewport, ImagesLayout,\n" +
-            "            hostHeight => ImagesVerticalBudget.ControlCap(hostHeight, uiSettings.TextScaleFactor));",
+            "            hostHeight => imagesControlsCap.TryApply(\n" +
+            "                hostHeight, uiSettings.TextScaleFactor));",
             code.ReplaceLineEndings("\n"),
             StringComparison.Ordinal);
         Assert.Contains(
             "uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;",
             code, StringComparison.Ordinal);
+        var scaleChange = Regex.Match(code,
+            @"(?ms)^    private void TextScaleFactor_Changed\(.*?^    \}").Value;
         Assert.Contains(
-            "ImagesVerticalBudget.ShouldRecomputeForScaleChange(",
-            code, StringComparison.Ordinal);
+            "if (!imagesControlsCap.ShouldRecompute(newScale))\n" +
+            "            return;\n" +
+            "        DispatcherQueue.TryEnqueue(UpdateImagesControlsCap);",
+            scaleChange.ReplaceLineEndings("\n"),
+            StringComparison.Ordinal);
+        var update = Regex.Match(code,
+            @"(?ms)^    private void UpdateImagesControlsCap\(.*?^    \}").Value;
+        Assert.Contains("var cap = imagesControlsCap.TryApply(", update,
+            StringComparison.Ordinal);
         Assert.Contains(
-            "ImagesVerticalBudget.TryControlCap(",
-            code, StringComparison.Ordinal);
+            "if (cap is { } appliedCap)\n" +
+            "            ImagesControlsViewport.MaxHeight = appliedCap;",
+            update.ReplaceLineEndings("\n"),
+            StringComparison.Ordinal);
         var navigation = Regex.Match(code,
             @"(?ms)^    protected override void OnNavigatedTo\(.*?^    \}").Value;
         Assert.Contains("UpdateImagesControlsCap();", navigation, StringComparison.Ordinal);

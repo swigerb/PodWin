@@ -81,10 +81,20 @@ public sealed class NativeSmokeRuntimeTests
         // Explicitly allow IDs assembled by code-behind instead of declared literally in XAML.
         var codeBehindAllowlist = new HashSet<string>(StringComparer.Ordinal)
         {
-            "ContainerDetails_", "VolumesRowDetails_", "ImagesRowActions_", "CloseButton",
+            "ContainerDetails_", "VolumesRowDetails_", "CloseButton",
             // Assembled or dynamically assigned from PodWin.App code-behind.
             "AgentSandboxesMcpSetupGuideLink", "ApplyUpdate", "DownloadUpdate",
             "DirectStartupToggle", "ImagesPullOpenButton"
+        };
+        var imagesMarkup = XDocument.Load(
+            RepoFile("src", "PodWin.App", "ImagesPage.xaml"));
+        Assert.Contains(
+            imagesMarkup.Descendants(),
+            element => (string?)element.Attribute("AutomationProperties.AutomationId")
+                == "{x:Bind ActionsAutomationId}");
+        var boundActionPrefixes = new HashSet<string>(StringComparer.Ordinal)
+        {
+            ImageRowKeys.ActionsPrefix
         };
         var openerPattern = new Regex(
             @"Close-Dialog\s+'[^'\r\n]*'\s+'([^'\r\n]+)'(?<rest>[^\r\n]*)",
@@ -96,7 +106,8 @@ public sealed class NativeSmokeRuntimeTests
             var openerPrefix = rest.Contains("-OpenerPrefix", StringComparison.Ordinal);
             var exists = codeBehindAllowlist.Contains(opener) ||
                 xamlIds.Contains(opener) ||
-                (openerPrefix && xamlIds.Any(id => id.StartsWith(opener, StringComparison.Ordinal)));
+                (openerPrefix && (xamlIds.Any(id => id.StartsWith(opener, StringComparison.Ordinal)) ||
+                    boundActionPrefixes.Contains(opener)));
             Assert.True(exists, $"Close-Dialog opener '{opener}' is stale or virtualized; add it to XAML or the code-behind allowlist.");
         }
     }
@@ -8459,6 +8470,9 @@ public sealed class NativeSmokeRuntimeTests
         var assertion = FunctionBody(source, "function Assert-ImageRealizedRowMinimum(");
 
         Assert.Contains("Get-RealizedListItems $List", assertion, StringComparison.Ordinal);
+        Assert.Contains(
+            "$viewport = $List.Current.BoundingRectangle",
+            assertion, StringComparison.Ordinal);
         Assert.Contains("Test-VisibleBounds $_ $viewport", assertion, StringComparison.Ordinal);
         Assert.Contains(
             $"Find-DescendantByIdPrefix $row '{ImageRowKeys.ActionsPrefix}'",
@@ -8467,6 +8481,9 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("Rows = $visibleRows", assertion, StringComparison.Ordinal);
         Assert.Contains("$visibleRows.Count -ge $Minimum", assertion, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($visibleRows.Count -ge $Minimum -and $visibleAction) {",
+            assertion, StringComparison.Ordinal);
         Assert.Contains("TextScale=", assertion, StringComparison.Ordinal);
         Assert.DoesNotContain("Text200", assertion, StringComparison.Ordinal);
         Assert.Equal(2, Regex.Count(source,

@@ -30,6 +30,9 @@ public static class ImagesVerticalBudget
         double appliedTextScaleFactor,
         double newTextScaleFactor)
     {
+        if (double.IsNaN(appliedTextScaleFactor))
+            return true;
+
         var applied = NormalizeScale(appliedTextScaleFactor);
         var next = NormalizeScale(newTextScaleFactor);
         return Math.Abs(applied - next) > 0.0001;

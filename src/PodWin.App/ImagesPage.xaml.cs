@@ -18,7 +18,7 @@ public sealed partial class ImagesPage : Page
     private bool synchronizingRows;
     private readonly UISettings uiSettings = new();
     private readonly FocusRestoration pullFocus = new();
-    private double appliedImagesTextScaleFactor = double.NaN;
+    private readonly ImagesControlsCapState imagesControlsCap = new();
     public ImagesViewModel ViewModel { get; private set; } = null!;
     public bool ShowsImagePull { get; private set; }
     public static InfoBarSeverity OutcomeSeverity(ImagePullOutcome outcome) => outcome switch
@@ -53,7 +53,8 @@ public sealed partial class ImagesPage : Page
         RefreshFocusReturn.Attach(RefreshButton);
         RefreshFocusReturn.Attach(ImagePullRefresh);
         BoundedViewport.Attach(ImagesControlsViewport, ImagesLayout,
-            hostHeight => ImagesVerticalBudget.ControlCap(hostHeight, uiSettings.TextScaleFactor));
+            hostHeight => imagesControlsCap.TryApply(
+                hostHeight, uiSettings.TextScaleFactor));
         InventoryColumnHeaders.Attach(ImageInventoryHeader, ImageList);
     }
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -82,22 +83,17 @@ public sealed partial class ImagesPage : Page
     private void TextScaleFactor_Changed(UISettings sender, object args)
     {
         var newScale = uiSettings.TextScaleFactor;
-        if (!ImagesVerticalBudget.ShouldRecomputeForScaleChange(
-                appliedImagesTextScaleFactor, newScale))
+        if (!imagesControlsCap.ShouldRecompute(newScale))
             return;
-        DispatcherQueue.TryEnqueue(() => UpdateImagesControlsCap(newScale));
+        DispatcherQueue.TryEnqueue(UpdateImagesControlsCap);
     }
 
-    private void UpdateImagesControlsCap() =>
-        UpdateImagesControlsCap(uiSettings.TextScaleFactor);
-
-    private void UpdateImagesControlsCap(double textScaleFactor)
+    private void UpdateImagesControlsCap()
     {
-        if (!ImagesVerticalBudget.TryControlCap(
-                ImagesLayout.ActualHeight, textScaleFactor, out var cap))
-            return;
-        ImagesControlsViewport.MaxHeight = cap;
-        appliedImagesTextScaleFactor = textScaleFactor;
+        var cap = imagesControlsCap.TryApply(
+            ImagesLayout.ActualHeight, uiSettings.TextScaleFactor);
+        if (cap is { } appliedCap)
+            ImagesControlsViewport.MaxHeight = appliedCap;
     }
     public static string EmptyStateActionAutomationId(EmptyStateActionKind action) => action switch
     {

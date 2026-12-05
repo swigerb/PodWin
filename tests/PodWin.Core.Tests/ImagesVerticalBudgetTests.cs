@@ -51,8 +51,32 @@ public sealed class ImagesVerticalBudgetTests
         Assert.True(ImagesVerticalBudget.ShouldRecomputeForScaleChange(1, 2));
         Assert.False(ImagesVerticalBudget.ShouldRecomputeForScaleChange(1, 1));
         Assert.False(ImagesVerticalBudget.ShouldRecomputeForScaleChange(0.5, 1));
+        Assert.True(ImagesVerticalBudget.ShouldRecomputeForScaleChange(
+            double.NaN, 1));
         Assert.False(ImagesVerticalBudget.ShouldRecomputeForScaleChange(
-            double.NaN, double.PositiveInfinity));
+            1, double.PositiveInfinity));
+    }
+
+    [Fact]
+    public void CapStateSkipsInvalidHostsWithoutRecordingAnApplication()
+    {
+        var state = new ImagesControlsCapState();
+
+        Assert.Null(state.TryApply(0, 2));
+        Assert.True(state.ShouldRecompute(2));
+    }
+
+    [Fact]
+    public void CapStateRecapsAfterASizeChangedApplicationAndScaleChange()
+    {
+        var state = new ImagesControlsCapState();
+
+        var firstCap = state.TryApply(500, 2);
+
+        Assert.Equal(268, firstCap);
+        Assert.True(state.ShouldRecompute(1));
+        Assert.Equal(300, state.TryApply(500, 1));
+        Assert.False(state.ShouldRecompute(1));
     }
 
     [Fact]
