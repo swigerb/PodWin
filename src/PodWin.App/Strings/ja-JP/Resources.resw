@@ -4956,6 +4956,9 @@ ID: {1}
   <data name="CommandPaletteActionOpenUserGuide" xml:space="preserve">
     <value>ユーザー ガイドを開く</value>
   </data>
+  <data name="CommandPaletteActionRefreshInventory" xml:space="preserve">
+    <value>インベントリを更新</value>
+  </data>
   <data name="EmptyStateConnectActionText" xml:space="preserve">
     <value>WSLc セッションに接続</value>
   </data>

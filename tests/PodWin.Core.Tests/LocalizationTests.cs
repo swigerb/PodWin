@@ -2562,12 +2562,17 @@ public sealed class LocalizationTests
         Assert.Equal(
             "Open user guide",
             resources["CommandPaletteActionOpenUserGuide"]);
+        Assert.Equal(
+            "Refresh inventory",
+            resources["CommandPaletteActionRefreshInventory"]);
         var source = SourceTree.Read(@"src\PodWin.Presentation\CommandPaletteViewModel.cs");
         Assert.Contains("CommandPaletteGroupActions", source);
         Assert.Contains("CommandPaletteActionOpenSessionControls", source);
         Assert.Contains("CommandPaletteActionOpenUserGuide", source);
+        Assert.Contains("CommandPaletteActionRefreshInventory", source);
         Assert.DoesNotContain("\"Open session controls\"", source);
         Assert.DoesNotContain("\"Open user guide\"", source);
+        Assert.DoesNotContain("\"Refresh inventory\"", source);
     }
 
     [Fact]
