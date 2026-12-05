@@ -11,15 +11,21 @@ namespace PodWin.App;
 public sealed partial class CommandPaletteDialog : ContentDialog
 {
     private readonly MainViewModel main;
+    private readonly Func<ICommandPaletteInventoryRefresh?> inventoryRefresh;
     private readonly CollectionViewSource groupedResults;
 
     public CommandPaletteViewModel ViewModel { get; }
     public CommandPaletteResult? ActivatedResult { get; private set; }
 
-    public CommandPaletteDialog(CommandPaletteViewModel viewModel, MainViewModel main, XamlRoot xamlRoot)
+    public CommandPaletteDialog(
+        CommandPaletteViewModel viewModel,
+        MainViewModel main,
+        XamlRoot xamlRoot,
+        Func<ICommandPaletteInventoryRefresh?> inventoryRefresh)
     {
         ViewModel = viewModel;
         this.main = main;
+        this.inventoryRefresh = inventoryRefresh;
         InitializeComponent();
         groupedResults = (CollectionViewSource)Resources["GroupedResults"];
         XamlRoot = xamlRoot;
@@ -47,7 +53,8 @@ public sealed partial class CommandPaletteDialog : ContentDialog
     }
 
     private void SearchInventory() => ViewModel.Search(SearchBox.Text,
-        main.Containers.InventoryState, main.Containers.InventoryItems, main.Images.InventoryItems);
+        main.Containers.InventoryState, main.Containers.InventoryItems, main.Images.InventoryItems,
+        inventoryRefresh());
 
     private void Search_KeyDown(object sender, KeyRoutedEventArgs args)
     {

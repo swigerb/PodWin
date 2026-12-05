@@ -10,7 +10,7 @@ using Windows.UI.ViewManagement;
 
 namespace PodWin.App;
 
-public sealed partial class VolumesPage : Page
+public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
 {
     internal const double WideContentWidth = 880;
     private readonly UISettings uiSettings = new();
@@ -125,7 +125,11 @@ public sealed partial class VolumesPage : Page
         }
     }
 
-    private async void Refresh_Click(object sender, RoutedEventArgs e)
+    private async void Refresh_Click(object sender, RoutedEventArgs e) => await ExecuteAsync();
+
+    public bool CanExecute => ViewModel?.CanRefresh == true;
+
+    public async Task ExecuteAsync()
     {
         var focusResult = focusEmptyStateReadResult;
         focusEmptyStateReadResult = false;
