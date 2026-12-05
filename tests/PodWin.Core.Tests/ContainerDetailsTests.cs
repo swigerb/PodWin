@@ -637,6 +637,10 @@ public sealed class ContainerDetailsTests
         var copyVariable = Assert.Single(environment.Descendants(presentation + "Button"),
             element => (string?)element.Attribute("AutomationProperties.AutomationId")
                 == "ContainerDetailsCopyVariable");
+        Assert.Equal("Grid", copyVariable.Parent?.Name.LocalName);
+        Assert.Same(variables.Parent, copyVariable.Parent);
+        Assert.Equal("1", (string?)copyVariable.Attribute("Grid.Row"));
+        Assert.Empty(variables.Parent!.Descendants(presentation + "ColumnDefinition"));
         Assert.Equal("{StaticResource PodWinDialogActionMaxWidth}", (string?)copyVariable.Attribute("MaxWidth"));
         var copyVariableLabel = Assert.Single(copyVariable.Descendants(presentation + "TextBlock"),
             element => (string?)element.Attribute(xaml + "Uid") == "ContainerDetailsCopyVariableLabel");

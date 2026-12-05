@@ -228,11 +228,11 @@
                                 </Button>
                             </StackPanel>
                         </Grid>
-                        <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                        <Grid RowSpacing="{StaticResource PodWinSpaceSmall}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
                             <ListView x:Name="EnvironmentVariablesList" x:Uid="ContainerDetailsEnvironment"
                                       MinHeight="{StaticResource PodWinDetailsListMinHeight}"
                                       MaxHeight="{StaticResource PodWinDetailsListMaxHeight}"
@@ -250,7 +250,7 @@
                                     </DataTemplate>
                                 </ListView.ItemTemplate>
                             </ListView>
-                            <Button Grid.Column="1" x:Uid="ContainerDetailsCopyVariable"
+                            <Button Grid.Row="1" HorizontalAlignment="Right" x:Uid="ContainerDetailsCopyVariable"
                                     Click="CopyVariable_Click" AccessKey="V"
                                     MaxWidth="{StaticResource PodWinDialogActionMaxWidth}"
                                     IsEnabled="{x:Bind ViewModel.CanCopyEnvironmentVariable, Mode=OneWay}"
