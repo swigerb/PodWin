@@ -7934,6 +7934,7 @@ function Assert-ContainerDetails {
 }
 
 function Get-ListItems($List) {
+    if ($null -eq $List) { return @() }
     $deadline = [DateTime]::UtcNow.AddSeconds(2)
     while ($true) {
         $condition = [System.Windows.Automation.AndCondition]::new(
