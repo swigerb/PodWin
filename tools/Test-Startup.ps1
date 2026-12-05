@@ -7335,6 +7335,65 @@ function Assert-TextElementFits($Element, [string] $Label) {
     Write-Host "MEASURED: $Label text lines=$($rectangles.Count) fit=$bounds"
 }
 
+function Assert-NativeSmokeTextLayoutProbe(
+    [string] $Status,
+    [double] $UiWidthPixels,
+    [int] $LineCount,
+    [string] $Label) {
+    if (-not $Status.StartsWith(
+        'NativeSmokeTextLayout;', [StringComparison]::Ordinal)) {
+        throw "$Label did not publish the NativeSmoke text layout probe."
+    }
+    $values = @{}
+    foreach ($field in $Status.Split(';') | Select-Object -Skip 1) {
+        $pair = $field.Split('=', 2)
+        if ($pair.Count -eq 2) { $values[$pair[0]] = $pair[1] }
+    }
+    foreach ($name in 'NaturalWidth', 'RenderedWidth', 'IsTextTrimmed',
+        'RasterizationScale') {
+        if (-not $values.ContainsKey($name)) {
+            throw "$Label NativeSmoke text layout probe is missing $name."
+        }
+    }
+    $naturalWidth = [double]::Parse(
+        $values['NaturalWidth'], [Globalization.CultureInfo]::InvariantCulture)
+    $renderedWidth = [double]::Parse(
+        $values['RenderedWidth'], [Globalization.CultureInfo]::InvariantCulture)
+    $scale = [double]::Parse(
+        $values['RasterizationScale'], [Globalization.CultureInfo]::InvariantCulture)
+    if ($scale -le 0 -or $naturalWidth -le 0 -or $renderedWidth -le 0) {
+        throw "$Label NativeSmoke text layout probe reported invalid dimensions."
+    }
+    $uiaWidthDip = $UiWidthPixels / $scale
+    if ([Math]::Abs($uiaWidthDip - $renderedWidth) -gt 2) {
+        throw "$Label UIA width $uiaWidthDip DIP does not match rendered width $renderedWidth DIP."
+    }
+    if ($values['IsTextTrimmed'] -ceq 'True') {
+        throw "$Label reports trimmed text in the NativeSmoke layout probe."
+    }
+    if ($LineCount -le 1 -and $naturalWidth -gt ($renderedWidth + 1)) {
+        [Console]::Error.WriteLine(
+            "NativeSmokeTextClipped; Label=$Label; NaturalWidth=$naturalWidth; RenderedWidth=$renderedWidth; Lines=$LineCount")
+        throw "$Label natural width $naturalWidth DIP exceeds rendered width $renderedWidth DIP on one line."
+    }
+    Write-Host ("MEASURED: {0} natural={1:F1} DIP rendered={2:F1} DIP UIA={3:F1} DIP lines={4} trimmed={5}." -f
+        $Label, $naturalWidth, $renderedWidth, $uiaWidthDip, $LineCount,
+        $values['IsTextTrimmed'])
+}
+
+function Assert-NativeSmokeTextElementFits($Element, [string] $Label) {
+    $pattern = $Element.GetCurrentPattern(
+        [System.Windows.Automation.TextPattern]::Pattern)
+    $lineCount = @($pattern.DocumentRange.GetBoundingRectangles() |
+        Where-Object { -not $_.IsEmpty }).Count
+    if ($lineCount -eq 0) { $lineCount = 1 }
+    Assert-NativeSmokeTextLayoutProbe `
+        ([string] $Element.Current.ItemStatus) `
+        $Element.Current.BoundingRectangle.Width `
+        $lineCount `
+        $Label
+}
+
 function Assert-ContainerOverviewAlignment {
     $runtimeCard = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageCard' } 'Runtime and image overview card'
     $networkCard = Wait-InViewport { By-Id 'ContainerDetailsNetworkingMountsCard' } 'Networking and mounts overview card'
@@ -7434,12 +7493,14 @@ function Assert-PseudoLocaleContainerDetails {
                 By-Id 'ContainerDetailsRevealLabel'
             } 'pseudo Reveal environment values label'
             Assert-TextElementFits $revealLabel 'pseudo Reveal environment values label'
+            Assert-NativeSmokeTextElementFits $revealLabel 'pseudo Reveal environment values label'
             Assert-VisibleBounds $revealLabel $card.Current.BoundingRectangle `
                 'pseudo Reveal environment values label'
             $labelRect = $revealLabel.Current.BoundingRectangle
             $cardRect = $card.Current.BoundingRectangle
             Write-Host ('MEASURED: Pseudo Container details Reveal label bounds={0}; environment card bounds={1}.' -f
                 $labelRect, $cardRect)
+            Save-DetailsScreenshot 'pseudo-details-inspect-environment'
         }
         Assert-VisibleBounds $card $window.Current.BoundingRectangle "pseudo $cardId"
     }
@@ -8001,6 +8062,7 @@ function Assert-ContainerDetails {
             $opening)
         $revealLabel = Wait-ForUi { By-Id 'ContainerDetailsRevealLabel' } 'Reveal environment values label'
         Assert-TextElementFits $revealLabel 'Container details Reveal environment values label'
+        Assert-NativeSmokeTextElementFits $revealLabel 'Container details Reveal environment values label'
         Assert-VisibleBounds $revealLabel $environmentCard.Current.BoundingRectangle `
             'Container details Reveal environment values label'
         $revealLabelRect = $revealLabel.Current.BoundingRectangle
