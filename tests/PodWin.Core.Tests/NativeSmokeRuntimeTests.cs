@@ -11372,10 +11372,12 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(
             "[string] $TextResourceKey = 'SessionPickerNoExternalSessions'",
             assertion, StringComparison.Ordinal);
-        Assert.Contains("Get-ExpectedUiText (Get-ResourceValue $TextResourceKey)", assertion,
+        Assert.Contains(
+            "Get-ExpectedUiText (Get-ResourceValue $TextResourceKey -Language $Language)",
+            assertion,
             StringComparison.Ordinal);
         Assert.Contains(
-            "Get-ExpectedUiText (Get-ResourceValue 'SessionPickerHeaderText')",
+            "Get-ResourceValue 'SessionPickerHeaderText' -Language $Language",
             assertion, StringComparison.Ordinal);
         Assert.Contains("$picker.Current.IsEnabled", assertion, StringComparison.Ordinal);
         Assert.Contains("Current.HelpText", assertion, StringComparison.Ordinal);
@@ -11392,7 +11394,39 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(
             "Assert-StoppedOwnedSessionFlyout 'empty-picker owned session stopped' $true",
             harness, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(
+            harness,
+            @"(?m)^function Assert-EmptySessionPicker\(",
+            RegexOptions.CultureInvariant).Cast<Match>());
     }
+
+    [Fact]
+    public Task EmptyPickerHarnessRejectsTheWrongName() =>
+        AssertEmptyPickerBehaviorAsync("wrong-name", "name was");
+
+    [Fact]
+    public Task EmptyPickerHarnessRejectsAnEnabledPicker() =>
+        AssertEmptyPickerBehaviorAsync("enabled", "must be disabled");
+
+    [Fact]
+    public Task EmptyPickerHarnessRejectsAnOverlappingHeader() =>
+        AssertEmptyPickerBehaviorAsync("overlap", "intersects its header");
+
+    [Fact]
+    public Task EmptyPickerHarnessRejectsAPickerAboveTheHeaderBottom() =>
+        AssertEmptyPickerBehaviorAsync("above-header", "intersects its header");
+
+    [Fact]
+    public Task EmptyPickerHarnessRejectsEnglishTextForGerman() =>
+        AssertEmptyPickerBehaviorAsync("english-for-german", "name was", language: "de-DE");
+
+    [Fact]
+    public Task EmptyPickerHarnessAcceptsACorrectFake() =>
+        AssertEmptyPickerBehaviorAsync("correct", shouldThrow: false);
+
+    [Fact]
+    public Task EmptyPickerHarnessPreservesPseudoLocaleText() =>
+        AssertEmptyPickerBehaviorAsync("correct", shouldThrow: false, pseudoLocale: true);
 
     [Fact]
     public void PrerequisiteRetryHarnessPinsTheFailedSessionPickerState()
@@ -12421,6 +12455,150 @@ public sealed class NativeSmokeRuntimeTests
 
     private static string NormalizeWhitespace(string text) =>
         Regex.Replace(text.ReplaceLineEndings(" "), @"\s+", " ", RegexOptions.CultureInvariant).Trim();
+
+    private static async Task AssertEmptyPickerBehaviorAsync(
+        string fakeKind,
+        string? expectedThrowText = null,
+        string language = "en-US",
+        bool pseudoLocale = false,
+        bool shouldThrow = true)
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-EmptySessionPicker"],
+            $$"""
+            Add-Type -AssemblyName WindowsBase
+
+            class FakeEmptyPickerElement {
+                [object] $Current
+                [object[]] $Items
+                [int[]] $Identity
+
+                FakeEmptyPickerElement([object] $current, [object[]] $items, [int[]] $identity) {
+                    $this.Current = $current
+                    $this.Items = $items
+                    $this.Identity = $identity
+                }
+
+                [object[]] FindAll([object] $scope, [object] $condition) { return $this.Items }
+                [int[]] GetRuntimeId() { return $this.Identity }
+            }
+
+            $Language = '{{language}}'
+            $PseudoLocale = {{(pseudoLocale ? "$true" : "$false")}}
+            $EvidenceDirectory = $null
+
+            function Get-ResourceValue([string] $Name, [string] $Language = 'en-US') {
+                if ($Language -ceq 'de-DE') {
+                    if ($Name -ceq 'SessionPickerHeaderText') { return 'Bestehende WSLc-Sitzung' }
+                    return 'Keine externen WSLc-Sitzungen gefunden'
+                }
+                if ($Name -ceq 'SessionPickerHeaderText') { return 'Existing WSLc session' }
+                return 'No external WSLc sessions discovered'
+            }
+
+            function Get-ExpectedUiText([string] $Text) {
+                if ($PseudoLocale) { return "pseudo:$Text" }
+                return $Text
+            }
+
+            function New-FakeRect([double] $Top, [double] $Bottom, [bool] $Intersects) {
+                $rect = [pscustomobject]@{
+                    IsEmpty = $false
+                    Top = $Top
+                    Bottom = $Bottom
+                    Intersects = $Intersects
+                }
+                $rect | Add-Member -MemberType ScriptMethod -Name IntersectsWith -Value {
+                    param($Other)
+                    return $this.Intersects
+                }
+                return $rect
+            }
+
+            function Open-SessionFlyout {}
+            function Wait-ForUi([scriptblock] $Action, [string] $Description) { & $Action }
+            function Find-VisibleSessionFlyoutElement([string] $Id) {
+                if ($Id -ceq 'SessionPicker') { return $script:picker }
+                if ($Id -ceq 'SessionPickerHeader') { return $script:header }
+                if ($Id -ceq 'SessionFlyout') { return $script:flyout }
+                throw "Unexpected fake element '$Id'."
+            }
+
+            $pickerName = if ($PseudoLocale) {
+                'pseudo:No external WSLc sessions discovered'
+            } else {
+                'No external WSLc sessions discovered'
+            }
+            $headerName = if ($PseudoLocale) {
+                'pseudo:Existing WSLc session'
+            } else {
+                'Existing WSLc session'
+            }
+            $enabled = $false
+            $pickerRect = New-FakeRect 24 44 $false
+            $headerRect = New-FakeRect 0 20 $false
+
+            switch ('{{fakeKind}}') {
+                'wrong-name' { $pickerName = 'Wrong picker name' }
+                'enabled' { $enabled = $true }
+                'overlap' { $pickerRect = New-FakeRect 24 44 $true }
+                'above-header' { $pickerRect = New-FakeRect 18 38 $false }
+                'english-for-german' {
+                    $pickerName = 'No external WSLc sessions discovered'
+                    $headerName = 'Existing WSLc session'
+                }
+                'correct' {}
+                default { throw "Unknown fake kind '$_'." }
+            }
+
+            $script:picker = [FakeEmptyPickerElement]::new(
+                [pscustomobject]@{
+                    IsEnabled = $enabled
+                    Name = $pickerName
+                    HelpText = $pickerName
+                    BoundingRectangle = $pickerRect
+                },
+                [object[]]@(),
+                [int[]]@(10))
+            $script:header = [FakeEmptyPickerElement]::new(
+                [pscustomobject]@{
+                    IsEnabled = $true
+                    Name = $headerName
+                    HelpText = $headerName
+                    BoundingRectangle = $headerRect
+                },
+                [object[]]@(),
+                [int[]]@(20))
+            $script:flyout = [FakeEmptyPickerElement]::new(
+                [pscustomobject]@{},
+                [object[]]@(),
+                [int[]]@(30))
+
+            $threw = $false
+            $message = $null
+            try {
+                Assert-EmptySessionPicker 'behavioral fake'
+            }
+            catch {
+                $threw = $true
+                $message = $_.Exception.Message
+            }
+
+            if ({{(shouldThrow ? "$true" : "$false")}}) {
+                if (-not $threw) { throw 'Assert-EmptySessionPicker did not reject the fake.' }
+                if ($message -notlike '*{{expectedThrowText ?? string.Empty}}*') {
+                    throw "Assert-EmptySessionPicker threw the wrong error: $message"
+                }
+            }
+            elseif ($threw) {
+                throw "Assert-EmptySessionPicker rejected the correct fake: $message"
+            }
+            """);
+
+        Assert.True(
+            run.ExitCode == 0,
+            $"Empty picker behavioral fake failed: {run.Output}\n{run.Error}");
+    }
 
     private static string FunctionBody(string source, string signature)
     {

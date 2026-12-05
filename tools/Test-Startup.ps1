@@ -867,8 +867,9 @@ function Assert-EmptySessionPicker(
     [switch] $CaptureDarkTheme
 ) {
     Open-SessionFlyout
-    $expected = Get-ExpectedUiText (Get-ResourceValue $TextResourceKey)
-    $expectedHeader = Get-ExpectedUiText (Get-ResourceValue 'SessionPickerHeaderText')
+    $expected = Get-ExpectedUiText (Get-ResourceValue $TextResourceKey -Language $Language)
+    $expectedHeader = Get-ExpectedUiText (
+        Get-ResourceValue 'SessionPickerHeaderText' -Language $Language)
     $picker = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionPicker' } "$Description SessionPicker"
     if ($picker.Current.IsEnabled) { throw "$Description SessionPicker must be disabled." }
     if ($picker.Current.Name -cne $expected) {
