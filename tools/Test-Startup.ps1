@@ -7392,9 +7392,20 @@ function Assert-PseudoLocaleContainerDetails {
             @('ContainerDetailsReveal', 'ContainerDetailsCopyAll',
                 'ContainerDetailsCopyVariable')
         } else { @('ContainerDetailsCopyJson') })) {
-            Assert-VisibleBounds (Wait-ForUi {
-                By-Id $actionId
-            } "pseudo $actionId") $window.Current.BoundingRectangle "pseudo $actionId"
+            $action = Wait-InViewport { By-Id $actionId } "pseudo $actionId"
+            Assert-VisibleBounds $action $window.Current.BoundingRectangle "pseudo $actionId"
+        }
+        if ($cardId -eq 'ContainerDetailsEnvironmentVariablesCard') {
+            $revealLabel = Wait-InViewport {
+                By-Id 'ContainerDetailsRevealLabel'
+            } 'pseudo Reveal environment values label'
+            Assert-TextElementFits $revealLabel 'pseudo Reveal environment values label'
+            Assert-VisibleBounds $revealLabel $card.Current.BoundingRectangle `
+                'pseudo Reveal environment values label'
+            $labelRect = $revealLabel.Current.BoundingRectangle
+            $cardRect = $card.Current.BoundingRectangle
+            Write-Host ('MEASURED: Pseudo Container details Reveal label bounds={0}; environment card bounds={1}.' -f
+                $labelRect, $cardRect)
         }
         Assert-VisibleBounds $card $window.Current.BoundingRectangle "pseudo $cardId"
     }
@@ -7535,8 +7546,9 @@ function Assert-ContainerDetails {
         $overview = Wait-ForUi { By-Name 'Structured container configuration' } 'synthetic structured overview'
         $overviewParts = Get-DialogParts
         $overviewCard = Get-DialogCardRect $overviewParts
+        $overviewCardWidth = $overviewCard.Rect.Width / $overviewCard.Scale
         Write-Host ('MEASURED: Container details Overview dialog width={0:F1} DIP opening={1}.' -f
-            ($overviewCard.Rect.Width / $overviewCard.Scale), $opening)
+            $overviewCardWidth, $opening)
         $overviewValues = [ordered]@{
             ContainerDetailsRuntimeImageValue_Name = 'smoke-web'
             ContainerDetailsRuntimeImageValue_Id = 'smoke-contai'
@@ -7939,10 +7951,35 @@ function Assert-ContainerDetails {
         } 'environment variables card'
         $inspectParts = Get-DialogParts
         $inspectCard = Get-DialogCardRect $inspectParts
+        $inspectCardWidth = $inspectCard.Rect.Width / $inspectCard.Scale
+        $inspectContainerWidth = $inspectSection.Current.BoundingRectangle.Width / $inspectCard.Scale
         $environmentCardWidth = $environmentCard.Current.BoundingRectangle.Width / $inspectCard.Scale
+        $inspectWidthDelta = [Math]::Abs($inspectCardWidth - $overviewCardWidth)
+        if ($inspectWidthDelta -gt 1) {
+            throw "Container details Inspect width $inspectCardWidth DIP differs from Overview width $overviewCardWidth DIP by $inspectWidthDelta DIP."
+        }
+        if ($environmentCardWidth -gt $inspectContainerWidth) {
+            throw "Container details environment card width $environmentCardWidth DIP exceeds its $inspectContainerWidth DIP Inspect container."
+        }
         Write-Host ('MEASURED: Container details Inspect dialog width={0:F1} DIP; environment card width={1:F1} DIP; opening={2}.' -f
-            ($inspectCard.Rect.Width / $inspectCard.Scale),
+            $inspectCardWidth,
             $environmentCardWidth,
+            $opening)
+        $revealLabel = Wait-ForUi { By-Id 'ContainerDetailsRevealLabel' } 'Reveal environment values label'
+        Assert-TextElementFits $revealLabel 'Container details Reveal environment values label'
+        Assert-VisibleBounds $revealLabel $environmentCard.Current.BoundingRectangle `
+            'Container details Reveal environment values label'
+        $revealLabelRect = $revealLabel.Current.BoundingRectangle
+        $environmentCardRect = $environmentCard.Current.BoundingRectangle
+        Write-Host ('MEASURED: Container details Reveal label bounds L={0:F1},T={1:F1},R={2:F1},B={3:F1} DIP; environment card bounds L={4:F1},T={5:F1},R={6:F1},B={7:F1} DIP; opening={8}.' -f
+            ($revealLabelRect.Left / $inspectCard.Scale),
+            ($revealLabelRect.Top / $inspectCard.Scale),
+            ($revealLabelRect.Right / $inspectCard.Scale),
+            ($revealLabelRect.Bottom / $inspectCard.Scale),
+            ($environmentCardRect.Left / $inspectCard.Scale),
+            ($environmentCardRect.Top / $inspectCard.Scale),
+            ($environmentCardRect.Right / $inspectCard.Scale),
+            ($environmentCardRect.Bottom / $inspectCard.Scale),
             $opening)
         $environmentList = Wait-ForUi { By-Id 'ContainerDetailsEnvironment' } 'environment variables list'
         $visibleEnvironmentRows = @(Get-ListItems $environmentList)
