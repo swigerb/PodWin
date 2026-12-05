@@ -316,6 +316,7 @@ param(
     [switch] $CloseDialogOwnedSession,
     [switch] $CloseDialogFast,
     [switch] $ImagePull,
+    [switch] $ImageTag,
     [switch] $Volumes,
     [switch] $ImageRemove,
     [switch] $ImagePrune,
@@ -1982,6 +1983,110 @@ function Assert-EnvironmentActions {
         @('EnvironmentCapability_OwnedImagePull', 'Owned-session image pull. Needs a confirmed running owner.'),
         @('EnvironmentCapability_OrdinaryContainerActions', 'Ordinary container actions. Supported on this PC.'),
         @('EnvironmentCapability_AgentSandboxCreation', 'Agent sandbox creation. Supported on this PC.'))
+    Initialize-KeyboardInput
+    Assert-ForegroundWindow
+    $keyboardAnchor = Wait-InViewport {
+        $element = By-Id 'EnvironmentDiscoverButton'
+        if ($element -and $element.Current.IsEnabled) { $element }
+    } 'Environment keyboard focus anchor'
+    $keyboardAnchor.SetFocus()
+    $null = Wait-ForUi {
+        $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+        if ($focused -and $focused.Current.AutomationId -eq 'EnvironmentDiscoverButton') { $focused }
+    } 'Environment keyboard focus anchor'
+
+    $capabilityRow = $null
+    for ($tabCount = 1; $tabCount -le 30; $tabCount++) {
+        Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+        Start-Sleep -Milliseconds 120
+        $focused = try { [System.Windows.Automation.AutomationElement]::FocusedElement } catch { $null }
+        if ($focused -and $focused.Current.AutomationId -eq 'EnvironmentCapability_DiscoveryInventory') {
+            $capabilityRow = $focused
+            break
+        }
+    }
+    if (-not $capabilityRow) {
+        for ($tabCount = 1; $tabCount -le 30; $tabCount++) {
+            Send-Chord ([uint16[]] ([uint16] 0x10)) ([uint16] 0x09)
+            Start-Sleep -Milliseconds 120
+            $focused = try { [System.Windows.Automation.AutomationElement]::FocusedElement } catch { $null }
+            if ($focused -and $focused.Current.AutomationId -eq 'EnvironmentCapability_DiscoveryInventory') {
+                $capabilityRow = $focused
+                break
+            }
+        }
+    }
+    if (-not $capabilityRow) {
+        throw 'Keyboard Tab/Shift+Tab traversal did not reach EnvironmentCapability_DiscoveryInventory within 30 Tab presses.'
+    }
+    if (-not $capabilityRow.Current.IsKeyboardFocusable) {
+        throw 'EnvironmentCapability_DiscoveryInventory was reached by UIA but is not keyboard-focusable.'
+    }
+    if ($capabilityRow.Current.IsOffscreen) {
+        throw 'EnvironmentCapability_DiscoveryInventory is keyboard-focused but offscreen.'
+    }
+    $capabilityRow = Wait-InViewport {
+        $element = By-Id 'EnvironmentCapability_DiscoveryInventory'
+        if ($element -and $element.Current.HasKeyboardFocus -and -not $element.Current.IsOffscreen) { $element }
+    } 'focused Environment capability row'
+
+    Initialize-DialogCapture
+    $outer = $window.Current.BoundingRectangle
+    $rect = $capabilityRow.Current.BoundingRectangle
+    $left = [int][Math]::Max(0, [Math]::Floor($rect.Left - $outer.Left))
+    $top = [int][Math]::Max(0, [Math]::Floor($rect.Top - $outer.Top))
+    $right = [int][Math]::Min([int]$outer.Width, [Math]::Ceiling($rect.Right - $outer.Left))
+    $bottom = [int][Math]::Min([int]$outer.Height, [Math]::Ceiling($rect.Bottom - $outer.Top))
+    $baselinePath = Join-Path $PSScriptRoot '..\artifacts\environment-capability-focus-before.png'
+    $null = [System.IO.Directory]::CreateDirectory((Split-Path -Parent $baselinePath))
+    Remove-Item -LiteralPath $baselinePath -Force -ErrorAction SilentlyContinue
+
+    $keyboardAnchor.SetFocus()
+    $null = Wait-ForUi {
+        $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+        if ($focused -and $focused.Current.AutomationId -eq 'EnvironmentDiscoverButton') { $focused }
+    } 'Environment keyboard anchor for focus-visual baseline'
+    Start-Sleep -Milliseconds 180
+    $baseline = [PodWinSmoke.Capture]::BorderPixelDifference(
+        $process.MainWindowHandle, [int]$outer.Width, [int]$outer.Height,
+        $left, $top, $right, $bottom, $baselinePath)
+    if ($baseline -ne -1) {
+        throw 'Environment capability focus baseline capture did not initialize.'
+    }
+
+    $returnTabCount = 0
+    $focusedAgain = $false
+    for ($tabCount = 1; $tabCount -le 30; $tabCount++) {
+        Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+        Start-Sleep -Milliseconds 120
+        $focused = try { [System.Windows.Automation.AutomationElement]::FocusedElement } catch { $null }
+        if ($focused -and $focused.Current.AutomationId -eq 'EnvironmentCapability_DiscoveryInventory') {
+            $returnTabCount = $tabCount
+            $focusedAgain = $true
+            break
+        }
+    }
+    if (-not $focusedAgain) {
+        throw 'Keyboard Tab traversal could not return to EnvironmentCapability_DiscoveryInventory within 30 Tab presses.'
+    }
+    $afterRect = Wait-InViewport {
+        $element = By-Id 'EnvironmentCapability_DiscoveryInventory'
+        if ($element -and $element.Current.HasKeyboardFocus -and -not $element.Current.IsOffscreen) { $element }
+    } 'refocused Environment capability row'
+    $after = $afterRect.Current.BoundingRectangle
+    $left = [int][Math]::Max(0, [Math]::Floor($after.Left - $outer.Left))
+    $top = [int][Math]::Max(0, [Math]::Floor($after.Top - $outer.Top))
+    $right = [int][Math]::Min([int]$outer.Width, [Math]::Ceiling($after.Right - $outer.Left))
+    $bottom = [int][Math]::Min([int]$outer.Height, [Math]::Ceiling($after.Bottom - $outer.Top))
+    $changedBorderPixels = [PodWinSmoke.Capture]::BorderPixelDifference(
+        $process.MainWindowHandle, [int]$outer.Width, [int]$outer.Height,
+        $left, $top, $right, $bottom, $baselinePath)
+    Remove-Item -LiteralPath $baselinePath -Force -ErrorAction SilentlyContinue
+    if ($changedBorderPixels -lt 20) {
+        throw "EnvironmentCapability_DiscoveryInventory gained keyboard focus but showed no measurable focus border change (changed=$changedBorderPixels)."
+    }
+    Write-Host "PASS: Keyboard Tab reached EnvironmentCapability_DiscoveryInventory within $returnTabCount Tab press(es) and drew a visible focus border (changed=$changedBorderPixels border pixels)."
+
     foreach ($expectation in $capabilityExpectations) {
         $row = Wait-InViewport { By-Id $expectation[0] } "$($expectation[0]) capability row"
         if (-not $row.Current.Name.StartsWith($expectation[1], [System.StringComparison]::Ordinal)) {
@@ -4515,6 +4620,156 @@ function Open-ImagePullDialog([string]$reference) {
     $box = Wait-ForUi { By-Id 'ImagePullReference' } 'the pull reference box in the Pull image dialog'
     $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($reference)
     return $box
+}
+
+function Open-ImageTagDialog([string]$reference) {
+    $imageList = Wait-ForUi { By-Id 'ImageInventory' } 'the image inventory list'
+    $row = Wait-ForUi {
+        foreach ($item in Get-RealizedListItems $imageList) {
+            if ((Get-RowTexts $item) -contains 'smoke') {
+                Scroll-ElementIntoView $item 'the source image row'
+                return $item
+            }
+        }
+    } 'the source image row'
+    $buttons = @($row.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.Condition]::TrueCondition))
+    $more = @($buttons | Where-Object {
+        $_.Current.AutomationId.StartsWith('ImagesRowActions_', [StringComparison]::Ordinal)
+    })[0]
+    if (-not $more) { throw 'The source image row did not expose its More button.' }
+    $more.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $addName = Get-ResourceValue 'ImageAddTagAction.AutomationProperties.Name'
+    $add = Wait-ForUi { By-Name $addName } 'Add local tag menu item'
+    $add.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $box = Wait-ForUi { By-Id 'ImageTagTarget' } 'the local tag target box'
+    $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($reference)
+    $id = Wait-ForUi { By-Id 'ImageTagSourceId' } 'the full source image ID'
+    if ($id.Current.Name -cne 'sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210') {
+        throw 'The local tag dialog did not expose the full source image ID.'
+    }
+    return $box
+}
+
+function Get-ImageTagMutationCount {
+    $title = Wait-ForUi {
+        $candidate = By-Id 'PageTitle'
+        if ($candidate -and $candidate.Current.ItemStatus.StartsWith(
+                'NativeSmoke;Reads=', [StringComparison]::Ordinal)) { $candidate }
+    } 'native image-tag mutation trace'
+    $match = [regex]::Match(
+        $title.Current.ItemStatus,
+        '^NativeSmoke;Reads=\d+;Trace=(?<Trace>.*);Theme=')
+    if (-not $match.Success) {
+        throw 'The native smoke state did not expose the image-tag trace.'
+    }
+    return @($match.Groups['Trace'].Value.Split(',') |
+        Where-Object { $_ -ceq 'owned:image-tag' }).Count
+}
+
+function Assert-ImageTagMutationDelta(
+    [int] $Before, [int] $ExpectedDelta, [string] $Description) {
+    $expected = $Before + $ExpectedDelta
+    $null = Wait-ForUi {
+        if ((Get-ImageTagMutationCount) -eq $expected) { By-Id 'PageTitle' }
+    } "$Description mutation count"
+    Start-Sleep -Milliseconds 1000
+    $settled = Get-ImageTagMutationCount
+    if ($settled -ne $expected) {
+        throw "$Description dispatched an unexpected image-tag mutation count: $settled (expected $expected)."
+    }
+}
+
+function Assert-ImageTagStatusCleared([string] $Description) {
+    $null = Wait-ForUi {
+        $status = By-Id 'ImagesActionStatus'
+        if ($status -and $status.Current.Name -ceq '') { $status }
+    } "$Description cleared status"
+}
+
+function Assert-ImageTagStatus([string] $ResourceKey, [string] $Description) {
+    $expected = Get-ResourceValue $ResourceKey
+    $status = Wait-ForUi {
+        $candidate = By-Id 'ImagesActionStatus'
+        if ($candidate -and $candidate.Current.Name -ceq $expected) { $candidate }
+    } "$Description exact resource status"
+    Assert-StatusText $status $window.Current.BoundingRectangle $Description
+}
+
+function Assert-ImageTagJourney {
+    Open-SessionFlyout
+    Invoke-Button 'CreateOwnedSessionButton'
+    Continue-DefaultSessionSetup 'Image tag create'
+    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
+    $null = Wait-ForUi { Visible-Name $createTitle } 'image tag create consent title'
+    Invoke-Button 'PrimaryButton'
+    Assert-RunningOwnedSessionFlyout 'image-tag owned session' 'Connected · PodWin session'
+    Close-SessionFlyout
+    Select-Navigation 'NavigateImages' 'Images for local tag journey'
+    $null = Wait-ForUi { By-Id 'ImageInventory' } 'local tag image inventory'
+
+    $alias = 'example.invalid/podwin/alias:fixture'
+    $before = Get-ImageTagMutationCount
+    $null = Open-ImageTagDialog $alias
+    Assert-ImageTagStatusCleared 'cancel'
+    Invoke-Button 'ImageTagReview'
+    $consentTitle = Get-ResourceValue 'ImageTagConfirmationTitle'
+    $null = Wait-ForUi { Visible-Name $consentTitle } 'local tag consent'
+    $sourceId = 'sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210'
+    $consentMessage = (Get-ResourceValue 'ImageTagConfirmationMessage') -f $sourceId, $alias, 'PodWin'
+    $null = Wait-ForUi { Visible-Name $consentMessage } 'consent exact source, destination, and session'
+    Invoke-Button 'CloseButton'
+    Assert-ImageTagStatus 'ImageTagCanceled' 'cancel'
+    Assert-ImageTagMutationDelta $before 0 'cancel'
+
+    $before = Get-ImageTagMutationCount
+    $null = Open-ImageTagDialog 'example.invalid/podwin/collision:fixture'
+    Assert-ImageTagStatusCleared 'collision'
+    Invoke-Button 'ImageTagReview'
+    $null = Wait-ForUi { By-Id 'ImageTagValidation' } 'collision validation'
+    $null = Wait-ForUi {
+        By-Name (Get-ResourceValue 'ImageTagInvalidReference')
+    } 'collision exact validation resource'
+    if (Visible-Name $consentTitle) { throw 'A colliding local tag opened confirmation.' }
+    Assert-ImageTagMutationDelta $before 0 'collision'
+    Invoke-Button 'CloseButton'
+
+    $before = Get-ImageTagMutationCount
+    $null = Open-ImageTagDialog 'example.invalid/podwin/existing:fixture'
+    Assert-ImageTagStatusCleared 'already-tagged'
+    Invoke-Button 'ImageTagReview'
+    $null = Wait-ForUi { Visible-Name $consentTitle } 'already-tagged confirmation'
+    Invoke-Button 'PrimaryButton'
+    Assert-ImageTagStatus 'ImageTagAlreadyTagged' 'already-tagged'
+    Assert-ImageTagMutationDelta $before 0 'already-tagged'
+
+    $before = Get-ImageTagMutationCount
+    $null = Open-ImageTagDialog $alias
+    Assert-ImageTagStatusCleared 'alias success'
+    Invoke-Button 'ImageTagReview'
+    $null = Wait-ForUi { Visible-Name $consentTitle } 'alias success confirmation'
+    Invoke-Button 'PrimaryButton'
+    Assert-ImageTagStatus 'ImageTagSucceeded' 'alias success'
+    Assert-ImageTagMutationDelta $before 1 'alias success'
+
+    $before = Get-ImageTagMutationCount
+    $null = Open-ImageTagDialog 'example.invalid/podwin/stale:fixture'
+    Assert-ImageTagStatusCleared 'stale-plan'
+    Invoke-Button 'ImageTagReview'
+    $null = Wait-ForUi { Visible-Name $consentTitle } 'stale-plan confirmation'
+    Invoke-Button 'PrimaryButton'
+    Assert-ImageTagStatus 'ImageTagPlanStale' 'stale-plan'
+    Assert-ImageTagMutationDelta $before 0 'stale-plan'
+
+    $before = Get-ImageTagMutationCount
+    $null = Open-ImageTagDialog 'example.invalid/podwin/uncertain:fixture'
+    Assert-ImageTagStatusCleared 'uncertain outcome'
+    Invoke-Button 'ImageTagReview'
+    $null = Wait-ForUi { Visible-Name $consentTitle } 'uncertain outcome confirmation'
+    Invoke-Button 'PrimaryButton'
+    Assert-ImageTagStatus 'ImageTagUnknownOutcome' 'uncertain outcome'
+    Assert-ImageTagMutationDelta $before 1 'uncertain outcome'
+    Write-Host 'PASS: local tag cancel, collision, already-present, alias, stale-plan, and uncertain-outcome journeys completed.'
 }
 
 function Assert-ImagePullSignpostNoOverlap(
@@ -10913,6 +11168,36 @@ public static double MeanLuminance(System.IntPtr window, int width, int height, 
         return count == 0 ? -1 : sum / count;
     }
 }
+// Captures the row border on the first call and compares the second capture with that baseline.
+// Returns -1 after baseline initialization and a changed-pixel count after focus.
+public static int BorderPixelDifference(System.IntPtr window, int width, int height, int left, int top, int right, int bottom, string baselinePath) {
+        using (var bitmap = new System.Drawing.Bitmap(width, height))
+        using (var graphics = System.Drawing.Graphics.FromImage(bitmap)) {
+            var dc = graphics.GetHdc();
+            try { if (!PrintWindow(window, dc, 2)) { return -1; } } finally { graphics.ReleaseHdc(dc); }
+            if (!System.IO.File.Exists(baselinePath)) {
+                bitmap.Save(baselinePath, System.Drawing.Imaging.ImageFormat.Png);
+                return -1;
+            }
+            using (var baseline = new System.Drawing.Bitmap(baselinePath)) {
+                if (baseline.Width != width || baseline.Height != height) { return -1; }
+                int ring = 4, changed = 0;
+                for (int y = System.Math.Max(0, top); y < System.Math.Min(height, bottom); y++) {
+                    for (int x = System.Math.Max(0, left); x < System.Math.Min(width, right); x++) {
+                        bool border = y - top < ring || bottom - y <= ring || x - left < ring || right - x <= ring;
+                        if (!border) { continue; }
+                        var before = baseline.GetPixel(x, y);
+                        var after = bitmap.GetPixel(x, y);
+                        int distance = System.Math.Abs(before.R - after.R) +
+                            System.Math.Abs(before.G - after.G) +
+                            System.Math.Abs(before.B - after.B);
+                        if (distance >= 30) { changed++; }
+                    }
+                }
+                return changed;
+            }
+        }
+}
 // Dominant interior color for a button, ignoring border pixels and text that cover too few pixels to become the mode.
 public static int[] DominantColor(System.IntPtr window, int width, int height, int left, int top, int right, int bottom) {
     if (left < 0 || right > width || top < 0 || bottom > height || bottom - top < 8 || right - left < 8) { return null; }
@@ -13765,6 +14050,7 @@ try {
     if ($OwnedSession) { $startInfo.Arguments = '--native-smoke-owned-session' }
     if ($Events) { $startInfo.Arguments = '--native-smoke-events' }
     if ($ImagePull) { $startInfo.Arguments = '--native-smoke-owned-session' }
+    if ($resolvedScenario -eq 'ImageTag') { $startInfo.Arguments = '--native-smoke-image-tag' }
     if ($AgentSandboxes) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-populated' }
     if ($AgentSandboxKill) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-kill' }
     if ($AgentSandboxMcpEnable) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-mcp-enable' }
@@ -13966,6 +14252,12 @@ try {
     if ($ImagePull) {
         $phase = 'owned image pull journey'
         Assert-ImagePullJourney
+        return
+    }
+
+    if ($resolvedScenario -eq 'ImageTag') {
+        $phase = 'owned image tag journey'
+        Assert-ImageTagJourney
         return
     }
 
@@ -14803,7 +15095,8 @@ finally {
                         Assert-ConsentTone 'Unknown-outcome exit consent' -Caution
                         Invoke-Button 'PrimaryButton'
                     }
-                    elseif ($OwnedSession -or $Events -or $ImagePull -or $LateTermination) {
+                    elseif ($OwnedSession -or $Events -or $ImagePull -or
+                            $resolvedScenario -eq 'ImageTag' -or $LateTermination) {
                         $null = Wait-ForUi { Visible-Name 'Close PodWin and release its session?' } 'owned-session exit consent'
                         if ($OwnedSession -or $LateTermination) {
                             $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Owned exit consent'

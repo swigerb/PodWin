@@ -288,34 +288,40 @@
                                       AutomationProperties.AutomationId="EnvironmentCapabilitiesList">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="presentation:EnvironmentCapabilityRow">
-                                    <Grid Padding="{StaticResource PodWinListRowPadding}"
-                                          ColumnSpacing="{StaticResource PodWinSpaceMedium}"
-                                          RowSpacing="{StaticResource PodWinSpaceXSmall}"
-                                          IsTabStop="True"
-                                          FocusVisualPrimaryBrush="{ThemeResource SystemControlFocusVisualPrimaryBrush}"
-                                          FocusVisualSecondaryBrush="{ThemeResource SystemControlFocusVisualSecondaryBrush}"
-                                          FocusVisualPrimaryThickness="2"
-                                          FocusVisualSecondaryThickness="1"
-                                          AutomationProperties.AutomationId="{x:Bind AutomationId}"
-                                          AutomationProperties.Name="{x:Bind AutomationName}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="2*" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <FontIcon Glyph="{x:Bind Glyph}"
-                                                  AutomationProperties.AccessibilityView="Raw" />
-                                        <StackPanel Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
-                                            <TextBlock Text="{x:Bind ActionText}"
-                                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                            <TextBlock Text="{x:Bind ReasonText}"
-                                                       Style="{StaticResource PodWinCaptionStyle}"
+                                    <ListViewItem IsTabStop="True"
+                                                  HorizontalContentAlignment="Stretch"
+                                                  Padding="0"
+                                                  UseSystemFocusVisuals="True"
+                                                  FocusVisualMargin="2"
+                                                  FocusVisualPrimaryBrush="{ThemeResource SystemControlFocusVisualPrimaryBrush}"
+                                                  FocusVisualSecondaryBrush="{ThemeResource SystemControlFocusVisualSecondaryBrush}"
+                                                  FocusVisualPrimaryThickness="2"
+                                                  FocusVisualSecondaryThickness="1"
+                                                  AutomationProperties.AutomationId="{x:Bind AutomationId}"
+                                                  AutomationProperties.Name="{x:Bind AutomationName}">
+                                        <ListViewItem.MinHeight>0</ListViewItem.MinHeight>
+                                        <Grid Padding="{StaticResource PodWinListRowPadding}"
+                                              ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                                              RowSpacing="{StaticResource PodWinSpaceXSmall}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="2*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <FontIcon Glyph="{x:Bind Glyph}"
+                                                      AutomationProperties.AccessibilityView="Raw" />
+                                            <StackPanel Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
+                                                <TextBlock Text="{x:Bind ActionText}"
+                                                           Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                                <TextBlock Text="{x:Bind ReasonText}"
+                                                           Style="{StaticResource PodWinCaptionStyle}"
+                                                           TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="2" Text="{x:Bind StatusText}"
+                                                       Style="{StaticResource BodyStrongTextBlockStyle}"
                                                        TextWrapping="Wrap" />
-                                        </StackPanel>
-                                        <TextBlock Grid.Column="2" Text="{x:Bind StatusText}"
-                                                   Style="{StaticResource BodyStrongTextBlockStyle}"
-                                                   TextWrapping="Wrap" />
-                                    </Grid>
+                                        </Grid>
+                                    </ListViewItem>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

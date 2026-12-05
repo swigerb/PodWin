@@ -191,6 +191,54 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task NativeSmokeImageTagUsesTheOwnedSessionAndVerifiesTheAlias()
+    {
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.ImageTagArgument]);
+        using var lease = fake.CreateNew(NativeSmokeRuntime.OwnedRequest);
+        using var owner = fake.Create(NativeSmokeRuntime.OwnedRequest, NativeSmokeRuntime.OwnedStoragePath);
+        owner.Start();
+        var session = new RuntimeSession(70, "PodWin");
+        var port = new NativeSmokeImageMutationPort(fake, session, NativeSmokeRuntime.TagAliasReference);
+        var inventory = await port.ReadInventoryAsync(default);
+        var plan = ImageMutationPlanner.CreateTagPlan(
+            inventory, NativeSmokeRuntime.SmokeImageId, NativeSmokeRuntime.TagAliasReference);
+
+        var service = new ImageMutationService(port);
+        var result = await service.ExecuteAsync(plan, service.Confirm(plan), default);
+
+        Assert.True(result.IsSuccess);
+        Assert.Contains("owned:image-tag", fake.Trace, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NativeSmokeImageTagRunsAlone()
+    {
+        var error = Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.ImageTagArgument, NativeSmokeRuntime.EventsArgument]));
+        Assert.StartsWith(
+            "The image-tag native smoke scenario runs alone.",
+            error.Message,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NativeSmokeImageTagJourneyIsPinned()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains("[switch] $ImageTag", script, StringComparison.Ordinal);
+        Assert.Contains("--native-smoke-image-tag", script, StringComparison.Ordinal);
+        foreach (var scenario in new[]
+                 {
+                     "collision", "already-tagged", "alias success", "stale-plan",
+                     "uncertain outcome"
+                 })
+            Assert.Contains(scenario, script, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("PASS: local tag cancel", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ContainerActionScenarioUsesAFullIdAndCountsOnlyDispatchedMutations()
     {
         var fake = NativeSmokeRuntime.FromArguments(
@@ -995,6 +1043,11 @@ public sealed class NativeSmokeRuntimeTests
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         var actions = FunctionBody(source, "function Assert-EnvironmentActions {");
 
+        Assert.Contains("EnvironmentCapability_DiscoveryInventory", actions);
+        Assert.Contains("Send-Chord ([uint16[]] @()) ([uint16] 0x09)", actions);
+        Assert.Contains("BorderPixelDifference", actions);
+        Assert.Contains("30 Tab press", actions);
+        Assert.Contains("visible focus border", actions);
         Assert.Contains("By-Id 'EnvironmentDiscoverButton'", actions);
         Assert.Contains("By-Id 'EnvironmentSessionConnect_69'", actions);
         Assert.Contains("Visible-Name 'Connect to UI smoke?'", actions);
@@ -3945,6 +3998,12 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("return $boundScenarios[0]", source, StringComparison.Ordinal);
         Assert.Contains("elseif ($resolvedScenario -eq 'Startup')", source,
             StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($resolvedScenario -eq 'ImageTag') {\n" +
+            "        $phase = 'owned image tag journey'\n" +
+            "        Assert-ImageTagJourney\n" +
+            "        return\n    }",
+            source, StringComparison.Ordinal);
         Assert.Contains("if ($ImageRemove) {\n        $phase = 'specific image remove consent'",
             source, StringComparison.Ordinal);
         Assert.Contains("if ($ImagePrune) {\n        $phase = 'exact image prune consent'",
@@ -8321,6 +8380,14 @@ public sealed class NativeSmokeRuntimeTests
         Assert.DoesNotContain("By-Name 'smoke'", source, StringComparison.Ordinal);
         Assert.Equal(5, Regex.Count(
             source, @"Find-RowByText \$\w+ 'smoke'", RegexOptions.CultureInvariant));
+        var openTagDialog = FunctionBody(source, "function Open-ImageTagDialog(");
+        Assert.Contains("foreach ($item in Get-RealizedListItems $imageList)", openTagDialog,
+            StringComparison.Ordinal);
+        Assert.Contains("if ((Get-RowTexts $item) -contains 'smoke')", openTagDialog,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Scroll-ElementIntoView $item 'the source image row'\n                return $item",
+            openTagDialog, StringComparison.Ordinal);
         Assert.Contains(
             "Assert-InventoryHeaderColumnsAligned 'ImageInventoryHeader' $imageList $imageRow",
             source, StringComparison.Ordinal);

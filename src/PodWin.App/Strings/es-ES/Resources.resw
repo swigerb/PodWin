@@ -3936,6 +3936,90 @@ Redes: {11}</value>
   <data name="ImageUsedByAction.AutomationProperties.Name" xml:space="preserve">
     <value>Mostrar los contenedores que usan esta imagen en Detalles de la imagen</value>
   </data>
+  <data name="ImageAddTagAction.Text" xml:space="preserve">
+    <value>Agregar etiqueta local</value>
+  </data>
+  <data name="ImageAddTagAction.AutomationProperties.Name" xml:space="preserve">
+    <value>Agregar una etiqueta local sin quitar las etiquetas actuales</value>
+  </data>
+  <data name="ImageTagDialog.Title" xml:space="preserve">
+    <value>Agregar una etiqueta local</value>
+  </data>
+  <data name="ImageTagDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Revisar etiqueta…</value>
+  </data>
+  <data name="ImageTagDialog.CloseButtonText" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="ImageTagDialog.AutomationProperties.Name" xml:space="preserve">
+    <value>Agregar una etiqueta de imagen local</value>
+  </data>
+  <data name="ImageTagUnavailable.Title" xml:space="preserve">
+    <value>El etiquetado local no está disponible</value>
+  </data>
+  <data name="ImageTagUnavailable.AutomationProperties.Name" xml:space="preserve">
+    <value>El etiquetado local no está disponible</value>
+  </data>
+  <data name="ImageTagUnavailableReason" xml:space="preserve">
+    <value>Para etiquetar se necesita la sesión actual, en ejecución y propiedad de PodWin, además de un adaptador calificado. La ruta de producción de etiquetado de WSLc no está calificada.</value>
+  </data>
+  <data name="ImageTagSourceLabel.Text" xml:space="preserve">
+    <value>ID de imagen de origen</value>
+  </data>
+  <data name="ImageTagTarget.Header" xml:space="preserve">
+    <value>Nuevo repositorio y etiqueta</value>
+  </data>
+  <data name="ImageTagTarget.PlaceholderText" xml:space="preserve">
+    <value>example/web:local</value>
+  </data>
+  <data name="ImageTagTarget.AutomationProperties.Name" xml:space="preserve">
+    <value>Nuevo repositorio y etiqueta</value>
+  </data>
+  <data name="ImageTagTargetHelp" xml:space="preserve">
+    <value>Escriba un repositorio:etiqueta explícito. No se aceptan destinos con resumen.</value>
+  </data>
+  <data name="ImageTagValidation.AutomationProperties.Name" xml:space="preserve">
+    <value>Problema con la etiqueta de imagen local</value>
+  </data>
+  <data name="ImageTagInvalidReference" xml:space="preserve">
+    <value>Escriba un repositorio:etiqueta explícito y válido. No use un resumen ni una referencia ya asignada a otra imagen.</value>
+  </data>
+  <data name="ImageTagDraftError" xml:space="preserve">
+    <value>No se pudo preparar la etiqueta. Revise la imagen de origen e inténtelo de nuevo.</value>
+  </data>
+  <data name="ImageTagConfirmationTitle" xml:space="preserve">
+    <value>¿Agregar esta etiqueta de imagen local?</value>
+  </data>
+  <data name="ImageTagConfirmationMessage" xml:space="preserve">
+    <value>¿Agregar {1} a la imagen {0} en la sesión {2}? Se conservarán las etiquetas existentes. PodWin no enviará, eliminará, quitará etiquetas, depurará ni forzará nada.</value>
+  </data>
+  <data name="ImageTagConfirm" xml:space="preserve">
+    <value>Agregar etiqueta local</value>
+  </data>
+  <data name="ImageTagCancel" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="ImageTagAlreadyTagged" xml:space="preserve">
+    <value>Ya está etiquetada. La referencia solicitada ya apunta a esta imagen; no se cambió nada.</value>
+  </data>
+  <data name="ImageTagSucceeded" xml:space="preserve">
+    <value>Se agregó la etiqueta local. La nueva referencia apunta a la imagen de origen y se conservan sus etiquetas existentes.</value>
+  </data>
+  <data name="ImageTagPlanStale" xml:space="preserve">
+    <value>Etiqueta rechazada. El inventario de imágenes cambió después de la revisión; no se envió ni cambió nada. Actualice y vuelva a revisar.</value>
+  </data>
+  <data name="ImageTagSessionUnavailable" xml:space="preserve">
+    <value>Etiqueta no disponible. PodWin no pudo confirmar la sesión en ejecución requerida; no se envió nada.</value>
+  </data>
+  <data name="ImageTagUnknownOutcome" xml:space="preserve">
+    <value>El resultado de la etiqueta es desconocido después del envío. PodWin no pudo verificar la asignación solicitada ni las etiquetas conservadas. Actualice antes de inspeccionar o volver a intentarlo.</value>
+  </data>
+  <data name="ImageTagCanceled" xml:space="preserve">
+    <value>Se canceló el etiquetado. No se envió nada; no cambió ninguna etiqueta de imagen.</value>
+  </data>
+  <data name="ImageTagNotStarted" xml:space="preserve">
+    <value>La etiqueta no se inició. La operación no pudo comenzar; no se envió ni cambió nada.</value>
+  </data>
   <data name="ImagesActionIdCopied" xml:space="preserve">
     <value>ID de imagen copiado. Se excluye del historial del portapapeles y no se sincroniza con otros dispositivos.</value>
   </data>

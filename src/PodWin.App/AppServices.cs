@@ -11,6 +11,12 @@ namespace PodWin.App;
 
 internal static partial class AppServices
 {
+    private static bool SupportsImageTag =>
+#if PODWIN_UI_SMOKE
+        true;
+#else
+        false;
+#endif
     internal static string WslcExecutable { get; } =
 #if PODWIN_UI_SMOKE
         "Test-only in-memory runtime";
@@ -52,7 +58,7 @@ internal static partial class AppServices
         var services = new ServiceCollection();
         services.AddLogging(logging => logging.AddProvider(diagnostics));
         services.AddSingleton(diagnostics);
-        services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel));
+        services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel, SupportsImageTag));
 #if PODWIN_UI_SMOKE
         services.AddSingleton<ICommandRunner>(NativeSmokeRuntime.Instance);
         services.AddSingleton<ISessionStorage>(NativeSmokeRuntime.Instance);
