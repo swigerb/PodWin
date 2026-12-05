@@ -2704,7 +2704,9 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
         $title = By-Id 'PageTitle'
         if ($title -and $title.Current.Name -ceq 'Containers' -and (By-Id 'ContainersPageReady')) { $title }
     } "$Theme endpoint View in Containers destination"
-    $filter = Wait-ForUi { Get-FilterEdit 'ContainerFilter' 'Filter containers' } `
+    $containerFilterName = Get-ExpectedUiText (
+        Get-ResourceValue 'ContainerFilter.AutomationProperties.Name')
+    $filter = Wait-ForUi { Get-FilterEdit 'ContainerFilter' $containerFilterName } `
         "$Theme Containers filter after endpoint navigation"
     $filterValue = $filter.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
     if ($filterValue -cne $resolvableId) {
@@ -3726,7 +3728,9 @@ function Assert-OwnedSessionJourney {
         $button = By-Id 'NetworksRead'
         if ($button -and $button.Current.Name -ceq 'Refresh networks of the owned session') { $button }
     } 'the populated Networks Refresh button'
-    $networkFilter = Wait-ForUi { Get-FilterEdit 'NetworksSearch' 'Filter networks' } `
+    $networkFilterName = Get-ExpectedUiText (
+        Get-ResourceValue 'NetworksSearch.AutomationProperties.Name')
+    $networkFilter = Wait-ForUi { Get-FilterEdit 'NetworksSearch' $networkFilterName } `
         'the Networks filter edit for Clear filters'
     $networkFilter.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue(
         'no-network-matches-this')
@@ -6295,7 +6299,9 @@ function Assert-AgentSandboxLogsShortcut([hashtable] $Sandbox, [string] $Theme, 
     Write-Host "PASS: $Theme Agent Sandboxes Logs shortcut opened $expectedContainerName with filters cleared and the Logs tab selected."
 
     Select-Navigation 'NavigateContainers' "$Theme Containers after Agent Sandboxes Logs"
-    $filter = Wait-ForUi { Get-FilterEdit 'ContainerFilter' 'Filter containers' } 'restored container filter after Logs'
+    $containerFilterName = Get-ExpectedUiText (
+        Get-ResourceValue 'ContainerFilter.AutomationProperties.Name')
+    $filter = Wait-ForUi { Get-FilterEdit 'ContainerFilter' $containerFilterName } 'restored container filter after Logs'
     $onlyRunning = Wait-ForUi { By-Id 'ContainerOnlyRunning' } 'restored running-only filter after Logs'
     if ((Read-ElementText $filter) -cne 'filtered-away' -or
         $onlyRunning.GetCurrentPattern(
@@ -6325,8 +6331,9 @@ function Assert-AgentSandboxesJourney {
     Send-Chord ([uint16[]] @()) ([uint16] 0x09)
     Assert-FocusedId 'ConnectButton' 'Agent Sandboxes Logs connection focus'
     Send-Chord ([uint16[]] @()) ([uint16] [ConsoleKey]::Enter)
+    $connectTitle = (Get-ExpectedUiText (Get-ResourceValue 'ShellConnectTitle')) -f 'UI smoke'
     $primary = Wait-ForUi {
-        Visible-Name 'Connect to UI smoke?'
+        Visible-Name $connectTitle
         By-Id 'PrimaryButton'
     } 'Agent Sandboxes Logs connection consent'
     Assert-FocusedId 'CloseButton' 'Agent Sandboxes Logs consent default focus'
@@ -6359,8 +6366,7 @@ function Assert-AgentSandboxesJourney {
         $textCondition = [System.Windows.Automation.PropertyCondition]::new(
             [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
             [System.Windows.Automation.ControlType]::Text)
-        $captionFormat = Get-ResourceValue 'AgentSandboxCaptionDeadline'
-        if ($PseudoLocale) { $captionFormat = Get-PseudoText $captionFormat }
+        $captionFormat = Get-ExpectedUiText (Get-ResourceValue 'AgentSandboxCaptionDeadline')
         $captionPlaceholder = $captionFormat.IndexOf('{0}', [StringComparison]::Ordinal)
         if ($captionPlaceholder -lt 0) {
             throw 'The Agent Sandbox caption deadline resource must contain the {0} placeholder.'
@@ -6383,10 +6389,8 @@ function Assert-AgentSandboxesJourney {
             $copyContainerId = "AgentSandboxCopyContainerId_$($sandbox.MachineId)"
             $killId = "AgentSandboxKill_$($sandbox.MachineId)"
             $containerId = [string]::new([char] $sandbox.ContainerCharacter, 64)
-            $copyContainerNameFormat = Get-ResourceValue 'AgentSandboxCopyContainerIdName'
-            if ($PseudoLocale) {
-                $copyContainerNameFormat = Get-PseudoText $copyContainerNameFormat
-            }
+            $copyContainerNameFormat = Get-ExpectedUiText (
+                Get-ResourceValue 'AgentSandboxCopyContainerIdName')
             $expectedName = $copyContainerNameFormat -f $containerId
             $copySandbox = Wait-ForUiOptional { By-Id $copySandboxId } 5000
             $copyContainer = Wait-ForUiOptional { By-Id $copyContainerId } 5000
@@ -6401,10 +6405,9 @@ function Assert-AgentSandboxesJourney {
             }
 
             $kill = Wait-InViewport { By-Id $killId } 'the visible Kill Switch button'
-            $expectedKillLabel = Get-ResourceValue $(
-                if ($sandbox.Stopping) { 'AgentSandboxKillStoppingLabel.Text' }
-                else { 'AgentSandboxKillLabel.Text' })
-            if ($PseudoLocale) { $expectedKillLabel = Get-PseudoText $expectedKillLabel }
+            $expectedKillLabel = Get-ExpectedUiText (Get-ResourceValue $(
+                    if ($sandbox.Stopping) { 'AgentSandboxKillStoppingLabel.Text' }
+                    else { 'AgentSandboxKillLabel.Text' }))
             $killLabel = @( $kill.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition) |
                 Where-Object { -not $_.Current.IsOffscreen -and $_.Current.Name -ceq $expectedKillLabel })
             if ($killLabel.Count -ne 1) {
@@ -6421,10 +6424,8 @@ function Assert-AgentSandboxesJourney {
                 $element = By-Id $copyContainerId
                 if ($element -and -not $element.Current.IsOffscreen) { $element }
             } 5000
-            $containerIdTextNameFormat = Get-ResourceValue 'AgentSandboxContainerIdName'
-            if ($PseudoLocale) {
-                $containerIdTextNameFormat = Get-PseudoText $containerIdTextNameFormat
-            }
+            $containerIdTextNameFormat = Get-ExpectedUiText (
+                Get-ResourceValue 'AgentSandboxContainerIdName')
             $containerIdTextName = $containerIdTextNameFormat -f $containerId
             $containerIdText = Wait-ForUiOptional {
                 $element = By-Name $containerIdTextName
@@ -6435,7 +6436,7 @@ function Assert-AgentSandboxesJourney {
                 (Get-ResourceValue 'AgentSandboxTtlMinutes'),
                 (Get-ResourceValue 'AgentSandboxTtlHoursMinutes')
             ) | ForEach-Object {
-                $format = if ($PseudoLocale) { Get-PseudoText $_ } else { $_ }
+                $format = Get-ExpectedUiText $_
                 $pattern = [regex]::Escape($format)
                 $pattern = $pattern.Replace('\{0}', '\d+').Replace('\{1:00}', '\d{2}')
                 "^$pattern$"
@@ -8660,7 +8661,9 @@ function Assert-LargeInventory {
     }
 
     $script:phase = 'large inventory filter timing'
-    $filter = Wait-ForUi { Get-FilterEdit 'ContainerFilter' 'Filter containers' } `
+    $containerFilterName = Get-ExpectedUiText (
+        Get-ResourceValue 'ContainerFilter.AutomationProperties.Name')
+    $filter = Wait-ForUi { Get-FilterEdit 'ContainerFilter' $containerFilterName } `
         'the container filter edit'
     $count = Wait-ForUi { By-Id 'ContainersInventoryCount' } 'the container inventory caption'
     Assert-FilterStep $list $filter $count 'smoke-web-05' '100 of 1,000 containers' 'smoke-web-0500'
@@ -8839,7 +8842,9 @@ function Assert-LargeInventory {
     $largeImageTrace = "$connectedTrace,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images"
     Assert-RefreshRetention 'Images' 'ImageInventory' '^smoke-\d{4}$' { By-Id 'ImagesRefreshButton' } `
         8 $largeImageTrace $null $null
-    $imageFilter = Wait-ForUi { Get-FilterEdit 'ImagesSearch' 'Filter images' } `
+    $imageFilterName = Get-ExpectedUiText (
+        Get-ResourceValue 'ImagesSearch.AutomationProperties.Name')
+    $imageFilter = Wait-ForUi { Get-FilterEdit 'ImagesSearch' $imageFilterName } `
         'the Images filter edit for Clear filters'
     $imageFilter.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue(
         'no-image-matches-this')
