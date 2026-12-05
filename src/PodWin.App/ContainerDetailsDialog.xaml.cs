@@ -37,6 +37,11 @@ public sealed partial class ContainerDetailsDialog : ContentDialog, IAsyncDispos
 #if PODWIN_UI_SMOKE
         LogsView.AttachNativeSmokeTimerProbe(HeaderCloseButton);
 #endif
+#if PODWIN_UI_SMOKE
+        NativeSmokeTextLayoutProbe.Attach(
+            DialogBody,
+            NativeSmokeTextLayoutProbe.ContainerDetailsRevealLabelAutomationId);
+#endif
         Bindings.Update();
         DetailsTabs.SelectedItem = OverviewTab;
     }

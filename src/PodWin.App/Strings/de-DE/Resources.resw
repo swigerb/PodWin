@@ -4920,6 +4920,9 @@ Ports: {5}</value>
   <data name="CommandPaletteActionOpenUserGuide" xml:space="preserve">
     <value>Benutzerhandbuch öffnen</value>
   </data>
+  <data name="CommandPaletteActionRefreshInventory" xml:space="preserve">
+    <value>Inventar aktualisieren</value>
+  </data>
   <data name="EmptyStateConnectActionText" xml:space="preserve">
     <value>WSLc-Sitzung verbinden</value>
   </data>
