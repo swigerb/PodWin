@@ -12119,9 +12119,14 @@ function Set-DialogAppearance([string] $Theme) {
         $title = By-Id 'PageTitle'
         $title -and $title.Current.ItemStatus.Contains(";Theme=$Theme;")
     } "$Theme theme"
-    $settleMaximumMilliseconds = if ($ConsentPreview) { 10000 } else { 3000 }
-    Wait-ForSettingsLayoutToSettle "$Theme Settings layout" `
-        -MaximumMilliseconds $settleMaximumMilliseconds
+    if ($ConsentPreview) {
+        # The consent journey measures the dialog after it opens; Settings itself can animate continuously
+        # while the system high-contrast palette is active, so a fixed post-selection settle is less reliable.
+        Start-Sleep -Milliseconds 500
+    }
+    else {
+        Wait-ForSettingsLayoutToSettle "$Theme Settings layout"
+    }
     $script:dialogAppearance = $Theme
 }
 

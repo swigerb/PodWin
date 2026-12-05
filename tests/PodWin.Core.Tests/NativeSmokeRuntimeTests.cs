@@ -10120,7 +10120,7 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
-    public void ConsentAndUpdateHarnessWaitsForViewportAndLongThemeSettling()
+    public void ConsentAndUpdateHarnessWaitsForViewportAndStableDialogState()
     {
         var harness = File.ReadAllText(
             Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
@@ -10129,9 +10129,9 @@ public sealed class NativeSmokeRuntimeTests
         var appearance = FunctionBody(harness, "function Set-DialogAppearance(");
 
         Assert.Contains("Wait-InViewport {", updateStatus, StringComparison.Ordinal);
-        Assert.Contains("$settleMaximumMilliseconds = if ($ConsentPreview)", appearance,
-            StringComparison.Ordinal);
-        Assert.Contains("-MaximumMilliseconds $settleMaximumMilliseconds", appearance,
+        Assert.Contains("if ($ConsentPreview)", appearance, StringComparison.Ordinal);
+        Assert.Contains("Start-Sleep -Milliseconds 500", appearance, StringComparison.Ordinal);
+        Assert.Contains("Wait-ForSettingsLayoutToSettle \"$Theme Settings layout\"", appearance,
             StringComparison.Ordinal);
     }
 
