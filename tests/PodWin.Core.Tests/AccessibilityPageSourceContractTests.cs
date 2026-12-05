@@ -553,29 +553,32 @@ public sealed class AccessibilityPageSourceContractTests
             code, StringComparison.Ordinal);
         var scaleChange = Regex.Match(code,
             @"(?ms)^    private void TextScaleFactor_Changed\(.*?^    \}").Value;
-        Assert.Contains(
-            "if (!imagesControlsCap.ShouldRecompute(newScale))\n" +
-            "            return;\n" +
-            "        DispatcherQueue.TryEnqueue(UpdateImagesControlsCap);",
-            scaleChange.ReplaceLineEndings("\n"),
-            StringComparison.Ordinal);
+        var expectedScaleChange = """
+            private void TextScaleFactor_Changed(UISettings sender, object args)
+            {
+                var newScale = uiSettings.TextScaleFactor;
+                if (!imagesControlsCap.ShouldRecompute(newScale))
+                    return;
+                DispatcherQueue.TryEnqueue(UpdateImagesControlsCap);
+            }
+            """;
+        Assert.Equal(
+            NormalizeMethodBody(expectedScaleChange),
+            NormalizeMethodBody(scaleChange));
         var update = Regex.Match(code,
             @"(?ms)^    private void UpdateImagesControlsCap\(.*?^    \}").Value;
-        var normalizedUpdate = update.ReplaceLineEndings("\n");
-        Assert.Contains(
-            "var cap = imagesControlsCap.TryApply(\n" +
-            "            ImagesLayout.ActualHeight, uiSettings.TextScaleFactor);",
-            normalizedUpdate,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "if (cap is { } appliedCap)\n" +
-            "            ImagesControlsViewport.MaxHeight = appliedCap;",
-            normalizedUpdate,
-            StringComparison.Ordinal);
-        Assert.Single(Regex.Matches(
-            normalizedUpdate,
-            @"ImagesControlsViewport\.MaxHeight\s*=",
-            RegexOptions.CultureInvariant));
+        var expectedUpdate = """
+            private void UpdateImagesControlsCap()
+            {
+                var cap = imagesControlsCap.TryApply(
+                    ImagesLayout.ActualHeight, uiSettings.TextScaleFactor);
+                if (cap is { } appliedCap)
+                    ImagesControlsViewport.MaxHeight = appliedCap;
+            }
+            """;
+        Assert.Equal(
+            NormalizeMethodBody(expectedUpdate),
+            NormalizeMethodBody(update));
 
         var boundedViewport = SourceTree.Read(@"src\PodWin.App\BoundedViewport.cs")
             .ReplaceLineEndings("\n");
@@ -738,6 +741,10 @@ public sealed class AccessibilityPageSourceContractTests
 
     private static XElement? Named(XDocument document, string name) =>
         document.Descendants().SingleOrDefault(element => (string?)element.Attribute(xaml + "Name") == name);
+
+    private static string NormalizeMethodBody(string body) =>
+        string.Join('\n',
+            body.ReplaceLineEndings("\n").Trim().Split('\n').Select(line => line.Trim()));
 
     private static void MoveBefore(XDocument document, string name, string beforeName)
     {
