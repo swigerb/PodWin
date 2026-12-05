@@ -82,6 +82,36 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task ListItemEnumerationTreatsMissingListAsEmptyAndReturnsPresentItems()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-UiElementUnavailable", "Get-ListItems"],
+            """
+            $fakeList = [pscustomobject]@{}
+            $fakeList | Add-Member -MemberType ScriptMethod -Name FindAll -Value {
+                param($Scope, $Condition)
+                @('first', 'second')
+            }
+            $missingItems = @(Get-ListItems $null)
+            $presentItems = @(Get-ListItems $fakeList)
+            [pscustomobject]@{
+                MissingCount = $missingItems.Count
+                PresentCount = $presentItems.Count
+                PresentItems = $presentItems
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"List enumeration probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal(0, document.RootElement.GetProperty("MissingCount").GetInt32());
+        Assert.Equal(2, document.RootElement.GetProperty("PresentCount").GetInt32());
+        Assert.Equal(
+            ["first", "second"],
+            document.RootElement.GetProperty("PresentItems").EnumerateArray()
+                .Select(item => item.GetString()));
+    }
+
+    [Fact]
     public async Task ContainerOverviewScrollRevealExposesRuntimeNameOnlyAfterScroll()
     {
         var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
