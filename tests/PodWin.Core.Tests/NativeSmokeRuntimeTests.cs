@@ -1772,15 +1772,15 @@ public sealed class NativeSmokeRuntimeTests
             "the popup wait must pin the target process.");
         var notOffscreen = invokeButton.IndexOf(
             "-not $element.Current.IsOffscreen", sameProcess, StringComparison.Ordinal);
-        Assert.True(notOffscreen > sameProcess,
+        Assert.True(notOffscreen > sameProcess && notOffscreen < popupWaitEnd,
             "the popup wait must require -not IsOffscreen.");
         var positiveWidth = invokeButton.IndexOf(
             "$bounds.Width -gt 0", notOffscreen, StringComparison.Ordinal);
-        Assert.True(positiveWidth > notOffscreen,
+        Assert.True(positiveWidth > notOffscreen && positiveWidth < popupWaitEnd,
             "the popup wait must require a positive width.");
         var positiveHeight = invokeButton.IndexOf(
             "$bounds.Height -gt 0", positiveWidth, StringComparison.Ordinal);
-        Assert.True(positiveHeight > positiveWidth,
+        Assert.True(positiveHeight > positiveWidth && positiveHeight < popupWaitEnd,
             "the popup wait must require a positive height.");
 
         Assert.Contains(
@@ -1791,6 +1791,16 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(
             "Invoke-Button 'NetworkDelete_cccccccccccc' -Popup",
             ownedSession, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "Invoke-Button 'NetworkDelete_cccccccccccc'\n",
+            source,
+            StringComparison.Ordinal);
+        Assert.Equal(
+            1,
+            Regex.Count(
+                ownedSession,
+                @"Invoke-Button\s+'NetworkDelete_cccccccccccc'",
+                RegexOptions.CultureInvariant));
     }
 
     [Fact]
