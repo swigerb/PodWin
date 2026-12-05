@@ -861,9 +861,14 @@ function Open-SessionPickerReady {
     $picker
 }
 
-function Assert-EmptySessionPicker([string] $Description, [switch] $CaptureDarkTheme) {
+function Assert-EmptySessionPicker(
+    [string] $Description,
+    [string] $TextResourceKey = 'SessionPickerNoExternalSessions',
+    [switch] $CaptureDarkTheme
+) {
     Open-SessionFlyout
-    $expected = 'No external WSLc sessions discovered'
+    $expected = Get-ExpectedUiText (Get-ResourceValue $TextResourceKey)
+    $expectedHeader = Get-ExpectedUiText (Get-ResourceValue 'SessionPickerHeaderText')
     $picker = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionPicker' } "$Description SessionPicker"
     if ($picker.Current.IsEnabled) { throw "$Description SessionPicker must be disabled." }
     if ($picker.Current.Name -cne $expected) {
@@ -872,25 +877,33 @@ function Assert-EmptySessionPicker([string] $Description, [switch] $CaptureDarkT
     if ($picker.Current.HelpText -cne $expected) {
         throw "$Description SessionPicker help was '$($picker.Current.HelpText)', expected '$expected'."
     }
+    $pickerRect = $picker.Current.BoundingRectangle
+    if ($pickerRect.IsEmpty) {
+        throw "$Description SessionPicker is not visibly rendered."
+    }
     $flyout = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionFlyout' } "$Description SessionFlyout"
     $textCondition = [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::NameProperty, $expected)
-    $visibleText = @($flyout.FindAll(
+    $pickerIdentity = $picker.GetRuntimeId() -join ','
+    $visibleText = @($picker)
+    $visibleText += @($flyout.FindAll(
         [System.Windows.Automation.TreeScope]::Descendants, $textCondition) | Where-Object {
-            -not $_.Current.IsOffscreen -and -not $_.Current.BoundingRectangle.IsEmpty
+            -not $_.Current.IsOffscreen -and
+            -not $_.Current.BoundingRectangle.IsEmpty -and
+            (($_.GetRuntimeId() -join ',') -ne $pickerIdentity)
         })
     if ($visibleText.Count -ne 1) {
         throw "$Description SessionPicker renders $($visibleText.Count) visible copies of '$expected', expected exactly one."
     }
-    $placeholder = $visibleText[0]
     $header = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionPickerHeader' } `
         "$Description SessionPicker header"
-    if ($header.Current.Name -cne 'Existing WSLc session' -or
+    if ($header.Current.Name -cne $expectedHeader -or
         $header.Current.BoundingRectangle.IsEmpty) {
         throw "$Description SessionPicker header is not visibly rendered."
     }
-    if ($placeholder.Current.BoundingRectangle.IntersectsWith($header.Current.BoundingRectangle)) {
-        throw "$Description SessionPicker placeholder intersects its header."
+    $headerRect = $header.Current.BoundingRectangle
+    if ($pickerRect.IntersectsWith($headerRect) -or $pickerRect.Top -lt $headerRect.Bottom) {
+        throw "$Description SessionPicker box intersects its header."
     }
     $items = $picker.FindAll(
         [System.Windows.Automation.TreeScope]::Descendants,
@@ -914,10 +927,10 @@ function Assert-EmptySessionPicker([string] $Description, [switch] $CaptureDarkT
     if ($CaptureDarkTheme -and $EvidenceDirectory) {
         Close-SessionFlyout
         Set-DialogAppearance 'Dark'
-        Assert-EmptySessionPicker "$Description Dark"
+        Assert-EmptySessionPicker "$Description Dark" -TextResourceKey $TextResourceKey
         Close-SessionFlyout
         Set-DialogAppearance $appearance
-        Assert-EmptySessionPicker "$Description $appearance restored"
+        Assert-EmptySessionPicker "$Description $appearance restored" -TextResourceKey $TextResourceKey
     }
 }
 
@@ -2390,12 +2403,11 @@ function Assert-PrerequisiteRetry {
     }
     Select-Navigation 'NavigateContainers' 'Containers navigation after blocked destination checks'
     Open-SessionFlyout
+    Assert-EmptySessionPicker 'PrerequisiteRetry failed discovery' -TextResourceKey 'SessionPickerDiscoveryFailed'
     $null = Wait-ForUi {
         $badge = By-Id 'SessionFlyoutStatusBadge'
         $button = By-Id 'DiscoverButton'
-        $picker = By-Id 'SessionPicker'
         $badge -and $badge.Current.Name -eq 'WSLc unavailable' -and
-            $picker -and $picker.Current.IsEnabled -and $picker.Current.Name -eq 'Existing WSLc session' -and
             $button -and $button.Current.IsEnabled -and $button.Current.Name -eq 'Retry discovery'
     } 'the WSLc-unavailable flyout state with Retry discovery'
     # Disconnected setup replaces the page toolbar; inapplicable actions are absent from UIA.

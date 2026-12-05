@@ -11157,11 +11157,19 @@ public sealed class NativeSmokeRuntimeTests
         var assertion = FunctionBody(harness, "function Assert-EmptySessionPicker(");
 
         Assert.DoesNotContain("SessionPickerEmptyPlaceholder", assertion, StringComparison.Ordinal);
-        Assert.Contains("No external WSLc sessions discovered", assertion, StringComparison.Ordinal);
+        Assert.Contains(
+            "[string] $TextResourceKey = 'SessionPickerNoExternalSessions'",
+            assertion, StringComparison.Ordinal);
+        Assert.Contains("Get-ExpectedUiText (Get-ResourceValue $TextResourceKey)", assertion,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Get-ExpectedUiText (Get-ResourceValue 'SessionPickerHeaderText')",
+            assertion, StringComparison.Ordinal);
         Assert.Contains("$picker.Current.IsEnabled", assertion, StringComparison.Ordinal);
         Assert.Contains("Current.HelpText", assertion, StringComparison.Ordinal);
+        Assert.Contains("$pickerRect.IsEmpty", assertion, StringComparison.Ordinal);
         Assert.Contains("SessionPickerHeader", assertion, StringComparison.Ordinal);
-        Assert.Contains("IntersectsWith", assertion, StringComparison.Ordinal);
+        Assert.Contains("$pickerRect.IntersectsWith($headerRect)", assertion, StringComparison.Ordinal);
         Assert.Contains("$visibleText.Count -ne 1", assertion, StringComparison.Ordinal);
         var gatedStartup = harness.IndexOf("Assert-Calls 0 $startupTrace", StringComparison.Ordinal);
         var emptyCall = harness.IndexOf(
@@ -11172,6 +11180,31 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(
             "Assert-StoppedOwnedSessionFlyout 'empty-picker owned session stopped' $true",
             harness, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PrerequisiteRetryHarnessPinsTheFailedSessionPickerState()
+    {
+        var harness = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var journey = FunctionBody(harness, "function Assert-PrerequisiteRetry {");
+
+        Assert.Matches(
+            @"Select-Navigation 'NavigateContainers' 'Containers navigation after blocked destination checks'\s*" +
+            @"Open-SessionFlyout\s*" +
+            @"Assert-EmptySessionPicker 'PrerequisiteRetry failed discovery'\s*" +
+            @"-TextResourceKey 'SessionPickerDiscoveryFailed'\s*" +
+            @"\$null = Wait-ForUi",
+            journey);
+        var failedState = journey.IndexOf("SessionPickerDiscoveryFailed",
+            StringComparison.Ordinal);
+        var failedWaitEnd = journey.IndexOf(
+            "'the WSLc-unavailable flyout state with Retry discovery'",
+            failedState, StringComparison.Ordinal);
+        Assert.True(failedState >= 0 && failedWaitEnd > failedState);
+        Assert.DoesNotContain("$picker.Current.IsEnabled",
+            journey[failedState..failedWaitEnd], StringComparison.Ordinal);
     }
 
     [Fact]

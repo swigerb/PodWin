@@ -708,6 +708,25 @@ public sealed class SessionFlyoutStateTests
     }
 
     [Fact]
+    public void MainWindowPinsSessionPickerDiscoveryTransitions()
+    {
+        var window = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var discover = CompactSource(MethodBody(window, "private async Task DiscoverAsync()"));
+        var operation = CompactSource(MethodBody(window,
+            "private async Task RunOperationAsync(Func<CancellationToken, Task> operation"));
+
+        Assert.Contains(
+            "viewModel.EnvironmentPage.ApplyDiscovery(null);sessionFlow.BeginDiscovery();" +
+            "SetRuntimeVersion(null);discoveryFailed=false;discoveryInProgress=true;",
+            discover, StringComparison.Ordinal);
+        Assert.Matches(
+            @"if\(discovery\|\|exisRuntimePrerequisiteException\)discoveryFailed=true;" +
+            @"if\(discovery\)\{sessionFlow\.FailDiscovery\(\);SetRuntimeVersion\(null\);" +
+            @"viewModel\.EnvironmentPage\.ApplyDiscovery\(null,failed:true,",
+            operation);
+    }
+
+    [Fact]
     public void SessionPickerUsesTheViewModelForSingleOwnerGatingAndEmptyProjection()
     {
         var windowXaml = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml");

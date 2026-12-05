@@ -946,6 +946,22 @@ public sealed class SessionLaunchFlowViewModelTests
     }
 
     [Fact]
+    public void BeginDiscoveryClearsSuccessfulPickerProjection()
+    {
+        var viewModel = CreateViewModel(new FakeActions());
+        viewModel.ApplyDiscoveredSessions([new RuntimeSession(41, "external")]);
+        Assert.True(viewModel.SessionPickerIsEnabled);
+
+        viewModel.BeginDiscovery();
+
+        Assert.Equal(SessionDiscoveryState.Discovering, viewModel.SessionDiscoveryState);
+        Assert.Empty(viewModel.ExternalSessions);
+        Assert.False(viewModel.HasExternalSessions);
+        Assert.False(viewModel.SessionPickerIsEnabled);
+        Assert.Equal("Discovering sessions…", viewModel.SessionPickerPlaceholderText);
+    }
+
+    [Fact]
     public void SessionPickerExcludesTheOwnedTargetAndKeepsExternalTargets()
     {
         var viewModel = CreateViewModel(new FakeActions { Target = target, State = SessionState.Running });
