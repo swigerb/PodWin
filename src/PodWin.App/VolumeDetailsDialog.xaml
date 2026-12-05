@@ -6,7 +6,7 @@
     xmlns:controls="using:PodWin.App.Controls"
     xmlns:local="using:PodWin.App"
     Opened="Dialog_Opened">
-    <Grid x:Name="DialogBody" MinWidth="560" MinHeight="560" MaxHeight="820"
+    <Grid x:Name="DialogBody" Width="560" MinWidth="560" MinHeight="560" MaxHeight="820"
           RowSpacing="{StaticResource PodWinSpaceSmall}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -87,8 +87,7 @@
                 <Border Style="{StaticResource PodWinCardStyle}">
                     <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
                         <TextBlock x:Name="VolumeDetailsOptionsFocus" x:Uid="VolumeDetailsOptionsLabel"
-                                   Style="{StaticResource PodWinCaptionStyle}" IsTextSelectionEnabled="True"
-                                   IsTabStop="True"
+                                   Style="{StaticResource PodWinCaptionStyle}" IsTabStop="True"
                                    AutomationProperties.AutomationId="VolumeDetailsOptions" />
                         <controls:PropertyGridControl x:Name="VolumeDetailsOptionsControl"
                             AutomationIdPrefix="VolumeDetailsOptions"

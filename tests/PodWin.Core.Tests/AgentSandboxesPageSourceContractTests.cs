@@ -25,6 +25,41 @@ public sealed class AgentSandboxesPageSourceContractTests
     }
 
     [Fact]
+    public void McpBadgeKeepsOneLineAndExposesItsFullTextInATooltip()
+    {
+        var page = Load();
+        var badge = Assert.Single(page.Descendants(ui + "TextBlock"), element =>
+        (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpBadge");
+
+        Assert.Equal("1", (string?)badge.Attribute("MaxLines"));
+        Assert.Equal("CharacterEllipsis", (string?)badge.Attribute("TextTrimming"));
+        Assert.Equal("{x:Bind ViewModel.McpBadgeText, Mode=OneWay}",
+        (string?)badge.Attribute("ToolTipService.ToolTip"));
+    }
+
+    [Fact]
+    public void McpBadgeUsesAStarColumnSoItsBorderCanTrimWithinAvailableWidth()
+    {
+        var page = Load();
+        var heading = Assert.Single(page.Descendants(ui + "Grid"), element =>
+            (string?)element.Attribute(xaml + "Name") == "AgentConnectionHeading");
+        var badgeContainer = Assert.Single(heading.Descendants(ui + "Border"), element =>
+            (string?)element.Attribute(xaml + "Name") == "AgentMcpBadgeContainer");
+        var badge = Assert.Single(badgeContainer.Descendants(ui + "TextBlock"), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpBadge");
+
+        Assert.Equal("Auto,*", (string?)heading.Attribute("ColumnDefinitions"));
+        Assert.Equal("1", (string?)badgeContainer.Attribute("Grid.Column"));
+        Assert.Equal("Left", (string?)badgeContainer.Attribute("HorizontalAlignment"));
+        Assert.DoesNotContain(
+            badge.Ancestors(ui + "StackPanel"),
+            ancestor => string.Equals(
+                (string?)ancestor.Attribute("Orientation"),
+                "Horizontal",
+                StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void ConnectionActionsShareTheHeadingRowAndTheScopeUsesOneCaption()
     {
         var page = Load();
