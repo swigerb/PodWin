@@ -1799,6 +1799,14 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Invoke-PointerDoubleClick", source, StringComparison.Ordinal);
         Assert.Contains("Invoke-Button 'ImageDetailsAction_' -Prefix -Popup", source,
             StringComparison.Ordinal);
+        var popupInvoke = FunctionBody(source, "function Invoke-Button(");
+        Assert.Contains(
+            "if ($button.Current.ControlType -ne [System.Windows.Automation.ControlType]::MenuItem)",
+            popupInvoke, StringComparison.Ordinal);
+        Assert.Contains("Invoke-Button 'NetworkDelete_cccccccccccc' -Popup", source,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("Invoke-Button 'NetworkDelete_cccccccccccc'\n", source.Replace("\r\n", "\n"),
+            StringComparison.Ordinal);
         Assert.Contains("Invoke-Button 'ImagesRowActions_' -Prefix", source,
             StringComparison.Ordinal);
         Assert.DoesNotContain("Invoke-Button 'ImageRowActions_' -Prefix", source,
