@@ -26,4 +26,39 @@ public sealed class ImagesVerticalBudgetTests
     {
         Assert.Equal(600, ImagesVerticalBudget.ControlCap(1000, 2));
     }
+
+    [Fact]
+    public void ShortHostClampsTheControlCapAtZero()
+    {
+        Assert.True(ImagesVerticalBudget.TryControlCap(100, 2, out var cap));
+        Assert.Equal(0, cap);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void InvalidHostDoesNotApplyACollapsingCap(double hostHeight)
+    {
+        Assert.False(ImagesVerticalBudget.TryControlCap(hostHeight, 2, out var cap));
+        Assert.Equal(0, cap);
+    }
+
+    [Fact]
+    public void ScaleChangeRequestsARecapOnlyForANewEffectiveScale()
+    {
+        Assert.True(ImagesVerticalBudget.ShouldRecomputeForScaleChange(1, 2));
+        Assert.False(ImagesVerticalBudget.ShouldRecomputeForScaleChange(1, 1));
+        Assert.False(ImagesVerticalBudget.ShouldRecomputeForScaleChange(0.5, 1));
+        Assert.False(ImagesVerticalBudget.ShouldRecomputeForScaleChange(
+            double.NaN, double.PositiveInfinity));
+    }
+
+    [Fact]
+    public void ScaleChangeComputationReservesTheRowBudget()
+    {
+        Assert.True(ImagesVerticalBudget.TryControlCap(500, 2, out var cap));
+        Assert.Equal(268, cap);
+    }
 }

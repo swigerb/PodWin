@@ -8080,11 +8080,33 @@ function Assert-ImageRealizedRowMinimum(
     $List,
     [int] $Minimum,
     [string] $Description) {
-    $rows = @(Wait-ForUi {
-        $current = @(Get-RealizedListItems $List)
-        if ($current.Count -ge $Minimum) { $current }
-    } "$Description to realize at least $Minimum image rows")
-    Write-Host "PASS: $Description realized $($rows.Count) image rows (minimum $Minimum)."
+    $proof = Wait-ForUi {
+        $viewport = $List.Current.BoundingRectangle
+        $visibleRows = @(Get-RealizedListItems $List | Where-Object {
+            Test-VisibleBounds $_ $viewport
+        })
+        $visibleAction = $null
+        foreach ($row in $visibleRows) {
+            $action = Find-DescendantByIdPrefix $row 'ImagesRowActions_'
+            if ($action -and (Test-VisibleBounds $action $viewport)) {
+                $visibleAction = $action
+                break
+            }
+        }
+        if ($visibleRows.Count -ge $Minimum -and $visibleAction) {
+            [pscustomobject]@{
+                Rows = $visibleRows
+                Action = $visibleAction
+                Viewport = $viewport
+            }
+        }
+    } "$Description to show at least $Minimum image rows and a row action in the list viewport"
+    $scaleLabel = if ($scale -and $scale.TextText) { $scale.TextText } else { 'unreported' }
+    $windowBounds = $window.Current.BoundingRectangle
+    $summary = 'PASS: {0} has {1} wholly visible image rows and an on-screen row action ' +
+        '(minimum {2}); TextScale={3}; Window={4:F0}x{5:F0}; Viewport={6:F0}x{7:F0}.'
+    Write-Host ($summary -f $Description, $proof.Rows.Count, $Minimum, $scaleLabel,
+        $windowBounds.Width, $windowBounds.Height, $proof.Viewport.Width, $proof.Viewport.Height)
 }
 
 function Get-RowTexts($Row) {
@@ -8822,7 +8844,7 @@ function Assert-LargeInventory {
     Select-Navigation 'NavigateImages' 'Images navigation after containers refresh retention'
     $null = Wait-ForUi { $title = By-Id 'PageTitle'; $title -and $title.Current.Name -eq 'Images' } 'the Images page'
     $imageList = Assert-InventoryViewport 'ImageInventory'
-    Assert-ImageRealizedRowMinimum $imageList 2 'LargeInventory Images Text200'
+    Assert-ImageRealizedRowMinimum $imageList 2 'LargeInventory Images'
     Assert-PinnedInventory 'Images' 'ImageInventoryHeader' 'ImageInventory'
     Assert-CompactUnknownImageUsage (By-Id 'ImageInventory')
     $largeImageTrace = "$connectedTrace,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images"
@@ -9434,7 +9456,7 @@ function Assert-PseudoLocaleImageEnvironmentFit {
     Select-Navigation 'NavigateImages' 'pseudo-localized Images navigation'
     $null = Wait-ForUi { By-Id 'ImagesPageReady' } 'pseudo image inventory'
     $imageList = Wait-ForUi { By-Id 'ImageInventory' } 'pseudo image inventory list'
-    Assert-ImageRealizedRowMinimum $imageList 1 'Pseudo-locale Images at 900x640 Text200'
+    Assert-ImageRealizedRowMinimum $imageList 1 'Pseudo-locale Images at minimum window size'
     $smokeImage = Wait-ForUi {
         $row = Find-RowByText $imageList 'smoke'
         if ($row -and (Test-VisibleBounds $row $imageList.Current.BoundingRectangle)) { $row }

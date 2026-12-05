@@ -8452,6 +8452,31 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void ImagesVisibleRowMinimumUsesViewportAndOnscreenActionProof()
+    {
+        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var assertion = FunctionBody(source, "function Assert-ImageRealizedRowMinimum(");
+
+        Assert.Contains("Get-RealizedListItems $List", assertion, StringComparison.Ordinal);
+        Assert.Contains("Test-VisibleBounds $_ $viewport", assertion, StringComparison.Ordinal);
+        Assert.Contains(
+            $"Find-DescendantByIdPrefix $row '{ImageRowKeys.ActionsPrefix}'",
+            assertion, StringComparison.Ordinal);
+        Assert.Contains("Test-VisibleBounds $action $viewport", assertion,
+            StringComparison.Ordinal);
+        Assert.Contains("Rows = $visibleRows", assertion, StringComparison.Ordinal);
+        Assert.Contains("$visibleRows.Count -ge $Minimum", assertion, StringComparison.Ordinal);
+        Assert.Contains("TextScale=", assertion, StringComparison.Ordinal);
+        Assert.DoesNotContain("Text200", assertion, StringComparison.Ordinal);
+        Assert.Equal(2, Regex.Count(source,
+            @"Assert-ImageRealizedRowMinimum \$imageList \d+ '[^']+'",
+            RegexOptions.CultureInvariant));
+        Assert.DoesNotContain("LargeInventory Images Text200", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("900x640 Text200", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ImageInventoryRowLookupsResolveTheListItemInsteadOfACell()
     {
         var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))

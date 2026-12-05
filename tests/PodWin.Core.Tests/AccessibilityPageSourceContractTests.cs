@@ -518,16 +518,22 @@ public sealed class AccessibilityPageSourceContractTests
     }
 
     [Fact]
-    public void ImageDetailsRestoresFocusToActionsRowOrList()
+    public void ImageDetailsRestoresFocusToActionsReplacementOrKnownFallback()
     {
         var code = SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml.cs");
         var restore = Regex.Match(code,
             @"(?ms)^    private void RestoreImageDetailsFocus\(.*?^    \}").Value;
+        var show = Regex.Match(code,
+            @"(?ms)^    private async Task ShowDetailsAsync\(.*?^    \}").Value;
 
-        Assert.Contains("RestoreImageDetailsFocus(row);", code, StringComparison.Ordinal);
-        Assert.Contains("row.ActionsAutomationId", restore, StringComparison.Ordinal);
-        Assert.Contains("?? rowContainer", restore, StringComparison.Ordinal);
-        Assert.Contains("Control target = ImageList;", restore, StringComparison.Ordinal);
+        Assert.Contains("RestoreImageDetailsFocus(row);", show, StringComparison.Ordinal);
+        Assert.DoesNotContain("if (shown)", show, StringComparison.Ordinal);
+        Assert.DoesNotContain("if (!shown)", show, StringComparison.Ordinal);
+        Assert.Contains("ImagesFocusRestoration.SelectTarget(", restore, StringComparison.Ordinal);
+        Assert.Contains("ViewModel.Items", restore, StringComparison.Ordinal);
+        Assert.Contains("current.ActionsAutomationId", restore, StringComparison.Ordinal);
+        Assert.Contains("ImagesSearch);", restore, StringComparison.Ordinal);
+        Assert.DoesNotContain("ContainerFromItem(row)", restore, StringComparison.Ordinal);
         Assert.Contains("FocusRestorer.RestoreAfterDialog(", restore, StringComparison.Ordinal);
     }
 
@@ -541,6 +547,21 @@ public sealed class AccessibilityPageSourceContractTests
             "            hostHeight => ImagesVerticalBudget.ControlCap(hostHeight, uiSettings.TextScaleFactor));",
             code.ReplaceLineEndings("\n"),
             StringComparison.Ordinal);
+        Assert.Contains(
+            "uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;",
+            code, StringComparison.Ordinal);
+        Assert.Contains(
+            "ImagesVerticalBudget.ShouldRecomputeForScaleChange(",
+            code, StringComparison.Ordinal);
+        Assert.Contains(
+            "ImagesVerticalBudget.TryControlCap(",
+            code, StringComparison.Ordinal);
+        var navigation = Regex.Match(code,
+            @"(?ms)^    protected override void OnNavigatedTo\(.*?^    \}").Value;
+        Assert.Contains("UpdateImagesControlsCap();", navigation, StringComparison.Ordinal);
+        Assert.Contains(
+            "AutomationProperties.GetAutomationId(control) == automationId",
+            code, StringComparison.Ordinal);
     }
 
     [Theory]

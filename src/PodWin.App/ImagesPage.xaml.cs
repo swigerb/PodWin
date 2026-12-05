@@ -18,6 +18,7 @@ public sealed partial class ImagesPage : Page
     private bool synchronizingRows;
     private readonly UISettings uiSettings = new();
     private readonly FocusRestoration pullFocus = new();
+    private double appliedImagesTextScaleFactor = double.NaN;
     public ImagesViewModel ViewModel { get; private set; } = null!;
     public bool ShowsImagePull { get; private set; }
     public static InfoBarSeverity OutcomeSeverity(ImagePullOutcome outcome) => outcome switch
@@ -78,12 +79,26 @@ public sealed partial class ImagesPage : Page
         base.OnNavigatedFrom(e);
     }
 
-    private void TextScaleFactor_Changed(UISettings sender, object args) =>
-        DispatcherQueue.TryEnqueue(UpdateImagesControlsCap);
+    private void TextScaleFactor_Changed(UISettings sender, object args)
+    {
+        var newScale = uiSettings.TextScaleFactor;
+        if (!ImagesVerticalBudget.ShouldRecomputeForScaleChange(
+                appliedImagesTextScaleFactor, newScale))
+            return;
+        DispatcherQueue.TryEnqueue(() => UpdateImagesControlsCap(newScale));
+    }
 
     private void UpdateImagesControlsCap() =>
-        ImagesControlsViewport.MaxHeight = ImagesVerticalBudget.ControlCap(
-            ImagesLayout.ActualHeight, uiSettings.TextScaleFactor);
+        UpdateImagesControlsCap(uiSettings.TextScaleFactor);
+
+    private void UpdateImagesControlsCap(double textScaleFactor)
+    {
+        if (!ImagesVerticalBudget.TryControlCap(
+                ImagesLayout.ActualHeight, textScaleFactor, out var cap))
+            return;
+        ImagesControlsViewport.MaxHeight = cap;
+        appliedImagesTextScaleFactor = textScaleFactor;
+    }
     public static string EmptyStateActionAutomationId(EmptyStateActionKind action) => action switch
     {
         EmptyStateActionKind.Connect => "ImagesConnectSession",
@@ -323,10 +338,16 @@ public sealed partial class ImagesPage : Page
             root.Content is not FrameworkElement content || content.XamlRoot != root)
             return;
 
-        Control target = ImageList;
-        if (ImageList.ContainerFromItem(row) is Control rowContainer)
-            target = FindDescendantByAutomationId<Button>(
-                rowContainer, row.ActionsAutomationId) ?? rowContainer;
+        var target = ImagesFocusRestoration.SelectTarget(
+            row,
+            ViewModel.Items,
+            current =>
+                ImageList.ContainerFromItem(current) is Control actionContainer
+                    ? FindDescendantByAutomationId<Button>(
+                        actionContainer, current.ActionsAutomationId)
+                    : null,
+            current => ImageList.ContainerFromItem(current) as Control,
+            ImagesSearch);
         FocusRestorer.RestoreAfterDialog(
             target, () => XamlRoot, () => pages.AppLifetimeToken.IsCancellationRequested);
     }
