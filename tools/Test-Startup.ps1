@@ -7823,9 +7823,10 @@ function Assert-ContainerDetails {
         } 'environment variables card'
         $inspectParts = Get-DialogParts
         $inspectCard = Get-DialogCardRect $inspectParts
+        $environmentCardWidth = $environmentCard.Current.BoundingRectangle.Width / $inspectCard.Scale
         Write-Host ('MEASURED: Container details Inspect dialog width={0:F1} DIP; environment card width={1:F1} DIP; opening={2}.' -f
             ($inspectCard.Rect.Width / $inspectCard.Scale),
-            ($environmentCard.Current.BoundingRectangle.Width / $inspectCard.Scale),
+            $environmentCardWidth,
             $opening)
         $environmentList = Wait-ForUi { By-Id 'ContainerDetailsEnvironment' } 'environment variables list'
         $visibleEnvironmentRows = @(Get-ListItems $environmentList)
