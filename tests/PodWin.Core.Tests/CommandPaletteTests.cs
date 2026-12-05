@@ -809,6 +809,28 @@ public sealed class CommandPaletteTests
     }
 
     [Fact]
+    public void RefreshInventoryPinsViewModelAssignmentsAndDialogProviderWiring()
+    {
+        var windowSource = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        Assert.Contains(
+            "viewModel.Containers.CanRefresh = viewModel.Images.CanRefresh = canRefresh;",
+            windowSource);
+        Assert.Contains(
+            "viewModel.Volumes.CanRefresh = canRefresh;",
+            windowSource);
+
+        var hostSource = SourceTree.Read(@"src\PodWin.App\Shell\ShellCommandPaletteHost.cs");
+        Assert.Contains(
+            "() => contentFrame.Content as ICommandPaletteInventoryRefresh",
+            hostSource);
+
+        var dialogSource = SourceTree.Read(@"src\PodWin.App\CommandPaletteDialog.xaml.cs");
+        Assert.Contains(
+            "inventoryRefresh());",
+            dialogSource);
+    }
+
+    [Fact]
     public void RefreshInventoryUsesOneExistingPagePathPerPage()
     {
         AssertRefreshPageContract(
