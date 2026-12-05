@@ -6179,26 +6179,50 @@ public sealed class NativeSmokeRuntimeTests
         var run = await RunExtractedHarnessFunctionsAsync(
             ["Assert-NativeSmokeTextLayoutProbe"],
             """
-            $status = 'NativeSmokeTextLayout;NaturalWidth=240;RenderedWidth=190;IsTextTrimmed=False;RasterizationScale=1'
+            $status = 'NativeSmokeTextLayout;NaturalWidth=240;RenderedWidth=240;IsTextTrimmed=False;RasterizationScale=1'
             try {
                 Assert-NativeSmokeTextLayoutProbe $status 190 1 'Reveal label'
                 $singleRejected = $false
             } catch {
                 $singleRejected = $true
             }
-            Assert-NativeSmokeTextLayoutProbe $status 190 2 'Reveal label'
-            $wrappedAccepted = $true
-            $trimmedStatus = $status.Replace('False', 'True')
+
+            $naturalStatus = 'NativeSmokeTextLayout;NaturalWidth=240;RenderedWidth=190;IsTextTrimmed=False;RasterizationScale=1'
             try {
-                Assert-NativeSmokeTextLayoutProbe $trimmedStatus 190 1 'Trimmed label'
-                $invalidAccepted = $true
+                Assert-NativeSmokeTextLayoutProbe $naturalStatus 190 1 'Reveal label'
+                $naturalRejected = $false
             } catch {
-                $invalidAccepted = $false
+                $naturalRejected = $true
             }
+            Assert-NativeSmokeTextLayoutProbe $naturalStatus 190 2 'Reveal label'
+            $wrappedAccepted = $true
+
+            $scaledStatus = 'NativeSmokeTextLayout;NaturalWidth=240;RenderedWidth=240;IsTextTrimmed=False;RasterizationScale=1.5'
+            try {
+                Assert-NativeSmokeTextLayoutProbe $scaledStatus 285 1 'Reveal label at 150%'
+                $scaledRejected = $false
+            } catch {
+                $scaledRejected = $true
+            }
+
+            Assert-NativeSmokeTextLayoutProbe $scaledStatus 360 2 'Reveal label'
+            $scaledAccepted = $true
+
+            $trimmedStatus = $scaledStatus.Replace('False', 'True')
+            try {
+                Assert-NativeSmokeTextLayoutProbe $trimmedStatus 360 1 'Trimmed label'
+                $trimmedRejected = $false
+            } catch {
+                $trimmedRejected = $true
+            }
+
             [pscustomobject]@{
                 SingleRejected = $singleRejected
+                NaturalRejected = $naturalRejected
                 WrappedAccepted = $wrappedAccepted
-                InvalidAccepted = $invalidAccepted
+                ScaledRejected = $scaledRejected
+                ScaledAccepted = $scaledAccepted
+                TrimmedRejected = $trimmedRejected
             } | ConvertTo-Json -Compress
             """);
 
@@ -6206,8 +6230,11 @@ public sealed class NativeSmokeRuntimeTests
         var json = run.Output.ReplaceLineEndings("\n").Split('\n').Last(line => line.StartsWith('{'));
         using var document = JsonDocument.Parse(json);
         Assert.True(document.RootElement.GetProperty("SingleRejected").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("NaturalRejected").GetBoolean());
         Assert.True(document.RootElement.GetProperty("WrappedAccepted").GetBoolean());
-        Assert.False(document.RootElement.GetProperty("InvalidAccepted").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("ScaledRejected").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("ScaledAccepted").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("TrimmedRejected").GetBoolean());
     }
 
     [Fact]
@@ -6745,6 +6772,15 @@ public sealed class NativeSmokeRuntimeTests
             "throw \"Container details Inspect width $inspectCardWidth DIP differs from Overview width $overviewCardWidth DIP by $inspectWidthDelta DIP.\"",
             containerDetails, StringComparison.Ordinal);
         var probe = FunctionBody(script, "function Assert-NativeSmokeTextLayoutProbe(");
+        Assert.Contains(
+            "$uiaWidthDip = $UiWidthPixels / $scale",
+            probe, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ([Math]::Abs($uiaWidthDip - $renderedWidth) -gt 2) {",
+            probe, StringComparison.Ordinal);
+        Assert.Contains(
+            "throw \"$Label UIA width $uiaWidthDip DIP does not match rendered width $renderedWidth DIP.\"",
+            probe, StringComparison.Ordinal);
         Assert.Contains(
             "if ($LineCount -le 1 -and $naturalWidth -gt ($renderedWidth + 1)) {",
             probe, StringComparison.Ordinal);
