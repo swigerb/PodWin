@@ -1324,6 +1324,13 @@ function Assert-RawIso8601Timestamp([string] $Raw, [string] $Expected) {
 
 function Resolve-OverviewElement([scriptblock] $Find, $Card, [string] $Description) {
     Scroll-ElementIntoView $Card $Description
+    $element = & $Find
+    if ($element) {
+        Scroll-ElementIntoView $element $Description
+        $element = & $Find
+        if ($null -ne $element) { return $element }
+        throw "$Description disappeared after scrolling it into the viewport."
+    }
     $parent = $Card
     for ($depth = 0; $depth -lt 12 -and $parent; $depth++) {
         try {
@@ -1333,16 +1340,27 @@ function Resolve-OverviewElement([scriptblock] $Find, $Card, [string] $Descripti
         if ($parent -and $parent.TryGetCurrentPattern(
                 [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
                 $scroll.Current.VerticallyScrollable) {
-            $position = if ($Description -like 'Runtime*' -or $Description -like '*Runtime*') { 0 } else { 100 }
-            $scroll.SetScrollPercent(
-                [System.Windows.Automation.ScrollPattern]::NoScroll,
-                $position)
+            $positions = if ($Description -like 'Runtime*' -or $Description -like '*Runtime*') {
+                @(0)
+            } else {
+                @(0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100)
+            }
+            foreach ($position in $positions) {
+                $scroll.SetScrollPercent(
+                    [System.Windows.Automation.ScrollPattern]::NoScroll,
+                    $position)
+                Start-Sleep -Milliseconds 75
+                $element = & $Find
+                if ($element) { break }
+            }
             break
         }
     }
-    $element = & $Find
     if ($null -eq $element) {
-        throw "$Description was not realized after scrolling its overview card."
+        $element = & $Find
+    }
+    if ($null -eq $element) {
+        throw "$Description was not realized while stepping through its overview card."
     }
     Scroll-ElementIntoView $element $Description
     $element = & $Find
@@ -1786,9 +1804,15 @@ function Wait-ForSettingsLayoutToSettle(
     [string] $Description,
     [int] $MinimumStableMilliseconds = 250,
     [int] $MaximumMilliseconds = 3000) {
+    $textScale = [Math]::Max(1.0, (Get-NativeScale).Text)
+    $MaximumMilliseconds = [int][Math]::Min(
+        10000, [Math]::Ceiling($MaximumMilliseconds * $textScale))
     $timer = [Diagnostics.Stopwatch]::StartNew()
     $stableTimer = $null
-    $previous = $null
+    $previousAboutBounds = $null
+    $previousPickerBounds = $null
+    $previousScrollPercent = $null
+    $lastSnapshot = '<none>'
     do {
         $about = By-Id 'SettingsAboutDetails'
         $picker = By-Id 'SettingsAppearancePicker'
@@ -1796,35 +1820,46 @@ function Wait-ForSettingsLayoutToSettle(
         if ($about -and $picker -and $scroll) {
             $aboutBounds = $about.Current.BoundingRectangle
             $pickerBounds = $picker.Current.BoundingRectangle
-            $snapshot = if ($aboutBounds.IsEmpty -or $pickerBounds.IsEmpty) { $null } else {
-                "{0}|{1}|{2:F3}" -f
-                    $aboutBounds, $pickerBounds, (Get-SettingsScrollPercent $scroll)
+            $scrollPercent = Get-SettingsScrollPercent $scroll
+            if (-not $aboutBounds.IsEmpty -or -not $pickerBounds.IsEmpty) {
+                $lastSnapshot = "{0}|{1}|{2:F3}" -f
+                    $aboutBounds, $pickerBounds, $scrollPercent
+                $stableBounds = $previousAboutBounds -and
+                    $previousPickerBounds -and
+                    $previousAboutBounds.Equals($aboutBounds) -and
+                    $previousPickerBounds.Equals($pickerBounds) -and
+                    [Math]::Abs($scrollPercent - $previousScrollPercent) -le 0.01
             }
-            if ($snapshot) {
-                if ($previous -ceq $snapshot) {
-                    if ($null -eq $stableTimer) {
-                        $stableTimer = [Diagnostics.Stopwatch]::StartNew()
-                    }
-                    if ($stableTimer.ElapsedMilliseconds -ge $MinimumStableMilliseconds) {
-                        return
-                    }
-                }
-                else {
-                    $previous = $snapshot
+            else {
+                $lastSnapshot = "<empty bounds>|{0:F3}" -f $scrollPercent
+                $stableBounds = $false
+            }
+            $previousAboutBounds = $aboutBounds
+            $previousPickerBounds = $pickerBounds
+            $previousScrollPercent = $scrollPercent
+            if ($stableBounds) {
+                if ($null -eq $stableTimer) {
                     $stableTimer = [Diagnostics.Stopwatch]::StartNew()
+                }
+                if ($stableTimer.ElapsedMilliseconds -ge $MinimumStableMilliseconds) {
+                    return
                 }
             }
             else {
-                $previous = $null
                 $stableTimer = $null
             }
         }
         else {
-            $previous = $null
+            $lastSnapshot = '<missing element>'
+            $previousAboutBounds = $null
+            $previousPickerBounds = $null
+            $previousScrollPercent = $null
             $stableTimer = $null
         }
         Start-Sleep -Milliseconds 50
     } while ($timer.ElapsedMilliseconds -lt $MaximumMilliseconds)
+    [Console]::Error.WriteLine(
+        "SettingsLayoutSettleFailed; Last=$lastSnapshot")
     throw "$Description did not finish laying out within $MaximumMilliseconds ms."
 }
 
@@ -4038,6 +4073,7 @@ function Assert-LateTermination {
             $warning
         }
     } 'stale Containers snapshot warning after late owned-session termination'
+    Save-DetailsScreenshot 'containers-stale-banner'
     $staleList = Wait-ForUi { By-Id 'ContainerInventory' } 'populated stale container inventory'
     $staleScroll = $staleList.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
     $staleScroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
@@ -12002,7 +12038,9 @@ function Assert-DetailTabStrip([string] $Label, [string] $TabsId, [string[]] $Ta
                 }
             }
             catch {
-                $script:lastDetailTabState = "ReadFailed=$readStep;$($_.Exception.GetType().Name)"
+                if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+                $script:lastDetailTabState =
+                    "ReadUnavailable=$readStep;$($_.Exception.GetType().Name)"
             }
         } "$Label section bar to realize its exact items and one footer Close"
     }

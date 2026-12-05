@@ -81,11 +81,21 @@ public sealed class NativeSmokeRuntimeTests
         // Explicitly allow IDs assembled by code-behind instead of declared literally in XAML.
         var codeBehindAllowlist = new HashSet<string>(StringComparer.Ordinal)
         {
-            "ContainerDetails_", "VolumesRowDetails_", "ImagesRowActions_", "CloseButton",
+            "ContainerDetails_", "VolumesRowDetails_", ImageRowKeys.ActionsPrefix, "CloseButton",
             // Assembled or dynamically assigned from PodWin.App code-behind.
             "AgentSandboxesMcpSetupGuideLink", "ApplyUpdate", "DownloadUpdate",
             "DirectStartupToggle", "ImagesPullOpenButton"
         };
+        var testSource = File.ReadAllText(RepoFile(
+            "tests", "PodWin.Core.Tests", "NativeSmokeRuntimeTests.cs")).ReplaceLineEndings("\n");
+        var allowlistStart = testSource.IndexOf(
+            "var codeBehindAllowlist = new HashSet<string>", StringComparison.Ordinal);
+        var allowlistEnd = testSource.IndexOf("var openerPattern =", allowlistStart,
+            StringComparison.Ordinal);
+        Assert.True(allowlistStart >= 0 && allowlistEnd > allowlistStart);
+        var allowlistSource = testSource[allowlistStart..allowlistEnd];
+        Assert.Contains("ImageRowKeys.ActionsPrefix", allowlistSource, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"ImagesRowActions_\"", allowlistSource, StringComparison.Ordinal);
         var openerPattern = new Regex(
             @"Close-Dialog\s+'[^'\r\n]*'\s+'([^'\r\n]+)'(?<rest>[^\r\n]*)",
             RegexOptions.CultureInvariant);
@@ -189,6 +199,29 @@ public sealed class NativeSmokeRuntimeTests
         Assert.True(run.ExitCode == 0, $"Fake scroll reveal failed: {run.Output}\n{run.Error}");
         using var document = JsonDocument.Parse(run.Output.Trim());
         Assert.True(document.RootElement.GetProperty("Scrolled").GetBoolean());
+    }
+
+    [Fact]
+    public void ContainerOverviewScrollRevealStepsVirtualizedRowsAndRequeriesEachPosition()
+    {
+        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var resolver = FunctionBody(source, "function Resolve-OverviewElement(");
+
+        Assert.Contains(
+            "@(0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100)",
+            resolver, StringComparison.Ordinal);
+        Assert.Contains("foreach ($position in $positions)", resolver, StringComparison.Ordinal);
+        Assert.Contains("Start-Sleep -Milliseconds 75", resolver, StringComparison.Ordinal);
+        var setPosition = resolver.IndexOf(
+            "$scroll.SetScrollPercent(", StringComparison.Ordinal);
+        var requery = resolver.IndexOf(
+            "$element = & $Find", setPosition, StringComparison.Ordinal);
+        Assert.True(setPosition >= 0 && requery > setPosition,
+            "each scroll step must be followed by a fresh virtualization query");
+        Assert.Contains("if ($element) { break }", resolver, StringComparison.Ordinal);
+        Assert.Contains(
+            "$Description was not realized while stepping through its overview card.",
+            resolver, StringComparison.Ordinal);
     }
 
     private static readonly TimeSpan harnessHelperStartupBound = TimeSpan.FromSeconds(60);
@@ -1854,6 +1887,7 @@ public sealed class NativeSmokeRuntimeTests
             ["Wait-ForSettingsLayoutToSettle", "Get-SettingsScrollPercent"],
             """
             Add-Type -AssemblyName WindowsBase
+            function Get-NativeScale { [pscustomobject]@{ Text = 1.0 } }
             $script:round = 0
             $script:resetObserved = $false
             function By-Id([string] $Id) {
@@ -2228,6 +2262,170 @@ public sealed class NativeSmokeRuntimeTests
         var userScrollCall = sections.IndexOf(
             "Assert-AboutRevealHonorsUserScrollWithinOneSecond", StringComparison.Ordinal);
         Assert.True(releaseNotesCall >= 0 && userScrollCall > releaseNotesCall);
+    }
+
+    [Fact]
+    public async Task SettingsLayoutSettleScalesTimeoutAndResetsForScrollChangesBeyondTolerance()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-ForSettingsLayoutToSettle"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $script:poll = 0
+            function Get-NativeScale { [pscustomobject]@{ Text = 2.0 } }
+            function By-Id([string] $Id) {
+                [pscustomobject]@{ Current = [pscustomobject]@{
+                    BoundingRectangle = [System.Windows.Rect]::new(10, 20, 300, 400)
+                } }
+            }
+            function Get-SettingsScrollPattern { [pscustomobject]@{} }
+            function Get-SettingsScrollPercent($Scroll) {
+                $script:poll++
+                if ($script:poll -lt 3) { 10.0 } else { 10.1 }
+            }
+            function Start-Sleep([int] $Milliseconds) {
+                [System.Threading.Thread]::Sleep(60)
+            }
+
+            Wait-ForSettingsLayoutToSettle 'scaled fake layout' 80 250
+            [pscustomobject]@{ Polls = $script:poll } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Scaled settle probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("Polls").GetInt32() >= 6);
+    }
+
+    [Fact]
+    public async Task SettingsLayoutSettleAllowsSmallScrollPercentageDrift()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-ForSettingsLayoutToSettle"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $script:poll = 0
+            function Get-NativeScale { [pscustomobject]@{ Text = 1.0 } }
+            function By-Id([string] $Id) {
+                [pscustomobject]@{ Current = [pscustomobject]@{
+                    BoundingRectangle = [System.Windows.Rect]::new(10, 20, 300, 400)
+                } }
+            }
+            function Get-SettingsScrollPattern { [pscustomobject]@{} }
+            function Get-SettingsScrollPercent($Scroll) {
+                $script:poll++
+                if ($script:poll -lt 3) { 10.0 } else { 10.005 }
+            }
+            function Start-Sleep([int] $Milliseconds) {
+                [System.Threading.Thread]::Sleep(60)
+            }
+
+            Wait-ForSettingsLayoutToSettle 'tolerant fake layout' 80 500
+            [pscustomobject]@{ Polls = $script:poll } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Tolerant settle probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal(4, document.RootElement.GetProperty("Polls").GetInt32());
+    }
+
+    [Fact]
+    public async Task SettingsLayoutSettleRejectsTransientEmptyBounds()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-ForSettingsLayoutToSettle"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $script:poll = 0
+            function Get-NativeScale { [pscustomobject]@{ Text = 2.0 } }
+            function By-Id([string] $Id) {
+                $bounds = if ($script:poll -lt 3) {
+                    [System.Windows.Rect]::Empty
+                } else {
+                    [System.Windows.Rect]::new(10, 20, 300, 400)
+                }
+                [pscustomobject]@{ Current = [pscustomobject]@{ BoundingRectangle = $bounds } }
+            }
+            function Get-SettingsScrollPattern { [pscustomobject]@{} }
+            function Get-SettingsScrollPercent($Scroll) { $script:poll++; 0.0 }
+            function Start-Sleep([int] $Milliseconds) {
+                [System.Threading.Thread]::Sleep(60)
+            }
+
+            Wait-ForSettingsLayoutToSettle 'empty-bound fake layout' 80 240
+            [pscustomobject]@{ Polls = $script:poll } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Empty-bound settle probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("Polls").GetInt32() >= 7);
+    }
+
+    [Fact]
+    public async Task SettingsLayoutSettleAllowsUnrealizedAboutBoundsWithStablePicker()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-ForSettingsLayoutToSettle"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $script:poll = 0
+            function Get-NativeScale { [pscustomobject]@{ Text = 1.0 } }
+            function By-Id([string] $Id) {
+                $bounds = if ($Id -ceq 'SettingsAboutDetails') {
+                    [System.Windows.Rect]::Empty
+                } else {
+                    [System.Windows.Rect]::new(10, 20, 300, 400)
+                }
+                [pscustomobject]@{ Current = [pscustomobject]@{ BoundingRectangle = $bounds } }
+            }
+            function Get-SettingsScrollPattern { [pscustomobject]@{} }
+            function Get-SettingsScrollPercent($Scroll) { $script:poll++; 0.0 }
+            function Start-Sleep([int] $Milliseconds) {
+                [System.Threading.Thread]::Sleep(60)
+            }
+
+            Wait-ForSettingsLayoutToSettle 'collapsed-about fake layout' 80 400
+            [pscustomobject]@{ Polls = $script:poll } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Collapsed-About settle probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("Polls").GetInt32() >= 3);
+    }
+
+    [Fact]
+    public async Task SettingsLayoutSettleThrowsAndDiagnosesWhenNeverStable()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-ForSettingsLayoutToSettle"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $script:poll = 0
+            function Get-NativeScale { [pscustomobject]@{ Text = 1.0 } }
+            function By-Id([string] $Id) {
+                $left = 10 + $script:poll
+                [pscustomobject]@{ Current = [pscustomobject]@{
+                    BoundingRectangle = [System.Windows.Rect]::new($left, 20, 300, 400)
+                } }
+            }
+            function Get-SettingsScrollPattern { [pscustomobject]@{} }
+            function Get-SettingsScrollPercent($Scroll) { $script:poll++; 0.0 }
+            function Start-Sleep([int] $Milliseconds) {
+                [System.Threading.Thread]::Sleep(40)
+            }
+
+            $thrown = $false
+            try {
+                Wait-ForSettingsLayoutToSettle 'never-stable fake layout' 250 100
+            } catch {
+                $thrown = $true
+            }
+            [pscustomobject]@{ Thrown = $thrown } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Never-stable settle probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("Thrown").GetBoolean());
+        Assert.Contains("SettingsLayoutSettleFailed; Last=", run.Error, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -5936,6 +6134,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Test-ElementWithin $tabs $dialogParts.Root", strip, StringComparison.Ordinal);
         Assert.Contains("$dialogParts.Root.FindAll(", strip, StringComparison.Ordinal);
         Assert.DoesNotContain("$window.FindAll(", strip, StringComparison.Ordinal);
+        Assert.Contains("if (-not (Test-UiElementUnavailable $_.Exception)) { throw }",
+            strip, StringComparison.Ordinal);
 
         var geometry = FunctionBody(source, "function Assert-DialogGeometryJourney {");
         Assert.Contains("Overview = @('PublishedPortSchemePicker')",
@@ -5980,6 +6180,83 @@ public sealed class NativeSmokeRuntimeTests
         Assert.DoesNotContain("ContainerDetailsExecTab", source, StringComparison.Ordinal);
         Assert.DoesNotContain("ContainerDetailsStatsTab", source, StringComparison.Ordinal);
         Assert.DoesNotContain("ContainerDetailsFilesTab", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task DetailTabStripReacquiresDialogAndRetriesOnlyAnimationUnavailableReads()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-DetailTabStrip", "Test-UiElementUnavailable"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $script:tabsReads = 0
+            $script:partsReads = 0
+            $script:tabFinds = 0
+            $script:root = [pscustomobject]@{}
+            $script:root | Add-Member ScriptMethod FindAll { @( [pscustomobject]@{} ) }
+            $script:items = @(
+                [pscustomobject]@{ Current = [pscustomobject]@{ AutomationId = 'One' } },
+                [pscustomobject]@{ Current = [pscustomobject]@{ AutomationId = 'Two' } })
+            $script:tabs = [pscustomobject]@{}
+            $script:tabs | Add-Member NoteProperty Current -Value $null
+            $script:tabs | Add-Member ScriptMethod FindAll {
+                $script:tabFinds++
+                @($script:items)
+            }
+            $script:tabs | Add-Member ScriptMethod FindFirst { $null }
+
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+                for ($attempt = 0; $attempt -lt 8; $attempt++) {
+                    $result = & $Condition
+                    if ($result) { return $result }
+                }
+                throw 'Fake UI poll exhausted.'
+            }
+            function By-Id([string] $Id) {
+                $script:tabsReads++
+                $script:tabs.Current = [pscustomobject]@{
+                    IsOffscreen = $script:tabsReads -eq 1
+                    ControlType = [System.Windows.Automation.ControlType]::Group
+                }
+                $script:tabs
+            }
+            function Get-DialogParts {
+                $script:partsReads++
+                if ($script:partsReads -eq 1) {
+                    throw [System.Windows.Automation.ElementNotAvailableException]::new()
+                }
+                [pscustomobject]@{ Root = $script:root }
+            }
+            function Test-ElementWithin($Child, $Root) { $true }
+            function Assert-VisibleBounds($Element, $Span, [string] $Description) { }
+            $script:phase = 'fake'
+            $script:window = [pscustomobject]@{ Current = [pscustomobject]@{
+                BoundingRectangle = [System.Windows.Rect]::new(0, 0, 1000, 1000)
+            } }
+
+            $state = Assert-DetailTabStrip 'Fake details' 'Tabs' @('One', 'Two')
+
+            function Get-DialogParts {
+                throw [InvalidOperationException]::new('not animation')
+            }
+            $unexpectedThrown = $false
+            try {
+                Assert-DetailTabStrip 'Broken details' 'Tabs' @('One', 'Two')
+            } catch [InvalidOperationException] {
+                $unexpectedThrown = $true
+            }
+            [pscustomobject]@{
+                TabsReads = $script:tabsReads
+                PartsReads = $script:partsReads
+                UnexpectedThrown = $unexpectedThrown
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Detail tab-strip probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("TabsReads").GetInt32() >= 4);
+        Assert.True(document.RootElement.GetProperty("PartsReads").GetInt32() >= 2);
+        Assert.True(document.RootElement.GetProperty("UnexpectedThrown").GetBoolean());
     }
 
     [Fact]
@@ -6759,6 +7036,8 @@ public sealed class NativeSmokeRuntimeTests
             "Select-Navigation 'NavigateContainers' 'Containers after late owned-session termination'",
             body, StringComparison.Ordinal);
         Assert.Contains("By-Id 'ContainersStaleSnapshotWarning'", body, StringComparison.Ordinal);
+        Assert.Contains("Save-DetailsScreenshot 'containers-stale-banner'", body,
+            StringComparison.Ordinal);
         Assert.Contains("SetScrollPercent", body, StringComparison.Ordinal);
         Assert.Contains(
             "Select-Navigation 'NavigateContainers' \"stale Containers in $theme\"",
