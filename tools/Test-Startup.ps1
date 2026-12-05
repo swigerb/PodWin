@@ -9865,25 +9865,28 @@ function Format-FocusedElementFailureDetails($Focused, [switch] $IncludeControlT
 
 function Assert-FocusedId([string] $Id, [string] $Description, [switch] $Prefix) {
     $focused = Wait-ForUiOptional {
-        $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
-        if ($focused -and $focused.Current.ProcessId -eq $process.Id) {
-            $focusedId = $focused.Current.AutomationId
-            if ($Prefix) {
-                if ([bool] $focusedId -and $focusedId.StartsWith($Id, [System.StringComparison]::Ordinal)) { return $focused }
+        try {
+            $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+            if ($focused -and $focused.Current.ProcessId -eq $process.Id) {
+                $focusedId = $focused.Current.AutomationId
+                if ($Prefix) {
+                    if ([bool] $focusedId -and $focusedId.StartsWith($Id, [System.StringComparison]::Ordinal)) { return $focused }
+                }
+                elseif ($focusedId -eq $Id) { return $focused }
             }
-            elseif ($focusedId -eq $Id) { return $focused }
-        }
-        $candidate = if ($Prefix) { By-IdPrefix $Id } else { By-Id $Id }
-        if ($candidate -and $candidate.Current.HasKeyboardFocus) { $candidate }
-        $title = By-Id 'PageTitle'
-        if ($title -and [string] $title.Current.ItemStatus -match '(?:^|;)Focus=(?<Id>[^;]*)') {
-            $nativeFocus = $Matches.Id
-            $matchesExpected = if ($Prefix) {
-                $nativeFocus -and $nativeFocus.StartsWith($Id, [StringComparison]::Ordinal)
+            $candidate = if ($Prefix) { By-IdPrefix $Id } else { By-Id $Id }
+            if ($candidate -and $candidate.Current.HasKeyboardFocus) { $candidate }
+            $title = By-Id 'PageTitle'
+            if ($title -and [string] $title.Current.ItemStatus -match '(?:^|;)Focus=(?<Id>[^;]*)') {
+                $nativeFocus = $Matches.Id
+                $matchesExpected = if ($Prefix) {
+                    $nativeFocus -and $nativeFocus.StartsWith($Id, [StringComparison]::Ordinal)
+                }
+                else { $nativeFocus -eq $Id }
+                if ($matchesExpected -and $candidate) { $candidate }
             }
-            else { $nativeFocus -eq $Id }
-            if ($matchesExpected -and $candidate) { $candidate }
         }
+        catch [System.Windows.Automation.ElementNotAvailableException] { $null }
     } ($TimeoutSeconds * 1000)
     if ($focused) { return }
     $actual = try { [System.Windows.Automation.AutomationElement]::FocusedElement } catch { $null }
