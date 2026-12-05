@@ -18,6 +18,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
     private bool synchronizingRows;
     private readonly UISettings uiSettings = new();
     private readonly FocusRestoration pullFocus = new();
+    private readonly ImagesControlsCapState imagesControlsCap = new();
     public ImagesViewModel ViewModel { get; private set; } = null!;
     public bool ShowsImagePull { get; private set; }
     public static InfoBarSeverity OutcomeSeverity(ImagePullOutcome outcome) => outcome switch
@@ -52,7 +53,8 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         RefreshFocusReturn.Attach(RefreshButton);
         RefreshFocusReturn.Attach(ImagePullRefresh);
         BoundedViewport.Attach(ImagesControlsViewport, ImagesLayout,
-            hostHeight => ImagesVerticalBudget.ControlCap(hostHeight, uiSettings.TextScaleFactor));
+            hostHeight => imagesControlsCap.TryApply(
+                hostHeight, uiSettings.TextScaleFactor));
         InventoryColumnHeaders.Attach(ImageInventoryHeader, ImageList);
     }
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -78,12 +80,21 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         base.OnNavigatedFrom(e);
     }
 
-    private void TextScaleFactor_Changed(UISettings sender, object args) =>
+    private void TextScaleFactor_Changed(UISettings sender, object args)
+    {
+        var newScale = uiSettings.TextScaleFactor;
+        if (!imagesControlsCap.ShouldRecompute(newScale))
+            return;
         DispatcherQueue.TryEnqueue(UpdateImagesControlsCap);
+    }
 
-    private void UpdateImagesControlsCap() =>
-        ImagesControlsViewport.MaxHeight = ImagesVerticalBudget.ControlCap(
+    private void UpdateImagesControlsCap()
+    {
+        var cap = imagesControlsCap.TryApply(
             ImagesLayout.ActualHeight, uiSettings.TextScaleFactor);
+        if (cap is { } appliedCap)
+            ImagesControlsViewport.MaxHeight = appliedCap;
+    }
     public static string EmptyStateActionAutomationId(EmptyStateActionKind action) => action switch
     {
         EmptyStateActionKind.Connect => "ImagesConnectSession",
@@ -325,10 +336,16 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
             root.Content is not FrameworkElement content || content.XamlRoot != root)
             return;
 
-        Control target = ImageList;
-        if (ImageList.ContainerFromItem(row) is Control rowContainer)
-            target = FindDescendantByAutomationId<Button>(
-                rowContainer, row.ActionsAutomationId) ?? rowContainer;
+        var target = ImagesFocusRestoration.SelectTarget(
+            row,
+            ViewModel.Items,
+            current =>
+                ImageList.ContainerFromItem(current) is Control actionContainer
+                    ? FindDescendantByAutomationId<Button>(
+                        actionContainer, current.ActionsAutomationId)
+                    : null,
+            current => ImageList.ContainerFromItem(current) as Control,
+            ImagesSearch);
         FocusRestorer.RestoreAfterDialog(
             target, () => XamlRoot, () => pages.AppLifetimeToken.IsCancellationRequested);
     }

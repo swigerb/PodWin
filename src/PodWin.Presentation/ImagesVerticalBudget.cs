@@ -5,15 +5,43 @@ public static class ImagesVerticalBudget
     public const double ShareOfHost = 0.6;
     public const double HeaderHeight = 40;
     public const double RowHeight = 56;
-    public const double StatusHeight = 20;
+    public const double RowSpacing = 20;
 
     public static double ControlCap(double hostHeight, double textScaleFactor)
     {
-        if (!double.IsFinite(hostHeight) || hostHeight <= 0)
-            return 0;
+        return TryControlCap(hostHeight, textScaleFactor, out var cap) ? cap : 0;
+    }
 
-        var scale = double.IsFinite(textScaleFactor) ? Math.Max(1, textScaleFactor) : 1;
-        var listRoom = (HeaderHeight + RowHeight + StatusHeight) * scale;
-        return Math.Max(0, Math.Min(hostHeight * ShareOfHost, hostHeight - listRoom));
+    public static bool TryControlCap(double hostHeight, double textScaleFactor, out double cap)
+    {
+        if (!double.IsFinite(hostHeight) || hostHeight <= 0)
+        {
+            cap = 0;
+            return false;
+        }
+
+        var scale = NormalizeScale(textScaleFactor);
+        var listRoom = (HeaderHeight + RowHeight + RowSpacing) * scale;
+        cap = Math.Max(0, Math.Min(hostHeight * ShareOfHost, hostHeight - listRoom));
+        return true;
+    }
+
+    public static bool ShouldRecomputeForScaleChange(
+        double appliedTextScaleFactor,
+        double newTextScaleFactor)
+    {
+        if (double.IsNaN(appliedTextScaleFactor))
+            return true;
+
+        var applied = NormalizeScale(appliedTextScaleFactor);
+        var next = NormalizeScale(newTextScaleFactor);
+        return Math.Abs(applied - next) > 0.0001;
+    }
+
+    private static double NormalizeScale(double textScaleFactor)
+    {
+        if (!double.IsFinite(textScaleFactor))
+            return 1;
+        return Math.Max(1, textScaleFactor);
     }
 }
