@@ -10128,9 +10128,7 @@ public sealed class NativeSmokeRuntimeTests
         var updateStatus = FunctionBody(harness, "function Wait-UpdateStatus(");
         var appearance = FunctionBody(harness, "function Set-DialogAppearance(");
 
-        Assert.Contains("$offscreenStatus = Wait-ForUi { By-Name 'Update status' }", updateStatus,
-            StringComparison.Ordinal);
-        Assert.Contains("Scroll-ElementIntoView $offscreenStatus $What", updateStatus,
+        Assert.Contains("Wait-InViewport { By-Name 'Update status' } $What -PreserveFocus", updateStatus,
             StringComparison.Ordinal);
         Assert.Contains("if ($ConsentPreview)", appearance, StringComparison.Ordinal);
         Assert.Contains("Start-Sleep -Milliseconds 500", appearance, StringComparison.Ordinal);
