@@ -36,21 +36,48 @@ public sealed class TitleBarLayoutTests
         Assert.Equal(expected, TitleBarLayout.ShowsSearchLabel(widthDip));
 
     [Theory]
-    [InlineData(603, 240, 1184, false, 603)]
-    [InlineData(988, 180, 1184, false, 988)]
-    [InlineData(603, 240, 1184, true, 341)]
-    [InlineData(988, 180, 1184, true, 16)]
-    public void PassthroughRegionLeftMirrorsForRightToLeft(
+    [InlineData(603, 843, 1184, false, 603, 843)]
+    [InlineData(988, 1168, 1184, false, 988, 1168)]
+    [InlineData(603, 843, 1184, true, 341, 581)]
+    [InlineData(988, 1168, 1184, true, 16, 196)]
+    public void PassthroughRegionEdgesMirrorForRightToLeft(
         int left,
-        int width,
+        int right,
         int contentWidth,
         bool rightToLeft,
-        int expected) =>
-        Assert.Equal(expected, TitleBarLayout.MirrorRegionLeft(
+        int expectedLeft,
+        int expectedRight) =>
+        Assert.Equal((expectedLeft, expectedRight), TitleBarLayout.MirrorRegionEdges(
             left,
-            width,
+            right,
             contentWidth,
             rightToLeft));
+
+    [Theory]
+    [InlineData(100.2, 180.6, 1.25, 1001, 775, 876)]
+    [InlineData(100.2, 180.6, 1.5, 1001, 730, 851)]
+    [InlineData(100.2, 180.6, 2.0, 1001, 639, 801)]
+    public void MirroredPhysicalRegionUsesBothRoundedEdges(
+        double firstX,
+        double secondX,
+        double scale,
+        int clientWidth,
+        int expectedLeft,
+        int expectedRight)
+    {
+        var actual = TitleBarLayout.PassthroughRegion(
+            firstX,
+            8.1,
+            secondX,
+            48.1,
+            scale,
+            clientWidth,
+            101,
+            rightToLeft: true);
+
+        Assert.Equal(expectedLeft, actual.Left);
+        Assert.Equal(expectedRight, actual.Left + actual.Width);
+    }
 
     [Theory]
     [InlineData(24.2, 8.1, 264.2, 48.1, 1.0, 800, 100, false, 24, 8, 241, 41)]
@@ -82,6 +109,18 @@ public sealed class TitleBarLayoutTests
             rightToLeft);
 
         Assert.Equal((expectedLeft, expectedTop, expectedWidth, expectedHeight), actual);
+    }
+
+    [Fact]
+    public void ClippedLayoutSlotWinsOverMaxWidthBackedActualSize()
+    {
+        var actual = TitleBarLayout.ClippedElementSize(
+            actualWidth: 280,
+            actualHeight: 44,
+            layoutSlotWidth: 250,
+            layoutSlotHeight: 44);
+
+        Assert.Equal((250, 44), actual);
     }
 
     [Fact]

@@ -7934,6 +7934,7 @@ function Assert-ContainerDetails {
 }
 
 function Get-ListItems($List) {
+    if ($null -eq $List) { return @() }
     $deadline = [DateTime]::UtcNow.AddSeconds(2)
     while ($true) {
         $condition = [System.Windows.Automation.AndCondition]::new(
@@ -7957,6 +7958,17 @@ function Get-RealizedListItems($List) {
     $condition = [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem)
     @($List.FindAll([System.Windows.Automation.TreeScope]::Children, $condition))
+}
+
+function Assert-ImageRealizedRowMinimum(
+    $List,
+    [int] $Minimum,
+    [string] $Description) {
+    $rows = @(Wait-ForUi {
+        $current = @(Get-RealizedListItems $List)
+        if ($current.Count -ge $Minimum) { $current }
+    } "$Description to realize at least $Minimum image rows")
+    Write-Host "PASS: $Description realized $($rows.Count) image rows (minimum $Minimum)."
 }
 
 function Get-RowTexts($Row) {
@@ -8693,7 +8705,8 @@ function Assert-LargeInventory {
     $script:phase = 'images unchanged refresh retention'
     Select-Navigation 'NavigateImages' 'Images navigation after containers refresh retention'
     $null = Wait-ForUi { $title = By-Id 'PageTitle'; $title -and $title.Current.Name -eq 'Images' } 'the Images page'
-    $null = Assert-InventoryViewport 'ImageInventory'
+    $imageList = Assert-InventoryViewport 'ImageInventory'
+    Assert-ImageRealizedRowMinimum $imageList 2 'LargeInventory Images Text200'
     Assert-PinnedInventory 'Images' 'ImageInventoryHeader' 'ImageInventory'
     Assert-CompactUnknownImageUsage (By-Id 'ImageInventory')
     $largeImageTrace = "$connectedTrace,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images"
@@ -9300,6 +9313,7 @@ function Assert-PseudoLocaleImageEnvironmentFit {
     Select-Navigation 'NavigateImages' 'pseudo-localized Images navigation'
     $null = Wait-ForUi { By-Id 'ImagesPageReady' } 'pseudo image inventory'
     $imageList = Wait-ForUi { By-Id 'ImageInventory' } 'pseudo image inventory list'
+    Assert-ImageRealizedRowMinimum $imageList 1 'Pseudo-locale Images at 900x640 Text200'
     $smokeImage = Wait-ForUi {
         $row = Find-RowByText $imageList 'smoke'
         if ($row -and (Test-VisibleBounds $row $imageList.Current.BoundingRectangle)) { $row }
@@ -9865,25 +9879,28 @@ function Format-FocusedElementFailureDetails($Focused, [switch] $IncludeControlT
 
 function Assert-FocusedId([string] $Id, [string] $Description, [switch] $Prefix) {
     $focused = Wait-ForUiOptional {
-        $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
-        if ($focused -and $focused.Current.ProcessId -eq $process.Id) {
-            $focusedId = $focused.Current.AutomationId
-            if ($Prefix) {
-                if ([bool] $focusedId -and $focusedId.StartsWith($Id, [System.StringComparison]::Ordinal)) { return $focused }
+        try {
+            $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+            if ($focused -and $focused.Current.ProcessId -eq $process.Id) {
+                $focusedId = $focused.Current.AutomationId
+                if ($Prefix) {
+                    if ([bool] $focusedId -and $focusedId.StartsWith($Id, [System.StringComparison]::Ordinal)) { return $focused }
+                }
+                elseif ($focusedId -eq $Id) { return $focused }
             }
-            elseif ($focusedId -eq $Id) { return $focused }
-        }
-        $candidate = if ($Prefix) { By-IdPrefix $Id } else { By-Id $Id }
-        if ($candidate -and $candidate.Current.HasKeyboardFocus) { $candidate }
-        $title = By-Id 'PageTitle'
-        if ($title -and [string] $title.Current.ItemStatus -match '(?:^|;)Focus=(?<Id>[^;]*)') {
-            $nativeFocus = $Matches.Id
-            $matchesExpected = if ($Prefix) {
-                $nativeFocus -and $nativeFocus.StartsWith($Id, [StringComparison]::Ordinal)
+            $candidate = if ($Prefix) { By-IdPrefix $Id } else { By-Id $Id }
+            if ($candidate -and $candidate.Current.HasKeyboardFocus) { $candidate }
+            $title = By-Id 'PageTitle'
+            if ($title -and [string] $title.Current.ItemStatus -match '(?:^|;)Focus=(?<Id>[^;]*)') {
+                $nativeFocus = $Matches.Id
+                $matchesExpected = if ($Prefix) {
+                    $nativeFocus -and $nativeFocus.StartsWith($Id, [StringComparison]::Ordinal)
+                }
+                else { $nativeFocus -eq $Id }
+                if ($matchesExpected -and $candidate) { $candidate }
             }
-            else { $nativeFocus -eq $Id }
-            if ($matchesExpected -and $candidate) { $candidate }
         }
+        catch [System.Windows.Automation.ElementNotAvailableException] { $null }
     } ($TimeoutSeconds * 1000)
     if ($focused) { return }
     $actual = try { [System.Windows.Automation.AutomationElement]::FocusedElement } catch { $null }

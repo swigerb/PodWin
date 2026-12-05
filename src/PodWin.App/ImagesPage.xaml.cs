@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using PodWin.Core;
 using PodWin.Presentation;
+using Windows.UI.ViewManagement;
 
 namespace PodWin.App;
 
@@ -15,6 +16,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
 {
     private ShellPages pages = null!;
     private bool synchronizingRows;
+    private readonly UISettings uiSettings = new();
     private readonly FocusRestoration pullFocus = new();
     public ImagesViewModel ViewModel { get; private set; } = null!;
     public bool ShowsImagePull { get; private set; }
@@ -49,7 +51,8 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         NavigationCacheMode = NavigationCacheMode.Required;
         RefreshFocusReturn.Attach(RefreshButton);
         RefreshFocusReturn.Attach(ImagePullRefresh);
-        BoundedViewport.Attach(ImagesControlsViewport, ImagesLayout);
+        BoundedViewport.Attach(ImagesControlsViewport, ImagesLayout,
+            hostHeight => ImagesVerticalBudget.ControlCap(hostHeight, uiSettings.TextScaleFactor));
         InventoryColumnHeaders.Attach(ImageInventoryHeader, ImageList);
     }
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -60,17 +63,27 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         ViewModel = pages.Main.Images;
         ViewModel.PropertyChanged += Images_PropertyChanged;
         ViewModel.Pull.PropertyChanged += Pull_PropertyChanged;
+        uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
         UpdatePullOpenAccent();
         Bindings.Update();
         SynchronizeRows();
+        UpdateImagesControlsCap();
     }
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         pullFocus.Cancel();
         ViewModel.Pull.PropertyChanged -= Pull_PropertyChanged;
         ViewModel.PropertyChanged -= Images_PropertyChanged;
+        uiSettings.TextScaleFactorChanged -= TextScaleFactor_Changed;
         base.OnNavigatedFrom(e);
     }
+
+    private void TextScaleFactor_Changed(UISettings sender, object args) =>
+        DispatcherQueue.TryEnqueue(UpdateImagesControlsCap);
+
+    private void UpdateImagesControlsCap() =>
+        ImagesControlsViewport.MaxHeight = ImagesVerticalBudget.ControlCap(
+            ImagesLayout.ActualHeight, uiSettings.TextScaleFactor);
     public static string EmptyStateActionAutomationId(EmptyStateActionKind action) => action switch
     {
         EmptyStateActionKind.Connect => "ImagesConnectSession",
@@ -301,8 +314,38 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
                 RequestedTheme = ActualTheme
             }, prepare: selectUsedBy ? details => details.SelectUsedByTab() : null,
             pages.AppLifetimeToken);
+        RestoreImageDetailsFocus(row);
         if (shown && selected is { } container)
             pages.ShowContainer(container);
+    }
+
+    private void RestoreImageDetailsFocus(ImageListItem row)
+    {
+        if (!IsLoaded || XamlRoot is not { } root ||
+            root.Content is not FrameworkElement content || content.XamlRoot != root)
+            return;
+
+        Control target = ImageList;
+        if (ImageList.ContainerFromItem(row) is Control rowContainer)
+            target = FindDescendantByAutomationId<Button>(
+                rowContainer, row.ActionsAutomationId) ?? rowContainer;
+        FocusRestorer.RestoreAfterDialog(
+            target, () => XamlRoot, () => pages.AppLifetimeToken.IsCancellationRequested);
+    }
+
+    private static T? FindDescendantByAutomationId<T>(
+        DependencyObject root, string automationId) where T : Control
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            var child = VisualTreeHelper.GetChild(root, index);
+            if (child is T control &&
+                AutomationProperties.GetAutomationId(control) == automationId)
+                return control;
+            if (FindDescendantByAutomationId<T>(child, automationId) is { } descendant)
+                return descendant;
+        }
+        return null;
     }
 
     // Pull image… opens a dialog that only collects the reference. A pull is dispatched solely by
