@@ -660,6 +660,49 @@ public sealed class ContainerDetailsTests
         Assert.Contains("raw inspect JSON", revealTooltip, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void InspectCardHeadingsOwnRowsSeparateFromActions()
+    {
+        XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var dialog = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "ContainerDetailsDialog.xaml"));
+
+        AssertHeadingOwnsRow(
+            dialog, "ContainerDetailsEnvironmentVariablesHeading",
+            "ContainerDetailsReveal", "ContainerDetailsCopyAll");
+        AssertHeadingOwnsRow(
+            dialog, "ContainerDetailsRawInspectJsonHeading",
+            "ContainerDetailsCopyJson");
+
+        void AssertHeadingOwnsRow(
+            XDocument document,
+            string headingUid,
+            params string[] actionIds)
+        {
+            var heading = Assert.Single(document.Descendants(presentation + "TextBlock"),
+                element => (string?)element.Attribute(xaml + "Uid") == headingUid);
+            Assert.Equal("WrapWholeWords", (string?)heading.Attribute("TextWrapping"));
+            var header = Assert.IsAssignableFrom<XElement>(heading.Parent);
+            Assert.Equal("Grid", header.Name.LocalName);
+            Assert.DoesNotContain(header.Elements(presentation + "Grid.ColumnDefinitions")
+                .Descendants(presentation + "ColumnDefinition"),
+                column => (string?)column.Attribute("Width") == "*");
+
+            foreach (var id in actionIds)
+            {
+                var action = Assert.Single(document.Descendants(presentation + "Button"),
+                    element => (string?)element.Attribute("AutomationProperties.AutomationId") == id);
+                var headerChild = action.AncestorsAndSelf().Single(element => element.Parent == header);
+                Assert.NotEqual(GridRow(heading), GridRow(headerChild));
+            }
+        }
+
+        static int GridRow(XElement element) =>
+            int.Parse((string?)element.Attribute("Grid.Row") ?? "0",
+                System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     private static ContainerDetailsViewModel CreateViewModel(
         Func<CancellationToken, Task<string>> readInspect) =>
         new(new KeyStrings(), readInspect);
