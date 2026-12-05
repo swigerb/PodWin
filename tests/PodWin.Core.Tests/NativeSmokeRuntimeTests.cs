@@ -11373,11 +11373,15 @@ public sealed class NativeSmokeRuntimeTests
             "[string] $TextResourceKey = 'SessionPickerNoExternalSessions'",
             assertion, StringComparison.Ordinal);
         Assert.Contains(
-            "Get-ExpectedUiText (Get-ResourceValue $TextResourceKey -Language $Language)",
+            "$resourceLanguage = if ($Language -and $Language -ine 'qps-ploc') { $Language } else { 'en-US' }",
             assertion,
             StringComparison.Ordinal);
         Assert.Contains(
-            "Get-ResourceValue 'SessionPickerHeaderText' -Language $Language",
+            "Get-ExpectedUiText (Get-ResourceValue $TextResourceKey -Language $resourceLanguage)",
+            assertion,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Get-ResourceValue 'SessionPickerHeaderText' -Language $resourceLanguage",
             assertion, StringComparison.Ordinal);
         Assert.Contains("$picker.Current.IsEnabled", assertion, StringComparison.Ordinal);
         Assert.Contains("Current.HelpText", assertion, StringComparison.Ordinal);
@@ -11394,39 +11398,89 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(
             "Assert-StoppedOwnedSessionFlyout 'empty-picker owned session stopped' $true",
             harness, StringComparison.Ordinal);
-        Assert.Single(Regex.Matches(
-            harness,
-            @"(?m)^function Assert-EmptySessionPicker\(",
-            RegexOptions.CultureInvariant).Cast<Match>());
+    }
+
+    [Fact]
+    public async Task EmptyPickerHarnessHasOneAstDefinitionPerExtractedFunction()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-ResourceValue", "Get-PseudoText", "Get-ExpectedUiText", "Assert-EmptySessionPicker"],
+            """
+            $expectedNames = @(
+                'Get-ResourceValue',
+                'Get-PseudoText',
+                'Get-ExpectedUiText',
+                'Assert-EmptySessionPicker'
+            )
+            $emptyPickerTokens = $null
+            $emptyPickerErrors = $null
+            $definitionAst = [System.Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref]$emptyPickerTokens, [ref]$emptyPickerErrors)
+            if ($emptyPickerErrors.Count -ne 0) {
+                throw "Harness parse failed: $($emptyPickerErrors -join '; ')"
+            }
+            foreach ($expectedName in $expectedNames) {
+                $matches = @($definitionAst.FindAll(
+                    {
+                        param($node)
+                        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                        $node.Name.Equals($expectedName, [StringComparison]::OrdinalIgnoreCase)
+                    },
+                    $true))
+                if ($matches.Count -ne 1) {
+                    throw "$expectedName has $($matches.Count) function definitions; expected exactly one."
+                }
+            }
+            """);
+
+        Assert.True(
+            run.ExitCode == 0,
+            $"Empty picker definition pin failed: {run.Output}\n{run.Error}");
     }
 
     [Fact]
     public Task EmptyPickerHarnessRejectsTheWrongName() =>
-        AssertEmptyPickerBehaviorAsync("wrong-name", "name was");
+        EmptyPicker205AssertBehaviorAsync("wrong-name", "name was");
 
     [Fact]
     public Task EmptyPickerHarnessRejectsAnEnabledPicker() =>
-        AssertEmptyPickerBehaviorAsync("enabled", "must be disabled");
+        EmptyPicker205AssertBehaviorAsync("enabled", "must be disabled");
 
     [Fact]
     public Task EmptyPickerHarnessRejectsAnOverlappingHeader() =>
-        AssertEmptyPickerBehaviorAsync("overlap", "intersects its header");
+        EmptyPicker205AssertBehaviorAsync("overlap", "intersects its header");
 
     [Fact]
     public Task EmptyPickerHarnessRejectsAPickerAboveTheHeaderBottom() =>
-        AssertEmptyPickerBehaviorAsync("above-header", "intersects its header");
+        EmptyPicker205AssertBehaviorAsync("above-header", "intersects its header");
+
+    [Fact]
+    public Task EmptyPickerHarnessAcceptsPickerTopAtHeaderBottom() =>
+        EmptyPicker205AssertBehaviorAsync("top-at-header-bottom", shouldThrow: false);
+
+    [Fact]
+    public Task EmptyPickerHarnessRejectsPickerHalfPixelAboveHeaderBottom() =>
+        EmptyPicker205AssertBehaviorAsync("half-pixel-above-header", "intersects its header");
 
     [Fact]
     public Task EmptyPickerHarnessRejectsEnglishTextForGerman() =>
-        AssertEmptyPickerBehaviorAsync("english-for-german", "name was", language: "de-DE");
+        EmptyPicker205AssertBehaviorAsync("english-for-german", "name was", language: "de-DE");
 
     [Fact]
-    public Task EmptyPickerHarnessAcceptsACorrectFake() =>
-        AssertEmptyPickerBehaviorAsync("correct", shouldThrow: false);
+    public Task EmptyPickerHarnessAcceptsEnglishWithUnsetLanguage() =>
+        EmptyPicker205AssertBehaviorAsync("correct", language: null, shouldThrow: false);
 
     [Fact]
     public Task EmptyPickerHarnessPreservesPseudoLocaleText() =>
-        AssertEmptyPickerBehaviorAsync("correct", shouldThrow: false, pseudoLocale: true);
+        EmptyPicker205AssertBehaviorAsync("correct", language: null, pseudoLocale: true, shouldThrow: false);
+
+    [Fact]
+    public Task EmptyPickerHarnessAcceptsPseudoLocaleAlias() =>
+        EmptyPicker205AssertBehaviorAsync("correct", language: "qps-ploc", pseudoLocale: true, shouldThrow: false);
+
+    [Fact]
+    public Task EmptyPickerHarnessAcceptsCorrectGermanText() =>
+        EmptyPicker205AssertBehaviorAsync("correct", language: "de-DE", shouldThrow: false);
 
     [Fact]
     public void PrerequisiteRetryHarnessPinsTheFailedSessionPickerState()
@@ -12456,15 +12510,17 @@ public sealed class NativeSmokeRuntimeTests
     private static string NormalizeWhitespace(string text) =>
         Regex.Replace(text.ReplaceLineEndings(" "), @"\s+", " ", RegexOptions.CultureInvariant).Trim();
 
-    private static async Task AssertEmptyPickerBehaviorAsync(
+    private static async Task EmptyPicker205AssertBehaviorAsync(
         string fakeKind,
         string? expectedThrowText = null,
-        string language = "en-US",
+        string? language = "en-US",
         bool pseudoLocale = false,
         bool shouldThrow = true)
     {
+        var toolsPath = RepoFile("tools").Replace("'", "''");
+        var languageValue = language is null ? "$null" : $"'{language.Replace("'", "''")}'";
         var run = await RunExtractedHarnessFunctionsAsync(
-            ["Assert-EmptySessionPicker"],
+            ["Get-ResourceValue", "Get-PseudoText", "Get-ExpectedUiText", "Assert-EmptySessionPicker"],
             $$"""
             Add-Type -AssemblyName WindowsBase
 
@@ -12483,23 +12539,29 @@ public sealed class NativeSmokeRuntimeTests
                 [int[]] GetRuntimeId() { return $this.Identity }
             }
 
-            $Language = '{{language}}'
+            $realHarnessTokens = $null
+            $realHarnessErrors = $null
+            $realHarnessAst = [System.Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref]$realHarnessTokens, [ref]$realHarnessErrors)
+            if ($realHarnessErrors.Count -ne 0) {
+                throw "Harness parse failed: $($realHarnessErrors -join '; ')"
+            }
+            foreach ($realName in @('Get-ResourceValue', 'Get-PseudoText')) {
+                $realFunction = $realHarnessAst.Find(
+                    {
+                        param($node)
+                        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                        $node.Name -ceq $realName
+                    },
+                    $true)
+                if (-not $realFunction) { throw "$realName was not found in the harness." }
+                . ([scriptblock]::Create(
+                    $realFunction.Extent.Text.Replace('$PSScriptRoot', "'{{toolsPath}}'")))
+            }
+
+            $Language = {{languageValue}}
             $PseudoLocale = {{(pseudoLocale ? "$true" : "$false")}}
             $EvidenceDirectory = $null
-
-            function Get-ResourceValue([string] $Name, [string] $Language = 'en-US') {
-                if ($Language -ceq 'de-DE') {
-                    if ($Name -ceq 'SessionPickerHeaderText') { return 'Bestehende WSLc-Sitzung' }
-                    return 'Keine externen WSLc-Sitzungen gefunden'
-                }
-                if ($Name -ceq 'SessionPickerHeaderText') { return 'Existing WSLc session' }
-                return 'No external WSLc sessions discovered'
-            }
-
-            function Get-ExpectedUiText([string] $Text) {
-                if ($PseudoLocale) { return "pseudo:$Text" }
-                return $Text
-            }
 
             function New-FakeRect([double] $Top, [double] $Bottom, [bool] $Intersects) {
                 $rect = [pscustomobject]@{
@@ -12524,16 +12586,15 @@ public sealed class NativeSmokeRuntimeTests
                 throw "Unexpected fake element '$Id'."
             }
 
-            $pickerName = if ($PseudoLocale) {
-                'pseudo:No external WSLc sessions discovered'
+            $fakeResourceLanguage = if ($Language -and $Language -ine 'qps-ploc') {
+                $Language
             } else {
-                'No external WSLc sessions discovered'
+                'en-US'
             }
-            $headerName = if ($PseudoLocale) {
-                'pseudo:Existing WSLc session'
-            } else {
-                'Existing WSLc session'
-            }
+            $pickerName = Get-ExpectedUiText (
+                Get-ResourceValue 'SessionPickerNoExternalSessions' -Language $fakeResourceLanguage)
+            $headerName = Get-ExpectedUiText (
+                Get-ResourceValue 'SessionPickerHeaderText' -Language $fakeResourceLanguage)
             $enabled = $false
             $pickerRect = New-FakeRect 24 44 $false
             $headerRect = New-FakeRect 0 20 $false
@@ -12543,9 +12604,11 @@ public sealed class NativeSmokeRuntimeTests
                 'enabled' { $enabled = $true }
                 'overlap' { $pickerRect = New-FakeRect 24 44 $true }
                 'above-header' { $pickerRect = New-FakeRect 18 38 $false }
+                'top-at-header-bottom' { $pickerRect = New-FakeRect 20 40 $false }
+                'half-pixel-above-header' { $pickerRect = New-FakeRect 19.5 39.5 $false }
                 'english-for-german' {
-                    $pickerName = 'No external WSLc sessions discovered'
-                    $headerName = 'Existing WSLc session'
+                    $pickerName = Get-ResourceValue 'SessionPickerNoExternalSessions' -Language 'en-US'
+                    $headerName = Get-ResourceValue 'SessionPickerHeaderText' -Language 'en-US'
                 }
                 'correct' {}
                 default { throw "Unknown fake kind '$_'." }
