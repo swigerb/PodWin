@@ -6970,25 +6970,90 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task ImagePullHarnessPinsVisibleBoundsToleranceDelegationByAst()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-VisibleBounds", "Test-BoundsInViewport", "Test-RectInside"],
+            """
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref] $tokens, [ref] $errors)
+            if ($errors.Count -ne 0) { throw ($errors | Out-String) }
+            $visible = $ast.Find({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                    $node.Name -ceq 'Test-VisibleBounds'
+            }, $true)
+            if (-not $visible) { throw 'Test-VisibleBounds was not found.' }
+            $commands = @($visible.Body.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -ceq 'Test-BoundsInViewport'
+            }, $true))
+            if ($commands.Count -ne 1) {
+                throw "Expected one bounds helper call, found $($commands.Count)."
+            }
+            $returns = @($visible.Body.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.ReturnStatementAst]
+            }, $true) | ForEach-Object { $_.Extent.Text } | Sort-Object)
+            [pscustomobject]@{
+                Arguments = @($commands[0].CommandElements | Select-Object -Skip 1 |
+                    ForEach-Object { $_.Extent.Text })
+                Returns = $returns
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Visible bounds delegation AST pin failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal(
+            ["$bounds", "$ViewportRect", "-UseRoundingTolerance:$UseRoundingTolerance"],
+            document.RootElement.GetProperty("Arguments").EnumerateArray()
+                .Select(value => value.GetString()));
+        Assert.Equal(
+            ["return $false", "return Test-BoundsInViewport $bounds $ViewportRect -UseRoundingTolerance:$UseRoundingTolerance"],
+            document.RootElement.GetProperty("Returns").EnumerateArray()
+                .Select(value => value.GetString()));
+    }
+
+    [Fact]
     public async Task ImagePullSignpostRoundingToleranceRejectsOutsideBounds()
     {
         var run = await RunExtractedHarnessFunctionsAsync(
-            ["Test-RectInside"],
+            ["Test-BoundsInViewport", "Test-RectInside"],
             """
             Add-Type -AssemblyName WindowsBase
             $card = [System.Windows.Rect]::new(685, 411, 549, 150)
             [pscustomobject]@{
-                InsideByOnePixel = Test-RectInside `
+                OnePixelStrict = Test-BoundsInViewport `
                     ([System.Windows.Rect]::new(686, 534, 549, 16)) $card
-                OutsideByTwoPixels = Test-RectInside `
-                    ([System.Windows.Rect]::new(687, 534, 549, 16)) $card
+                OnePixelTolerant = Test-BoundsInViewport `
+                    ([System.Windows.Rect]::new(686, 534, 549, 16)) $card -UseRoundingTolerance
+                TwoPixelsRightTolerant = Test-BoundsInViewport `
+                    ([System.Windows.Rect]::new(687, 534, 549, 16)) $card -UseRoundingTolerance
+                TwoPixelsBottomTolerant = Test-BoundsInViewport `
+                    ([System.Windows.Rect]::new(685, 545, 549, 18)) $card -UseRoundingTolerance
+                EmptyStrict = Test-BoundsInViewport ([System.Windows.Rect]::Empty) $card
+                EmptyTolerant = Test-BoundsInViewport `
+                    ([System.Windows.Rect]::Empty) $card -UseRoundingTolerance
+                InsideStrict = Test-BoundsInViewport `
+                    ([System.Windows.Rect]::new(685, 534, 549, 16)) $card
+                InsideTolerant = Test-BoundsInViewport `
+                    ([System.Windows.Rect]::new(685, 534, 549, 16)) $card -UseRoundingTolerance
             } | ConvertTo-Json -Compress
             """);
 
         Assert.True(run.ExitCode == 0, $"Image pull tolerance behavior failed: {run.Output}\n{run.Error}");
         using var document = JsonDocument.Parse(run.Output.Trim());
-        Assert.True(document.RootElement.GetProperty("InsideByOnePixel").GetBoolean());
-        Assert.False(document.RootElement.GetProperty("OutsideByTwoPixels").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("OnePixelStrict").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("OnePixelTolerant").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("TwoPixelsRightTolerant").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("TwoPixelsBottomTolerant").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("EmptyStrict").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("EmptyTolerant").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("InsideStrict").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("InsideTolerant").GetBoolean());
     }
 
     [Fact]
@@ -6998,16 +7063,32 @@ public sealed class NativeSmokeRuntimeTests
             ["Assert-ImagePullSignpostNoOverlap"],
             """
             Add-Type -AssemblyName WindowsBase
-            try {
-                Assert-ImagePullSignpostNoOverlap `
-                    ([System.Windows.Rect]::new(0, 0, 10, 10)) `
-                    ([System.Windows.Rect]::new(5, 5, 10, 10)) `
-                    ([System.Windows.Rect]::new(20, 20, 10, 10)) `
-                    ([System.Windows.Rect]::new(30, 30, 10, 10)) | Out-Null
-                $caught = '<none>'
-            }
-            catch {
-                $caught = $_.Exception.Message
+            $cases = @(
+                @(
+                    [System.Windows.Rect]::new(0, 0, 10, 10),
+                    [System.Windows.Rect]::new(5, 5, 10, 10),
+                    [System.Windows.Rect]::new(20, 20, 10, 10),
+                    [System.Windows.Rect]::new(30, 30, 10, 10)),
+                @(
+                    [System.Windows.Rect]::new(0, 0, 10, 10),
+                    [System.Windows.Rect]::new(20, 20, 10, 10),
+                    [System.Windows.Rect]::new(5, 5, 10, 10),
+                    [System.Windows.Rect]::new(30, 30, 10, 10)),
+                @(
+                    [System.Windows.Rect]::new(0, 0, 10, 10),
+                    [System.Windows.Rect]::new(20, 20, 10, 10),
+                    [System.Windows.Rect]::new(30, 30, 10, 10),
+                    [System.Windows.Rect]::new(5, 5, 10, 10)))
+            $caught = @()
+            foreach ($case in $cases) {
+                try {
+                    Assert-ImagePullSignpostNoOverlap $case[0] $case[1] $case[2] $case[3] |
+                        Out-Null
+                    $caught += '<none>'
+                }
+                catch {
+                    $caught += $_.Exception.Message
+                }
             }
             [pscustomobject]@{ Caught = $caught } | ConvertTo-Json -Compress
             """);
@@ -7016,6 +7097,47 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(
             "Image pull signpost overlaps dialog content: reference=True; review=False; close=False.",
             run.Output, StringComparison.Ordinal);
+        Assert.Contains(
+            "Image pull signpost overlaps dialog content: reference=False; review=True; close=False.",
+            run.Output, StringComparison.Ordinal);
+        Assert.Contains(
+            "Image pull signpost overlaps dialog content: reference=False; review=False; close=True.",
+            run.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ImagePullSignpostOverlapGuardRejectsEmptyBounds()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-ImagePullSignpostNoOverlap"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $empty = [System.Windows.Rect]::Empty
+            $valid = [System.Windows.Rect]::new(0, 0, 10, 10)
+            $cases = @(
+                @($empty, $valid, $valid, $valid),
+                @($valid, $empty, $valid, $valid),
+                @($valid, $valid, $empty, $valid),
+                @($valid, $valid, $valid, $empty))
+            $caught = @()
+            foreach ($case in $cases) {
+                try {
+                    Assert-ImagePullSignpostNoOverlap $case[0] $case[1] $case[2] $case[3] |
+                        Out-Null
+                    $caught += '<none>'
+                }
+                catch {
+                    $caught += $_.Exception.Message
+                }
+            }
+            [pscustomobject]@{ Caught = $caught } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Image pull empty bounds guard failed: {run.Output}\n{run.Error}");
+        foreach (var name in new[] { "signpost", "reference", "review", "close" })
+            Assert.Contains(
+                $"Image pull signpost overlap check requires positive {name} bounds.",
+                run.Output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -8510,7 +8632,13 @@ public sealed class NativeSmokeRuntimeTests
 
         Assert.DoesNotContain("$texts[", alignment, StringComparison.Ordinal);
         Assert.Contains(
-            "if ($HeaderId -ceq 'ImageInventoryHeader') {\n        $script:imageHeaderLineHeights = @{}\n    }",
+            "if ($HeaderId -ceq 'ImageInventoryHeader') {\n" +
+            "        $script:imageHeaderLineHeights = @{}\n" +
+            "        $imageHeaderLineHeights = @{}",
+            alignment, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "$script:imageHeaderLineHeights = @{}\n    }\n" +
+            "    if ($HeaderId -ceq 'ImageInventoryHeader')",
             alignment, StringComparison.Ordinal);
         Assert.DoesNotContain("if (-not $script:imageHeaderLineHeights)", alignment,
             StringComparison.Ordinal);

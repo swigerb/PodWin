@@ -1,4 +1,4 @@
-using PodWin.Core;
+﻿using PodWin.Core;
 using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;

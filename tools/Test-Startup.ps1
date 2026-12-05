@@ -1073,10 +1073,17 @@ function Test-VisibleBounds(
     [switch] $UseRoundingTolerance) {
     if (-not $Element -or $Element.Current.IsOffscreen -or $ViewportRect.IsEmpty) { return $false }
     $bounds = $Element.Current.BoundingRectangle
-    if ($UseRoundingTolerance) { return Test-RectInside $bounds $ViewportRect }
-    -not $bounds.IsEmpty -and $bounds.Width -gt 0 -and $bounds.Height -gt 0 -and
-        $bounds.Left -ge $ViewportRect.Left -and $bounds.Top -ge $ViewportRect.Top -and
-        $bounds.Right -le $ViewportRect.Right -and $bounds.Bottom -le $ViewportRect.Bottom
+    return Test-BoundsInViewport $bounds $ViewportRect -UseRoundingTolerance:$UseRoundingTolerance
+}
+
+function Test-BoundsInViewport(
+    [System.Windows.Rect] $Bounds,
+    [System.Windows.Rect] $Viewport,
+    [switch] $UseRoundingTolerance) {
+    if ($UseRoundingTolerance) { return Test-RectInside $Bounds $Viewport }
+    -not $Bounds.IsEmpty -and $Bounds.Width -gt 0 -and $Bounds.Height -gt 0 -and
+        $Bounds.Left -ge $Viewport.Left -and $Bounds.Top -ge $Viewport.Top -and
+        $Bounds.Right -le $Viewport.Right -and $Bounds.Bottom -le $Viewport.Bottom
 }
 
 function Get-InventoryRowHeightThreshold([object[]] $Rows) {
@@ -4780,6 +4787,15 @@ function Assert-ImagePullSignpostNoOverlap(
     [System.Windows.Rect] $ReferenceBounds,
     [System.Windows.Rect] $ReviewBounds,
     [System.Windows.Rect] $CloseBounds) {
+    foreach ($rect in @(
+        @{ Name = 'signpost'; Bounds = $SignpostBounds },
+        @{ Name = 'reference'; Bounds = $ReferenceBounds },
+        @{ Name = 'review'; Bounds = $ReviewBounds },
+        @{ Name = 'close'; Bounds = $CloseBounds })) {
+        if ($rect.Bounds.IsEmpty -or $rect.Bounds.Width -le 0 -or $rect.Bounds.Height -le 0) {
+            throw "Image pull signpost overlap check requires positive $($rect.Name) bounds."
+        }
+    }
     $referenceOverlap = $SignpostBounds.IntersectsWith($ReferenceBounds)
     $reviewOverlap = $SignpostBounds.IntersectsWith($ReviewBounds)
     $closeOverlap = $SignpostBounds.IntersectsWith($CloseBounds)
@@ -4927,6 +4943,7 @@ function Assert-ImagePullJourney {
     if ($pullReference.Current.HelpText -ne "Next, you'll confirm the image and the PodWin-owned session. Nothing downloads until you confirm.") {
         throw 'The image reference field did not announce the separate confirmation.'
     }
+    $script:phase = 'image pull signpost'
     $signpost = Wait-ForUi { By-Id 'ImagePullSignpost' } 'the image pull signpost'
     $dialogParts = Wait-ForUi { Get-DialogParts } 'the Pull image dialog card'
     $dialogCardBounds = $dialogParts.Host.Current.BoundingRectangle
@@ -8328,8 +8345,6 @@ function Assert-ImageHeaderSingleLine($LineHeights, $HeaderScale) {
 function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
     if ($HeaderId -ceq 'ImageInventoryHeader') {
         $script:imageHeaderLineHeights = @{}
-    }
-    if ($HeaderId -ceq 'ImageInventoryHeader') {
         $imageHeaderLineHeights = @{}
         $headerScale = Get-NativeScale
         $textCondition = [System.Windows.Automation.PropertyCondition]::new(
