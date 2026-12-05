@@ -107,7 +107,17 @@ public sealed class ShellAccessibilityTests
         {
             var control = Named(shell, name);
             Assert.Equal(name, (string?)control.Attribute("AutomationProperties.AutomationId"));
-            if (name.EndsWith("OwnedSessionButton", StringComparison.Ordinal))
+            if (name == "SessionPicker")
+            {
+                Assert.Null(control.Attribute(xaml + "Uid"));
+                Assert.Equal(
+                    "{x:Bind sessionFlow.SessionPickerName, Mode=OneWay}",
+                    (string?)control.Attribute("AutomationProperties.Name"));
+                Assert.Equal(
+                    "{x:Bind sessionFlow.SessionPickerHelpText, Mode=OneWay}",
+                    (string?)control.Attribute("AutomationProperties.HelpText"));
+            }
+            else if (name.EndsWith("OwnedSessionButton", StringComparison.Ordinal))
             {
                 var uid = (string)control.Attribute(xaml + "Uid")!;
                 Assert.Equal(accessibleName, resources[$"{uid}.AutomationProperties.Name"]);

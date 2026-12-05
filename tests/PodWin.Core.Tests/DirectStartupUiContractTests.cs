@@ -130,7 +130,7 @@ public sealed class DirectStartupUiContractTests
             .Select(element => (string)element.Attribute("name")!)
             .Where(name => name.StartsWith("DirectStartup", StringComparison.Ordinal));
         Assert.Equal(defined.Order(), used.Where(key => key.StartsWith("DirectStartup", StringComparison.Ordinal)).Distinct().Order());
-        Assert.Contains("{0}", LocalizationTests.English.GetString("DirectStartupConsentMessage"));
+        Assert.DoesNotContain("{0}", LocalizationTests.English.GetString("DirectStartupConsentMessage"));
     }
 
     private static string Source(string relative)

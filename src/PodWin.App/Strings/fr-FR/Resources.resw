@@ -1263,15 +1263,6 @@
   <data name="ShellPageDescription.Text" xml:space="preserve">
     <value>Votre environnement WSLc.</value>
   </data>
-  <data name="ShellSessionPicker.Header" xml:space="preserve">
-    <value>Session WSLc existante</value>
-  </data>
-  <data name="ShellSessionPicker.PlaceholderText" xml:space="preserve">
-    <value>Découvrez d'abord les sessions</value>
-  </data>
-  <data name="ShellSessionPicker.AutomationProperties.Name" xml:space="preserve">
-    <value>Session WSLc existante</value>
-  </data>
   <data name="ShellDiscoverButton.AutomationProperties.HelpText" xml:space="preserve">
     <value>Découvrez les sessions WSLc existantes sans ouvrir de session.</value>
   </data>
@@ -1816,13 +1807,13 @@
     <value>Télécharger</value>
   </data>
   <data name="ShellUpdateDownloadBadge" xml:space="preserve">
-    <value>Version directe · GitHub Releases</value>
+    <value>Direct</value>
   </data>
   <data name="ShellUpdateDownloadSummary" xml:space="preserve">
     <value>Télécharge la mise à jour à partir de GitHub Releases sans l'installer ni redémarrer PodWin.</value>
   </data>
   <data name="ShellUpdateRestartBadge" xml:space="preserve">
-    <value>Version directe · Ferme PodWin</value>
+    <value>Direct</value>
   </data>
   <data name="ShellUpdateRestartSummary" xml:space="preserve">
     <value>Ferme maintenant PodWin, applique la mise à jour téléchargée et redémarre PodWin.</value>
@@ -2576,7 +2567,7 @@
     <value>Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez, comme si vous l'aviez ouvert vous-même. Vous pouvez désactiver cette option ici, dans Paramètres &gt; Applications &gt; Démarrage ou dans l'onglet Applications de démarrage du Gestionnaire des tâches.</value>
   </data>
   <data name="LaunchAtSignInConsentBadge" xml:space="preserve">
-    <value>Version Microsoft Store · Tâche de démarrage Windows</value>
+    <value>Microsoft Store</value>
   </data>
   <data name="LaunchAtSignInConsentSummary" xml:space="preserve">
     <value>Demande à Windows de démarrer PodWin lorsque vous vous connectez.</value>
@@ -2639,13 +2630,13 @@
     <value>Enregistrer PodWin pour qu'il démarre à la connexion ?</value>
   </data>
   <data name="DirectStartupConsentBadge" xml:space="preserve">
-    <value>Version directe · Clé Run de Windows</value>
+    <value>Direct</value>
   </data>
   <data name="DirectStartupConsentSummary" xml:space="preserve">
     <value>Enregistre la commande affichée dans votre clé Run de Windows si Windows autorise le démarrage.</value>
   </data>
   <data name="DirectStartupConsentMessage" xml:space="preserve">
-    <value>Autorisez PodWin à enregistrer cette commande dans votre clé Run de Windows : {0}
+    <value>Autorisez PodWin à enregistrer la commande affichée dans votre clé Run de Windows.
 
 Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez, comme si vous l'ouvriez vous-même. Cela ne se connecte à aucun environnement de conteneurs. Vous pouvez désactiver cette option ici ou dans Paramètres Windows &gt; Applications &gt; Démarrage ou Gestionnaire des tâches &gt; Applications de démarrage. Les restrictions Windows existantes ne seront pas contournées.</value>
   </data>
@@ -5533,4 +5524,18 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ImagesMutationItemInUse" xml:space="preserve"><value>{0} : échec de la suppression, car l’image est utilisée.</value></data>
   <data name="ImagesMutationItemSessionMissing" xml:space="preserve"><value>{0} : échec de la suppression, car la session sélectionnée est introuvable.</value></data>
   <data name="ImagesMutationItemMissing" xml:space="preserve"><value>{0} : échec de la suppression, car l’image est introuvable.</value></data>
+  <!-- AUD-19 (Track 4) -->
+  <data name="DirectStartupConsentCommandLabel" xml:space="preserve"><value>Commande</value></data>
+  <data name="DirectStartupConsentSourceEffect" xml:space="preserve"><value>Clé Run de Windows</value></data>
+  <data name="DistributionConsentSourceEffectLabel" xml:space="preserve"><value>Source / effet</value></data>
+  <data name="LaunchAtSignInConsentSourceEffect" xml:space="preserve"><value>Tâche de démarrage Windows</value></data>
+  <data name="SessionPickerExternalHelpText" xml:space="preserve"><value>Choisissez une session WSLc externe à laquelle vous connecter.</value></data>
+  <data name="SessionPickerExternalName" xml:space="preserve"><value>Session WSLc existante</value></data>
+  <data name="SessionPickerNoExternalSessions" xml:space="preserve"><value>Aucune session WSLc externe détectée</value></data>
+  <data name="SessionPickerHeaderText" xml:space="preserve"><value>Session WSLc existante</value></data>
+  <data name="SessionPickerDiscoveryNotStarted" xml:space="preserve"><value>La découverte des sessions n'a pas commencé</value></data>
+  <data name="SessionPickerDiscoveryInProgress" xml:space="preserve"><value>Découverte des sessions…</value></data>
+  <data name="SessionPickerDiscoveryFailed" xml:space="preserve"><value>Impossible de découvrir les sessions</value></data>
+  <data name="ShellUpdateDownloadSourceEffect" xml:space="preserve"><value>GitHub Releases</value></data>
+  <data name="ShellUpdateRestartSourceEffect" xml:space="preserve"><value>Redémarre PodWin</value></data>
 </root>
