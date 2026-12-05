@@ -1073,12 +1073,21 @@ function Assert-SessionFlyoutContentWidth([string] $Label) {
 
 function Test-VisibleBounds(
     [System.Windows.Automation.AutomationElement] $Element,
-    [System.Windows.Rect] $ViewportRect) {
+    [System.Windows.Rect] $ViewportRect,
+    [switch] $UseRoundingTolerance) {
     if (-not $Element -or $Element.Current.IsOffscreen -or $ViewportRect.IsEmpty) { return $false }
     $bounds = $Element.Current.BoundingRectangle
-    -not $bounds.IsEmpty -and $bounds.Width -gt 0 -and $bounds.Height -gt 0 -and
-        $bounds.Left -ge $ViewportRect.Left -and $bounds.Top -ge $ViewportRect.Top -and
-        $bounds.Right -le $ViewportRect.Right -and $bounds.Bottom -le $ViewportRect.Bottom
+    return Test-BoundsInViewport $bounds $ViewportRect -UseRoundingTolerance:$UseRoundingTolerance
+}
+
+function Test-BoundsInViewport(
+    [System.Windows.Rect] $Bounds,
+    [System.Windows.Rect] $Viewport,
+    [switch] $UseRoundingTolerance) {
+    if ($UseRoundingTolerance) { return Test-RectInside $Bounds $Viewport }
+    -not $Bounds.IsEmpty -and $Bounds.Width -gt 0 -and $Bounds.Height -gt 0 -and
+        $Bounds.Left -ge $Viewport.Left -and $Bounds.Top -ge $Viewport.Top -and
+        $Bounds.Right -le $Viewport.Right -and $Bounds.Bottom -le $Viewport.Bottom
 }
 
 function Get-InventoryRowHeightThreshold([object[]] $Rows) {
@@ -1092,8 +1101,9 @@ function Get-InventoryRowHeightThreshold([object[]] $Rows) {
 function Assert-VisibleBounds(
     [System.Windows.Automation.AutomationElement] $Element,
     [System.Windows.Rect] $ViewportRect,
-    [string] $Description) {
-    if (Test-VisibleBounds $Element $ViewportRect) { return }
+    [string] $Description,
+    [switch] $UseRoundingTolerance) {
+    if (Test-VisibleBounds $Element $ViewportRect -UseRoundingTolerance:$UseRoundingTolerance) { return }
     $bounds = if ($Element) { $Element.Current.BoundingRectangle } else { [System.Windows.Rect]::Empty }
     $offscreen = if ($Element) { $Element.Current.IsOffscreen } else { $true }
     [Console]::Error.WriteLine("VisibleBoundsFailed; IsOffscreen=$offscreen; Bounds=$bounds; Viewport=$ViewportRect")
@@ -4828,6 +4838,33 @@ function Assert-ImageTagJourney {
     Write-Host 'PASS: local tag cancel, collision, already-present, alias, stale-plan, and uncertain-outcome journeys completed.'
 }
 
+function Assert-ImagePullSignpostNoOverlap(
+    [System.Windows.Rect] $SignpostBounds,
+    [System.Windows.Rect] $ReferenceBounds,
+    [System.Windows.Rect] $ReviewBounds,
+    [System.Windows.Rect] $CloseBounds) {
+    foreach ($rect in @(
+        @{ Name = 'signpost'; Bounds = $SignpostBounds },
+        @{ Name = 'reference'; Bounds = $ReferenceBounds },
+        @{ Name = 'review'; Bounds = $ReviewBounds },
+        @{ Name = 'close'; Bounds = $CloseBounds })) {
+        if ($rect.Bounds.IsEmpty -or $rect.Bounds.Width -le 0 -or $rect.Bounds.Height -le 0) {
+            throw "Image pull signpost overlap check requires positive $($rect.Name) bounds."
+        }
+    }
+    $referenceOverlap = $SignpostBounds.IntersectsWith($ReferenceBounds)
+    $reviewOverlap = $SignpostBounds.IntersectsWith($ReviewBounds)
+    $closeOverlap = $SignpostBounds.IntersectsWith($CloseBounds)
+    if ($referenceOverlap -or $reviewOverlap -or $closeOverlap) {
+        throw "Image pull signpost overlaps dialog content: reference=$referenceOverlap; review=$reviewOverlap; close=$closeOverlap."
+    }
+    [pscustomobject]@{
+        Reference = $referenceOverlap
+        Review = $reviewOverlap
+        Close = $closeOverlap
+    }
+}
+
 function Assert-ImagePullJourney {
     $viewport = $window.Current.BoundingRectangle
     $observeTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images"
@@ -4969,31 +5006,6 @@ function Assert-ImagePullJourney {
     }
     $pullReference = Open-ImagePullDialog $reference
     $review = Wait-ForUi { By-Id 'ImagePullStart' } 'the image pull review button'
-    $signpost = Wait-ForUi { By-Id 'ImagePullSignpost' } 'the image pull signpost'
-    $dialog = Wait-ForUi { By-Id 'ImagePullDialog' } 'the image pull dialog'
-    $close = Wait-ForUi { By-Id 'CloseButton' } 'the image pull dialog Close button'
-    $signpostRect = $signpost.Current.BoundingRectangle
-    $dialogRect = $dialog.Current.BoundingRectangle
-    $referenceRect = $pullReference.Current.BoundingRectangle
-    $reviewRect = $review.Current.BoundingRectangle
-    $closeRect = $close.Current.BoundingRectangle
-    $overlapsReference = $signpostRect.Right -gt $referenceRect.Left -and $signpostRect.Left -lt $referenceRect.Right -and
-        $signpostRect.Bottom -gt $referenceRect.Top -and $signpostRect.Top -lt $referenceRect.Bottom
-    $overlapsButtons = (($signpostRect.Right -gt $reviewRect.Left -and $signpostRect.Left -lt $reviewRect.Right -and
-        $signpostRect.Bottom -gt $reviewRect.Top -and $signpostRect.Top -lt $reviewRect.Bottom) -or
-        ($signpostRect.Right -gt $closeRect.Left -and $signpostRect.Left -lt $closeRect.Right -and
-        $signpostRect.Bottom -gt $closeRect.Top -and $signpostRect.Top -lt $closeRect.Bottom))
-    if (-not (Test-RectInside $signpostRect $dialogRect) -or $overlapsReference -or $overlapsButtons) {
-        throw "ImagePullSignpost bounds=$signpostRect dialog=$dialogRect reference=$referenceRect review=$reviewRect close=$closeRect overlapReference=$overlapsReference overlapButtons=$overlapsButtons"
-    }
-    if ($PseudoLocale) {
-        $textPattern = $signpost.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern)
-        $lineRects = @($textPattern.DocumentRange.GetBoundingRectangles())
-        $uniqueTops = @($lineRects | ForEach-Object { [math]::Round($_.Top) } | Sort-Object -Unique)
-        if ($uniqueTops.Count -lt 2) { throw "Pseudo-locale ImagePullSignpost wrapped to only $($uniqueTops.Count) line(s)." }
-    }
-    Save-DetailsScreenshot 'image-pull-signpost'
-    Write-Host 'PASS: ImagePullSignpost is inside the dialog and does not overlap the reference or action buttons.'
     $expectedReviewName = Get-ExpectedUiText (Get-ResourceValue 'ImagePullDialog.PrimaryButtonText')
     if ($review.Current.Name -ne $expectedReviewName) {
         throw "The image pull review button read '$($review.Current.Name)'."
@@ -5003,6 +5015,27 @@ function Assert-ImagePullJourney {
     if ($pullReference.Current.HelpText -ne $expectedPullHelp) {
         throw 'The image reference field did not announce the separate confirmation.'
     }
+    $script:phase = 'image pull signpost'
+    $signpost = Wait-ForUi { By-Id 'ImagePullSignpost' } 'the image pull signpost'
+    $dialogParts = Wait-ForUi { Get-DialogParts } 'the Pull image dialog card'
+    $dialogCardBounds = $dialogParts.Host.Current.BoundingRectangle
+    $referenceBounds = $pullReference.Current.BoundingRectangle
+    $signpostBounds = $signpost.Current.BoundingRectangle
+    $reviewBounds = $review.Current.BoundingRectangle
+    $closeButton = Wait-ForUi { By-Id 'CloseButton' } 'the Pull image dialog Close button'
+    $closeBounds = $closeButton.Current.BoundingRectangle
+    Assert-VisibleBounds $signpost $dialogCardBounds 'the image pull signpost in the dialog card' -UseRoundingTolerance
+    $overlaps = Assert-ImagePullSignpostNoOverlap `
+        $signpostBounds $referenceBounds $reviewBounds $closeBounds
+    if ($PseudoLocale) {
+        $textPattern = $signpost.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern)
+        $lineRects = @($textPattern.DocumentRange.GetBoundingRectangles())
+        $uniqueTops = @($lineRects | ForEach-Object { [math]::Round($_.Top) } | Sort-Object -Unique)
+        if ($uniqueTops.Count -lt 2) { throw "Pseudo-locale ImagePullSignpost wrapped to only $($uniqueTops.Count) line(s)." }
+    }
+    Write-Host "MEASURED: image pull signpost card=$dialogCardBounds; signpost=$signpostBounds; reference=$referenceBounds; review=$reviewBounds; close=$closeBounds; overlaps=$($overlaps.Reference),$($overlaps.Review),$($overlaps.Close)."
+    Write-Host 'PASS: image pull signpost is fully inside the dialog card and does not overlap the reference box or dialog buttons.'
+    Save-DetailsScreenshot 'image-pull-signpost'
     Assert-Calls 2 $connectTrace
     Invoke-Button 'ImagePullStart'
     $pullConsentTitle = Get-ExpectedUiText (Get-ResourceValue 'ImagePullConfirmationTitle')
@@ -8404,9 +8437,35 @@ function Get-InventoryHeaderEdgeDeltas($HeaderBounds, $CellBounds) {
     }
 }
 
+function Assert-ImageHeaderSingleLine($LineHeights, $HeaderScale) {
+    $singleLineMaxDip = 24 * $HeaderScale.Text
+    $wrapped = @($LineHeights.GetEnumerator() |
+        Where-Object { $_.Value -gt $singleLineMaxDip } |
+        ForEach-Object { '{0}={1:F1}DIP' -f $_.Key, $_.Value })
+    $heights = @($LineHeights.GetEnumerator() |
+        Sort-Object Key | ForEach-Object { '{0}={1:F1}DIP' -f $_.Key, $_.Value })
+    Write-Host "MEASURED: Images headers single-line limit=$singleLineMaxDip DIP; heights=$($heights -join ', ')."
+    if ($wrapped.Count -gt 0) {
+        throw "Images headers exceeded one caption line: $($wrapped -join ', '); limit=$singleLineMaxDip DIP."
+    }
+    Write-Host 'PASS: every ImagesColumn header rendered on one line within the caption-line height limit.'
+}
+
 function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
     if ($HeaderId -ceq 'ImageInventoryHeader') {
         $script:imageHeaderLineHeights = @{}
+        $imageHeaderLineHeights = @{}
+        $headerScale = Get-NativeScale
+        $textCondition = [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::Text)
+        $texts = @($Row.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition))
+        if ($texts.Count -lt 5) {
+            $rowId = if ($Row) { [string]$Row.Current.AutomationId } else { '<missing>' }
+            $rowName = if ($Row) { [string]$Row.Current.Name } else { '<missing>' }
+            [Console]::Error.WriteLine("InventoryHeaderRowCellsFailed; Header=$HeaderId; RowId=$rowId; RowName=$rowName; TextCount=$($texts.Count)")
+            throw "Images inventory row did not expose the five expected text cells; Header=$HeaderId; TextCount=$($texts.Count)."
+        }
     }
     switch ($HeaderId) {
         'ContainerInventoryHeader' {
@@ -8491,6 +8550,8 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
 
         if ($HeaderId -ceq 'ImageInventoryHeader') {
             $script:imageHeaderLineHeights[$column.Header] = $headerBounds.Height
+            $imageHeaderLineHeights[$column.Header] =
+                $headerBounds.Height / $headerScale.Rasterization
         }
 
         if ($column.ContainsKey('DetailsCell')) {
@@ -8521,6 +8582,7 @@ function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
         if ($wrapped.Count -gt 0) {
             throw "Images headers did not stay on one caption line: $($wrapped -join ', '); baseline=$oneLineHeight."
         }
+        Assert-ImageHeaderSingleLine $imageHeaderLineHeights $headerScale
         $script:imageHeaderLineHeights = $null
     }
 }
@@ -9455,7 +9517,8 @@ function Assert-PseudoLocaleImageEnvironmentFit {
         $row = Find-RowByText $imageList 'smoke'
         if ($row -and (Test-VisibleBounds $row $imageList.Current.BoundingRectangle)) { $row }
     } 'pseudo image details image row'
-    (Get-SelectionItemFromAncestor $smokeImage 'The pseudo image row').Select()
+    $smokeRow = Get-SelectionItemFromAncestor $smokeImage 'The pseudo image row'
+    $smokeRow.Select()
     Invoke-Button 'ImagesRowActions_' -Prefix
     Invoke-Button 'ImageDetailsAction_' -Prefix -Popup
     $null = Wait-ForUi { By-Id 'ImageDetailsTabs' } 'pseudo image details tabs'
@@ -9500,6 +9563,7 @@ function Assert-PseudoLocaleImageEnvironmentFit {
         "the revealed long value wraps from {0:F0}px to {1:F0}px." -f
         $maskedHeight, $revealedHeight)
     Close-Dialog 'pseudo image details' 'ImagesRowActions_' -OpenerPrefix -GoneId 'ImageDetailsTabs'
+    Write-Host 'PASS: qps-ploc Image details opened from the row menu, closed, and restored focus to its row menu button.'
 }
 
 function Assert-PseudoLocaleUserGuide {
