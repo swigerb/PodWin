@@ -25,6 +25,19 @@ public sealed class AgentSandboxesPageSourceContractTests
     }
 
     [Fact]
+    public void McpBadgeKeepsOneLineAndExposesItsFullTextInATooltip()
+    {
+        var page = Load();
+        var badge = Assert.Single(page.Descendants(ui + "TextBlock"), element =>
+        (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpBadge");
+
+        Assert.Equal("1", (string?)badge.Attribute("MaxLines"));
+        Assert.Equal("CharacterEllipsis", (string?)badge.Attribute("TextTrimming"));
+        Assert.Equal("{x:Bind ViewModel.McpBadgeText, Mode=OneWay}",
+        (string?)badge.Attribute("ToolTipService.ToolTip"));
+    }
+
+    [Fact]
     public void ConnectionActionsShareTheHeadingRowAndTheScopeUsesOneCaption()
     {
         var page = Load();

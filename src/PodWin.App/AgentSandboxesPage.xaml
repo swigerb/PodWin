@@ -56,6 +56,8 @@
                                 <Border Style="{StaticResource PodWinPillStyle}">
                                 <TextBlock Text="{x:Bind ViewModel.McpBadgeText, Mode=OneWay}"
                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                           MaxLines="1" TextTrimming="CharacterEllipsis"
+                                           ToolTipService.ToolTip="{x:Bind ViewModel.McpBadgeText, Mode=OneWay}"
                                            AutomationProperties.AutomationId="AgentMcpBadge"
                                            AutomationProperties.LiveSetting="Polite" />
                                 </Border>
