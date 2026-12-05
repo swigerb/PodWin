@@ -6415,7 +6415,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal("--native-smoke-language", NativeSmokeRuntime.LanguageArgument);
         Assert.Equal("qps-ploc", NativeSmokeRuntime.PseudoLocaleTag);
 
-        var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var script = File.ReadAllText(Path.Combine(
+            SourceTree.Root(), "tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         var argument =
             $"$startInfo.Arguments = ($startInfo.Arguments + ' {NativeSmokeRuntime.PseudoLocaleArgument}').Trim()";
         var preflight = script.IndexOf("'Test-UiSmokePayload.ps1')", StringComparison.Ordinal);
@@ -6454,6 +6455,12 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("By-Id 'ImageDetailsEnvironmentValue'", imageEnvironment, StringComparison.Ordinal);
         Assert.Contains("Assert-VisibleBounds $masked $list.Current.BoundingRectangle",
             imageEnvironment, StringComparison.Ordinal);
+        Assert.Contains("$masked = Wait-InViewport", imageEnvironment, StringComparison.Ordinal);
+        Assert.Contains("the Image details Reveal control in qps-ploc", imageEnvironment,
+            StringComparison.Ordinal);
+        Assert.Contains("$reveal = Wait-InViewport", imageEnvironment, StringComparison.Ordinal);
+        Assert.Contains("MEASURED: qps-ploc image environment masked bounds", imageEnvironment,
+            StringComparison.Ordinal);
         Assert.Contains(
             "\"/root/data[@name='SensitiveValueRedacted']/value\"",
             imageEnvironment, StringComparison.Ordinal);

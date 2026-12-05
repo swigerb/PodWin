@@ -9483,28 +9483,36 @@ function Assert-PseudoLocaleImageEnvironmentFit {
     $redactedResource = $resources.SelectSingleNode(
         "/root/data[@name='SensitiveValueRedacted']/value").InnerText
     $expectedMaskedName = 'PATH=' + (& (Join-Path $PSScriptRoot 'New-PseudoLocale.ps1') -Text $redactedResource)
-    $masked = Wait-ForUi {
+    $masked = Wait-InViewport {
         $value = By-Id 'ImageDetailsEnvironmentValue'
         if ($value -and $value.Current.Name -ceq $expectedMaskedName) { $value }
-    } 'the structurally selected masked image environment value'
+    } 'the structurally selected masked image environment value' -PreserveFocus
+    $maskedBounds = $masked.Current.BoundingRectangle
+    $reveal = Wait-InViewport { By-Id 'ImageDetailsReveal' } `
+        'the Image details Reveal control in qps-ploc' -PreserveFocus
     Assert-VisibleBounds $masked $list.Current.BoundingRectangle `
         'the masked image environment value in qps-ploc'
-    $maskedHeight = $masked.Current.BoundingRectangle.Height
+    Assert-VisibleBounds $reveal (Get-ViewportChain $reveal).Rect `
+        'the Image details Reveal control in qps-ploc'
+    $revealBounds = $reveal.Current.BoundingRectangle
+    $maskedHeight = $maskedBounds.Height
 
     Invoke-Button 'ImageDetailsReveal'
-    $revealed = Wait-ForUi {
+    $revealed = Wait-InViewport {
         $value = By-Id 'ImageDetailsEnvironmentValue'
         if ($value -and $value.Current.Name -ceq
             'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/podwin/tools:/home/smoke/.local/bin') {
             $value
         }
-    } 'the structurally selected revealed image environment value'
+    } 'the structurally selected revealed image environment value' -PreserveFocus
     Assert-VisibleBounds $revealed $list.Current.BoundingRectangle `
         'the revealed image environment value in qps-ploc'
     $revealedHeight = $revealed.Current.BoundingRectangle.Height
     if ($revealedHeight -le $maskedHeight) {
         throw 'The long revealed image environment value did not wrap to more than one line in qps-ploc.'
     }
+    Write-Host ('MEASURED: qps-ploc image environment masked bounds={0}; Reveal bounds={1}.' -f
+        $maskedBounds, $revealBounds)
     Write-Host ("PASS: qps-ploc masked and revealed Image details environment values are fully inside ImageDetailsEnvironmentList; " +
         "the revealed long value wraps from {0:F0}px to {1:F0}px." -f
         $maskedHeight, $revealedHeight)
