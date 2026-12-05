@@ -76,10 +76,14 @@ internal sealed class TitleBarInsetCorrection
         if (!double.IsFinite(scale) || scale <= 0)
             return;
 
+        if (!GetClientRect(windowHandle, out var client) ||
+            client.Right <= client.Left ||
+            client.Bottom <= client.Top)
+            return;
+
         var elements = InteractiveElements(layoutRoot).ToArray();
-        var content = coordinateRoot as FrameworkElement;
-        var width = Math.Max(1, (int)Math.Ceiling((content?.ActualWidth ?? titleBar.ActualWidth) * scale));
-        var height = Math.Max(1, (int)Math.Ceiling((content?.ActualHeight ?? titleBar.ActualHeight) * scale));
+        var width = client.Right - client.Left;
+        var height = client.Bottom - client.Top;
         var regions = elements.Select(element =>
                 ToPhysicalRect(
                     element,
@@ -201,9 +205,16 @@ internal sealed class TitleBarInsetCorrection
         bool rightToLeft)
     {
         var transform = element.TransformToVisual(coordinateRoot);
+        var slot = Microsoft.UI.Xaml.Controls.Primitives.LayoutInformation.GetLayoutSlot(element);
+        var visibleSize = TitleBarLayout.ClippedElementSize(
+            element.ActualWidth,
+            element.ActualHeight,
+            slot.Width,
+            slot.Height);
         var topLeft = transform.TransformPoint(new Point(0, 0));
-        var bottomRight = transform.TransformPoint(
-            new Point(element.ActualWidth, element.ActualHeight));
+        var bottomRight = transform.TransformPoint(new Point(
+            visibleSize.Width,
+            visibleSize.Height));
         if (!double.IsFinite(topLeft.X) || !double.IsFinite(topLeft.Y) ||
             !double.IsFinite(bottomRight.X) || !double.IsFinite(bottomRight.Y) ||
             !double.IsFinite(element.ActualWidth) || !double.IsFinite(element.ActualHeight))
@@ -239,4 +250,17 @@ internal sealed class TitleBarInsetCorrection
     [DllImport("user32.dll", ExactSpelling = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetClientRect(nint window, out NativeRect rectangle);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
 }
