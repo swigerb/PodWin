@@ -322,4 +322,101 @@ public sealed class DialogLayoutContractTests
         Assert.Contains("IDialogMaxWidth", Source("src", "PodWin.App", "UserGuideDialog.xaml.cs"));
         Assert.Contains("public double DialogMaxWidth => 760;", Source("src", "PodWin.App", "UserGuideDialog.xaml.cs"));
     }
+
+    [Fact]
+    public void SessionEventsDialogUsesSharedSizingAndPinsHeadersOutsideTheViewport()
+    {
+        var dialog = Dialog("SessionEventsDialog");
+        Assert.Null(dialog.Root!.Attribute("MaxWidth"));
+        var body = dialog.Descendants().Single(element =>
+            (string?)element.Attribute(XName.Get("Name", xamlNamespace)) == "DialogBody");
+        var row = body.Descendants().Single(element =>
+            (string?)element.Attribute(XName.Get("Name", xamlNamespace)) == "DialogSectionsRow");
+        Assert.Equal("*", (string?)row.Attribute("Height"));
+        var columns = dialog.Descendants().Single(element =>
+            (string?)element.Attribute(XName.Get("Name", xamlNamespace)) == "EventColumns");
+        var list = dialog.Descendants().Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "SessionEventsList");
+        Assert.DoesNotContain(columns.Ancestors(), ancestor => ReferenceEquals(ancestor, list));
+        Assert.Null(list.Attribute("MaxHeight"));
+
+        var code = Source("src", "PodWin.App", "SessionEventsDialog.xaml.cs");
+        Assert.Contains("IDialogViewport", code);
+        Assert.Contains(
+            "new DialogViewport(this, DialogBody, DialogHeader, EventColumns, DialogSectionsRow)",
+            code);
+    }
+
+    [Fact]
+    public void SessionEventsColumnsAndInsetsUseTheSameResources()
+    {
+        var dialog = Dialog("SessionEventsDialog");
+        var header = dialog.Descendants().Single(element =>
+            (string?)element.Attribute(XName.Get("Name", xamlNamespace)) == "EventColumns");
+        var time = dialog.Descendants().Single(element =>
+            (string?)element.Attribute("Text") == "{x:Bind LocalTime}");
+        var row = Assert.IsType<XElement>(time.Parent);
+        var list = dialog.Descendants().Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "SessionEventsList");
+        var padding = Assert.Single(list.Descendants(), element =>
+            element.Name.LocalName == "Setter" &&
+            (string?)element.Attribute("Property") == "Padding");
+
+        Assert.Equal(
+            ["{StaticResource PodWinSessionEventsTimeColumnWidth}",
+             "{StaticResource PodWinSessionEventsTypeColumnWidth}",
+             "{StaticResource PodWinSessionEventsTargetColumnWidth}"],
+            header.Descendants()
+                .Where(element => element.Name.LocalName == "ColumnDefinition")
+                .Select(element => (string?)element.Attribute("Width")));
+        Assert.Equal(
+            header.Descendants()
+                .Where(element => element.Name.LocalName == "ColumnDefinition")
+                .Select(element => (string?)element.Attribute("Width")),
+            row.Descendants()
+                .Where(element => element.Name.LocalName == "ColumnDefinition")
+                .Select(element => (string?)element.Attribute("Width")));
+        Assert.Equal("{StaticResource PodWinListRowPadding}", (string?)header.Attribute("Padding"));
+        Assert.Equal((string?)header.Attribute("Padding"), (string?)padding.Attribute("Value"));
+        Assert.Null(row.Attribute("Padding"));
+        Assert.Equal((string?)header.Attribute("ColumnSpacing"), (string?)row.Attribute("ColumnSpacing"));
+        var stretch = Assert.Single(list.Descendants(), element =>
+            element.Name.LocalName == "Setter" &&
+            (string?)element.Attribute("Property") == "HorizontalContentAlignment");
+        Assert.Equal("Stretch", (string?)stretch.Attribute("Value"));
+        Assert.Equal("None", (string?)list.Attribute("SelectionMode"));
+
+        var resources = XDocument.Load(Path.Combine(
+            AppContext.BaseDirectory, "AppSource", "Styles", "DesignResources.xaml"));
+        var timeWidth = resources.Descendants().Single(element =>
+            (string?)element.Attribute(XName.Get("Key", xamlNamespace)) ==
+                "PodWinSessionEventsTimeColumnWidth");
+        Assert.True(double.Parse(timeWidth.Value, CultureInfo.InvariantCulture) >= 200);
+    }
+
+    [Fact]
+    public void SessionEventsConsentExplanationRemainsVisibleWhenWatchingCanRestart()
+    {
+        var dialog = Dialog("SessionEventsDialog");
+        var explanation = dialog.Descendants().Single(element =>
+            (string?)element.Attribute(XName.Get("Uid", xamlNamespace)) ==
+                "SessionEventsConsentExplanation");
+
+        var visibilityGates = new HashSet<XName>
+        {
+            "Visibility",
+            XName.Get("Load", xamlNamespace),
+            "Opacity"
+        };
+        var nodes = explanation.AncestorsAndSelf().ToArray();
+        Assert.All(nodes, element =>
+            Assert.All(visibilityGates, gate =>
+            {
+                var value = (string?)element.Attribute(gate);
+                Assert.True(value is null || gate.LocalName == "Visibility" && value == "Visible",
+                    $"{element.Name.LocalName} gates consent disclosure with {gate}={value}.");
+            }));
+        Assert.DoesNotContain("SessionEventsConsentExplanation",
+            Source("src", "PodWin.App", "SessionEventsDialog.xaml.cs"));
+    }
 }

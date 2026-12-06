@@ -65,6 +65,38 @@ public sealed class LocalizationTests
     }
 
     [Fact]
+    public void SessionEventColumnHeadersAreLocalizedAndNonEmpty()
+    {
+        var expected = new Dictionary<string, string[]>
+        {
+            ["en-US"] = ["Time", "Type", "Target"],
+            ["de-DE"] = ["Zeit", "Typ", "Ziel"],
+            ["es-ES"] = ["Hora", "Tipo", "Destino"],
+            ["fr-FR"] = ["Heure", "Type", "Cible"],
+            ["ja-JP"] = ["時刻", "種類", "対象"],
+        };
+        var keys = new[]
+        {
+            "SessionEventsTimeHeader.Text",
+            "SessionEventsTypeHeader.Text",
+            "SessionEventsTargetHeader.Text",
+        };
+
+        foreach (var (language, translations) in expected)
+        {
+            var path = Path.Combine(
+                RepositoryRoot(), "src", "PodWin.App", "Strings", language, "Resources.resw");
+            var values = XDocument.Load(path).Root!.Elements("data")
+                .Where(element => keys.Contains((string?)element.Attribute("name")))
+                .ToDictionary(element => (string)element.Attribute("name")!,
+                    element => element.Element("value")?.Value);
+            Assert.Equal(translations.Length, values.Count);
+            for (var index = 0; index < keys.Length; index++)
+                Assert.Equal(translations[index], values[keys[index]]);
+        }
+    }
+
+    [Fact]
     public void TranslationParityAllowsReorderedPlaceholders()
     {
         var errors = SyntheticParityErrors(

@@ -278,8 +278,9 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void EventsDialogPinsTheCrashSafePresentationContract()
     {
-        var xaml = File.ReadAllText(Path.Combine(
+        var document = XDocument.Load(Path.Combine(
             AppContext.BaseDirectory, "AppSource", "SessionEventsDialog.xaml"));
+        var xaml = document.ToString(SaveOptions.DisableFormatting);
 
         Assert.Contains("{x:Bind ViewModel.Events}", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"EventList\"", xaml, StringComparison.Ordinal);
@@ -290,6 +291,38 @@ public sealed class NativeSmokeRuntimeTests
         Assert.DoesNotContain("Task.Delay", File.ReadAllText(
             RepoFile("src", "PodWin.App", "SessionEventsDialog.xaml.cs")),
             StringComparison.Ordinal);
+
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        Assert.Null(document.Root!.Attribute("MaxWidth"));
+        Assert.Equal("Close", (string?)document.Root.Attribute("DefaultButton"));
+        Assert.Equal(["SessionEventsTimeHeader", "SessionEventsTypeHeader", "SessionEventsTargetHeader"],
+            document.Descendants().Where(element => element.Name.LocalName == "TextBlock")
+                .Select(element => (string?)element.Attribute(x + "Uid"))
+                .Where(uid => uid?.EndsWith("Header", StringComparison.Ordinal) == true));
+        var list = Assert.Single(document.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "SessionEventsList");
+        Assert.Null(list.Attribute("MaxHeight"));
+        var timelineRow = document.Descendants().Single(element =>
+            (string?)element.Attribute(x + "Name") == "DialogSectionsRow");
+        Assert.Equal("*", (string?)timelineRow.Attribute("Height"));
+        var time = Assert.Single(document.Descendants(), element =>
+            (string?)element.Attribute("Text") == "{x:Bind LocalTime}");
+        Assert.Equal("{StaticResource PodWinMonospaceFont}", (string?)time.Attribute("FontFamily"));
+        Assert.Equal("NoWrap", (string?)time.Attribute("TextWrapping"));
+        var timeColumn = Assert.IsType<XElement>(time.Parent)
+            .Descendants().First(element => element.Name.LocalName == "ColumnDefinition");
+        Assert.Equal("{StaticResource PodWinSessionEventsTimeColumnWidth}",
+            (string?)timeColumn.Attribute("Width"));
+        Assert.Equal("{x:Bind UtcTimestamp}", (string?)time.Attribute("ToolTipService.ToolTip"));
+        Assert.Equal("{x:Bind UtcTimestamp}", (string?)time.Attribute("AutomationProperties.Name"));
+        var warning = Assert.Single(document.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") ==
+                "SessionEventsStreamWarning");
+        Assert.Equal("Warning", (string?)warning.Attribute("Severity"));
+        Assert.Equal("False", (string?)warning.Attribute("IsClosable"));
+        Assert.Equal("{x:Bind ViewModel.IsStreamWarningVisible, Mode=OneWay}",
+            (string?)warning.Attribute("IsOpen"));
+        Assert.Equal("Polite", (string?)warning.Attribute("AutomationProperties.LiveSetting"));
     }
 
     [Fact]

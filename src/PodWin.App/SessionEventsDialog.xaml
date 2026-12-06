@@ -6,63 +6,105 @@
                x:Uid="SessionEventsDialog"
                DefaultButton="Close"
                Opened="Dialog_Opened"
-               PrimaryButtonClick="PrimaryButton_Click"
-               MaxWidth="720">
-    <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
-        <TextBlock x:Uid="SessionEventsConsentExplanation" TextWrapping="Wrap"
-                   Style="{StaticResource BodyTextBlockStyle}" />
-        <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}" RowSpacing="{StaticResource PodWinSpaceSmall}">
+               PrimaryButtonClick="PrimaryButton_Click">
+    <ContentDialog.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="ms-appx:///Styles/ConsentDialogResources.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </ContentDialog.Resources>
+    <Grid x:Name="DialogBody" MinWidth="{StaticResource PodWinDetailsDialogBodyWidth}"
+          RowSpacing="{StaticResource PodWinSpaceSmall}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition x:Name="DialogSectionsRow" Height="*" />
+        </Grid.RowDefinitions>
+        <StackPanel x:Name="DialogHeader" Spacing="{StaticResource PodWinSpaceMedium}">
+            <TextBlock x:Uid="SessionEventsConsentExplanation" TextWrapping="Wrap"
+                       Style="{StaticResource BodyTextBlockStyle}" />
+            <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}" RowSpacing="{StaticResource PodWinSpaceSmall}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock x:Uid="SessionEventsSessionLabel" Style="{StaticResource PodWinCaptionStyle}" />
+                <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.TargetName}"
+                           Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="1" x:Uid="SessionEventsSessionIdLabel"
+                           Style="{StaticResource PodWinCaptionStyle}" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.TargetId}"
+                           FontFamily="{StaticResource PodWinMonospaceFont}" IsTextSelectionEnabled="True" />
+            </Grid>
+            <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}"
+                       Visibility="{x:Bind local:SessionEventsDialog.Hidden(ViewModel.IsStreamWarningVisible), Mode=OneWay}"
+                       AutomationProperties.AutomationId="SessionEventsStatus"
+                       AutomationProperties.LiveSetting="Polite"
+                       Style="{StaticResource BodyStrongTextBlockStyle}"
+                       TextWrapping="Wrap" />
+            <InfoBar Severity="Warning" IsClosable="False"
+                     IsOpen="{x:Bind ViewModel.IsStreamWarningVisible, Mode=OneWay}"
+                     Message="{x:Bind ViewModel.Status, Mode=OneWay}"
+                     AutomationProperties.AutomationId="SessionEventsStreamWarning"
+                     AutomationProperties.Name="{x:Bind ViewModel.Status, Mode=OneWay}"
+                     AutomationProperties.LiveSetting="Polite" />
+            <TextBlock Text="{x:Bind CapNote}"
+                       AutomationProperties.AutomationId="SessionEventsCapNotice"
+                       AutomationProperties.LiveSetting="Polite"
+                       Style="{StaticResource PodWinCaptionStyle}"
+                       Visibility="{x:Bind local:SessionEventsDialog.Visible(ViewModel.DiscardedOlderEvents), Mode=OneWay}"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="{x:Bind ViewModel.EmptyMessage, Mode=OneWay}"
+                       Visibility="{x:Bind local:SessionEventsDialog.Visible(ViewModel.HasNoEvents), Mode=OneWay}"
+                       AutomationProperties.AutomationId="SessionEventsEmptyMessage"
+                       Style="{StaticResource PodWinCaptionStyle}"
+                       TextWrapping="Wrap" />
+        </StackPanel>
+        <Grid x:Name="EventColumns" Grid.Row="1" Padding="{StaticResource PodWinListRowPadding}"
+              ColumnSpacing="{StaticResource PodWinSpaceMedium}">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="{StaticResource PodWinSessionEventsTimeColumnWidth}" />
+                <ColumnDefinition Width="{StaticResource PodWinSessionEventsTypeColumnWidth}" />
+                <ColumnDefinition Width="{StaticResource PodWinSessionEventsTargetColumnWidth}" />
             </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <TextBlock x:Uid="SessionEventsSessionLabel" Style="{StaticResource PodWinCaptionStyle}" />
-            <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.TargetName}"
-                       Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
-            <TextBlock Grid.Row="1" x:Uid="SessionEventsSessionIdLabel"
-                       Style="{StaticResource PodWinCaptionStyle}" />
-            <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.TargetId}"
-                       FontFamily="{StaticResource PodWinMonospaceFont}" IsTextSelectionEnabled="True" />
+            <TextBlock x:Uid="SessionEventsTimeHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <TextBlock Grid.Column="1" x:Uid="SessionEventsTypeHeader"
+                       Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <TextBlock Grid.Column="2" x:Uid="SessionEventsTargetHeader"
+                       Style="{StaticResource BodyStrongTextBlockStyle}" />
         </Grid>
-        <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}"
-                   AutomationProperties.AutomationId="SessionEventsStatus"
-                   AutomationProperties.LiveSetting="Polite"
-                   Style="{StaticResource BodyStrongTextBlockStyle}"
-                   TextWrapping="Wrap" />
-        <TextBlock Text="{x:Bind CapNote}"
-                   AutomationProperties.AutomationId="SessionEventsCapNotice"
-                   AutomationProperties.LiveSetting="Polite"
-                   Style="{StaticResource PodWinCaptionStyle}"
-                   Visibility="{x:Bind local:SessionEventsDialog.Visible(ViewModel.DiscardedOlderEvents), Mode=OneWay}"
-                   TextWrapping="Wrap" />
-        <TextBlock Text="{x:Bind ViewModel.EmptyMessage, Mode=OneWay}"
-                   Visibility="{x:Bind local:SessionEventsDialog.Visible(ViewModel.HasNoEvents), Mode=OneWay}"
-                   AutomationProperties.AutomationId="SessionEventsEmptyMessage"
-                   Style="{StaticResource PodWinCaptionStyle}"
-                   TextWrapping="Wrap" />
-        <ListView x:Name="EventList"
+        <ListView x:Name="EventList" Grid.Row="2"
                   ItemsSource="{x:Bind ViewModel.Events}"
                   IsTabStop="True"
-                  MaxHeight="360"
-                  SelectionMode="Single"
+                  SelectionMode="None"
                   x:Uid="SessionEventsList"
                   AutomationProperties.AccessibilityView="Content"
-                  AutomationProperties.AutomationId="SessionEventsList">
+                  AutomationProperties.AutomationId="SessionEventsList"
+                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                  ScrollViewer.HorizontalScrollMode="Disabled">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="Padding" Value="{StaticResource PodWinListRowPadding}" />
+                </Style>
+            </ListView.ItemContainerStyle>
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="presentation:SessionEventRow">
-                    <Grid Padding="{StaticResource PodWinListRowPadding}"
-                          ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                    <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="168" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="{StaticResource PodWinSessionEventsTimeColumnWidth}" />
+                            <ColumnDefinition Width="{StaticResource PodWinSessionEventsTypeColumnWidth}" />
+                            <ColumnDefinition Width="{StaticResource PodWinSessionEventsTargetColumnWidth}" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="{x:Bind Timestamp}" FontFamily="{StaticResource PodWinMonospaceFont}"
-                                   Style="{StaticResource PodWinCaptionStyle}" />
+                        <TextBlock Text="{x:Bind LocalTime}" FontFamily="{StaticResource PodWinMonospaceFont}"
+                                   Style="{StaticResource PodWinCaptionStyle}" TextWrapping="NoWrap"
+                                   ToolTipService.ToolTip="{x:Bind UtcTimestamp}"
+                                   AutomationProperties.Name="{x:Bind UtcTimestamp}" />
                         <StackPanel Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
                             <TextBlock Text="{x:Bind ResourceType}" Style="{StaticResource BodyStrongTextBlockStyle}" />
                             <TextBlock Text="{x:Bind Action}" Style="{StaticResource PodWinCaptionStyle}" />
@@ -74,5 +116,5 @@
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>
-    </StackPanel>
+    </Grid>
 </ContentDialog>
