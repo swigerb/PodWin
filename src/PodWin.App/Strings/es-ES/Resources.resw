@@ -3289,6 +3289,12 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ContainerResourceUsageRefresh.AutomationProperties.Name" xml:space="preserve">
     <value>Actualizar el uso de recursos después de la confirmación</value>
   </data>
+  <data name="ContainerResourceUsageCopySnapshot.Content" xml:space="preserve">
+    <value>Copiar instantánea</value>
+  </data>
+  <data name="ContainerResourceUsageCopySnapshot.AutomationProperties.Name" xml:space="preserve">
+    <value>Copiar instantánea del uso de recursos</value>
+  </data>
   <data name="ContainerResourceUsageClose.Content" xml:space="preserve">
     <value>Cerrar</value>
   </data>

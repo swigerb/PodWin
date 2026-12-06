@@ -64,7 +64,8 @@
                             <ColumnDefinition Width="1.5*" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="{x:Bind Name}" TextWrapping="Wrap" />
-                        <TextBlock Grid.Column="1" Text="{x:Bind Id}" TextWrapping="Wrap"
+                        <TextBlock Grid.Column="1" Text="{x:Bind ShortId}" TextWrapping="Wrap"
+                                   ToolTipService.ToolTip="{x:Bind Id}"
                                    FontFamily="{StaticResource PodWinMonospaceFont}" />
                         <TextBlock Grid.Column="2" Text="{x:Bind Cpu}" TextWrapping="Wrap" />
                         <TextBlock Grid.Column="3" Text="{x:Bind Memory}" TextWrapping="Wrap" />
@@ -77,6 +78,9 @@
             <Button x:Uid="ContainerResourceUsageRefresh" Click="Refresh_Click"
                     AutomationProperties.AutomationId="ContainerResourceUsageRefresh"
                     IsEnabled="{x:Bind ViewModel.CanRead, Mode=OneWay}" />
+            <Button x:Uid="ContainerResourceUsageCopySnapshot" Click="CopySnapshot_Click"
+                    AutomationProperties.AutomationId="ContainerResourceUsageCopySnapshot"
+                    IsEnabled="{x:Bind ViewModel.HasRows, Mode=OneWay}" />
             <Button x:Uid="ContainerResourceUsageClose" Click="Close_Click"
                     AutomationProperties.AutomationId="ContainerResourceUsageClose" />
         </StackPanel>

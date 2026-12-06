@@ -716,18 +716,30 @@ internal sealed class NativeSmokeRuntime(
 
     internal string EndpointClipboardText { get; private set; } = "";
     internal int EndpointClipboardWrites { get; private set; }
+    internal string ResourceUsageClipboardText { get; private set; } = "";
+    internal int ResourceUsageClipboardWrites { get; private set; }
 
     public bool TrySetText(string text, ClipboardWriteOptions options)
     {
-        if (options != ClipboardWriteOptions.Private ||
-            (text != OwnedNetworkId &&
-             text != OwnedNetworkEndpointContainerId &&
-             text != OwnedNetworkMissingContainerId))
+        if (options != ClipboardWriteOptions.Private)
             return false;
-        EndpointClipboardText = text;
-        EndpointClipboardWrites++;
-        Changed?.Invoke();
-        return true;
+        if (text == OwnedNetworkId ||
+            text == OwnedNetworkEndpointContainerId ||
+            text == OwnedNetworkMissingContainerId)
+        {
+            EndpointClipboardText = text;
+            EndpointClipboardWrites++;
+            Changed?.Invoke();
+            return true;
+        }
+        if (text.Contains('\t'))
+        {
+            ResourceUsageClipboardText = text;
+            ResourceUsageClipboardWrites++;
+            Changed?.Invoke();
+            return true;
+        }
+        return false;
     }
 
     internal void CopyInspectText(string text)

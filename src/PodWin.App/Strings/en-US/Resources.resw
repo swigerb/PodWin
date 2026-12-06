@@ -1333,6 +1333,8 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerResourceUsageReading.AutomationProperties.Name" xml:space="preserve"><value>Reading one resource usage snapshot</value></data>
   <data name="ContainerResourceUsageRefresh.Content" xml:space="preserve"><value>Refresh</value></data>
   <data name="ContainerResourceUsageRefresh.AutomationProperties.Name" xml:space="preserve"><value>Refresh resource usage after confirmation</value></data>
+  <data name="ContainerResourceUsageCopySnapshot.Content" xml:space="preserve"><value>Copy snapshot</value></data>
+  <data name="ContainerResourceUsageCopySnapshot.AutomationProperties.Name" xml:space="preserve"><value>Copy snapshot of resource usage</value></data>
   <data name="ContainerResourceUsageClose.Content" xml:space="preserve"><value>Close</value></data>
   <data name="ContainerResourceUsageClose.AutomationProperties.Name" xml:space="preserve"><value>Close resource usage</value></data>
   <data name="ContainerOnlyRunning.Content" xml:space="preserve"><value>Running only</value></data>

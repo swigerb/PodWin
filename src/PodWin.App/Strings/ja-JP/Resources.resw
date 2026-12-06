@@ -3288,6 +3288,12 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerResourceUsageRefresh.AutomationProperties.Name" xml:space="preserve">
     <value>確認後にリソース使用状況を更新する</value>
   </data>
+  <data name="ContainerResourceUsageCopySnapshot.Content" xml:space="preserve">
+    <value>スナップショットをコピー</value>
+  </data>
+  <data name="ContainerResourceUsageCopySnapshot.AutomationProperties.Name" xml:space="preserve">
+    <value>スナップショットをコピー：リソース使用状況</value>
+  </data>
   <data name="ContainerResourceUsageClose.Content" xml:space="preserve">
     <value>閉じる</value>
   </data>

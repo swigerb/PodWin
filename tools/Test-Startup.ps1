@@ -4121,7 +4121,7 @@ function Assert-OwnedSessionJourney {
     $null = Wait-ForUi { Visible-Name 'Resource usage' } 'resource usage dialog title'
     $null = Wait-ForUi { By-Name 'Not reported' } 'not reported resource metric'
     $null = Wait-ForUi { By-Name '0.00%' } 'reported zero CPU metric'
-    $null = Wait-ForUi { By-Name '0B / 1GiB' } 'reported zero memory metric'
+    $null = Wait-ForUi { By-Name '0 B / 1 GiB' } 'reported zero memory metric'
     Save-DetailsScreenshot 'resource-usage-light'
     $statsTrace = "$networkTrace,owned:stats"
     Assert-Calls 0 $statsTrace
