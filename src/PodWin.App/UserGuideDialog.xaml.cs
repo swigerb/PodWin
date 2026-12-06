@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -30,6 +31,7 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
     private bool isCompactLayout;
     private bool layoutEventsSubscribed;
     private bool preserveSelectedSectionFocus;
+    private bool selectedSectionFocusRetryEnqueued;
     private bool selectedSectionFocusRetryRunning;
     private bool selectedSectionFocusRetryPending;
     private int selectedSectionFocusIndex;
@@ -64,7 +66,7 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
                 : "");
         if (selectedSectionFocusRetryPending && !args.InRecycleQueue &&
             args.ItemIndex == selectedSectionFocusIndex)
-            RetrySelectedSectionFocus();
+            ScheduleSelectedSectionFocusRetry();
     }
 
     private async void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
@@ -88,9 +90,7 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
                 var initialFocus = TryFocusSelectedSectionItem();
                 if (!initialFocus)
                     SectionList.LayoutUpdated += SectionList_LayoutUpdated;
-                DispatcherQueue.TryEnqueue(
-                    Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
-                    RetrySelectedSectionFocus);
+                ScheduleSelectedSectionFocusRetry();
                 return;
             }
 
@@ -100,6 +100,19 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             // Closing the dialog cancels its local file read.
+        }
+        catch (Exception ex) when (
+            ex is COMException or ArgumentException or InvalidOperationException)
+        {
+            CancelSelectedSectionFocusRetry();
+            if (ViewModel.Sections.Count > 0 && !lifetime.IsCancellationRequested)
+            {
+                selectedSectionFocusIndex = ViewModel.SelectedSectionIndex;
+                selectedSectionFocusRetryPending = true;
+                preserveSelectedSectionFocus = true;
+                SectionList.LayoutUpdated += SectionList_LayoutUpdated;
+                ScheduleSelectedSectionFocusRetry();
+            }
         }
     }
 
@@ -111,7 +124,8 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
         lifetime.Cancel();
     }
 
-    private void SectionList_LayoutUpdated(object? sender, object args) => RetrySelectedSectionFocus();
+    private void SectionList_LayoutUpdated(object? sender, object args) =>
+        ScheduleSelectedSectionFocusRetry();
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
@@ -131,8 +145,16 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
     private void TextScaleFactor_Changed(UISettings sender, object args) =>
         DispatcherQueue.TryEnqueue(() =>
         {
-            if (!lifetime.IsCancellationRequested)
-                UpdateGuideLayout(GuideLayout.ActualWidth);
+            try
+            {
+                if (!lifetime.IsCancellationRequested)
+                    UpdateGuideLayout(GuideLayout.ActualWidth);
+            }
+            catch (Exception ex) when (
+                ex is COMException or ArgumentException or InvalidOperationException)
+            {
+                CancelSelectedSectionFocusRetry();
+            }
         });
 
     private void UpdateGuideLayout(double availableWidth)
@@ -161,9 +183,7 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
         if (!preserveSelectedSectionFocus)
             return;
         selectedSectionFocusRetryPending = true;
-        DispatcherQueue.TryEnqueue(
-            Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
-            RetrySelectedSectionFocus);
+        ScheduleSelectedSectionFocusRetry();
     }
 
     private void GuideText_KeyDown(object sender, KeyRoutedEventArgs args)
@@ -321,6 +341,11 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
         if (item is null || item.ActualWidth <= 0 || item.ActualHeight <= 0 ||
             (isCompactLayout ? SectionList.ActualWidth : SectionList.ActualHeight) <= 0)
             return false;
+        item = SectionList.ContainerFromIndex(selectedSectionFocusIndex) as ListViewItem;
+        if (item is null || item.XamlRoot is null ||
+            item.ActualWidth <= 0 || item.ActualHeight <= 0 ||
+            ItemsControl.ItemsControlFromItemContainer(item) != SectionList)
+            return false;
         item.StartBringIntoView(new BringIntoViewOptions
         {
             AnimationDesired = false,
@@ -344,6 +369,33 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
             item, focused && fullyVisible ? "NativeSmokeFocusGranted" : "NativeSmokeFocusRequested");
 #endif
         return focused && fullyVisible;
+    }
+
+    private void ScheduleSelectedSectionFocusRetry()
+    {
+        if (!selectedSectionFocusRetryPending || selectedSectionFocusRetryEnqueued ||
+            lifetime.IsCancellationRequested)
+            return;
+
+        selectedSectionFocusRetryEnqueued = true;
+        if (DispatcherQueue.TryEnqueue(
+                Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                () =>
+                {
+                    selectedSectionFocusRetryEnqueued = false;
+                    try
+                    {
+                        RetrySelectedSectionFocus();
+                    }
+                    catch (Exception ex) when (
+                        ex is COMException or ArgumentException or InvalidOperationException)
+                    {
+                        CancelSelectedSectionFocusRetry();
+                    }
+                }))
+            return;
+
+        selectedSectionFocusRetryEnqueued = false;
     }
 
     private void RetrySelectedSectionFocus()
