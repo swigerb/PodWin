@@ -534,20 +534,122 @@ try {
     foreach ($case in $retryCases) { Assert-RetryCase $case 'enabled' }
     Write-Output "PASS: prerequisite retry: $availabilityCases availability cases, $readinessCases readiness cases, prior null failure, $($retryCases.Count) enabled-guard mutation detections; original helpers restored."
 
-    $accentAssignment = @($retryFunction.Body.FindAll({
+    $retryStatements = @($retryFunction.Body.EndBlock.Statements)
+    $accentAssignments = @()
+    $accentGuards = @()
+    $emptyStateGuards = @()
+    $accentAssignmentIndex = -1
+    $accentGuardIndex = -1
+    $emptyStateGuardIndex = -1
+    for ($statementIndex = 0; $statementIndex -lt $retryStatements.Count; $statementIndex++) {
+        $statement = $retryStatements[$statementIndex]
+        if ($statement -is [Management.Automation.Language.AssignmentStatementAst] -and
+            $statement.Left.Extent.Text -eq '$accentRetryActions') {
+            $accentAssignments += $statement
+            $accentAssignmentIndex = $statementIndex
+        }
+        if ($statement -is [Management.Automation.Language.IfStatementAst] -and
+            $statement.Clauses.Count -eq 1 -and
+            $statement.Clauses[0].Item1.Extent.Text -match '\$accentRetryActions\.Count\s+-ne\s+1') {
+            $accentGuards += $statement
+            $accentGuardIndex = $statementIndex
+        }
+        if ($statement -is [Management.Automation.Language.IfStatementAst] -and
+            $statement.Clauses.Count -eq 1 -and
+            $statement.Clauses[0].Item1.Extent.Text -ceq "By-Id 'ContainersEmptyStateTitle'") {
+            $emptyStateGuards += $statement
+            $emptyStateGuardIndex = $statementIndex
+        }
+    }
+    Assert ($accentAssignments.Count -eq 1) 'Exactly one top-level accent retry action assignment is present'
+    Assert ($accentGuards.Count -eq 1) 'Exactly one top-level accent retry action count guard is present'
+    Assert ($emptyStateGuards.Count -eq 1) 'Exactly one top-level blocked Containers empty-state guard is present'
+    Assert ($accentAssignmentIndex -lt $accentGuardIndex -and $accentGuardIndex -lt $emptyStateGuardIndex) `
+        'Top-level accent assignment must precede the guard, and the guard must precede the blocked empty-state guard'
+
+    $trapNodes = @($retryFunction.FindAll({
         param($node)
-        $node -is [Management.Automation.Language.AssignmentStatementAst] -and
-            $node.Left.Extent.Text -eq '$accentRetryActions'
+        $node -is [Management.Automation.Language.TrapStatementAst]
     }, $true))
-    Assert ($accentAssignment.Count -eq 1) 'Exactly one accent retry action assignment is present'
-    $accentGuard = @($retryFunction.Body.FindAll({
-        param($node)
-        $node -is [Management.Automation.Language.IfStatementAst] -and
-            $node.Clauses.Count -eq 1 -and
-            $node.Clauses[0].Item1.Extent.Text -match '\$accentRetryActions\.Count\s+-ne\s+1'
-    }, $true))
-    Assert ($accentGuard.Count -eq 1) 'Exactly one accent retry action count guard is present'
-    $accentBlockSource = $accentAssignment[0].Extent.Text + "`n" + $accentGuard[0].Extent.Text
+    Assert ($trapNodes.Count -eq 0) `
+        'Assert-PrerequisiteRetry contains a trap that may swallow check failures'
+
+    $assertPredecessorsLive = {
+        param([object[]] $Statements, [int] $BeforeIndex, [string] $CheckName)
+        for ($predecessorIndex = 0; $predecessorIndex -lt $BeforeIndex; $predecessorIndex++) {
+            $predecessor = $Statements[$predecessorIndex]
+            $terminators = @($predecessor.FindAll({
+                param($node)
+                $node -is [Management.Automation.Language.ReturnStatementAst] -or
+                $node -is [Management.Automation.Language.ExitStatementAst] -or
+                $node -is [Management.Automation.Language.BreakStatementAst] -or
+                $node -is [Management.Automation.Language.ContinueStatementAst] -or
+                $node -is [Management.Automation.Language.ThrowStatementAst]
+            }, $true))
+            foreach ($terminator in $terminators) {
+                $allowed = $false
+                if ($terminator -is [Management.Automation.Language.ThrowStatementAst]) {
+                    if ($terminator.Extent.Text.Trim() -ceq 'throw') {
+                        $allowed = $true
+                    }
+                    else {
+                        $nearestBlock = $terminator.Parent
+                        while ($nearestBlock -and
+                            -not ($nearestBlock -is [Management.Automation.Language.StatementBlockAst])) {
+                            $nearestBlock = $nearestBlock.Parent
+                        }
+                        if ($nearestBlock -and
+                            $nearestBlock.Parent -is [Management.Automation.Language.IfStatementAst]) {
+                            $ifParent = $nearestBlock.Parent
+                            foreach ($clause in $ifParent.Clauses) {
+                                if ([object]::ReferenceEquals($clause.Item2, $nearestBlock)) {
+                                    $allowed = $true
+                                }
+                            }
+                        }
+                    }
+                }
+                elseif ($terminator -is [Management.Automation.Language.ReturnStatementAst]) {
+                    $ancestor = $terminator.Parent
+                    while ($ancestor) {
+                        if ($ancestor -is [Management.Automation.Language.ScriptBlockExpressionAst]) {
+                            $allowed = $true
+                            break
+                        }
+                        $ancestor = $ancestor.Parent
+                    }
+                }
+                if (-not $allowed) {
+                    Assert $false `
+                        "Live-liveness for $CheckName rejects $($terminator.GetType().Name) in predecessor statement: $($predecessor.Extent.Text)"
+                }
+            }
+        }
+    }
+
+    & $assertPredecessorsLive $retryStatements $accentAssignmentIndex 'accent retry action assignment'
+    & $assertPredecessorsLive $retryStatements $accentGuardIndex 'accent retry action count guard'
+    & $assertPredecessorsLive $retryStatements $emptyStateGuardIndex 'blocked Containers empty-state guard'
+
+    $firstRunCheckIndex = -1
+    for ($statementIndex = 0; $statementIndex -lt $retryStatements.Count; $statementIndex++) {
+        $statementHasFirstRunCheck = @($retryStatements[$statementIndex].FindAll({
+            param($node)
+            $node -is [Management.Automation.Language.CommandAst] -and
+                $node.GetCommandName() -eq 'Assert-ButtonAbsentOrDisabled' -and
+                $node.Extent.Text -match "'FirstRunCheckAgain'"
+        }, $true))
+        if ($statementHasFirstRunCheck.Count -gt 0) {
+            $firstRunCheckIndex = $statementIndex
+            break
+        }
+    }
+    Assert ($firstRunCheckIndex -ge 0) 'Exactly one top-level statement containing the FirstRunCheckAgain assertion is present'
+    & $assertPredecessorsLive $retryStatements $firstRunCheckIndex "r1 step-1 Assert-ButtonAbsentOrDisabled 'FirstRunCheckAgain'"
+
+    $accentAssignment = $accentAssignments[0]
+    $accentGuard = $accentGuards[0]
+    $accentBlockSource = $accentAssignment.Extent.Text + "`n" + $accentGuard.Extent.Text
     function By-Id([string] $Id) {
         Assert ($Id -in 'PrerequisiteCheckAgain', 'FirstRunCheckAgain') "Unexpected accent retry lookup: $Id"
         if ($script:accentPresent -gt 0 -and $Id -eq 'PrerequisiteCheckAgain') {
@@ -577,14 +679,8 @@ try {
         $accentCases++
     }
 
-    $emptyStateGuard = @($retryFunction.Body.FindAll({
-        param($node)
-        $node -is [Management.Automation.Language.IfStatementAst] -and
-            $node.Clauses.Count -eq 1 -and
-            $node.Clauses[0].Item1.Extent.Text -ceq "By-Id 'ContainersEmptyStateTitle'"
-    }, $true))
-    Assert ($emptyStateGuard.Count -eq 1) 'Exactly one blocked Containers empty-state guard is present'
-    $emptyStateSource = $emptyStateGuard[0].Extent.Text
+    $emptyStateGuard = $emptyStateGuards[0]
+    $emptyStateSource = $emptyStateGuard.Extent.Text
     Assert ($emptyStateSource.Contains(
         "throw 'The prerequisite panel left the redundant Containers blocked empty-state block visible.'")) `
         'Blocked Containers empty-state throw text is present'
