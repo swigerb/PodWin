@@ -1720,6 +1720,9 @@ public sealed class NativeSmokeRuntimeTests
             }
             function Scroll-ElementIntoView($Element, [string] $Description) {
                 $script:scrollCalls++
+                if ($Element.Current.AutomationId -eq 'ContainersPageReady') {
+                    return
+                }
                 $Element.Current.IsOffscreen = $false
                 $Element.Current.BoundingRectangle = [System.Windows.Rect]::new(10, 10, 80, 20)
             }
@@ -1796,6 +1799,8 @@ public sealed class NativeSmokeRuntimeTests
                 Element 'SessionStatusButton' $true 10 90 80 10
             $script:elements['FirstRunSetupCard'] =
                 Element 'FirstRunSetupCard' $true 10 20 80 20
+            $script:elements['ContainersPageReady'] =
+                Element 'ContainersPageReady' $false 110 10 80 20
             $script:scrollCalls = 0
             $cardResult = Wait-VisiblePageContent 'Containers' 'ContainersPageReady' 'Containers card runtime probe'
 
