@@ -223,7 +223,7 @@
   <data name="VolumesDeleteFieldVolume" xml:space="preserve"><value>Volume</value></data>
   <data name="VolumesDeleteFieldDriver" xml:space="preserve"><value>Driver</value></data>
   <data name="VolumesDeleteFieldContainers" xml:space="preserve"><value>Containers using it</value></data>
-  <data name="VolumesDeleteExplanation" xml:space="preserve"><value>Delete volume {0}? Its data will be permanently deleted and cannot be undone.</value></data>
+  <data name="VolumesDeleteExplanation" xml:space="preserve"><value>All data in this volume will be permanently deleted. This action cannot be undone.</value></data>
   <data name="VolumesDeleteConfirm" xml:space="preserve"><value>Delete volume</value></data>
   <data name="VolumesDeleteUnavailable" xml:space="preserve"><value>Volume deletion is unavailable.</value></data>
   <data name="VolumesDeleteUnavailableInUse" xml:space="preserve"><value>Delete is unavailable because {0:N0} container(s) use this volume.</value></data>
@@ -1648,13 +1648,16 @@ Metadata:
   <data name="ImageRemoveAction.AutomationProperties.Name" xml:space="preserve"><value>Remove image</value></data>
   <data name="ImagesRemoveTitle" xml:space="preserve"><value>Remove {0}?</value></data>
   <data name="ImagesPruneTitle" xml:space="preserve"><value>Remove all unused images in this preview?</value></data>
+  <data name="ImagesMutationFieldTarget" xml:space="preserve"><value>Image</value></data>
   <data name="ImagesMutationFieldTargets" xml:space="preserve"><value>Images</value></data>
-  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>Containers using them</value></data>
+  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>In use by</value></data>
   <data name="ImagesMutationFieldForce" xml:space="preserve"><value>Force removal</value></data>
   <data name="ImagesRemoveForceEnabled" xml:space="preserve"><value>Yes (--force)</value></data>
   <data name="ImagesRemoveForceDisabled" xml:space="preserve"><value>No</value></data>
   <data name="ImagesRemoveExplanation" xml:space="preserve"><value>These exact images will be permanently removed. This action cannot be undone. By default, no force option is used; in-use images are refused unless you select the force checkbox.</value></data>
+  <data name="ImagesRemoveExplanationOne" xml:space="preserve"><value>This exact image will be permanently removed. This action cannot be undone. By default, no force option is used; if the image is in use, removal is refused unless you select the force checkbox.</value></data>
   <data name="ImagesRemoveForceExplanation" xml:space="preserve"><value>These exact images will be permanently removed and cannot be undone. You are explicitly allowing --force because an image is in use or its usage is unknown.</value></data>
+  <data name="ImagesRemoveForceExplanationOne" xml:space="preserve"><value>This exact image will be permanently removed and cannot be undone. You are explicitly allowing --force because the image is in use or its usage is unknown.</value></data>
   <data name="ImagesRemoveForceOption" xml:space="preserve"><value>Also remove if containers use this image or its usage is unknown. This bypasses in-use protection.</value></data>
   <data name="ImagesPruneExplanation" xml:space="preserve"><value>Every exact image listed in this preview will be permanently removed and cannot be undone. No force option will be used; no other image will be removed.</value></data>
   <data name="ImagesRemoveConfirm" xml:space="preserve"><value>Remove image</value></data>

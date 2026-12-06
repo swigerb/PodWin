@@ -254,7 +254,8 @@ public sealed partial class ImagesViewModel : ObservableObject
         var consent = await confirm(new(
             ImageConsentText.Mutation(strings, session, currentInventory, plan),
             plan.Kind == ImageMutationKind.Remove &&
-            plan.Targets.Any(target => target.IsInUse || target.IsUsageUnknown)), cancellationToken);
+            plan.Targets.Any(target => target.IsInUse || target.IsUsageUnknown),
+            plan.Targets.Count), cancellationToken);
         if (!consent.Confirmed)
             return;
         if (consent.Force)

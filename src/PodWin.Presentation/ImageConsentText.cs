@@ -8,7 +8,8 @@ public static class ImageConsentText
     public static ConsentContent WithRemoveForce(
         IUiStrings strings,
         ConsentContent content,
-        bool force)
+        bool force,
+        int targetCount)
     {
         ArgumentNullException.ThrowIfNull(strings);
         ArgumentNullException.ThrowIfNull(content);
@@ -24,14 +25,17 @@ public static class ImageConsentText
         return content with
         {
             Fields = content.Fields.SetItem(3, forceField),
-            Explanation = strings.GetString(force
-                ? "ImagesRemoveForceExplanation"
-                : "ImagesRemoveExplanation"),
+            Explanation = strings.GetString(RemoveExplanationKey(force, targetCount)),
             PrimaryButton = strings.GetString(force
                 ? "ImagesRemoveForceConfirm"
                 : "ImagesRemoveConfirm")
         };
     }
+
+    private static string RemoveExplanationKey(bool force, int targetCount) =>
+        force
+            ? targetCount == 1 ? "ImagesRemoveForceExplanationOne" : "ImagesRemoveForceExplanation"
+            : targetCount == 1 ? "ImagesRemoveExplanationOne" : "ImagesRemoveExplanation";
 
     public static ConsentContent Mutation(
         IUiStrings strings,
@@ -57,11 +61,13 @@ public static class ImageConsentText
                 string.Join(", ", targets));
         var explanationKey = plan.Kind == ImageMutationKind.Prune
             ? "ImagesPruneExplanation"
-            : plan.Force ? "ImagesRemoveForceExplanation" : "ImagesRemoveExplanation";
+            : RemoveExplanationKey(plan.Force, plan.Targets.Count);
         return new(
             title,
             [
-                new(strings.GetString("ImagesMutationFieldTargets"), string.Join(Environment.NewLine, targets)),
+                new(strings.GetString(plan.Targets.Count == 1
+                    ? "ImagesMutationFieldTarget" : "ImagesMutationFieldTargets"),
+                    string.Join(Environment.NewLine, targets)),
                 new(strings.GetString("ConsentFieldSession"), session.Name),
                 new(strings.GetString("ImagesMutationFieldContainers"), string.Join(Environment.NewLine,
                     plan.Targets.Select(target =>

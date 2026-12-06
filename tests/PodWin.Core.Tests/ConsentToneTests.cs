@@ -237,7 +237,7 @@ public sealed class ConsentToneTests
             "ContainerRemove" => ContainerMutationConsentText.Remove(strings, session, Container()).Content,
             "ImageConsentText.Mutation" => ImageMutationConsent(),
             "ImageConsentText.WithRemoveForce" => ImageConsentText.WithRemoveForce(
-                strings, ImageMutationConsent(), true),
+                strings, ImageMutationConsent(), true, 1),
             _ => throw new ArgumentOutOfRangeException(nameof(factory), factory, null)
         };
     }
