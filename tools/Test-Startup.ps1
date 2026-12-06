@@ -8006,9 +8006,19 @@ function Assert-ContainerDetails {
         }
         Write-Host "MEASURED: LogTimer phase=Overview opening=$opening ticks=$($overviewTimerStart.Ticks)->$($overviewTimerEnd.Ticks); running=$($overviewTimerEnd.Running)"
         Invoke-Button 'ContainerDetailsCopyId'
+        $expectedOverviewCopy = Get-ExpectedUiText (Get-ResourceValue 'ContainerDetailsCopiedId')
+        $null = Wait-ForUi {
+            $overviewCopyStatus = By-Id 'ContainerDetailsOverviewActionStatus'
+            if ($overviewCopyStatus -and $overviewCopyStatus.Current.Name -ceq $expectedOverviewCopy) { $overviewCopyStatus }
+        } 'Overview container ID copy confirmation'
         $trace += ',copy:container-id'
         Assert-Calls 2 $trace
         Invoke-Button 'ContainerDetailsCopyImage'
+        $expectedOverviewCopy = Get-ExpectedUiText (Get-ResourceValue 'ContainerDetailsCopiedImage')
+        $null = Wait-ForUi {
+            $overviewCopyStatus = By-Id 'ContainerDetailsOverviewActionStatus'
+            if ($overviewCopyStatus -and $overviewCopyStatus.Current.Name -ceq $expectedOverviewCopy) { $overviewCopyStatus }
+        } 'Overview image copy confirmation'
         $trace += ',copy:container-image'
         Assert-Calls 2 $trace
         $publishedPortList = Wait-ForUi { By-Id 'PublishedPortCandidates' } 'published-port candidates list'

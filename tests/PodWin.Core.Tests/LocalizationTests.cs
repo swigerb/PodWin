@@ -1180,6 +1180,7 @@ public sealed class LocalizationTests
         string[] expectedKeys =
         [
             "ContainerDetailsClipboardUnavailable", "ContainerDetailsCopied",
+            "ContainerDetailsCopiedId", "ContainerDetailsCopiedImage", "ContainerDetailsCopiedValue",
             "ContainerDetailsCopyContainerId", "ContainerDetailsCopyImage", "ContainerDetailsFailed",
             "ContainerDetailsLoading", "ContainerDetailsNoEnvironment", "ContainerDetailsNotReported",
             "ContainerDetailsOverviewFormat", "ContainerDetailsPropertyCreated",
@@ -3010,6 +3011,15 @@ public sealed class LocalizationTests
         Assert.Equal(["ReadyKey.Text", "Nested.Text", "Other"], literals.Select(literal => literal.Key));
     }
 
+    [Fact]
+    public void GetStringLiteralKeysSkipSwitchPatternLiterals()
+    {
+        var literals = GetStringLiteralKeys(
+            """strings.GetString(row.Key switch { "Id" => "CopiedId", "Image" => "CopiedImage", _ => "CopiedValue" })""");
+
+        Assert.Equal(["CopiedId", "CopiedImage", "CopiedValue"], literals.Select(literal => literal.Key));
+    }
+
     private static List<(int Offset, string Key)> GetStringLiteralKeys(string source)
     {
         var literals = new List<(int Offset, string Key)>();
@@ -3121,7 +3131,8 @@ public sealed class LocalizationTests
             previous--;
         concatenated |= previous >= 0 && source[previous] == '+';
         var value = verbatim ? raw.Replace("\"\"", "\"", StringComparison.Ordinal) : Regex.Unescape(raw);
-        if (captureLiteral && !concatenated &&
+        var isSwitchPattern = next + 1 < source.Length && source[next] == '=' && source[next + 1] == '>'; 
+        if (captureLiteral && !concatenated && !isSwitchPattern &&
             Regex.IsMatch(value, @"\A[A-Za-z0-9_./-]+\z", RegexOptions.CultureInvariant))
             literal = (quote, value);
         index = end;

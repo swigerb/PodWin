@@ -1494,6 +1494,9 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="PublishedPortOpen.AccessKey" xml:space="preserve"><value>B</value></data>
   <data name="PublishedPortOpenLabel.Text" xml:space="preserve"><value>Open in browser</value></data>
   <data name="ContainerDetailsCopied" xml:space="preserve"><value>Selected inspect data copied. It is excluded from clipboard history and not synced to other devices.</value></data>
+  <data name="ContainerDetailsCopiedId" xml:space="preserve"><value>Container ID copied. It is excluded from clipboard history and not synced to other devices.</value></data>
+  <data name="ContainerDetailsCopiedImage" xml:space="preserve"><value>Image name copied. It is excluded from clipboard history and not synced to other devices.</value></data>
+  <data name="ContainerDetailsCopiedValue" xml:space="preserve"><value>Value copied. It is excluded from clipboard history and not synced to other devices.</value></data>
   <data name="ContainerDetailsNoEnvironment" xml:space="preserve"><value>No environment variable is available to copy.</value></data>
   <data name="ContainerDetailsClipboardUnavailable" xml:space="preserve"><value>The Windows clipboard is unavailable. No inspect data was copied.</value></data>
   <data name="ImagesPullSection.AutomationProperties.Name" xml:space="preserve"><value>Image pull status</value></data>

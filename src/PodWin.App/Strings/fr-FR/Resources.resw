@@ -3785,6 +3785,15 @@ Réseaux : {11}</value>
   <data name="ContainerDetailsCopied" xml:space="preserve">
     <value>Données d'inspection sélectionnées copiées. Elles sont exclues de l'historique du Presse-papiers et ne sont pas synchronisées avec d'autres appareils.</value>
   </data>
+  <data name="ContainerDetailsCopiedId" xml:space="preserve">
+    <value>ID du conteneur copié. Il est exclu de l'historique du Presse-papiers et n'est pas synchronisé avec d'autres appareils.</value>
+  </data>
+  <data name="ContainerDetailsCopiedImage" xml:space="preserve">
+    <value>Nom de l'image copié. Il est exclu de l'historique du Presse-papiers et n'est pas synchronisé avec d'autres appareils.</value>
+  </data>
+  <data name="ContainerDetailsCopiedValue" xml:space="preserve">
+    <value>Valeur copiée. Elle est exclue de l'historique du Presse-papiers et n'est pas synchronisée avec d'autres appareils.</value>
+  </data>
   <data name="ContainerDetailsNoEnvironment" xml:space="preserve">
     <value>Aucune variable d'environnement n'est disponible pour la copie.</value>
   </data>

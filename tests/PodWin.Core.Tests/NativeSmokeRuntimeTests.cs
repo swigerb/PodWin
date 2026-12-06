@@ -6613,7 +6613,7 @@ public sealed class NativeSmokeRuntimeTests
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "ShellSource", "ContainerDetailsDialog.xaml.cs"));
         Assert.Matches(@"#if PODWIN_UI_SMOKE\s+NativeSmokeRuntime.Instance.CopyInspectText\(getText\(\)\);\s+" +
-            @"copied = true;\s+#else\s+copied = ClipboardCopy.TryCopy\(WindowsClipboardWriter.Instance, getText,\s+" +
+            @"return true;\s+#else\s+return ClipboardCopy.TryCopy\(WindowsClipboardWriter.Instance, getText,\s+" +
             @"ClipboardCopy.ForInspect\(\)\);\s+#endif", source);
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(source, @"NativeSmokeRuntime\."));
     }

@@ -1,6 +1,7 @@
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using PodWin.Core;
 using PodWin.Presentation;
@@ -140,6 +141,7 @@ public sealed partial class ContainerDetailsDialog : ContentDialog, IAsyncDispos
     // only starts reading when the user presses Follow, so selecting it stays the lazy trigger it always was.
     private void ShowSection(SelectorBarItem selected)
     {
+        ViewModel.ClearActionStatus();
         OverviewSection.Visibility = VisibilityOf(selected, OverviewTab);
         InspectSection.Visibility = VisibilityOf(selected, InspectTab);
         LogsSection.Visibility = VisibilityOf(selected, LogsTab);
@@ -212,8 +214,22 @@ public sealed partial class ContainerDetailsDialog : ContentDialog, IAsyncDispos
 
     private void CopyAll_Click(object sender, RoutedEventArgs args) => Copy(ViewModel.CopyAllEnvironmentVariables);
 
-    private void Overview_CopyRequested(object? sender, PropertyRow row) =>
-        Copy(() => ContainerDetailsViewModel.CopyOverviewValue(row));
+    private void Overview_CopyRequested(object? sender, PropertyRow row)
+    {
+        ViewModel.ReportOverviewCopy(row, TryCopy(() => ContainerDetailsViewModel.CopyOverviewValue(row)));
+        AnnounceOverviewCopyStatus();
+    }
+
+    private void AnnounceOverviewCopyStatus() =>
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            OverviewCopyStatus.UpdateLayout();
+            if (OverviewCopyStatus.Visibility != Visibility.Visible || OverviewCopyStatus.ActualHeight <= 0)
+                return;
+            (FrameworkElementAutomationPeer.FromElement(OverviewCopyStatus)
+                ?? FrameworkElementAutomationPeer.CreatePeerForElement(OverviewCopyStatus))
+                ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        });
 
     private async void OpenPublishedPort_Click(object sender, RoutedEventArgs args)
     {
@@ -228,19 +244,19 @@ public sealed partial class ContainerDetailsDialog : ContentDialog, IAsyncDispos
         }
     }
 
-    private void Copy(Func<string> getText)
+    private void Copy(Func<string> getText) =>
+        ViewModel.SetActionStatus(strings.GetString(TryCopy(getText)
+            ? "ContainerDetailsCopied"
+            : "ContainerDetailsClipboardUnavailable"));
+
+    private static bool TryCopy(Func<string> getText)
     {
-        bool copied;
 #if PODWIN_UI_SMOKE
         NativeSmokeRuntime.Instance.CopyInspectText(getText());
-        copied = true;
+        return true;
 #else
-        copied = ClipboardCopy.TryCopy(WindowsClipboardWriter.Instance, getText,
+        return ClipboardCopy.TryCopy(WindowsClipboardWriter.Instance, getText,
             ClipboardCopy.ForInspect());
 #endif
-        if (copied)
-            ViewModel.SetActionStatus(strings.GetString("ContainerDetailsCopied"));
-        else
-            ViewModel.SetActionStatus(strings.GetString("ContainerDetailsClipboardUnavailable"));
     }
 }

@@ -570,7 +570,7 @@ public sealed class ContainerDetailsTests
             == "ContainerDetailsOverview"
             && element.Name.LocalName == "TextBlock");
         Assert.Contains(
-            "Copy(() => ContainerDetailsViewModel.CopyOverviewValue(row))",
+            "ViewModel.ReportOverviewCopy(row, TryCopy(() => ContainerDetailsViewModel.CopyOverviewValue(row)))",
             File.ReadAllText(Path.Combine(
                 SourceTree.Root(), "src", "PodWin.App", "ContainerDetailsDialog.xaml.cs")));
         var runtimeCard = Assert.Single(dialog.Descendants(presentation + "Border"),
@@ -585,6 +585,61 @@ public sealed class ContainerDetailsTests
             element => (string?)element.Attribute(xaml + "Name") == "OverviewSection");
         Assert.Equal("{StaticResource PodWinSpaceSmall}",
             (string?)Assert.Single(overview.Elements(presentation + "StackPanel")).Attribute("Spacing"));
+        var overviewStatus = Assert.Single(overview.Descendants(presentation + "TextBlock"), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ContainerDetailsOverviewActionStatus");
+        Assert.Equal("{x:Bind ViewModel.OverviewActionStatus, Mode=OneWay}", (string?)overviewStatus.Attribute("Text"));
+        Assert.Equal("{x:Bind ViewModel.HasOverviewActionStatus, Mode=OneWay}",
+            (string?)overviewStatus.Attribute("Visibility"));
+        Assert.Equal("Polite", (string?)overviewStatus.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Null(overviewStatus.Attribute("AutomationProperties.Name"));
+        Assert.DoesNotContain(overview.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "ContainerDetailsActionStatus");
+        var dialogSource = File.ReadAllText(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "ContainerDetailsDialog.xaml.cs"));
+        Assert.Matches(@"private void ShowSection\(SelectorBarItem selected\)\s*\{\s*ViewModel\.ClearActionStatus\(\);",
+            dialogSource);
+        Assert.Contains("RaiseAutomationEvent(AutomationEvents.LiveRegionChanged)", dialogSource);
+    }
+
+    [Fact]
+    public async Task OverviewCopyStatusNamesTheCopiedValueStaysOffInspectAndClears()
+    {
+        var reads = 0;
+        var viewModel = CreateViewModel(_ => { reads++; return Task.FromResult(InspectJson); });
+        await viewModel.LoadAsync(CancellationToken.None);
+        var id = viewModel.RuntimeImageRows.Single(row => row.Key == "Id");
+        var image = viewModel.RuntimeImageRows.Single(row => row.Key == "Image");
+        var name = viewModel.RuntimeImageRows.Single(row => row.Key == "Name");
+        viewModel.SetActionStatus("ContainerDetailsCopied");
+        viewModel.ReportOverviewCopy(id, copied: true);
+        Assert.Equal("ContainerDetailsCopiedId", viewModel.OverviewActionStatus);
+        Assert.True(viewModel.HasOverviewActionStatus);
+        Assert.Empty(viewModel.ActionStatus);
+        viewModel.ReportOverviewCopy(image, copied: true);
+        Assert.Equal("ContainerDetailsCopiedImage", viewModel.OverviewActionStatus);
+        viewModel.ReportOverviewCopy(name, copied: true);
+        Assert.Equal("ContainerDetailsCopiedValue", viewModel.OverviewActionStatus);
+        viewModel.ReportOverviewCopy(id, copied: false);
+        Assert.Equal("ContainerDetailsClipboardUnavailable", viewModel.OverviewActionStatus);
+        Assert.Empty(viewModel.ActionStatus);
+        viewModel.SetActionStatus("ContainerDetailsCopied");
+        Assert.Empty(viewModel.OverviewActionStatus);
+        Assert.False(viewModel.HasOverviewActionStatus);
+        viewModel.ReportOverviewCopy(id, copied: true);
+        viewModel.ClearActionStatus();
+        Assert.Empty(viewModel.OverviewActionStatus);
+        Assert.Empty(viewModel.ActionStatus);
+        viewModel.ReportOverviewCopy(image, copied: true);
+        viewModel.Discard();
+        Assert.Empty(viewModel.OverviewActionStatus);
+        Assert.False(viewModel.HasOverviewActionStatus);
+        Assert.Equal(1, reads);
+        var english = new ContainerDetailsViewModel(LocalizationTests.English, _ => Task.FromResult(InspectJson));
+        await english.LoadAsync(CancellationToken.None);
+        english.ReportOverviewCopy(english.RuntimeImageRows.Single(row => row.Key == "Id"), copied: true);
+        Assert.StartsWith("Container ID copied.", english.OverviewActionStatus, StringComparison.Ordinal);
+        english.ReportOverviewCopy(english.RuntimeImageRows.Single(row => row.Key == "Image"), copied: true);
+        Assert.StartsWith("Image name copied.", english.OverviewActionStatus, StringComparison.Ordinal);
     }
 
     [Fact]

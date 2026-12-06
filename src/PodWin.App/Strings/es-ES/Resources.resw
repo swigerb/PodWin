@@ -3785,6 +3785,15 @@ Redes: {11}</value>
   <data name="ContainerDetailsCopied" xml:space="preserve">
     <value>Se copiaron los datos de inspección seleccionados. Se excluyen del historial del portapapeles y no se sincronizan con otros dispositivos.</value>
   </data>
+  <data name="ContainerDetailsCopiedId" xml:space="preserve">
+    <value>Se copió el ID del contenedor. Se excluye del historial del portapapeles y no se sincroniza con otros dispositivos.</value>
+  </data>
+  <data name="ContainerDetailsCopiedImage" xml:space="preserve">
+    <value>Se copió el nombre de la imagen. Se excluye del historial del portapapeles y no se sincroniza con otros dispositivos.</value>
+  </data>
+  <data name="ContainerDetailsCopiedValue" xml:space="preserve">
+    <value>Se copió el valor. Se excluye del historial del portapapeles y no se sincroniza con otros dispositivos.</value>
+  </data>
   <data name="ContainerDetailsNoEnvironment" xml:space="preserve">
     <value>No hay ninguna variable de entorno disponible para copiar.</value>
   </data>

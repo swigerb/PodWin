@@ -3644,6 +3644,15 @@ Netzwerke: {11}</value>
   <data name="ContainerDetailsCopied" xml:space="preserve">
     <value>Ausgewählte Prüfdaten kopiert. Sie werden aus dem Zwischenablageverlauf ausgeschlossen und nicht mit anderen Geräten synchronisiert.</value>
   </data>
+  <data name="ContainerDetailsCopiedId" xml:space="preserve">
+    <value>Container-ID kopiert. Sie wird aus dem Zwischenablageverlauf ausgeschlossen und nicht mit anderen Geräten synchronisiert.</value>
+  </data>
+  <data name="ContainerDetailsCopiedImage" xml:space="preserve">
+    <value>Image-Name kopiert. Er wird aus dem Zwischenablageverlauf ausgeschlossen und nicht mit anderen Geräten synchronisiert.</value>
+  </data>
+  <data name="ContainerDetailsCopiedValue" xml:space="preserve">
+    <value>Wert kopiert. Er wird aus dem Zwischenablageverlauf ausgeschlossen und nicht mit anderen Geräten synchronisiert.</value>
+  </data>
   <data name="ContainerDetailsNoEnvironment" xml:space="preserve">
     <value>Keine Umgebungsvariable steht zum Kopieren zur Verfügung.</value>
   </data>
