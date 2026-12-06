@@ -400,6 +400,7 @@
                 </Grid>
                 <ScrollViewer x:Name="ShellActionNotices" x:Uid="ShellActionNotices" Grid.Row="1"
                               AutomationProperties.AutomationId="ShellActionNotices"
+                              Visibility="{x:Bind local:ShellNoticeVisibility.For(settings.HasNotice, Notice.IsOpen), Mode=OneWay}"
                               IsTabStop="True" BringIntoViewOnFocusChange="True"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
