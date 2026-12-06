@@ -2614,6 +2614,88 @@ public sealed class LocalizationTests
     }
 
     [Fact]
+    public void CommandPaletteKeyboardLegendStaysCompactAndFullyAccessibleInEveryLocale()
+    {
+        var strings = Path.Combine(RepositoryRoot(), "src", "PodWin.App", "Strings");
+        var english = ReadResources(Path.Combine(strings, "en-US", "Resources.resw"));
+        foreach (var locale in new[] { "en-US", "de-DE", "es-ES", "fr-FR", "ja-JP" })
+        {
+            var localized = ReadResources(Path.Combine(strings, locale, "Resources.resw"));
+            var legend = localized["CommandPaletteKeyboardLegend.Text"];
+            var help = localized["CommandPaletteSearch.AutomationProperties.HelpText"];
+            var tooltip = localized["CommandPaletteKeyboardLegend.ToolTipService.ToolTip"];
+
+            Assert.False(string.IsNullOrWhiteSpace(legend), locale);
+            Assert.False(string.IsNullOrWhiteSpace(help), locale);
+            Assert.False(string.IsNullOrWhiteSpace(tooltip), locale);
+            Assert.Equal(help, tooltip);
+            Assert.DoesNotContain(
+                "CommandPaletteResults.AutomationProperties.HelpText", localized.Keys);
+            Assert.Contains("↑↓", legend, StringComparison.Ordinal);
+            Assert.Contains("·", legend, StringComparison.Ordinal);
+            Assert.DoesNotContain("。", legend, StringComparison.Ordinal);
+            Assert.DoesNotContain(".", legend, StringComparison.Ordinal);
+            Assert.DoesNotContain("!", legend, StringComparison.Ordinal);
+            Assert.DoesNotContain("?", legend, StringComparison.Ordinal);
+            Assert.DoesNotContain("！", legend, StringComparison.Ordinal);
+            Assert.DoesNotContain("？", legend, StringComparison.Ordinal);
+            Assert.True(legend.Length < help.Length, $"{locale}: compact legend must be shorter than help.");
+            if (locale != "en-US")
+            {
+                Assert.NotEqual(english["CommandPaletteKeyboardLegend.Text"], legend);
+                Assert.NotEqual(
+                    english["CommandPaletteSearch.AutomationProperties.HelpText"], help);
+                Assert.NotEqual(
+                    english["CommandPaletteKeyboardLegend.ToolTipService.ToolTip"], tooltip);
+            }
+        }
+    }
+
+    [Fact]
+    public void CommandPaletteKeyboardHelpIsExposedExactlyOnceOnTheFocusedSearchBox()
+    {
+        var root = RepositoryRoot();
+        var dialog = XDocument.Load(Path.Combine(
+            root, "src", "PodWin.App", "CommandPaletteDialog.xaml"));
+        var uids = dialog.Descendants()
+            .Select(element => (string?)element.Attribute(XName.Get("Uid", "http://schemas.microsoft.com/winfx/2006/xaml")))
+            .Where(uid => uid is not null)
+            .ToArray();
+        var uiaProperties = new[]
+        {
+            "AutomationProperties.HelpText",
+            "AutomationProperties.Name",
+            "AutomationProperties.FullDescription",
+        };
+
+        foreach (var locale in new[] { "en-US", "de-DE", "es-ES", "fr-FR", "ja-JP" })
+        {
+            var localized = ReadResources(Path.Combine(
+                root, "src", "PodWin.App", "Strings", locale, "Resources.resw"));
+            var sentence = localized["CommandPaletteKeyboardLegend.ToolTipService.ToolTip"];
+            var occurrences = uids
+                .SelectMany(uid => uiaProperties.Select(property =>
+                    (Uid: uid!, Property: property, Key: $"{uid}.{property}")))
+                .Where(item => localized.TryGetValue(item.Key, out var value) && value == sentence)
+                .ToArray();
+            var literalOccurrences = dialog.Descendants()
+                .SelectMany(element => uiaProperties
+                    .Where(property => (string?)element.Attribute(property) == sentence)
+                    .Select(property => (Uid: (string?)element.Attribute(XName.Get(
+                        "Uid", "http://schemas.microsoft.com/winfx/2006/xaml")) ?? element.Name.LocalName,
+                        Property: property)))
+                .ToArray();
+
+            Assert.True(occurrences.Length + literalOccurrences.Length == 1,
+                $"{locale}: the keyboard sentence must have exactly one UIA exposure.");
+            Assert.Empty(literalOccurrences);
+            var occurrence = occurrences[0];
+            Assert.Equal("CommandPaletteSearch", occurrence.Uid);
+            Assert.Equal("AutomationProperties.HelpText", occurrence.Property);
+        }
+    }
+
+    [Fact]
     public void ShellSessionStatusTextComesFromResourcesWithItsEnglishWording()
     {
         var expected = new (string Key, string English)[]
@@ -3208,6 +3290,11 @@ public sealed class LocalizationTests
     }
 
     private static readonly string[] scannedProjects = ["PodWin.App", "PodWin.Presentation"];
+
+    private static Dictionary<string, string> ReadResources(string path) =>
+        XDocument.Load(path).Root!.Elements("data").ToDictionary(
+            element => (string)element.Attribute("name")!,
+            element => (string)element.Element("value")!);
 
     private static string RepositoryRoot()
     {

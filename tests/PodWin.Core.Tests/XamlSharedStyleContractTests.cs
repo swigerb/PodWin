@@ -20,8 +20,6 @@ public sealed class XamlSharedStyleContractTests
     // Each entry is an exact, justified literal that is allowed to stay inline. Counts must match exactly.
     private static readonly (string File, string Attribute, string Value, int Count, string Reason)[] spacingAllowlist =
     [
-        ("src/PodWin.App/CommandPaletteDialog.xaml", "Spacing", "3", 1,
-            "Tight three-DIP gap between palette title and detail lines; no shared token fits."),
         ("src/PodWin.App/ContainersPage.xaml", "RowSpacing", "0", 1,
             "Zero row gap so the wide command toolbar stays a single flush row; the narrow state sets PodWinSpaceSmall."),
     ];
@@ -46,6 +44,10 @@ public sealed class XamlSharedStyleContractTests
             ["PodWinTitleBarSearchCompactWidth"] = 40,
             ["PodWinDetailsListMinHeight"] = 140,
             ["PodWinDetailsListMaxHeight"] = 220,
+            ["PodWinCommandPaletteResultsMaxHeight"] = 444,
+            ["PodWinCommandPaletteHeaderMinHeight"] = 24,
+            ["PodWinCommandPaletteIconSize"] = 16,
+            ["PodWinCommandPaletteItemTextSpacing"] = 2,
             ["PodWinNavigationOpenPaneBaseWidth"] = 220,
             ["PodWinNavigationOpenPaneMaximumWidth"] = 280,
         };
@@ -68,6 +70,12 @@ public sealed class XamlSharedStyleContractTests
             .Single(e => e.Name.LocalName == "Thickness" &&
                 (string?)e.Attribute(xamlNs + "Key") == "PodWinCardPaddingCompact");
         Assert.Equal("16,8", compactCardPadding.Value.Trim());
+        var paletteThickness = resources.Elements()
+            .Where(e => e.Name.LocalName == "Thickness")
+            .ToDictionary(e => (string)e.Attribute(xamlNs + "Key")!, e => e.Value.Trim());
+        Assert.Equal("4,6", paletteThickness["PodWinCommandPaletteRowPadding"]);
+        Assert.Equal("6,2", paletteThickness["PodWinCommandPaletteKeycapPadding"]);
+        Assert.Equal("8,4", paletteThickness["PodWinCommandPaletteFooterPadding"]);
     }
 
     [Fact]

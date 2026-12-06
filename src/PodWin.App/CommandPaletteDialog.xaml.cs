@@ -2,8 +2,10 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using PodWin.Core;
 using PodWin.Presentation;
+using Windows.Foundation;
 using Windows.System;
 
 namespace PodWin.App;
@@ -13,6 +15,7 @@ public sealed partial class CommandPaletteDialog : ContentDialog
     private readonly MainViewModel main;
     private readonly Func<ICommandPaletteInventoryRefresh?> inventoryRefresh;
     private readonly CollectionViewSource groupedResults;
+    private readonly double resultsMaxHeight;
 
     public CommandPaletteViewModel ViewModel { get; }
     public CommandPaletteResult? ActivatedResult { get; private set; }
@@ -28,6 +31,7 @@ public sealed partial class CommandPaletteDialog : ContentDialog
         this.inventoryRefresh = inventoryRefresh;
         InitializeComponent();
         groupedResults = (CollectionViewSource)Resources["GroupedResults"];
+        resultsMaxHeight = ResultsList.MaxHeight;
         XamlRoot = xamlRoot;
         SearchInventory();
         Bindings.Update();
@@ -38,6 +42,7 @@ public sealed partial class CommandPaletteDialog : ContentDialog
     {
         SearchBox.Focus(FocusState.Programmatic);
         SearchBox.SelectAll();
+        ScheduleViewportFit();
     }
 
     private void Search_TextChanged(object sender, TextChangedEventArgs args)
@@ -48,8 +53,66 @@ public sealed partial class CommandPaletteDialog : ContentDialog
 
     private void ShowResults()
     {
+        ResultsList.MaxHeight = resultsMaxHeight;
         groupedResults.Source = ViewModel.ResultGroups;
         ResultsList.SelectedItem = ViewModel.SelectedResult;
+        ScheduleViewportFit();
+    }
+
+    // Open and filter intentionally re-fit; resize and user scroll preserve the current viewport.
+    private void ScheduleViewportFit() =>
+        DispatcherQueue.TryEnqueue(
+            Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+            EnsureTrailingHeaderHasAVisibleRow);
+
+    private void EnsureTrailingHeaderHasAVisibleRow()
+    {
+        var viewportHeight = ResultsList.ActualHeight;
+        if (viewportHeight <= 0)
+            return;
+
+        var groups = Descendants<ListViewHeaderItem>(ResultsList)
+            .Select(header => new
+            {
+                Group = header.Content as CommandPaletteResultGroup,
+                Bounds = GetBounds(header),
+            })
+            .Where(candidate => candidate.Group is not null)
+            .Select(candidate =>
+            {
+                var firstRow = candidate.Group!.Items.Count == 0
+                    ? null
+                    : ResultsList.ContainerFromItem(candidate.Group.Items[0]) as ListViewItem;
+                var firstRowBounds = firstRow is null ? (Rect?)null : GetBounds(firstRow);
+                return new CommandPaletteGroupBounds(
+                    new CommandPaletteHeaderBounds(candidate.Bounds.Top, candidate.Bounds.Bottom),
+                    candidate.Group.Items.Count > 0,
+                    firstRowBounds is { } bounds
+                        ? new CommandPaletteRowBounds(bounds.Top, bounds.Bottom)
+                        : null);
+            })
+            .ToList();
+        var fittedHeight = CommandPaletteViewportPolicy.FitHeightBeforeOrphanedHeader(
+            viewportHeight, groups);
+        if (fittedHeight is { } height)
+            ResultsList.MaxHeight = height;
+    }
+
+    private Rect GetBounds(FrameworkElement element) =>
+        element.TransformToVisual(ResultsList).TransformBounds(
+            new Rect(0, 0, element.ActualWidth, element.ActualHeight));
+
+    private static IEnumerable<T> Descendants<T>(DependencyObject root)
+        where T : DependencyObject
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            var child = VisualTreeHelper.GetChild(root, index);
+            if (child is T match)
+                yield return match;
+            foreach (var descendant in Descendants<T>(child))
+                yield return descendant;
+        }
     }
 
     private void SearchInventory() => ViewModel.Search(SearchBox.Text,

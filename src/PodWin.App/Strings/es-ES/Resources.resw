@@ -1149,7 +1149,10 @@
   <data name="CommandPaletteDialog.AutomationProperties.Name" xml:space="preserve">
     <value>Paleta de comandos</value>
   </data>
-  <data name="CommandPaletteKeyboardHint.Text" xml:space="preserve">
+  <data name="CommandPaletteKeyboardLegend.Text" xml:space="preserve">
+    <value>↑↓ Mover · Entrar Abrir · Esc Cerrar</value>
+  </data>
+  <data name="CommandPaletteKeyboardLegend.ToolTipService.ToolTip" xml:space="preserve">
     <value>Use las teclas de dirección para moverse, Entrar para abrir y Esc para cerrar.</value>
   </data>
   <data name="ShellNavigation.AutomationProperties.Name" xml:space="preserve">
@@ -1885,7 +1888,7 @@
     <value>Buscar contenedores, imágenes y páginas</value>
   </data>
   <data name="CommandPaletteSearch.AutomationProperties.HelpText" xml:space="preserve">
-    <value>Escriba para buscar. Use Arriba y Abajo para moverse por los resultados, Entrar para abrir o Esc para cerrar.</value>
+    <value>Use las teclas de dirección para moverse, Entrar para abrir y Esc para cerrar.</value>
   </data>
   <data name="CommandPaletteResults.AutomationProperties.Name" xml:space="preserve">
     <value>Resultados de la paleta de comandos</value>

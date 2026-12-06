@@ -1148,7 +1148,10 @@
   <data name="CommandPaletteDialog.AutomationProperties.Name" xml:space="preserve">
     <value>コマンド パレット</value>
   </data>
-  <data name="CommandPaletteKeyboardHint.Text" xml:space="preserve">
+  <data name="CommandPaletteKeyboardLegend.Text" xml:space="preserve">
+    <value>↑↓ 移動 · Enter 開く · Esc 閉じる</value>
+  </data>
+  <data name="CommandPaletteKeyboardLegend.ToolTipService.ToolTip" xml:space="preserve">
     <value>矢印キーで移動し、Enter で開き、Esc で閉じます。</value>
   </data>
   <data name="ShellNavigation.AutomationProperties.Name" xml:space="preserve">
@@ -1884,7 +1887,7 @@
     <value>コンテナー、イメージ、ページを検索</value>
   </data>
   <data name="CommandPaletteSearch.AutomationProperties.HelpText" xml:space="preserve">
-    <value>検索語句を入力します。上方向キーと下方向キーで結果を移動し、Enter キーで開き、Esc キーで閉じます。</value>
+    <value>矢印キーで移動し、Enter で開き、Esc で閉じます。</value>
   </data>
   <data name="CommandPaletteResults.AutomationProperties.Name" xml:space="preserve">
     <value>コマンド パレットの検索結果</value>

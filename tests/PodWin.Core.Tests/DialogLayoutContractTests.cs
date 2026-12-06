@@ -129,6 +129,7 @@ public sealed class DialogLayoutContractTests
         foreach (var element in doc.Descendants().Where(e => (string?)e.Attribute("TextWrapping") == "NoWrap"))
         {
             var scrolls = (string?)element.Attribute("ScrollViewer.HorizontalScrollBarVisibility") == "Auto"
+                || (string?)element.Attribute("TextTrimming") == "CharacterEllipsis"
                 || element.Ancestors().Any(a => a.Name.LocalName == "ScrollViewer"
                     && (string?)a.Attribute("HorizontalScrollBarVisibility") == "Auto")
                 || element.Ancestors().Any(a =>
