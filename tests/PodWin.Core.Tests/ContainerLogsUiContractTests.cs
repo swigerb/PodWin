@@ -125,6 +125,8 @@ public sealed class ContainerLogsUiContractTests
             (string?)FindNamed(xaml, "SaveLogsButton").Attribute("IsEnabled"));
         Assert.Equal("{x:Bind ViewModel.NeedsPolling, Mode=OneWay}",
             (string?)FindNamed(xaml, "StopButton").Attribute("IsEnabled"));
+        Assert.Equal("{x:Bind ViewModel.ShowsTopBarStop, Mode=OneWay}",
+            (string?)FindNamed(xaml, "StopButton").Attribute("Visibility"));
         var code = File.ReadAllText(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml.cs"));
         Assert.DoesNotContain("Application.Current.Resources", code, StringComparison.Ordinal);
         var acknowledgment = MethodBody(

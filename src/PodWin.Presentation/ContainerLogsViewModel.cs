@@ -92,6 +92,7 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
     [NotifyPropertyChangedFor(nameof(NeedsPolling))]
     [NotifyPropertyChangedFor(nameof(ShowsIdlePrompt))]
     [NotifyPropertyChangedFor(nameof(ShowsTopBarFollow))]
+    [NotifyPropertyChangedFor(nameof(ShowsTopBarStop))]
     public partial ContainerLogsState State { get; private set; }
     [ObservableProperty]
     public partial ContainerLogsFailure Failure { get; private set; }
@@ -114,6 +115,7 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
     public bool NeedsPolling => State == ContainerLogsState.Reading;
     public bool ShowsIdlePrompt => State == ContainerLogsState.Idle && !HasLines;
     public bool ShowsTopBarFollow => State != ContainerLogsState.Idle;
+    public bool ShowsTopBarStop => State != ContainerLogsState.Idle;
 
     public static string FormatMatchCount(string search, int count, IUiStrings strings)
     {

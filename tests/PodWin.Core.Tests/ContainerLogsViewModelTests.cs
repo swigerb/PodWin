@@ -52,6 +52,7 @@ public sealed class ContainerLogsViewModelTests
         Assert.False(model.HasLines);
         Assert.True(model.ShowsIdlePrompt);
         Assert.False(model.ShowsTopBarFollow);
+        Assert.False(model.ShowsTopBarStop);
         Assert.Throws<InvalidOperationException>(() => model.BuildCopyText(true));
         Assert.Throws<InvalidOperationException>(() => model.BuildSaveText(true));
 
@@ -62,6 +63,7 @@ public sealed class ContainerLogsViewModelTests
         Assert.Equal(1, model.LineCount);
         Assert.True(model.HasLines);
         Assert.True(model.ShowsTopBarFollow);
+        Assert.True(model.ShowsTopBarStop);
         Assert.False(model.ShowsIdlePrompt);
     }
 
@@ -85,6 +87,28 @@ public sealed class ContainerLogsViewModelTests
         await model.StopAsync();
         Assert.False(model.NeedsPolling);
         Assert.Equal([true, false], changes);
+    }
+
+    [Fact]
+    public async Task TopBarStopIsHiddenOnlyWhileIdleAndRaisesChangeNotification()
+    {
+        var source = new FollowingSource();
+        await using var model = new ContainerLogsViewModel(_ => source);
+        var changes = new List<bool>();
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(model.ShowsTopBarStop))
+                changes.Add(model.ShowsTopBarStop);
+        };
+
+        Assert.False(model.ShowsTopBarStop);
+        await model.StartAsync();
+        Assert.True(model.ShowsTopBarStop);
+        Assert.Equal([true], changes);
+
+        await model.StopAsync();
+        Assert.True(model.ShowsTopBarStop);
+        Assert.Equal([true, true], changes);
     }
 
     [Fact]
