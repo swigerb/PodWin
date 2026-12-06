@@ -13039,7 +13039,7 @@ function Measure-TitleContrast([string] $Label) {
 
 function Get-NavigationPaneOpenWidth([double] $TextScale) {
     $growth = [Math]::Min([Math]::Max($TextScale - 1, 0), 1)
-    return 220 + (280 - 220) * $growth
+    return 220 + (320 - 220) * $growth
 }
 
 function Get-NativeScale {
@@ -13137,15 +13137,16 @@ function Assert-TitleBarCaptionAlignment([string] $Label) {
     }
     $searchDipWidth = $r.Search.Width / $scale.Rasterization
     $searchDipHeight = $r.Search.Height / $scale.Rasterization
-    if ($titleBarDipWidth -lt 1140) {
+    $searchLabelThresholdDip = 1140 * [Math]::Min([Math]::Max($scale.Text, 1), 2)
+    if ($titleBarDipWidth -lt $searchLabelThresholdDip) {
         if ($searchDipWidth -lt 32 -or $searchDipHeight -lt 32) {
             $failures += "compact search target is $searchDipWidth by $searchDipHeight DIP; both dimensions must be at least 32 DIP"
         }
         if ([Math]::Abs($searchDipWidth - 40) -gt 1) {
-            $failures += "search pill is $searchDipWidth DIP wide below 1140 DIP; expected 40 DIP"
+            $failures += "search pill is $searchDipWidth DIP wide below $searchLabelThresholdDip DIP; expected 40 DIP"
         }
         if ([Math]::Abs($searchDipHeight - 40) -gt 1) {
-            $failures += "search pill is $searchDipHeight DIP tall below 1140 DIP; expected 40 DIP"
+            $failures += "search pill is $searchDipHeight DIP tall below $searchLabelThresholdDip DIP; expected 40 DIP"
         }
     }
     elseif ($searchDipWidth -lt 239 -or $searchDipWidth -gt 361) {

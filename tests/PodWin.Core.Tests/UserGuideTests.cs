@@ -1098,7 +1098,7 @@ public sealed class UserGuideTests
 
         Assert.Contains("**Ctrl+K** opens the command palette.", guide, StringComparison.Ordinal);
         Assert.Contains("title-bar **Search or jump to** button", guide, StringComparison.Ordinal);
-        Assert.Contains("Below 1140 effective pixels, the button becomes icon-only", guide,
+        Assert.Contains("At 100% text size, below 1140 effective pixels, the button becomes icon-only", guide,
             StringComparison.Ordinal);
         Assert.Contains("J for switching after another session is picked",
             Regex.Replace(guide, @"\s+", " "), StringComparison.Ordinal);

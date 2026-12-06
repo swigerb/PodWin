@@ -803,8 +803,8 @@ grouped under **Pages**, **Actions**, **Containers**, and **Images**. **Open ses
 cancel. Canceling returns focus to the control that opened the palette. Choosing a container or
 image opens its inventory page, filters it by full ID, and focuses that page's search field.
 Focusing the title-bar **Search or jump to** button and pressing Space opens the same palette.
-Below 1140 effective pixels, the button becomes icon-only but keeps its accessible name and
-shortcut.
+At 100% text size, below 1140 effective pixels, the button becomes icon-only but keeps its
+accessible name and shortcut. That threshold grows with text size, up to 2280 effective pixels.
 
 The palette searches only the current in-memory inventory snapshot. It never connects,
 discovers sessions, refreshes inventory, or starts a WSLc read. Before a successful

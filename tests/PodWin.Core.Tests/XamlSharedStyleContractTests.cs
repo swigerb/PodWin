@@ -49,7 +49,7 @@ public sealed class XamlSharedStyleContractTests
             ["PodWinCommandPaletteIconSize"] = 16,
             ["PodWinCommandPaletteItemTextSpacing"] = 2,
             ["PodWinNavigationOpenPaneBaseWidth"] = 220,
-            ["PodWinNavigationOpenPaneMaximumWidth"] = 280,
+            ["PodWinNavigationOpenPaneMaximumWidth"] = 320,
         };
         foreach (var (key, value) in expectedDoubles)
             Assert.True(doubles.TryGetValue(key, out var actual) && actual == value, $"{key} must be {value}.");

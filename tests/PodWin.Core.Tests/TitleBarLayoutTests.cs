@@ -28,12 +28,41 @@ public sealed class TitleBarLayoutTests
     }
 
     [Theory]
-    [InlineData(899.9, false)]
-    [InlineData(1139.9, false)]
-    [InlineData(1140, true)]
-    [InlineData(3840, true)]
-    public void SearchLabelUsesTheElevenFortyDipResponsiveThreshold(double widthDip, bool expected) =>
-        Assert.Equal(expected, TitleBarLayout.ShowsSearchLabel(widthDip));
+    [InlineData(1139, 1.0, false)]
+    [InlineData(1140, 1.0, true)]
+    [InlineData(1200, 2.0, false)]
+    [InlineData(2279, 2.0, false)]
+    [InlineData(2280, 2.0, true)]
+    [InlineData(1710, 1.5, true)]
+    [InlineData(1709, 1.5, false)]
+    [InlineData(1140, double.NaN, true)]
+    [InlineData(1140, 0, true)]
+    [InlineData(1140, -1, true)]
+    [InlineData(2279, 3, false)]
+    [InlineData(2280, 3, true)]
+    public void SearchLabelUsesTheTextScaledResponsiveThreshold(
+        double widthDip,
+        double textScaleFactor,
+        bool expected) =>
+        Assert.Equal(expected, TitleBarLayout.ShowsSearchLabel(widthDip, textScaleFactor));
+
+    [Theory]
+    [InlineData(1280, 1, 280, 220)]
+    [InlineData(1928, 2, 560, 500)]
+    [InlineData(1200, 2, 420, 360)]
+    [InlineData(900, 2, 315, 255)]
+    [InlineData(900, 1, 280, 220)]
+    [InlineData(double.NaN, 2, 280, 220)]
+    public void SessionStatusWidthsPreserveTheScaleOneDefaultAndGrowWithAvailableSpace(
+        double widthDip,
+        double textScaleFactor,
+        double expectedButtonWidth,
+        double expectedTextWidth)
+    {
+        var actual = TitleBarLayout.SessionStatusWidths(widthDip, textScaleFactor);
+
+        Assert.Equal((expectedButtonWidth, expectedTextWidth), actual);
+    }
 
     [Theory]
     [InlineData(603, 843, 1184, false, 603, 843)]
@@ -177,24 +206,24 @@ public sealed class TitleBarLayoutTests
     [Theory]
     [InlineData(0.8, 220)]
     [InlineData(1.0, 220)]
-    [InlineData(1.25, 235)]
-    [InlineData(1.5, 250)]
-    [InlineData(2.0, 280)]
-    [InlineData(3.0, 280)]
+    [InlineData(1.25, 245)]
+    [InlineData(1.5, 270)]
+    [InlineData(2.0, 320)]
+    [InlineData(3.0, 320)]
     public void NavigationPaneWidthPreservesBaseWidthAndGrowsForTextScale(
         double textScaleFactor,
         double expected) =>
-        Assert.Equal(expected, NavigationPaneLayout.OpenPaneWidth(textScaleFactor, 220, 280), 6);
+        Assert.Equal(expected, NavigationPaneLayout.OpenPaneWidth(textScaleFactor, 220, 320), 6);
 
     [Fact]
     public void NavigationPaneWidthRejectsInvalidBoundsAndScale()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            NavigationPaneLayout.OpenPaneWidth(1, 0, 280));
+            NavigationPaneLayout.OpenPaneWidth(1, 0, 320));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            NavigationPaneLayout.OpenPaneWidth(1, 280, 220));
+            NavigationPaneLayout.OpenPaneWidth(1, 320, 220));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            NavigationPaneLayout.OpenPaneWidth(double.NaN, 220, 280));
+            NavigationPaneLayout.OpenPaneWidth(double.NaN, 220, 320));
     }
 
     [Fact]
