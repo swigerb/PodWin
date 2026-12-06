@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using PodWin.Presentation;
@@ -1133,7 +1134,7 @@ public sealed class UserGuideTests
         Assert.Contains("ex is COMException or ArgumentException or InvalidOperationException",
             opened, StringComparison.Ordinal);
         Assert.Contains("CancelSelectedSectionFocusRetry();", opened, StringComparison.Ordinal);
-        Assert.Contains("selectedSectionFocusRetryPending = true;", opened, StringComparison.Ordinal);
+        Assert.Contains("ArmSelectedSectionFocusRetry();", opened, StringComparison.Ordinal);
         Assert.Contains("ScheduleSelectedSectionFocusRetry();", opened, StringComparison.Ordinal);
 
         var attachedGuard = "ItemsControl.ItemsControlFromItemContainer(item) != SectionList";
@@ -1144,6 +1145,38 @@ public sealed class UserGuideTests
             focus.IndexOf("item.Focus(", StringComparison.Ordinal));
         Assert.True(focus.IndexOf(attachedGuard, StringComparison.Ordinal) <
             focus.IndexOf("item.TransformToVisual(SectionList)", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void UserGuideFocusRetriesStopAfterBoundedAttempts()
+    {
+        var dialog = Read("ShellSource", "UserGuideDialog.xaml.cs");
+        var retry = Regex.Match(dialog,
+            @"(?ms)^    private void RetrySelectedSectionFocus\(.*?^    \}").Value;
+        var arm = Regex.Match(dialog,
+            @"(?ms)^    private void ArmSelectedSectionFocusRetry\(.*?^    \}").Value;
+        var cap = Regex.Match(dialog,
+            @"private const int maxSelectedSectionFocusRetryAttempts = (\d+);");
+
+        Assert.NotEmpty(retry);
+        Assert.NotEmpty(arm);
+        Assert.True(cap.Success, "The focus retry attempt cap constant is missing.");
+        Assert.InRange(int.Parse(cap.Groups[1].Value, CultureInfo.InvariantCulture), 5, 50);
+
+        var capCheck = retry.IndexOf(
+            "++selectedSectionFocusRetryAttempts > maxSelectedSectionFocusRetryAttempts", StringComparison.Ordinal);
+        var cancel = capCheck < 0
+            ? -1
+            : retry.IndexOf("CancelSelectedSectionFocusRetry();", capCheck, StringComparison.Ordinal);
+        var focus = retry.IndexOf("TryFocusSelectedSectionItem()", StringComparison.Ordinal);
+        Assert.True(capCheck >= 0, "RetrySelectedSectionFocus must count attempts against the cap.");
+        Assert.True(cancel > capCheck && cancel < focus,
+            "Reaching the cap must cancel the retry before another focus attempt.");
+
+        Assert.Contains("selectedSectionFocusRetryAttempts = 0;", arm, StringComparison.Ordinal);
+        Assert.Contains("selectedSectionFocusRetryPending = true;", arm, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(dialog, @"selectedSectionFocusRetryPending = true;"));
+        Assert.Equal(3, Regex.Matches(dialog, @"ArmSelectedSectionFocusRetry\(\);").Count);
     }
 
     [Fact]

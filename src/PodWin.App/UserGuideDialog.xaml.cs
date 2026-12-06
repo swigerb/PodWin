@@ -24,6 +24,7 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
         WideUserGuide
     }
 
+    private const int maxSelectedSectionFocusRetryAttempts = 20;
     private readonly CancellationTokenSource lifetime = new();
     private readonly double paragraphSpacing;
     private readonly FontFamily monospaceFont;
@@ -35,6 +36,7 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
     private bool selectedSectionFocusRetryRunning;
     private bool selectedSectionFocusRetryPending;
     private int selectedSectionFocusIndex;
+    private int selectedSectionFocusRetryAttempts;
 
     public UserGuideDialog(IUiStrings strings, string? initialSectionTitle = null)
     {
@@ -85,7 +87,7 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
                 // The dialog's initial focus pass finishes after the async guide load yields.
                 await Task.Delay(TimeSpan.FromMilliseconds(50), token);
                 SectionList.UpdateLayout();
-                selectedSectionFocusRetryPending = true;
+                ArmSelectedSectionFocusRetry();
                 preserveSelectedSectionFocus = true;
                 var initialFocus = TryFocusSelectedSectionItem();
                 if (!initialFocus)
@@ -108,7 +110,7 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
             if (ViewModel.Sections.Count > 0 && !lifetime.IsCancellationRequested)
             {
                 selectedSectionFocusIndex = ViewModel.SelectedSectionIndex;
-                selectedSectionFocusRetryPending = true;
+                ArmSelectedSectionFocusRetry();
                 preserveSelectedSectionFocus = true;
                 SectionList.LayoutUpdated += SectionList_LayoutUpdated;
                 ScheduleSelectedSectionFocusRetry();
@@ -182,7 +184,7 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
     {
         if (!preserveSelectedSectionFocus)
             return;
-        selectedSectionFocusRetryPending = true;
+        ArmSelectedSectionFocusRetry();
         ScheduleSelectedSectionFocusRetry();
     }
 
@@ -406,7 +408,8 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
         selectedSectionFocusRetryRunning = true;
         try
         {
-            if (lifetime.IsCancellationRequested || !CanRetrySelectedSectionFocus())
+            if (lifetime.IsCancellationRequested || !CanRetrySelectedSectionFocus() ||
+                ++selectedSectionFocusRetryAttempts > maxSelectedSectionFocusRetryAttempts)
             {
                 CancelSelectedSectionFocusRetry();
                 return;
@@ -439,6 +442,12 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
             return;
         selectedSectionFocusRetryPending = false;
         SectionList.LayoutUpdated -= SectionList_LayoutUpdated;
+    }
+
+    private void ArmSelectedSectionFocusRetry()
+    {
+        selectedSectionFocusRetryAttempts = 0;
+        selectedSectionFocusRetryPending = true;
     }
 
     public void Dispose()
