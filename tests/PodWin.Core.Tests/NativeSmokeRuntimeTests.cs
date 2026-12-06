@@ -6890,6 +6890,54 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task RowBodyPointerPointUsesTheLeftEdgeLeftToRight()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-RowBodyPointerPoint"],
+            """
+            $RightToLeft = $false
+            $p = Get-RowBodyPointerPoint ([pscustomobject]@{ Left = 100; Top = 50; Width = 600; Height = 40 })
+            "$($p.X),$($p.Y)"
+            """
+        );
+        Assert.True(run.ExitCode == 0,
+            $"Row body pointer point probe failed: {run.Output}\n{run.Error}");
+        Assert.Equal("112,70", run.Output.Trim());
+    }
+
+    [Fact]
+    public async Task RowBodyPointerPointUsesTheRightEdgeRightToLeft()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-RowBodyPointerPoint"],
+            """
+            $RightToLeft = $true
+            $p = Get-RowBodyPointerPoint ([pscustomobject]@{ Left = 100; Top = 50; Width = 600; Height = 40 })
+            "$($p.X),$($p.Y)"
+            """
+        );
+        Assert.True(run.ExitCode == 0,
+            $"Row body pointer point probe failed: {run.Output}\n{run.Error}");
+        Assert.Equal("688,70", run.Output.Trim());
+    }
+
+    [Fact]
+    public void RowDoubleClickPinsAimAtTheFlowAwareRowBody()
+    {
+        var script = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+
+        Assert.Equal(0, Regex.Count(script, @"Invoke-PointerDoubleClick \(\[int\]\(\$\w+\.Left \+ 12\)\)"));
+        var volumes = FunctionBody(script, "function Assert-VolumesJourney {");
+        Assert.Contains("$volumeRowPoint = Get-RowBodyPointerPoint $smokeVolumeBounds", volumes, StringComparison.Ordinal);
+        Assert.Contains("Invoke-PointerDoubleClick $volumeRowPoint.X $volumeRowPoint.Y", volumes, StringComparison.Ordinal);
+        var images = FunctionBody(script, "function Assert-DialogGeometryJourney {");
+        Assert.Contains("$imageRowPoint = Get-RowBodyPointerPoint $rowBounds", images, StringComparison.Ordinal);
+        Assert.Contains("Invoke-PointerDoubleClick $imageRowPoint.X $imageRowPoint.Y", images, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AddedNativeHarnessPinsArePreserved()
     {
         var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory,
