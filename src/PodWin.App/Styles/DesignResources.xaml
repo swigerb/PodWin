@@ -228,4 +228,5 @@
     <x:Double x:Key="PodWinUserGuideMaxHeight">480</x:Double>
     <GridLength x:Key="PodWinUserGuideSectionPaneWidth">200</GridLength>
     <Thickness x:Key="PodWinUserGuideStatusPadding">8</Thickness>
+    <x:Double x:Key="PodWinEnvironmentTwoColumnMinWidth">640</x:Double>
 </ResourceDictionary>

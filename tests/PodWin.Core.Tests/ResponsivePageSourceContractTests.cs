@@ -842,6 +842,29 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Contains("Grid.SetColumnSpan(", code, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void EnvironmentTilesStackFromTheTokenAndTextScale()
+    {
+        var page = Load("Environment");
+        var grid = Named(page, "TileGrid");
+        Assert.Equal("{StaticResource PodWinEnvironmentTwoColumnMinWidth}", (string?)grid.Attribute("Tag"));
+
+        var design = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\Styles\DesignResources.xaml"));
+        var token = Assert.Single(design.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Key") == "PodWinEnvironmentTwoColumnMinWidth");
+        Assert.Equal("640", token.Value);
+
+        var code = SourceTree.Read(@"src\PodWin.App\EnvironmentPage.xaml.cs");
+        Assert.Contains("EnvironmentTileLayout.UseTwoColumns(", code, StringComparison.Ordinal);
+        Assert.Contains("uiSettings.TextScaleFactor,", code, StringComparison.Ordinal);
+        Assert.Contains("(double)TileGrid.Tag", code, StringComparison.Ordinal);
+        Assert.Contains("DispatcherQueue.TryEnqueue(UpdateTileLayoutForCurrentWidth);", code, StringComparison.Ordinal);
+        Assert.DoesNotContain(">= 640", code, StringComparison.Ordinal);
+
+        var navigatedTo = ExtractMethodBody(code, "protected override void OnNavigatedTo(NavigationEventArgs e)");
+        Assert.Contains("UpdateTileLayoutForCurrentWidth();", navigatedTo, StringComparison.Ordinal);
+    }
+
     private static IEnumerable<XElement> ContentChildren(XElement element) =>
         element.Elements().Where(child => !child.Name.LocalName.Contains('.'));
 

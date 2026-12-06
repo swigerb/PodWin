@@ -50,6 +50,7 @@
                     </Button>
                 </Grid>
                 <Grid x:Name="TileGrid" SizeChanged="TileGrid_SizeChanged"
+                      Tag="{StaticResource PodWinEnvironmentTwoColumnMinWidth}"
                       ColumnSpacing="{StaticResource PodWinSpaceMedium}"
                       RowSpacing="{StaticResource PodWinSpaceMedium}">
                     <Grid.ColumnDefinitions>
