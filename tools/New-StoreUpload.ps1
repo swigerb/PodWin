@@ -28,8 +28,8 @@ finally { $zip.Dispose() }
 
 $identity = $manifest.Bundle.Identity
 if ($identity.Name -cne 'MightyB.PodWin' -or $identity.Publisher -cne 'CN=6B570D4D-EF69-4FE4-A790-CF092F7A9166' -or
-    $identity.Version -cne '1.3.0.0') {
-    throw 'Bundle identity and version must match the reserved Partner Center identity at 1.3.0.0.'
+    $identity.Version -cne '1.4.0.0') {
+    throw 'Bundle identity and version must match the reserved Partner Center identity at 1.4.0.0.'
 }
 $packages = @($manifest.Bundle.Packages.Package)
 $applications = @($packages | Where-Object Type -eq 'application')
