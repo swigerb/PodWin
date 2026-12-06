@@ -1625,6 +1625,15 @@
   <data name="SessionEventsSessionIdLabel.Text" xml:space="preserve">
     <value>セッション ID</value>
   </data>
+  <data name="SessionEventsTimeHeader.Text" xml:space="preserve">
+    <value>時刻</value>
+  </data>
+  <data name="SessionEventsTypeHeader.Text" xml:space="preserve">
+    <value>種類</value>
+  </data>
+  <data name="SessionEventsTargetHeader.Text" xml:space="preserve">
+    <value>対象</value>
+  </data>
   <data name="SessionEventsList.AutomationProperties.Name" xml:space="preserve">
     <value>セッションのライフサイクル イベント タイムライン</value>
   </data>

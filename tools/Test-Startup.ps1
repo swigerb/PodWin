@@ -4431,10 +4431,10 @@ function Assert-EventsJourney {
     Assert-FocusWithin 'SessionEventsList' 'keyboard focus can enter the event timeline'
     Save-DetailsScreenshot 'session-events-watch'
     $ended = Wait-ForUi {
-        $status = By-Id 'SessionEventsStatus'
-        if ($status -and (Read-ElementText $status).StartsWith('Event watch disconnected: the stream ended.')) { $status }
+        $warning = By-Id 'SessionEventsStreamWarning'
+        if ($warning -and $warning.Current.Name.StartsWith('Event watch disconnected: the stream ended.')) { $warning }
     } 'honest stream-ended status'
-    if ((Read-ElementText $ended) -notlike '*incomplete*') {
+    if ($ended.Current.Name -notlike '*incomplete*') {
         throw 'EOF was presented as a complete or empty event result.'
     }
     Invoke-Button 'PrimaryButton'
@@ -4460,11 +4460,11 @@ function Assert-EventsJourney {
     }
     Invoke-Button 'PrimaryButton'
     $ownerLost = Wait-ForUi {
-        $status = By-Id 'SessionEventsStatus'
-        if ($status -and (Read-ElementText $status).StartsWith(
-                'Event watch disconnected: the session or owner changed.')) { $status }
+        $warning = By-Id 'SessionEventsStreamWarning'
+        if ($warning -and $warning.Current.Name.StartsWith(
+                'Event watch disconnected: the session or owner changed.')) { $warning }
     } 'owner-loss event status'
-    if ((Read-ElementText $ownerLost) -notlike '*incomplete*') {
+    if ($ownerLost.Current.Name -notlike '*incomplete*') {
         throw 'Owner loss was not presented as a disconnected, incomplete event watch.'
     }
     Save-DetailsScreenshot 'session-events-owner-loss'

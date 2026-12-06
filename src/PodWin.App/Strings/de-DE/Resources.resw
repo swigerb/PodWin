@@ -1590,6 +1590,15 @@
   <data name="SessionEventsSessionIdLabel.Text" xml:space="preserve">
     <value>Sitzungs-ID</value>
   </data>
+  <data name="SessionEventsTimeHeader.Text" xml:space="preserve">
+    <value>Zeit</value>
+  </data>
+  <data name="SessionEventsTypeHeader.Text" xml:space="preserve">
+    <value>Typ</value>
+  </data>
+  <data name="SessionEventsTargetHeader.Text" xml:space="preserve">
+    <value>Ziel</value>
+  </data>
   <data name="SessionEventsList.AutomationProperties.Name" xml:space="preserve">
     <value>Zeitleiste der Sitzungslebenszyklusereignisse</value>
   </data>

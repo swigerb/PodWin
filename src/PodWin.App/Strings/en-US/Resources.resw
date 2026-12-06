@@ -570,6 +570,9 @@
   <data name="SessionEventsConsentExplanation.Text" xml:space="preserve"><value>Start consents to watch future events from this exact Running PodWin-owned session while this dialog is open. Events from before Start are not available.</value></data>
   <data name="SessionEventsSessionLabel.Text" xml:space="preserve"><value>Session</value></data>
   <data name="SessionEventsSessionIdLabel.Text" xml:space="preserve"><value>Session ID</value></data>
+  <data name="SessionEventsTimeHeader.Text" xml:space="preserve"><value>Time</value></data>
+  <data name="SessionEventsTypeHeader.Text" xml:space="preserve"><value>Type</value></data>
+  <data name="SessionEventsTargetHeader.Text" xml:space="preserve"><value>Target</value></data>
   <data name="SessionEventsList.AutomationProperties.Name" xml:space="preserve"><value>Session lifecycle event timeline</value></data>
   <data name="SessionEventsIdleStatus" xml:space="preserve"><value>Not watching. Choose Start watching to consent.</value></data>
   <data name="SessionEventsIdleEmpty" xml:space="preserve"><value>No events are available yet. Events before Start are not shown.</value></data>

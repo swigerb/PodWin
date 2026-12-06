@@ -321,4 +321,28 @@ public sealed class DialogLayoutContractTests
         Assert.Contains("IDialogMaxWidth", Source("src", "PodWin.App", "UserGuideDialog.xaml.cs"));
         Assert.Contains("public double DialogMaxWidth => 760;", Source("src", "PodWin.App", "UserGuideDialog.xaml.cs"));
     }
+
+    [Fact]
+    public void SessionEventsDialogUsesSharedSizingAndPinsHeadersOutsideTheViewport()
+    {
+        var dialog = Dialog("SessionEventsDialog");
+        Assert.Null(dialog.Root!.Attribute("MaxWidth"));
+        var body = dialog.Descendants().Single(element =>
+            (string?)element.Attribute(XName.Get("Name", xamlNamespace)) == "DialogBody");
+        var row = body.Descendants().Single(element =>
+            (string?)element.Attribute(XName.Get("Name", xamlNamespace)) == "DialogSectionsRow");
+        Assert.Equal("*", (string?)row.Attribute("Height"));
+        var columns = dialog.Descendants().Single(element =>
+            (string?)element.Attribute(XName.Get("Name", xamlNamespace)) == "EventColumns");
+        var list = dialog.Descendants().Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "SessionEventsList");
+        Assert.DoesNotContain(columns.Ancestors(), ancestor => ReferenceEquals(ancestor, list));
+        Assert.Null(list.Attribute("MaxHeight"));
+
+        var code = Source("src", "PodWin.App", "SessionEventsDialog.xaml.cs");
+        Assert.Contains("IDialogViewport", code);
+        Assert.Contains(
+            "new DialogViewport(this, DialogBody, DialogHeader, EventColumns, DialogSectionsRow)",
+            code);
+    }
 }

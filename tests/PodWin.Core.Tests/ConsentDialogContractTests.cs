@@ -97,6 +97,28 @@ public sealed class ConsentDialogContractTests
     }
 
     [Fact]
+    public void SessionEventsDialogOwnsNeutralButtonResourcesWithoutChangingShowOwnedCallers()
+    {
+        var dialog = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "SessionEventsDialog.xaml"));
+        var neutralResources = dialog.Root!.Descendants()
+            .Single(element => element.Name.LocalName == "ResourceDictionary" &&
+                (string?)element.Attribute("Source") ==
+                    "ms-appx:///Styles/ConsentDialogResources.xaml");
+
+        Assert.Contains(neutralResources.Ancestors(), element =>
+            element.Name.LocalName == "ContentDialog.Resources");
+        var presenter = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var owned = ExtractMethodBody(presenter,
+            "public static async Task<bool> ShowOwnedAsync<T>(");
+        Assert.Matches(
+            @"if \(string\.IsNullOrWhiteSpace\(dialog\.PrimaryButtonText\)\)\s*" +
+            @"ApplyConfirmationButtonResources\(dialog\);",
+            owned);
+        Assert.DoesNotContain("SessionEventsDialog", presenter);
+    }
+
+    [Fact]
     public void RestartFailureDialogUsesADecorativeCriticalErrorIconBesideAccessibleMessage()
     {
         var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");

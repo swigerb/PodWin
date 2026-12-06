@@ -1626,6 +1626,15 @@
   <data name="SessionEventsSessionIdLabel.Text" xml:space="preserve">
     <value>ID de session</value>
   </data>
+  <data name="SessionEventsTimeHeader.Text" xml:space="preserve">
+    <value>Heure</value>
+  </data>
+  <data name="SessionEventsTypeHeader.Text" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="SessionEventsTargetHeader.Text" xml:space="preserve">
+    <value>Cible</value>
+  </data>
   <data name="SessionEventsList.AutomationProperties.Name" xml:space="preserve">
     <value>Chronologie des événements du cycle de vie de la session</value>
   </data>
