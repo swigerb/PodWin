@@ -27,7 +27,8 @@ public sealed class ImageMutationUiTests
         Assert.Equal("Cancel", consent.CloseButton);
         Assert.Equal("Remove with force", consent.PrimaryButton);
         Assert.Equal("smoke:latest (fedcba987654)", consent.Fields[0].Value);
-        Assert.True(consent.Fields[0].Monospace);
+        Assert.Equal([true, false, false, false],
+            consent.Fields.Select(field => field.Monospace));
         Assert.Equal("UI smoke", consent.Fields[1].Value);
         Assert.Equal("fedcba987654: 1", consent.Fields[2].Value);
         Assert.Equal("Yes (--force)", consent.Fields[3].Value);
