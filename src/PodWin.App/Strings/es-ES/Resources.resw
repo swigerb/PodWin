@@ -863,11 +863,11 @@
   <data name="SensitiveValueRedacted" xml:space="preserve">
     <value>&lt;oculto&gt;</value>
   </data>
-  <data name="VolumeDetailsDelete.Content" xml:space="preserve">
+  <data name="VolumeDetailsDeleteLabel.Text" xml:space="preserve">
     <value>Eliminar volumen</value>
   </data>
   <data name="VolumeDetailsDelete.AutomationProperties.Name" xml:space="preserve">
-    <value>Eliminar el volumen permanentemente</value>
+    <value>Eliminar volumen permanentemente</value>
   </data>
   <data name="VolumeDetailsDelete.AccessKey" xml:space="preserve">
     <value>D</value>

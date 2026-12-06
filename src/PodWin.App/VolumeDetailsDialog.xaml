@@ -40,20 +40,39 @@
         <ScrollViewer Grid.Row="1" x:Name="DetailsViewport"
                       HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+            <StackPanel Spacing="{StaticResource PodWinSpaceMedium}"
+                        Padding="{StaticResource PodWinVolumeDetailsScrollContentPadding}">
                 <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
                            AutomationProperties.AutomationId="VolumeDetailsStatus"
                            AutomationProperties.LiveSetting="Polite" />
-                <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                      VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
                     <Button x:Uid="VolumeDetailsDelete" Click="Delete_Click"
                             Style="{ThemeResource SubtleButtonStyle}"
                             IsEnabled="{x:Bind ViewModel.CanDelete}"
-                            AutomationProperties.AutomationId="VolumeDetailsDelete" />
-                    <TextBlock Text="{x:Bind ViewModel.DeleteUnavailableReason}" TextWrapping="Wrap"
+                            AutomationProperties.AutomationId="VolumeDetailsDelete">
+                        <Button.Resources>
+                            <ResourceDictionary>
+                                <ResourceDictionary.MergedDictionaries>
+                                    <ResourceDictionary Source="Styles/CriticalButtonResources.xaml" />
+                                </ResourceDictionary.MergedDictionaries>
+                            </ResourceDictionary>
+                        </Button.Resources>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceCompact}">
+                            <FontIcon Glyph="&#xE74D;" FontFamily="Segoe Fluent Icons"
+                                      AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Uid="VolumeDetailsDeleteLabel" />
+                        </StackPanel>
+                    </Button>
+                    <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.DeleteUnavailableReason}" TextWrapping="Wrap"
                                Visibility="{x:Bind local:VolumesPage.ReasonVisibility(ViewModel.CanDelete)}"
                                Style="{StaticResource PodWinDescriptionStyle}"
                                AutomationProperties.AutomationId="VolumeDetailsDeleteReason" />
-                </StackPanel>
+                </Grid>
                 <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
                     <TextBlock x:Uid="VolumeDetailsOverviewLabel" Style="{StaticResource PodWinCaptionStyle}" />
                     <controls:PropertyGridControl

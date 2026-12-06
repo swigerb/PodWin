@@ -104,6 +104,7 @@ public sealed class DesignResourceContractTests
             Assert.NotNull(Style(token));
             Assert.Equal($"{{StaticResource {token}}}", Setter(style, property));
         }
+
         foreach (var (element, style) in new[]
         {
             ("Grid", "PodWinPageLayoutStyle"), ("Grid", "PodWinCommandLayoutStyle"),
@@ -133,6 +134,29 @@ public sealed class DesignResourceContractTests
             ("TextBlock", "PodWinSettingsHeaderStyle"), ("FontIcon", "PodWinSettingsIconStyle"),
         })
             Consumes("SettingsPage.xaml", element, style);
+    }
+
+    [Fact]
+    public void VolumeActionsAndDetailsUseSharedLayoutTokens()
+    {
+        Assert.Equal("128", Style("PodWinVolumeActionsColumnMinWidth").Value.Trim());
+        Assert.Equal("Auto", Style("PodWinVolumeActionsColumnWidth").Value.Trim());
+        Assert.Equal("0,0,0,16", Style("PodWinVolumeDetailsScrollContentPadding").Value.Trim());
+
+        var page = Read("VolumesPage.xaml");
+        var columns = page.Descendants().Where(element =>
+            element.Name.LocalName == "ColumnDefinition" &&
+            (string?)element.Attribute("Width") == "{StaticResource PodWinVolumeActionsColumnWidth}")
+            .ToArray();
+        Assert.Equal(2, columns.Length);
+        Assert.All(columns, column => Assert.Equal(
+            "{StaticResource PodWinVolumeActionsColumnMinWidth}", (string?)column.Attribute("MinWidth")));
+
+        var dialog = Read("VolumeDetailsDialog.xaml");
+        var content = dialog.Descendants().Single(element =>
+            (string?)element.Attribute("Padding") ==
+                "{StaticResource PodWinVolumeDetailsScrollContentPadding}");
+        Assert.Equal("StackPanel", content.Name.LocalName);
     }
 
     [Fact]

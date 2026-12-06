@@ -293,7 +293,7 @@
   <data name="VolumeDetailsRevealed" xml:space="preserve"><value>Sensitive values are revealed for this dialog only.</value></data>
   <data name="VolumeDetailsNotReported" xml:space="preserve"><value>Not reported</value></data>
   <data name="SensitiveValueRedacted" xml:space="preserve"><value>&lt;redacted&gt;</value></data>
-  <data name="VolumeDetailsDelete.Content" xml:space="preserve"><value>Delete volume</value></data>
+  <data name="VolumeDetailsDeleteLabel.Text" xml:space="preserve"><value>Delete volume</value></data>
   <data name="VolumeDetailsDelete.AutomationProperties.Name" xml:space="preserve"><value>Delete volume permanently</value></data>
   <data name="VolumeDetailsDelete.AccessKey" xml:space="preserve"><value>D</value></data>
   <data name="EnvironmentRuntimeHeading.Text" xml:space="preserve"><value>Runtime versions</value></data>
