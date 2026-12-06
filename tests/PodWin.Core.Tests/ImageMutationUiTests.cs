@@ -156,6 +156,68 @@ public sealed class ImageMutationUiTests
         Assert.DoesNotContain("ContentDialogButton.Primary", source, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void ImageRemoveHarnessSettlesCheckedAnimationBeforeCapture()
+    {
+        var harness = SourceTree.Read(@"tools\Test-Startup.ps1")
+            .ReplaceLineEndings("\n");
+        var journeyStart = harness.IndexOf("function Assert-ImageRemoveJourney", StringComparison.Ordinal);
+        var journeyEnd = harness.IndexOf("function Assert-ImagePruneJourney", journeyStart, StringComparison.Ordinal);
+        Assert.True(journeyStart >= 0 && journeyEnd > journeyStart);
+        var journey = harness[journeyStart..journeyEnd];
+
+        var toggle = journey.IndexOf(
+            "$force.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()",
+            StringComparison.Ordinal);
+        var toggleState = journey.IndexOf(
+            "[System.Windows.Automation.ToggleState]::On",
+            StringComparison.Ordinal);
+        var settle = toggleState >= 0
+            ? journey.IndexOf(
+                "Start-Sleep -Milliseconds 1200",
+                toggleState,
+                StringComparison.Ordinal)
+            : -1;
+        var capture = settle >= 0
+            ? journey.IndexOf(
+                "Save-DetailsScreenshot 'image-remove-confirm-dark'",
+                settle,
+                StringComparison.Ordinal)
+            : -1;
+
+        Assert.True(toggle >= 0, "The force checkbox Toggle() call was not found.");
+        Assert.True(toggleState > toggle, "The ToggleState=On assertion must follow the force Toggle().");
+        Assert.True(settle > toggleState, "The checkbox settle sleep must follow the ToggleState=On assertion.");
+        Assert.True(capture > settle, "The dark image Remove capture must follow the checkbox settle.");
+        Assert.Contains(
+            "# The WinUI AnimatedIcon check animation needs to finish before this glyph is captured.",
+            journey,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ImageRemoveForceCheckBoxUsesStandardFluentGlyphDefaults()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ImageMutationDialog.cs")
+            .ReplaceLineEndings("\n");
+        var initializerStart = source.IndexOf("force = new CheckBox", StringComparison.Ordinal);
+        var initializerEnd = source.IndexOf("};", initializerStart, StringComparison.Ordinal);
+        Assert.True(initializerStart >= 0 && initializerEnd > initializerStart);
+        var initializer = source[initializerStart..(initializerEnd + 2)];
+
+        Assert.Contains("IsChecked = false", initializer, StringComparison.Ordinal);
+        Assert.Contains("AutomationProperties.SetAutomationId(force, \"ImageRemoveForce\")",
+            source, StringComparison.Ordinal);
+        foreach (var overrideName in new[]
+                 {
+                     "Style =", "Padding =", "Width =", "Height =", "MinWidth =", "MinHeight =",
+                     "FontSize =", "Template ="
+                 })
+        {
+            Assert.DoesNotContain(overrideName, initializer, StringComparison.Ordinal);
+        }
+    }
+
     [Theory]
     [InlineData(true, true)]
     [InlineData(false, false)]

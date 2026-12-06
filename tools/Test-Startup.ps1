@@ -11750,6 +11750,12 @@ function Assert-ImageRemoveJourney {
         $primary.Current.Name -cne 'Remove with force') {
         throw 'The opted-in image Remove confirmation did not update its accessible force state and action.'
     }
+    $togglePattern = $force.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+    if ($togglePattern.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::On) {
+        throw 'The image Remove force checkbox did not reach the On toggle state.'
+    }
+    # The WinUI AnimatedIcon check animation needs to finish before this glyph is captured.
+    Start-Sleep -Milliseconds 1200
     Save-DetailsScreenshot 'image-remove-confirm-dark'
     $force.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
     $forceValue = Wait-ForUi {
