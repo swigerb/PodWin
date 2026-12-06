@@ -90,7 +90,7 @@ It uses the default fake runtime, passes no launch
 argument, and can be combined with -LargeInventory or -Volumes but not with Maximize.
 .PARAMETER DialogGeometry
 Resizes the window to the app minimum, then in Light and again in Dark (chosen through Settings) opens every dialog the default fake runtime
-reaches without mutation consent: the command palette (Ctrl+K, SendInput only after the launched window is verified foreground), the user guide three times per theme (initial selected-item focus, 500 ms stability, Tab, Shift+Tab, and Down),
+reaches without mutation consent: the command palette (Ctrl+K, SendInput only after the launched window is verified foreground), the user guide three times per theme (initial selected-item focus, 500 ms stability, Tab, Shift+Tab, and Right),
 the read-only connection consent, container details on Overview, Inspect, and Logs, View logs, and image details on all five tabs
 (opened from the smoke row, with one image-inspect trace per open). Owned-session dialogs are measured by the OwnedSession, ImagePull and OwnedStartFailure scenarios, which run them in the Light and Dark themes they select. For each it asserts through UIA bounds that the dialog
 root lies inside the window, that the primary/close buttons and key content (text boxes, tabs, lists, buttons) are on screen and horizontally inside the dialog
@@ -1307,29 +1307,66 @@ function Assert-VisibleBounds(
 }
 
 function Wait-VisiblePageContent([string] $Destination, [string] $Sentinel, [string] $Description) {
-    $result = Wait-ForUi {
+    $element = $null
+    $sentinelDeadline = [DateTime]::UtcNow.AddSeconds([Math]::Min($TimeoutSeconds, 5))
+    while ([DateTime]::UtcNow -lt $sentinelDeadline) {
+        Assert-Running
         $pageReady = By-Id $Sentinel
-        if (-not $pageReady) { return }
-
-        $viewport = $window.Current.BoundingRectangle
-        if (Test-VisibleBounds $pageReady $viewport) {
-            return [pscustomobject]@{
-                Element = $pageReady; Source = $Sentinel
-                Bounds = $pageReady.Current.BoundingRectangle
-            }
-        }
-        if ($Destination -ne 'Containers') { return }
-
-        foreach ($shellCardId in 'FirstRunSetupCard', 'RuntimeUnavailableActions') {
-            $shellCard = By-Id $shellCardId
-            if (Test-VisibleBounds $shellCard $viewport) {
-                return [pscustomobject]@{
-                    Element = $shellCard; Source = $shellCardId
-                    Bounds = $shellCard.Current.BoundingRectangle
+        if ($pageReady) {
+            Scroll-ElementIntoView $pageReady "$Description sentinel"
+            $pageReady = By-Id $Sentinel
+            if ($pageReady) {
+                $chain = Get-ViewportChain $pageReady { By-Id $Sentinel } $Description
+                $candidate = $chain.Element
+                $candidateBounds = $candidate.Current.BoundingRectangle
+                if (-not $candidate.Current.IsOffscreen -and (Test-RectInside $candidateBounds $chain.Rect)) {
+                    $element = $candidate
+                    break
                 }
             }
         }
-    } $Description
+        Start-Sleep -Milliseconds 100
+    }
+
+    $source = if ($element) { $element.Current.AutomationId } else { $null }
+    $bounds = if ($element) { $element.Current.BoundingRectangle } else { [System.Windows.Rect]::Empty }
+    if (-not $element -and $Destination -eq 'Containers') {
+        $cardDeadline = [DateTime]::UtcNow.AddSeconds([Math]::Min($TimeoutSeconds, 3))
+        while ([DateTime]::UtcNow -lt $cardDeadline) {
+            Assert-Running
+            foreach ($shellCardId in 'FirstRunSetupCard', 'RuntimeUnavailableActions') {
+                $shellCard = By-Id $shellCardId
+                if ($shellCard) {
+                    Scroll-ElementIntoView $shellCard "$Description $shellCardId"
+                    $shellCard = By-Id $shellCardId
+                    if ($shellCard) {
+                        $chain = Get-ViewportChain $shellCard { By-Id $shellCardId } "$Description $shellCardId"
+                        $candidate = $chain.Element
+                        $candidateBounds = $candidate.Current.BoundingRectangle
+                        if (-not $candidate.Current.IsOffscreen -and (Test-RectInside $candidateBounds $chain.Rect)) {
+                            $element = $candidate
+                            $source = $candidate.Current.AutomationId
+                            $bounds = $candidateBounds
+                            break
+                        }
+                    }
+                }
+            }
+            if ($element) { break }
+            Start-Sleep -Milliseconds 100
+        }
+    }
+    if (-not $element) {
+        [Console]::Error.WriteLine("VisiblePageContentFailed; Destination=$Destination; Sentinel=$Sentinel; Bounds=$bounds")
+        throw "$Description did not become visible after its bounded scroll attempt."
+    }
+
+    $source = if ($source) { $source } else { $Sentinel }
+    $result = [pscustomobject]@{
+        Element = $element
+        Source = if ($source) { $source } else { $Sentinel }
+        Bounds = $bounds
+    }
 
     if ($Destination -eq 'Containers' -and $result.Source -ne $Sentinel) {
         $null = Wait-ForUi {
@@ -2320,9 +2357,10 @@ function Assert-EnvironmentActions {
         if ($focused -and $focused.Current.AutomationId -eq 'EnvironmentDiscoverButton') { $focused }
     } 'Environment keyboard anchor for focus-visual baseline'
     Start-Sleep -Milliseconds 180
+    $scale = Get-NativeScale
     $baseline = [PodWinSmoke.Capture]::BorderPixelDifference(
         $process.MainWindowHandle, [int]$outer.Width, [int]$outer.Height,
-        $left, $top, $right, $bottom, $baselinePath)
+        $left, $top, $right, $bottom, $scale.Rasterization, $baselinePath)
     if ($baseline -ne -1) {
         throw 'Environment capability focus baseline capture did not initialize.'
     }
@@ -2353,7 +2391,7 @@ function Assert-EnvironmentActions {
     $bottom = [int][Math]::Min([int]$outer.Height, [Math]::Ceiling($after.Bottom - $outer.Top))
     $changedBorderPixels = [PodWinSmoke.Capture]::BorderPixelDifference(
         $process.MainWindowHandle, [int]$outer.Width, [int]$outer.Height,
-        $left, $top, $right, $bottom, $baselinePath)
+        $left, $top, $right, $bottom, $scale.Rasterization, $baselinePath)
     Remove-Item -LiteralPath $baselinePath -Force -ErrorAction SilentlyContinue
     if ($changedBorderPixels -lt 20) {
         throw "EnvironmentCapability_DiscoveryInventory gained keyboard focus but showed no measurable focus border change (changed=$changedBorderPixels)."
@@ -9809,8 +9847,14 @@ function Measure-PageLayout([string] $Destination, [string] $Sentinel, [switch] 
         }
         $snapshot.Current.BoundingRectangle.Top - $headerBottom
     }
-    if (-not (By-Id 'SnapshotText') -or -not (By-Id $Sentinel) -or -not (By-Id 'SessionStatusButton')) {
-        throw "$Destination layout controls are missing."
+    $missingLayoutIds = @(
+        @('SnapshotText', [bool](By-Id 'SnapshotText')),
+        @($Sentinel, [bool](By-Id $Sentinel)),
+        @('SessionStatusButton', [bool](By-Id 'SessionStatusButton'))
+    ) | Where-Object { -not $_[1] } | ForEach-Object { $_[0] }
+    if ($missingLayoutIds.Count) {
+        [Console]::Error.WriteLine("LayoutControlsMissing; Destination=$Destination; Missing=$($missingLayoutIds -join ',')")
+        throw "$Destination layout controls are missing: $($missingLayoutIds -join ', ')."
     }
     Close-SessionFlyout
     $viewport = $window.Current.BoundingRectangle
@@ -12050,7 +12094,7 @@ public static double MeanLuminance(System.IntPtr window, int width, int height, 
 }
 // Captures the row border on the first call and compares the second capture with that baseline.
 // Returns -1 after baseline initialization and a changed-pixel count after focus.
-public static int BorderPixelDifference(System.IntPtr window, int width, int height, int left, int top, int right, int bottom, string baselinePath) {
+public static int BorderPixelDifference(System.IntPtr window, int width, int height, int left, int top, int right, int bottom, double rasterizationScale, string baselinePath) {
         using (var bitmap = new System.Drawing.Bitmap(width, height))
         using (var graphics = System.Drawing.Graphics.FromImage(bitmap)) {
             var dc = graphics.GetHdc();
@@ -12061,22 +12105,29 @@ public static int BorderPixelDifference(System.IntPtr window, int width, int hei
             }
             using (var baseline = new System.Drawing.Bitmap(baselinePath)) {
                 if (baseline.Width != width || baseline.Height != height) { return -1; }
-                int ring = 4, changed = 0;
-                for (int y = System.Math.Max(0, top); y < System.Math.Min(height, bottom); y++) {
-                    for (int x = System.Math.Max(0, left); x < System.Math.Min(width, right); x++) {
-                        bool border = y - top < ring || bottom - y <= ring || x - left < ring || right - x <= ring;
-                        if (!border) { continue; }
-                        var before = baseline.GetPixel(x, y);
-                        var after = bitmap.GetPixel(x, y);
-                        int distance = System.Math.Abs(before.R - after.R) +
-                            System.Math.Abs(before.G - after.G) +
-                            System.Math.Abs(before.B - after.B);
-                        if (distance >= 30) { changed++; }
-                    }
-                }
-                return changed;
+                return CompareBorderPixelDifference(baseline, bitmap, left, top, right, bottom, rasterizationScale);
             }
         }
+}
+public static int CompareBorderPixelDifference(System.Drawing.Bitmap baseline, System.Drawing.Bitmap after,
+    int left, int top, int right, int bottom, double rasterizationScale) {
+    if (baseline.Width != after.Width || baseline.Height != after.Height) { return -1; }
+    int ring = (int)System.Math.Ceiling((2.0 + 2.0) * rasterizationScale) + 1;
+    ring = System.Math.Max(1, ring);
+    int changed = 0;
+    for (int y = System.Math.Max(0, top); y < System.Math.Min(after.Height, bottom); y++) {
+        for (int x = System.Math.Max(0, left); x < System.Math.Min(after.Width, right); x++) {
+            bool border = y - top < ring || bottom - y <= ring || x - left < ring || right - x <= ring;
+            if (!border) { continue; }
+            var before = baseline.GetPixel(x, y);
+            var current = after.GetPixel(x, y);
+            int distance = System.Math.Abs(before.R - current.R) +
+                System.Math.Abs(before.G - current.G) +
+                System.Math.Abs(before.B - current.B);
+            if (distance >= 30) { changed++; }
+        }
+    }
+    return changed;
 }
 // Dominant interior color for a button, ignoring border pixels and text that cover too few pixels to become the mode.
 public static int[] DominantColor(System.IntPtr window, int width, int height, int left, int top, int right, int bottom) {
@@ -14394,7 +14445,7 @@ function Assert-DialogGeometryJourney {
                 [Console]::Error.WriteLine("UserGuideKeyboardFailed; Theme=$theme; Attempt=$guideAttempt; Step=ShiftTab; Expected=PodWin user guide")
                 throw 'Shift+Tab did not return from the guide text to its selected first section.'
             }
-            Send-Chord ([uint16[]] @()) ([uint16] 0x28)
+            Send-Chord ([uint16[]] @()) ([uint16] 0x27)
             $gettingStartedFocused = Wait-ForUiOptional {
                 try {
                     $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
@@ -14412,8 +14463,8 @@ function Assert-DialogGeometryJourney {
                 }
             } 5000
             if (-not $gettingStartedFocused) {
-                [Console]::Error.WriteLine("UserGuideKeyboardFailed; Theme=$theme; Attempt=$guideAttempt; Step=Down; Expected=Getting started")
-                throw 'Down did not select the Getting started section and show its text.'
+                [Console]::Error.WriteLine("UserGuideKeyboardFailed; Theme=$theme; Attempt=$guideAttempt; Step=Right; Expected=Getting started")
+                throw 'Right did not select the Getting started section and show its text.'
             }
             $guideSecondText = Wait-ForUi {
                 try {
@@ -14505,7 +14556,7 @@ function Assert-DialogGeometryJourney {
             Save-DetailsScreenshot "user-guide-focus-$theme-$guideAttempt"
             Close-Dialog 'User guide' 'AboutUserGuideLink'
             Close-AboutUserGuide
-            Write-Host "PASS: $theme user guide open $guideAttempt retained selected first-item focus, then Tab, Shift+Tab, and Down worked."
+            Write-Host "PASS: $theme user guide open $guideAttempt retained selected first-item focus, then Tab, Shift+Tab, and Right worked."
         }
         (Wait-ForUi { By-Id 'NavigateContainers' } 'Containers navigation').
             GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -14662,10 +14713,10 @@ function Assert-DialogGeometryJourney {
                 }
             } "$listId accessible name"
             if ($listId -eq 'ImageDetailsEnvironmentList') {
-                $masked = Wait-ForUi {
+                $masked = Wait-InViewport {
                     $value = By-Id 'ImageDetailsEnvironmentValue'
                     if ($value -and $value.Current.Name -ceq 'PATH=<redacted>') { $value }
-                } 'the masked image environment value'
+                } 'the masked image environment value' -PreserveFocus
                 Assert-VisibleBounds $masked $list.Current.BoundingRectangle `
                     'the masked image environment value'
                 $maskedHeight = $masked.Current.BoundingRectangle.Height
@@ -14679,13 +14730,13 @@ function Assert-DialogGeometryJourney {
                     }
                 } 'the visible image values-revealed label and state'
                 $null = Wait-ForUi { By-Name 'Values revealed' } 'the visible image values-revealed text'
-                $revealed = Wait-ForUi {
+                $revealed = Wait-InViewport {
                     $value = By-Id 'ImageDetailsEnvironmentValue'
                     if ($value -and $value.Current.Name -ceq
                         'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/podwin/tools:/home/smoke/.local/bin') {
                         $value
                     }
-                } 'the revealed image environment value'
+                } 'the revealed image environment value' -PreserveFocus
                 Assert-VisibleBounds $revealed $list.Current.BoundingRectangle `
                     'the revealed image environment value'
                 $revealedHeight = $revealed.Current.BoundingRectangle.Height
