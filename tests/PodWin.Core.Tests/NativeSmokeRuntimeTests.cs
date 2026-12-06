@@ -348,6 +348,340 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void NativeSmokeHarnessPinsOwnedElementFallbackAndCapabilityBuildList()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var helper = FunctionBody(script, "function Test-PodWinOwnedElement(");
+        var helperTail = helper.IndexOf("\n}\n", helper.IndexOf("return $false", StringComparison.Ordinal),
+            StringComparison.Ordinal);
+        var prefix = helperTail >= 0 ? helper[..helperTail] : helper;
+
+        Assert.Contains("$processId -ne 0", helper, StringComparison.Ordinal);
+        Assert.Contains("$processId -eq $process.Id", helper, StringComparison.Ordinal);
+        Assert.Contains("Get-UiParentElement $ancestor", helper, StringComparison.Ordinal);
+        Assert.Contains("$walk -lt 32", helper, StringComparison.Ordinal);
+        Assert.Contains("Get-UiWindowProcessId $windowHandle", helper, StringComparison.Ordinal);
+        Assert.Contains("Get-UiWindowProcessId $ancestorHandle", helper, StringComparison.Ordinal);
+        Assert.Contains("Test-UiElementUnavailable $_.Exception", helper, StringComparison.Ordinal);
+        Assert.Contains(
+            "[System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($Element)",
+            FunctionBody(script, "function Get-UiParentElement("),
+            StringComparison.Ordinal);
+
+        var helperStart = script.IndexOf("function Test-PodWinOwnedElement(", StringComparison.Ordinal);
+        var helperEnd = script.IndexOf("\nfunction Set-UiValue(", helperStart, StringComparison.Ordinal);
+        Assert.True(helperStart >= 0 && helperEnd > helperStart);
+        var outsideHelper = script[..helperStart] + script[helperEnd..];
+        Assert.Empty(Regex.Matches(
+            outsideHelper,
+            @"\.Current\.ProcessId\s+-eq\s+\$process\.Id",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+        Assert.Empty(Regex.Matches(
+            outsideHelper,
+            @"\.Current\.ProcessId\s+-ne\s+\$process\.Id",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+
+        var listMatch = Regex.Match(
+            script,
+            @"\$wslc305OnlySdkHostBuilds\s+=\s+@\(([^)]*)\)",
+            RegexOptions.CultureInvariant);
+        Assert.True(listMatch.Success, "Harness SdkOwner build list was not found.");
+        var harnessBuilds = listMatch.Groups[1].Value
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(int.Parse)
+            .ToHashSet();
+        Assert.Equal(new HashSet<int> { 26100, 26200 }, harnessBuilds);
+
+        var actions = FunctionBody(script, "function Assert-EnvironmentActions {");
+        Assert.Contains("$hostBuild = [Environment]::OSVersion.Version.Build", actions,
+            StringComparison.Ordinal);
+        Assert.Contains("$wslc305OnlySdkHostBuilds -contains $hostBuild", actions,
+            StringComparison.Ordinal);
+        Assert.Contains("Owned-session image pull. Not qualified.", actions,
+            StringComparison.Ordinal);
+        Assert.Contains("Ordinary container actions. Not qualified.", actions,
+            StringComparison.Ordinal);
+        Assert.Contains("Agent sandbox creation. Not qualified.", actions,
+            StringComparison.Ordinal);
+        Assert.Contains("Needs a confirmed running owner.", actions,
+            StringComparison.Ordinal);
+        Assert.Contains("Supported on this PC.", actions,
+            StringComparison.Ordinal);
+
+        var operations = new[]
+        {
+            RuntimeOperation.PullImage,
+            RuntimeOperation.ContainerCreateStartStopDelete,
+            RuntimeOperation.CreateStartEnvironment
+        };
+        var expectedBuilds = harnessBuilds;
+        var actualBuilds = new HashSet<int>();
+        foreach (var build in new[] { 26100, 26200, 26300 })
+        {
+            var context = new RuntimeCapabilityContext(
+                "3.0.4", "3.0.4", "3.0.3", build,
+                RuntimeArchitecture.X64, RuntimeChannel.Direct);
+            if (operations.Any(operation => !RuntimeCapabilities.Evaluate(context, operation).IsAvailable))
+                actualBuilds.Add(build);
+        }
+        Assert.Equal(expectedBuilds, actualBuilds);
+    }
+
+    [Fact]
+    public async Task NativeSmokeOwnedElementHelperExecutesPidHandleAndAncestorCases()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-UiWindowProcessId", "Get-UiRootElement", "Get-UiParentElement",
+                "Write-UiOwnershipLookupFailure",
+                "Test-UiElementUnavailable", "Test-PodWinOwnedElement"],
+            """
+            $process = [pscustomobject]@{ Id = 42 }
+            $script:parentCalls = 0
+            $script:windowCalls = 0
+            $root = [pscustomobject]@{}
+            $root | Add-Member -Force -MemberType ScriptMethod -Name Equals -Value {
+                param($Other)
+                [object]::ReferenceEquals($this, $Other)
+            }
+            function Get-UiRootElement { $root }
+            function Get-UiParentElement($Element) {
+                $script:parentCalls++
+                if ($Element.ThrowParent) { throw [System.InvalidOperationException]::new('parent failed') }
+                $Element.Parent
+            }
+            function Get-UiWindowProcessId([long] $WindowHandle) {
+                $script:windowCalls++
+                if ($WindowHandle -eq 300) { throw [System.ComponentModel.Win32Exception]::new('handle failed') }
+                if ($WindowHandle -eq 100) { return 42 }
+                if ($WindowHandle -eq 200) { return 7 }
+                0
+            }
+            function New-FakeElement([int] $ProcessId, [long] $WindowHandle = 0, $Parent = $null) {
+                $element = [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        ProcessId = $ProcessId
+                        NativeWindowHandle = $WindowHandle
+                    }
+                    Parent = $Parent
+                    ThrowParent = $false
+                }
+                $element | Add-Member -Force -MemberType ScriptMethod -Name Equals -Value {
+                    param($Other)
+                    [object]::ReferenceEquals($this, $Other)
+                }
+                $element
+            }
+
+            $ownPid = Test-PodWinOwnedElement (New-FakeElement 42)
+            $ownPidWalks = $script:parentCalls
+            $foreignPid = Test-PodWinOwnedElement (New-FakeElement 7)
+            $foreignPidWalks = $script:parentCalls
+            $ownHandle = Test-PodWinOwnedElement (New-FakeElement 0 100)
+            $foreignHandle = Test-PodWinOwnedElement (New-FakeElement 0 200)
+            $ownAncestorHandle = New-FakeElement 0 100
+            $foreignAncestorHandle = New-FakeElement 0 200
+            $ownAncestorWindow = Test-PodWinOwnedElement (New-FakeElement 0 0 $ownAncestorHandle)
+            $foreignAncestorWindow = Test-PodWinOwnedElement (New-FakeElement 0 0 $foreignAncestorHandle)
+            $ancestor = New-FakeElement 42
+            $ownAncestor = Test-PodWinOwnedElement (New-FakeElement 0 0 $ancestor)
+            $rootOnly = Test-PodWinOwnedElement (New-FakeElement 0 0 $root)
+            $throwingHandle = Test-PodWinOwnedElement (New-FakeElement 0 300)
+            $throwingChild = New-FakeElement 0 0
+            $throwingChild.ThrowParent = $true
+            $throwingAncestor = Test-PodWinOwnedElement $throwingChild
+            $noCurrent = [pscustomobject]@{ Current = $null }
+            [pscustomobject]@{
+                OwnPid = $ownPid
+                OwnPidWalks = $ownPidWalks
+                ForeignPid = $foreignPid
+                ForeignPidWalks = $foreignPidWalks
+                OwnHandle = $ownHandle
+                ForeignHandle = $foreignHandle
+                OwnAncestorWindow = $ownAncestorWindow
+                ForeignAncestorWindow = $foreignAncestorWindow
+                OwnAncestor = $ownAncestor
+                RootOnly = $rootOnly
+                ThrowingHandle = $throwingHandle
+                ThrowingAncestor = $throwingAncestor
+                NullElement = Test-PodWinOwnedElement $null
+                NullCurrent = Test-PodWinOwnedElement $noCurrent
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0,
+            $"Owned-element behavior probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("OwnPid").GetBoolean());
+        Assert.Equal(0, document.RootElement.GetProperty("OwnPidWalks").GetInt32());
+        Assert.False(document.RootElement.GetProperty("ForeignPid").GetBoolean());
+        Assert.Equal(0, document.RootElement.GetProperty("ForeignPidWalks").GetInt32());
+        Assert.True(document.RootElement.GetProperty("OwnHandle").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("ForeignHandle").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("OwnAncestorWindow").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("ForeignAncestorWindow").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("OwnAncestor").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("RootOnly").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("ThrowingHandle").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("ThrowingAncestor").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("NullElement").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("NullCurrent").GetBoolean());
+    }
+
+    [Fact]
+    public async Task NativeSmokeOwnedElementHelperPropagatesPipelineStoppedAndReportsFailures()
+    {
+        var helper = FunctionBody(
+            File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n"),
+            "function Test-PodWinOwnedElement(");
+        Assert.Equal(2, Regex.Count(
+            helper,
+            @"catch \[System\.Management\.Automation\.PipelineStoppedException\] \{ throw \}",
+            RegexOptions.CultureInvariant));
+
+        var stopRun = await RunExtractedHarnessFunctionsAsync(
+            ["Get-UiWindowProcessId", "Get-UiRootElement", "Get-UiParentElement",
+                "Write-UiOwnershipLookupFailure",
+                "Test-UiElementUnavailable", "Test-PodWinOwnedElement"],
+            """
+            $process = [pscustomobject]@{ Id = 42 }
+            $root = [pscustomobject]@{}
+            function Get-UiRootElement { $root }
+            function Get-UiParentElement($Element) { $null }
+            function Get-UiWindowProcessId([long] $WindowHandle) {
+                throw [System.Management.Automation.PipelineStoppedException]::new()
+            }
+            $element = [pscustomobject]@{
+                Current = [pscustomobject]@{ ProcessId = 0; NativeWindowHandle = 300 }
+            }
+            $propagated = $false
+            try {
+                $null = Test-PodWinOwnedElement $element
+            }
+            catch [System.Management.Automation.PipelineStoppedException] {
+                $propagated = $true
+            }
+            @{ Propagated = $propagated } | ConvertTo-Json -Compress
+            """);
+
+        Assert.NotEqual(0, stopRun.ExitCode);
+        Assert.Empty(stopRun.Output);
+
+        var failureRun = await RunExtractedHarnessFunctionsAsync(
+            ["Get-UiWindowProcessId", "Get-UiRootElement", "Get-UiParentElement",
+                "Write-UiOwnershipLookupFailure",
+                "Test-UiElementUnavailable", "Test-PodWinOwnedElement"],
+            """
+            $process = [pscustomobject]@{ Id = 42 }
+            $root = [pscustomobject]@{}
+            function Get-UiRootElement { $root }
+            function Get-UiParentElement($Element) { $null }
+            function Get-UiWindowProcessId([long] $WindowHandle) {
+                throw [System.InvalidOperationException]::new(
+                    'private lookup detail',
+                    [System.ArgumentException]::new('inner private detail'))
+            }
+            $element = [pscustomobject]@{
+                Current = [pscustomobject]@{ ProcessId = 0; NativeWindowHandle = 300 }
+            }
+            @{ Owned = Test-PodWinOwnedElement $element } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(failureRun.ExitCode == 0,
+            $"Failure-reporting probe failed: {failureRun.Output}\n{failureRun.Error}");
+        using var failureDocument = JsonDocument.Parse(failureRun.Output.Trim());
+        Assert.False(failureDocument.RootElement.GetProperty("Owned").GetBoolean());
+        var diagnostic = failureRun.Error.ReplaceLineEndings("\n").TrimEnd('\n');
+        Assert.Equal(
+            "OwnershipLookupFailed; Stage=ancestor; Type=System.InvalidOperationException; " +
+            "InnerType=System.ArgumentException; HResult=0x80131509",
+            diagnostic);
+        Assert.DoesNotContain("private lookup detail", diagnostic, StringComparison.Ordinal);
+        Assert.DoesNotContain("inner private detail", diagnostic, StringComparison.Ordinal);
+        Assert.Single(diagnostic.Split('\n'));
+    }
+
+    [Fact]
+    public async Task NativeSmokeCapabilityRowsExecuteQualifiedSelectionByHostBuild()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var actions = FunctionBody(script, "function Assert-EnvironmentActions {");
+        var selectionStart = actions.IndexOf("$hostBuild =", StringComparison.Ordinal);
+        var selectionEnd = actions.IndexOf("    Initialize-KeyboardInput", selectionStart,
+            StringComparison.Ordinal);
+        Assert.True(selectionStart >= 0 && selectionEnd > selectionStart);
+        var selection = actions[selectionStart..selectionEnd]
+            .Replace(
+                "$hostBuild = [Environment]::OSVersion.Version.Build",
+                "$hostBuild = $Build",
+                StringComparison.Ordinal);
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-UiElementUnavailable"],
+            $$"""
+            $wslc305OnlySdkHostBuilds = @(26100, 26200)
+            $rowsByBuild = [ordered]@{}
+            foreach ($Build in @(26100, 26200, 26300)) {
+            {{selection}}
+                $rowsByBuild["$Build"] = @($capabilityExpectations |
+                    ForEach-Object { "$($_[0])=$($_[1])" })
+            }
+            $rowsByBuild | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0,
+            $"Capability-row behavior probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var notQualified = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["EnvironmentCapability_OwnedImagePull"] = "Owned-session image pull. Not qualified.",
+            ["EnvironmentCapability_OrdinaryContainerActions"] = "Ordinary container actions. Not qualified.",
+            ["EnvironmentCapability_AgentSandboxCreation"] = "Agent sandbox creation. Not qualified."
+        };
+        var qualified = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["EnvironmentCapability_OwnedImagePull"] =
+                "Owned-session image pull. Needs a confirmed running owner.",
+            ["EnvironmentCapability_OrdinaryContainerActions"] =
+                "Ordinary container actions. Supported on this PC.",
+            ["EnvironmentCapability_AgentSandboxCreation"] =
+                "Agent sandbox creation. Supported on this PC."
+        };
+        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26100"), notQualified);
+        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26200"), notQualified);
+        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26300"), qualified);
+    }
+
+    private static void AssertExpectedCapabilityRows(
+        JsonElement rows, Dictionary<string, string> expected)
+    {
+        var actual = rows.EnumerateArray()
+            .Select(row => row.GetString()!)
+            .Select(row => row.Split('=', 2))
+            .Where(parts => expected.ContainsKey(parts[0]))
+            .ToDictionary(parts => parts[0], parts => parts[1], StringComparer.Ordinal);
+        Assert.Equal(expected.OrderBy(item => item.Key), actual.OrderBy(item => item.Key));
+    }
+
+    [Fact]
+    public void NativeSmokeFailureDiagnosticPinsInnermostExceptionTypeWithoutMessage()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var innermostStart = script.IndexOf("$innermostException = $failure.Exception",
+            StringComparison.Ordinal);
+        Assert.True(innermostStart >= 0, "Innermost smoke exception traversal was not found.");
+        var diagnosticEnd = script.IndexOf("    exit 1", innermostStart, StringComparison.Ordinal);
+        Assert.True(diagnosticEnd > innermostStart);
+        var smokeDiagnostic = script[innermostStart..diagnosticEnd];
+        Assert.Contains("while ($innermostException.InnerException)", smokeDiagnostic,
+            StringComparison.Ordinal);
+        Assert.Contains("InnerType=$($innermostException.GetType().FullName)", smokeDiagnostic,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(".Message", smokeDiagnostic, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task NativeSmokeImageTagUsesTheOwnedSessionAndVerifiesTheAlias()
     {
         var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.ImageTagArgument]);
@@ -1888,6 +2222,10 @@ public sealed class NativeSmokeRuntimeTests
         var tooltip = FunctionBody(source, "function Find-PodWinToolTip(");
         Assert.Contains("(Get-PodWinToolTipText $candidate) -ceq $Text", tooltip,
             StringComparison.Ordinal);
+        Assert.Contains("(Test-PodWinOwnedElement $candidate)", tooltip,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("ProcessIdProperty", tooltip,
+            StringComparison.Ordinal);
         Assert.DoesNotContain("navigation accelerator cue", tooltip, StringComparison.Ordinal);
 
         var emptyRest = source.IndexOf("Set-PointerPosition $emptyPageX $emptyPageY", end,
@@ -1946,7 +2284,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.True(popup >= 0 && popupWait > popup && popupWaitEnd > popupWait,
             "Invoke-Button must contain a popup wait.");
         var sameProcess = invokeButton.IndexOf(
-            "$element.Current.ProcessId -eq $process.Id", popupWait, StringComparison.Ordinal);
+            "(Test-PodWinOwnedElement $element)", popupWait, StringComparison.Ordinal);
         Assert.True(sameProcess > popupWait && sameProcess < popupWaitEnd,
             "the popup wait must pin the target process.");
         var notOffscreen = invokeButton.IndexOf(
@@ -3124,6 +3462,7 @@ public sealed class NativeSmokeRuntimeTests
         var run = await RunExtractedHarnessFunctionsAsync(
             [
                 "Test-UiElementUnavailable",
+                "Test-PodWinOwnedElement",
                 "Find-DescendantByIdPrefix",
                 "Find-SessionFlyoutCondition",
                 "Find-PodWinPickerItem",
@@ -3202,14 +3541,14 @@ public sealed class NativeSmokeRuntimeTests
             $window = New-FakeRoot -Items @()
             $flyoutMatch = [pscustomobject]@{ Name = 'flyout match' }
             $flyoutPopup = New-FakeRoot -Items @() `
-                -Current ([pscustomobject]@{ ProcessId = 42 }) -First $flyoutMatch
+                -Current ([pscustomobject]@{ ProcessId = 42; NativeWindowHandle = 0 }) -First $flyoutMatch
             $flyoutFound = [object]::ReferenceEquals(
                 $flyoutMatch,
                 (Find-SessionFlyoutCondition $condition @(
-                    (New-FakeRoot -Current ([pscustomobject]@{ ProcessId = 42 }) `
+                    (New-FakeRoot -Current ([pscustomobject]@{ ProcessId = 42; NativeWindowHandle = 0 }) `
                         -FindFailure $unavailable), $flyoutPopup)))
             $flyoutOther = Test-OtherFailure {
-                $invalid = New-FakeRoot -Current ([pscustomobject]@{ ProcessId = 42 }) `
+                $invalid = New-FakeRoot -Current ([pscustomobject]@{ ProcessId = 42; NativeWindowHandle = 0 }) `
                     -FindFailure $other
                 Find-SessionFlyoutCondition $condition @($invalid)
             }
@@ -3229,11 +3568,11 @@ public sealed class NativeSmokeRuntimeTests
             }
             $window = New-FakeRoot -Items @()
             $pickerPopup = New-FakeRoot -Items @($pickerMatch) `
-                -Current ([pscustomobject]@{ ProcessId = 42 })
+                -Current ([pscustomobject]@{ ProcessId = 42; NativeWindowHandle = 0 })
             $pickerPopupFound = [object]::ReferenceEquals(
                 $pickerMatch,
                 (Find-PodWinPickerItem @(
-                    (New-FakeRoot -Current ([pscustomobject]@{ ProcessId = 42 }) `
+                    (New-FakeRoot -Current ([pscustomobject]@{ ProcessId = 42; NativeWindowHandle = 0 }) `
                         -FindFailure $unavailable), $pickerPopup)))
 
             $tooltipText = 'Actions for image smoke:latest'
@@ -3241,7 +3580,9 @@ public sealed class NativeSmokeRuntimeTests
                 if ($ToolTip.TestFailure) { throw $ToolTip.TestFailure }
                 $ToolTip.Current.Name
             }
-            $tooltipMatch = New-FakeElement -Current ([pscustomobject]@{ Name = $tooltipText })
+            $tooltipMatch = New-FakeElement -Current ([pscustomobject]@{
+                Name = $tooltipText; ProcessId = 42; NativeWindowHandle = 0
+            })
             $window = New-FakeRoot -Items @()
             $tooltipFound = [object]::ReferenceEquals(
                 $tooltipMatch,
@@ -3250,7 +3591,9 @@ public sealed class NativeSmokeRuntimeTests
             $tooltipOther = Test-OtherFailure {
                 $window = New-FakeRoot -Items @()
                 Find-PodWinToolTip $tooltipText @(
-                    (New-FakeElement -Current $null -Failure $other))
+                    (New-FakeElement -Current ([pscustomobject]@{
+                        Name = $tooltipText; ProcessId = 42; NativeWindowHandle = 0
+                    }) -Failure $other))
             }
 
             function By-Id([string] $Id) {
@@ -3549,10 +3892,13 @@ public sealed class NativeSmokeRuntimeTests
     public async Task FocusFailureDiagnosticsOnlyExposePodWinProcessDetails()
     {
         var run = await RunExtractedHarnessFunctionsAsync(
-            ["Format-FocusedElementFailureDetails"],
+            ["Test-UiElementUnavailable", "Test-PodWinOwnedElement", "Format-FocusedElementFailureDetails"],
             """
             Add-Type -AssemblyName UIAutomationClient
             $process = [pscustomobject]@{ Id = 42 }
+            function Test-PodWinOwnedElement($Element) {
+                $Element.Current.ProcessId -eq $process.Id
+            }
             function Get-Process {
                 [CmdletBinding()]
                 param([int] $Id)
@@ -3645,7 +3991,43 @@ public sealed class NativeSmokeRuntimeTests
 
         Assert.True(run.ExitCode == 0, $"Focused-element audit failed: {run.Output}\n{run.Error}");
         using var document = JsonDocument.Parse(run.Output.Trim());
-        Assert.Empty(document.RootElement.EnumerateArray());
+        var findings = document.RootElement.EnumerateArray()
+            .Select(element => element.GetString())
+            .ToArray();
+        Assert.Empty(findings);
+    }
+
+    [Fact]
+    public async Task FocusedElementDiagnosticAuditRejectsRemovedOwnedElementCheck()
+    {
+        const string guardedFixture = """
+            function Test-PodWinOwnedElement($Element) { return $true }
+            function Probe-RemovedOwnedElementCheck {
+                $focusedOwnerMutation = [System.Windows.Automation.AutomationElement]::FocusedElement
+                if (Test-PodWinOwnedElement $focusedOwnerMutation) {
+                    Write-Host "OwnerMutation=$($focusedOwnerMutation.Current.Name)"
+                }
+            }
+            """;
+        var guardedRun = await RunFocusedElementDiagnosticAuditAsync(guardedFixture);
+        Assert.True(guardedRun.ExitCode == 0,
+            $"Guarded owner fixture failed: {guardedRun.Output}\n{guardedRun.Error}");
+        using var guardedDocument = JsonDocument.Parse(guardedRun.Output.Trim());
+        Assert.Empty(guardedDocument.RootElement.EnumerateArray());
+
+        var mutatedFixture = guardedFixture.Replace(
+            "if (Test-PodWinOwnedElement $focusedOwnerMutation)",
+            "if ($focusedOwnerMutation)",
+            StringComparison.Ordinal);
+        Assert.NotEqual(guardedFixture, mutatedFixture);
+        var mutatedRun = await RunFocusedElementDiagnosticAuditAsync(mutatedFixture);
+        Assert.True(mutatedRun.ExitCode == 0,
+            $"Removed owner-check fixture failed: {mutatedRun.Output}\n{mutatedRun.Error}");
+        using var mutatedDocument = JsonDocument.Parse(mutatedRun.Output.Trim());
+        Assert.Contains(
+            mutatedDocument.RootElement.EnumerateArray().Select(finding => finding.GetString()!),
+            finding => finding.Contains("Probe-RemovedOwnedElementCheck", StringComparison.Ordinal) &&
+                finding.Contains("OwnerMutation=", StringComparison.Ordinal));
     }
 
     public static TheoryData<string, string, string, string> FocusedElementDiagnosticAuditMutations => new()
@@ -11124,7 +11506,7 @@ public sealed class NativeSmokeRuntimeTests
             journey, StringComparison.Ordinal);
 
         var focusDetails = FunctionBody(source, "function Format-FocusedElementFailureDetails(");
-        Assert.Contains("if ($Focused.Current.ProcessId -eq $process.Id)", focusDetails, StringComparison.Ordinal);
+        Assert.Contains("if (Test-PodWinOwnedElement $Focused)", focusDetails, StringComparison.Ordinal);
         Assert.Contains("Id=$focusedId; Class=$focusedClass; Name=$focusedName", focusDetails,
             StringComparison.Ordinal);
         Assert.Contains("Process=other", focusDetails, StringComparison.Ordinal);
