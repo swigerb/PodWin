@@ -32,6 +32,7 @@ public sealed partial class SessionEventsDialog : ContentDialog, IAsyncDisposabl
             strings.GetString("SessionEventsTitle"), target.Name);
         PrimaryButtonText = strings.GetString("SessionEventsStart");
         CloseButtonText = strings.GetString("SessionEventsClose");
+        SecondaryButtonText = strings.GetString("SessionEventsCopy");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(this, "SessionEventsDialog");
         ViewModel.PropertyChanged += (_, _) => PrimaryButtonText = ViewModel.IsRunning
             ? strings.GetString("SessionEventsStop")
@@ -64,6 +65,16 @@ public sealed partial class SessionEventsDialog : ContentDialog, IAsyncDisposabl
         PrimaryButtonText = ViewModel.IsRunning
             ? strings.GetString("SessionEventsStop")
             : strings.GetString("SessionEventsStart");
+    }
+
+    private void SecondaryButton_Click(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    {
+        args.Cancel = true;
+#if PODWIN_UI_SMOKE
+        ViewModel.CopyEvents(NativeSmokeRuntime.Instance);
+#else
+        ViewModel.CopyEvents(WindowsClipboardWriter.Instance);
+#endif
     }
 
     public async Task TargetChangedAsync() => await ViewModel.TargetChangedAsync();

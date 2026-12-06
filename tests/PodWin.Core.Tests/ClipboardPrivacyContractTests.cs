@@ -26,6 +26,7 @@ public sealed class ClipboardPrivacyContractTests
     [InlineData("EnvironmentPage.xaml.cs")]
     [InlineData("ImagesPage.xaml.cs")]
     [InlineData("ImageDetailsDialog.xaml.cs")]
+    [InlineData("SessionEventsDialog.xaml.cs")]
     public void SensitiveCopySurfacesNeverWriteTheClipboardDirectly(string fileName)
     {
         string source = ReadAppSource(fileName);

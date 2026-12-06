@@ -420,6 +420,36 @@ public sealed class RuntimeEventSubscriptionTests
     }
 
     [Fact]
+    public async Task CopyEventsCopiesShownRowsPrivatelyWithoutReadingAgain()
+    {
+        var source = new FakeEventSource();
+        await using var view = new SessionEventsViewModel(
+            new(44, "PodWin"), source, new KeyStrings(), action => action());
+
+        Assert.False(view.CanCopyEvents);
+        await view.StartAsync(new(44, "PodWin"));
+        source.Publish(Event("start", "id-a"));
+        source.Publish(Event("die", "id-b"));
+        await source.WaitForConsumedAsync(2);
+        await WaitUntil(() => view.Events.Count == 2);
+
+        Assert.True(view.CanCopyEvents);
+        var activeReaders = source.ActiveReaders;
+        var clipboard = new RecordingClipboard();
+
+        Assert.True(view.CopyEvents(clipboard));
+        Assert.Equal(ClipboardWriteOptions.Private, clipboard.Options);
+        Assert.Equal(string.Join(Environment.NewLine,
+            string.Join("\t", view.Events[0].UtcTimestamp, view.Events[0].ResourceType,
+                view.Events[0].Action, "id-a"),
+            string.Join("\t", view.Events[1].UtcTimestamp, view.Events[1].ResourceType,
+                view.Events[1].Action, "id-b")),
+            clipboard.Text);
+        Assert.Equal(activeReaders, source.ActiveReaders);
+        await view.StopAsync();
+    }
+
+    [Fact]
     public void SessionTimelineFormatsLocalAndUtcTimestampsAcrossMidnight()
     {
         var utc = new DateTimeOffset(2026, 12, 6, 4, 16, 20, 123, TimeSpan.Zero);
@@ -797,6 +827,19 @@ public sealed class RuntimeEventSubscriptionTests
                 consumedChanged = new(TaskCreationOptions.RunContinuationsAsynchronously);
             }
             changed.TrySetResult();
+        }
+    }
+
+    private sealed class RecordingClipboard : IClipboardTextWriter
+    {
+        public string Text { get; private set; } = "";
+        public ClipboardWriteOptions Options { get; private set; }
+
+        public bool TrySetText(string text, ClipboardWriteOptions options)
+        {
+            Text = text;
+            Options = options;
+            return true;
         }
     }
 

@@ -589,6 +589,7 @@
   <data name="SessionEventsStart" xml:space="preserve"><value>Start watching</value></data>
   <data name="SessionEventsStop" xml:space="preserve"><value>Stop watching</value></data>
   <data name="SessionEventsClose" xml:space="preserve"><value>Close</value></data>
+  <data name="SessionEventsCopy" xml:space="preserve"><value>Copy events</value></data>
   <data name="ShellSessionStatusUnknown" xml:space="preserve"><value>Session state unknown</value></data>
   <data name="ShellSessionStatusAttention" xml:space="preserve"><value>Session needs attention</value></data>
   <data name="ShellSessionStatusName" xml:space="preserve"><value>WSLc session details: {0}</value></data>
