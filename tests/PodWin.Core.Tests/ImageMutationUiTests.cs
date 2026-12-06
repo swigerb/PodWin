@@ -27,7 +27,8 @@ public sealed class ImageMutationUiTests
         Assert.Equal("Cancel", consent.CloseButton);
         Assert.Equal("Remove with force", consent.PrimaryButton);
         Assert.Equal("smoke:latest (fedcba987654)", consent.Fields[0].Value);
-        Assert.True(consent.Fields[0].Monospace);
+        Assert.Equal([true, false, false, false],
+            consent.Fields.Select(field => field.Monospace));
         Assert.Equal("UI smoke", consent.Fields[1].Value);
         Assert.Equal("fedcba987654: 1", consent.Fields[2].Value);
         Assert.Equal("Yes (--force)", consent.Fields[3].Value);
@@ -156,6 +157,36 @@ public sealed class ImageMutationUiTests
         Assert.Equal(
             LocalizationTests.English.GetString("ImagesRemoveExplanation"),
             notForced.Explanation);
+    }
+
+    [Fact]
+    public void RemoveConsentForAMultiTagImageListsEveryReferenceOfThatImageOnly()
+    {
+        var otherId = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        var inventory = new Inventory(
+            [],
+            [
+                new(imageId, "smoke", "latest", "1 MB"),
+                new(imageId, "smoke", "v2", "1 MB"),
+                new(otherId, "other", "latest", "1 MB")
+            ],
+            DateTimeOffset.UtcNow);
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [imageId]);
+
+        Assert.Single(plan.Targets);
+
+        var consent = ImageConsentText.Mutation(
+            LocalizationTests.English, session, inventory, plan);
+
+        Assert.Equal("Image", consent.Fields[0].Label);
+        Assert.Equal(
+            "smoke:latest (fedcba987654), smoke:v2 (fedcba987654)",
+            consent.Fields[0].Value);
+        Assert.DoesNotContain("other:", consent.Fields[0].Value, StringComparison.Ordinal);
+        Assert.Equal(
+            "Remove smoke:latest (fedcba987654), smoke:v2 (fedcba987654)?",
+            consent.Title);
+        Assert.Equal("fedcba987654: 0", consent.Fields[2].Value);
     }
 
     [Fact]
