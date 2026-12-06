@@ -141,7 +141,7 @@ public sealed class ResponsivePageSourceContractTests
     }
 
     [Fact]
-    public void AgentSandboxesEmptyStatePrecedesLowerPriorityRegistryControls()
+    public void AgentSandboxesRegistryHeadingPrecedesItsEmptyState()
     {
         var page = Load("AgentSandboxes");
         var emptyState = Assert.Single(page.Descendants(), element =>
@@ -149,12 +149,17 @@ public sealed class ResponsivePageSourceContractTests
             "AgentSandboxesEmptyState");
         var registryHeading = Assert.Single(page.Descendants(ui + "TextBlock"), element =>
             (string?)element.Attribute(xaml + "Uid") == "AgentSandboxesRegistryHeading");
+        var scope = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesPolicyQualifier");
         var children = emptyState.Parent!.Elements().ToList();
         var registryContainer = registryHeading.Ancestors().First(
             ancestor => ancestor.Parent == emptyState.Parent);
+        var scopeContainer = scope.Ancestors().First(
+            ancestor => ancestor.Parent == emptyState.Parent);
 
         Assert.Equal(emptyState.Parent, registryContainer.Parent);
-        Assert.True(children.IndexOf(emptyState) < children.IndexOf(registryContainer));
+        Assert.True(children.IndexOf(registryContainer) < children.IndexOf(emptyState));
+        Assert.True(children.IndexOf(emptyState) < children.IndexOf(scopeContainer));
     }
 
     [Fact]
