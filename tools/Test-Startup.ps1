@@ -499,6 +499,7 @@ $wslc305OnlySdkHostBuilds = @(26100, 26200)
 function Test-PodWinOwnedElement($Element) {
     if ($null -eq $Element -or $null -eq $process) { return $false }
     try {
+        if ($null -eq $Element.Current) { return $false }
         $processId = $Element.Current.ProcessId
         $windowHandle = $Element.Current.NativeWindowHandle
     }

@@ -3289,7 +3289,9 @@ public sealed class NativeSmokeRuntimeTests
                 if ($ToolTip.TestFailure) { throw $ToolTip.TestFailure }
                 $ToolTip.Current.Name
             }
-            $tooltipMatch = New-FakeElement -Current ([pscustomobject]@{ Name = $tooltipText })
+            $tooltipMatch = New-FakeElement -Current ([pscustomobject]@{
+                Name = $tooltipText; ProcessId = 42; NativeWindowHandle = 0
+            })
             $window = New-FakeRoot -Items @()
             $tooltipFound = [object]::ReferenceEquals(
                 $tooltipMatch,
@@ -3298,7 +3300,9 @@ public sealed class NativeSmokeRuntimeTests
             $tooltipOther = Test-OtherFailure {
                 $window = New-FakeRoot -Items @()
                 Find-PodWinToolTip $tooltipText @(
-                    (New-FakeElement -Current $null -Failure $other))
+                    (New-FakeElement -Current ([pscustomobject]@{
+                        Name = $tooltipText; ProcessId = 42; NativeWindowHandle = 0
+                    }) -Failure $other))
             }
 
             function By-Id([string] $Id) {
