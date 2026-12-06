@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using PodWin.Presentation;
 
@@ -313,6 +314,55 @@ public sealed class TitleBarLayoutTests
     }
 
     [Fact]
+    public void ApplyTitleBarLayoutPassesTextScaleAndAppliesSessionStatusWidths()
+    {
+        var method = ExtractMethodBody(
+            SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs"),
+            "private void ApplyTitleBarLayout()");
+
+        Assert.True(
+            Regex.IsMatch(
+                method,
+                @"TitleBarLayout\s*\.\s*ShowsSearchLabel\s*\(\s*windowWidthDip\s*,\s*" +
+                @"uiSettings\s*\.\s*TextScaleFactor\s*\)"),
+            "ApplyTitleBarLayout: missing ShowsSearchLabel call with uiSettings.TextScaleFactor.");
+        Assert.True(
+            Regex.IsMatch(
+                method,
+                @"TitleBarLayout\s*\.\s*SessionStatusWidths\s*\(\s*windowWidthDip\s*,\s*" +
+                @"uiSettings\s*\.\s*TextScaleFactor\s*\)"),
+            "ApplyTitleBarLayout: missing SessionStatusWidths call with uiSettings.TextScaleFactor.");
+        Assert.True(
+            Regex.IsMatch(
+                method,
+                @"SessionStatusButton\s*\.\s*MaxWidth\s*=\s*" +
+                @"sessionStatusWidths\s*\.\s*ButtonMaxWidth\s*;"),
+            "ApplyTitleBarLayout: missing SessionStatusButton.MaxWidth assignment from " +
+            "SessionStatusWidths.");
+        Assert.True(
+            Regex.IsMatch(
+                method,
+                @"SessionStatusText\s*\.\s*MaxWidth\s*=\s*" +
+                @"sessionStatusWidths\s*\.\s*TextMaxWidth\s*;"),
+            "ApplyTitleBarLayout: missing SessionStatusText.MaxWidth assignment from " +
+            "SessionStatusWidths.");
+    }
+
+    [Fact]
+    public void TextScaleFactorChangedReappliesTitleBarLayoutWhileWindowIsOpen()
+    {
+        var method = ExtractMethodBody(
+            SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs"),
+            "private void TextScaleFactor_Changed");
+        var openGuard = ExtractBracedBlock(method, "if (!closing)", "TextScaleFactor_Changed");
+
+        Assert.True(
+            Regex.IsMatch(openGuard, @"ApplyTitleBarLayout\s*\(\s*\)\s*;"),
+            "TextScaleFactor_Changed: missing ApplyTitleBarLayout call inside " +
+            "the if (!closing) block.");
+    }
+
+    [Fact]
     public void TitleBarPassthroughRegionsRefreshOnLayoutAffectingEvents()
     {
         var code = File.ReadAllText(Path.Combine(
@@ -370,5 +420,39 @@ public sealed class TitleBarLayoutTests
             "regions.SequenceEqual(lastPassthroughRegions)",
             correction,
             StringComparison.Ordinal);
+    }
+
+    private static string ExtractMethodBody(string source, string signature)
+    {
+        var methodStart = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(methodStart >= 0, $"MainWindow source is missing method {signature}.");
+        var openingBrace = source.IndexOf('{', methodStart);
+        Assert.True(openingBrace >= 0, $"Method {signature} has no body.");
+        var closingBrace = FindClosingBrace(source, openingBrace);
+        return source[methodStart..(closingBrace + 1)];
+    }
+
+    private static string ExtractBracedBlock(string source, string signature, string methodName)
+    {
+        var blockStart = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(blockStart >= 0, $"{methodName}: missing {signature} block.");
+        var openingBrace = source.IndexOf('{', blockStart);
+        Assert.True(openingBrace >= 0, $"{methodName}: {signature} has no body.");
+        var closingBrace = FindClosingBrace(source, openingBrace);
+        return source[(openingBrace + 1)..closingBrace];
+    }
+
+    private static int FindClosingBrace(string source, int openingBrace)
+    {
+        var depth = 0;
+        for (var index = openingBrace; index < source.Length; index++)
+        {
+            if (source[index] == '{')
+                depth++;
+            else if (source[index] == '}' && --depth == 0)
+                return index;
+        }
+
+        throw new InvalidOperationException("C# block is missing its closing brace.");
     }
 }
