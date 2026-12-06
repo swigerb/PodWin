@@ -6939,6 +6939,43 @@ public sealed class NativeSmokeRuntimeTests
                 throw "Harness parse failed: $($errors -join '; ')"
             }
 
+            function Test-WriteTarget($Node, $Name) {
+                if ($Node -is [System.Management.Automation.Language.VariableExpressionAst]) {
+                    $targetName = $Node.VariablePath.UserPath -replace '^(?:local|private):', ''
+                    return $targetName -ieq $Name
+                }
+                if ($Node -is [System.Management.Automation.Language.ConvertExpressionAst]) {
+                    return Test-WriteTarget $Node.Child $Name
+                }
+                if ($Node -is [System.Management.Automation.Language.ParenExpressionAst]) {
+                    foreach ($element in @($Node.Pipeline.PipelineElements)) {
+                        if ($element -is [System.Management.Automation.Language.CommandExpressionAst] -and
+                            (Test-WriteTarget $element.Expression $Name)) {
+                            return $true
+                        }
+                    }
+                    return $false
+                }
+                if ($Node -is [System.Management.Automation.Language.ArrayLiteralAst]) {
+                    foreach ($element in @($Node.Elements)) {
+                        if (Test-WriteTarget $element $Name) {
+                            return $true
+                        }
+                    }
+                }
+                return $false
+            }
+
+            function Test-VariableWrite($Node, $Name) {
+                if ($Node -is [System.Management.Automation.Language.AssignmentStatementAst]) {
+                    return Test-WriteTarget $Node.Left $Name
+                }
+                if ($Node -is [System.Management.Automation.Language.ForEachStatementAst]) {
+                    return Test-WriteTarget $Node.Variable $Name
+                }
+                return $false
+            }
+
             $helpers = @($ast.FindAll({
                 param($node)
                 $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
@@ -6979,18 +7016,16 @@ public sealed class NativeSmokeRuntimeTests
 
             $volumeAssignments = @($volume.Body.FindAll({
                 param($node)
-                $node -is [System.Management.Automation.Language.AssignmentStatementAst]
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst] -or
+                    $node -is [System.Management.Automation.Language.ForEachStatementAst]
             }, $true) | Where-Object {
-                $left = $_.Left
-                while ($left -is [System.Management.Automation.Language.ConvertExpressionAst]) {
-                    $left = $left.Child
-                }
-                $left -is [System.Management.Automation.Language.VariableExpressionAst] -and
-                    $left.VariablePath.UserPath -ceq 'volumeRowPoint'
+                Test-VariableWrite $_ 'volumeRowPoint'
             })
             if ($volumeAssignments.Count -ne 1) {
-                $bad = if ($volumeAssignments.Count -ne 0) { $volumeAssignments[0] } else { $volume }
-                throw "Volume point assignment check failed at line $($bad.Extent.StartLineNumber): expected exactly one assignment to volumeRowPoint"
+                $lines = if ($volumeAssignments.Count -ne 0) {
+                    ($volumeAssignments | ForEach-Object { $_.Extent.StartLineNumber }) -join ', '
+                } else { $volume.Extent.StartLineNumber }
+                throw "Volume point assignment check failed at line(s) ${lines}: expected exactly one write to volumeRowPoint"
             }
             $volumePoint = $volumeAssignments[0]
             $volumePointRight = (($volumePoint.Right.Extent.Text -replace '\s+', ' ').Trim())
@@ -7017,18 +7052,16 @@ public sealed class NativeSmokeRuntimeTests
             }
             $volumeBoundsAssignments = @($volume.Body.FindAll({
                 param($node)
-                $node -is [System.Management.Automation.Language.AssignmentStatementAst]
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst] -or
+                    $node -is [System.Management.Automation.Language.ForEachStatementAst]
             }, $true) | Where-Object {
-                $left = $_.Left
-                while ($left -is [System.Management.Automation.Language.ConvertExpressionAst]) {
-                    $left = $left.Child
-                }
-                $left -is [System.Management.Automation.Language.VariableExpressionAst] -and
-                    $left.VariablePath.UserPath -ceq 'smokeVolumeBounds'
+                Test-VariableWrite $_ 'smokeVolumeBounds'
             })
             if ($volumeBoundsAssignments.Count -ne 1) {
-                $bad = if ($volumeBoundsAssignments.Count -ne 0) { $volumeBoundsAssignments[0] } else { $volume }
-                throw "Volume bounds exclusivity check failed at line $($bad.Extent.StartLineNumber): expected exactly one assignment to smokeVolumeBounds"
+                $lines = if ($volumeBoundsAssignments.Count -ne 0) {
+                    ($volumeBoundsAssignments | ForEach-Object { $_.Extent.StartLineNumber }) -join ', '
+                } else { $volume.Extent.StartLineNumber }
+                throw "Volume bounds exclusivity check failed at line(s) ${lines}: expected exactly one write to smokeVolumeBounds"
             }
 
             $imageWaits = @($ast.FindAll({
@@ -7078,20 +7111,18 @@ public sealed class NativeSmokeRuntimeTests
 
             $imageAssignments = @($ast.FindAll({
                 param($node)
-                $node -is [System.Management.Automation.Language.AssignmentStatementAst]
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst] -or
+                    $node -is [System.Management.Automation.Language.ForEachStatementAst]
             }, $true) | Where-Object {
                 $_.Extent.StartOffset -ge $windowStart -and $_.Extent.EndOffset -le $windowEnd
             } | Where-Object {
-                $left = $_.Left
-                while ($left -is [System.Management.Automation.Language.ConvertExpressionAst]) {
-                    $left = $left.Child
-                }
-                $left -is [System.Management.Automation.Language.VariableExpressionAst] -and
-                    $left.VariablePath.UserPath -ceq 'imageRowPoint'
+                Test-VariableWrite $_ 'imageRowPoint'
             })
             if ($imageAssignments.Count -ne 1) {
-                $bad = if ($imageAssignments.Count -ne 0) { $imageAssignments[0] } else { $imageWaits[0] }
-                throw "Image point assignment check failed at line $($bad.Extent.StartLineNumber): window must contain exactly one assignment to imageRowPoint"
+                $lines = if ($imageAssignments.Count -ne 0) {
+                    ($imageAssignments | ForEach-Object { $_.Extent.StartLineNumber }) -join ', '
+                } else { $imageWaits[0].Extent.StartLineNumber }
+                throw "Image point assignment check failed at line(s) ${lines}: window must contain exactly one write to imageRowPoint"
             }
             $imagePoint = $imageAssignments[0]
             $imagePointRight = (($imagePoint.Right.Extent.Text -replace '\s+', ' ').Trim())
@@ -7118,20 +7149,18 @@ public sealed class NativeSmokeRuntimeTests
             }
             $imageBoundsAssignments = @($ast.FindAll({
                 param($node)
-                $node -is [System.Management.Automation.Language.AssignmentStatementAst]
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst] -or
+                    $node -is [System.Management.Automation.Language.ForEachStatementAst]
             }, $true) | Where-Object {
                 $_.Extent.StartOffset -ge $windowStart -and $_.Extent.EndOffset -le $windowEnd
             } | Where-Object {
-                $left = $_.Left
-                while ($left -is [System.Management.Automation.Language.ConvertExpressionAst]) {
-                    $left = $left.Child
-                }
-                $left -is [System.Management.Automation.Language.VariableExpressionAst] -and
-                    $left.VariablePath.UserPath -ceq 'rowBounds'
+                Test-VariableWrite $_ 'rowBounds'
             })
             if ($imageBoundsAssignments.Count -ne 1) {
-                $bad = if ($imageBoundsAssignments.Count -ne 0) { $imageBoundsAssignments[0] } else { $imageWaits[0] }
-                throw "Image bounds exclusivity check failed at line $($bad.Extent.StartLineNumber): window must contain exactly one assignment to rowBounds"
+                $lines = if ($imageBoundsAssignments.Count -ne 0) {
+                    ($imageBoundsAssignments | ForEach-Object { $_.Extent.StartLineNumber }) -join ', '
+                } else { $imageWaits[0].Extent.StartLineNumber }
+                throw "Image bounds exclusivity check failed at line(s) ${lines}: window must contain exactly one write to rowBounds"
             }
 
             foreach ($site in @(
@@ -7161,28 +7190,28 @@ public sealed class NativeSmokeRuntimeTests
                     $node = $_
                     if ($node -is [System.Management.Automation.Language.ExitStatementAst]) { $true }
                     else {
-                    $nearestScriptBlock = $null
-                    $ancestor = $node.Parent
-                    while ($null -ne $ancestor -and $ancestor -ne $site.Root) {
-                        if ($ancestor -is [System.Management.Automation.Language.ScriptBlockAst]) {
-                            $nearestScriptBlock = $ancestor
-                            break
-                        }
-                        $ancestor = $ancestor.Parent
-                    }
-                    $waitUiScriptBlock = $false
-                    if ($null -ne $nearestScriptBlock) {
-                        $ancestor = $nearestScriptBlock.Parent
+                        $nearestScriptBlock = $null
+                        $ancestor = $node.Parent
                         while ($null -ne $ancestor -and $ancestor -ne $site.Root) {
-                            if ($ancestor -is [System.Management.Automation.Language.CommandAst]) {
-                                $waitUiScriptBlock =
-                                    $ancestor.GetCommandName() -ceq 'Wait-ForUi'
+                            if ($ancestor -is [System.Management.Automation.Language.ScriptBlockAst]) {
+                                $nearestScriptBlock = $ancestor
                                 break
                             }
                             $ancestor = $ancestor.Parent
                         }
-                    }
-                    -not $waitUiScriptBlock
+                        $waitUiScriptBlock = $false
+                        if ($null -ne $nearestScriptBlock) {
+                            $ancestor = $nearestScriptBlock.Parent
+                            while ($null -ne $ancestor -and $ancestor -ne $site.Root) {
+                                if ($ancestor -is [System.Management.Automation.Language.CommandAst]) {
+                                    $waitUiScriptBlock =
+                                        $ancestor.GetCommandName() -ceq 'Wait-ForUi'
+                                    break
+                                }
+                                $ancestor = $ancestor.Parent
+                            }
+                        }
+                        -not $waitUiScriptBlock
                     }
                 })
                 $badTerminators = @($terminators | Where-Object {
