@@ -95,7 +95,8 @@
                     Click="Refresh_Click" AutomationProperties.AutomationId="RefreshButton" />
         </Grid>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
-                    Spacing="{StaticResource PodWinSpaceSmall}">
+                    Spacing="{StaticResource PodWinSpaceSmall}"
+                    Visibility="{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}">
             <ProgressRing x:Uid="ContainerResourceUsageReading"
                           IsActive="{x:Bind pages.ResourceUsage.IsBusy, Mode=OneWay}"
                           Visibility="{x:Bind local:ContainerResourceUsageDialog.Visible(pages.ResourceUsage.IsBusy), Mode=OneWay}"
