@@ -5885,6 +5885,12 @@ function Invoke-PointerDoubleClick([int] $X, [int] $Y) {
     }
 }
 
+function Get-RowBodyPointerPoint($Bounds) {
+    # The trailing actions column mirrors to the visual left under RightToLeft, so aim at the leading edge.
+    $x = if ($RightToLeft) { $Bounds.Left + $Bounds.Width - 12 } else { $Bounds.Left + 12 }
+    [pscustomobject]@{ X = [int]$x; Y = [int]($Bounds.Top + $Bounds.Height / 2) }
+}
+
 function Get-PodWinToolTipText($ToolTip) {
     $text = $ToolTip.Current.Name
     if (-not $text) {
@@ -11292,7 +11298,8 @@ function Assert-VolumesJourney {
         $smokeVolume = Wait-ForUi { Find-RowByText (By-Id 'VolumeInventory') 'smoke-volume' } 'the smoke volume row scrolled into view'
     } catch {}
     $smokeVolumeBounds = $smokeVolume.Current.BoundingRectangle
-    Invoke-PointerDoubleClick ([int]($smokeVolumeBounds.Left + 12)) ([int]($smokeVolumeBounds.Top + $smokeVolumeBounds.Height / 2))
+    $volumeRowPoint = Get-RowBodyPointerPoint $smokeVolumeBounds
+    Invoke-PointerDoubleClick $volumeRowPoint.X $volumeRowPoint.Y
     $null = Wait-ForUi { By-Id 'VolumeDetailsStatus' } 'volume details opened by pointer double-click'
     if ((Get-VolumeInspectCount) -ne $volumeInspectBefore + 1) {
         throw 'Pointer double-clicking a volume row did not add exactly one volume-inspect trace.'
@@ -15824,7 +15831,8 @@ try {
     } 'the smoke image row before double-tap'
     $rowBounds = $imageRow.Current.BoundingRectangle
     $inspectBefore = Get-ImageInspectCount
-    Invoke-PointerDoubleClick ([int]($rowBounds.Left + 12)) ([int]($rowBounds.Top + $rowBounds.Height / 2))
+    $imageRowPoint = Get-RowBodyPointerPoint $rowBounds
+    Invoke-PointerDoubleClick $imageRowPoint.X $imageRowPoint.Y
     $null = Wait-ForUi { By-Id 'ImageDetailsTabs' } 'Image details after a row double-tap'
     if ((Get-ImageInspectCount) -ne $inspectBefore + 1) { throw 'Double-tapping an image row did not record exactly one image-inspect.' }
     if ($Maximize) { Assert-MaximizedImageDetailsEnvironmentAndLayers }
