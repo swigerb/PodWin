@@ -629,7 +629,15 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     private void ApplyTitleBarLayout()
     {
-        var compact = !TitleBarLayout.ShowsSearchLabel(Root.ActualWidth);
+        var windowWidthDip = Root.ActualWidth;
+        var compact = !TitleBarLayout.ShowsSearchLabel(
+            windowWidthDip,
+            uiSettings.TextScaleFactor);
+        var sessionStatusWidths = TitleBarLayout.SessionStatusWidths(
+            windowWidthDip,
+            uiSettings.TextScaleFactor);
+        SessionStatusButton.MaxWidth = sessionStatusWidths.ButtonMaxWidth;
+        SessionStatusText.MaxWidth = sessionStatusWidths.TextMaxWidth;
         var resources = CommandPaletteButton.Resources;
         var state = compact
             ? "CommandPaletteCompact"
@@ -2130,6 +2138,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             if (!closing)
             {
                 ApplyNavigationPaneTextScale(sender.TextScaleFactor);
+                ApplyTitleBarLayout();
                 ScheduleTitleBarPassthroughRefresh();
             }
         });

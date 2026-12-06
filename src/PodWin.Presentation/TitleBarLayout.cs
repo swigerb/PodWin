@@ -6,9 +6,31 @@ public static class TitleBarLayout
     public const double SearchExpandedMinimumWidth = 240;
     public const double SearchExpandedMaximumWidth = 360;
     public const double SearchCompactWidth = 40;
+    public const double SessionStatusMaximumWidth = 280;
+    public const double SessionStatusChromeWidth = 60;
 
-    public static bool ShowsSearchLabel(double windowWidthDip) =>
-        double.IsFinite(windowWidthDip) && windowWidthDip >= SearchLabelMinimumWindowWidth;
+    public static bool ShowsSearchLabel(double windowWidthDip, double textScaleFactor)
+    {
+        var scale = double.IsFinite(textScaleFactor)
+            ? Math.Clamp(textScaleFactor, 1, 2)
+            : 1;
+        return double.IsFinite(windowWidthDip) &&
+            windowWidthDip >= SearchLabelMinimumWindowWidth * scale;
+    }
+
+    public static (double ButtonMaxWidth, double TextMaxWidth) SessionStatusWidths(
+        double windowWidthDip,
+        double textScaleFactor)
+    {
+        var scale = double.IsFinite(textScaleFactor)
+            ? Math.Clamp(textScaleFactor, 1, 2)
+            : 1;
+        var availableButtonWidth = double.IsFinite(windowWidthDip) && windowWidthDip > 0
+            ? Math.Max(SessionStatusMaximumWidth, windowWidthDip * 0.35)
+            : SessionStatusMaximumWidth;
+        var buttonMaxWidth = Math.Min(SessionStatusMaximumWidth * scale, availableButtonWidth);
+        return (buttonMaxWidth, buttonMaxWidth - SessionStatusChromeWidth);
+    }
 
     public static (int Left, int Right) MirrorRegionEdges(
         int left,

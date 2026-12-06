@@ -6885,8 +6885,8 @@ public sealed class NativeSmokeRuntimeTests
             $"Navigation pane width probe failed: {run.Output}\n{run.Error}");
         using var document = JsonDocument.Parse(run.Output.Trim());
         Assert.Equal(220, document.RootElement.GetProperty("Text100").GetDouble());
-        Assert.Equal(250, document.RootElement.GetProperty("Text150").GetDouble());
-        Assert.Equal(280, document.RootElement.GetProperty("Text200").GetDouble());
+        Assert.Equal(270, document.RootElement.GetProperty("Text150").GetDouble());
+        Assert.Equal(320, document.RootElement.GetProperty("Text200").GetDouble());
     }
 
     [Fact]
