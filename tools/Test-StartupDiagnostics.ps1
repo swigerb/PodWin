@@ -390,9 +390,10 @@ try {
         }, $true))
         $helpers.Count -gt 0 -or $_.Extent.Text -match "By-Id 'RefreshButton'"
     })
-    Assert ($prerequisiteChecks.Count -eq 5) 'Retry checks collapsed launch actions and absent Refresh states'
+    Assert ($prerequisiteChecks.Count -eq 6) 'Retry checks collapsed launch actions and absent Refresh states'
     $absentChecks = @($prerequisiteChecks | Where-Object { $_.Extent.Text -match 'Assert-ButtonAbsentOrDisabled' })
-    Assert ($absentChecks.Count -eq 3) 'Connect, Create and Reconnect are checked with the absent-or-disabled helper'
+    Assert ($absentChecks.Count -eq 4) 'First-run retry, Connect, Create and Reconnect are checked with the absent-or-disabled helper'
+    $firstRunCheckAgainCheck = @($absentChecks | Where-Object { $_.Extent.Text -match "'FirstRunCheckAgain'" })[0]
     $connectCheck = @($absentChecks | Where-Object { $_.Extent.Text -match "'ConnectButton'" })[0]
     $createCheck = @($absentChecks | Where-Object { $_.Extent.Text -match "'CreateOwnedSessionButton'" })[0]
     $reconnectCheck = @($absentChecks | Where-Object { $_.Extent.Text -match "'ReconnectOwnedSessionButton'" })[0]
@@ -401,6 +402,7 @@ try {
     })
     Assert ($absentRefreshChecks.Count -eq 2) 'Retry checks blocked and recovered Refresh are absent'
     $retryCases = @(
+        @{ Source = $firstRunCheckAgainCheck.Extent.Text; Id = 'FirstRunCheckAgain'; Mode = 'absent-or-disabled'; Failure = 'The prerequisite panel left the step-1 Check again action enabled.' },
         @{ Source = $connectCheck.Extent.Text; Id = 'ConnectButton'; Mode = 'absent-or-disabled'; Failure = 'Blocked prerequisites enabled ConnectButton.' },
         @{ Source = $createCheck.Extent.Text; Id = 'CreateOwnedSessionButton'; Mode = 'absent-or-disabled'; Failure = 'Blocked prerequisites enabled CreateOwnedSessionButton.' },
         @{ Source = $reconnectCheck.Extent.Text; Id = 'ReconnectOwnedSessionButton'; Mode = 'absent-or-disabled'; Failure = 'Blocked prerequisites enabled ReconnectOwnedSessionButton.' },
@@ -411,7 +413,7 @@ try {
     $phase = 'harmless prerequisite retry regression'
     function Assert-Running {}
     function By-Id([string] $Id) {
-        Assert ($Id -in 'ConnectButton', 'CreateOwnedSessionButton', 'ReconnectOwnedSessionButton', 'RefreshButton') "Unexpected fake control lookup: $Id"
+        Assert ($Id -in 'FirstRunCheckAgain', 'ConnectButton', 'CreateOwnedSessionButton', 'ReconnectOwnedSessionButton', 'RefreshButton') "Unexpected fake control lookup: $Id"
         if ($Id -eq $script:retryTarget) {
             $script:retryLookups++
             if ($script:retryState -eq 'absent' -or
@@ -530,7 +532,7 @@ try {
     }
     Assert ((Get-Command Assert-ButtonAbsentOrDisabled).Definition -ceq $absentOrDisabledDefinition) 'Absent-or-disabled helper restored exactly'
     foreach ($case in $retryCases) { Assert-RetryCase $case 'enabled' }
-    Write-Output "PASS: prerequisite retry: $availabilityCases availability cases, $readinessCases readiness cases, prior null failure, 5 enabled-guard mutation detections; original helpers restored."
+    Write-Output "PASS: prerequisite retry: $availabilityCases availability cases, $readinessCases readiness cases, prior null failure, $($retryCases.Count) enabled-guard mutation detections; original helpers restored."
 
     $script:environmentContentNames = @(
         'Inventory connection',

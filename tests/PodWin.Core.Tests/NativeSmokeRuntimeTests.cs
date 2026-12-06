@@ -8929,6 +8929,14 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Assert-ButtonAbsentOrDisabled 'ReconnectOwnedSessionButton'", body, StringComparison.Ordinal);
         Assert.Contains("By-Id 'PrerequisiteCheckAgain'", body, StringComparison.Ordinal);
         Assert.Contains("Wait-InViewport", body, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-ButtonAbsentOrDisabled 'FirstRunCheckAgain'",
+            body, StringComparison.Ordinal);
+        Assert.Contains(
+            "'PrerequisiteCheckAgain', 'FirstRunCheckAgain'",
+            body, StringComparison.Ordinal);
+        Assert.Contains("if (By-Id 'ContainersEmptyStateTitle')", body,
+            StringComparison.Ordinal);
         Assert.DoesNotContain("Assert-VisibleBounds $checkAgain $window.Current.BoundingRectangle", body, StringComparison.Ordinal);
         Assert.DoesNotContain("Invoke-Button 'PrerequisiteCheckAgain'", body, StringComparison.Ordinal);
         var focus = body.IndexOf("$keyboardTarget.SetFocus()", StringComparison.Ordinal);

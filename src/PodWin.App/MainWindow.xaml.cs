@@ -1722,6 +1722,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             IsRetainedProbeInFlight = sessionFlyout.IsRetainedSessionProbeInFlight,
             IsRetainedProbeExhausted = retainedProbeExhausted
         });
+        var prerequisitePanelVisible = PrerequisiteNoticeVisibility.For(
+            noticeIsDiscovery, viewModel.Discovery.HasChecklist,
+            viewModel.Discovery.HasHelpLink, viewModel.Discovery.CanRetryPrerequisites).ShowActions;
         firstRun.Update(new(
             prerequisites,
             storage,
@@ -1732,8 +1735,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             viewModel.Discovery.RuntimeAvailability,
             session == FirstRunSessionSetupState.Unusable
                 ? sessionFlyout.RetainedSessionBlockingPath
-                : null));
+                : null,
+            PrerequisitePanelVisible: prerequisitePanelVisible));
         viewModel.Containers.SuppressDisconnectedEmptyState = firstRun.SuppressDisconnectedEmptyState;
+        viewModel.Containers.SuppressPrerequisiteBlockedEmptyState =
+            firstRun.SuppressPrerequisiteBlockedEmptyState;
         if (noticeIsStorageRepairSuccess &&
             session is FirstRunSessionSetupState.EmptyPrivateRoot or FirstRunSessionSetupState.None)
         {
@@ -1905,6 +1911,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         NoticeRepairAccessButton.Visibility = Visibility.Collapsed;
         NoticeUserGuideLink.Visibility = Visibility.Collapsed;
         ApplyNoticeChrome();
+        ApplyFirstRunSetup();
         Notice.Severity = severity;
         Notice.Title = title;
         Notice.Message = message;
