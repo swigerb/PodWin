@@ -1,0 +1,21 @@
+<UserControl
+    x:Class="PodWin.App.RestartFailureDialogContent"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <FontIcon Glyph="&#xEA39;"
+                  FontFamily="Segoe Fluent Icons"
+                  FontSize="{StaticResource PodWinSettingsIconSize}"
+                  Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                  VerticalAlignment="Top"
+                  AutomationProperties.AccessibilityView="Raw" />
+        <TextBlock x:Name="MessageText"
+                   Grid.Column="1"
+                   TextWrapping="Wrap"
+                   AutomationProperties.AccessibilityView="Content" />
+    </Grid>
+</UserControl>
