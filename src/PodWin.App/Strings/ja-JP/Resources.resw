@@ -5542,9 +5542,11 @@ ID: {1}
   <data name="ImagesRemoveExplanationOne" xml:space="preserve"><value>この特定のイメージは完全に削除されます。この操作は元に戻せません。既定では強制オプションは使用されません。イメージが使用中の場合、強制チェック ボックスを選択しない限り、削除は拒否されます。</value></data>
   <data name="ImagesRemoveForceExplanation" xml:space="preserve"><value>これらの特定のイメージは完全に削除され、復元できません。イメージが使用中か、使用状況が不明なため、明示的に --force を許可しています。</value></data>
   <data name="ImagesRemoveForceExplanationOne" xml:space="preserve"><value>この特定のイメージは完全に削除され、復元できません。イメージが使用中か、使用状況が不明なため、明示的に --force を許可しています。</value></data>
-  <data name="ImagesRemoveForceOption" xml:space="preserve"><value>コンテナーがこのイメージを使用している場合、または使用状況が不明な場合も削除します。これは使用中の保護を無効にします。</value></data>
+  <data name="ImagesRemoveForceOption" xml:space="preserve"><value>コンテナーがこれらのイメージを使用している場合、または使用状況が不明な場合も削除します。これは使用中の保護を無効にします。</value></data>
+  <data name="ImagesRemoveForceOptionOne" xml:space="preserve"><value>コンテナーがこのイメージを使用している場合、または使用状況が不明な場合も削除します。これは使用中の保護を無効にします。</value></data>
   <data name="ImagesPruneExplanation" xml:space="preserve"><value>このプレビューに記載されたすべての特定のイメージは完全に削除され、復元できません。強制オプションは使用されず、他のイメージは削除されません。</value></data>
-  <data name="ImagesRemoveConfirm" xml:space="preserve"><value>イメージを削除</value></data>
+  <data name="ImagesRemoveConfirm" xml:space="preserve"><value>複数のイメージを削除</value></data>
+  <data name="ImagesRemoveConfirmOne" xml:space="preserve"><value>イメージを削除</value></data>
   <data name="ImagesRemoveUnavailableCapability" xml:space="preserve"><value>このデバイス、WSLc のバージョン、または現在のインベントリ状態では、イメージを削除できません。</value></data>
   <data name="ImagesRemoveUnavailableLoading" xml:space="preserve"><value>インベントリの読み込み中は、イメージを削除できません。</value></data>
   <data name="ImagesRemoveUnavailableStale" xml:space="preserve"><value>現在のインベントリが古いか、読み取れなかったため、イメージを削除できません。</value></data>

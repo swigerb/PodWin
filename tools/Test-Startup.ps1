@@ -11748,7 +11748,7 @@ function Assert-ImageRemoveJourney {
     Invoke-Button 'ImageRemoveAction_' -Prefix -Popup
     $null = Wait-ForUi { By-Id 'ConsentFieldValue0' } 'specific image Remove confirmation'
     Assert-FocusedId 'CloseButton' 'Cancel is the default image Remove action'
-    if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne 'fedcba987654 smoke:latest' -or
+    if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne 'smoke:latest (fedcba987654)' -or
         (Read-ElementText (By-Id 'ConsentFieldValue1')) -cne 'UI smoke' -or
         (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'fedcba987654: 1' -or
         (Read-ElementText (By-Id 'ConsentFieldValue3')) -cne 'No') {
@@ -11833,7 +11833,7 @@ function Assert-ImagePruneJourney {
     $prune.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $null = Wait-ForUi { By-Id 'ConsentFieldValue0' } 'exact image prune confirmation'
     Assert-FocusedId 'CloseButton' 'Cancel is the default image prune action'
-    if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne 'fedcba987654 <none>:<none>' -or
+    if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne '<none>:<none> (fedcba987654)' -or
         (Read-ElementText (By-Id 'ConsentFieldValue1')) -cne 'UI smoke' -or
         (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'fedcba987654: 0' -or
         (Read-ElementText (By-Id 'ConsentFieldValue3')) -cne 'No') {

@@ -23,7 +23,7 @@ internal static class ImageMutationDialog
         layout.Children.Add(ConsentLayout.Build(prompt.Content));
         if (prompt.ShowForce)
         {
-            var text = strings.GetString("ImagesRemoveForceOption");
+            var text = ImageConsentText.RemoveForceOption(strings, prompt.TargetCount);
             force = new CheckBox
             {
                 Content = text,

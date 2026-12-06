@@ -28,14 +28,25 @@ public static class ImageConsentText
             Explanation = strings.GetString(RemoveExplanationKey(force, targetCount)),
             PrimaryButton = strings.GetString(force
                 ? "ImagesRemoveForceConfirm"
-                : "ImagesRemoveConfirm")
+                : RemoveConfirmKey(targetCount))
         };
+    }
+
+    public static string RemoveForceOption(IUiStrings strings, int targetCount)
+    {
+        ArgumentNullException.ThrowIfNull(strings);
+        return strings.GetString(targetCount == 1
+            ? "ImagesRemoveForceOptionOne"
+            : "ImagesRemoveForceOption");
     }
 
     private static string RemoveExplanationKey(bool force, int targetCount) =>
         force
             ? targetCount == 1 ? "ImagesRemoveForceExplanationOne" : "ImagesRemoveForceExplanation"
             : targetCount == 1 ? "ImagesRemoveExplanationOne" : "ImagesRemoveExplanation";
+
+    private static string RemoveConfirmKey(int targetCount) =>
+        targetCount == 1 ? "ImagesRemoveConfirmOne" : "ImagesRemoveConfirm";
 
     public static ConsentContent Mutation(
         IUiStrings strings,
@@ -50,7 +61,7 @@ public static class ImageConsentText
                 .Select(image => $"{image.Repository}:{image.Tag}")
                 .Distinct(StringComparer.Ordinal);
             return string.Join(", ", references.Select(reference =>
-                $"{ImageIdText.Shorten(target.ImageId)} {reference}"));
+                $"{reference} ({ImageIdText.Shorten(target.ImageId)})"));
         });
         var force = plan.Force
             ? strings.GetString("ImagesRemoveForceEnabled")
@@ -67,7 +78,7 @@ public static class ImageConsentText
             [
                 new(strings.GetString(plan.Targets.Count == 1
                     ? "ImagesMutationFieldTarget" : "ImagesMutationFieldTargets"),
-                    string.Join(Environment.NewLine, targets)),
+                    string.Join(Environment.NewLine, targets), Monospace: true),
                 new(strings.GetString("ConsentFieldSession"), session.Name),
                 new(strings.GetString("ImagesMutationFieldContainers"), string.Join(Environment.NewLine,
                     plan.Targets.Select(target =>
@@ -78,7 +89,8 @@ public static class ImageConsentText
             ],
             strings.GetString(explanationKey),
             strings.GetString(plan.Kind == ImageMutationKind.Prune
-                ? "ImagesPruneConfirm" : plan.Force ? "ImagesRemoveForceConfirm" : "ImagesRemoveConfirm"),
+                ? "ImagesPruneConfirm"
+                : plan.Force ? "ImagesRemoveForceConfirm" : RemoveConfirmKey(plan.Targets.Count)),
             strings.GetString("ShellDialogCancel"),
             ConsentTone.Caution);
     }
