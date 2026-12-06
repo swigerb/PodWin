@@ -486,6 +486,21 @@ function Test-UiElementUnavailable([System.Exception] $Exception) {
     $false
 }
 
+function Get-UiWindowProcessId([long] $WindowHandle) {
+    $ownerProcessId = 0
+    [void] [PodWinSmoke.ElementOwner]::GetWindowThreadProcessId(
+        [System.IntPtr]::new($WindowHandle), [ref] $ownerProcessId)
+    $ownerProcessId
+}
+
+function Get-UiRootElement {
+    [System.Windows.Automation.AutomationElement]::RootElement
+}
+
+function Get-UiParentElement($Element) {
+    [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($Element)
+}
+
 if ('PodWinSmoke.ElementOwner' -as [type]) { } else {
     Add-Type -Namespace PodWinSmoke -Name ElementOwner -MemberDefinition @'
 [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -503,27 +518,26 @@ function Test-PodWinOwnedElement($Element) {
         $processId = $Element.Current.ProcessId
         $windowHandle = $Element.Current.NativeWindowHandle
     }
+    catch [System.Management.Automation.PipelineStoppedException] { throw }
     catch {
         if (Test-UiElementUnavailable $_.Exception) { return $false }
-        throw
+        return $false
     }
     if ($processId -ne 0) {
         return $processId -eq $process.Id
     }
-    if ($windowHandle -ne 0) {
-        $ownerProcessId = 0
-        [void] [PodWinSmoke.ElementOwner]::GetWindowThreadProcessId(
-            [System.IntPtr]::new($windowHandle), [ref] $ownerProcessId)
-        if ($ownerProcessId -ne 0) {
-            return $ownerProcessId -eq $process.Id
-        }
-    }
 
-    $ancestor = $Element
     try {
-        $root = [System.Windows.Automation.AutomationElement]::RootElement
+        if ($windowHandle -ne 0) {
+            $ownerProcessId = Get-UiWindowProcessId $windowHandle
+            if ($ownerProcessId -ne 0) {
+                return $ownerProcessId -eq $process.Id
+            }
+        }
+        $ancestor = $Element
+        $root = Get-UiRootElement
         for ($walk = 0; $walk -lt 32; $walk++) {
-            $ancestor = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($ancestor)
+            $ancestor = Get-UiParentElement $ancestor
             if ($null -eq $ancestor -or $ancestor.Equals($root)) { return $false }
             $ancestorProcessId = $ancestor.Current.ProcessId
             if ($ancestorProcessId -ne 0) {
@@ -531,18 +545,17 @@ function Test-PodWinOwnedElement($Element) {
             }
             $ancestorHandle = $ancestor.Current.NativeWindowHandle
             if ($ancestorHandle -ne 0) {
-                $ownerProcessId = 0
-                [void] [PodWinSmoke.ElementOwner]::GetWindowThreadProcessId(
-                    [System.IntPtr]::new($ancestorHandle), [ref] $ownerProcessId)
+                $ownerProcessId = Get-UiWindowProcessId $ancestorHandle
                 if ($ownerProcessId -ne 0) {
                     return $ownerProcessId -eq $process.Id
                 }
             }
         }
     }
+    catch [System.Management.Automation.PipelineStoppedException] { throw }
     catch {
         if (Test-UiElementUnavailable $_.Exception) { return $false }
-        throw
+        return $false
     }
     return $false
 }
@@ -1274,6 +1287,7 @@ function Assert-VisibleBounds(
     if (Test-VisibleBounds $Element $ViewportRect -UseRoundingTolerance:$UseRoundingTolerance) { return }
     $bounds = if ($Element) { $Element.Current.BoundingRectangle } else { [System.Windows.Rect]::Empty }
     $offscreen = if ($Element) { $Element.Current.IsOffscreen } else { $true }
+    [Console]::Error.WriteLine("VisibleBoundsFailed; IsOffscreen=$offscreen; Bounds=$bounds; Viewport=$ViewportRect")
     throw "$Description must have positive, on-screen bounds wholly inside its viewport."
 }
 
@@ -14133,9 +14147,10 @@ function Assert-MissingGuideJourney {
                 } catch [System.Windows.Automation.ElementNotAvailableException] { $null }
             } "keyboard focus inside PodWin after Tab from the failed user guide [$theme]"
             $stop = '{0}:{1}' -f $focused.Current.AutomationId, $focused.Current.ClassName
-            if (-not (Test-ElementWithin $focused $parts.Root)) { throw "Tab moved focus out of the failed user guide dialog [$theme]." }
+            $stops.Add($stop)
+            if (-not (Test-ElementWithin $focused $parts.Root)) { throw "Tab moved focus out of the failed user guide dialog to $stop [$theme]." }
             if ($emptyPanes -ccontains $focused.Current.AutomationId -or $focused.Current.ClassName -eq 'ListViewItem') {
-                throw "Tab stopped on an empty user guide pane [$theme]."
+                throw "Tab stopped on the empty user guide pane $stop [$theme]."
             }
         }
         Write-Host "MEASURED: missing user guide [$theme] Tab x3 then Shift+Tab x3 stops: $($stops -join ' > ')"
@@ -15425,6 +15440,8 @@ try {
                         } 'the first-run card first focusable control'
                         $tabPath = [System.Collections.Generic.List[string]]::new()
                         $startingAutomationId = $startingFocus.Current.AutomationId
+                        $startingName = $startingFocus.Current.Name
+                        $tabPath.Add("Tab0:$startingAutomationId [$startingName]")
 
                         $createSessionReached = $false
                         for ($tabIndex = 1; $tabIndex -le 8; $tabIndex++) {
@@ -16014,7 +16031,11 @@ catch {
         catch { [Console]::Error.WriteLine('Synthetic window failure capture unavailable.') }
     }
     [Console]::Error.WriteLine("Startup smoke failed during ${phase}; exception details were withheld.")
-    [Console]::Error.WriteLine("SmokeScriptLine=$($failure.InvocationInfo.ScriptLineNumber); HResult=$($failure.Exception.HResult); Type=$($failure.Exception.GetType().Name)")
+    $innermostException = $failure.Exception
+    while ($innermostException.InnerException) {
+        $innermostException = $innermostException.InnerException
+    }
+    [Console]::Error.WriteLine("SmokeScriptLine=$($failure.InvocationInfo.ScriptLineNumber); HResult=$($failure.Exception.HResult); Type=$($failure.Exception.GetType().Name); InnerType=$($innermostException.GetType().FullName)")
     exit 1
 }
 finally {

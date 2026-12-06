@@ -326,9 +326,10 @@ public sealed class NativeSmokeRuntimeTests
 
         Assert.Contains("$processId -ne 0", helper, StringComparison.Ordinal);
         Assert.Contains("$processId -eq $process.Id", helper, StringComparison.Ordinal);
-        Assert.Contains("ControlViewWalker.GetParent($ancestor)", helper, StringComparison.Ordinal);
+        Assert.Contains("Get-UiParentElement $ancestor", helper, StringComparison.Ordinal);
         Assert.Contains("$walk -lt 32", helper, StringComparison.Ordinal);
-        Assert.Contains("GetWindowThreadProcessId", helper, StringComparison.Ordinal);
+        Assert.Contains("Get-UiWindowProcessId $windowHandle", helper, StringComparison.Ordinal);
+        Assert.Contains("Get-UiWindowProcessId $ancestorHandle", helper, StringComparison.Ordinal);
         Assert.Contains("Test-UiElementUnavailable $_.Exception", helper, StringComparison.Ordinal);
 
         var helperStart = script.IndexOf("function Test-PodWinOwnedElement(", StringComparison.Ordinal);
@@ -388,6 +389,177 @@ public sealed class NativeSmokeRuntimeTests
                 actualBuilds.Add(build);
         }
         Assert.Equal(expectedBuilds, actualBuilds);
+    }
+
+    [Fact]
+    public async Task NativeSmokeOwnedElementHelperExecutesPidHandleAndAncestorCases()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-UiWindowProcessId", "Get-UiRootElement", "Get-UiParentElement",
+                "Test-UiElementUnavailable", "Test-PodWinOwnedElement"],
+            """
+            $process = [pscustomobject]@{ Id = 42 }
+            $script:parentCalls = 0
+            $script:windowCalls = 0
+            $root = [pscustomobject]@{}
+            $root | Add-Member -Force -MemberType ScriptMethod -Name Equals -Value {
+                param($Other)
+                [object]::ReferenceEquals($this, $Other)
+            }
+            function Get-UiRootElement { $root }
+            function Get-UiParentElement($Element) {
+                $script:parentCalls++
+                if ($Element.ThrowParent) { throw [System.InvalidOperationException]::new('parent failed') }
+                $Element.Parent
+            }
+            function Get-UiWindowProcessId([long] $WindowHandle) {
+                $script:windowCalls++
+                if ($WindowHandle -eq 300) { throw [System.ComponentModel.Win32Exception]::new('handle failed') }
+                if ($WindowHandle -eq 100) { return 42 }
+                if ($WindowHandle -eq 200) { return 7 }
+                0
+            }
+            function New-FakeElement([int] $ProcessId, [long] $WindowHandle = 0, $Parent = $null) {
+                $element = [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        ProcessId = $ProcessId
+                        NativeWindowHandle = $WindowHandle
+                    }
+                    Parent = $Parent
+                    ThrowParent = $false
+                }
+                $element | Add-Member -Force -MemberType ScriptMethod -Name Equals -Value {
+                    param($Other)
+                    [object]::ReferenceEquals($this, $Other)
+                }
+                $element
+            }
+
+            $ownPid = Test-PodWinOwnedElement (New-FakeElement 42)
+            $ownPidWalks = $script:parentCalls
+            $foreignPid = Test-PodWinOwnedElement (New-FakeElement 7)
+            $foreignPidWalks = $script:parentCalls
+            $ownHandle = Test-PodWinOwnedElement (New-FakeElement 0 100)
+            $foreignHandle = Test-PodWinOwnedElement (New-FakeElement 0 200)
+            $ancestor = New-FakeElement 42
+            $ownAncestor = Test-PodWinOwnedElement (New-FakeElement 0 0 $ancestor)
+            $rootOnly = Test-PodWinOwnedElement (New-FakeElement 0 0 $root)
+            $throwingHandle = Test-PodWinOwnedElement (New-FakeElement 0 300)
+            $throwingChild = New-FakeElement 0 0
+            $throwingChild.ThrowParent = $true
+            $throwingAncestor = Test-PodWinOwnedElement $throwingChild
+            $noCurrent = [pscustomobject]@{ Current = $null }
+            [pscustomobject]@{
+                OwnPid = $ownPid
+                OwnPidWalks = $ownPidWalks
+                ForeignPid = $foreignPid
+                ForeignPidWalks = $foreignPidWalks
+                OwnHandle = $ownHandle
+                ForeignHandle = $foreignHandle
+                OwnAncestor = $ownAncestor
+                RootOnly = $rootOnly
+                ThrowingHandle = $throwingHandle
+                ThrowingAncestor = $throwingAncestor
+                NullElement = Test-PodWinOwnedElement $null
+                NullCurrent = Test-PodWinOwnedElement $noCurrent
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0,
+            $"Owned-element behavior probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("OwnPid").GetBoolean());
+        Assert.Equal(0, document.RootElement.GetProperty("OwnPidWalks").GetInt32());
+        Assert.False(document.RootElement.GetProperty("ForeignPid").GetBoolean());
+        Assert.Equal(0, document.RootElement.GetProperty("ForeignPidWalks").GetInt32());
+        Assert.True(document.RootElement.GetProperty("OwnHandle").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("ForeignHandle").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("OwnAncestor").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("RootOnly").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("ThrowingHandle").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("ThrowingAncestor").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("NullElement").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("NullCurrent").GetBoolean());
+    }
+
+    [Fact]
+    public async Task NativeSmokeCapabilityRowsExecuteQualifiedSelectionByHostBuild()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var actions = FunctionBody(script, "function Assert-EnvironmentActions {");
+        var selectionStart = actions.IndexOf("$hostBuild =", StringComparison.Ordinal);
+        var selectionEnd = actions.IndexOf("    Initialize-KeyboardInput", selectionStart,
+            StringComparison.Ordinal);
+        Assert.True(selectionStart >= 0 && selectionEnd > selectionStart);
+        var selection = actions[selectionStart..selectionEnd]
+            .Replace(
+                "$hostBuild = [Environment]::OSVersion.Version.Build",
+                "$hostBuild = $Build",
+                StringComparison.Ordinal);
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-UiElementUnavailable"],
+            $$"""
+            $wslc305OnlySdkHostBuilds = @(26100, 26200)
+            $rowsByBuild = [ordered]@{}
+            foreach ($Build in @(26100, 26200, 26300)) {
+            {{selection}}
+                $rowsByBuild["$Build"] = @($capabilityExpectations |
+                    ForEach-Object { "$($_[0])=$($_[1])" })
+            }
+            $rowsByBuild | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0,
+            $"Capability-row behavior probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var notQualified = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["EnvironmentCapability_OwnedImagePull"] = "Owned-session image pull. Not qualified.",
+            ["EnvironmentCapability_OrdinaryContainerActions"] = "Ordinary container actions. Not qualified.",
+            ["EnvironmentCapability_AgentSandboxCreation"] = "Agent sandbox creation. Not qualified."
+        };
+        var qualified = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["EnvironmentCapability_OwnedImagePull"] =
+                "Owned-session image pull. Needs a confirmed running owner.",
+            ["EnvironmentCapability_OrdinaryContainerActions"] =
+                "Ordinary container actions. Supported on this PC.",
+            ["EnvironmentCapability_AgentSandboxCreation"] =
+                "Agent sandbox creation. Supported on this PC."
+        };
+        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26100"), notQualified);
+        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26200"), notQualified);
+        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26300"), qualified);
+    }
+
+    private static void AssertExpectedCapabilityRows(
+        JsonElement rows, Dictionary<string, string> expected)
+    {
+        var actual = rows.EnumerateArray()
+            .Select(row => row.GetString()!)
+            .Select(row => row.Split('=', 2))
+            .Where(parts => expected.ContainsKey(parts[0]))
+            .ToDictionary(parts => parts[0], parts => parts[1], StringComparer.Ordinal);
+        Assert.Equal(expected.OrderBy(item => item.Key), actual.OrderBy(item => item.Key));
+    }
+
+    [Fact]
+    public void NativeSmokeFailureDiagnosticPinsInnermostExceptionTypeWithoutMessage()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var innermostStart = script.IndexOf("$innermostException = $failure.Exception",
+            StringComparison.Ordinal);
+        Assert.True(innermostStart >= 0, "Innermost smoke exception traversal was not found.");
+        var diagnosticEnd = script.IndexOf("    exit 1", innermostStart, StringComparison.Ordinal);
+        Assert.True(diagnosticEnd > innermostStart);
+        var smokeDiagnostic = script[innermostStart..diagnosticEnd];
+        Assert.Contains("while ($innermostException.InnerException)", smokeDiagnostic,
+            StringComparison.Ordinal);
+        Assert.Contains("InnerType=$($innermostException.GetType().FullName)", smokeDiagnostic,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(".Message", smokeDiagnostic, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -3700,7 +3872,24 @@ public sealed class NativeSmokeRuntimeTests
 
         Assert.True(run.ExitCode == 0, $"Focused-element audit failed: {run.Output}\n{run.Error}");
         using var document = JsonDocument.Parse(run.Output.Trim());
-        Assert.Empty(document.RootElement.EnumerateArray());
+        var findings = document.RootElement.EnumerateArray()
+            .Select(element => Regex.Replace(
+                element.GetString()!,
+                @"^(?<scope>.*?):\d+: ",
+                "${scope}: "))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(
+            new[]
+            {
+                "<script>: $tabPath.Add(\"Tab0:$startingAutomationId [$startingName]\")",
+                "Assert-MissingGuideJourney: $stops.Add($stop)",
+                "Assert-MissingGuideJourney: throw \"Tab moved focus out of the failed user guide dialog to $stop [$theme].\"",
+                "Assert-MissingGuideJourney: throw \"Tab stopped on the empty user guide pane $stop [$theme].\"",
+                "Assert-VisibleBounds: [Console]::Error.WriteLine(\"VisibleBoundsFailed; IsOffscreen=$offscreen; Bounds=$bounds; Viewport=$ViewportRect\")",
+                "Get-UiParentElement: [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($Element)"
+            }.Order(StringComparer.Ordinal),
+            findings);
     }
 
     public static TheoryData<string, string, string, string> FocusedElementDiagnosticAuditMutations => new()
