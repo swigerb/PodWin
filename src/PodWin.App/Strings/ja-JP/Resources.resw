@@ -2481,11 +2481,8 @@
   <data name="AgentSandboxSettingsDisclosure.Text" xml:space="preserve">
     <value>起動するたびに、[エージェント サンドボックス] (Ctrl+6) で MCP を有効にしてください。設定を保存しても、リスナーは起動せず、操作に同意したことにもなりません。サンドボックスはネットワークを無効にした状態で実行されます。</value>
   </data>
-  <data name="CommandPaletteContainerTitle" xml:space="preserve">
-    <value>コンテナー: {0}</value>
-  </data>
   <data name="CommandPaletteContainerDetails" xml:space="preserve">
-    <value>{0} | イメージ: {1} | ID: {2}</value>
+    <value>{0} · {1} · {2}</value>
   </data>
   <data name="CommandPaletteImageTitle" xml:space="preserve">
     <value>イメージ: {0}</value>

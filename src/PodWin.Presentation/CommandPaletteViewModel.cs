@@ -234,13 +234,11 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 
     private CommandPaletteResult ContainerResult(ContainerSummary row, bool lastKnown)
     {
-        var name = ContainersViewModel.Display(row.Name, strings);
-        var state = ContainersViewModel.Display(row.State, strings);
+        var title = ContainersViewModel.Display(row.Name, strings);
+        var state = ContainerStateText.Display(row.State, strings);
         var image = ContainersViewModel.Display(row.Image, strings);
-        var title = string.Format(CultureInfo.CurrentCulture,
-            strings.GetString("CommandPaletteContainerTitle"), name);
         var detail = string.Format(CultureInfo.CurrentCulture,
-            strings.GetString("CommandPaletteContainerDetails"), state, image, row.Id);
+            strings.GetString("CommandPaletteContainerDetails"), state, image, ContainersViewModel.ShortId(row.Id));
         if (lastKnown)
             detail = string.Format(CultureInfo.CurrentCulture,
                 strings.GetString("CommandPaletteLastKnown"), detail);

@@ -1837,7 +1837,7 @@ public sealed class LocalizationTests
     [
         "web", "Not reported", "Not reported",
         "More read-only actions for web, container ID c1", "More read-only actions for Not reported, container ID Not reported",
-        "Container: Not reported", "Not reported | Image: Not reported | ID: c1",
+        "Not reported", "Not reported · Not reported · c1",
         "Details for web, container ID c1", "Details for Not reported, container ID Not reported",
         "Running · Up", "Image: nginx · Ports: Not reported"
     ], WalkContainerRowText(English));
@@ -1852,7 +1852,7 @@ public sealed class LocalizationTests
         [
             "web", missing, missing,
             P("ContainersRowActionName", "web", "c1"), P("ContainersRowActionName", missing, missing),
-            P("CommandPaletteContainerTitle", missing), P("CommandPaletteContainerDetails", missing, missing, "c1"),
+            missing, P("CommandPaletteContainerDetails", missing, missing, "c1"),
             P("ContainersRowDetailsName", "web", "c1"), P("ContainersRowDetailsName", missing, missing),
             P("ContainersRowSummary", pseudo["ContainersStateRunning"], "Up"), P("ContainersRowFacts", "nginx", missing)
         ], WalkContainerRowText(new ResourceStrings(key => pseudo[key])));
