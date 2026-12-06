@@ -23,6 +23,9 @@ public sealed class FirstRunSetupViewModelTests
             "MainWindow must apply the container suppression after firstRun.Update.");
         Assert.True(update >= 0 && update < prerequisiteGlueIndex,
             "MainWindow must apply the prerequisite suppression after firstRun.Update.");
+        Assert.Contains("PrerequisitePanelVisible: prerequisitePanelVisible", source,
+            StringComparison.Ordinal);
+        Assert.Contains("ApplyFirstRunSetup()", source, StringComparison.Ordinal);
     }
 
     [Fact]

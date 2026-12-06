@@ -8935,8 +8935,15 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(
             "'PrerequisiteCheckAgain', 'FirstRunCheckAgain'",
             body, StringComparison.Ordinal);
+        Assert.Contains("$accentRetryActions.Count -ne 1", body, StringComparison.Ordinal);
+        Assert.Contains(
+            "PrerequisiteRetry exposed $($accentRetryActions.Count) Check again accent actions; expected exactly one.",
+            body, StringComparison.Ordinal);
         Assert.Contains("if (By-Id 'ContainersEmptyStateTitle')", body,
             StringComparison.Ordinal);
+        Assert.Contains(
+            "throw 'The prerequisite panel left the redundant Containers blocked empty-state block visible.'",
+            body, StringComparison.Ordinal);
         Assert.DoesNotContain("Assert-VisibleBounds $checkAgain $window.Current.BoundingRectangle", body, StringComparison.Ordinal);
         Assert.DoesNotContain("Invoke-Button 'PrerequisiteCheckAgain'", body, StringComparison.Ordinal);
         var focus = body.IndexOf("$keyboardTarget.SetFocus()", StringComparison.Ordinal);

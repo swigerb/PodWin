@@ -534,6 +534,83 @@ try {
     foreach ($case in $retryCases) { Assert-RetryCase $case 'enabled' }
     Write-Output "PASS: prerequisite retry: $availabilityCases availability cases, $readinessCases readiness cases, prior null failure, $($retryCases.Count) enabled-guard mutation detections; original helpers restored."
 
+    $accentAssignment = @($retryFunction.Body.FindAll({
+        param($node)
+        $node -is [Management.Automation.Language.AssignmentStatementAst] -and
+            $node.Left.Extent.Text -eq '$accentRetryActions'
+    }, $true))
+    Assert ($accentAssignment.Count -eq 1) 'Exactly one accent retry action assignment is present'
+    $accentGuard = @($retryFunction.Body.FindAll({
+        param($node)
+        $node -is [Management.Automation.Language.IfStatementAst] -and
+            $node.Clauses.Count -eq 1 -and
+            $node.Clauses[0].Item1.Extent.Text -match '\$accentRetryActions\.Count\s+-ne\s+1'
+    }, $true))
+    Assert ($accentGuard.Count -eq 1) 'Exactly one accent retry action count guard is present'
+    $accentBlockSource = $accentAssignment[0].Extent.Text + "`n" + $accentGuard[0].Extent.Text
+    function By-Id([string] $Id) {
+        Assert ($Id -in 'PrerequisiteCheckAgain', 'FirstRunCheckAgain') "Unexpected accent retry lookup: $Id"
+        if ($script:accentPresent -gt 0 -and $Id -eq 'PrerequisiteCheckAgain') {
+            return [pscustomobject]@{
+                Current = [pscustomobject]@{ IsEnabled = $true; IsOffscreen = $false }
+            }
+        }
+        if ($script:accentPresent -gt 1 -and $Id -eq 'FirstRunCheckAgain') {
+            return [pscustomobject]@{
+                Current = [pscustomobject]@{ IsEnabled = $true; IsOffscreen = $false }
+            }
+        }
+    }
+    $accentCases = 0
+    foreach ($present in 0, 1, 2) {
+        $script:accentPresent = $present
+        $caught = $null
+        try { & ([scriptblock]::Create($accentBlockSource)) } catch { $caught = $_ }
+        if ($present -eq 1) {
+            Assert (-not $caught) 'One present, enabled, onscreen accent retry action passes'
+        }
+        else {
+            Assert ($caught -and $caught.Exception.Message -ceq
+                "PrerequisiteRetry exposed $present Check again accent actions; expected exactly one.") `
+                "Accent retry count $present must throw the exact single-action failure"
+        }
+        $accentCases++
+    }
+
+    $emptyStateGuard = @($retryFunction.Body.FindAll({
+        param($node)
+        $node -is [Management.Automation.Language.IfStatementAst] -and
+            $node.Clauses.Count -eq 1 -and
+            $node.Clauses[0].Item1.Extent.Text -ceq "By-Id 'ContainersEmptyStateTitle'"
+    }, $true))
+    Assert ($emptyStateGuard.Count -eq 1) 'Exactly one blocked Containers empty-state guard is present'
+    $emptyStateSource = $emptyStateGuard[0].Extent.Text
+    Assert ($emptyStateSource.Contains(
+        "throw 'The prerequisite panel left the redundant Containers blocked empty-state block visible.'")) `
+        'Blocked Containers empty-state throw text is present'
+    function By-Id([string] $Id) {
+        Assert ($Id -eq 'ContainersEmptyStateTitle') "Unexpected empty-state lookup: $Id"
+        if ($script:emptyStatePresent) {
+            [pscustomobject]@{
+                Current = [pscustomobject]@{}
+            }
+        }
+    }
+    foreach ($present in $false, $true) {
+        $script:emptyStatePresent = $present
+        $caught = $null
+        try { & ([scriptblock]::Create($emptyStateSource)) } catch { $caught = $_ }
+        if ($present) {
+            Assert ($caught -and $caught.Exception.Message -ceq
+                'The prerequisite panel left the redundant Containers blocked empty-state block visible.') `
+                'Present blocked Containers empty state throws the exact failure'
+        }
+        else {
+            Assert (-not $caught) 'Absent blocked Containers empty state passes'
+        }
+    }
+    Write-Output "PASS: prerequisite harness: $accentCases accent count cases; 0/1/2 reject exact guard behavior, and blocked empty-state absent/present behavior is pinned."
+
     $script:environmentContentNames = @(
         'Inventory connection',
         'External WSLc sessions',
@@ -609,6 +686,11 @@ try {
     $smokePath = Join-Path $scratch 'Test-Startup.failure.ps1'
     $launchCall = '$process = Invoke-StartupProcess $startInfo'
     $fakeLaunch = @'
+function Get-FileHash([string] $LiteralPath, [string] $Algorithm, [switch] $ErrorAction) {
+    $bytes = [IO.File]::ReadAllBytes($LiteralPath)
+    $hash = [Security.Cryptography.SHA256]::Create().ComputeHash($bytes)
+    [pscustomobject]@{ Hash = [BitConverter]::ToString($hash).Replace('-', '') }
+}
 function Invoke-StartupProcess([System.Diagnostics.ProcessStartInfo] $StartInfo) {
     $failure = [InvalidOperationException]::new(
         "private launch failure: executable=$($StartInfo.FileName); cwd=$($StartInfo.WorkingDirectory)",
