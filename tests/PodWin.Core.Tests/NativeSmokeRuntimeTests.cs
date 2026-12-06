@@ -7015,6 +7015,21 @@ public sealed class NativeSmokeRuntimeTests
             if ($volumeBounds[0].Extent.StartOffset -ge $volumePoint.Extent.StartOffset) {
                 throw "Volume bounds order check failed at line $($volumeBounds[0].Extent.StartLineNumber): bounds assignment must precede point assignment"
             }
+            $volumeBoundsAssignments = @($volume.Body.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst]
+            }, $true) | Where-Object {
+                $left = $_.Left
+                while ($left -is [System.Management.Automation.Language.ConvertExpressionAst]) {
+                    $left = $left.Child
+                }
+                $left -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                    $left.VariablePath.UserPath -ceq 'smokeVolumeBounds'
+            })
+            if ($volumeBoundsAssignments.Count -ne 1) {
+                $bad = if ($volumeBoundsAssignments.Count -ne 0) { $volumeBoundsAssignments[0] } else { $volume }
+                throw "Volume bounds exclusivity check failed at line $($bad.Extent.StartLineNumber): expected exactly one assignment to smokeVolumeBounds"
+            }
 
             $imageWaits = @($ast.FindAll({
                 param($node)
@@ -7101,6 +7116,23 @@ public sealed class NativeSmokeRuntimeTests
             if ($imageBounds[0].Extent.StartOffset -ge $imagePoint.Extent.StartOffset) {
                 throw "Image bounds order check failed at line $($imageBounds[0].Extent.StartLineNumber): bounds assignment must precede point assignment"
             }
+            $imageBoundsAssignments = @($ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst]
+            }, $true) | Where-Object {
+                $_.Extent.StartOffset -ge $windowStart -and $_.Extent.EndOffset -le $windowEnd
+            } | Where-Object {
+                $left = $_.Left
+                while ($left -is [System.Management.Automation.Language.ConvertExpressionAst]) {
+                    $left = $left.Child
+                }
+                $left -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                    $left.VariablePath.UserPath -ceq 'rowBounds'
+            })
+            if ($imageBoundsAssignments.Count -ne 1) {
+                $bad = if ($imageBoundsAssignments.Count -ne 0) { $imageBoundsAssignments[0] } else { $imageWaits[0] }
+                throw "Image bounds exclusivity check failed at line $($bad.Extent.StartLineNumber): window must contain exactly one assignment to rowBounds"
+            }
 
             foreach ($site in @(
                 @{ Name = 'Volume'; Scope = $volume.Body; Root = $volume.Body; Call = $volumeCall; Point = $volumePoint; Start = $volume.Extent.StartOffset; End = $volumeCall.Extent.StartOffset }
@@ -7127,16 +7159,31 @@ public sealed class NativeSmokeRuntimeTests
                     $_.Extent.StartOffset -ge $site.Start -and $_.Extent.StartOffset -lt $site.End
                 } | Where-Object {
                     $node = $_
-                    $inScriptBlock = $false
+                    if ($node -is [System.Management.Automation.Language.ExitStatementAst]) { $true }
+                    else {
+                    $nearestScriptBlock = $null
                     $ancestor = $node.Parent
                     while ($null -ne $ancestor -and $ancestor -ne $site.Root) {
                         if ($ancestor -is [System.Management.Automation.Language.ScriptBlockAst]) {
-                            $inScriptBlock = $true
+                            $nearestScriptBlock = $ancestor
                             break
                         }
                         $ancestor = $ancestor.Parent
                     }
-                    -not $inScriptBlock
+                    $waitUiScriptBlock = $false
+                    if ($null -ne $nearestScriptBlock) {
+                        $ancestor = $nearestScriptBlock.Parent
+                        while ($null -ne $ancestor -and $ancestor -ne $site.Root) {
+                            if ($ancestor -is [System.Management.Automation.Language.CommandAst]) {
+                                $waitUiScriptBlock =
+                                    $ancestor.GetCommandName() -ceq 'Wait-ForUi'
+                                break
+                            }
+                            $ancestor = $ancestor.Parent
+                        }
+                    }
+                    -not $waitUiScriptBlock
+                    }
                 })
                 $badTerminators = @($terminators | Where-Object {
                     $node = $_
@@ -7151,7 +7198,12 @@ public sealed class NativeSmokeRuntimeTests
                                 foreach ($statement in $clause.Item2.Statements) {
                                     if ($statement -is [System.Management.Automation.Language.ThrowStatementAst] -and
                                         $statement.Extent.StartOffset -eq $node.Extent.StartOffset) {
-                                        $allowedThrow = $true
+                                        $condition = (($clause.Item1.Extent.Text -replace '\s+', ' ').Trim())
+                                        $constantCondition =
+                                            $condition -ceq '$true' -or
+                                            $condition -ceq '1' -or
+                                            $condition -ceq '-not $false'
+                                        $allowedThrow = -not $constantCondition
                                     }
                                 }
                             }
@@ -7210,7 +7262,12 @@ public sealed class NativeSmokeRuntimeTests
                             foreach ($statement in $clause.Item2.Statements) {
                                 if ($statement -is [System.Management.Automation.Language.ThrowStatementAst] -and
                                     $statement.Extent.StartOffset -eq $node.Extent.StartOffset) {
-                                    $allowedThrow = $true
+                                    $condition = (($clause.Item1.Extent.Text -replace '\s+', ' ').Trim())
+                                    $constantCondition =
+                                        $condition -ceq '$true' -or
+                                        $condition -ceq '1' -or
+                                        $condition -ceq '-not $false'
+                                    $allowedThrow = -not $constantCondition
                                 }
                             }
                         }
