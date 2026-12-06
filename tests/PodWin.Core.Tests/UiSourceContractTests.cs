@@ -89,6 +89,44 @@ public sealed class UiSourceContractTests
     }
 
     [Fact]
+    public void MainWindowBoundsActionNoticesWhilePreservingThePageViewport()
+    {
+        var shell = LoadSources()["MainWindow.xaml"];
+        var notices = Named(shell, "ShellActionNotices")!;
+        var notice = Named(shell, "Notice")!;
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+
+        Assert.Equal(presentation + "ScrollViewer", notices.Name);
+        Assert.Equal("1", (string?)notices.Attribute("Grid.Row"));
+        Assert.Equal("ShellActionNotices",
+            (string?)notices.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("True", (string?)notices.Attribute("IsTabStop"));
+        Assert.Equal("Auto", (string?)notices.Attribute("VerticalScrollBarVisibility"));
+        Assert.Equal("Disabled", (string?)notices.Attribute("HorizontalScrollBarVisibility"));
+        Assert.Equal("True", (string?)notices.Attribute("BringIntoViewOnFocusChange"));
+        Assert.Null(notices.Attribute("MaxHeight"));
+        Assert.Empty(notice.Descendants(presentation + "ScrollViewer"));
+        Assert.Contains(
+            "ShellNoticeLayout.MaximumHeight(PageLayoutGrid.ActualHeight, reservedHeight);",
+            source,
+            StringComparison.Ordinal);
+        Assert.Contains("PageHeader.ActualHeight + PageCommandLayout.ActualHeight", source,
+            StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(600, 180, 240)]
+    [InlineData(400, 220, 80)]
+    [InlineData(240, 200, 0)]
+    [InlineData(0, 0, 0)]
+    public void ShellNoticeLayoutReservesContentHeight(
+        double pageHeight, double reservedHeight, double expected)
+    {
+        Assert.Equal(expected,
+            ShellNoticeLayout.MaximumHeight(pageHeight, reservedHeight), 3);
+    }
+
+    [Fact]
     public void EmbeddedProductionXamlPreservesSmokePrerequisites()
     {
         Assert.Equal(destinations, Enum.GetNames<NavigationDestination>());

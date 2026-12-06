@@ -376,14 +376,17 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" MaxWidth="{StaticResource PodWinShellMaxWidth}" />
                 </Grid.ColumnDefinitions>
-                <Grid Grid.Column="0" Style="{StaticResource PodWinPageLayoutStyle}">
+                <Grid x:Name="PageLayoutGrid" Grid.Column="0"
+                      Style="{StaticResource PodWinPageLayoutStyle}"
+                      SizeChanged="ShellNoticeLayout_SizeChanged">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <Grid x:Name="PageHeader" RowSpacing="{StaticResource PodWinSpaceSmall}">
+                <Grid x:Name="PageHeader" RowSpacing="{StaticResource PodWinSpaceSmall}"
+                      SizeChanged="ShellNoticeLayout_SizeChanged">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
@@ -395,7 +398,12 @@
                                TextWrapping="Wrap"
                                AutomationProperties.AutomationId="PageDescription" />
                 </Grid>
-                <StackPanel x:Name="ShellActionNotices" Grid.Row="1" Spacing="{StaticResource PodWinSpaceSmall}">
+                <ScrollViewer x:Name="ShellActionNotices" x:Uid="ShellActionNotices" Grid.Row="1"
+                              AutomationProperties.AutomationId="ShellActionNotices"
+                              IsTabStop="True" BringIntoViewOnFocusChange="True"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
                             <InfoBar x:Uid="ShellSettingsNotice" Severity="Warning" IsClosable="False"
                                      IsOpen="{x:Bind settings.HasNotice, Mode=OneWay}"
                                      Message="{x:Bind settings.Notice, Mode=OneWay}" />
@@ -407,8 +415,6 @@
                                             AutomationProperties.AutomationId="SessionStorageRepairAction" />
                                 </InfoBar.ActionButton>
                                 <InfoBar.Content>
-                                  <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto"
-                                                HorizontalScrollBarVisibility="Disabled">
                                     <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
                                         <ItemsControl x:Name="PrerequisiteChecklist" x:Uid="PrerequisiteChecklist"
                                                       Visibility="Collapsed"
@@ -480,10 +486,10 @@
                                                     AutomationProperties.AutomationId="PrerequisiteCheckAgain" />
                                         </StackPanel>
                                     </StackPanel>
-                                  </ScrollViewer>
                                 </InfoBar.Content>
                             </InfoBar>
-                </StackPanel>
+                  </StackPanel>
+                </ScrollViewer>
                 <Grid x:Name="PageContentHost" Grid.Row="2"
                       SizeChanged="PageContentHost_SizeChanged">
                 <Border x:Name="FirstRunSetupCard" x:Uid="FirstRunSetupCard" Visibility="Collapsed"
@@ -636,7 +642,9 @@
                        AutomationProperties.AutomationId="PageContent"
                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
                 </Grid>
-                <Grid Grid.Row="3" Style="{StaticResource PodWinCommandLayoutStyle}">
+                <Grid x:Name="PageCommandLayout" Grid.Row="3"
+                      Style="{StaticResource PodWinCommandLayoutStyle}"
+                      SizeChanged="ShellNoticeLayout_SizeChanged">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
