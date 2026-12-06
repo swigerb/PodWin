@@ -9996,6 +9996,188 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task CommandPaletteHarnessAcceptsTenConnectedRowsEndingWithRefreshInventory()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-CommandPaletteDefaultResultsFit"],
+            """
+            $PseudoLocale = $false
+            $list = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 0; Width = 600; Height = 300 }
+                }
+            }
+            $rows = @(0..7 | ForEach-Object {
+                [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        Name = "Result $_"
+                        IsOffscreen = $false
+                        BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 0; Width = 600; Height = 30 }
+                    }
+                }
+            })
+            $rows += [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    Name = 'Open user guide'
+                    IsOffscreen = $false
+                    BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 240; Width = 600; Height = 40 }
+                }
+            }
+            $rows += [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    Name = 'Refresh inventory'
+                    IsOffscreen = $false
+                    BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 280; Width = 600; Height = 40 }
+                }
+            }
+            function By-Id([string] $Id) { $list }
+            function Get-PaletteResults { @($rows) }
+            function Wait-ForUi([scriptblock] $Probe, [string] $Description) {
+                $result = & $Probe
+                if (-not $result) { throw "$Description did not become available." }
+                $result
+            }
+            function Get-UiDiagnosticValue([scriptblock] $Probe) { & $Probe }
+            function Test-RectInside($Inner, $Outer) { $true }
+            function Get-NativeScale {
+                [pscustomobject]@{ Text = 1.0; TextText = '1.00' }
+            }
+
+            Assert-CommandPaletteDefaultResultsFit 'Default' -Connected
+            """
+        );
+
+        Assert.Equal(0, run.ExitCode);
+        Assert.Contains(
+            "has all 10 default result rows fully inside the results list viewport; last='Refresh inventory'",
+            run.Output,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CommandPaletteHarnessRejectsNineRowsWhenConnected()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-CommandPaletteDefaultResultsFit"],
+            """
+            $PseudoLocale = $false
+            $list = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 0; Width = 600; Height = 300 }
+                }
+            }
+            $rows = @(0..7 | ForEach-Object {
+                [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        Name = "Result $_"
+                        IsOffscreen = $false
+                        BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 0; Width = 600; Height = 30 }
+                    }
+                }
+            })
+            $rows += [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    Name = 'Open user guide'
+                    IsOffscreen = $false
+                    BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 240; Width = 600; Height = 40 }
+                }
+            }
+            function By-Id([string] $Id) { $list }
+            function Get-PaletteResults { @($rows) }
+            function Wait-ForUi([scriptblock] $Probe, [string] $Description) {
+                $result = & $Probe
+                if (-not $result) { throw "$Description did not become available." }
+                $result
+            }
+            function Get-UiDiagnosticValue([scriptblock] $Probe) { & $Probe }
+            function Test-RectInside($Inner, $Outer) { $true }
+            function Get-NativeScale {
+                [pscustomobject]@{ Text = 1.0; TextText = '1.00' }
+            }
+
+            Assert-CommandPaletteDefaultResultsFit 'Default' -Connected
+            """
+        );
+
+        Assert.NotEqual(0, run.ExitCode);
+        Assert.Contains(
+            "should contain 10 default result rows; found 9",
+            run.Error,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CommandPaletteHarnessRejectsRefreshInventoryRowWhenDisconnected()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-CommandPaletteDefaultResultsFit"],
+            """
+            $PseudoLocale = $false
+            $list = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 0; Width = 600; Height = 300 }
+                }
+            }
+            $rows = @(0..7 | ForEach-Object {
+                [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        Name = "Result $_"
+                        IsOffscreen = $false
+                        BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 0; Width = 600; Height = 30 }
+                    }
+                }
+            })
+            $rows += [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    Name = 'Open user guide'
+                    IsOffscreen = $false
+                    BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 240; Width = 600; Height = 40 }
+                }
+            }
+            $rows += [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    Name = 'Refresh inventory'
+                    IsOffscreen = $false
+                    BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 280; Width = 600; Height = 40 }
+                }
+            }
+            function By-Id([string] $Id) { $list }
+            function Get-PaletteResults { @($rows) }
+            function Wait-ForUi([scriptblock] $Probe, [string] $Description) {
+                $result = & $Probe
+                if (-not $result) { throw "$Description did not become available." }
+                $result
+            }
+            function Get-UiDiagnosticValue([scriptblock] $Probe) { & $Probe }
+            function Test-RectInside($Inner, $Outer) { $true }
+            function Get-NativeScale {
+                [pscustomobject]@{ Text = 1.0; TextText = '1.00' }
+            }
+
+            Assert-CommandPaletteDefaultResultsFit 'Default'
+            """
+        );
+
+        Assert.NotEqual(0, run.ExitCode);
+        Assert.Contains(
+            "should contain 9 default result rows; found 10",
+            run.Error,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CommandPaletteHarnessExpectsRefreshInventoryOnlyOnConnectedFirstOpen()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var connectedFit = FunctionBody(source, "function Assert-CommandPaletteConnectedFirstOpenFit(");
+        Assert.Contains(
+            "Assert-CommandPaletteDefaultResultsFit \"$Theme connected 1200 x 800 first open\" -Connected",
+            connectedFit, StringComparison.Ordinal);
+        Assert.Equal(1, Regex.Count(source, @"Assert-CommandPaletteDefaultResultsFit [^\n]*-Connected"));
+    }
+
+    [Fact]
     public void CommandPaletteHarnessRunsTheDefaultFixtureByKeyboardWithZeroDispatch()
     {
         var source = File.ReadAllText(Path.Combine(
@@ -10018,7 +10200,10 @@ public sealed class NativeSmokeRuntimeTests
             "$lastName = Get-UiDiagnosticValue { $lastRow.Current.Name }",
             fit, StringComparison.Ordinal);
         Assert.Contains(
-            "$expectedLastName = if ($PseudoLocale) { Get-PseudoText 'Open user guide' } else { 'Open user guide' }",
+            "$expectedLastText = if ($Connected) { 'Refresh inventory' } else { 'Open user guide' }",
+            fit, StringComparison.Ordinal);
+        Assert.Contains(
+            "$expectedLastName = if ($PseudoLocale) { Get-PseudoText $expectedLastText } else { $expectedLastText }",
             fit, StringComparison.Ordinal);
         Assert.Contains("if ($lastName -cne $expectedLastName)", fit, StringComparison.Ordinal);
         Assert.Contains(
@@ -10048,7 +10233,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Get-ResourceValue 'CommandPaletteInventoryUnknown'", notice, StringComparison.Ordinal);
         Assert.Contains("Get-PseudoText $expected", notice, StringComparison.Ordinal);
         Assert.Contains("Assert-CommandPaletteTextFit", notice, StringComparison.Ordinal);
-        Assert.Contains("-not ($rows.Count -eq 9)", fit, StringComparison.Ordinal);
+        Assert.Contains("$expectedCount = if ($Connected) { 10 } else { 9 }", fit, StringComparison.Ordinal);
+        Assert.Contains("-not ($rows.Count -eq $expectedCount)", fit, StringComparison.Ordinal);
         Assert.Contains("Assert-CommandPaletteInventoryNotice \"$theme disconnected first open\"",
             body, StringComparison.Ordinal);
         Assert.Contains("$openButton.Current.IsEnabled", body, StringComparison.Ordinal);
