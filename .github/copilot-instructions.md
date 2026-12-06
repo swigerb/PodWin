@@ -26,8 +26,11 @@ PodWin is a native WinUI 3 (.NET 11, C#) Windows 11 desktop application and loca
   test-writing, release-note, and changelog tasks use MAI Code 2 Flash
   (`mai-code-2-flash`), whichever agent runs them; other roles use the configured
   `defaultModel`. The cloud PodWin Architect and Builder profiles keep their
-  own `model` settings. No local GPU model (Qwen/Foundry Local) is part of
-  routing unless the owner re-enables it. Keep one dev writer at a time.
+  own `model` settings.
+  The owner re-enabled a local Qwen developer (Foundry Local `qwen3.8-27b`)
+  for small, well-specified fixes to reduce token spend; it works only in a
+  scratch clone, commits locally, never pushes, and its work gets the same
+  independent Opus review before integration. Keep one dev writer at a time.
 - The agent profiles preserve the supplied IDE handoff syntax; `runCommands`
   and `problems` are not portable Copilot CLI tool aliases.
 - Keep `.github/plans/current-sprint.md` local and uncommitted, consistent with

@@ -379,10 +379,11 @@ events until the event stream finishes or is canceled, flushing one JSON row
 per line. These are source observations, not installed-runtime equivalence.
 
 Core now binds ``WslcProcessStreamReader`` to ``OwnedRuntimeTelemetry`` for
-``RuntimeOperation.JsonStats`` and ``RuntimeOperation.JsonEvents``. This is
-production Core wiring, not an enabled App feature: consent UI, DI registration,
-live/stale inventory refresh and charts remain separate work. Logs remain on
-their unrelated text path. The separate ``WslcJsonLineStreamReader`` parses the
+``RuntimeOperation.JsonStats`` and ``RuntimeOperation.JsonEvents``. The App
+binds the one-shot resource usage snapshot through its consent flow and binds
+the user-started event watch dialog with consent per watch. Continuous stats,
+live/stale inventory refresh driven by events and charts remain unshipped.
+Logs remain on their unrelated text path. The separate ``WslcJsonLineStreamReader`` parses the
 stdout rows using a parser supplied by the caller; choosing an operation does
 not itself choose a typed parser. Its default bounds are 65,536 UTF-16
 characters per line, 4 MiB total UTF-8 bytes and 32 malformed-record
@@ -541,24 +542,27 @@ but has no non-mutating probe for absent, valid, or invalid records. Therefore
 the launch contract does not claim that retained storage is present or absent
 before reconnect validates it.
 
-Live event subscription (Core only)
------------------------------------
+Live event subscription
+-----------------------
 
 ``RuntimeEventSubscription`` can consume
 ``OwnedRuntimeTelemetry.CreateEventSource(confirmedTarget)`` after specific
 event-read consent. The fixed command and JSON framing were also checked in
 version-aligned 3.0.3 and 3.0.4 source; see the telemetry fixture provenance in
-``tests/PodWin.Core.Tests/Fixtures/README.rst``. There is still no App binding or
-native acceptance proof. After owner evidence is lost, the source rejects
-subsequent subscription attempts without starting a process.
+``tests/PodWin.Core.Tests/Fixtures/README.rst``. The App binds this path in the
+session status flyout's **Watch session events** dialog, which consumes the event
+source for the confirmed PodWin-owned target after the user chooses **Start
+watching**. Real-WSLc native acceptance is not proven here. After owner evidence
+is lost, the source rejects subsequent subscription attempts without starting a process.
 
 An event marks Live and requests inventory refresh. Bursts coalesce within the
 window; ``RefreshNowAsync`` is the manual fallback. Stream end/loss, parse or
 refresh failure marks Stale without exception text. Backoff doubles to its cap
 and resets on an event. Cancellation and ``StopAsync``/``DisposeAsync`` stop the
-subscription/worker for updates. No event/output retention; the JSON-lines
-reader bounds output and emits content-free diagnostics; no App wiring or live/stale UI.
-The refresh delegate must be concurrency-safe; awaiting ``StopAsync`` from it or
+subscription/worker for updates. The open dialog keeps the 100 most recent events
+in memory and discards older events; it persists nothing. There is no live/stale
+inventory UI. The JSON-lines reader bounds output and emits content-free
+diagnostics. The refresh delegate must be concurrency-safe; awaiting ``StopAsync`` from it or
 a ``StateChanged`` handler deadlocks, and failed manual refreshes do not mark
 Stale.
 
