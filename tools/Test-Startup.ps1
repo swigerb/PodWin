@@ -511,6 +511,19 @@ public static extern uint GetWindowThreadProcessId(System.IntPtr hWnd, out uint 
 # Mirrors RuntimeCapabilities.wslc305OnlySdkWindowsBuilds.
 $wslc305OnlySdkHostBuilds = @(26100, 26200)
 
+function Write-UiOwnershipLookupFailure([string] $Stage, [System.Exception] $Exception) {
+    $innermost = $Exception
+    while ($innermost.InnerException) { $innermost = $innermost.InnerException }
+    $type = [string] $Exception.GetType().FullName
+    $innerType = [string] $innermost.GetType().FullName
+    if ($type.Length -gt 160) { $type = $type.Substring(0, 160) }
+    if ($innerType.Length -gt 160) { $innerType = $innerType.Substring(0, 160) }
+    $hResult = $Exception.HResult.ToString(
+        'X8', [System.Globalization.CultureInfo]::InvariantCulture)
+    [Console]::Error.WriteLine(
+        "OwnershipLookupFailed; Stage=$Stage; Type=$type; InnerType=$innerType; HResult=0x$hResult")
+}
+
 function Test-PodWinOwnedElement($Element) {
     if ($null -eq $Element -or $null -eq $process) { return $false }
     try {
@@ -521,6 +534,7 @@ function Test-PodWinOwnedElement($Element) {
     catch [System.Management.Automation.PipelineStoppedException] { throw }
     catch {
         if (Test-UiElementUnavailable $_.Exception) { return $false }
+        Write-UiOwnershipLookupFailure 'element' $_.Exception
         return $false
     }
     if ($processId -ne 0) {
@@ -555,6 +569,7 @@ function Test-PodWinOwnedElement($Element) {
     catch [System.Management.Automation.PipelineStoppedException] { throw }
     catch {
         if (Test-UiElementUnavailable $_.Exception) { return $false }
+        Write-UiOwnershipLookupFailure 'ancestor' $_.Exception
         return $false
     }
     return $false
