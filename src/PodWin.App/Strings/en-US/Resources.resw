@@ -1532,7 +1532,14 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ImagesColumnSize.Text" xml:space="preserve"><value>Size</value></data>
   <data name="ImagesColumnUsage.Text" xml:space="preserve"><value>Usage</value></data>
   <data name="ImagesColumnActions.Text" xml:space="preserve"><value>Actions</value></data>
-  <data name="ImagesRowActionName" xml:space="preserve"><value>Actions for image {0}:{1}, image ID {2}</value><comment>Accessible name and tooltip of an image row's actions button. {0} is the repository, {1} is the tag, {2} is the image ID.</comment></data>
+  <data name="ImagesRowActionName" xml:space="preserve">
+    <value>More actions for {0}:{1} ({2})</value>
+    <comment>Accessible name of an image row actions button. {0} is the repository, {1} is the tag, and {2} is the 12-character short image ID.</comment>
+  </data>
+  <data name="ImagesRowActionTooltip" xml:space="preserve">
+    <value>More actions for {0}:{1}</value>
+    <comment>Tooltip of an image row actions button. {0} is the repository and {1} is the tag.</comment>
+  </data>
   <data name="ImageDetailsAction.Text" xml:space="preserve"><value>Image details</value></data>
   <data name="ImageDetailsAction.AutomationProperties.Name" xml:space="preserve"><value>Image details for this current image</value></data>
   <data name="ImageCopyIdAction.Text" xml:space="preserve"><value>Copy image ID</value></data>

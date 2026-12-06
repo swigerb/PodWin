@@ -1811,7 +1811,7 @@ public sealed class NativeSmokeRuntimeTests
         var block = source[start..end];
 
         var firstWait = block.IndexOf(
-            "Find-PodWinToolTip $expectedRowActionsName", StringComparison.Ordinal);
+            "Find-PodWinToolTip $expectedRowActionsTooltip", StringComparison.Ordinal);
         var retry = block.IndexOf(
             "if (-not $toolTip)", firstWait, StringComparison.Ordinal);
         var reset = block.IndexOf(
@@ -1822,7 +1822,7 @@ public sealed class NativeSmokeRuntimeTests
         var rehover = block.IndexOf(
             "Set-PointerPosition $centerX $centerY", reset, StringComparison.Ordinal);
         var secondWait = block.IndexOf(
-            "Find-PodWinToolTip $expectedRowActionsName", rehover, StringComparison.Ordinal);
+            "Find-PodWinToolTip $expectedRowActionsTooltip", rehover, StringComparison.Ordinal);
         var failed = block.IndexOf(
             "\"HoverTooltipFailed; Theme=$diagnosticTheme; Attempts=2; PodWinForeground=$podWinForeground\"",
             secondWait, StringComparison.Ordinal);
@@ -1832,7 +1832,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal(2, block.Split(
             "Set-PointerPosition $centerX $centerY", StringSplitOptions.None).Length - 1);
         Assert.Equal(2, Regex.Count(block,
-            @"Wait-ForUiOptional\s*\{\s*Find-PodWinToolTip\s+\$expectedRowActionsName",
+            @"Wait-ForUiOptional\s*\{\s*Find-PodWinToolTip\s+\$expectedRowActionsTooltip",
             RegexOptions.CultureInvariant));
         Assert.Equal(2, Regex.Count(block, @"\}\s+5000", RegexOptions.CultureInvariant));
         Assert.DoesNotContain("for (", block, StringComparison.Ordinal);
@@ -1885,7 +1885,7 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         var move = block.IndexOf("Set-PointerPosition $resetPoint.X $resetPoint.Y", resetCall, StringComparison.Ordinal);
         var wait = block.IndexOf(
-            "Wait-ForUi { if (-not (Find-PodWinToolTip $expectedRowActionsName)) { $true } }",
+            "Wait-ForUi { if (-not (Find-PodWinToolTip $expectedRowActionsTooltip)) { $true } }",
             StringComparison.Ordinal);
         Assert.True(resetCall >= 0 && move > resetCall && wait > move);
         Assert.DoesNotContain("Set-PointerPosition ([int]$windowBounds.Left + 8)", block, StringComparison.Ordinal);

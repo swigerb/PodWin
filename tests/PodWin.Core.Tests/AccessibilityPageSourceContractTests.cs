@@ -475,7 +475,8 @@ public sealed class AccessibilityPageSourceContractTests
             element => (string?)element.Attribute("AutomationProperties.AutomationId") == "{x:Bind ActionsAutomationId}");
         Assert.Null(button.Attribute(xaml + "Uid"));
         Assert.Contains("ImageRowText.ActionName(", (string?)button.Attribute("AutomationProperties.Name") ?? "", StringComparison.Ordinal);
-        Assert.Contains("ImageRowText.ActionName(", (string?)button.Attribute("ToolTipService.ToolTip") ?? "", StringComparison.Ordinal);
+        Assert.DoesNotContain("ImageRowText.ActionName(", (string?)button.Attribute("ToolTipService.ToolTip") ?? "", StringComparison.Ordinal);
+        Assert.Contains("ImageRowText.ActionTooltip(", (string?)button.Attribute("ToolTipService.ToolTip") ?? "", StringComparison.Ordinal);
     }
 
     [Fact]

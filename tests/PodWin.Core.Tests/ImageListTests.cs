@@ -287,6 +287,57 @@ public sealed class ImageListTests
         Assert.Contains(nameof(model.IsStatusVisible), statusNotifications);
     }
 
+    [Theory]
+    [InlineData(false, false, false, false)]
+    [InlineData(true, false, true, false)]
+    [InlineData(false, true, false, false)]
+    [InlineData(true, true, false, true)]
+    public async Task InventoryCaptionVisibilityHasExactlyOnePullAwareSurface(
+        bool statusVisible, bool pulling, bool toolbarVisible, bool pullVisible)
+    {
+        var model = NewModel();
+        model.Apply(statusVisible ? [tagged] : [], []);
+        Task? pending = null;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (pulling)
+            pending = model.Pull.RunAsync((_, _) => completion.Task, CancellationToken.None);
+
+        Assert.Equal(statusVisible, model.IsStatusVisible);
+        Assert.Equal(toolbarVisible, model.IsToolbarStatusVisible);
+        Assert.Equal(pullVisible, model.IsPullInventoryStatusVisible);
+        Assert.False(model.IsToolbarStatusVisible && model.IsPullInventoryStatusVisible);
+
+        if (pending is not null)
+        {
+            completion.SetResult();
+            await pending;
+        }
+    }
+
+    [Fact]
+    public async Task InventoryCaptionVisibilityNotifiesForPullAndInventoryStateChanges()
+    {
+        var model = NewModel();
+        model.Apply([tagged], []);
+        var changed = new List<string?>();
+        model.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var pending = model.Pull.RunAsync((_, _) => completion.Task, CancellationToken.None);
+        Assert.Contains(nameof(model.IsToolbarStatusVisible), changed);
+        Assert.Contains(nameof(model.IsPullInventoryStatusVisible), changed);
+        changed.Clear();
+        completion.SetResult();
+        await pending;
+
+        Assert.Contains(nameof(model.IsToolbarStatusVisible), changed);
+        Assert.Contains(nameof(model.IsPullInventoryStatusVisible), changed);
+        changed.Clear();
+        model.Apply([], []);
+        Assert.Contains(nameof(model.IsToolbarStatusVisible), changed);
+        Assert.Contains(nameof(model.IsPullInventoryStatusVisible), changed);
+    }
+
     [Fact]
     public void ImageColumnsUseSingleLineHeadersAndTheSharedWidthTokens()
     {
@@ -393,14 +444,22 @@ public sealed class ImageListTests
     }
 
     [Fact]
-    public void RowActionNameIncludesReferenceAndId()
+    public void RowActionNameUsesShortIdAndTooltipOmitsId()
     {
-        Assert.Equal(
-            "Actions for image example/web:stable, image ID sha256:abc",
-            ImagesViewModel.RowActionName("example/web", "stable", "sha256:abc", LocalizationTests.English));
-        Assert.Equal(
-            "Actions for image example/web:Not reported, image ID sha256:abc",
-            ImagesViewModel.RowActionName("example/web", " ", "sha256:abc", LocalizationTests.English));
+        var first = ImagesViewModel.RowActionName("example/web", "stable", digest, LocalizationTests.English);
+        var second = ImagesViewModel.RowActionName("example/web", "stable", otherDigest, LocalizationTests.English);
+
+        Assert.Equal("More actions for example/web:stable (aaaaaaaaaaaa)", first);
+        Assert.Equal("More actions for example/web:stable (bbbbbbbbbbbb)", second);
+        Assert.NotEqual(first, second);
+        Assert.DoesNotContain("sha256:", first);
+        Assert.DoesNotContain(digest, first);
+        Assert.Equal("More actions for example/web:stable",
+            ImagesViewModel.RowActionTooltip("example/web", "stable", LocalizationTests.English));
+        Assert.Equal("More actions for example/web:Not reported (aaaaaaaaaaaa)",
+            ImagesViewModel.RowActionName("example/web", " ", digest, LocalizationTests.English));
+        Assert.Equal("More actions for example/web:Not reported",
+            ImagesViewModel.RowActionTooltip("example/web", " ", LocalizationTests.English));
     }
 
     [Fact]

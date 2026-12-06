@@ -102,6 +102,11 @@
                                      AutomationProperties.AutomationId="ImagePullProgress"
                                      IsIndeterminate="True"
                                      Visibility="{x:Bind ViewModel.Pull.IsPulling, Mode=OneWay}" />
+                        <TextBlock Text="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"
+                                   Visibility="{x:Bind ViewModel.IsPullInventoryStatusVisible, Mode=OneWay}"
+                                   AutomationProperties.AutomationId="ImagesPullInventoryStatus"
+                                   AutomationProperties.LiveSetting="Polite"
+                                   Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap" />
                         <InfoBar x:Uid="ImagePullOutcome"
                                  AutomationProperties.AutomationId="ImagePullOutcome"
                                  IsClosable="False"
@@ -163,7 +168,7 @@
                         </Button>
                     </StackPanel>
                     <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"
-                               Visibility="{x:Bind ViewModel.IsStatusVisible, Mode=OneWay}"
+                               Visibility="{x:Bind ViewModel.IsToolbarStatusVisible, Mode=OneWay}"
                                AutomationProperties.AutomationId="ImagesInventoryStatus"
                                Style="{StaticResource PodWinCaptionStyle}" VerticalAlignment="Center"
                                AutomationProperties.LiveSetting="Polite" />
@@ -294,7 +299,7 @@
                         </Border>
                         <Button Grid.Column="6" HorizontalAlignment="Stretch" VerticalAlignment="Center"
                                 AutomationProperties.Name="{x:Bind local:ImageRowText.ActionName(Repository, Tag, Id)}"
-                                ToolTipService.ToolTip="{x:Bind local:ImageRowText.ActionName(Repository, Tag, Id)}"
+                                ToolTipService.ToolTip="{x:Bind local:ImageRowText.ActionTooltip(Repository, Tag)}"
                                 AutomationProperties.AutomationId="{x:Bind ActionsAutomationId}">
                             <FontIcon Glyph="&#xE712;" FontFamily="Segoe Fluent Icons" />
                             <Button.Flyout>

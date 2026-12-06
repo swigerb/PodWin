@@ -3901,9 +3901,13 @@ ID: {1}
   <data name="ImagesColumnActions.Text" xml:space="preserve">
     <value>操作</value>
   </data>
-        <data name="ImagesRowActionName" xml:space="preserve">
-    <value>イメージ {0}:{1} の操作、イメージ ID {2}</value>
-    <comment>Accessible name and tooltip of an image row's actions button. {0} is the repository, {1} is the tag, {2} is the image ID.</comment>
+  <data name="ImagesRowActionName" xml:space="preserve">
+    <value>{0}:{1} のその他の操作 ({2})</value>
+    <comment>Accessible name of an image row actions button. {0} is the repository, {1} is the tag, and {2} is the 12-character short image ID.</comment>
+  </data>
+  <data name="ImagesRowActionTooltip" xml:space="preserve">
+    <value>{0}:{1} のその他の操作</value>
+    <comment>Tooltip of an image row actions button. {0} is the repository and {1} is the tag.</comment>
   </data>
   <data name="ImageDetailsAction.Text" xml:space="preserve">
     <value>イメージの詳細</value>

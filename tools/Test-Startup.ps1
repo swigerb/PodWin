@@ -15722,7 +15722,8 @@ try {
     $null = Wait-ForUi { -not (By-IdPrefix 'ImageCopyIdAction_') } 'the image row menu closed'
 
     $phase = 'image row actions name and tooltip'
-    $expectedRowActionsName = 'Actions for image smoke:latest, image ID sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210'
+    $expectedRowActionsTooltip = Get-ExpectedUiText ((Get-ResourceValue 'ImagesRowActionTooltip') -f 'smoke', 'latest')
+    $expectedRowActionsName = Get-ExpectedUiText ((Get-ResourceValue 'ImagesRowActionName') -f 'smoke', 'latest', 'fedcba987654')
     # Light and Dark are selected through Settings, so return to Images before each hover. The run ends on Dark, as before.
     foreach ($hoverTheme in 'Light', 'Dark') {
         $phase = "image row actions hover tooltip [$hoverTheme]"
@@ -15748,18 +15749,18 @@ try {
         $centerY = [int]($buttonBounds.Top + $buttonBounds.Height / 2)
         Set-PointerPosition $centerX $centerY
         $toolTip = Wait-ForUiOptional {
-            Find-PodWinToolTip $expectedRowActionsName
+            Find-PodWinToolTip $expectedRowActionsTooltip
         } 5000
         if (-not $toolTip) {
             $windowBounds = $window.Current.BoundingRectangle
             $resetPoint = Get-WindowPointerResetPoint $process.MainWindowHandle $windowBounds
             Set-PointerPosition $resetPoint.X $resetPoint.Y
             $null = Wait-ForUi {
-                if (-not (Find-PodWinToolTip $expectedRowActionsName)) { $true }
+                if (-not (Find-PodWinToolTip $expectedRowActionsTooltip)) { $true }
             } "hover tooltip [$hoverTheme] dismissed before retry"
             Set-PointerPosition $centerX $centerY
             $toolTip = Wait-ForUiOptional {
-                Find-PodWinToolTip $expectedRowActionsName
+                Find-PodWinToolTip $expectedRowActionsTooltip
             } 5000
         }
         if (-not $toolTip) {
@@ -15770,18 +15771,18 @@ try {
             throw 'The exact hover tooltip did not appear after one re-hover.'
         }
         # Find-PodWinToolTip matched the exact text; confirm the captured element still reads it.
-        if ((Get-PodWinToolTipText $toolTip) -cne $expectedRowActionsName) { throw "Hover tooltip [$hoverTheme] changed before capture." }
-        Write-Host "PASS: hover tooltip [$hoverTheme] equals the row action name '$expectedRowActionsName'."
+        if ((Get-PodWinToolTipText $toolTip) -cne $expectedRowActionsTooltip) { throw "Hover tooltip [$hoverTheme] changed before capture." }
+        Write-Host "PASS: hover tooltip [$hoverTheme] equals '$expectedRowActionsTooltip'."
         # Let the tooltip fade-in finish so the capture shows it opaque.
         Start-Sleep -Milliseconds 600
-        if ((Get-PodWinToolTipText $toolTip) -cne $expectedRowActionsName) { throw "Hover tooltip [$hoverTheme] closed before capture." }
+        if ((Get-PodWinToolTipText $toolTip) -cne $expectedRowActionsTooltip) { throw "Hover tooltip [$hoverTheme] closed before capture." }
         Save-HoverTooltipScreenshot "images-row-actions-hover-tooltip-$hoverTheme" $toolTip.Current.BoundingRectangle
 
         # Move away from the button, then wait for the tooltip to close before the next step.
         $windowBounds = $window.Current.BoundingRectangle
         $resetPoint = Get-WindowPointerResetPoint $process.MainWindowHandle $windowBounds
         Set-PointerPosition $resetPoint.X $resetPoint.Y
-        $null = Wait-ForUi { if (-not (Find-PodWinToolTip $expectedRowActionsName)) { $true } } "hover tooltip [$hoverTheme] dismissed"
+        $null = Wait-ForUi { if (-not (Find-PodWinToolTip $expectedRowActionsTooltip)) { $true } } "hover tooltip [$hoverTheme] dismissed"
 
         # Rest on an empty part of the inventory so no control tooltip is expected.
         $inventoryBounds = $hoverInventory.Current.BoundingRectangle
