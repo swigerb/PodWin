@@ -1284,6 +1284,9 @@
   <data name="ShellSwitchSessionButton.AccessKey" xml:space="preserve">
     <value>J</value>
   </data>
+  <data name="ShellActionNotices.AutomationProperties.Name" xml:space="preserve">
+    <value>Notifications</value>
+  </data>
   <data name="ShellSettingsNotice.Title" xml:space="preserve">
     <value>Paramètres</value>
   </data>

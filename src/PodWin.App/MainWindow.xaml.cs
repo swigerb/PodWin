@@ -1767,6 +1767,18 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private void PageContentHost_SizeChanged(object sender, SizeChangedEventArgs e) =>
         UpdateFirstRunFrameMargin();
 
+    private void ShellNoticeLayout_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateShellNoticeLayout();
+
+    private void UpdateShellNoticeLayout()
+    {
+        var padding = PageLayoutGrid.Padding;
+        var reservedHeight = PageHeader.ActualHeight + PageCommandLayout.ActualHeight +
+            padding.Top + padding.Bottom + PageLayoutGrid.RowSpacing * 3;
+        ShellActionNotices.MaxHeight =
+            ShellNoticeLayout.MaximumHeight(PageLayoutGrid.ActualHeight, reservedHeight);
+    }
+
     private void UpdateFirstRunFrameMargin()
     {
         FirstRunSetupCard.MaxHeight = FirstRunCardLayout.MaxCardHeight(PageContentHost.ActualHeight);
