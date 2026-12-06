@@ -567,6 +567,37 @@ try {
     Assert ($accentAssignmentIndex -lt $accentGuardIndex -and $accentGuardIndex -lt $emptyStateGuardIndex) `
         'Top-level accent assignment must precede the guard, and the guard must precede the blocked empty-state guard'
 
+    $deepAccentAssignments = @($retryFunction.Body.FindAll({
+        param($node)
+        if ($node -is [Management.Automation.Language.AssignmentStatementAst]) {
+            $left = $node.Left
+            while ($left -is [Management.Automation.Language.ConvertExpressionAst]) {
+                $left = $left.Child
+            }
+            $left -is [Management.Automation.Language.VariableExpressionAst] -and
+                $left.VariablePath.UserPath -ieq 'accentRetryActions'
+        }
+        else {
+            $false
+        }
+    }, $true))
+    $deepAssignmentDescriptions = @($deepAccentAssignments | ForEach-Object {
+        $assignmentLine = $_.Extent.StartLineNumber
+        $assignmentText = [string]$_.Extent.Text
+        $assignmentText = $assignmentText -replace "`r?`n", ' '
+        "${assignmentLine}: ${assignmentText}"
+    })
+    $deepAssignmentCountDescription = if ($deepAssignmentDescriptions.Count -gt 0) {
+        $deepAssignmentDescriptions -join '; '
+    }
+    else {
+        'none'
+    }
+    Assert ($deepAccentAssignments.Count -eq 1) `
+        "Exactly one deep accent retry action assignment is required in the whole function; found $($deepAccentAssignments.Count): $deepAssignmentCountDescription"
+    Assert ([object]::ReferenceEquals($deepAccentAssignments[0], $accentAssignments[0])) `
+        'The deep accent retry action assignment must be the selected top-level assignment'
+
     $trapNodes = @($retryFunction.FindAll({
         param($node)
         $node -is [Management.Automation.Language.TrapStatementAst]
