@@ -229,19 +229,114 @@ public sealed class ContainerResourceUsageViewModelTests
         Assert.Equal(["Not reported", "Not reported"], model.Rows[0] is var missing
             ? new[] { missing.Cpu, missing.Memory }
             : []);
-        Assert.Equal(["0.00%", "0B / 1GiB"], new[] { model.Rows[1].Cpu, model.Rows[1].Memory });
+        Assert.Equal(["0.00%", "0 B / 1 GiB"], new[] { model.Rows[1].Cpu, model.Rows[1].Memory });
     }
 
     [Theory]
-    [InlineData("512MB / 1GB")]
-    [InlineData("1.5TB / 2TB")]
-    [InlineData("3PiB")]
-    public void MemoryMetricAcceptsReportedWslcUnits(string value)
+    [InlineData("0B", "0 B")]
+    [InlineData("1KiB / 2KiB", "1 KiB / 2 KiB")]
+    [InlineData("1MiB / 1GiB", "1 MiB / 1 GiB")]
+    [InlineData("1.5GiB / 2GiB", "1.5 GiB / 2 GiB")]
+    [InlineData("1536B / 1048576B", "1.5 KiB / 1 MiB")]
+    public void MemoryMetricFormatsValidatedValuesInBinaryUnits(string value, string expected)
+    {
+        var model = Create((_, _) =>
+            Task.FromResult<IReadOnlyList<ContainerStatsSample>>([]));
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            Assert.Equal(expected, model.MemoryMetric(value));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
+    [Theory]
+    [InlineData("Not available")]
+    [InlineData("1GiB / nope")]
+    [InlineData("100000000000000000000000PB / 1GiB")]
+    [InlineData("garbage")]
+    [InlineData("1GiB / 2\t3GiB")]
+    [InlineData("1GiB / 2\n3GiB")]
+    public void MemoryMetricReportsPatternFailingRuntimeTextAsUnavailable(string value)
     {
         var model = Create((_, _) =>
             Task.FromResult<IReadOnlyList<ContainerStatsSample>>([]));
 
+        Assert.Equal("Not reported", model.MemoryMetric(value));
+    }
+
+    [Fact]
+    public void MemoryMetricPreservesValidatedButUnparseableRuntimeText()
+    {
+        const string value = "100000000000000000000000TiB / 1GiB";
+        var model = Create((_, _) =>
+            Task.FromResult<IReadOnlyList<ContainerStatsSample>>([]));
+
+        Assert.False(BinarySizeFormatter.TryParse(value.Split('/')[0].Trim(), out var bytes));
+        Assert.Equal(0, bytes);
         Assert.Equal(value, model.MemoryMetric(value));
+        Assert.NotEqual("0", model.MemoryMetric(value));
+    }
+
+    [Fact]
+    public void MemoryMetricAcceptsReportedWslcUnits()
+    {
+        var model = Create((_, _) =>
+            Task.FromResult<IReadOnlyList<ContainerStatsSample>>([]));
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            Assert.Equal("488.3 MiB / 953.7 MiB", model.MemoryMetric("512MB / 1GB"));
+            Assert.NotEqual("Not reported", model.MemoryMetric("1.5TB / 2TB"));
+            Assert.NotEqual("Not reported", model.MemoryMetric("3PiB"));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
+    [Fact]
+    public void RowShowsTwelveCharacterIdAndPreservesFullAccessibleIdentity()
+    {
+        const string fullId = "0123456789abcdef0123456789abcdef";
+        var row = new ContainerResourceUsageRow(fullId, "smoke", "1%", "1 MiB / 1 GiB");
+
+        Assert.Equal("0123456789ab", row.ShortId);
+        Assert.Contains(fullId, row.AccessibleName, StringComparison.Ordinal);
+        Assert.Equal(fullId, row.Id);
+    }
+
+    [Fact]
+    public async Task CopySnapshotUsesShownRowsPrivatelyWithoutReadingAgain()
+    {
+        var reads = 0;
+        var model = Create((_, _) =>
+        {
+            reads++;
+            return Task.FromResult<IReadOnlyList<ContainerStatsSample>>(
+            [
+                Sample("0123456789abcdef", "alpha", "1%", "1MiB / 1GiB"),
+                Sample("short", "beta", "2%", "0B / 1GiB")
+            ]);
+        });
+        Eligible(model);
+        await model.ReadWithConsentAsync((_, _) => Task.FromResult(true), default);
+        reads = 0;
+        var clipboard = new RecordingClipboardWriter();
+
+        Assert.True(model.CopySnapshot(clipboard));
+        Assert.Equal(
+            "alpha\t0123456789ab\t1%\t1 MiB / 1 GiB" + Environment.NewLine +
+            "beta\tshort\t2%\t0 B / 1 GiB",
+            clipboard.Text);
+        Assert.Equal(ClipboardWriteOptions.Private, clipboard.Options);
+        Assert.Equal(0, reads);
     }
 
     [Fact]
@@ -298,5 +393,18 @@ public sealed class ContainerResourceUsageViewModelTests
 
         public override DateTimeOffset GetUtcNow() =>
             new(2026, 12, 3, 12, 34, 0, TimeSpan.Zero);
+    }
+
+    private sealed class RecordingClipboardWriter : IClipboardTextWriter
+    {
+        public string Text { get; private set; } = "";
+        public ClipboardWriteOptions Options { get; private set; }
+
+        public bool TrySetText(string text, ClipboardWriteOptions options)
+        {
+            Text = text;
+            Options = options;
+            return true;
+        }
     }
 }

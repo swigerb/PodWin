@@ -3286,6 +3286,12 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ContainerResourceUsageRefresh.AutomationProperties.Name" xml:space="preserve">
     <value>Actualiser l'utilisation des ressources après confirmation</value>
   </data>
+  <data name="ContainerResourceUsageCopySnapshot.Content" xml:space="preserve">
+    <value>Copier l'instantané</value>
+  </data>
+  <data name="ContainerResourceUsageCopySnapshot.AutomationProperties.Name" xml:space="preserve">
+    <value>Copier l'instantané d'utilisation des ressources</value>
+  </data>
   <data name="ContainerResourceUsageClose.Content" xml:space="preserve">
     <value>Fermer</value>
   </data>

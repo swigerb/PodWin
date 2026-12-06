@@ -90,6 +90,22 @@ public sealed class XamlSharedStyleContractTests
     }
 
     [Fact]
+    public void ResourceUsageIdColumnShowsShortIdWithFullIdentityForTooltipAndAccessibility()
+    {
+        var dialog = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "ContainerResourceUsageDialog.xaml"));
+        var id = Assert.Single(dialog.Descendants(), element =>
+            element.Name.LocalName == "TextBlock" &&
+            (string?)element.Attribute("Grid.Column") == "1" &&
+            element.Attribute("FontFamily") is not null);
+
+        Assert.Equal("{x:Bind ShortId}", (string?)id.Attribute("Text"));
+        Assert.Equal("{x:Bind Id}", (string?)id.Attribute("ToolTipService.ToolTip"));
+        Assert.Equal("{x:Bind AccessibleName}",
+            (string?)id.Parent!.Attribute("AutomationProperties.Name"));
+    }
+
+    [Fact]
     public void StaleContainerPillsHaveThemeAwareOpacityAndArePinned()
     {
         var resources = XDocument.Load(Path.Combine(SourceTree.Root(), designResourcesPath)).Root!;

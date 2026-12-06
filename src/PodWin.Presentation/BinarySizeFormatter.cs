@@ -7,6 +7,7 @@ internal static class BinarySizeFormatter
 {
     private const decimal bytesPerKilobyte = 1024;
     private static readonly string[] units = ["KB", "MB", "GB", "TB", "PB", "EB"];
+    private static readonly string[] binaryUnits = ["B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"];
     private static readonly ConcurrentDictionary<string, (bool Success, long Bytes)> parsed = new();
 
     public static string Format(long bytes, IFormatProvider formatProvider) =>
@@ -14,6 +15,24 @@ internal static class BinarySizeFormatter
 
     public static string Format(ulong bytes, IFormatProvider formatProvider) =>
         FormatCore(bytes, formatProvider);
+
+    public static string FormatBinary(long bytes, IFormatProvider formatProvider)
+    {
+        ArgumentNullException.ThrowIfNull(formatProvider);
+        if (bytes < 0)
+            throw new ArgumentOutOfRangeException(nameof(bytes), "Byte counts must be nonnegative.");
+
+        decimal value = bytes;
+        var unitIndex = 0;
+        while (value >= bytesPerKilobyte && unitIndex < binaryUnits.Length - 1)
+        {
+            value /= bytesPerKilobyte;
+            unitIndex++;
+        }
+
+        return Math.Round(value, unitIndex == 0 ? 0 : 1, MidpointRounding.AwayFromZero)
+            .ToString(unitIndex == 0 ? "0" : "0.#", formatProvider) + " " + binaryUnits[unitIndex];
+    }
 
     public static string Format(string? size, IFormatProvider formatProvider)
     {

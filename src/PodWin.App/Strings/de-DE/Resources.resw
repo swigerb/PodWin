@@ -5520,6 +5520,8 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerResourceUsageReading.AutomationProperties.Name" xml:space="preserve"><value>Eine Momentaufnahme des Ressourcenverbrauchs wird gelesen</value></data>
   <data name="ContainerResourceUsageRefresh.Content" xml:space="preserve"><value>Aktualisieren</value></data>
   <data name="ContainerResourceUsageRefresh.AutomationProperties.Name" xml:space="preserve"><value>Ressourcenverbrauch nach Bestätigung aktualisieren</value></data>
+  <data name="ContainerResourceUsageCopySnapshot.Content" xml:space="preserve"><value>Momentaufnahme kopieren</value></data>
+  <data name="ContainerResourceUsageCopySnapshot.AutomationProperties.Name" xml:space="preserve"><value>Momentaufnahme kopieren: Ressourcenverbrauch</value></data>
   <data name="ContainerResourceUsageClose.Content" xml:space="preserve"><value>Schließen</value></data>
   <data name="ContainerResourceUsageClose.AutomationProperties.Name" xml:space="preserve"><value>Ressourcenverbrauch schließen</value></data>
   <!-- AUD-19 (Track 4) -->

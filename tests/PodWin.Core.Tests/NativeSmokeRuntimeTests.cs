@@ -491,6 +491,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Assert-Calls 0 $networkTrace", journey, StringComparison.Ordinal);
         Assert.Contains("'Not reported'", journey, StringComparison.Ordinal);
         Assert.Contains("'0.00%'", journey, StringComparison.Ordinal);
+        Assert.Contains("'0 B / 1 GiB'", journey, StringComparison.Ordinal);
         Assert.Contains("Invoke-Button 'ContainerResourceUsageRefresh'", journey, StringComparison.Ordinal);
         Assert.Contains("$statsTrace = \"$statsTrace,owned:stats\"", journey, StringComparison.Ordinal);
         Assert.Contains("Cancel dispatched zero; each confirmed read dispatched exactly once",
