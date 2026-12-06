@@ -412,8 +412,9 @@ session.
 
 Opening the tab leaves it **Idle** and reads no logs. The output area explains that
 PodWin reads logs only after an explicit **Follow**. Choose **Start following logs**
-or the standard **Follow** button to start a stream. Before it starts, PodWin rechecks
-prerequisites and the exact session ID and name. **Stop** ends the stream.
+to start a stream. Before it starts, PodWin rechecks prerequisites and the exact
+session ID and name. Once a stream starts, the top bar shows **Follow** and
+**Stop**; **Stop** ends the stream.
 
 **Options** is collapsed by default. It holds **Tail** (a whole number from zero
 through 2,147,483,647; default 200), **Timestamps** (on by default),
