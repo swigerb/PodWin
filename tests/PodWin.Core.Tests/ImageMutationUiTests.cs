@@ -159,6 +159,36 @@ public sealed class ImageMutationUiTests
     }
 
     [Fact]
+    public void RemoveConsentForAMultiTagImageListsEveryReferenceOfThatImageOnly()
+    {
+        var otherId = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        var inventory = new Inventory(
+            [],
+            [
+                new(imageId, "smoke", "latest", "1 MB"),
+                new(imageId, "smoke", "v2", "1 MB"),
+                new(otherId, "other", "latest", "1 MB")
+            ],
+            DateTimeOffset.UtcNow);
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [imageId]);
+
+        Assert.Single(plan.Targets);
+
+        var consent = ImageConsentText.Mutation(
+            LocalizationTests.English, session, inventory, plan);
+
+        Assert.Equal("Image", consent.Fields[0].Label);
+        Assert.Equal(
+            "smoke:latest (fedcba987654), smoke:v2 (fedcba987654)",
+            consent.Fields[0].Value);
+        Assert.DoesNotContain("other:", consent.Fields[0].Value, StringComparison.Ordinal);
+        Assert.Equal(
+            "Remove smoke:latest (fedcba987654), smoke:v2 (fedcba987654)?",
+            consent.Title);
+        Assert.Equal("fedcba987654: 0", consent.Fields[2].Value);
+    }
+
+    [Fact]
     public void ImageMutationDialogPassesPromptTargetCountToForceTextCalls()
     {
         var source = SourceTree.Read(@"src\PodWin.App\ImageMutationDialog.cs")
