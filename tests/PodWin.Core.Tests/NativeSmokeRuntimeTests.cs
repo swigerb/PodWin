@@ -311,7 +311,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal("NoWrap", (string?)time.Attribute("TextWrapping"));
         var timeColumn = Assert.IsType<XElement>(time.Parent)
             .Descendants().First(element => element.Name.LocalName == "ColumnDefinition");
-        Assert.Equal("Auto", (string?)timeColumn.Attribute("Width"));
+        Assert.Equal("{StaticResource PodWinSessionEventsTimeColumnWidth}",
+            (string?)timeColumn.Attribute("Width"));
         Assert.Equal("{x:Bind UtcTimestamp}", (string?)time.Attribute("ToolTipService.ToolTip"));
         Assert.Equal("{x:Bind UtcTimestamp}", (string?)time.Attribute("AutomationProperties.Name"));
         var warning = Assert.Single(document.Descendants(), element =>

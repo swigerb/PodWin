@@ -23,7 +23,6 @@
         </Grid.RowDefinitions>
         <StackPanel x:Name="DialogHeader" Spacing="{StaticResource PodWinSpaceMedium}">
             <TextBlock x:Uid="SessionEventsConsentExplanation" TextWrapping="Wrap"
-                       Visibility="{x:Bind local:SessionEventsDialog.Hidden(ViewModel.HasStartedWatch), Mode=OneWay}"
                        Style="{StaticResource BodyTextBlockStyle}" />
             <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}" RowSpacing="{StaticResource PodWinSpaceSmall}">
                 <Grid.ColumnDefinitions>
@@ -69,9 +68,9 @@
         <Grid x:Name="EventColumns" Grid.Row="1" Padding="{StaticResource PodWinListRowPadding}"
               ColumnSpacing="{StaticResource PodWinSpaceMedium}">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="{StaticResource PodWinSessionEventsTimeColumnWidth}" />
+                <ColumnDefinition Width="{StaticResource PodWinSessionEventsTypeColumnWidth}" />
+                <ColumnDefinition Width="{StaticResource PodWinSessionEventsTargetColumnWidth}" />
             </Grid.ColumnDefinitions>
             <TextBlock x:Uid="SessionEventsTimeHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
             <TextBlock Grid.Column="1" x:Uid="SessionEventsTypeHeader"
@@ -88,14 +87,19 @@
                   AutomationProperties.AutomationId="SessionEventsList"
                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                   ScrollViewer.HorizontalScrollMode="Disabled">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="Padding" Value="{StaticResource PodWinListRowPadding}" />
+                </Style>
+            </ListView.ItemContainerStyle>
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="presentation:SessionEventRow">
-                    <Grid Padding="{StaticResource PodWinListRowPadding}"
-                          ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                    <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="{StaticResource PodWinSessionEventsTimeColumnWidth}" />
+                            <ColumnDefinition Width="{StaticResource PodWinSessionEventsTypeColumnWidth}" />
+                            <ColumnDefinition Width="{StaticResource PodWinSessionEventsTargetColumnWidth}" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="{x:Bind LocalTime}" FontFamily="{StaticResource PodWinMonospaceFont}"
                                    Style="{StaticResource PodWinCaptionStyle}" TextWrapping="NoWrap"

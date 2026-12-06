@@ -18,7 +18,7 @@ public sealed record SessionEventRow(string LocalTime, string UtcTimestamp, stri
             : checked(unixSeconds * 1_000);
         var utc = DateTimeOffset.FromUnixTimeMilliseconds(milliseconds);
         var local = TimeZoneInfo.ConvertTime(utc, localTimeZone);
-        return (local.ToString("HH:mm:ss.fff", culture),
+        return (local.ToString("HH':'mm':'ss'.'fff", culture),
             utc.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture));
     }
 }
