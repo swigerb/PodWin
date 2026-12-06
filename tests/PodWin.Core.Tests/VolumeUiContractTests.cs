@@ -376,6 +376,9 @@ public sealed class VolumeUiContractTests
                 RuntimeArchitecture.X64, RuntimeChannel.Direct));
         var consent = VolumeConsentText.Remove(LocalizationTests.English, summary, plan);
         Assert.DoesNotContain(consent.Title, consent.Explanation);
+        var body = string.Join(Environment.NewLine,
+            consent.Fields.Select(field => $"{field.Label}: {field.Value}").Append(consent.Explanation));
+        Assert.DoesNotContain(consent.Title, body);
     }
 
     private static List<string> VolumePageErrors(XDocument page)

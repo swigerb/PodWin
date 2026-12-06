@@ -5543,9 +5543,11 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ImagesRemoveExplanationOne" xml:space="preserve"><value>Esta imagen concreta se eliminará de forma permanente. Esta acción no se puede deshacer. De forma predeterminada, no se usa la opción forzada; si la imagen está en uso, se rechaza la eliminación a menos que seleccione la casilla de forzado.</value></data>
   <data name="ImagesRemoveForceExplanation" xml:space="preserve"><value>Estas imágenes concretas se eliminarán de forma permanente y no se podrán recuperar. Está permitiendo explícitamente --force porque una imagen está en uso o se desconoce su uso.</value></data>
   <data name="ImagesRemoveForceExplanationOne" xml:space="preserve"><value>Esta imagen concreta se eliminará de forma permanente y no se podrá recuperar. Está permitiendo explícitamente --force porque la imagen está en uso o se desconoce su uso.</value></data>
-  <data name="ImagesRemoveForceOption" xml:space="preserve"><value>Eliminar también si los contenedores usan esta imagen o se desconoce su uso. Esto omite la protección de imágenes en uso.</value></data>
+  <data name="ImagesRemoveForceOption" xml:space="preserve"><value>Eliminar también si los contenedores usan estas imágenes o se desconoce su uso. Esto omite la protección de imágenes en uso.</value></data>
+  <data name="ImagesRemoveForceOptionOne" xml:space="preserve"><value>Eliminar también si los contenedores usan esta imagen o se desconoce su uso. Esto omite la protección de imágenes en uso.</value></data>
   <data name="ImagesPruneExplanation" xml:space="preserve"><value>Todas las imágenes concretas enumeradas en esta vista previa se eliminarán de forma permanente y no se podrán recuperar. No se usará la opción forzada ni se eliminará ninguna otra imagen.</value></data>
-  <data name="ImagesRemoveConfirm" xml:space="preserve"><value>Eliminar imagen</value></data>
+  <data name="ImagesRemoveConfirm" xml:space="preserve"><value>Eliminar imágenes</value></data>
+  <data name="ImagesRemoveConfirmOne" xml:space="preserve"><value>Eliminar imagen</value></data>
   <data name="ImagesRemoveUnavailableCapability" xml:space="preserve"><value>La eliminación de imágenes no está disponible para este dispositivo, la versión de WSLc o el estado actual del inventario.</value></data>
   <data name="ImagesRemoveUnavailableLoading" xml:space="preserve"><value>La eliminación de imágenes no está disponible mientras se carga el inventario.</value></data>
   <data name="ImagesRemoveUnavailableStale" xml:space="preserve"><value>La eliminación de imágenes no está disponible porque el inventario actual está desactualizado o no se pudo leer.</value></data>

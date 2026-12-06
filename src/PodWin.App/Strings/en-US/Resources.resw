@@ -1666,9 +1666,11 @@ Metadata:
   <data name="ImagesRemoveExplanationOne" xml:space="preserve"><value>This exact image will be permanently removed. This action cannot be undone. By default, no force option is used; if the image is in use, removal is refused unless you select the force checkbox.</value></data>
   <data name="ImagesRemoveForceExplanation" xml:space="preserve"><value>These exact images will be permanently removed and cannot be undone. You are explicitly allowing --force because an image is in use or its usage is unknown.</value></data>
   <data name="ImagesRemoveForceExplanationOne" xml:space="preserve"><value>This exact image will be permanently removed and cannot be undone. You are explicitly allowing --force because the image is in use or its usage is unknown.</value></data>
-  <data name="ImagesRemoveForceOption" xml:space="preserve"><value>Also remove if containers use this image or its usage is unknown. This bypasses in-use protection.</value></data>
+  <data name="ImagesRemoveForceOption" xml:space="preserve"><value>Also remove if containers use these images or their usage is unknown. This bypasses in-use protection.</value></data>
+  <data name="ImagesRemoveForceOptionOne" xml:space="preserve"><value>Also remove if containers use this image or its usage is unknown. This bypasses in-use protection.</value></data>
   <data name="ImagesPruneExplanation" xml:space="preserve"><value>Every exact image listed in this preview will be permanently removed and cannot be undone. No force option will be used; no other image will be removed.</value></data>
-  <data name="ImagesRemoveConfirm" xml:space="preserve"><value>Remove image</value></data>
+  <data name="ImagesRemoveConfirm" xml:space="preserve"><value>Remove images</value></data>
+  <data name="ImagesRemoveConfirmOne" xml:space="preserve"><value>Remove image</value></data>
   <data name="ImagesRemoveUnavailableCapability" xml:space="preserve"><value>Image removal is unavailable for this device, WSLc version, or current inventory state.</value></data>
   <data name="ImagesRemoveUnavailableLoading" xml:space="preserve"><value>Image removal is unavailable while inventory is loading.</value></data>
   <data name="ImagesRemoveUnavailableStale" xml:space="preserve"><value>Image removal is unavailable because the current inventory is stale or could not be read.</value></data>

@@ -4107,12 +4107,18 @@ Metadaten:
     <value>Dieses genau bestimmte Image wird dauerhaft entfernt und kann nicht wiederhergestellt werden. Sie erlauben ausdrücklich --force, da das Image verwendet wird oder seine Verwendung unbekannt ist.</value>
   </data>
   <data name="ImagesRemoveForceOption" xml:space="preserve">
+    <value>Auch entfernen, wenn Container diese Images verwenden oder ihre Verwendung unbekannt ist. Dadurch wird der Schutz für verwendete Images umgangen.</value>
+  </data>
+  <data name="ImagesRemoveForceOptionOne" xml:space="preserve">
     <value>Auch entfernen, wenn Container dieses Image verwenden oder seine Verwendung unbekannt ist. Dadurch wird der Schutz für verwendete Images umgangen.</value>
   </data>
   <data name="ImagesPruneExplanation" xml:space="preserve">
     <value>Jedes in dieser Vorschau aufgeführte Image wird dauerhaft entfernt und kann nicht wiederhergestellt werden. Es wird keine Force-Option verwendet; kein anderes Image wird entfernt.</value>
   </data>
   <data name="ImagesRemoveConfirm" xml:space="preserve">
+    <value>Images entfernen</value>
+  </data>
+  <data name="ImagesRemoveConfirmOne" xml:space="preserve">
     <value>Image entfernen</value>
   </data>
   <data name="ImagesRemoveUnavailableCapability" xml:space="preserve">

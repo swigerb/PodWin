@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using PodWin.Core;
 using PodWin.Presentation;
 
@@ -25,11 +26,12 @@ public sealed class ImageMutationUiTests
 
         Assert.Equal("Cancel", consent.CloseButton);
         Assert.Equal("Remove with force", consent.PrimaryButton);
-        Assert.Equal("fedcba987654 smoke:latest", consent.Fields[0].Value);
+        Assert.Equal("smoke:latest (fedcba987654)", consent.Fields[0].Value);
+        Assert.True(consent.Fields[0].Monospace);
         Assert.Equal("UI smoke", consent.Fields[1].Value);
         Assert.Equal("fedcba987654: 1", consent.Fields[2].Value);
         Assert.Equal("Yes (--force)", consent.Fields[3].Value);
-        Assert.Contains("fedcba987654 smoke:latest", consent.Title, StringComparison.Ordinal);
+        Assert.Contains("smoke:latest (fedcba987654)", consent.Title, StringComparison.Ordinal);
         Assert.Contains("--force", consent.Explanation, StringComparison.Ordinal);
     }
 
@@ -89,6 +91,13 @@ public sealed class ImageMutationUiTests
 
         Assert.Equal("Image", consent.Fields[0].Label);
         Assert.Equal("In use by", consent.Fields[2].Label);
+        Assert.Equal("Remove image", consent.PrimaryButton);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ImagesRemoveForceOptionOne"),
+            ImageConsentText.RemoveForceOption(LocalizationTests.English, 1));
+        Assert.Equal(
+            "Remove smoke:latest (fedcba987654)?",
+            consent.Title);
         Assert.Equal(
             LocalizationTests.English.GetString("ImagesRemoveExplanationOne"),
             consent.Explanation);
@@ -124,6 +133,13 @@ public sealed class ImageMutationUiTests
 
         Assert.Equal("Images", consent.Fields[0].Label);
         Assert.Equal("In use by", consent.Fields[2].Label);
+        Assert.Equal("Remove images", consent.PrimaryButton);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ImagesRemoveForceOption"),
+            ImageConsentText.RemoveForceOption(LocalizationTests.English, 2));
+        Assert.Equal(
+            "Remove smoke:latest (fedcba987654), other:v1 (aaaaaaaaaaaa)?",
+            consent.Title);
         Assert.Equal(
             LocalizationTests.English.GetString("ImagesRemoveExplanation"),
             consent.Explanation);
@@ -133,6 +149,58 @@ public sealed class ImageMutationUiTests
         Assert.Equal(
             LocalizationTests.English.GetString("ImagesRemoveForceExplanation"),
             forced.Explanation);
+
+        var notForced = ImageConsentText.WithRemoveForce(
+            LocalizationTests.English, forced, false, 2);
+        Assert.Equal("Remove images", notForced.PrimaryButton);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ImagesRemoveExplanation"),
+            notForced.Explanation);
+    }
+
+    [Fact]
+    public void NewImageRemoveResourcesAreLocalizedInEveryLocale()
+    {
+        var keys = new[]
+        {
+            "ImagesRemoveForceOption", "ImagesRemoveForceOptionOne",
+            "ImagesRemoveConfirm", "ImagesRemoveConfirmOne"
+        };
+        var resourceRoot = Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "Strings");
+        var english = Resources(resourceRoot, "en-US");
+
+        foreach (var locale in new[] { "de-DE", "es-ES", "fr-FR", "ja-JP" })
+        {
+            var localized = Resources(resourceRoot, locale);
+            foreach (var key in keys)
+            {
+                Assert.False(string.IsNullOrWhiteSpace(localized[key]), $"{locale}: {key}");
+                Assert.NotEqual(english[key], localized[key]);
+            }
+        }
+    }
+
+    [Fact]
+    public void ImageReferenceValueUsesTheSharedMonospaceFontContract()
+    {
+        var text = SourceTree.Read(@"src\PodWin.Presentation\ImageConsentText.cs")
+            .ReplaceLineEndings("\n");
+        var layout = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "ConsentLayoutView.xaml"));
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var fontSetter = Assert.Single(layout.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Key") ==
+                "ConsentFieldMonospaceValueStyle")
+            .Descendants().Single(element =>
+                element.Name.LocalName == "Setter" &&
+                (string?)element.Attribute("Property") == "FontFamily");
+
+        Assert.Contains(
+            "string.Join(Environment.NewLine, targets), Monospace: true)",
+            text, StringComparison.Ordinal);
+        Assert.Equal("{StaticResource PodWinMonospaceFont}",
+            (string?)fontSetter.Attribute("Value"));
     }
 
     [Fact]
@@ -428,6 +496,13 @@ public sealed class ImageMutationUiTests
         Assert.Equal(expected, ImageMutationResultMapping.ForceSelected(isChecked));
     }
 
+    private static Dictionary<string, string> Resources(string root, string locale) =>
+        XDocument.Load(Path.Combine(root, locale, "Resources.resw"))
+            .Root!.Elements("data")
+            .ToDictionary(
+                data => (string)data.Attribute("name")!,
+                data => (string)data.Element("value")!);
+
     [Theory]
     [InlineData(ImageMutationErrorCodes.InUse, "ImagesMutationItemInUse")]
     [InlineData(ImageMutationErrorCodes.ImageNotFound, "ImagesMutationItemMissing")]
@@ -527,7 +602,7 @@ public sealed class ImageMutationUiTests
         var consent = ImageConsentText.Mutation(
             LocalizationTests.English, new(69, "UI smoke"), inventory, plan);
 
-        Assert.Equal("aaaaaaaaaaaa <none>:<none>\nfedcba987654 <none>:<none>",
+        Assert.Equal("<none>:<none> (aaaaaaaaaaaa)\n<none>:<none> (fedcba987654)",
             consent.Fields[0].Value.ReplaceLineEndings("\n"));
         Assert.Equal("aaaaaaaaaaaa: 0\nfedcba987654: 0",
             consent.Fields[2].Value.ReplaceLineEndings("\n"));
