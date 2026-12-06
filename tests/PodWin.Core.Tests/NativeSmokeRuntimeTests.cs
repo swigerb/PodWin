@@ -6922,19 +6922,331 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
-    public void RowDoubleClickPinsAimAtTheFlowAwareRowBody()
+    public async Task RowDoubleClickPinsAimAtTheFlowAwareRowBody()
     {
         var script = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
             .ReplaceLineEndings("\n");
 
         Assert.Equal(0, Regex.Count(script, @"Invoke-PointerDoubleClick \(\[int\]\(\$\w+\.Left \+ 12\)\)"));
-        var volumes = FunctionBody(script, "function Assert-VolumesJourney {");
-        Assert.Contains("$volumeRowPoint = Get-RowBodyPointerPoint $smokeVolumeBounds", volumes, StringComparison.Ordinal);
-        Assert.Contains("Invoke-PointerDoubleClick $volumeRowPoint.X $volumeRowPoint.Y", volumes, StringComparison.Ordinal);
-        var images = FunctionBody(script, "function Assert-DialogGeometryJourney {");
-        Assert.Contains("$imageRowPoint = Get-RowBodyPointerPoint $rowBounds", images, StringComparison.Ordinal);
-        Assert.Contains("Invoke-PointerDoubleClick $imageRowPoint.X $imageRowPoint.Y", images, StringComparison.Ordinal);
+
+        var contract = """
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref]$tokens, [ref]$errors)
+            if ($errors.Count -ne 0) {
+                throw "Harness parse failed: $($errors -join '; ')"
+            }
+
+            $helpers = @($ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                    $node.Name -ieq 'Get-RowBodyPointerPoint'
+            }, $true))
+            if ($helpers.Count -ne 1) {
+                throw "Helper uniqueness check failed at line $($ast.Extent.StartLineNumber): expected exactly one Get-RowBodyPointerPoint function, found $($helpers.Count)"
+            }
+
+            $volumeScopes = @($ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                    $node.Name -ieq 'Assert-VolumesJourney'
+            }, $true))
+            if ($volumeScopes.Count -ne 1) {
+                throw "Volume scope check failed: expected exactly one Assert-VolumesJourney function, found $($volumeScopes.Count)"
+            }
+            $volume = $volumeScopes[0]
+
+            $volumeCalls = @($volume.Body.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -ceq 'Invoke-PointerDoubleClick'
+            }, $true) | Where-Object {
+                (($_.Extent.Text -replace '\s+', ' ').Trim()) -ceq
+                    'Invoke-PointerDoubleClick $volumeRowPoint.X $volumeRowPoint.Y'
+            })
+            if ($volumeCalls.Count -ne 1) {
+                $bad = @($volume.Body.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.CommandAst] -and
+                        $node.GetCommandName() -ceq 'Invoke-PointerDoubleClick'
+                }, $true) | Select-Object -First 1)
+                $line = if ($bad.Count -ne 0) { $bad[0].Extent.StartLineNumber } else { $volume.Extent.StartLineNumber }
+                throw "Volume call check failed at line ${line}: expected exactly one canonical Invoke-PointerDoubleClick $volumeRowPoint.X $volumeRowPoint.Y"
+            }
+            $volumeCall = $volumeCalls[0]
+
+            $volumeAssignments = @($volume.Body.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst]
+            }, $true) | Where-Object {
+                $left = $_.Left
+                while ($left -is [System.Management.Automation.Language.ConvertExpressionAst]) {
+                    $left = $left.Child
+                }
+                $left -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                    $left.VariablePath.UserPath -ceq 'volumeRowPoint'
+            })
+            if ($volumeAssignments.Count -ne 1) {
+                $bad = if ($volumeAssignments.Count -ne 0) { $volumeAssignments[0] } else { $volume }
+                throw "Volume point assignment check failed at line $($bad.Extent.StartLineNumber): expected exactly one assignment to volumeRowPoint"
+            }
+            $volumePoint = $volumeAssignments[0]
+            $volumePointRight = (($volumePoint.Right.Extent.Text -replace '\s+', ' ').Trim())
+            if ($volumePointRight -cne 'Get-RowBodyPointerPoint $smokeVolumeBounds') {
+                throw "Volume point assignment right-side check failed at line $($volumePoint.Extent.StartLineNumber): $($volumePoint.Extent.Text)"
+            }
+            if ($volumePoint.Extent.StartOffset -ge $volumeCall.Extent.StartOffset) {
+                throw "Volume assignment order check failed at line $($volumePoint.Extent.StartLineNumber): point assignment must start before call"
+            }
+
+            $volumeBounds = @($volume.Body.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst]
+            }, $true) | Where-Object {
+                (($_.Extent.Text -replace '\s+', ' ').Trim()) -ceq
+                    '$smokeVolumeBounds = $smokeVolume.Current.BoundingRectangle'
+            })
+            if ($volumeBounds.Count -ne 1) {
+                $bad = if ($volumeBounds.Count -ne 0) { $volumeBounds[0] } else { $volume }
+                throw "Volume bounds order check failed at line $($bad.Extent.StartLineNumber): expected exactly one canonical smokeVolume bounds assignment"
+            }
+            if ($volumeBounds[0].Extent.StartOffset -ge $volumePoint.Extent.StartOffset) {
+                throw "Volume bounds order check failed at line $($volumeBounds[0].Extent.StartLineNumber): bounds assignment must precede point assignment"
+            }
+
+            $imageWaits = @($ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -ceq 'Wait-ForUi'
+            }, $true) | Where-Object {
+                $_.CommandElements | Where-Object {
+                    $_ -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
+                        $_.Value -ceq 'the smoke image row before double-tap'
+                }
+            })
+            if ($imageWaits.Count -ne 1) {
+                throw "Image start anchor check failed: expected exactly one Wait-ForUi anchor for 'the smoke image row before double-tap', found $($imageWaits.Count)"
+            }
+            $imageDetailsWaits = @($ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -ceq 'Wait-ForUi'
+            }, $true) | Where-Object {
+                $_.CommandElements | Where-Object {
+                    $_ -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
+                        $_.Value -ceq 'Image details after a row double-tap'
+                }
+            })
+            if ($imageDetailsWaits.Count -ne 1) {
+                throw "Image end anchor check failed: expected exactly one Wait-ForUi anchor for 'Image details after a row double-tap', found $($imageDetailsWaits.Count)"
+            }
+            $windowStart = $imageWaits[0].Extent.EndOffset
+            $windowEnd = $imageDetailsWaits[0].Extent.StartOffset
+
+            $imageCalls = @($ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -ceq 'Invoke-PointerDoubleClick'
+            }, $true) | Where-Object {
+                $_.Extent.StartOffset -ge $windowStart -and
+                    $_.Extent.EndOffset -le $windowEnd -and
+                    (($_.Extent.Text -replace '\s+', ' ').Trim()) -ceq
+                        'Invoke-PointerDoubleClick $imageRowPoint.X $imageRowPoint.Y'
+            })
+            if ($imageCalls.Count -ne 1) {
+                $line = if ($imageCalls.Count -ne 0) { $imageCalls[0].Extent.StartLineNumber } else { $imageWaits[0].Extent.StartLineNumber }
+                throw "Image call check failed at line ${line}: window must contain exactly one canonical Invoke-PointerDoubleClick $imageRowPoint.X $imageRowPoint.Y"
+            }
+            $imageCall = $imageCalls[0]
+
+            $imageAssignments = @($ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst]
+            }, $true) | Where-Object {
+                $_.Extent.StartOffset -ge $windowStart -and $_.Extent.EndOffset -le $windowEnd
+            } | Where-Object {
+                $left = $_.Left
+                while ($left -is [System.Management.Automation.Language.ConvertExpressionAst]) {
+                    $left = $left.Child
+                }
+                $left -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                    $left.VariablePath.UserPath -ceq 'imageRowPoint'
+            })
+            if ($imageAssignments.Count -ne 1) {
+                $bad = if ($imageAssignments.Count -ne 0) { $imageAssignments[0] } else { $imageWaits[0] }
+                throw "Image point assignment check failed at line $($bad.Extent.StartLineNumber): window must contain exactly one assignment to imageRowPoint"
+            }
+            $imagePoint = $imageAssignments[0]
+            $imagePointRight = (($imagePoint.Right.Extent.Text -replace '\s+', ' ').Trim())
+            if ($imagePointRight -cne 'Get-RowBodyPointerPoint $rowBounds') {
+                throw "Image point assignment right-side check failed at line $($imagePoint.Extent.StartLineNumber): $($imagePoint.Extent.Text)"
+            }
+            if ($imagePoint.Extent.StartOffset -ge $imageCall.Extent.StartOffset) {
+                throw "Image assignment order check failed at line $($imagePoint.Extent.StartLineNumber): point assignment must start before call"
+            }
+
+            $imageBounds = @($ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst]
+            }, $true) | Where-Object {
+                $_.Extent.StartOffset -ge $windowStart -and $_.Extent.EndOffset -le $windowEnd -and
+                    (($_.Extent.Text -replace '\s+', ' ').Trim()) -ceq
+                        '$rowBounds = $imageRow.Current.BoundingRectangle'
+            })
+            if ($imageBounds.Count -ne 1) {
+                throw "Image bounds order check failed at line $($imageWaits[0].Extent.StartLineNumber): window must contain exactly one canonical rowBounds assignment"
+            }
+            if ($imageBounds[0].Extent.StartOffset -ge $imagePoint.Extent.StartOffset) {
+                throw "Image bounds order check failed at line $($imageBounds[0].Extent.StartLineNumber): bounds assignment must precede point assignment"
+            }
+
+            foreach ($site in @(
+                @{ Name = 'Volume'; Scope = $volume.Body; Root = $volume.Body; Call = $volumeCall; Point = $volumePoint; Start = $volume.Extent.StartOffset; End = $volumeCall.Extent.StartOffset }
+            )) {
+                foreach ($pin in @($site.Call, $site.Point)) {
+                    $ancestor = $pin.Parent
+                    while ($null -ne $ancestor -and $ancestor -ne $site.Root) {
+                        if ($ancestor -isnot [System.Management.Automation.Language.PipelineAst] -and
+                            $ancestor -isnot [System.Management.Automation.Language.StatementBlockAst] -and
+                            $ancestor -isnot [System.Management.Automation.Language.NamedBlockAst]) {
+                            throw "$($site.Name) liveness check failed at line $($pin.Extent.StartLineNumber): ancestor $($ancestor.GetType().Name) is not live"
+                        }
+                        $ancestor = $ancestor.Parent
+                    }
+                }
+                $terminators = @($site.Scope.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.ReturnStatementAst] -or
+                        $node -is [System.Management.Automation.Language.ThrowStatementAst] -or
+                        $node -is [System.Management.Automation.Language.ExitStatementAst] -or
+                        $node -is [System.Management.Automation.Language.BreakStatementAst] -or
+                        $node -is [System.Management.Automation.Language.ContinueStatementAst]
+                }, $true) | Where-Object {
+                    $_.Extent.StartOffset -ge $site.Start -and $_.Extent.StartOffset -lt $site.End
+                } | Where-Object {
+                    $node = $_
+                    $inScriptBlock = $false
+                    $ancestor = $node.Parent
+                    while ($null -ne $ancestor -and $ancestor -ne $site.Root) {
+                        if ($ancestor -is [System.Management.Automation.Language.ScriptBlockAst]) {
+                            $inScriptBlock = $true
+                            break
+                        }
+                        $ancestor = $ancestor.Parent
+                    }
+                    -not $inScriptBlock
+                })
+                $badTerminators = @($terminators | Where-Object {
+                    $node = $_
+                    if ($node -isnot [System.Management.Automation.Language.ThrowStatementAst]) { $true }
+                    else {
+                        $allowedThrow = $false
+                        foreach ($ifNode in @($site.Scope.FindAll({
+                            param($candidate)
+                            $candidate -is [System.Management.Automation.Language.IfStatementAst]
+                        }, $true))) {
+                            foreach ($clause in @($ifNode.Clauses)) {
+                                foreach ($statement in $clause.Item2.Statements) {
+                                    if ($statement -is [System.Management.Automation.Language.ThrowStatementAst] -and
+                                        $statement.Extent.StartOffset -eq $node.Extent.StartOffset) {
+                                        $allowedThrow = $true
+                                    }
+                                }
+                            }
+                        }
+                        -not $allowedThrow
+                    }
+                })
+                if ($badTerminators.Count -ne 0) {
+                    $bad = $badTerminators[0]
+                    throw "$($site.Name) preceding terminator check failed at line $($bad.Extent.StartLineNumber): $($bad.Extent.Text)"
+                }
+            }
+
+            $imageTry = @($ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.TryStatementAst] -and
+                    $node.Extent.StartOffset -le $imageCall.Extent.StartOffset -and
+                    $node.Extent.EndOffset -ge $imageCall.Extent.EndOffset
+            }, $true))
+            if ($imageTry.Count -ne 1) {
+                throw "Image liveness check failed at line $($imageCall.Extent.StartLineNumber): expected exactly one enclosing TryStatementAst"
+            }
+            $imageRoot = $imageTry[0].Body
+            foreach ($pin in @($imageCall, $imagePoint)) {
+                $ancestor = $pin.Parent
+                while ($null -ne $ancestor -and $ancestor -ne $imageRoot) {
+                    if ($ancestor -isnot [System.Management.Automation.Language.PipelineAst] -and
+                        $ancestor -isnot [System.Management.Automation.Language.StatementBlockAst] -and
+                        $ancestor -isnot [System.Management.Automation.Language.NamedBlockAst] -and
+                        $ancestor -isnot [System.Management.Automation.Language.TryStatementAst]) {
+                        throw "Image liveness check failed at line $($pin.Extent.StartLineNumber): ancestor $($ancestor.GetType().Name) is not live"
+                    }
+                    $ancestor = $ancestor.Parent
+                }
+            }
+            $imageTerminators = @($imageRoot.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.ReturnStatementAst] -or
+                    $node -is [System.Management.Automation.Language.ThrowStatementAst] -or
+                    $node -is [System.Management.Automation.Language.ExitStatementAst] -or
+                    $node -is [System.Management.Automation.Language.BreakStatementAst] -or
+                    $node -is [System.Management.Automation.Language.ContinueStatementAst]
+            }, $true) | Where-Object {
+                $_.Extent.StartOffset -ge $windowStart -and $_.Extent.StartOffset -lt $imageCall.Extent.StartOffset
+            })
+            $badImageTerminators = @($imageTerminators | Where-Object {
+                $node = $_
+                if ($node -isnot [System.Management.Automation.Language.ThrowStatementAst]) { $true }
+                else {
+                    $allowedThrow = $false
+                    foreach ($ifNode in @($imageRoot.FindAll({
+                        param($candidate)
+                        $candidate -is [System.Management.Automation.Language.IfStatementAst]
+                    }, $true))) {
+                        foreach ($clause in @($ifNode.Clauses)) {
+                            foreach ($statement in $clause.Item2.Statements) {
+                                if ($statement -is [System.Management.Automation.Language.ThrowStatementAst] -and
+                                    $statement.Extent.StartOffset -eq $node.Extent.StartOffset) {
+                                    $allowedThrow = $true
+                                }
+                            }
+                        }
+                    }
+                    -not $allowedThrow
+                }
+            })
+            if ($badImageTerminators.Count -ne 0) {
+                $bad = $badImageTerminators[0]
+                throw "Image preceding terminator check failed at line $($bad.Extent.StartLineNumber): $($bad.Extent.Text)"
+            }
+            """;
+
+        var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(
+            Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        start.Environment["PODWIN_HARNESS"] = Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+        foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", contract })
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using var process = System.Diagnostics.Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        await process.WaitForExitAsync(cancellation.Token);
+        Assert.True(
+            process.ExitCode == 0,
+            $"PowerShell 5.1 row double-click AST contract failed:\n{await error}\n{await output}");
     }
 
     [Fact]
