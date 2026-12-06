@@ -854,15 +854,34 @@ public sealed class ResponsivePageSourceContractTests
             (string?)element.Attribute(xaml + "Key") == "PodWinEnvironmentTwoColumnMinWidth");
         Assert.Equal("640", token.Value);
 
-        var code = SourceTree.Read(@"src\PodWin.App\EnvironmentPage.xaml.cs");
-        Assert.Contains("EnvironmentTileLayout.UseTwoColumns(", code, StringComparison.Ordinal);
-        Assert.Contains("uiSettings.TextScaleFactor,", code, StringComparison.Ordinal);
-        Assert.Contains("(double)TileGrid.Tag", code, StringComparison.Ordinal);
-        Assert.Contains("DispatcherQueue.TryEnqueue(UpdateTileLayoutForCurrentWidth);", code, StringComparison.Ordinal);
+        var code = SourceTree.ReadCode(@"src\PodWin.App\EnvironmentPage.xaml.cs");
+        Assert.Contains("private void TileGrid_SizeChanged(object sender, SizeChangedEventArgs e)", code, StringComparison.Ordinal);
+        Assert.Contains("private void UpdateTileLayout(double availableWidth)", code, StringComparison.Ordinal);
+        Assert.Contains("protected override void OnNavigatedTo(NavigationEventArgs e)", code, StringComparison.Ordinal);
+        Assert.Contains("private void TextScaleFactor_Changed(UISettings sender, object args)", code, StringComparison.Ordinal);
         Assert.DoesNotContain(">= 640", code, StringComparison.Ordinal);
 
-        var navigatedTo = ExtractMethodBody(code, "protected override void OnNavigatedTo(NavigationEventArgs e)");
+        var sizeChanged = NormalizeWhitespace(
+            ExtractMethodBody(code, "private void TileGrid_SizeChanged(object sender, SizeChangedEventArgs e)"));
+        Assert.Equal("UpdateTileLayout(e.NewSize.Width);", sizeChanged, StringComparer.Ordinal);
+
+        var updateLayout = NormalizeWhitespace(
+            ExtractMethodBody(code, "private void UpdateTileLayout(double availableWidth)"));
+        Assert.Contains(
+            "EnvironmentTileLayout.UseTwoColumns(availableWidth,uiSettings.TextScaleFactor,(double)TileGrid.Tag)",
+            updateLayout,
+            StringComparison.Ordinal);
+
+        var navigatedTo = NormalizeWhitespace(
+            ExtractMethodBody(code, "protected override void OnNavigatedTo(NavigationEventArgs e)"));
         Assert.Contains("UpdateTileLayoutForCurrentWidth();", navigatedTo, StringComparison.Ordinal);
+
+        var textScaleChanged = NormalizeWhitespace(
+            ExtractMethodBody(code, "private void TextScaleFactor_Changed(UISettings sender, object args)"));
+        Assert.Contains(
+            "DispatcherQueue.TryEnqueue(UpdateTileLayoutForCurrentWidth);",
+            textScaleChanged,
+            StringComparison.Ordinal);
     }
 
     private static IEnumerable<XElement> ContentChildren(XElement element) =>
