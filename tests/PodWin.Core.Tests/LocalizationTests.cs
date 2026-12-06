@@ -2613,6 +2613,46 @@ public sealed class LocalizationTests
     }
 
     [Fact]
+    public void CommandPaletteKeyboardLegendStaysCompactAndFullyAccessibleInEveryLocale()
+    {
+        var strings = Path.Combine(RepositoryRoot(), "src", "PodWin.App", "Strings");
+        var english = ReadResources(Path.Combine(strings, "en-US", "Resources.resw"));
+        foreach (var locale in new[] { "en-US", "de-DE", "es-ES", "fr-FR", "ja-JP" })
+        {
+            var localized = ReadResources(Path.Combine(strings, locale, "Resources.resw"));
+            var legend = localized["CommandPaletteKeyboardLegend.Text"];
+            var help = localized["CommandPaletteResults.AutomationProperties.HelpText"];
+            var tooltip = localized["CommandPaletteKeyboardLegend.ToolTipService.ToolTip"];
+            var searchHelp = localized["CommandPaletteSearch.AutomationProperties.HelpText"];
+
+            Assert.False(string.IsNullOrWhiteSpace(legend), locale);
+            Assert.False(string.IsNullOrWhiteSpace(help), locale);
+            Assert.False(string.IsNullOrWhiteSpace(tooltip), locale);
+            Assert.False(string.IsNullOrWhiteSpace(searchHelp), locale);
+            Assert.Equal(help, tooltip);
+            Assert.Contains("↑↓", legend, StringComparison.Ordinal);
+            Assert.Contains("·", legend, StringComparison.Ordinal);
+            Assert.DoesNotContain("。", legend, StringComparison.Ordinal);
+            Assert.DoesNotContain(".", legend, StringComparison.Ordinal);
+            Assert.DoesNotContain("!", legend, StringComparison.Ordinal);
+            Assert.DoesNotContain("?", legend, StringComparison.Ordinal);
+            Assert.DoesNotContain("！", legend, StringComparison.Ordinal);
+            Assert.DoesNotContain("？", legend, StringComparison.Ordinal);
+            Assert.True(legend.Length < help.Length, $"{locale}: compact legend must be shorter than help.");
+            if (locale != "en-US")
+            {
+                Assert.NotEqual(english["CommandPaletteKeyboardLegend.Text"], legend);
+                Assert.NotEqual(
+                    english["CommandPaletteResults.AutomationProperties.HelpText"], help);
+                Assert.NotEqual(
+                    english["CommandPaletteKeyboardLegend.ToolTipService.ToolTip"], tooltip);
+                Assert.NotEqual(
+                    english["CommandPaletteSearch.AutomationProperties.HelpText"], searchHelp);
+            }
+        }
+    }
+
+    [Fact]
     public void ShellSessionStatusTextComesFromResourcesWithItsEnglishWording()
     {
         var expected = new (string Key, string English)[]
@@ -3197,6 +3237,11 @@ public sealed class LocalizationTests
     }
 
     private static readonly string[] scannedProjects = ["PodWin.App", "PodWin.Presentation"];
+
+    private static Dictionary<string, string> ReadResources(string path) =>
+        XDocument.Load(path).Root!.Elements("data").ToDictionary(
+            element => (string)element.Attribute("name")!,
+            element => (string)element.Element("value")!);
 
     private static string RepositoryRoot()
     {

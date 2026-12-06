@@ -285,10 +285,8 @@ public sealed class CommandPaletteTests
         Assert.Equal("{Binding Source={StaticResource GroupedResults}}", (string?)resultsList.Attribute("ItemsSource"));
         Assert.Equal("{StaticResource PodWinCommandPaletteResultsMaxHeight}",
             (string?)resultsList.Attribute("MaxHeight"));
-        var resourceDoubles = dialog.Root.Elements(presentation + "ContentDialog.Resources")
-            .Elements(xaml + "Double")
-            .ToDictionary(element => (string)element.Attribute(xaml + "Key")!, element => element.Value);
-        Assert.Equal("444", resourceDoubles["PodWinCommandPaletteResultsMaxHeight"]);
+        Assert.DoesNotContain(dialog.Root.Elements(presentation + "ContentDialog.Resources").Elements(),
+            element => (string?)element.Attribute(xaml + "Key") == "PodWinCommandPaletteResultsMaxHeight");
         var groupStyle = Assert.Single(resultsList.Elements(presentation + "ListView.GroupStyle")
             .Elements(presentation + "GroupStyle"));
         Assert.Equal("{StaticResource PodWinCompactListHeaderItemStyle}",
@@ -296,8 +294,9 @@ public sealed class CommandPaletteTests
         var compactHeaderStyle = Assert.Single(dialog.Descendants(presentation + "Style"),
             element => (string?)element.Attribute(xaml + "Key") == "PodWinCompactListHeaderItemStyle");
         Assert.Equal("ListViewHeaderItem", (string?)compactHeaderStyle.Attribute("TargetType"));
-        Assert.Equal("32", (string?)Assert.Single(compactHeaderStyle.Descendants(presentation + "Setter"),
-            element => (string?)element.Attribute("Property") == "MinHeight").Attribute("Value"));
+        Assert.Equal("{StaticResource PodWinCommandPaletteHeaderMinHeight}",
+            (string?)Assert.Single(compactHeaderStyle.Descendants(presentation + "Setter"),
+                element => (string?)element.Attribute("Property") == "MinHeight").Attribute("Value"));
         var keycapStyle = Assert.Single(dialog.Descendants(presentation + "Style"),
             element => (string?)element.Attribute(xaml + "Key") == "PodWinKeycapStyle");
         Assert.Equal("Border", (string?)keycapStyle.Attribute("TargetType"));
@@ -313,7 +312,14 @@ public sealed class CommandPaletteTests
         Assert.Equal("{x:Bind AccessibleName}", (string?)templateRoot.Attribute("AutomationProperties.Name"));
         var glyph = Assert.Single(templateRoot.Descendants(presentation + "FontIcon"));
         Assert.Equal("{x:Bind Glyph}", (string?)glyph.Attribute("Glyph"));
+        Assert.Equal("{StaticResource PodWinCommandPaletteIconSize}",
+            (string?)glyph.Attribute("FontSize"));
         Assert.Equal("Raw", (string?)glyph.Attribute("AutomationProperties.AccessibilityView"));
+        Assert.Equal("{StaticResource PodWinCommandPaletteRowPadding}",
+            (string?)templateRoot.Attribute("Padding"));
+        Assert.Equal("{StaticResource PodWinCommandPaletteItemTextSpacing}",
+            (string?)Assert.Single(templateRoot.Descendants(presentation + "StackPanel"),
+                element => (string?)element.Attribute("Grid.Column") == "1").Attribute("Spacing"));
         var detail = Assert.Single(templateRoot.Descendants(presentation + "TextBlock"),
             element => (string?)element.Attribute("Text") == "{x:Bind Detail}");
         Assert.Equal("{x:Bind HasDetail}", (string?)detail.Attribute("Visibility"));
@@ -324,11 +330,18 @@ public sealed class CommandPaletteTests
             (string?)element.Attribute("AutomationProperties.AutomationId") == "CommandPaletteInventoryNotice");
         Assert.Equal("{x:Bind ViewModel.InventoryNotice, Mode=OneWay}", (string?)notice.Attribute("Text"));
         var hint = Assert.Single(dialog.Descendants(), element =>
-            (string?)element.Attribute(xaml + "Uid") == "CommandPaletteKeyboardHint");
+            (string?)element.Attribute(xaml + "Uid") == "CommandPaletteKeyboardLegend");
+        Assert.Equal("NoWrap", (string?)hint.Attribute("TextWrapping"));
+        Assert.Equal("CharacterEllipsis", (string?)hint.Attribute("TextTrimming"));
         Assert.Equal("Raw", (string?)hint.Attribute("AutomationProperties.AccessibilityView"));
+        Assert.Equal("↑↓ Move · Enter Open · Esc Close",
+            resources["CommandPaletteKeyboardLegend.Text"]);
         Assert.Equal(
             "Use the arrow keys to move, Enter to open, and Esc to close.",
-            resources["CommandPaletteKeyboardHint.Text"]);
+            resources["CommandPaletteResults.AutomationProperties.HelpText"]);
+        Assert.Equal(
+            resources["CommandPaletteResults.AutomationProperties.HelpText"],
+            resources["CommandPaletteKeyboardLegend.ToolTipService.ToolTip"]);
         Assert.DoesNotContain("CommandPaletteNavigateAction", resources.Keys);
         var summary = Assert.Single(dialog.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "CommandPaletteResultSummary");
@@ -339,6 +352,37 @@ public sealed class CommandPaletteTests
             attribute.Name.LocalName is "Text" or "Content" or "Title" or "PlaceholderText" &&
             !attribute.Value.StartsWith('{'));
         _ = search;
+    }
+
+    [Fact]
+    public void PaletteXamlUsesOnlyPaletteDesignTokensForCompactMeasurements()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\CommandPaletteDialog.xaml");
+
+        Assert.DoesNotContain("FontSize=\"16\"", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Spacing=\"3\"", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Padding=\"6,2\"", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Padding=\"8,6\"", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("MinHeight=\"32\"", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("<x:Double x:Key=\"PodWinCommandPaletteResultsMaxHeight\"", source,
+            StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(300, 280, 300, 280)]
+    [InlineData(300, 280, 400, 280)]
+    [InlineData(300, 280, 299.99, 300)]
+    [InlineData(300, 300, 350, 300)]
+    public void ViewportPolicyHidesATrailingHeaderWhenItsFirstRowIsNotVisible(
+        double viewportHeight,
+        double headerTop,
+        double firstRowTop,
+        double expected)
+    {
+        Assert.Equal(
+            expected,
+            CommandPaletteViewportPolicy.ClampHeightBeforeOrphanedHeader(
+                viewportHeight, headerTop, firstRowTop));
     }
 
     [Fact]

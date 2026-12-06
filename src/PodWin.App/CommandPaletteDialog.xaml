@@ -10,13 +10,12 @@
     Opened="CommandPalette_Opened" PrimaryButtonClick="PrimaryButton_Click">
     <ContentDialog.Resources>
         <CollectionViewSource x:Key="GroupedResults" IsSourceGrouped="True" ItemsPath="Items" />
-        <x:Double x:Key="PodWinCommandPaletteResultsMaxHeight">444</x:Double>
         <Style x:Key="PodWinCompactListHeaderItemStyle" TargetType="ListViewHeaderItem">
-            <Setter Property="MinHeight" Value="32" />
-            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinHeight" Value="{StaticResource PodWinCommandPaletteHeaderMinHeight}" />
+            <Setter Property="Padding" Value="{StaticResource PodWinNoPadding}" />
         </Style>
         <Style x:Key="PodWinKeycapStyle" TargetType="Border" BasedOn="{StaticResource PodWinPillStyle}">
-            <Setter Property="Padding" Value="6,2" />
+            <Setter Property="Padding" Value="{StaticResource PodWinCommandPaletteKeycapPadding}" />
             <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
         </Style>
     </ContentDialog.Resources>
@@ -60,7 +59,7 @@
             </ListView.GroupStyle>
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="presentation:CommandPaletteResult">
-                    <Grid Padding="{StaticResource PodWinListRowPadding}"
+                    <Grid Padding="{StaticResource PodWinCommandPaletteRowPadding}"
                           ColumnSpacing="{StaticResource PodWinSpaceMedium}"
                           AutomationProperties.Name="{x:Bind AccessibleName}">
                         <Grid.ColumnDefinitions>
@@ -68,10 +67,12 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <FontIcon Glyph="{x:Bind Glyph}" FontFamily="Segoe Fluent Icons" FontSize="16"
+                        <FontIcon Glyph="{x:Bind Glyph}" FontFamily="Segoe Fluent Icons"
+                                  FontSize="{StaticResource PodWinCommandPaletteIconSize}"
                                   VerticalAlignment="Center"
                                   AutomationProperties.AccessibilityView="Raw" />
-                        <StackPanel Grid.Column="1" Spacing="3">
+                        <StackPanel Grid.Column="1"
+                                    Spacing="{StaticResource PodWinCommandPaletteItemTextSpacing}">
                             <TextBlock Text="{x:Bind Title}" TextWrapping="Wrap"
                                        Style="{ThemeResource BodyStrongTextBlockStyle}" />
                             <TextBlock Text="{x:Bind Detail}" TextWrapping="Wrap"
@@ -90,11 +91,13 @@
             </ListView.ItemTemplate>
             <ListView.Footer>
                 <TextBlock Text="{x:Bind ViewModel.EmptyState, Mode=OneWay}"
-                           TextWrapping="Wrap" Padding="8,6" />
+                           TextWrapping="Wrap"
+                           Padding="{StaticResource PodWinCommandPaletteFooterPadding}" />
             </ListView.Footer>
         </ListView>
-        <TextBlock Grid.Row="3" x:Uid="CommandPaletteKeyboardHint"
-                   TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
+        <TextBlock Grid.Row="3" x:Uid="CommandPaletteKeyboardLegend"
+                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                   Style="{StaticResource PodWinCaptionStyle}"
                    AutomationProperties.AccessibilityView="Raw" />
     </Grid>
 </ContentDialog>
