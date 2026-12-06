@@ -1683,6 +1683,9 @@
   <data name="SessionEventsClose" xml:space="preserve">
     <value>Cerrar</value>
   </data>
+  <data name="SessionEventsCopy" xml:space="preserve">
+    <value>Copiar eventos</value>
+  </data>
   <data name="ShellSessionStatusUnknown" xml:space="preserve">
     <value>Estado de sesión desconocido</value>
   </data>

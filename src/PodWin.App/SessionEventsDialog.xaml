@@ -6,7 +6,9 @@
                x:Uid="SessionEventsDialog"
                DefaultButton="Close"
                Opened="Dialog_Opened"
-               PrimaryButtonClick="PrimaryButton_Click">
+               PrimaryButtonClick="PrimaryButton_Click"
+               SecondaryButtonClick="SecondaryButton_Click"
+               IsSecondaryButtonEnabled="{x:Bind ViewModel.CanCopyEvents, Mode=OneWay}">
     <ContentDialog.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
