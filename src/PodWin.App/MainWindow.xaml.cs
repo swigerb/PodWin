@@ -1846,12 +1846,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         await ContentDialogPresenter.ShowAsync(new ContentDialog
         {
             XamlRoot = root,
+            RequestedTheme = DialogTheme.Of(root),
             Title = strings.GetString("ShellUpdateRestartFailedTitle"),
-            Content = new TextBlock
-            {
-                Text = strings.GetString("ShellUpdateRestartFailedMessage"),
-                TextWrapping = TextWrapping.Wrap
-            },
+            Content = new RestartFailureDialogContent(
+                strings.GetString("ShellUpdateRestartFailedMessage")),
             CloseButtonText = strings.GetString("ShellUpdateRestartFailedClose"),
             DefaultButton = ContentDialogButton.Close
         }, cancellationToken);

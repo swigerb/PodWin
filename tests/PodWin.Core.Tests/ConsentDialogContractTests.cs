@@ -43,6 +43,74 @@ public sealed class ConsentDialogContractTests
     }
 
     [Fact]
+    public void ShowAsyncCoreNeutralizesCloseDefaultDialogsWithoutRequiringAPrimaryButton()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var coreStart = source.IndexOf("private static async Task<ContentDialogResult?> ShowAsyncCore(",
+            StringComparison.Ordinal);
+        var coreEnd = source.IndexOf("    public static void Seal(", coreStart, StringComparison.Ordinal);
+        var core = source[coreStart..coreEnd];
+        var applyStart = source.IndexOf("    private static void ApplyConfirmationButtonResources(",
+            StringComparison.Ordinal);
+        var applyEnd = source.IndexOf("    private static async Task BeforeShowAsync(", applyStart,
+            StringComparison.Ordinal);
+        var apply = source[applyStart..applyEnd];
+
+        Assert.Contains("DialogTheme.Apply(dialog, xamlRoot);", core);
+        Assert.Contains("ApplyConfirmationButtonResources(dialog);", core);
+        Assert.Contains("dialog.DefaultButton != ContentDialogButton.Close", apply);
+        Assert.DoesNotContain("PrimaryButtonText", apply);
+    }
+
+    [Fact]
+    public void ShowOwnedAsyncNeutralizesOnlyPrimarylessCloseDefaultDialogs()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var ownedStart = source.IndexOf("    public static async Task<bool> ShowOwnedAsync<T>(",
+            StringComparison.Ordinal);
+        var ownedEnd = source.IndexOf("    public static Task<ContentDialogResult?> ShowAsync(",
+            ownedStart, StringComparison.Ordinal);
+        var owned = source[ownedStart..ownedEnd];
+
+        Assert.Contains("DialogTheme.Apply(dialog, xamlRoot);", owned);
+        Assert.Matches(
+            @"if \(string\.IsNullOrWhiteSpace\(dialog\.PrimaryButtonText\)\)\s*" +
+            @"ApplyConfirmationButtonResources\(dialog\);",
+            owned);
+    }
+
+    [Fact]
+    public void RestartFailureDialogUsesADecorativeCriticalErrorIconBesideAccessibleMessage()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var start = source.IndexOf(
+            "    async Task DirectUpdates.IUpdateConsent.ReportRestartFailedAsync(",
+            StringComparison.Ordinal);
+        var end = source.IndexOf("    private async Task PrepareUpdateRestartAsync(", start,
+            StringComparison.Ordinal);
+        var report = source[start..end];
+        var content = XDocument.Parse(
+            SourceTree.Read(@"src\PodWin.App\RestartFailureDialogContent.xaml"));
+        var layout = content.Root!;
+        var grid = Assert.Single(layout.Descendants(),
+            element => element.Name.LocalName == "Grid" &&
+                element.Attribute("ColumnSpacing") is not null);
+        var icon = Assert.Single(layout.Descendants(),
+            element => element.Name.LocalName == "FontIcon");
+        var message = Assert.Single(layout.Descendants(),
+            element => element.Name.LocalName == "TextBlock");
+
+        Assert.Contains("Content = new RestartFailureDialogContent(", report);
+        Assert.Equal("\uEA39", (string?)icon.Attribute("Glyph"));
+        Assert.Equal("Raw", (string?)icon.Attribute("AutomationProperties.AccessibilityView"));
+        Assert.Equal("{ThemeResource SystemFillColorCriticalBrush}",
+            (string?)icon.Attribute("Foreground"));
+        Assert.Equal("{StaticResource PodWinSettingsIconSize}", (string?)icon.Attribute("FontSize"));
+        Assert.Equal("Content", (string?)message.Attribute("AutomationProperties.AccessibilityView"));
+        Assert.Equal("{StaticResource PodWinSpaceSmall}", (string?)grid.Attribute("ColumnSpacing"));
+    }
+
+    [Fact]
     public void ConfirmationButtonOverridesAliasEveryAccentStateToStandardButtonResources()
     {
         var ns = XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml");

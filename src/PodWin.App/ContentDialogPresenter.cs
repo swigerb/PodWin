@@ -46,6 +46,8 @@ internal static class ContentDialogPresenter
                 cancellationToken.ThrowIfCancellationRequested();
                 prepare?.Invoke(dialog);
                 cancellationToken.ThrowIfCancellationRequested();
+                if (string.IsNullOrWhiteSpace(dialog.PrimaryButtonText))
+                    ApplyConfirmationButtonResources(dialog);
                 using var registration = RegisterCancellation(active, cancellationToken);
                 if (active.CanShow)
                     await dialog.ShowAsync();
@@ -165,8 +167,7 @@ internal static class ContentDialogPresenter
 
     private static void ApplyConfirmationButtonResources(ContentDialog dialog)
     {
-        if (dialog.DefaultButton != ContentDialogButton.Close ||
-            string.IsNullOrWhiteSpace(dialog.PrimaryButtonText))
+        if (dialog.DefaultButton != ContentDialogButton.Close)
             return;
 
         dialog.Resources.MergedDictionaries.Add(new ResourceDictionary
