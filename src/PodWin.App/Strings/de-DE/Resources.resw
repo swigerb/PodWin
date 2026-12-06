@@ -2446,11 +2446,8 @@
   <data name="AgentSandboxSettingsDisclosure.Text" xml:space="preserve">
     <value>Aktivieren Sie MCP für jeden Start in „Agent-Sandboxes“ (Strg+6). Gespeicherte Einstellungen starten niemals einen Listener und erteilen keine Zustimmung; Sandboxes werden mit deaktiviertem Netzwerk ausgeführt.</value>
   </data>
-  <data name="CommandPaletteContainerTitle" xml:space="preserve">
-    <value>Container: {0}</value>
-  </data>
   <data name="CommandPaletteContainerDetails" xml:space="preserve">
-    <value>{0} | Image: {1} | ID: {2}</value>
+    <value>{0} · {1} · {2}</value>
   </data>
   <data name="CommandPaletteImageTitle" xml:space="preserve">
     <value>Image: {0}</value>

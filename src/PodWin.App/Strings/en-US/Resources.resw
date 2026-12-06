@@ -842,8 +842,7 @@
   <data name="AgentSandboxKillName" xml:space="preserve"><value>Kill Switch - stop only; shows Stopping… while a stop is pending, sandbox {0}; no disk deletion.</value></data>
   <data name="AgentSandboxSettingsTitle.Text" xml:space="preserve"><value>Agent sandboxes</value></data>
   <data name="AgentSandboxSettingsDisclosure.Text" xml:space="preserve"><value>Enable MCP for each launch in Agent Sandboxes (Ctrl+6). Saved preferences never start a listener or grant consent, and sandboxes run with networking disabled.</value></data>
-  <data name="CommandPaletteContainerTitle" xml:space="preserve"><value>Container: {0}</value></data>
-  <data name="CommandPaletteContainerDetails" xml:space="preserve"><value>{0} | Image: {1} | ID: {2}</value></data>
+  <data name="CommandPaletteContainerDetails" xml:space="preserve"><value>{0} · {1} · {2}</value></data>
   <data name="CommandPaletteImageTitle" xml:space="preserve"><value>Image: {0}</value></data>
   <data name="CommandPaletteImageDetails" xml:space="preserve"><value>ID: {0} | Size: {1}</value></data>
   <data name="CommandPaletteLastKnown" xml:space="preserve"><value>Last known - {0}</value></data>

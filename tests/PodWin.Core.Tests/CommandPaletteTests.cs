@@ -42,9 +42,30 @@ public sealed class CommandPaletteTests
         Assert.Equal(
             [CommandPaletteResultKind.Container, CommandPaletteResultKind.Image],
             palette.Results.Select(result => result.Kind));
-        Assert.Contains("Container: postgres-db", palette.Results[0].Title);
+        Assert.Equal("postgres-db", palette.Results[0].Title);
         Assert.Contains("registry.example/postgres:16", palette.Results[1].Title);
         Assert.All(palette.Results, result => Assert.False(string.IsNullOrWhiteSpace(result.Detail)));
+    }
+
+    [Fact]
+    public void ContainerResultsUseNameTitleAndStateImageShortIdSubtitle()
+    {
+        var runningId = "0123456789ab" + new string('c', 52);
+        var running = new ContainerSummary(runningId, "smoke-web", "smoke:latest", "running", "Up", "");
+        var exited = new ContainerSummary("0123456789ab" + new string('d', 52), "smoke-api", "smoke:latest", "exited", "Exited", "");
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+
+        palette.Search("smoke", ContainerInventoryState.Ready, [running, exited], []);
+
+        var runningResult = Assert.Single(palette.Results, result => result.Container == running);
+        Assert.Equal("smoke-web", runningResult.Title);
+        Assert.Equal("Running · smoke:latest · 0123456789ab", runningResult.Detail);
+
+        var exitedResult = Assert.Single(palette.Results, result => result.Container == exited);
+        Assert.StartsWith("Exited · ", exitedResult.Detail);
+
+        palette.Search(runningId, ContainerInventoryState.Ready, [running, exited], []);
+        Assert.Contains(palette.Results, result => result.Container == running);
     }
 
     [Theory]

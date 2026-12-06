@@ -2482,11 +2482,8 @@
   <data name="AgentSandboxSettingsDisclosure.Text" xml:space="preserve">
     <value>Habilite MCP en cada ejecución en Espacios aislados de agentes (Ctrl+6). Las preferencias guardadas nunca inician un agente de escucha ni conceden consentimiento, y los espacios aislados se ejecutan con la red deshabilitada.</value>
   </data>
-  <data name="CommandPaletteContainerTitle" xml:space="preserve">
-    <value>Contenedor: {0}</value>
-  </data>
   <data name="CommandPaletteContainerDetails" xml:space="preserve">
-    <value>{0} | Imagen: {1} | ID: {2}</value>
+    <value>{0} · {1} · {2}</value>
   </data>
   <data name="CommandPaletteImageTitle" xml:space="preserve">
     <value>Imagen: {0}</value>

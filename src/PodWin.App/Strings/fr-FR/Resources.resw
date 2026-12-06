@@ -2482,11 +2482,8 @@
   <data name="AgentSandboxSettingsDisclosure.Text" xml:space="preserve">
     <value>Activez MCP à chaque lancement dans Bacs à sable d'agent (Ctrl+6). Les préférences enregistrées ne démarrent jamais un écouteur et n'accordent jamais de consentement ; les bacs à sable s'exécutent avec la mise en réseau désactivée.</value>
   </data>
-  <data name="CommandPaletteContainerTitle" xml:space="preserve">
-    <value>Conteneur : {0}</value>
-  </data>
   <data name="CommandPaletteContainerDetails" xml:space="preserve">
-    <value>{0} | Image : {1} | ID : {2}</value>
+    <value>{0} · {1} · {2}</value>
   </data>
   <data name="CommandPaletteImageTitle" xml:space="preserve">
     <value>Image : {0}</value>
