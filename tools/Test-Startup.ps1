@@ -5960,11 +5960,8 @@ function Get-PodWinToolTipText($ToolTip) {
 function Find-PodWinToolTip([string] $Text, [object[]] $TopLevel = $null) {
     # Tooltips may be top-level popups (desktop children) or part of the PodWin window subtree. Match the exact text so a
     # different visible tooltip is never accepted by a tooltip assertion.
-    $condition = [System.Windows.Automation.AndCondition]::new(
-        [System.Windows.Automation.PropertyCondition]::new(
-            [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::ToolTip),
-        [System.Windows.Automation.PropertyCondition]::new(
-            [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id))
+    $condition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::ToolTip)
     if ($null -eq $TopLevel) {
         try {
             $TopLevel = @([System.Windows.Automation.AutomationElement]::RootElement.FindAll(
@@ -5986,7 +5983,8 @@ function Find-PodWinToolTip([string] $Text, [object[]] $TopLevel = $null) {
     $candidates = @($TopLevel) + $windowCandidates
     foreach ($candidate in $candidates) {
         try {
-            if ($candidate -and (Get-PodWinToolTipText $candidate) -ceq $Text) { return $candidate }
+            if ($candidate -and (Test-PodWinOwnedElement $candidate) -and
+                (Get-PodWinToolTipText $candidate) -ceq $Text) { return $candidate }
         }
         catch {
             if (-not (Test-UiElementUnavailable $_.Exception)) { throw }

@@ -1931,6 +1931,10 @@ public sealed class NativeSmokeRuntimeTests
         var tooltip = FunctionBody(source, "function Find-PodWinToolTip(");
         Assert.Contains("(Get-PodWinToolTipText $candidate) -ceq $Text", tooltip,
             StringComparison.Ordinal);
+        Assert.Contains("(Test-PodWinOwnedElement $candidate)", tooltip,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("ProcessIdProperty", tooltip,
+            StringComparison.Ordinal);
         Assert.DoesNotContain("navigation accelerator cue", tooltip, StringComparison.Ordinal);
 
         var emptyRest = source.IndexOf("Set-PointerPosition $emptyPageX $emptyPageY", end,
