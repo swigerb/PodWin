@@ -119,11 +119,39 @@ public sealed class ConsentDialogContractTests
         // Without an explicit name, LabeledBy makes the value's UIA name the label text.
         Assert.Contains("AutomationProperties.SetName(value, field.Value);", layout);
         Assert.Contains("PodWinDescriptionStyle", layout);
-        Assert.DoesNotContain("ScrollViewer", layout);
+        Assert.Contains("ScrollViewer", layout);
         Assert.DoesNotContain("Brush", layout);
         Assert.DoesNotContain("Colors.", layout);
         Assert.DoesNotContain("Application.Current", layout);
         Assert.DoesNotMatch(@"\bWidth\s*=", withoutGrid);
+    }
+
+    [Fact]
+    public void ConsentLayoutScrollsSharedContentAndKeepsAKeyboardReachableName()
+    {
+        var xaml = XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml");
+        var document = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "ConsentLayoutView.xaml"));
+        var scroll = Assert.Single(document.Descendants(), element => element.Name.LocalName == "ScrollViewer");
+
+        Assert.Same(document.Root, scroll.Parent);
+        Assert.Equal("ConsentContentScroll", (string?)scroll.Attribute(xaml + "Uid"));
+        Assert.Equal("ConsentContentScroll",
+            (string?)scroll.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("True", (string?)scroll.Attribute("IsTabStop"));
+        Assert.Equal("Auto", (string?)scroll.Attribute("VerticalScrollBarVisibility"));
+        Assert.Contains(scroll.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Name") == "RootPanel");
+
+        foreach (var language in new[] { "en-US", "es-ES", "fr-FR", "ja-JP", "de-DE" })
+        {
+            var resources = XDocument.Load(Path.Combine(
+                SourceTree.Root(), "src", "PodWin.App", "Strings", language, "Resources.resw"));
+            var name = resources.Root!.Elements("data").Single(element =>
+                (string?)element.Attribute("name") == "ConsentContentScroll.AutomationProperties.Name")
+                .Element("value")?.Value;
+            Assert.False(string.IsNullOrWhiteSpace(name));
+        }
     }
 
     [Fact]
