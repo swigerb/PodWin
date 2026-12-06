@@ -2732,12 +2732,25 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
     $missingCopyId = "NetworkEndpointCopyId_0123456789ab_$($missingId.Substring(0, 12))"
     $missingViewId = "NetworkEndpointViewContainer_0123456789ab_$($missingId.Substring(0, 12))"
     $endpoint = Wait-ForUiOptional { By-Id $endpointId } ($TimeoutSeconds * 1000)
-    if (-not $row -or -not $endpoint) {
-        [Console]::Error.WriteLine("NetworkEndpointsReachabilityFailed; Theme=$Theme; Row=$([bool]$row); Endpoint=$([bool]$endpoint)")
-        throw 'The owned network row did not expose its endpoints disclosure button.'
+    $copyButton = Wait-ForUiOptional { By-Id $copyId } ($TimeoutSeconds * 1000)
+    if (-not $row -or -not $endpoint -or -not $copyButton) {
+        [Console]::Error.WriteLine("NetworkEndpointsReachabilityFailed; Theme=$Theme; Row=$([bool]$row); Endpoint=$([bool]$endpoint); Copy=$([bool]$copyButton)")
+        throw 'The owned network row did not expose its endpoints and Copy ID buttons.'
     }
     Assert-VisibleBounds $endpoint $window.Current.BoundingRectangle "$Theme network endpoints button"
     Assert-VisibleBounds $endpoint $NetworkList.Current.BoundingRectangle "$Theme network endpoints button in results list"
+    $endpointsLabel = Wait-InViewport {
+        Find-DescendantByIdPrefix $endpoint 'NetworksEndpointsLabel'
+    } "$Theme network endpoints label"
+    $copyIdLabel = Wait-InViewport {
+        Find-DescendantByIdPrefix $copyButton 'NetworksCopyIdLabel'
+    } "$Theme network Copy ID label"
+    Assert-NativeSmokeTextElementFits $endpointsLabel "$Theme network endpoints label"
+    Assert-NativeSmokeTextElementFits $copyIdLabel "$Theme network Copy ID label"
+    $endpointsMeasurement = Get-UiDiagnosticValue { $endpointsLabel.Current.ItemStatus }
+    $copyIdMeasurement = Get-UiDiagnosticValue { $copyIdLabel.Current.ItemStatus }
+    Write-Host "MEASURED: $Theme network endpoints label $endpointsMeasurement"
+    Write-Host "MEASURED: $Theme network Copy ID label $copyIdMeasurement"
 
     $row.SetFocus()
     $rowFocused = Wait-ForUiOptional {
@@ -2865,9 +2878,9 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
     }
     Write-Host "PASS: $Theme Tab from the last endpoint control left the endpoint repeater."
 
-    $endpoint = Wait-ForUiOptional { By-Id $endpointId } ($TimeoutSeconds * 1000)
-    if (-not $endpoint) { throw "$Theme network endpoint button disappeared after the Tab-out check." }
-    $endpoint.SetFocus()
+    $revisitedEndpoint = Wait-ForUiOptional { By-Id $endpointId } ($TimeoutSeconds * 1000)
+    if (-not $revisitedEndpoint) { throw "$Theme network endpoint button disappeared after the Tab-out check." }
+    $revisitedEndpoint.SetFocus()
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
     $resolvableView = Wait-ForUi { By-Id $resolvableViewId } "$Theme reopened endpoint View in Containers"
     $resolvableView.SetFocus()
@@ -2897,8 +2910,8 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
 
     (Wait-ForUi { By-Id 'NavigateNetworks' } "$Theme Networks navigation after endpoint View in Containers").
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    $endpoint = Wait-ForUi { By-Id $endpointId } "$Theme fresh endpoint flyout button after navigation"
-    $endpoint.SetFocus()
+    $freshEndpoint = Wait-ForUi { By-Id $endpointId } "$Theme fresh endpoint flyout button after navigation"
+    $freshEndpoint.SetFocus()
     Assert-FocusedId $endpointId "$Theme fresh network endpoint button"
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
     $resolvableCopy = Wait-ForUi { By-Id $resolvableCopyId } "$Theme fresh endpoint Copy ID"
@@ -7693,6 +7706,15 @@ function Assert-PseudoLocaleContainerDetails {
         }
         Assert-VisibleBounds $card $window.Current.BoundingRectangle "pseudo $cardId"
     }
+    $copyJsonCard = Wait-InViewport { By-Id 'ContainerDetailsRawInspectJsonCard' } 'pseudo raw inspect JSON card'
+    $copyJsonLabel = Wait-InViewport {
+        By-Id 'ContainerDetailsCopyJsonLabel'
+    } 'pseudo Copy JSON label'
+    Assert-NativeSmokeTextElementFits $copyJsonLabel 'pseudo Copy JSON label'
+    $copyJsonMeasurement = Get-UiDiagnosticValue { $copyJsonLabel.Current.ItemStatus }
+    Write-Host "MEASURED: Pseudo Container details Copy JSON label $copyJsonMeasurement"
+    Assert-VisibleBounds $copyJsonLabel $copyJsonCard.Current.BoundingRectangle `
+        'pseudo Copy JSON label'
     Assert-Calls 2 $trace
     Save-DetailsScreenshot 'pseudo-details-inspect'
     try {
@@ -8339,7 +8361,7 @@ function Assert-ContainerDetails {
                 throw 'A visible environment variable row is outside the environment card viewport.'
             }
         }
-        $rawInspectJsonCard = Wait-ForUi {
+        $rawInspectJsonCard = Wait-InViewport {
             By-Id 'ContainerDetailsRawInspectJsonCard'
         } 'raw inspect JSON card'
         foreach ($actionId in 'ContainerDetailsReveal', 'ContainerDetailsCopyVariable', 'ContainerDetailsCopyAll') {
@@ -8435,12 +8457,30 @@ function Assert-ContainerDetails {
                 Assert-Calls 2 $trace
             }
         }
-        Invoke-Button 'CloseButton' -DialogFooter
-        $null = Wait-ForUi { -not (By-Id 'ContainerDetailsTabs') } 'details close'
-        $trace += ',details:closed'
-        Assert-Calls 2 $trace
-        Write-Host "PASS: $opening details overview, three tabs, redaction and fake clipboard projections."
+        if ($opening -eq 'initial') {
+            Invoke-Button 'CloseButton' -DialogFooter
+            $null = Wait-ForUi { -not (By-Id 'ContainerDetailsTabs') } 'initial details close'
+            $trace += ',details:closed'
+            Assert-Calls 2 $trace
+            Write-Host "PASS: initial details overview, three tabs, redaction and fake clipboard projections."
+        }
     }
+    $rawInspectJsonCard = Wait-InViewport {
+        By-Id 'ContainerDetailsRawInspectJsonCard'
+    } 'raw inspect JSON card after resets'
+    $copyJsonLabel = Wait-InViewport {
+        By-Id 'ContainerDetailsCopyJsonLabel'
+    } 'Container details Copy JSON label'
+    Assert-NativeSmokeTextElementFits $copyJsonLabel 'Container details Copy JSON label'
+    $copyJsonMeasurement = Get-UiDiagnosticValue { $copyJsonLabel.Current.ItemStatus }
+    Write-Host "MEASURED: Container details Copy JSON label $copyJsonMeasurement"
+    Assert-VisibleBounds $copyJsonLabel $rawInspectJsonCard.Current.BoundingRectangle `
+        'Container details Copy JSON label'
+    Invoke-Button 'CloseButton' -DialogFooter
+    $null = Wait-ForUi { -not (By-Id 'ContainerDetailsTabs') } 'reset details close'
+    $trace += ',details:closed'
+    Assert-Calls 2 $trace
+    Write-Host "PASS: reset details overview, three tabs, redaction and fake clipboard projections."
     Write-Host "PASS: Light details reveal and close/reopen reset; Windows clipboard untouched; $(Get-UiDiagnosticItemStatus)"
 }
 
