@@ -396,7 +396,23 @@ public sealed class ResponsivePageSourceContractTests
                 .Elements(ui + "GridLength")
                 .ToDictionary(resource => (string)resource.Attribute(xaml + "Key")!,
                     resource => resource.Value.Trim(), StringComparer.Ordinal);
-            Assert.All(expected.Widths, key => Assert.Contains(key, resources.Keys));
+            Assert.All(expected.Widths, key =>
+            {
+                if (key == "PodWinVolumeActionsColumnWidth")
+                {
+                    Assert.DoesNotContain(key, resources.Keys);
+                    var sharedResources = XDocument.Load(Path.Combine(
+                        SourceTree.Root(), "src", "PodWin.App", "Styles", "DesignResources.xaml"));
+                    var sharedWidth = Assert.Single(sharedResources.Root!.Elements(), element =>
+                        (string?)element.Attribute(xaml + "Key") == key);
+                    Assert.Equal("GridLength", sharedWidth.Name.LocalName);
+                    Assert.Equal("Auto", sharedWidth.Value.Trim());
+                }
+                else
+                {
+                    Assert.Contains(key, resources.Keys);
+                }
+            });
             var shared = expected.Widths.Select(key => "{StaticResource " + key + "}").ToArray();
             Assert.Equal(shared, ColumnWidths(header));
             var rowGrid = list.Descendants(ui + "Grid").Single(grid =>

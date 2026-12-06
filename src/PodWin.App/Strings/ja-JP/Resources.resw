@@ -862,11 +862,11 @@
   <data name="SensitiveValueRedacted" xml:space="preserve">
     <value>&lt;非表示&gt;</value>
   </data>
-  <data name="VolumeDetailsDelete.Content" xml:space="preserve">
+  <data name="VolumeDetailsDeleteLabel.Text" xml:space="preserve">
     <value>ボリュームの削除</value>
   </data>
   <data name="VolumeDetailsDelete.AutomationProperties.Name" xml:space="preserve">
-    <value>ボリュームを完全に削除する</value>
+    <value>ボリュームの削除（完全削除）</value>
   </data>
   <data name="VolumeDetailsDelete.AccessKey" xml:space="preserve">
     <value>D</value>

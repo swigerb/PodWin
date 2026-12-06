@@ -125,6 +125,68 @@ public sealed class VolumeUiContractTests
     }
 
     [Fact]
+    public void ActionsCellGivesDetailsAndMoreTheirDesiredWidths()
+    {
+        var page = Load("VolumesPage.xaml");
+        var actionCell = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "VolumesRowActionsCell");
+        var columns = Assert.Single(actionCell.Elements(), element =>
+            element.Name.LocalName == "Grid.ColumnDefinitions").Elements().ToArray();
+        Assert.Equal(["Auto", "Auto"], columns.Select(column => (string?)column.Attribute("Width")));
+        Assert.All(actionCell.Descendants(presentation + "Button"),
+            button => Assert.Null(button.Attribute("Width")));
+        var details = Assert.Single(actionCell.Descendants(presentation + "Button"), button =>
+            (string?)button.Attribute(xaml + "Uid") == "VolumesRowDetails");
+        Assert.Equal("RowDetails_Click", (string?)details.Attribute("Click"));
+        Assert.Equal("{x:Bind DetailsAccessibleName}", (string?)details.Attribute("AutomationProperties.Name"));
+    }
+
+    [Fact]
+    public void DetailsDeleteUsesLocalizedCriticalIconContentAndSafeBindings()
+    {
+        var dialog = Load("VolumeDetailsDialog.xaml");
+        var button = Assert.Single(dialog.Descendants(presentation + "Button"), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "VolumeDetailsDelete");
+        Assert.Equal("Delete_Click", (string?)button.Attribute("Click"));
+        Assert.Equal("{x:Bind ViewModel.CanDelete}", (string?)button.Attribute("IsEnabled"));
+        Assert.Null(button.Attribute("Content"));
+        Assert.Contains(button.Descendants(), element =>
+            element.Name.LocalName == "ResourceDictionary" &&
+            (string?)element.Attribute("Source") == "Styles/CriticalButtonResources.xaml");
+        var criticalButtons = Directory.EnumerateFiles(
+                Path.Combine(SourceTree.Root(), "src", "PodWin.App"),
+                "*.xaml",
+                SearchOption.AllDirectories)
+            .SelectMany(file => XDocument.Load(file)
+                .Descendants(presentation + "Button")
+                .Where(candidate => candidate.Descendants().Any(element =>
+                    element.Name.LocalName == "ResourceDictionary" &&
+                    (string?)element.Attribute("Source") == "Styles/CriticalButtonResources.xaml")))
+            .ToArray();
+        Assert.True(criticalButtons.Length >= 2, "expected both critical-action buttons to be scanned");
+        Assert.All(criticalButtons, criticalButton => Assert.Null(criticalButton.Attribute("Style")));
+        var glyph = Assert.Single(button.Descendants(), element =>
+            element.Name.LocalName == "FontIcon");
+        Assert.Equal("\uE74D", glyph.Attribute("Glyph")?.Value);
+        Assert.Equal("Raw", (string?)glyph.Attribute("AutomationProperties.AccessibilityView"));
+        var label = Assert.Single(button.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "VolumeDetailsDeleteLabel");
+        Assert.Equal("TextBlock", label.Name.LocalName);
+
+        foreach (var locale in new[] { "en-US", "es-ES", "fr-FR", "ja-JP", "de-DE" })
+        {
+            var values = XDocument.Load(Path.Combine(
+                    SourceTree.Root(), "src", "PodWin.App", "Strings", locale, "Resources.resw"))
+                .Root!.Elements("data")
+                .ToDictionary(data => (string)data.Attribute("name")!, data => (string)data.Element("value")!);
+            Assert.False(string.IsNullOrWhiteSpace(values["VolumeDetailsDeleteLabel.Text"]));
+            var name = values["VolumeDetailsDelete.AutomationProperties.Name"];
+            Assert.False(string.IsNullOrWhiteSpace(name));
+            Assert.Contains(values["VolumeDetailsDeleteLabel.Text"], name, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void DetailsDialogReflectsRevealStateAndUsesThePropertyGrid()
     {
         var dialog = Load("VolumeDetailsDialog.xaml");
