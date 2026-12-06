@@ -11,14 +11,24 @@ using PodWin.Presentation;
 using Windows.Foundation;
 using Windows.System;
 using Windows.UI.Core;
+using Windows.UI.ViewManagement;
 
 namespace PodWin.App;
 
 public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialogMaxWidth
 {
+    private enum UserGuideLayoutState
+    {
+        CompactUserGuide,
+        WideUserGuide
+    }
+
     private readonly CancellationTokenSource lifetime = new();
     private readonly double paragraphSpacing;
     private readonly FontFamily monospaceFont;
+    private readonly UISettings uiSettings = new();
+    private bool isCompactLayout;
+    private bool layoutEventsSubscribed;
     private bool preserveSelectedSectionFocus;
     private bool selectedSectionFocusRetryRunning;
     private bool selectedSectionFocusRetryPending;
@@ -35,6 +45,9 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
         FilterBox.GotFocus += FilterBox_GotFocus;
         GuideLayout.PreviewKeyDown += GuideLayout_InputRequested;
         GuideLayout.PointerPressed += GuideLayout_InputRequested;
+        GuideLayout.SizeChanged += GuideLayout_SizeChanged;
+        uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
+        layoutEventsSubscribed = true;
     }
 
     public UserGuideViewModel ViewModel { get; }
@@ -92,6 +105,7 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
 
     private void Dialog_Closed(ContentDialog sender, ContentDialogClosedEventArgs args)
     {
+        UnsubscribeLayoutEvents();
         preserveSelectedSectionFocus = false;
         CancelSelectedSectionFocusRetry();
         lifetime.Cancel();
@@ -110,6 +124,37 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
 
     private void GuideLayout_InputRequested(object sender, RoutedEventArgs args) =>
         preserveSelectedSectionFocus = false;
+
+    private void GuideLayout_SizeChanged(object sender, SizeChangedEventArgs args) =>
+        UpdateGuideLayout(args.NewSize.Width);
+
+    private void TextScaleFactor_Changed(UISettings sender, object args) =>
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!lifetime.IsCancellationRequested)
+                UpdateGuideLayout(GuideLayout.ActualWidth);
+        });
+
+    private void UpdateGuideLayout(double availableWidth)
+    {
+        var compact = UserGuideLayout.UseCompactLayout(
+            availableWidth,
+            uiSettings.TextScaleFactor,
+            (double)GuideLayout.Tag);
+        if (compact == isCompactLayout)
+            return;
+
+        var stateChanged = VisualStateManager.GoToState(
+            GuideHost,
+            compact
+                ? nameof(UserGuideLayoutState.CompactUserGuide)
+                : nameof(UserGuideLayoutState.WideUserGuide),
+            false);
+        if (!stateChanged)
+            return;
+
+        isCompactLayout = compact;
+    }
 
     private void FilterBox_GotFocus(object sender, RoutedEventArgs args)
     {
@@ -274,18 +319,26 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
         }
         var item = SectionList.ContainerFromIndex(selectedSectionFocusIndex) as ListViewItem;
         if (item is null || item.ActualWidth <= 0 || item.ActualHeight <= 0 ||
-            SectionList.ActualHeight <= 0)
+            (isCompactLayout ? SectionList.ActualWidth : SectionList.ActualHeight) <= 0)
             return false;
         item.StartBringIntoView(new BringIntoViewOptions
         {
             AnimationDesired = false,
-            VerticalAlignmentRatio = 0.5
+            HorizontalAlignmentRatio = isCompactLayout ? 0.5 : 0,
+            VerticalAlignmentRatio = isCompactLayout ? 0 : 0.5
         });
         var focused = item.Focus(FocusState.Programmatic);
         item.UpdateLayout();
         var bounds = item.TransformToVisual(SectionList).TransformBounds(
             new Rect(0, 0, item.ActualWidth, item.ActualHeight));
-        var fullyVisible = bounds.Top >= -0.5 && bounds.Bottom <= SectionList.ActualHeight + 0.5;
+        var fullyVisible = UserGuideLayout.IsSelectedItemFullyVisible(
+            isCompactLayout,
+            bounds.Left,
+            bounds.Top,
+            bounds.Right,
+            bounds.Bottom,
+            SectionList.ActualWidth,
+            SectionList.ActualHeight);
 #if PODWIN_UI_SMOKE
         AutomationProperties.SetItemStatus(
             item, focused && fullyVisible ? "NativeSmokeFocusGranted" : "NativeSmokeFocusRequested");
@@ -338,9 +391,20 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
 
     public void Dispose()
     {
+        UnsubscribeLayoutEvents();
         CancelSelectedSectionFocusRetry();
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
         lifetime.Cancel();
         lifetime.Dispose();
+    }
+
+    private void UnsubscribeLayoutEvents()
+    {
+        if (!layoutEventsSubscribed)
+            return;
+
+        layoutEventsSubscribed = false;
+        GuideLayout.SizeChanged -= GuideLayout_SizeChanged;
+        uiSettings.TextScaleFactorChanged -= TextScaleFactor_Changed;
     }
 }

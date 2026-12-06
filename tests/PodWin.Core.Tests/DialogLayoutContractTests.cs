@@ -130,7 +130,16 @@ public sealed class DialogLayoutContractTests
         {
             var scrolls = (string?)element.Attribute("ScrollViewer.HorizontalScrollBarVisibility") == "Auto"
                 || element.Ancestors().Any(a => a.Name.LocalName == "ScrollViewer"
-                    && (string?)a.Attribute("HorizontalScrollBarVisibility") == "Auto");
+                    && (string?)a.Attribute("HorizontalScrollBarVisibility") == "Auto")
+                || element.Ancestors().Any(a =>
+                    (string?)a.Attribute(XName.Get("Key", xamlNamespace)) ==
+                        "PodWinUserGuideCompactItemTemplate"
+                    && doc.Descendants().Single(e =>
+                        (string?)e.Attribute(XName.Get("Name", xamlNamespace)) == "CompactUserGuide")
+                    .Descendants().Any(e =>
+                        (string?)e.Attribute("Target") ==
+                            "SectionList.(ScrollViewer.HorizontalScrollBarVisibility)"
+                        && (string?)e.Attribute("Value") == "Auto"));
             Assert.True(scrolls, $"{name} {element.Name.LocalName} {(string?)element.Attribute(XName.Get("Name", "http://schemas.microsoft.com/winfx/2006/xaml"))}");
         }
     }
