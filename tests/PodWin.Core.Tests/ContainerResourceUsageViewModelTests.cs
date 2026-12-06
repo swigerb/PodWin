@@ -226,7 +226,7 @@ public sealed class ContainerResourceUsageViewModelTests
         Eligible(model);
 
         Assert.True(await model.ReadWithConsentAsync((_, _) => Task.FromResult(true), default));
-        Assert.Equal(["Not reported", "Not available"], model.Rows[0] is var missing
+        Assert.Equal(["Not reported", "Not reported"], model.Rows[0] is var missing
             ? new[] { missing.Cpu, missing.Memory }
             : []);
         Assert.Equal(["0.00%", "0 B / 1 GiB"], new[] { model.Rows[1].Cpu, model.Rows[1].Memory });
@@ -258,12 +258,47 @@ public sealed class ContainerResourceUsageViewModelTests
     [InlineData("Not available")]
     [InlineData("1GiB / nope")]
     [InlineData("100000000000000000000000PB / 1GiB")]
-    public void MemoryMetricPreservesUnparseableRuntimeText(string value)
+    [InlineData("garbage")]
+    [InlineData("1GiB / 2\t3GiB")]
+    [InlineData("1GiB / 2\n3GiB")]
+    public void MemoryMetricReportsPatternFailingRuntimeTextAsUnavailable(string value)
     {
         var model = Create((_, _) =>
             Task.FromResult<IReadOnlyList<ContainerStatsSample>>([]));
 
+        Assert.Equal("Not reported", model.MemoryMetric(value));
+    }
+
+    [Fact]
+    public void MemoryMetricPreservesValidatedButUnparseableRuntimeText()
+    {
+        const string value = "100000000000000000000000TiB / 1GiB";
+        var model = Create((_, _) =>
+            Task.FromResult<IReadOnlyList<ContainerStatsSample>>([]));
+
+        Assert.False(BinarySizeFormatter.TryParse(value.Split('/')[0].Trim(), out var bytes));
+        Assert.Equal(0, bytes);
         Assert.Equal(value, model.MemoryMetric(value));
+        Assert.NotEqual("0", model.MemoryMetric(value));
+    }
+
+    [Fact]
+    public void MemoryMetricAcceptsReportedWslcUnits()
+    {
+        var model = Create((_, _) =>
+            Task.FromResult<IReadOnlyList<ContainerStatsSample>>([]));
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            Assert.Equal("488.3 MiB / 953.7 MiB", model.MemoryMetric("512MB / 1GB"));
+            Assert.NotEqual("Not reported", model.MemoryMetric("1.5TB / 2TB"));
+            Assert.NotEqual("Not reported", model.MemoryMetric("3PiB"));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
     }
 
     [Fact]

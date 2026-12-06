@@ -176,7 +176,7 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
         if (string.IsNullOrEmpty(text))
             return strings.GetString("ResourceUsageNotReported");
         if (!MemoryPattern().IsMatch(text))
-            return text;
+            return strings.GetString("ResourceUsageNotReported");
 
         var sides = text.Split('/', 2, StringSplitOptions.TrimEntries);
         var formatted = new string[sides.Length];
