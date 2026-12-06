@@ -103,6 +103,25 @@ public sealed class DocsContractTests
     }
 
     [Fact]
+    public void RuntimeArchitectureDoesNotAdvertiseCoreOnlyEventWiring()
+    {
+        var architecture = Read("docs", "runtime-architecture.rst");
+
+        Assert.DoesNotContain(
+            "Live event subscription (Core only)",
+            architecture,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "There is still no App binding",
+            architecture,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "no App wiring or live/stale UI",
+            architecture,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RuntimeArchitecturePinsInspectBatchingAndBatchSize()
     {
         var architecture = Flat(Read("docs", "runtime-architecture.rst"));
@@ -2727,6 +2746,7 @@ public sealed class DocsContractTests
     public void Client305CopyKeepsOneShotResourceUsageInEveryReleaseNote()
     {
         const string scope = "PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as \"Not reported\". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.";
+        const string oldScope = "Stats and events are Core-only and are not shown in the UI.";
         string[] oldSnapshotPhrases =
         [
             "snapshot per container",
@@ -2748,6 +2768,8 @@ public sealed class DocsContractTests
         {
             string flat = Flat(releaseNote.Text);
             Assert.Contains(scope, flat, StringComparison.Ordinal);
+            Assert.DoesNotContain(oldScope, flat, StringComparison.Ordinal);
+            Assert.DoesNotContain("Events remain Core-only.", flat, StringComparison.Ordinal);
             foreach (string oldSnapshotPhrase in oldSnapshotPhrases)
                 Assert.DoesNotContain(oldSnapshotPhrase, flat, StringComparison.OrdinalIgnoreCase);
             foreach (string sentence in Regex.Split(flat, @"(?<=[.!?])\s+"))
