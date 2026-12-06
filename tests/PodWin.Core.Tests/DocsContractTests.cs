@@ -103,6 +103,25 @@ public sealed class DocsContractTests
     }
 
     [Fact]
+    public void RuntimeArchitectureDoesNotAdvertiseCoreOnlyEventWiring()
+    {
+        var architecture = Read("docs", "runtime-architecture.rst");
+
+        Assert.DoesNotContain(
+            "Live event subscription (Core only)",
+            architecture,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "There is still no App binding",
+            architecture,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "no App wiring or live/stale UI",
+            architecture,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RuntimeArchitecturePinsInspectBatchingAndBatchSize()
     {
         var architecture = Flat(Read("docs", "runtime-architecture.rst"));
@@ -1599,7 +1618,7 @@ public sealed class DocsContractTests
             $"Keywords contain {keywordWordCount} words.");
 
         Assert.False(string.IsNullOrWhiteSpace(whatsNew),
-            "What's new must not be empty for the 1.3.0 update.");
+            "What's new must not be empty for the 1.4.0 update.");
         Assert.True(whatsNew.Length <= 1500,
             $"What's new exceeds 1,500 characters: {whatsNew.Length}.");
         Assert.Equal("https://podwin.app", website);
@@ -2119,13 +2138,13 @@ public sealed class DocsContractTests
                     relative.Equals("tools/Test-InstallLifecycleEvidenceGate.ps1", StringComparison.OrdinalIgnoreCase) ||
                     relative.Equals("docs/distribution/store-submission-runbook.rst", StringComparison.OrdinalIgnoreCase))
                     continue;
-                if (File.ReadAllText(file).Contains("1.3.0.0", StringComparison.Ordinal))
+                if (File.ReadAllText(file).Contains("1.4.0.0", StringComparison.Ordinal))
                     pinFiles.Add(relative);
             }
         }
         pinFiles.Add("Directory.Build.props");
 
-        var pinListStart = runbook.IndexOf("The complete 1.3.0.0 pin set is:", StringComparison.Ordinal);
+        var pinListStart = runbook.IndexOf("The complete 1.4.0.0 pin set is:", StringComparison.Ordinal);
         Assert.True(pinListStart >= 0, "Missing the complete Store version pin list.");
         var pinListEnd = runbook.IndexOf("Change every pin together.", pinListStart, StringComparison.Ordinal);
         Assert.True(pinListEnd > pinListStart, "Missing the end of the Store version pin list.");
@@ -2205,27 +2224,27 @@ public sealed class DocsContractTests
         Assert.Contains(
             "Both ``tools\\Test-StorePayload.ps1`` and ``tools\\New-StoreUpload.ps1`` pin",
             runbook);
-        Assert.Contains("The complete 1.3.0.0 pin set is:", runbook);
+        Assert.Contains("The complete 1.4.0.0 pin set is:", runbook);
         Assert.Contains("``tools\\Test-StoreStaging.ps1``", runbook);
         Assert.Contains("``tests\\PodWin.Core.Tests\\StoreManifestAssetContractTests.cs``", runbook);
         Assert.Contains("``tests\\PodWin.Core.Tests\\StoreBundleContractTests.cs``", runbook);
         Assert.Contains("``tests\\PodWin.Core.Tests\\DocsContractTests.cs``", runbook);
         Assert.Contains("``docs\\distribution\\store-listing.md``", runbook);
         Assert.Contains("rerun WACK on both final package architectures", runbook);
-        Assert.Contains("$identity.Version -cne '1.3.0.0'", runbook);
+        Assert.Contains("$identity.Version -cne '1.4.0.0'", runbook);
         Assert.Contains("bump ``<Version>`` in ``Directory.Build.props``", runbook);
         Assert.Contains("``Identity/Version``", runbook);
         Assert.Contains("``src\\PodWin.App\\Package.appxmanifest``", runbook);
-        Assert.Contains("replace both ``1.3.0.0`` script pins together", runbook);
+        Assert.Contains("replace both ``1.4.0.0`` script pins together", runbook);
         Assert.Contains("Revision must remain ``0``.", runbook);
 
-        Assert.Contains("<Version>1.3.0</Version>",
+        Assert.Contains("<Version>1.4.0</Version>",
             Read("Directory.Build.props"), StringComparison.Ordinal);
-        Assert.Contains("Version=\"1.3.0.0\"",
+        Assert.Contains("Version=\"1.4.0.0\"",
             Read("src", "PodWin.App", "Package.appxmanifest"), StringComparison.Ordinal);
-        Assert.Contains("$identity.Version -cne '1.3.0.0'",
+        Assert.Contains("$identity.Version -cne '1.4.0.0'",
             Read("tools", "New-StoreUpload.ps1"), StringComparison.Ordinal);
-        Assert.Contains("$identity.Version -cne '1.3.0.0'",
+        Assert.Contains("$identity.Version -cne '1.4.0.0'",
             Read("tools", "Test-StorePayload.ps1"), StringComparison.Ordinal);
         Assert.Contains("The workflow only creates a draft, and the owner reviews and submits it in Partner Center.", runbook);
         foreach (var workflow in new DirectoryInfo(Path.Combine(Root(), ".github", "workflows")).GetFiles("*.yml"))
@@ -2677,7 +2696,7 @@ public sealed class DocsContractTests
     [Fact]
     public void PublicDocsStateTheClient305Scope()
     {
-        const string reads = "With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as \"Not reported\". Events remain Core-only.";
+        const string reads = "With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as \"Not reported\". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.";
         const string networks = "Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running.";
         const string ownership = "Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route.";
         const string unavailable = "On WSLc 3.0.5, volume removal works only on the qualified x64 builds 26100, 26200 and 26300; ordinary container actions stay unavailable.";
@@ -2726,7 +2745,7 @@ public sealed class DocsContractTests
     [Fact]
     public void Client305CopyKeepsOneShotResourceUsageInEveryReleaseNote()
     {
-        const string scope = "PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as \"Not reported\". Events remain Core-only.";
+        const string scope = "PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as \"Not reported\". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.";
         const string oldScope = "Stats and events are Core-only and are not shown in the UI.";
         string[] oldSnapshotPhrases =
         [
@@ -2750,6 +2769,7 @@ public sealed class DocsContractTests
             string flat = Flat(releaseNote.Text);
             Assert.Contains(scope, flat, StringComparison.Ordinal);
             Assert.DoesNotContain(oldScope, flat, StringComparison.Ordinal);
+            Assert.DoesNotContain("Events remain Core-only.", flat, StringComparison.Ordinal);
             foreach (string oldSnapshotPhrase in oldSnapshotPhrases)
                 Assert.DoesNotContain(oldSnapshotPhrase, flat, StringComparison.OrdinalIgnoreCase);
             foreach (string sentence in Regex.Split(flat, @"(?<=[.!?])\s+"))

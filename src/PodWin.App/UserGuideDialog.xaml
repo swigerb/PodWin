@@ -7,17 +7,59 @@
     AutomationProperties.AutomationId="UserGuideDialog"
     Opened="Dialog_Opened"
     Closed="Dialog_Closed">
-    <Grid x:Name="GuideLayout" MaxHeight="{StaticResource PodWinUserGuideMaxHeight}"
-          ColumnSpacing="{StaticResource PodWinSpaceMedium}"
-          RowSpacing="{StaticResource PodWinSpaceSmall}">
+    <ContentDialog.Resources>
+        <DataTemplate x:Key="PodWinUserGuideCompactItemTemplate"
+                      x:DataType="presentation:UserGuideSection">
+            <TextBlock Text="{x:Bind Title}" TextWrapping="NoWrap" />
+        </DataTemplate>
+        <ItemsPanelTemplate x:Key="PodWinUserGuideCompactItemsPanel">
+            <ItemsStackPanel Orientation="Horizontal" />
+        </ItemsPanelTemplate>
+    </ContentDialog.Resources>
+    <UserControl x:Name="GuideHost" IsTabStop="False"
+                 AutomationProperties.AccessibilityView="Raw"
+                 MaxHeight="{StaticResource PodWinUserGuideMaxHeight}">
+        <Grid x:Name="GuideLayout"
+              ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+              RowSpacing="{StaticResource PodWinSpaceSmall}"
+              Tag="{StaticResource PodWinUserGuideCompactBelowWidth}">
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="UserGuideLayoutStates">
+                    <VisualState x:Name="WideUserGuide" />
+                    <VisualState x:Name="CompactUserGuide">
+                        <VisualState.Setters>
+                            <Setter Target="GuideSectionColumn.Width" Value="*" />
+                            <Setter Target="GuideContentColumn.Width" Value="0" />
+                            <Setter Target="GuideListRow.Height" Value="Auto" />
+                            <Setter Target="GuideContentRow.Height" Value="*" />
+                            <Setter Target="FilterBox.(Grid.ColumnSpan)" Value="2" />
+                            <Setter Target="SectionList.(Grid.ColumnSpan)" Value="2" />
+                            <Setter Target="SectionList.ItemsPanel"
+                                    Value="{StaticResource PodWinUserGuideCompactItemsPanel}" />
+                            <Setter Target="SectionList.ItemTemplate"
+                                    Value="{StaticResource PodWinUserGuideCompactItemTemplate}" />
+                            <Setter Target="SectionList.(ScrollViewer.HorizontalScrollMode)" Value="Enabled" />
+                            <Setter Target="SectionList.(ScrollViewer.HorizontalScrollBarVisibility)" Value="Auto" />
+                            <Setter Target="SectionList.(ScrollViewer.VerticalScrollMode)" Value="Disabled" />
+                            <Setter Target="SectionList.(ScrollViewer.VerticalScrollBarVisibility)" Value="Disabled" />
+                            <Setter Target="GuideTextScroll.(Grid.Row)" Value="3" />
+                            <Setter Target="GuideTextScroll.(Grid.RowSpan)" Value="1" />
+                            <Setter Target="GuideTextScroll.(Grid.Column)" Value="0" />
+                            <Setter Target="GuideTextScroll.(Grid.ColumnSpan)" Value="2" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="{StaticResource PodWinUserGuideSectionPaneWidth}" />
-            <ColumnDefinition Width="*" />
+            <ColumnDefinition x:Name="GuideSectionColumn"
+                              Width="{StaticResource PodWinUserGuideSectionPaneWidth}" />
+            <ColumnDefinition x:Name="GuideContentColumn" Width="*" />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
+            <RowDefinition x:Name="GuideListRow" Height="*" />
+            <RowDefinition x:Name="GuideContentRow" Height="0" />
         </Grid.RowDefinitions>
         <Grid x:Name="UserGuideStatusPanel" Grid.ColumnSpan="2"
               x:Uid="UserGuideStatus"
@@ -56,7 +98,7 @@
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>
-        <ScrollViewer Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" x:Name="GuideTextScroll"
+        <ScrollViewer Grid.Row="1" Grid.RowSpan="3" Grid.Column="1" x:Name="GuideTextScroll"
                       Visibility="{x:Bind ViewModel.HasSections, Mode=OneWay}"
                       FontFamily="{StaticResource PodWinMonospaceFont}"
                       IsTabStop="False"
@@ -71,5 +113,6 @@
                            LineHeight="{StaticResource PodWinUserGuideLineHeight}"
                            KeyDown="GuideText_KeyDown" />
         </ScrollViewer>
-    </Grid>
+        </Grid>
+    </UserControl>
 </ContentDialog>

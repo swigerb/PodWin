@@ -14,8 +14,10 @@
                     <VisualState x:Name="NarrowConnection">
                         <VisualState.Setters>
                             <Setter Target="AgentConnectionHeading.(Grid.ColumnSpan)" Value="2" />
-                            <Setter Target="AgentConnectionHeading.Orientation" Value="Vertical" />
-                            <Setter Target="AgentConnectionHeading.HorizontalAlignment" Value="Left" />
+                            <Setter Target="AgentConnectionHeading.HorizontalAlignment" Value="Stretch" />
+                            <Setter Target="AgentMcpBadgeContainer.(Grid.Row)" Value="1" />
+                            <Setter Target="AgentMcpBadgeContainer.(Grid.Column)" Value="0" />
+                            <Setter Target="AgentMcpBadgeContainer.(Grid.ColumnSpan)" Value="2" />
                             <Setter Target="AgentConnectionActions.(Grid.Row)" Value="1" />
                             <Setter Target="AgentConnectionActions.(Grid.Column)" Value="0" />
                             <Setter Target="AgentConnectionActions.(Grid.ColumnSpan)" Value="2" />
@@ -25,8 +27,10 @@
                     <VisualState x:Name="WideConnection">
                         <VisualState.Setters>
                             <Setter Target="AgentConnectionHeading.(Grid.ColumnSpan)" Value="1" />
-                            <Setter Target="AgentConnectionHeading.Orientation" Value="Horizontal" />
                             <Setter Target="AgentConnectionHeading.HorizontalAlignment" Value="Stretch" />
+                            <Setter Target="AgentMcpBadgeContainer.(Grid.Row)" Value="0" />
+                            <Setter Target="AgentMcpBadgeContainer.(Grid.Column)" Value="1" />
+                            <Setter Target="AgentMcpBadgeContainer.(Grid.ColumnSpan)" Value="1" />
                             <Setter Target="AgentConnectionActions.(Grid.Row)" Value="0" />
                             <Setter Target="AgentConnectionActions.(Grid.Column)" Value="1" />
                             <Setter Target="AgentConnectionActions.(Grid.ColumnSpan)" Value="1" />
@@ -48,18 +52,25 @@
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
-                            <StackPanel x:Name="AgentConnectionHeading" Orientation="Horizontal"
-                                        Spacing="{StaticResource PodWinSpaceSmall}" VerticalAlignment="Center">
+                            <Grid x:Name="AgentConnectionHeading" ColumnDefinitions="Auto,*"
+                                  ColumnSpacing="{StaticResource PodWinSpaceSmall}" VerticalAlignment="Center">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
                                 <TextBlock x:Uid="AgentSandboxesConnectionHeading"
                                            AutomationProperties.AutomationId="AgentSandboxesPageReady"
                                            Style="{StaticResource PodWinSectionTitleStyle}" VerticalAlignment="Center" />
-                                <Border Style="{StaticResource PodWinPillStyle}">
+                                <Border x:Name="AgentMcpBadgeContainer" Grid.Column="1"
+                                        Style="{StaticResource PodWinPillStyle}" HorizontalAlignment="Left">
                                 <TextBlock Text="{x:Bind ViewModel.McpBadgeText, Mode=OneWay}"
                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                           MaxLines="1" TextTrimming="CharacterEllipsis"
+                                           ToolTipService.ToolTip="{x:Bind ViewModel.McpBadgeText, Mode=OneWay}"
                                            AutomationProperties.AutomationId="AgentMcpBadge"
                                            AutomationProperties.LiveSetting="Polite" />
                                 </Border>
-                            </StackPanel>
+                            </Grid>
                             <StackPanel x:Name="AgentConnectionActions" Grid.Column="1" Orientation="Horizontal"
                                         Spacing="{StaticResource PodWinSpaceSmall}" VerticalAlignment="Center">
                                 <Button Command="{x:Bind ViewModel.EnableCommand}"
@@ -104,6 +115,13 @@
                         </StackPanel>
                     </StackPanel>
                 </Border>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                    <TextBlock x:Uid="AgentSandboxesRegistryHeading" Style="{StaticResource PodWinSectionTitleStyle}" VerticalAlignment="Center" />
+                    <Button x:Uid="AgentSandboxesRefresh" Command="{x:Bind ViewModel.RefreshCommand}"
+                            Grid.Column="1" HorizontalAlignment="Right"
+                            ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                            AutomationProperties.AutomationId="AgentSandboxesRefresh" />
+                </Grid>
                 <controls:EmptyStateView AutomationProperties.AutomationId="AgentSandboxesEmptyState"
                                          TitleAutomationId="AgentSandboxesEmptyStateTitle"
                                          Visibility="{x:Bind ViewModel.IsEmptyStateVisible, Mode=OneWay}"
@@ -114,13 +132,6 @@
                                          LinkText="{x:Bind ViewModel.EmptyStateLinkText, Mode=OneWay}"
                                          LinkAutomationId="AgentSandboxesMcpSetupGuideLink"
                                          LinkClick="RuntimeUnavailableGuide_Click" />
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource PodWinSpaceMedium}">
-                    <TextBlock x:Uid="AgentSandboxesRegistryHeading" Style="{StaticResource PodWinSectionTitleStyle}" VerticalAlignment="Center" />
-                    <Button x:Uid="AgentSandboxesRefresh" Command="{x:Bind ViewModel.RefreshCommand}"
-                            Grid.Column="1" HorizontalAlignment="Right"
-                            ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
-                            AutomationProperties.AutomationId="AgentSandboxesRefresh" />
-                </Grid>
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource PodWinSpaceSmall}">
                     <TextBlock Text="{x:Bind ViewModel.ScopeCaption}" Style="{StaticResource PodWinCaptionStyle}"
                                TextTrimming="CharacterEllipsis"
@@ -366,7 +377,6 @@
                                                 <ProgressRing IsActive="{x:Bind IsWorking, Mode=OneWay}"
                                                               AutomationProperties.Name="{x:Bind PhaseText, Mode=OneWay}" />
                                                 <Button x:Uid="RetainedSandboxRemove" Command="{x:Bind RemoveCommand}"
-                                                        Style="{StaticResource SubtleButtonStyle}"
                                                         Loading="RetainedRemoveButton_Loading"
                                                         AutomationProperties.Name="{x:Bind RemoveName}"
                                                         AutomationProperties.AutomationId="{x:Bind presentation:RetainedSandboxStorageItemViewModel.RemoveAutomationId(Id)}"

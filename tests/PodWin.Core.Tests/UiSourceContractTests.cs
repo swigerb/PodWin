@@ -89,6 +89,55 @@ public sealed class UiSourceContractTests
     }
 
     [Fact]
+    public void MainWindowBoundsActionNoticesWhilePreservingThePageViewport()
+    {
+        var shell = LoadSources()["MainWindow.xaml"];
+        var notices = Named(shell, "ShellActionNotices")!;
+        var notice = Named(shell, "Notice")!;
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var visibility = SourceTree.Read(@"src\PodWin.App\ShellNoticeVisibility.cs");
+
+        Assert.Equal(presentation + "ScrollViewer", notices.Name);
+        Assert.Equal("1", (string?)notices.Attribute("Grid.Row"));
+        Assert.Equal("ShellActionNotices",
+            (string?)notices.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal(
+            "{x:Bind local:ShellNoticeVisibility.For(settings.HasNotice, Notice.IsOpen), Mode=OneWay}",
+            (string?)notices.Attribute("Visibility"));
+        Assert.Equal("True", (string?)notices.Attribute("IsTabStop"));
+        Assert.Equal("Auto", (string?)notices.Attribute("VerticalScrollBarVisibility"));
+        Assert.Equal("Disabled", (string?)notices.Attribute("HorizontalScrollBarVisibility"));
+        Assert.Equal("True", (string?)notices.Attribute("BringIntoViewOnFocusChange"));
+        Assert.Null(notices.Attribute("MaxHeight"));
+        Assert.Empty(notice.Descendants(presentation + "ScrollViewer"));
+        Assert.Contains("hasSettingsNotice || hasActionNotice ?",
+            visibility, StringComparison.Ordinal);
+        Assert.Contains("ShellActionNotices.MaxHeight =", source, StringComparison.Ordinal);
+        Assert.Contains("ShellNoticeLayout.MaximumHeight(PageLayoutGrid.ActualHeight, reservedHeight)",
+            source, StringComparison.Ordinal);
+        Assert.Contains("PageHeader.ActualHeight + PageCommandLayout.ActualHeight", source,
+            StringComparison.Ordinal);
+        foreach (var elementName in new[] { "PageLayoutGrid", "PageHeader", "PageCommandLayout" })
+            Assert.Equal("ShellNoticeLayout_SizeChanged",
+                (string?)Named(shell, elementName)!.Attribute("SizeChanged"));
+    }
+
+    [Theory]
+    [InlineData(600, 180, 240)]
+    [InlineData(400, 220, 80)]
+    [InlineData(240, 200, 48)]
+    [InlineData(600, 600, 48)]
+    [InlineData(0, 0, 48)]
+    [InlineData(double.NaN, 0, 48)]
+    [InlineData(600, double.NaN, 48)]
+    public void ShellNoticeLayoutReservesContentHeight(
+        double pageHeight, double reservedHeight, double expected)
+    {
+        Assert.Equal(expected,
+            ShellNoticeLayout.MaximumHeight(pageHeight, reservedHeight), 3);
+    }
+
+    [Fact]
     public void EmbeddedProductionXamlPreservesSmokePrerequisites()
     {
         Assert.Equal(destinations, Enum.GetNames<NavigationDestination>());

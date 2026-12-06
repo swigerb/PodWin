@@ -1,12 +1,28 @@
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PodWin.Core;
 
 namespace PodWin.Presentation;
 
-public sealed record SessionEventRow(string Timestamp, string ResourceType, string Action, string Identifier);
+public sealed record SessionEventRow(string LocalTime, string UtcTimestamp, string ResourceType, string Action, string Identifier)
+{
+    internal static (string LocalTime, string UtcTimestamp) FormatTimestamp(
+        long unixSeconds, long unixNanoseconds, TimeZoneInfo localTimeZone, CultureInfo culture)
+    {
+        ArgumentNullException.ThrowIfNull(localTimeZone);
+        ArgumentNullException.ThrowIfNull(culture);
+        var milliseconds = unixNanoseconds > 0
+            ? unixNanoseconds / 1_000_000
+            : checked(unixSeconds * 1_000);
+        var utc = DateTimeOffset.FromUnixTimeMilliseconds(milliseconds);
+        var local = TimeZoneInfo.ConvertTime(utc, localTimeZone);
+        return (local.ToString("HH':'mm':'ss'.'fff", culture),
+            utc.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture));
+    }
+}
 
 public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
 {
@@ -22,6 +38,8 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
     private readonly List<Task> pendingTeardowns = [];
     private readonly Func<RuntimeEventBackoff> createBackoff;
     private readonly Func<TimeSpan, CancellationToken, Task> delayAsync;
+    private readonly TimeZoneInfo localTimeZone;
+    private readonly CultureInfo displayCulture;
     private readonly SemaphoreSlim lifetime = new(1, 1);
     private RuntimeEventSubscription? subscription;
     private long generation;
@@ -31,8 +49,10 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
     public string TargetName => target.Name;
     public string TargetId => target.Id.ToString(CultureInfo.CurrentCulture);
     [ObservableProperty] private bool isRunning;
+    [NotifyPropertyChangedFor(nameof(CanCopyEvents))]
     [ObservableProperty] private bool hasNoEvents = true;
     [ObservableProperty] private bool discardedOlderEvents;
+    [ObservableProperty] private bool isStreamWarningVisible;
     [ObservableProperty] private string status = "";
     [ObservableProperty] private string emptyMessage = "";
 
@@ -46,7 +66,9 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
     internal SessionEventsViewModel(
         RuntimeSession target, IRuntimeEventSource source, IUiStrings strings, Action<Action> dispatch,
         Func<RuntimeEventBackoff> createBackoff,
-        Func<TimeSpan, CancellationToken, Task>? delayAsync = null)
+        Func<TimeSpan, CancellationToken, Task>? delayAsync = null,
+        TimeZoneInfo? localTimeZone = null,
+        CultureInfo? displayCulture = null)
     {
         this.target = target;
         this.source = source;
@@ -54,11 +76,21 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
         this.dispatch = dispatch;
         this.createBackoff = createBackoff;
         this.delayAsync = delayAsync ?? Task.Delay;
+        this.localTimeZone = localTimeZone ?? TimeZoneInfo.Local;
+        this.displayCulture = displayCulture ?? CultureInfo.CurrentCulture;
         Status = strings.GetString("SessionEventsIdleStatus");
         EmptyMessage = strings.GetString("SessionEventsIdleEmpty");
     }
 
     public bool IsConsentRequired => subscription is null && !disposed;
+    public bool CanCopyEvents => !HasNoEvents;
+
+    public string EventsText() => string.Join(
+        Environment.NewLine,
+        Events.Select(row => string.Join("\t", row.UtcTimestamp, row.ResourceType, row.Action, row.Identifier)));
+
+    public bool CopyEvents(IClipboardTextWriter clipboard) =>
+        ClipboardCopy.TryCopy(clipboard, EventsText, ClipboardWriteOptions.Private);
 
     public async Task<bool> StartAsync(RuntimeSession? consentedTarget, CancellationToken cancellationToken = default)
     {
@@ -83,6 +115,7 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
                 Events.Clear();
                 HasNoEvents = true;
                 DiscardedOlderEvents = false;
+                IsStreamWarningVisible = false;
             }).ConfigureAwait(false);
             var watch = new RuntimeEventSubscription(
                 source, static _ => Task.CompletedTask, TimeSpan.Zero,
@@ -131,6 +164,7 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
             await DispatchAsync(() =>
             {
                 IsRunning = false;
+                IsStreamWarningVisible = false;
                 Status = strings.GetString("SessionEventsStoppedStatus");
                 EmptyMessage = Events.Count == 0
                     ? strings.GetString("SessionEventsStoppedEmpty")
@@ -159,6 +193,7 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
         await DispatchAsync(() =>
         {
             Status = strings.GetString("SessionEventsDisconnectedStatus");
+            IsStreamWarningVisible = true;
             EmptyMessage = Events.Count == 0
                 ? strings.GetString("SessionEventsDisconnectedEmpty")
                 : "";
@@ -170,6 +205,7 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
         dispatch(() =>
         {
             IsRunning = false;
+            IsStreamWarningVisible = false;
             Status = strings.GetString("SessionEventsStoppedStatus");
             EmptyMessage = Events.Count == 0
                 ? strings.GetString("SessionEventsStoppedEmpty")
@@ -196,9 +232,10 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
 
     private void AddEvent(RuntimeEvent runtimeEvent)
     {
-        var timestamp = DateTimeOffset.FromUnixTimeSeconds(runtimeEvent.Time).ToString(
-            "yyyy-MM-dd HH:mm:ss.fff 'UTC'", CultureInfo.InvariantCulture);
-        Events.Add(new(timestamp, runtimeEvent.Type, runtimeEvent.Action, runtimeEvent.Actor.ID));
+        var timestamp = SessionEventRow.FormatTimestamp(
+            runtimeEvent.Time, runtimeEvent.TimeNano, localTimeZone, displayCulture);
+        Events.Add(new(timestamp.LocalTime, timestamp.UtcTimestamp,
+            runtimeEvent.Type, runtimeEvent.Action, runtimeEvent.Actor.ID));
         HasNoEvents = false;
         while (Events.Count > EventCapacity)
         {
@@ -254,10 +291,12 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
         if (state == RuntimeEventStreamState.Live)
         {
             IsRunning = true;
+            IsStreamWarningVisible = false;
             Status = strings.GetString("SessionEventsWatchingStatus");
             return;
         }
         IsRunning = false;
+        IsStreamWarningVisible = true;
         Status = failure switch
         {
             RuntimeEventStreamFailure.StreamEnded => strings.GetString("SessionEventsEndedStatus"),

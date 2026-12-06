@@ -26,7 +26,9 @@ public sealed record ImageListItem(
     public string DetailsAutomationId => ImageRowKeys.Details(EffectiveKey);
     public string CopyIdAutomationId => ImageRowKeys.CopyId(EffectiveKey);
     public string CopyReferenceAutomationId => ImageRowKeys.CopyReference(EffectiveKey);
+    public string AddTagAutomationId => ImageRowKeys.Actions(EffectiveKey) + nameof(AddTagAutomationId);
     public string UsedByAutomationId => ImageRowKeys.UsedBy(EffectiveKey);
+    public string RemoveAutomationId => ImageRowKeys.Remove(EffectiveKey);
     public string UsageAutomationId => ImageRowKeys.Usage(EffectiveKey);
     public string UsageCellAutomationId => ImageRowKeys.UsageCell(EffectiveKey);
     public string RepositoryCellAutomationId => ImageRowKeys.RepositoryCell(EffectiveKey);

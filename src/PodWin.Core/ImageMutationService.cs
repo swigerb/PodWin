@@ -33,12 +33,12 @@ public sealed class ImageMutationService(IImageMutationPort port, TimeProvider? 
         ValidatePlan(plan);
         ConsumeToken(plan, confirmation);
 
-        var freshInventory = await port.ReadInventoryAsync(cancellationToken).ConfigureAwait(false);
-        if (!string.Equals(
-                plan.InventoryFingerprint,
-                ImageMutationPlanner.ComputeInventoryFingerprint(freshInventory),
-                StringComparison.Ordinal))
-            throw new ImageMutationPlanStaleException();
+        var freshInventory = await ReadAndValidateInventoryAsync(plan, cancellationToken).ConfigureAwait(false);
+        if (plan.Kind == ImageMutationKind.Tag &&
+            IsMappedTo(plan.TargetReference!, plan.Targets[0].ImageId, freshInventory))
+            return new(
+                [new(plan.Targets[0].ImageId, ImageMutationItemStatus.Succeeded, nameof(AlreadyTaggedOutcome.AlreadyTagged))],
+                wasCanceled: false);
 
         var usage = ImageUsage.CountContainers(freshInventory.Images, freshInventory.Containers);
         if (plan.Kind == ImageMutationKind.Remove && !plan.Force &&
@@ -59,6 +59,8 @@ public sealed class ImageMutationService(IImageMutationPort port, TimeProvider? 
 
             try
             {
+                if (plan.Kind == ImageMutationKind.Tag)
+                    await ReadAndValidateInventoryAsync(plan, cancellationToken).ConfigureAwait(false);
                 var portResult = plan.Kind == ImageMutationKind.Tag
                     ? await port.TagImageAsync(target.ImageId, plan.TargetReference!, cancellationToken).ConfigureAwait(false)
                     : await port.RemoveImageAsync(target.ImageId, plan.Force, cancellationToken).ConfigureAwait(false);
@@ -68,6 +70,11 @@ public sealed class ImageMutationService(IImageMutationPort port, TimeProvider? 
                     : ImageMutationItemStatus.Unknown;
                 results.Add(new(target.ImageId, status,
                     status == portResult.Status ? portResult.ErrorCode : "InvalidPortOutcome"));
+                if (plan.Kind == ImageMutationKind.Tag)
+                {
+                    results[^1] = await VerifyTagAsync(
+                        plan, target.ImageId, freshInventory, cancellationToken).ConfigureAwait(false);
+                }
             }
             catch (OperationCanceledException error)
             {
@@ -76,10 +83,14 @@ public sealed class ImageMutationService(IImageMutationPort port, TimeProvider? 
                 wasCanceled = true;
                 break;
             }
+            catch (ImageMutationPlanStaleException)
+            {
+                throw;
+            }
             catch (ImageMutationInUseException)
             {
                 results.Add(new(
-                    target.ImageId, ImageMutationItemStatus.Failed, "ImageInUse"));
+                    target.ImageId, ImageMutationItemStatus.Failed, ImageMutationErrorCodes.InUse));
                 AddNotAttempted(results, plan.Targets, index + 1);
                 break;
             }
@@ -91,6 +102,56 @@ public sealed class ImageMutationService(IImageMutationPort port, TimeProvider? 
 
         return new(Array.AsReadOnly(results.ToArray()), wasCanceled);
     }
+
+    private async Task<Inventory> ReadAndValidateInventoryAsync(
+        ImageMutationPlan plan, CancellationToken cancellationToken)
+    {
+        var inventory = await port.ReadInventoryAsync(cancellationToken).ConfigureAwait(false);
+        if (!string.Equals(
+                plan.InventoryFingerprint,
+                ImageMutationPlanner.ComputeInventoryFingerprint(inventory),
+                StringComparison.Ordinal))
+            throw new ImageMutationPlanStaleException();
+        return inventory;
+    }
+
+    private async Task<ImageMutationItemResult> VerifyTagAsync(
+        ImageMutationPlan plan,
+        string imageId,
+        Inventory before,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var after = await port.ReadInventoryAsync(cancellationToken).ConfigureAwait(false);
+            var beforeReferences = ReferencesFor(imageId, before);
+            var afterReferences = ReferencesFor(imageId, after);
+            var mapped = IsMappedTo(plan.TargetReference!, imageId, after);
+            var preserved = beforeReferences.All(afterReferences.Contains);
+            return mapped && preserved
+                ? new(imageId, ImageMutationItemStatus.Succeeded)
+                : new(imageId, ImageMutationItemStatus.Unknown, "TagOutcomeUnverifiable");
+        }
+        catch (OperationCanceledException error)
+        {
+            return new(imageId, ImageMutationItemStatus.Unknown, "CanceledDuringTagVerification", error);
+        }
+        catch (Exception error)
+        {
+            return new(imageId, ImageMutationItemStatus.Unknown, "TagRefreshFailed", error);
+        }
+    }
+
+    private static bool IsMappedTo(string reference, string imageId, Inventory inventory) =>
+        inventory.Images.Any(image =>
+            string.Equals(image.Id, imageId, StringComparison.Ordinal) &&
+            string.Equals($"{image.Repository}:{image.Tag}", reference, StringComparison.Ordinal));
+
+    private static HashSet<string> ReferencesFor(string imageId, Inventory inventory) =>
+        inventory.Images
+            .Where(image => string.Equals(image.Id, imageId, StringComparison.Ordinal))
+            .Select(image => $"{image.Repository}:{image.Tag}")
+            .ToHashSet(StringComparer.Ordinal);
 
     private ImageMutationConfirmationToken IssueToken(ImageMutationPlan plan, bool forceConfirmed)
     {
@@ -149,4 +210,9 @@ public sealed class ImageMutationService(IImageMutationPort port, TimeProvider? 
         now - scope.IssuedAt >= confirmationLifetime;
 
     private sealed record ConfirmationScope(Guid PlanId, string PlanFingerprint, bool ForceConfirmed, DateTimeOffset IssuedAt);
+
+    private enum AlreadyTaggedOutcome
+    {
+        AlreadyTagged
+    }
 }

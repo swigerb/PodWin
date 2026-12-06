@@ -24,6 +24,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 {
     private readonly CancellationTokenSource lifetime = new();
     private readonly WslcClient client;
+    private readonly ICommandRunner mutationRunner;
     private readonly MainViewModel viewModel;
     private readonly SettingsViewModel settings;
     private readonly LocalDiagnostics diagnostics;
@@ -70,7 +71,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private readonly SessionShutdownCoordinator shutdown;
 #endif
 
-    public MainWindow(WslcClient client, MainViewModel viewModel, SettingsViewModel settings,
+    public MainWindow(WslcClient client, ICommandRunner mutationRunner, MainViewModel viewModel, SettingsViewModel settings,
         NavigationViewModel navigation, LocalDiagnostics diagnostics,
         CommandPaletteViewModel commandPalette, SessionLaunchFlowViewModel sessionFlow,
         SessionStatusViewModel sessionStatus, SessionFlyoutPresenterFactory sessionFlyoutFactory,
@@ -94,6 +95,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         )
     {
         this.client = client;
+        this.mutationRunner = mutationRunner;
         this.viewModel = viewModel;
         this.settings = settings;
         this.navigation = navigation;
@@ -136,9 +138,12 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             MutateContainerAsync = MutateContainerAsync,
             InspectVolumeAsync = InspectVolumeAsync,
             DeleteVolumeAsync = DeleteVolumeAsync,
+            MutateImagesAsync = MutateImagesAsync,
             ReadNetworkInventoryAsync = (session, context, token) =>
                 connection.ReadNetworkInventoryAsync(session, context, token),
             DeleteNetworkAsync = DeleteNetworkAsync,
+            CreateImageTagViewModel = CreateImageTagViewModel,
+            TagImageAsync = TagImageAsync,
             PodWinVersion = CurrentPodWinVersion(channelCapabilities.Channel),
             DiagnosticsChannel = channelCapabilities.Channel,
             DiscoverAsync = DiscoverAsync,
@@ -575,7 +580,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             AutomationProperties.SetName(settingsItem, strings.GetString("ShellNavSettingsName"));
             AutomationProperties.SetHelpText(settingsItem, strings.GetString("ShellNavSettingsHelpText"));
             settingsItem.AccessKey = "S";
-            settingsItem.KeyTipPlacementMode = NavigationKeyTipPlacementMode();
+            settingsItem.KeyTipPlacementMode = SettingsNavigationKeyTipPlacementMode();
         }
         if (!settingsReady)
         {
@@ -603,6 +608,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             ? KeyTipPlacementMode.Top
             : KeyTipPlacementMode.Right;
 
+    private static KeyTipPlacementMode SettingsNavigationKeyTipPlacementMode() =>
+        KeyTipPlacementMode.Top;
+
     private void ApplyNavigationKeyTipPlacement()
     {
         var placement = NavigationKeyTipPlacementMode();
@@ -610,7 +618,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             item.KeyTipPlacementMode = placement;
         HelpNavigationItem.KeyTipPlacementMode = placement;
         if (Navigation.SettingsItem is NavigationViewItem settingsItem)
-            settingsItem.KeyTipPlacementMode = placement;
+            settingsItem.KeyTipPlacementMode = SettingsNavigationKeyTipPlacementMode();
     }
 
     private void Root_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -621,7 +629,15 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     private void ApplyTitleBarLayout()
     {
-        var compact = !TitleBarLayout.ShowsSearchLabel(Root.ActualWidth);
+        var windowWidthDip = Root.ActualWidth;
+        var compact = !TitleBarLayout.ShowsSearchLabel(
+            windowWidthDip,
+            uiSettings.TextScaleFactor);
+        var sessionStatusWidths = TitleBarLayout.SessionStatusWidths(
+            windowWidthDip,
+            uiSettings.TextScaleFactor);
+        SessionStatusButton.MaxWidth = sessionStatusWidths.ButtonMaxWidth;
+        SessionStatusText.MaxWidth = sessionStatusWidths.TextMaxWidth;
         var resources = CommandPaletteButton.Resources;
         var state = compact
             ? "CommandPaletteCompact"
@@ -721,7 +737,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             ClearConnection();
             viewModel.Environment = null;
             viewModel.EnvironmentPage.ApplyDiscovery(null);
-            SessionPicker.ItemsSource = null;
+            sessionFlow.BeginDiscovery();
             SetRuntimeVersion(null);
             discoveryFailed = false;
             discoveryInProgress = true;
@@ -738,8 +754,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             var environment = viewModel.Environment
                 ?? throw new IOException("Runtime discovery did not return an environment.");
             viewModel.EnvironmentPage.ApplyDiscovery(environment);
-            SessionPicker.ItemsSource = environment.Sessions;
-            SessionPicker.PlaceholderText = environment.Sessions.Count == 0 ? strings.GetString("ShellSessionsNone") : strings.GetString("ShellSessionsChoose");
+            sessionFlow.ApplyDiscoveredSessions(environment.Sessions);
             SetRuntimeVersion(environment.ClientVersion);
             SetNotice(environment.MeetsBaseline ? InfoBarSeverity.Informational : InfoBarSeverity.Warning,
                 viewModel.Discovery.Title, viewModel.Discovery.Message, discoveryNotice: true);
@@ -854,7 +869,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         }
         else if (current is not null && current != selected)
         {
-            SessionPicker.SelectedItem = connectedSession;
+            sessionFlyout.SelectConnectedSession(connectedSession);
         }
         sessionFlyout.RestoreFocus();
         return accepted;
@@ -971,6 +986,27 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 context, token);
         });
 
+    private Task MutateImagesAsync(ImageListItem? row, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            if (connectedSession is not { } session)
+                throw new InvalidOperationException();
+            var context = VolumeCapabilityContext();
+            await viewModel.Images.MutateAsync(
+                row, session, context,
+                (prompt, cancellation) =>
+                    ImageMutationDialog.ConfirmAsync(xamlRoot, prompt, strings, cancellation),
+                (plan, cancellation) =>
+                    connection.RemoveImagesAsync(session, plan, context, cancellation),
+                async cancellation =>
+                {
+                    var fresh = await connection.RefreshAsync(session, cancellation);
+                    ApplyInventory(fresh);
+                    return fresh;
+                },
+                token);
+        });
+
     private RuntimeCapabilityContext VolumeCapabilityContext() => new(
         viewModel.Environment?.ClientVersion, null, null,
         Environment.OSVersion.Version.Build, HostArchitecture.Current(),
@@ -985,6 +1021,86 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         Environment.OSVersion.Version.Build,
         HostArchitecture.Current(),
         AppServices.DistributionChannel);
+
+    private ImageTagViewModel CreateImageTagViewModel(ImageListItem row)
+    {
+        var target = connectedSession ?? new RuntimeSession(0, "");
+        var available = channelCapabilities.SupportsImageTag &&
+            inventory is not null &&
+            ownedSession.Lifecycle is { State: SessionState.Running } owner &&
+            owner.Target == connectedSession &&
+            viewModel.Images.CanUseIdentity(row.Image);
+        var reason = available ? "" : strings.GetString("ImageTagUnavailableReason");
+        return new(strings, inventory ?? new([], [], DateTimeOffset.MinValue),
+            row.Image, target, available, reason);
+    }
+
+    private async Task<ImageMutationExecutionResult> TagImageAsync(
+        ImageTagViewModel model, ImageMutationPlan plan, XamlRoot? xamlRoot)
+    {
+        ImageMutationExecutionResult? outcome = null;
+        await RunOperationAsync(async token =>
+        {
+            if (!channelCapabilities.SupportsImageTag ||
+                ownedSession.Lifecycle is not { State: SessionState.Running } owner ||
+                owner.Target != model.TargetSession ||
+                model.TargetSession != connectedSession)
+            {
+                outcome = ImageTagOutcomeFactory.SessionUnavailable(model.SourceId);
+                return;
+            }
+            var content = string.Format(System.Globalization.CultureInfo.CurrentCulture,
+                strings.GetString("ImageTagConfirmationMessage"),
+                model.SourceId, plan.TargetReference, model.TargetSession.Name);
+            var dialog = new ContentDialog
+            {
+                XamlRoot = Root.XamlRoot,
+                RequestedTheme = DialogTheme.Of(Root.XamlRoot),
+                Title = strings.GetString("ImageTagConfirmationTitle"),
+                Content = content,
+                PrimaryButtonText = strings.GetString("ImageTagConfirm"),
+                CloseButtonText = strings.GetString("ImageTagCancel"),
+                DefaultButton = ContentDialogButton.Close
+            };
+            if (await ContentDialogPresenter.ShowAsync(dialog, token) != ContentDialogResult.Primary)
+            {
+                outcome = ImageTagOutcomeFactory.ConsentCanceled(model.SourceId);
+                return;
+            }
+
+            token.ThrowIfCancellationRequested();
+            if (ownedSession.Lifecycle is not { State: SessionState.Running } current ||
+                current.Target != model.TargetSession ||
+                model.TargetSession != connectedSession)
+            {
+                outcome = ImageTagOutcomeFactory.SessionUnavailable(model.SourceId);
+                return;
+            }
+#if PODWIN_UI_SMOKE
+            var port = new NativeSmokeImageMutationPort(
+                mutationRunner, model.TargetSession, plan.TargetReference!);
+#else
+            var port = new WslcImageMutationPort(
+                mutationRunner, model.TargetSession, ContainerCapabilityContext());
+#endif
+            var service = new ImageMutationService(port);
+            try
+            {
+                outcome = await service.ExecuteAsync(plan, service.Confirm(plan), token);
+            }
+            catch (ImageMutationPlanStaleException)
+            {
+                outcome = ImageTagOutcomeFactory.PlanStale(model.SourceId);
+                return;
+            }
+            if (outcome.IsSuccess)
+            {
+                var refreshed = await port.ReadInventoryAsync(token);
+                ApplyInventory(refreshed);
+            }
+        });
+        return outcome ?? ImageTagOutcomeFactory.NotStarted(model.SourceId);
+    }
 
     private async Task PullImageAsync()
     {
@@ -1164,6 +1280,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     discoveryFailed = true;
                 if (discovery)
                 {
+                    sessionFlow.FailDiscovery();
                     SetRuntimeVersion(null);
                     viewModel.EnvironmentPage.ApplyDiscovery(null, failed: true,
                         ex is RuntimePrerequisiteException prerequisiteFailure
@@ -1194,6 +1311,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         viewModel.Containers.Apply(snapshot.Containers, snapshot.CapturedAt);
         viewModel.Containers.SetMutationContext(
             connectedSession, connectedSession, ContainerCapabilityContext());
+        viewModel.Images.SetMutationContext(snapshot, connectedSession!, VolumeCapabilityContext());
         viewModel.Images.Apply(snapshot.Images, snapshot.Containers, snapshot.CapturedAt);
         viewModel.Volumes.SetSessionConnected(true);
         viewModel.Networks.SetSessionConnected(connectedSession);
@@ -1454,10 +1572,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         pages.Updates.RestartCommand.NotifyCanExecuteChanged();
 #endif
         var canUseRuntime = CanUseRuntime();
+        sessionFlow.SetCanUseRuntime(canUseRuntime);
         DiscoverButton.IsEnabled = canUseRuntime;
         PrerequisiteCheckAgain.IsEnabled = DiscoverButton.IsEnabled;
         DisconnectButton.IsEnabled = canUseRuntime && connectedSession is not null;
-        SessionPicker.IsEnabled = canUseRuntime;
         ConnectButton.IsEnabled = canUseRuntime && viewModel.Environment?.MeetsBaseline == true && HasConnectTarget;
         SwitchSessionButton.IsEnabled = canUseRuntime &&
             viewModel.Environment?.MeetsBaseline == true && HasPendingSessionSwitch;
@@ -1612,6 +1730,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             IsRetainedProbeInFlight = sessionFlyout.IsRetainedSessionProbeInFlight,
             IsRetainedProbeExhausted = retainedProbeExhausted
         });
+        var prerequisitePanelVisible = PrerequisiteNoticeVisibility.For(
+            noticeIsDiscovery, viewModel.Discovery.HasChecklist,
+            viewModel.Discovery.HasHelpLink, viewModel.Discovery.CanRetryPrerequisites).ShowActions;
         firstRun.Update(new(
             prerequisites,
             storage,
@@ -1622,8 +1743,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             viewModel.Discovery.RuntimeAvailability,
             session == FirstRunSessionSetupState.Unusable
                 ? sessionFlyout.RetainedSessionBlockingPath
-                : null));
+                : null,
+            PrerequisitePanelVisible: prerequisitePanelVisible));
         viewModel.Containers.SuppressDisconnectedEmptyState = firstRun.SuppressDisconnectedEmptyState;
+        viewModel.Containers.SuppressPrerequisiteBlockedEmptyState =
+            firstRun.SuppressPrerequisiteBlockedEmptyState;
         if (noticeIsStorageRepairSuccess &&
             session is FirstRunSessionSetupState.EmptyPrivateRoot or FirstRunSessionSetupState.None)
         {
@@ -1642,6 +1766,18 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     private void PageContentHost_SizeChanged(object sender, SizeChangedEventArgs e) =>
         UpdateFirstRunFrameMargin();
+
+    private void ShellNoticeLayout_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateShellNoticeLayout();
+
+    private void UpdateShellNoticeLayout()
+    {
+        var padding = PageLayoutGrid.Padding;
+        var reservedHeight = PageHeader.ActualHeight + PageCommandLayout.ActualHeight +
+            padding.Top + padding.Bottom + PageLayoutGrid.RowSpacing * 3;
+        ShellActionNotices.MaxHeight =
+            ShellNoticeLayout.MaximumHeight(PageLayoutGrid.ActualHeight, reservedHeight);
+    }
 
     private void UpdateFirstRunFrameMargin()
     {
@@ -1736,12 +1872,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         await ContentDialogPresenter.ShowAsync(new ContentDialog
         {
             XamlRoot = root,
+            RequestedTheme = DialogTheme.Of(root),
             Title = strings.GetString("ShellUpdateRestartFailedTitle"),
-            Content = new TextBlock
-            {
-                Text = strings.GetString("ShellUpdateRestartFailedMessage"),
-                TextWrapping = TextWrapping.Wrap
-            },
+            Content = new RestartFailureDialogContent(
+                strings.GetString("ShellUpdateRestartFailedMessage")),
             CloseButtonText = strings.GetString("ShellUpdateRestartFailedClose"),
             DefaultButton = ContentDialogButton.Close
         }, cancellationToken);
@@ -1795,6 +1929,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         NoticeRepairAccessButton.Visibility = Visibility.Collapsed;
         NoticeUserGuideLink.Visibility = Visibility.Collapsed;
         ApplyNoticeChrome();
+        ApplyFirstRunSetup();
         Notice.Severity = severity;
         Notice.Title = title;
         Notice.Message = message;
@@ -2015,6 +2150,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             if (!closing)
             {
                 ApplyNavigationPaneTextScale(sender.TextScaleFactor);
+                ApplyTitleBarLayout();
                 ScheduleTitleBarPassthroughRefresh();
             }
         });

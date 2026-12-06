@@ -27,6 +27,7 @@
             </Button>
             <Button x:Name="StopButton" x:Uid="ContainerLogsStop" Click="Stop_Click" AccessKey="X"
                     IsEnabled="{x:Bind ViewModel.NeedsPolling, Mode=OneWay}"
+                    Visibility="{x:Bind ViewModel.ShowsTopBarStop, Mode=OneWay}"
                     AutomationProperties.AutomationId="ContainerLogsStop">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceCompact}">
                     <FontIcon Glyph="&#xE71A;" FontFamily="Segoe Fluent Icons" />

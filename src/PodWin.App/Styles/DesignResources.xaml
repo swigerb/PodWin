@@ -28,9 +28,15 @@
     <x:Double x:Key="PodWinTitleBarSearchMinWidth">240</x:Double>
     <x:Double x:Key="PodWinTitleBarSearchMaxWidth">360</x:Double>
     <x:Double x:Key="PodWinTitleBarSearchCompactWidth">40</x:Double>
+    <x:Double x:Key="PodWinDialogActionMaxWidth">240</x:Double>
+    <x:Double x:Key="PodWinDetailsDialogBodyWidth">560</x:Double>
+    <GridLength x:Key="PodWinSessionEventsTimeColumnWidth">200</GridLength>
+    <GridLength x:Key="PodWinSessionEventsTypeColumnWidth">*</GridLength>
+    <GridLength x:Key="PodWinSessionEventsTargetColumnWidth">2*</GridLength>
     <x:Double x:Key="PodWinDetailsListMinHeight">140</x:Double>
     <x:Double x:Key="PodWinDetailsListMaxHeight">220</x:Double>
     <x:Double x:Key="PodWinTitleBarSearchCompactMinHeight">40</x:Double>
+    <x:Double x:Key="PodWinVolumeActionsColumnMinWidth">128</x:Double>
     <!-- WinUI TitleBar lightweight-style override: reserve the 16-DIP gap before caption buttons. -->
     <StaticResource x:Key="TitleBarMinDragRegionWidth" ResourceKey="PodWinSpaceLarge" />
     <Thickness x:Key="PodWinPagePadding">24,16,24,24</Thickness>
@@ -38,10 +44,19 @@
     <Thickness x:Key="PodWinCardPaddingCompact">16,8</Thickness>
     <Thickness x:Key="PodWinPillContentPadding">10,2</Thickness>
     <Thickness x:Key="PodWinListRowPadding">4,10</Thickness>
+    <x:Double x:Key="PodWinCommandPaletteResultsMaxHeight">444</x:Double>
+    <x:Double x:Key="PodWinCommandPaletteHeaderMinHeight">24</x:Double>
+    <x:Double x:Key="PodWinCommandPaletteIconSize">16</x:Double>
+    <x:Double x:Key="PodWinCommandPaletteItemTextSpacing">2</x:Double>
+    <Thickness x:Key="PodWinCommandPaletteRowPadding">4,6</Thickness>
+    <Thickness x:Key="PodWinCommandPaletteKeycapPadding">6,2</Thickness>
+    <Thickness x:Key="PodWinCommandPaletteFooterPadding">8,4</Thickness>
     <Thickness x:Key="PodWinNoPadding">0</Thickness>
     <Thickness x:Key="PodWinListItemSpacing">0,0,0,12</Thickness>
+    <Thickness x:Key="PodWinVolumeDetailsScrollContentPadding">0,0,0,16</Thickness>
     <x:Double x:Key="PodWinInspectorPaneWidth">320</x:Double>
     <Thickness x:Key="PodWinValueWellPadding">8,4</Thickness>
+    <GridLength x:Key="PodWinVolumeActionsColumnWidth">Auto</GridLength>
 
     <DataTemplate x:Key="PodWinWrappedButtonContentTemplate">
         <TextBlock Text="{Binding}" TextWrapping="Wrap" />
@@ -204,7 +219,7 @@
 
     <!-- AUD-02 -->
     <x:Double x:Key="PodWinNavigationOpenPaneBaseWidth">220</x:Double>
-    <x:Double x:Key="PodWinNavigationOpenPaneMaximumWidth">280</x:Double>
+    <x:Double x:Key="PodWinNavigationOpenPaneMaximumWidth">320</x:Double>
     <Style x:Key="PodWinTitleBarPillTextStyle" TargetType="TextBlock"
            BasedOn="{StaticResource PodWinCaptionStyle}">
         <Setter Property="TextWrapping" Value="NoWrap" />
@@ -224,6 +239,8 @@
     <!-- AUD-18 -->
     <x:Double x:Key="PodWinUserGuideLineHeight">22</x:Double>
     <x:Double x:Key="PodWinUserGuideMaxHeight">480</x:Double>
+    <x:Double x:Key="PodWinUserGuideCompactBelowWidth">680</x:Double>
     <GridLength x:Key="PodWinUserGuideSectionPaneWidth">200</GridLength>
     <Thickness x:Key="PodWinUserGuideStatusPadding">8</Thickness>
+    <x:Double x:Key="PodWinEnvironmentTwoColumnMinWidth">640</x:Double>
 </ResourceDictionary>

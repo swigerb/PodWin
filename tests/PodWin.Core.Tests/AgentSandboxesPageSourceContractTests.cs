@@ -25,6 +25,41 @@ public sealed class AgentSandboxesPageSourceContractTests
     }
 
     [Fact]
+    public void McpBadgeKeepsOneLineAndExposesItsFullTextInATooltip()
+    {
+        var page = Load();
+        var badge = Assert.Single(page.Descendants(ui + "TextBlock"), element =>
+        (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpBadge");
+
+        Assert.Equal("1", (string?)badge.Attribute("MaxLines"));
+        Assert.Equal("CharacterEllipsis", (string?)badge.Attribute("TextTrimming"));
+        Assert.Equal("{x:Bind ViewModel.McpBadgeText, Mode=OneWay}",
+        (string?)badge.Attribute("ToolTipService.ToolTip"));
+    }
+
+    [Fact]
+    public void McpBadgeUsesAStarColumnSoItsBorderCanTrimWithinAvailableWidth()
+    {
+        var page = Load();
+        var heading = Assert.Single(page.Descendants(ui + "Grid"), element =>
+            (string?)element.Attribute(xaml + "Name") == "AgentConnectionHeading");
+        var badgeContainer = Assert.Single(heading.Descendants(ui + "Border"), element =>
+            (string?)element.Attribute(xaml + "Name") == "AgentMcpBadgeContainer");
+        var badge = Assert.Single(badgeContainer.Descendants(ui + "TextBlock"), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpBadge");
+
+        Assert.Equal("Auto,*", (string?)heading.Attribute("ColumnDefinitions"));
+        Assert.Equal("1", (string?)badgeContainer.Attribute("Grid.Column"));
+        Assert.Equal("Left", (string?)badgeContainer.Attribute("HorizontalAlignment"));
+        Assert.DoesNotContain(
+            badge.Ancestors(ui + "StackPanel"),
+            ancestor => string.Equals(
+                (string?)ancestor.Attribute("Orientation"),
+                "Horizontal",
+                StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void ConnectionActionsShareTheHeadingRowAndTheScopeUsesOneCaption()
     {
         var page = Load();
@@ -112,12 +147,15 @@ public sealed class AgentSandboxesPageSourceContractTests
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesEmptyState");
         var registry = page.Descendants().Single(element =>
             (string?)element.Attribute(xaml + "Uid") == "AgentSandboxesRegistryHeading");
+        var refresh = page.Descendants().Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesRefresh");
         var scope = page.Descendants().Single(element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesPolicyQualifier");
         var retained = page.Descendants().Single(element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesRetainedHeading");
 
-        Assert.True(ordered.IndexOf(emptyState) < ordered.IndexOf(registry));
+        Assert.True(ordered.IndexOf(registry) < ordered.IndexOf(emptyState));
+        Assert.True(ordered.IndexOf(refresh) < ordered.IndexOf(emptyState));
         Assert.True(ordered.IndexOf(emptyState) < ordered.IndexOf(scope));
         Assert.True(ordered.IndexOf(emptyState) < ordered.IndexOf(retained));
 
@@ -268,7 +306,7 @@ public sealed class AgentSandboxesPageSourceContractTests
         Assert.Equal("{x:Bind RemoveName}", (string?)remove.Attribute("AutomationProperties.Name"));
         Assert.Equal("{x:Bind presentation:RetainedSandboxStorageItemViewModel.RemoveAutomationId(Id)}",
             (string?)remove.Attribute("AutomationProperties.AutomationId"));
-        Assert.Equal("{StaticResource SubtleButtonStyle}", (string?)remove.Attribute("Style"));
+        Assert.Null(remove.Attribute("Style"));
         Assert.Equal("RetainedRemoveButton_Loading", (string?)remove.Attribute("Loading"));
         var cancel = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute("Command") == "{x:Bind CancelCommand}");
@@ -281,6 +319,23 @@ public sealed class AgentSandboxesPageSourceContractTests
         Assert.Equal("{x:Bind presentation:RetainedSandboxStorageItemViewModel.CopyPathAutomationId(Id)}",
             (string?)copyPath.Attribute("AutomationProperties.AutomationId"));
         Assert.Equal("{x:Bind CopyPathName}", (string?)copyPath.Attribute("AutomationProperties.Name"));
+    }
+
+    [Fact]
+    public void RemovalConfirmationScrollsThroughTheSharedConsentLayout()
+    {
+        var page = SourceTree.Read(@"src\PodWin.App\AgentSandboxesPage.xaml.cs");
+        var presenter = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var layout = SourceTree.Read(@"src\PodWin.App\ConsentLayout.cs");
+
+        Assert.Contains("ContentDialogPresenter.ConfirmAsync", page, StringComparison.Ordinal);
+        Assert.Contains("Content = ConsentLayout.Build(content)", presenter, StringComparison.Ordinal);
+        Assert.Contains("DefaultButton = ContentDialogButton.Close", presenter, StringComparison.Ordinal);
+        Assert.Contains("new ConsentLayoutView", layout, StringComparison.Ordinal);
+
+        var view = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\ConsentLayoutView.xaml"));
+        Assert.Single(view.Descendants(ui + "ScrollViewer"), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ConsentContentScroll");
     }
 
     private static XDocument Load(string fileName = "AgentSandboxesPage.xaml")

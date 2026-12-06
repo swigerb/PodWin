@@ -654,7 +654,7 @@
     <value>Conteneurs l'utilisant</value>
   </data>
   <data name="VolumesDeleteExplanation" xml:space="preserve">
-    <value>Supprimer le volume {0} ? Ses données seront définitivement supprimées. Cette action est irréversible.</value>
+    <value>Toutes les données de ce volume seront définitivement supprimées. Cette action est irréversible.</value>
   </data>
   <data name="VolumesDeleteConfirm" xml:space="preserve">
     <value>Supprimer le volume</value>
@@ -863,11 +863,11 @@
   <data name="SensitiveValueRedacted" xml:space="preserve">
     <value>&lt;expurgé&gt;</value>
   </data>
-  <data name="VolumeDetailsDelete.Content" xml:space="preserve">
+  <data name="VolumeDetailsDeleteLabel.Text" xml:space="preserve">
     <value>Supprimer le volume</value>
   </data>
   <data name="VolumeDetailsDelete.AutomationProperties.Name" xml:space="preserve">
-    <value>Supprimer définitivement le volume</value>
+    <value>Supprimer le volume définitivement</value>
   </data>
   <data name="VolumeDetailsDelete.AccessKey" xml:space="preserve">
     <value>D</value>
@@ -1149,7 +1149,10 @@
   <data name="CommandPaletteDialog.AutomationProperties.Name" xml:space="preserve">
     <value>Palette de commandes</value>
   </data>
-  <data name="CommandPaletteKeyboardHint.Text" xml:space="preserve">
+  <data name="CommandPaletteKeyboardLegend.Text" xml:space="preserve">
+    <value>↑↓ Déplacer · Entrée Ouvrir · Échap Fermer</value>
+  </data>
+  <data name="CommandPaletteKeyboardLegend.ToolTipService.ToolTip" xml:space="preserve">
     <value>Utilisez les touches fléchées pour vous déplacer, Entrée pour ouvrir et Échap pour fermer.</value>
   </data>
   <data name="ShellNavigation.AutomationProperties.Name" xml:space="preserve">
@@ -1263,15 +1266,6 @@
   <data name="ShellPageDescription.Text" xml:space="preserve">
     <value>Votre environnement WSLc.</value>
   </data>
-  <data name="ShellSessionPicker.Header" xml:space="preserve">
-    <value>Session WSLc existante</value>
-  </data>
-  <data name="ShellSessionPicker.PlaceholderText" xml:space="preserve">
-    <value>Découvrez d'abord les sessions</value>
-  </data>
-  <data name="ShellSessionPicker.AutomationProperties.Name" xml:space="preserve">
-    <value>Session WSLc existante</value>
-  </data>
   <data name="ShellDiscoverButton.AutomationProperties.HelpText" xml:space="preserve">
     <value>Découvrez les sessions WSLc existantes sans ouvrir de session.</value>
   </data>
@@ -1289,6 +1283,9 @@
   </data>
   <data name="ShellSwitchSessionButton.AccessKey" xml:space="preserve">
     <value>J</value>
+  </data>
+  <data name="ShellActionNotices.AutomationProperties.Name" xml:space="preserve">
+    <value>Notifications</value>
   </data>
   <data name="ShellSettingsNotice.Title" xml:space="preserve">
     <value>Paramètres</value>
@@ -1635,6 +1632,15 @@
   <data name="SessionEventsSessionIdLabel.Text" xml:space="preserve">
     <value>ID de session</value>
   </data>
+  <data name="SessionEventsTimeHeader.Text" xml:space="preserve">
+    <value>Heure</value>
+  </data>
+  <data name="SessionEventsTypeHeader.Text" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="SessionEventsTargetHeader.Text" xml:space="preserve">
+    <value>Cible</value>
+  </data>
   <data name="SessionEventsList.AutomationProperties.Name" xml:space="preserve">
     <value>Chronologie des événements du cycle de vie de la session</value>
   </data>
@@ -1679,6 +1685,9 @@
   </data>
   <data name="SessionEventsClose" xml:space="preserve">
     <value>Fermer</value>
+  </data>
+  <data name="SessionEventsCopy" xml:space="preserve">
+    <value>Copier les événements</value>
   </data>
   <data name="ShellSessionStatusUnknown" xml:space="preserve">
     <value>État de la session inconnu</value>
@@ -1816,13 +1825,13 @@
     <value>Télécharger</value>
   </data>
   <data name="ShellUpdateDownloadBadge" xml:space="preserve">
-    <value>Version directe · GitHub Releases</value>
+    <value>Direct</value>
   </data>
   <data name="ShellUpdateDownloadSummary" xml:space="preserve">
     <value>Télécharge la mise à jour à partir de GitHub Releases sans l'installer ni redémarrer PodWin.</value>
   </data>
   <data name="ShellUpdateRestartBadge" xml:space="preserve">
-    <value>Version directe · Ferme PodWin</value>
+    <value>Direct</value>
   </data>
   <data name="ShellUpdateRestartSummary" xml:space="preserve">
     <value>Ferme maintenant PodWin, applique la mise à jour téléchargée et redémarre PodWin.</value>
@@ -1894,7 +1903,7 @@
     <value>Rechercher des conteneurs, des images et des pages</value>
   </data>
   <data name="CommandPaletteSearch.AutomationProperties.HelpText" xml:space="preserve">
-    <value>Tapez pour rechercher. Utilisez Haut et Bas pour parcourir les résultats, Entrée pour ouvrir ou Échap pour fermer.</value>
+    <value>Utilisez les touches fléchées pour vous déplacer, Entrée pour ouvrir et Échap pour fermer.</value>
   </data>
   <data name="CommandPaletteResults.AutomationProperties.Name" xml:space="preserve">
     <value>Résultats de la palette de commandes</value>
@@ -2491,11 +2500,8 @@
   <data name="AgentSandboxSettingsDisclosure.Text" xml:space="preserve">
     <value>Activez MCP à chaque lancement dans Bacs à sable d'agent (Ctrl+6). Les préférences enregistrées ne démarrent jamais un écouteur et n'accordent jamais de consentement ; les bacs à sable s'exécutent avec la mise en réseau désactivée.</value>
   </data>
-  <data name="CommandPaletteContainerTitle" xml:space="preserve">
-    <value>Conteneur : {0}</value>
-  </data>
   <data name="CommandPaletteContainerDetails" xml:space="preserve">
-    <value>{0} | Image : {1} | ID : {2}</value>
+    <value>{0} · {1} · {2}</value>
   </data>
   <data name="CommandPaletteImageTitle" xml:space="preserve">
     <value>Image : {0}</value>
@@ -2576,7 +2582,7 @@
     <value>Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez, comme si vous l'aviez ouvert vous-même. Vous pouvez désactiver cette option ici, dans Paramètres &gt; Applications &gt; Démarrage ou dans l'onglet Applications de démarrage du Gestionnaire des tâches.</value>
   </data>
   <data name="LaunchAtSignInConsentBadge" xml:space="preserve">
-    <value>Version Microsoft Store · Tâche de démarrage Windows</value>
+    <value>Microsoft Store</value>
   </data>
   <data name="LaunchAtSignInConsentSummary" xml:space="preserve">
     <value>Demande à Windows de démarrer PodWin lorsque vous vous connectez.</value>
@@ -2639,13 +2645,13 @@
     <value>Enregistrer PodWin pour qu'il démarre à la connexion ?</value>
   </data>
   <data name="DirectStartupConsentBadge" xml:space="preserve">
-    <value>Version directe · Clé Run de Windows</value>
+    <value>Direct</value>
   </data>
   <data name="DirectStartupConsentSummary" xml:space="preserve">
     <value>Enregistre la commande affichée dans votre clé Run de Windows si Windows autorise le démarrage.</value>
   </data>
   <data name="DirectStartupConsentMessage" xml:space="preserve">
-    <value>Autorisez PodWin à enregistrer cette commande dans votre clé Run de Windows : {0}
+    <value>Autorisez PodWin à enregistrer la commande affichée dans votre clé Run de Windows.
 
 Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez, comme si vous l'ouvriez vous-même. Cela ne se connecte à aucun environnement de conteneurs. Vous pouvez désactiver cette option ici ou dans Paramètres Windows &gt; Applications &gt; Démarrage ou Gestionnaire des tâches &gt; Applications de démarrage. Les restrictions Windows existantes ne seront pas contournées.</value>
   </data>
@@ -2758,7 +2764,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <comment>Release notes group title; version numbers must stay unchanged.</comment>
   </data>
   <data name="AboutNotesQualifiedBody.Text" xml:space="preserve">
-    <value>Avec le client 3.0.5 sur un hôte qualifié exécutant Windows 11 24H2, 25H2 ou 26H2 (builds 26100, 26200 ou 26300), x64, PodWin peut découvrir des sessions, lire l'inventaire, inspecter les détails des conteneurs et des images, suivre les journaux de conteneur de façon limitée, lire les listes de réseaux et leurs données d'inspection, et lire les listes et les détails des volumes dans les versions Direct et Store. Les statistiques et les événements sont réservés au Core et ne sont pas affichés dans l'interface utilisateur. Les deux versions peuvent gérer leur session appartenant à PodWin (créer, reconnecter, vérifier l'état, mettre fin et fermer), extraire des images et utiliser la route de bac à sable d'agent qualifiée. Les lectures de liste et d'inspection des réseaux sont prises en charge dans l'une ou l'autre version une fois que la session appartenant au canal est confirmée en cours d'exécution. Sur WSLc 3.0.5, la suppression de volume fonctionne uniquement sur les builds x64 qualifiées 26100, 26200 et 26300 ; les actions ordinaires sur les conteneurs restent indisponibles. Sur Windows 11 24H2 et 25H2 (builds 26100 et 26200), les routes SDK de session appartenant à PodWin, d'extraction d'image et de bac à sable d'agent nécessitent le runtime WSLc 3.0.5 installé ; les runtimes installés 3.0.3 et 3.0.4 restent qualifiés pour ces routes SDK uniquement sur la build 26300. Les lectures CLI restent indépendantes du runtime installé.</value>
+    <value>Avec le client 3.0.5 sur un hôte qualifié exécutant Windows 11 24H2, 25H2 ou 26H2 (builds 26100, 26200 ou 26300), x64, PodWin peut découvrir des sessions, lire l'inventaire, inspecter les détails des conteneurs et des images, suivre les journaux de conteneur de façon limitée, lire les listes de réseaux et leurs données d'inspection, et lire les listes et les détails des volumes dans les versions Direct et Store. Ouvrez Observer les événements de la session depuis le menu volant de l’état de session dans la barre de titre. Choisissez Démarrer l’observation dans la boîte de dialogue pour démarrer le flux ; les événements antérieurs au démarrage ne sont pas disponibles. Si le flux se termine ou échoue, ou si la session appartenant à PodWin ou son propriétaire change, la boîte de dialogue indique que l’observation est déconnectée et que la chronologie est incomplète. Les deux versions peuvent gérer leur session appartenant à PodWin (créer, reconnecter, vérifier l’état, mettre fin et fermer), extraire des images et utiliser la route de bac à sable d’agent qualifiée. Les lectures de liste et d’inspection des réseaux sont prises en charge dans l’une ou l’autre version une fois que la session appartenant au canal est confirmée en cours d’exécution. Sur WSLc 3.0.5, la suppression de volume fonctionne uniquement sur les builds x64 qualifiées 26100, 26200 et 26300 ; les actions ordinaires sur les conteneurs restent indisponibles. Sur Windows 11 24H2 et 25H2 (builds 26100 et 26200), les routes SDK de session appartenant à PodWin, d’extraction d’image et de bac à sable d’agent nécessitent le runtime WSLc 3.0.5 installé ; les runtimes installés 3.0.3 et 3.0.4 restent qualifiés pour ces routes SDK uniquement sur la build 26300. Les lectures CLI restent indépendantes du runtime installé.</value>
   </data>
   <data name="AboutNotesUnsupportedHeader.Text" xml:space="preserve">
     <value>Autres versions de WSLc</value>
@@ -3298,6 +3304,12 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ContainerResourceUsageRefresh.AutomationProperties.Name" xml:space="preserve">
     <value>Actualiser l'utilisation des ressources après confirmation</value>
   </data>
+  <data name="ContainerResourceUsageCopySnapshot.Content" xml:space="preserve">
+    <value>Copier l'instantané</value>
+  </data>
+  <data name="ContainerResourceUsageCopySnapshot.AutomationProperties.Name" xml:space="preserve">
+    <value>Copier l'instantané d'utilisation des ressources</value>
+  </data>
   <data name="ContainerResourceUsageClose.Content" xml:space="preserve">
     <value>Fermer</value>
   </data>
@@ -3794,6 +3806,15 @@ Réseaux : {11}</value>
   <data name="ContainerDetailsCopied" xml:space="preserve">
     <value>Données d'inspection sélectionnées copiées. Elles sont exclues de l'historique du Presse-papiers et ne sont pas synchronisées avec d'autres appareils.</value>
   </data>
+  <data name="ContainerDetailsCopiedId" xml:space="preserve">
+    <value>ID du conteneur copié. Il est exclu de l'historique du Presse-papiers et n'est pas synchronisé avec d'autres appareils.</value>
+  </data>
+  <data name="ContainerDetailsCopiedImage" xml:space="preserve">
+    <value>Nom de l'image copié. Il est exclu de l'historique du Presse-papiers et n'est pas synchronisé avec d'autres appareils.</value>
+  </data>
+  <data name="ContainerDetailsCopiedValue" xml:space="preserve">
+    <value>Valeur copiée. Elle est exclue de l'historique du Presse-papiers et n'est pas synchronisée avec d'autres appareils.</value>
+  </data>
   <data name="ContainerDetailsNoEnvironment" xml:space="preserve">
     <value>Aucune variable d'environnement n'est disponible pour la copie.</value>
   </data>
@@ -3908,9 +3929,13 @@ Réseaux : {11}</value>
   <data name="ImagesColumnActions.Text" xml:space="preserve">
     <value>Actions</value>
   </data>
-        <data name="ImagesRowActionName" xml:space="preserve">
-    <value>Actions pour l'image {0}:{1}, ID d'image {2}</value>
-    <comment>Accessible name and tooltip of an image row's actions button. {0} is the repository, {1} is the tag, {2} is the image ID.</comment>
+  <data name="ImagesRowActionName" xml:space="preserve">
+    <value>Plus d’actions pour {0}:{1} ({2})</value>
+    <comment>Accessible name of an image row actions button. {0} is the repository, {1} is the tag, and {2} is the 12-character short image ID.</comment>
+  </data>
+  <data name="ImagesRowActionTooltip" xml:space="preserve">
+    <value>Plus d’actions pour {0}:{1}</value>
+    <comment>Tooltip of an image row actions button. {0} is the repository and {1} is the tag.</comment>
   </data>
   <data name="ImageDetailsAction.Text" xml:space="preserve">
     <value>Détails de l'image</value>
@@ -3935,6 +3960,90 @@ Réseaux : {11}</value>
   </data>
   <data name="ImageUsedByAction.AutomationProperties.Name" xml:space="preserve">
     <value>Afficher les conteneurs utilisant cette image dans les détails de l'image</value>
+  </data>
+  <data name="ImageAddTagAction.Text" xml:space="preserve">
+    <value>Ajouter une étiquette locale</value>
+  </data>
+  <data name="ImageAddTagAction.AutomationProperties.Name" xml:space="preserve">
+    <value>Ajouter une étiquette locale sans supprimer les étiquettes actuelles</value>
+  </data>
+  <data name="ImageTagDialog.Title" xml:space="preserve">
+    <value>Ajouter une étiquette locale</value>
+  </data>
+  <data name="ImageTagDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Vérifier l'étiquette…</value>
+  </data>
+  <data name="ImageTagDialog.CloseButtonText" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="ImageTagDialog.AutomationProperties.Name" xml:space="preserve">
+    <value>Ajouter une étiquette d'image locale</value>
+  </data>
+  <data name="ImageTagUnavailable.Title" xml:space="preserve">
+    <value>Étiquetage local indisponible</value>
+  </data>
+  <data name="ImageTagUnavailable.AutomationProperties.Name" xml:space="preserve">
+    <value>Étiquetage local indisponible</value>
+  </data>
+  <data name="ImageTagUnavailableReason" xml:space="preserve">
+    <value>L'étiquetage nécessite la session active appartenant actuellement à PodWin et un adaptateur qualifié. Le chemin d'étiquetage WSLc de production n'est pas qualifié.</value>
+  </data>
+  <data name="ImageTagSourceLabel.Text" xml:space="preserve">
+    <value>ID de l'image source</value>
+  </data>
+  <data name="ImageTagTarget.Header" xml:space="preserve">
+    <value>Nouveau dépôt et nouvelle étiquette</value>
+  </data>
+  <data name="ImageTagTarget.PlaceholderText" xml:space="preserve">
+    <value>example/web:local</value>
+  </data>
+  <data name="ImageTagTarget.AutomationProperties.Name" xml:space="preserve">
+    <value>Nouveau dépôt et nouvelle étiquette</value>
+  </data>
+  <data name="ImageTagTargetHelp" xml:space="preserve">
+    <value>Saisissez un dépôt:étiquette explicite. Les destinations par empreinte ne sont pas acceptées.</value>
+  </data>
+  <data name="ImageTagValidation.AutomationProperties.Name" xml:space="preserve">
+    <value>Problème d'étiquette d'image locale</value>
+  </data>
+  <data name="ImageTagInvalidReference" xml:space="preserve">
+    <value>Saisissez un dépôt:étiquette explicite et valide. N'utilisez ni une empreinte ni une référence déjà affectée à une autre image.</value>
+  </data>
+  <data name="ImageTagDraftError" xml:space="preserve">
+    <value>L'étiquette n'a pas pu être préparée. Vérifiez l'image source, puis réessayez.</value>
+  </data>
+  <data name="ImageTagConfirmationTitle" xml:space="preserve">
+    <value>Ajouter cette étiquette d'image locale ?</value>
+  </data>
+  <data name="ImageTagConfirmationMessage" xml:space="preserve">
+    <value>Ajouter {1} à l'image {0} dans la session {2} ? Les étiquettes existantes seront conservées. PodWin n'effectuera aucun envoi, suppression, retrait d'étiquette, nettoyage ni forçage.</value>
+  </data>
+  <data name="ImageTagConfirm" xml:space="preserve">
+    <value>Ajouter l'étiquette locale</value>
+  </data>
+  <data name="ImageTagCancel" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="ImageTagAlreadyTagged" xml:space="preserve">
+    <value>Déjà étiquetée. La référence demandée pointe déjà vers cette image ; rien n'a changé.</value>
+  </data>
+  <data name="ImageTagSucceeded" xml:space="preserve">
+    <value>Étiquette locale ajoutée. La nouvelle référence pointe vers l'image source et ses étiquettes existantes sont conservées.</value>
+  </data>
+  <data name="ImageTagPlanStale" xml:space="preserve">
+    <value>Étiquette refusée. L'inventaire des images a changé après la vérification ; rien n'a été envoyé ni modifié. Actualisez, puis vérifiez de nouveau.</value>
+  </data>
+  <data name="ImageTagSessionUnavailable" xml:space="preserve">
+    <value>Étiquette indisponible. PodWin n'a pas pu confirmer la session active requise ; rien n'a été envoyé.</value>
+  </data>
+  <data name="ImageTagUnknownOutcome" xml:space="preserve">
+    <value>Le résultat de l'étiquette est inconnu après l'envoi. PodWin n'a pas pu vérifier la correspondance demandée ni la conservation des étiquettes. Actualisez avant d'inspecter ou de réessayer.</value>
+  </data>
+  <data name="ImageTagCanceled" xml:space="preserve">
+    <value>Étiquette annulée. Rien n'a été envoyé ; aucune étiquette d'image n'a changé.</value>
+  </data>
+  <data name="ImageTagNotStarted" xml:space="preserve">
+    <value>Étiquetage non démarré. L'opération n'a pas pu commencer ; rien n'a été envoyé ni modifié.</value>
   </data>
   <data name="ImagesActionIdCopied" xml:space="preserve">
     <value>ID de l'image copié. Il est exclu de l'historique du Presse-papiers et n'est pas synchronisé avec d'autres appareils.</value>
@@ -4672,6 +4781,9 @@ Ports : {5}</value>
   <data name="ConsentValueMemory" xml:space="preserve">
     <value>{0} MiB</value>
   </data>
+  <data name="ConsentContentScroll.AutomationProperties.Name" xml:space="preserve">
+    <value>Détails et informations sur le consentement</value>
+  </data>
   <data name="AgentSandboxFieldScope" xml:space="preserve">
     <value>S'applique à</value>
   </data>
@@ -4695,6 +4807,33 @@ Ports : {5}</value>
   </data>
   <data name="AgentSandboxFieldAllowedHosts" xml:space="preserve">
     <value>Hôtes autorisés</value>
+  </data>
+  <data name="AgentSandboxValueAllowedHost" xml:space="preserve">
+    <value>{0} (demandé ; l'exécution refuse tout)</value>
+  </data>
+  <data name="AgentSandboxValueNoAllowedHosts" xml:space="preserve">
+    <value>Aucun (refus total)</value>
+  </data>
+  <data name="AgentSandboxAllowedHostsSeparator" xml:space="preserve">
+    <value> ; </value>
+  </data>
+  <data name="AgentSandboxFieldResources" xml:space="preserve">
+    <value>Ressources</value>
+  </data>
+  <data name="AgentSandboxValueResources" xml:space="preserve">
+    <value>{0} {1} · {2}</value>
+  </data>
+  <data name="AgentSandboxFieldTimeouts" xml:space="preserve">
+    <value>Délais d'attente</value>
+  </data>
+  <data name="AgentSandboxValueTimeouts" xml:space="preserve">
+    <value>{0} de TTL · {1} par commande</value>
+  </data>
+  <data name="AgentSandboxFieldOutput" xml:space="preserve">
+    <value>Sortie</value>
+  </data>
+  <data name="AgentSandboxValueOutput" xml:space="preserve">
+    <value>{0} par commande · {1} au total</value>
   </data>
   <data name="AgentSandboxFieldRuntimeTtl" xml:space="preserve">
     <value>TTL d'exécution</value>
@@ -4872,6 +5011,9 @@ Ports : {5}</value>
   </data>
   <data name="CommandPaletteActionOpenUserGuide" xml:space="preserve">
     <value>Ouvrir le guide de l'utilisateur</value>
+  </data>
+  <data name="CommandPaletteActionRefreshInventory" xml:space="preserve">
+    <value>Actualiser l'inventaire</value>
   </data>
   <data name="EmptyStateConnectActionText" xml:space="preserve">
     <value>Connecter une session WSLc</value>
@@ -5411,4 +5553,58 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="AboutResourcesGroup.Text" xml:space="preserve">
     <value>Ressources</value>
   </data>
+  <data name="ImagesPrune.Content" xml:space="preserve"><value>Supprimer les images inutilisées…</value></data>
+  <data name="ImagesPrune.AutomationProperties.Name" xml:space="preserve"><value>Supprimer les images inutilisées</value></data>
+  <data name="ImagesPrune.AccessKey" xml:space="preserve"><value>U</value></data>
+  <data name="ImageRemoveAction.Text" xml:space="preserve"><value>Supprimer…</value></data>
+  <data name="ImageRemoveAction.AutomationProperties.Name" xml:space="preserve"><value>Supprimer l’image</value></data>
+  <data name="ImagesRemoveTitle" xml:space="preserve"><value>Supprimer {0} ?</value></data>
+  <data name="ImagesPruneTitle" xml:space="preserve"><value>Supprimer toutes les images inutilisées de cet aperçu ?</value></data>
+  <data name="ImagesMutationFieldTarget" xml:space="preserve"><value>Image</value></data>
+  <data name="ImagesMutationFieldTargets" xml:space="preserve"><value>Images</value></data>
+  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>En cours d’utilisation par</value></data>
+  <data name="ImagesMutationFieldForce" xml:space="preserve"><value>Suppression forcée</value></data>
+  <data name="ImagesRemoveForceEnabled" xml:space="preserve"><value>Oui (--force)</value></data>
+  <data name="ImagesRemoveForceDisabled" xml:space="preserve"><value>Non</value></data>
+  <data name="ImagesRemoveExplanation" xml:space="preserve"><value>Ces images précises seront définitivement supprimées. Cette action est irréversible. Par défaut, aucune option de forçage n’est utilisée ; les images utilisées sont refusées, sauf si vous cochez la case de forçage.</value></data>
+  <data name="ImagesRemoveExplanationOne" xml:space="preserve"><value>Cette image précise sera définitivement supprimée. Cette action est irréversible. Par défaut, aucune option de forçage n’est utilisée. Si l’image est utilisée, la suppression est refusée, sauf si vous cochez la case de forçage.</value></data>
+  <data name="ImagesRemoveForceExplanation" xml:space="preserve"><value>Ces images précises seront définitivement supprimées et ne pourront pas être récupérées. Vous autorisez explicitement --force, car une image est utilisée ou son utilisation est inconnue.</value></data>
+  <data name="ImagesRemoveForceExplanationOne" xml:space="preserve"><value>Cette image précise sera définitivement supprimée et ne pourra pas être récupérée. Vous autorisez explicitement --force, car l’image est utilisée ou son utilisation est inconnue.</value></data>
+  <data name="ImagesRemoveForceOption" xml:space="preserve"><value>Supprimer également les images si des conteneurs les utilisent ou si leur utilisation est inconnue. Cette option contourne la protection des images utilisées.</value></data>
+  <data name="ImagesRemoveForceOptionOne" xml:space="preserve"><value>Supprimer également l’image si des conteneurs l’utilisent ou si son utilisation est inconnue. Cette option contourne la protection des images utilisées.</value></data>
+  <data name="ImagesPruneExplanation" xml:space="preserve"><value>Chaque image précise de cet aperçu sera définitivement supprimée, sans possibilité de récupération. Aucune option de forçage ne sera utilisée et aucune autre image ne sera supprimée.</value></data>
+  <data name="ImagesRemoveConfirm" xml:space="preserve"><value>Supprimer les images</value></data>
+  <data name="ImagesRemoveConfirmOne" xml:space="preserve"><value>Supprimer l’image</value></data>
+  <data name="ImagesRemoveUnavailableCapability" xml:space="preserve"><value>La suppression d’images n’est pas disponible pour cet appareil, cette version de WSLc ou l’état actuel de l’inventaire.</value></data>
+  <data name="ImagesRemoveUnavailableLoading" xml:space="preserve"><value>La suppression d’images n’est pas disponible pendant le chargement de l’inventaire.</value></data>
+  <data name="ImagesRemoveUnavailableStale" xml:space="preserve"><value>La suppression d’images n’est pas disponible, car l’inventaire actuel est obsolète ou n’a pas pu être lu.</value></data>
+  <data name="ImagesRemoveUnavailableDisconnected" xml:space="preserve"><value>La suppression d’images n’est pas disponible tant qu’aucune session WSLc n’est connectée.</value></data>
+  <data name="ImagesRemoveUnavailableInventory" xml:space="preserve"><value>La suppression d’images n’est pas disponible, car cette ligne ne figure plus dans l’inventaire actuel.</value></data>
+  <data name="ImagesPruneUnavailableUnknownUsage" xml:space="preserve"><value>La suppression des images inutilisées n’est pas disponible, car il est impossible de créer un aperçu exact de leur utilisation.</value></data>
+  <data name="ImagesRemoveForceConfirm" xml:space="preserve"><value>Supprimer de force</value></data>
+  <data name="ImagesPruneConfirm" xml:space="preserve"><value>Supprimer les images inutilisées</value></data>
+  <data name="ImagesPruneNothingToRemove" xml:space="preserve"><value>Rien à supprimer. Aucune image inutilisée ne correspond à l’aperçu exact.</value></data>
+  <data name="ImagesMutationRefreshUnknown" xml:space="preserve"><value>Échec de l’actualisation de l’inventaire des images. L’inventaire actuel est inconnu.</value></data>
+  <data name="ImagesMutationItemSucceeded" xml:space="preserve"><value>{0} : supprimée.</value></data>
+  <data name="ImagesMutationItemFailed" xml:space="preserve"><value>{0} : échec de la suppression.</value></data>
+  <data name="ImagesMutationItemNotAttempted" xml:space="preserve"><value>{0} : aucune tentative.</value></data>
+  <data name="ImagesMutationItemUnknown" xml:space="preserve"><value>{0} : résultat inconnu.</value></data>
+  <data name="ImagesMutationItemMultipleReferences" xml:space="preserve"><value>{0} : échec de la suppression, car plusieurs dépôts référencent l’image.</value></data>
+  <data name="ImagesMutationItemInUse" xml:space="preserve"><value>{0} : échec de la suppression, car l’image est utilisée.</value></data>
+  <data name="ImagesMutationItemSessionMissing" xml:space="preserve"><value>{0} : échec de la suppression, car la session sélectionnée est introuvable.</value></data>
+  <data name="ImagesMutationItemMissing" xml:space="preserve"><value>{0} : échec de la suppression, car l’image est introuvable.</value></data>
+  <!-- AUD-19 (Track 4) -->
+  <data name="DirectStartupConsentCommandLabel" xml:space="preserve"><value>Commande</value></data>
+  <data name="DirectStartupConsentSourceEffect" xml:space="preserve"><value>Clé Run de Windows</value></data>
+  <data name="DistributionConsentSourceEffectLabel" xml:space="preserve"><value>Source / effet</value></data>
+  <data name="LaunchAtSignInConsentSourceEffect" xml:space="preserve"><value>Tâche de démarrage Windows</value></data>
+  <data name="SessionPickerExternalHelpText" xml:space="preserve"><value>Choisissez une session WSLc externe à laquelle vous connecter.</value></data>
+  <data name="SessionPickerExternalName" xml:space="preserve"><value>Session WSLc existante</value></data>
+  <data name="SessionPickerNoExternalSessions" xml:space="preserve"><value>Aucune session WSLc externe détectée</value></data>
+  <data name="SessionPickerHeaderText" xml:space="preserve"><value>Session WSLc existante</value></data>
+  <data name="SessionPickerDiscoveryNotStarted" xml:space="preserve"><value>La découverte des sessions n'a pas commencé</value></data>
+  <data name="SessionPickerDiscoveryInProgress" xml:space="preserve"><value>Découverte des sessions…</value></data>
+  <data name="SessionPickerDiscoveryFailed" xml:space="preserve"><value>Impossible de découvrir les sessions</value></data>
+  <data name="ShellUpdateDownloadSourceEffect" xml:space="preserve"><value>GitHub Releases</value></data>
+  <data name="ShellUpdateRestartSourceEffect" xml:space="preserve"><value>Redémarre PodWin</value></data>
 </root>

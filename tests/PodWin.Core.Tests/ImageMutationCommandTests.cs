@@ -120,6 +120,21 @@ public sealed class ImageMutationCommandTests
         Assert.DoesNotContain("--force", Assert.Single(runner.Arguments));
     }
 
+    [Theory]
+    [InlineData("image is referenced in multiple repositories", "ImageReferencedMultipleTimes")]
+    [InlineData("session Dev & Test not found", "SessionNotFound")]
+    [InlineData("image session-cache not found", "ImageNotFound")]
+    [InlineData("runtime conflict deleting image", "ImageRemovalConflict")]
+    public async Task CliPortLabelsRuntimeFailureReasonsPrecisely(string error, string expectedCode)
+    {
+        var result = await new WslcImageMutationPort(
+                new FakeRunner(new(1, "", error)), session, capable)
+            .RemoveImageAsync(imageId, false, CancellationToken.None);
+
+        Assert.Equal(ImageMutationItemStatus.Failed, result.Status);
+        Assert.Equal(expectedCode, result.ErrorCode);
+    }
+
     [Fact]
     public async Task CliPortCarriesExplicitForceOptIn()
     {
@@ -131,6 +146,27 @@ public sealed class ImageMutationCommandTests
         Assert.Equal(ImageMutationItemStatus.Succeeded, result.Status);
         var arguments = Assert.Single(runner.Arguments);
         Assert.Equal("--force", arguments[^1]);
+    }
+
+    [Fact]
+    public async Task CliPortKeepsImageTagRouteUnqualified()
+    {
+        var runner = new FakeRunner(new(0, "", ""));
+
+        var result = await new WslcImageMutationPort(runner, session, capable)
+            .TagImageAsync(imageId, "example/web:local", CancellationToken.None);
+
+        Assert.Equal(ImageMutationItemStatus.Unknown, result.Status);
+        Assert.Equal("ImageTagCliNotQualified", result.ErrorCode);
+        Assert.Empty(runner.Arguments);
+    }
+
+    [Fact]
+    public void TagPlannerKeepsAnExplicitDigestDestinationGuard()
+    {
+        var source = SourceTree.Read(@"src\PodWin.Core\ImageMutationPlanner.cs");
+        Assert.Contains("targetReference.Contains('@')", source, StringComparison.Ordinal);
+        Assert.Contains("Tag destinations cannot contain a digest.", source, StringComparison.Ordinal);
     }
 
     private sealed class FakeRunner(CommandResult result) : ICommandRunner

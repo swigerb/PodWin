@@ -154,8 +154,21 @@
                                        ToolTipService.ToolTip="{x:Bind Id}"
                                        Style="{StaticResource PodWinCaptionStyle}" />
                             <DropDownButton Grid.Column="3" Content="{x:Bind EndpointsBadge}" VerticalAlignment="Center"
+                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                             AutomationProperties.Name="{x:Bind EndpointsAccessibleName}"
                                             AutomationProperties.AutomationId="{x:Bind EndpointsAutomationId}">
+                                <DropDownButton.ContentTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{x:Bind}"
+                                                       AutomationProperties.AutomationId="NetworksEndpointsLabel"
+                                                       TextWrapping="Wrap" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </DropDownButton.ContentTemplate>
                                 <DropDownButton.Flyout>
                                     <Flyout FlyoutPresenterStyle="{StaticResource PodWinInfoFlyoutPresenterStyle}">
                                         <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
@@ -217,9 +230,23 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <Button x:Uid="NetworksCopyId" Tag="{x:Bind}" Click="CopyId_Click"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                         ToolTipService.ToolTip="{x:Bind Id}"
                                         AutomationProperties.AutomationId="{x:Bind CopyAutomationId}"
-                                        AutomationProperties.Name="{x:Bind CopyAccessibleName}" />
+                                        AutomationProperties.Name="{x:Bind CopyAccessibleName}">
+                                    <Button.ContentTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{x:Bind}"
+                                                           AutomationProperties.AutomationId="NetworksCopyIdLabel"
+                                                           TextWrapping="Wrap" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </Button.ContentTemplate>
+                                </Button>
                                 <Button Grid.Column="1" x:Uid="NetworksRowActions" Tag="{x:Bind}"
                                         HorizontalAlignment="Right"
                                         Style="{ThemeResource SubtleButtonStyle}"

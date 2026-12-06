@@ -25,7 +25,7 @@ The official website is https://podwin.app.
 
 PodWin is not a Docker Engine client and does not provide Docker API, Kubernetes, or full Docker Compose compatibility. PodWin does not load or run Compose files.
 
-PodWin 1.3.0 focuses on the capabilities described below. Unsupported workflows
+PodWin 1.4.0 focuses on the capabilities described below. Unsupported workflows
 are identified explicitly.
 
 Features
@@ -76,7 +76,11 @@ Get started
      one on-demand, session-wide resource usage snapshot of the running containers
      in the exact PodWin-owned session after consent. This is a single snapshot
      with no live, auto-refreshing, or streaming stats; runtime metrics that are
-     not reported are shown as "Not reported". Events remain Core-only. Both
+     not reported are shown as "Not reported". Open Watch session events from
+     the session status flyout in the title bar. Choose Start watching in the
+     dialog to start the stream; events from before Start are not available. If
+     the stream ends or fails, or the PodWin-owned session or owner changes, the
+     dialog marks the watch disconnected and the timeline incomplete. Both
      builds can manage their
      PodWin-owned session (create, reconnect, check state, terminate, and close),
      pull images, and use the qualified agent-sandbox route. Network list and

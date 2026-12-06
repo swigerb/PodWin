@@ -42,9 +42,30 @@ public sealed class CommandPaletteTests
         Assert.Equal(
             [CommandPaletteResultKind.Container, CommandPaletteResultKind.Image],
             palette.Results.Select(result => result.Kind));
-        Assert.Contains("Container: postgres-db", palette.Results[0].Title);
+        Assert.Equal("postgres-db", palette.Results[0].Title);
         Assert.Contains("registry.example/postgres:16", palette.Results[1].Title);
         Assert.All(palette.Results, result => Assert.False(string.IsNullOrWhiteSpace(result.Detail)));
+    }
+
+    [Fact]
+    public void ContainerResultsUseNameTitleAndStateImageShortIdSubtitle()
+    {
+        var runningId = "0123456789ab" + new string('c', 52);
+        var running = new ContainerSummary(runningId, "smoke-web", "smoke:latest", "running", "Up", "");
+        var exited = new ContainerSummary("0123456789ab" + new string('d', 52), "smoke-api", "smoke:latest", "exited", "Exited", "");
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+
+        palette.Search("smoke", ContainerInventoryState.Ready, [running, exited], []);
+
+        var runningResult = Assert.Single(palette.Results, result => result.Container == running);
+        Assert.Equal("smoke-web", runningResult.Title);
+        Assert.Equal("Running · smoke:latest · 0123456789ab", runningResult.Detail);
+
+        var exitedResult = Assert.Single(palette.Results, result => result.Container == exited);
+        Assert.StartsWith("Exited · ", exitedResult.Detail);
+
+        palette.Search(runningId, ContainerInventoryState.Ready, [running, exited], []);
+        Assert.Contains(palette.Results, result => result.Container == running);
     }
 
     [Theory]
@@ -264,10 +285,8 @@ public sealed class CommandPaletteTests
         Assert.Equal("{Binding Source={StaticResource GroupedResults}}", (string?)resultsList.Attribute("ItemsSource"));
         Assert.Equal("{StaticResource PodWinCommandPaletteResultsMaxHeight}",
             (string?)resultsList.Attribute("MaxHeight"));
-        var resourceDoubles = dialog.Root.Elements(presentation + "ContentDialog.Resources")
-            .Elements(xaml + "Double")
-            .ToDictionary(element => (string)element.Attribute(xaml + "Key")!, element => element.Value);
-        Assert.Equal("444", resourceDoubles["PodWinCommandPaletteResultsMaxHeight"]);
+        Assert.DoesNotContain(dialog.Root.Elements(presentation + "ContentDialog.Resources").Elements(),
+            element => (string?)element.Attribute(xaml + "Key") == "PodWinCommandPaletteResultsMaxHeight");
         var groupStyle = Assert.Single(resultsList.Elements(presentation + "ListView.GroupStyle")
             .Elements(presentation + "GroupStyle"));
         Assert.Equal("{StaticResource PodWinCompactListHeaderItemStyle}",
@@ -275,8 +294,9 @@ public sealed class CommandPaletteTests
         var compactHeaderStyle = Assert.Single(dialog.Descendants(presentation + "Style"),
             element => (string?)element.Attribute(xaml + "Key") == "PodWinCompactListHeaderItemStyle");
         Assert.Equal("ListViewHeaderItem", (string?)compactHeaderStyle.Attribute("TargetType"));
-        Assert.Equal("32", (string?)Assert.Single(compactHeaderStyle.Descendants(presentation + "Setter"),
-            element => (string?)element.Attribute("Property") == "MinHeight").Attribute("Value"));
+        Assert.Equal("{StaticResource PodWinCommandPaletteHeaderMinHeight}",
+            (string?)Assert.Single(compactHeaderStyle.Descendants(presentation + "Setter"),
+                element => (string?)element.Attribute("Property") == "MinHeight").Attribute("Value"));
         var keycapStyle = Assert.Single(dialog.Descendants(presentation + "Style"),
             element => (string?)element.Attribute(xaml + "Key") == "PodWinKeycapStyle");
         Assert.Equal("Border", (string?)keycapStyle.Attribute("TargetType"));
@@ -292,7 +312,14 @@ public sealed class CommandPaletteTests
         Assert.Equal("{x:Bind AccessibleName}", (string?)templateRoot.Attribute("AutomationProperties.Name"));
         var glyph = Assert.Single(templateRoot.Descendants(presentation + "FontIcon"));
         Assert.Equal("{x:Bind Glyph}", (string?)glyph.Attribute("Glyph"));
+        Assert.Equal("{StaticResource PodWinCommandPaletteIconSize}",
+            (string?)glyph.Attribute("FontSize"));
         Assert.Equal("Raw", (string?)glyph.Attribute("AutomationProperties.AccessibilityView"));
+        Assert.Equal("{StaticResource PodWinCommandPaletteRowPadding}",
+            (string?)templateRoot.Attribute("Padding"));
+        Assert.Equal("{StaticResource PodWinCommandPaletteItemTextSpacing}",
+            (string?)Assert.Single(templateRoot.Descendants(presentation + "StackPanel"),
+                element => (string?)element.Attribute("Grid.Column") == "1").Attribute("Spacing"));
         var detail = Assert.Single(templateRoot.Descendants(presentation + "TextBlock"),
             element => (string?)element.Attribute("Text") == "{x:Bind Detail}");
         Assert.Equal("{x:Bind HasDetail}", (string?)detail.Attribute("Visibility"));
@@ -303,11 +330,18 @@ public sealed class CommandPaletteTests
             (string?)element.Attribute("AutomationProperties.AutomationId") == "CommandPaletteInventoryNotice");
         Assert.Equal("{x:Bind ViewModel.InventoryNotice, Mode=OneWay}", (string?)notice.Attribute("Text"));
         var hint = Assert.Single(dialog.Descendants(), element =>
-            (string?)element.Attribute(xaml + "Uid") == "CommandPaletteKeyboardHint");
+            (string?)element.Attribute(xaml + "Uid") == "CommandPaletteKeyboardLegend");
+        Assert.Equal("NoWrap", (string?)hint.Attribute("TextWrapping"));
+        Assert.Equal("CharacterEllipsis", (string?)hint.Attribute("TextTrimming"));
         Assert.Equal("Raw", (string?)hint.Attribute("AutomationProperties.AccessibilityView"));
+        Assert.Equal("↑↓ Move · Enter Open · Esc Close",
+            resources["CommandPaletteKeyboardLegend.Text"]);
         Assert.Equal(
             "Use the arrow keys to move, Enter to open, and Esc to close.",
-            resources["CommandPaletteKeyboardHint.Text"]);
+            resources["CommandPaletteSearch.AutomationProperties.HelpText"]);
+        Assert.Equal(
+            resources["CommandPaletteSearch.AutomationProperties.HelpText"],
+            resources["CommandPaletteKeyboardLegend.ToolTipService.ToolTip"]);
         Assert.DoesNotContain("CommandPaletteNavigateAction", resources.Keys);
         var summary = Assert.Single(dialog.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "CommandPaletteResultSummary");
@@ -318,6 +352,101 @@ public sealed class CommandPaletteTests
             attribute.Name.LocalName is "Text" or "Content" or "Title" or "PlaceholderText" &&
             !attribute.Value.StartsWith('{'));
         _ = search;
+    }
+
+    [Fact]
+    public void PaletteXamlUsesOnlyPaletteDesignTokensForCompactMeasurements()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\CommandPaletteDialog.xaml");
+
+        Assert.DoesNotContain("FontSize=\"16\"", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Spacing=\"3\"", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Padding=\"6,2\"", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Padding=\"8,6\"", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("MinHeight=\"32\"", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("<x:Double x:Key=\"PodWinCommandPaletteResultsMaxHeight\"", source,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ViewportPolicyHandlesEmptyAndSingleGroupResults()
+    {
+        Assert.Null(CommandPaletteViewportPolicy.FitHeightBeforeOrphanedHeader(
+            300, []));
+        Assert.Null(CommandPaletteViewportPolicy.FitHeightBeforeOrphanedHeader(
+            300,
+            [Group(280, 300, true, 300, 340)]));
+        Assert.Null(CommandPaletteViewportPolicy.FitHeightBeforeOrphanedHeader(
+            300,
+            [Group(260, 280, true, 280, 320)]));
+    }
+
+    [Fact]
+    public void ViewportPolicyDistinguishesTrailingRowsFromTrailingHeaders()
+    {
+        var visiblePrecedingRow = Group(20, 40, true, 40, 80);
+        Assert.Null(CommandPaletteViewportPolicy.FitHeightBeforeOrphanedHeader(
+            300,
+            [visiblePrecedingRow, Group(260, 280, true, 280, 320)]));
+        Assert.Equal(280, CommandPaletteViewportPolicy.FitHeightBeforeOrphanedHeader(
+            300,
+            [Group(280, 300, true, 300, 340), visiblePrecedingRow]));
+    }
+
+    [Fact]
+    public void ViewportPolicyLeavesTheViewportUnchangedWithoutARowBeforeTheHeader()
+    {
+        Assert.Null(CommandPaletteViewportPolicy.FitHeightBeforeOrphanedHeader(
+            300,
+            [Group(0, 20, true, 300, 340)]));
+        Assert.Null(CommandPaletteViewportPolicy.FitHeightBeforeOrphanedHeader(
+            300,
+            [Group(280, 300, true, null, null)]));
+    }
+
+    [Fact]
+    public void ViewportPolicyTreatsAnUnrealizedTrailingRowAsOrphaned()
+    {
+        Assert.Equal(280, CommandPaletteViewportPolicy.FitHeightBeforeOrphanedHeader(
+            300,
+            [
+                Group(20, 40, true, 40, 80),
+                Group(280, 300, true, null, null),
+            ]));
+    }
+
+    [Fact]
+    public void ViewportPolicyFitsOnlyTheLastVisibleNonemptyTrailingHeader()
+    {
+        Assert.Equal(280, CommandPaletteViewportPolicy.FitHeightBeforeOrphanedHeader(
+            300,
+            [
+                Group(280, 300, true, 300, 340),
+                Group(320, 340, true, 340, 380),
+                Group(20, 40, true, 40, 80),
+                Group(290, 310, false, null, null),
+            ]));
+    }
+
+    [Fact]
+    public void PaletteViewportFitWiringIsPinnedInCodeBehind()
+    {
+        var source = StripComments(File.ReadAllText(SourcePath("CommandPaletteDialog.xaml.cs")));
+        var opened = MethodBody(source, "private void CommandPalette_Opened");
+        var showResults = MethodBody(source, "private void ShowResults");
+        var fit = MethodBody(source, "private void EnsureTrailingHeaderHasAVisibleRow");
+
+        Assert.Contains("ScheduleViewportFit();", opened);
+        var restore = "ResultsList.MaxHeight = resultsMaxHeight;";
+        Assert.Contains(restore, showResults);
+        Assert.True(
+            showResults.IndexOf(restore, StringComparison.Ordinal) <
+            showResults.IndexOf("groupedResults.Source = ViewModel.ResultGroups;",
+                StringComparison.Ordinal));
+        Assert.Contains("ScheduleViewportFit();", showResults);
+        Assert.Contains("CommandPaletteViewportPolicy.FitHeightBeforeOrphanedHeader(", fit);
+        Assert.Contains("if (fittedHeight is { } height)", fit);
+        Assert.Contains("ResultsList.MaxHeight = height;", fit);
     }
 
     [Fact]
@@ -370,6 +499,29 @@ public sealed class CommandPaletteTests
         Assert.Contains("openSessionControls();", activationMethod.Value);
         Assert.Contains("result.Action == CommandPaletteAction.OpenUserGuide", activationMethod.Value);
         Assert.Contains("await OpenUserGuideAsync(previousFocus);", activationMethod.Value);
+        Assert.Contains(
+            "result.Action == CommandPaletteAction.RefreshInventory",
+            activationMethod.Value);
+        var refreshBranch = Regex.Match(activationMethod.Value,
+            @"(?ms)case CommandPaletteResultKind\.Action when\s+result\.Action == " +
+            @"CommandPaletteAction\.RefreshInventory:.*?break;");
+        Assert.True(refreshBranch.Success, "Refresh inventory must keep its own activation branch.");
+        Assert.Contains("FocusRestorer.TryRestoreAfterDialogNow(", refreshBranch.Value);
+        Assert.Contains("previousFocus,", refreshBranch.Value);
+        Assert.Contains("ReferenceEquals(focused, focusParkedByPalette)", refreshBranch.Value);
+        Assert.True(
+            refreshBranch.Value.IndexOf("FocusRestorer.TryRestoreAfterDialogNow(",
+                StringComparison.Ordinal) <
+            refreshBranch.Value.IndexOf(
+                "CommandPaletteViewModel.TryExecuteInventoryRefreshAsync(",
+                StringComparison.Ordinal),
+            "the palette must restore focus before dispatching Refresh inventory");
+        Assert.Single(Regex.Matches(
+            activationMethod.Value,
+            @"CommandPaletteViewModel\.TryExecuteInventoryRefreshAsync"));
+        Assert.Contains(
+            "contentFrame.Content as ICommandPaletteInventoryRefresh",
+            refreshBranch.Value);
         Assert.DoesNotContain("ReadInventoryAsync", activationMethod.Value);
         Assert.DoesNotContain("DiscoverAsync", activationMethod.Value);
 
@@ -480,6 +632,40 @@ public sealed class CommandPaletteTests
 
     private static string FocusRestorerSource() =>
         SourceTree.Read(@"src\PodWin.App\FocusRestorer.cs");
+
+    private static CommandPaletteGroupBounds Group(
+        double headerTop,
+        double headerBottom,
+        bool hasRows,
+        double? rowTop,
+        double? rowBottom) =>
+        new(
+            new CommandPaletteHeaderBounds(headerTop, headerBottom),
+            hasRows,
+            rowTop is { } top && rowBottom is { } bottom
+                ? new CommandPaletteRowBounds(top, bottom)
+                : null);
+
+    private static string StripComments(string source) =>
+        Regex.Replace(source, @"/\*.*?\*/|//[^\r\n]*", string.Empty, RegexOptions.Singleline);
+
+    private static string MethodBody(string source, string signature)
+    {
+        var start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"Method signature not found: {signature}");
+        var open = source.IndexOf('{', start);
+        Assert.True(open >= 0, $"Method body not found: {signature}");
+        var depth = 0;
+        for (var index = open; index < source.Length; index++)
+        {
+            if (source[index] == '{')
+                depth++;
+            else if (source[index] == '}' && --depth == 0)
+                return source.Substring(open, index - open + 1);
+        }
+
+        throw new Xunit.Sdk.XunitException($"Unterminated method body: {signature}");
+    }
 
     [Theory]
     [InlineData(FocusedElementKind.None, true, true, true, true)]
@@ -737,6 +923,137 @@ public sealed class CommandPaletteTests
     }
 
     [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    public void RefreshInventoryVisibilityMatchesPageAndCommandState(
+        bool pageHasInventoryRefresh,
+        bool canExecute,
+        bool expected)
+    {
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+        ICommandPaletteInventoryRefresh? command = pageHasInventoryRefresh
+            ? new InventoryRefreshStub(canExecute)
+            : null;
+
+        palette.Search("", ContainerInventoryState.Ready, [], [], command);
+
+        Assert.Equal(
+            expected,
+            palette.Results.Any(result =>
+                result.Action == CommandPaletteAction.RefreshInventory));
+    }
+
+    [Fact]
+    public void RefreshInventoryPageBoundariesPinConnectionAndBusyState()
+    {
+        foreach (var pagePath in new[]
+                 {
+                     @"src\PodWin.App\ContainersPage.xaml.cs",
+                     @"src\PodWin.App\ImagesPage.xaml.cs",
+                     @"src\PodWin.App\VolumesPage.xaml.cs",
+                 })
+        {
+            var pageSource = SourceTree.Read(pagePath);
+            Assert.Contains(
+                "public bool CanExecute => ViewModel?.CanRefresh == true;",
+                pageSource);
+        }
+
+        var windowSource = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        Assert.Contains(
+            "var canRefresh = canUseRuntime && connectedSession is not null;",
+            windowSource);
+        var canUseRuntime = Regex.Match(
+            windowSource,
+            @"(?ms)^    private bool CanUseRuntime\(\)\s*\{.*?^    \}");
+        Assert.True(canUseRuntime.Success);
+        Assert.Contains("!busy && !closing && !closePending", canUseRuntime.Value);
+    }
+
+    [Fact]
+    public void RefreshInventoryPinsViewModelAssignmentsAndDialogProviderWiring()
+    {
+        var windowSource = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        Assert.Contains(
+            "viewModel.Containers.CanRefresh = viewModel.Images.CanRefresh = canRefresh;",
+            windowSource);
+        Assert.Contains(
+            "viewModel.Volumes.CanRefresh = canRefresh;",
+            windowSource);
+
+        var hostSource = SourceTree.Read(@"src\PodWin.App\Shell\ShellCommandPaletteHost.cs");
+        Assert.Contains(
+            "() => contentFrame.Content as ICommandPaletteInventoryRefresh",
+            hostSource);
+
+        var dialogSource = SourceTree.Read(@"src\PodWin.App\CommandPaletteDialog.xaml.cs");
+        Assert.Contains(
+            "inventoryRefresh());",
+            dialogSource);
+    }
+
+    [Fact]
+    public void RefreshInventoryUsesOneExistingPagePathPerPage()
+    {
+        AssertRefreshPageContract(
+            @"src\PodWin.App\ContainersPage.xaml.cs",
+            "pages.RefreshAsync();");
+        AssertRefreshPageContract(
+            @"src\PodWin.App\ImagesPage.xaml.cs",
+            "pages.RefreshAsync();");
+        AssertRefreshPageContract(
+            @"src\PodWin.App\VolumesPage.xaml.cs",
+            "pages.RefreshVolumesAsync();");
+    }
+
+    [Fact]
+    public void ContainerRefreshPinsTheFocusedRowBeforeReadingInventory()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs");
+        var execute = Regex.Match(
+            source,
+            @"(?ms)^    public async Task ExecuteAsync\(\)\s*\{.*?^    \}");
+        Assert.True(execute.Success);
+        Assert.Contains("var focusedRow = GetFocusedRow();", execute.Value);
+        Assert.True(
+            execute.Value.IndexOf("GetFocusedRow()", StringComparison.Ordinal) <
+            execute.Value.IndexOf("pages.RefreshAsync()", StringComparison.Ordinal),
+            "the focused row must be captured before refreshing inventory");
+    }
+
+    [Fact]
+    public void SearchMatchesRefreshInventoryLabelWithTheRefreshGlyph()
+    {
+        var palette = new CommandPaletteViewModel(LocalizationTests.English);
+
+        palette.Search("inventory", ContainerInventoryState.Ready, [], [],
+            new InventoryRefreshStub(true));
+
+        var action = Assert.Single(palette.Results,
+            result => result.Action == CommandPaletteAction.RefreshInventory);
+        Assert.Equal("Refresh inventory", action.Title);
+        Assert.Equal("\uE72C", action.Glyph);
+        Assert.Equal(action.Title, action.AccessibleName);
+    }
+
+    [Fact]
+    public async Task RefreshInventoryDispatchesExactlyOncePerInvoke()
+    {
+        var command = new InventoryRefreshStub(true);
+
+        Assert.True(await CommandPaletteViewModel.TryExecuteInventoryRefreshAsync(command));
+        Assert.Equal(1, command.DispatchCount);
+
+        Assert.True(await CommandPaletteViewModel.TryExecuteInventoryRefreshAsync(command));
+        Assert.Equal(2, command.DispatchCount);
+
+        var disabled = new InventoryRefreshStub(false);
+        Assert.False(await CommandPaletteViewModel.TryExecuteInventoryRefreshAsync(disabled));
+        Assert.Equal(0, disabled.DispatchCount);
+    }
+
+    [Theory]
     [InlineData("session controls", CommandPaletteAction.OpenSessionControls, "Open session controls")]
     [InlineData("user guide", CommandPaletteAction.OpenUserGuide, "Open user guide")]
     public void SearchMatchesQuickActions(
@@ -925,11 +1242,45 @@ public sealed class CommandPaletteTests
 
         var expected = CountText.Format(
             ShortcutDestinations(PodWinChannelCapabilities.Direct).Length +
-            Enum.GetValues<CommandPaletteAction>().Length,
+            // Open session controls and user guide; Refresh inventory is conditional.
+            2,
             "CommandPaletteResultCountOne",
             "CommandPaletteResultCountMany",
             LocalizationTests.English);
         Assert.Equal(expected, palette.ResultSummary);
+    }
+
+    private static void AssertRefreshPageContract(string pagePath, string expectedRead)
+    {
+        var source = SourceTree.Read(pagePath);
+        Assert.Contains(
+            "private async void Refresh_Click(object sender, RoutedEventArgs e) => await ExecuteAsync();",
+            source);
+
+        var execute = Regex.Match(
+            source,
+            @"(?ms)^    public (?:async )?Task ExecuteAsync\(\).*?" +
+            @"(?=^    (?:public|private|internal|protected))");
+        Assert.True(execute.Success, $"{pagePath} must expose the shared ExecuteAsync path.");
+        Assert.Single(Regex.Matches(execute.Value, Regex.Escape(expectedRead)));
+        Assert.DoesNotContain(
+            expectedRead == "pages.RefreshVolumesAsync();"
+                ? "pages.RefreshAsync();"
+                : "pages.RefreshVolumesAsync();",
+            execute.Value);
+    }
+
+    private sealed class InventoryRefreshStub(bool canExecute) : ICommandPaletteInventoryRefresh
+    {
+        public bool CanExecute { get; } = canExecute;
+
+        public int DispatchCount { get; private set; }
+
+        public Task ExecuteAsync()
+        {
+            DispatchCount++;
+            return Task.CompletedTask;
+        }
     }
 
     private static NavigationDestination?[] ShortcutDestinations(

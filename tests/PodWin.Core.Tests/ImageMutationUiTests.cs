@@ -1,0 +1,1136 @@
+using System.Xml.Linq;
+using PodWin.Core;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+public sealed class ImageMutationUiTests
+{
+    private static readonly string imageId =
+        "sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+    private static readonly RuntimeSession session = new(69, "UI smoke");
+    private static readonly RuntimeCapabilityContext capabilities =
+        new("3.0.4", null, null, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+
+    [Fact]
+    public void RemoveConsentNamesExactImageSessionAndForceState()
+    {
+        var inventory = new Inventory(
+            [new("container", "web", "smoke:latest", "running", "Up", "")],
+            [new(imageId, "smoke", "latest", "1 MB")],
+            DateTimeOffset.UtcNow);
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [imageId], force: true);
+
+        var consent = ImageConsentText.Mutation(
+            LocalizationTests.English, new(69, "UI smoke"), inventory, plan);
+
+        Assert.Equal("Cancel", consent.CloseButton);
+        Assert.Equal("Remove with force", consent.PrimaryButton);
+        Assert.Equal("smoke:latest (fedcba987654)", consent.Fields[0].Value);
+        Assert.Equal([true, false, false, false],
+            consent.Fields.Select(field => field.Monospace));
+        Assert.Equal("UI smoke", consent.Fields[1].Value);
+        Assert.Equal("fedcba987654: 1", consent.Fields[2].Value);
+        Assert.Equal("Yes (--force)", consent.Fields[3].Value);
+        Assert.Contains("smoke:latest (fedcba987654)", consent.Title, StringComparison.Ordinal);
+        Assert.Contains("--force", consent.Explanation, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RemoveConsentForceToggleUpdatesFieldExplanationAndPrimaryButton()
+    {
+        var inventory = new Inventory(
+            [new("container", "web", "smoke:latest", "running", "Up", "")],
+            [new(imageId, "smoke", "latest", "1 MB")],
+            DateTimeOffset.UtcNow);
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [imageId]);
+        var initial = ImageConsentText.Mutation(
+            LocalizationTests.English, session, inventory, plan);
+
+        var forced = ImageConsentText.WithRemoveForce(
+            LocalizationTests.English, initial, true, 1);
+        Assert.Equal("Yes (--force)", forced.Fields[3].Value);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ImagesRemoveForceExplanationOne"),
+            forced.Explanation);
+        Assert.Equal("Remove with force", forced.PrimaryButton);
+
+        var notForced = ImageConsentText.WithRemoveForce(
+            LocalizationTests.English, forced, false, 1);
+        Assert.Equal("No", notForced.Fields[3].Value);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ImagesRemoveExplanationOne"),
+            notForced.Explanation);
+        Assert.Equal("Remove image", notForced.PrimaryButton);
+
+        var dialog = SourceTree.Read(@"src\PodWin.App\ImageMutationDialog.cs")
+            .ReplaceLineEndings("\n");
+        Assert.Contains(
+            "force.Checked += (_, _) => UpdateForceConsent(true);",
+            dialog, StringComparison.Ordinal);
+        Assert.Contains(
+            "force.Unchecked += (_, _) => UpdateForceConsent(false);",
+            dialog, StringComparison.Ordinal);
+        Assert.Contains(
+            "ImageMutationResultMapping.ForceSelected(force?.IsChecked)",
+            dialog, StringComparison.Ordinal);
+        Assert.DoesNotContain("new(result == ContentDialogResult.Primary, force", dialog,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RemoveConsentForOneImageUsesSingularWording()
+    {
+        var inventory = new Inventory(
+            [],
+            [new(imageId, "smoke", "latest", "1 MB")],
+            DateTimeOffset.UtcNow);
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [imageId]);
+
+        var consent = ImageConsentText.Mutation(
+            LocalizationTests.English, session, inventory, plan);
+
+        Assert.Equal("Image", consent.Fields[0].Label);
+        Assert.Equal("In use by", consent.Fields[2].Label);
+        Assert.Equal("Remove image", consent.PrimaryButton);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ImagesRemoveForceOptionOne"),
+            ImageConsentText.RemoveForceOption(LocalizationTests.English, 1));
+        Assert.Equal(
+            "Remove smoke:latest (fedcba987654)?",
+            consent.Title);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ImagesRemoveExplanationOne"),
+            consent.Explanation);
+
+        var forced = ImageConsentText.WithRemoveForce(
+            LocalizationTests.English, consent, true, 1);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ImagesRemoveForceExplanationOne"),
+            forced.Explanation);
+
+        var notForced = ImageConsentText.WithRemoveForce(
+            LocalizationTests.English, forced, false, 1);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ImagesRemoveExplanationOne"),
+            notForced.Explanation);
+    }
+
+    [Fact]
+    public void RemoveConsentForSeveralImagesUsesPluralWording()
+    {
+        var secondId = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        var inventory = new Inventory(
+            [],
+            [
+                new(imageId, "smoke", "latest", "1 MB"),
+                new(secondId, "other", "v1", "2 MB")
+            ],
+            DateTimeOffset.UtcNow);
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [imageId, secondId]);
+
+        var consent = ImageConsentText.Mutation(
+            LocalizationTests.English, session, inventory, plan);
+
+        Assert.Equal("Images", consent.Fields[0].Label);
+        Assert.Equal("In use by", consent.Fields[2].Label);
+        Assert.Equal("Remove images", consent.PrimaryButton);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ImagesRemoveForceOption"),
+            ImageConsentText.RemoveForceOption(LocalizationTests.English, 2));
+        Assert.Equal(
+            "Remove smoke:latest (fedcba987654), other:v1 (aaaaaaaaaaaa)?",
+            consent.Title);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ImagesRemoveExplanation"),
+            consent.Explanation);
+
+        var forced = ImageConsentText.WithRemoveForce(
+            LocalizationTests.English, consent, true, 2);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ImagesRemoveForceExplanation"),
+            forced.Explanation);
+
+        var notForced = ImageConsentText.WithRemoveForce(
+            LocalizationTests.English, forced, false, 2);
+        Assert.Equal("Remove images", notForced.PrimaryButton);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ImagesRemoveExplanation"),
+            notForced.Explanation);
+    }
+
+    [Fact]
+    public void RemoveConsentForAMultiTagImageListsEveryReferenceOfThatImageOnly()
+    {
+        var otherId = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        var inventory = new Inventory(
+            [],
+            [
+                new(imageId, "smoke", "latest", "1 MB"),
+                new(imageId, "smoke", "v2", "1 MB"),
+                new(otherId, "other", "latest", "1 MB")
+            ],
+            DateTimeOffset.UtcNow);
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [imageId]);
+
+        Assert.Single(plan.Targets);
+
+        var consent = ImageConsentText.Mutation(
+            LocalizationTests.English, session, inventory, plan);
+
+        Assert.Equal("Image", consent.Fields[0].Label);
+        Assert.Equal(
+            "smoke:latest (fedcba987654), smoke:v2 (fedcba987654)",
+            consent.Fields[0].Value);
+        Assert.DoesNotContain("other:", consent.Fields[0].Value, StringComparison.Ordinal);
+        Assert.Equal(
+            "Remove smoke:latest (fedcba987654), smoke:v2 (fedcba987654)?",
+            consent.Title);
+        Assert.Equal("fedcba987654: 0", consent.Fields[2].Value);
+    }
+
+    [Fact]
+    public void ImageMutationDialogPassesPromptTargetCountToForceTextCalls()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ImageMutationDialog.cs")
+            .ReplaceLineEndings("\n");
+
+        Assert.DoesNotContain(
+            "GetString(\"ImagesRemoveForceOption\")",
+            source,
+            StringComparison.Ordinal);
+        AssertTargetCountArgument(source, "RemoveForceOption");
+        AssertTargetCountArgument(source, "WithRemoveForce");
+    }
+
+    [Fact]
+    public void NewImageRemoveResourcesAreLocalizedInEveryLocale()
+    {
+        var keys = new[]
+        {
+            "ImagesRemoveForceOption", "ImagesRemoveForceOptionOne",
+            "ImagesRemoveConfirm", "ImagesRemoveConfirmOne"
+        };
+        var resourceRoot = Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "Strings");
+        var english = Resources(resourceRoot, "en-US");
+
+        foreach (var locale in new[] { "de-DE", "es-ES", "fr-FR", "ja-JP" })
+        {
+            var localized = Resources(resourceRoot, locale);
+            foreach (var key in keys)
+            {
+                Assert.False(string.IsNullOrWhiteSpace(localized[key]), $"{locale}: {key}");
+                Assert.NotEqual(english[key], localized[key]);
+            }
+        }
+    }
+
+    private static void AssertTargetCountArgument(string source, string methodName)
+    {
+        var argumentsByCall = InvocationArguments(source, methodName);
+        var call = Assert.Single(argumentsByCall);
+        var targetCountArgument = call.SingleOrDefault(argument =>
+        {
+                var named = argument.Split(':', 2);
+                var expression = named.Length == 2 &&
+                                 NormalizeExpression(named[0]) == "targetCount"
+                    ? named[1]
+                    : argument;
+                return NormalizeExpression(expression) == "prompt.TargetCount";
+        });
+
+        Assert.False(
+                string.IsNullOrWhiteSpace(targetCountArgument),
+                $"{methodName} must pass prompt.TargetCount as its targetCount argument.");
+    }
+
+    private static List<List<string>> InvocationArguments(string source, string methodName)
+    {
+        var pattern = new System.Text.RegularExpressions.Regex(
+                @"(?<!\w)" + methodName + @"\s*\(",
+                System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        var calls = new List<List<string>>();
+
+        foreach (System.Text.RegularExpressions.Match match in pattern.Matches(source))
+        {
+                var openParen = source.IndexOf('(', match.Index);
+                var arguments = SplitArguments(source, openParen);
+                calls.Add(arguments);
+        }
+
+        return calls;
+    }
+
+    private static List<string> SplitArguments(string source, int openParen)
+    {
+        var arguments = new List<string>();
+        var start = openParen + 1;
+        var depth = 0;
+        var inString = false;
+        var escaped = false;
+
+        for (var index = start; index < source.Length; index++)
+        {
+                var character = source[index];
+                if (inString)
+                {
+                    if (escaped)
+                    {
+                        escaped = false;
+                    }
+                    else if (character == '\\')
+                    {
+                        escaped = true;
+                    }
+                    else if (character == '"')
+                    {
+                        inString = false;
+                    }
+                    continue;
+                }
+
+                if (character == '"')
+                {
+                    inString = true;
+                }
+                else if (character is '(' or '[' or '{')
+                {
+                    depth++;
+                }
+                else if (character is ')' or ']' or '}')
+                {
+                    if (character == ')' && depth == 0)
+                    {
+                        arguments.Add(source[start..index]);
+                        break;
+                    }
+                    depth--;
+                }
+                else if (character == ',' && depth == 0)
+                {
+                    arguments.Add(source[start..index]);
+                    start = index + 1;
+                }
+        }
+
+        return arguments;
+    }
+
+    private static string NormalizeExpression(string expression)
+    {
+        var normalized = new string(expression
+                .Where(character => !char.IsWhiteSpace(character))
+                .ToArray());
+        if (normalized.Length >= 2 &&
+                normalized[0] == '(' &&
+                normalized[^1] == ')')
+        {
+                normalized = normalized[1..^1];
+        }
+        return normalized;
+    }
+
+    [Fact]
+    public void ImageReferenceValueUsesTheSharedMonospaceFontContract()
+    {
+        var text = SourceTree.Read(@"src\PodWin.Presentation\ImageConsentText.cs")
+            .ReplaceLineEndings("\n");
+        var layout = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "ConsentLayoutView.xaml"));
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var fontSetter = Assert.Single(layout.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Key") ==
+                "ConsentFieldMonospaceValueStyle")
+            .Descendants().Single(element =>
+                element.Name.LocalName == "Setter" &&
+                (string?)element.Attribute("Property") == "FontFamily");
+
+        Assert.Contains(
+            "string.Join(Environment.NewLine, targets), Monospace: true)",
+            text, StringComparison.Ordinal);
+        Assert.Equal("{StaticResource PodWinMonospaceFont}",
+            (string?)fontSetter.Attribute("Value"));
+    }
+
+    [Fact]
+    public void SharedConsentPresenterDefaultsConfirmationDialogsToCancel()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs")
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains("DefaultButton = ContentDialogButton.Close", source, StringComparison.Ordinal);
+        Assert.Contains("ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation)",
+            SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ImageMutationDialogDefaultsToCancelNotPrimary()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ImageMutationDialog.cs")
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains("DefaultButton = ContentDialogButton.Close", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("ContentDialogButton.Primary", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ImageRemoveHarnessSettlesCheckedAnimationBeforeCapture()
+    {
+        const string script = """
+            $ErrorActionPreference = 'Stop'
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref]$tokens, [ref]$errors)
+            if ($errors.Count -ne 0) {
+                throw "Harness parse failed: $($errors -join '; ')"
+            }
+            $journeys = @($ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                    $node.Name -ieq 'Assert-ImageRemoveJourney'
+            }, $true))
+            if ($journeys.Count -ne 1) {
+                $offender = if ($journeys.Count -gt 0) {
+                    $journeys | Sort-Object { $_.Extent.StartOffset } |
+                        ForEach-Object { "line $($_.Extent.StartLineNumber): $($_.Extent.Text)" } |
+                        Select-Object -First 5
+                } else { 'none' }
+                throw "Duplicate/unique function check failed: expected exactly one Assert-ImageRemoveJourney, found $($journeys.Count); $($offender -join ' | ')"
+            }
+            $journey = $journeys[0]
+
+            $togglePatternAssignments = @($journey.FindAll({
+                param($node)
+                if ($node -isnot [System.Management.Automation.Language.AssignmentStatementAst]) { return $false }
+                $left = $node.Left
+                while ($left -is [System.Management.Automation.Language.ConvertExpressionAst]) {
+                    $left = $left.Child
+                }
+                $left -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                    $left.VariablePath.UserPath -ieq 'togglePattern'
+            }, $true))
+            if ($togglePatternAssignments.Count -ne 1) {
+                $offender = $togglePatternAssignments | Sort-Object { $_.Extent.StartOffset } |
+                    ForEach-Object { "line $($_.Extent.StartLineNumber): $($_.Extent.Text)" } |
+                    Select-Object -First 5
+                throw "TogglePattern rebinding check failed: expected exactly one togglePattern assignment, found $($togglePatternAssignments.Count); $($offender -join ' | ')"
+            }
+            $togglePatternAssignment = $togglePatternAssignments[0]
+            if (($togglePatternAssignment.Right.Extent.Text -replace '\s+', ' ').Trim() -cne
+                '$force.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)') {
+                throw "Canonical togglePattern assignment check failed at line $($togglePatternAssignment.Extent.StartLineNumber): $($togglePatternAssignment.Extent.Text)"
+            }
+
+            $toggles = @($journey.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.InvokeMemberExpressionAst]
+            }, $true) | Where-Object {
+                (($_.Extent.Text -replace '\s+', ' ').Trim()) -ceq
+                    '$force.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()'
+            })
+            if ($toggles.Count -eq 0) { throw 'The first force Toggle() call was not found.' }
+            $toggle = $toggles | Sort-Object { $_.Extent.StartOffset } | Select-Object -First 1
+
+            $guards = @($journey.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.IfStatementAst]
+            }, $true) | Where-Object {
+                $guard = $_
+                $guard.Clauses.Count -eq 1 -and
+                    $null -eq $guard.ElseClause -and
+                    (($guard.Clauses[0].Item1.Extent.Text -replace '\s+', ' ').Trim() -ceq
+                        '$togglePattern.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::On') -and
+                    ($guard.Clauses[0].Item2.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.ThrowStatementAst]
+                    }, $true).Count -gt 0)
+            })
+            if ($guards.Count -ne 1) {
+                throw 'Guard/throw check failed: the exact live ToggleState=On guard was not found (expected one clause, no else, and a throw).'
+            }
+            $guard = $guards[0]
+            $guardThrows = @($guard.Clauses[0].Item2.Statements | Where-Object {
+                $_ -is [System.Management.Automation.Language.ThrowStatementAst]
+            })
+            if ($guardThrows.Count -ne 1) {
+                throw "Direct guard throw check failed at line $($guard.Extent.StartLineNumber): $($guard.Extent.Text)"
+            }
+            $ancestor = $guard.Parent
+            while ($null -ne $ancestor -and $ancestor -ne $journey.Body) {
+                if ($ancestor -isnot [System.Management.Automation.Language.PipelineAst] -and
+                    $ancestor -isnot [System.Management.Automation.Language.StatementBlockAst] -and
+                    $ancestor -isnot [System.Management.Automation.Language.NamedBlockAst]) {
+                    throw "Guard liveness check failed at line $($guard.Extent.StartLineNumber): $($guard.Extent.Text)"
+                }
+                $ancestor = $ancestor.Parent
+            }
+
+            $ancestor = $togglePatternAssignment.Parent
+            while ($null -ne $ancestor -and $ancestor -ne $journey.Body) {
+                if ($ancestor -isnot [System.Management.Automation.Language.PipelineAst] -and
+                    $ancestor -isnot [System.Management.Automation.Language.StatementBlockAst] -and
+                    $ancestor -isnot [System.Management.Automation.Language.NamedBlockAst]) {
+                    throw "TogglePattern assignment liveness check failed at line $($togglePatternAssignment.Extent.StartLineNumber): $($togglePatternAssignment.Extent.Text)"
+                }
+                $ancestor = $ancestor.Parent
+            }
+            if ($togglePatternAssignment.Extent.StartOffset -ge $guard.Extent.StartOffset) {
+                throw "TogglePattern rebinding order check failed: assignment at line $($togglePatternAssignment.Extent.StartLineNumber) does not precede guard at line $($guard.Extent.StartLineNumber)."
+            }
+
+            $traps = @($journey.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.TrapStatementAst]
+            }, $true))
+            if ($traps.Count -ne 0) {
+                $trap = $traps[0]
+                throw "Trap rebinding check failed at line $($trap.Extent.StartLineNumber): $($trap.Extent.Text)"
+            }
+            $containingTry = @($journey.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.TryStatementAst] -and
+                    $node.Extent.StartOffset -le $guard.Extent.StartOffset -and
+                    $node.Extent.EndOffset -ge $guard.Extent.EndOffset
+            }, $true))
+            if ($containingTry.Count -ne 0) {
+                $tryNode = $containingTry[0]
+                throw "Try/catch guard check failed at line $($tryNode.Extent.StartLineNumber): $($tryNode.Extent.Text)"
+            }
+
+            $sleeps = @($journey.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -ceq 'Start-Sleep'
+            }, $true) | Where-Object {
+                (($_.Extent.Text -replace '\s+', ' ').Trim()) -ceq
+                    'Start-Sleep -Milliseconds 1200'
+            })
+            if ($sleeps.Count -ne 1) {
+                throw 'A live Start-Sleep -Milliseconds 1200 command was not found.'
+            }
+            $sleep = $sleeps[0]
+            $ancestor = $sleep.Parent
+            while ($null -ne $ancestor -and $ancestor -ne $journey.Body) {
+                if ($ancestor -isnot [System.Management.Automation.Language.PipelineAst] -and
+                    $ancestor -isnot [System.Management.Automation.Language.StatementBlockAst] -and
+                    $ancestor -isnot [System.Management.Automation.Language.NamedBlockAst]) {
+                    throw 'The settle sleep is nested in a dead or conditional AST branch.'
+                }
+                $ancestor = $ancestor.Parent
+            }
+
+            $captures = @($journey.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -ceq 'Save-DetailsScreenshot'
+            }, $true) | Where-Object {
+                (($_.Extent.Text -replace '\s+', ' ').Trim()) -ceq
+                    "Save-DetailsScreenshot 'image-remove-confirm-dark'"
+            })
+            if ($captures.Count -ne 1) {
+                throw "The image-remove-confirm-dark capture was not found."
+            }
+            $capture = $captures[0]
+
+            if ($toggle.Extent.StartOffset -ge $guard.Extent.StartOffset) {
+                throw 'The force Toggle() call must precede the ToggleState guard.'
+            }
+            if ($guard.Extent.StartOffset -ge $sleep.Extent.StartOffset) {
+                throw 'The ToggleState guard must precede the settle sleep.'
+            }
+            if ($sleep.Extent.StartOffset -ge $capture.Extent.StartOffset) {
+                throw 'The settle sleep must precede the dark image Remove capture.'
+            }
+            $terminators = @($journey.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.ReturnStatementAst] -or
+                    $node -is [System.Management.Automation.Language.ThrowStatementAst] -or
+                    $node -is [System.Management.Automation.Language.ExitStatementAst] -or
+                    $node -is [System.Management.Automation.Language.BreakStatementAst] -or
+                    $node -is [System.Management.Automation.Language.ContinueStatementAst]
+            }, $true) | Where-Object {
+                $_.Extent.StartOffset -lt $capture.Extent.StartOffset
+            })
+            $badTerminators = @($terminators | Where-Object {
+                $node = $_
+                if ($node -isnot [System.Management.Automation.Language.ThrowStatementAst]) { $true }
+                else {
+                    $allowedThrow = $false
+                    foreach ($ifNode in @($journey.FindAll({
+                        param($candidate)
+                        $candidate -is [System.Management.Automation.Language.IfStatementAst]
+                    }, $true))) {
+                        foreach ($statement in $ifNode.Clauses[0].Item2.Statements) {
+                            if ($statement -is [System.Management.Automation.Language.ThrowStatementAst] -and
+                                $statement.Extent.StartOffset -eq $node.Extent.StartOffset) {
+                                $allowedThrow = $true
+                            }
+                        }
+                    }
+                    -not $allowedThrow
+                }
+            })
+            if ($badTerminators.Count -ne 0) {
+                $bad = $badTerminators[0]
+                throw "Preceding terminator check failed at line $($bad.Extent.StartLineNumber): $($bad.Extent.Text)"
+            }
+            """;
+
+        var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(
+            Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        start.Environment["PODWIN_HARNESS"] = Path.Combine(SourceTree.Root(), @"tools\Test-Startup.ps1");
+        foreach (var argument in new[]
+        {
+            "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script
+        })
+            start.ArgumentList.Add(argument);
+
+        using var process = System.Diagnostics.Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        await process.WaitForExitAsync(cancellation.Token);
+        Assert.True(
+            process.ExitCode == 0,
+            $"PowerShell 5.1 harness AST validation failed:\n{await error}\n{await output}");
+    }
+
+    [Fact]
+    public void ImageRemoveForceCheckBoxUsesStandardFluentGlyphDefaults()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ImageMutationDialog.cs")
+            .ReplaceLineEndings("\n");
+        var initializerStart = source.IndexOf("force = new CheckBox", StringComparison.Ordinal);
+        var initializerEnd = source.IndexOf("};", initializerStart, StringComparison.Ordinal);
+        Assert.True(initializerStart >= 0 && initializerEnd > initializerStart);
+        var initializer = source[initializerStart..(initializerEnd + 2)];
+
+        Assert.Contains("IsChecked = false", initializer, StringComparison.Ordinal);
+        Assert.Contains("AutomationProperties.SetAutomationId(force, \"ImageRemoveForce\")",
+            source, StringComparison.Ordinal);
+        foreach (var overrideName in new[]
+                 {
+                     "Style =", "Padding =", "Width =", "Height =", "MinWidth =", "MinHeight =",
+                     "FontSize =", "Template ="
+                 })
+        {
+            Assert.DoesNotContain(overrideName, initializer, StringComparison.Ordinal);
+        }
+        foreach (var overrideName in new[]
+                 {
+                     "Style", "Padding", "Width", "Height", "MinWidth", "MinHeight",
+                     "FontSize", "Template"
+                 })
+        {
+            var pattern = new System.Text.RegularExpressions.Regex(
+                @"(?<!\w)force\." + overrideName + @"\s*=",
+                System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+            Assert.DoesNotMatch(pattern, source);
+        }
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(null, false)]
+    public void ImageMutationDialogMapsForceFromCheckedState(bool? isChecked, bool expected)
+    {
+        Assert.Equal(expected, ImageMutationResultMapping.ForceSelected(isChecked));
+    }
+
+    private static Dictionary<string, string> Resources(string root, string locale) =>
+        XDocument.Load(Path.Combine(root, locale, "Resources.resw"))
+            .Root!.Elements("data")
+            .ToDictionary(
+                data => (string)data.Attribute("name")!,
+                data => (string)data.Element("value")!);
+
+    [Theory]
+    [InlineData(ImageMutationErrorCodes.InUse, "ImagesMutationItemInUse")]
+    [InlineData(ImageMutationErrorCodes.ImageNotFound, "ImagesMutationItemMissing")]
+    [InlineData(ImageMutationErrorCodes.SessionNotFound, "ImagesMutationItemSessionMissing")]
+    [InlineData(ImageMutationErrorCodes.MultipleReferences, "ImagesMutationItemMultipleReferences")]
+    [InlineData("ImageRemovalConflict", "ImagesMutationItemFailed")]
+    public async Task FailedMutationItemsUseLocalizedFailureNeverSuccess(string errorCode, string resourceKey)
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+
+        await model.MutateAsync(row, session, capabilities,
+            (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+            (_, _) => Task.FromResult(new ImageMutationExecutionResult(
+                [new(imageId, ImageMutationItemStatus.Failed, errorCode)], false)),
+            _ => Task.FromResult(inventory),
+            CancellationToken.None);
+
+        var name = "fedcba987654 <none>:<none>";
+        var expected = LocalizationTests.English.GetString(resourceKey).Replace("{0}", name);
+        Assert.Equal(expected, model.MutationStatus);
+        Assert.DoesNotContain(
+            LocalizationTests.English.GetString("ImagesMutationItemSucceeded"),
+            model.MutationStatus,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PartialFailurePruneHasOneRemovedAndOneFailureLine()
+    {
+        var secondId = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        var inventory = new Inventory(
+            [],
+            [
+                new(imageId, "<none>", "<none>", "1 MB"),
+                new(secondId, "<none>", "<none>", "2 MB")
+            ],
+            DateTimeOffset.UtcNow);
+        var model = new ImagesViewModel(LocalizationTests.English);
+        model.SetMutationContext(inventory, session, capabilities);
+        model.Apply(inventory.Images, inventory.Containers, inventory.CapturedAt);
+        model.DanglingOnly = false;
+
+        await model.MutateAsync(null, session, capabilities,
+            (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+            (_, _) => Task.FromResult(new ImageMutationExecutionResult(
+                [
+                    new(imageId, ImageMutationItemStatus.Succeeded),
+                    new(secondId, ImageMutationItemStatus.Failed, "ImageRemovalConflict")
+                ],
+                false)),
+            _ => Task.FromResult(inventory),
+            CancellationToken.None);
+
+        var lines = model.MutationStatus.Split('\n');
+        Assert.Equal(2, lines.Length);
+        Assert.Equal(1, lines.Count(line => line.Contains("removed", StringComparison.Ordinal)));
+        Assert.Equal(1, lines.Count(line => line.Contains("removal failed", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task CallerCancellationPropagatesWithoutReportingRemoved()
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+        using var cancellation = new CancellationTokenSource();
+        var callerToken = cancellation.Token;
+        var reads = 0;
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            model.MutateAsync(row, session, capabilities,
+                (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+                (_, token) =>
+                {
+                    Assert.Equal(callerToken, token);
+                    cancellation.Cancel();
+                    throw new OperationCanceledException(callerToken);
+                },
+                _ => { reads++; return Task.FromResult(inventory); },
+                callerToken));
+
+        Assert.Equal(0, reads);
+        Assert.DoesNotContain("removed", model.MutationStatus, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PruneConsentListsEveryPreviewedImageAndNeverUsesForce()
+    {
+        var secondId = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        var inventory = new Inventory(
+            [],
+            [
+                new(imageId, "<none>", "<none>", "1 MB"),
+                new(secondId, "<none>", "<none>", "2 MB")
+            ],
+            DateTimeOffset.UtcNow);
+        var plan = ImageMutationPlanner.CreatePrunePreview(inventory);
+
+        var consent = ImageConsentText.Mutation(
+            LocalizationTests.English, new(69, "UI smoke"), inventory, plan);
+
+        Assert.Equal("<none>:<none> (aaaaaaaaaaaa)\n<none>:<none> (fedcba987654)",
+            consent.Fields[0].Value.ReplaceLineEndings("\n"));
+        Assert.Equal("aaaaaaaaaaaa: 0\nfedcba987654: 0",
+            consent.Fields[2].Value.ReplaceLineEndings("\n"));
+        Assert.Equal("No", consent.Fields[3].Value);
+        Assert.Equal("Cancel", consent.CloseButton);
+        Assert.DoesNotContain("--force", consent.Explanation, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ConnectedEligibleImageCanOpenRemoveConsent()
+    {
+        var model = new ImagesViewModel(LocalizationTests.English);
+        var inventory = new Inventory(
+            [],
+            [new(imageId, "smoke", "latest", "1 MB")],
+            DateTimeOffset.UtcNow);
+        model.SetMutationContext(
+            inventory,
+            new(69, "UI smoke"),
+            new("3.0.4", null, null, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+        model.Apply(inventory.Images, inventory.Containers, inventory.CapturedAt);
+        model.CanRefresh = true;
+
+        var row = Assert.Single(model.Items);
+
+        Assert.True(model.CanRemove(row));
+    }
+
+    [Fact]
+    public async Task RemoveCancelDoesNotExecute()
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+        var confirms = 0;
+        var executions = 0;
+        var reads = 0;
+
+        await model.MutateAsync(row, session, capabilities,
+            (_, _) => { confirms++; return Task.FromResult(new ImageMutationConsent(false)); },
+            (_, _) => { executions++; return Task.FromResult(Success(inventory)); },
+            _ => { reads++; return Task.FromResult(inventory); },
+            CancellationToken.None);
+
+        Assert.Equal(1, confirms);
+        Assert.Equal(0, executions);
+        Assert.Equal(0, reads);
+    }
+
+    [Fact]
+    public async Task PruneCancelDoesNotExecute()
+    {
+        var (model, inventory) = ReadyPruneModel();
+        var executions = 0;
+
+        await model.MutateAsync(null, session, capabilities,
+            (_, _) => Task.FromResult(new ImageMutationConsent(false)),
+            (_, _) => { executions++; return Task.FromResult(Success(inventory)); },
+            _ => Task.FromResult(inventory),
+            CancellationToken.None);
+
+        Assert.Equal(0, executions);
+    }
+
+    [Fact]
+    public async Task UnusedRemoveDefaultsToNoForce()
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+        ImageMutationPlan? executed = null;
+
+        await model.MutateAsync(row, session, capabilities,
+            (prompt, _) =>
+            {
+                Assert.False(prompt.ShowForce);
+                return Task.FromResult(new ImageMutationConsent(true));
+            },
+            (plan, _) =>
+            {
+                executed = plan;
+                return Task.FromResult(Success(inventory));
+            },
+            _ => Task.FromResult(inventory),
+            CancellationToken.None);
+
+        Assert.NotNull(executed);
+        Assert.False(executed.Force);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task InUseRemoveRequiresExplicitForceOptIn(bool force, bool usageUnknown)
+    {
+        var inventory = Inventory(
+            [new(
+                "container",
+                "web",
+                usageUnknown ? "missing/image:latest" : "smoke:latest",
+                "running",
+                "Up",
+                "")],
+            used: true);
+        var (model, row) = ReadyModel(inventory);
+        var runner = new FakeRunner();
+
+        await model.MutateAsync(row, session, capabilities,
+            (prompt, _) =>
+            {
+                Assert.True(prompt.ShowForce);
+                return Task.FromResult(new ImageMutationConsent(true, Force: force));
+            },
+            async (plan, cancellation) =>
+            {
+                var target = Assert.Single(plan.Targets);
+                Assert.Equal(usageUnknown, target.IsUsageUnknown);
+                Assert.Equal(!usageUnknown, target.IsInUse);
+                var portResult = await new WslcImageMutationPort(
+                    runner, session, capabilities)
+                    .RemoveImageAsync(target.ImageId, plan.Force, cancellation);
+                return new ImageMutationExecutionResult(
+                    [new(target.ImageId, portResult.Status, portResult.ErrorCode)], false);
+            },
+            _ => Task.FromResult(inventory),
+            CancellationToken.None);
+
+        var expected = new List<string>
+            { "--session", session.Name, "image", "remove", imageId, "--no-prune" };
+        if (force)
+            expected.Add("--force");
+        var arguments = Assert.Single(runner.Arguments);
+        Assert.Equal(expected, arguments);
+        Assert.Equal(force ? 1 : 0, arguments.Count(argument => argument == "--force"));
+        if (force)
+        {
+            Assert.Contains("removed", model.MutationStatus, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Contains("not attempted", model.MutationStatus, StringComparison.Ordinal);
+            Assert.DoesNotContain("removed", model.MutationStatus, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task EmptyPrunePreviewShowsNothingToRemoveWithoutConsentOrExecution()
+    {
+        var inventory = new Inventory([], [], DateTimeOffset.UtcNow);
+        var model = new ImagesViewModel(LocalizationTests.English);
+        model.SetMutationContext(inventory, session, capabilities);
+        model.Apply(inventory.Images, inventory.Containers, inventory.CapturedAt);
+        model.CanRefresh = false;
+        var confirms = 0;
+        var executions = 0;
+
+        Assert.True(model.CanPruneImages);
+        await model.MutateAsync(null, session, capabilities,
+            (_, _) => { confirms++; return Task.FromResult(new ImageMutationConsent(true)); },
+            (_, _) => { executions++; return Task.FromResult(Success(inventory)); },
+            _ => Task.FromResult(inventory),
+            CancellationToken.None);
+
+        Assert.Equal(0, confirms);
+        Assert.Equal(0, executions);
+        Assert.Equal("Nothing to remove. No unused image matched the exact preview.",
+            model.MutationStatus);
+    }
+
+    [Fact]
+    public async Task UnknownMutationOutcomeIsNeverReportedAsRemoved()
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+
+        await model.MutateAsync(row, session, capabilities,
+            (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+            (_, _) => Task.FromResult(new ImageMutationExecutionResult(
+                [new(imageId, ImageMutationItemStatus.Unknown,
+                    ImageMutationErrorCodes.UnknownRuntimeOutcome)], false)),
+            _ => Task.FromResult(inventory),
+            CancellationToken.None);
+
+        Assert.Contains("outcome unknown", model.MutationStatus, StringComparison.Ordinal);
+        Assert.DoesNotContain("removed", model.MutationStatus, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CapabilityAndArm64GatesDisableRemoveAndPrune(bool arm64)
+    {
+        var context = arm64
+            ? capabilities with { Architecture = RuntimeArchitecture.Arm64 }
+            : capabilities with { ClientVersion = "missing" };
+        var (model, inventory) = ReadyPruneModel(context);
+
+        Assert.All(model.Items, row => Assert.False(model.CanRemove(row)));
+        Assert.False(model.CanPruneImages);
+        Assert.NotEmpty(model.RemoveUnavailableReason(Assert.Single(model.Items)));
+        Assert.NotEmpty(model.PruneUnavailableReason);
+        Assert.NotEmpty(inventory.Images);
+    }
+
+    [Fact]
+    public async Task StalePlanIsNotAttemptedAndInventoryIsReadAgain()
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+        var reads = 0;
+
+        await model.MutateAsync(row, session, capabilities,
+            (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+            (_, _) => throw new ImageMutationPlanStaleException(),
+            _ => { reads++; return Task.FromResult(inventory); },
+            CancellationToken.None);
+
+        Assert.Equal(1, reads);
+        Assert.Contains("not attempted", model.MutationStatus, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task InventoryChangeDuringConsentRefusesBeforeExecutionAndRereads()
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+        var changed = inventory with
+        {
+            Images = [new(imageId, "changed", "latest", "1 MB")]
+        };
+        var executions = 0;
+        var reads = 0;
+
+        await model.MutateAsync(row, session, capabilities,
+            (_, _) =>
+            {
+                model.SetMutationContext(changed, session, capabilities);
+                model.Apply(changed.Images, changed.Containers, changed.CapturedAt);
+                return Task.FromResult(new ImageMutationConsent(true));
+            },
+            (_, _) => { executions++; return Task.FromResult(Success(changed)); },
+            _ => { reads++; return Task.FromResult(changed); },
+            CancellationToken.None);
+
+        Assert.Equal(0, executions);
+        Assert.Equal(1, reads);
+        Assert.Contains("not attempted", model.MutationStatus, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task FailedRefreshReportsUnknownCurrentInventory()
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+
+        await model.MutateAsync(row, session, capabilities,
+            (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+            (_, _) => Task.FromResult(Success(inventory)),
+            _ => throw new IOException("fake refresh failure"),
+            CancellationToken.None);
+
+        Assert.Contains("Current inventory is unknown",
+            model.MutationStatus, StringComparison.Ordinal);
+        Assert.Equal(ContainerInventoryState.Stale, model.InventoryState);
+    }
+
+    [Fact]
+    public async Task PreDispatchInUseRefusalIsHonestNotAttempted()
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+
+        await model.MutateAsync(row, session, capabilities,
+            (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+            (_, _) => throw new ImageMutationInUseException(),
+            _ => Task.FromResult(inventory),
+            CancellationToken.None);
+
+        Assert.Contains("not attempted", model.MutationStatus, StringComparison.Ordinal);
+        Assert.DoesNotContain("outcome unknown", model.MutationStatus, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PreDispatchConfirmationRefusalIsHonestNotAttempted()
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+
+        await model.MutateAsync(row, session, capabilities,
+            (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+            (_, _) => throw new ImageMutationConfirmationRequiredException("fake"),
+            _ => Task.FromResult(inventory),
+            CancellationToken.None);
+
+        Assert.Contains("not attempted", model.MutationStatus, StringComparison.Ordinal);
+        Assert.DoesNotContain("outcome unknown", model.MutationStatus, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task MutationRequiresReadyInventory()
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+        model.Apply(null);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            model.MutateAsync(row, session, capabilities,
+                (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+                (_, _) => Task.FromResult(Success(inventory)),
+                _ => Task.FromResult(inventory), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ReadyMutationToleratesOperationBusyDisablingRefresh()
+    {
+        var (model, row, inventory) = ReadyRemoveModel();
+        model.CanRefresh = false;
+        var executions = 0;
+
+        await model.MutateAsync(row, session, capabilities,
+            (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+            (_, _) => { executions++; return Task.FromResult(Success(inventory)); },
+            _ => Task.FromResult(inventory), CancellationToken.None);
+
+        Assert.Equal(1, executions);
+    }
+
+    [Fact]
+    public void ImageMenuHandlersRestoreCurrentRowGuards()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml.cs");
+
+        Assert.Contains(
+            """!ViewModel.CanRemove(row)""",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            """!ViewModel.CanUseIdentity(row))""",
+            source, StringComparison.Ordinal);
+    }
+
+    private static (ImagesViewModel Model, ImageListItem Row, Inventory Inventory) ReadyRemoveModel()
+    {
+        var inventory = Inventory([]);
+        var (model, row) = ReadyModel(inventory);
+        return (model, row, inventory);
+    }
+
+    private static (ImagesViewModel Model, Inventory Inventory) ReadyPruneModel(
+        RuntimeCapabilityContext? context = null)
+    {
+        var inventory = Inventory([]);
+        var (model, _) = ReadyModel(inventory, context ?? capabilities);
+        model.DanglingOnly = false;
+        return (model, inventory);
+    }
+
+    private static (ImagesViewModel Model, ImageListItem Row) ReadyModel(
+        Inventory inventory, RuntimeCapabilityContext? context = null)
+    {
+        var model = new ImagesViewModel(LocalizationTests.English);
+        context ??= capabilities;
+        model.SetMutationContext(inventory, session, context);
+        model.Apply(inventory.Images, inventory.Containers, inventory.CapturedAt);
+        model.CanRefresh = true;
+        return (model, Assert.Single(model.Items));
+    }
+
+    private static Inventory Inventory(
+        IReadOnlyList<ContainerSummary> containers, bool used = false) =>
+        new(containers,
+            [new(imageId, used ? "smoke" : "<none>", used ? "latest" : "<none>", "1 MB")],
+            DateTimeOffset.UtcNow);
+
+    private static ImageMutationExecutionResult Success(Inventory inventory) =>
+        new([new(inventory.Images[0].Id, ImageMutationItemStatus.Succeeded)], false);
+
+    private sealed class FakeRunner : ICommandRunner
+    {
+        public List<IReadOnlyList<string>> Arguments { get; } = [];
+
+        public Task<CommandResult> RunAsync(
+            IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+        {
+            Arguments.Add(arguments.ToArray());
+            if (!arguments.Contains("--force"))
+                return Task.FromResult(new CommandResult(1, "", "image is in use"));
+            return Task.FromResult(new CommandResult(0, $"Deleted: {imageId}\n", ""));
+        }
+    }
+}

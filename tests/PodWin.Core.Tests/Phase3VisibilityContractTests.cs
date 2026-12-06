@@ -22,6 +22,18 @@ public sealed class Phase3VisibilityContractTests
     }
 
     [Theory]
+    [InlineData("ContainerReadResourceUsage")]
+    [InlineData("ContainerResourceUsageReading")]
+    public void ResourceUsageActionsCollapseWithTheInventoryToolbar(string automationId)
+    {
+        var element = Assert.Single(LoadPage("ContainersPage.xaml").Descendants(), el =>
+            (string?)el.Attribute("AutomationProperties.AutomationId") == automationId);
+
+        Assert.Contains(element.Ancestors(), ancestor =>
+            (string?)ancestor.Attribute("Visibility") == "{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}");
+    }
+
+    [Theory]
     [InlineData("ContainersPage.xaml", "ContainersPageReady", "ContainersPageContent")]
     [InlineData("ImagesPage.xaml", "ImagesPageReady", "ImagesPageContent")]
     [InlineData("VolumesPage.xaml", "VolumesPageReady", "VolumesPageContent")]

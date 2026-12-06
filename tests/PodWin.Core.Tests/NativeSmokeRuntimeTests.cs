@@ -1,4 +1,6 @@
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -13,6 +15,56 @@ namespace PodWin.Core.Tests;
 
 public sealed class NativeSmokeRuntimeTests
 {
+    [Fact]
+    public void AssertFocusedIdRetriesTornDownElementsAndPreservesTimeoutFailure()
+    {
+        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var function = FunctionBody(source, "function Assert-FocusedId(");
+        var normalizedFunction = NormalizeWhitespace(function);
+        Assert.True(
+            normalizedFunction.StartsWith(
+                "function Assert-FocusedId([string] $Id, [string] $Description, [switch] $Prefix) { $focused = Wait-ForUiOptional {",
+                StringComparison.Ordinal),
+            "Assert-FocusedId must start by assigning the Wait-ForUiOptional retry before any early return.");
+
+        var conditionStart = function.IndexOf("$focused = Wait-ForUiOptional {", StringComparison.Ordinal);
+        Assert.True(conditionStart >= 0, "Assert-FocusedId retry condition was not found.");
+        conditionStart += "$focused = Wait-ForUiOptional {".Length;
+
+        var timeoutArgument = "} ($TimeoutSeconds * 1000)";
+        var timeoutStart = function.IndexOf(timeoutArgument, conditionStart, StringComparison.Ordinal);
+        Assert.True(timeoutStart >= 0, "Assert-FocusedId caller timeout was not found.");
+
+        var condition = function[conditionStart..timeoutStart];
+        Assert.DoesNotContain("trap", condition, StringComparison.OrdinalIgnoreCase);
+        Assert.Single(
+            Regex.Matches(condition, @"\bcatch\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+        Assert.Matches(
+            @"catch\s+\[System\.Windows\.Automation\.ElementNotAvailableException\]\s*\{\s*\$null\s*\}",
+            condition);
+
+        var waitForUiOptional = NormalizeWhitespace(
+            FunctionBody(source, "function Wait-ForUiOptional("));
+        Assert.Contains(
+            "function Wait-ForUiOptional([scriptblock] $Condition, [int] $Milliseconds) { $optionalDeadline = [DateTime]::UtcNow.AddMilliseconds($Milliseconds) while ([DateTime]::UtcNow -lt $optionalDeadline) {",
+            waitForUiOptional,
+            StringComparison.Ordinal);
+
+        var tail = NormalizeWhitespace(function[timeoutStart..]);
+        Assert.Single(
+            Regex.Matches(tail, @"\(\$TimeoutSeconds \* 1000\)", RegexOptions.CultureInvariant));
+        Assert.Contains(
+            NormalizeWhitespace(
+                "} ($TimeoutSeconds * 1000)\n" +
+                "if ($focused) { return }\n" +
+                "$actual = try { [System.Windows.Automation.AutomationElement]::FocusedElement } catch { $null }\n" +
+                "$focusedDetails = Format-FocusedElementFailureDetails $actual\n" +
+                "[Console]::Error.WriteLine(\"FocusedIdFailed; Expected=$Id; $focusedDetails; Description=$Description\")\n" +
+                "throw \"The focused UIA element did not match $Id.\""),
+            tail,
+            StringComparison.Ordinal);
+    }
+
     [Fact]
     public void NativeSmokeDialogOpenersExistInXamlOrCodeBehindAllowlist()
     {
@@ -29,11 +81,31 @@ public sealed class NativeSmokeRuntimeTests
         // Explicitly allow IDs assembled by code-behind instead of declared literally in XAML.
         var codeBehindAllowlist = new HashSet<string>(StringComparer.Ordinal)
         {
-            "ContainerDetails_", "VolumesRowDetails_", "ImagesRowActions_", "CloseButton",
+            "ContainerDetails_", "VolumesRowDetails_", ImageRowKeys.ActionsPrefix, "CloseButton",
             // Assembled or dynamically assigned from PodWin.App code-behind.
             "AgentSandboxesMcpSetupGuideLink", "ApplyUpdate", "DownloadUpdate",
             "DirectStartupToggle", "ImagesPullOpenButton"
         };
+        var imagesMarkup = XDocument.Load(
+            RepoFile("src", "PodWin.App", "ImagesPage.xaml"));
+        Assert.Contains(
+            imagesMarkup.Descendants(),
+            element => (string?)element.Attribute("AutomationProperties.AutomationId")
+                == "{x:Bind ActionsAutomationId}");
+        var boundActionPrefixes = new HashSet<string>(StringComparer.Ordinal)
+        {
+            ImageRowKeys.ActionsPrefix
+        };
+        var testSource = File.ReadAllText(RepoFile(
+            "tests", "PodWin.Core.Tests", "NativeSmokeRuntimeTests.cs")).ReplaceLineEndings("\n");
+        var allowlistStart = testSource.IndexOf(
+            "var codeBehindAllowlist = new HashSet<string>", StringComparison.Ordinal);
+        var allowlistEnd = testSource.IndexOf("var openerPattern =", allowlistStart,
+            StringComparison.Ordinal);
+        Assert.True(allowlistStart >= 0 && allowlistEnd > allowlistStart);
+        var allowlistSource = testSource[allowlistStart..allowlistEnd];
+        Assert.Contains("ImageRowKeys.ActionsPrefix", allowlistSource, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"ImagesRowActions_\"", allowlistSource, StringComparison.Ordinal);
         var openerPattern = new Regex(
             @"Close-Dialog\s+'[^'\r\n]*'\s+'([^'\r\n]+)'(?<rest>[^\r\n]*)",
             RegexOptions.CultureInvariant);
@@ -44,7 +116,8 @@ public sealed class NativeSmokeRuntimeTests
             var openerPrefix = rest.Contains("-OpenerPrefix", StringComparison.Ordinal);
             var exists = codeBehindAllowlist.Contains(opener) ||
                 xamlIds.Contains(opener) ||
-                (openerPrefix && xamlIds.Any(id => id.StartsWith(opener, StringComparison.Ordinal)));
+                (openerPrefix && (xamlIds.Any(id => id.StartsWith(opener, StringComparison.Ordinal)) ||
+                    boundActionPrefixes.Contains(opener)));
             Assert.True(exists, $"Close-Dialog opener '{opener}' is stale or virtualized; add it to XAML or the code-behind allowlist.");
         }
     }
@@ -80,6 +153,36 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task ListItemEnumerationTreatsMissingListAsEmptyAndReturnsPresentItems()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-UiElementUnavailable", "Get-ListItems"],
+            """
+            $fakeList = [pscustomobject]@{}
+            $fakeList | Add-Member -MemberType ScriptMethod -Name FindAll -Value {
+                param($Scope, $Condition)
+                @('first', 'second')
+            }
+            $missingItems = @(Get-ListItems $null)
+            $presentItems = @(Get-ListItems $fakeList)
+            [pscustomobject]@{
+                MissingCount = $missingItems.Count
+                PresentCount = $presentItems.Count
+                PresentItems = $presentItems
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"List enumeration probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal(0, document.RootElement.GetProperty("MissingCount").GetInt32());
+        Assert.Equal(2, document.RootElement.GetProperty("PresentCount").GetInt32());
+        Assert.Equal(
+            ["first", "second"],
+            document.RootElement.GetProperty("PresentItems").EnumerateArray()
+                .Select(item => item.GetString()));
+    }
+
+    [Fact]
     public async Task ContainerOverviewScrollRevealExposesRuntimeNameOnlyAfterScroll()
     {
         var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
@@ -107,6 +210,29 @@ public sealed class NativeSmokeRuntimeTests
         Assert.True(run.ExitCode == 0, $"Fake scroll reveal failed: {run.Output}\n{run.Error}");
         using var document = JsonDocument.Parse(run.Output.Trim());
         Assert.True(document.RootElement.GetProperty("Scrolled").GetBoolean());
+    }
+
+    [Fact]
+    public void ContainerOverviewScrollRevealStepsVirtualizedRowsAndRequeriesEachPosition()
+    {
+        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var resolver = FunctionBody(source, "function Resolve-OverviewElement(");
+
+        Assert.Contains(
+            "@(0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100)",
+            resolver, StringComparison.Ordinal);
+        Assert.Contains("foreach ($position in $positions)", resolver, StringComparison.Ordinal);
+        Assert.Contains("Start-Sleep -Milliseconds 75", resolver, StringComparison.Ordinal);
+        var setPosition = resolver.IndexOf(
+            "$scroll.SetScrollPercent(", StringComparison.Ordinal);
+        var requery = resolver.IndexOf(
+            "$element = & $Find", setPosition, StringComparison.Ordinal);
+        Assert.True(setPosition >= 0 && requery > setPosition,
+            "each scroll step must be followed by a fresh virtualization query");
+        Assert.Contains("if ($element) { break }", resolver, StringComparison.Ordinal);
+        Assert.Contains(
+            "$Description was not realized while stepping through its overview card.",
+            resolver, StringComparison.Ordinal);
     }
 
     private static readonly TimeSpan harnessHelperStartupBound = TimeSpan.FromSeconds(60);
@@ -152,8 +278,9 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void EventsDialogPinsTheCrashSafePresentationContract()
     {
-        var xaml = File.ReadAllText(Path.Combine(
+        var document = XDocument.Load(Path.Combine(
             AppContext.BaseDirectory, "AppSource", "SessionEventsDialog.xaml"));
+        var xaml = document.ToString(SaveOptions.DisableFormatting);
 
         Assert.Contains("{x:Bind ViewModel.Events}", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"EventList\"", xaml, StringComparison.Ordinal);
@@ -164,6 +291,38 @@ public sealed class NativeSmokeRuntimeTests
         Assert.DoesNotContain("Task.Delay", File.ReadAllText(
             RepoFile("src", "PodWin.App", "SessionEventsDialog.xaml.cs")),
             StringComparison.Ordinal);
+
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        Assert.Null(document.Root!.Attribute("MaxWidth"));
+        Assert.Equal("Close", (string?)document.Root.Attribute("DefaultButton"));
+        Assert.Equal(["SessionEventsTimeHeader", "SessionEventsTypeHeader", "SessionEventsTargetHeader"],
+            document.Descendants().Where(element => element.Name.LocalName == "TextBlock")
+                .Select(element => (string?)element.Attribute(x + "Uid"))
+                .Where(uid => uid?.EndsWith("Header", StringComparison.Ordinal) == true));
+        var list = Assert.Single(document.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "SessionEventsList");
+        Assert.Null(list.Attribute("MaxHeight"));
+        var timelineRow = document.Descendants().Single(element =>
+            (string?)element.Attribute(x + "Name") == "DialogSectionsRow");
+        Assert.Equal("*", (string?)timelineRow.Attribute("Height"));
+        var time = Assert.Single(document.Descendants(), element =>
+            (string?)element.Attribute("Text") == "{x:Bind LocalTime}");
+        Assert.Equal("{StaticResource PodWinMonospaceFont}", (string?)time.Attribute("FontFamily"));
+        Assert.Equal("NoWrap", (string?)time.Attribute("TextWrapping"));
+        var timeColumn = Assert.IsType<XElement>(time.Parent)
+            .Descendants().First(element => element.Name.LocalName == "ColumnDefinition");
+        Assert.Equal("{StaticResource PodWinSessionEventsTimeColumnWidth}",
+            (string?)timeColumn.Attribute("Width"));
+        Assert.Equal("{x:Bind UtcTimestamp}", (string?)time.Attribute("ToolTipService.ToolTip"));
+        Assert.Equal("{x:Bind UtcTimestamp}", (string?)time.Attribute("AutomationProperties.Name"));
+        var warning = Assert.Single(document.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") ==
+                "SessionEventsStreamWarning");
+        Assert.Equal("Warning", (string?)warning.Attribute("Severity"));
+        Assert.Equal("False", (string?)warning.Attribute("IsClosable"));
+        Assert.Equal("{x:Bind ViewModel.IsStreamWarningVisible, Mode=OneWay}",
+            (string?)warning.Attribute("IsOpen"));
+        Assert.Equal("Polite", (string?)warning.Attribute("AutomationProperties.LiveSetting"));
     }
 
     [Fact]
@@ -186,6 +345,388 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("Assert-Calls 0 $startupTrace", journey, StringComparison.Ordinal);
         Assert.Contains("opening/copying dispatches nothing", journey, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NativeSmokeHarnessPinsOwnedElementFallbackAndCapabilityBuildList()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var helper = FunctionBody(script, "function Test-PodWinOwnedElement(");
+        var helperTail = helper.IndexOf("\n}\n", helper.IndexOf("return $false", StringComparison.Ordinal),
+            StringComparison.Ordinal);
+        var prefix = helperTail >= 0 ? helper[..helperTail] : helper;
+
+        Assert.Contains("$processId -ne 0", helper, StringComparison.Ordinal);
+        Assert.Contains("$processId -eq $process.Id", helper, StringComparison.Ordinal);
+        Assert.Contains("Get-UiParentElement $ancestor", helper, StringComparison.Ordinal);
+        Assert.Contains("$walk -lt 32", helper, StringComparison.Ordinal);
+        Assert.Contains("Get-UiWindowProcessId $windowHandle", helper, StringComparison.Ordinal);
+        Assert.Contains("Get-UiWindowProcessId $ancestorHandle", helper, StringComparison.Ordinal);
+        Assert.Contains("Test-UiElementUnavailable $_.Exception", helper, StringComparison.Ordinal);
+        Assert.Contains(
+            "[System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($Element)",
+            FunctionBody(script, "function Get-UiParentElement("),
+            StringComparison.Ordinal);
+
+        var helperStart = script.IndexOf("function Test-PodWinOwnedElement(", StringComparison.Ordinal);
+        var helperEnd = script.IndexOf("\nfunction Set-UiValue(", helperStart, StringComparison.Ordinal);
+        Assert.True(helperStart >= 0 && helperEnd > helperStart);
+        var outsideHelper = script[..helperStart] + script[helperEnd..];
+        Assert.Empty(Regex.Matches(
+            outsideHelper,
+            @"\.Current\.ProcessId\s+-eq\s+\$process\.Id",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+        Assert.Empty(Regex.Matches(
+            outsideHelper,
+            @"\.Current\.ProcessId\s+-ne\s+\$process\.Id",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+
+        var listMatch = Regex.Match(
+            script,
+            @"\$wslc305OnlySdkHostBuilds\s+=\s+@\(([^)]*)\)",
+            RegexOptions.CultureInvariant);
+        Assert.True(listMatch.Success, "Harness SdkOwner build list was not found.");
+        var harnessBuilds = listMatch.Groups[1].Value
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(int.Parse)
+            .ToHashSet();
+        Assert.Equal(new HashSet<int> { 26100, 26200 }, harnessBuilds);
+
+        var actions = FunctionBody(script, "function Assert-EnvironmentActions {");
+        Assert.Contains("$hostBuild = [Environment]::OSVersion.Version.Build", actions,
+            StringComparison.Ordinal);
+        Assert.Contains("$wslc305OnlySdkHostBuilds -contains $hostBuild", actions,
+            StringComparison.Ordinal);
+        Assert.Contains("Owned-session image pull. Not qualified.", actions,
+            StringComparison.Ordinal);
+        Assert.Contains("Ordinary container actions. Not qualified.", actions,
+            StringComparison.Ordinal);
+        Assert.Contains("Agent sandbox creation. Not qualified.", actions,
+            StringComparison.Ordinal);
+        Assert.Contains("Needs a confirmed running owner.", actions,
+            StringComparison.Ordinal);
+        Assert.Contains("Supported on this PC.", actions,
+            StringComparison.Ordinal);
+
+        var operations = new[]
+        {
+            RuntimeOperation.PullImage,
+            RuntimeOperation.ContainerCreateStartStopDelete,
+            RuntimeOperation.CreateStartEnvironment
+        };
+        var expectedBuilds = harnessBuilds;
+        var actualBuilds = new HashSet<int>();
+        foreach (var build in new[] { 26100, 26200, 26300 })
+        {
+            var context = new RuntimeCapabilityContext(
+                "3.0.4", "3.0.4", "3.0.3", build,
+                RuntimeArchitecture.X64, RuntimeChannel.Direct);
+            if (operations.Any(operation => !RuntimeCapabilities.Evaluate(context, operation).IsAvailable))
+                actualBuilds.Add(build);
+        }
+        Assert.Equal(expectedBuilds, actualBuilds);
+    }
+
+    [Fact]
+    public async Task NativeSmokeOwnedElementHelperExecutesPidHandleAndAncestorCases()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-UiWindowProcessId", "Get-UiRootElement", "Get-UiParentElement",
+                "Write-UiOwnershipLookupFailure",
+                "Test-UiElementUnavailable", "Test-PodWinOwnedElement"],
+            """
+            $process = [pscustomobject]@{ Id = 42 }
+            $script:parentCalls = 0
+            $script:windowCalls = 0
+            $root = [pscustomobject]@{}
+            $root | Add-Member -Force -MemberType ScriptMethod -Name Equals -Value {
+                param($Other)
+                [object]::ReferenceEquals($this, $Other)
+            }
+            function Get-UiRootElement { $root }
+            function Get-UiParentElement($Element) {
+                $script:parentCalls++
+                if ($Element.ThrowParent) { throw [System.InvalidOperationException]::new('parent failed') }
+                $Element.Parent
+            }
+            function Get-UiWindowProcessId([long] $WindowHandle) {
+                $script:windowCalls++
+                if ($WindowHandle -eq 300) { throw [System.ComponentModel.Win32Exception]::new('handle failed') }
+                if ($WindowHandle -eq 100) { return 42 }
+                if ($WindowHandle -eq 200) { return 7 }
+                0
+            }
+            function New-FakeElement([int] $ProcessId, [long] $WindowHandle = 0, $Parent = $null) {
+                $element = [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        ProcessId = $ProcessId
+                        NativeWindowHandle = $WindowHandle
+                    }
+                    Parent = $Parent
+                    ThrowParent = $false
+                }
+                $element | Add-Member -Force -MemberType ScriptMethod -Name Equals -Value {
+                    param($Other)
+                    [object]::ReferenceEquals($this, $Other)
+                }
+                $element
+            }
+
+            $ownPid = Test-PodWinOwnedElement (New-FakeElement 42)
+            $ownPidWalks = $script:parentCalls
+            $foreignPid = Test-PodWinOwnedElement (New-FakeElement 7)
+            $foreignPidWalks = $script:parentCalls
+            $ownHandle = Test-PodWinOwnedElement (New-FakeElement 0 100)
+            $foreignHandle = Test-PodWinOwnedElement (New-FakeElement 0 200)
+            $ownAncestorHandle = New-FakeElement 0 100
+            $foreignAncestorHandle = New-FakeElement 0 200
+            $ownAncestorWindow = Test-PodWinOwnedElement (New-FakeElement 0 0 $ownAncestorHandle)
+            $foreignAncestorWindow = Test-PodWinOwnedElement (New-FakeElement 0 0 $foreignAncestorHandle)
+            $ancestor = New-FakeElement 42
+            $ownAncestor = Test-PodWinOwnedElement (New-FakeElement 0 0 $ancestor)
+            $rootOnly = Test-PodWinOwnedElement (New-FakeElement 0 0 $root)
+            $throwingHandle = Test-PodWinOwnedElement (New-FakeElement 0 300)
+            $throwingChild = New-FakeElement 0 0
+            $throwingChild.ThrowParent = $true
+            $throwingAncestor = Test-PodWinOwnedElement $throwingChild
+            $noCurrent = [pscustomobject]@{ Current = $null }
+            [pscustomobject]@{
+                OwnPid = $ownPid
+                OwnPidWalks = $ownPidWalks
+                ForeignPid = $foreignPid
+                ForeignPidWalks = $foreignPidWalks
+                OwnHandle = $ownHandle
+                ForeignHandle = $foreignHandle
+                OwnAncestorWindow = $ownAncestorWindow
+                ForeignAncestorWindow = $foreignAncestorWindow
+                OwnAncestor = $ownAncestor
+                RootOnly = $rootOnly
+                ThrowingHandle = $throwingHandle
+                ThrowingAncestor = $throwingAncestor
+                NullElement = Test-PodWinOwnedElement $null
+                NullCurrent = Test-PodWinOwnedElement $noCurrent
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0,
+            $"Owned-element behavior probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("OwnPid").GetBoolean());
+        Assert.Equal(0, document.RootElement.GetProperty("OwnPidWalks").GetInt32());
+        Assert.False(document.RootElement.GetProperty("ForeignPid").GetBoolean());
+        Assert.Equal(0, document.RootElement.GetProperty("ForeignPidWalks").GetInt32());
+        Assert.True(document.RootElement.GetProperty("OwnHandle").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("ForeignHandle").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("OwnAncestorWindow").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("ForeignAncestorWindow").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("OwnAncestor").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("RootOnly").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("ThrowingHandle").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("ThrowingAncestor").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("NullElement").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("NullCurrent").GetBoolean());
+    }
+
+    [Fact]
+    public async Task NativeSmokeOwnedElementHelperPropagatesPipelineStoppedAndReportsFailures()
+    {
+        var helper = FunctionBody(
+            File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n"),
+            "function Test-PodWinOwnedElement(");
+        Assert.Equal(2, Regex.Count(
+            helper,
+            @"catch \[System\.Management\.Automation\.PipelineStoppedException\] \{ throw \}",
+            RegexOptions.CultureInvariant));
+
+        var stopRun = await RunExtractedHarnessFunctionsAsync(
+            ["Get-UiWindowProcessId", "Get-UiRootElement", "Get-UiParentElement",
+                "Write-UiOwnershipLookupFailure",
+                "Test-UiElementUnavailable", "Test-PodWinOwnedElement"],
+            """
+            $process = [pscustomobject]@{ Id = 42 }
+            $root = [pscustomobject]@{}
+            function Get-UiRootElement { $root }
+            function Get-UiParentElement($Element) { $null }
+            function Get-UiWindowProcessId([long] $WindowHandle) {
+                throw [System.Management.Automation.PipelineStoppedException]::new()
+            }
+            $element = [pscustomobject]@{
+                Current = [pscustomobject]@{ ProcessId = 0; NativeWindowHandle = 300 }
+            }
+            $propagated = $false
+            try {
+                $null = Test-PodWinOwnedElement $element
+            }
+            catch [System.Management.Automation.PipelineStoppedException] {
+                $propagated = $true
+            }
+            @{ Propagated = $propagated } | ConvertTo-Json -Compress
+            """);
+
+        Assert.NotEqual(0, stopRun.ExitCode);
+        Assert.Empty(stopRun.Output);
+
+        var failureRun = await RunExtractedHarnessFunctionsAsync(
+            ["Get-UiWindowProcessId", "Get-UiRootElement", "Get-UiParentElement",
+                "Write-UiOwnershipLookupFailure",
+                "Test-UiElementUnavailable", "Test-PodWinOwnedElement"],
+            """
+            $process = [pscustomobject]@{ Id = 42 }
+            $root = [pscustomobject]@{}
+            function Get-UiRootElement { $root }
+            function Get-UiParentElement($Element) { $null }
+            function Get-UiWindowProcessId([long] $WindowHandle) {
+                throw [System.InvalidOperationException]::new(
+                    'private lookup detail',
+                    [System.ArgumentException]::new('inner private detail'))
+            }
+            $element = [pscustomobject]@{
+                Current = [pscustomobject]@{ ProcessId = 0; NativeWindowHandle = 300 }
+            }
+            @{ Owned = Test-PodWinOwnedElement $element } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(failureRun.ExitCode == 0,
+            $"Failure-reporting probe failed: {failureRun.Output}\n{failureRun.Error}");
+        using var failureDocument = JsonDocument.Parse(failureRun.Output.Trim());
+        Assert.False(failureDocument.RootElement.GetProperty("Owned").GetBoolean());
+        var diagnostic = failureRun.Error.ReplaceLineEndings("\n").TrimEnd('\n');
+        Assert.Equal(
+            "OwnershipLookupFailed; Stage=ancestor; Type=System.InvalidOperationException; " +
+            "InnerType=System.ArgumentException; HResult=0x80131509",
+            diagnostic);
+        Assert.DoesNotContain("private lookup detail", diagnostic, StringComparison.Ordinal);
+        Assert.DoesNotContain("inner private detail", diagnostic, StringComparison.Ordinal);
+        Assert.Single(diagnostic.Split('\n'));
+    }
+
+    [Fact]
+    public async Task NativeSmokeCapabilityRowsExecuteQualifiedSelectionByHostBuild()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var actions = FunctionBody(script, "function Assert-EnvironmentActions {");
+        var selectionStart = actions.IndexOf("$hostBuild =", StringComparison.Ordinal);
+        var selectionEnd = actions.IndexOf("    Initialize-KeyboardInput", selectionStart,
+            StringComparison.Ordinal);
+        Assert.True(selectionStart >= 0 && selectionEnd > selectionStart);
+        var selection = actions[selectionStart..selectionEnd]
+            .Replace(
+                "$hostBuild = [Environment]::OSVersion.Version.Build",
+                "$hostBuild = $Build",
+                StringComparison.Ordinal);
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-UiElementUnavailable"],
+            $$"""
+            $wslc305OnlySdkHostBuilds = @(26100, 26200)
+            $rowsByBuild = [ordered]@{}
+            foreach ($Build in @(26100, 26200, 26300)) {
+            {{selection}}
+                $rowsByBuild["$Build"] = @($capabilityExpectations |
+                    ForEach-Object { "$($_[0])=$($_[1])" })
+            }
+            $rowsByBuild | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0,
+            $"Capability-row behavior probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var notQualified = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["EnvironmentCapability_OwnedImagePull"] = "Owned-session image pull. Not qualified.",
+            ["EnvironmentCapability_OrdinaryContainerActions"] = "Ordinary container actions. Not qualified.",
+            ["EnvironmentCapability_AgentSandboxCreation"] = "Agent sandbox creation. Not qualified."
+        };
+        var qualified = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["EnvironmentCapability_OwnedImagePull"] =
+                "Owned-session image pull. Needs a confirmed running owner.",
+            ["EnvironmentCapability_OrdinaryContainerActions"] =
+                "Ordinary container actions. Supported on this PC.",
+            ["EnvironmentCapability_AgentSandboxCreation"] =
+                "Agent sandbox creation. Supported on this PC."
+        };
+        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26100"), notQualified);
+        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26200"), notQualified);
+        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26300"), qualified);
+    }
+
+    private static void AssertExpectedCapabilityRows(
+        JsonElement rows, Dictionary<string, string> expected)
+    {
+        var actual = rows.EnumerateArray()
+            .Select(row => row.GetString()!)
+            .Select(row => row.Split('=', 2))
+            .Where(parts => expected.ContainsKey(parts[0]))
+            .ToDictionary(parts => parts[0], parts => parts[1], StringComparer.Ordinal);
+        Assert.Equal(expected.OrderBy(item => item.Key), actual.OrderBy(item => item.Key));
+    }
+
+    [Fact]
+    public void NativeSmokeFailureDiagnosticPinsInnermostExceptionTypeWithoutMessage()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var innermostStart = script.IndexOf("$innermostException = $failure.Exception",
+            StringComparison.Ordinal);
+        Assert.True(innermostStart >= 0, "Innermost smoke exception traversal was not found.");
+        var diagnosticEnd = script.IndexOf("    exit 1", innermostStart, StringComparison.Ordinal);
+        Assert.True(diagnosticEnd > innermostStart);
+        var smokeDiagnostic = script[innermostStart..diagnosticEnd];
+        Assert.Contains("while ($innermostException.InnerException)", smokeDiagnostic,
+            StringComparison.Ordinal);
+        Assert.Contains("InnerType=$($innermostException.GetType().FullName)", smokeDiagnostic,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(".Message", smokeDiagnostic, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task NativeSmokeImageTagUsesTheOwnedSessionAndVerifiesTheAlias()
+    {
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.ImageTagArgument]);
+        using var lease = fake.CreateNew(NativeSmokeRuntime.OwnedRequest);
+        using var owner = fake.Create(NativeSmokeRuntime.OwnedRequest, NativeSmokeRuntime.OwnedStoragePath);
+        owner.Start();
+        var session = new RuntimeSession(70, "PodWin");
+        var port = new NativeSmokeImageMutationPort(fake, session, NativeSmokeRuntime.TagAliasReference);
+        var inventory = await port.ReadInventoryAsync(default);
+        var plan = ImageMutationPlanner.CreateTagPlan(
+            inventory, NativeSmokeRuntime.SmokeImageId, NativeSmokeRuntime.TagAliasReference);
+
+        var service = new ImageMutationService(port);
+        var result = await service.ExecuteAsync(plan, service.Confirm(plan), default);
+
+        Assert.True(result.IsSuccess);
+        Assert.Contains("owned:image-tag", fake.Trace, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NativeSmokeImageTagRunsAlone()
+    {
+        var error = Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.ImageTagArgument, NativeSmokeRuntime.EventsArgument]));
+        Assert.StartsWith(
+            "The image-tag native smoke scenario runs alone.",
+            error.Message,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NativeSmokeImageTagJourneyIsPinned()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains("[switch] $ImageTag", script, StringComparison.Ordinal);
+        Assert.Contains("--native-smoke-image-tag", script, StringComparison.Ordinal);
+        foreach (var scenario in new[]
+                 {
+                     "collision", "already-tagged", "alias success", "stale-plan",
+                     "uncertain outcome"
+                 })
+            Assert.Contains(scenario, script, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("PASS: local tag cancel", script, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -317,10 +858,191 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Assert-Calls 0 $networkTrace", journey, StringComparison.Ordinal);
         Assert.Contains("'Not reported'", journey, StringComparison.Ordinal);
         Assert.Contains("'0.00%'", journey, StringComparison.Ordinal);
+        Assert.Contains("'0 B / 1 GiB'", journey, StringComparison.Ordinal);
         Assert.Contains("Invoke-Button 'ContainerResourceUsageRefresh'", journey, StringComparison.Ordinal);
         Assert.Contains("$statsTrace = \"$statsTrace,owned:stats\"", journey, StringComparison.Ordinal);
         Assert.Contains("Cancel dispatched zero; each confirmed read dispatched exactly once",
             journey, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MinimumSizeFirstRunCardPinsPostResizeAndKeyboardReachabilityEvidence()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var lines = script.Split('\n');
+        var screenshot = Array.FindIndex(lines,
+            line => line.Trim() == "Save-DetailsScreenshot 'containers-first-run-minimum-size'");
+        Assert.True(screenshot >= 0, "Missing minimum-size first-run screenshot.");
+        var gate = Array.FindIndex(lines, screenshot + 1,
+            line => line.Trim() == "if ($MinimumSize) {");
+        Assert.True(gate > screenshot,
+            "The minimum-size gate must follow the first-run screenshot.");
+
+        var firstFocusable = Array.FindIndex(lines, gate + 1,
+            line => line.Trim() == "$firstFocusable = $null");
+        Assert.True(firstFocusable == gate + 1,
+            "The minimum-size gate must immediately precede $firstFocusable = $null.");
+
+        var pass = Array.FindIndex(lines, firstFocusable + 1,
+            line => line.Trim() ==
+                "Write-Host \"PASS: Tab from the first-run card's first control focused Create session and made it fully visible inside the card viewport at 900x640.\"");
+        Assert.True(pass >= 0, "Missing minimum-size Tab PASS line.");
+
+        var tabSlice = string.Join("\n",
+            lines.Skip(gate).Take(pass - gate + 1).Select(line => line.Trim()));
+        var postPassStart = pass;
+        var finalSetFocus = Array.FindIndex(lines, pass + 1,
+            line => line.Trim() == "$firstFocusable.SetFocus()");
+        Assert.True(finalSetFocus > pass,
+            "Missing final $firstFocusable.SetFocus() anchor after the minimum-size Tab PASS line.");
+        var postPassSlice = string.Join("\n",
+            lines.Skip(postPassStart).Take(finalSetFocus - postPassStart + 1).Select(line => line.Trim()));
+
+        var automationId = tabSlice.IndexOf(
+            "$focusedAutomationId -eq 'FirstRunSessionAction' -and",
+            StringComparison.Ordinal);
+        var createName = tabSlice.IndexOf(
+            "$focusedName -eq 'Create session'",
+            StringComparison.Ordinal);
+        Assert.True(automationId >= 0 && createName > automationId,
+            "The Create session AutomationId and Name checks must both exist in order.");
+
+        var loopHeader = "for ($tabIndex = 1; $tabIndex -le 8; $tabIndex++) {";
+        var loopHeaderIndex = tabSlice.IndexOf(loopHeader, StringComparison.Ordinal);
+        Assert.True(loopHeaderIndex >= 0, "Missing minimum-size Tab loop header.");
+        Assert.Equal(1, tabSlice.Split('\n').Count(line => line == loopHeader));
+
+        var startingCompare = "[System.Windows.Automation.Automation]::Compare($focused, $firstFocusable)";
+        var startingCompareIndex = tabSlice.IndexOf(startingCompare, StringComparison.Ordinal);
+        Assert.True(startingCompareIndex >= 0 && startingCompareIndex < loopHeaderIndex,
+            "The starting-focus proof must exist before the Tab loop.");
+
+        var focusedDetails = "$focusedDetails = Format-FocusedElementFailureDetails $focused";
+        var tabPathAdd = "$tabPath.Add(\"Tab${tabIndex}:$focusedDetails\")";
+        var loopDetailsIndex = tabSlice.IndexOf(focusedDetails, StringComparison.Ordinal);
+        var loopPathIndex = tabSlice.IndexOf(tabPathAdd, StringComparison.Ordinal);
+        Assert.True(loopDetailsIndex > loopHeaderIndex &&
+            loopPathIndex > loopDetailsIndex,
+            "The Tab loop must record focused-element details and append the Tab path in order.");
+
+        var createViewport = "$createSessionViewport = Get-ViewportChain $createSession";
+        Assert.Contains(createViewport, tabSlice, StringComparison.Ordinal);
+
+        var reachedFalse = "$createSessionReached = $false";
+        var reachedTrue = "$createSessionReached = $true";
+        var reachedFalseIndex = tabSlice.IndexOf(reachedFalse, StringComparison.Ordinal);
+        var reachedTrueIndex = tabSlice.IndexOf(reachedTrue, StringComparison.Ordinal);
+        Assert.True(reachedFalseIndex >= 0 && reachedFalseIndex < loopHeaderIndex,
+            "The $createSessionReached initializer must exist before the Tab loop.");
+        Assert.True(reachedTrueIndex > createName &&
+            reachedTrueIndex > automationId,
+            "The $createSessionReached success assignment must follow the Create session identity checks.");
+        Assert.Equal(1, tabSlice.Split('\n').Count(line => line == reachedFalse));
+        Assert.Equal(1, tabSlice.Split('\n').Count(line => line == reachedTrue));
+
+        var visibleFalse = "$createSessionVisible = $false";
+        var visibleTrue = "$createSessionVisible = $true";
+        var visibilityWhile = "while ([DateTime]::UtcNow -lt $visibilityDeadline) {";
+        var visibleFalseIndex = tabSlice.IndexOf(visibleFalse, StringComparison.Ordinal);
+        var visibleTrueIndex = tabSlice.IndexOf(visibleTrue, StringComparison.Ordinal);
+        var visibilityWhileIndex = tabSlice.IndexOf(visibilityWhile, StringComparison.Ordinal);
+        Assert.True(visibleFalseIndex >= 0 && visibleFalseIndex < visibilityWhileIndex,
+            "The $createSessionVisible initializer must exist before the visibility loop.");
+        Assert.True(visibleTrueIndex >= 0 &&
+            tabSlice.IndexOf("Test-RectInside $createSessionBounds $createSessionViewportRect",
+                StringComparison.Ordinal) < visibleTrueIndex,
+            "The $createSessionVisible success assignment must follow the viewport rect check.");
+        Assert.Equal(1, tabSlice.Split('\n').Count(line => line == visibleFalse));
+        Assert.Equal(1, tabSlice.Split('\n').Count(line => line == visibleTrue));
+
+        Assert.Contains("-not $createSessionState.IsOffscreen -and", tabSlice,
+            StringComparison.Ordinal);
+        Assert.Contains("Test-RectInside $createSessionBounds $createSessionViewportRect",
+            tabSlice, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "Assert-VisibleBounds $createSession $window.Current.BoundingRectangle",
+            tabSlice, StringComparison.Ordinal);
+        Assert.Contains("$createSessionViewportRect = $createSessionViewport.Rect",
+            tabSlice, StringComparison.Ordinal);
+
+        var reachedThrow = tabSlice.IndexOf(
+            "throw \"Tab reachability failed: FirstRunSessionAction",
+            StringComparison.Ordinal);
+        var reachedGate = tabSlice.IndexOf(
+            "if (-not $createSessionReached) {",
+            StringComparison.Ordinal);
+        Assert.True(reachedGate >= 0 && reachedThrow > reachedGate,
+            "Missing Create session reachability gate.");
+        Assert.True(
+            tabSlice.Substring(reachedGate).StartsWith(
+                "if (-not $createSessionReached) {\nthrow \"Tab reachability failed: FirstRunSessionAction",
+                StringComparison.Ordinal),
+            "The reachability throw must immediately follow the reachability gate.");
+
+        var visibleThrow = tabSlice.IndexOf(
+            "throw \"Create session after Tab reachability must have positive, on-screen bounds",
+            StringComparison.Ordinal);
+        var visibleGate = tabSlice.IndexOf(
+            "if (-not $createSessionVisible) {",
+            StringComparison.Ordinal);
+        Assert.True(visibleGate >= 0 && visibleThrow > visibleGate,
+            "Missing Create session visibility gate.");
+        Assert.True(
+            tabSlice.Substring(visibleGate).StartsWith(
+                "if (-not $createSessionVisible) {\nthrow \"Create session after Tab reachability must have positive, on-screen bounds",
+                StringComparison.Ordinal),
+            "The visibility throw must immediately follow the visibility gate.");
+        Assert.True(reachedThrow < visibleGate && visibleThrow < tabSlice.Length &&
+            tabSlice.LastIndexOf(
+                "Write-Host \"PASS: Tab from the first-run card's first control focused Create session and made it fully visible inside the card viewport at 900x640.\"",
+                StringComparison.Ordinal) > visibleThrow,
+            "The PASS line must follow both Tab reachability throws.");
+
+        Assert.Contains(
+            "Write-Host \"MEASURED: first-run Tab path=",
+            postPassSlice,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "MEASURED: first-run card VerticallyScrollable=",
+            postPassSlice,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Save-DetailsScreenshot 'containers-first-run-create-session-focused'",
+            postPassSlice,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MinimumSizeAgentSandboxesPinsStrictEmptyStateFoldCheck()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var screenshot = script.IndexOf(
+            "Save-DetailsScreenshot \"agentsandboxes-mcp-unavailable-$mcpTheme\"",
+            StringComparison.Ordinal);
+        Assert.True(screenshot >= 0, "Missing minimum-size Agent Sandboxes screenshot.");
+        var titleCheck = script.IndexOf("$emptyTitle = By-Id 'AgentSandboxesEmptyStateTitle'",
+            screenshot, StringComparison.Ordinal);
+        Assert.True(titleCheck > screenshot, "Missing strict Agent Sandboxes title lookup.");
+        var boundsCheck = script.IndexOf(
+            "Assert-VisibleBounds $emptyTitle $window.Current.BoundingRectangle",
+            titleCheck, StringComparison.Ordinal);
+
+        Assert.True(boundsCheck > titleCheck, "Missing Agent Sandboxes title bounds assertion.");
+        var foldGate = script[screenshot..boundsCheck];
+        Assert.Contains("throw \"The $mcpTheme Agent Sandboxes empty-state title is below the fold at 900x640.\"",
+            foldGate, StringComparison.Ordinal);
+        Assert.DoesNotContain("Wait-InViewport", foldGate, StringComparison.Ordinal);
+
+        var lines = foldGate.Split('\n').Select(line => line.Trim()).ToArray();
+        var strictGate = Array.FindIndex(lines,
+            line => line == "if (-not $emptyTitle -or $emptyTitle.Current.IsOffscreen) {");
+        var foldThrow = Array.FindIndex(lines,
+            line => line.Contains("throw \"The $mcpTheme Agent Sandboxes empty-state title is below the fold",
+                StringComparison.Ordinal));
+        Assert.True(strictGate >= 0 && foldThrow == strictGate + 1,
+            "The strict empty-title offscreen gate must immediately precede the fold throw.");
     }
 
     [Theory]
@@ -349,6 +1071,23 @@ public sealed class NativeSmokeRuntimeTests
             Assert.True(focus > clearFilters && detachedTrace > focus,
                 "the detached Networks clear-filters check must restore focus before using the detached trace");
         }
+    }
+
+    [Fact]
+    public void NativeSmokeFilterLookupsResolveLocalizedAccessibleNames()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var hardCodedNames = Regex.Matches(
+                script,
+                @"Get-FilterEdit\s+'[^'\r\n]+'\s+(['""])(?<Name>[^\r\n]+?)\1",
+                RegexOptions.CultureInvariant)
+            .Cast<Match>()
+            .ToArray();
+
+        Assert.True(hardCodedNames.Length == 0,
+            $"Get-FilterEdit calls must resolve product UI names: " +
+            string.Join(", ", hardCodedNames.Select(match => match.Groups["Name"].Value)));
     }
 
     [Theory]
@@ -576,6 +1315,7 @@ public sealed class NativeSmokeRuntimeTests
     {
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+        source = source.ReplaceLineEndings("\n");
         var journey = FunctionBody(source, "function Assert-VolumesJourney {");
         var reveal = journey.IndexOf("Invoke-Button 'VolumeDetailsReveal'", StringComparison.Ordinal);
         var firstClose = journey.IndexOf(
@@ -610,16 +1350,18 @@ public sealed class NativeSmokeRuntimeTests
             rowOpen > secondCalls && rowClose > rowOpen && rowClosed > rowClose &&
             rowCalls > rowClosed && disconnect > rowCalls && reconnect > disconnect,
             "each volume close token must be awaited before the journey continues");
-        Assert.Equal(4, Regex.Count(journey, @"\bvolume-details:closed\b"));
+        Assert.Equal(5, Regex.Count(journey, @"\bvolume-details:closed\b"));
         Assert.DoesNotContain("\n    $phase =", journey, StringComparison.Ordinal);
         Assert.Contains("$script:phase = 'reopened volume details remain redacted'", journey,
             StringComparison.Ordinal);
-        Assert.Contains("Volume inventory not read", journey, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'VolumesEmptyTitleNotRead'", journey,
+            StringComparison.Ordinal);
         Assert.Contains("VolumeDetailsOverviewValue_Mountpoint", journey, StringComparison.Ordinal);
         Assert.Contains("VolumeDetailsOverviewCopy_Mountpoint", journey, StringComparison.Ordinal);
         Assert.Contains("copy:volume-mountpoint", journey, StringComparison.Ordinal);
-        Assert.Contains("Values revealed for this volume", journey, StringComparison.Ordinal);
-        Assert.Contains("Sensitive values are revealed for this dialog only.", journey,
+        Assert.Contains("Get-ResourceValue 'VolumeDetailsValuesRevealedAccessibleName'", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'VolumeDetailsRevealed'", journey,
             StringComparison.Ordinal);
         Assert.Contains("Assert-FocusedId 'VolumeDetailsOptions'", journey, StringComparison.Ordinal);
         Assert.Contains("Invoke-Button 'VolumesReadInventory'", journey, StringComparison.Ordinal);
@@ -633,9 +1375,11 @@ public sealed class NativeSmokeRuntimeTests
             journey, StringComparison.Ordinal);
         Assert.Contains("$focusedId -eq 'VolumeInventory'", journey, StringComparison.Ordinal);
         Assert.Contains("$focusedId -like 'VolumesRow_*'", journey, StringComparison.Ordinal);
-        Assert.Contains("40 of 40 volumes", journey, StringComparison.Ordinal);
-        Assert.Contains("Sort: Size (largest)", journey, StringComparison.Ordinal);
-        Assert.Contains("Sort: Size (smallest)", journey, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'VolumesCount'", journey, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'VolumesSortSizeLargest.Content'", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'VolumesSortSizeSmallest.Content'", journey,
+            StringComparison.Ordinal);
         Assert.Contains("$largestFirst", journey, StringComparison.Ordinal);
         Assert.Contains("$smallestFirst", journey, StringComparison.Ordinal);
         Assert.Contains("'smoke-volume-002'", journey, StringComparison.Ordinal);
@@ -656,7 +1400,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.DoesNotContain("Invoke-Button 'VolumesDetails'", journey, StringComparison.Ordinal);
         Assert.Contains("in-use volume deletion guard", journey, StringComparison.Ordinal);
         Assert.Contains("dark volume delete confirmation", journey, StringComparison.Ordinal);
-        Assert.Contains("Delete volume smoke-volume?", journey, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'VolumesDeleteTitle'", journey, StringComparison.Ordinal);
         Assert.Contains("Assert-FocusedId 'CloseButton'", journey, StringComparison.Ordinal);
         Assert.Contains("volume-delete-confirm-dark", journey, StringComparison.Ordinal);
         Assert.Contains("Assert-Calls 3 $volumeTrace", journey, StringComparison.Ordinal);
@@ -671,7 +1415,8 @@ public sealed class NativeSmokeRuntimeTests
             "$_.Exception -isnot [System.Management.Automation.RuntimeException]",
             pinned, StringComparison.Ordinal);
         Assert.Contains("VolumesRowDetails_' -Prefix", journey, StringComparison.Ordinal);
-        Assert.Contains("Connect a WSLc session", journey, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'VolumesEmptyTitleNotConnected'", journey,
+            StringComparison.Ordinal);
         Assert.Contains("-not (By-Id 'VolumesDetails')", journey, StringComparison.Ordinal);
         var reconnectBlock = journey[reconnect..];
         var noRows = reconnectBlock.IndexOf(
@@ -682,6 +1427,140 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(
             "if ($Volumes) { $startInfo.Arguments = '--native-smoke-volumes' }",
             source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HarnessH2cPinsDarkAlignmentAndPseudoLocaleLogsEvidence()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var volumes = FunctionBody(source, "function Assert-VolumesJourney {");
+        Assert.Contains("H2cVolumesDarkLayoutFailed", volumes, StringComparison.Ordinal);
+        Assert.Contains("volumes-inventory-dark", volumes, StringComparison.Ordinal);
+        Assert.Contains(
+            "try {\n        Set-DialogAppearance 'Dark'\n        (Wait-ForUi { By-Id 'NavigateVolumes' }",
+            volumes, StringComparison.Ordinal);
+        Assert.Contains(
+            "Set-DialogAppearance $volumeOriginalAppearance\n    (Wait-ForUi { By-Id 'NavigateVolumes' } 'Volumes navigation after restoring appearance').`",
+            volumes, StringComparison.Ordinal);
+        Assert.Contains(
+            "Set-DialogAppearance $volumeOriginalAppearance\n    (Wait-ForUi { By-Id 'NavigateVolumes' } 'Volumes navigation after restoring detail appearance').",
+            volumes, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-PinnedInventory 'Volumes Dark' 'VolumeInventoryHeader' 'VolumeInventory'",
+            volumes, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-H2cVolumeDetailsLayout 'Dark'", volumes, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-H2cVolumeDetailsLayout $volumeOriginalAppearance",
+            volumes, StringComparison.Ordinal);
+
+        var volumeDetails = FunctionBody(
+            source, "function Assert-H2cVolumeDetailsLayout(");
+        Assert.Contains(
+            "H2cVolumeDetails$($Theme)LayoutFailed", volumeDetails,
+            StringComparison.Ordinal);
+        Assert.Contains("VolumeDetailsInspectStatusValue_0", volumeDetails,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($title -and $title.Current.ItemStatus.Contains(\";Theme=$Theme;\")) { $title }",
+            volumeDetails, StringComparison.Ordinal);
+        Assert.Contains("\"$Theme theme for Volume details\"", volumeDetails,
+            StringComparison.Ordinal);
+
+        var owned = FunctionBody(source, "function Assert-OwnedSessionJourney {");
+        Assert.Contains("H2cNetworksDarkMinimumLayoutFailed", owned,
+            StringComparison.Ordinal);
+        Assert.Contains("networks-inventory-minimum-dark", owned,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "$ownedNetworkOriginalBounds = $window.Current.BoundingRectangle\n        Set-MinimumWindow\n        $networkList",
+            owned, StringComparison.Ordinal);
+        Assert.Contains(
+            "$ownedNetworkAppearance = Get-Variable dialogAppearance -Scope Script -ErrorAction SilentlyContinue\n" +
+            "    $ownedNetworkOriginalAppearance = if ($ownedNetworkAppearance -and $ownedNetworkAppearance.Value)",
+            owned, StringComparison.Ordinal);
+        Assert.Contains(
+            "Set-DialogAppearance $ownedNetworkOriginalAppearance\n" +
+            "    (Wait-ForUi { By-Id 'NavigateNetworks' } 'Networks navigation after Dark evidence').`",
+            owned, StringComparison.Ordinal);
+        Assert.Contains(
+            "[Math]::Abs($bounds.Width - $ownedNetworkOriginalBounds.Width) -le 2 -and\n" +
+            "                [Math]::Abs($bounds.Height - $ownedNetworkOriginalBounds.Height) -le 2",
+            owned, StringComparison.Ordinal);
+        Assert.True(
+            Regex.Count(owned, @"Assert-NetworkColumnAlignment \$networkList") >= 3,
+            "Networks alignment must run for Dark, 900x640, and restored Light.");
+
+        var selectedHeader = FunctionBody(
+            source, "function Assert-H2cSelectedContainerHeaderAlignment(");
+        Assert.Contains("H2cMaximizeContainerHeaderFailed", selectedHeader,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "H2cMinimumSizeContainerHeaderFailed", selectedHeader,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-InventoryHeaderColumnsAligned 'ContainerInventoryHeader' $list $row",
+            selectedHeader, StringComparison.Ordinal);
+        Assert.Contains(
+            "$row = Wait-ForUi { Find-RowByText $list 'smoke-web' }",
+            selectedHeader, StringComparison.Ordinal);
+        Assert.DoesNotContain("By-Name 'smoke-web'", selectedHeader,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "$row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()",
+            selectedHeader, StringComparison.Ordinal);
+        var selection = selectedHeader.IndexOf(
+            "$row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()",
+            StringComparison.Ordinal);
+        var reacquire = selectedHeader.IndexOf(
+            "$row = Wait-ForUi {\n            Find-RowByText $list 'smoke-web'\n        } \"$Context selected container row after selection\"",
+            StringComparison.Ordinal);
+        Assert.True(selection >= 0 && reacquire > selection,
+            "The selected row must be reacquired after selection and before header alignment.");
+        Assert.Contains(
+            "if ($Maximize) {\n        Assert-H2cSelectedContainerHeaderAlignment 'Maximize'\n    }",
+            source, StringComparison.Ordinal);
+        var minimum = FunctionBody(
+            source, "function Assert-MinimumSizeContainerToolbar {");
+        Assert.Contains(
+            "Assert-H2cSelectedContainerHeaderAlignment 'MinimumSize'",
+            minimum, StringComparison.Ordinal);
+
+        var logs = FunctionBody(
+            source, "function Assert-PseudoLocaleContainerDetails {");
+        Assert.Contains("H2cPseudoLocaleLogsFailed", logs, StringComparison.Ordinal);
+        Assert.Contains("container-logs-ploc", logs, StringComparison.Ordinal);
+        Assert.Contains(
+            "Select-DialogTab 'ContainerDetailsLogsTab'\n        $tabResources",
+            logs, StringComparison.Ordinal);
+        Assert.Contains(
+            "ContainerDetailsLogsTab.AutomationProperties.Name",
+            logs, StringComparison.Ordinal);
+        Assert.Contains(
+            "Get-ExpectedUiText (Get-ResourceValue $controlResources[$controlId])",
+            logs, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($control.Current.Name -cne $expected) {\n" +
+            "                throw \"$controlId name '$($control.Current.Name)' did not equal '$expected'.\"\n" +
+            "            }",
+            logs, StringComparison.Ordinal);
+        Assert.Contains(
+            "$options.GetCurrentPattern(\n" +
+            "            [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()",
+            logs, StringComparison.Ordinal);
+        Assert.Contains("Assert-TextElementFits $textElement", logs,
+            StringComparison.Ordinal);
+        var logsScreenshot = logs.IndexOf(
+            "Save-DetailsScreenshot 'container-logs-ploc'", StringComparison.Ordinal);
+        var finalDispatch = logs.IndexOf("Assert-Calls 2 $trace", logsScreenshot,
+            StringComparison.Ordinal);
+        var close = logs.IndexOf("Invoke-Button 'CloseButton'", finalDispatch,
+            StringComparison.Ordinal);
+        Assert.True(logsScreenshot >= 0 && finalDispatch > logsScreenshot &&
+            close > finalDispatch,
+            "Logs must prove zero extra dispatch before closing Container details.");
     }
 
     [Fact]
@@ -813,6 +1692,11 @@ public sealed class NativeSmokeRuntimeTests
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         var actions = FunctionBody(source, "function Assert-EnvironmentActions {");
 
+        Assert.Contains("EnvironmentCapability_DiscoveryInventory", actions);
+        Assert.Contains("Send-Chord ([uint16[]] @()) ([uint16] 0x09)", actions);
+        Assert.Contains("BorderPixelDifference", actions);
+        Assert.Contains("30 Tab press", actions);
+        Assert.Contains("visible focus border", actions);
         Assert.Contains("By-Id 'EnvironmentDiscoverButton'", actions);
         Assert.Contains("By-Id 'EnvironmentSessionConnect_69'", actions);
         Assert.Contains("Visible-Name 'Connect to UI smoke?'", actions);
@@ -1294,7 +2178,7 @@ public sealed class NativeSmokeRuntimeTests
         var block = source[start..end];
 
         var firstWait = block.IndexOf(
-            "Find-PodWinToolTip $expectedRowActionsName", StringComparison.Ordinal);
+            "Find-PodWinToolTip $expectedRowActionsTooltip", StringComparison.Ordinal);
         var retry = block.IndexOf(
             "if (-not $toolTip)", firstWait, StringComparison.Ordinal);
         var reset = block.IndexOf(
@@ -1305,7 +2189,7 @@ public sealed class NativeSmokeRuntimeTests
         var rehover = block.IndexOf(
             "Set-PointerPosition $centerX $centerY", reset, StringComparison.Ordinal);
         var secondWait = block.IndexOf(
-            "Find-PodWinToolTip $expectedRowActionsName", rehover, StringComparison.Ordinal);
+            "Find-PodWinToolTip $expectedRowActionsTooltip", rehover, StringComparison.Ordinal);
         var failed = block.IndexOf(
             "\"HoverTooltipFailed; Theme=$diagnosticTheme; Attempts=2; PodWinForeground=$podWinForeground\"",
             secondWait, StringComparison.Ordinal);
@@ -1315,7 +2199,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal(2, block.Split(
             "Set-PointerPosition $centerX $centerY", StringSplitOptions.None).Length - 1);
         Assert.Equal(2, Regex.Count(block,
-            @"Wait-ForUiOptional\s*\{\s*Find-PodWinToolTip\s+\$expectedRowActionsName",
+            @"Wait-ForUiOptional\s*\{\s*Find-PodWinToolTip\s+\$expectedRowActionsTooltip",
             RegexOptions.CultureInvariant));
         Assert.Equal(2, Regex.Count(block, @"\}\s+5000", RegexOptions.CultureInvariant));
         Assert.DoesNotContain("for (", block, StringComparison.Ordinal);
@@ -1337,6 +2221,10 @@ public sealed class NativeSmokeRuntimeTests
 
         var tooltip = FunctionBody(source, "function Find-PodWinToolTip(");
         Assert.Contains("(Get-PodWinToolTipText $candidate) -ceq $Text", tooltip,
+            StringComparison.Ordinal);
+        Assert.Contains("(Test-PodWinOwnedElement $candidate)", tooltip,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("ProcessIdProperty", tooltip,
             StringComparison.Ordinal);
         Assert.DoesNotContain("navigation accelerator cue", tooltip, StringComparison.Ordinal);
 
@@ -1368,7 +2256,7 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         var move = block.IndexOf("Set-PointerPosition $resetPoint.X $resetPoint.Y", resetCall, StringComparison.Ordinal);
         var wait = block.IndexOf(
-            "Wait-ForUi { if (-not (Find-PodWinToolTip $expectedRowActionsName)) { $true } }",
+            "Wait-ForUi { if (-not (Find-PodWinToolTip $expectedRowActionsTooltip)) { $true } }",
             StringComparison.Ordinal);
         Assert.True(resetCall >= 0 && move > resetCall && wait > move);
         Assert.DoesNotContain("Set-PointerPosition ([int]$windowBounds.Left + 8)", block, StringComparison.Ordinal);
@@ -1382,6 +2270,54 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("$info.Monitor", monitor, StringComparison.Ordinal);
         Assert.Contains("Get-WindowPointerResetPoint $process.MainWindowHandle $windowBounds",
             source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void InvokeButtonPopupWaitPinsVisibilityAndOwnedSessionDeleteCallSite()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var invokeButton = FunctionBody(source, "function Invoke-Button(");
+        var popup = invokeButton.IndexOf("if ($isPopup) {", StringComparison.Ordinal);
+        var popupWait = invokeButton.IndexOf("$button = Wait-ForUi {", popup, StringComparison.Ordinal);
+        var popupWaitEnd = invokeButton.IndexOf("} \"$Id visible after focus request\"", popupWait, StringComparison.Ordinal);
+        Assert.True(popup >= 0 && popupWait > popup && popupWaitEnd > popupWait,
+            "Invoke-Button must contain a popup wait.");
+        var sameProcess = invokeButton.IndexOf(
+            "(Test-PodWinOwnedElement $element)", popupWait, StringComparison.Ordinal);
+        Assert.True(sameProcess > popupWait && sameProcess < popupWaitEnd,
+            "the popup wait must pin the target process.");
+        var notOffscreen = invokeButton.IndexOf(
+            "-not $element.Current.IsOffscreen", sameProcess, StringComparison.Ordinal);
+        Assert.True(notOffscreen > sameProcess && notOffscreen < popupWaitEnd,
+            "the popup wait must require -not IsOffscreen.");
+        var positiveWidth = invokeButton.IndexOf(
+            "$bounds.Width -gt 0", notOffscreen, StringComparison.Ordinal);
+        Assert.True(positiveWidth > notOffscreen && positiveWidth < popupWaitEnd,
+            "the popup wait must require a positive width.");
+        var positiveHeight = invokeButton.IndexOf(
+            "$bounds.Height -gt 0", positiveWidth, StringComparison.Ordinal);
+        Assert.True(positiveHeight > positiveWidth && positiveHeight < popupWaitEnd,
+            "the popup wait must require a positive height.");
+
+        Assert.Contains(
+            "if ($button.Current.ControlType -ne [System.Windows.Automation.ControlType]::MenuItem)",
+            invokeButton, StringComparison.Ordinal);
+
+        var ownedSession = FunctionBody(source, "function Assert-OwnedSessionJourney");
+        Assert.Contains(
+            "Invoke-Button 'NetworkDelete_cccccccccccc' -Popup",
+            ownedSession, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "Invoke-Button 'NetworkDelete_cccccccccccc'\n",
+            source,
+            StringComparison.Ordinal);
+        Assert.Equal(
+            1,
+            Regex.Count(
+                ownedSession,
+                @"Invoke-Button\s+'NetworkDelete_cccccccccccc'",
+                RegexOptions.CultureInvariant));
     }
 
     [Fact]
@@ -1539,6 +2475,7 @@ public sealed class NativeSmokeRuntimeTests
             ["Wait-ForSettingsLayoutToSettle", "Get-SettingsScrollPercent"],
             """
             Add-Type -AssemblyName WindowsBase
+            function Get-NativeScale { [pscustomobject]@{ Text = 1.0 } }
             $script:round = 0
             $script:resetObserved = $false
             function By-Id([string] $Id) {
@@ -1913,6 +2850,188 @@ public sealed class NativeSmokeRuntimeTests
         var userScrollCall = sections.IndexOf(
             "Assert-AboutRevealHonorsUserScrollWithinOneSecond", StringComparison.Ordinal);
         Assert.True(releaseNotesCall >= 0 && userScrollCall > releaseNotesCall);
+    }
+
+    [Fact]
+    public async Task SettingsLayoutSettleScalesTimeoutAndResetsForScrollChangesBeyondTolerance()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+        var settle = FunctionBody(source, "function Wait-ForSettingsLayoutToSettle(");
+        Assert.Contains("$MaximumMilliseconds * $textScale", settle, StringComparison.Ordinal);
+
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-ForSettingsLayoutToSettle"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $script:poll = 0
+            $script:clock = 0
+            function Get-NativeScale { [pscustomobject]@{ Text = 2.0 } }
+            function By-Id([string] $Id) {
+                [pscustomobject]@{ Current = [pscustomobject]@{
+                    BoundingRectangle = [System.Windows.Rect]::new(10, 20, 300, 400)
+                } }
+            }
+            function Get-SettingsScrollPattern { [pscustomobject]@{} }
+            function Get-SettingsScrollPercent($Scroll) {
+                $script:poll++
+                if ($script:poll -lt 3) { 10.0 } else { 10.1 }
+            }
+            function Start-Sleep([int] $Milliseconds) {
+                $script:clock += 60
+            }
+
+            Wait-ForSettingsLayoutToSettle 'scaled fake layout' 80 160 -Clock { $script:clock }
+            [pscustomobject]@{ Polls = $script:poll } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Scaled settle probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("Polls").GetInt32() >= 6);
+    }
+
+    [Fact]
+    public async Task SettingsLayoutSettleAllowsSmallScrollPercentageDrift()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-ForSettingsLayoutToSettle"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $script:poll = 0
+            $script:clock = 0
+            function Get-NativeScale { [pscustomobject]@{ Text = 1.0 } }
+            function By-Id([string] $Id) {
+                [pscustomobject]@{ Current = [pscustomobject]@{
+                    BoundingRectangle = [System.Windows.Rect]::new(10, 20, 300, 400)
+                } }
+            }
+            function Get-SettingsScrollPattern { [pscustomobject]@{} }
+            function Get-SettingsScrollPercent($Scroll) {
+                $script:poll++
+                if ($script:poll -lt 3) { 10.0 } else { 10.005 }
+            }
+            function Start-Sleep([int] $Milliseconds) {
+                $script:clock += 60
+            }
+
+            Wait-ForSettingsLayoutToSettle 'tolerant fake layout' 80 4000 -Clock { $script:clock }
+            [pscustomobject]@{ Polls = $script:poll } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Tolerant settle probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal(4, document.RootElement.GetProperty("Polls").GetInt32());
+    }
+
+    [Fact]
+    public async Task SettingsLayoutSettleRejectsTransientEmptyBounds()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-ForSettingsLayoutToSettle"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $script:poll = 0
+            $script:clock = 0
+            function Get-NativeScale { [pscustomobject]@{ Text = 2.0 } }
+            function By-Id([string] $Id) {
+                $bounds = if ($script:poll -lt 5) {
+                    [System.Windows.Rect]::Empty
+                } else {
+                    [System.Windows.Rect]::new(10, 20, 300, 400)
+                }
+                [pscustomobject]@{ Current = [pscustomobject]@{ BoundingRectangle = $bounds } }
+            }
+            function Get-SettingsScrollPattern { [pscustomobject]@{} }
+            function Get-SettingsScrollPercent($Scroll) { $script:poll++; 0.0 }
+            function Start-Sleep([int] $Milliseconds) {
+                $script:clock += 60
+            }
+
+            Wait-ForSettingsLayoutToSettle 'empty-bound fake layout' 80 4000 -Clock { $script:clock }
+            [pscustomobject]@{ Polls = $script:poll } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Empty-bound settle probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("Polls").GetInt32() >= 9);
+    }
+
+    [Fact]
+    public async Task SettingsLayoutSettleAllowsUnrealizedAboutBoundsWithStablePicker()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-ForSettingsLayoutToSettle"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $script:poll = 0
+            $script:clock = 0
+            function Get-NativeScale { [pscustomobject]@{ Text = 1.0 } }
+            function By-Id([string] $Id) {
+                $bounds = if ($Id -ceq 'SettingsAboutDetails') {
+                    [System.Windows.Rect]::Empty
+                } else {
+                    [System.Windows.Rect]::new(10, 20, 300, 400)
+                }
+                [pscustomobject]@{ Current = [pscustomobject]@{ BoundingRectangle = $bounds } }
+            }
+            function Get-SettingsScrollPattern { [pscustomobject]@{} }
+            function Get-SettingsScrollPercent($Scroll) { $script:poll++; 0.0 }
+            function Start-Sleep([int] $Milliseconds) {
+                $script:clock += 60
+            }
+
+            Wait-ForSettingsLayoutToSettle 'collapsed-about fake layout' 80 4000 -Clock { $script:clock }
+            [pscustomobject]@{ Polls = $script:poll } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Collapsed-About settle probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("Polls").GetInt32() >= 3);
+    }
+
+    [Fact]
+    public async Task SettingsLayoutSettleThrowsAndDiagnosesWhenNeverStable()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-ForSettingsLayoutToSettle"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $script:poll = 0
+            $script:clock = 0
+            function Get-NativeScale { [pscustomobject]@{ Text = 1.0 } }
+            function By-Id([string] $Id) {
+                $left = 10 + $script:poll
+                [pscustomobject]@{ Current = [pscustomobject]@{
+                    BoundingRectangle = [System.Windows.Rect]::new($left, 20, 300, 400)
+                } }
+            }
+            function Get-SettingsScrollPattern { [pscustomobject]@{} }
+            function Get-SettingsScrollPercent($Scroll) { $script:poll++; 0.0 }
+            function Start-Sleep([int] $Milliseconds) {
+                $script:clock += 40
+            }
+
+            $thrown = $false
+            $timeoutMessage = ''
+            try {
+                Wait-ForSettingsLayoutToSettle 'never-stable fake layout' 250 100 -Clock { $script:clock }
+            } catch {
+                $thrown = $true
+                $timeoutMessage = $_.Exception.Message
+            }
+            [pscustomobject]@{
+                Thrown = $thrown
+                TimeoutMessage = $timeoutMessage
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Never-stable settle probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("Thrown").GetBoolean());
+        Assert.Contains("SettingsLayoutSettleFailed; Last=", run.Error, StringComparison.Ordinal);
+        Assert.Equal(
+            "never-stable fake layout did not finish laying out within 100 ms.",
+            document.RootElement.GetProperty("TimeoutMessage").GetString());
     }
 
     [Fact]
@@ -2343,6 +3462,7 @@ public sealed class NativeSmokeRuntimeTests
         var run = await RunExtractedHarnessFunctionsAsync(
             [
                 "Test-UiElementUnavailable",
+                "Test-PodWinOwnedElement",
                 "Find-DescendantByIdPrefix",
                 "Find-SessionFlyoutCondition",
                 "Find-PodWinPickerItem",
@@ -2421,14 +3541,14 @@ public sealed class NativeSmokeRuntimeTests
             $window = New-FakeRoot -Items @()
             $flyoutMatch = [pscustomobject]@{ Name = 'flyout match' }
             $flyoutPopup = New-FakeRoot -Items @() `
-                -Current ([pscustomobject]@{ ProcessId = 42 }) -First $flyoutMatch
+                -Current ([pscustomobject]@{ ProcessId = 42; NativeWindowHandle = 0 }) -First $flyoutMatch
             $flyoutFound = [object]::ReferenceEquals(
                 $flyoutMatch,
                 (Find-SessionFlyoutCondition $condition @(
-                    (New-FakeRoot -Current ([pscustomobject]@{ ProcessId = 42 }) `
+                    (New-FakeRoot -Current ([pscustomobject]@{ ProcessId = 42; NativeWindowHandle = 0 }) `
                         -FindFailure $unavailable), $flyoutPopup)))
             $flyoutOther = Test-OtherFailure {
-                $invalid = New-FakeRoot -Current ([pscustomobject]@{ ProcessId = 42 }) `
+                $invalid = New-FakeRoot -Current ([pscustomobject]@{ ProcessId = 42; NativeWindowHandle = 0 }) `
                     -FindFailure $other
                 Find-SessionFlyoutCondition $condition @($invalid)
             }
@@ -2448,11 +3568,11 @@ public sealed class NativeSmokeRuntimeTests
             }
             $window = New-FakeRoot -Items @()
             $pickerPopup = New-FakeRoot -Items @($pickerMatch) `
-                -Current ([pscustomobject]@{ ProcessId = 42 })
+                -Current ([pscustomobject]@{ ProcessId = 42; NativeWindowHandle = 0 })
             $pickerPopupFound = [object]::ReferenceEquals(
                 $pickerMatch,
                 (Find-PodWinPickerItem @(
-                    (New-FakeRoot -Current ([pscustomobject]@{ ProcessId = 42 }) `
+                    (New-FakeRoot -Current ([pscustomobject]@{ ProcessId = 42; NativeWindowHandle = 0 }) `
                         -FindFailure $unavailable), $pickerPopup)))
 
             $tooltipText = 'Actions for image smoke:latest'
@@ -2460,7 +3580,9 @@ public sealed class NativeSmokeRuntimeTests
                 if ($ToolTip.TestFailure) { throw $ToolTip.TestFailure }
                 $ToolTip.Current.Name
             }
-            $tooltipMatch = New-FakeElement -Current ([pscustomobject]@{ Name = $tooltipText })
+            $tooltipMatch = New-FakeElement -Current ([pscustomobject]@{
+                Name = $tooltipText; ProcessId = 42; NativeWindowHandle = 0
+            })
             $window = New-FakeRoot -Items @()
             $tooltipFound = [object]::ReferenceEquals(
                 $tooltipMatch,
@@ -2469,7 +3591,9 @@ public sealed class NativeSmokeRuntimeTests
             $tooltipOther = Test-OtherFailure {
                 $window = New-FakeRoot -Items @()
                 Find-PodWinToolTip $tooltipText @(
-                    (New-FakeElement -Current $null -Failure $other))
+                    (New-FakeElement -Current ([pscustomobject]@{
+                        Name = $tooltipText; ProcessId = 42; NativeWindowHandle = 0
+                    }) -Failure $other))
             }
 
             function By-Id([string] $Id) {
@@ -2768,10 +3892,13 @@ public sealed class NativeSmokeRuntimeTests
     public async Task FocusFailureDiagnosticsOnlyExposePodWinProcessDetails()
     {
         var run = await RunExtractedHarnessFunctionsAsync(
-            ["Format-FocusedElementFailureDetails"],
+            ["Test-UiElementUnavailable", "Test-PodWinOwnedElement", "Format-FocusedElementFailureDetails"],
             """
             Add-Type -AssemblyName UIAutomationClient
             $process = [pscustomobject]@{ Id = 42 }
+            function Test-PodWinOwnedElement($Element) {
+                $Element.Current.ProcessId -eq $process.Id
+            }
             function Get-Process {
                 [CmdletBinding()]
                 param([int] $Id)
@@ -2864,7 +3991,43 @@ public sealed class NativeSmokeRuntimeTests
 
         Assert.True(run.ExitCode == 0, $"Focused-element audit failed: {run.Output}\n{run.Error}");
         using var document = JsonDocument.Parse(run.Output.Trim());
-        Assert.Empty(document.RootElement.EnumerateArray());
+        var findings = document.RootElement.EnumerateArray()
+            .Select(element => element.GetString())
+            .ToArray();
+        Assert.Empty(findings);
+    }
+
+    [Fact]
+    public async Task FocusedElementDiagnosticAuditRejectsRemovedOwnedElementCheck()
+    {
+        const string guardedFixture = """
+            function Test-PodWinOwnedElement($Element) { return $true }
+            function Probe-RemovedOwnedElementCheck {
+                $focusedOwnerMutation = [System.Windows.Automation.AutomationElement]::FocusedElement
+                if (Test-PodWinOwnedElement $focusedOwnerMutation) {
+                    Write-Host "OwnerMutation=$($focusedOwnerMutation.Current.Name)"
+                }
+            }
+            """;
+        var guardedRun = await RunFocusedElementDiagnosticAuditAsync(guardedFixture);
+        Assert.True(guardedRun.ExitCode == 0,
+            $"Guarded owner fixture failed: {guardedRun.Output}\n{guardedRun.Error}");
+        using var guardedDocument = JsonDocument.Parse(guardedRun.Output.Trim());
+        Assert.Empty(guardedDocument.RootElement.EnumerateArray());
+
+        var mutatedFixture = guardedFixture.Replace(
+            "if (Test-PodWinOwnedElement $focusedOwnerMutation)",
+            "if ($focusedOwnerMutation)",
+            StringComparison.Ordinal);
+        Assert.NotEqual(guardedFixture, mutatedFixture);
+        var mutatedRun = await RunFocusedElementDiagnosticAuditAsync(mutatedFixture);
+        Assert.True(mutatedRun.ExitCode == 0,
+            $"Removed owner-check fixture failed: {mutatedRun.Output}\n{mutatedRun.Error}");
+        using var mutatedDocument = JsonDocument.Parse(mutatedRun.Output.Trim());
+        Assert.Contains(
+            mutatedDocument.RootElement.EnumerateArray().Select(finding => finding.GetString()!),
+            finding => finding.Contains("Probe-RemovedOwnedElementCheck", StringComparison.Ordinal) &&
+                finding.Contains("OwnerMutation=", StringComparison.Ordinal));
     }
 
     public static TheoryData<string, string, string, string> FocusedElementDiagnosticAuditMutations => new()
@@ -3733,6 +4896,7 @@ public sealed class NativeSmokeRuntimeTests
             "\"PodWin did not exit within 10 s after CloseMainWindow ($Variant).\"",
             body, StringComparison.Ordinal);
         Assert.DoesNotContain("Invoke-Button 'PrimaryButton'", body, StringComparison.Ordinal);
+
         Assert.DoesNotContain("Assert-Calls", body, StringComparison.Ordinal);
 
         var race = body.IndexOf("if ($Variant -eq 'CancelRace')", StringComparison.Ordinal);
@@ -3747,6 +4911,31 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains(
             "Invoke-Button 'CloseButton'\n                if (-not $process.CloseMainWindow())",
             body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ImageMutationHarnessScenariosUseResolverAndRunAlone()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains("\n    [switch] $ImageRemove,", source, StringComparison.Ordinal);
+        Assert.Contains("\n    [switch] $ImagePrune,", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("[Parameter(ParameterSetName", source, StringComparison.Ordinal);
+        Assert.Contains("return $boundScenarios[0]", source, StringComparison.Ordinal);
+        Assert.Contains("elseif ($resolvedScenario -eq 'Startup')", source,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($resolvedScenario -eq 'ImageTag') {\n" +
+            "        $phase = 'owned image tag journey'\n" +
+            "        Assert-ImageTagJourney\n" +
+            "        return\n    }",
+            source, StringComparison.Ordinal);
+        Assert.Contains("if ($ImageRemove) {\n        $phase = 'specific image remove consent'",
+            source, StringComparison.Ordinal);
+        Assert.Contains("if ($ImagePrune) {\n        $phase = 'exact image prune consent'",
+            source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -4372,7 +5561,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("MachineId = '9abcdef0000000000000000000000003'", journey, StringComparison.Ordinal);
         Assert.Contains("foreach ($theme in 'Light', 'Dark')", journey, StringComparison.Ordinal);
         Assert.Contains("Get-ResourceValue 'AgentSandboxCaptionDeadline'", journey, StringComparison.Ordinal);
-        Assert.Contains("if ($PseudoLocale) { $captionFormat = Get-PseudoText $captionFormat }",
+        Assert.Contains("$captionFormat = Get-ExpectedUiText (Get-ResourceValue 'AgentSandboxCaptionDeadline')",
             journey, StringComparison.Ordinal);
         Assert.Contains("$captionFormat.IndexOf('{0}', [StringComparison]::Ordinal)", journey,
             StringComparison.Ordinal);
@@ -5529,6 +6718,105 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void ContainerDetailsRevealLabelWrapAndCopyVariableAccessKeyArePinned()
+    {
+        XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        var dialog = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "ContainerDetailsDialog.xaml"));
+        var reveal = Assert.Single(dialog.Descendants(presentation + "Button"),
+            element => (string?)element.Attribute("AutomationProperties.AutomationId")
+                == "ContainerDetailsReveal");
+        Assert.Equal("{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}",
+            (string?)reveal.Attribute("AutomationProperties.Name"));
+        var label = Assert.Single(reveal.Descendants(presentation + "TextBlock"),
+            element => (string?)element.Attribute("AutomationProperties.AutomationId")
+                == "ContainerDetailsRevealLabel");
+        Assert.Equal("Wrap", (string?)label.Attribute("TextWrapping"));
+        Assert.Equal("Grid", label.Parent?.Name.LocalName);
+        Assert.Equal("*", (string?)Assert.Single(label.Parent!.Descendants(presentation + "ColumnDefinition"),
+            column => (string?)column.Attribute("Width") == "*").Attribute("Width"));
+        var actionRow = Assert.IsAssignableFrom<XElement>(reveal.Parent);
+        Assert.Equal("Grid", actionRow.Name.LocalName);
+        Assert.Equal(
+            ["*", "Auto"],
+            actionRow.Element(presentation + "Grid.ColumnDefinitions")!
+                .Elements(presentation + "ColumnDefinition")
+                .Select(column => (string?)column.Attribute("Width")));
+        Assert.Equal("Stretch", (string?)reveal.Attribute("HorizontalAlignment"));
+
+        var copyVariable = Assert.Single(dialog.Descendants(presentation + "Button"),
+            element => (string?)element.Attribute("AutomationProperties.AutomationId")
+                == "ContainerDetailsCopyVariable");
+        Assert.Equal("V", (string?)copyVariable.Attribute("AccessKey"));
+    }
+
+    [Fact]
+    public async Task NativeSmokeRevealLabelProbeRejectsSingleLineClipping()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-NativeSmokeTextLayoutProbe"],
+            """
+            $status = 'NativeSmokeTextLayout;NaturalWidth=240;RenderedWidth=240;IsTextTrimmed=False;RasterizationScale=1'
+            try {
+                Assert-NativeSmokeTextLayoutProbe $status 190 1 'Reveal label'
+                $singleRejected = $false
+            } catch {
+                $singleRejected = $true
+            }
+
+            $naturalStatus = 'NativeSmokeTextLayout;NaturalWidth=240;RenderedWidth=190;IsTextTrimmed=False;RasterizationScale=1'
+            try {
+                Assert-NativeSmokeTextLayoutProbe $naturalStatus 190 1 'Reveal label'
+                $naturalRejected = $false
+            } catch {
+                $naturalRejected = $true
+            }
+            Assert-NativeSmokeTextLayoutProbe $naturalStatus 190 2 'Reveal label'
+            $wrappedAccepted = $true
+
+            $scaledStatus = 'NativeSmokeTextLayout;NaturalWidth=240;RenderedWidth=240;IsTextTrimmed=False;RasterizationScale=1.5'
+            try {
+                Assert-NativeSmokeTextLayoutProbe $scaledStatus 285 1 'Reveal label at 150%'
+                $scaledRejected = $false
+            } catch {
+                $scaledRejected = $true
+            }
+
+            Assert-NativeSmokeTextLayoutProbe $scaledStatus 360 2 'Reveal label'
+            $scaledAccepted = $true
+
+            $trimmedStatus = $scaledStatus.Replace('False', 'True')
+            try {
+                Assert-NativeSmokeTextLayoutProbe $trimmedStatus 360 1 'Trimmed label'
+                $trimmedRejected = $false
+            } catch {
+                $trimmedRejected = $true
+            }
+
+            [pscustomobject]@{
+                SingleRejected = $singleRejected
+                NaturalRejected = $naturalRejected
+                WrappedAccepted = $wrappedAccepted
+                ScaledRejected = $scaledRejected
+                ScaledAccepted = $scaledAccepted
+                TrimmedRejected = $trimmedRejected
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Reveal label probe failed: {run.Output}\n{run.Error}");
+        var json = run.Output.ReplaceLineEndings("\n").Split('\n').Last(line => line.StartsWith('{'));
+        using var document = JsonDocument.Parse(json);
+        Assert.True(document.RootElement.GetProperty("SingleRejected").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("NaturalRejected").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("WrappedAccepted").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("ScaledRejected").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("ScaledAccepted").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("TrimmedRejected").GetBoolean());
+    }
+
+    [Fact]
     public void ContainerDetailsHarnessChecksPublishedPortAccessibleNamesInOrder()
     {
         var source = File.ReadAllText(Path.Combine(
@@ -5595,6 +6883,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Test-ElementWithin $tabs $dialogParts.Root", strip, StringComparison.Ordinal);
         Assert.Contains("$dialogParts.Root.FindAll(", strip, StringComparison.Ordinal);
         Assert.DoesNotContain("$window.FindAll(", strip, StringComparison.Ordinal);
+        Assert.Contains("if (-not (Test-UiElementUnavailable $_.Exception)) { throw }",
+            strip, StringComparison.Ordinal);
 
         var geometry = FunctionBody(source, "function Assert-DialogGeometryJourney {");
         Assert.Contains("Overview = @('PublishedPortSchemePicker')",
@@ -5642,6 +6932,83 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task DetailTabStripReacquiresDialogAndRetriesOnlyAnimationUnavailableReads()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-DetailTabStrip", "Test-UiElementUnavailable"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $script:tabsReads = 0
+            $script:partsReads = 0
+            $script:tabFinds = 0
+            $script:root = [pscustomobject]@{}
+            $script:root | Add-Member ScriptMethod FindAll { @( [pscustomobject]@{} ) }
+            $script:items = @(
+                [pscustomobject]@{ Current = [pscustomobject]@{ AutomationId = 'One' } },
+                [pscustomobject]@{ Current = [pscustomobject]@{ AutomationId = 'Two' } })
+            $script:tabs = [pscustomobject]@{}
+            $script:tabs | Add-Member NoteProperty Current -Value $null
+            $script:tabs | Add-Member ScriptMethod FindAll {
+                $script:tabFinds++
+                @($script:items)
+            }
+            $script:tabs | Add-Member ScriptMethod FindFirst { $null }
+
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+                for ($attempt = 0; $attempt -lt 8; $attempt++) {
+                    $result = & $Condition
+                    if ($result) { return $result }
+                }
+                throw 'Fake UI poll exhausted.'
+            }
+            function By-Id([string] $Id) {
+                $script:tabsReads++
+                $script:tabs.Current = [pscustomobject]@{
+                    IsOffscreen = $script:tabsReads -eq 1
+                    ControlType = [System.Windows.Automation.ControlType]::Group
+                }
+                $script:tabs
+            }
+            function Get-DialogParts {
+                $script:partsReads++
+                if ($script:partsReads -eq 1) {
+                    throw [System.Windows.Automation.ElementNotAvailableException]::new()
+                }
+                [pscustomobject]@{ Root = $script:root }
+            }
+            function Test-ElementWithin($Child, $Root) { $true }
+            function Assert-VisibleBounds($Element, $Span, [string] $Description) { }
+            $script:phase = 'fake'
+            $script:window = [pscustomobject]@{ Current = [pscustomobject]@{
+                BoundingRectangle = [System.Windows.Rect]::new(0, 0, 1000, 1000)
+            } }
+
+            $state = Assert-DetailTabStrip 'Fake details' 'Tabs' @('One', 'Two')
+
+            function Get-DialogParts {
+                throw [InvalidOperationException]::new('not animation')
+            }
+            $unexpectedThrown = $false
+            try {
+                Assert-DetailTabStrip 'Broken details' 'Tabs' @('One', 'Two')
+            } catch [InvalidOperationException] {
+                $unexpectedThrown = $true
+            }
+            [pscustomobject]@{
+                TabsReads = $script:tabsReads
+                PartsReads = $script:partsReads
+                UnexpectedThrown = $unexpectedThrown
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Detail tab-strip probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("TabsReads").GetInt32() >= 4);
+        Assert.True(document.RootElement.GetProperty("PartsReads").GetInt32() >= 2);
+        Assert.True(document.RootElement.GetProperty("UnexpectedThrown").GetBoolean());
+    }
+
+    [Fact]
     public void SmokeFixtureIsExcludedFromReleaseAndStore()
     {
         var project = System.Xml.Linq.XDocument.Load(Path.Combine(
@@ -5662,7 +7029,7 @@ public sealed class NativeSmokeRuntimeTests
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "ShellSource", "ContainerDetailsDialog.xaml.cs"));
         Assert.Matches(@"#if PODWIN_UI_SMOKE\s+NativeSmokeRuntime.Instance.CopyInspectText\(getText\(\)\);\s+" +
-            @"copied = true;\s+#else\s+copied = ClipboardCopy.TryCopy\(WindowsClipboardWriter.Instance, getText,\s+" +
+            @"return true;\s+#else\s+return ClipboardCopy.TryCopy\(WindowsClipboardWriter.Instance, getText,\s+" +
             @"ClipboardCopy.ForInspect\(\)\);\s+#endif", source);
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(source, @"NativeSmokeRuntime\."));
     }
@@ -5842,6 +7209,7 @@ public sealed class NativeSmokeRuntimeTests
     {
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+        source = source.ReplaceLineEndings("\n");
         var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.PrerequisiteRetryArgument}'";
         Assert.Contains("if ($PrerequisiteRetry) { " + argument + " }", source, StringComparison.Ordinal);
         var preflight = source.IndexOf("'Test-UiSmokePayload.ps1')", StringComparison.Ordinal);
@@ -5900,6 +7268,644 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("Wait-VisiblePageContent $pageName $page[1]", arm64,
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task MaximizedPaneGapUsesTheTextScaledOpenPaneWidth()
+    {
+        var script = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains(
+            "$paneEdgeDip = $paneRect.Left / $scale.Rasterization +",
+            script, StringComparison.Ordinal);
+        Assert.Contains(
+            "(Get-NavigationPaneOpenWidth $scale.Text)",
+            script, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "$paneEdgeDip = $paneRect.Left / $scale.Rasterization + 220",
+            script, StringComparison.Ordinal);
+
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-NavigationPaneOpenWidth"],
+            """
+            [pscustomobject]@{
+                Text100 = Get-NavigationPaneOpenWidth 1
+                Text150 = Get-NavigationPaneOpenWidth 1.5
+                Text200 = Get-NavigationPaneOpenWidth 2
+            } | ConvertTo-Json -Compress
+            """);
+        Assert.True(run.ExitCode == 0,
+            $"Navigation pane width probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal(220, document.RootElement.GetProperty("Text100").GetDouble());
+        Assert.Equal(270, document.RootElement.GetProperty("Text150").GetDouble());
+        Assert.Equal(320, document.RootElement.GetProperty("Text200").GetDouble());
+    }
+
+    [Fact]
+    public async Task RowBodyPointerPointUsesTheLeftEdgeLeftToRight()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-RowBodyPointerPoint"],
+            """
+            $RightToLeft = $false
+            $p = Get-RowBodyPointerPoint ([pscustomobject]@{ Left = 100; Top = 50; Width = 600; Height = 40 })
+            "$($p.X),$($p.Y)"
+            """
+        );
+        Assert.True(run.ExitCode == 0,
+            $"Row body pointer point probe failed: {run.Output}\n{run.Error}");
+        Assert.Equal("112,70", run.Output.Trim());
+    }
+
+    [Fact]
+    public async Task RowBodyPointerPointUsesTheRightEdgeRightToLeft()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-RowBodyPointerPoint"],
+            """
+            $RightToLeft = $true
+            $p = Get-RowBodyPointerPoint ([pscustomobject]@{ Left = 100; Top = 50; Width = 600; Height = 40 })
+            "$($p.X),$($p.Y)"
+            """
+        );
+        Assert.True(run.ExitCode == 0,
+            $"Row body pointer point probe failed: {run.Output}\n{run.Error}");
+        Assert.Equal("688,70", run.Output.Trim());
+    }
+
+    [Fact]
+    public async Task RowDoubleClickPinsAimAtTheFlowAwareRowBody()
+    {
+        var script = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+
+        Assert.Equal(0, Regex.Count(script, @"Invoke-PointerDoubleClick \(\[int\]\(\$\w+\.Left \+ 12\)\)"));
+
+        var contract = """
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref]$tokens, [ref]$errors)
+            if ($errors.Count -ne 0) {
+                throw "Harness parse failed: $($errors -join '; ')"
+            }
+
+            function Test-WriteTarget($Node, $Name) {
+                if ($Node -is [System.Management.Automation.Language.VariableExpressionAst]) {
+                    $targetName = $Node.VariablePath.UserPath -replace '^(?:local|private):', ''
+                    return $targetName -ieq $Name
+                }
+                if ($Node -is [System.Management.Automation.Language.ConvertExpressionAst]) {
+                    return Test-WriteTarget $Node.Child $Name
+                }
+                if ($Node -is [System.Management.Automation.Language.ParenExpressionAst]) {
+                    foreach ($element in @($Node.Pipeline.PipelineElements)) {
+                        if ($element -is [System.Management.Automation.Language.CommandExpressionAst] -and
+                            (Test-WriteTarget $element.Expression $Name)) {
+                            return $true
+                        }
+                    }
+                    return $false
+                }
+                if ($Node -is [System.Management.Automation.Language.ArrayLiteralAst]) {
+                    foreach ($element in @($Node.Elements)) {
+                        if (Test-WriteTarget $element $Name) {
+                            return $true
+                        }
+                    }
+                }
+                return $false
+            }
+
+            function Test-VariableWrite($Node, $Name) {
+                if ($Node -is [System.Management.Automation.Language.AssignmentStatementAst]) {
+                    return Test-WriteTarget $Node.Left $Name
+                }
+                if ($Node -is [System.Management.Automation.Language.ForEachStatementAst]) {
+                    return Test-WriteTarget $Node.Variable $Name
+                }
+                return $false
+            }
+
+            $helpers = @($ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                    $node.Name -ieq 'Get-RowBodyPointerPoint'
+            }, $true))
+            if ($helpers.Count -ne 1) {
+                throw "Helper uniqueness check failed at line $($ast.Extent.StartLineNumber): expected exactly one Get-RowBodyPointerPoint function, found $($helpers.Count)"
+            }
+
+            $volumeScopes = @($ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                    $node.Name -ieq 'Assert-VolumesJourney'
+            }, $true))
+            if ($volumeScopes.Count -ne 1) {
+                throw "Volume scope check failed: expected exactly one Assert-VolumesJourney function, found $($volumeScopes.Count)"
+            }
+            $volume = $volumeScopes[0]
+
+            $volumeCalls = @($volume.Body.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -ceq 'Invoke-PointerDoubleClick'
+            }, $true) | Where-Object {
+                (($_.Extent.Text -replace '\s+', ' ').Trim()) -ceq
+                    'Invoke-PointerDoubleClick $volumeRowPoint.X $volumeRowPoint.Y'
+            })
+            if ($volumeCalls.Count -ne 1) {
+                $bad = @($volume.Body.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.CommandAst] -and
+                        $node.GetCommandName() -ceq 'Invoke-PointerDoubleClick'
+                }, $true) | Select-Object -First 1)
+                $line = if ($bad.Count -ne 0) { $bad[0].Extent.StartLineNumber } else { $volume.Extent.StartLineNumber }
+                throw "Volume call check failed at line ${line}: expected exactly one canonical Invoke-PointerDoubleClick $volumeRowPoint.X $volumeRowPoint.Y"
+            }
+            $volumeCall = $volumeCalls[0]
+
+            $volumeAssignments = @($volume.Body.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst] -or
+                    $node -is [System.Management.Automation.Language.ForEachStatementAst]
+            }, $true) | Where-Object {
+                Test-VariableWrite $_ 'volumeRowPoint'
+            })
+            if ($volumeAssignments.Count -ne 1) {
+                $lines = if ($volumeAssignments.Count -ne 0) {
+                    ($volumeAssignments | ForEach-Object { $_.Extent.StartLineNumber }) -join ', '
+                } else { $volume.Extent.StartLineNumber }
+                throw "Volume point assignment check failed at line(s) ${lines}: expected exactly one write to volumeRowPoint"
+            }
+            $volumePoint = $volumeAssignments[0]
+            $volumePointRight = (($volumePoint.Right.Extent.Text -replace '\s+', ' ').Trim())
+            if ($volumePointRight -cne 'Get-RowBodyPointerPoint $smokeVolumeBounds') {
+                throw "Volume point assignment right-side check failed at line $($volumePoint.Extent.StartLineNumber): $($volumePoint.Extent.Text)"
+            }
+            if ($volumePoint.Extent.StartOffset -ge $volumeCall.Extent.StartOffset) {
+                throw "Volume assignment order check failed at line $($volumePoint.Extent.StartLineNumber): point assignment must start before call"
+            }
+
+            $volumeBounds = @($volume.Body.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst]
+            }, $true) | Where-Object {
+                (($_.Extent.Text -replace '\s+', ' ').Trim()) -ceq
+                    '$smokeVolumeBounds = $smokeVolume.Current.BoundingRectangle'
+            })
+            if ($volumeBounds.Count -ne 1) {
+                $bad = if ($volumeBounds.Count -ne 0) { $volumeBounds[0] } else { $volume }
+                throw "Volume bounds order check failed at line $($bad.Extent.StartLineNumber): expected exactly one canonical smokeVolume bounds assignment"
+            }
+            if ($volumeBounds[0].Extent.StartOffset -ge $volumePoint.Extent.StartOffset) {
+                throw "Volume bounds order check failed at line $($volumeBounds[0].Extent.StartLineNumber): bounds assignment must precede point assignment"
+            }
+            $volumeBoundsAssignments = @($volume.Body.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst] -or
+                    $node -is [System.Management.Automation.Language.ForEachStatementAst]
+            }, $true) | Where-Object {
+                Test-VariableWrite $_ 'smokeVolumeBounds'
+            })
+            if ($volumeBoundsAssignments.Count -ne 1) {
+                $lines = if ($volumeBoundsAssignments.Count -ne 0) {
+                    ($volumeBoundsAssignments | ForEach-Object { $_.Extent.StartLineNumber }) -join ', '
+                } else { $volume.Extent.StartLineNumber }
+                throw "Volume bounds exclusivity check failed at line(s) ${lines}: expected exactly one write to smokeVolumeBounds"
+            }
+
+            $imageWaits = @($ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -ceq 'Wait-ForUi'
+            }, $true) | Where-Object {
+                $_.CommandElements | Where-Object {
+                    $_ -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
+                        $_.Value -ceq 'the smoke image row before double-tap'
+                }
+            })
+            if ($imageWaits.Count -ne 1) {
+                throw "Image start anchor check failed: expected exactly one Wait-ForUi anchor for 'the smoke image row before double-tap', found $($imageWaits.Count)"
+            }
+            $imageDetailsWaits = @($ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -ceq 'Wait-ForUi'
+            }, $true) | Where-Object {
+                $_.CommandElements | Where-Object {
+                    $_ -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
+                        $_.Value -ceq 'Image details after a row double-tap'
+                }
+            })
+            if ($imageDetailsWaits.Count -ne 1) {
+                throw "Image end anchor check failed: expected exactly one Wait-ForUi anchor for 'Image details after a row double-tap', found $($imageDetailsWaits.Count)"
+            }
+            $windowStart = $imageWaits[0].Extent.EndOffset
+            $windowEnd = $imageDetailsWaits[0].Extent.StartOffset
+
+            $imageCalls = @($ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -ceq 'Invoke-PointerDoubleClick'
+            }, $true) | Where-Object {
+                $_.Extent.StartOffset -ge $windowStart -and
+                    $_.Extent.EndOffset -le $windowEnd -and
+                    (($_.Extent.Text -replace '\s+', ' ').Trim()) -ceq
+                        'Invoke-PointerDoubleClick $imageRowPoint.X $imageRowPoint.Y'
+            })
+            if ($imageCalls.Count -ne 1) {
+                $line = if ($imageCalls.Count -ne 0) { $imageCalls[0].Extent.StartLineNumber } else { $imageWaits[0].Extent.StartLineNumber }
+                throw "Image call check failed at line ${line}: window must contain exactly one canonical Invoke-PointerDoubleClick $imageRowPoint.X $imageRowPoint.Y"
+            }
+            $imageCall = $imageCalls[0]
+
+            $imageAssignments = @($ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst] -or
+                    $node -is [System.Management.Automation.Language.ForEachStatementAst]
+            }, $true) | Where-Object {
+                $_.Extent.StartOffset -ge $windowStart -and $_.Extent.EndOffset -le $windowEnd
+            } | Where-Object {
+                Test-VariableWrite $_ 'imageRowPoint'
+            })
+            if ($imageAssignments.Count -ne 1) {
+                $lines = if ($imageAssignments.Count -ne 0) {
+                    ($imageAssignments | ForEach-Object { $_.Extent.StartLineNumber }) -join ', '
+                } else { $imageWaits[0].Extent.StartLineNumber }
+                throw "Image point assignment check failed at line(s) ${lines}: window must contain exactly one write to imageRowPoint"
+            }
+            $imagePoint = $imageAssignments[0]
+            $imagePointRight = (($imagePoint.Right.Extent.Text -replace '\s+', ' ').Trim())
+            if ($imagePointRight -cne 'Get-RowBodyPointerPoint $rowBounds') {
+                throw "Image point assignment right-side check failed at line $($imagePoint.Extent.StartLineNumber): $($imagePoint.Extent.Text)"
+            }
+            if ($imagePoint.Extent.StartOffset -ge $imageCall.Extent.StartOffset) {
+                throw "Image assignment order check failed at line $($imagePoint.Extent.StartLineNumber): point assignment must start before call"
+            }
+
+            $imageBounds = @($ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst]
+            }, $true) | Where-Object {
+                $_.Extent.StartOffset -ge $windowStart -and $_.Extent.EndOffset -le $windowEnd -and
+                    (($_.Extent.Text -replace '\s+', ' ').Trim()) -ceq
+                        '$rowBounds = $imageRow.Current.BoundingRectangle'
+            })
+            if ($imageBounds.Count -ne 1) {
+                throw "Image bounds order check failed at line $($imageWaits[0].Extent.StartLineNumber): window must contain exactly one canonical rowBounds assignment"
+            }
+            if ($imageBounds[0].Extent.StartOffset -ge $imagePoint.Extent.StartOffset) {
+                throw "Image bounds order check failed at line $($imageBounds[0].Extent.StartLineNumber): bounds assignment must precede point assignment"
+            }
+            $imageBoundsAssignments = @($ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst] -or
+                    $node -is [System.Management.Automation.Language.ForEachStatementAst]
+            }, $true) | Where-Object {
+                $_.Extent.StartOffset -ge $windowStart -and $_.Extent.EndOffset -le $windowEnd
+            } | Where-Object {
+                Test-VariableWrite $_ 'rowBounds'
+            })
+            if ($imageBoundsAssignments.Count -ne 1) {
+                $lines = if ($imageBoundsAssignments.Count -ne 0) {
+                    ($imageBoundsAssignments | ForEach-Object { $_.Extent.StartLineNumber }) -join ', '
+                } else { $imageWaits[0].Extent.StartLineNumber }
+                throw "Image bounds exclusivity check failed at line(s) ${lines}: window must contain exactly one write to rowBounds"
+            }
+
+            foreach ($site in @(
+                @{ Name = 'Volume'; Scope = $volume.Body; Root = $volume.Body; Call = $volumeCall; Point = $volumePoint; Start = $volume.Extent.StartOffset; End = $volumeCall.Extent.StartOffset }
+            )) {
+                foreach ($pin in @($site.Call, $site.Point)) {
+                    $ancestor = $pin.Parent
+                    while ($null -ne $ancestor -and $ancestor -ne $site.Root) {
+                        if ($ancestor -isnot [System.Management.Automation.Language.PipelineAst] -and
+                            $ancestor -isnot [System.Management.Automation.Language.StatementBlockAst] -and
+                            $ancestor -isnot [System.Management.Automation.Language.NamedBlockAst]) {
+                            throw "$($site.Name) liveness check failed at line $($pin.Extent.StartLineNumber): ancestor $($ancestor.GetType().Name) is not live"
+                        }
+                        $ancestor = $ancestor.Parent
+                    }
+                }
+                $terminators = @($site.Scope.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.ReturnStatementAst] -or
+                        $node -is [System.Management.Automation.Language.ThrowStatementAst] -or
+                        $node -is [System.Management.Automation.Language.ExitStatementAst] -or
+                        $node -is [System.Management.Automation.Language.BreakStatementAst] -or
+                        $node -is [System.Management.Automation.Language.ContinueStatementAst]
+                }, $true) | Where-Object {
+                    $_.Extent.StartOffset -ge $site.Start -and $_.Extent.StartOffset -lt $site.End
+                } | Where-Object {
+                    $node = $_
+                    if ($node -is [System.Management.Automation.Language.ExitStatementAst]) { $true }
+                    else {
+                        $nearestScriptBlock = $null
+                        $ancestor = $node.Parent
+                        while ($null -ne $ancestor -and $ancestor -ne $site.Root) {
+                            if ($ancestor -is [System.Management.Automation.Language.ScriptBlockAst]) {
+                                $nearestScriptBlock = $ancestor
+                                break
+                            }
+                            $ancestor = $ancestor.Parent
+                        }
+                        $waitUiScriptBlock = $false
+                        if ($null -ne $nearestScriptBlock) {
+                            $ancestor = $nearestScriptBlock.Parent
+                            while ($null -ne $ancestor -and $ancestor -ne $site.Root) {
+                                if ($ancestor -is [System.Management.Automation.Language.CommandAst]) {
+                                    $waitUiScriptBlock =
+                                        $ancestor.GetCommandName() -ceq 'Wait-ForUi'
+                                    break
+                                }
+                                $ancestor = $ancestor.Parent
+                            }
+                        }
+                        -not $waitUiScriptBlock
+                    }
+                })
+                $badTerminators = @($terminators | Where-Object {
+                    $node = $_
+                    if ($node -isnot [System.Management.Automation.Language.ThrowStatementAst]) { $true }
+                    else {
+                        $allowedThrow = $false
+                        foreach ($ifNode in @($site.Scope.FindAll({
+                            param($candidate)
+                            $candidate -is [System.Management.Automation.Language.IfStatementAst]
+                        }, $true))) {
+                            foreach ($clause in @($ifNode.Clauses)) {
+                                foreach ($statement in $clause.Item2.Statements) {
+                                    if ($statement -is [System.Management.Automation.Language.ThrowStatementAst] -and
+                                        $statement.Extent.StartOffset -eq $node.Extent.StartOffset) {
+                                        $condition = (($clause.Item1.Extent.Text -replace '\s+', ' ').Trim())
+                                        $constantCondition =
+                                            $condition -ceq '$true' -or
+                                            $condition -ceq '1' -or
+                                            $condition -ceq '-not $false'
+                                        $allowedThrow = -not $constantCondition
+                                    }
+                                }
+                            }
+                        }
+                        -not $allowedThrow
+                    }
+                })
+                if ($badTerminators.Count -ne 0) {
+                    $bad = $badTerminators[0]
+                    throw "$($site.Name) preceding terminator check failed at line $($bad.Extent.StartLineNumber): $($bad.Extent.Text)"
+                }
+            }
+
+            $imageTry = @($ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.TryStatementAst] -and
+                    $node.Extent.StartOffset -le $imageCall.Extent.StartOffset -and
+                    $node.Extent.EndOffset -ge $imageCall.Extent.EndOffset
+            }, $true))
+            if ($imageTry.Count -ne 1) {
+                throw "Image liveness check failed at line $($imageCall.Extent.StartLineNumber): expected exactly one enclosing TryStatementAst"
+            }
+            $imageRoot = $imageTry[0].Body
+            foreach ($pin in @($imageCall, $imagePoint)) {
+                $ancestor = $pin.Parent
+                while ($null -ne $ancestor -and $ancestor -ne $imageRoot) {
+                    if ($ancestor -isnot [System.Management.Automation.Language.PipelineAst] -and
+                        $ancestor -isnot [System.Management.Automation.Language.StatementBlockAst] -and
+                        $ancestor -isnot [System.Management.Automation.Language.NamedBlockAst] -and
+                        $ancestor -isnot [System.Management.Automation.Language.TryStatementAst]) {
+                        throw "Image liveness check failed at line $($pin.Extent.StartLineNumber): ancestor $($ancestor.GetType().Name) is not live"
+                    }
+                    $ancestor = $ancestor.Parent
+                }
+            }
+            $imageTerminators = @($imageRoot.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.ReturnStatementAst] -or
+                    $node -is [System.Management.Automation.Language.ThrowStatementAst] -or
+                    $node -is [System.Management.Automation.Language.ExitStatementAst] -or
+                    $node -is [System.Management.Automation.Language.BreakStatementAst] -or
+                    $node -is [System.Management.Automation.Language.ContinueStatementAst]
+            }, $true) | Where-Object {
+                $_.Extent.StartOffset -ge $windowStart -and $_.Extent.StartOffset -lt $imageCall.Extent.StartOffset
+            })
+            $badImageTerminators = @($imageTerminators | Where-Object {
+                $node = $_
+                if ($node -isnot [System.Management.Automation.Language.ThrowStatementAst]) { $true }
+                else {
+                    $allowedThrow = $false
+                    foreach ($ifNode in @($imageRoot.FindAll({
+                        param($candidate)
+                        $candidate -is [System.Management.Automation.Language.IfStatementAst]
+                    }, $true))) {
+                        foreach ($clause in @($ifNode.Clauses)) {
+                            foreach ($statement in $clause.Item2.Statements) {
+                                if ($statement -is [System.Management.Automation.Language.ThrowStatementAst] -and
+                                    $statement.Extent.StartOffset -eq $node.Extent.StartOffset) {
+                                    $condition = (($clause.Item1.Extent.Text -replace '\s+', ' ').Trim())
+                                    $constantCondition =
+                                        $condition -ceq '$true' -or
+                                        $condition -ceq '1' -or
+                                        $condition -ceq '-not $false'
+                                    $allowedThrow = -not $constantCondition
+                                }
+                            }
+                        }
+                    }
+                    -not $allowedThrow
+                }
+            })
+            if ($badImageTerminators.Count -ne 0) {
+                $bad = $badImageTerminators[0]
+                throw "Image preceding terminator check failed at line $($bad.Extent.StartLineNumber): $($bad.Extent.Text)"
+            }
+            """;
+
+        var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(
+            Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        start.Environment["PODWIN_HARNESS"] = Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+        foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", contract })
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using var process = System.Diagnostics.Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        await process.WaitForExitAsync(cancellation.Token);
+        Assert.True(
+            process.ExitCode == 0,
+            $"PowerShell 5.1 row double-click AST contract failed:\n{await error}\n{await output}");
+    }
+
+    [Fact]
+    public void AddedNativeHarnessPinsArePreserved()
+    {
+        var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory,
+            "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var containerDetails = FunctionBody(script, "function Assert-ContainerDetails {");
+
+        Assert.Contains("Wait-ConsentPrimaryWithoutSessionFlyout 'Check state consent'",
+            script, StringComparison.Ordinal);
+        Assert.Contains("Assert-VisibleBounds $connect $viewport 'EnvironmentSessionConnect_69'",
+            script, StringComparison.Ordinal);
+        Assert.Contains("$row = $null", script, StringComparison.Ordinal);
+        Assert.Contains("$depth -lt 16", script, StringComparison.Ordinal);
+        Assert.Contains("[System.Windows.Automation.ControlType]::Group",
+            script, StringComparison.Ordinal);
+        Assert.Contains(
+            "throw 'The environment session Connect action was not contained by a discoverable session row.'",
+            script, StringComparison.Ordinal);
+        Assert.Contains("Save-DetailsScreenshot 'environment-session-row'",
+            script, StringComparison.Ordinal);
+        Assert.Contains("MEASURED: $destination PageTitle-to-pane gap=$($gapDip.ToString('F1')) DIP",
+            script, StringComparison.Ordinal);
+        Assert.Matches(@"if \(\[Math\]::Abs\(\$gapDip - 24\) -gt 4\)", script);
+        Assert.Contains("$pane = Wait-ForUi { By-Id 'ShellNavigation' }", script, StringComparison.Ordinal);
+        Assert.Contains("MEASURED: Settings last-item bottom clearance=$($bottomGapDip.ToString('F1')) DIP",
+            script, StringComparison.Ordinal);
+        Assert.Matches(@"if \(\$bottomGapDip -lt 8\)", script);
+        Assert.Contains(
+            "$inspectWidthDelta = [Math]::Abs($inspectCardWidth - $overviewCardWidth)",
+            containerDetails, StringComparison.Ordinal);
+        Assert.Contains("if ($inspectWidthDelta -gt 1) {", containerDetails,
+            StringComparison.Ordinal);
+        Assert.Contains("if ($environmentCardWidth -gt $inspectContainerWidth) {",
+            containerDetails, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-TextElementFits $revealLabel 'Container details Reveal environment values label'",
+            containerDetails, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-VisibleBounds $revealLabel $environmentCard.Current.BoundingRectangle `",
+            containerDetails, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-NativeSmokeTextElementFits $revealLabel 'Container details Reveal environment values label'",
+            containerDetails, StringComparison.Ordinal);
+        Assert.Contains(
+            "throw \"Container details Inspect width $inspectCardWidth DIP differs from Overview width $overviewCardWidth DIP by $inspectWidthDelta DIP.\"",
+            containerDetails, StringComparison.Ordinal);
+        var probe = FunctionBody(script, "function Assert-NativeSmokeTextLayoutProbe(");
+        Assert.Contains(
+            "$uiaWidthDip = $UiWidthPixels / $scale",
+            probe, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ([Math]::Abs($uiaWidthDip - $renderedWidth) -gt 2) {",
+            probe, StringComparison.Ordinal);
+        Assert.Contains(
+            "throw \"$Label UIA width $uiaWidthDip DIP does not match rendered width $renderedWidth DIP.\"",
+            probe, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($LineCount -le 1 -and $naturalWidth -gt ($renderedWidth + 1)) {",
+            probe, StringComparison.Ordinal);
+        Assert.Contains(
+            "throw \"$Label natural width $naturalWidth DIP exceeds rendered width $renderedWidth DIP on one line.\"",
+            probe, StringComparison.Ordinal);
+        var pseudoDetails = FunctionBody(script, "function Assert-PseudoLocaleContainerDetails {");
+        Assert.Contains(
+            "$action = Wait-InViewport { By-Id $actionId } \"pseudo $actionId\"",
+            pseudoDetails, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-VisibleBounds $action $window.Current.BoundingRectangle \"pseudo $actionId\"",
+            pseudoDetails, StringComparison.Ordinal);
+        Assert.Contains(
+            "$revealLabel = Wait-InViewport {\n" +
+            "                By-Id 'ContainerDetailsRevealLabel'\n" +
+            "            } 'pseudo Reveal environment values label'",
+            pseudoDetails, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-NativeSmokeTextElementFits $revealLabel 'pseudo Reveal environment values label'",
+            pseudoDetails, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-VisibleBounds $revealLabel $card.Current.BoundingRectangle `\n" +
+            "                'pseudo Reveal environment values label'",
+            pseudoDetails, StringComparison.Ordinal);
+        Assert.Contains("Save-DetailsScreenshot 'pseudo-details-inspect-environment'",
+            pseudoDetails, StringComparison.Ordinal);
+        Assert.Contains("Initialize-KeyboardInput\n    Initialize-PointerInput\n    (Wait-ForUi", script, StringComparison.Ordinal);
+        var volumeJourney = FunctionBody(script, "function Assert-VolumesJourney");
+        Assert.DoesNotContain("$smokeVolume.SetFocus()", volumeJourney, StringComparison.Ordinal);
+        Assert.Matches(@"Assert-FocusedId \$smokeVolume\.Current\.AutomationId 'keyboard focus returned to the double-clicked volume row'",
+            volumeJourney);
+        Assert.Contains("PASS: double-clicking the Images row More button opened no dialog",
+            script, StringComparison.Ordinal);
+        Assert.Contains("Pointer double-clicking the image row More button added an image-inspect trace",
+            script, StringComparison.Ordinal);
+        Assert.Contains("Get-VolumeInspectCount",
+            script, StringComparison.Ordinal);
+        Assert.Contains("Pointer double-clicking a volume row did not add exactly one volume-inspect trace",
+            script, StringComparison.Ordinal);
+        Assert.Contains("keyboard focus returned to the double-clicked volume row",
+            script, StringComparison.Ordinal);
+        var doubleClickTrace = volumeJourney.IndexOf(
+            "$doubleClickTrace = \"$volumeTrace,gate:Inspect,info,volume-inspect,volume-details:closed\"",
+            StringComparison.Ordinal);
+        Assert.True(doubleClickTrace >= 0, "the double-click trace must be explicit");
+        var downstreamJourney = volumeJourney[doubleClickTrace..];
+        Assert.Contains("Assert-Calls 3 $doubleClickTrace", downstreamJourney,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("Assert-Calls 3 $volumeTrace", downstreamJourney,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "$deleteTrace = \"$doubleClickTrace,gate:Inspect,info,volume-inspect,volume-details:closed\"",
+            downstreamJourney, StringComparison.Ordinal);
+        Assert.Contains(
+            "Get-ExpectedUiText (Get-ResourceValue 'SessionSetupDialog.Title')",
+            script, StringComparison.Ordinal);
+        Assert.Contains(
+            "(Get-ExpectedUiText (Get-ResourceValue 'ShellConnectTitle')) -f 'UI smoke'",
+            volumeJourney, StringComparison.Ordinal);
+        Assert.Contains("Get-FilterEdit 'VolumesSearch' $volumeFilterName", volumeJourney,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "Wait-ForUi { Visible-Name 'Connect to UI smoke?' } 'volume connection consent'",
+            volumeJourney, StringComparison.Ordinal);
+        Assert.Contains("By-Id 'ImagePullSignpost'",
+            script, StringComparison.Ordinal);
+        Assert.Contains("MEASURED: image pull signpost card=$dialogCardBounds;",
+            script, StringComparison.Ordinal);
+        Assert.Contains("uniqueTops.Count -lt 2",
+            script, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'VolumesSearch.PlaceholderText'",
+            volumeJourney, StringComparison.Ordinal);
+        Assert.Contains(
+            "PASS: pseudo-locale Volumes Filter placeholder is localized and visible.",
+            volumeJourney, StringComparison.Ordinal);
+        Assert.DoesNotContain("Current.Name -cne $volumeFilterName",
+            volumeJourney, StringComparison.Ordinal);
+        Assert.Contains("pseudo-locale volume details header",
+            script, StringComparison.Ordinal);
+
+        var badge = FunctionBody(script, "function Assert-SessionFlyoutBadge(");
+        Assert.DoesNotContain(".IndexOf(", badge, StringComparison.Ordinal);
+        Assert.Contains("Get-ExpectedUiText (Get-ResourceValue 'SessionCapabilityBadgeName')",
+            badge, StringComparison.Ordinal);
+        Assert.Contains("$pseudoBadge = Get-ExpectedUiText $Expected",
+            badge, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'SessionStatusConnected'",
+            badge, StringComparison.Ordinal);
+        Assert.Contains("if ($observed -ceq $pseudoBadge) { return }",
+            badge, StringComparison.Ordinal);
+        Assert.Contains(
+            "Get-ResourceValue 'SessionCapabilityBadgeName'",
+            badge, StringComparison.Ordinal);
+
+        var dialog = XDocument.Load(RepoFile("src", "PodWin.App", "ImagePullDialog.xaml"));
+        var signpost = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagePullSignpost");
+        Assert.Equal("ImagePullSignpost", (string?)signpost.Attribute("AutomationProperties.AutomationId"));
+        Assert.Contains("By-Id 'ImagePullSignpost'", script, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -5964,7 +7970,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal("--native-smoke-language", NativeSmokeRuntime.LanguageArgument);
         Assert.Equal("qps-ploc", NativeSmokeRuntime.PseudoLocaleTag);
 
-        var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var script = File.ReadAllText(Path.Combine(
+            SourceTree.Root(), "tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         var argument =
             $"$startInfo.Arguments = ($startInfo.Arguments + ' {NativeSmokeRuntime.PseudoLocaleArgument}').Trim()";
         var preflight = script.IndexOf("'Test-UiSmokePayload.ps1')", StringComparison.Ordinal);
@@ -6003,6 +8010,12 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("By-Id 'ImageDetailsEnvironmentValue'", imageEnvironment, StringComparison.Ordinal);
         Assert.Contains("Assert-VisibleBounds $masked $list.Current.BoundingRectangle",
             imageEnvironment, StringComparison.Ordinal);
+        Assert.Contains("$masked = Wait-InViewport", imageEnvironment, StringComparison.Ordinal);
+        Assert.Contains("the Image details Reveal control in qps-ploc", imageEnvironment,
+            StringComparison.Ordinal);
+        Assert.Contains("$reveal = Wait-InViewport", imageEnvironment, StringComparison.Ordinal);
+        Assert.Contains("MEASURED: qps-ploc image environment masked bounds", imageEnvironment,
+            StringComparison.Ordinal);
         Assert.Contains(
             "\"/root/data[@name='SensitiveValueRedacted']/value\"",
             imageEnvironment, StringComparison.Ordinal);
@@ -6022,7 +8035,7 @@ public sealed class NativeSmokeRuntimeTests
         var agentSandboxes = FunctionBody(script, "function Assert-AgentSandboxesJourney {");
         Assert.Contains("Get-ResourceValue 'AgentSandboxCaptionDeadline'", agentSandboxes,
             StringComparison.Ordinal);
-        Assert.Contains("if ($PseudoLocale) { $captionFormat = Get-PseudoText $captionFormat }",
+        Assert.Contains("$captionFormat = Get-ExpectedUiText (Get-ResourceValue 'AgentSandboxCaptionDeadline')",
             agentSandboxes, StringComparison.Ordinal);
         Assert.Contains("$captionFormat.IndexOf('{0}', [StringComparison]::Ordinal)",
             agentSandboxes, StringComparison.Ordinal);
@@ -6418,6 +8431,8 @@ public sealed class NativeSmokeRuntimeTests
             "Select-Navigation 'NavigateContainers' 'Containers after late owned-session termination'",
             body, StringComparison.Ordinal);
         Assert.Contains("By-Id 'ContainersStaleSnapshotWarning'", body, StringComparison.Ordinal);
+        Assert.Contains("Save-DetailsScreenshot 'containers-stale-banner'", body,
+            StringComparison.Ordinal);
         Assert.Contains("SetScrollPercent", body, StringComparison.Ordinal);
         Assert.Contains(
             "Select-Navigation 'NavigateContainers' \"stale Containers in $theme\"",
@@ -6506,6 +8521,338 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void ImagesHarnessPinsPseudoLocaleMenuFocusAndSingleLineHeaders()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var pseudo = FunctionBody(source, "function Assert-PseudoLocaleImageEnvironmentFit {");
+        Assert.Contains("$smokeRow = Get-SelectionItemFromAncestor", pseudo, StringComparison.Ordinal);
+        Assert.Contains("Close-Dialog 'pseudo image details' 'ImagesRowActions_' -OpenerPrefix -GoneId 'ImageDetailsTabs'",
+            pseudo, StringComparison.Ordinal);
+        Assert.Contains("PASS: qps-ploc Image details opened from the row menu, closed, and restored focus to its row menu button.",
+            pseudo, StringComparison.Ordinal);
+
+        var headers = FunctionBody(source, "function Assert-ImageHeaderSingleLine(");
+        Assert.Contains("$singleLineMaxDip = 24 * $HeaderScale.Text", headers,
+            StringComparison.Ordinal);
+        Assert.Contains("Where-Object { $_.Value -gt $singleLineMaxDip }", headers,
+            StringComparison.Ordinal);
+        Assert.Contains("if ($wrapped.Count -gt 0)", headers, StringComparison.Ordinal);
+        Assert.Contains("throw \"Images headers exceeded one caption line:", headers,
+            StringComparison.Ordinal);
+        Assert.Contains("MEASURED: Images headers single-line limit=", headers,
+            StringComparison.Ordinal);
+        Assert.Contains("PASS: every ImagesColumn header rendered on one line within the caption-line height limit.",
+            headers, StringComparison.Ordinal);
+        var alignment = FunctionBody(source, "function Assert-InventoryHeaderColumnsAligned(");
+        Assert.Equal(1, alignment.Split("Get-NativeScale").Length - 1);
+        Assert.Contains("Assert-ImageHeaderSingleLine $imageHeaderLineHeights $headerScale",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "$imageHeaderLineHeights[$column.Header] =\n" +
+            "                $headerBounds.Height / $headerScale.Rasterization",
+            alignment, StringComparison.Ordinal);
+
+        var large = FunctionBody(source, "function Assert-LargeInventory {");
+        Assert.Contains("Assert-PinnedInventory 'Images' 'ImageInventoryHeader' 'ImageInventory'",
+            large, StringComparison.Ordinal);
+        Assert.Contains("Assert-InventoryHeaderColumnsAligned 'ImageInventoryHeader'", source,
+            StringComparison.Ordinal);
+    }
+    [Fact]
+    public void ImagePullHarnessPinsSignpostBoundsAndCapture()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var body = FunctionBody(source, "function Assert-ImagePullJourney {");
+        Assert.Contains("Wait-ForUi { By-Id 'ImagePullSignpost' }", body, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(body,
+            @"Wait-ForUi \{ By-Id 'ImagePullSignpost' \}", RegexOptions.CultureInvariant));
+        Assert.Contains("$dialogCardBounds = $dialogParts.Host.Current.BoundingRectangle",
+            body, StringComparison.Ordinal);
+        Assert.DoesNotContain("$dialogParts.Root.Current.BoundingRectangle", body,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-VisibleBounds $signpost $dialogCardBounds 'the image pull signpost in the dialog card' -UseRoundingTolerance",
+            body, StringComparison.Ordinal);
+        Assert.Contains(
+            "$overlaps = Assert-ImagePullSignpostNoOverlap `\n" +
+            "        $signpostBounds $referenceBounds $reviewBounds $closeBounds",
+            body, StringComparison.Ordinal);
+        Assert.Contains(
+            "overlaps=$($overlaps.Reference),$($overlaps.Review),$($overlaps.Close).",
+            body, StringComparison.Ordinal);
+        Assert.Contains("MEASURED: image pull signpost card=$dialogCardBounds;", body,
+            StringComparison.Ordinal);
+        Assert.Contains("PASS: image pull signpost is fully inside the dialog card and does not overlap the reference box or dialog buttons.",
+            body, StringComparison.Ordinal);
+        Assert.Contains("uniqueTops.Count -lt 2", body, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(body,
+            @"Save-DetailsScreenshot 'image-pull-signpost'", RegexOptions.CultureInvariant));
+        Assert.DoesNotContain("Save-DetailsScreenshot 'image-pull-signpost-light'", body,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("$overlapsReference =",
+            body, StringComparison.Ordinal);
+        Assert.DoesNotContain("$overlapsButtons =",
+            body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ImagePullHarnessPinsRealOverlapCallByAst()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-ImagePullSignpostNoOverlap"],
+            """
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref] $tokens, [ref] $errors)
+            if ($errors.Count -ne 0) { throw ($errors | Out-String) }
+            $journey = $ast.Find({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                    $node.Name -ceq 'Assert-ImagePullJourney'
+            }, $true)
+            if (-not $journey) { throw 'Assert-ImagePullJourney was not found.' }
+            $assignments = @($journey.Body.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                    $node.Left.Extent.Text -ceq '$overlaps'
+            }, $true))
+            if ($assignments.Count -ne 1) {
+                throw "Expected one overlap result assignment, found $($assignments.Count)."
+            }
+            $commands = @($assignments[0].Right.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -ceq 'Assert-ImagePullSignpostNoOverlap'
+            }, $true))
+            if ($commands.Count -ne 1) {
+                throw "Expected the real overlap call, found $($commands.Count)."
+            }
+            $members = @($journey.Body.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.MemberExpressionAst] -and
+                    $node.Expression.Extent.Text -ceq '$overlaps'
+            }, $true) | ForEach-Object { $_.Member.Value } | Sort-Object)
+            [pscustomobject]@{
+                Arguments = @($commands[0].CommandElements | Select-Object -Skip 1 |
+                    ForEach-Object { $_.Extent.Text })
+                Members = $members
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Image pull overlap AST pin failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal(
+            ["$signpostBounds", "$referenceBounds", "$reviewBounds", "$closeBounds"],
+            document.RootElement.GetProperty("Arguments").EnumerateArray()
+                .Select(value => value.GetString()));
+        Assert.Equal(
+            ["Close", "Reference", "Review"],
+            document.RootElement.GetProperty("Members").EnumerateArray()
+                .Select(value => value.GetString()));
+    }
+
+    [Fact]
+    public async Task ImagePullHarnessPinsVisibleBoundsToleranceDelegationByAst()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-VisibleBounds", "Test-BoundsInViewport", "Test-RectInside"],
+            """
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref] $tokens, [ref] $errors)
+            if ($errors.Count -ne 0) { throw ($errors | Out-String) }
+            $visible = $ast.Find({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                    $node.Name -ceq 'Test-VisibleBounds'
+            }, $true)
+            if (-not $visible) { throw 'Test-VisibleBounds was not found.' }
+            $commands = @($visible.Body.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -ceq 'Test-BoundsInViewport'
+            }, $true))
+            if ($commands.Count -ne 1) {
+                throw "Expected one bounds helper call, found $($commands.Count)."
+            }
+            $returns = @($visible.Body.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.ReturnStatementAst]
+            }, $true) | ForEach-Object { $_.Extent.Text } | Sort-Object)
+            [pscustomobject]@{
+                Arguments = @($commands[0].CommandElements | Select-Object -Skip 1 |
+                    ForEach-Object { $_.Extent.Text })
+                Returns = $returns
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Visible bounds delegation AST pin failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal(
+            ["$bounds", "$ViewportRect", "-UseRoundingTolerance:$UseRoundingTolerance"],
+            document.RootElement.GetProperty("Arguments").EnumerateArray()
+                .Select(value => value.GetString()));
+        Assert.Equal(
+            ["return $false", "return Test-BoundsInViewport $bounds $ViewportRect -UseRoundingTolerance:$UseRoundingTolerance"],
+            document.RootElement.GetProperty("Returns").EnumerateArray()
+                .Select(value => value.GetString()));
+    }
+
+    [Fact]
+    public async Task ImagePullSignpostRoundingToleranceRejectsOutsideBounds()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-BoundsInViewport", "Test-RectInside"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $card = [System.Windows.Rect]::new(685, 411, 549, 150)
+            [pscustomobject]@{
+                OnePixelStrict = Test-BoundsInViewport `
+                    ([System.Windows.Rect]::new(686, 534, 549, 16)) $card
+                OnePixelTolerant = Test-BoundsInViewport `
+                    ([System.Windows.Rect]::new(686, 534, 549, 16)) $card -UseRoundingTolerance
+                TwoPixelsRightTolerant = Test-BoundsInViewport `
+                    ([System.Windows.Rect]::new(687, 534, 549, 16)) $card -UseRoundingTolerance
+                TwoPixelsBottomTolerant = Test-BoundsInViewport `
+                    ([System.Windows.Rect]::new(685, 545, 549, 18)) $card -UseRoundingTolerance
+                EmptyStrict = Test-BoundsInViewport ([System.Windows.Rect]::Empty) $card
+                EmptyTolerant = Test-BoundsInViewport `
+                    ([System.Windows.Rect]::Empty) $card -UseRoundingTolerance
+                InsideStrict = Test-BoundsInViewport `
+                    ([System.Windows.Rect]::new(685, 534, 549, 16)) $card
+                InsideTolerant = Test-BoundsInViewport `
+                    ([System.Windows.Rect]::new(685, 534, 549, 16)) $card -UseRoundingTolerance
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Image pull tolerance behavior failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.False(document.RootElement.GetProperty("OnePixelStrict").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("OnePixelTolerant").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("TwoPixelsRightTolerant").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("TwoPixelsBottomTolerant").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("EmptyStrict").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("EmptyTolerant").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("InsideStrict").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("InsideTolerant").GetBoolean());
+    }
+
+    [Fact]
+    public async Task ImagePullSignpostOverlapGuardRejectsSyntheticIntersection()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-ImagePullSignpostNoOverlap"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $cases = @(
+                @(
+                    [System.Windows.Rect]::new(0, 0, 10, 10),
+                    [System.Windows.Rect]::new(5, 5, 10, 10),
+                    [System.Windows.Rect]::new(20, 20, 10, 10),
+                    [System.Windows.Rect]::new(30, 30, 10, 10)),
+                @(
+                    [System.Windows.Rect]::new(0, 0, 10, 10),
+                    [System.Windows.Rect]::new(20, 20, 10, 10),
+                    [System.Windows.Rect]::new(5, 5, 10, 10),
+                    [System.Windows.Rect]::new(30, 30, 10, 10)),
+                @(
+                    [System.Windows.Rect]::new(0, 0, 10, 10),
+                    [System.Windows.Rect]::new(20, 20, 10, 10),
+                    [System.Windows.Rect]::new(30, 30, 10, 10),
+                    [System.Windows.Rect]::new(5, 5, 10, 10)))
+            $caught = @()
+            foreach ($case in $cases) {
+                try {
+                    Assert-ImagePullSignpostNoOverlap $case[0] $case[1] $case[2] $case[3] |
+                        Out-Null
+                    $caught += '<none>'
+                }
+                catch {
+                    $caught += $_.Exception.Message
+                }
+            }
+            [pscustomobject]@{ Caught = $caught } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Image pull overlap guard failed: {run.Output}\n{run.Error}");
+        Assert.Contains(
+            "Image pull signpost overlaps dialog content: reference=True; review=False; close=False.",
+            run.Output, StringComparison.Ordinal);
+        Assert.Contains(
+            "Image pull signpost overlaps dialog content: reference=False; review=True; close=False.",
+            run.Output, StringComparison.Ordinal);
+        Assert.Contains(
+            "Image pull signpost overlaps dialog content: reference=False; review=False; close=True.",
+            run.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ImagePullSignpostOverlapGuardRejectsEmptyBounds()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-ImagePullSignpostNoOverlap"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $empty = [System.Windows.Rect]::Empty
+            $valid = [System.Windows.Rect]::new(0, 0, 10, 10)
+            $cases = @(
+                @($empty, $valid, $valid, $valid),
+                @($valid, $empty, $valid, $valid),
+                @($valid, $valid, $empty, $valid),
+                @($valid, $valid, $valid, $empty))
+            $caught = @()
+            foreach ($case in $cases) {
+                try {
+                    Assert-ImagePullSignpostNoOverlap $case[0] $case[1] $case[2] $case[3] |
+                        Out-Null
+                    $caught += '<none>'
+                }
+                catch {
+                    $caught += $_.Exception.Message
+                }
+            }
+            [pscustomobject]@{ Caught = $caught } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Image pull empty bounds guard failed: {run.Output}\n{run.Error}");
+        foreach (var name in new[] { "signpost", "reference", "review", "close" })
+            Assert.Contains(
+                $"Image pull signpost overlap check requires positive {name} bounds.",
+                run.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ImageHeaderGuardRejectsSyntheticWrappedHeader()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-ImageHeaderSingleLine"],
+            """
+            try {
+                Assert-ImageHeaderSingleLine `
+                    ([ordered]@{ Repository = 19.0; Actions = 24.1 }) `
+                    ([pscustomobject]@{ Text = 1.0 })
+                $caught = '<none>'
+            }
+            catch {
+                $caught = $_.Exception.Message
+            }
+            [pscustomobject]@{ Caught = $caught } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Image header guard failed: {run.Output}\n{run.Error}");
+        Assert.Contains("MEASURED: Images headers single-line limit=24 DIP;", run.Output,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Images headers exceeded one caption line: Actions=24.1DIP; limit=24 DIP.",
+            run.Output, StringComparison.Ordinal);
+    }
+    [Fact]
     public void ImagePullHarnessPinsTruthfulContainersStaleWarning()
     {
         var source = File.ReadAllText(Path.Combine(
@@ -6516,11 +8863,10 @@ public sealed class NativeSmokeRuntimeTests
             "Select-Navigation 'NavigateContainers' 'Containers after owned image pull'",
             body, StringComparison.Ordinal);
         Assert.Contains(
-            "$pullStaleWarning.Current.Name.Contains('An image pull may have changed this inventory')",
+            "$containersStale = Get-ExpectedUiText (Get-ResourceValue 'ContainersStaleSnapshotAfterPull')",
             body, StringComparison.Ordinal);
         Assert.Contains(
-            "if ($pullStaleWarning.Current.Name.StartsWith('Session stopped', " +
-            "[StringComparison]::Ordinal) -or",
+            "$pullStaleWarning.Current.Name.StartsWith($containersStalePrefix,",
             body, StringComparison.Ordinal);
         Assert.Contains(
             "if ([string]::IsNullOrWhiteSpace($pullStaleWarning.Current.Name))",
@@ -6584,8 +8930,9 @@ public sealed class NativeSmokeRuntimeTests
         var discover = journey.IndexOf("Invoke-Button 'DiscoverButton'", StringComparison.Ordinal);
         Assert.True(disconnect >= 0 && discover > disconnect,
             "the connected owner must be explicitly detached before Discover becomes available");
-        Assert.Contains("Assert-SessionFlyoutBadge 'Detached · Running'", journey,
-            StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-SessionFlyoutBadge (Get-ResourceValue 'SessionFlyoutBadgeDetachedRunning')",
+            journey, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -6948,13 +9295,19 @@ public sealed class NativeSmokeRuntimeTests
                 $CloseDialogRepeatCount = 1
                 $TimeoutSeconds = $WatchdogTimeoutSeconds
 
+                [Console]::Error.WriteLine("STEP before-start " + [DateTime]::UtcNow.ToString('HH:mm:ss.fff'))
+                [Console]::Error.Flush()
                 Start-CloseWithDialogWatchdog
+                [Console]::Error.WriteLine("STEP after-start " + [DateTime]::UtcNow.ToString('HH:mm:ss.fff'))
+                [Console]::Error.Flush()
                 if ($Mode -eq 'NoFile') {
                     if ($script:closeWithDialogWatchdog) {
                         Stop-CloseWithDialogWatchdog
                         throw 'The non-File invocation armed the watchdog.'
                     }
                     [Console]::Out.WriteLine('WATCHDOG_NOT_ARMED')
+                    [Console]::Error.WriteLine("STEP before-return-nofile " + [DateTime]::UtcNow.ToString('HH:mm:ss.fff'))
+                    [Console]::Error.Flush()
                     return
                 }
 
@@ -6970,9 +9323,13 @@ public sealed class NativeSmokeRuntimeTests
                     Stop-CloseWithDialogWatchdog
                     Start-Sleep -Seconds 4
                     [Console]::Out.WriteLine('NORMAL_CLOSE_WAITED')
+                    [Console]::Error.WriteLine("STEP before-return-normal " + [DateTime]::UtcNow.ToString('HH:mm:ss.fff'))
+                    [Console]::Error.Flush()
                     return
                 }
 
+                [Console]::Error.WriteLine("STEP before-start-sleep-hang " + [DateTime]::UtcNow.ToString('HH:mm:ss.fff'))
+                [Console]::Error.Flush()
                 Start-Sleep -Seconds 12
                 throw 'The armed watchdog did not expire.'
             '@
@@ -6994,10 +9351,13 @@ public sealed class NativeSmokeRuntimeTests
         }
 
         var implementationPaths = new List<string>();
+        var timeline = new List<string>();
+        var testStart = Stopwatch.StartNew();
         try
         {
             foreach (var host in hosts)
             {
+                var hostFileName = Path.GetFileName(host);
                 var implementationPath = Path.Combine(
                     AppContext.BaseDirectory,
                     $"close-watchdog-implementation-{Guid.NewGuid():N}.ps1");
@@ -7023,17 +9383,24 @@ public sealed class NativeSmokeRuntimeTests
                 using var extraction = System.Diagnostics.Process.Start(extract)!;
                 var extractionOutput = extraction.StandardOutput.ReadToEndAsync();
                 var extractionError = extraction.StandardError.ReadToEndAsync();
+                var extractionStarted = testStart.ElapsedMilliseconds;
                 try
                 {
                     await extraction.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
                 }
                 catch (TimeoutException)
                 {
-                    await StopExactProcessAsync(extraction);
-                    throw;
+                    var elapsed = testStart.ElapsedMilliseconds - extractionStarted;
+                    timeline.Add($"{hostFileName} extract start={extractionStarted} elapsed={elapsed}ms timeout");
+                    var message = await BuildTimeoutMessageAsync(
+                        hostFileName, "extract", elapsed, extraction, extractionOutput,
+                        extractionError, timeline);
+                    throw new TimeoutException(message);
                 }
+                timeline.Add($"{hostFileName} extract start={extractionStarted} elapsed={testStart.ElapsedMilliseconds - extractionStarted}ms exit={extraction.ExitCode}");
+                var extractedText = (await extractionOutput) + (await extractionError);
                 Assert.True(extraction.ExitCode == 0,
-                    (await extractionOutput) + (await extractionError));
+                    $"Host: {hostFileName}; mode: extract; timeline:\n{FormatTimeline(timeline)}\n{extractedText}");
 
                 foreach (var mode in new[] { "Hang", "Normal", "NoFile" })
                 {
@@ -7076,45 +9443,66 @@ public sealed class NativeSmokeRuntimeTests
                         using var process = System.Diagnostics.Process.Start(start)!;
                         var outputTask = process.StandardOutput.ReadToEndAsync();
                         var errorTask = process.StandardError.ReadToEndAsync();
+                        var modeStarted = testStart.ElapsedMilliseconds;
                         try
                         {
-                            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+                            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(90));
                         }
                         catch (TimeoutException)
                         {
-                            if (!process.HasExited)
-                            {
-                                process.Kill();
-                                await process.WaitForExitAsync();
-                            }
-
-                            throw;
+                            var elapsed = testStart.ElapsedMilliseconds - modeStarted;
+                            timeline.Add($"{hostFileName} {mode} start={modeStarted} elapsed={elapsed}ms timeout");
+                            var message = await BuildTimeoutMessageAsync(
+                                hostFileName, mode, elapsed, process, outputTask,
+                                errorTask, timeline);
+                            throw new TimeoutException(message);
                         }
+                        timeline.Add($"{hostFileName} {mode} start={modeStarted} elapsed={testStart.ElapsedMilliseconds - modeStarted}ms exit={process.ExitCode}");
 
                         var combined = (await outputTask) + (await errorTask);
                         if (mode == "Hang")
                         {
-                            Assert.Equal(1, process.ExitCode);
-                            Assert.Contains(
-                                "Native smoke failed: watchdog expired after 3 seconds.",
-                                combined, StringComparison.Ordinal);
-                            await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+                            Assert.True(process.ExitCode == 1,
+                                $"Host: {hostFileName}; mode: {mode}; timeline:\n{FormatTimeline(timeline)}\n{combined}");
+                            Assert.True(
+                                combined.Contains(
+                                    "Native smoke failed: watchdog expired after 3 seconds.",
+                                    StringComparison.Ordinal),
+                                $"Host: {hostFileName}; mode: {mode}; timeline:\n{FormatTimeline(timeline)}\n{combined}");
+                            AssertWatchdogExpiredWithinBound(
+                                hostFileName,
+                                combined,
+                                DateTime.UtcNow,
+                                TimeSpan.FromSeconds(10));
+                            try
+                            {
+                                await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+                            }
+                            catch (TimeoutException)
+                            {
+                                throw new TimeoutException(
+                                    $"Host: {hostFileName}; mode: {mode}; elapsed: 5000ms; target process remained alive.\n" +
+                                    $"Timeline:\n{FormatTimeline(timeline)}");
+                            }
                             Assert.True(child.HasExited,
-                                $"{Path.GetFileName(host)} watchdog left its target alive.");
+                                $"{hostFileName} watchdog left its target alive.\nHost: {hostFileName}; mode: {mode}; timeline:\n{FormatTimeline(timeline)}");
                         }
                         else
                         {
-                            Assert.True(process.ExitCode == 0, combined);
+                            Assert.True(process.ExitCode == 0,
+                                $"Host: {hostFileName}; mode: {mode}; timeline:\n{FormatTimeline(timeline)}\n{combined}");
                             Assert.DoesNotContain("Native smoke failed: watchdog expired",
                                 combined, StringComparison.Ordinal);
-                            Assert.Contains(mode == "Normal"
-                                ? "NORMAL_CLOSE_WAITED"
-                                : "WATCHDOG_NOT_ARMED", combined, StringComparison.Ordinal);
+                            Assert.True(
+                                combined.Contains(
+                                    mode == "Normal" ? "NORMAL_CLOSE_WAITED" : "WATCHDOG_NOT_ARMED",
+                                    StringComparison.Ordinal),
+                                $"Host: {hostFileName}; mode: {mode}; timeline:\n{FormatTimeline(timeline)}\n{combined}");
                         }
 
                         sibling.Refresh();
                         Assert.False(sibling.HasExited,
-                            $"{Path.GetFileName(host)} watchdog killed the unrelated sibling.");
+                            $"{hostFileName} watchdog killed the unrelated sibling.\nHost: {hostFileName}; mode: {mode}; timeline:\n{FormatTimeline(timeline)}");
                         var simulationLogPrefix = Environment.GetEnvironmentVariable(
                             "PODWIN_WATCHDOG_SIMULATION_LOG_PREFIX");
                         if (!string.IsNullOrWhiteSpace(simulationLogPrefix))
@@ -7408,6 +9796,21 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Assert-ButtonAbsentOrDisabled 'ReconnectOwnedSessionButton'", body, StringComparison.Ordinal);
         Assert.Contains("By-Id 'PrerequisiteCheckAgain'", body, StringComparison.Ordinal);
         Assert.Contains("Wait-InViewport", body, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-ButtonAbsentOrDisabled 'FirstRunCheckAgain'",
+            body, StringComparison.Ordinal);
+        Assert.Contains(
+            "'PrerequisiteCheckAgain', 'FirstRunCheckAgain'",
+            body, StringComparison.Ordinal);
+        Assert.Contains("$accentRetryActions.Count -ne 1", body, StringComparison.Ordinal);
+        Assert.Contains(
+            "PrerequisiteRetry exposed $($accentRetryActions.Count) Check again accent actions; expected exactly one.",
+            body, StringComparison.Ordinal);
+        Assert.Contains("if (By-Id 'ContainersEmptyStateTitle')", body,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "throw 'The prerequisite panel left the redundant Containers blocked empty-state block visible.'",
+            body, StringComparison.Ordinal);
         Assert.DoesNotContain("Assert-VisibleBounds $checkAgain $window.Current.BoundingRectangle", body, StringComparison.Ordinal);
         Assert.DoesNotContain("Invoke-Button 'PrerequisiteCheckAgain'", body, StringComparison.Ordinal);
         var focus = body.IndexOf("$keyboardTarget.SetFocus()", StringComparison.Ordinal);
@@ -7793,13 +10196,96 @@ public sealed class NativeSmokeRuntimeTests
         var widthBody = FunctionBody(source, "function Assert-SessionFlyoutContentWidth(");
         Assert.Contains("Find-VisibleSessionFlyoutElement 'SessionPicker'", widthBody, StringComparison.Ordinal);
         Assert.Contains("Find-VisibleSessionFlyoutElement 'SessionFlyout'", widthBody, StringComparison.Ordinal);
+        Assert.Contains("Find-VisibleSessionFlyoutElement 'SessionFlyoutScroll'", widthBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("Find-VisibleSessionFlyoutElement 'DiscoverButton'", widthBody, StringComparison.Ordinal);
         Assert.Contains("$pickerCapDip = $contentCapDip + 0.5", widthBody, StringComparison.Ordinal);
         Assert.Contains("$pickerDip -gt $pickerCapDip", widthBody, StringComparison.Ordinal);
         Assert.Contains("$contentCapDip = 420.0", widthBody, StringComparison.Ordinal);
+        Assert.Contains("$contentMeasuredCapDip = $contentCapDip + 0.5", widthBody, StringComparison.Ordinal);
+        Assert.Contains("$contentDip -gt $contentMeasuredCapDip", widthBody, StringComparison.Ordinal);
+        Assert.Contains("$presenterChromeMinPerSideDip = 16.0", widthBody, StringComparison.Ordinal);
+        Assert.Contains("$presenterChromeMaxPerSideDip = 20.0", widthBody, StringComparison.Ordinal);
+        Assert.Contains("$presenterChromeSymmetryToleranceDip = 1.0", widthBody, StringComparison.Ordinal);
         Assert.Contains("$widthToleranceDip = 1.0", widthBody, StringComparison.Ordinal);
         Assert.Contains(
-            "$contentCapDip + $presenterPaddingAllowanceDip + $widthToleranceDip",
+            "$presenterBorderPaddingLeftDip = ($contentRect.Left - $presenterRect.Left) / $scale",
             widthBody, StringComparison.Ordinal);
+        Assert.Contains(
+            "$presenterBorderPaddingRightDip = ($presenterRect.Right - $contentRect.Right) / $scale",
+            widthBody, StringComparison.Ordinal);
+        Assert.Contains(
+            "$presenterBorderPaddingDip = $presenterBorderPaddingLeftDip + $presenterBorderPaddingRightDip",
+            widthBody, StringComparison.Ordinal);
+        Assert.Contains("$presenterBorderPaddingLeftDip -lt $presenterChromeMinPerSideDip", widthBody, StringComparison.Ordinal);
+        Assert.Contains("$presenterBorderPaddingRightDip -lt $presenterChromeMinPerSideDip", widthBody, StringComparison.Ordinal);
+        Assert.Contains("$presenterBorderPaddingLeftDip -gt $presenterChromeMaxPerSideDip", widthBody, StringComparison.Ordinal);
+        Assert.Contains("$presenterBorderPaddingRightDip -gt $presenterChromeMaxPerSideDip", widthBody, StringComparison.Ordinal);
+        Assert.Contains(
+            "[Math]::Abs($presenterBorderPaddingLeftDip - $presenterBorderPaddingRightDip) -gt $presenterChromeSymmetryToleranceDip",
+            widthBody, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(
+            widthBody,
+            @"^\s*\$presenterAllowanceDip = \$contentCapDip \+ \$presenterBorderPaddingDip\s*$",
+            RegexOptions.Multiline));
+        Assert.Single(Regex.Matches(
+            widthBody,
+            @"^\s*\$presenterAllowanceDip\s*(?:[+\-*/%]?=|\+\+|--)",
+            RegexOptions.Multiline));
+        Assert.Contains("""[Console]::Error.WriteLine("SessionFlyoutContentWidthFailed; $widthDetails")""", widthBody, StringComparison.Ordinal);
+        Assert.Contains("""[Console]::Error.WriteLine("SessionFlyoutPickerWidthFailed; $widthDetails")""", widthBody, StringComparison.Ordinal);
+        Assert.Contains("""[Console]::Error.WriteLine("SessionFlyoutChromeWidthFailed; $widthDetails")""", widthBody, StringComparison.Ordinal);
+        Assert.Contains("""[Console]::Error.WriteLine("SessionFlyoutPresenterWidthFailed; $widthDetails")""", widthBody, StringComparison.Ordinal);
+        Assert.Contains(
+            "BorderPaddingDip=$presenterBorderPaddingDip",
+            widthBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("(2 * 16) + 1", widthBody, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("18", "420", "18", "420", "PASS", "")]
+    [InlineData("17", "420", "18", "420", "PASS", "")]
+    [InlineData("18", "420.5", "18", "420.5", "PASS", "")]
+    [InlineData("18", "421", "18", "420", "THROW Probe SessionFlyout content is 421 DIP wide", "SessionFlyoutContentWidthFailed;")]
+    [InlineData("18", "420", "18", "421", "THROW Probe SessionPicker is 421 DIP wide", "SessionFlyoutPickerWidthFailed;")]
+    [InlineData("15", "420", "18", "420", "THROW Probe SessionFlyout presenter chrome is implausible", "SessionFlyoutChromeWidthFailed;")]
+    [InlineData("18", "420", "15", "420", "THROW Probe SessionFlyout presenter chrome is implausible", "SessionFlyoutChromeWidthFailed;")]
+    [InlineData("20.75", "420", "20", "420", "THROW Probe SessionFlyout presenter chrome is implausible", "SessionFlyoutChromeWidthFailed;")]
+    [InlineData("20", "420", "20.75", "420", "THROW Probe SessionFlyout presenter chrome is implausible", "SessionFlyoutChromeWidthFailed;")]
+    [InlineData("16.5", "420", "19", "420", "THROW Probe SessionFlyout presenter chrome is implausible", "SessionFlyoutChromeWidthFailed;")]
+    public async Task SessionFlyoutWidthGuardsRunAsExecutedControlFlow(
+        string leftChromeDip, string contentDip, string rightChromeDip, string pickerDip,
+        string expectedResult, string expectedDiagnostic)
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-SessionFlyoutContentWidth"],
+            $$"""
+            Add-Type -Namespace PodWinSmoke -Name FlyoutDpi -MemberDefinition 'public static uint GetDpiForWindow(System.IntPtr window) { return 144; }'
+            $process = [pscustomobject]@{ MainWindowHandle = [IntPtr]::Zero }
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) { & $Condition }
+            $scale = 1.5
+            $presenterLeft = 100 * $scale
+            $contentLeft = $presenterLeft + {{leftChromeDip}} * $scale
+            $contentRight = $contentLeft + {{contentDip}} * $scale
+            $presenterRight = $contentRight + {{rightChromeDip}} * $scale
+            $pickerRight = $contentLeft + {{pickerDip}} * $scale
+            $rects = @{
+                SessionFlyout = [pscustomobject]@{ Left = $presenterLeft; Right = $presenterRight; Width = $presenterRight - $presenterLeft }
+                SessionFlyoutScroll = [pscustomobject]@{ Left = $contentLeft; Right = $contentRight; Width = $contentRight - $contentLeft }
+                SessionPicker = [pscustomobject]@{ Left = $contentLeft; Right = $pickerRight; Width = $pickerRight - $contentLeft }
+            }
+            function Find-VisibleSessionFlyoutElement([string] $AutomationId) {
+                [pscustomobject]@{ Current = [pscustomobject]@{ BoundingRectangle = $rects[$AutomationId] } }
+            }
+            try { Assert-SessionFlyoutContentWidth 'Probe'; 'RESULT=PASS' } catch { "RESULT=THROW $($_.Exception.Message)" }
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Session flyout width probe failed: {run.Output}\n{run.Error}");
+        Assert.Contains($"RESULT={expectedResult}", run.Output, StringComparison.Ordinal);
+        var diagnostics = Regex.Matches(run.Error, @"SessionFlyout\w+WidthFailed;").Select(match => match.Value).ToArray();
+        if (expectedDiagnostic.Length == 0)
+            Assert.Empty(diagnostics);
+        else
+            Assert.Equal(new[] { expectedDiagnostic }, diagnostics);
     }
 
     [Fact]
@@ -7936,7 +10422,13 @@ public sealed class NativeSmokeRuntimeTests
 
         Assert.DoesNotContain("$texts[", alignment, StringComparison.Ordinal);
         Assert.Contains(
-            "if ($HeaderId -ceq 'ImageInventoryHeader') {\n        $script:imageHeaderLineHeights = @{}\n    }",
+            "if ($HeaderId -ceq 'ImageInventoryHeader') {\n" +
+            "        $script:imageHeaderLineHeights = @{}\n" +
+            "        $imageHeaderLineHeights = @{}",
+            alignment, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "$script:imageHeaderLineHeights = @{}\n    }\n" +
+            "    if ($HeaderId -ceq 'ImageInventoryHeader')",
             alignment, StringComparison.Ordinal);
         Assert.DoesNotContain("if (-not $script:imageHeaderLineHeights)", alignment,
             StringComparison.Ordinal);
@@ -7965,6 +10457,37 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void ImagesVisibleRowMinimumUsesViewportAndOnscreenActionProof()
+    {
+        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var assertion = FunctionBody(source, "function Assert-ImageRealizedRowMinimum(");
+
+        Assert.Contains("Get-RealizedListItems $List", assertion, StringComparison.Ordinal);
+        Assert.Contains(
+            "$viewport = $List.Current.BoundingRectangle",
+            assertion, StringComparison.Ordinal);
+        Assert.Contains("Test-VisibleBounds $_ $viewport", assertion, StringComparison.Ordinal);
+        Assert.Contains(
+            $"Find-DescendantByIdPrefix $row '{ImageRowKeys.ActionsPrefix}'",
+            assertion, StringComparison.Ordinal);
+        Assert.Contains("Test-VisibleBounds $action $viewport", assertion,
+            StringComparison.Ordinal);
+        Assert.Contains("Rows = $visibleRows", assertion, StringComparison.Ordinal);
+        Assert.Contains("$visibleRows.Count -ge $Minimum", assertion, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($visibleRows.Count -ge $Minimum -and $visibleAction) {",
+            assertion, StringComparison.Ordinal);
+        Assert.Contains("TextScale=", assertion, StringComparison.Ordinal);
+        Assert.DoesNotContain("Text200", assertion, StringComparison.Ordinal);
+        Assert.Equal(2, Regex.Count(source,
+            @"Assert-ImageRealizedRowMinimum \$imageList \d+ '[^']+'",
+            RegexOptions.CultureInvariant));
+        Assert.DoesNotContain("LargeInventory Images Text200", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("900x640 Text200", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ImageInventoryRowLookupsResolveTheListItemInsteadOfACell()
     {
         var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
@@ -7973,6 +10496,14 @@ public sealed class NativeSmokeRuntimeTests
         Assert.DoesNotContain("By-Name 'smoke'", source, StringComparison.Ordinal);
         Assert.Equal(5, Regex.Count(
             source, @"Find-RowByText \$\w+ 'smoke'", RegexOptions.CultureInvariant));
+        var openTagDialog = FunctionBody(source, "function Open-ImageTagDialog(");
+        Assert.Contains("foreach ($item in Get-RealizedListItems $imageList)", openTagDialog,
+            StringComparison.Ordinal);
+        Assert.Contains("if ((Get-RowTexts $item) -contains 'smoke')", openTagDialog,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Scroll-ElementIntoView $item 'the source image row'\n                return $item",
+            openTagDialog, StringComparison.Ordinal);
         Assert.Contains(
             "Assert-InventoryHeaderColumnsAligned 'ImageInventoryHeader' $imageList $imageRow",
             source, StringComparison.Ordinal);
@@ -8378,6 +10909,188 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task CommandPaletteHarnessAcceptsTenConnectedRowsEndingWithRefreshInventory()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-CommandPaletteDefaultResultsFit"],
+            """
+            $PseudoLocale = $false
+            $list = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 0; Width = 600; Height = 300 }
+                }
+            }
+            $rows = @(0..7 | ForEach-Object {
+                [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        Name = "Result $_"
+                        IsOffscreen = $false
+                        BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 0; Width = 600; Height = 30 }
+                    }
+                }
+            })
+            $rows += [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    Name = 'Open user guide'
+                    IsOffscreen = $false
+                    BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 240; Width = 600; Height = 40 }
+                }
+            }
+            $rows += [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    Name = 'Refresh inventory'
+                    IsOffscreen = $false
+                    BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 280; Width = 600; Height = 40 }
+                }
+            }
+            function By-Id([string] $Id) { $list }
+            function Get-PaletteResults { @($rows) }
+            function Wait-ForUi([scriptblock] $Probe, [string] $Description) {
+                $result = & $Probe
+                if (-not $result) { throw "$Description did not become available." }
+                $result
+            }
+            function Get-UiDiagnosticValue([scriptblock] $Probe) { & $Probe }
+            function Test-RectInside($Inner, $Outer) { $true }
+            function Get-NativeScale {
+                [pscustomobject]@{ Text = 1.0; TextText = '1.00' }
+            }
+
+            Assert-CommandPaletteDefaultResultsFit 'Default' -Connected
+            """
+        );
+
+        Assert.Equal(0, run.ExitCode);
+        Assert.Contains(
+            "has all 10 default result rows fully inside the results list viewport; last='Refresh inventory'",
+            run.Output,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CommandPaletteHarnessRejectsNineRowsWhenConnected()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-CommandPaletteDefaultResultsFit"],
+            """
+            $PseudoLocale = $false
+            $list = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 0; Width = 600; Height = 300 }
+                }
+            }
+            $rows = @(0..7 | ForEach-Object {
+                [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        Name = "Result $_"
+                        IsOffscreen = $false
+                        BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 0; Width = 600; Height = 30 }
+                    }
+                }
+            })
+            $rows += [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    Name = 'Open user guide'
+                    IsOffscreen = $false
+                    BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 240; Width = 600; Height = 40 }
+                }
+            }
+            function By-Id([string] $Id) { $list }
+            function Get-PaletteResults { @($rows) }
+            function Wait-ForUi([scriptblock] $Probe, [string] $Description) {
+                $result = & $Probe
+                if (-not $result) { throw "$Description did not become available." }
+                $result
+            }
+            function Get-UiDiagnosticValue([scriptblock] $Probe) { & $Probe }
+            function Test-RectInside($Inner, $Outer) { $true }
+            function Get-NativeScale {
+                [pscustomobject]@{ Text = 1.0; TextText = '1.00' }
+            }
+
+            Assert-CommandPaletteDefaultResultsFit 'Default' -Connected
+            """
+        );
+
+        Assert.NotEqual(0, run.ExitCode);
+        Assert.Contains(
+            "should contain 10 default result rows; found 9",
+            run.Error,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CommandPaletteHarnessRejectsRefreshInventoryRowWhenDisconnected()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-CommandPaletteDefaultResultsFit"],
+            """
+            $PseudoLocale = $false
+            $list = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 0; Width = 600; Height = 300 }
+                }
+            }
+            $rows = @(0..7 | ForEach-Object {
+                [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        Name = "Result $_"
+                        IsOffscreen = $false
+                        BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 0; Width = 600; Height = 30 }
+                    }
+                }
+            })
+            $rows += [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    Name = 'Open user guide'
+                    IsOffscreen = $false
+                    BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 240; Width = 600; Height = 40 }
+                }
+            }
+            $rows += [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    Name = 'Refresh inventory'
+                    IsOffscreen = $false
+                    BoundingRectangle = [pscustomobject]@{ Left = 0; Top = 280; Width = 600; Height = 40 }
+                }
+            }
+            function By-Id([string] $Id) { $list }
+            function Get-PaletteResults { @($rows) }
+            function Wait-ForUi([scriptblock] $Probe, [string] $Description) {
+                $result = & $Probe
+                if (-not $result) { throw "$Description did not become available." }
+                $result
+            }
+            function Get-UiDiagnosticValue([scriptblock] $Probe) { & $Probe }
+            function Test-RectInside($Inner, $Outer) { $true }
+            function Get-NativeScale {
+                [pscustomobject]@{ Text = 1.0; TextText = '1.00' }
+            }
+
+            Assert-CommandPaletteDefaultResultsFit 'Default'
+            """
+        );
+
+        Assert.NotEqual(0, run.ExitCode);
+        Assert.Contains(
+            "should contain 9 default result rows; found 10",
+            run.Error,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CommandPaletteHarnessExpectsRefreshInventoryOnlyOnConnectedFirstOpen()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var connectedFit = FunctionBody(source, "function Assert-CommandPaletteConnectedFirstOpenFit(");
+        Assert.Contains(
+            "Assert-CommandPaletteDefaultResultsFit \"$Theme connected 1200 x 800 first open\" -Connected",
+            connectedFit, StringComparison.Ordinal);
+        Assert.Equal(1, Regex.Count(source, @"Assert-CommandPaletteDefaultResultsFit [^\n]*-Connected"));
+    }
+
+    [Fact]
     public void CommandPaletteHarnessRunsTheDefaultFixtureByKeyboardWithZeroDispatch()
     {
         var source = File.ReadAllText(Path.Combine(
@@ -8400,7 +11113,10 @@ public sealed class NativeSmokeRuntimeTests
             "$lastName = Get-UiDiagnosticValue { $lastRow.Current.Name }",
             fit, StringComparison.Ordinal);
         Assert.Contains(
-            "$expectedLastName = if ($PseudoLocale) { Get-PseudoText 'Open user guide' } else { 'Open user guide' }",
+            "$expectedLastText = if ($Connected) { 'Refresh inventory' } else { 'Open user guide' }",
+            fit, StringComparison.Ordinal);
+        Assert.Contains(
+            "$expectedLastName = if ($PseudoLocale) { Get-PseudoText $expectedLastText } else { $expectedLastText }",
             fit, StringComparison.Ordinal);
         Assert.Contains("if ($lastName -cne $expectedLastName)", fit, StringComparison.Ordinal);
         Assert.Contains(
@@ -8430,7 +11146,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Get-ResourceValue 'CommandPaletteInventoryUnknown'", notice, StringComparison.Ordinal);
         Assert.Contains("Get-PseudoText $expected", notice, StringComparison.Ordinal);
         Assert.Contains("Assert-CommandPaletteTextFit", notice, StringComparison.Ordinal);
-        Assert.Contains("-not ($rows.Count -eq 9)", fit, StringComparison.Ordinal);
+        Assert.Contains("$expectedCount = if ($Connected) { 10 } else { 9 }", fit, StringComparison.Ordinal);
+        Assert.Contains("-not ($rows.Count -eq $expectedCount)", fit, StringComparison.Ordinal);
         Assert.Contains("Assert-CommandPaletteInventoryNotice \"$theme disconnected first open\"",
             body, StringComparison.Ordinal);
         Assert.Contains("$openButton.Current.IsEnabled", body, StringComparison.Ordinal);
@@ -8789,7 +11506,7 @@ public sealed class NativeSmokeRuntimeTests
             journey, StringComparison.Ordinal);
 
         var focusDetails = FunctionBody(source, "function Format-FocusedElementFailureDetails(");
-        Assert.Contains("if ($Focused.Current.ProcessId -eq $process.Id)", focusDetails, StringComparison.Ordinal);
+        Assert.Contains("if (Test-PodWinOwnedElement $Focused)", focusDetails, StringComparison.Ordinal);
         Assert.Contains("Id=$focusedId; Class=$focusedClass; Name=$focusedName", focusDetails,
             StringComparison.Ordinal);
         Assert.Contains("Process=other", focusDetails, StringComparison.Ordinal);
@@ -9445,31 +12162,22 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
-    public void OwnedImagePullJourneyKeepsTheExternalConnectionUntilASwitchIsAccepted()
+    public void OwnedImagePullJourneyDisconnectsBeforeConnectingTheOwnedSession()
     {
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         var journey = FunctionBody(source, "function Assert-ImagePullJourney {");
-        var externalConnect = journey.IndexOf(
-            "Assert-Calls 2 $externalConnectTrace", StringComparison.Ordinal);
-        var pendingRow = journey.IndexOf(
-            "external row after picking PodWin", externalConnect, StringComparison.Ordinal);
-        var cancel = journey.IndexOf(
-            "Wait-ConsentPrimaryWithoutSessionFlyout 'Switch session consent (cancel)'",
-            pendingRow, StringComparison.Ordinal);
-        var restored = journey.IndexOf(
-            "Switch remained visible after Cancel restored the connected picker.",
-            cancel, StringComparison.Ordinal);
-        var confirm = journey.IndexOf(
-            "Wait-ConsentPrimaryWithoutSessionFlyout 'Switch session consent (confirm)'",
-            restored, StringComparison.Ordinal);
-        var switched = journey.IndexOf("Assert-Calls 2 $switchTrace", confirm, StringComparison.Ordinal);
+        var externalConnect = journey.IndexOf("Assert-Calls 2 $externalConnectTrace", StringComparison.Ordinal);
+        var disconnect = journey.IndexOf("Invoke-Button 'DisconnectButton'", externalConnect, StringComparison.Ordinal);
+        var cleared = journey.IndexOf("PASS: ImagePull Disconnect cleared the external picker selection.",
+            disconnect, StringComparison.Ordinal);
+        var connect = journey.IndexOf("Invoke-Button 'ConnectButton'", cleared, StringComparison.Ordinal);
+        var switched = journey.IndexOf("Assert-Calls 2 $switchTrace", connect, StringComparison.Ordinal);
 
-        Assert.DoesNotContain(-1, new[] { externalConnect, pendingRow, cancel, restored, confirm, switched });
-        Assert.True(new[] { externalConnect, pendingRow, cancel, restored, confirm, switched }
-            .Zip(new[] { externalConnect, pendingRow, cancel, restored, confirm, switched }.Skip(1))
+        Assert.DoesNotContain(-1, new[] { externalConnect, disconnect, cleared, connect, switched });
+        Assert.True(new[] { externalConnect, disconnect, cleared, connect, switched }
+            .Zip(new[] { externalConnect, disconnect, cleared, connect, switched }.Skip(1))
             .All(pair => pair.First < pair.Second));
-        Assert.Contains("'SwitchSessionButton'", source, StringComparison.Ordinal);
         var accent = FunctionBody(source, "function Measure-CommandPaletteAccentFill([string] $Theme) {");
         Assert.Contains(
             "Close-Dialog 'Command palette accent reference' 'SessionStatusButton' -Escape -GoneId 'CommandPaletteSearch'",
@@ -9491,14 +12199,19 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("$pullTrace = \"$connectTrace,owned:image-pull\"", journey, StringComparison.Ordinal);
         Assert.Contains("$refreshTrace = \"$pullTrace,gate:Inventory,info,owned:containers,owned:images\"", journey,
             StringComparison.Ordinal);
-        Assert.Contains("$review.Current.Name -ne 'Review pull…'", journey, StringComparison.Ordinal);
-        Assert.Contains("$pullReference.Current.HelpText -ne \"Next, you'll confirm the image and the PodWin-owned session. Nothing downloads until you confirm.\"", journey,
+        Assert.Contains(
+            "$expectedReviewName = Get-ExpectedUiText (Get-ResourceValue 'ImagePullDialog.PrimaryButtonText')",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("Get-ExpectedUiText (", journey, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'ImagePullReference.AutomationProperties.HelpText'", journey,
             StringComparison.Ordinal);
 
-        var consent = journey.IndexOf("Visible-Name 'Pull this image?' } 'pull consent title'", StringComparison.Ordinal);
+        var consent = journey.IndexOf(
+            "Visible-Name $pullConsentTitle } 'pull consent title'", StringComparison.Ordinal);
         var decline = journey.IndexOf("Invoke-Button 'CloseButton'", consent, StringComparison.Ordinal);
         var declineTrace = journey.IndexOf("Assert-Calls 2 $connectTrace", decline, StringComparison.Ordinal);
-        var declinedStatus = journey.IndexOf("if (By-Name 'Image pull completed. Refresh inventory to see the current images.') { throw 'Declined pull reported completion.' }",
+        var declinedStatus = journey.IndexOf(
+            "if (By-Name $pullCompleted) { throw 'Declined pull reported completion.' }",
             declineTrace, StringComparison.Ordinal);
         var declinedRead = journey.IndexOf("$null = Read-OwnedStatus $declinedMessage 'declined check state (before the confirmed pull)'",
             declinedStatus, StringComparison.Ordinal);
@@ -9522,7 +12235,8 @@ public sealed class NativeSmokeRuntimeTests
         Assert.True(steps.Zip(steps.Skip(1)).All(pair => pair.First < pair.Second),
             "image pull steps must run in the harness order: decline, dispatch-free check, declined status, confirm, completion, absent, refresh, on-screen");
         Assert.DoesNotContain("Invoke-Button 'RefreshButton'", journey, StringComparison.Ordinal);
-        Assert.Contains("Refresh to include changes from the image pull", journey, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'ShellSnapshotStaleAfterPull'", journey,
+            StringComparison.Ordinal);
         Assert.Contains("-not $status -or $status.Current.IsOffscreen", journey, StringComparison.Ordinal);
 
         var fake = File.ReadAllText(RepoFile("src", "PodWin.App", "NativeSmokeRuntime.cs")).ReplaceLineEndings("\n");
@@ -9564,12 +12278,14 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("$finalTrace = \"$cancelTrace,gate:Inventory,info,owned:containers,owned:images\"", journey,
             StringComparison.Ordinal);
 
-        var resources = XDocument.Load(RepoFile("src", "PodWin.App", "Strings", "en-US", "Resources.resw"));
-        string ValueOf(string key) => resources.Root!.Elements("data")
-            .Single(element => (string?)element.Attribute("name") == key).Element("value")!.Value;
-        Assert.Contains($"$completed = '{ValueOf("ImagePullSucceeded")}'", journey, StringComparison.Ordinal);
-        Assert.Contains($"$failedNotice = '{ValueOf("OperationFailedImagePull")}'", journey, StringComparison.Ordinal);
-        Assert.Contains($"$canceledStatus = '{ValueOf("ImagePullCanceled")}'", journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "$completed = $pullCompleted", journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "$failedNotice = Get-ExpectedUiText (Get-ResourceValue 'OperationFailedImagePull')",
+            journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "$canceledStatus = Get-ExpectedUiText (Get-ResourceValue 'ImagePullCanceled')",
+            journey, StringComparison.Ordinal);
         Assert.DoesNotContain("$failedStatus", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("the image pull failure status", journey, StringComparison.Ordinal);
 
@@ -9587,7 +12303,9 @@ public sealed class NativeSmokeRuntimeTests
         var completedCalls = Step("Assert-Calls 2 $pullTrace", completedShot);
         var failBox = Step("Open-ImagePullDialog 'example.invalid/podwin/failing:fixture'", completedCalls);
         var failConsent = Step("'pull consent title (failure)'", failBox);
-        var failNotice = Step("Wait-ForUi { Visible-Name 'Operation failed' } 'visible failure outcome title'", failConsent);
+        var failNotice = Step(
+            "Wait-ForUi { Visible-Name $operationFailedTitle } 'visible failure outcome title'",
+            failConsent);
         var failMessage = Step("Wait-ForUi { By-Name $failedNotice } 'the honest image pull failure message'", failNotice);
         var failAbsent = Step("Wait-InViewport { By-Id 'ImagePullRefresh' } 'the failed pull refresh action'", failMessage);
         var failStatus = Step("'the duplicate stale inventory sentence hidden behind the failed pull outcome'", failAbsent);
@@ -9599,7 +12317,9 @@ public sealed class NativeSmokeRuntimeTests
         var declineMessage = Step("'the declined new pull draft leaves no stale outcome'", declineNotice);
         var declineCalls = Step("Assert-Calls 2 $failTrace", declineMessage);
         var cancelConfirm = Step("'pull consent title (cancel)'", declineCalls);
-        var cancelProgress = Step("Wait-ForUi { By-NamePrefix 'Downloading: latest layer' } 'the in-flight pull progress'", cancelConfirm);
+        var cancelProgress = Step(
+            "Wait-ForUi { By-NamePrefix $progressPrefix } 'the in-flight pull progress'",
+            cancelConfirm);
         var clearedNotice = Step("'the previous pull failure notice cleared on the confirmed retry'", cancelProgress);
         var inProgressShot = Step("Save-DetailsScreenshot 'image-pull-in-progress'", clearedNotice);
         var cancelInvoke = Step("Invoke-Button 'ImagePullCancel'", inProgressShot);
@@ -9753,6 +12473,218 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Save-DetailsScreenshot 'agent-operation-consent'", journey, StringComparison.Ordinal);
         Assert.Contains("agent:sandbox:create", journey, StringComparison.Ordinal);
         Assert.Contains(NativeSmokeRuntime.AgentOperationConsentArgument, harness, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EmptyPickerArgumentReportsNoExternalSessions()
+    {
+        var runtime = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.EmptyPickerArgument]);
+
+        var result = await runtime.RunAsync(["info", "--format", "json"], CancellationToken.None);
+
+        using var document = JsonDocument.Parse(result.StandardOutput);
+        Assert.Empty(document.RootElement
+            .GetProperty("Server")
+            .GetProperty("Sessions")
+            .EnumerateArray());
+        Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.EmptyPickerArgument, NativeSmokeRuntime.ConsentPreviewArgument]));
+        NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.EmptyPickerArgument, NativeSmokeRuntime.OwnedSessionArgument]);
+    }
+
+    [Fact]
+    public void EmptyPickerHarnessAssertsDiscoveryThenVisibleAccessiblePlaceholder()
+    {
+        var harness = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var assertion = FunctionBody(harness, "function Assert-EmptySessionPicker(");
+
+        Assert.DoesNotContain("SessionPickerEmptyPlaceholder", assertion, StringComparison.Ordinal);
+        Assert.Contains(
+            "[string] $TextResourceKey = 'SessionPickerNoExternalSessions'",
+            assertion, StringComparison.Ordinal);
+        Assert.Contains(
+            "$resourceLanguage = if ($Language -and $Language -ine 'qps-ploc') { $Language } else { 'en-US' }",
+            assertion,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Get-ExpectedUiText (Get-ResourceValue $TextResourceKey -Language $resourceLanguage)",
+            assertion,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Get-ResourceValue 'SessionPickerHeaderText' -Language $resourceLanguage",
+            assertion, StringComparison.Ordinal);
+        Assert.Contains("$picker.Current.IsEnabled", assertion, StringComparison.Ordinal);
+        Assert.Contains("Current.HelpText", assertion, StringComparison.Ordinal);
+        Assert.Contains("$pickerRect.IsEmpty", assertion, StringComparison.Ordinal);
+        Assert.Contains("SessionPickerHeader", assertion, StringComparison.Ordinal);
+        Assert.Contains("$pickerRect.IntersectsWith($headerRect)", assertion, StringComparison.Ordinal);
+        Assert.Contains("$visibleText.Count -ne 1", assertion, StringComparison.Ordinal);
+        var gatedStartup = harness.IndexOf("Assert-Calls 0 $startupTrace", StringComparison.Ordinal);
+        var emptyCall = harness.IndexOf(
+            "Assert-EmptySessionPicker 'Disconnected with no external sessions'",
+            gatedStartup, StringComparison.Ordinal);
+        Assert.True(gatedStartup >= 0 && emptyCall > gatedStartup);
+        Assert.Contains("--native-smoke-empty-picker", harness, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-StoppedOwnedSessionFlyout 'empty-picker owned session stopped' $true",
+            harness, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EmptyPickerHarnessHasOneAstDefinitionPerExtractedFunction()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-ResourceValue", "Get-PseudoText", "Get-ExpectedUiText", "Assert-EmptySessionPicker"],
+            """
+            $expectedNames = @(
+                'Get-ResourceValue',
+                'Get-PseudoText',
+                'Get-ExpectedUiText',
+                'Assert-EmptySessionPicker'
+            )
+            $emptyPickerTokens = $null
+            $emptyPickerErrors = $null
+            $definitionAst = [System.Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref]$emptyPickerTokens, [ref]$emptyPickerErrors)
+            if ($emptyPickerErrors.Count -ne 0) {
+                throw "Harness parse failed: $($emptyPickerErrors -join '; ')"
+            }
+            foreach ($expectedName in $expectedNames) {
+                $matches = @($definitionAst.FindAll(
+                    {
+                        param($node)
+                        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                        $node.Name.Equals($expectedName, [StringComparison]::OrdinalIgnoreCase)
+                    },
+                    $true))
+                if ($matches.Count -ne 1) {
+                    throw "$expectedName has $($matches.Count) function definitions; expected exactly one."
+                }
+            }
+            """);
+
+        Assert.True(
+            run.ExitCode == 0,
+            $"Empty picker definition pin failed: {run.Output}\n{run.Error}");
+    }
+
+    [Fact]
+    public Task EmptyPickerHarnessRejectsTheWrongName() =>
+        EmptyPicker205AssertBehaviorAsync("wrong-name", "name was");
+
+    [Fact]
+    public Task EmptyPickerHarnessRejectsAnEnabledPicker() =>
+        EmptyPicker205AssertBehaviorAsync("enabled", "must be disabled");
+
+    [Fact]
+    public Task EmptyPickerHarnessRejectsAnOverlappingHeader() =>
+        EmptyPicker205AssertBehaviorAsync("overlap", "intersects its header");
+
+    [Fact]
+    public Task EmptyPickerHarnessRejectsAPickerAboveTheHeaderBottom() =>
+        EmptyPicker205AssertBehaviorAsync("above-header", "intersects its header");
+
+    [Fact]
+    public Task EmptyPickerHarnessAcceptsPickerTopAtHeaderBottom() =>
+        EmptyPicker205AssertBehaviorAsync("top-at-header-bottom", shouldThrow: false);
+
+    [Fact]
+    public Task EmptyPickerHarnessRejectsPickerHalfPixelAboveHeaderBottom() =>
+        EmptyPicker205AssertBehaviorAsync("half-pixel-above-header", "intersects its header");
+
+    [Fact]
+    public Task EmptyPickerHarnessRejectsEnglishTextForGerman() =>
+        EmptyPicker205AssertBehaviorAsync("english-for-german", "name was", language: "de-DE");
+
+    [Fact]
+    public Task EmptyPickerHarnessAcceptsEnglishWithUnsetLanguage() =>
+        EmptyPicker205AssertBehaviorAsync("correct", language: null, shouldThrow: false);
+
+    [Fact]
+    public Task EmptyPickerHarnessPreservesPseudoLocaleText() =>
+        EmptyPicker205AssertBehaviorAsync("correct", language: null, pseudoLocale: true, shouldThrow: false);
+
+    [Fact]
+    public Task EmptyPickerHarnessAcceptsPseudoLocaleAlias() =>
+        EmptyPicker205AssertBehaviorAsync("correct", language: "qps-ploc", pseudoLocale: true, shouldThrow: false);
+
+    [Fact]
+    public Task EmptyPickerHarnessAcceptsCorrectGermanText() =>
+        EmptyPicker205AssertBehaviorAsync("correct", language: "de-DE", shouldThrow: false);
+
+    [Fact]
+    public void PrerequisiteRetryHarnessPinsTheFailedSessionPickerState()
+    {
+        var harness = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var journey = FunctionBody(harness, "function Assert-PrerequisiteRetry {");
+
+        Assert.Matches(
+            @"Select-Navigation 'NavigateContainers' 'Containers navigation after blocked destination checks'\s*" +
+            @"Open-SessionFlyout\s*" +
+            @"Assert-EmptySessionPicker 'PrerequisiteRetry failed discovery'\s*" +
+            @"-TextResourceKey 'SessionPickerDiscoveryFailed'\s*" +
+            @"\$null = Wait-ForUi",
+            journey);
+        var failedState = journey.IndexOf("SessionPickerDiscoveryFailed",
+            StringComparison.Ordinal);
+        var failedWaitEnd = journey.IndexOf(
+            "'the WSLc-unavailable flyout state with Retry discovery'",
+            failedState, StringComparison.Ordinal);
+        Assert.True(failedState >= 0 && failedWaitEnd > failedState);
+        Assert.DoesNotContain("$picker.Current.IsEnabled",
+            journey[failedState..failedWaitEnd], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SessionPickerHarnessNeverDiscoversWhileOpeningTheFlyout()
+    {
+        var harness = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var openReady = FunctionBody(harness, "function Open-SessionPickerReady {");
+
+        Assert.DoesNotContain("DiscoverButton", openReady, StringComparison.Ordinal);
+        Assert.Contains("Open-SessionFlyout", openReady, StringComparison.Ordinal);
+        Assert.Contains("The session picker is disabled", openReady, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ImagePullHarnessSwitchesExternalToOwnedThroughDisconnectThenConnect()
+    {
+        var harness = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var journey = FunctionBody(harness, "function Assert-ImagePullJourney {");
+        var disconnect = journey.IndexOf("Invoke-Button 'DisconnectButton'", StringComparison.Ordinal);
+        var connect = journey.IndexOf("Invoke-Button 'ConnectButton'", disconnect, StringComparison.Ordinal);
+        var pass = journey.IndexOf(
+            "PASS: ImagePull Disconnect -> Connect switched external to the owned PodWin session.",
+            connect, StringComparison.Ordinal);
+
+        Assert.True(disconnect >= 0 && connect > disconnect && pass > connect);
+        Assert.DoesNotContain("Find-PodWinPickerItem", journey, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ConsentAndUpdateHarnessWaitsForViewportAndStableDialogState()
+    {
+        var harness = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var updateStatus = FunctionBody(harness, "function Wait-UpdateStatus(");
+        var appearance = FunctionBody(harness, "function Set-DialogAppearance(");
+
+        Assert.Contains("Wait-InViewport { By-Name 'Update status' } $What -PreserveFocus", updateStatus,
+            StringComparison.Ordinal);
+        Assert.Contains("if ($ConsentPreview)", appearance, StringComparison.Ordinal);
+        Assert.Contains("Start-Sleep -Milliseconds 500", appearance, StringComparison.Ordinal);
+        Assert.Contains("Wait-ForSettingsLayoutToSettle \"$Theme Settings layout\"", appearance,
+            StringComparison.Ordinal);
     }
 
     private static string ResourceValue(XDocument document, string name) =>
@@ -10450,6 +13382,193 @@ public sealed class NativeSmokeRuntimeTests
         }
     }
 
+    private static string FormatTimeline(List<string> timeline)
+    {
+        return timeline.Count == 0
+            ? "(none)"
+            : string.Join(Environment.NewLine, timeline);
+    }
+
+    private static void AssertWatchdogExpiredWithinBound(
+        string host,
+        string combined,
+        DateTime exitObservedUtc,
+        TimeSpan bound)
+    {
+        var marker = Regex.Match(
+            combined,
+            @"(?m)^STEP after-start (?<time>\d{2}:\d{2}:\d{2}\.\d{3})\r?$",
+            RegexOptions.CultureInvariant);
+        Assert.True(marker.Success,
+            $"Host: {host}; mode: Hang; the STEP after-start marker was missing.\n{combined}");
+
+        Assert.True(
+            TimeSpan.TryParseExact(
+                marker.Groups["time"].Value,
+                @"hh\:mm\:ss\.fff",
+                System.Globalization.CultureInfo.InvariantCulture,
+                out var markerTime),
+            $"Host: {host}; mode: Hang; the STEP after-start marker was invalid: {marker.Groups["time"].Value}\n{combined}");
+
+        var exitTime = exitObservedUtc.TimeOfDay;
+        var elapsed = exitTime - markerTime;
+        if (elapsed < TimeSpan.Zero)
+        {
+            elapsed += TimeSpan.FromDays(1);
+        }
+
+        Assert.True(
+            elapsed < bound,
+            $"Host: {host}; mode: Hang; watchdog expiry exceeded {bound.TotalSeconds:0.###} seconds from the STEP after-start marker: {elapsed.TotalMilliseconds:0}ms.\n{combined}");
+    }
+
+    private static async Task<string> BuildTimeoutMessageAsync(
+        string host,
+        string mode,
+        long elapsed,
+        System.Diagnostics.Process process,
+        Task<string> outputTask,
+        Task<string> errorTask,
+        List<string> timeline)
+    {
+        var hasExited = process.HasExited;
+        var children = hasExited
+            ? "(process already exited)"
+            : ListDescendantProcesses(process.Id);
+        if (!hasExited)
+        {
+            try
+            {
+                process.Kill(entireProcessTree: true);
+            }
+            catch (InvalidOperationException)
+            {
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+            }
+        }
+
+        try
+        {
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch (TimeoutException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+
+        var stdout = await CaptureBoundedAsync(outputTask);
+        var stderr = await CaptureBoundedAsync(errorTask);
+        return
+            $"Host: {host}; mode: {mode}; elapsed: {elapsed}ms; HasExited: {process.HasExited} " +
+            $"(observed before kill: {hasExited}).\n" +
+            $"Descendant processes: {children}\n" +
+            $"Timeline:\n{FormatTimeline(timeline)}\n" +
+            $"stdout (first 4000 chars):\n{Truncate(stdout, 4000)}\n" +
+            $"stderr (first 4000 chars):\n{Truncate(stderr, 4000)}";
+    }
+
+    private static async Task<string> CaptureBoundedAsync(Task<string> task)
+    {
+        try
+        {
+            return await task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch (TimeoutException)
+        {
+            return "(read timed out after 5 seconds)";
+        }
+        catch (Exception)
+        {
+            return "(read failed)";
+        }
+    }
+
+    private static string Truncate(string value, int limit)
+    {
+        return value.Length <= limit ? value : value[..limit];
+    }
+
+    private static string ListDescendantProcesses(int rootProcessId)
+    {
+        var snapshot = CreateToolhelp32Snapshot(2, 0);
+        if (snapshot == IntPtr.Zero || snapshot == new IntPtr(-1))
+        {
+            return "(Toolhelp32 snapshot unavailable)";
+        }
+
+        try
+        {
+            var entries = new List<(uint Id, uint ParentId, string Name)>();
+            var entry = new ProcessEntry32 { dwSize = (uint)Marshal.SizeOf<ProcessEntry32>() };
+            if (!Process32First(snapshot, ref entry))
+            {
+                return "(no process entries)";
+            }
+
+            do
+            {
+                entries.Add((entry.th32ProcessID, entry.th32ParentProcessID,
+                    entry.szExeFile));
+                entry = new ProcessEntry32 { dwSize = (uint)Marshal.SizeOf<ProcessEntry32>() };
+            }
+            while (Process32Next(snapshot, ref entry));
+
+            var found = new List<string>();
+            var pending = new Queue<uint>();
+            var seen = new HashSet<uint>();
+            pending.Enqueue((uint)rootProcessId);
+            while (pending.Count != 0)
+            {
+                var parent = pending.Dequeue();
+                foreach (var child in entries.Where(entry =>
+                             entry.ParentId == parent && seen.Add(entry.Id)))
+                {
+                    found.Add($"{child.Name} (id={child.Id}, parent={child.ParentId})");
+                    pending.Enqueue(child.Id);
+                }
+            }
+
+            return found.Count == 0 ? "(none)" : string.Join(", ", found);
+        }
+        finally
+        {
+            CloseHandle(snapshot);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct ProcessEntry32
+    {
+        public uint dwSize;
+        public uint cntUsage;
+        public uint th32ProcessID;
+        public nint th32DefaultHeapID;
+        public uint th32ModuleID;
+        public uint cntThreads;
+        public uint th32ParentProcessID;
+        public int pcPriClassBase;
+        public uint dwFlags;
+
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string szExeFile;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern nint CreateToolhelp32Snapshot(uint flags, uint processId);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool Process32First(nint snapshot, ref ProcessEntry32 entry);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool Process32Next(nint snapshot, ref ProcessEntry32 entry);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(nint handle);
+
     private static string? FindExecutableOnPath(string fileName)
     {
         foreach (var directory in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
@@ -10552,6 +13671,162 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("maximize vertical PageTitle-to-PageDescription gap=", source,
             StringComparison.Ordinal);
         Assert.Contains("tolerance=±2 DIP; PASS", source, StringComparison.Ordinal);
+    }
+
+    private static string NormalizeWhitespace(string text) =>
+        Regex.Replace(text.ReplaceLineEndings(" "), @"\s+", " ", RegexOptions.CultureInvariant).Trim();
+
+    private static async Task EmptyPicker205AssertBehaviorAsync(
+        string fakeKind,
+        string? expectedThrowText = null,
+        string? language = "en-US",
+        bool pseudoLocale = false,
+        bool shouldThrow = true)
+    {
+        var toolsPath = RepoFile("tools").Replace("'", "''");
+        var languageValue = language is null ? "$null" : $"'{language.Replace("'", "''")}'";
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-ResourceValue", "Get-PseudoText", "Get-ExpectedUiText", "Assert-EmptySessionPicker"],
+            $$"""
+            Add-Type -AssemblyName WindowsBase
+
+            class FakeEmptyPickerElement {
+                [object] $Current
+                [object[]] $Items
+                [int[]] $Identity
+
+                FakeEmptyPickerElement([object] $current, [object[]] $items, [int[]] $identity) {
+                    $this.Current = $current
+                    $this.Items = $items
+                    $this.Identity = $identity
+                }
+
+                [object[]] FindAll([object] $scope, [object] $condition) { return $this.Items }
+                [int[]] GetRuntimeId() { return $this.Identity }
+            }
+
+            $realHarnessTokens = $null
+            $realHarnessErrors = $null
+            $realHarnessAst = [System.Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref]$realHarnessTokens, [ref]$realHarnessErrors)
+            if ($realHarnessErrors.Count -ne 0) {
+                throw "Harness parse failed: $($realHarnessErrors -join '; ')"
+            }
+            foreach ($realName in @('Get-ResourceValue', 'Get-PseudoText')) {
+                $realFunction = $realHarnessAst.Find(
+                    {
+                        param($node)
+                        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                        $node.Name -ceq $realName
+                    },
+                    $true)
+                if (-not $realFunction) { throw "$realName was not found in the harness." }
+                . ([scriptblock]::Create(
+                    $realFunction.Extent.Text.Replace('$PSScriptRoot', "'{{toolsPath}}'")))
+            }
+
+            $Language = {{languageValue}}
+            $PseudoLocale = {{(pseudoLocale ? "$true" : "$false")}}
+            $EvidenceDirectory = $null
+
+            function New-FakeRect([double] $Top, [double] $Bottom, [bool] $Intersects) {
+                $rect = [pscustomobject]@{
+                    IsEmpty = $false
+                    Top = $Top
+                    Bottom = $Bottom
+                    Intersects = $Intersects
+                }
+                $rect | Add-Member -MemberType ScriptMethod -Name IntersectsWith -Value {
+                    param($Other)
+                    return $this.Intersects
+                }
+                return $rect
+            }
+
+            function Open-SessionFlyout {}
+            function Wait-ForUi([scriptblock] $Action, [string] $Description) { & $Action }
+            function Find-VisibleSessionFlyoutElement([string] $Id) {
+                if ($Id -ceq 'SessionPicker') { return $script:picker }
+                if ($Id -ceq 'SessionPickerHeader') { return $script:header }
+                if ($Id -ceq 'SessionFlyout') { return $script:flyout }
+                throw "Unexpected fake element '$Id'."
+            }
+
+            $fakeResourceLanguage = if ($Language -and $Language -ine 'qps-ploc') {
+                $Language
+            } else {
+                'en-US'
+            }
+            $pickerName = Get-ExpectedUiText (
+                Get-ResourceValue 'SessionPickerNoExternalSessions' -Language $fakeResourceLanguage)
+            $headerName = Get-ExpectedUiText (
+                Get-ResourceValue 'SessionPickerHeaderText' -Language $fakeResourceLanguage)
+            $enabled = $false
+            $pickerRect = New-FakeRect 24 44 $false
+            $headerRect = New-FakeRect 0 20 $false
+
+            switch ('{{fakeKind}}') {
+                'wrong-name' { $pickerName = 'Wrong picker name' }
+                'enabled' { $enabled = $true }
+                'overlap' { $pickerRect = New-FakeRect 24 44 $true }
+                'above-header' { $pickerRect = New-FakeRect 18 38 $false }
+                'top-at-header-bottom' { $pickerRect = New-FakeRect 20 40 $false }
+                'half-pixel-above-header' { $pickerRect = New-FakeRect 19.5 39.5 $false }
+                'english-for-german' {
+                    $pickerName = Get-ResourceValue 'SessionPickerNoExternalSessions' -Language 'en-US'
+                    $headerName = Get-ResourceValue 'SessionPickerHeaderText' -Language 'en-US'
+                }
+                'correct' {}
+                default { throw "Unknown fake kind '$_'." }
+            }
+
+            $script:picker = [FakeEmptyPickerElement]::new(
+                [pscustomobject]@{
+                    IsEnabled = $enabled
+                    Name = $pickerName
+                    HelpText = $pickerName
+                    BoundingRectangle = $pickerRect
+                },
+                [object[]]@(),
+                [int[]]@(10))
+            $script:header = [FakeEmptyPickerElement]::new(
+                [pscustomobject]@{
+                    IsEnabled = $true
+                    Name = $headerName
+                    HelpText = $headerName
+                    BoundingRectangle = $headerRect
+                },
+                [object[]]@(),
+                [int[]]@(20))
+            $script:flyout = [FakeEmptyPickerElement]::new(
+                [pscustomobject]@{},
+                [object[]]@(),
+                [int[]]@(30))
+
+            $threw = $false
+            $message = $null
+            try {
+                Assert-EmptySessionPicker 'behavioral fake'
+            }
+            catch {
+                $threw = $true
+                $message = $_.Exception.Message
+            }
+
+            if ({{(shouldThrow ? "$true" : "$false")}}) {
+                if (-not $threw) { throw 'Assert-EmptySessionPicker did not reject the fake.' }
+                if ($message -notlike '*{{expectedThrowText ?? string.Empty}}*') {
+                    throw "Assert-EmptySessionPicker threw the wrong error: $message"
+                }
+            }
+            elseif ($threw) {
+                throw "Assert-EmptySessionPicker rejected the correct fake: $message"
+            }
+            """);
+
+        Assert.True(
+            run.ExitCode == 0,
+            $"Empty picker behavioral fake failed: {run.Output}\n{run.Error}");
     }
 
     private static string FunctionBody(string source, string signature)

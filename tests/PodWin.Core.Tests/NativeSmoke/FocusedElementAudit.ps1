@@ -207,6 +207,31 @@ function Get-OwningFunction($Node) {
     }
 }
 
+function Test-HasOwnedElementFocusGuard($Node) {
+    $focusedNames = @{}
+    foreach ($assignment in @($Node.FindAll({
+        param($candidate)
+        $candidate -is [System.Management.Automation.Language.AssignmentStatementAst]
+    }, $true))) {
+        if ($assignment.Right.Extent.Text -match 'FocusedElement') {
+            $name = Get-VariableName $assignment.Left
+            if ($name) { $focusedNames[$name] = $true }
+        }
+    }
+    foreach ($command in @(Get-CachedDescendantCommands $Node)) {
+        if ($command.GetCommandName() -ine 'Test-PodWinOwnedElement') {
+            continue
+        }
+        foreach ($argument in @(Get-CallArguments $command)) {
+            $name = Get-VariableName $argument.Value
+            if ($name -and $focusedNames.ContainsKey($name)) {
+                return $true
+            }
+        }
+    }
+    return $false
+}
+
 function Get-ExpressionState(
     $Node, $States, $FunctionsByName, $Summaries, $ForEachStates,
     [switch] $AllowProcessComparison) {
@@ -249,7 +274,8 @@ function Get-ExpressionState(
     if ($text -match 'FocusedElement') {
         $processComparison = $text -match 'ProcessId\s+-(?:eq|ieq|ceq)\s+\$process\.Id' -or
             $text -match '\$process\.Id\s+-(?:eq|ieq|ceq)\s+.*ProcessId'
-        if ($AllowProcessComparison -and $processComparison -and (
+        $ownedElementGuard = Test-HasOwnedElementFocusGuard $Node
+        if ($AllowProcessComparison -and ($processComparison -or $ownedElementGuard) -and (
             $Node -is [System.Management.Automation.Language.ScriptBlockExpressionAst] -or
             @(Get-CachedDescendantScriptBlocks $Node).Count -gt 0)) {
             return 'guarded-focus'
@@ -257,7 +283,7 @@ function Get-ExpressionState(
         if ($readsDetail) {
             return 'untrusted-detail'
         }
-        if ($AllowProcessComparison -and $processComparison) {
+        if ($AllowProcessComparison -and ($processComparison -or $ownedElementGuard)) {
             return 'guarded-focus'
         }
         return 'untrusted-focus'
@@ -933,6 +959,16 @@ while ($true) {
             }
             elseif ($event.Kind -eq 'call') {
                 $arguments = @(Get-CallArguments $event.Node)
+                if ($event.Node.GetCommandName() -ieq 'Test-PodWinOwnedElement') {
+                    foreach ($argument in $arguments) {
+                        $elementName = Get-VariableName $argument.Value
+                        if ($elementName) {
+                            Set-TaintState $states $elementName 'guarded-focus'
+                            Set-TaintState $intrinsicStates $elementName 'guarded-focus'
+                        }
+                    }
+                    continue
+                }
                 foreach ($callee in @($functionsByName[$event.Node.GetCommandName()])) {
                     $positionalIndex = 0
                     foreach ($argument in $arguments) {

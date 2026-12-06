@@ -30,6 +30,15 @@ public sealed partial class ContainerResourceUsageDialog : ContentDialog, IAsync
         Hide();
     }
 
+    private void CopySnapshot_Click(object sender, RoutedEventArgs e)
+    {
+#if PODWIN_UI_SMOKE
+        ViewModel.CopySnapshot(NativeSmokeRuntime.Instance);
+#else
+        ViewModel.CopySnapshot(WindowsClipboardWriter.Instance);
+#endif
+    }
+
     private void Close_Click(object sender, RoutedEventArgs e) => Hide();
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;

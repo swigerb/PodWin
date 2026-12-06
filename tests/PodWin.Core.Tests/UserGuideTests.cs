@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using PodWin.Presentation;
@@ -9,6 +10,47 @@ public sealed class UserGuideTests
     private static readonly XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
     private static string Read(string folder, string file) =>
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, folder, file));
+
+    [Theory]
+    [InlineData(760, 1, 680, false)]
+    [InlineData(680, 1, 680, false)]
+    [InlineData(679.99, 1, 680, true)]
+    [InlineData(760, 1.5, 680, true)]
+    [InlineData(760, 2, 680, true)]
+    [InlineData(760, 1.49, 680, false)]
+    [InlineData(double.NaN, 2, 680, false)]
+    [InlineData(0, 2, 680, false)]
+    [InlineData(760, 0.5, 680, false)]
+    [InlineData(760, double.NaN, 680, false)]
+    public void UserGuideLayoutUsesCompactOnlyForNarrowContentOrLargeText(
+        double width,
+        double textScale,
+        double threshold,
+        bool expected)
+    {
+        Assert.Equal(expected, UserGuideLayout.UseCompactLayout(width, textScale, threshold));
+    }
+
+    [Theory]
+    [InlineData(false, 0, 0, 200, 200, 200, 200, true)]
+    [InlineData(false, 0, -0.5, 200, 200.5, 200, 200, true)]
+    [InlineData(false, 0, 1, 200, 202, 200, 200, false)]
+    [InlineData(true, 0, 0, 200, 200, 200, 200, true)]
+    [InlineData(true, -0.5, 0, 200.5, 200, 200, 200, true)]
+    [InlineData(true, 1, 0, 202, 200, 200, 200, false)]
+    public void UserGuideSelectionVisibilityUsesTheActiveScrollAxis(
+        bool compact,
+        double left,
+        double top,
+        double right,
+        double bottom,
+        double width,
+        double height,
+        bool expected)
+    {
+        Assert.Equal(expected, UserGuideLayout.IsSelectedItemFullyVisible(
+            compact, left, top, right, bottom, width, height));
+    }
 
     [Fact]
     public void RowAccessibleNameMatchesVisibleSectionTitle()
@@ -199,8 +241,8 @@ public sealed class UserGuideTests
         Assert.Null(dialog.Root!.Attribute("DefaultButton"));
         Assert.Equal("UserGuideDialog", (string?)dialog.Root.Attribute(xaml + "Uid"));
         Assert.Equal("Dialog_Opened", (string?)dialog.Root.Attribute("Opened"));
-        var grid = Assert.Single(dialog.Descendants(), e => e.Name.LocalName == "Grid" && e.Attribute("MaxHeight") is not null);
-        Assert.Equal("{StaticResource PodWinUserGuideMaxHeight}", (string?)grid.Attribute("MaxHeight"));
+        var contentHost = Assert.Single(dialog.Descendants(), e => e.Name.LocalName == "UserControl");
+        Assert.Equal("{StaticResource PodWinUserGuideMaxHeight}", (string?)contentHost.Attribute("MaxHeight"));
         Assert.DoesNotContain(dialog.Descendants(), e => (string?)e.Attribute(xaml + "Key") == "ContentDialogMaxWidth");
         var filter = Assert.Single(dialog.Descendants(), e =>
             (string?)e.Attribute("AutomationProperties.AutomationId") == "UserGuideFilter");
@@ -308,6 +350,82 @@ public sealed class UserGuideTests
             (string?)e.Attribute(xaml + "Key") == "PodWinUserGuideSectionPaneWidth"));
         Assert.Equal("22", (string?)Assert.Single(design.Descendants(), e =>
             (string?)e.Attribute(xaml + "Key") == "PodWinUserGuideLineHeight"));
+        Assert.Equal("680", (string?)Assert.Single(design.Descendants(), e =>
+            (string?)e.Attribute(xaml + "Key") == "PodWinUserGuideCompactBelowWidth"));
+    }
+
+    [Fact]
+    public void UserGuideCompactLayoutReflowsTheExistingListWithoutReplacingItsSemantics()
+    {
+        var dialog = XDocument.Parse(Read("AppSource", "UserGuideDialog.xaml"));
+        var host = Assert.Single(dialog.Descendants(), e =>
+            (string?)e.Attribute(xaml + "Name") == "GuideHost");
+        Assert.Equal("UserControl", host.Name.LocalName);
+        Assert.Equal("False", (string?)host.Attribute("IsTabStop"));
+        Assert.Equal("Raw", (string?)host.Attribute("AutomationProperties.AccessibilityView"));
+        Assert.Null(host.Attribute("AutomationProperties.AutomationId"));
+        Assert.Null(host.Attribute("AutomationProperties.Name"));
+        var guideLayout = Assert.Single(host.Elements(), e =>
+            (string?)e.Attribute(xaml + "Name") == "GuideLayout");
+        Assert.Equal("{StaticResource PodWinUserGuideCompactBelowWidth}",
+            (string?)guideLayout.Attribute("Tag"));
+        var sections = Assert.Single(dialog.Descendants(), e =>
+            (string?)e.Attribute("AutomationProperties.AutomationId") == "UserGuideSections");
+        Assert.Equal("ListView", sections.Name.LocalName);
+        Assert.Equal("UserGuideSections", (string?)sections.Attribute(xaml + "Uid"));
+        Assert.DoesNotContain(dialog.Descendants(), e =>
+            e.Name.LocalName is "ComboBox" or "SelectorBar");
+        Assert.Equal(1, dialog.Descendants().Count(e =>
+            (string?)e.Attribute("AutomationProperties.AutomationId") == "UserGuideSections"));
+
+        var compact = Assert.Single(dialog.Descendants(), e =>
+            (string?)e.Attribute(xaml + "Name") == "CompactUserGuide");
+        var compactSetters = compact.Descendants().Where(e => e.Name.LocalName == "Setter").ToList();
+        var expectedSetters = new Dictionary<string, string>
+        {
+            ["GuideSectionColumn.Width"] = "*",
+            ["GuideContentColumn.Width"] = "0",
+            ["GuideListRow.Height"] = "Auto",
+            ["GuideContentRow.Height"] = "*",
+            ["FilterBox.(Grid.ColumnSpan)"] = "2",
+            ["SectionList.(Grid.ColumnSpan)"] = "2",
+            ["SectionList.ItemsPanel"] = "{StaticResource PodWinUserGuideCompactItemsPanel}",
+            ["SectionList.ItemTemplate"] = "{StaticResource PodWinUserGuideCompactItemTemplate}",
+            ["SectionList.(ScrollViewer.HorizontalScrollMode)"] = "Enabled",
+            ["SectionList.(ScrollViewer.HorizontalScrollBarVisibility)"] = "Auto",
+            ["SectionList.(ScrollViewer.VerticalScrollMode)"] = "Disabled",
+            ["SectionList.(ScrollViewer.VerticalScrollBarVisibility)"] = "Disabled",
+            ["GuideTextScroll.(Grid.Row)"] = "3",
+            ["GuideTextScroll.(Grid.RowSpan)"] = "1",
+            ["GuideTextScroll.(Grid.Column)"] = "0",
+            ["GuideTextScroll.(Grid.ColumnSpan)"] = "2"
+        };
+        Assert.Equal(expectedSetters.Count, compactSetters.Count);
+        foreach (var (target, value) in expectedSetters)
+        {
+            var setter = Assert.Single(compactSetters, e => (string?)e.Attribute("Target") == target);
+            Assert.Equal(value, (string?)setter.Attribute("Value"));
+        }
+
+        var panel = Assert.Single(dialog.Descendants(), e =>
+            (string?)e.Attribute(xaml + "Key") == "PodWinUserGuideCompactItemsPanel");
+        Assert.Equal("Horizontal", (string?)panel.Elements().Single().Attribute("Orientation"));
+        var template = Assert.Single(dialog.Descendants(), e =>
+            (string?)e.Attribute(xaml + "Key") == "PodWinUserGuideCompactItemTemplate");
+        Assert.Equal("NoWrap", (string?)template.Descendants().Single().Attribute("TextWrapping"));
+
+        var xamlSource = Read("AppSource", "UserGuideDialog.xaml");
+        Assert.DoesNotContain("680", xamlSource, StringComparison.Ordinal);
+        var code = Read("ShellSource", "UserGuideDialog.xaml.cs");
+        Assert.DoesNotContain("680", code, StringComparison.Ordinal);
+        Assert.Contains("(double)GuideLayout.Tag", code, StringComparison.Ordinal);
+        var update = Regex.Match(code,
+            @"(?ms)^    private void UpdateGuideLayout\(.*?^    \}").Value;
+        Assert.NotEmpty(update);
+        Assert.DoesNotContain("GoToState(\r\n            this,", update, StringComparison.Ordinal);
+        Assert.Contains("var stateChanged = VisualStateManager.GoToState(\r\n            GuideHost,",
+            update, StringComparison.Ordinal);
+        Assert.Matches(@"if \(!stateChanged\)\s*return;\s*isCompactLayout = compact;", update);
     }
 
     [Fact]
@@ -399,7 +517,7 @@ public sealed class UserGuideTests
         foreach (var phrase in new[] { "first slice", "Remaining:", "not yet natively", "qualification" })
             Assert.DoesNotContain(phrase, source, StringComparison.Ordinal);
         Assert.Single(Regex.Matches(source, Regex.Escape("WSLc clients 3.0.3 and 3.0.4")));
-            Assert.Single(Regex.Matches(source, Regex.Escape("With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as \"Not reported\". Events remain Core-only.")));
+            Assert.Single(Regex.Matches(source, Regex.Escape("With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as \"Not reported\". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.")));
             Assert.Single(Regex.Matches(source, Regex.Escape("Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route.")));
             Assert.Single(Regex.Matches(source, Regex.Escape("Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running.")));
             Assert.Contains("Create session and Reconnect are shown in both Direct and Store builds", source);
@@ -975,13 +1093,101 @@ public sealed class UserGuideTests
     }
 
     [Fact]
+    public void UserGuideDispatcherFocusRetriesStayOutOfLayoutCallbacks()
+    {
+        var dialog = Read("ShellSource", "UserGuideDialog.xaml.cs");
+        var contentChanging = Regex.Match(dialog,
+            @"(?ms)^    private void SectionList_ContainerContentChanging\(.*?^    \}").Value;
+        var layoutUpdated = Regex.Match(dialog,
+            @"(?ms)^    private void SectionList_LayoutUpdated.*?;\r?$").Value;
+        var schedule = Regex.Match(dialog,
+            @"(?ms)^    private void ScheduleSelectedSectionFocusRetry\(.*?^    \}").Value;
+        var textScale = Regex.Match(dialog,
+            @"(?ms)^    private void TextScaleFactor_Changed\(.*?^        \}\);").Value;
+        var opened = Regex.Match(dialog,
+            @"(?ms)^    private async void Dialog_Opened\(.*?^    \}").Value;
+        var focus = Regex.Match(dialog,
+            @"(?ms)^    private bool TryFocusSelectedSectionItem\(.*?^    \}").Value;
+
+        Assert.NotEmpty(contentChanging);
+        Assert.NotEmpty(layoutUpdated);
+        Assert.NotEmpty(schedule);
+        Assert.NotEmpty(textScale);
+        Assert.NotEmpty(opened);
+        Assert.NotEmpty(focus);
+        foreach (var handler in new[] { contentChanging, layoutUpdated })
+        {
+            Assert.DoesNotContain("RetrySelectedSectionFocus();", handler, StringComparison.Ordinal);
+            Assert.DoesNotContain("UpdateLayout();", handler, StringComparison.Ordinal);
+            Assert.DoesNotContain("ScrollIntoView(", handler, StringComparison.Ordinal);
+            Assert.Contains("ScheduleSelectedSectionFocusRetry();", handler, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("selectedSectionFocusRetryEnqueued", schedule, StringComparison.Ordinal);
+        Assert.Contains("if (!selectedSectionFocusRetryPending || selectedSectionFocusRetryEnqueued ||",
+            schedule, StringComparison.Ordinal);
+        Assert.Contains("DispatcherQueue.TryEnqueue", schedule, StringComparison.Ordinal);
+        Assert.Contains("ex is COMException or ArgumentException or InvalidOperationException",
+            schedule, StringComparison.Ordinal);
+        Assert.Contains("ex is COMException or ArgumentException or InvalidOperationException",
+            textScale, StringComparison.Ordinal);
+        Assert.Contains("ex is COMException or ArgumentException or InvalidOperationException",
+            opened, StringComparison.Ordinal);
+        Assert.Contains("CancelSelectedSectionFocusRetry();", opened, StringComparison.Ordinal);
+        Assert.Contains("ArmSelectedSectionFocusRetry();", opened, StringComparison.Ordinal);
+        Assert.Contains("ScheduleSelectedSectionFocusRetry();", opened, StringComparison.Ordinal);
+
+        var attachedGuard = "ItemsControl.ItemsControlFromItemContainer(item) != SectionList";
+        Assert.Contains(attachedGuard, focus, StringComparison.Ordinal);
+        Assert.True(focus.IndexOf(attachedGuard, StringComparison.Ordinal) <
+            focus.IndexOf("item.StartBringIntoView", StringComparison.Ordinal));
+        Assert.True(focus.IndexOf(attachedGuard, StringComparison.Ordinal) <
+            focus.IndexOf("item.Focus(", StringComparison.Ordinal));
+        Assert.True(focus.IndexOf(attachedGuard, StringComparison.Ordinal) <
+            focus.IndexOf("item.TransformToVisual(SectionList)", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void UserGuideFocusRetriesStopAfterBoundedAttempts()
+    {
+        var dialog = Read("ShellSource", "UserGuideDialog.xaml.cs");
+        var retry = Regex.Match(dialog,
+            @"(?ms)^    private void RetrySelectedSectionFocus\(.*?^    \}").Value;
+        var arm = Regex.Match(dialog,
+            @"(?ms)^    private void ArmSelectedSectionFocusRetry\(.*?^    \}").Value;
+        var cap = Regex.Match(dialog,
+            @"private const int maxSelectedSectionFocusRetryAttempts = (\d+);");
+
+        Assert.NotEmpty(retry);
+        Assert.NotEmpty(arm);
+        Assert.True(cap.Success, "The focus retry attempt cap constant is missing.");
+        Assert.InRange(int.Parse(cap.Groups[1].Value, CultureInfo.InvariantCulture), 5, 50);
+
+        var capCheck = retry.IndexOf(
+            "++selectedSectionFocusRetryAttempts > maxSelectedSectionFocusRetryAttempts", StringComparison.Ordinal);
+        var cancel = capCheck < 0
+            ? -1
+            : retry.IndexOf("CancelSelectedSectionFocusRetry();", capCheck, StringComparison.Ordinal);
+        var focus = retry.IndexOf("TryFocusSelectedSectionItem()", StringComparison.Ordinal);
+        Assert.True(capCheck >= 0, "RetrySelectedSectionFocus must count attempts against the cap.");
+        Assert.True(cancel > capCheck && cancel < focus,
+            "Reaching the cap must cancel the retry before another focus attempt.");
+
+        Assert.Contains("selectedSectionFocusRetryAttempts = 0;", arm, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(dialog, @"selectedSectionFocusRetryAttempts = 0;"));
+        Assert.Contains("selectedSectionFocusRetryPending = true;", arm, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(dialog, @"selectedSectionFocusRetryPending = true;"));
+        Assert.Equal(3, Regex.Count(dialog, @"ArmSelectedSectionFocusRetry\(\);"));
+    }
+
+    [Fact]
     public void RealGuideDocumentsTheHiddenComposeDestinationAndStableShortcutGap()
     {
         var guide = Read("docs", "user-guide.rst");
 
         Assert.Contains("**Ctrl+K** opens the command palette.", guide, StringComparison.Ordinal);
         Assert.Contains("title-bar **Search or jump to** button", guide, StringComparison.Ordinal);
-        Assert.Contains("Below 1140 effective pixels, the button becomes icon-only", guide,
+        Assert.Contains("At 100% text size, below 1140 effective pixels, the button becomes icon-only", guide,
             StringComparison.Ordinal);
         Assert.Contains("J for switching after another session is picked",
             Regex.Replace(guide, @"\s+", " "), StringComparison.Ordinal);

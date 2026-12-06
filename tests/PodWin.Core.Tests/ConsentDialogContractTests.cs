@@ -43,6 +43,122 @@ public sealed class ConsentDialogContractTests
     }
 
     [Fact]
+    public void ShowAsyncCoreNeutralizesCloseDefaultDialogsWithoutRequiringAPrimaryButton()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var core = ExtractMethodBody(source,
+            "private static async Task<ContentDialogResult?> ShowAsyncCore(");
+        var applyStart = source.IndexOf("    private static void ApplyConfirmationButtonResources(",
+            StringComparison.Ordinal);
+        var applyEnd = source.IndexOf("    private static async Task BeforeShowAsync(", applyStart,
+            StringComparison.Ordinal);
+        var apply = source[applyStart..applyEnd];
+
+        Assert.Contains("DialogTheme.Apply(dialog, xamlRoot);", core);
+        Assert.Contains("ApplyConfirmationButtonResources(dialog);", core);
+        Assert.Contains("dialog.DefaultButton != ContentDialogButton.Close", apply);
+        Assert.DoesNotContain("PrimaryButtonText", apply);
+
+        var theme = core.IndexOf("DialogTheme.Apply(dialog, xamlRoot);", StringComparison.Ordinal);
+        var neutral = core.IndexOf("ApplyConfirmationButtonResources(dialog);", StringComparison.Ordinal);
+        var beforeShow = core.IndexOf("beforeShow?.Invoke();", StringComparison.Ordinal);
+        var show = core.IndexOf("await dialog.ShowAsync();", StringComparison.Ordinal);
+        Assert.True(theme >= 0 && neutral > theme,
+            "ShowAsyncCore must call DialogTheme.Apply before ApplyConfirmationButtonResources(dialog).");
+        Assert.True(neutral >= 0 && beforeShow > neutral,
+            "ShowAsyncCore must call ApplyConfirmationButtonResources(dialog) before beforeShow?.Invoke().");
+        Assert.True(beforeShow >= 0 && show > beforeShow,
+            "ShowAsyncCore must call beforeShow?.Invoke() before await dialog.ShowAsync().");
+    }
+
+    [Fact]
+    public void ShowOwnedAsyncNeutralizesOnlyPrimarylessCloseDefaultDialogs()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var owned = ExtractMethodBody(source,
+            "public static async Task<bool> ShowOwnedAsync<T>(");
+
+        Assert.Contains("DialogTheme.Apply(dialog, xamlRoot);", owned);
+        Assert.Matches(
+            @"if \(string\.IsNullOrWhiteSpace\(dialog\.PrimaryButtonText\)\)\s*" +
+            @"ApplyConfirmationButtonResources\(dialog\);",
+            owned);
+
+        var theme = owned.IndexOf("DialogTheme.Apply(dialog, xamlRoot);", StringComparison.Ordinal);
+        var prepare = owned.IndexOf("prepare?.Invoke(dialog);", StringComparison.Ordinal);
+        var neutral = owned.IndexOf("ApplyConfirmationButtonResources(dialog);", StringComparison.Ordinal);
+        var show = owned.IndexOf("await dialog.ShowAsync();", StringComparison.Ordinal);
+        Assert.True(theme >= 0 && prepare > theme,
+            "ShowOwnedAsync must call DialogTheme.Apply before prepare?.Invoke(dialog).");
+        Assert.True(prepare >= 0 && neutral > prepare,
+            "ShowOwnedAsync must call prepare?.Invoke(dialog) before ApplyConfirmationButtonResources(dialog).");
+        Assert.True(neutral >= 0 && show > neutral,
+            "ShowOwnedAsync must call ApplyConfirmationButtonResources(dialog) before await dialog.ShowAsync().");
+    }
+
+    [Fact]
+    public void SessionEventsDialogOwnsNeutralButtonResourcesWithoutChangingShowOwnedCallers()
+    {
+        var dialog = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "SessionEventsDialog.xaml"));
+        var neutralResources = dialog.Root!.Descendants()
+            .Single(element => element.Name.LocalName == "ResourceDictionary" &&
+                (string?)element.Attribute("Source") ==
+                    "ms-appx:///Styles/ConsentDialogResources.xaml");
+
+        Assert.Contains(neutralResources.Ancestors(), element =>
+            element.Name.LocalName == "ContentDialog.Resources");
+        var presenter = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var owned = ExtractMethodBody(presenter,
+            "public static async Task<bool> ShowOwnedAsync<T>(");
+        Assert.Matches(
+            @"if \(string\.IsNullOrWhiteSpace\(dialog\.PrimaryButtonText\)\)\s*" +
+            @"ApplyConfirmationButtonResources\(dialog\);",
+            owned);
+        Assert.DoesNotContain("SessionEventsDialog", presenter);
+    }
+
+    [Fact]
+    public void RestartFailureDialogUsesADecorativeCriticalErrorIconBesideAccessibleMessage()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var report = ExtractMethodBody(source,
+            "async Task DirectUpdates.IUpdateConsent.ReportRestartFailedAsync(");
+        var contentSource = SourceTree.Read(@"src\PodWin.App\RestartFailureDialogContent.xaml.cs");
+        var constructor = ExtractMethodBody(contentSource,
+            "public RestartFailureDialogContent(string message)");
+        var content = XDocument.Parse(
+            SourceTree.Read(@"src\PodWin.App\RestartFailureDialogContent.xaml"));
+        var layout = content.Root!;
+        var grid = Assert.Single(layout.Descendants(),
+            element => element.Name.LocalName == "Grid" &&
+                element.Attribute("ColumnSpacing") is not null);
+        var icon = Assert.Single(layout.Descendants(),
+            element => element.Name.LocalName == "FontIcon");
+        var message = Assert.Single(layout.Descendants(),
+            element => element.Name.LocalName == "TextBlock");
+
+        Assert.Contains("Content = new RestartFailureDialogContent(", report);
+        Assert.Equal("\uEA39", (string?)icon.Attribute("Glyph"));
+        Assert.Equal("Raw", (string?)icon.Attribute("AutomationProperties.AccessibilityView"));
+        Assert.Equal("{ThemeResource SystemFillColorCriticalBrush}",
+            (string?)icon.Attribute("Foreground"));
+        Assert.Equal("{StaticResource PodWinSettingsIconSize}", (string?)icon.Attribute("FontSize"));
+        Assert.Equal("Content", (string?)message.Attribute("AutomationProperties.AccessibilityView"));
+        Assert.Equal("{StaticResource PodWinSpaceSmall}", (string?)grid.Attribute("ColumnSpacing"));
+
+        Assert.Contains("MessageText.Text = message;", constructor);
+        Assert.Matches(
+            @"Content\s*= new RestartFailureDialogContent\(\s*" +
+            @"strings\.GetString\(""ShellUpdateRestartFailedMessage""\)\),",
+            report);
+        Assert.Contains("DefaultButton = ContentDialogButton.Close", report);
+        Assert.DoesNotContain("ContentDialogButton.Primary", report);
+        Assert.DoesNotContain("PrimaryButtonText", report);
+        Assert.DoesNotContain("CloseButtonStyle", report);
+    }
+
+    [Fact]
     public void ConfirmationButtonOverridesAliasEveryAccentStateToStandardButtonResources()
     {
         var ns = XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml");
@@ -119,11 +235,39 @@ public sealed class ConsentDialogContractTests
         // Without an explicit name, LabeledBy makes the value's UIA name the label text.
         Assert.Contains("AutomationProperties.SetName(value, field.Value);", layout);
         Assert.Contains("PodWinDescriptionStyle", layout);
-        Assert.DoesNotContain("ScrollViewer", layout);
+        Assert.Contains("ScrollViewer", layout);
         Assert.DoesNotContain("Brush", layout);
         Assert.DoesNotContain("Colors.", layout);
         Assert.DoesNotContain("Application.Current", layout);
         Assert.DoesNotMatch(@"\bWidth\s*=", withoutGrid);
+    }
+
+    [Fact]
+    public void ConsentLayoutScrollsSharedContentAndKeepsAKeyboardReachableName()
+    {
+        var xaml = XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml");
+        var document = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "ConsentLayoutView.xaml"));
+        var scroll = Assert.Single(document.Descendants(), element => element.Name.LocalName == "ScrollViewer");
+
+        Assert.Same(document.Root, scroll.Parent);
+        Assert.Equal("ConsentContentScroll", (string?)scroll.Attribute(xaml + "Uid"));
+        Assert.Equal("ConsentContentScroll",
+            (string?)scroll.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("True", (string?)scroll.Attribute("IsTabStop"));
+        Assert.Equal("Auto", (string?)scroll.Attribute("VerticalScrollBarVisibility"));
+        Assert.Contains(scroll.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Name") == "RootPanel");
+
+        foreach (var language in new[] { "en-US", "es-ES", "fr-FR", "ja-JP", "de-DE" })
+        {
+            var resources = XDocument.Load(Path.Combine(
+                SourceTree.Root(), "src", "PodWin.App", "Strings", language, "Resources.resw"));
+            var name = resources.Root!.Elements("data").Single(element =>
+                (string?)element.Attribute("name") == "ConsentContentScroll.AutomationProperties.Name")
+                .Element("value")?.Value;
+            Assert.False(string.IsNullOrWhiteSpace(name));
+        }
     }
 
     [Fact]
@@ -188,5 +332,31 @@ public sealed class ConsentDialogContractTests
         Assert.Contains("await closed.Task.WaitAsync", presenter);
         Assert.Contains("parts.Flyout.Closed -=", presenter);
         Assert.Contains("DispatcherQueuePriority.Low", presenter);
+    }
+
+    private static string ExtractMethodBody(string source, string signature)
+    {
+        var signatureIndex = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(signatureIndex >= 0,
+            $"Consent dialog source must contain the {signature.Trim()} method or constructor.");
+        var openBrace = source.IndexOf('{', signatureIndex);
+        Assert.True(openBrace >= 0,
+            $"Consent dialog source must contain an opening brace after {signature.Trim()}.");
+
+        var depth = 0;
+        for (var index = openBrace; index < source.Length; index++)
+        {
+            if (source[index] == '{')
+                depth++;
+            else if (source[index] == '}')
+            {
+                depth--;
+                if (depth == 0)
+                    return source[openBrace..(index + 1)];
+            }
+        }
+
+        throw new Xunit.Sdk.XunitException(
+            $"Consent dialog source has an unterminated body after {signature.Trim()}.");
     }
 }

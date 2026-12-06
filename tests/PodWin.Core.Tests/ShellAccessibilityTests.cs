@@ -107,7 +107,17 @@ public sealed class ShellAccessibilityTests
         {
             var control = Named(shell, name);
             Assert.Equal(name, (string?)control.Attribute("AutomationProperties.AutomationId"));
-            if (name.EndsWith("OwnedSessionButton", StringComparison.Ordinal))
+            if (name == "SessionPicker")
+            {
+                Assert.Null(control.Attribute(xaml + "Uid"));
+                Assert.Equal(
+                    "{x:Bind sessionFlow.SessionPickerName, Mode=OneWay}",
+                    (string?)control.Attribute("AutomationProperties.Name"));
+                Assert.Equal(
+                    "{x:Bind sessionFlow.SessionPickerHelpText, Mode=OneWay}",
+                    (string?)control.Attribute("AutomationProperties.HelpText"));
+            }
+            else if (name.EndsWith("OwnedSessionButton", StringComparison.Ordinal))
             {
                 var uid = (string)control.Attribute(xaml + "Uid")!;
                 Assert.Equal(accessibleName, resources[$"{uid}.AutomationProperties.Name"]);
@@ -750,10 +760,15 @@ public sealed class ShellAccessibilityTests
         Assert.Contains("AutomationProperties.SetHelpText(settingsItem, strings.GetString(\"ShellNavSettingsHelpText\"));", source);
         Assert.Equal("Settings", resources["ShellNavSettingsName"]);
         Assert.Equal("Ctrl+,", resources["ShellNavSettingsHelpText"]);
-        Assert.Contains("settingsItem.AccessKey = \"S\";", source);
+        var rootLoaded = ShellMethod(
+            source,
+            "private async void Root_Loaded(object sender, RoutedEventArgs e)")
+            .ReplaceLineEndings("\n");
         Assert.Contains(
-            "settingsItem.KeyTipPlacementMode = NavigationKeyTipPlacementMode();",
-            source);
+            "settingsItem.AccessKey = \"S\";\n" +
+            "            settingsItem.KeyTipPlacementMode = SettingsNavigationKeyTipPlacementMode();",
+            rootLoaded,
+            StringComparison.Ordinal);
         Assert.Contains("AccessKeyManager.EnterDisplayMode(xamlRoot);", source);
         Assert.Contains("AccessKeyManager.ExitDisplayMode();", source);
         Assert.Contains("NativeSmokeAccessKeyToggle", source);
@@ -769,18 +784,36 @@ public sealed class ShellAccessibilityTests
     [Fact]
     public void NavigationKeyTipPlacementMirrorsFlowDirectionChanges()
     {
-        var source = File.ReadAllText(SourcePath("MainWindow.xaml.cs"))
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs")
             .ReplaceLineEndings("\n");
 
         Assert.Contains(
-            "Root.FlowDirection == FlowDirection.RightToLeft\n" +
+            "private KeyTipPlacementMode NavigationKeyTipPlacementMode() =>\n" +
+            "        Root.FlowDirection == FlowDirection.RightToLeft\n" +
             "            ? KeyTipPlacementMode.Top\n" +
             "            : KeyTipPlacementMode.Right;",
             source,
             StringComparison.Ordinal);
         Assert.Contains(
+            "private static KeyTipPlacementMode SettingsNavigationKeyTipPlacementMode() =>\n" +
+            "        KeyTipPlacementMode.Top;",
+            source,
+            StringComparison.Ordinal);
+        var applyPlacement = ShellMethod(source, "private void ApplyNavigationKeyTipPlacement()");
+        Assert.Contains(
+            "HelpNavigationItem.KeyTipPlacementMode = placement;",
+            applyPlacement,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "settingsItem.KeyTipPlacementMode = SettingsNavigationKeyTipPlacementMode();",
+            applyPlacement,
+            StringComparison.Ordinal);
+        Assert.Contains(
             "Root.RegisterPropertyChangedCallback(\n" +
-            "            FrameworkElement.FlowDirectionProperty,",
+            "            FrameworkElement.FlowDirectionProperty,\n" +
+            "            (_, _) =>\n" +
+            "            {\n" +
+            "                ApplyNavigationKeyTipPlacement();",
             source,
             StringComparison.Ordinal);
         Assert.Contains(
@@ -791,7 +824,7 @@ public sealed class ShellAccessibilityTests
         Assert.Contains(
             "foreach (var item in Navigation.MenuItems.OfType<NavigationViewItem>())\n" +
             "            item.KeyTipPlacementMode = placement;",
-            source,
+            applyPlacement,
             StringComparison.Ordinal);
     }
 

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using PodWin.Core;
@@ -406,10 +407,11 @@ public sealed class RuntimeEventSubscriptionTests
         Assert.False(await view.StartAsync(new(45, "PodWin")));
         Assert.Equal(0, source.ActiveReaders);
         await view.StartAsync(new(44, "PodWin"));
+        Assert.False(view.IsStreamWarningVisible);
         for (var index = 0; index <= SessionEventsViewModel.EventCapacity; index++)
             source.Publish(Event($"event-{index}", $"id-{index}"));
         await source.WaitForConsumedAsync(SessionEventsViewModel.EventCapacity + 1);
-        await WaitUntil(() => view.Events.Count == SessionEventsViewModel.EventCapacity);
+        await WaitUntil(() => view.DiscardedOlderEvents);
 
         Assert.Equal(SessionEventsViewModel.EventCapacity, view.Events.Count);
         Assert.Equal("id-1", view.Events[0].Identifier);
@@ -418,18 +420,157 @@ public sealed class RuntimeEventSubscriptionTests
     }
 
     [Fact]
+    public async Task CopyEventsCopiesShownRowsPrivatelyWithoutReadingAgain()
+    {
+        var source = new FakeEventSource();
+        await using var view = new SessionEventsViewModel(
+            new(44, "PodWin"), source, new KeyStrings(), action => action());
+
+        Assert.False(view.CanCopyEvents);
+        await view.StartAsync(new(44, "PodWin"));
+        source.Publish(Event("start", "id-a"));
+        source.Publish(Event("die", "id-b"));
+        await source.WaitForConsumedAsync(2);
+        await WaitUntil(() => view.Events.Count == 2);
+
+        Assert.True(view.CanCopyEvents);
+        var activeReaders = source.ActiveReaders;
+        var clipboard = new RecordingClipboard();
+
+        Assert.True(view.CopyEvents(clipboard));
+        Assert.Equal(ClipboardWriteOptions.Private, clipboard.Options);
+        Assert.Equal(string.Join(Environment.NewLine,
+            string.Join("\t", view.Events[0].UtcTimestamp, view.Events[0].ResourceType,
+                view.Events[0].Action, "id-a"),
+            string.Join("\t", view.Events[1].UtcTimestamp, view.Events[1].ResourceType,
+                view.Events[1].Action, "id-b")),
+            clipboard.Text);
+        Assert.Equal(activeReaders, source.ActiveReaders);
+        await view.StopAsync();
+    }
+
+    [Fact]
+    public void SessionTimelineFormatsLocalAndUtcTimestampsAcrossMidnight()
+    {
+        var utc = new DateTimeOffset(2026, 12, 6, 4, 16, 20, 123, TimeSpan.Zero);
+        var milliseconds = utc.ToUnixTimeMilliseconds();
+        var culture = (CultureInfo)CultureInfo.GetCultureInfo("fr-FR").Clone();
+        culture.DateTimeFormat.TimeSeparator = "-";
+
+        var plusFiveThirty = TimeZoneInfo.CreateCustomTimeZone(
+            "podwin-events-plus-0530", TimeSpan.FromHours(5.5), "+05:30", "+05:30");
+        var localPlus = SessionEventRow.FormatTimestamp(
+            utc.ToUnixTimeSeconds(), checked(milliseconds * 1_000_000), plusFiveThirty, culture);
+        Assert.Equal("09:46:20.123", localPlus.LocalTime);
+        Assert.Equal("2026-12-06T04:16:20.123Z", localPlus.UtcTimestamp);
+
+        var minusEight = TimeZoneInfo.CreateCustomTimeZone(
+            "podwin-events-minus-0800", TimeSpan.FromHours(-8), "-08:00", "-08:00");
+        var localMinus = SessionEventRow.FormatTimestamp(
+            utc.ToUnixTimeSeconds(), checked(milliseconds * 1_000_000), minusEight, culture);
+        Assert.Equal("20:16:20.123", localMinus.LocalTime);
+        Assert.Equal(localPlus.UtcTimestamp, localMinus.UtcTimestamp);
+    }
+
+    [Fact]
+    public async Task SessionTimelineMapsInjectedTimeZoneToLocalAndUtcRowFields()
+    {
+        var utc = new DateTimeOffset(2026, 12, 6, 4, 16, 20, 123, TimeSpan.Zero);
+        var plusFiveThirty = TimeZoneInfo.CreateCustomTimeZone(
+            "podwin-events-row-plus-0530", TimeSpan.FromHours(5.5), "+05:30", "+05:30");
+        var source = new FakeEventSource();
+        await using var view = new SessionEventsViewModel(
+            new(44, "PodWin"), source, new KeyStrings(), action => action(),
+            static () => new(TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1)),
+            localTimeZone: plusFiveThirty,
+            displayCulture: CultureInfo.GetCultureInfo("fr-FR"));
+        await view.StartAsync(new(44, "PodWin"));
+        source.Publish(new()
+        {
+            Type = "container",
+            Action = "start",
+            Actor = new RuntimeEventActor { ID = "podwin", Attributes = [] },
+            Scope = "local",
+            Time = utc.ToUnixTimeSeconds(),
+            TimeNano = checked(utc.ToUnixTimeMilliseconds() * 1_000_000)
+        });
+        await source.WaitForConsumedAsync(1);
+        await WaitUntil(() => view.Events.Count == 1);
+
+        var row = Assert.Single(view.Events);
+        Assert.Equal("09:46:20.123", row.LocalTime);
+        Assert.Equal("2026-12-06T04:16:20.123Z", row.UtcTimestamp);
+    }
+
+    [Fact]
+    public async Task SessionTimelineClearsDisconnectWarningWhenAWatchRestarts()
+    {
+        var source = new FakeEventSource();
+        await using var view = new SessionEventsViewModel(
+            new(44, "PodWin"), source, new KeyStrings(), action => action());
+        await view.StartAsync(new(44, "PodWin"));
+        await view.TargetChangedAsync();
+
+        Assert.True(view.IsStreamWarningVisible);
+        await view.StartAsync(new(44, "PodWin"));
+
+        Assert.True(view.IsRunning);
+        Assert.False(view.IsStreamWarningVisible);
+    }
+
+    [Fact]
+    public async Task SessionTimelineClearsWarningWhenTheStreamReachesLive()
+    {
+        await using var view = new SessionEventsViewModel(
+            new(44, "PodWin"), new FakeEventSource(), new KeyStrings(), action => action());
+        var applyStatus = typeof(SessionEventsViewModel).GetMethod(
+            "ApplyStatus", System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic)!;
+        applyStatus.Invoke(view, [RuntimeEventStreamState.Stale, RuntimeEventStreamFailure.StreamFailed]);
+        Assert.True(view.IsStreamWarningVisible);
+
+        applyStatus.Invoke(view, [RuntimeEventStreamState.Live, RuntimeEventStreamFailure.None]);
+
+        Assert.True(view.IsRunning);
+        Assert.False(view.IsStreamWarningVisible);
+        Assert.Equal("SessionEventsWatchingStatus", view.Status);
+    }
+
+    [Fact]
+    public async Task SessionTimelineTeardownFailureReportClearsWarning()
+    {
+        var source = new FakeEventSource();
+        await using var view = new SessionEventsViewModel(
+            new(44, "PodWin"), source, new KeyStrings(), action => action());
+        await view.StartAsync(new(44, "PodWin"));
+        await view.TargetChangedAsync();
+
+        view.ReportStoppedAfterTeardownFailure();
+
+        Assert.False(view.IsRunning);
+        Assert.False(view.IsStreamWarningVisible);
+    }
+
+    [Fact]
     public async Task SessionTimelineShowsMidStreamFailureAsDisconnectedNotEmpty()
     {
         var source = new FakeEventSource(new InvalidDataException("secret"));
         await using var view = new SessionEventsViewModel(
             new(44, "PodWin"), source, new KeyStrings(), action => action());
+        var changes = new List<string?>();
+        view.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
 
+        Assert.False(view.IsStreamWarningVisible);
         await view.StartAsync(new(44, "PodWin"));
         await WaitUntil(() => view.Status == "Disconnected");
 
         Assert.False(view.IsRunning);
+        Assert.True(view.IsStreamWarningVisible);
+        Assert.Contains(nameof(view.IsStreamWarningVisible), changes);
         Assert.Contains("Disconnected", view.Status, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(view.Events);
+        await view.StopAsync();
+        Assert.False(view.IsStreamWarningVisible);
     }
 
     [Fact]
@@ -513,6 +654,7 @@ public sealed class RuntimeEventSubscriptionTests
         await dispatcher.RunAsync(() => view.TargetChangedAsync());
 
         Assert.Equal("SessionEventsDisconnectedStatus", view.Status);
+        Assert.True(view.IsStreamWarningVisible);
         Assert.Equal(0, source.ActiveReaders);
     }
 
@@ -685,6 +827,19 @@ public sealed class RuntimeEventSubscriptionTests
                 consumedChanged = new(TaskCreationOptions.RunContinuationsAsynchronously);
             }
             changed.TrySetResult();
+        }
+    }
+
+    private sealed class RecordingClipboard : IClipboardTextWriter
+    {
+        public string Text { get; private set; } = "";
+        public ClipboardWriteOptions Options { get; private set; }
+
+        public bool TrySetText(string text, ClipboardWriteOptions options)
+        {
+            Text = text;
+            Options = options;
+            return true;
         }
     }
 

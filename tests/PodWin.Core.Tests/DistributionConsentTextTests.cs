@@ -35,13 +35,15 @@ public sealed class DistributionConsentTextTests
         var content = DirectDownload();
 
         Assert.Equal("Download PodWin 1.2.3?", content.Title);
-        Assert.Equal(2, content.Fields.Length);
+        Assert.Equal(3, content.Fields.Length);
         Assert.Equal("Channel", content.Fields[0].Label);
-        Assert.Equal("Direct version · GitHub Releases", content.Fields[0].Value);
-        Assert.Equal("Impact", content.Fields[1].Label);
+        Assert.Equal("Direct", content.Fields[0].Value);
+        Assert.Equal("Source / Effect", content.Fields[1].Label);
+        Assert.Equal("GitHub Releases", content.Fields[1].Value);
+        Assert.Equal("Impact", content.Fields[2].Label);
         Assert.Equal(
             "Downloads the update from GitHub Releases without installing it or restarting PodWin.",
-            content.Fields[1].Value);
+            content.Fields[2].Value);
         Assert.Equal(
             "Download this stable release from GitHub Releases? GitHub receives the request and your network address. No account or token is sent. Downloading does not install or restart PodWin.",
             content.Explanation);
@@ -56,11 +58,13 @@ public sealed class DistributionConsentTextTests
 
         Assert.Equal("Restart and apply PodWin 1.2.3?", content.Title);
         Assert.Equal("Channel", content.Fields[0].Label);
-        Assert.Equal("Direct version · Closes PodWin", content.Fields[0].Value);
-        Assert.Equal("Impact", content.Fields[1].Label);
+        Assert.Equal("Direct", content.Fields[0].Value);
+        Assert.Equal("Source / Effect", content.Fields[1].Label);
+        Assert.Equal("Restarts PodWin", content.Fields[1].Value);
+        Assert.Equal("Impact", content.Fields[2].Label);
         Assert.Equal(
             "Closes PodWin now, applies the downloaded update, and restarts PodWin.",
-            content.Fields[1].Value);
+            content.Fields[2].Value);
         Assert.Equal(
             "No PodWin-owned session is held. External WSLc sessions will not be stopped." +
             "\n\nPodWin will close, apply the downloaded update, and restart. This is not a container-by-container graceful shutdown.",
@@ -75,10 +79,10 @@ public sealed class DistributionConsentTextTests
         var content = DirectRestart(new RuntimeSession(70, "PodWin"));
 
         Assert.Equal("Restart and apply PodWin 1.2.3?", content.Title);
-        Assert.Equal("Direct version · Closes PodWin", content.Fields[0].Value);
+        Assert.Equal("Direct", content.Fields[0].Value);
         Assert.Equal(
             "Closes PodWin, terminates its owned session 'PodWin', applies the update, and restarts PodWin.",
-            content.Fields[1].Value);
+            content.Fields[2].Value);
         Assert.Equal(
             "The PodWin-owned session 'PodWin' (ID 70) and its workloads will be terminated before exit. " +
             "Disks are retained. External sessions will not be stopped." +
@@ -106,17 +110,23 @@ public sealed class DistributionConsentTextTests
 
         Assert.Equal("Register PodWin to start at sign-in?", content.Title);
         Assert.Equal("Channel", content.Fields[0].Label);
-        Assert.Equal("Direct version · Windows Run key", content.Fields[0].Value);
-        Assert.Equal("Impact", content.Fields[1].Label);
+        Assert.Equal("Direct", content.Fields[0].Value);
+        Assert.Equal("Source / Effect", content.Fields[1].Label);
+        Assert.Equal("Windows Run key", content.Fields[1].Value);
+        Assert.Equal("Impact", content.Fields[2].Label);
         Assert.Equal(
             "Registers the displayed command in your Windows Run key if Windows allows startup.",
-            content.Fields[1].Value);
+            content.Fields[2].Value);
+        Assert.Equal("Command", content.Fields[3].Label);
+        Assert.Equal("\"C:\\PodWin.exe\" --startup", content.Fields[3].Value);
+        Assert.True(content.Fields[3].Monospace);
         Assert.Equal(
-            "Allow PodWin to register this command in your Windows Run key: \"C:\\PodWin.exe\" --startup" +
+            "Allow PodWin to register the displayed command in your Windows Run key." +
             "\n\nIf Windows allows it, PodWin will start each time you sign in, just as if you opened it yourself. " +
             "This does not connect to a container environment. You can turn it off here or in Windows Settings > Apps > Startup or " +
             "Task Manager > Startup apps. Existing Windows restrictions will not be overridden.",
             content.Explanation);
+        Assert.DoesNotContain("\"C:\\PodWin.exe\" --startup", content.Explanation);
         Assert.Equal("Start at sign-in", content.PrimaryButton);
         Assert.Equal("Cancel", content.CloseButton);
     }
@@ -128,9 +138,11 @@ public sealed class DistributionConsentTextTests
 
         Assert.Equal("Start PodWin when you sign in to Windows?", content.Title);
         Assert.Equal("Channel", content.Fields[0].Label);
-        Assert.Equal("Microsoft Store version · Windows startup task", content.Fields[0].Value);
-        Assert.Equal("Impact", content.Fields[1].Label);
-        Assert.Equal("Asks Windows to start PodWin when you sign in.", content.Fields[1].Value);
+        Assert.Equal("Microsoft Store", content.Fields[0].Value);
+        Assert.Equal("Source / Effect", content.Fields[1].Label);
+        Assert.Equal("Windows startup task", content.Fields[1].Value);
+        Assert.Equal("Impact", content.Fields[2].Label);
+        Assert.Equal("Asks Windows to start PodWin when you sign in.", content.Fields[2].Value);
         Assert.Equal(
             "If Windows allows it, PodWin will start each time you sign in, just as if you had opened it yourself. " +
             "You can turn this off here, in Settings > Apps > Startup, or on the Startup apps tab in Task Manager.",
@@ -157,9 +169,9 @@ public sealed class DistributionConsentTextTests
     }
 
     [Fact]
-    public void FourChannelBadgesAreDistinct()
+    public void ChannelValuesIdentifyOnlyTheDistributionChannel()
     {
-        var badges = new[]
+        var channels = new[]
         {
             DirectDownload().Fields[0].Value,
             DirectRestart(null).Fields[0].Value,
@@ -167,7 +179,8 @@ public sealed class DistributionConsentTextTests
             StoreStartup().Fields[0].Value,
         };
 
-        Assert.Equal(badges.Length, badges.Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(["Direct", "Direct", "Direct", "Microsoft Store"], channels);
+        Assert.All(channels, channel => Assert.DoesNotContain("·", channel, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -188,7 +201,7 @@ public sealed class DistributionConsentTextTests
     {
         foreach (var content in AllContents())
         {
-            var summary = content.Fields[1].Value;
+            var summary = content.Fields[2].Value;
 
             Assert.False(string.IsNullOrWhiteSpace(summary));
             Assert.EndsWith(".", summary, StringComparison.Ordinal);

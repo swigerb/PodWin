@@ -20,6 +20,7 @@ public enum ContainerResourceUsageState
 public sealed record ContainerResourceUsageRow(
     string Id, string Name, string Cpu, string Memory)
 {
+    public string ShortId { get; } = ContainersViewModel.ShortId(Id);
     public string AccessibleName { get; } = $"{Name}, container ID {Id}, CPU {Cpu}, memory {Memory}";
 }
 
@@ -172,10 +173,28 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
     public string MemoryMetric(string? value)
     {
         var text = value?.Trim();
-        return text is not null && MemoryPattern().IsMatch(text)
-            ? text
-            : strings.GetString("ResourceUsageNotReported");
+        if (string.IsNullOrEmpty(text))
+            return strings.GetString("ResourceUsageNotReported");
+        if (!MemoryPattern().IsMatch(text))
+            return strings.GetString("ResourceUsageNotReported");
+
+        var sides = text.Split('/', 2, StringSplitOptions.TrimEntries);
+        var formatted = new string[sides.Length];
+        for (var index = 0; index < sides.Length; index++)
+        {
+            if (!BinarySizeFormatter.TryParse(sides[index], out var bytes))
+                return text;
+            formatted[index] = BinarySizeFormatter.FormatBinary(bytes, CultureInfo.CurrentCulture);
+        }
+        return string.Join(" / ", formatted);
     }
+
+    public string SnapshotText() => string.Join(
+        Environment.NewLine,
+        Rows.Select(row => string.Join("\t", row.Name, row.ShortId, row.Cpu, row.Memory)));
+
+    public bool CopySnapshot(IClipboardTextWriter clipboard) =>
+        ClipboardCopy.TryCopy(clipboard, SnapshotText, ClipboardWriteOptions.Private);
 
     private bool MatchesTarget(RuntimeSession target) =>
         TargetIsEligible && context.ConnectedTarget == target;

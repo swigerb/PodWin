@@ -47,6 +47,15 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Equal(["ImagesSort", "ImagesDangling", "ImagesUsageInfo", "ImagesInventoryStatus"], toolbar.DescendantsAndSelf()
             .Select(element => (string?)element.Attribute("AutomationProperties.AutomationId"))
             .OfType<string>());
+        var toolbarStatus = Assert.Single(page.Descendants(), element => (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagesInventoryStatus");
+        Assert.Equal("{x:Bind ViewModel.IsToolbarStatusVisible, Mode=OneWay}",
+            (string?)toolbarStatus.Attribute("Visibility"));
+        var pullStatus = Assert.Single(pull.Descendants(), element => (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagesPullInventoryStatus");
+        Assert.Equal(pull, pullStatus.Ancestors().Single(element => element == pull));
+        Assert.Equal("{x:Bind ViewModel.IsPullInventoryStatusVisible, Mode=OneWay}",
+            (string?)pullStatus.Attribute("Visibility"));
+        Assert.Equal("{x:Bind ViewModel.InventoryStatus, Mode=OneWay}",
+            (string?)pullStatus.Attribute("Text"));
         Assert.DoesNotContain(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagesDetails");
         var actionStatus = Named(page, "ImagesActionStatus");
@@ -110,6 +119,12 @@ public sealed class ResponsivePageSourceContractTests
             Assert.Contains("ContainersLayout.SizeChanged += (_, args) => " +
                 "UpdateToolbarLayout(args.NewSize.Height);", code, StringComparison.Ordinal);
         }
+        else if (pageName == "Images")
+            Assert.Contains(
+                "hostHeight => imagesControlsCap.TryApply(\n" +
+                "                hostHeight, uiSettings.TextScaleFactor)",
+                code.ReplaceLineEndings("\n"),
+                StringComparison.Ordinal);
         else
             Assert.Contains($"BoundedViewport.Attach({viewportName}, {layoutName});", code,
                 StringComparison.Ordinal);
@@ -135,7 +150,7 @@ public sealed class ResponsivePageSourceContractTests
     }
 
     [Fact]
-    public void AgentSandboxesEmptyStatePrecedesLowerPriorityRegistryControls()
+    public void AgentSandboxesRegistryHeadingPrecedesItsEmptyState()
     {
         var page = Load("AgentSandboxes");
         var emptyState = Assert.Single(page.Descendants(), element =>
@@ -143,12 +158,17 @@ public sealed class ResponsivePageSourceContractTests
             "AgentSandboxesEmptyState");
         var registryHeading = Assert.Single(page.Descendants(ui + "TextBlock"), element =>
             (string?)element.Attribute(xaml + "Uid") == "AgentSandboxesRegistryHeading");
+        var scope = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesPolicyQualifier");
         var children = emptyState.Parent!.Elements().ToList();
         var registryContainer = registryHeading.Ancestors().First(
             ancestor => ancestor.Parent == emptyState.Parent);
+        var scopeContainer = scope.Ancestors().First(
+            ancestor => ancestor.Parent == emptyState.Parent);
 
         Assert.Equal(emptyState.Parent, registryContainer.Parent);
-        Assert.True(children.IndexOf(emptyState) < children.IndexOf(registryContainer));
+        Assert.True(children.IndexOf(registryContainer) < children.IndexOf(emptyState));
+        Assert.True(children.IndexOf(emptyState) < children.IndexOf(scopeContainer));
     }
 
     [Fact]
@@ -159,13 +179,19 @@ public sealed class ResponsivePageSourceContractTests
             (string?)element.Attribute(xaml + "Name") == "NarrowConnection");
         var wide = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute(xaml + "Name") == "WideConnection");
-        var NarrowSetter = Assert.Single(narrow.Descendants(), element =>
-            (string?)element.Attribute("Target") == "AgentConnectionHeading.Orientation");
-        var WideSetter = Assert.Single(wide.Descendants(), element =>
-            (string?)element.Attribute("Target") == "AgentConnectionHeading.Orientation");
+        var narrowRow = Assert.Single(narrow.Descendants(), element =>
+            (string?)element.Attribute("Target") == "AgentMcpBadgeContainer.(Grid.Row)");
+        var wideRow = Assert.Single(wide.Descendants(), element =>
+            (string?)element.Attribute("Target") == "AgentMcpBadgeContainer.(Grid.Row)");
+        var narrowColumnSpan = Assert.Single(narrow.Descendants(), element =>
+            (string?)element.Attribute("Target") == "AgentMcpBadgeContainer.(Grid.ColumnSpan)");
+        var wideColumn = Assert.Single(wide.Descendants(), element =>
+            (string?)element.Attribute("Target") == "AgentMcpBadgeContainer.(Grid.Column)");
 
-        Assert.Equal("Vertical", (string?)NarrowSetter.Attribute("Value"));
-        Assert.Equal("Horizontal", (string?)WideSetter.Attribute("Value"));
+        Assert.Equal("1", (string?)narrowRow.Attribute("Value"));
+        Assert.Equal("2", (string?)narrowColumnSpan.Attribute("Value"));
+        Assert.Equal("0", (string?)wideRow.Attribute("Value"));
+        Assert.Equal("1", (string?)wideColumn.Attribute("Value"));
     }
 
     [Fact]
@@ -384,7 +410,23 @@ public sealed class ResponsivePageSourceContractTests
                 .Elements(ui + "GridLength")
                 .ToDictionary(resource => (string)resource.Attribute(xaml + "Key")!,
                     resource => resource.Value.Trim(), StringComparer.Ordinal);
-            Assert.All(expected.Widths, key => Assert.Contains(key, resources.Keys));
+            Assert.All(expected.Widths, key =>
+            {
+                if (key == "PodWinVolumeActionsColumnWidth")
+                {
+                    Assert.DoesNotContain(key, resources.Keys);
+                    var sharedResources = XDocument.Load(Path.Combine(
+                        SourceTree.Root(), "src", "PodWin.App", "Styles", "DesignResources.xaml"));
+                    var sharedWidth = Assert.Single(sharedResources.Root!.Elements(), element =>
+                        (string?)element.Attribute(xaml + "Key") == key);
+                    Assert.Equal("GridLength", sharedWidth.Name.LocalName);
+                    Assert.Equal("Auto", sharedWidth.Value.Trim());
+                }
+                else
+                {
+                    Assert.Contains(key, resources.Keys);
+                }
+            });
             var shared = expected.Widths.Select(key => "{StaticResource " + key + "}").ToArray();
             Assert.Equal(shared, ColumnWidths(header));
             var rowGrid = list.Descendants(ui + "Grid").Single(grid =>
@@ -828,6 +870,48 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Contains("e.NewSize.Width", code, StringComparison.Ordinal);
         Assert.Contains("Grid.SetColumn(", code, StringComparison.Ordinal);
         Assert.Contains("Grid.SetColumnSpan(", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EnvironmentTilesStackFromTheTokenAndTextScale()
+    {
+        var page = Load("Environment");
+        var grid = Named(page, "TileGrid");
+        Assert.Equal("{StaticResource PodWinEnvironmentTwoColumnMinWidth}", (string?)grid.Attribute("Tag"));
+
+        var design = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\Styles\DesignResources.xaml"));
+        var token = Assert.Single(design.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Key") == "PodWinEnvironmentTwoColumnMinWidth");
+        Assert.Equal("640", token.Value);
+
+        var code = SourceTree.ReadCode(@"src\PodWin.App\EnvironmentPage.xaml.cs");
+        Assert.Contains("private void TileGrid_SizeChanged(object sender, SizeChangedEventArgs e)", code, StringComparison.Ordinal);
+        Assert.Contains("private void UpdateTileLayout(double availableWidth)", code, StringComparison.Ordinal);
+        Assert.Contains("protected override void OnNavigatedTo(NavigationEventArgs e)", code, StringComparison.Ordinal);
+        Assert.Contains("private void TextScaleFactor_Changed(UISettings sender, object args)", code, StringComparison.Ordinal);
+        Assert.DoesNotContain(">= 640", code, StringComparison.Ordinal);
+
+        var sizeChanged = NormalizeWhitespace(
+            ExtractMethodBody(code, "private void TileGrid_SizeChanged(object sender, SizeChangedEventArgs e)"));
+        Assert.Equal("UpdateTileLayout(e.NewSize.Width);", sizeChanged, StringComparer.Ordinal);
+
+        var updateLayout = NormalizeWhitespace(
+            ExtractMethodBody(code, "private void UpdateTileLayout(double availableWidth)"));
+        Assert.Contains(
+            "EnvironmentTileLayout.UseTwoColumns(availableWidth,uiSettings.TextScaleFactor,(double)TileGrid.Tag)",
+            updateLayout,
+            StringComparison.Ordinal);
+
+        var navigatedTo = NormalizeWhitespace(
+            ExtractMethodBody(code, "protected override void OnNavigatedTo(NavigationEventArgs e)"));
+        Assert.Contains("UpdateTileLayoutForCurrentWidth();", navigatedTo, StringComparison.Ordinal);
+
+        var textScaleChanged = NormalizeWhitespace(
+            ExtractMethodBody(code, "private void TextScaleFactor_Changed(UISettings sender, object args)"));
+        Assert.Contains(
+            "DispatcherQueue.TryEnqueue(UpdateTileLayoutForCurrentWidth);",
+            textScaleChanged,
+            StringComparison.Ordinal);
     }
 
     private static IEnumerable<XElement> ContentChildren(XElement element) =>

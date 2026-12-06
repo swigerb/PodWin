@@ -653,7 +653,7 @@
     <value>このボリュームを使用しているコンテナー</value>
   </data>
   <data name="VolumesDeleteExplanation" xml:space="preserve">
-    <value>ボリューム {0} を削除しますか？データは完全に削除され、元に戻せません。</value>
+    <value>このボリュームのデータはすべて完全に削除されます。この操作は元に戻せません。</value>
   </data>
   <data name="VolumesDeleteConfirm" xml:space="preserve">
     <value>ボリュームの削除</value>
@@ -862,11 +862,11 @@
   <data name="SensitiveValueRedacted" xml:space="preserve">
     <value>&lt;非表示&gt;</value>
   </data>
-  <data name="VolumeDetailsDelete.Content" xml:space="preserve">
+  <data name="VolumeDetailsDeleteLabel.Text" xml:space="preserve">
     <value>ボリュームの削除</value>
   </data>
   <data name="VolumeDetailsDelete.AutomationProperties.Name" xml:space="preserve">
-    <value>ボリュームを完全に削除する</value>
+    <value>ボリュームの削除（完全削除）</value>
   </data>
   <data name="VolumeDetailsDelete.AccessKey" xml:space="preserve">
     <value>D</value>
@@ -1148,7 +1148,10 @@
   <data name="CommandPaletteDialog.AutomationProperties.Name" xml:space="preserve">
     <value>コマンド パレット</value>
   </data>
-  <data name="CommandPaletteKeyboardHint.Text" xml:space="preserve">
+  <data name="CommandPaletteKeyboardLegend.Text" xml:space="preserve">
+    <value>↑↓ 移動 · Enter 開く · Esc 閉じる</value>
+  </data>
+  <data name="CommandPaletteKeyboardLegend.ToolTipService.ToolTip" xml:space="preserve">
     <value>矢印キーで移動し、Enter で開き、Esc で閉じます。</value>
   </data>
   <data name="ShellNavigation.AutomationProperties.Name" xml:space="preserve">
@@ -1262,15 +1265,6 @@
   <data name="ShellPageDescription.Text" xml:space="preserve">
     <value>お使いの WSLc 環境です。</value>
   </data>
-  <data name="ShellSessionPicker.Header" xml:space="preserve">
-    <value>既存の WSLc セッション</value>
-  </data>
-  <data name="ShellSessionPicker.PlaceholderText" xml:space="preserve">
-    <value>先にセッションを検出してください</value>
-  </data>
-  <data name="ShellSessionPicker.AutomationProperties.Name" xml:space="preserve">
-    <value>既存の WSLc セッション</value>
-  </data>
   <data name="ShellDiscoverButton.AutomationProperties.HelpText" xml:space="preserve">
     <value>セッションを開かずに既存の WSLc セッションを検出します。</value>
   </data>
@@ -1288,6 +1282,9 @@
   </data>
   <data name="ShellSwitchSessionButton.AccessKey" xml:space="preserve">
     <value>J</value>
+  </data>
+  <data name="ShellActionNotices.AutomationProperties.Name" xml:space="preserve">
+    <value>通知</value>
   </data>
   <data name="ShellSettingsNotice.Title" xml:space="preserve">
     <value>設定</value>
@@ -1634,6 +1631,15 @@
   <data name="SessionEventsSessionIdLabel.Text" xml:space="preserve">
     <value>セッション ID</value>
   </data>
+  <data name="SessionEventsTimeHeader.Text" xml:space="preserve">
+    <value>時刻</value>
+  </data>
+  <data name="SessionEventsTypeHeader.Text" xml:space="preserve">
+    <value>種類</value>
+  </data>
+  <data name="SessionEventsTargetHeader.Text" xml:space="preserve">
+    <value>対象</value>
+  </data>
   <data name="SessionEventsList.AutomationProperties.Name" xml:space="preserve">
     <value>セッションのライフサイクル イベント タイムライン</value>
   </data>
@@ -1678,6 +1684,9 @@
   </data>
   <data name="SessionEventsClose" xml:space="preserve">
     <value>閉じる</value>
+  </data>
+  <data name="SessionEventsCopy" xml:space="preserve">
+    <value>イベントをコピー</value>
   </data>
   <data name="ShellSessionStatusUnknown" xml:space="preserve">
     <value>セッションの状態は不明です</value>
@@ -1815,13 +1824,13 @@
     <value>ダウンロード</value>
   </data>
   <data name="ShellUpdateDownloadBadge" xml:space="preserve">
-    <value>直接配布版 · GitHub Releases</value>
+    <value>直接配布</value>
   </data>
   <data name="ShellUpdateDownloadSummary" xml:space="preserve">
     <value>GitHub Releases から更新プログラムをダウンロードします。インストールや PodWin の再起動は行いません。</value>
   </data>
   <data name="ShellUpdateRestartBadge" xml:space="preserve">
-    <value>直接配布版 · PodWin を閉じます</value>
+    <value>直接配布</value>
   </data>
   <data name="ShellUpdateRestartSummary" xml:space="preserve">
     <value>PodWin を今すぐ閉じ、ダウンロード済みの更新プログラムを適用してから、PodWin を再起動します。</value>
@@ -1893,7 +1902,7 @@
     <value>コンテナー、イメージ、ページを検索</value>
   </data>
   <data name="CommandPaletteSearch.AutomationProperties.HelpText" xml:space="preserve">
-    <value>検索語句を入力します。上方向キーと下方向キーで結果を移動し、Enter キーで開き、Esc キーで閉じます。</value>
+    <value>矢印キーで移動し、Enter で開き、Esc で閉じます。</value>
   </data>
   <data name="CommandPaletteResults.AutomationProperties.Name" xml:space="preserve">
     <value>コマンド パレットの検索結果</value>
@@ -2490,11 +2499,8 @@
   <data name="AgentSandboxSettingsDisclosure.Text" xml:space="preserve">
     <value>起動するたびに、[エージェント サンドボックス] (Ctrl+6) で MCP を有効にしてください。設定を保存しても、リスナーは起動せず、操作に同意したことにもなりません。サンドボックスはネットワークを無効にした状態で実行されます。</value>
   </data>
-  <data name="CommandPaletteContainerTitle" xml:space="preserve">
-    <value>コンテナー: {0}</value>
-  </data>
   <data name="CommandPaletteContainerDetails" xml:space="preserve">
-    <value>{0} | イメージ: {1} | ID: {2}</value>
+    <value>{0} · {1} · {2}</value>
   </data>
   <data name="CommandPaletteImageTitle" xml:space="preserve">
     <value>イメージ: {0}</value>
@@ -2575,7 +2581,7 @@
     <value>Windows が許可すると、サインインするたびに、自分で開いた場合と同じように PodWin が起動します。この設定は、この画面、[設定] &gt; [アプリ] &gt; [スタートアップ]、またはタスク マネージャーの [スタートアップ アプリ] タブでオフにできます。</value>
   </data>
   <data name="LaunchAtSignInConsentBadge" xml:space="preserve">
-    <value>Microsoft Store 版 · Windows スタートアップ タスク</value>
+    <value>Microsoft Store</value>
   </data>
   <data name="LaunchAtSignInConsentSummary" xml:space="preserve">
     <value>サインイン時に PodWin を起動するよう Windows に要求します。</value>
@@ -2638,13 +2644,13 @@
     <value>サインイン時に起動するよう PodWin を登録しますか？</value>
   </data>
   <data name="DirectStartupConsentBadge" xml:space="preserve">
-    <value>直接配布版 · Windows Run キー</value>
+    <value>直接配布</value>
   </data>
   <data name="DirectStartupConsentSummary" xml:space="preserve">
     <value>Windows がスタートアップを許可する場合、表示されたコマンドを Windows Run キーに登録します。</value>
   </data>
   <data name="DirectStartupConsentMessage" xml:space="preserve">
-    <value>PodWin が次のコマンドを Windows Run キーに登録することを許可しますか？ {0}
+    <value>PodWin が表示されたコマンドを Windows Run キーに登録することを許可しますか。
 
 Windows が許可すると、サインインするたびに、自分で開いた場合と同じように PodWin が起動します。コンテナー環境には接続しません。この設定は、この画面、Windows の [設定] &gt; [アプリ] &gt; [スタートアップ]、またはタスク マネージャーの [スタートアップ アプリ] でオフにできます。既存の Windows の制限は上書きされません。</value>
   </data>
@@ -2757,7 +2763,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <comment>Release notes group title; version numbers must stay unchanged.</comment>
   </data>
   <data name="AboutNotesQualifiedBody.Text" xml:space="preserve">
-    <value>クライアント 3.0.5 を、Windows 11 24H2、25H2、または 26H2 (ビルド 26100、26200、または 26300) を実行する検証済みの x64 ホストで使用すると、PodWin の直接配布版と Store 版のどちらでも、セッションの検出、インベントリの取得、コンテナーとイメージの詳細の確認、取得量に上限を設けたコンテナー ログの追跡、ネットワークとボリュームの一覧および詳細の取得ができます。統計とイベントは Core のみで扱い、UI には表示しません。どちらの版でも、その版の PodWin が所有するセッションの管理 (作成、再接続、状態の確認、終了、閉じる操作)、イメージのプル、検証済みの方法によるエージェント サンドボックスの利用が可能です。ネットワークの一覧と詳細は、その配布チャネルが所有するセッションが実行中であることを確認した後に取得できます。WSLc 3.0.5 でボリュームを削除できるのは、検証済みの x64 ビルド 26100、26200、26300 のみです。通常のコンテナー操作は引き続き使用できません。Windows 11 24H2 と 25H2 (ビルド 26100 と 26200) では、所有セッション、イメージのプル、エージェント サンドボックスで SDK を使うには、WSLc 3.0.5 ランタイムがインストールされている必要があります。ランタイム 3.0.3 と 3.0.4 でこれらの SDK 操作が検証済みなのは、ビルド 26300 のみです。CLI による読み取りは、インストール済みのランタイムには依存しません。</value>
+    <value>クライアント 3.0.5 を、Windows 11 24H2、25H2、または 26H2 (ビルド 26100、26200、または 26300) を実行する検証済みの x64 ホストで使用すると、PodWin の直接配布版と Store 版のどちらでも、セッションの検出、インベントリの取得、コンテナーとイメージの詳細の確認、取得量に上限を設けたコンテナー ログの追跡、ネットワークとボリュームの一覧および詳細の取得ができます。タイトル バーのセッション状態フライアウトから「セッション イベントを監視」を開きます。「監視を開始」をダイアログで選択してストリームを開始します。[監視を開始] より前のイベントは利用できません。ストリームが終了または失敗した場合、または PodWin が所有するセッションまたは所有者が変更された場合、ダイアログには監視が切断されたこととタイムラインが不完全であることが表示されます。どちらの版でも、その版の PodWin が所有するセッションの管理 (作成、再接続、状態の確認、終了、閉じる操作)、イメージのプル、検証済みの方法によるエージェント サンドボックスの利用が可能です。ネットワークの一覧と詳細は、その配布チャネルが所有するセッションが実行中であることを確認した後に取得できます。WSLc 3.0.5 でボリュームを削除できるのは、検証済みの x64 ビルド 26100、26200、26300 のみです。通常のコンテナー操作は引き続き使用できません。Windows 11 24H2 と 25H2 (ビルド 26100 と 26200) では、所有セッション、イメージのプル、エージェント サンドボックスで SDK を使うには、WSLc 3.0.5 ランタイムがインストールされている必要があります。ランタイム 3.0.3 と 3.0.4 でこれらの SDK 操作が検証済みなのは、ビルド 26300 のみです。CLI による読み取りは、インストール済みのランタイムには依存しません。</value>
   </data>
   <data name="AboutNotesUnsupportedHeader.Text" xml:space="preserve">
     <value>その他の WSLc バージョン</value>
@@ -3297,6 +3303,12 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerResourceUsageRefresh.AutomationProperties.Name" xml:space="preserve">
     <value>確認後にリソース使用状況を更新する</value>
   </data>
+  <data name="ContainerResourceUsageCopySnapshot.Content" xml:space="preserve">
+    <value>スナップショットをコピー</value>
+  </data>
+  <data name="ContainerResourceUsageCopySnapshot.AutomationProperties.Name" xml:space="preserve">
+    <value>スナップショットをコピー：リソース使用状況</value>
+  </data>
   <data name="ContainerResourceUsageClose.Content" xml:space="preserve">
     <value>閉じる</value>
   </data>
@@ -3793,6 +3805,15 @@ ID: {1}
   <data name="ContainerDetailsCopied" xml:space="preserve">
     <value>選択した inspect データをコピーしました。クリップボードの履歴には残らず、他のデバイスにも同期されません。</value>
   </data>
+  <data name="ContainerDetailsCopiedId" xml:space="preserve">
+    <value>コンテナー ID をコピーしました。クリップボードの履歴には残らず、他のデバイスにも同期されません。</value>
+  </data>
+  <data name="ContainerDetailsCopiedImage" xml:space="preserve">
+    <value>イメージ名をコピーしました。クリップボードの履歴には残らず、他のデバイスにも同期されません。</value>
+  </data>
+  <data name="ContainerDetailsCopiedValue" xml:space="preserve">
+    <value>値をコピーしました。クリップボードの履歴には残らず、他のデバイスにも同期されません。</value>
+  </data>
   <data name="ContainerDetailsNoEnvironment" xml:space="preserve">
     <value>コピーできる環境変数がありません。</value>
   </data>
@@ -3907,9 +3928,13 @@ ID: {1}
   <data name="ImagesColumnActions.Text" xml:space="preserve">
     <value>操作</value>
   </data>
-        <data name="ImagesRowActionName" xml:space="preserve">
-    <value>イメージ {0}:{1} の操作、イメージ ID {2}</value>
-    <comment>Accessible name and tooltip of an image row's actions button. {0} is the repository, {1} is the tag, {2} is the image ID.</comment>
+  <data name="ImagesRowActionName" xml:space="preserve">
+    <value>{0}:{1} のその他の操作 ({2})</value>
+    <comment>Accessible name of an image row actions button. {0} is the repository, {1} is the tag, and {2} is the 12-character short image ID.</comment>
+  </data>
+  <data name="ImagesRowActionTooltip" xml:space="preserve">
+    <value>{0}:{1} のその他の操作</value>
+    <comment>Tooltip of an image row actions button. {0} is the repository and {1} is the tag.</comment>
   </data>
   <data name="ImageDetailsAction.Text" xml:space="preserve">
     <value>イメージの詳細</value>
@@ -3934,6 +3959,90 @@ ID: {1}
   </data>
   <data name="ImageUsedByAction.AutomationProperties.Name" xml:space="preserve">
     <value>このイメージを使用しているコンテナーを [イメージの詳細] で表示</value>
+  </data>
+  <data name="ImageAddTagAction.Text" xml:space="preserve">
+    <value>ローカル タグを追加</value>
+  </data>
+  <data name="ImageAddTagAction.AutomationProperties.Name" xml:space="preserve">
+    <value>現在のタグを削除せずにローカル タグを追加</value>
+  </data>
+  <data name="ImageTagDialog.Title" xml:space="preserve">
+    <value>ローカル タグを追加</value>
+  </data>
+  <data name="ImageTagDialog.PrimaryButtonText" xml:space="preserve">
+    <value>タグを確認…</value>
+  </data>
+  <data name="ImageTagDialog.CloseButtonText" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="ImageTagDialog.AutomationProperties.Name" xml:space="preserve">
+    <value>ローカル イメージ タグを追加</value>
+  </data>
+  <data name="ImageTagUnavailable.Title" xml:space="preserve">
+    <value>ローカル タグ付けを使用できません</value>
+  </data>
+  <data name="ImageTagUnavailable.AutomationProperties.Name" xml:space="preserve">
+    <value>ローカル タグ付けを使用できません</value>
+  </data>
+  <data name="ImageTagUnavailableReason" xml:space="preserve">
+    <value>タグ付けには、PodWin が所有する現在実行中のセッションと、検証済みアダプターが必要です。運用環境の WSLc タグ付けルートは検証されていません。</value>
+  </data>
+  <data name="ImageTagSourceLabel.Text" xml:space="preserve">
+    <value>ソース イメージ ID</value>
+  </data>
+  <data name="ImageTagTarget.Header" xml:space="preserve">
+    <value>新しいリポジトリとタグ</value>
+  </data>
+  <data name="ImageTagTarget.PlaceholderText" xml:space="preserve">
+    <value>example/web:local</value>
+  </data>
+  <data name="ImageTagTarget.AutomationProperties.Name" xml:space="preserve">
+    <value>新しいリポジトリとタグ</value>
+  </data>
+  <data name="ImageTagTargetHelp" xml:space="preserve">
+    <value>明示的な repository:tag を入力してください。ダイジェスト形式の対象先は使用できません。</value>
+  </data>
+  <data name="ImageTagValidation.AutomationProperties.Name" xml:space="preserve">
+    <value>ローカル イメージ タグの問題</value>
+  </data>
+  <data name="ImageTagInvalidReference" xml:space="preserve">
+    <value>有効な明示的 repository:tag を入力してください。ダイジェストや、別のイメージに既に割り当てられた参照は使用しないでください。</value>
+  </data>
+  <data name="ImageTagDraftError" xml:space="preserve">
+    <value>タグを準備できませんでした。ソース イメージを確認して、もう一度お試しください。</value>
+  </data>
+  <data name="ImageTagConfirmationTitle" xml:space="preserve">
+    <value>このローカル イメージ タグを追加しますか?</value>
+  </data>
+  <data name="ImageTagConfirmationMessage" xml:space="preserve">
+    <value>セッション {2} のイメージ {0} に {1} を追加しますか? 既存のタグは保持されます。PodWin はプッシュ、削除、タグ解除、整理、強制実行を行いません。</value>
+  </data>
+  <data name="ImageTagConfirm" xml:space="preserve">
+    <value>ローカル タグを追加</value>
+  </data>
+  <data name="ImageTagCancel" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="ImageTagAlreadyTagged" xml:space="preserve">
+    <value>タグ付け済みです。要求された参照は既にこのイメージを指しているため、変更はありませんでした。</value>
+  </data>
+  <data name="ImageTagSucceeded" xml:space="preserve">
+    <value>ローカル タグを追加しました。新しい参照はソース イメージを指し、既存のタグは保持されています。</value>
+  </data>
+  <data name="ImageTagPlanStale" xml:space="preserve">
+    <value>タグ付けが拒否されました。確認後にイメージのインベントリが変更されたため、何も送信も変更もされていません。更新して、もう一度確認してください。</value>
+  </data>
+  <data name="ImageTagSessionUnavailable" xml:space="preserve">
+    <value>タグを使用できません。PodWin は必要な実行中セッションを確認できませんでした。何も送信されていません。</value>
+  </data>
+  <data name="ImageTagUnknownOutcome" xml:space="preserve">
+    <value>送信後のタグの結果は不明です。PodWin は要求された対応関係とタグの保持を確認できませんでした。確認または再試行の前に更新してください。</value>
+  </data>
+  <data name="ImageTagCanceled" xml:space="preserve">
+    <value>タグ付けをキャンセルしました。何も送信されず、イメージ タグは変更されていません。</value>
+  </data>
+  <data name="ImageTagNotStarted" xml:space="preserve">
+    <value>タグ付けは開始されていません。操作を開始できなかったため、何も送信も変更もされていません。</value>
   </data>
   <data name="ImagesActionIdCopied" xml:space="preserve">
     <value>イメージ ID をコピーしました。クリップボードの履歴には残らず、他のデバイスにも同期されません。</value>
@@ -4671,6 +4780,9 @@ ID: {1}
   <data name="ConsentValueMemory" xml:space="preserve">
     <value>{0} MiB</value>
   </data>
+  <data name="ConsentContentScroll.AutomationProperties.Name" xml:space="preserve">
+    <value>同意の詳細と開示内容</value>
+  </data>
   <data name="AgentSandboxFieldScope" xml:space="preserve">
     <value>適用範囲</value>
   </data>
@@ -4694,6 +4806,33 @@ ID: {1}
   </data>
   <data name="AgentSandboxFieldAllowedHosts" xml:space="preserve">
     <value>許可するホスト</value>
+  </data>
+  <data name="AgentSandboxValueAllowedHost" xml:space="preserve">
+    <value>{0} (要求済み。実行時はすべて拒否)</value>
+  </data>
+  <data name="AgentSandboxValueNoAllowedHosts" xml:space="preserve">
+    <value>なし (すべて拒否)</value>
+  </data>
+  <data name="AgentSandboxAllowedHostsSeparator" xml:space="preserve">
+    <value>；</value>
+  </data>
+  <data name="AgentSandboxFieldResources" xml:space="preserve">
+    <value>リソース</value>
+  </data>
+  <data name="AgentSandboxValueResources" xml:space="preserve">
+    <value>{0} {1} · {2}</value>
+  </data>
+  <data name="AgentSandboxFieldTimeouts" xml:space="preserve">
+    <value>タイムアウト</value>
+  </data>
+  <data name="AgentSandboxValueTimeouts" xml:space="preserve">
+    <value>TTL {0} · コマンドごと {1}</value>
+  </data>
+  <data name="AgentSandboxFieldOutput" xml:space="preserve">
+    <value>出力</value>
+  </data>
+  <data name="AgentSandboxValueOutput" xml:space="preserve">
+    <value>コマンドごと {0} · 合計 {1}</value>
   </data>
   <data name="AgentSandboxFieldRuntimeTtl" xml:space="preserve">
     <value>ランタイム TTL</value>
@@ -4871,6 +5010,9 @@ ID: {1}
   </data>
   <data name="CommandPaletteActionOpenUserGuide" xml:space="preserve">
     <value>ユーザー ガイドを開く</value>
+  </data>
+  <data name="CommandPaletteActionRefreshInventory" xml:space="preserve">
+    <value>インベントリを更新</value>
   </data>
   <data name="EmptyStateConnectActionText" xml:space="preserve">
     <value>WSLc セッションに接続</value>
@@ -5410,4 +5552,58 @@ ID: {1}
   <data name="AboutResourcesGroup.Text" xml:space="preserve">
     <value>リソース</value>
   </data>
+  <data name="ImagesPrune.Content" xml:space="preserve"><value>未使用のイメージを削除…</value></data>
+  <data name="ImagesPrune.AutomationProperties.Name" xml:space="preserve"><value>未使用のイメージを削除</value></data>
+  <data name="ImagesPrune.AccessKey" xml:space="preserve"><value>U</value></data>
+  <data name="ImageRemoveAction.Text" xml:space="preserve"><value>削除…</value></data>
+  <data name="ImageRemoveAction.AutomationProperties.Name" xml:space="preserve"><value>イメージを削除</value></data>
+  <data name="ImagesRemoveTitle" xml:space="preserve"><value>{0} を削除しますか?</value></data>
+  <data name="ImagesPruneTitle" xml:space="preserve"><value>このプレビューにある未使用のイメージをすべて削除しますか?</value></data>
+  <data name="ImagesMutationFieldTarget" xml:space="preserve"><value>イメージ</value></data>
+  <data name="ImagesMutationFieldTargets" xml:space="preserve"><value>イメージ</value></data>
+  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>使用中のコンテナー</value></data>
+  <data name="ImagesMutationFieldForce" xml:space="preserve"><value>強制削除</value></data>
+  <data name="ImagesRemoveForceEnabled" xml:space="preserve"><value>はい (--force)</value></data>
+  <data name="ImagesRemoveForceDisabled" xml:space="preserve"><value>いいえ</value></data>
+  <data name="ImagesRemoveExplanation" xml:space="preserve"><value>これらの特定のイメージは完全に削除されます。この操作は元に戻せません。既定では強制オプションは使用されません。強制チェック ボックスを選択しない限り、使用中のイメージは拒否されます。</value></data>
+  <data name="ImagesRemoveExplanationOne" xml:space="preserve"><value>この特定のイメージは完全に削除されます。この操作は元に戻せません。既定では強制オプションは使用されません。イメージが使用中の場合、強制チェック ボックスを選択しない限り、削除は拒否されます。</value></data>
+  <data name="ImagesRemoveForceExplanation" xml:space="preserve"><value>これらの特定のイメージは完全に削除され、復元できません。イメージが使用中か、使用状況が不明なため、明示的に --force を許可しています。</value></data>
+  <data name="ImagesRemoveForceExplanationOne" xml:space="preserve"><value>この特定のイメージは完全に削除され、復元できません。イメージが使用中か、使用状況が不明なため、明示的に --force を許可しています。</value></data>
+  <data name="ImagesRemoveForceOption" xml:space="preserve"><value>コンテナーがこれらのイメージを使用している場合、または使用状況が不明な場合も削除します。これは使用中の保護を無効にします。</value></data>
+  <data name="ImagesRemoveForceOptionOne" xml:space="preserve"><value>コンテナーがこのイメージを使用している場合、または使用状況が不明な場合も削除します。これは使用中の保護を無効にします。</value></data>
+  <data name="ImagesPruneExplanation" xml:space="preserve"><value>このプレビューに記載されたすべての特定のイメージは完全に削除され、復元できません。強制オプションは使用されず、他のイメージは削除されません。</value></data>
+  <data name="ImagesRemoveConfirm" xml:space="preserve"><value>複数のイメージを削除</value></data>
+  <data name="ImagesRemoveConfirmOne" xml:space="preserve"><value>イメージを削除</value></data>
+  <data name="ImagesRemoveUnavailableCapability" xml:space="preserve"><value>このデバイス、WSLc のバージョン、または現在のインベントリ状態では、イメージを削除できません。</value></data>
+  <data name="ImagesRemoveUnavailableLoading" xml:space="preserve"><value>インベントリの読み込み中は、イメージを削除できません。</value></data>
+  <data name="ImagesRemoveUnavailableStale" xml:space="preserve"><value>現在のインベントリが古いか、読み取れなかったため、イメージを削除できません。</value></data>
+  <data name="ImagesRemoveUnavailableDisconnected" xml:space="preserve"><value>WSLc セッションに接続されるまで、イメージを削除できません。</value></data>
+  <data name="ImagesRemoveUnavailableInventory" xml:space="preserve"><value>この行が現在のインベントリに存在しないため、イメージを削除できません。</value></data>
+  <data name="ImagesPruneUnavailableUnknownUsage" xml:space="preserve"><value>正確な使用状況のプレビューを作成できないため、未使用のイメージを削除できません。</value></data>
+  <data name="ImagesRemoveForceConfirm" xml:space="preserve"><value>強制的に削除</value></data>
+  <data name="ImagesPruneConfirm" xml:space="preserve"><value>未使用のイメージを削除</value></data>
+  <data name="ImagesPruneNothingToRemove" xml:space="preserve"><value>削除するものはありません。正確なプレビューに一致する未使用のイメージがありません。</value></data>
+  <data name="ImagesMutationRefreshUnknown" xml:space="preserve"><value>イメージ インベントリを更新できませんでした。現在のインベントリは不明です。</value></data>
+  <data name="ImagesMutationItemSucceeded" xml:space="preserve"><value>{0}: 削除済み。</value></data>
+  <data name="ImagesMutationItemFailed" xml:space="preserve"><value>{0}: 削除に失敗しました。</value></data>
+  <data name="ImagesMutationItemNotAttempted" xml:space="preserve"><value>{0}: 実行されませんでした。</value></data>
+  <data name="ImagesMutationItemUnknown" xml:space="preserve"><value>{0}: 結果が不明です。</value></data>
+  <data name="ImagesMutationItemMultipleReferences" xml:space="preserve"><value>{0}: 複数のリポジトリから参照されているため、削除に失敗しました。</value></data>
+  <data name="ImagesMutationItemInUse" xml:space="preserve"><value>{0}: イメージが使用中のため、削除に失敗しました。</value></data>
+  <data name="ImagesMutationItemSessionMissing" xml:space="preserve"><value>{0}: 選択したセッションが見つからないため、削除に失敗しました。</value></data>
+  <data name="ImagesMutationItemMissing" xml:space="preserve"><value>{0}: イメージが見つからないため、削除に失敗しました。</value></data>
+  <!-- AUD-19 (Track 4) -->
+  <data name="DirectStartupConsentCommandLabel" xml:space="preserve"><value>コマンド</value></data>
+  <data name="DirectStartupConsentSourceEffect" xml:space="preserve"><value>Windows Run キー</value></data>
+  <data name="DistributionConsentSourceEffectLabel" xml:space="preserve"><value>ソース / 効果</value></data>
+  <data name="LaunchAtSignInConsentSourceEffect" xml:space="preserve"><value>Windows スタートアップ タスク</value></data>
+  <data name="SessionPickerExternalHelpText" xml:space="preserve"><value>接続する外部 WSLc セッションを選択します。</value></data>
+  <data name="SessionPickerExternalName" xml:space="preserve"><value>既存の WSLc セッション</value></data>
+  <data name="SessionPickerNoExternalSessions" xml:space="preserve"><value>外部 WSLc セッションは検出されませんでした</value></data>
+  <data name="SessionPickerHeaderText" xml:space="preserve"><value>既存の WSLc セッション</value></data>
+  <data name="SessionPickerDiscoveryNotStarted" xml:space="preserve"><value>セッションの検出はまだ開始されていません</value></data>
+  <data name="SessionPickerDiscoveryInProgress" xml:space="preserve"><value>セッションを検出しています…</value></data>
+  <data name="SessionPickerDiscoveryFailed" xml:space="preserve"><value>セッションを検出できませんでした</value></data>
+  <data name="ShellUpdateDownloadSourceEffect" xml:space="preserve"><value>GitHub Releases</value></data>
+  <data name="ShellUpdateRestartSourceEffect" xml:space="preserve"><value>PodWin を再起動します</value></data>
 </root>

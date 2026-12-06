@@ -27,7 +27,7 @@ Getting started
   <https://learn.microsoft.com/windows/wsl/wsl-container>`_ for prerequisites. PodWin
   does not bundle, install, or update WSL or WSLc, and it does not elevate permissions.
 * **Supported WSLc clients:** This version supports WSLc clients 3.0.3 and 3.0.4.
-* **Qualified WSLc 3.0.5:** With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Events remain Core-only.
+* **Qualified WSLc 3.0.5:** With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.
 * **PodWin-owned sessions and SDK routes:** Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route. Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running.
 * **Volume and SDK limits:** On WSLc 3.0.5, volume removal works only on the qualified x64 builds 26100, 26200 and 26300; ordinary container actions stay unavailable. On Windows 11 24H2 and 25H2 (builds 26100 and 26200), owned-session, image-pull, and agent-sandbox SDK routes require the installed WSLc 3.0.5 runtime; installed runtimes 3.0.3 and 3.0.4 remain qualified for those SDK routes only on build 26300. CLI reads remain independent of the installed runtime.
 * **Other client versions:** With another client version, PodWin explains the mismatch and does not create the owned session or pull images.
@@ -412,8 +412,9 @@ session.
 
 Opening the tab leaves it **Idle** and reads no logs. The output area explains that
 PodWin reads logs only after an explicit **Follow**. Choose **Start following logs**
-or the standard **Follow** button to start a stream. Before it starts, PodWin rechecks
-prerequisites and the exact session ID and name. **Stop** ends the stream.
+to start a stream. Before it starts, PodWin rechecks prerequisites and the exact
+session ID and name. Once a stream starts, the top bar shows **Follow** and
+**Stop**; **Stop** ends the stream.
 
 **Options** is collapsed by default. It holds **Tail** (a whole number from zero
 through 2,147,483,647; default 200), **Timestamps** (on by default),
@@ -802,8 +803,8 @@ grouped under **Pages**, **Actions**, **Containers**, and **Images**. **Open ses
 cancel. Canceling returns focus to the control that opened the palette. Choosing a container or
 image opens its inventory page, filters it by full ID, and focuses that page's search field.
 Focusing the title-bar **Search or jump to** button and pressing Space opens the same palette.
-Below 1140 effective pixels, the button becomes icon-only but keeps its accessible name and
-shortcut.
+At 100% text size, below 1140 effective pixels, the button becomes icon-only but keeps its
+accessible name and shortcut. That threshold grows with text size, up to 2280 effective pixels.
 
 The palette searches only the current in-memory inventory snapshot. It never connects,
 discovers sessions, refreshes inventory, or starts a WSLc read. Before a successful

@@ -83,6 +83,29 @@ public sealed class PageViewModelTests
     }
 
     [Fact]
+    public void PrerequisitePanelSuppressionHidesOnlyTheBlockedEmptyStateAndNotifies()
+    {
+        var model = new ContainersViewModel(LocalizationTests.English);
+        model.RuntimeAvailability = RuntimeAvailability.PrerequisitesBlocked;
+        model.Apply([]);
+        var changes = new List<string?>();
+        model.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
+
+        Assert.True(model.IsDisconnectedEmptyStateVisible);
+        model.SuppressPrerequisiteBlockedEmptyState = true;
+
+        Assert.False(model.IsDisconnectedEmptyStateVisible);
+        Assert.Contains(nameof(model.SuppressPrerequisiteBlockedEmptyState), changes);
+        Assert.Contains(nameof(model.IsDisconnectedEmptyStateVisible), changes);
+
+        changes.Clear();
+        model.SuppressPrerequisiteBlockedEmptyState = false;
+
+        Assert.True(model.IsDisconnectedEmptyStateVisible);
+        Assert.Contains(nameof(model.IsDisconnectedEmptyStateVisible), changes);
+    }
+
+    [Fact]
     public void SetupCardSuppressionKeepsFilterEmptyConnectedContainersVisible()
     {
         var model = new ContainersViewModel(LocalizationTests.English);

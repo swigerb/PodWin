@@ -64,6 +64,12 @@ public sealed partial class ContainerDetailsViewModel(
     public partial string ActionStatus { get; private set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOverviewActionStatus))]
+    public partial string OverviewActionStatus { get; private set; } = "";
+
+    public bool HasOverviewActionStatus => OverviewActionStatus.Length > 0;
+
+    [ObservableProperty]
     public partial IReadOnlyList<string> EnvironmentVariables { get; private set; } = [];
 
     public bool CanReveal => HasInspect && !EnvironmentValuesRevealed;
@@ -178,7 +184,31 @@ public sealed partial class ContainerDetailsViewModel(
             portLinks.Load(currentInspect);
     }
 
-    public void SetActionStatus(string message) => ActionStatus = message;
+    public void SetActionStatus(string message)
+    {
+        OverviewActionStatus = "";
+        ActionStatus = message;
+    }
+
+    public void ReportOverviewCopy(PropertyRow row, bool copied)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        ActionStatus = "";
+        OverviewActionStatus = strings.GetString(!copied
+            ? "ContainerDetailsClipboardUnavailable"
+            : row.Key switch
+            {
+                "Id" => "ContainerDetailsCopiedId",
+                "Image" => "ContainerDetailsCopiedImage",
+                _ => "ContainerDetailsCopiedValue"
+            });
+    }
+
+    public void ClearActionStatus()
+    {
+        ActionStatus = "";
+        OverviewActionStatus = "";
+    }
 
     public void Discard()
     {
@@ -195,6 +225,7 @@ public sealed partial class ContainerDetailsViewModel(
         EnvironmentVariables = [];
         SelectedEnvironmentVariable = "";
         ActionStatus = "";
+        OverviewActionStatus = "";
     }
 
     private static string DisplayName(string? value, IUiStrings strings)

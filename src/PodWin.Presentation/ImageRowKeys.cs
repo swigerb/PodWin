@@ -15,6 +15,7 @@ public static class ImageRowKeys
     public const string CopyIdPrefix = "ImageCopyIdAction_";
     public const string CopyReferencePrefix = "ImageCopyReferenceAction_";
     public const string UsedByPrefix = "ImageUsedByAction_";
+    public const string RemovePrefix = "ImageRemoveAction_";
     public const string UsagePrefix = "ImageUsage_";
     public const string UsageCellPrefix = "ImageUsageCell_";
     public const string RepositoryCellPrefix = "ImageRepositoryCell_";
@@ -32,6 +33,7 @@ public static class ImageRowKeys
     public static string CopyId(string key) => CopyIdPrefix + key;
     public static string CopyReference(string key) => CopyReferencePrefix + key;
     public static string UsedBy(string key) => UsedByPrefix + key;
+    public static string Remove(string key) => RemovePrefix + key;
     public static string Usage(string key) => UsagePrefix + key;
     public static string UsageCell(string key) => UsageCellPrefix + key;
     public static string RepositoryCell(string key) => RepositoryCellPrefix + key;

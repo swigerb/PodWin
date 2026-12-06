@@ -1,0 +1,88 @@
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+public sealed class ImagesVerticalBudgetTests
+{
+    [Fact]
+    public void Text200ReservesMoreListRoomThanLight()
+    {
+        var light = ImagesVerticalBudget.ControlCap(500, 1);
+        var text200 = ImagesVerticalBudget.ControlCap(500, 2);
+
+        Assert.Equal(300, light);
+        Assert.Equal(268, text200);
+        Assert.True(text200 < light);
+    }
+
+    [Fact]
+    public void ShortHostKeepsTheOneRowBudgetFirst()
+    {
+        Assert.Equal(84, ImagesVerticalBudget.ControlCap(200, 1));
+    }
+
+    [Fact]
+    public void TallHostUsesTheSixtyPercentShare()
+    {
+        Assert.Equal(600, ImagesVerticalBudget.ControlCap(1000, 2));
+    }
+
+    [Fact]
+    public void ShortHostClampsTheControlCapAtZero()
+    {
+        Assert.True(ImagesVerticalBudget.TryControlCap(100, 2, out var cap));
+        Assert.Equal(0, cap);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void InvalidHostDoesNotApplyACollapsingCap(double hostHeight)
+    {
+        Assert.False(ImagesVerticalBudget.TryControlCap(hostHeight, 2, out var cap));
+        Assert.Equal(0, cap);
+    }
+
+    [Fact]
+    public void ScaleChangeRequestsARecapOnlyForANewEffectiveScale()
+    {
+        Assert.True(ImagesVerticalBudget.ShouldRecomputeForScaleChange(1, 2));
+        Assert.False(ImagesVerticalBudget.ShouldRecomputeForScaleChange(1, 1));
+        Assert.False(ImagesVerticalBudget.ShouldRecomputeForScaleChange(0.5, 1));
+        Assert.True(ImagesVerticalBudget.ShouldRecomputeForScaleChange(
+            double.NaN, 1));
+        Assert.False(ImagesVerticalBudget.ShouldRecomputeForScaleChange(
+            1, double.PositiveInfinity));
+    }
+
+    [Fact]
+    public void CapStateSkipsInvalidHostsWithoutRecordingAnApplication()
+    {
+        var state = new ImagesControlsCapState();
+
+        Assert.Null(state.TryApply(0, 2));
+        Assert.True(state.ShouldRecompute(2));
+    }
+
+    [Fact]
+    public void CapStateRecapsAfterASizeChangedApplicationAndScaleChange()
+    {
+        var state = new ImagesControlsCapState();
+
+        var firstCap = state.TryApply(500, 2);
+
+        Assert.Equal(268, firstCap);
+        Assert.True(state.ShouldRecompute(1));
+        Assert.Equal(300, state.TryApply(500, 1));
+        Assert.False(state.ShouldRecompute(1));
+    }
+
+    [Fact]
+    public void ScaleChangeComputationReservesTheRowBudget()
+    {
+        Assert.True(ImagesVerticalBudget.TryControlCap(500, 2, out var cap));
+        Assert.Equal(268, cap);
+    }
+}

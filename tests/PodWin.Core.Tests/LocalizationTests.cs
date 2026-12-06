@@ -65,6 +65,38 @@ public sealed class LocalizationTests
     }
 
     [Fact]
+    public void SessionEventColumnHeadersAreLocalizedAndNonEmpty()
+    {
+        var expected = new Dictionary<string, string[]>
+        {
+            ["en-US"] = ["Time", "Type", "Target"],
+            ["de-DE"] = ["Zeit", "Typ", "Ziel"],
+            ["es-ES"] = ["Hora", "Tipo", "Destino"],
+            ["fr-FR"] = ["Heure", "Type", "Cible"],
+            ["ja-JP"] = ["時刻", "種類", "対象"],
+        };
+        var keys = new[]
+        {
+            "SessionEventsTimeHeader.Text",
+            "SessionEventsTypeHeader.Text",
+            "SessionEventsTargetHeader.Text",
+        };
+
+        foreach (var (language, translations) in expected)
+        {
+            var path = Path.Combine(
+                RepositoryRoot(), "src", "PodWin.App", "Strings", language, "Resources.resw");
+            var values = XDocument.Load(path).Root!.Elements("data")
+                .Where(element => keys.Contains((string?)element.Attribute("name")))
+                .ToDictionary(element => (string)element.Attribute("name")!,
+                    element => element.Element("value")?.Value);
+            Assert.Equal(translations.Length, values.Count);
+            for (var index = 0; index < keys.Length; index++)
+                Assert.Equal(translations[index], values[keys[index]]);
+        }
+    }
+
+    [Fact]
     public void TranslationParityAllowsReorderedPlaceholders()
     {
         var errors = SyntheticParityErrors(
@@ -1180,6 +1212,7 @@ public sealed class LocalizationTests
         string[] expectedKeys =
         [
             "ContainerDetailsClipboardUnavailable", "ContainerDetailsCopied",
+            "ContainerDetailsCopiedId", "ContainerDetailsCopiedImage", "ContainerDetailsCopiedValue",
             "ContainerDetailsCopyContainerId", "ContainerDetailsCopyImage", "ContainerDetailsFailed",
             "ContainerDetailsLoading", "ContainerDetailsNoEnvironment", "ContainerDetailsNotReported",
             "ContainerDetailsOverviewFormat", "ContainerDetailsPropertyCreated",
@@ -1555,6 +1588,8 @@ public sealed class LocalizationTests
         Assert.Equal("{x:Bind ViewModel.HasRunningOwner, Mode=OneWay}",
             (string?)signpost.Attribute("Visibility"));
         Assert.Equal("Close", (string?)dialog.Root!.Attribute("DefaultButton"));
+        Assert.Equal("ImagePullSignpost",
+            (string?)signpost.Attribute("AutomationProperties.AutomationId"));
         Assert.Equal("Next, you'll confirm the image and the PodWin-owned session. Nothing downloads until you confirm.",
             resources["ImagePullSignpost.Text"]);
         Assert.Equal(resources["ImagePullSignpost.Text"],
@@ -1584,7 +1619,7 @@ public sealed class LocalizationTests
         var panel = Assert.Single(section.Elements());
         var children = panel.Elements().ToList();
         var ids = children.Select(element => (string?)element.Attribute("AutomationProperties.AutomationId")).ToList();
-        Assert.Equal(new[] { null, "ImagePullProgress", "ImagePullOutcome" }, ids);
+        Assert.Equal(new[] { null, "ImagePullProgress", "ImagesPullInventoryStatus", "ImagePullOutcome" }, ids);
         Assert.DoesNotContain(page.Descendants(), element => (string?)element.Attribute(xaml + "Uid") == "ImagesPullPanelHeading");
 
         var statusRow = children[0];
@@ -1601,7 +1636,17 @@ public sealed class LocalizationTests
         Assert.Equal("{x:Bind ViewModel.Pull.IsPulling, Mode=OneWay}", (string?)progress.Attribute("Visibility"));
         Assert.Equal("True", (string?)progress.Attribute("IsIndeterminate"));
 
-        var outcome = children[2];
+        var inventoryStatus = children[2];
+        Assert.Equal("{x:Bind ViewModel.IsPullInventoryStatusVisible, Mode=OneWay}",
+            (string?)inventoryStatus.Attribute("Visibility"));
+        Assert.Equal("{x:Bind ViewModel.InventoryStatus, Mode=OneWay}",
+            (string?)inventoryStatus.Attribute("Text"));
+        Assert.Equal("{StaticResource PodWinCaptionStyle}",
+            (string?)inventoryStatus.Attribute("Style"));
+        Assert.Equal("Wrap", (string?)inventoryStatus.Attribute("TextWrapping"));
+        Assert.Equal("Polite", (string?)inventoryStatus.Attribute("AutomationProperties.LiveSetting"));
+
+        var outcome = children[3];
         Assert.Equal("False", (string?)outcome.Attribute("IsClosable"));
         Assert.Equal("{x:Bind ViewModel.Pull.IsOutcomeBannerVisible, Mode=OneWay}", (string?)outcome.Attribute("IsOpen"));
         Assert.Equal("{x:Bind ViewModel.Pull.Status, Mode=OneWay}", (string?)outcome.Attribute("Message"));
@@ -1835,7 +1880,7 @@ public sealed class LocalizationTests
     [
         "web", "Not reported", "Not reported",
         "More read-only actions for web, container ID c1", "More read-only actions for Not reported, container ID Not reported",
-        "Container: Not reported", "Not reported | Image: Not reported | ID: c1",
+        "Not reported", "Not reported · Not reported · c1",
         "Details for web, container ID c1", "Details for Not reported, container ID Not reported",
         "Running · Up", "Image: nginx · Ports: Not reported"
     ], WalkContainerRowText(English));
@@ -1850,7 +1895,7 @@ public sealed class LocalizationTests
         [
             "web", missing, missing,
             P("ContainersRowActionName", "web", "c1"), P("ContainersRowActionName", missing, missing),
-            P("CommandPaletteContainerTitle", missing), P("CommandPaletteContainerDetails", missing, missing, "c1"),
+            missing, P("CommandPaletteContainerDetails", missing, missing, "c1"),
             P("ContainersRowDetailsName", "web", "c1"), P("ContainersRowDetailsName", missing, missing),
             P("ContainersRowSummary", pseudo["ContainersStateRunning"], "Up"), P("ContainersRowFacts", "nginx", missing)
         ], WalkContainerRowText(new ResourceStrings(key => pseudo[key])));
@@ -1860,12 +1905,34 @@ public sealed class LocalizationTests
     public void ImageRowActionNameComesFromLocalizedResources()
     {
         var pseudo = resources.ToDictionary(pair => pair.Key, pair => PseudoLocalize(pair.Value));
+        var strings = new ResourceStrings(key => pseudo[key]);
         Assert.Equal(
-            string.Format(CultureInfo.CurrentCulture, pseudo["ImagesRowActionName"], "web", "stable", "sha256:abc"),
-            ImagesViewModel.RowActionName("web", "stable", "sha256:abc", new ResourceStrings(key => pseudo[key])));
+            string.Format(CultureInfo.CurrentCulture, pseudo["ImagesRowActionName"], "web", "stable", "abc"),
+            ImagesViewModel.RowActionName("web", "stable", "abc", strings));
         Assert.Equal(
-            string.Format(CultureInfo.CurrentCulture, pseudo["ImagesRowActionName"], "web", pseudo["ContainersNotReported"], "sha256:abc"),
-            ImagesViewModel.RowActionName("web", " ", "sha256:abc", new ResourceStrings(key => pseudo[key])));
+            string.Format(CultureInfo.CurrentCulture, pseudo["ImagesRowActionName"], "web", pseudo["ContainersNotReported"], "abc"),
+            ImagesViewModel.RowActionName("web", " ", "abc", strings));
+        Assert.Equal(
+            string.Format(CultureInfo.CurrentCulture, pseudo["ImagesRowActionTooltip"], "web", "stable"),
+            ImagesViewModel.RowActionTooltip("web", "stable", strings));
+        Assert.Equal(
+            string.Format(CultureInfo.CurrentCulture, pseudo["ImagesRowActionTooltip"], "web", pseudo["ContainersNotReported"]),
+            ImagesViewModel.RowActionTooltip("web", " ", strings));
+    }
+
+    [Fact]
+    public void ImageRowActionTooltipExistsInEveryShippedLocaleWithMatchingPlaceholders()
+    {
+        var strings = Path.Combine(RepositoryRoot(), "src", "PodWin.App", "Strings");
+        foreach (var locale in new[] { "de-DE", "en-US", "es-ES", "fr-FR", "ja-JP" })
+        {
+            var resource = XDocument.Load(Path.Combine(strings, locale, "Resources.resw"));
+            var value = (string?)resource.Root!.Elements("data")
+                .Single(element => (string?)element.Attribute("name") == "ImagesRowActionTooltip")
+                .Element("value");
+            Assert.False(string.IsNullOrWhiteSpace(value), locale);
+            Assert.Equal(["{0}", "{1}"], CompositePlaceholders(value!), StringComparer.Ordinal);
+        }
     }
 
     // The only test that hands strings to the static row-template wrapper, so it cannot race another caller.
@@ -1921,13 +1988,10 @@ public sealed class LocalizationTests
                 new ConsentField("Sandbox ID", id.ToString("D"), true),
                 new ConsentField("Container", "c1", true),
                 new ConsentField("Image", "alpine:3.20", true),
-                new ConsentField("CPUs", "1"),
-                new ConsentField("Memory", "512 MiB"),
-                new ConsentField("Allowed hosts", "[]", true),
-                new ConsentField("Runtime TTL", "300 seconds"),
-                new ConsentField("Command timeout", "30 seconds"),
-                new ConsentField("Output limit", "65536 bytes"),
-                new ConsentField("Cumulative output budget", "4 MB"),
+                new ConsentField("Resources", "1 CPUs · 512 MiB"),
+                new ConsentField("Allowed hosts", "None (deny-all)"),
+                new ConsentField("Timeouts", "300 seconds TTL · 30 seconds per command"),
+                new ConsentField("Output", "65536 bytes per command · 4 MB total"),
                 new ConsentField("Token budget", "disabled (usage unavailable)"),
                 new ConsentField("Command (exact argv, not a shell)", """["echo","hi"]""", true),
             ],
@@ -1941,13 +2005,10 @@ public sealed class LocalizationTests
                 new ConsentField("Sandbox ID", id.ToString("D"), true),
                 new ConsentField("Container", "not created"),
                 new ConsentField("Image", "alpine:3.20", true),
-                new ConsentField("CPUs", "1"),
-                new ConsentField("Memory", "512 MiB"),
-                new ConsentField("Allowed hosts", "[]", true),
-                new ConsentField("Runtime TTL", "300 seconds"),
-                new ConsentField("Command timeout", "30 seconds"),
-                new ConsentField("Output limit", "65536 bytes"),
-                new ConsentField("Cumulative output budget", "4 MB"),
+                new ConsentField("Resources", "1 CPUs · 512 MiB"),
+                new ConsentField("Allowed hosts", "None (deny-all)"),
+                new ConsentField("Timeouts", "300 seconds TTL · 30 seconds per command"),
+                new ConsentField("Output", "65536 bytes per command · 4 MB total"),
                 new ConsentField("Token budget", "disabled (usage unavailable)"),
             ],
             ttlAndBudgetNotice + "Create pulls this image from its registry into a new private WSLc session and starts " +
@@ -2042,15 +2103,29 @@ public sealed class LocalizationTests
         var limitFields = new[]
         {
             new ConsentField(pseudo["AgentSandboxFieldImage"], "alpine:3.20", true),
-            new ConsentField(pseudo["ConsentFieldCpus"], "1"),
-            new ConsentField(pseudo["ConsentFieldMemory"], P("ConsentValueMemory", 512)),
-            new ConsentField(pseudo["AgentSandboxFieldAllowedHosts"], "[]", true),
-            new ConsentField(pseudo["AgentSandboxFieldRuntimeTtl"], P("ConsentValueSeconds", 300)),
-            new ConsentField(pseudo["AgentSandboxFieldCommandTimeout"], P("ConsentValueSeconds", 30)),
-            new ConsentField(pseudo["AgentSandboxFieldOutputLimit"], P("AgentSandboxValueBytes", 65536)),
-            new ConsentField(pseudo["AgentSandboxFieldOutputBudget"],
-                BinarySizeFormatter.Format(
-                    SandboxLimits.DefaultCumulativeOutputBudgetBytes, CultureInfo.CurrentCulture)),
+            new ConsentField(
+                pseudo["AgentSandboxFieldResources"],
+                P(
+                    "AgentSandboxValueResources",
+                    "1",
+                    pseudo["ConsentFieldCpus"],
+                    P("ConsentValueMemory", 512))),
+            new ConsentField(
+                pseudo["AgentSandboxFieldAllowedHosts"],
+                P("AgentSandboxValueNoAllowedHosts")),
+            new ConsentField(
+                pseudo["AgentSandboxFieldTimeouts"],
+                P(
+                    "AgentSandboxValueTimeouts",
+                    P("ConsentValueSeconds", 300),
+                    P("ConsentValueSeconds", 30))),
+            new ConsentField(
+                pseudo["AgentSandboxFieldOutput"],
+                P(
+                    "AgentSandboxValueOutput",
+                    P("AgentSandboxValueBytes", 65536),
+                    BinarySizeFormatter.Format(
+                        SandboxLimits.DefaultCumulativeOutputBudgetBytes, CultureInfo.CurrentCulture))),
             new ConsentField(pseudo["AgentSandboxFieldTokenBudget"], pseudo["AgentSandboxTokenBudgetDisabled"]),
         };
         var idField = new ConsentField(pseudo["AgentSandboxFieldId"], id.ToString("D"), true);
@@ -2354,9 +2429,7 @@ public sealed class LocalizationTests
             ("ShellSessionStatusButton.AutomationProperties.Name", "WSLc session status"),
             ("ShellSessionStatusButton.AccessKey", "Q"),
             ("ShellSessionFlyoutHeading.Text", "WSLc session"),
-            ("ShellSessionPicker.Header", "Existing WSLc session"),
-            ("ShellSessionPicker.PlaceholderText", "Discover sessions first"),
-            ("ShellSessionPicker.AutomationProperties.Name", "Existing WSLc session"),
+            ("SessionPickerHeaderText", "Existing WSLc session"),
             ("ShellDiscoverButton.AutomationProperties.HelpText", "Discover existing WSLc sessions without opening a session."),
             ("ShellConnectButton.Content", "Connect"),
             ("ShellConnectButton.AutomationProperties.Name", "Connect to selected session"),
@@ -2392,11 +2465,11 @@ public sealed class LocalizationTests
             ("ShellPageDescription", ["Text"]),
             ("ShellSessionStatusButton", ["AccessKey", "AutomationProperties.Name"]),
             ("ShellSessionFlyoutHeading", ["Text"]),
-            ("ShellSessionPicker", ["Header", "PlaceholderText", "AutomationProperties.Name"]),
             ("ShellDiscoverButton", ["AutomationProperties.HelpText"]),
             ("ShellConnectButton", ["Content", "AutomationProperties.Name"]),
             ("ShellSwitchSessionButton", ["Content", "AutomationProperties.Name", "AccessKey"]),
             ("ShellDisconnectButton", ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText", "AccessKey"]),
+            ("ShellActionNotices", ["AutomationProperties.Name"]),
             ("ShellSettingsNotice", ["Title"]),
             ("ShellDiscoveryNotice", ["Title", "Message"]),
             ("ShellBusyRing", ["AutomationProperties.Name"]),
@@ -2429,7 +2502,8 @@ public sealed class LocalizationTests
         // has no UIA peer, so neither is asserted here.
         string[] expectedAutomationIds = ["CommandPaletteButton", "SessionStatusButton",
             "SessionFlyoutScroll", "SessionFlyoutHeading",
-            "SessionFlyoutStatusBadge", "SessionCapabilityText", "SessionPicker", "RuntimeText",
+            "SessionFlyoutStatusBadge", "SessionCapabilityText", "SessionPickerHeader", "SessionPicker",
+            "RuntimeText",
             "SessionFlyoutGuidance", "RetainedSessionStatusText", "OwnedSessionStatusText",
             "OwnedSessionRecoveryText", "ConnectButton", "SwitchSessionButton",
             "ObserveOwnedSessionButton", "DisconnectButton", "CreateOwnedSessionButton", "RemoveEmptySessionRoot",
@@ -2437,7 +2511,7 @@ public sealed class LocalizationTests
             "DiscoverButton", "TerminateOwnedSessionButton", "WatchSessionEventsButton",
             "ShellNavigation", "NavigateContainers", "NavigateImages", "NavigateVolumes", "NavigateNetworks",
             "NavigateCompose", "NavigateEnvironment", "NavigateAgentSandboxes", "NavigateHelp",
-            "PageTitle", "PageDescription", "SessionStorageRepairAction",
+            "PageTitle", "PageDescription", "ShellActionNotices", "SessionStorageRepairAction",
             "PrerequisiteChecklist", "{x:Bind HelpAutomationId}",
             "NoticeHelpLink", "SessionStorageUserGuideLink", "RuntimeUnavailableActions",
             "Arm64LearnAboutSupport", "RuntimeUnavailableSettingsLink",
@@ -2484,7 +2558,6 @@ public sealed class LocalizationTests
             ("ShellRuntimeVersion", "WSLc {0}"),
             ("ShellDisconnectHelp", "Clears PodWin's connection only. Nothing is read, stopped, or changed in the session."),
             ("ShellDisconnectedMessage", "PodWin cleared its connection. Nothing was read, stopped, or changed in the session. Choose Connect to read a session again."),
-            ("ShellSessionsNone", "No existing sessions"),
             ("ShellSessionsChoose", "Choose a session"),
             ("ShellDialogCancel", "Cancel"),
             ("ShellUpdateBusyTitle", "Update in progress"),
@@ -2528,6 +2601,7 @@ public sealed class LocalizationTests
         var source =
             SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs") +
             SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs") +
+            SourceTree.Read(@"src\PodWin.App\SessionLaunchFlowViewModel.cs") +
             SourceTree.Read(@"src\PodWin.Presentation\ShellFooterText.cs") +
             SourceTree.Read(@"src\PodWin.Presentation\CountText.cs") +
             SourceTree.Read(@"src\PodWin.Presentation\PaneFooterText.cs");
@@ -2559,12 +2633,99 @@ public sealed class LocalizationTests
         Assert.Equal(
             "Open user guide",
             resources["CommandPaletteActionOpenUserGuide"]);
+        Assert.Equal(
+            "Refresh inventory",
+            resources["CommandPaletteActionRefreshInventory"]);
         var source = SourceTree.Read(@"src\PodWin.Presentation\CommandPaletteViewModel.cs");
         Assert.Contains("CommandPaletteGroupActions", source);
         Assert.Contains("CommandPaletteActionOpenSessionControls", source);
         Assert.Contains("CommandPaletteActionOpenUserGuide", source);
+        Assert.Contains("CommandPaletteActionRefreshInventory", source);
         Assert.DoesNotContain("\"Open session controls\"", source);
         Assert.DoesNotContain("\"Open user guide\"", source);
+        Assert.DoesNotContain("\"Refresh inventory\"", source);
+    }
+
+    [Fact]
+    public void CommandPaletteKeyboardLegendStaysCompactAndFullyAccessibleInEveryLocale()
+    {
+        var strings = Path.Combine(RepositoryRoot(), "src", "PodWin.App", "Strings");
+        var english = ReadResources(Path.Combine(strings, "en-US", "Resources.resw"));
+        foreach (var locale in new[] { "en-US", "de-DE", "es-ES", "fr-FR", "ja-JP" })
+        {
+            var localized = ReadResources(Path.Combine(strings, locale, "Resources.resw"));
+            var legend = localized["CommandPaletteKeyboardLegend.Text"];
+            var help = localized["CommandPaletteSearch.AutomationProperties.HelpText"];
+            var tooltip = localized["CommandPaletteKeyboardLegend.ToolTipService.ToolTip"];
+
+            Assert.False(string.IsNullOrWhiteSpace(legend), locale);
+            Assert.False(string.IsNullOrWhiteSpace(help), locale);
+            Assert.False(string.IsNullOrWhiteSpace(tooltip), locale);
+            Assert.Equal(help, tooltip);
+            Assert.DoesNotContain(
+                "CommandPaletteResults.AutomationProperties.HelpText", localized.Keys);
+            Assert.Contains("↑↓", legend, StringComparison.Ordinal);
+            Assert.Contains("·", legend, StringComparison.Ordinal);
+            Assert.DoesNotContain("。", legend, StringComparison.Ordinal);
+            Assert.DoesNotContain(".", legend, StringComparison.Ordinal);
+            Assert.DoesNotContain("!", legend, StringComparison.Ordinal);
+            Assert.DoesNotContain("?", legend, StringComparison.Ordinal);
+            Assert.DoesNotContain("！", legend, StringComparison.Ordinal);
+            Assert.DoesNotContain("？", legend, StringComparison.Ordinal);
+            Assert.True(legend.Length < help.Length, $"{locale}: compact legend must be shorter than help.");
+            if (locale != "en-US")
+            {
+                Assert.NotEqual(english["CommandPaletteKeyboardLegend.Text"], legend);
+                Assert.NotEqual(
+                    english["CommandPaletteSearch.AutomationProperties.HelpText"], help);
+                Assert.NotEqual(
+                    english["CommandPaletteKeyboardLegend.ToolTipService.ToolTip"], tooltip);
+            }
+        }
+    }
+
+    [Fact]
+    public void CommandPaletteKeyboardHelpIsExposedExactlyOnceOnTheFocusedSearchBox()
+    {
+        var root = RepositoryRoot();
+        var dialog = XDocument.Load(Path.Combine(
+            root, "src", "PodWin.App", "CommandPaletteDialog.xaml"));
+        var uids = dialog.Descendants()
+            .Select(element => (string?)element.Attribute(XName.Get("Uid", "http://schemas.microsoft.com/winfx/2006/xaml")))
+            .Where(uid => uid is not null)
+            .ToArray();
+        var uiaProperties = new[]
+        {
+            "AutomationProperties.HelpText",
+            "AutomationProperties.Name",
+            "AutomationProperties.FullDescription",
+        };
+
+        foreach (var locale in new[] { "en-US", "de-DE", "es-ES", "fr-FR", "ja-JP" })
+        {
+            var localized = ReadResources(Path.Combine(
+                root, "src", "PodWin.App", "Strings", locale, "Resources.resw"));
+            var sentence = localized["CommandPaletteKeyboardLegend.ToolTipService.ToolTip"];
+            var occurrences = uids
+                .SelectMany(uid => uiaProperties.Select(property =>
+                    (Uid: uid!, Property: property, Key: $"{uid}.{property}")))
+                .Where(item => localized.TryGetValue(item.Key, out var value) && value == sentence)
+                .ToArray();
+            var literalOccurrences = dialog.Descendants()
+                .SelectMany(element => uiaProperties
+                    .Where(property => (string?)element.Attribute(property) == sentence)
+                    .Select(property => (Uid: (string?)element.Attribute(XName.Get(
+                        "Uid", "http://schemas.microsoft.com/winfx/2006/xaml")) ?? element.Name.LocalName,
+                        Property: property)))
+                .ToArray();
+
+            Assert.True(occurrences.Length + literalOccurrences.Length == 1,
+                $"{locale}: the keyboard sentence must have exactly one UIA exposure.");
+            Assert.Empty(literalOccurrences);
+            var occurrence = occurrences[0];
+            Assert.Equal("CommandPaletteSearch", occurrence.Uid);
+            Assert.Equal("AutomationProperties.HelpText", occurrence.Property);
+        }
     }
 
     [Fact]
@@ -2988,6 +3149,24 @@ public sealed class LocalizationTests
         Assert.Equal(["Foo.Text"], literals.Select(literal => literal.Key));
     }
 
+    [Fact]
+    public void GetStringLiteralKeysDetectNestedSwitchAndMethodConditionArms()
+    {
+        var literals = GetStringLiteralKeys(
+            """strings.GetString(state switch { Ready => "ReadyKey.Text", _ => (x.Equals(true) ? "Nested.Text" : "Other") })""");
+
+        Assert.Equal(["ReadyKey.Text", "Nested.Text", "Other"], literals.Select(literal => literal.Key));
+    }
+
+    [Fact]
+    public void GetStringLiteralKeysSkipSwitchPatternLiterals()
+    {
+        var literals = GetStringLiteralKeys(
+            """strings.GetString(row.Key switch { "Id" => "CopiedId", "Image" => "CopiedImage", _ => "CopiedValue" })""");
+
+        Assert.Equal(["CopiedId", "CopiedImage", "CopiedValue"], literals.Select(literal => literal.Key));
+    }
+
     private static List<(int Offset, string Key)> GetStringLiteralKeys(string source)
     {
         var literals = new List<(int Offset, string Key)>();
@@ -3018,7 +3197,8 @@ public sealed class LocalizationTests
         var depth = 1;
         for (var index = open + 1; index < source.Length && depth > 0; index++)
         {
-            if (TrySkipTriviaOrString(source, ref index, depth == 1, out var literal))
+            var captureLiteral = depth == 1 || IsConditionalLiteral(source, open, index);
+            if (TrySkipTriviaOrString(source, ref index, captureLiteral, out var literal))
             {
                 if (literal.HasValue)
                     literals.Add(literal.Value);
@@ -3031,6 +3211,14 @@ public sealed class LocalizationTests
                 return index;
         }
         return open;
+    }
+
+    private static bool IsConditionalLiteral(string source, int open, int index)
+    {
+        var expression = source.AsSpan((open + 1)..index);
+        return expression.IndexOf('?') >= 0 ||
+            expression.Contains(" switch ", StringComparison.Ordinal) ||
+            expression.IndexOf("=>", StringComparison.Ordinal) >= 0;
     }
 
     private static bool TrySkipTriviaOrString(
@@ -3089,8 +3277,11 @@ public sealed class LocalizationTests
         while (previous >= 0 && char.IsWhiteSpace(source[previous]))
             previous--;
         concatenated |= previous >= 0 && source[previous] == '+';
-        if (captureLiteral && !concatenated)
-            literal = (quote, verbatim ? raw.Replace("\"\"", "\"", StringComparison.Ordinal) : Regex.Unescape(raw));
+        var value = verbatim ? raw.Replace("\"\"", "\"", StringComparison.Ordinal) : Regex.Unescape(raw);
+        var isSwitchPattern = next + 1 < source.Length && source[next] == '=' && source[next + 1] == '>';
+        if (captureLiteral && !concatenated && !isSwitchPattern &&
+            Regex.IsMatch(value, @"\A[A-Za-z0-9_./-]+\z", RegexOptions.CultureInvariant))
+            literal = (quote, value);
         index = end;
         return true;
     }
@@ -3132,6 +3323,11 @@ public sealed class LocalizationTests
     }
 
     private static readonly string[] scannedProjects = ["PodWin.App", "PodWin.Presentation"];
+
+    private static Dictionary<string, string> ReadResources(string path) =>
+        XDocument.Load(path).Root!.Elements("data").ToDictionary(
+            element => (string)element.Attribute("name")!,
+            element => (string)element.Element("value")!);
 
     private static string RepositoryRoot()
     {

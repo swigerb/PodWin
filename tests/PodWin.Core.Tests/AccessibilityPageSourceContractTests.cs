@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
 namespace PodWin.Core.Tests;
@@ -474,7 +475,8 @@ public sealed class AccessibilityPageSourceContractTests
             element => (string?)element.Attribute("AutomationProperties.AutomationId") == "{x:Bind ActionsAutomationId}");
         Assert.Null(button.Attribute(xaml + "Uid"));
         Assert.Contains("ImageRowText.ActionName(", (string?)button.Attribute("AutomationProperties.Name") ?? "", StringComparison.Ordinal);
-        Assert.Contains("ImageRowText.ActionName(", (string?)button.Attribute("ToolTipService.ToolTip") ?? "", StringComparison.Ordinal);
+        Assert.DoesNotContain("ImageRowText.ActionName(", (string?)button.Attribute("ToolTipService.ToolTip") ?? "", StringComparison.Ordinal);
+        Assert.Contains("ImageRowText.ActionTooltip(", (string?)button.Attribute("ToolTipService.ToolTip") ?? "", StringComparison.Ordinal);
     }
 
     [Fact]
@@ -514,6 +516,89 @@ public sealed class AccessibilityPageSourceContractTests
         Assert.Contains("IsInsideButton(source)", code, StringComparison.Ordinal);
         Assert.Contains("source.DataContext is ImageListItem row", code, StringComparison.Ordinal);
         Assert.Contains("await ShowDetailsAsync(row);", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ImageDetailsRestoresFocusToActionsReplacementOrKnownFallback()
+    {
+        var code = SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml.cs");
+        var restore = Regex.Match(code,
+            @"(?ms)^    private void RestoreImageDetailsFocus\(.*?^    \}").Value;
+        var show = Regex.Match(code,
+            @"(?ms)^    private async Task ShowDetailsAsync\(.*?^    \}").Value;
+
+        Assert.Contains("RestoreImageDetailsFocus(row);", show, StringComparison.Ordinal);
+        Assert.DoesNotContain("if (shown)", show, StringComparison.Ordinal);
+        Assert.DoesNotContain("if (!shown)", show, StringComparison.Ordinal);
+        Assert.Contains("ImagesFocusRestoration.SelectTarget(", restore, StringComparison.Ordinal);
+        Assert.Contains("ViewModel.Items", restore, StringComparison.Ordinal);
+        Assert.Contains("current.ActionsAutomationId", restore, StringComparison.Ordinal);
+        Assert.Contains("ImagesSearch);", restore, StringComparison.Ordinal);
+        Assert.DoesNotContain("ContainerFromItem(row)", restore, StringComparison.Ordinal);
+        Assert.Contains("FocusRestorer.RestoreAfterDialog(", restore, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ImagesControlsViewportUsesTheScaleAwareRowBudget()
+    {
+        var code = SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml.cs");
+
+        Assert.Contains(
+            "BoundedViewport.Attach(ImagesControlsViewport, ImagesLayout,\n" +
+            "            hostHeight => imagesControlsCap.TryApply(\n" +
+            "                hostHeight, uiSettings.TextScaleFactor));",
+            code.ReplaceLineEndings("\n"),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;",
+            code, StringComparison.Ordinal);
+        AssertSingleMethodHeader(code, "TextScaleFactor_Changed");
+        var scaleChange = Regex.Match(code,
+            @"(?ms)^    private void TextScaleFactor_Changed\(.*?^    \}").Value;
+        var expectedScaleChange = """
+            private void TextScaleFactor_Changed(UISettings sender, object args)
+            {
+                var newScale = uiSettings.TextScaleFactor;
+                if (!imagesControlsCap.ShouldRecompute(newScale))
+                    return;
+                DispatcherQueue.TryEnqueue(UpdateImagesControlsCap);
+            }
+            """;
+        Assert.Equal(
+            NormalizeMethodBody(expectedScaleChange),
+            NormalizeMethodBody(scaleChange));
+        AssertSingleMethodHeader(code, "UpdateImagesControlsCap");
+        var update = Regex.Match(code,
+            @"(?ms)^    private void UpdateImagesControlsCap\(.*?^    \}").Value;
+        var expectedUpdate = """
+            private void UpdateImagesControlsCap()
+            {
+                var cap = imagesControlsCap.TryApply(
+                    ImagesLayout.ActualHeight, uiSettings.TextScaleFactor);
+                if (cap is { } appliedCap)
+                    ImagesControlsViewport.MaxHeight = appliedCap;
+            }
+            """;
+        Assert.Equal(
+            NormalizeMethodBody(expectedUpdate),
+            NormalizeMethodBody(update));
+
+        var boundedViewport = SourceTree.Read(@"src\PodWin.App\BoundedViewport.cs")
+            .ReplaceLineEndings("\n");
+        Assert.Contains(
+            "host.SizeChanged += (_, args) =>\n" +
+            "        {\n" +
+            "            if (maximumHeight(args.NewSize.Height) is { } cap)\n" +
+            "                viewport.MaxHeight = cap;\n" +
+            "        };",
+            boundedViewport,
+            StringComparison.Ordinal);
+        var navigation = Regex.Match(code,
+            @"(?ms)^    protected override void OnNavigatedTo\(.*?^    \}").Value;
+        Assert.Contains("UpdateImagesControlsCap();", navigation, StringComparison.Ordinal);
+        Assert.Contains(
+            "AutomationProperties.GetAutomationId(control) == automationId",
+            code, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -659,6 +744,24 @@ public sealed class AccessibilityPageSourceContractTests
 
     private static XElement? Named(XDocument document, string name) =>
         document.Descendants().SingleOrDefault(element => (string?)element.Attribute(xaml + "Name") == name);
+
+    private static void AssertSingleMethodHeader(string code, string methodName)
+    {
+        MatchCollection matches = Regex.Matches(
+            code, $@"(?m)^    private void {Regex.Escape(methodName)}\(");
+        string locations = matches.Count == 0
+            ? "none"
+            : string.Join(", ", matches.Cast<Match>().Select(
+                match => code[..match.Index].Count(character => character == '\n') + 1));
+
+        Assert.True(
+            matches.Count == 1,
+            $"Expected exactly one live '{methodName}' header; found {matches.Count} at line(s) {locations}.");
+    }
+
+    private static string NormalizeMethodBody(string body) =>
+        string.Join('\n',
+            body.ReplaceLineEndings("\n").Trim().Split('\n').Select(line => line.Trim()));
 
     private static void MoveBefore(XDocument document, string name, string beforeName)
     {

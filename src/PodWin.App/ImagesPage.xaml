@@ -39,6 +39,7 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <AutoSuggestBox x:Name="ImagesSearch" x:Uid="ImagesSearch" VerticalAlignment="Center"
                                     AutomationProperties.AutomationId="ImagesSearch"
@@ -53,7 +54,14 @@
                             AccessKey="R"
                             IsEnabled="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
                             Click="Refresh_Click" />
-                    <Button Grid.Column="2" x:Name="ImagesPullOpenButton" x:Uid="ImagesPullOpenButton"
+                    <Button Grid.Column="2" x:Uid="ImagesPrune"
+                            Style="{ThemeResource SubtleButtonStyle}"
+                            IsEnabled="{x:Bind ViewModel.CanPruneImages, Mode=OneWay}"
+                            ToolTipService.ToolTip="{x:Bind ViewModel.PruneUnavailableReason, Mode=OneWay}"
+                            AutomationProperties.HelpText="{x:Bind ViewModel.PruneUnavailableReason, Mode=OneWay}"
+                            AutomationProperties.AutomationId="ImagesPruneButton"
+                            Click="Prune_Click" />
+                    <Button Grid.Column="3" x:Name="ImagesPullOpenButton" x:Uid="ImagesPullOpenButton"
                             Style="{StaticResource ImagesPullOpenDefaultStyle}" VerticalAlignment="Center"
                             IsEnabled="{x:Bind local:ImagesPage.Both(ViewModel.CanRefresh, ViewModel.Pull.IsIdle), Mode=OneWay}"
                             Visibility="{x:Bind local:ImagesPage.ImagePullOpenVisibility(ShowsImagePull, ViewModel.EmptyStateAction), Mode=OneWay}"
@@ -94,6 +102,11 @@
                                      AutomationProperties.AutomationId="ImagePullProgress"
                                      IsIndeterminate="True"
                                      Visibility="{x:Bind ViewModel.Pull.IsPulling, Mode=OneWay}" />
+                        <TextBlock Text="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"
+                                   Visibility="{x:Bind ViewModel.IsPullInventoryStatusVisible, Mode=OneWay}"
+                                   AutomationProperties.AutomationId="ImagesPullInventoryStatus"
+                                   AutomationProperties.LiveSetting="Polite"
+                                   Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap" />
                         <InfoBar x:Uid="ImagePullOutcome"
                                  AutomationProperties.AutomationId="ImagePullOutcome"
                                  IsClosable="False"
@@ -155,7 +168,7 @@
                         </Button>
                     </StackPanel>
                     <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"
-                               Visibility="{x:Bind ViewModel.IsStatusVisible, Mode=OneWay}"
+                               Visibility="{x:Bind ViewModel.IsToolbarStatusVisible, Mode=OneWay}"
                                AutomationProperties.AutomationId="ImagesInventoryStatus"
                                Style="{StaticResource PodWinCaptionStyle}" VerticalAlignment="Center"
                                AutomationProperties.LiveSetting="Polite" />
@@ -286,7 +299,7 @@
                         </Border>
                         <Button Grid.Column="6" HorizontalAlignment="Stretch" VerticalAlignment="Center"
                                 AutomationProperties.Name="{x:Bind local:ImageRowText.ActionName(Repository, Tag, Id)}"
-                                ToolTipService.ToolTip="{x:Bind local:ImageRowText.ActionName(Repository, Tag, Id)}"
+                                ToolTipService.ToolTip="{x:Bind local:ImageRowText.ActionTooltip(Repository, Tag)}"
                                 AutomationProperties.AutomationId="{x:Bind ActionsAutomationId}">
                             <FontIcon Glyph="&#xE712;" FontFamily="Segoe Fluent Icons" />
                             <Button.Flyout>
@@ -315,11 +328,27 @@
                                                       AutomationProperties.AccessibilityView="Raw" />
                                         </MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>
+                                    <MenuFlyoutItem x:Uid="ImageAddTagAction" Tag="{x:Bind}"
+                                                    AutomationProperties.AutomationId="{x:Bind AddTagAutomationId}"
+                                                    Click="AddTag_Click">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE710;" FontFamily="Segoe Fluent Icons"
+                                                      AutomationProperties.AccessibilityView="Raw" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
                                     <MenuFlyoutItem x:Uid="ImageUsedByAction" Tag="{x:Bind}"
                                                     AutomationProperties.AutomationId="{x:Bind UsedByAutomationId}"
                                                     Click="UsedBy_Click">
                                         <MenuFlyoutItem.Icon>
                                             <FontIcon Glyph="&#xE7C3;" FontFamily="Segoe Fluent Icons"
+                                                      AutomationProperties.AccessibilityView="Raw" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem x:Uid="ImageRemoveAction" Tag="{x:Bind}"
+                                                    AutomationProperties.AutomationId="{x:Bind RemoveAutomationId}"
+                                                    Click="Remove_Click">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE74D;" FontFamily="Segoe Fluent Icons"
                                                       AutomationProperties.AccessibilityView="Raw" />
                                         </MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>

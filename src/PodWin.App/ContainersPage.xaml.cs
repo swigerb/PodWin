@@ -19,7 +19,7 @@ using Windows.ApplicationModel.DataTransfer;
 
 namespace PodWin.App;
 
-public sealed partial class ContainersPage : Page
+public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefresh
 {
     internal const string ContainerStatePillTag = "ContainerStatePill";
     internal const string ContainerStateDotTag = "ContainerStateDot";
@@ -551,7 +551,11 @@ public sealed partial class ContainersPage : Page
 
     private void EmptyStateConnect_Click(object sender, RoutedEventArgs e) => pages.ConnectOrOpenSession();
 
-    private async void Refresh_Click(object sender, RoutedEventArgs e)
+    private async void Refresh_Click(object sender, RoutedEventArgs e) => await ExecuteAsync();
+
+    public bool CanExecute => ViewModel?.CanRefresh == true;
+
+    public async Task ExecuteAsync()
     {
         var focusedRow = GetFocusedRow();
         var anchorRow = focusedRow ?? ContainerList.SelectedItems.OfType<ContainerSummary>().FirstOrDefault();

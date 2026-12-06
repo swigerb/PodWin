@@ -70,6 +70,27 @@ public class NativeSandboxWiringTests
     }
 
     [Fact]
+    public void NativeSmokePayloadGateMutationListMatchesDirectDenylist()
+    {
+        string direct = ReadRepoFile(
+            "tools", "Test-UiSmokePayload.ps1").ReplaceLineEndings("\n");
+        string mutation = ReadRepoFile(
+            "tools", "Test-UiSmokePayloadGate.ps1").ReplaceLineEndings("\n");
+        var directList = Assert.Single(System.Text.RegularExpressions.Regex.Matches(
+            direct,
+            @"(?s)foreach\s*\(\$type\s+in\s+(?<list>'CommandRunner'.*?)\)\s*\{\s*if\s*\(\$types -ccontains \$type\)"));
+        var mutationList = Assert.Single(System.Text.RegularExpressions.Regex.Matches(
+            mutation,
+            @"(?ms)^\s*\$adapters\s*=\s*(?<list>.*?)(?=^\s*# Every denied name)"));
+
+        Assert.Equal(
+            QuotedNames(directList.Groups["list"].Value),
+            QuotedNames(mutationList.Groups["list"].Value));
+        Assert.Contains("'artifacts\\ui-smoke-payload-gate'", mutation);
+        Assert.DoesNotContain("[IO.Path]::GetTempPath()", mutation);
+    }
+
+    [Fact]
     public async Task DenyAllPolicyIsAdmittedWithADisposableLease()
     {
         var lease = await new NetworkPolicyEnforcer().EnforceAsync(new NetworkPolicy([]), default);
@@ -161,6 +182,10 @@ public class NativeSandboxWiringTests
         }
         throw new FileNotFoundException($"Could not locate {relative} under {AppContext.BaseDirectory}.");
     }
+
+    private static string[] QuotedNames(string source) =>
+        [.. System.Text.RegularExpressions.Regex.Matches(source, @"'(?<name>[^']+)'")
+            .Select(match => match.Groups["name"].Value)];
 
     private static string RepoDirectory(params string[] segments)
     {

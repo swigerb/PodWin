@@ -27,6 +27,13 @@ internal sealed class EnvironmentContentHeightGuard
         return hasConnectedHeight;
     }
 
+    public void OnSessionStateMeasured()
+    {
+        // Keep the last connected height armed for the next disconnect.
+        if (!hasConnectedHeight)
+            connectedHeight = 0;
+    }
+
     public void Reset()
     {
         width = null;

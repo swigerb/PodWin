@@ -11,7 +11,6 @@
         <GridLength x:Key="PodWinVolumeScopeColumnWidth">.8*</GridLength>
         <GridLength x:Key="PodWinVolumeMountpointColumnWidth">1.8*</GridLength>
         <GridLength x:Key="PodWinVolumeSizeColumnWidth">.8*</GridLength>
-        <GridLength x:Key="PodWinVolumeActionsColumnWidth">180</GridLength>
     </Page.Resources>
     <Grid x:Name="VolumesLayout" x:Uid="VolumesPageContent"
           Style="{StaticResource PodWinInventoryLayoutStyle}"
@@ -122,7 +121,8 @@
                     <ColumnDefinition Width="{StaticResource PodWinVolumeScopeColumnWidth}" />
                     <ColumnDefinition Width="{StaticResource PodWinVolumeMountpointColumnWidth}" />
                     <ColumnDefinition Width="{StaticResource PodWinVolumeSizeColumnWidth}" />
-                    <ColumnDefinition Width="{StaticResource PodWinVolumeActionsColumnWidth}" />
+                    <ColumnDefinition Width="{StaticResource PodWinVolumeActionsColumnWidth}"
+                                      MinWidth="{StaticResource PodWinVolumeActionsColumnMinWidth}" />
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Uid="VolumesColumnName" AutomationProperties.AutomationId="VolumesColumnName"
                            TextWrapping="Wrap" />
@@ -164,7 +164,8 @@
                             <ColumnDefinition Width="{StaticResource PodWinVolumeScopeColumnWidth}" />
                             <ColumnDefinition Width="{StaticResource PodWinVolumeMountpointColumnWidth}" />
                             <ColumnDefinition Width="{StaticResource PodWinVolumeSizeColumnWidth}" />
-                            <ColumnDefinition Width="{StaticResource PodWinVolumeActionsColumnWidth}" />
+                            <ColumnDefinition Width="{StaticResource PodWinVolumeActionsColumnWidth}"
+                                              MinWidth="{StaticResource PodWinVolumeActionsColumnMinWidth}" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="{x:Bind Name}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
                                    AutomationProperties.AutomationId="{x:Bind NameCellAutomationId}"
@@ -190,8 +191,8 @@
                               AutomationProperties.AutomationId="{x:Bind ActionsCellAutomationId}"
                               AutomationProperties.AccessibilityView="Content">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <Button x:Uid="VolumesRowDetails" Click="RowDetails_Click"
                                     AutomationProperties.AutomationId="{x:Bind DetailsAutomationId}"

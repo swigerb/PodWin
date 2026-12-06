@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -32,6 +33,18 @@ public sealed partial class EnvironmentPage : Page
         contentHeight.Reset();
         EnvironmentContent.ClearValue(FrameworkElement.MinHeightProperty);
     }
+    private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(EnvironmentViewModel.IsSessionStateMeasured))
+            return;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!ViewModel.IsSessionStateMeasured)
+                return;
+            contentHeight.OnSessionStateMeasured();
+            EnvironmentContent.ClearValue(FrameworkElement.MinHeightProperty);
+        });
+    }
     private Style MetricStyle(bool measured) =>
         (Style)Resources[measured ? "EnvironmentMetricValueStyle" : "EnvironmentUnknownValueStyle"];
     public static Visibility StatusVisibility(bool visible) =>
@@ -44,10 +57,22 @@ public sealed partial class EnvironmentPage : Page
         FormattableString.Invariant($"EnvironmentSessionDisconnect_{id}");
     private bool? twoColumns;
 
-    // Two tile columns once each column can hold a card; one column below that so text never clips.
-    private void TileGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+    private void TileGrid_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateTileLayout(e.NewSize.Width);
+
+    private void UpdateTileLayoutForCurrentWidth()
     {
-        var wide = e.NewSize.Width >= 640;
+        if (TileGrid.ActualWidth > 0)
+            UpdateTileLayout(TileGrid.ActualWidth);
+    }
+
+    // Two tile columns once each column can hold a card at normal text size; one column otherwise so text never clips.
+    private void UpdateTileLayout(double availableWidth)
+    {
+        var wide = EnvironmentTileLayout.UseTwoColumns(
+            availableWidth,
+            uiSettings.TextScaleFactor,
+            (double)TileGrid.Tag);
         if (twoColumns == wide) return;
         twoColumns = wide;
         TileGrid.RowDefinitions.Clear();
@@ -69,7 +94,9 @@ public sealed partial class EnvironmentPage : Page
     {
         pages = (ShellPages)e.Parameter;
         ViewModel = pages.Main.EnvironmentPage;
+        ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
+        UpdateTileLayoutForCurrentWidth();
         ResetContentHeight();
         ViewModel.ConfigureDiagnostics(pages.PodWinVersion, pages.DiagnosticsChannel);
         Bindings.Update();
@@ -78,13 +105,17 @@ public sealed partial class EnvironmentPage : Page
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         sessionActionFocus.Cancel();
+        ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
         uiSettings.TextScaleFactorChanged -= TextScaleFactor_Changed;
         ResetContentHeight();
         base.OnNavigatedFrom(e);
     }
 
-    private void TextScaleFactor_Changed(UISettings sender, object args) =>
+    private void TextScaleFactor_Changed(UISettings sender, object args)
+    {
         DispatcherQueue.TryEnqueue(ResetContentHeight);
+        DispatcherQueue.TryEnqueue(UpdateTileLayoutForCurrentWidth);
+    }
 
     private void CopyDiagnostics_Click(object sender, RoutedEventArgs e)
     {

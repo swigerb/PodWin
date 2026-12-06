@@ -58,6 +58,8 @@ public static class ImageMutationPlanner
             throw new ArgumentException("Enter a valid image reference.", nameof(targetReference));
         if (targetReference.Contains('@'))
             throw new ArgumentException("Tag destinations cannot contain a digest.", nameof(targetReference));
+        if (targetReference.LastIndexOf(':') <= targetReference.LastIndexOf('/'))
+            throw new ArgumentException("Tag destinations must include an explicit tag.", nameof(targetReference));
 
         if (inventory.Images.Any(image =>
                 image.Id != exactImageId &&

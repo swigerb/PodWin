@@ -102,8 +102,48 @@ public sealed class EnvironmentDiagnosticsTextTests
         var text = model.BuildDiagnosticsText();
 
         Assert.DoesNotContain(secretSessionName, text);
-        Assert.DoesNotContain("69", text);
+        AssertSessionIdAbsentOutsideWindowsVersionLine(
+            text,
+            Environment.OSVersion.Version,
+            "69");
         Assert.Contains("Discovery and inventory: Supported on this PC", text);
         Assert.Contains("Agent sandbox creation: Supported on this PC", text);
+
+        var fixedVersionText = EnvironmentDiagnosticsText.Build(
+            LocalizationTests.English,
+            new EnvironmentDiagnosticsInput(
+                "1.2.3", RuntimeChannel.Direct, new Version(10, 0, 26100, 4769),
+                Architecture.X64, Architecture.X64,
+                new RuntimeEnvironment("3.0.4", "3.0.4", [new(69, secretSessionName)]),
+                [], DiscoveryFailed: false, ConnectedSession: new(69, secretSessionName),
+                Inventory: null, ContainerInventoryState.Failed, []));
+
+        AssertSessionIdAbsentOutsideWindowsVersionLine(
+            fixedVersionText,
+            new Version(10, 0, 26100, 4769),
+            "69");
+    }
+
+    private static void AssertSessionIdAbsentOutsideWindowsVersionLine(
+        string text,
+        Version expectedWindowsVersion,
+        string sessionId)
+    {
+        var prefix = "- " +
+            LocalizationTests.English.GetString("EnvironmentDiagnosticsWindowsVersion") +
+            ": ";
+        var lines = text.Split(Environment.NewLine, StringSplitOptions.None);
+        var windowsVersionLines = lines
+            .Where(line => line.StartsWith(prefix, StringComparison.Ordinal))
+            .ToArray();
+
+        var windowsVersionLine = Assert.Single(windowsVersionLines);
+        Assert.Equal(prefix + expectedWindowsVersion, windowsVersionLine);
+
+        foreach (var line in lines)
+        {
+            if (!String.Equals(line, windowsVersionLine, StringComparison.Ordinal))
+                Assert.DoesNotContain(sessionId, line);
+        }
     }
 }

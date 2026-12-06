@@ -28,6 +28,10 @@ public sealed partial class ContainersViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsDisconnectedEmptyStateVisible))]
     public partial bool SuppressDisconnectedEmptyState { get; set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDisconnectedEmptyStateVisible))]
+    public partial bool SuppressPrerequisiteBlockedEmptyState { get; set; }
+
     public ContainerInventoryState InventoryState
     {
         get => inventoryState;
@@ -177,7 +181,9 @@ public sealed partial class ContainersViewModel : ObservableObject
         EmptyStateKind is not (InventoryEmptyKind.NotConnected or InventoryEmptyKind.Unavailable);
     public bool IsDisconnectedEmptyStateVisible =>
         IsEmptyStateVisible &&
-        !(SuppressDisconnectedEmptyState && IsConnectActionVisible);
+        !(SuppressDisconnectedEmptyState && IsConnectActionVisible) &&
+        !(SuppressPrerequisiteBlockedEmptyState &&
+          RuntimeAvailability == RuntimeAvailability.PrerequisitesBlocked);
     public string EmptyStateLinkText => RuntimeAvailabilityText.GuideLink(strings, RuntimeAvailability);
     public bool IsEmptyStateVisible =>
         Items.Count == 0 && RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc;

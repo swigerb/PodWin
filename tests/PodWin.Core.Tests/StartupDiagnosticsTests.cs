@@ -41,7 +41,7 @@ public sealed class StartupDiagnosticsTests
         Assert.True(process.ExitCode == 0, $"Diagnostic contract failed: {output}\n{errors}");
         Assert.Contains("PASS: native smoke exit classifier rejects nonzero, timeout, missing exit code, and remaining windows.", output);
         Assert.Contains("PASS: actual native finalizer rejects non-clean exits before fake cleanup; seven cases, no app launch.", output);
-        Assert.Contains("PASS: prerequisite retry: 15 availability cases, 6 readiness cases, prior null failure, 5 enabled-guard mutation detections; original helpers restored.", output);
+        Assert.Contains("PASS: prerequisite retry: 18 availability cases, 6 readiness cases, prior null failure, 6 enabled-guard mutation detections; original helpers restored.", output);
         Assert.Contains("PASS: startup diagnostics, redaction, malformed PE, probe failures, original exception, no retry, unchanged success, Environment content negative/mutation cases, and native viewport oracle cases.", output);
     }
 }

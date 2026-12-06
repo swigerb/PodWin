@@ -40,18 +40,31 @@ public static class AgentMcpText
             ? new(strings.GetString("AgentSandboxFieldContainer"), strings.GetString("AgentSandboxContainerNotCreated"))
             : new(strings.GetString("AgentSandboxFieldContainer"), containerId, true));
         fields.Add(new(strings.GetString("AgentSandboxFieldImage"), config.Image, true));
-        fields.Add(new(strings.GetString("ConsentFieldCpus"), config.CpuCount.ToString(CultureInfo.CurrentCulture)));
-        fields.Add(new(strings.GetString("ConsentFieldMemory"), Format(strings, "ConsentValueMemory", config.MemorySizeInMB)));
+        fields.Add(new(
+            strings.GetString("AgentSandboxFieldResources"),
+            Format(
+                strings,
+                "AgentSandboxValueResources",
+                config.CpuCount.ToString(CultureInfo.CurrentCulture),
+                strings.GetString("ConsentFieldCpus"),
+                Format(strings, "ConsentValueMemory", config.MemorySizeInMB))));
         fields.Add(new(strings.GetString("AgentSandboxFieldAllowedHosts"),
-            JsonSerializer.Serialize(config.NetworkPolicy.AllowedHosts), true));
-        fields.Add(new(strings.GetString("AgentSandboxFieldRuntimeTtl"),
-            Format(strings, "ConsentValueSeconds", config.Limits.RuntimeTtlSeconds)));
-        fields.Add(new(strings.GetString("AgentSandboxFieldCommandTimeout"),
-            Format(strings, "ConsentValueSeconds", config.Limits.CommandTimeoutSeconds)));
-        fields.Add(new(strings.GetString("AgentSandboxFieldOutputLimit"),
-            Format(strings, "AgentSandboxValueBytes", config.Limits.OutputLimitBytes)));
-        fields.Add(new(strings.GetString("AgentSandboxFieldOutputBudget"),
-            BinarySizeFormatter.Format(config.Limits.CumulativeOutputBudgetBytes, CultureInfo.CurrentCulture)));
+            AllowedHostsText(strings, config.NetworkPolicy.AllowedHosts)));
+        fields.Add(new(
+            strings.GetString("AgentSandboxFieldTimeouts"),
+            Format(
+                strings,
+                "AgentSandboxValueTimeouts",
+                Format(strings, "ConsentValueSeconds", config.Limits.RuntimeTtlSeconds),
+                Format(strings, "ConsentValueSeconds", config.Limits.CommandTimeoutSeconds))));
+        fields.Add(new(
+            strings.GetString("AgentSandboxFieldOutput"),
+            Format(
+                strings,
+                "AgentSandboxValueOutput",
+                Format(strings, "AgentSandboxValueBytes", config.Limits.OutputLimitBytes),
+                BinarySizeFormatter.Format(
+                    config.Limits.CumulativeOutputBudgetBytes, CultureInfo.CurrentCulture))));
         fields.Add(new(strings.GetString("AgentSandboxFieldTokenBudget"),
             config.Limits.TokenBudget?.ToString(CultureInfo.CurrentCulture) ??
                 strings.GetString("AgentSandboxTokenBudgetDisabled")));
@@ -74,6 +87,17 @@ public static class AgentMcpText
     // zero-width) and line/paragraph separator characters so the consent text cannot hide content.
     private static string DisplayJson(ImmutableArray<string> argv) =>
         DisplayText(JsonSerializer.Serialize(argv, displayOptions));
+
+    private static string AllowedHostsText(IUiStrings strings, ImmutableArray<string> allowedHosts)
+    {
+        if (allowedHosts.IsDefaultOrEmpty)
+            return strings.GetString("AgentSandboxValueNoAllowedHosts");
+
+        var separator = strings.GetString("AgentSandboxAllowedHostsSeparator");
+        return string.Join(
+            separator,
+            allowedHosts.Select(host => Format(strings, "AgentSandboxValueAllowedHost", host)));
+    }
 
     internal static string DisplayText(string text)
     {

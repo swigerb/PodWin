@@ -16,8 +16,7 @@ public static class VolumeConsentText
             new(strings.GetString("VolumesDeleteFieldContainers"),
                 (plan.Preview[0].ReferencingContainerCount ?? 0).ToString(CultureInfo.CurrentCulture))
         ],
-        string.Format(CultureInfo.CurrentCulture,
-            strings.GetString("VolumesDeleteExplanation"), volume.Name),
+        strings.GetString("VolumesDeleteExplanation"),
         strings.GetString("VolumesDeleteConfirm"),
         strings.GetString("ShellDialogCancel"),
         ConsentTone.Caution);

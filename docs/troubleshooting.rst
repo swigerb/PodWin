@@ -74,7 +74,11 @@ elevate or start a session as part of these checks.
   on-demand, session-wide resource usage snapshot of the running containers in
   the exact PodWin-owned session after consent. This is a single snapshot with no
   live, auto-refreshing, or streaming stats; runtime metrics that are not reported
-  are shown as "Not reported". Events remain Core-only. Both builds can manage their
+  are shown as "Not reported". Open Watch session events from the session status
+  flyout in the title bar. Choose Start watching in the dialog to start the stream;
+  events from before Start are not available. If the stream ends or fails, or the
+  PodWin-owned session or owner changes, the dialog marks the watch disconnected
+  and the timeline incomplete. Both builds can manage their
   PodWin-owned session (create, reconnect, check state, terminate, and close),
   pull images, and use the qualified agent-sandbox route. Network list and
   inspect reads are supported in either build after that channel-owned session
