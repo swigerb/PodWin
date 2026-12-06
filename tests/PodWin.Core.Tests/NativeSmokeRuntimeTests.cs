@@ -331,6 +331,10 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("Get-UiWindowProcessId $windowHandle", helper, StringComparison.Ordinal);
         Assert.Contains("Get-UiWindowProcessId $ancestorHandle", helper, StringComparison.Ordinal);
         Assert.Contains("Test-UiElementUnavailable $_.Exception", helper, StringComparison.Ordinal);
+        Assert.Contains(
+            "[System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($Element)",
+            FunctionBody(script, "function Get-UiParentElement("),
+            StringComparison.Ordinal);
 
         var helperStart = script.IndexOf("function Test-PodWinOwnedElement(", StringComparison.Ordinal);
         var helperEnd = script.IndexOf("\nfunction Set-UiValue(", helperStart, StringComparison.Ordinal);
