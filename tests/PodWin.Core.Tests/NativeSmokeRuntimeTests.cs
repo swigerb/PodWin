@@ -315,6 +315,82 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void NativeSmokeHarnessPinsOwnedElementFallbackAndCapabilityBuildList()
+    {
+        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var helper = FunctionBody(script, "function Test-PodWinOwnedElement(");
+        var helperTail = helper.IndexOf("\n}\n", helper.IndexOf("return $false", StringComparison.Ordinal),
+            StringComparison.Ordinal);
+        var prefix = helperTail >= 0 ? helper[..helperTail] : helper;
+
+        Assert.Contains("$processId -ne 0", helper, StringComparison.Ordinal);
+        Assert.Contains("$processId -eq $process.Id", helper, StringComparison.Ordinal);
+        Assert.Contains("ControlViewWalker.GetParent($ancestor)", helper, StringComparison.Ordinal);
+        Assert.Contains("$walk -lt 32", helper, StringComparison.Ordinal);
+        Assert.Contains("GetWindowThreadProcessId", helper, StringComparison.Ordinal);
+        Assert.Contains("Test-UiElementUnavailable $_.Exception", helper, StringComparison.Ordinal);
+
+        var helperStart = script.IndexOf("function Test-PodWinOwnedElement(", StringComparison.Ordinal);
+        var helperEnd = script.IndexOf("\nfunction Set-UiValue(", helperStart, StringComparison.Ordinal);
+        Assert.True(helperStart >= 0 && helperEnd > helperStart);
+        var outsideHelper = script[..helperStart] + script[helperEnd..];
+        Assert.Empty(Regex.Matches(
+            outsideHelper,
+            @"\.Current\.ProcessId\s+-eq\s+\$process\.Id",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+        Assert.Empty(Regex.Matches(
+            outsideHelper,
+            @"\.Current\.ProcessId\s+-ne\s+\$process\.Id",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+
+        var listMatch = Regex.Match(
+            script,
+            @"\$wslc305OnlySdkHostBuilds\s+=\s+@\(([^)]*)\)",
+            RegexOptions.CultureInvariant);
+        Assert.True(listMatch.Success, "Harness SdkOwner build list was not found.");
+        var harnessBuilds = listMatch.Groups[1].Value
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(int.Parse)
+            .ToHashSet();
+        Assert.Equal(new HashSet<int> { 26100, 26200 }, harnessBuilds);
+
+        var actions = FunctionBody(script, "function Assert-EnvironmentActions {");
+        Assert.Contains("$hostBuild = [Environment]::OSVersion.Version.Build", actions,
+            StringComparison.Ordinal);
+        Assert.Contains("$wslc305OnlySdkHostBuilds -contains $hostBuild", actions,
+            StringComparison.Ordinal);
+        Assert.Contains("Owned-session image pull. Not qualified.", actions,
+            StringComparison.Ordinal);
+        Assert.Contains("Ordinary container actions. Not qualified.", actions,
+            StringComparison.Ordinal);
+        Assert.Contains("Agent sandbox creation. Not qualified.", actions,
+            StringComparison.Ordinal);
+        Assert.Contains("Needs a confirmed running owner.", actions,
+            StringComparison.Ordinal);
+        Assert.Contains("Supported on this PC.", actions,
+            StringComparison.Ordinal);
+
+        var operations = new[]
+        {
+            RuntimeOperation.PullImage,
+            RuntimeOperation.ContainerCreateStartStopDelete,
+            RuntimeOperation.CreateStartEnvironment
+        };
+        var expectedBuilds = harnessBuilds;
+        var actualBuilds = new HashSet<int>();
+        foreach (var build in new[] { 26100, 26200, 26300 })
+        {
+            var context = new RuntimeCapabilityContext(
+                "3.0.4", "3.0.4", "3.0.3", build,
+                RuntimeArchitecture.X64, RuntimeChannel.Direct);
+            if (operations.Any(operation => !RuntimeCapabilities.Evaluate(context, operation).IsAvailable))
+                actualBuilds.Add(build);
+        }
+        Assert.Equal(expectedBuilds, actualBuilds);
+    }
+
+    [Fact]
     public async Task NativeSmokeImageTagUsesTheOwnedSessionAndVerifiesTheAlias()
     {
         var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.ImageTagArgument]);
@@ -1913,7 +1989,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.True(popup >= 0 && popupWait > popup && popupWaitEnd > popupWait,
             "Invoke-Button must contain a popup wait.");
         var sameProcess = invokeButton.IndexOf(
-            "$element.Current.ProcessId -eq $process.Id", popupWait, StringComparison.Ordinal);
+            "(Test-PodWinOwnedElement $element)", popupWait, StringComparison.Ordinal);
         Assert.True(sameProcess > popupWait && sameProcess < popupWaitEnd,
             "the popup wait must pin the target process.");
         var notOffscreen = invokeButton.IndexOf(
@@ -3091,6 +3167,7 @@ public sealed class NativeSmokeRuntimeTests
         var run = await RunExtractedHarnessFunctionsAsync(
             [
                 "Test-UiElementUnavailable",
+                "Test-PodWinOwnedElement",
                 "Find-DescendantByIdPrefix",
                 "Find-SessionFlyoutCondition",
                 "Find-PodWinPickerItem",
@@ -3169,14 +3246,14 @@ public sealed class NativeSmokeRuntimeTests
             $window = New-FakeRoot -Items @()
             $flyoutMatch = [pscustomobject]@{ Name = 'flyout match' }
             $flyoutPopup = New-FakeRoot -Items @() `
-                -Current ([pscustomobject]@{ ProcessId = 42 }) -First $flyoutMatch
+                -Current ([pscustomobject]@{ ProcessId = 42; NativeWindowHandle = 0 }) -First $flyoutMatch
             $flyoutFound = [object]::ReferenceEquals(
                 $flyoutMatch,
                 (Find-SessionFlyoutCondition $condition @(
-                    (New-FakeRoot -Current ([pscustomobject]@{ ProcessId = 42 }) `
+                    (New-FakeRoot -Current ([pscustomobject]@{ ProcessId = 42; NativeWindowHandle = 0 }) `
                         -FindFailure $unavailable), $flyoutPopup)))
             $flyoutOther = Test-OtherFailure {
-                $invalid = New-FakeRoot -Current ([pscustomobject]@{ ProcessId = 42 }) `
+                $invalid = New-FakeRoot -Current ([pscustomobject]@{ ProcessId = 42; NativeWindowHandle = 0 }) `
                     -FindFailure $other
                 Find-SessionFlyoutCondition $condition @($invalid)
             }
@@ -3196,11 +3273,11 @@ public sealed class NativeSmokeRuntimeTests
             }
             $window = New-FakeRoot -Items @()
             $pickerPopup = New-FakeRoot -Items @($pickerMatch) `
-                -Current ([pscustomobject]@{ ProcessId = 42 })
+                -Current ([pscustomobject]@{ ProcessId = 42; NativeWindowHandle = 0 })
             $pickerPopupFound = [object]::ReferenceEquals(
                 $pickerMatch,
                 (Find-PodWinPickerItem @(
-                    (New-FakeRoot -Current ([pscustomobject]@{ ProcessId = 42 }) `
+                    (New-FakeRoot -Current ([pscustomobject]@{ ProcessId = 42; NativeWindowHandle = 0 }) `
                         -FindFailure $unavailable), $pickerPopup)))
 
             $tooltipText = 'Actions for image smoke:latest'
@@ -3516,10 +3593,13 @@ public sealed class NativeSmokeRuntimeTests
     public async Task FocusFailureDiagnosticsOnlyExposePodWinProcessDetails()
     {
         var run = await RunExtractedHarnessFunctionsAsync(
-            ["Format-FocusedElementFailureDetails"],
+            ["Test-UiElementUnavailable", "Test-PodWinOwnedElement", "Format-FocusedElementFailureDetails"],
             """
             Add-Type -AssemblyName UIAutomationClient
             $process = [pscustomobject]@{ Id = 42 }
+            function Test-PodWinOwnedElement($Element) {
+                $Element.Current.ProcessId -eq $process.Id
+            }
             function Get-Process {
                 [CmdletBinding()]
                 param([int] $Id)
@@ -10645,7 +10725,7 @@ public sealed class NativeSmokeRuntimeTests
             journey, StringComparison.Ordinal);
 
         var focusDetails = FunctionBody(source, "function Format-FocusedElementFailureDetails(");
-        Assert.Contains("if ($Focused.Current.ProcessId -eq $process.Id)", focusDetails, StringComparison.Ordinal);
+        Assert.Contains("if (Test-PodWinOwnedElement $Focused)", focusDetails, StringComparison.Ordinal);
         Assert.Contains("Id=$focusedId; Class=$focusedClass; Name=$focusedName", focusDetails,
             StringComparison.Ordinal);
         Assert.Contains("Process=other", focusDetails, StringComparison.Ordinal);

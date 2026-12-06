@@ -486,6 +486,66 @@ function Test-UiElementUnavailable([System.Exception] $Exception) {
     $false
 }
 
+if ('PodWinSmoke.ElementOwner' -as [type]) { } else {
+    Add-Type -Namespace PodWinSmoke -Name ElementOwner -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("user32.dll")]
+public static extern uint GetWindowThreadProcessId(System.IntPtr hWnd, out uint processId);
+'@
+}
+
+# Mirrors RuntimeCapabilities.wslc305OnlySdkWindowsBuilds.
+$wslc305OnlySdkHostBuilds = @(26100, 26200)
+
+function Test-PodWinOwnedElement($Element) {
+    if ($null -eq $Element -or $null -eq $process) { return $false }
+    try {
+        $processId = $Element.Current.ProcessId
+        $windowHandle = $Element.Current.NativeWindowHandle
+    }
+    catch {
+        if (Test-UiElementUnavailable $_.Exception) { return $false }
+        throw
+    }
+    if ($processId -ne 0) {
+        return $processId -eq $process.Id
+    }
+    if ($windowHandle -ne 0) {
+        $ownerProcessId = 0
+        [void] [PodWinSmoke.ElementOwner]::GetWindowThreadProcessId(
+            [System.IntPtr]::new($windowHandle), [ref] $ownerProcessId)
+        if ($ownerProcessId -ne 0) {
+            return $ownerProcessId -eq $process.Id
+        }
+    }
+
+    $ancestor = $Element
+    try {
+        $root = [System.Windows.Automation.AutomationElement]::RootElement
+        for ($walk = 0; $walk -lt 32; $walk++) {
+            $ancestor = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($ancestor)
+            if ($null -eq $ancestor -or $ancestor.Equals($root)) { return $false }
+            $ancestorProcessId = $ancestor.Current.ProcessId
+            if ($ancestorProcessId -ne 0) {
+                return $ancestorProcessId -eq $process.Id
+            }
+            $ancestorHandle = $ancestor.Current.NativeWindowHandle
+            if ($ancestorHandle -ne 0) {
+                $ownerProcessId = 0
+                [void] [PodWinSmoke.ElementOwner]::GetWindowThreadProcessId(
+                    [System.IntPtr]::new($ancestorHandle), [ref] $ownerProcessId)
+                if ($ownerProcessId -ne 0) {
+                    return $ownerProcessId -eq $process.Id
+                }
+            }
+        }
+    }
+    catch {
+        if (Test-UiElementUnavailable $_.Exception) { return $false }
+        throw
+    }
+    return $false
+}
+
 function Set-UiValue([string] $AutomationId, [string] $Value, [string] $Description) {
     # Composite controls such as AutoSuggestBox host their editable ValuePattern on a child.
     $null = Wait-ForUi {
@@ -729,7 +789,7 @@ function Find-SessionFlyoutCondition([System.Windows.Automation.Condition] $Cond
     }
     foreach ($popup in $topLevel) {
         try {
-            if ($popup.Current.ProcessId -ne $process.Id) { continue }
+            if (-not (Test-PodWinOwnedElement $popup)) { continue }
             $element = $popup.FindFirst([System.Windows.Automation.TreeScope]::Subtree, $Condition)
             if ($element) { return $element }
         }
@@ -823,7 +883,7 @@ function Find-PodWinPickerItem([object[]] $TopLevel = $null) {
     }
     foreach ($popup in $topLevel) {
         try {
-            if ($popup.Current.ProcessId -eq $process.Id) { $roots += $popup }
+            if (Test-PodWinOwnedElement $popup) { $roots += $popup }
         }
         catch {
             if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
@@ -1213,7 +1273,6 @@ function Assert-VisibleBounds(
     if (Test-VisibleBounds $Element $ViewportRect -UseRoundingTolerance:$UseRoundingTolerance) { return }
     $bounds = if ($Element) { $Element.Current.BoundingRectangle } else { [System.Windows.Rect]::Empty }
     $offscreen = if ($Element) { $Element.Current.IsOffscreen } else { $true }
-    [Console]::Error.WriteLine("VisibleBoundsFailed; IsOffscreen=$offscreen; Bounds=$bounds; Viewport=$ViewportRect")
     throw "$Description must have positive, on-screen bounds wholly inside its viewport."
 }
 
@@ -1606,7 +1665,7 @@ function Invoke-Button([string] $Id, [switch] $Popup, [switch] $DialogFooter, [s
             if ($element) {
                 $bounds = $element.Current.BoundingRectangle
                 # Native flyouts may extend outside their owner window.
-                if ($element.Current.ProcessId -eq $process.Id -and -not $element.Current.IsOffscreen -and
+                if ((Test-PodWinOwnedElement $element) -and -not $element.Current.IsOffscreen -and
                     $bounds.Width -gt 0 -and $bounds.Height -gt 0) { $element }
             }
         } "$Id visible after focus request"
@@ -2159,12 +2218,14 @@ function Assert-EnvironmentContent {
 }
 
 function Assert-EnvironmentActions {
+    $hostBuild = [Environment]::OSVersion.Version.Build
+    $sdkOwnerNotQualified = $wslc305OnlySdkHostBuilds -contains $hostBuild
     $capabilityExpectations = @(
         @('EnvironmentCapability_DiscoveryInventory', 'Discovery and inventory. Supported on this PC.'),
         @('EnvironmentCapability_Logs', 'Container logs. Supported on this PC.'),
-        @('EnvironmentCapability_OwnedImagePull', 'Owned-session image pull. Needs a confirmed running owner.'),
-        @('EnvironmentCapability_OrdinaryContainerActions', 'Ordinary container actions. Supported on this PC.'),
-        @('EnvironmentCapability_AgentSandboxCreation', 'Agent sandbox creation. Supported on this PC.'))
+        @('EnvironmentCapability_OwnedImagePull', $(if ($sdkOwnerNotQualified) { 'Owned-session image pull. Not qualified.' } else { 'Owned-session image pull. Needs a confirmed running owner.' })),
+        @('EnvironmentCapability_OrdinaryContainerActions', $(if ($sdkOwnerNotQualified) { 'Ordinary container actions. Not qualified.' } else { 'Ordinary container actions. Supported on this PC.' })),
+        @('EnvironmentCapability_AgentSandboxCreation', $(if ($sdkOwnerNotQualified) { 'Agent sandbox creation. Not qualified.' } else { 'Agent sandbox creation. Supported on this PC.' })))
     Initialize-KeyboardInput
     Assert-ForegroundWindow
     $keyboardAnchor = Wait-InViewport {
@@ -2568,7 +2629,7 @@ function Assert-RuntimeUnavailableGuide([string] $LinkId) {
     $selected = Wait-ForUi {
         try {
             $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
-            if ($focused -and $focused.Current.ProcessId -eq $process.Id -and
+            if ($focused -and (Test-PodWinOwnedElement $focused) -and
                 $focused.Current.ClassName -eq 'ListViewItem' -and
                 $focused.Current.Name -ceq 'Limits' -and -not $focused.Current.IsOffscreen) { $focused }
         }
@@ -6486,7 +6547,7 @@ function Assert-AgentSandboxesSetupGuideJourney {
     $selected = Wait-ForUi {
         try {
             $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
-            if ($focused -and $focused.Current.ProcessId -eq $process.Id -and
+            if ($focused -and (Test-PodWinOwnedElement $focused) -and
                 $focused.Current.ClassName -eq 'ListViewItem' -and
                 $focused.Current.Name -ceq $sectionName -and -not $focused.Current.IsOffscreen) { return $focused }
             $sections = By-Id 'UserGuideSections'
@@ -8584,7 +8645,7 @@ function Find-RowByText($List, [string] $RowText) {
 function Test-FocusOnRow([string] $RowText) {
     try {
         $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
-        if (-not $focused -or $focused.Current.ProcessId -ne $process.Id) { return $false }
+        if (-not $focused -or -not (Test-PodWinOwnedElement $focused)) { return $false }
         if ($focused.Current.Name -eq $RowText) { return $true }
         (Get-RowTexts $focused) -contains $RowText
     } catch { $false }
@@ -10516,7 +10577,7 @@ function Assert-CommandPaletteConnectedFirstOpenFit([string] $Theme) {
 function Format-FocusedElementFailureDetails($Focused, [switch] $IncludeControlType) {
     if (-not $Focused) { return 'Process=missing' }
     try {
-        if ($Focused.Current.ProcessId -eq $process.Id) {
+        if (Test-PodWinOwnedElement $Focused) {
             $focusedId = $Focused.Current.AutomationId
             $focusedClass = $Focused.Current.ClassName
             $focusedName = $Focused.Current.Name
@@ -10560,7 +10621,7 @@ function Assert-FocusedId([string] $Id, [string] $Description, [switch] $Prefix)
     $focused = Wait-ForUiOptional {
         try {
             $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
-            if ($focused -and $focused.Current.ProcessId -eq $process.Id) {
+            if ($focused -and (Test-PodWinOwnedElement $focused)) {
                 $focusedId = $focused.Current.AutomationId
                 if ($Prefix) {
                     if ([bool] $focusedId -and $focusedId.StartsWith($Id, [System.StringComparison]::Ordinal)) { return $focused }
@@ -10592,7 +10653,7 @@ function Assert-FocusWithin([string] $HostId, [string] $Description) {
     $focused = Wait-ForUiOptional {
         try {
             $candidate = [System.Windows.Automation.AutomationElement]::FocusedElement
-            if (-not $candidate -or $candidate.Current.ProcessId -ne $process.Id) { return }
+            if (-not $candidate -or -not (Test-PodWinOwnedElement $candidate)) { return }
             $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
             while ($candidate) {
                 if ($candidate.Current.AutomationId -eq $HostId) { return $candidate }
@@ -10638,7 +10699,7 @@ function Assert-InfoFlyoutKeyboard([string] $OpenerId, [string] $ExpectedName, [
     $focusInside = Wait-ForUiOptional {
         try {
             $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
-            if ($focused -and $focused.Current.ProcessId -eq $process.Id -and
+            if ($focused -and (Test-PodWinOwnedElement $focused) -and
                 (Test-ElementWithin $focused $presenter)) { $focused }
         } catch [System.Windows.Automation.ElementNotAvailableException] { $null }
     } 5000
@@ -11083,7 +11144,7 @@ function Assert-CommandPalette {
             $images = @(Get-PaletteResults) |
                 Where-Object { $_.Current.Name.StartsWith('Images', [StringComparison]::Ordinal) } |
                 Select-Object -First 1
-            ($focused -and $focused.Current.ProcessId -eq $process.Id -and
+            ($focused -and (Test-PodWinOwnedElement $focused) -and
                 $focused.Current.ClassName -eq 'ListViewItem' -and
                 $focused.Current.Name.StartsWith('Images', [StringComparison]::Ordinal)) -or
                 ($images -and $images.GetCurrentPattern(
@@ -11233,7 +11294,7 @@ function Assert-VolumesJourney {
     $null = Wait-ForUi {
         try {
             $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
-            if ($focused -and $focused.Current.ProcessId -eq $process.Id) {
+            if ($focused -and (Test-PodWinOwnedElement $focused)) {
                 $focusedId = $focused.Current.AutomationId
                 if ($focusedId -eq 'VolumeInventory' -or $focusedId -like 'VolumesRow_*' -or
                     $rowIds -contains $focusedId) { return $focused }
@@ -11742,7 +11803,7 @@ function Assert-ImageRemoveJourney {
                 [System.Windows.Automation.AutomationElement]::NameProperty, 'UI smoke'))
         $items | Where-Object {
             $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ListItem -and
-            $_.Current.ProcessId -eq $process.Id
+            (Test-PodWinOwnedElement $_)
         } | Select-Object -First 1
     } 'UI smoke picker item for image Remove'
     $sessionItem.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -13615,7 +13676,7 @@ function Wait-ConsentOpenerSettled([string] $OpenerId) {
 function Test-ConsentFocusOnOpener([string] $OpenerId) {
     try {
         $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
-        if ($focused -and $focused.Current.ProcessId -eq $process.Id -and $focused.Current.AutomationId -eq $OpenerId) {
+        if ($focused -and (Test-PodWinOwnedElement $focused) -and $focused.Current.AutomationId -eq $OpenerId) {
             return $true
         }
         $opener = By-Id $OpenerId
@@ -14063,7 +14124,7 @@ function Assert-MissingGuideJourney {
             $focused = Wait-ForUi {
                 try {
                     $candidate = [System.Windows.Automation.AutomationElement]::FocusedElement
-                    if ($candidate -and $candidate.Current.ProcessId -eq $process.Id) { return $candidate }
+                    if ($candidate -and (Test-PodWinOwnedElement $candidate)) { return $candidate }
                     $logical = $parts.Root.FindAll(
                         [System.Windows.Automation.TreeScope]::Descendants,
                         [System.Windows.Automation.Condition]::TrueCondition) |
@@ -14073,10 +14134,9 @@ function Assert-MissingGuideJourney {
                 } catch [System.Windows.Automation.ElementNotAvailableException] { $null }
             } "keyboard focus inside PodWin after Tab from the failed user guide [$theme]"
             $stop = '{0}:{1}' -f $focused.Current.AutomationId, $focused.Current.ClassName
-            $stops.Add($stop)
-            if (-not (Test-ElementWithin $focused $parts.Root)) { throw "Tab moved focus out of the failed user guide dialog to $stop [$theme]." }
+            if (-not (Test-ElementWithin $focused $parts.Root)) { throw "Tab moved focus out of the failed user guide dialog [$theme]." }
             if ($emptyPanes -ccontains $focused.Current.AutomationId -or $focused.Current.ClassName -eq 'ListViewItem') {
-                throw "Tab stopped on the empty user guide pane $stop [$theme]."
+                throw "Tab stopped on an empty user guide pane [$theme]."
             }
         }
         Write-Host "MEASURED: missing user guide [$theme] Tab x3 then Shift+Tab x3 stops: $($stops -join ' > ')"
@@ -14215,7 +14275,7 @@ function Assert-DialogGeometryJourney {
                 throw 'The first user guide section text did not load.'
             }
             $focusAtLoad = try { [System.Windows.Automation.AutomationElement]::FocusedElement } catch { $null }
-            if ($focusAtLoad -and $focusAtLoad.Current.ProcessId -eq $process.Id -and
+            if ($focusAtLoad -and (Test-PodWinOwnedElement $focusAtLoad) -and
                 ($focusAtLoad.Current.AutomationId -eq 'UserGuideSections' -or
                 $focusAtLoad.Current.ClassName -eq 'ListView')) {
                 Write-UserGuideInitialFocusFailure $theme $guideAttempt $focusAtLoad 'InitialList'
@@ -14225,7 +14285,7 @@ function Assert-DialogGeometryJourney {
                 try {
                     $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
                     $selection = $null
-                    if ($focused -and $focused.Current.ProcessId -eq $process.Id -and
+                    if ($focused -and (Test-PodWinOwnedElement $focused) -and
                         $focused.Current.ClassName -eq 'ListViewItem' -and
                         $focused.Current.Name -eq 'PodWin user guide' -and
                         $focused.TryGetCurrentPattern(
@@ -14288,7 +14348,7 @@ function Assert-DialogGeometryJourney {
             $firstItem = Wait-ForUiOptional {
                 try {
                     $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
-                    if ($focused -and $focused.Current.ProcessId -eq $process.Id -and
+                    if ($focused -and (Test-PodWinOwnedElement $focused) -and
                         $focused.Current.ClassName -eq 'ListViewItem' -and
                         $focused.Current.Name -eq 'PodWin user guide') { $focused }
                 } catch [System.Windows.Automation.ElementNotAvailableException] { $null }
@@ -14303,7 +14363,7 @@ function Assert-DialogGeometryJourney {
                     $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
                     $guideBody = By-Id 'UserGuideText'
                     $text = if ($guideBody) { (Read-ElementText $guideBody) -join '' } else { '' }
-                    if ($focused -and $focused.Current.ProcessId -eq $process.Id -and
+                    if ($focused -and (Test-PodWinOwnedElement $focused) -and
                         $focused.Current.ClassName -eq 'ListViewItem' -and
                         $focused.Current.Name -eq 'Getting started' -and
                         $text.StartsWith('• Platform: Direct installs require Windows 11 22H2',
@@ -15360,14 +15420,12 @@ try {
                         $startingFocus = Wait-ForUi {
                             $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
                             if ($focused -and
-                                $focused.Current.ProcessId -eq $process.Id -and
+                                (Test-PodWinOwnedElement $focused) -and
                                 $focused.Current.HasKeyboardFocus -and
                                 [System.Windows.Automation.Automation]::Compare($focused, $firstFocusable)) { $focused }
                         } 'the first-run card first focusable control'
                         $tabPath = [System.Collections.Generic.List[string]]::new()
                         $startingAutomationId = $startingFocus.Current.AutomationId
-                        $startingName = $startingFocus.Current.Name
-                        $tabPath.Add("Tab0:$startingAutomationId [$startingName]")
 
                         $createSessionReached = $false
                         for ($tabIndex = 1; $tabIndex -le 8; $tabIndex++) {
@@ -15377,7 +15435,7 @@ try {
                                 $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
                                 $focusedDetails = Format-FocusedElementFailureDetails $focused
                                 $tabPath.Add("Tab${tabIndex}:$focusedDetails")
-                                if ($focused -and $focused.Current.ProcessId -eq $process.Id) {
+                                if ($focused -and (Test-PodWinOwnedElement $focused)) {
                                     $focusedAutomationId = $focused.Current.AutomationId
                                     $focusedName = $focused.Current.Name
                                     if ($focusedAutomationId -eq 'FirstRunSessionAction' -and
