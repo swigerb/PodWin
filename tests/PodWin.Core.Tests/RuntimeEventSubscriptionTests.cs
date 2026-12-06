@@ -489,6 +489,24 @@ public sealed class RuntimeEventSubscriptionTests
     }
 
     [Fact]
+    public async Task SessionTimelineClearsWarningWhenTheStreamReachesLive()
+    {
+        await using var view = new SessionEventsViewModel(
+            new(44, "PodWin"), new FakeEventSource(), new KeyStrings(), action => action());
+        var applyStatus = typeof(SessionEventsViewModel).GetMethod(
+            "ApplyStatus", System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic)!;
+        applyStatus.Invoke(view, [RuntimeEventStreamState.Stale, RuntimeEventStreamFailure.StreamFailed]);
+        Assert.True(view.IsStreamWarningVisible);
+
+        applyStatus.Invoke(view, [RuntimeEventStreamState.Live, RuntimeEventStreamFailure.None]);
+
+        Assert.True(view.IsRunning);
+        Assert.False(view.IsStreamWarningVisible);
+        Assert.Equal("SessionEventsWatchingStatus", view.Status);
+    }
+
+    [Fact]
     public async Task SessionTimelineTeardownFailureReportClearsWarning()
     {
         var source = new FakeEventSource();

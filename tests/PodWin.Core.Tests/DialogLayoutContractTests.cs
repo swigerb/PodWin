@@ -378,6 +378,12 @@ public sealed class DialogLayoutContractTests
         Assert.Equal("{StaticResource PodWinListRowPadding}", (string?)header.Attribute("Padding"));
         Assert.Equal((string?)header.Attribute("Padding"), (string?)padding.Attribute("Value"));
         Assert.Null(row.Attribute("Padding"));
+        Assert.Equal((string?)header.Attribute("ColumnSpacing"), (string?)row.Attribute("ColumnSpacing"));
+        var stretch = Assert.Single(list.Descendants(), element =>
+            element.Name.LocalName == "Setter" &&
+            (string?)element.Attribute("Property") == "HorizontalContentAlignment");
+        Assert.Equal("Stretch", (string?)stretch.Attribute("Value"));
+        Assert.Equal("None", (string?)list.Attribute("SelectionMode"));
 
         var resources = XDocument.Load(Path.Combine(
             AppContext.BaseDirectory, "AppSource", "Styles", "DesignResources.xaml"));
@@ -395,6 +401,21 @@ public sealed class DialogLayoutContractTests
             (string?)element.Attribute(XName.Get("Uid", xamlNamespace)) ==
                 "SessionEventsConsentExplanation");
 
-        Assert.Null(explanation.Attribute("Visibility"));
+        var visibilityGates = new HashSet<XName>
+        {
+            "Visibility",
+            XName.Get("Load", xamlNamespace),
+            "Opacity"
+        };
+        var nodes = explanation.AncestorsAndSelf().ToArray();
+        Assert.All(nodes, element =>
+            Assert.All(visibilityGates, gate =>
+            {
+                var value = (string?)element.Attribute(gate);
+                Assert.True(value is null || gate.LocalName == "Visibility" && value == "Visible",
+                    $"{element.Name.LocalName} gates consent disclosure with {gate}={value}.");
+            }));
+        Assert.DoesNotContain("SessionEventsConsentExplanation",
+            Source("src", "PodWin.App", "SessionEventsDialog.xaml.cs"));
     }
 }

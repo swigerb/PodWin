@@ -50,7 +50,6 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty] private bool isRunning;
     [ObservableProperty] private bool hasNoEvents = true;
     [ObservableProperty] private bool discardedOlderEvents;
-    [ObservableProperty] private bool hasStartedWatch;
     [ObservableProperty] private bool isStreamWarningVisible;
     [ObservableProperty] private string status = "";
     [ObservableProperty] private string emptyMessage = "";
@@ -106,7 +105,6 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
                 Events.Clear();
                 HasNoEvents = true;
                 DiscardedOlderEvents = false;
-                HasStartedWatch = true;
                 IsStreamWarningVisible = false;
             }).ConfigureAwait(false);
             var watch = new RuntimeEventSubscription(

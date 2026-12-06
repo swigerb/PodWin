@@ -81,7 +81,7 @@
         <ListView x:Name="EventList" Grid.Row="2"
                   ItemsSource="{x:Bind ViewModel.Events}"
                   IsTabStop="True"
-                  SelectionMode="Single"
+                  SelectionMode="None"
                   x:Uid="SessionEventsList"
                   AutomationProperties.AccessibilityView="Content"
                   AutomationProperties.AutomationId="SessionEventsList"
