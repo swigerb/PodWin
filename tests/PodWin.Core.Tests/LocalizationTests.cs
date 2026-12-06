@@ -3131,7 +3131,7 @@ public sealed class LocalizationTests
             previous--;
         concatenated |= previous >= 0 && source[previous] == '+';
         var value = verbatim ? raw.Replace("\"\"", "\"", StringComparison.Ordinal) : Regex.Unescape(raw);
-        var isSwitchPattern = next + 1 < source.Length && source[next] == '=' && source[next + 1] == '>'; 
+        var isSwitchPattern = next + 1 < source.Length && source[next] == '=' && source[next + 1] == '>';
         if (captureLiteral && !concatenated && !isSwitchPattern &&
             Regex.IsMatch(value, @"\A[A-Za-z0-9_./-]+\z", RegexOptions.CultureInvariant))
             literal = (quote, value);

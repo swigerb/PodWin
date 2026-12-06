@@ -598,7 +598,20 @@ public sealed class ContainerDetailsTests
             SourceTree.Root(), "src", "PodWin.App", "ContainerDetailsDialog.xaml.cs"));
         Assert.Matches(@"private void ShowSection\(SelectorBarItem selected\)\s*\{\s*ViewModel\.ClearActionStatus\(\);",
             dialogSource);
-        Assert.Contains("RaiseAutomationEvent(AutomationEvents.LiveRegionChanged)", dialogSource);
+        var copyRequested = MethodBody(
+            dialogSource,
+            "private void Overview_CopyRequested",
+            "private void AnnounceOverviewCopyStatus");
+        var announce = MethodBody(
+            dialogSource,
+            "private void AnnounceOverviewCopyStatus",
+            "private async void OpenPublishedPort_Click");
+        var reportCopy = copyRequested.IndexOf(
+            "ViewModel.ReportOverviewCopy(row, TryCopy(", StringComparison.Ordinal);
+        var announceCopy = copyRequested.IndexOf(
+            "AnnounceOverviewCopyStatus();", StringComparison.Ordinal);
+        Assert.True(reportCopy >= 0 && announceCopy > reportCopy, copyRequested);
+        Assert.Contains("RaiseAutomationEvent(AutomationEvents.LiveRegionChanged)", announce);
     }
 
     [Fact]
@@ -625,10 +638,13 @@ public sealed class ContainerDetailsTests
         viewModel.SetActionStatus("ContainerDetailsCopied");
         Assert.Empty(viewModel.OverviewActionStatus);
         Assert.False(viewModel.HasOverviewActionStatus);
+        viewModel.SetActionStatus("ContainerDetailsCopied");
+        viewModel.ClearActionStatus();
+        Assert.Empty(viewModel.ActionStatus);
         viewModel.ReportOverviewCopy(id, copied: true);
         viewModel.ClearActionStatus();
         Assert.Empty(viewModel.OverviewActionStatus);
-        Assert.Empty(viewModel.ActionStatus);
+        Assert.False(viewModel.HasOverviewActionStatus);
         viewModel.ReportOverviewCopy(image, copied: true);
         viewModel.Discard();
         Assert.Empty(viewModel.OverviewActionStatus);
@@ -640,6 +656,25 @@ public sealed class ContainerDetailsTests
         Assert.StartsWith("Container ID copied.", english.OverviewActionStatus, StringComparison.Ordinal);
         english.ReportOverviewCopy(english.RuntimeImageRows.Single(row => row.Key == "Image"), copied: true);
         Assert.StartsWith("Image name copied.", english.OverviewActionStatus, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task OverviewActionStatusChangesNotifyHasOverviewActionStatus()
+    {
+        var viewModel = CreateViewModel(_ => Task.FromResult(InspectJson));
+        await viewModel.LoadAsync(CancellationToken.None);
+        var id = viewModel.RuntimeImageRows.Single(row => row.Key == "Id");
+        var changes = new List<string?>();
+        viewModel.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
+
+        viewModel.ReportOverviewCopy(id, copied: true);
+
+        Assert.Contains(nameof(ContainerDetailsViewModel.HasOverviewActionStatus), changes);
+        changes.Clear();
+
+        viewModel.ClearActionStatus();
+
+        Assert.Contains(nameof(ContainerDetailsViewModel.HasOverviewActionStatus), changes);
     }
 
     [Fact]
@@ -789,6 +824,15 @@ public sealed class ContainerDetailsTests
     private static ContainerDetailsViewModel CreateViewModel(
         Func<CancellationToken, Task<string>> readInspect) =>
         new(new KeyStrings(), readInspect);
+
+    private static string MethodBody(string source, string startSignature, string nextSignature)
+    {
+        int start = source.IndexOf(startSignature, StringComparison.Ordinal);
+        int end = source.IndexOf(nextSignature, start, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"Source must contain {startSignature}.");
+        Assert.True(end > start, $"Source must contain {nextSignature} after {startSignature}.");
+        return source[start..end];
+    }
 
     private static string? GetEnvironmentValue(string json) =>
         System.Text.Json.JsonElement.Parse(json)[0]
