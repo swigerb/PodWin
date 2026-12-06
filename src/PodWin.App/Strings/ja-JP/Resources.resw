@@ -653,7 +653,7 @@
     <value>このボリュームを使用しているコンテナー</value>
   </data>
   <data name="VolumesDeleteExplanation" xml:space="preserve">
-    <value>ボリューム {0} を削除しますか？データは完全に削除され、元に戻せません。</value>
+    <value>このボリュームのデータはすべて完全に削除されます。この操作は元に戻せません。</value>
   </data>
   <data name="VolumesDeleteConfirm" xml:space="preserve">
     <value>ボリュームの削除</value>
@@ -5495,13 +5495,16 @@ ID: {1}
   <data name="ImageRemoveAction.AutomationProperties.Name" xml:space="preserve"><value>イメージを削除</value></data>
   <data name="ImagesRemoveTitle" xml:space="preserve"><value>{0} を削除しますか?</value></data>
   <data name="ImagesPruneTitle" xml:space="preserve"><value>このプレビューにある未使用のイメージをすべて削除しますか?</value></data>
+  <data name="ImagesMutationFieldTarget" xml:space="preserve"><value>イメージ</value></data>
   <data name="ImagesMutationFieldTargets" xml:space="preserve"><value>イメージ</value></data>
-  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>使用しているコンテナー</value></data>
+  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>使用中のコンテナー</value></data>
   <data name="ImagesMutationFieldForce" xml:space="preserve"><value>強制削除</value></data>
   <data name="ImagesRemoveForceEnabled" xml:space="preserve"><value>はい (--force)</value></data>
   <data name="ImagesRemoveForceDisabled" xml:space="preserve"><value>いいえ</value></data>
   <data name="ImagesRemoveExplanation" xml:space="preserve"><value>これらの特定のイメージは完全に削除されます。この操作は元に戻せません。既定では強制オプションは使用されません。強制チェック ボックスを選択しない限り、使用中のイメージは拒否されます。</value></data>
+  <data name="ImagesRemoveExplanationOne" xml:space="preserve"><value>この特定のイメージは完全に削除されます。この操作は元に戻せません。既定では強制オプションは使用されません。イメージが使用中の場合、強制チェック ボックスを選択しない限り、削除は拒否されます。</value></data>
   <data name="ImagesRemoveForceExplanation" xml:space="preserve"><value>これらの特定のイメージは完全に削除され、復元できません。イメージが使用中か、使用状況が不明なため、明示的に --force を許可しています。</value></data>
+  <data name="ImagesRemoveForceExplanationOne" xml:space="preserve"><value>この特定のイメージは完全に削除され、復元できません。イメージが使用中か、使用状況が不明なため、明示的に --force を許可しています。</value></data>
   <data name="ImagesRemoveForceOption" xml:space="preserve"><value>コンテナーがこのイメージを使用している場合、または使用状況が不明な場合も削除します。これは使用中の保護を無効にします。</value></data>
   <data name="ImagesPruneExplanation" xml:space="preserve"><value>このプレビューに記載されたすべての特定のイメージは完全に削除され、復元できません。強制オプションは使用されず、他のイメージは削除されません。</value></data>
   <data name="ImagesRemoveConfirm" xml:space="preserve"><value>イメージを削除</value></data>

@@ -45,18 +45,18 @@ public sealed class ImageMutationUiTests
             LocalizationTests.English, session, inventory, plan);
 
         var forced = ImageConsentText.WithRemoveForce(
-            LocalizationTests.English, initial, true);
+            LocalizationTests.English, initial, true, 1);
         Assert.Equal("Yes (--force)", forced.Fields[3].Value);
         Assert.Equal(
-            LocalizationTests.English.GetString("ImagesRemoveForceExplanation"),
+            LocalizationTests.English.GetString("ImagesRemoveForceExplanationOne"),
             forced.Explanation);
         Assert.Equal("Remove with force", forced.PrimaryButton);
 
         var notForced = ImageConsentText.WithRemoveForce(
-            LocalizationTests.English, forced, false);
+            LocalizationTests.English, forced, false, 1);
         Assert.Equal("No", notForced.Fields[3].Value);
         Assert.Equal(
-            LocalizationTests.English.GetString("ImagesRemoveExplanation"),
+            LocalizationTests.English.GetString("ImagesRemoveExplanationOne"),
             notForced.Explanation);
         Assert.Equal("Remove image", notForced.PrimaryButton);
 
@@ -73,6 +73,66 @@ public sealed class ImageMutationUiTests
             dialog, StringComparison.Ordinal);
         Assert.DoesNotContain("new(result == ContentDialogResult.Primary, force", dialog,
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RemoveConsentForOneImageUsesSingularWording()
+    {
+        var inventory = new Inventory(
+            [],
+            [new(imageId, "smoke", "latest", "1 MB")],
+            DateTimeOffset.UtcNow);
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [imageId]);
+
+        var consent = ImageConsentText.Mutation(
+            LocalizationTests.English, session, inventory, plan);
+
+        Assert.Equal("Image", consent.Fields[0].Label);
+        Assert.Equal("In use by", consent.Fields[2].Label);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ImagesRemoveExplanationOne"),
+            consent.Explanation);
+
+        var forced = ImageConsentText.WithRemoveForce(
+            LocalizationTests.English, consent, true, 1);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ImagesRemoveForceExplanationOne"),
+            forced.Explanation);
+
+        var notForced = ImageConsentText.WithRemoveForce(
+            LocalizationTests.English, forced, false, 1);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ImagesRemoveExplanationOne"),
+            notForced.Explanation);
+    }
+
+    [Fact]
+    public void RemoveConsentForSeveralImagesUsesPluralWording()
+    {
+        var secondId = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        var inventory = new Inventory(
+            [],
+            [
+                new(imageId, "smoke", "latest", "1 MB"),
+                new(secondId, "other", "v1", "2 MB")
+            ],
+            DateTimeOffset.UtcNow);
+        var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [imageId, secondId]);
+
+        var consent = ImageConsentText.Mutation(
+            LocalizationTests.English, session, inventory, plan);
+
+        Assert.Equal("Images", consent.Fields[0].Label);
+        Assert.Equal("In use by", consent.Fields[2].Label);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ImagesRemoveExplanation"),
+            consent.Explanation);
+
+        var forced = ImageConsentText.WithRemoveForce(
+            LocalizationTests.English, consent, true, 2);
+        Assert.Equal(
+            LocalizationTests.English.GetString("ImagesRemoveForceExplanation"),
+            forced.Explanation);
     }
 
     [Fact]

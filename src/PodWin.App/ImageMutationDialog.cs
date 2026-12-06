@@ -50,7 +50,7 @@ internal static class ImageMutationDialog
         {
             void UpdateForceConsent(bool enabled)
             {
-                var content = ImageConsentText.WithRemoveForce(strings, prompt.Content, enabled);
+                var content = ImageConsentText.WithRemoveForce(strings, prompt.Content, enabled, prompt.TargetCount);
                 layout.Children[0] = ConsentLayout.Build(content);
                 dialog.PrimaryButtonText = content.PrimaryButton;
             }

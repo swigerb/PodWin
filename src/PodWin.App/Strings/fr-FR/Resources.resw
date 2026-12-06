@@ -654,7 +654,7 @@
     <value>Conteneurs l'utilisant</value>
   </data>
   <data name="VolumesDeleteExplanation" xml:space="preserve">
-    <value>Supprimer le volume {0} ? Ses données seront définitivement supprimées. Cette action est irréversible.</value>
+    <value>Toutes les données de ce volume seront définitivement supprimées. Cette action est irréversible.</value>
   </data>
   <data name="VolumesDeleteConfirm" xml:space="preserve">
     <value>Supprimer le volume</value>
@@ -5496,13 +5496,16 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ImageRemoveAction.AutomationProperties.Name" xml:space="preserve"><value>Supprimer l’image</value></data>
   <data name="ImagesRemoveTitle" xml:space="preserve"><value>Supprimer {0} ?</value></data>
   <data name="ImagesPruneTitle" xml:space="preserve"><value>Supprimer toutes les images inutilisées de cet aperçu ?</value></data>
+  <data name="ImagesMutationFieldTarget" xml:space="preserve"><value>Image</value></data>
   <data name="ImagesMutationFieldTargets" xml:space="preserve"><value>Images</value></data>
-  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>Conteneurs qui les utilisent</value></data>
+  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>En cours d’utilisation par</value></data>
   <data name="ImagesMutationFieldForce" xml:space="preserve"><value>Suppression forcée</value></data>
   <data name="ImagesRemoveForceEnabled" xml:space="preserve"><value>Oui (--force)</value></data>
   <data name="ImagesRemoveForceDisabled" xml:space="preserve"><value>Non</value></data>
   <data name="ImagesRemoveExplanation" xml:space="preserve"><value>Ces images précises seront définitivement supprimées. Cette action est irréversible. Par défaut, aucune option de forçage n’est utilisée ; les images utilisées sont refusées, sauf si vous cochez la case de forçage.</value></data>
+  <data name="ImagesRemoveExplanationOne" xml:space="preserve"><value>Cette image précise sera définitivement supprimée. Cette action est irréversible. Par défaut, aucune option de forçage n’est utilisée. Si l’image est utilisée, la suppression est refusée, sauf si vous cochez la case de forçage.</value></data>
   <data name="ImagesRemoveForceExplanation" xml:space="preserve"><value>Ces images précises seront définitivement supprimées et ne pourront pas être récupérées. Vous autorisez explicitement --force, car une image est utilisée ou son utilisation est inconnue.</value></data>
+  <data name="ImagesRemoveForceExplanationOne" xml:space="preserve"><value>Cette image précise sera définitivement supprimée et ne pourra pas être récupérée. Vous autorisez explicitement --force, car l’image est utilisée ou son utilisation est inconnue.</value></data>
   <data name="ImagesRemoveForceOption" xml:space="preserve"><value>Supprimer également l’image si des conteneurs l’utilisent ou si son utilisation est inconnue. Cette option contourne la protection des images utilisées.</value></data>
   <data name="ImagesPruneExplanation" xml:space="preserve"><value>Chaque image précise de cet aperçu sera définitivement supprimée, sans possibilité de récupération. Aucune option de forçage ne sera utilisée et aucune autre image ne sera supprimée.</value></data>
   <data name="ImagesRemoveConfirm" xml:space="preserve"><value>Supprimer l’image</value></data>

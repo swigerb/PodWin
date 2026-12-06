@@ -618,7 +618,7 @@
     <value>Container, die es verwenden</value>
   </data>
   <data name="VolumesDeleteExplanation" xml:space="preserve">
-    <value>Volume „{0}“ löschen? Seine Daten werden dauerhaft gelöscht und können nicht wiederhergestellt werden.</value>
+    <value>Alle Daten in diesem Volume werden dauerhaft gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.</value>
   </data>
   <data name="VolumesDeleteConfirm" xml:space="preserve">
     <value>Volume löschen</value>
@@ -4075,11 +4075,14 @@ Metadaten:
   <data name="ImagesPruneTitle" xml:space="preserve">
     <value>Alle ungenutzten Images in dieser Vorschau entfernen?</value>
   </data>
+  <data name="ImagesMutationFieldTarget" xml:space="preserve">
+    <value>Image</value>
+  </data>
   <data name="ImagesMutationFieldTargets" xml:space="preserve">
     <value>Images</value>
   </data>
   <data name="ImagesMutationFieldContainers" xml:space="preserve">
-    <value>Container, die sie verwenden</value>
+    <value>Verwendet von</value>
   </data>
   <data name="ImagesMutationFieldForce" xml:space="preserve">
     <value>Entfernen erzwingen</value>
@@ -4093,8 +4096,14 @@ Metadaten:
   <data name="ImagesRemoveExplanation" xml:space="preserve">
     <value>Diese genau bestimmten Images werden dauerhaft entfernt. Diese Aktion kann nicht rückgängig gemacht werden. Standardmäßig wird keine Force-Option verwendet; verwendete Images werden abgelehnt, sofern Sie das Kontrollkästchen für erzwungenes Entfernen nicht auswählen.</value>
   </data>
+  <data name="ImagesRemoveExplanationOne" xml:space="preserve">
+    <value>Dieses genau bestimmte Image wird dauerhaft entfernt. Diese Aktion kann nicht rückgängig gemacht werden. Standardmäßig wird keine Force-Option verwendet; wird das Image verwendet, wird das Entfernen abgelehnt, sofern Sie das Kontrollkästchen für erzwungenes Entfernen nicht auswählen.</value>
+  </data>
   <data name="ImagesRemoveForceExplanation" xml:space="preserve">
     <value>Diese genau bestimmten Images werden dauerhaft entfernt und können nicht wiederhergestellt werden. Sie erlauben ausdrücklich --force, da ein Image verwendet wird oder seine Verwendung unbekannt ist.</value>
+  </data>
+  <data name="ImagesRemoveForceExplanationOne" xml:space="preserve">
+    <value>Dieses genau bestimmte Image wird dauerhaft entfernt und kann nicht wiederhergestellt werden. Sie erlauben ausdrücklich --force, da das Image verwendet wird oder seine Verwendung unbekannt ist.</value>
   </data>
   <data name="ImagesRemoveForceOption" xml:space="preserve">
     <value>Auch entfernen, wenn Container dieses Image verwenden oder seine Verwendung unbekannt ist. Dadurch wird der Schutz für verwendete Images umgangen.</value>

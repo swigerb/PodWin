@@ -654,7 +654,7 @@
     <value>Contenedores que lo usan</value>
   </data>
   <data name="VolumesDeleteExplanation" xml:space="preserve">
-    <value>¿Eliminar el volumen {0}? Sus datos se eliminarán permanentemente y esta acción no se puede deshacer.</value>
+    <value>Todos los datos de este volumen se eliminarán permanentemente. Esta acción no se puede deshacer.</value>
   </data>
   <data name="VolumesDeleteConfirm" xml:space="preserve">
     <value>Eliminar volumen</value>
@@ -5496,13 +5496,16 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ImageRemoveAction.AutomationProperties.Name" xml:space="preserve"><value>Eliminar imagen</value></data>
   <data name="ImagesRemoveTitle" xml:space="preserve"><value>¿Eliminar {0}?</value></data>
   <data name="ImagesPruneTitle" xml:space="preserve"><value>¿Eliminar todas las imágenes sin usar de esta vista previa?</value></data>
+  <data name="ImagesMutationFieldTarget" xml:space="preserve"><value>Imagen</value></data>
   <data name="ImagesMutationFieldTargets" xml:space="preserve"><value>Imágenes</value></data>
-  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>Contenedores que las usan</value></data>
+  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>En uso por</value></data>
   <data name="ImagesMutationFieldForce" xml:space="preserve"><value>Eliminación forzada</value></data>
   <data name="ImagesRemoveForceEnabled" xml:space="preserve"><value>Sí (--force)</value></data>
   <data name="ImagesRemoveForceDisabled" xml:space="preserve"><value>No</value></data>
   <data name="ImagesRemoveExplanation" xml:space="preserve"><value>Estas imágenes concretas se eliminarán de forma permanente. Esta acción no se puede deshacer. De forma predeterminada, no se usa la opción forzada; las imágenes en uso se rechazan a menos que seleccione la casilla de forzado.</value></data>
+  <data name="ImagesRemoveExplanationOne" xml:space="preserve"><value>Esta imagen concreta se eliminará de forma permanente. Esta acción no se puede deshacer. De forma predeterminada, no se usa la opción forzada; si la imagen está en uso, se rechaza la eliminación a menos que seleccione la casilla de forzado.</value></data>
   <data name="ImagesRemoveForceExplanation" xml:space="preserve"><value>Estas imágenes concretas se eliminarán de forma permanente y no se podrán recuperar. Está permitiendo explícitamente --force porque una imagen está en uso o se desconoce su uso.</value></data>
+  <data name="ImagesRemoveForceExplanationOne" xml:space="preserve"><value>Esta imagen concreta se eliminará de forma permanente y no se podrá recuperar. Está permitiendo explícitamente --force porque la imagen está en uso o se desconoce su uso.</value></data>
   <data name="ImagesRemoveForceOption" xml:space="preserve"><value>Eliminar también si los contenedores usan esta imagen o se desconoce su uso. Esto omite la protección de imágenes en uso.</value></data>
   <data name="ImagesPruneExplanation" xml:space="preserve"><value>Todas las imágenes concretas enumeradas en esta vista previa se eliminarán de forma permanente y no se podrán recuperar. No se usará la opción forzada ni se eliminará ninguna otra imagen.</value></data>
   <data name="ImagesRemoveConfirm" xml:space="preserve"><value>Eliminar imagen</value></data>

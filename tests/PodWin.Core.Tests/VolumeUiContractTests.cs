@@ -1,4 +1,7 @@
+using System.Globalization;
 using System.Xml.Linq;
+using PodWin.Core;
+using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
 
@@ -267,6 +270,42 @@ public sealed class VolumeUiContractTests
             "volume details close telemetry must run only after the owned dialog lifetime completes");
         Assert.Contains("typeof(T) == typeof(ContainerDetailsDialog)", presenter, StringComparison.Ordinal);
         Assert.Contains("NativeSmokeRuntime.Instance.RecordDetailsClosed();", presenter, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DeleteVolumeBodyDoesNotRepeatTheTitleInAnyLocale()
+    {
+        foreach (var locale in new[] { "en-US", "de-DE", "es-ES", "fr-FR", "ja-JP" })
+        {
+            var resw = XDocument.Parse(SourceTree.Read($@"src\PodWin.App\Strings\{locale}\Resources.resw"));
+            var title = (string?)resw.Descendants().Single(d => (string?)d.Attribute("name") == "VolumesDeleteTitle").Element("value")?.Value;
+            var explanation = (string?)resw.Descendants().Single(d => (string?)d.Attribute("name") == "VolumesDeleteExplanation").Element("value")?.Value;
+            Assert.NotNull(title);
+            Assert.NotNull(explanation);
+            var formattedTitle = string.Format(CultureInfo.InvariantCulture, title, "smoke-volume");
+            Assert.DoesNotContain(formattedTitle, explanation);
+            Assert.DoesNotContain("{0}", explanation);
+        }
+
+        var session = new RuntimeSession(70, "alpha-7");
+        var summary = new VolumeSummary
+        {
+            Availability = "available", Driver = "local", Group = "local", Labels = "",
+            Links = "", Mountpoint = "/var/lib/podwin/volumes/data", Name = "data",
+            Scope = "local", Size = "1 MB", Status = ""
+        };
+        var plan = VolumeMutationPlanner.CreateRemovePlan(
+            new VolumeInventory(
+                session,
+                [new VolumeInventoryItem(summary, 0)],
+                DateTimeOffset.UtcNow,
+                null),
+            ["data"],
+            new RuntimeCapabilityContext(
+                "3.0.4", "3.0.4", "3.0.3", 26300,
+                RuntimeArchitecture.X64, RuntimeChannel.Direct));
+        var consent = VolumeConsentText.Remove(LocalizationTests.English, summary, plan);
+        Assert.DoesNotContain(consent.Title, consent.Explanation);
     }
 
     private static List<string> VolumePageErrors(XDocument page)
