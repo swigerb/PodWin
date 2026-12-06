@@ -4746,6 +4746,9 @@ ID: {1}
   <data name="ConsentValueMemory" xml:space="preserve">
     <value>{0} MiB</value>
   </data>
+  <data name="ConsentContentScroll.AutomationProperties.Name" xml:space="preserve">
+    <value>同意の詳細と開示内容</value>
+  </data>
   <data name="AgentSandboxFieldScope" xml:space="preserve">
     <value>適用範囲</value>
   </data>
@@ -4769,6 +4772,33 @@ ID: {1}
   </data>
   <data name="AgentSandboxFieldAllowedHosts" xml:space="preserve">
     <value>許可するホスト</value>
+  </data>
+  <data name="AgentSandboxValueAllowedHost" xml:space="preserve">
+    <value>{0} (要求済み。実行時はすべて拒否)</value>
+  </data>
+  <data name="AgentSandboxValueNoAllowedHosts" xml:space="preserve">
+    <value>なし (すべて拒否)</value>
+  </data>
+  <data name="AgentSandboxAllowedHostsSeparator" xml:space="preserve">
+    <value>；</value>
+  </data>
+  <data name="AgentSandboxFieldResources" xml:space="preserve">
+    <value>リソース</value>
+  </data>
+  <data name="AgentSandboxValueResources" xml:space="preserve">
+    <value>{0} {1} · {2}</value>
+  </data>
+  <data name="AgentSandboxFieldTimeouts" xml:space="preserve">
+    <value>タイムアウト</value>
+  </data>
+  <data name="AgentSandboxValueTimeouts" xml:space="preserve">
+    <value>TTL {0} · コマンドごと {1}</value>
+  </data>
+  <data name="AgentSandboxFieldOutput" xml:space="preserve">
+    <value>出力</value>
+  </data>
+  <data name="AgentSandboxValueOutput" xml:space="preserve">
+    <value>コマンドごと {0} · 合計 {1}</value>
   </data>
   <data name="AgentSandboxFieldRuntimeTtl" xml:space="preserve">
     <value>ランタイム TTL</value>

@@ -1923,13 +1923,10 @@ public sealed class LocalizationTests
                 new ConsentField("Sandbox ID", id.ToString("D"), true),
                 new ConsentField("Container", "c1", true),
                 new ConsentField("Image", "alpine:3.20", true),
-                new ConsentField("CPUs", "1"),
-                new ConsentField("Memory", "512 MiB"),
-                new ConsentField("Allowed hosts", "[]", true),
-                new ConsentField("Runtime TTL", "300 seconds"),
-                new ConsentField("Command timeout", "30 seconds"),
-                new ConsentField("Output limit", "65536 bytes"),
-                new ConsentField("Cumulative output budget", "4 MB"),
+                new ConsentField("Resources", "1 CPUs · 512 MiB"),
+                new ConsentField("Allowed hosts", "None (deny-all)"),
+                new ConsentField("Timeouts", "300 seconds TTL · 30 seconds per command"),
+                new ConsentField("Output", "65536 bytes per command · 4 MB total"),
                 new ConsentField("Token budget", "disabled (usage unavailable)"),
                 new ConsentField("Command (exact argv, not a shell)", """["echo","hi"]""", true),
             ],
@@ -1943,13 +1940,10 @@ public sealed class LocalizationTests
                 new ConsentField("Sandbox ID", id.ToString("D"), true),
                 new ConsentField("Container", "not created"),
                 new ConsentField("Image", "alpine:3.20", true),
-                new ConsentField("CPUs", "1"),
-                new ConsentField("Memory", "512 MiB"),
-                new ConsentField("Allowed hosts", "[]", true),
-                new ConsentField("Runtime TTL", "300 seconds"),
-                new ConsentField("Command timeout", "30 seconds"),
-                new ConsentField("Output limit", "65536 bytes"),
-                new ConsentField("Cumulative output budget", "4 MB"),
+                new ConsentField("Resources", "1 CPUs · 512 MiB"),
+                new ConsentField("Allowed hosts", "None (deny-all)"),
+                new ConsentField("Timeouts", "300 seconds TTL · 30 seconds per command"),
+                new ConsentField("Output", "65536 bytes per command · 4 MB total"),
                 new ConsentField("Token budget", "disabled (usage unavailable)"),
             ],
             ttlAndBudgetNotice + "Create pulls this image from its registry into a new private WSLc session and starts " +
@@ -2044,15 +2038,29 @@ public sealed class LocalizationTests
         var limitFields = new[]
         {
             new ConsentField(pseudo["AgentSandboxFieldImage"], "alpine:3.20", true),
-            new ConsentField(pseudo["ConsentFieldCpus"], "1"),
-            new ConsentField(pseudo["ConsentFieldMemory"], P("ConsentValueMemory", 512)),
-            new ConsentField(pseudo["AgentSandboxFieldAllowedHosts"], "[]", true),
-            new ConsentField(pseudo["AgentSandboxFieldRuntimeTtl"], P("ConsentValueSeconds", 300)),
-            new ConsentField(pseudo["AgentSandboxFieldCommandTimeout"], P("ConsentValueSeconds", 30)),
-            new ConsentField(pseudo["AgentSandboxFieldOutputLimit"], P("AgentSandboxValueBytes", 65536)),
-            new ConsentField(pseudo["AgentSandboxFieldOutputBudget"],
-                BinarySizeFormatter.Format(
-                    SandboxLimits.DefaultCumulativeOutputBudgetBytes, CultureInfo.CurrentCulture)),
+            new ConsentField(
+                pseudo["AgentSandboxFieldResources"],
+                P(
+                    "AgentSandboxValueResources",
+                    "1",
+                    pseudo["ConsentFieldCpus"],
+                    P("ConsentValueMemory", 512))),
+            new ConsentField(
+                pseudo["AgentSandboxFieldAllowedHosts"],
+                P("AgentSandboxValueNoAllowedHosts")),
+            new ConsentField(
+                pseudo["AgentSandboxFieldTimeouts"],
+                P(
+                    "AgentSandboxValueTimeouts",
+                    P("ConsentValueSeconds", 300),
+                    P("ConsentValueSeconds", 30))),
+            new ConsentField(
+                pseudo["AgentSandboxFieldOutput"],
+                P(
+                    "AgentSandboxValueOutput",
+                    P("AgentSandboxValueBytes", 65536),
+                    BinarySizeFormatter.Format(
+                        SandboxLimits.DefaultCumulativeOutputBudgetBytes, CultureInfo.CurrentCulture))),
             new ConsentField(pseudo["AgentSandboxFieldTokenBudget"], pseudo["AgentSandboxTokenBudgetDisabled"]),
         };
         var idField = new ConsentField(pseudo["AgentSandboxFieldId"], id.ToString("D"), true);

@@ -4747,6 +4747,9 @@ Ports : {5}</value>
   <data name="ConsentValueMemory" xml:space="preserve">
     <value>{0} MiB</value>
   </data>
+  <data name="ConsentContentScroll.AutomationProperties.Name" xml:space="preserve">
+    <value>Détails et informations sur le consentement</value>
+  </data>
   <data name="AgentSandboxFieldScope" xml:space="preserve">
     <value>S'applique à</value>
   </data>
@@ -4770,6 +4773,33 @@ Ports : {5}</value>
   </data>
   <data name="AgentSandboxFieldAllowedHosts" xml:space="preserve">
     <value>Hôtes autorisés</value>
+  </data>
+  <data name="AgentSandboxValueAllowedHost" xml:space="preserve">
+    <value>{0} (demandé ; l'exécution refuse tout)</value>
+  </data>
+  <data name="AgentSandboxValueNoAllowedHosts" xml:space="preserve">
+    <value>Aucun (refus total)</value>
+  </data>
+  <data name="AgentSandboxAllowedHostsSeparator" xml:space="preserve">
+    <value> ; </value>
+  </data>
+  <data name="AgentSandboxFieldResources" xml:space="preserve">
+    <value>Ressources</value>
+  </data>
+  <data name="AgentSandboxValueResources" xml:space="preserve">
+    <value>{0} {1} · {2}</value>
+  </data>
+  <data name="AgentSandboxFieldTimeouts" xml:space="preserve">
+    <value>Délais d'attente</value>
+  </data>
+  <data name="AgentSandboxValueTimeouts" xml:space="preserve">
+    <value>{0} de TTL · {1} par commande</value>
+  </data>
+  <data name="AgentSandboxFieldOutput" xml:space="preserve">
+    <value>Sortie</value>
+  </data>
+  <data name="AgentSandboxValueOutput" xml:space="preserve">
+    <value>{0} par commande · {1} au total</value>
   </data>
   <data name="AgentSandboxFieldRuntimeTtl" xml:space="preserve">
     <value>TTL d'exécution</value>

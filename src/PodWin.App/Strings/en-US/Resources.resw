@@ -1858,6 +1858,7 @@ Metadata:
   <data name="ConsentFieldCpus" xml:space="preserve"><value>CPUs</value></data>
   <data name="ConsentFieldMemory" xml:space="preserve"><value>Memory</value></data>
   <data name="ConsentValueMemory" xml:space="preserve"><value>{0} MiB</value></data>
+  <data name="ConsentContentScroll.AutomationProperties.Name" xml:space="preserve"><value>Consent details and disclosure</value></data>
   <data name="AgentSandboxFieldScope" xml:space="preserve"><value>Applies to</value></data>
   <data name="AgentSandboxValueThisLaunch" xml:space="preserve"><value>This PodWin launch only</value></data>
   <data name="AgentSandboxFieldRequester" xml:space="preserve"><value>Requested by</value></data>
@@ -1866,6 +1867,15 @@ Metadata:
   <data name="AgentSandboxFieldContainer" xml:space="preserve"><value>Container</value></data>
   <data name="AgentSandboxFieldImage" xml:space="preserve"><value>Image</value></data>
   <data name="AgentSandboxFieldAllowedHosts" xml:space="preserve"><value>Allowed hosts</value></data>
+  <data name="AgentSandboxValueAllowedHost" xml:space="preserve"><value>{0} (requested; runs deny-all)</value></data>
+  <data name="AgentSandboxValueNoAllowedHosts" xml:space="preserve"><value>None (deny-all)</value></data>
+  <data name="AgentSandboxAllowedHostsSeparator" xml:space="preserve"><value>; </value></data>
+  <data name="AgentSandboxFieldResources" xml:space="preserve"><value>Resources</value></data>
+  <data name="AgentSandboxValueResources" xml:space="preserve"><value>{0} {1} · {2}</value></data>
+  <data name="AgentSandboxFieldTimeouts" xml:space="preserve"><value>Timeouts</value></data>
+  <data name="AgentSandboxValueTimeouts" xml:space="preserve"><value>{0} TTL · {1} per command</value></data>
+  <data name="AgentSandboxFieldOutput" xml:space="preserve"><value>Output</value></data>
+  <data name="AgentSandboxValueOutput" xml:space="preserve"><value>{0} per command · {1} total</value></data>
   <data name="AgentSandboxFieldRuntimeTtl" xml:space="preserve"><value>Runtime TTL</value></data>
   <data name="AgentSandboxFieldCommandTimeout" xml:space="preserve"><value>Command timeout</value></data>
   <data name="AgentSandboxFieldOutputLimit" xml:space="preserve"><value>Output limit</value></data>

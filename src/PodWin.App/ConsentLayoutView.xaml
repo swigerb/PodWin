@@ -19,19 +19,28 @@
         <Style x:Key="ConsentFieldMonospaceValueWellStyle" TargetType="Border"
                BasedOn="{StaticResource PodWinValueWellStyle}" />
     </UserControl.Resources>
-    <StackPanel x:Name="RootPanel" Spacing="{StaticResource PodWinSpaceLarge}">
-        <Grid x:Name="FieldsGrid"
-              ColumnSpacing="{StaticResource PodWinSpaceMedium}"
-              RowSpacing="{StaticResource PodWinSpaceCompact}">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-        </Grid>
-        <TextBlock x:Name="ExplanationText"
-                   Style="{StaticResource PodWinDescriptionStyle}"
-                   TextWrapping="Wrap"
-                   IsTextSelectionEnabled="True"
-                   AutomationProperties.AutomationId="ConsentExplanation" />
-    </StackPanel>
+    <ScrollViewer x:Uid="ConsentContentScroll"
+                  IsTabStop="True"
+                  VerticalScrollBarVisibility="Auto"
+                  VerticalScrollMode="Auto"
+                  HorizontalScrollBarVisibility="Disabled"
+                  HorizontalScrollMode="Disabled"
+                  ZoomMode="Disabled"
+                  AutomationProperties.AutomationId="ConsentContentScroll">
+        <StackPanel x:Name="RootPanel" Spacing="{StaticResource PodWinSpaceLarge}">
+            <Grid x:Name="FieldsGrid"
+                  ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                  RowSpacing="{StaticResource PodWinSpaceCompact}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+            </Grid>
+            <TextBlock x:Name="ExplanationText"
+                       Style="{StaticResource PodWinDescriptionStyle}"
+                       TextWrapping="Wrap"
+                       IsTextSelectionEnabled="True"
+                       AutomationProperties.AutomationId="ConsentExplanation" />
+        </StackPanel>
+    </ScrollViewer>
 </UserControl>

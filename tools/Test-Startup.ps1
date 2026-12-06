@@ -7052,19 +7052,24 @@ function Assert-AgentOperationDialog(
     [string] $Title, [string] $Id, [string] $ContainerId, [string] $Primary,
     [string] $Command = '') {
     $null = Wait-ForUi { Visible-Name $Title } "$Title consent"
+    Scroll-ConsentContentToEnd "$Title consent"
+    $resources = (Get-ResourceValue 'AgentSandboxValueResources') -f `
+        '2', (Get-ResourceValue 'ConsentFieldCpus'), ((Get-ResourceValue 'ConsentValueMemory') -f '1024')
+    $allowedHost = (Get-ResourceValue 'AgentSandboxValueAllowedHost') -f 'api.github.com'
+    $timeouts = (Get-ResourceValue 'AgentSandboxValueTimeouts') -f `
+        ((Get-ResourceValue 'ConsentValueSeconds') -f '600'), ((Get-ResourceValue 'ConsentValueSeconds') -f '30')
+    $output = (Get-ResourceValue 'AgentSandboxValueOutput') -f `
+        ((Get-ResourceValue 'AgentSandboxValueBytes') -f '1024'), '2 KB'
     $expected = @(
         'A local agent over MCP',
         $Id,
         $ContainerId,
         'ubuntu:24.04',
-        '2',
-        '1024 MiB',
-        '["api.github.com"]',
-        '600 seconds',
-        '30 seconds',
-        '1024 bytes',
-        '2 KB',
-        'disabled (usage unavailable)'
+        $resources,
+        $allowedHost,
+        $timeouts,
+        $output,
+        (Get-ResourceValue 'AgentSandboxTokenBudgetDisabled')
     )
     if ($Command) { $expected += $Command }
     for ($index = 0; $index -lt $expected.Count; $index++) {
@@ -11866,7 +11871,8 @@ function Assert-RectInside([System.Windows.Rect] $Inner, [System.Windows.Rect] $
 }
 
 function Get-DialogParts {
-    # The ContentDialog's content host is the only ContentScrollViewer; its nearest Popup ancestor is the dialog layer.
+    # The ContentDialog template host is ContentScrollViewer; the nearest Popup ancestor is the dialog layer.
+    # The shared consent view has a separate inner ConsentContentScroll ScrollViewer, which does not replace this host.
     $hostElement = By-Id 'ContentScrollViewer'
     if (-not $hostElement) { return }
     $bounds = $hostElement.Current.BoundingRectangle
@@ -12689,15 +12695,34 @@ function Assert-DetailDialogPinnedResizeCycle([string] $Label, [string] $Theme,
     Assert-PinnedDetailHeader $Label $Theme 'Minimum-restored' $HeaderId $TabsId
 }
 
+function Scroll-ConsentContentToEnd([string] $Label) {
+    $scrollHost = By-Id 'ConsentContentScroll'
+    $scroll = $null
+    if ($scrollHost -and
+        $scrollHost.TryGetCurrentPattern(
+            [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
+        $scroll.Current.VerticallyScrollable) {
+        $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 100)
+        return
+    }
+
+    $scrollHost = By-Id 'ContentScrollViewer'
+    $scroll = $null
+    if ($scrollHost -and
+        $scrollHost.TryGetCurrentPattern(
+            [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
+        $scroll.Current.VerticallyScrollable) {
+        $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 100)
+    }
+}
+
 function Assert-ConsentLayout([string] $Label, [string] $FirstValue) {
     $script:phase = "consent layout: $Label"
     $parts = Wait-ForUi { Get-DialogParts } "$Label dialog parts"
     $textType = @([System.Windows.Automation.ControlType]::Text)
     $texts = Get-DialogElements $parts.Root $textType
     if (-not @($texts | Where-Object { $_.Current.AutomationId -eq 'ConsentExplanation' }).Count) {
-        $scrollHost = Wait-ForUi { By-Id 'ContentScrollViewer' } "$Label content scroll viewer"
-        $scrollHost.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).SetScrollPercent(
-            [System.Windows.Automation.ScrollPattern]::NoScroll, 100)
+        Scroll-ConsentContentToEnd "$Label consent"
     }
     $texts = Wait-ForUi {
         $found = Get-DialogElements $parts.Root $textType
