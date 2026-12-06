@@ -1586,7 +1586,7 @@ public sealed class LocalizationTests
         var panel = Assert.Single(section.Elements());
         var children = panel.Elements().ToList();
         var ids = children.Select(element => (string?)element.Attribute("AutomationProperties.AutomationId")).ToList();
-        Assert.Equal(new[] { null, "ImagePullProgress", "ImagePullOutcome" }, ids);
+        Assert.Equal(new[] { null, "ImagePullProgress", "ImagesPullInventoryStatus", "ImagePullOutcome" }, ids);
         Assert.DoesNotContain(page.Descendants(), element => (string?)element.Attribute(xaml + "Uid") == "ImagesPullPanelHeading");
 
         var statusRow = children[0];
@@ -1603,7 +1603,17 @@ public sealed class LocalizationTests
         Assert.Equal("{x:Bind ViewModel.Pull.IsPulling, Mode=OneWay}", (string?)progress.Attribute("Visibility"));
         Assert.Equal("True", (string?)progress.Attribute("IsIndeterminate"));
 
-        var outcome = children[2];
+        var inventoryStatus = children[2];
+        Assert.Equal("{x:Bind ViewModel.IsPullInventoryStatusVisible, Mode=OneWay}",
+            (string?)inventoryStatus.Attribute("Visibility"));
+        Assert.Equal("{x:Bind ViewModel.InventoryStatus, Mode=OneWay}",
+            (string?)inventoryStatus.Attribute("Text"));
+        Assert.Equal("{StaticResource PodWinCaptionStyle}",
+            (string?)inventoryStatus.Attribute("Style"));
+        Assert.Equal("Wrap", (string?)inventoryStatus.Attribute("TextWrapping"));
+        Assert.Equal("Polite", (string?)inventoryStatus.Attribute("AutomationProperties.LiveSetting"));
+
+        var outcome = children[3];
         Assert.Equal("False", (string?)outcome.Attribute("IsClosable"));
         Assert.Equal("{x:Bind ViewModel.Pull.IsOutcomeBannerVisible, Mode=OneWay}", (string?)outcome.Attribute("IsOpen"));
         Assert.Equal("{x:Bind ViewModel.Pull.Status, Mode=OneWay}", (string?)outcome.Attribute("Message"));
@@ -1862,12 +1872,34 @@ public sealed class LocalizationTests
     public void ImageRowActionNameComesFromLocalizedResources()
     {
         var pseudo = resources.ToDictionary(pair => pair.Key, pair => PseudoLocalize(pair.Value));
+        var strings = new ResourceStrings(key => pseudo[key]);
         Assert.Equal(
-            string.Format(CultureInfo.CurrentCulture, pseudo["ImagesRowActionName"], "web", "stable", "sha256:abc"),
-            ImagesViewModel.RowActionName("web", "stable", "sha256:abc", new ResourceStrings(key => pseudo[key])));
+            string.Format(CultureInfo.CurrentCulture, pseudo["ImagesRowActionName"], "web", "stable", "abc"),
+            ImagesViewModel.RowActionName("web", "stable", "abc", strings));
         Assert.Equal(
-            string.Format(CultureInfo.CurrentCulture, pseudo["ImagesRowActionName"], "web", pseudo["ContainersNotReported"], "sha256:abc"),
-            ImagesViewModel.RowActionName("web", " ", "sha256:abc", new ResourceStrings(key => pseudo[key])));
+            string.Format(CultureInfo.CurrentCulture, pseudo["ImagesRowActionName"], "web", pseudo["ContainersNotReported"], "abc"),
+            ImagesViewModel.RowActionName("web", " ", "abc", strings));
+        Assert.Equal(
+            string.Format(CultureInfo.CurrentCulture, pseudo["ImagesRowActionTooltip"], "web", "stable"),
+            ImagesViewModel.RowActionTooltip("web", "stable", strings));
+        Assert.Equal(
+            string.Format(CultureInfo.CurrentCulture, pseudo["ImagesRowActionTooltip"], "web", pseudo["ContainersNotReported"]),
+            ImagesViewModel.RowActionTooltip("web", " ", strings));
+    }
+
+    [Fact]
+    public void ImageRowActionTooltipExistsInEveryShippedLocaleWithMatchingPlaceholders()
+    {
+        var strings = Path.Combine(RepositoryRoot(), "src", "PodWin.App", "Strings");
+        foreach (var locale in new[] { "de-DE", "en-US", "es-ES", "fr-FR", "ja-JP" })
+        {
+            var resource = XDocument.Load(Path.Combine(strings, locale, "Resources.resw"));
+            var value = (string?)resource.Root!.Elements("data")
+                .Single(element => (string?)element.Attribute("name") == "ImagesRowActionTooltip")
+                .Element("value");
+            Assert.False(string.IsNullOrWhiteSpace(value), locale);
+            Assert.Equal(["{0}", "{1}"], CompositePlaceholders(value!), StringComparer.Ordinal);
+        }
     }
 
     // The only test that hands strings to the static row-template wrapper, so it cannot race another caller.

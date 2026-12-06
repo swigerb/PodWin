@@ -60,6 +60,9 @@ public sealed partial class ImagesViewModel : ObservableObject
     public partial ContainerInventoryState InventoryState { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStatusVisible))]
+    [NotifyPropertyChangedFor(nameof(IsToolbarStatusVisible))]
+    [NotifyPropertyChangedFor(nameof(IsPullInventoryStatusVisible))]
     public partial string InventoryStatus { get; private set; } = "";
 
     [ObservableProperty]
@@ -80,6 +83,8 @@ public sealed partial class ImagesViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsEmptyStateActionVisible))]
     [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
     [NotifyPropertyChangedFor(nameof(IsStatusVisible))]
+    [NotifyPropertyChangedFor(nameof(IsToolbarStatusVisible))]
+    [NotifyPropertyChangedFor(nameof(IsPullInventoryStatusVisible))]
     [NotifyPropertyChangedFor(nameof(IsInventoryToolbarVisible))]
     public partial InventoryEmptyKind EmptyStateKind { get; private set; }
 
@@ -116,6 +121,8 @@ public sealed partial class ImagesViewModel : ObservableObject
         !Pull.IsOutcomeBannerVisible &&
         EmptyStateKind is not (InventoryEmptyKind.NotConnected or InventoryEmptyKind.Loading
             or InventoryEmptyKind.NoItems or InventoryEmptyKind.NoMatches);
+    public bool IsToolbarStatusVisible => IsStatusVisible && !Pull.IsPulling;
+    public bool IsPullInventoryStatusVisible => IsStatusVisible && Pull.IsPulling;
     public bool IsConnectActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
 
     // Shared by the Usage header tooltip and its keyboard-accessible information flyout.
@@ -473,8 +480,13 @@ public sealed partial class ImagesViewModel : ObservableObject
 
     private void OnPullPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ImagePullViewModel.IsOutcomeBannerVisible))
+        if (e.PropertyName is nameof(ImagePullViewModel.IsPulling) or
+            nameof(ImagePullViewModel.IsOutcomeBannerVisible))
+        {
             OnPropertyChanged(nameof(IsStatusVisible));
+            OnPropertyChanged(nameof(IsToolbarStatusVisible));
+            OnPropertyChanged(nameof(IsPullInventoryStatusVisible));
+        }
     }
 
     private void OnInventoryPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -526,7 +538,11 @@ public sealed partial class ImagesViewModel : ObservableObject
     public static string RowActionName(string? repository, string? tag, string? id, IUiStrings strings) =>
         string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagesRowActionName"),
             ContainersViewModel.Display(repository, strings), ContainersViewModel.Display(tag, strings),
-            ContainersViewModel.Display(id, strings));
+            ContainersViewModel.Display(ImageIdText.Shorten(id), strings));
+
+    public static string RowActionTooltip(string? repository, string? tag, IUiStrings strings) =>
+        string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagesRowActionTooltip"),
+            ContainersViewModel.Display(repository, strings), ContainersViewModel.Display(tag, strings));
 
     public static string RowAccessibleName(ImageListItem item, IUiStrings strings) =>
         string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagesRowAccessibleName"),
@@ -591,6 +607,8 @@ public sealed partial class ImagesViewModel : ObservableObject
         OnPropertyChanged(nameof(IsEmptyStateVisible));
         OnPropertyChanged(nameof(IsListVisible));
         OnPropertyChanged(nameof(IsStatusVisible));
+        OnPropertyChanged(nameof(IsToolbarStatusVisible));
+        OnPropertyChanged(nameof(IsPullInventoryStatusVisible));
         OnPropertyChanged(nameof(CanUseRows));
         OnPropertyChanged(nameof(CanInspectSelected));
         OnPropertyChanged(nameof(CanPruneImages));

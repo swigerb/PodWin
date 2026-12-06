@@ -47,6 +47,15 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Equal(["ImagesSort", "ImagesDangling", "ImagesUsageInfo", "ImagesInventoryStatus"], toolbar.DescendantsAndSelf()
             .Select(element => (string?)element.Attribute("AutomationProperties.AutomationId"))
             .OfType<string>());
+        var toolbarStatus = Assert.Single(page.Descendants(), element => (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagesInventoryStatus");
+        Assert.Equal("{x:Bind ViewModel.IsToolbarStatusVisible, Mode=OneWay}",
+            (string?)toolbarStatus.Attribute("Visibility"));
+        var pullStatus = Assert.Single(pull.Descendants(), element => (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagesPullInventoryStatus");
+        Assert.Equal(pull, pullStatus.Ancestors().Single(element => element == pull));
+        Assert.Equal("{x:Bind ViewModel.IsPullInventoryStatusVisible, Mode=OneWay}",
+            (string?)pullStatus.Attribute("Visibility"));
+        Assert.Equal("{x:Bind ViewModel.InventoryStatus, Mode=OneWay}",
+            (string?)pullStatus.Attribute("Text"));
         Assert.DoesNotContain(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagesDetails");
         var actionStatus = Named(page, "ImagesActionStatus");
