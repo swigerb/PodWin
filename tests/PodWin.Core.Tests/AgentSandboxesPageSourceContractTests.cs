@@ -147,12 +147,15 @@ public sealed class AgentSandboxesPageSourceContractTests
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesEmptyState");
         var registry = page.Descendants().Single(element =>
             (string?)element.Attribute(xaml + "Uid") == "AgentSandboxesRegistryHeading");
+        var refresh = page.Descendants().Single(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesRefresh");
         var scope = page.Descendants().Single(element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesPolicyQualifier");
         var retained = page.Descendants().Single(element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesRetainedHeading");
 
-        Assert.True(ordered.IndexOf(emptyState) < ordered.IndexOf(registry));
+        Assert.True(ordered.IndexOf(registry) < ordered.IndexOf(emptyState));
+        Assert.True(ordered.IndexOf(refresh) < ordered.IndexOf(emptyState));
         Assert.True(ordered.IndexOf(emptyState) < ordered.IndexOf(scope));
         Assert.True(ordered.IndexOf(emptyState) < ordered.IndexOf(retained));
 
@@ -316,6 +319,23 @@ public sealed class AgentSandboxesPageSourceContractTests
         Assert.Equal("{x:Bind presentation:RetainedSandboxStorageItemViewModel.CopyPathAutomationId(Id)}",
             (string?)copyPath.Attribute("AutomationProperties.AutomationId"));
         Assert.Equal("{x:Bind CopyPathName}", (string?)copyPath.Attribute("AutomationProperties.Name"));
+    }
+
+    [Fact]
+    public void RemovalConfirmationScrollsThroughTheSharedConsentLayout()
+    {
+        var page = SourceTree.Read(@"src\PodWin.App\AgentSandboxesPage.xaml.cs");
+        var presenter = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var layout = SourceTree.Read(@"src\PodWin.App\ConsentLayout.cs");
+
+        Assert.Contains("ContentDialogPresenter.ConfirmAsync", page, StringComparison.Ordinal);
+        Assert.Contains("Content = ConsentLayout.Build(content)", presenter, StringComparison.Ordinal);
+        Assert.Contains("DefaultButton = ContentDialogButton.Close", presenter, StringComparison.Ordinal);
+        Assert.Contains("new ConsentLayoutView", layout, StringComparison.Ordinal);
+
+        var view = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\ConsentLayoutView.xaml"));
+        Assert.Single(view.Descendants(ui + "ScrollViewer"), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ConsentContentScroll");
     }
 
     private static XDocument Load(string fileName = "AgentSandboxesPage.xaml")

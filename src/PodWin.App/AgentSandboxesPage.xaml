@@ -115,6 +115,13 @@
                         </StackPanel>
                     </StackPanel>
                 </Border>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                    <TextBlock x:Uid="AgentSandboxesRegistryHeading" Style="{StaticResource PodWinSectionTitleStyle}" VerticalAlignment="Center" />
+                    <Button x:Uid="AgentSandboxesRefresh" Command="{x:Bind ViewModel.RefreshCommand}"
+                            Grid.Column="1" HorizontalAlignment="Right"
+                            ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                            AutomationProperties.AutomationId="AgentSandboxesRefresh" />
+                </Grid>
                 <controls:EmptyStateView AutomationProperties.AutomationId="AgentSandboxesEmptyState"
                                          TitleAutomationId="AgentSandboxesEmptyStateTitle"
                                          Visibility="{x:Bind ViewModel.IsEmptyStateVisible, Mode=OneWay}"
@@ -125,13 +132,6 @@
                                          LinkText="{x:Bind ViewModel.EmptyStateLinkText, Mode=OneWay}"
                                          LinkAutomationId="AgentSandboxesMcpSetupGuideLink"
                                          LinkClick="RuntimeUnavailableGuide_Click" />
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource PodWinSpaceMedium}">
-                    <TextBlock x:Uid="AgentSandboxesRegistryHeading" Style="{StaticResource PodWinSectionTitleStyle}" VerticalAlignment="Center" />
-                    <Button x:Uid="AgentSandboxesRefresh" Command="{x:Bind ViewModel.RefreshCommand}"
-                            Grid.Column="1" HorizontalAlignment="Right"
-                            ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
-                            AutomationProperties.AutomationId="AgentSandboxesRefresh" />
-                </Grid>
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource PodWinSpaceSmall}">
                     <TextBlock Text="{x:Bind ViewModel.ScopeCaption}" Style="{StaticResource PodWinCaptionStyle}"
                                TextTrimming="CharacterEllipsis"
