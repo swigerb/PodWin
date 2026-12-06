@@ -831,7 +831,7 @@
     <value>Volume löschen</value>
   </data>
   <data name="VolumeDetailsDelete.AutomationProperties.Name" xml:space="preserve">
-    <value>Volume löschen dauerhaft</value>
+    <value>Volume löschen (dauerhaft)</value>
   </data>
   <data name="VolumeDetailsDelete.AccessKey" xml:space="preserve">
     <value>D</value>

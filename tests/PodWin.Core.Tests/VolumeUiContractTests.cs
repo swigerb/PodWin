@@ -150,6 +150,18 @@ public sealed class VolumeUiContractTests
         Assert.Contains(button.Descendants(), element =>
             element.Name.LocalName == "ResourceDictionary" &&
             (string?)element.Attribute("Source") == "Styles/CriticalButtonResources.xaml");
+        var criticalButtons = Directory.EnumerateFiles(
+                Path.Combine(SourceTree.Root(), "src", "PodWin.App"),
+                "*.xaml",
+                SearchOption.AllDirectories)
+            .SelectMany(file => XDocument.Load(file)
+                .Descendants(presentation + "Button")
+                .Where(candidate => candidate.Descendants().Any(element =>
+                    element.Name.LocalName == "ResourceDictionary" &&
+                    (string?)element.Attribute("Source") == "Styles/CriticalButtonResources.xaml")))
+            .ToArray();
+        Assert.True(criticalButtons.Length >= 2, "expected both critical-action buttons to be scanned");
+        Assert.All(criticalButtons, criticalButton => Assert.Null(criticalButton.Attribute("Style")));
         var glyph = Assert.Single(button.Descendants(), element =>
             element.Name.LocalName == "FontIcon");
         Assert.Equal("\uE74D", glyph.Attribute("Glyph")?.Value);

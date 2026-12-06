@@ -52,7 +52,6 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <Button x:Uid="VolumeDetailsDelete" Click="Delete_Click"
-                            Style="{ThemeResource SubtleButtonStyle}"
                             IsEnabled="{x:Bind ViewModel.CanDelete}"
                             AutomationProperties.AutomationId="VolumeDetailsDelete">
                         <Button.Resources>
