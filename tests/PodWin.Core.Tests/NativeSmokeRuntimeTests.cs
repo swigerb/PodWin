@@ -1661,6 +1661,11 @@ public sealed class NativeSmokeRuntimeTests
         var waitVisible = FunctionBody(source, "function Wait-VisiblePageContent(");
         Assert.Contains("Scroll-ElementIntoView", waitVisible, StringComparison.Ordinal);
         Assert.Contains("Get-ViewportChain", waitVisible, StringComparison.Ordinal);
+        Assert.Contains("$discoveryDeadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)",
+            waitVisible, StringComparison.Ordinal);
+        Assert.Contains("$sentinelDeadline = $discoveryDeadline", waitVisible, StringComparison.Ordinal);
+        Assert.Contains("$cardDeadline = $discoveryDeadline", waitVisible, StringComparison.Ordinal);
+        Assert.DoesNotContain("[Math]::Min($TimeoutSeconds", waitVisible, StringComparison.Ordinal);
         Assert.DoesNotContain("$window.Current.BoundingRectangle\n        if (Test-VisibleBounds", waitVisible,
             StringComparison.Ordinal);
 
@@ -1681,6 +1686,170 @@ public sealed class NativeSmokeRuntimeTests
         var missingLayout = FunctionBody(source, "function Measure-PageLayout(");
         Assert.Contains("LayoutControlsMissing", missingLayout, StringComparison.Ordinal);
         Assert.Contains("Missing=$($missingLayoutIds -join ',')", missingLayout, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PageReadinessRuntimeUsesScrollFallbackAndFullDiscoveryTimeout()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            [
+                "Wait-VisiblePageContent",
+                "Measure-PageLayout",
+                "Test-RectInside",
+                "Assert-VisibleBounds",
+                "Test-VisibleBounds"
+            ],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $TimeoutSeconds = 1
+            $script:phase = 'runtime page readiness'
+            function Assert-Running { }
+            function Test-RectInside([System.Windows.Rect] $Inner, [System.Windows.Rect] $Outer) {
+                return $Inner.IsEmpty -eq $false -and $Outer.IsEmpty -eq $false -and
+                    $Inner.Left -ge $Outer.Left -and $Inner.Right -le $Outer.Right -and
+                    $Inner.Top -ge $Outer.Top -and $Inner.Bottom -le $Outer.Bottom
+            }
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+                $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+                while ([DateTime]::UtcNow -lt $deadline) {
+                    $result = & $Condition
+                    if ($result) { return $result }
+                    Start-Sleep -Milliseconds 10
+                }
+                throw "Timed out: $Description"
+            }
+            function Scroll-ElementIntoView($Element, [string] $Description) {
+                $script:scrollCalls++
+                $Element.Current.IsOffscreen = $false
+                $Element.Current.BoundingRectangle = [System.Windows.Rect]::new(10, 10, 80, 20)
+            }
+            function Get-ViewportChain($Element, [scriptblock] $Reacquire, [string] $Description) {
+                [pscustomobject]@{
+                    Element = $Element
+                    Rect = [System.Windows.Rect]::new(0, 0, 100, 100)
+                }
+            }
+            function Close-SessionFlyout { $script:closed = $true }
+            function Open-SessionFlyout { $script:opened = $true }
+            function Wait-ForStableHeight([scriptblock] $Frame, [string] $Description) {
+                return 80
+            }
+            function Assert-VisibleBounds($Element, [System.Windows.Rect] $Viewport,
+                [string] $Description) {
+                if ($null -eq $Element -or $Element.Current.IsOffscreen) {
+                    throw "$Description failed synthetic visible-bounds assertion."
+                }
+            }
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+                $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+                while ([DateTime]::UtcNow -lt $deadline) {
+                    $result = & $Condition
+                    if ($result) { return $result }
+                    Start-Sleep -Milliseconds 10
+                }
+                throw "Timed out: $Description"
+            }
+            function Assert-ControlReachability([string] $Destination, [string] $State) { }
+            function Assert-SessionFlyoutFit([string] $Description) { }
+            function Assert-PageDescriptionFit([string] $Destination, [switch] $Pseudo) { }
+            function Find-VisibleSessionFlyoutElement([string] $Id) {
+                Element 'SessionFlyout' $true 10 10 80 80
+            }
+            $window = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    BoundingRectangle = [System.Windows.Rect]::new(0, 0, 100, 100)
+                }
+            }
+            $script:elements = @{}
+            $script:scrollCalls = 0
+            function By-Id([string] $Id) {
+                if ($script:elements.ContainsKey($Id)) { return $script:elements[$Id] }
+                $null
+            }
+            function Element([string] $Id, [bool] $Visible, [double] $Left, [double] $Top,
+                [double] $Width, [double] $Height) {
+                [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        AutomationId = $Id
+                        IsOffscreen = (-not $Visible)
+                        BoundingRectangle = [System.Windows.Rect]::new($Left, $Top, $Width, $Height)
+                    }
+                }
+            }
+            $script:elements['EnvironmentPageReady'] =
+                Element 'EnvironmentPageReady' $false 110 10 80 20
+            $script:elements['SnapshotText'] =
+                Element 'SnapshotText' $true 10 80 80 10
+            $script:elements['PageDescription'] =
+                Element 'PageDescription' $true 0 0 100 10
+            $script:elements['SessionStatusButton'] =
+                Element 'SessionStatusButton' $true 10 90 80 10
+            $script:elements['ShellActionNotices'] = $null
+            $null = Measure-PageLayout 'Environment' 'EnvironmentPageReady'
+
+            $script:elements.Remove('EnvironmentPageReady')
+            $script:elements['SnapshotText'] =
+                Element 'SnapshotText' $true 10 80 80 10
+            $script:elements['PageDescription'] =
+                Element 'PageDescription' $true 0 0 100 10
+            $script:elements['SessionStatusButton'] =
+                Element 'SessionStatusButton' $true 10 90 80 10
+            $script:elements['FirstRunSetupCard'] =
+                Element 'FirstRunSetupCard' $true 10 20 80 20
+            $script:scrollCalls = 0
+            $cardResult = Wait-VisiblePageContent 'Containers' 'ContainersPageReady' 'Containers card runtime probe'
+
+            $script:elements['ContainersConnectSession'] =
+                Element 'ContainersConnectSession' $true 10 20 80 20
+            $connectRejected = $false
+            try {
+                $null = Wait-VisiblePageContent 'Containers' 'ContainersPageReady' 'Containers connect guard probe'
+            }
+            catch {
+                $connectRejected = $true
+            }
+
+            $script:elements.Remove('ContainersConnectSession')
+            $script:elements['ContainerFilter'] =
+                Element 'ContainerFilter' $true 10 20 80 20
+            $toolbarRejected = $false
+            try {
+                $null = Wait-VisiblePageContent 'Containers' 'ContainersPageReady' 'Containers toolbar guard probe'
+            }
+            catch {
+                $toolbarRejected = $true
+            }
+
+            $script:elements.Remove('ContainerFilter')
+            $script:elements.Remove('FirstRunSetupCard')
+            $sentinelRejected = $false
+            try {
+                $null = Wait-VisiblePageContent 'Environment' 'SentinelNeverVisible' 'Sentinel timeout probe'
+            }
+            catch {
+                $sentinelRejected = $true
+            }
+
+            [pscustomobject]@{
+                CardSource = $cardResult.Current.AutomationId
+                CardScrollCalls = $script:scrollCalls
+                ConnectRejected = $connectRejected
+                ToolbarRejected = $toolbarRejected
+                SentinelRejected = $sentinelRejected
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Page readiness runtime probe failed: {run.Output}\n{run.Error}");
+        Assert.Contains("MEASURED:", run.Output, StringComparison.Ordinal);
+        var jsonLine = run.Output.ReplaceLineEndings("\n").Split(
+            '\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Last();
+        using var document = JsonDocument.Parse(jsonLine);
+        Assert.Equal("FirstRunSetupCard", document.RootElement.GetProperty("CardSource").GetString());
+        Assert.True(document.RootElement.GetProperty("CardScrollCalls").GetInt32() > 0);
+        Assert.True(document.RootElement.GetProperty("ConnectRejected").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("ToolbarRejected").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("SentinelRejected").GetBoolean());
+        Assert.Contains("VisiblePageContentFailed", run.Error, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -7391,7 +7560,7 @@ public sealed class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("did not become visible after its bounded scroll attempt", helper,
             StringComparison.Ordinal);
-        Assert.Contains("if (-not (By-Id 'ContainersConnectSession')) { $true }", helper,
+        Assert.Contains("if (By-Id 'ContainersConnectSession')", helper,
             StringComparison.Ordinal);
         Assert.Contains("'ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton'",
             helper, StringComparison.Ordinal);

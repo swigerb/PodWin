@@ -1308,7 +1308,9 @@ function Assert-VisibleBounds(
 
 function Wait-VisiblePageContent([string] $Destination, [string] $Sentinel, [string] $Description) {
     $element = $null
-    $sentinelDeadline = [DateTime]::UtcNow.AddSeconds([Math]::Min($TimeoutSeconds, 5))
+    $discoveryDeadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    $sentinelDeadline = $discoveryDeadline
+    $cardDeadline = $discoveryDeadline
     while ([DateTime]::UtcNow -lt $sentinelDeadline) {
         Assert-Running
         $pageReady = By-Id $Sentinel
@@ -1325,15 +1327,8 @@ function Wait-VisiblePageContent([string] $Destination, [string] $Sentinel, [str
                 }
             }
         }
-        Start-Sleep -Milliseconds 100
-    }
-
-    $source = if ($element) { $element.Current.AutomationId } else { $null }
-    $bounds = if ($element) { $element.Current.BoundingRectangle } else { [System.Windows.Rect]::Empty }
-    if (-not $element -and $Destination -eq 'Containers') {
-        $cardDeadline = [DateTime]::UtcNow.AddSeconds([Math]::Min($TimeoutSeconds, 3))
-        while ([DateTime]::UtcNow -lt $cardDeadline) {
-            Assert-Running
+        if (-not $element -and $Destination -eq 'Containers' -and
+            [DateTime]::UtcNow -lt $cardDeadline) {
             foreach ($shellCardId in 'FirstRunSetupCard', 'RuntimeUnavailableActions') {
                 $shellCard = By-Id $shellCardId
                 if ($shellCard) {
@@ -1345,17 +1340,18 @@ function Wait-VisiblePageContent([string] $Destination, [string] $Sentinel, [str
                         $candidateBounds = $candidate.Current.BoundingRectangle
                         if (-not $candidate.Current.IsOffscreen -and (Test-RectInside $candidateBounds $chain.Rect)) {
                             $element = $candidate
-                            $source = $candidate.Current.AutomationId
-                            $bounds = $candidateBounds
                             break
                         }
                     }
                 }
             }
-            if ($element) { break }
-            Start-Sleep -Milliseconds 100
         }
+        if ($element) { break }
+        Start-Sleep -Milliseconds 100
     }
+
+    $source = if ($element) { $element.Current.AutomationId } else { $null }
+    $bounds = if ($element) { $element.Current.BoundingRectangle } else { [System.Windows.Rect]::Empty }
     if (-not $element) {
         [Console]::Error.WriteLine("VisiblePageContentFailed; Destination=$Destination; Sentinel=$Sentinel; Bounds=$bounds")
         throw "$Description did not become visible after its bounded scroll attempt."
@@ -1369,9 +1365,9 @@ function Wait-VisiblePageContent([string] $Destination, [string] $Sentinel, [str
     }
 
     if ($Destination -eq 'Containers' -and $result.Source -ne $Sentinel) {
-        $null = Wait-ForUi {
-            if (-not (By-Id 'ContainersConnectSession')) { $true }
-        } 'the disconnected Containers Connect action to stay absent'
+        if (By-Id 'ContainersConnectSession') {
+            throw "Shell-gated Containers content exposed Connect action ContainersConnectSession."
+        }
         foreach ($toolbarId in 'ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') {
             if (By-Id $toolbarId) {
                 throw "Shell-gated Containers content exposed toolbar control $toolbarId."
@@ -9852,6 +9848,7 @@ function Measure-PageLayout([string] $Destination, [string] $Sentinel, [switch] 
         @($Sentinel, [bool](By-Id $Sentinel)),
         @('SessionStatusButton', [bool](By-Id 'SessionStatusButton'))
     ) | Where-Object { -not $_[1] } | ForEach-Object { $_[0] }
+    $missingLayoutIds = @($missingLayoutIds)
     if ($missingLayoutIds.Count) {
         [Console]::Error.WriteLine("LayoutControlsMissing; Destination=$Destination; Missing=$($missingLayoutIds -join ',')")
         throw "$Destination layout controls are missing: $($missingLayoutIds -join ', ')."
