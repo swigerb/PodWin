@@ -159,6 +159,20 @@ public sealed class ImageMutationUiTests
     }
 
     [Fact]
+    public void ImageMutationDialogPassesPromptTargetCountToForceTextCalls()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ImageMutationDialog.cs")
+            .ReplaceLineEndings("\n");
+
+        Assert.DoesNotContain(
+            "GetString(\"ImagesRemoveForceOption\")",
+            source,
+            StringComparison.Ordinal);
+        AssertTargetCountArgument(source, "RemoveForceOption");
+        AssertTargetCountArgument(source, "WithRemoveForce");
+    }
+
+    [Fact]
     public void NewImageRemoveResourcesAreLocalizedInEveryLocale()
     {
         var keys = new[]
@@ -179,6 +193,111 @@ public sealed class ImageMutationUiTests
                 Assert.NotEqual(english[key], localized[key]);
             }
         }
+    }
+
+    private static void AssertTargetCountArgument(string source, string methodName)
+    {
+        var argumentsByCall = InvocationArguments(source, methodName);
+        var call = Assert.Single(argumentsByCall);
+        var targetCountArgument = call.SingleOrDefault(argument =>
+        {
+                var named = argument.Split(':', 2);
+                var expression = named.Length == 2 &&
+                                 NormalizeExpression(named[0]) == "targetCount"
+                    ? named[1]
+                    : argument;
+                return NormalizeExpression(expression) == "prompt.TargetCount";
+        });
+
+        Assert.False(
+                string.IsNullOrWhiteSpace(targetCountArgument),
+                $"{methodName} must pass prompt.TargetCount as its targetCount argument.");
+    }
+
+    private static List<List<string>> InvocationArguments(string source, string methodName)
+    {
+        var pattern = new System.Text.RegularExpressions.Regex(
+                @"(?<!\w)" + methodName + @"\s*\(",
+                System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        var calls = new List<List<string>>();
+
+        foreach (System.Text.RegularExpressions.Match match in pattern.Matches(source))
+        {
+                var openParen = source.IndexOf('(', match.Index);
+                var arguments = SplitArguments(source, openParen);
+                calls.Add(arguments);
+        }
+
+        return calls;
+    }
+
+    private static List<string> SplitArguments(string source, int openParen)
+    {
+        var arguments = new List<string>();
+        var start = openParen + 1;
+        var depth = 0;
+        var inString = false;
+        var escaped = false;
+
+        for (var index = start; index < source.Length; index++)
+        {
+                var character = source[index];
+                if (inString)
+                {
+                    if (escaped)
+                    {
+                        escaped = false;
+                    }
+                    else if (character == '\\')
+                    {
+                        escaped = true;
+                    }
+                    else if (character == '"')
+                    {
+                        inString = false;
+                    }
+                    continue;
+                }
+
+                if (character == '"')
+                {
+                    inString = true;
+                }
+                else if (character is '(' or '[' or '{')
+                {
+                    depth++;
+                }
+                else if (character is ')' or ']' or '}')
+                {
+                    if (character == ')' && depth == 0)
+                    {
+                        arguments.Add(source[start..index]);
+                        break;
+                    }
+                    depth--;
+                }
+                else if (character == ',' && depth == 0)
+                {
+                    arguments.Add(source[start..index]);
+                    start = index + 1;
+                }
+        }
+
+        return arguments;
+    }
+
+    private static string NormalizeExpression(string expression)
+    {
+        var normalized = new string(expression
+                .Where(character => !char.IsWhiteSpace(character))
+                .ToArray());
+        if (normalized.Length >= 2 &&
+                normalized[0] == '(' &&
+                normalized[^1] == ')')
+        {
+                normalized = normalized[1..^1];
+        }
+        return normalized;
     }
 
     [Fact]
