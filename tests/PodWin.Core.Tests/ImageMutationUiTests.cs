@@ -156,6 +156,269 @@ public sealed class ImageMutationUiTests
         Assert.DoesNotContain("ContentDialogButton.Primary", source, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task ImageRemoveHarnessSettlesCheckedAnimationBeforeCapture()
+    {
+        const string script = """
+            $ErrorActionPreference = 'Stop'
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref]$tokens, [ref]$errors)
+            if ($errors.Count -ne 0) {
+                throw "Harness parse failed: $($errors -join '; ')"
+            }
+            $journeys = @($ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                    $node.Name -ieq 'Assert-ImageRemoveJourney'
+            }, $true))
+            if ($journeys.Count -ne 1) {
+                $offender = if ($journeys.Count -gt 0) {
+                    $journeys | Sort-Object { $_.Extent.StartOffset } |
+                        ForEach-Object { "line $($_.Extent.StartLineNumber): $($_.Extent.Text)" } |
+                        Select-Object -First 5
+                } else { 'none' }
+                throw "Duplicate/unique function check failed: expected exactly one Assert-ImageRemoveJourney, found $($journeys.Count); $($offender -join ' | ')"
+            }
+            $journey = $journeys[0]
+
+            $togglePatternAssignments = @($journey.FindAll({
+                param($node)
+                if ($node -isnot [System.Management.Automation.Language.AssignmentStatementAst]) { return $false }
+                $left = $node.Left
+                while ($left -is [System.Management.Automation.Language.ConvertExpressionAst]) {
+                    $left = $left.Child
+                }
+                $left -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                    $left.VariablePath.UserPath -ieq 'togglePattern'
+            }, $true))
+            if ($togglePatternAssignments.Count -ne 1) {
+                $offender = $togglePatternAssignments | Sort-Object { $_.Extent.StartOffset } |
+                    ForEach-Object { "line $($_.Extent.StartLineNumber): $($_.Extent.Text)" } |
+                    Select-Object -First 5
+                throw "TogglePattern rebinding check failed: expected exactly one togglePattern assignment, found $($togglePatternAssignments.Count); $($offender -join ' | ')"
+            }
+            $togglePatternAssignment = $togglePatternAssignments[0]
+            if (($togglePatternAssignment.Right.Extent.Text -replace '\s+', ' ').Trim() -cne
+                '$force.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)') {
+                throw "Canonical togglePattern assignment check failed at line $($togglePatternAssignment.Extent.StartLineNumber): $($togglePatternAssignment.Extent.Text)"
+            }
+
+            $toggles = @($journey.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.InvokeMemberExpressionAst]
+            }, $true) | Where-Object {
+                (($_.Extent.Text -replace '\s+', ' ').Trim()) -ceq
+                    '$force.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()'
+            })
+            if ($toggles.Count -eq 0) { throw 'The first force Toggle() call was not found.' }
+            $toggle = $toggles | Sort-Object { $_.Extent.StartOffset } | Select-Object -First 1
+
+            $guards = @($journey.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.IfStatementAst]
+            }, $true) | Where-Object {
+                $guard = $_
+                $guard.Clauses.Count -eq 1 -and
+                    $null -eq $guard.ElseClause -and
+                    (($guard.Clauses[0].Item1.Extent.Text -replace '\s+', ' ').Trim() -ceq
+                        '$togglePattern.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::On') -and
+                    ($guard.Clauses[0].Item2.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.ThrowStatementAst]
+                    }, $true).Count -gt 0)
+            })
+            if ($guards.Count -ne 1) {
+                throw 'Guard/throw check failed: the exact live ToggleState=On guard was not found (expected one clause, no else, and a throw).'
+            }
+            $guard = $guards[0]
+            $guardThrows = @($guard.Clauses[0].Item2.Statements | Where-Object {
+                $_ -is [System.Management.Automation.Language.ThrowStatementAst]
+            })
+            if ($guardThrows.Count -ne 1) {
+                throw "Direct guard throw check failed at line $($guard.Extent.StartLineNumber): $($guard.Extent.Text)"
+            }
+            $ancestor = $guard.Parent
+            while ($null -ne $ancestor -and $ancestor -ne $journey.Body) {
+                if ($ancestor -isnot [System.Management.Automation.Language.PipelineAst] -and
+                    $ancestor -isnot [System.Management.Automation.Language.StatementBlockAst] -and
+                    $ancestor -isnot [System.Management.Automation.Language.NamedBlockAst]) {
+                    throw "Guard liveness check failed at line $($guard.Extent.StartLineNumber): $($guard.Extent.Text)"
+                }
+                $ancestor = $ancestor.Parent
+            }
+
+            $ancestor = $togglePatternAssignment.Parent
+            while ($null -ne $ancestor -and $ancestor -ne $journey.Body) {
+                if ($ancestor -isnot [System.Management.Automation.Language.PipelineAst] -and
+                    $ancestor -isnot [System.Management.Automation.Language.StatementBlockAst] -and
+                    $ancestor -isnot [System.Management.Automation.Language.NamedBlockAst]) {
+                    throw "TogglePattern assignment liveness check failed at line $($togglePatternAssignment.Extent.StartLineNumber): $($togglePatternAssignment.Extent.Text)"
+                }
+                $ancestor = $ancestor.Parent
+            }
+            if ($togglePatternAssignment.Extent.StartOffset -ge $guard.Extent.StartOffset) {
+                throw "TogglePattern rebinding order check failed: assignment at line $($togglePatternAssignment.Extent.StartLineNumber) does not precede guard at line $($guard.Extent.StartLineNumber)."
+            }
+
+            $traps = @($journey.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.TrapStatementAst]
+            }, $true))
+            if ($traps.Count -ne 0) {
+                $trap = $traps[0]
+                throw "Trap rebinding check failed at line $($trap.Extent.StartLineNumber): $($trap.Extent.Text)"
+            }
+            $containingTry = @($journey.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.TryStatementAst] -and
+                    $node.Extent.StartOffset -le $guard.Extent.StartOffset -and
+                    $node.Extent.EndOffset -ge $guard.Extent.EndOffset
+            }, $true))
+            if ($containingTry.Count -ne 0) {
+                $tryNode = $containingTry[0]
+                throw "Try/catch guard check failed at line $($tryNode.Extent.StartLineNumber): $($tryNode.Extent.Text)"
+            }
+
+            $sleeps = @($journey.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -ceq 'Start-Sleep'
+            }, $true) | Where-Object {
+                (($_.Extent.Text -replace '\s+', ' ').Trim()) -ceq
+                    'Start-Sleep -Milliseconds 1200'
+            })
+            if ($sleeps.Count -ne 1) {
+                throw 'A live Start-Sleep -Milliseconds 1200 command was not found.'
+            }
+            $sleep = $sleeps[0]
+            $ancestor = $sleep.Parent
+            while ($null -ne $ancestor -and $ancestor -ne $journey.Body) {
+                if ($ancestor -isnot [System.Management.Automation.Language.PipelineAst] -and
+                    $ancestor -isnot [System.Management.Automation.Language.StatementBlockAst] -and
+                    $ancestor -isnot [System.Management.Automation.Language.NamedBlockAst]) {
+                    throw 'The settle sleep is nested in a dead or conditional AST branch.'
+                }
+                $ancestor = $ancestor.Parent
+            }
+
+            $captures = @($journey.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -ceq 'Save-DetailsScreenshot'
+            }, $true) | Where-Object {
+                (($_.Extent.Text -replace '\s+', ' ').Trim()) -ceq
+                    "Save-DetailsScreenshot 'image-remove-confirm-dark'"
+            })
+            if ($captures.Count -ne 1) {
+                throw "The image-remove-confirm-dark capture was not found."
+            }
+            $capture = $captures[0]
+
+            if ($toggle.Extent.StartOffset -ge $guard.Extent.StartOffset) {
+                throw 'The force Toggle() call must precede the ToggleState guard.'
+            }
+            if ($guard.Extent.StartOffset -ge $sleep.Extent.StartOffset) {
+                throw 'The ToggleState guard must precede the settle sleep.'
+            }
+            if ($sleep.Extent.StartOffset -ge $capture.Extent.StartOffset) {
+                throw 'The settle sleep must precede the dark image Remove capture.'
+            }
+            $terminators = @($journey.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.ReturnStatementAst] -or
+                    $node -is [System.Management.Automation.Language.ThrowStatementAst] -or
+                    $node -is [System.Management.Automation.Language.ExitStatementAst] -or
+                    $node -is [System.Management.Automation.Language.BreakStatementAst] -or
+                    $node -is [System.Management.Automation.Language.ContinueStatementAst]
+            }, $true) | Where-Object {
+                $_.Extent.StartOffset -lt $capture.Extent.StartOffset
+            })
+            $badTerminators = @($terminators | Where-Object {
+                $node = $_
+                if ($node -isnot [System.Management.Automation.Language.ThrowStatementAst]) { $true }
+                else {
+                    $allowedThrow = $false
+                    foreach ($ifNode in @($journey.FindAll({
+                        param($candidate)
+                        $candidate -is [System.Management.Automation.Language.IfStatementAst]
+                    }, $true))) {
+                        foreach ($statement in $ifNode.Clauses[0].Item2.Statements) {
+                            if ($statement -is [System.Management.Automation.Language.ThrowStatementAst] -and
+                                $statement.Extent.StartOffset -eq $node.Extent.StartOffset) {
+                                $allowedThrow = $true
+                            }
+                        }
+                    }
+                    -not $allowedThrow
+                }
+            })
+            if ($badTerminators.Count -ne 0) {
+                $bad = $badTerminators[0]
+                throw "Preceding terminator check failed at line $($bad.Extent.StartLineNumber): $($bad.Extent.Text)"
+            }
+            """;
+
+        var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(
+            Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        start.Environment["PODWIN_HARNESS"] = Path.Combine(SourceTree.Root(), @"tools\Test-Startup.ps1");
+        foreach (var argument in new[]
+        {
+            "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script
+        })
+            start.ArgumentList.Add(argument);
+
+        using var process = System.Diagnostics.Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        await process.WaitForExitAsync(cancellation.Token);
+        Assert.True(
+            process.ExitCode == 0,
+            $"PowerShell 5.1 harness AST validation failed:\n{await error}\n{await output}");
+    }
+
+    [Fact]
+    public void ImageRemoveForceCheckBoxUsesStandardFluentGlyphDefaults()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ImageMutationDialog.cs")
+            .ReplaceLineEndings("\n");
+        var initializerStart = source.IndexOf("force = new CheckBox", StringComparison.Ordinal);
+        var initializerEnd = source.IndexOf("};", initializerStart, StringComparison.Ordinal);
+        Assert.True(initializerStart >= 0 && initializerEnd > initializerStart);
+        var initializer = source[initializerStart..(initializerEnd + 2)];
+
+        Assert.Contains("IsChecked = false", initializer, StringComparison.Ordinal);
+        Assert.Contains("AutomationProperties.SetAutomationId(force, \"ImageRemoveForce\")",
+            source, StringComparison.Ordinal);
+        foreach (var overrideName in new[]
+                 {
+                     "Style =", "Padding =", "Width =", "Height =", "MinWidth =", "MinHeight =",
+                     "FontSize =", "Template ="
+                 })
+        {
+            Assert.DoesNotContain(overrideName, initializer, StringComparison.Ordinal);
+        }
+        foreach (var overrideName in new[]
+                 {
+                     "Style", "Padding", "Width", "Height", "MinWidth", "MinHeight",
+                     "FontSize", "Template"
+                 })
+        {
+            var pattern = new System.Text.RegularExpressions.Regex(
+                @"(?<!\w)force\." + overrideName + @"\s*=",
+                System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+            Assert.DoesNotMatch(pattern, source);
+        }
+    }
+
     [Theory]
     [InlineData(true, true)]
     [InlineData(false, false)]
