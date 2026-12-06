@@ -1174,9 +1174,10 @@ public sealed class UserGuideTests
             "Reaching the cap must cancel the retry before another focus attempt.");
 
         Assert.Contains("selectedSectionFocusRetryAttempts = 0;", arm, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(dialog, @"selectedSectionFocusRetryAttempts = 0;"));
         Assert.Contains("selectedSectionFocusRetryPending = true;", arm, StringComparison.Ordinal);
         Assert.Single(Regex.Matches(dialog, @"selectedSectionFocusRetryPending = true;"));
-        Assert.Equal(3, Regex.Matches(dialog, @"ArmSelectedSectionFocusRetry\(\);").Count);
+        Assert.Equal(3, Regex.Count(dialog, @"ArmSelectedSectionFocusRetry\(\);"));
     }
 
     [Fact]
