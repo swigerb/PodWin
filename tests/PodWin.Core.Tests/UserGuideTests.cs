@@ -12,6 +12,7 @@ public sealed class UserGuideTests
 
     [Theory]
     [InlineData(760, 1, 680, false)]
+    [InlineData(680, 1, 680, false)]
     [InlineData(679.99, 1, 680, true)]
     [InlineData(760, 1.5, 680, true)]
     [InlineData(760, 2, 680, true)]
@@ -19,6 +20,7 @@ public sealed class UserGuideTests
     [InlineData(double.NaN, 2, 680, false)]
     [InlineData(0, 2, 680, false)]
     [InlineData(760, 0.5, 680, false)]
+    [InlineData(760, double.NaN, 680, false)]
     public void UserGuideLayoutUsesCompactOnlyForNarrowContentOrLargeText(
         double width,
         double textScale,
@@ -238,8 +240,8 @@ public sealed class UserGuideTests
         Assert.Null(dialog.Root!.Attribute("DefaultButton"));
         Assert.Equal("UserGuideDialog", (string?)dialog.Root.Attribute(xaml + "Uid"));
         Assert.Equal("Dialog_Opened", (string?)dialog.Root.Attribute("Opened"));
-        var grid = Assert.Single(dialog.Descendants(), e => e.Name.LocalName == "Grid" && e.Attribute("MaxHeight") is not null);
-        Assert.Equal("{StaticResource PodWinUserGuideMaxHeight}", (string?)grid.Attribute("MaxHeight"));
+        var contentHost = Assert.Single(dialog.Descendants(), e => e.Name.LocalName == "UserControl");
+        Assert.Equal("{StaticResource PodWinUserGuideMaxHeight}", (string?)contentHost.Attribute("MaxHeight"));
         Assert.DoesNotContain(dialog.Descendants(), e => (string?)e.Attribute(xaml + "Key") == "ContentDialogMaxWidth");
         var filter = Assert.Single(dialog.Descendants(), e =>
             (string?)e.Attribute("AutomationProperties.AutomationId") == "UserGuideFilter");
@@ -355,6 +357,17 @@ public sealed class UserGuideTests
     public void UserGuideCompactLayoutReflowsTheExistingListWithoutReplacingItsSemantics()
     {
         var dialog = XDocument.Parse(Read("AppSource", "UserGuideDialog.xaml"));
+        var host = Assert.Single(dialog.Descendants(), e =>
+            (string?)e.Attribute(xaml + "Name") == "GuideHost");
+        Assert.Equal("UserControl", host.Name.LocalName);
+        Assert.Equal("False", (string?)host.Attribute("IsTabStop"));
+        Assert.Equal("Raw", (string?)host.Attribute("AutomationProperties.AccessibilityView"));
+        Assert.Null(host.Attribute("AutomationProperties.AutomationId"));
+        Assert.Null(host.Attribute("AutomationProperties.Name"));
+        var guideLayout = Assert.Single(host.Elements(), e =>
+            (string?)e.Attribute(xaml + "Name") == "GuideLayout");
+        Assert.Equal("{StaticResource PodWinUserGuideCompactBelowWidth}",
+            (string?)guideLayout.Attribute("Tag"));
         var sections = Assert.Single(dialog.Descendants(), e =>
             (string?)e.Attribute("AutomationProperties.AutomationId") == "UserGuideSections");
         Assert.Equal("ListView", sections.Name.LocalName);
@@ -367,16 +380,31 @@ public sealed class UserGuideTests
         var compact = Assert.Single(dialog.Descendants(), e =>
             (string?)e.Attribute(xaml + "Name") == "CompactUserGuide");
         var compactSetters = compact.Descendants().Where(e => e.Name.LocalName == "Setter").ToList();
-        Assert.Contains(compactSetters, e =>
-            (string?)e.Attribute("Target") == "SectionList.ItemsPanel");
-        Assert.Contains(compactSetters, e =>
-            (string?)e.Attribute("Target") == "SectionList.ItemTemplate");
-        Assert.Contains(compactSetters, e =>
-            (string?)e.Attribute("Target") == "SectionList.(ScrollViewer.HorizontalScrollMode)"
-            && (string?)e.Attribute("Value") == "Enabled");
-        Assert.Contains(compactSetters, e =>
-            (string?)e.Attribute("Target") == "SectionList.(ScrollViewer.VerticalScrollMode)"
-            && (string?)e.Attribute("Value") == "Disabled");
+        var expectedSetters = new Dictionary<string, string>
+        {
+            ["GuideSectionColumn.Width"] = "*",
+            ["GuideContentColumn.Width"] = "0",
+            ["GuideListRow.Height"] = "Auto",
+            ["GuideContentRow.Height"] = "*",
+            ["FilterBox.(Grid.ColumnSpan)"] = "2",
+            ["SectionList.(Grid.ColumnSpan)"] = "2",
+            ["SectionList.ItemsPanel"] = "{StaticResource PodWinUserGuideCompactItemsPanel}",
+            ["SectionList.ItemTemplate"] = "{StaticResource PodWinUserGuideCompactItemTemplate}",
+            ["SectionList.(ScrollViewer.HorizontalScrollMode)"] = "Enabled",
+            ["SectionList.(ScrollViewer.HorizontalScrollBarVisibility)"] = "Auto",
+            ["SectionList.(ScrollViewer.VerticalScrollMode)"] = "Disabled",
+            ["SectionList.(ScrollViewer.VerticalScrollBarVisibility)"] = "Disabled",
+            ["GuideTextScroll.(Grid.Row)"] = "3",
+            ["GuideTextScroll.(Grid.RowSpan)"] = "1",
+            ["GuideTextScroll.(Grid.Column)"] = "0",
+            ["GuideTextScroll.(Grid.ColumnSpan)"] = "2"
+        };
+        Assert.Equal(expectedSetters.Count, compactSetters.Count);
+        foreach (var (target, value) in expectedSetters)
+        {
+            var setter = Assert.Single(compactSetters, e => (string?)e.Attribute("Target") == target);
+            Assert.Equal(value, (string?)setter.Attribute("Value"));
+        }
 
         var panel = Assert.Single(dialog.Descendants(), e =>
             (string?)e.Attribute(xaml + "Key") == "PodWinUserGuideCompactItemsPanel");
@@ -384,6 +412,19 @@ public sealed class UserGuideTests
         var template = Assert.Single(dialog.Descendants(), e =>
             (string?)e.Attribute(xaml + "Key") == "PodWinUserGuideCompactItemTemplate");
         Assert.Equal("NoWrap", (string?)template.Descendants().Single().Attribute("TextWrapping"));
+
+        var xamlSource = Read("AppSource", "UserGuideDialog.xaml");
+        Assert.DoesNotContain("680", xamlSource, StringComparison.Ordinal);
+        var code = Read("ShellSource", "UserGuideDialog.xaml.cs");
+        Assert.DoesNotContain("680", code, StringComparison.Ordinal);
+        Assert.Contains("(double)GuideLayout.Tag", code, StringComparison.Ordinal);
+        var update = Regex.Match(code,
+            @"(?ms)^    private void UpdateGuideLayout\(.*?^    \}").Value;
+        Assert.NotEmpty(update);
+        Assert.DoesNotContain("GoToState(\r\n            this,", update, StringComparison.Ordinal);
+        Assert.Contains("var stateChanged = VisualStateManager.GoToState(\r\n            GuideHost,",
+            update, StringComparison.Ordinal);
+        Assert.Matches(@"if \(!stateChanged\)\s*return;\s*isCompactLayout = compact;", update);
     }
 
     [Fact]

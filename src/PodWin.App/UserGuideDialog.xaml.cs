@@ -144,13 +144,16 @@ public sealed partial class UserGuideDialog : ContentDialog, IDisposable, IDialo
         if (compact == isCompactLayout)
             return;
 
-        isCompactLayout = compact;
-        VisualStateManager.GoToState(
-            this,
+        var stateChanged = VisualStateManager.GoToState(
+            GuideHost,
             compact
                 ? nameof(UserGuideLayoutState.CompactUserGuide)
                 : nameof(UserGuideLayoutState.WideUserGuide),
             false);
+        if (!stateChanged)
+            return;
+
+        isCompactLayout = compact;
     }
 
     private void FilterBox_GotFocus(object sender, RoutedEventArgs args)
