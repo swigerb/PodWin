@@ -2433,6 +2433,16 @@ function Assert-PrerequisiteRetry {
         $element = By-Id 'PrerequisiteCheckAgain'
         if ($element -and $element.Current.IsEnabled -and $element.Current.Name -eq 'Check again for prerequisites') { $element }
     } 'Check again for prerequisites button'
+    Assert-ButtonAbsentOrDisabled 'FirstRunCheckAgain' 'The prerequisite panel left the step-1 Check again action enabled.'
+    $accentRetryActions = @(@('PrerequisiteCheckAgain', 'FirstRunCheckAgain') |
+        ForEach-Object { By-Id $_ } |
+        Where-Object { $_ -and $_.Current.IsEnabled -and -not $_.Current.IsOffscreen })
+    if ($accentRetryActions.Count -ne 1) {
+        throw "PrerequisiteRetry exposed $($accentRetryActions.Count) Check again accent actions; expected exactly one."
+    }
+    if (By-Id 'ContainersEmptyStateTitle') {
+        throw 'The prerequisite panel left the redundant Containers blocked empty-state block visible.'
+    }
     if (By-Id 'ContainersConnectSession') {
         throw 'Blocked prerequisites still exposed ContainersConnectSession.'
     }
@@ -2498,7 +2508,7 @@ function Assert-PrerequisiteRetry {
         Assert-Calls 0 $blockedTrace
     }
     $captureSummary = if ($EvidenceDirectory) { $captureCases -join '; ' } else { 'not compared (no EvidenceDirectory)' }
-    Write-Host "PASS: PlatformMissing checklist row, contextual help, Retry discovery and Check again for prerequisites are visible in Light and Dark; capture distinctness: $captureSummary; blocked attempt dispatched no info or inventory; $blockedTrace"
+    Write-Host "PASS: PlatformMissing checklist row, contextual help, Retry discovery and one Check again for prerequisites are visible in Light and Dark; capture distinctness: $captureSummary; redundant step-1 and blocked empty-state surfaces are absent; blocked attempt dispatched no info or inventory; $blockedTrace"
 
     $keyboardTarget = Wait-InViewport {
         $element = By-Id 'PrerequisiteCheckAgain'

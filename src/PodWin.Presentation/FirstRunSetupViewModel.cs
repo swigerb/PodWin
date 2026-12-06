@@ -55,7 +55,8 @@ public sealed record FirstRunSetupInput(
     bool IsBusy,
     bool PrerequisitesCanRetry = true,
     RuntimeAvailability RuntimeAvailability = RuntimeAvailability.Available,
-    string? BlockingStoragePath = null);
+    string? BlockingStoragePath = null,
+    bool PrerequisitePanelVisible = false);
 
 public static class FirstRunCardLayout
 {
@@ -107,6 +108,9 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
 
     [ObservableProperty]
     public partial bool PrerequisiteActionVisible { get; private set; }
+
+    [ObservableProperty]
+    public partial bool SuppressPrerequisiteBlockedEmptyState { get; private set; }
 
     [ObservableProperty]
     public partial string PrerequisiteActionLabel { get; private set; } = "";
@@ -189,7 +193,9 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
         ArgumentNullException.ThrowIfNull(input);
         var projection = Project(input, strings);
         PrerequisiteStatus = projection.PrerequisiteStatus;
-        PrerequisiteActionVisible = projection.PrerequisiteAction != FirstRunSetupAction.None;
+        PrerequisiteActionVisible = projection.PrerequisiteAction != FirstRunSetupAction.None &&
+            !input.PrerequisitePanelVisible;
+        SuppressPrerequisiteBlockedEmptyState = input.PrerequisitePanelVisible;
         PrerequisiteActionLabel = ActionLabel(projection.PrerequisiteAction);
         StorageStatus = projection.StorageStatus;
         StorageAction = projection.StorageAction;

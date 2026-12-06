@@ -390,9 +390,10 @@ try {
         }, $true))
         $helpers.Count -gt 0 -or $_.Extent.Text -match "By-Id 'RefreshButton'"
     })
-    Assert ($prerequisiteChecks.Count -eq 5) 'Retry checks collapsed launch actions and absent Refresh states'
+    Assert ($prerequisiteChecks.Count -eq 6) 'Retry checks collapsed launch actions and absent Refresh states'
     $absentChecks = @($prerequisiteChecks | Where-Object { $_.Extent.Text -match 'Assert-ButtonAbsentOrDisabled' })
-    Assert ($absentChecks.Count -eq 3) 'Connect, Create and Reconnect are checked with the absent-or-disabled helper'
+    Assert ($absentChecks.Count -eq 4) 'First-run retry, Connect, Create and Reconnect are checked with the absent-or-disabled helper'
+    $firstRunCheckAgainCheck = @($absentChecks | Where-Object { $_.Extent.Text -match "'FirstRunCheckAgain'" })[0]
     $connectCheck = @($absentChecks | Where-Object { $_.Extent.Text -match "'ConnectButton'" })[0]
     $createCheck = @($absentChecks | Where-Object { $_.Extent.Text -match "'CreateOwnedSessionButton'" })[0]
     $reconnectCheck = @($absentChecks | Where-Object { $_.Extent.Text -match "'ReconnectOwnedSessionButton'" })[0]
@@ -401,6 +402,7 @@ try {
     })
     Assert ($absentRefreshChecks.Count -eq 2) 'Retry checks blocked and recovered Refresh are absent'
     $retryCases = @(
+        @{ Source = $firstRunCheckAgainCheck.Extent.Text; Id = 'FirstRunCheckAgain'; Mode = 'absent-or-disabled'; Failure = 'The prerequisite panel left the step-1 Check again action enabled.' },
         @{ Source = $connectCheck.Extent.Text; Id = 'ConnectButton'; Mode = 'absent-or-disabled'; Failure = 'Blocked prerequisites enabled ConnectButton.' },
         @{ Source = $createCheck.Extent.Text; Id = 'CreateOwnedSessionButton'; Mode = 'absent-or-disabled'; Failure = 'Blocked prerequisites enabled CreateOwnedSessionButton.' },
         @{ Source = $reconnectCheck.Extent.Text; Id = 'ReconnectOwnedSessionButton'; Mode = 'absent-or-disabled'; Failure = 'Blocked prerequisites enabled ReconnectOwnedSessionButton.' },
@@ -411,7 +413,7 @@ try {
     $phase = 'harmless prerequisite retry regression'
     function Assert-Running {}
     function By-Id([string] $Id) {
-        Assert ($Id -in 'ConnectButton', 'CreateOwnedSessionButton', 'ReconnectOwnedSessionButton', 'RefreshButton') "Unexpected fake control lookup: $Id"
+        Assert ($Id -in 'FirstRunCheckAgain', 'ConnectButton', 'CreateOwnedSessionButton', 'ReconnectOwnedSessionButton', 'RefreshButton') "Unexpected fake control lookup: $Id"
         if ($Id -eq $script:retryTarget) {
             $script:retryLookups++
             if ($script:retryState -eq 'absent' -or
@@ -530,7 +532,211 @@ try {
     }
     Assert ((Get-Command Assert-ButtonAbsentOrDisabled).Definition -ceq $absentOrDisabledDefinition) 'Absent-or-disabled helper restored exactly'
     foreach ($case in $retryCases) { Assert-RetryCase $case 'enabled' }
-    Write-Output "PASS: prerequisite retry: $availabilityCases availability cases, $readinessCases readiness cases, prior null failure, 5 enabled-guard mutation detections; original helpers restored."
+    Write-Output "PASS: prerequisite retry: $availabilityCases availability cases, $readinessCases readiness cases, prior null failure, $($retryCases.Count) enabled-guard mutation detections; original helpers restored."
+
+    $retryStatements = @($retryFunction.Body.EndBlock.Statements)
+    $accentAssignments = @()
+    $accentGuards = @()
+    $emptyStateGuards = @()
+    $accentAssignmentIndex = -1
+    $accentGuardIndex = -1
+    $emptyStateGuardIndex = -1
+    for ($statementIndex = 0; $statementIndex -lt $retryStatements.Count; $statementIndex++) {
+        $statement = $retryStatements[$statementIndex]
+        if ($statement -is [Management.Automation.Language.AssignmentStatementAst] -and
+            $statement.Left.Extent.Text -eq '$accentRetryActions') {
+            $accentAssignments += $statement
+            $accentAssignmentIndex = $statementIndex
+        }
+        if ($statement -is [Management.Automation.Language.IfStatementAst] -and
+            $statement.Clauses.Count -eq 1 -and
+            $statement.Clauses[0].Item1.Extent.Text -match '\$accentRetryActions\.Count\s+-ne\s+1') {
+            $accentGuards += $statement
+            $accentGuardIndex = $statementIndex
+        }
+        if ($statement -is [Management.Automation.Language.IfStatementAst] -and
+            $statement.Clauses.Count -eq 1 -and
+            $statement.Clauses[0].Item1.Extent.Text -ceq "By-Id 'ContainersEmptyStateTitle'") {
+            $emptyStateGuards += $statement
+            $emptyStateGuardIndex = $statementIndex
+        }
+    }
+    Assert ($accentAssignments.Count -eq 1) 'Exactly one top-level accent retry action assignment is present'
+    Assert ($accentGuards.Count -eq 1) 'Exactly one top-level accent retry action count guard is present'
+    Assert ($emptyStateGuards.Count -eq 1) 'Exactly one top-level blocked Containers empty-state guard is present'
+    Assert ($accentAssignmentIndex -lt $accentGuardIndex -and $accentGuardIndex -lt $emptyStateGuardIndex) `
+        'Top-level accent assignment must precede the guard, and the guard must precede the blocked empty-state guard'
+
+    $deepAccentAssignments = @($retryFunction.Body.FindAll({
+        param($node)
+        if ($node -is [Management.Automation.Language.AssignmentStatementAst]) {
+            $left = $node.Left
+            while ($left -is [Management.Automation.Language.ConvertExpressionAst]) {
+                $left = $left.Child
+            }
+            $left -is [Management.Automation.Language.VariableExpressionAst] -and
+                $left.VariablePath.UserPath -ieq 'accentRetryActions'
+        }
+        else {
+            $false
+        }
+    }, $true))
+    $deepAssignmentDescriptions = @($deepAccentAssignments | ForEach-Object {
+        $assignmentLine = $_.Extent.StartLineNumber
+        $assignmentText = [string]$_.Extent.Text
+        $assignmentText = $assignmentText -replace "`r?`n", ' '
+        "${assignmentLine}: ${assignmentText}"
+    })
+    $deepAssignmentCountDescription = if ($deepAssignmentDescriptions.Count -gt 0) {
+        $deepAssignmentDescriptions -join '; '
+    }
+    else {
+        'none'
+    }
+    Assert ($deepAccentAssignments.Count -eq 1) `
+        "Exactly one deep accent retry action assignment is required in the whole function; found $($deepAccentAssignments.Count): $deepAssignmentCountDescription"
+    Assert ([object]::ReferenceEquals($deepAccentAssignments[0], $accentAssignments[0])) `
+        'The deep accent retry action assignment must be the selected top-level assignment'
+
+    $trapNodes = @($retryFunction.FindAll({
+        param($node)
+        $node -is [Management.Automation.Language.TrapStatementAst]
+    }, $true))
+    Assert ($trapNodes.Count -eq 0) `
+        'Assert-PrerequisiteRetry contains a trap that may swallow check failures'
+
+    $assertPredecessorsLive = {
+        param([object[]] $Statements, [int] $BeforeIndex, [string] $CheckName)
+        for ($predecessorIndex = 0; $predecessorIndex -lt $BeforeIndex; $predecessorIndex++) {
+            $predecessor = $Statements[$predecessorIndex]
+            $terminators = @($predecessor.FindAll({
+                param($node)
+                $node -is [Management.Automation.Language.ReturnStatementAst] -or
+                $node -is [Management.Automation.Language.ExitStatementAst] -or
+                $node -is [Management.Automation.Language.BreakStatementAst] -or
+                $node -is [Management.Automation.Language.ContinueStatementAst] -or
+                $node -is [Management.Automation.Language.ThrowStatementAst]
+            }, $true))
+            foreach ($terminator in $terminators) {
+                $allowed = $false
+                if ($terminator -is [Management.Automation.Language.ThrowStatementAst]) {
+                    if ($terminator.Extent.Text.Trim() -ceq 'throw') {
+                        $allowed = $true
+                    }
+                    else {
+                        $nearestBlock = $terminator.Parent
+                        while ($nearestBlock -and
+                            -not ($nearestBlock -is [Management.Automation.Language.StatementBlockAst])) {
+                            $nearestBlock = $nearestBlock.Parent
+                        }
+                        if ($nearestBlock -and
+                            $nearestBlock.Parent -is [Management.Automation.Language.IfStatementAst]) {
+                            $ifParent = $nearestBlock.Parent
+                            foreach ($clause in $ifParent.Clauses) {
+                                if ([object]::ReferenceEquals($clause.Item2, $nearestBlock)) {
+                                    $allowed = $true
+                                }
+                            }
+                        }
+                    }
+                }
+                elseif ($terminator -is [Management.Automation.Language.ReturnStatementAst]) {
+                    $ancestor = $terminator.Parent
+                    while ($ancestor) {
+                        if ($ancestor -is [Management.Automation.Language.ScriptBlockExpressionAst]) {
+                            $allowed = $true
+                            break
+                        }
+                        $ancestor = $ancestor.Parent
+                    }
+                }
+                if (-not $allowed) {
+                    Assert $false `
+                        "Live-liveness for $CheckName rejects $($terminator.GetType().Name) in predecessor statement: $($predecessor.Extent.Text)"
+                }
+            }
+        }
+    }
+
+    & $assertPredecessorsLive $retryStatements $accentAssignmentIndex 'accent retry action assignment'
+    & $assertPredecessorsLive $retryStatements $accentGuardIndex 'accent retry action count guard'
+    & $assertPredecessorsLive $retryStatements $emptyStateGuardIndex 'blocked Containers empty-state guard'
+
+    $firstRunCheckIndex = -1
+    for ($statementIndex = 0; $statementIndex -lt $retryStatements.Count; $statementIndex++) {
+        $statementHasFirstRunCheck = @($retryStatements[$statementIndex].FindAll({
+            param($node)
+            $node -is [Management.Automation.Language.CommandAst] -and
+                $node.GetCommandName() -eq 'Assert-ButtonAbsentOrDisabled' -and
+                $node.Extent.Text -match "'FirstRunCheckAgain'"
+        }, $true))
+        if ($statementHasFirstRunCheck.Count -gt 0) {
+            $firstRunCheckIndex = $statementIndex
+            break
+        }
+    }
+    Assert ($firstRunCheckIndex -ge 0) 'Exactly one top-level statement containing the FirstRunCheckAgain assertion is present'
+    & $assertPredecessorsLive $retryStatements $firstRunCheckIndex "r1 step-1 Assert-ButtonAbsentOrDisabled 'FirstRunCheckAgain'"
+
+    $accentAssignment = $accentAssignments[0]
+    $accentGuard = $accentGuards[0]
+    $accentBlockSource = $accentAssignment.Extent.Text + "`n" + $accentGuard.Extent.Text
+    function By-Id([string] $Id) {
+        Assert ($Id -in 'PrerequisiteCheckAgain', 'FirstRunCheckAgain') "Unexpected accent retry lookup: $Id"
+        if ($script:accentPresent -gt 0 -and $Id -eq 'PrerequisiteCheckAgain') {
+            return [pscustomobject]@{
+                Current = [pscustomobject]@{ IsEnabled = $true; IsOffscreen = $false }
+            }
+        }
+        if ($script:accentPresent -gt 1 -and $Id -eq 'FirstRunCheckAgain') {
+            return [pscustomobject]@{
+                Current = [pscustomobject]@{ IsEnabled = $true; IsOffscreen = $false }
+            }
+        }
+    }
+    $accentCases = 0
+    foreach ($present in 0, 1, 2) {
+        $script:accentPresent = $present
+        $caught = $null
+        try { & ([scriptblock]::Create($accentBlockSource)) } catch { $caught = $_ }
+        if ($present -eq 1) {
+            Assert (-not $caught) 'One present, enabled, onscreen accent retry action passes'
+        }
+        else {
+            Assert ($caught -and $caught.Exception.Message -ceq
+                "PrerequisiteRetry exposed $present Check again accent actions; expected exactly one.") `
+                "Accent retry count $present must throw the exact single-action failure"
+        }
+        $accentCases++
+    }
+
+    $emptyStateGuard = $emptyStateGuards[0]
+    $emptyStateSource = $emptyStateGuard.Extent.Text
+    Assert ($emptyStateSource.Contains(
+        "throw 'The prerequisite panel left the redundant Containers blocked empty-state block visible.'")) `
+        'Blocked Containers empty-state throw text is present'
+    function By-Id([string] $Id) {
+        Assert ($Id -eq 'ContainersEmptyStateTitle') "Unexpected empty-state lookup: $Id"
+        if ($script:emptyStatePresent) {
+            [pscustomobject]@{
+                Current = [pscustomobject]@{}
+            }
+        }
+    }
+    foreach ($present in $false, $true) {
+        $script:emptyStatePresent = $present
+        $caught = $null
+        try { & ([scriptblock]::Create($emptyStateSource)) } catch { $caught = $_ }
+        if ($present) {
+            Assert ($caught -and $caught.Exception.Message -ceq
+                'The prerequisite panel left the redundant Containers blocked empty-state block visible.') `
+                'Present blocked Containers empty state throws the exact failure'
+        }
+        else {
+            Assert (-not $caught) 'Absent blocked Containers empty state passes'
+        }
+    }
+    Write-Output "PASS: prerequisite harness: $accentCases accent count cases; 0/1/2 reject exact guard behavior, and blocked empty-state absent/present behavior is pinned."
 
     $script:environmentContentNames = @(
         'Inventory connection',
@@ -607,6 +813,11 @@ try {
     $smokePath = Join-Path $scratch 'Test-Startup.failure.ps1'
     $launchCall = '$process = Invoke-StartupProcess $startInfo'
     $fakeLaunch = @'
+function Get-FileHash([string] $LiteralPath, [string] $Algorithm, [switch] $ErrorAction) {
+    $bytes = [IO.File]::ReadAllBytes($LiteralPath)
+    $hash = [Security.Cryptography.SHA256]::Create().ComputeHash($bytes)
+    [pscustomobject]@{ Hash = [BitConverter]::ToString($hash).Replace('-', '') }
+}
 function Invoke-StartupProcess([System.Diagnostics.ProcessStartInfo] $StartInfo) {
     $failure = [InvalidOperationException]::new(
         "private launch failure: executable=$($StartInfo.FileName); cwd=$($StartInfo.WorkingDirectory)",
