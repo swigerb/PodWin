@@ -657,9 +657,8 @@
   <data name="ShellLogsFolderMessage" xml:space="preserve"><value>PodWin could not open its local logs folder. Check local storage permissions and File Explorer.</value></data>
   <data name="CommandPaletteSearch.PlaceholderText" xml:space="preserve"><value>Search containers, images, and pages</value></data>
   <data name="CommandPaletteSearch.AutomationProperties.Name" xml:space="preserve"><value>Search containers, images, and pages</value></data>
-  <data name="CommandPaletteSearch.AutomationProperties.HelpText" xml:space="preserve"><value>Type to filter the command palette.</value></data>
+  <data name="CommandPaletteSearch.AutomationProperties.HelpText" xml:space="preserve"><value>Use the arrow keys to move, Enter to open, and Esc to close.</value></data>
   <data name="CommandPaletteResults.AutomationProperties.Name" xml:space="preserve"><value>Command palette results</value></data>
-  <data name="CommandPaletteResults.AutomationProperties.HelpText" xml:space="preserve"><value>Use the arrow keys to move, Enter to open, and Esc to close.</value></data>
   <data name="CommandPaletteContainers" xml:space="preserve"><value>Containers</value></data>
   <data name="CommandPaletteImages" xml:space="preserve"><value>Images</value></data>
   <data name="CommandPaletteVolumes" xml:space="preserve"><value>Volumes</value></data>

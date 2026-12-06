@@ -1888,13 +1888,10 @@
     <value>Rechercher des conteneurs, des images et des pages</value>
   </data>
   <data name="CommandPaletteSearch.AutomationProperties.HelpText" xml:space="preserve">
-    <value>Tapez pour filtrer la palette de commandes.</value>
+    <value>Utilisez les touches fléchées pour vous déplacer, Entrée pour ouvrir et Échap pour fermer.</value>
   </data>
   <data name="CommandPaletteResults.AutomationProperties.Name" xml:space="preserve">
     <value>Résultats de la palette de commandes</value>
-  </data>
-  <data name="CommandPaletteResults.AutomationProperties.HelpText" xml:space="preserve">
-    <value>Utilisez les touches fléchées pour vous déplacer, Entrée pour ouvrir et Échap pour fermer.</value>
   </data>
   <data name="CommandPaletteContainers" xml:space="preserve">
     <value>Conteneurs</value>

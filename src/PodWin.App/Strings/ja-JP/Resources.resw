@@ -1887,13 +1887,10 @@
     <value>コンテナー、イメージ、ページを検索</value>
   </data>
   <data name="CommandPaletteSearch.AutomationProperties.HelpText" xml:space="preserve">
-    <value>コマンド パレットを絞り込むには文字を入力します。</value>
+    <value>矢印キーで移動し、Enter で開き、Esc で閉じます。</value>
   </data>
   <data name="CommandPaletteResults.AutomationProperties.Name" xml:space="preserve">
     <value>コマンド パレットの検索結果</value>
-  </data>
-  <data name="CommandPaletteResults.AutomationProperties.HelpText" xml:space="preserve">
-    <value>矢印キーで移動し、Enter で開き、Esc で閉じます。</value>
   </data>
   <data name="CommandPaletteContainers" xml:space="preserve">
     <value>コンテナー</value>

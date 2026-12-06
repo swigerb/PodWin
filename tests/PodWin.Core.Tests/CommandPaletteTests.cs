@@ -338,9 +338,9 @@ public sealed class CommandPaletteTests
             resources["CommandPaletteKeyboardLegend.Text"]);
         Assert.Equal(
             "Use the arrow keys to move, Enter to open, and Esc to close.",
-            resources["CommandPaletteResults.AutomationProperties.HelpText"]);
+            resources["CommandPaletteSearch.AutomationProperties.HelpText"]);
         Assert.Equal(
-            resources["CommandPaletteResults.AutomationProperties.HelpText"],
+            resources["CommandPaletteSearch.AutomationProperties.HelpText"],
             resources["CommandPaletteKeyboardLegend.ToolTipService.ToolTip"]);
         Assert.DoesNotContain("CommandPaletteNavigateAction", resources.Keys);
         var summary = Assert.Single(dialog.Descendants(), element =>
@@ -368,21 +368,85 @@ public sealed class CommandPaletteTests
             StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData(300, 280, 300, 280)]
-    [InlineData(300, 280, 400, 280)]
-    [InlineData(300, 280, 299.99, 300)]
-    [InlineData(300, 300, 350, 300)]
-    public void ViewportPolicyHidesATrailingHeaderWhenItsFirstRowIsNotVisible(
-        double viewportHeight,
-        double headerTop,
-        double firstRowTop,
-        double expected)
+    [Fact]
+    public void ViewportPolicyHandlesEmptyAndSingleGroupResults()
     {
-        Assert.Equal(
-            expected,
-            CommandPaletteViewportPolicy.ClampHeightBeforeOrphanedHeader(
-                viewportHeight, headerTop, firstRowTop));
+        Assert.Null(CommandPaletteViewportPolicy.FitHeightBeforeOrphanedHeader(
+            300, []));
+        Assert.Null(CommandPaletteViewportPolicy.FitHeightBeforeOrphanedHeader(
+            300,
+            [Group(280, 300, true, 300, 340)]));
+        Assert.Null(CommandPaletteViewportPolicy.FitHeightBeforeOrphanedHeader(
+            300,
+            [Group(260, 280, true, 280, 320)]));
+    }
+
+    [Fact]
+    public void ViewportPolicyDistinguishesTrailingRowsFromTrailingHeaders()
+    {
+        var visiblePrecedingRow = Group(20, 40, true, 40, 80);
+        Assert.Null(CommandPaletteViewportPolicy.FitHeightBeforeOrphanedHeader(
+            300,
+            [visiblePrecedingRow, Group(260, 280, true, 280, 320)]));
+        Assert.Equal(280, CommandPaletteViewportPolicy.FitHeightBeforeOrphanedHeader(
+            300,
+            [Group(280, 300, true, 300, 340), visiblePrecedingRow]));
+    }
+
+    [Fact]
+    public void ViewportPolicyLeavesTheViewportUnchangedWithoutARowBeforeTheHeader()
+    {
+        Assert.Null(CommandPaletteViewportPolicy.FitHeightBeforeOrphanedHeader(
+            300,
+            [Group(0, 20, true, 300, 340)]));
+        Assert.Null(CommandPaletteViewportPolicy.FitHeightBeforeOrphanedHeader(
+            300,
+            [Group(280, 300, true, null, null)]));
+    }
+
+    [Fact]
+    public void ViewportPolicyTreatsAnUnrealizedTrailingRowAsOrphaned()
+    {
+        Assert.Equal(280, CommandPaletteViewportPolicy.FitHeightBeforeOrphanedHeader(
+            300,
+            [
+                Group(20, 40, true, 40, 80),
+                Group(280, 300, true, null, null),
+            ]));
+    }
+
+    [Fact]
+    public void ViewportPolicyFitsOnlyTheLastVisibleNonemptyTrailingHeader()
+    {
+        Assert.Equal(280, CommandPaletteViewportPolicy.FitHeightBeforeOrphanedHeader(
+            300,
+            [
+                Group(280, 300, true, 300, 340),
+                Group(320, 340, true, 340, 380),
+                Group(20, 40, true, 40, 80),
+                Group(290, 310, false, null, null),
+            ]));
+    }
+
+    [Fact]
+    public void PaletteViewportFitWiringIsPinnedInCodeBehind()
+    {
+        var source = StripComments(File.ReadAllText(SourcePath("CommandPaletteDialog.xaml.cs")));
+        var opened = MethodBody(source, "private void CommandPalette_Opened");
+        var showResults = MethodBody(source, "private void ShowResults");
+        var fit = MethodBody(source, "private void EnsureTrailingHeaderHasAVisibleRow");
+
+        Assert.Contains("ScheduleViewportFit();", opened);
+        var restore = "ResultsList.MaxHeight = resultsMaxHeight;";
+        Assert.Contains(restore, showResults);
+        Assert.True(
+            showResults.IndexOf(restore, StringComparison.Ordinal) <
+            showResults.IndexOf("groupedResults.Source = ViewModel.ResultGroups;",
+                StringComparison.Ordinal));
+        Assert.Contains("ScheduleViewportFit();", showResults);
+        Assert.Contains("CommandPaletteViewportPolicy.FitHeightBeforeOrphanedHeader(", fit);
+        Assert.Contains("if (fittedHeight is { } height)", fit);
+        Assert.Contains("ResultsList.MaxHeight = height;", fit);
     }
 
     [Fact]
@@ -568,6 +632,40 @@ public sealed class CommandPaletteTests
 
     private static string FocusRestorerSource() =>
         SourceTree.Read(@"src\PodWin.App\FocusRestorer.cs");
+
+    private static CommandPaletteGroupBounds Group(
+        double headerTop,
+        double headerBottom,
+        bool hasRows,
+        double? rowTop,
+        double? rowBottom) =>
+        new(
+            new CommandPaletteHeaderBounds(headerTop, headerBottom),
+            hasRows,
+            rowTop is { } top && rowBottom is { } bottom
+                ? new CommandPaletteRowBounds(top, bottom)
+                : null);
+
+    private static string StripComments(string source) =>
+        Regex.Replace(source, @"/\*.*?\*/|//[^\r\n]*", string.Empty, RegexOptions.Singleline);
+
+    private static string MethodBody(string source, string signature)
+    {
+        var start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"Method signature not found: {signature}");
+        var open = source.IndexOf('{', start);
+        Assert.True(open >= 0, $"Method body not found: {signature}");
+        var depth = 0;
+        for (var index = open; index < source.Length; index++)
+        {
+            if (source[index] == '{')
+                depth++;
+            else if (source[index] == '}' && --depth == 0)
+                return source.Substring(open, index - open + 1);
+        }
+
+        throw new Xunit.Sdk.XunitException($"Unterminated method body: {signature}");
+    }
 
     [Theory]
     [InlineData(FocusedElementKind.None, true, true, true, true)]

@@ -59,6 +59,7 @@ public sealed partial class CommandPaletteDialog : ContentDialog
         ScheduleViewportFit();
     }
 
+    // Open and filter intentionally re-fit; resize and user scroll preserve the current viewport.
     private void ScheduleViewportFit() =>
         DispatcherQueue.TryEnqueue(
             Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
@@ -70,28 +71,31 @@ public sealed partial class CommandPaletteDialog : ContentDialog
         if (viewportHeight <= 0)
             return;
 
-        var trailingHeader = Descendants<ListViewHeaderItem>(ResultsList)
+        var groups = Descendants<ListViewHeaderItem>(ResultsList)
             .Select(header => new
             {
                 Group = header.Content as CommandPaletteResultGroup,
                 Bounds = GetBounds(header),
             })
-            .Where(candidate => candidate.Group is not null &&
-                candidate.Bounds.Top < viewportHeight &&
-                candidate.Bounds.Bottom > 0)
-            .OrderBy(candidate => candidate.Bounds.Top)
-            .LastOrDefault();
-        if (trailingHeader?.Group is null || trailingHeader.Group.Items.Count == 0)
-            return;
-
-        var firstRow = ResultsList.ContainerFromItem(trailingHeader.Group.Items[0]) as ListViewItem;
-        var firstRowTop = firstRow is null ? double.PositiveInfinity : GetBounds(firstRow).Top;
-        var fittedHeight = CommandPaletteViewportPolicy.ClampHeightBeforeOrphanedHeader(
-            viewportHeight,
-            trailingHeader.Bounds.Top,
-            firstRowTop);
-        if (fittedHeight < viewportHeight)
-            ResultsList.MaxHeight = fittedHeight;
+            .Where(candidate => candidate.Group is not null)
+            .Select(candidate =>
+            {
+                var firstRow = candidate.Group!.Items.Count == 0
+                    ? null
+                    : ResultsList.ContainerFromItem(candidate.Group.Items[0]) as ListViewItem;
+                var firstRowBounds = firstRow is null ? (Rect?)null : GetBounds(firstRow);
+                return new CommandPaletteGroupBounds(
+                    new CommandPaletteHeaderBounds(candidate.Bounds.Top, candidate.Bounds.Bottom),
+                    candidate.Group.Items.Count > 0,
+                    firstRowBounds is { } bounds
+                        ? new CommandPaletteRowBounds(bounds.Top, bounds.Bottom)
+                        : null);
+            })
+            .ToList();
+        var fittedHeight = CommandPaletteViewportPolicy.FitHeightBeforeOrphanedHeader(
+            viewportHeight, groups);
+        if (fittedHeight is { } height)
+            ResultsList.MaxHeight = height;
     }
 
     private Rect GetBounds(FrameworkElement element) =>

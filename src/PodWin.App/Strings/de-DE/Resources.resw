@@ -1852,13 +1852,10 @@
     <value>Container, Images und Seiten durchsuchen</value>
   </data>
   <data name="CommandPaletteSearch.AutomationProperties.HelpText" xml:space="preserve">
-    <value>Text eingeben, um die Befehlspalette zu filtern.</value>
+    <value>Mit den Pfeiltasten navigieren, mit der Eingabetaste öffnen und mit Esc schließen.</value>
   </data>
   <data name="CommandPaletteResults.AutomationProperties.Name" xml:space="preserve">
     <value>Kommandopalettenergebnisse</value>
-  </data>
-  <data name="CommandPaletteResults.AutomationProperties.HelpText" xml:space="preserve">
-    <value>Mit den Pfeiltasten navigieren, mit der Eingabetaste öffnen und mit Esc schließen.</value>
   </data>
   <data name="CommandPaletteContainers" xml:space="preserve">
     <value>Container</value>
