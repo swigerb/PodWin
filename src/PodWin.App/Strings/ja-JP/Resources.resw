@@ -3787,6 +3787,15 @@ ID: {1}
   <data name="ContainerDetailsCopied" xml:space="preserve">
     <value>選択した inspect データをコピーしました。クリップボードの履歴には残らず、他のデバイスにも同期されません。</value>
   </data>
+  <data name="ContainerDetailsCopiedId" xml:space="preserve">
+    <value>コンテナー ID をコピーしました。クリップボードの履歴には残らず、他のデバイスにも同期されません。</value>
+  </data>
+  <data name="ContainerDetailsCopiedImage" xml:space="preserve">
+    <value>イメージ名をコピーしました。クリップボードの履歴には残らず、他のデバイスにも同期されません。</value>
+  </data>
+  <data name="ContainerDetailsCopiedValue" xml:space="preserve">
+    <value>値をコピーしました。クリップボードの履歴には残らず、他のデバイスにも同期されません。</value>
+  </data>
   <data name="ContainerDetailsNoEnvironment" xml:space="preserve">
     <value>コピーできる環境変数がありません。</value>
   </data>

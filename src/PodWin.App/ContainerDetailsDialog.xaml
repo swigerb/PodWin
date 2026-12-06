@@ -102,6 +102,11 @@
                                 AutomationProperties.AutomationId="ContainerDetailsRuntimeImage" />
                         </StackPanel>
                     </Border>
+                    <TextBlock x:Name="OverviewCopyStatus"
+                               Text="{x:Bind ViewModel.OverviewActionStatus, Mode=OneWay}"
+                               Visibility="{x:Bind ViewModel.HasOverviewActionStatus, Mode=OneWay}"
+                               TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                               AutomationProperties.AutomationId="ContainerDetailsOverviewActionStatus" />
                     <Border x:Uid="ContainerDetailsNetworkingMountsCard"
                             Style="{StaticResource PodWinCardStyle}"
                             Padding="{StaticResource PodWinCardPaddingCompact}"

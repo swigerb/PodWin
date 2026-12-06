@@ -56,10 +56,10 @@ public sealed class ClipboardPrivacyContractTests
         string source = ReadAppSource("ContainerDetailsDialog.xaml.cs");
         string copy = Compact(MethodBody(source, "private void Copy(Func<string> getText)", "\n    }\n}"));
 
-        Assert.Contains("#elsecopied=ClipboardCopy.TryCopy(WindowsClipboardWriter.Instance,getText," +
+        Assert.Contains("#elsereturnClipboardCopy.TryCopy(WindowsClipboardWriter.Instance,getText," +
             "ClipboardCopy.ForInspect());#endif", copy);
-        Assert.Contains("if(copied)ViewModel.SetActionStatus(strings.GetString(\"ContainerDetailsCopied\"));" +
-            "elseViewModel.SetActionStatus(strings.GetString(\"ContainerDetailsClipboardUnavailable\"));", copy);
+        Assert.Contains("ViewModel.SetActionStatus(strings.GetString(TryCopy(getText)?\"ContainerDetailsCopied\"" +
+            ":\"ContainerDetailsClipboardUnavailable\"));", copy);
     }
 
     [Fact]
