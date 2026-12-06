@@ -10399,18 +10399,20 @@ function Assert-CommandPaletteInventoryNotice([string] $Label, [switch] $Connect
     Write-Host "PASS: $Label command palette inventory notice matched '$expected' and all rendered lines fit."
 }
 
-function Assert-CommandPaletteDefaultResultsFit([string] $Label) {
+function Assert-CommandPaletteDefaultResultsFit([string] $Label, [switch] $Connected) {
     $list = Wait-ForUi { By-Id 'CommandPaletteResults' } "$Label command palette results list"
     $rows = @(Wait-ForUi {
         $results = @(Get-PaletteResults)
         if ($results.Count -gt 0) { $results }
     } "$Label command palette default results")
-    if (-not ($rows.Count -eq 9)) {
-        throw "$Label command palette should contain 9 default result rows; found $($rows.Count)."
+    $expectedCount = if ($Connected) { 10 } else { 9 }
+    if (-not ($rows.Count -eq $expectedCount)) {
+        throw "$Label command palette should contain $expectedCount default result rows; found $($rows.Count)."
     }
     $lastRow = $rows[-1]
     $lastName = Get-UiDiagnosticValue { $lastRow.Current.Name }
-    $expectedLastName = if ($PseudoLocale) { Get-PseudoText 'Open user guide' } else { 'Open user guide' }
+    $expectedLastText = if ($Connected) { 'Refresh inventory' } else { 'Open user guide' }
+    $expectedLastName = if ($PseudoLocale) { Get-PseudoText $expectedLastText } else { $expectedLastText }
     if ($lastName -cne $expectedLastName) {
         throw "$Label command palette's last default result is '$lastName'; expected '$expectedLastName'."
     }
@@ -10490,7 +10492,7 @@ function Assert-CommandPaletteConnectedFirstOpenFit([string] $Theme) {
             [Math]::Abs(($bounds.Height / $scale) - 800) -gt 0.1) {
             throw "$Theme connected palette proof window is not 1200 x 800 DIP: $bounds at scale $scale."
         }
-        Assert-CommandPaletteDefaultResultsFit "$Theme connected 1200 x 800 first open"
+        Assert-CommandPaletteDefaultResultsFit "$Theme connected 1200 x 800 first open" -Connected
         Assert-CommandPaletteInventoryNotice "$Theme connected 1200 x 800 first open" -Connected
         if ($RightToLeft) { Save-DetailsScreenshot "command-palette-RightToLeft-connected-$Theme" }
         Close-Dialog 'Command palette' 'SessionStatusButton' -Escape -GoneId 'CommandPaletteSearch'
