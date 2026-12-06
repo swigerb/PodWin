@@ -9375,6 +9375,53 @@ public sealed class NativeSmokeRuntimeTests
         Assert.DoesNotContain("(2 * 16) + 1", widthBody, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("18", "420", "18", "420", "PASS", "")]
+    [InlineData("17", "420", "18", "420", "PASS", "")]
+    [InlineData("18", "420.5", "18", "420.5", "PASS", "")]
+    [InlineData("18", "421", "18", "420", "THROW Probe SessionFlyout content is 421 DIP wide", "SessionFlyoutContentWidthFailed;")]
+    [InlineData("18", "420", "18", "421", "THROW Probe SessionPicker is 421 DIP wide", "SessionFlyoutPickerWidthFailed;")]
+    [InlineData("15", "420", "18", "420", "THROW Probe SessionFlyout presenter chrome is implausible", "SessionFlyoutChromeWidthFailed;")]
+    [InlineData("18", "420", "15", "420", "THROW Probe SessionFlyout presenter chrome is implausible", "SessionFlyoutChromeWidthFailed;")]
+    [InlineData("20.75", "420", "20", "420", "THROW Probe SessionFlyout presenter chrome is implausible", "SessionFlyoutChromeWidthFailed;")]
+    [InlineData("20", "420", "20.75", "420", "THROW Probe SessionFlyout presenter chrome is implausible", "SessionFlyoutChromeWidthFailed;")]
+    [InlineData("16.5", "420", "19", "420", "THROW Probe SessionFlyout presenter chrome is implausible", "SessionFlyoutChromeWidthFailed;")]
+    public async Task SessionFlyoutWidthGuardsRunAsExecutedControlFlow(
+        string leftChromeDip, string contentDip, string rightChromeDip, string pickerDip,
+        string expectedResult, string expectedDiagnostic)
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-SessionFlyoutContentWidth"],
+            $$"""
+            Add-Type -Namespace PodWinSmoke -Name FlyoutDpi -MemberDefinition 'public static uint GetDpiForWindow(System.IntPtr window) { return 144; }'
+            $process = [pscustomobject]@{ MainWindowHandle = [IntPtr]::Zero }
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) { & $Condition }
+            $scale = 1.5
+            $presenterLeft = 100 * $scale
+            $contentLeft = $presenterLeft + {{leftChromeDip}} * $scale
+            $contentRight = $contentLeft + {{contentDip}} * $scale
+            $presenterRight = $contentRight + {{rightChromeDip}} * $scale
+            $pickerRight = $contentLeft + {{pickerDip}} * $scale
+            $rects = @{
+                SessionFlyout = [pscustomobject]@{ Left = $presenterLeft; Right = $presenterRight; Width = $presenterRight - $presenterLeft }
+                SessionFlyoutScroll = [pscustomobject]@{ Left = $contentLeft; Right = $contentRight; Width = $contentRight - $contentLeft }
+                SessionPicker = [pscustomobject]@{ Left = $contentLeft; Right = $pickerRight; Width = $pickerRight - $contentLeft }
+            }
+            function Find-VisibleSessionFlyoutElement([string] $AutomationId) {
+                [pscustomobject]@{ Current = [pscustomobject]@{ BoundingRectangle = $rects[$AutomationId] } }
+            }
+            try { Assert-SessionFlyoutContentWidth 'Probe'; 'RESULT=PASS' } catch { "RESULT=THROW $($_.Exception.Message)" }
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Session flyout width probe failed: {run.Output}\n{run.Error}");
+        Assert.Contains($"RESULT={expectedResult}", run.Output, StringComparison.Ordinal);
+        var diagnostics = Regex.Matches(run.Error, @"SessionFlyout\w+WidthFailed;").Select(match => match.Value).ToArray();
+        if (expectedDiagnostic.Length == 0)
+            Assert.Empty(diagnostics);
+        else
+            Assert.Equal(new[] { expectedDiagnostic }, diagnostics);
+    }
+
     [Fact]
     public void MinimumSizeHarnessRunsTheDefaultFixtureAloneAndRejectsMaximize()
     {
