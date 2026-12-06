@@ -1092,6 +1092,61 @@ public sealed class UserGuideTests
     }
 
     [Fact]
+    public void UserGuideDispatcherFocusRetriesStayOutOfLayoutCallbacks()
+    {
+        var dialog = Read("ShellSource", "UserGuideDialog.xaml.cs");
+        var contentChanging = Regex.Match(dialog,
+            @"(?ms)^    private void SectionList_ContainerContentChanging\(.*?^    \}").Value;
+        var layoutUpdated = Regex.Match(dialog,
+            @"(?ms)^    private void SectionList_LayoutUpdated.*?;\r?$").Value;
+        var schedule = Regex.Match(dialog,
+            @"(?ms)^    private void ScheduleSelectedSectionFocusRetry\(.*?^    \}").Value;
+        var textScale = Regex.Match(dialog,
+            @"(?ms)^    private void TextScaleFactor_Changed\(.*?^        \}\);").Value;
+        var opened = Regex.Match(dialog,
+            @"(?ms)^    private async void Dialog_Opened\(.*?^    \}").Value;
+        var focus = Regex.Match(dialog,
+            @"(?ms)^    private bool TryFocusSelectedSectionItem\(.*?^    \}").Value;
+
+        Assert.NotEmpty(contentChanging);
+        Assert.NotEmpty(layoutUpdated);
+        Assert.NotEmpty(schedule);
+        Assert.NotEmpty(textScale);
+        Assert.NotEmpty(opened);
+        Assert.NotEmpty(focus);
+        foreach (var handler in new[] { contentChanging, layoutUpdated })
+        {
+            Assert.DoesNotContain("RetrySelectedSectionFocus();", handler, StringComparison.Ordinal);
+            Assert.DoesNotContain("UpdateLayout();", handler, StringComparison.Ordinal);
+            Assert.DoesNotContain("ScrollIntoView(", handler, StringComparison.Ordinal);
+            Assert.Contains("ScheduleSelectedSectionFocusRetry();", handler, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("selectedSectionFocusRetryEnqueued", schedule, StringComparison.Ordinal);
+        Assert.Contains("if (!selectedSectionFocusRetryPending || selectedSectionFocusRetryEnqueued ||",
+            schedule, StringComparison.Ordinal);
+        Assert.Contains("DispatcherQueue.TryEnqueue", schedule, StringComparison.Ordinal);
+        Assert.Contains("ex is COMException or ArgumentException or InvalidOperationException",
+            schedule, StringComparison.Ordinal);
+        Assert.Contains("ex is COMException or ArgumentException or InvalidOperationException",
+            textScale, StringComparison.Ordinal);
+        Assert.Contains("ex is COMException or ArgumentException or InvalidOperationException",
+            opened, StringComparison.Ordinal);
+        Assert.Contains("CancelSelectedSectionFocusRetry();", opened, StringComparison.Ordinal);
+        Assert.Contains("selectedSectionFocusRetryPending = true;", opened, StringComparison.Ordinal);
+        Assert.Contains("ScheduleSelectedSectionFocusRetry();", opened, StringComparison.Ordinal);
+
+        var attachedGuard = "ItemsControl.ItemsControlFromItemContainer(item) != SectionList";
+        Assert.Contains(attachedGuard, focus, StringComparison.Ordinal);
+        Assert.True(focus.IndexOf(attachedGuard, StringComparison.Ordinal) <
+            focus.IndexOf("item.StartBringIntoView", StringComparison.Ordinal));
+        Assert.True(focus.IndexOf(attachedGuard, StringComparison.Ordinal) <
+            focus.IndexOf("item.Focus(", StringComparison.Ordinal));
+        Assert.True(focus.IndexOf(attachedGuard, StringComparison.Ordinal) <
+            focus.IndexOf("item.TransformToVisual(SectionList)", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void RealGuideDocumentsTheHiddenComposeDestinationAndStableShortcutGap()
     {
         var guide = Read("docs", "user-guide.rst");
