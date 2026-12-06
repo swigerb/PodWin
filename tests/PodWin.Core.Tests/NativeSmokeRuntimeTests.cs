@@ -8585,7 +8585,7 @@ public sealed class NativeSmokeRuntimeTests
                         var modeStarted = testStart.ElapsedMilliseconds;
                         try
                         {
-                            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+                            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(90));
                         }
                         catch (TimeoutException)
                         {
@@ -8608,6 +8608,11 @@ public sealed class NativeSmokeRuntimeTests
                                     "Native smoke failed: watchdog expired after 3 seconds.",
                                     StringComparison.Ordinal),
                                 $"Host: {hostFileName}; mode: {mode}; timeline:\n{FormatTimeline(timeline)}\n{combined}");
+                            AssertWatchdogExpiredWithinBound(
+                                hostFileName,
+                                combined,
+                                DateTime.UtcNow,
+                                TimeSpan.FromSeconds(10));
                             try
                             {
                                 await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
@@ -12521,6 +12526,39 @@ public sealed class NativeSmokeRuntimeTests
         return timeline.Count == 0
             ? "(none)"
             : string.Join(Environment.NewLine, timeline);
+    }
+
+    private static void AssertWatchdogExpiredWithinBound(
+        string host,
+        string combined,
+        DateTime exitObservedUtc,
+        TimeSpan bound)
+    {
+        var marker = Regex.Match(
+            combined,
+            @"(?m)^STEP after-start (?<time>\d{2}:\d{2}:\d{2}\.\d{3})\r?$",
+            RegexOptions.CultureInvariant);
+        Assert.True(marker.Success,
+            $"Host: {host}; mode: Hang; the STEP after-start marker was missing.\n{combined}");
+
+        Assert.True(
+            TimeSpan.TryParseExact(
+                marker.Groups["time"].Value,
+                @"hh\:mm\:ss\.fff",
+                System.Globalization.CultureInfo.InvariantCulture,
+                out var markerTime),
+            $"Host: {host}; mode: Hang; the STEP after-start marker was invalid: {marker.Groups["time"].Value}\n{combined}");
+
+        var exitTime = exitObservedUtc.TimeOfDay;
+        var elapsed = exitTime - markerTime;
+        if (elapsed < TimeSpan.Zero)
+        {
+            elapsed += TimeSpan.FromDays(1);
+        }
+
+        Assert.True(
+            elapsed < bound,
+            $"Host: {host}; mode: Hang; watchdog expiry exceeded {bound.TotalSeconds:0.###} seconds from the STEP after-start marker: {elapsed.TotalMilliseconds:0}ms.\n{combined}");
     }
 
     private static async Task<string> BuildTimeoutMessageAsync(
