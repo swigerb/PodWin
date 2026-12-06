@@ -157,42 +157,147 @@ public sealed class ImageMutationUiTests
     }
 
     [Fact]
-    public void ImageRemoveHarnessSettlesCheckedAnimationBeforeCapture()
+    public async Task ImageRemoveHarnessSettlesCheckedAnimationBeforeCapture()
     {
-        var harness = SourceTree.Read(@"tools\Test-Startup.ps1")
-            .ReplaceLineEndings("\n");
-        var journeyStart = harness.IndexOf("function Assert-ImageRemoveJourney", StringComparison.Ordinal);
-        var journeyEnd = harness.IndexOf("function Assert-ImagePruneJourney", journeyStart, StringComparison.Ordinal);
-        Assert.True(journeyStart >= 0 && journeyEnd > journeyStart);
-        var journey = harness[journeyStart..journeyEnd];
+        const string script = """
+            $ErrorActionPreference = 'Stop'
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref]$tokens, [ref]$errors)
+            if ($errors.Count -ne 0) {
+                throw "Harness parse failed: $($errors -join '; ')"
+            }
+            $journey = $ast.Find({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                    $node.Name -ceq 'Assert-ImageRemoveJourney'
+            }, $true)
+            if (-not $journey) { throw 'Assert-ImageRemoveJourney was not found.' }
 
-        var toggle = journey.IndexOf(
-            "$force.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()",
-            StringComparison.Ordinal);
-        var toggleState = journey.IndexOf(
-            "[System.Windows.Automation.ToggleState]::On",
-            StringComparison.Ordinal);
-        var settle = toggleState >= 0
-            ? journey.IndexOf(
-                "Start-Sleep -Milliseconds 1200",
-                toggleState,
-                StringComparison.Ordinal)
-            : -1;
-        var capture = settle >= 0
-            ? journey.IndexOf(
-                "Save-DetailsScreenshot 'image-remove-confirm-dark'",
-                settle,
-                StringComparison.Ordinal)
-            : -1;
+            $togglePatternAssignments = @($journey.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                    $node.Left.Extent.Text.Trim() -ceq '$togglePattern'
+            }, $true) | Where-Object {
+                ($_.Right.Extent.Text -replace '\s+', ' ').Trim() -ceq
+                    '$force.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)'
+            })
+            if ($togglePatternAssignments.Count -ne 1) {
+                throw '$togglePattern must be assigned from $force.GetCurrentPattern(...TogglePattern...Pattern).'
+            }
 
-        Assert.True(toggle >= 0, "The force checkbox Toggle() call was not found.");
-        Assert.True(toggleState > toggle, "The ToggleState=On assertion must follow the force Toggle().");
-        Assert.True(settle > toggleState, "The checkbox settle sleep must follow the ToggleState=On assertion.");
-        Assert.True(capture > settle, "The dark image Remove capture must follow the checkbox settle.");
-        Assert.Contains(
-            "# The WinUI AnimatedIcon check animation needs to finish before this glyph is captured.",
-            journey,
-            StringComparison.Ordinal);
+            $toggles = @($journey.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.InvokeMemberExpressionAst]
+            }, $true) | Where-Object {
+                (($_.Extent.Text -replace '\s+', ' ').Trim()) -ceq
+                    '$force.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()'
+            })
+            if ($toggles.Count -eq 0) { throw 'The first force Toggle() call was not found.' }
+            $toggle = $toggles | Sort-Object { $_.Extent.StartOffset } | Select-Object -First 1
+
+            $guards = @($journey.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.IfStatementAst]
+            }, $true) | Where-Object {
+                $guard = $_
+                $guard.Clauses.Count -gt 0 -and
+                    (($guard.Clauses[0].Item1.Extent.Text -replace '\s+', ' ').Trim() -ceq
+                        '$togglePattern.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::On') -and
+                    ($guard.Clauses[0].Item2.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.ThrowStatementAst]
+                    }, $true).Count -gt 0)
+            })
+            if ($guards.Count -ne 1) {
+                throw 'The exact ToggleState=On guard or its throw was not found.'
+            }
+            $guard = $guards[0]
+
+            $sleeps = @($journey.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -ceq 'Start-Sleep'
+            }, $true) | Where-Object {
+                (($_.Extent.Text -replace '\s+', ' ').Trim()) -ceq
+                    'Start-Sleep -Milliseconds 1200'
+            })
+            if ($sleeps.Count -ne 1) {
+                throw 'A live Start-Sleep -Milliseconds 1200 command was not found.'
+            }
+            $sleep = $sleeps[0]
+            $ancestor = $sleep.Parent
+            while ($null -ne $ancestor -and $ancestor -ne $journey.Body) {
+                if ($ancestor -isnot [System.Management.Automation.Language.PipelineAst] -and
+                    $ancestor -isnot [System.Management.Automation.Language.StatementBlockAst] -and
+                    $ancestor -isnot [System.Management.Automation.Language.NamedBlockAst]) {
+                    throw 'The settle sleep is nested in a dead or conditional AST branch.'
+                }
+                $ancestor = $ancestor.Parent
+            }
+
+            $captures = @($journey.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -ceq 'Save-DetailsScreenshot'
+            }, $true) | Where-Object {
+                (($_.Extent.Text -replace '\s+', ' ').Trim()) -ceq
+                    "Save-DetailsScreenshot 'image-remove-confirm-dark'"
+            })
+            if ($captures.Count -ne 1) {
+                throw "The image-remove-confirm-dark capture was not found."
+            }
+            $capture = $captures[0]
+
+            if ($toggle.Extent.StartOffset -ge $guard.Extent.StartOffset) {
+                throw 'The force Toggle() call must precede the ToggleState guard.'
+            }
+            if ($guard.Extent.StartOffset -ge $sleep.Extent.StartOffset) {
+                throw 'The ToggleState guard must precede the settle sleep.'
+            }
+            if ($sleep.Extent.StartOffset -ge $capture.Extent.StartOffset) {
+                throw 'The settle sleep must precede the dark image Remove capture.'
+            }
+            $terminators = @($journey.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.ReturnStatementAst] -or
+                    $node -is [System.Management.Automation.Language.ThrowStatementAst] -or
+                    $node -is [System.Management.Automation.Language.ExitStatementAst] -or
+                    $node -is [System.Management.Automation.Language.BreakStatementAst] -or
+                    $node -is [System.Management.Automation.Language.ContinueStatementAst]
+            }, $true) | Where-Object {
+                $_.Extent.StartOffset -ge $guard.Extent.EndOffset -and
+                    $_.Extent.StartOffset -lt $capture.Extent.StartOffset
+            })
+            if ($terminators.Count -ne 0) {
+                throw 'A return/throw/exit/break/continue appears between the guard and the capture.'
+            }
+            """;
+
+        var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(
+            Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        start.Environment["PODWIN_HARNESS"] = Path.Combine(SourceTree.Root(), @"tools\Test-Startup.ps1");
+        foreach (var argument in new[]
+        {
+            "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script
+        })
+            start.ArgumentList.Add(argument);
+
+        using var process = System.Diagnostics.Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        await process.WaitForExitAsync(cancellation.Token);
+        Assert.True(
+            process.ExitCode == 0,
+            $"PowerShell 5.1 harness AST validation failed:\n{await error}\n{await output}");
     }
 
     [Fact]
@@ -215,6 +320,17 @@ public sealed class ImageMutationUiTests
                  })
         {
             Assert.DoesNotContain(overrideName, initializer, StringComparison.Ordinal);
+        }
+        foreach (var overrideName in new[]
+                 {
+                     "Style", "Padding", "Width", "Height", "MinWidth", "MinHeight",
+                     "FontSize", "Template"
+                 })
+        {
+            Assert.DoesNotContain(
+                $"force.{overrideName} =",
+                source,
+                StringComparison.Ordinal);
         }
     }
 
