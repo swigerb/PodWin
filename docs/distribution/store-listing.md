@@ -169,10 +169,10 @@ OCI containers
 ### What's new
 
 ```text
-PodWin 1.4.0 makes everyday tasks clearer and works better at large text sizes. You can now remove or prune images, each after a specific confirmation. The Resource usage dialog spaces memory units, shows short container IDs with the full ID in the tooltip, and adds Copy snapshot. When prerequisites are missing, PodWin shows a single Check again action without a redundant empty state, and Read resource usage stays hidden while a setup or prerequisite card is shown. The command palette adds Refresh inventory and lists containers by name with their state, image and short ID. The session picker explains when discovery failed instead of showing an empty list. Volumes keep Details and More visible at 200% text and mark Delete volume as destructive, and image and volume confirmations use clearer wording. Agent Sandboxes shows its heading and Refresh above the empty state, the sandbox consent lists allowed hosts as readable rows, and retained storage Remove uses critical styling. Environment cards stack at large text sizes, and container details and network labels wrap instead of clipping. Close-only dialogs keep a neutral Close button, and the update failure dialog shows an error icon. This update also includes right-to-left title bar fixes, keyboard focus improvements, and reliability fixes.
+PodWin 1.4.0 makes everyday tasks clearer and works better at large text sizes. You can now remove or prune images, each after a specific confirmation. The Resource usage dialog spaces memory units, shows short container IDs with the full ID in the tooltip, and adds Copy snapshot. When prerequisites are missing, PodWin shows a single Check again action without a redundant empty state, and Read resource usage stays hidden while a setup or prerequisite card is shown. The command palette adds Refresh inventory and lists containers by name with their state, image and short ID. The session picker explains when discovery failed instead of showing an empty list. Volumes keep Details and More visible at 200% text and mark Delete volume as destructive, and image and volume confirmations use clearer wording. Agent Sandboxes shows its heading and Refresh above the empty state, and the sandbox consent lists allowed hosts as readable rows. Environment cards stack at large text sizes, and container details and network labels wrap instead of clipping. Close-only dialogs keep a neutral Close button, and the update failure dialog shows an error icon. This update also includes right-to-left title bar fixes, keyboard focus improvements, and reliability fixes.
 ```
 
-**Character count:** 1307. **Limit:** 1,500 characters.
+**Character count:** 1260. **Limit:** 1,500 characters.
 
 ### Website
 
@@ -368,7 +368,7 @@ This document assigns no regional age rating.
 | Description | 4051 | 10,000 |
 | Product features | 20 entries; 1,405 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
-| What's new | 1307 | 1,500 characters |
+| What's new | 1260 | 1,500 characters |
 | Website | 18 | Exact field value |
 | Support email | 18 | Exact field value |
 | Privacy policy URL | 26 | Exact field value |
