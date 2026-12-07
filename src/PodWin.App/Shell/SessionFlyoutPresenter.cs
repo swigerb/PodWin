@@ -60,6 +60,7 @@ internal sealed record SessionFlyoutCallbacks(
     Func<RuntimeSession, CancellationToken, Task> ConnectOwnedAfterConsentAsync,
     Action<Exception> ReportOwnedConnectFailure,
     Action<SessionLaunchFlowState> ReportSessionFlow,
+    Action<SessionLaunchFlowState> ReportObservedSessionFlow,
     Action ApplySessionStatus,
     Action UpdateControls,
     Action NotifyCloseIdle,
@@ -310,18 +311,20 @@ internal sealed class SessionFlyoutPresenter : IDisposable
 
     public Task ObserveOwnedSessionAsync() =>
         RunOwnedOperationAsync(token =>
-            sessionFlow.ObserveAsync(ConfirmOwnedSession, token));
+            sessionFlow.ObserveAsync(ConfirmOwnedSession, token),
+            callbacks.ReportObservedSessionFlow);
 
     private async void TerminateOwnedSession_Click(object sender, RoutedEventArgs e) =>
         await RunOwnedOperationAsync(token =>
             sessionFlow.TerminateAsync(ConfirmOwnedSession, token));
 
     private async Task RunOwnedOperationAsync(
-        Func<CancellationToken, Task<SessionLaunchFlowState>> operation)
+        Func<CancellationToken, Task<SessionLaunchFlowState>> operation,
+        Action<SessionLaunchFlowState>? report = null)
     {
         Dismiss();
         await callbacks.RunOperationAsync(async token =>
-            callbacks.ReportSessionFlow(await operation(token)));
+            (report ?? callbacks.ReportSessionFlow)(await operation(token)));
     }
 
     private async Task<bool> ConfirmOwnedSession(

@@ -279,6 +279,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 ConnectOwnedAfterConsentAsync,
                 ShowOperationFailureNotice,
                 ReportSessionFlow,
+                ReportObservedSessionFlow,
                 ApplySessionStatus,
                 UpdateControls,
                 close.NotifyIdle,
@@ -1391,6 +1392,13 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         };
         NoticeRepairAccessButton.Visibility = canRepair ? Visibility.Visible : Visibility.Collapsed;
         NoticeUserGuideLink.Visibility = canRepair ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void ReportObservedSessionFlow(SessionLaunchFlowState state)
+    {
+        ReportSessionFlow(state);
+        if (state is SessionLaunchFlowState.Running or SessionLaunchFlowState.Stopped)
+            Notice.IsOpen = true;
     }
 
     private async void NoticeRepairAccess_Click(object sender, RoutedEventArgs e) =>

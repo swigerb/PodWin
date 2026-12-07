@@ -246,6 +246,61 @@ public sealed class ShellAccessibilityTests
     }
 
     [Fact]
+    public void ExplicitObserveCompletionOpensTheStateNoticeForRunningOrStopped()
+    {
+        var presenter = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+        var observe = Regex.Match(presenter,
+            @"(?ms)^    public Task ObserveOwnedSessionAsync\(\) =>.*?" +
+            @"callbacks\.ReportObservedSessionFlow\);");
+        Assert.True(observe.Success);
+        Assert.Contains(
+            "callbacks.ReportObservedSessionFlow", observe.Value, StringComparison.Ordinal);
+
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var report = ShellMethod(source, "private void ReportObservedSessionFlow(SessionLaunchFlowState state)");
+        Assert.Contains("ReportSessionFlow(state);", report, StringComparison.Ordinal);
+        Assert.Matches(
+            @"if \(state is SessionLaunchFlowState\.Running or SessionLaunchFlowState\.Stopped\)\s+" +
+            @"Notice\.IsOpen = true;",
+            report);
+    }
+
+    [Fact]
+    public void ExplicitObserveCompletionKeepsDeclinedAndCanceledSilent()
+    {
+        var presenter = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+        var observe = Regex.Match(presenter,
+            @"(?ms)^    public Task ObserveOwnedSessionAsync\(\) =>.*?" +
+            @"callbacks\.ReportObservedSessionFlow\);");
+        Assert.True(observe.Success);
+        Assert.Contains(
+            "callbacks.ReportObservedSessionFlow", observe.Value, StringComparison.Ordinal);
+
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var report = ShellMethod(source, "private void ReportObservedSessionFlow(SessionLaunchFlowState state)");
+        Assert.Equal(1, Regex.Count(report, @"\bNotice\.IsOpen\s*="));
+        Assert.DoesNotContain("ConsentDeclined", report, StringComparison.Ordinal);
+        Assert.DoesNotContain("Canceled", report, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BackgroundStoppedReportDoesNotUseObserveCompletionVisibility()
+    {
+        var presenter = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        Assert.NotEmpty(ShellMethod(
+            source, "private void ReportObservedSessionFlow(SessionLaunchFlowState state)"));
+        var handler = Regex.Match(presenter,
+            @"(?ms)^    private void SessionFlow_PropertyChanged\(.*?^    \}");
+        Assert.True(handler.Success);
+        Assert.Contains(
+            "callbacks.ReportSessionFlow(SessionLaunchFlowState.Stopped);",
+            handler.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "ReportObservedSessionFlow", handler.Value, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AwaitingConsentPropertyChangeDispatchesTheSessionStatusReaction()
     {
         var presenter = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs")
