@@ -1653,6 +1653,312 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void ScaleAwarePageAndDialogScrollContractsUseViewportWaits()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+
+        var waitVisible = FunctionBody(source, "function Wait-VisiblePageContent(");
+        Assert.Contains("Scroll-ElementIntoView", waitVisible, StringComparison.Ordinal);
+        Assert.Contains("Get-ViewportChain", waitVisible, StringComparison.Ordinal);
+        Assert.Contains("$discoveryDeadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)",
+            waitVisible, StringComparison.Ordinal);
+        Assert.Contains("$sentinelDeadline = $discoveryDeadline", waitVisible, StringComparison.Ordinal);
+        Assert.Contains("$cardDeadline = $discoveryDeadline", waitVisible, StringComparison.Ordinal);
+        Assert.DoesNotContain("[Math]::Min($TimeoutSeconds", waitVisible, StringComparison.Ordinal);
+        Assert.DoesNotContain("$window.Current.BoundingRectangle\n        if (Test-VisibleBounds", waitVisible,
+            StringComparison.Ordinal);
+
+        Assert.Contains("Send-Chord ([uint16[]] @()) ([uint16] 0x27)",
+            source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Step=Down", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Down did not select the Getting started", source, StringComparison.Ordinal);
+
+        var environmentTab = source.IndexOf(
+            "if ($listId -eq 'ImageDetailsEnvironmentList')", StringComparison.Ordinal);
+        var environmentTabEnd = source.IndexOf("} elseif ($listId -eq 'ImageDetailsLayerList')",
+            environmentTab, StringComparison.Ordinal);
+        Assert.True(environmentTab >= 0 && environmentTabEnd > environmentTab);
+        var imageEnvironment = source[environmentTab..environmentTabEnd];
+        Assert.Contains("Wait-InViewport", imageEnvironment, StringComparison.Ordinal);
+        Assert.True(Regex.Count(imageEnvironment, @"-PreserveFocus") >= 2);
+
+        var missingLayout = FunctionBody(source, "function Measure-PageLayout(");
+        Assert.Contains("LayoutControlsMissing", missingLayout, StringComparison.Ordinal);
+        Assert.Contains("Missing=$($missingLayoutIds -join ',')", missingLayout, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PageReadinessRuntimeUsesScrollFallbackAndFullDiscoveryTimeout()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            [
+                "Wait-VisiblePageContent",
+                "Measure-PageLayout",
+                "Test-RectInside",
+                "Assert-VisibleBounds",
+                "Test-VisibleBounds"
+            ],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $TimeoutSeconds = 1
+            $script:phase = 'runtime page readiness'
+            function Assert-Running { }
+            function Test-RectInside([System.Windows.Rect] $Inner, [System.Windows.Rect] $Outer) {
+                return $Inner.IsEmpty -eq $false -and $Outer.IsEmpty -eq $false -and
+                    $Inner.Left -ge $Outer.Left -and $Inner.Right -le $Outer.Right -and
+                    $Inner.Top -ge $Outer.Top -and $Inner.Bottom -le $Outer.Bottom
+            }
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+                $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+                while ([DateTime]::UtcNow -lt $deadline) {
+                    $result = & $Condition
+                    if ($result) { return $result }
+                    Start-Sleep -Milliseconds 10
+                }
+                throw "Timed out: $Description"
+            }
+            function Scroll-ElementIntoView($Element, [string] $Description) {
+                $script:scrollCalls++
+                if ($Element.Current.AutomationId -eq 'ContainersPageReady') {
+                    return
+                }
+                $Element.Current.IsOffscreen = $false
+                $Element.Current.BoundingRectangle = [System.Windows.Rect]::new(10, 10, 80, 20)
+            }
+            function Get-ViewportChain($Element, [scriptblock] $Reacquire, [string] $Description) {
+                [pscustomobject]@{
+                    Element = $Element
+                    Rect = [System.Windows.Rect]::new(0, 0, 100, 100)
+                }
+            }
+            function Close-SessionFlyout { $script:closed = $true }
+            function Open-SessionFlyout { $script:opened = $true }
+            function Wait-ForStableHeight([scriptblock] $Frame, [string] $Description) {
+                return 80
+            }
+            function Assert-VisibleBounds($Element, [System.Windows.Rect] $Viewport,
+                [string] $Description) {
+                if ($null -eq $Element -or $Element.Current.IsOffscreen) {
+                    throw "$Description failed synthetic visible-bounds assertion."
+                }
+            }
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+                $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+                while ([DateTime]::UtcNow -lt $deadline) {
+                    $result = & $Condition
+                    if ($result) { return $result }
+                    Start-Sleep -Milliseconds 10
+                }
+                throw "Timed out: $Description"
+            }
+            function Assert-ControlReachability([string] $Destination, [string] $State) { }
+            function Assert-SessionFlyoutFit([string] $Description) { }
+            function Assert-PageDescriptionFit([string] $Destination, [switch] $Pseudo) { }
+            function Find-VisibleSessionFlyoutElement([string] $Id) {
+                Element 'SessionFlyout' $true 10 10 80 80
+            }
+            $window = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    BoundingRectangle = [System.Windows.Rect]::new(0, 0, 100, 100)
+                }
+            }
+            $script:elements = @{}
+            $script:scrollCalls = 0
+            function By-Id([string] $Id) {
+                if ($script:elements.ContainsKey($Id)) { return $script:elements[$Id] }
+                $null
+            }
+            function Element([string] $Id, [bool] $Visible, [double] $Left, [double] $Top,
+                [double] $Width, [double] $Height) {
+                [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        AutomationId = $Id
+                        IsOffscreen = (-not $Visible)
+                        BoundingRectangle = [System.Windows.Rect]::new($Left, $Top, $Width, $Height)
+                    }
+                }
+            }
+            $script:elements['EnvironmentPageReady'] =
+                Element 'EnvironmentPageReady' $false 110 10 80 20
+            $script:elements['SnapshotText'] =
+                Element 'SnapshotText' $true 10 80 80 10
+            $script:elements['PageDescription'] =
+                Element 'PageDescription' $true 0 0 100 10
+            $script:elements['SessionStatusButton'] =
+                Element 'SessionStatusButton' $true 10 90 80 10
+            $script:elements['ShellActionNotices'] = $null
+            $null = Measure-PageLayout 'Environment' 'EnvironmentPageReady'
+
+            $script:elements.Remove('EnvironmentPageReady')
+            $script:elements['SnapshotText'] =
+                Element 'SnapshotText' $true 10 80 80 10
+            $script:elements['PageDescription'] =
+                Element 'PageDescription' $true 0 0 100 10
+            $script:elements['SessionStatusButton'] =
+                Element 'SessionStatusButton' $true 10 90 80 10
+            $script:elements['FirstRunSetupCard'] =
+                Element 'FirstRunSetupCard' $true 10 20 80 20
+            $script:elements['ContainersPageReady'] =
+                Element 'ContainersPageReady' $false 110 10 80 20
+            $script:scrollCalls = 0
+            $cardResult = Wait-VisiblePageContent 'Containers' 'ContainersPageReady' 'Containers card runtime probe'
+
+            $script:elements['ContainersConnectSession'] =
+                Element 'ContainersConnectSession' $true 10 20 80 20
+            $connectRejected = $false
+            try {
+                $null = Wait-VisiblePageContent 'Containers' 'ContainersPageReady' 'Containers connect guard probe'
+            }
+            catch {
+                $connectRejected = $true
+            }
+
+            $script:elements.Remove('ContainersConnectSession')
+            $script:elements['ContainerFilter'] =
+                Element 'ContainerFilter' $true 10 20 80 20
+            $toolbarRejected = $false
+            try {
+                $null = Wait-VisiblePageContent 'Containers' 'ContainersPageReady' 'Containers toolbar guard probe'
+            }
+            catch {
+                $toolbarRejected = $true
+            }
+
+            $script:elements.Remove('ContainerFilter')
+            $script:elements.Remove('FirstRunSetupCard')
+            $sentinelRejected = $false
+            try {
+                $null = Wait-VisiblePageContent 'Environment' 'SentinelNeverVisible' 'Sentinel timeout probe'
+            }
+            catch {
+                $sentinelRejected = $true
+            }
+
+            [pscustomobject]@{
+                CardSource = $cardResult.Current.AutomationId
+                CardScrollCalls = $script:scrollCalls
+                ConnectRejected = $connectRejected
+                ToolbarRejected = $toolbarRejected
+                SentinelRejected = $sentinelRejected
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Page readiness runtime probe failed: {run.Output}\n{run.Error}");
+        Assert.Contains("MEASURED:", run.Output, StringComparison.Ordinal);
+        var jsonLine = run.Output.ReplaceLineEndings("\n").Split(
+            '\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Last();
+        using var document = JsonDocument.Parse(jsonLine);
+        Assert.Equal("FirstRunSetupCard", document.RootElement.GetProperty("CardSource").GetString());
+        Assert.True(document.RootElement.GetProperty("CardScrollCalls").GetInt32() > 0);
+        Assert.True(document.RootElement.GetProperty("ConnectRejected").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("ToolbarRejected").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("SentinelRejected").GetBoolean());
+        Assert.Contains("VisiblePageContentFailed", run.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task FocusBorderSyntheticPixelsAreScaleAwareAndMutationSensitive()
+    {
+        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        Assert.Contains(
+            "int ring = (int)System.Math.Ceiling((2.0 + 2.0) * rasterizationScale) + 1;",
+            source,
+            StringComparison.Ordinal);
+        var environmentXaml = File.ReadAllText(RepoFile("src", "PodWin.App", "EnvironmentPage.xaml"));
+        Assert.Contains("FocusVisualMargin=\"2\"", environmentXaml, StringComparison.Ordinal);
+        Assert.Contains("FocusVisualPrimaryThickness=\"2\"", environmentXaml, StringComparison.Ordinal);
+        Assert.Contains("FocusVisualSecondaryThickness=\"1\"", environmentXaml, StringComparison.Ordinal);
+
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Initialize-DialogCapture"],
+            """
+            Initialize-DialogCapture
+            $results = @{}
+            foreach ($scale in @(1.5, 2.0)) {
+                $baseline = [System.Drawing.Bitmap]::new(300, 80)
+                $missing = [System.Drawing.Bitmap]::new(300, 80)
+                $interiorBaseline = [System.Drawing.Bitmap]::new(300, 80)
+                $interiorAfter = [System.Drawing.Bitmap]::new(300, 80)
+                $g1 = [System.Drawing.Graphics]::FromImage($baseline)
+                $g2 = [System.Drawing.Graphics]::FromImage($missing)
+                $g3 = [System.Drawing.Graphics]::FromImage($interiorBaseline)
+                $g4 = [System.Drawing.Graphics]::FromImage($interiorAfter)
+                $g1.Clear([System.Drawing.Color]::White)
+                $g2.Clear([System.Drawing.Color]::White)
+                $g3.Clear([System.Drawing.Color]::White)
+                $g4.Clear([System.Drawing.Color]::White)
+                $g1.Dispose(); $g2.Dispose(); $g3.Dispose(); $g4.Dispose()
+                $missingChanged = [PodWinSmoke.Capture]::CompareBorderPixelDifference(
+                    $baseline, $missing, 10, 10, 290, 70, $scale)
+                $g4 = [System.Drawing.Graphics]::FromImage($interiorAfter)
+                $g4.FillRectangle([System.Drawing.Brushes]::Red, 140, 35, 3, 3)
+                $g4.Dispose()
+                $interiorChanged = [PodWinSmoke.Capture]::CompareBorderPixelDifference(
+                    $interiorBaseline, $interiorAfter, 10, 10, 290, 70, $scale)
+
+                $focused = [System.Drawing.Bitmap]::new(300, 80)
+                $gf = [System.Drawing.Graphics]::FromImage($focused)
+                $gf.Clear([System.Drawing.Color]::White)
+                $inset = [int][Math]::Ceiling(2.0 * $scale)
+                $thickness = [int][Math]::Ceiling(2.0 * $scale)
+                $gf.FillRectangle([System.Drawing.Brushes]::Red, 10 + $inset, 10 + $inset, 280 - (2 * $inset), $thickness)
+                $gf.FillRectangle([System.Drawing.Brushes]::Red, 10 + $inset, 70 - $inset - $thickness, 280 - (2 * $inset), $thickness)
+                $gf.FillRectangle([System.Drawing.Brushes]::Red, 10 + $inset, 10 + $inset, $thickness, 60 - (2 * $inset))
+                $gf.FillRectangle([System.Drawing.Brushes]::Red, 290 - $inset - $thickness, 10 + $inset, $thickness, 60 - (2 * $inset))
+                $gf.Dispose()
+                $relevantChanged = [PodWinSmoke.Capture]::CompareBorderPixelDifference(
+                    $baseline, $focused, 10, 10, 290, 70, $scale)
+
+                $oldFixedRing = [int]4
+                $oldChanged = 0
+                for ($y = 10; $y -lt 70; $y++) {
+                    for ($x = 10; $x -lt 290; $x++) {
+                        $border = $y - 10 -lt $oldFixedRing -or 70 - $y -le $oldFixedRing -or $x - 10 -lt $oldFixedRing -or 290 - $x -le $oldFixedRing
+                        if ($border -and $baseline.GetPixel($x, $y).ToArgb() -ne $focused.GetPixel($x, $y).ToArgb()) { $oldChanged++ }
+                    }
+                }
+                $results["$scale"] = [pscustomobject]@{
+                    MissingFocus = $missingChanged
+                    InteriorOnly = $interiorChanged
+                    RelevantBorder = $relevantChanged
+                    OldFixedRingChanged = $oldChanged
+                    OldFixedRingSize = $oldFixedRing
+                }
+                $baseline.Dispose()
+                $missing.Dispose()
+                $interiorBaseline.Dispose()
+                $interiorAfter.Dispose()
+                $focused.Dispose()
+            }
+            $results | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Focus border synthetic probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        foreach (var scale in new[] { "1.5", "2" })
+        {
+            Assert.True(document.RootElement.TryGetProperty(scale, out var result),
+                $"Missing synthetic result for scale {scale}");
+            Assert.True(result.GetProperty("RelevantBorder").GetInt32() > 0);
+            Assert.Equal(0, result.GetProperty("MissingFocus").GetInt32());
+            Assert.Equal(0, result.GetProperty("InteriorOnly").GetInt32());
+            Assert.True(result.GetProperty("RelevantBorder").GetInt32() >= 20,
+                $"Scale {scale} should detect at least 20 changed focus-ring pixels.");
+            Assert.Equal(4, result.GetProperty("OldFixedRingSize").GetInt32());
+            if (scale == "2")
+            {
+                Assert.NotEqual(
+                    result.GetProperty("OldFixedRingSize").GetInt32(),
+                    (int)Math.Ceiling((2.0 + 2.0) * 2.0) + 1);
+                Assert.True(result.GetProperty("OldFixedRingChanged").GetInt32() < 20,
+                    "The old fixed 4-pixel ring must miss the scale-2 actual focus stroke.");
+            }
+        }
+        Assert.Equal("", run.Error);
+    }
+
+    [Fact]
     public async Task EnvironmentContentWaitsInsideThePageScrollViewport()
     {
         var run = await RunExtractedHarnessFunctionsAsync(
@@ -7186,9 +7492,10 @@ public sealed class NativeSmokeRuntimeTests
             "Wait-VisiblePageContent $pageName $page[1]",
             source,
             StringComparison.Ordinal);
-        Assert.Contains(
-            "Test-VisibleBounds $pageReady $viewport",
-            source,
+        var journey = FunctionBody(source.ReplaceLineEndings("\n"), "function Assert-Arm64Journey {");
+        Assert.Contains("Wait-VisiblePageContent $pageName $page[1]", journey,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("$element = Wait-InViewport {", journey,
             StringComparison.Ordinal);
         foreach (var action in new[]
         {
@@ -7196,7 +7503,6 @@ public sealed class NativeSmokeRuntimeTests
             "NetworksConnectSession", "AgentMcpEnable"
         })
             Assert.Contains(action, source, StringComparison.Ordinal);
-        var journey = FunctionBody(source.ReplaceLineEndings("\n"), "function Assert-Arm64Journey {");
         Assert.Contains("@('NavigateAgentSandboxes', 'AgentSandboxesPageReady', 'AgentMcpEnable',",
             journey, StringComparison.Ordinal);
         Assert.DoesNotContain("AgentMcpConnectSession", journey, StringComparison.Ordinal);
@@ -7248,11 +7554,18 @@ public sealed class NativeSmokeRuntimeTests
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
             .ReplaceLineEndings("\n");
         var helper = FunctionBody(source, "function Wait-VisiblePageContent(");
-        Assert.Contains("if (Test-VisibleBounds $pageReady $viewport)", helper,
+        Assert.Contains("Scroll-ElementIntoView $pageReady", helper,
             StringComparison.Ordinal);
+        Assert.Contains("Get-ViewportChain $pageReady", helper, StringComparison.Ordinal);
+        Assert.Contains("Test-RectInside $candidateBounds $chain.Rect", helper,
+            StringComparison.Ordinal);
+        Assert.Contains("sentinelDeadline", helper, StringComparison.Ordinal);
+        Assert.Contains("cardDeadline", helper, StringComparison.Ordinal);
         Assert.Contains("'FirstRunSetupCard', 'RuntimeUnavailableActions'", helper,
             StringComparison.Ordinal);
-        Assert.Contains("if (-not (By-Id 'ContainersConnectSession')) { $true }", helper,
+        Assert.Contains("did not become visible after its bounded scroll attempt", helper,
+            StringComparison.Ordinal);
+        Assert.Contains("if (By-Id 'ContainersConnectSession')", helper,
             StringComparison.Ordinal);
         Assert.Contains("'ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton'",
             helper, StringComparison.Ordinal);
@@ -11864,9 +12177,9 @@ public sealed class NativeSmokeRuntimeTests
             journey, StringComparison.Ordinal);
         var tab = journey.IndexOf("Assert-FocusedId 'UserGuideText'", StringComparison.Ordinal);
         var shiftTab = journey.IndexOf("Send-Chord @([uint16] 0x10) ([uint16] 0x09)", tab, StringComparison.Ordinal);
-        var down = journey.IndexOf("Send-Chord ([uint16[]] @()) ([uint16] 0x28)", shiftTab, StringComparison.Ordinal);
-        Assert.True(tab >= 0 && shiftTab > tab && down > shiftTab,
-            "user guide keyboard assertions must run Tab, Shift+Tab, then Down");
+        var right = journey.IndexOf("Send-Chord ([uint16[]] @()) ([uint16] 0x27)", shiftTab, StringComparison.Ordinal);
+        Assert.True(tab >= 0 && shiftTab > tab && right > shiftTab,
+            "user guide keyboard assertions must run Tab, Shift+Tab, then Right");
         Assert.Contains("ImageDetailsOverviewValue_Id", journey, StringComparison.Ordinal);
         Assert.Contains("1 MB (1,048,576 bytes)", journey, StringComparison.Ordinal);
         var viewContainer = journey.IndexOf("By-IdPrefix 'ImageUsedByView_'", StringComparison.Ordinal);
