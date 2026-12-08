@@ -771,6 +771,41 @@ public sealed class ResponsivePageSourceContractTests
     }
 
     [Fact]
+    public void AboutLinksReflowAndRevealTheWholeVisibleLinkArea()
+    {
+        var page = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\AboutSection.xaml"));
+        var groups = page.Descendants(ui + "Grid").Single(element =>
+            (string?)element.Attribute(xaml + "Name") == "AboutLinkGroupsGrid");
+        Assert.Equal("AboutLinkGroupsGrid_SizeChanged", (string?)groups.Attribute("SizeChanged"));
+        Assert.Equal(
+            ["AboutHelpLinks", "AboutResourceLinks", "AboutLegalLinks"],
+            groups.Elements(ui + "StackPanel").Select(element =>
+                (string?)element.Attribute(xaml + "Name")));
+
+        var code = SourceTree.ReadCode(@"src\PodWin.App\AboutSection.xaml.cs");
+        Assert.Contains(
+            "AboutLinkGroupLayout.UseThreeColumns(availableWidth,uiSettings.TextScaleFactor)",
+            NormalizeWhitespace(ExtractMethodBody(
+                code, "private void UpdateLinkGroupLayout(double availableWidth)")),
+            StringComparison.Ordinal);
+        Assert.Contains("TextScaleFactorChanged +=", code, StringComparison.Ordinal);
+        Assert.Contains("TextScaleFactorChanged -=", code, StringComparison.Ordinal);
+        var expansion = NormalizeWhitespace(ExtractMethodBody(
+            code, "internal Rect? GetExpansionTargetBounds(ScrollViewer scrollViewer)"));
+        Assert.Contains("AboutExpansionBounds.Resolve", expansion, StringComparison.Ordinal);
+        Assert.Contains("AboutExpansionBounds?visibleStoreLink=null", expansion, StringComparison.Ordinal);
+        Assert.Contains(
+            "if(link==StoreLink||link==StoreWebLink)visibleStoreLink=ToExpansionBounds(bounds)",
+            expansion,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "ToExpansionBounds(lowestVisibleLink),visibleStoreLink,scrollViewer.ViewportHeight",
+            expansion,
+            StringComparison.Ordinal);
+        Assert.Contains("WslcSetupLink.TransformToVisual(content)", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void SandboxStatusConsentAndKillStayOutsideAnyExpander()
     {
         var page = Load("AgentSandboxes");
