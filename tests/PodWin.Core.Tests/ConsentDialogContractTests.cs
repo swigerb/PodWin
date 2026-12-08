@@ -6,6 +6,23 @@ namespace PodWin.Core.Tests;
 public sealed class ConsentDialogContractTests
 {
     [Fact]
+    public void ConfirmAsyncAloneInstallsDialogScopedInitialCloseFocus()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var confirm = ExtractMethodBody(source,
+            "public static async Task<bool> ConfirmAsync(");
+        var core = ExtractMethodBody(source,
+            "private static async Task<ContentDialogResult?> ShowAsyncCore(");
+
+        Assert.Contains("DefaultButton = ContentDialogButton.Close", confirm);
+        Assert.Contains("using var initialCloseFocus = InitialCloseFocus.Attach(dialog, cancellationToken);", confirm);
+        Assert.Contains("dialog.Opened += Dialog_Opened;", source);
+        Assert.Contains("FindCloseButton(current)", source);
+        Assert.DoesNotContain("VisualTreeHelper.GetParent(root)", source);
+        Assert.DoesNotContain("InitialCloseFocus", core);
+    }
+
+    [Fact]
     public void ConfirmAsyncDefaultsToCloseAndFollowsTheXamlRootTheme()
     {
         var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");

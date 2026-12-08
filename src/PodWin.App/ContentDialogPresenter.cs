@@ -2,6 +2,8 @@ using System.Runtime.CompilerServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using PodWin.Presentation;
 
 namespace PodWin.App;
@@ -162,7 +164,110 @@ internal static class ContentDialogPresenter
         };
         AutomationProperties.SetName(dialog, content.Title);
         prepare?.Invoke(dialog);
+        using var initialCloseFocus = InitialCloseFocus.Attach(dialog, cancellationToken);
         return await ShowAsync(dialog, cancellationToken) == ContentDialogResult.Primary;
+    }
+
+    private sealed class InitialCloseFocus : IDisposable
+    {
+        private ContentDialog? dialog;
+        private CancellationTokenRegistration cancellationRegistration;
+        private bool opened;
+        private bool closing;
+        private int canceled;
+
+        public static InitialCloseFocus Attach(ContentDialog dialog, CancellationToken cancellationToken) =>
+            new(dialog, cancellationToken);
+
+        private InitialCloseFocus(ContentDialog dialog, CancellationToken cancellationToken)
+        {
+            this.dialog = dialog;
+            dialog.Opened += Dialog_Opened;
+            dialog.Closing += Dialog_Closing;
+            dialog.Closed += Dialog_Closed;
+            cancellationRegistration = cancellationToken.Register(() =>
+                Interlocked.Exchange(ref canceled, 1));
+        }
+
+        public void Dispose()
+        {
+            cancellationRegistration.Dispose();
+            Detach();
+        }
+
+        private void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
+        {
+            opened = true;
+            dialog?.DispatcherQueue.TryEnqueue(Attempt);
+        }
+
+        private void Dialog_Closing(ContentDialog sender, ContentDialogClosingEventArgs args)
+        {
+            closing = true;
+            Detach();
+        }
+
+        private void Dialog_Closed(ContentDialog sender, ContentDialogClosedEventArgs args) => Detach();
+
+        private void Attempt()
+        {
+            var current = dialog;
+            if (current is null || !ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
+                    opened, closing, closed: false, Volatile.Read(ref canceled) != 0, ClassifyFocus(current)))
+                return;
+            FindCloseButton(current)?.Focus(FocusState.Programmatic);
+        }
+
+        private void Detach()
+        {
+            var current = Interlocked.Exchange(ref dialog, null);
+            if (current is null)
+                return;
+            current.Opened -= Dialog_Opened;
+            current.Closing -= Dialog_Closing;
+            current.Closed -= Dialog_Closed;
+        }
+
+        private static ConsentDialogFocus ClassifyFocus(ContentDialog dialog)
+        {
+            var focused = FocusManager.GetFocusedElement(dialog.XamlRoot) as DependencyObject;
+            if (focused is null)
+                return ConsentDialogFocus.None;
+            if (ReferenceEquals(focused, dialog))
+                return ConsentDialogFocus.Dialog;
+            if (dialog.Content is DependencyObject content &&
+                IsDescendantOrSelf(focused, content))
+                return ConsentDialogFocus.Content;
+            return ConsentDialogFocus.Elsewhere;
+        }
+
+        private static bool IsDescendantOrSelf(DependencyObject element, DependencyObject ancestor)
+        {
+            for (DependencyObject? current = element; current is not null;
+                 current = VisualTreeHelper.GetParent(current))
+                if (ReferenceEquals(current, ancestor))
+                    return true;
+            return false;
+        }
+
+        private static Button? FindCloseButton(ContentDialog dialog) =>
+            FindCloseButton(dialog, dialog.Content as DependencyObject);
+
+        private static Button? FindCloseButton(DependencyObject parent, DependencyObject? content)
+        {
+            var closeButtonName = string.Concat(
+                nameof(ContentDialogButton.Close), nameof(Button));
+            if (ReferenceEquals(parent, content))
+                return null;
+            if (parent is Button button &&
+                (button.Name == closeButtonName ||
+                 AutomationProperties.GetAutomationId(button) == closeButtonName))
+                return button;
+            for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+                if (FindCloseButton(VisualTreeHelper.GetChild(parent, index), content) is { } match)
+                    return match;
+            return null;
+        }
     }
 
     private static void ApplyConfirmationButtonResources(ContentDialog dialog)
