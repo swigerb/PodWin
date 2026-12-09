@@ -348,6 +348,7 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
             return true;
         SetActionStatus(Strings.GetString("ContainerLogsAcknowledgeWarning"), true);
         SecretsAcknowledgment.Focus(FocusState.Programmatic);
+        SecretsAcknowledgment.StartBringIntoView();
         return false;
     }
 
