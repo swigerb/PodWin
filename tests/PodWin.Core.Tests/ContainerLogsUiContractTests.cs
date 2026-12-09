@@ -479,7 +479,7 @@ public sealed class ContainerLogsUiContractTests
     }
 
     [Fact]
-    public void LogsOutputScrollHasAFiniteReachableHeightBound()
+    public void LogsOutputScrollKeepsTheCompactHeightCap()
     {
         var xaml = XDocument.Load(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml"));
         XElement outputScroll = FindNamed(xaml, "OutputScroll");
@@ -493,20 +493,10 @@ public sealed class ContainerLogsUiContractTests
             out double height),
             "OutputScroll.MaxHeight must be numeric.");
         Assert.True(double.IsFinite(height));
-
-        var (_, bodyHeightAt100Percent) = DialogBodyLayout.Bounds(640, 1.0);
-        var (_, bodyHeightAt200Percent) = DialogBodyLayout.Bounds(640, 2.0);
-        Assert.Equal(432, bodyHeightAt100Percent);
-        Assert.Equal(388, bodyHeightAt200Percent);
-
-        // At 100% text, 432 DIPs remain for the dialog body. Reserve 152 DIPs
-        // for the toolbar/search/options and export rows, leaving 280 DIPs for
-        // the output scroll: 432 - 152 = 280. The old 360 bound leaves too little
-        // room and fails this reachability check.
-        const double ToolbarAndExportReserve = 152;
-        double reachableOutputLimit = bodyHeightAt100Percent - ToolbarAndExportReserve;
-        Assert.True(height > 0 && height <= reachableOutputLimit,
-            $"OutputScroll.MaxHeight must be <= {reachableOutputLimit} DIPs at 100% text.");
+        // Pins the #50 compaction that keeps export close to the fold at 900x640.
+        // Reachability is guaranteed by the LogsSection scroll-host test and native checks.
+        Assert.True(height > 0 && height <= 280,
+            "OutputScroll.MaxHeight must be a positive finite value <= 280 DIPs.");
 
         XElement root = Assert.Single(xaml.Root!.Elements(),
             element => element.Name.LocalName == "Grid");
