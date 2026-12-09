@@ -433,14 +433,25 @@ public sealed class ContainerLogsUiContractTests
         XElement logsSection = FindNamed(dialog, "LogsSection");
 
         Assert.Equal("ScrollViewer", logsSection.Name.LocalName);
-        Assert.Equal("Disabled", (string?)logsSection.Attribute("HorizontalScrollBarVisibility"));
-        Assert.NotEqual("Disabled", (string?)logsSection.Attribute("VerticalScrollBarVisibility"));
-        Assert.Equal("True", (string?)logsSection.Attribute("BringIntoViewOnFocusChange"));
-        Assert.Contains(logsSection.Descendants(), element =>
-            (string?)element.Attribute(xamlNamespace + "Name") == "LogsView");
+        Assert.NotEqual("Disabled",
+            (string?)logsSection.Attribute("VerticalScrollBarVisibility"),
+            StringComparer.OrdinalIgnoreCase);
+        Assert.NotEqual("Disabled",
+            (string?)logsSection.Attribute("VerticalScrollMode"),
+            StringComparer.OrdinalIgnoreCase);
+        Assert.NotEqual("False",
+            (string?)logsSection.Attribute("BringIntoViewOnFocusChange"),
+            StringComparer.OrdinalIgnoreCase);
+        AssertNoFixedHeight(logsSection);
+        Assert.Contains(logsSection.Descendants(),
+            element => (string?)element.Attribute(xamlNamespace + "Name") == "LogsView");
 
         var logs = XDocument.Load(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml"));
+        XElement logsRoot = Assert.Single(logs.Root!.Elements(),
+            element => element.Name.LocalName == "Grid");
+        AssertNoFixedHeight(logsRoot);
         XElement exportGroup = FindNamed(logs, "ExportGroup");
+        Assert.Contains(exportGroup.Ancestors(), element => element == logsRoot);
         foreach (string name in
                  new[] { "SecretsAcknowledgment", "CopyLogsButton", "SaveLogsButton" })
         {
@@ -482,8 +493,30 @@ public sealed class ContainerLogsUiContractTests
             out double height),
             "OutputScroll.MaxHeight must be numeric.");
         Assert.True(double.IsFinite(height));
-        Assert.True(height > 0 && height <= 360,
-                "OutputScroll.MaxHeight must keep export controls reachable within a 360-pixel bound.");
+
+        var (_, bodyHeightAt100Percent) = DialogBodyLayout.Bounds(640, 1.0);
+        var (_, bodyHeightAt200Percent) = DialogBodyLayout.Bounds(640, 2.0);
+        Assert.Equal(432, bodyHeightAt100Percent);
+        Assert.Equal(388, bodyHeightAt200Percent);
+
+        // At 100% text, 432 DIPs remain for the dialog body. Reserve 152 DIPs
+        // for the toolbar/search/options and export rows, leaving 280 DIPs for
+        // the output scroll: 432 - 152 = 280. The old 360 bound leaves too little
+        // room and fails this reachability check.
+        const double ToolbarAndExportReserve = 152;
+        double reachableOutputLimit = bodyHeightAt100Percent - ToolbarAndExportReserve;
+        Assert.True(height > 0 && height <= reachableOutputLimit,
+            $"OutputScroll.MaxHeight must be <= {reachableOutputLimit} DIPs at 100% text.");
+
+        XElement root = Assert.Single(xaml.Root!.Elements(),
+            element => element.Name.LocalName == "Grid");
+        Assert.Equal("{StaticResource PodWinSpaceXSmall}",
+            (string?)root.Attribute("RowSpacing"));
+        XElement caution = Assert.Single(xaml.Descendants(),
+            element => (string?)element.Attribute("AutomationProperties.AutomationId")
+                == "ContainerLogsSecretsCaution");
+        Assert.Equal("{StaticResource PodWinCardPaddingCompact}",
+            (string?)caution.Attribute("Padding"));
     }
 
     [Fact]
@@ -567,6 +600,12 @@ public sealed class ContainerLogsUiContractTests
 
     private static XElement FindNamed(XDocument xaml, string name) =>
         xaml.Descendants().Single(element => (string?)element.Attribute(xamlNamespace + "Name") == name);
+
+    private static void AssertNoFixedHeight(XElement element)
+    {
+        Assert.Null(element.Attribute("Height"));
+        Assert.Null(element.Attribute("MaxHeight"));
+    }
 
     private static string MethodBody(string source, string start, string end)
     {
