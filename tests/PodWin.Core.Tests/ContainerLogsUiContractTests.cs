@@ -427,6 +427,66 @@ public sealed class ContainerLogsUiContractTests
     }
 
     [Fact]
+    public void LogsExportControlsStayInsideTheVerticalLogsScrollHost()
+    {
+        var dialog = XDocument.Load(FindSourceFile("src", "PodWin.App", "ContainerDetailsDialog.xaml"));
+        XElement logsSection = FindNamed(dialog, "LogsSection");
+
+        Assert.Equal("ScrollViewer", logsSection.Name.LocalName);
+        Assert.Equal("Disabled", (string?)logsSection.Attribute("HorizontalScrollBarVisibility"));
+        Assert.NotEqual("Disabled", (string?)logsSection.Attribute("VerticalScrollBarVisibility"));
+        Assert.Equal("True", (string?)logsSection.Attribute("BringIntoViewOnFocusChange"));
+        Assert.Contains(logsSection.Descendants(), element =>
+            (string?)element.Attribute(xamlNamespace + "Name") == "LogsView");
+
+        var logs = XDocument.Load(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml"));
+        XElement exportGroup = FindNamed(logs, "ExportGroup");
+        foreach (string name in
+                 new[] { "SecretsAcknowledgment", "CopyLogsButton", "SaveLogsButton" })
+        {
+            XElement control = FindNamed(logs, name);
+            Assert.Contains(control.Ancestors(), element => element == exportGroup);
+        }
+    }
+
+    [Fact]
+    public void BlockedSecretsAcknowledgmentKeepsWarningFocusesAndBringsItIntoView()
+    {
+        string code = File.ReadAllText(FindSourceFile(
+            "src", "PodWin.App", "ContainerLogsView.xaml.cs"));
+        string method = MethodBody(
+            code, "private bool RequireSecretsAcknowledgment()", "private void SetActionStatus");
+
+        Assert.Matches(
+            @"if \(ViewModel\.SecretsAcknowledged\)\s*" +
+            @"return true;\s*" +
+            @"SetActionStatus\(Strings\.GetString\(""ContainerLogsAcknowledgeWarning""\), true\);\s*" +
+            @"SecretsAcknowledgment\.Focus\(FocusState\.Programmatic\);\s*" +
+            @"SecretsAcknowledgment\.StartBringIntoView\(\);\s*" +
+            @"return false;",
+            method);
+    }
+
+    [Fact]
+    public void LogsOutputScrollHasAFiniteReachableHeightBound()
+    {
+        var xaml = XDocument.Load(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml"));
+        XElement outputScroll = FindNamed(xaml, "OutputScroll");
+        string? maxHeight = (string?)outputScroll.Attribute("MaxHeight");
+
+        Assert.False(string.IsNullOrWhiteSpace(maxHeight));
+        Assert.True(double.TryParse(
+            maxHeight,
+            System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out double height),
+            "OutputScroll.MaxHeight must be numeric.");
+        Assert.True(double.IsFinite(height));
+        Assert.True(height > 0 && height <= 360,
+                "OutputScroll.MaxHeight must keep export controls reachable within a 360-pixel bound.");
+    }
+
+    [Fact]
     public void ExportGroupReadsHeadingThenWarningThenAcknowledgmentThenCopyAndSave()
     {
         var xaml = XDocument.Load(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml"));
