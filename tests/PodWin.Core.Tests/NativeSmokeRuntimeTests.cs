@@ -2258,6 +2258,304 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task TextElementCallerReproducesShortMoveCounterexampleAndFailsClosed()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-TextFitDecision", "Test-TextLineFitDecision",
+             "Read-ElementText", "Assert-TextElementFits"],
+            """
+            function New-FakeRect([double] $Left, [double] $Top,
+                [double] $Right, [double] $Bottom) {
+                [pscustomobject]@{
+                    Left = $Left; Top = $Top; Right = $Right; Bottom = $Bottom
+                    Width = $Right - $Left; Height = $Bottom - $Top
+                    IsEmpty = ($Right -le $Left -or $Bottom -le $Top)
+                }
+            }
+            function New-FakeRange([string[]] $Texts, [object[]] $RawRects,
+                [object[]] $TrimmedRects, [int[]] $MoveResults,
+                [int[]] $ExpandResults, [int[]] $EndpointResults,
+                [int] $LineIndex = -1, [bool] $Trimmed = $false,
+                [string] $FullText = '') {
+                $text = if ($LineIndex -ge 0 -and $LineIndex -lt $Texts.Count) {
+                    $Texts[$LineIndex]
+                } else { $FullText }
+                $range = [pscustomobject]@{
+                    Texts = $Texts; RawRects = $RawRects
+                    TrimmedRects = $TrimmedRects; MoveResults = $MoveResults
+                    ExpandResults = $ExpandResults; EndpointResults = $EndpointResults
+                    LineIndex = $LineIndex; Trimmed = $Trimmed
+                    FullText = $FullText; Text = $text
+                }
+                $range | Add-Member ScriptMethod Clone {
+                    New-FakeRange -Texts $this.Texts -RawRects $this.RawRects `
+                        -TrimmedRects $this.TrimmedRects -MoveResults $this.MoveResults `
+                        -ExpandResults $this.ExpandResults -EndpointResults $this.EndpointResults `
+                        -LineIndex $this.LineIndex -Trimmed $this.Trimmed -FullText $this.FullText
+                }
+                $range | Add-Member ScriptMethod Collapse {
+                    param($Endpoint)
+                    $this.LineIndex = -1
+                    $this.Trimmed = $false
+                    $this.Text = $this.FullText
+                    0
+                }
+                $range | Add-Member ScriptMethod Move {
+                    param($Unit, [int] $Count)
+                    $result = if ($Count -ge 0 -and $Count -lt $this.MoveResults.Count) {
+                        [int] $this.MoveResults[$Count]
+                    } elseif ($Count -eq 0) { 0 } else { $Count }
+                    if ($result -gt 0 -and $Count -gt 0) {
+                        $this.LineIndex = $Count
+                        if ($this.LineIndex -lt $this.Texts.Count) {
+                            $this.Text = $this.Texts[$this.LineIndex]
+                        }
+                    }
+                    [Math]::Abs([int] $result)
+                }
+                $range | Add-Member ScriptMethod ExpandToEnclosingUnit {
+                    param($Unit)
+                    if ($this.LineIndex -lt 0) { $this.LineIndex = 0 }
+                    $index = $this.LineIndex
+                    $result = if ($index -ge 0 -and $index -lt $this.ExpandResults.Count) {
+                        [int] $this.ExpandResults[$index]
+                    } else { 1 }
+                    if ($this.LineIndex -lt $this.Texts.Count) {
+                        $this.Text = $this.Texts[$this.LineIndex]
+                    }
+                    [Math]::Abs([int] $result)
+                }
+                $range | Add-Member ScriptMethod MoveEndpointByUnit {
+                    param($Endpoint, $Unit, [int] $Count)
+                    $requested = [Math]::Abs([int] $Count)
+                    $index = [Math]::Max(0, [int] $this.LineIndex)
+                    $result = if ($index -lt $this.EndpointResults.Count) {
+                        [int] $this.EndpointResults[$index]
+                    } else { $requested }
+                    if ($result -eq $requested) {
+                        $this.Text = $this.Text.TrimEnd()
+                        $this.Trimmed = $true
+                    }
+                    [Math]::Abs([int] $result)
+                }
+                $range | Add-Member ScriptMethod GetText { param([int] $MaxLength) $this.Text }
+                $range | Add-Member ScriptMethod GetBoundingRectangles {
+                    if ($this.Trimmed) {
+                        $index = [Math]::Max(0, [int] $this.LineIndex)
+                        if ($index -lt $this.TrimmedRects.Count) {
+                            return @($this.TrimmedRects[$index])
+                        }
+                        return @()
+                    }
+                    if ($this.LineIndex -ge 0) {
+                        if ($this.LineIndex -lt $this.RawRects.Count) {
+                            return @($this.RawRects[$this.LineIndex])
+                        }
+                        return @()
+                    }
+                    return @($this.RawRects)
+                }
+                $range
+            }
+            function New-FakeElement([object] $Bounds, [object] $Range) {
+                $pattern = [pscustomobject]@{ DocumentRange = $Range }
+                $element = [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        BoundingRectangle = $Bounds
+                        IsOffscreen = $false
+                        Name = 'PROHIBITED PRIVATE NAME'
+                    }
+                    Pattern = $pattern
+                }
+                $element | Add-Member ScriptMethod TryGetCurrentPattern {
+                    param($AutomationPattern, [ref] $Value)
+                    if ($AutomationPattern.ToString() -like '*TextPattern*') {
+                        $Value.Value = $this.Pattern
+                        return $true
+                    }
+                    $false
+                }
+                $element | Add-Member ScriptMethod GetCurrentPattern {
+                    param($Pattern)
+                    $pattern
+                }
+                $element
+            }
+            function Invoke-Counterexample {
+                $bounds = New-FakeRect 0 0 100 30
+                $raw = @((New-FakeRect 0 0 80 10), (New-FakeRect 0 10 110 10))
+                $trimmed = @((New-FakeRect 0 0 80 10), (New-FakeRect 0 10 110 10))
+                $range = New-FakeRange @('first', 'LONGX') $raw $trimmed @(1,0) @(1,1) @(0,0) -1 $false 'first\nLONGX'
+                $element = New-FakeElement $bounds $range
+                try {
+                    Assert-TextElementFits $element 'SECRET UI NAME'
+                    $false
+                } catch { $true }
+            }
+            [pscustomobject]@{ CounterexampleRejected = (Invoke-Counterexample) } |
+                ConvertTo-Json -Compress
+            """);
+        Assert.True(run.ExitCode == 0, $"Counterexample caller probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("CounterexampleRejected").GetBoolean());
+    }
+
+    [Fact]
+    public async Task TextElementCallerRejectsMissingEvidenceAndCountMismatches()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-TextFitDecision", "Test-TextLineFitDecision",
+             "Read-ElementText", "Assert-TextElementFits"],
+            """
+            function New-FakeRect([double] $Left, [double] $Top,
+                [double] $Right, [double] $Bottom) {
+                [pscustomobject]@{ Left=$Left; Top=$Top; Right=$Right; Bottom=$Bottom
+                    Width=$Right-$Left; Height=$Bottom-$Top
+                    IsEmpty=($Right -le $Left -or $Bottom -le $Top) }
+            }
+            function New-FakeRange([string[]] $Texts, [object[]] $RawRects,
+                [object[]] $TrimmedRects, [int[]] $MoveResults,
+                [int[]] $ExpandResults, [int[]] $EndpointResults,
+                [int] $LineIndex=-1, [bool] $Trimmed=$false, [string] $FullText='') {
+                $text = if ($LineIndex -ge 0 -and $LineIndex -lt $Texts.Count) { $Texts[$LineIndex] } else { $FullText }
+                $range = [pscustomobject]@{ Texts=$Texts; RawRects=$RawRects; TrimmedRects=$TrimmedRects
+                    MoveResults=$MoveResults; ExpandResults=$ExpandResults; EndpointResults=$EndpointResults
+                    LineIndex=$LineIndex; Trimmed=$Trimmed; FullText=$FullText; Text=$text }
+                $range | Add-Member ScriptMethod Clone {
+                    New-FakeRange -Texts $this.Texts -RawRects $this.RawRects -TrimmedRects $this.TrimmedRects
+                        -MoveResults $this.MoveResults -ExpandResults $this.ExpandResults -EndpointResults $this.EndpointResults
+                        -LineIndex $this.LineIndex -Trimmed $this.Trimmed -FullText $this.FullText }
+                $range | Add-Member ScriptMethod Collapse { param($Endpoint) $this.LineIndex=-1; $this.Trimmed=$false; $this.Text=$this.FullText; 0 }
+                $range | Add-Member ScriptMethod Move {
+                    param($Unit,[int]$Count)
+                    $result=if($Count -ge 0 -and $Count -lt $this.MoveResults.Count){[int]$this.MoveResults[$Count]}else{$Count}
+                    if($result -gt 0){$this.LineIndex=$Count;if($this.LineIndex -lt $this.Texts.Count){$this.Text=$this.Texts[$this.LineIndex]}}
+                    [Math]::Abs([int]$result) }
+                $range | Add-Member ScriptMethod ExpandToEnclosingUnit {
+                    param($Unit)
+                    if($this.LineIndex -lt 0){$this.LineIndex=0}
+                    $result=if($this.LineIndex -lt $this.ExpandResults.Count){[int]$this.ExpandResults[$this.LineIndex]}else{1}
+                    if($this.LineIndex -lt $this.Texts.Count){$this.Text=$this.Texts[$this.LineIndex]}
+                    [Math]::Abs([int]$result) }
+                $range | Add-Member ScriptMethod MoveEndpointByUnit {
+                    param($Endpoint,$Unit,[int]$Count)
+                    $requested=[Math]::Abs([int]$Count); $index=[Math]::Max(0,[int]$this.LineIndex)
+                    $result=if($index -lt $this.EndpointResults.Count){[int]$this.EndpointResults[$index]}else{$requested}
+                    if($result -eq $requested){$this.Text=$this.Text.TrimEnd();$this.Trimmed=$true}
+                    [Math]::Abs([int]$result) }
+                $range | Add-Member ScriptMethod GetText { param([int]$MaxLength) $this.Text }
+                $range | Add-Member ScriptMethod GetBoundingRectangles {
+                    if($this.Trimmed){$index=[Math]::Max(0,[int]$this.LineIndex);if($index -lt $this.TrimmedRects.Count){return @($this.TrimmedRects[$index])};return @()}
+                    if($this.LineIndex -ge 0){if($this.LineIndex -lt $this.RawRects.Count){return @($this.RawRects[$this.LineIndex])};return @()}
+                    return @($this.RawRects) }
+                $range
+            }
+            function New-FakeElement([object]$Bounds,[object]$Range) {
+                $pattern=[pscustomobject]@{DocumentRange=$Range}
+                $element=[pscustomobject]@{Current=[pscustomobject]@{BoundingRectangle=$Bounds;IsOffscreen=$false};Pattern=$pattern}
+                $element | Add-Member ScriptMethod TryGetCurrentPattern {
+                    param($AutomationPattern,[ref]$Value)
+                    if($AutomationPattern.ToString() -like '*TextPattern*'){$Value.Value=$this.Pattern;return $true};$false }
+                $element | Add-Member ScriptMethod GetCurrentPattern { param($AutomationPattern) $this.Pattern }
+                $element
+            }
+            function Rejected([object]$Bounds,[string[]]$Texts,[object[]]$Raw,[object[]]$Trimmed,[int[]]$Moves,[int[]]$Endpoints) {
+                $full=($Texts -join "`n")
+                $range=New-FakeRange $Texts $Raw $Trimmed $Moves @(1,1,1) $Endpoints -1 $false $full
+                $element=New-FakeElement $Bounds $range
+                try { Assert-TextElementFits $element 'fixed'; $false } catch { $true }
+            }
+            $bounds=New-FakeRect 0 0 100 30
+            $oneRaw=@(New-FakeRect 0 0 80 10)
+            $twoRaw=@((New-FakeRect 0 0 80 10),(New-FakeRect 0 10 80 10))
+            [pscustomobject]@{
+                ShortMoveRejected = (Rejected $bounds @('first','LONGX') $twoRaw $twoRaw @(1,0) @(0,0))
+                LineMismatchRejected = (Rejected $bounds @('first','LONGX') $oneRaw $oneRaw @(1,1) @(0,0))
+                ZeroRectanglesRejected = (Rejected $bounds @('text') @() @() @(1) @(0))
+                NaNRejected = (Rejected ([pscustomobject]@{Left=[double]::NaN;Top=0;Right=100;Bottom=30;Width=100;Height=30;IsEmpty=$false}) @('text') $oneRaw $oneRaw @(1) @(0))
+            } | ConvertTo-Json -Compress
+            """);
+        Assert.True(run.ExitCode == 0, $"Evidence/count caller probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("ShortMoveRejected").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("LineMismatchRejected").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("ZeroRectanglesRejected").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("NaNRejected").GetBoolean());
+    }
+
+    [Fact]
+    public async Task TextElementCallerAcceptsLeftToleranceAndPreservesInteriorGlyphs()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-TextFitDecision", "Test-TextLineFitDecision",
+             "Read-ElementText", "Assert-TextElementFits"],
+            """
+            function New-FakeRect([double]$Left,[double]$Top,[double]$Right,[double]$Bottom) {
+                [pscustomobject]@{Left=$Left;Top=$Top;Right=$Right;Bottom=$Bottom
+                    Width=$Right-$Left;Height=$Bottom-$Top;IsEmpty=$false}
+            }
+            function New-FakeRange([string[]]$Texts,[object[]]$Raw,[object[]]$Trimmed,[int[]]$Moves,[int[]]$Endpoints,[string]$Full,[int]$LineIndex=-1,[bool]$TrimmedState=$false) {
+                $text=if($LineIndex -ge 0 -and $LineIndex -lt $Texts.Count){$Texts[$LineIndex]}else{$Full}
+                $range=[pscustomobject]@{Texts=$Texts;RawRects=$Raw;TrimmedRects=$Trimmed
+                    MoveResults=$Moves;ExpandResults=@(1,1,1);EndpointResults=$Endpoints
+                    LineIndex=$LineIndex;Trimmed=$TrimmedState;FullText=$Full;Text=$text}
+                $range|Add-Member ScriptMethod Clone {
+                    New-FakeRange -Texts $this.Texts -Raw $this.RawRects -Trimmed $this.TrimmedRects `
+                        -Moves $this.MoveResults -Endpoints $this.EndpointResults -Full $this.FullText `
+                        -LineIndex $this.LineIndex -TrimmedState $this.Trimmed }
+                $range|Add-Member ScriptMethod Collapse {param($Endpoint)$this.LineIndex=-1;$this.Trimmed=$false;$this.Text=$this.FullText;return}
+                $range|Add-Member ScriptMethod Move {param($Unit,[int]$Count)$result=if($Count -lt $this.MoveResults.Count){[int]$this.MoveResults[$Count]}else{$Count};if($result -gt 0){$this.LineIndex=$Count;$this.Text=$this.Texts[$Count]};[Math]::Abs($result)}
+                $range|Add-Member ScriptMethod ExpandToEnclosingUnit {param($Unit)if($this.LineIndex -lt 0){$this.LineIndex=0};$this.Text=$this.Texts[$this.LineIndex];1}
+                $range|Add-Member ScriptMethod MoveEndpointByUnit {
+                    param($Endpoint,$Unit,[int]$Count)
+                    $requested=[Math]::Abs($Count);$index=[Math]::Max(0,[int]$this.LineIndex)
+                    $result=if($index -lt $this.EndpointResults.Count){[int]$this.EndpointResults[$index]}else{$requested}
+                    if($result -eq $requested){$this.Text=$this.Text.TrimEnd();$this.Trimmed=$true}
+                    [Math]::Abs($result)}
+                $range|Add-Member ScriptMethod GetText {param([int]$MaxLength)$this.Text}
+                $range|Add-Member ScriptMethod GetBoundingRectangles {
+                    if($this.Trimmed){$index=[Math]::Max(0,[int]$this.LineIndex);if($index -lt $this.TrimmedRects.Count){return @($this.TrimmedRects[$index])};return @()}
+                    if($this.LineIndex -ge 0){return @($this.RawRects[$this.LineIndex])};return @($this.RawRects)}
+                $range
+            }
+            function New-FakeElement([object]$Bounds,[object]$Range) {
+                $pattern=[pscustomobject]@{DocumentRange=$Range}
+                $element=[pscustomobject]@{Current=[pscustomobject]@{BoundingRectangle=$Bounds;IsOffscreen=$false};Pattern=$pattern}
+                $element|Add-Member ScriptMethod TryGetCurrentPattern {param($AutomationPattern,[ref]$Value)$Value.Value=$this.Pattern;$true}
+                $element|Add-Member ScriptMethod GetCurrentPattern {param($AutomationPattern)$this.Pattern}
+                $element
+            }
+            function Invoke-Fit([object]$Bounds,[string[]]$Texts,[object[]]$Raw,[object[]]$Trimmed,[int[]]$Moves,[int[]]$Endpoints) {
+                $full=$Texts -join "`n";$range=New-FakeRange $Texts $Raw $Trimmed $Moves $Endpoints $full;$element=New-FakeElement $Bounds $range
+                try{Assert-TextElementFits $element 'fixed';$true}catch{$script:lastFitError=$_.Exception.Message;$false}
+            }
+            $left7=New-FakeRect 1094 720 2146 800
+            $raw7=@(New-FakeRect 1087 720 1944 799)
+            $left9=New-FakeRect 1094 720 2146 800
+            $raw9=@(New-FakeRect 1085 720 1944 799)
+            $fitMulti=New-FakeRect 0 0 100 30
+            $fitRaw=@((New-FakeRect 10 0 80 10),(New-FakeRect 10 10 90 20))
+            $trimWhitespace=New-FakeRect 0 0 100 30
+            $trimRaw=@((New-FakeRect 10 0 90 10),(New-FakeRect 10 10 80 20))
+            $trimRects=@((New-FakeRect 10 0 80 10),(New-FakeRect 10 10 80 20))
+            [pscustomobject]@{
+                SevenPixelLeftPass=(Invoke-Fit $left7 @('text') $raw7 $raw7 @(1) @(0))
+                NinePixelLeftFail=(Invoke-Fit $left9 @('text') $raw9 $raw9 @(1) @(0))
+                FittingMultiLinePass=(Invoke-Fit $fitMulti @('first','second') $fitRaw $fitRaw @(1,1) @(0,0))
+                InteriorWhitespacePass=(Invoke-Fit $trimWhitespace @('AB  ','[伪-glyph]') $trimRaw $trimRects @(1,1) @(2,0))
+                LastError=$script:lastFitError
+            } | ConvertTo-Json -Compress
+            """);
+        Assert.True(run.ExitCode == 0, $"Fitting caller probe failed: {run.Output}\n{run.Error}");
+        var jsonOutput = run.Output[(run.Output.LastIndexOf('{') )..];
+        using var document = JsonDocument.Parse(jsonOutput);
+        Assert.True(document.RootElement.GetProperty("SevenPixelLeftPass").ValueKind == JsonValueKind.True, run.Output);
+        Assert.True(document.RootElement.GetProperty("NinePixelLeftFail").ValueKind == JsonValueKind.False, run.Output);
+        Assert.True(document.RootElement.GetProperty("FittingMultiLinePass").ValueKind == JsonValueKind.True, run.Output);
+        Assert.True(document.RootElement.GetProperty("InteriorWhitespacePass").ValueKind == JsonValueKind.True, run.Output);
+    }
+
+    [Fact]
     public async Task ContainerRowFitDecisionAllowsOnePixelDpiRoundingButRejectsClipping()
     {
         var run = await RunExtractedHarnessFunctionsAsync(
