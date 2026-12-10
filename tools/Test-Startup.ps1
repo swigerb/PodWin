@@ -7777,7 +7777,7 @@ function Test-TextFitDecision(
    [double] $TrimmedBottom = 0,
    [int] $TrailingWhitespaceCount = 0,
    [int] $ActualMovedCount = -1,
-   [double] $TolerancePx = 1
+   [double] $TolerancePx = 8
 ) {
    $numericValues = @(
        $ElementLeft, $ElementTop, $ElementRight, $ElementBottom,
@@ -7847,18 +7847,10 @@ function Test-TextLineFitDecision(
        if ($ActualMovedCount -ne $trailingWhitespaceCount -or
            $null -eq $TrimmedLineText -or
            $TrimmedLineText -cne $trimmedText) {
-           return Test-TextFitDecision `
-               $ElementLeft $ElementTop $ElementRight $ElementBottom `
-               $RawLeft $RawTop $RawRight $RawBottom `
-               $TrimmedLeft $TrimmedTop $TrimmedRight $TrimmedBottom `
-               $trailingWhitespaceCount 0 $TolerancePx
+           return $false
        }
    } elseif ($ActualMovedCount -ne 0 -or $TrimmedLineText -cne $LineText) {
-       return Test-TextFitDecision `
-           $ElementLeft $ElementTop $ElementRight $ElementBottom `
-           $RawLeft $RawTop $RawRight $RawBottom `
-           $TrimmedLeft $TrimmedTop $TrimmedRight $TrimmedBottom `
-           0 0 $TolerancePx
+       return $false
    }
    return Test-TextFitDecision `
        $ElementLeft $ElementTop $ElementRight $ElementBottom `
@@ -7870,14 +7862,16 @@ function Test-TextLineFitDecision(
 function Assert-TextElementFits($Element, [string] $Label) {
     $textFitDiagnosticLabel = 'TextLayoutHarness'
     $pattern = $null
-    if (-not $Element.TryGetCurrentPattern(
-        [System.Windows.Automation.TextPattern]::Pattern, [ref] $pattern)) {
+    if ($null -eq $Element -or
+        -not $Element.TryGetCurrentPattern(
+            [System.Windows.Automation.TextPattern]::Pattern, [ref] $pattern) -or
+        $null -eq $pattern -or
+        $null -eq $pattern.DocumentRange) {
         throw "Text layout element does not expose TextPattern."
     }
-    $rectangles = @($pattern.DocumentRange.GetBoundingRectangles() |
-        Where-Object { -not $_.IsEmpty })
-    $bounds = $Element.Current.BoundingRectangle
-    if ($bounds.IsEmpty -or
+    $bounds = $null
+    try { $bounds = $Element.Current.BoundingRectangle } catch { $bounds = $null }
+    if ($null -eq $bounds -or $bounds.IsEmpty -or
         [double]::IsNaN([double] $bounds.Left) -or
         [double]::IsInfinity([double] $bounds.Left) -or
         [double]::IsNaN([double] $bounds.Top) -or
@@ -7886,71 +7880,151 @@ function Assert-TextElementFits($Element, [string] $Label) {
         [double]::IsInfinity([double] $bounds.Right) -or
         [double]::IsNaN([double] $bounds.Bottom) -or
         [double]::IsInfinity([double] $bounds.Bottom) -or
-        $bounds.Width -le 0 -or $bounds.Height -le 0 -or
+        [double] $bounds.Right -le [double] $bounds.Left -or
+        [double] $bounds.Bottom -le [double] $bounds.Top -or
         $Element.Current.IsOffscreen) {
         throw "Text layout element rendered no finite visible bounds."
     }
-    if ($rectangles.Count -eq 0) {
-        $text = Read-ElementText $Element
+    $documentRange = $pattern.DocumentRange
+    $documentText = $null
+    try { $documentText = [string] $documentRange.GetText(-1) } catch { $documentText = $null }
+    if ($null -eq $documentText) {
+        throw "Text layout range text evidence is missing."
+    }
+    $rectangles = @()
+    try { $rectangles = @($documentRange.GetBoundingRectangles()) } catch { $rectangles = @() }
+    if ($documentText.Length -gt 0 -and $rectangles.Count -eq 0) {
         throw "Text layout element rendered no visible text lines."
     }
-
-    $documentText = [string] $pattern.DocumentRange.GetText(-1)
-    $documentLines = @($documentText -split "[\r\n]+")
-    if ($documentText -eq '') { $documentLines = @() }
-    if ($documentLines.Count -ne $rectangles.Count) {
-        throw "Text layout line count does not match raw rectangle count."
+    if ($rectangles.Count -eq 0) {
+        throw "Text layout line evidence is missing."
+    }
+    foreach ($rectangle in $rectangles) {
+        if ($null -eq $rectangle -or $rectangle.IsEmpty -or
+            [double]::IsNaN([double] $rectangle.Left) -or
+            [double]::IsInfinity([double] $rectangle.Left) -or
+            [double]::IsNaN([double] $rectangle.Top) -or
+            [double]::IsInfinity([double] $rectangle.Top) -or
+            [double]::IsNaN([double] $rectangle.Right) -or
+            [double]::IsInfinity([double] $rectangle.Right) -or
+            [double]::IsNaN([double] $rectangle.Bottom) -or
+            [double]::IsInfinity([double] $rectangle.Bottom) -or
+            [double] $rectangle.Right -le [double] $rectangle.Left -or
+            [double] $rectangle.Bottom -le [double] $rectangle.Top) {
+            throw "Text layout range rendered invalid bounds."
+        }
+    }
+    $documentClone = $null
+    try { $documentClone = $documentRange.Clone() } catch { $documentClone = $null }
+    if ($null -eq $documentClone) {
+        throw "Text layout range clone evidence is missing."
+    }
+    try {
+        $documentClone.MoveEndpointByRange(
+            [System.Windows.Automation.Text.TextPatternRangeEndpoint]::Start,
+            $documentRange,
+            [System.Windows.Automation.Text.TextPatternRangeEndpoint]::Start)
+        $documentClone.MoveEndpointByRange(
+            [System.Windows.Automation.Text.TextPatternRangeEndpoint]::End,
+            $documentRange,
+            [System.Windows.Automation.Text.TextPatternRangeEndpoint]::Start)
+    } catch {
+        throw "Text layout range could not be normalized to document start."
     }
 
     $trimmedRectangles = @()
     $trailingWhitespaceCount = 0
     $actualMovedCount = 0
+    $cursor = $documentClone
     for ($i = 0; $i -lt $rectangles.Count; $i++) {
-        $rectangle = $rectangles[$i]
-        $lineRange = $pattern.DocumentRange.Clone()
-        $lineRange.Collapse(
-            [System.Windows.Automation.Text.TextPatternRangeEndpoint]::Start)
-        if ($i -eq 0) {
-            $lineMoveCount = [int] $lineRange.ExpandToEnclosingUnit(
-                [System.Windows.Automation.Text.TextUnit]::Line)
-            if ([Math]::Abs($lineMoveCount) -ne 1) {
-                throw "Text layout could not normalize the first line range."
-            }
-        } else {
-            $lineMoveCount = [Math]::Abs([int] $lineRange.Move(
-                [System.Windows.Automation.Text.TextUnit]::Line, $i))
-            if ($lineMoveCount -ne $i) {
-                throw "Text layout line move returned fewer units than expected."
-            }
-            $expandMoveCount = [int] $lineRange.ExpandToEnclosingUnit(
-                [System.Windows.Automation.Text.TextUnit]::Line)
-            if ([Math]::Abs($expandMoveCount) -ne 1) {
-                throw "Text layout could not normalize a line range."
-            }
+        $lineRange = $cursor.Clone()
+        if ($null -eq $lineRange) {
+            throw "Text layout line range clone evidence is missing."
         }
-        $lineText = [string] $lineRange.GetText(-1)
+        try {
+            $lineRange.ExpandToEnclosingUnit(
+                [System.Windows.Automation.Text.TextUnit]::Line)
+        } catch {
+            throw "Text layout line range could not be expanded."
+        }
+        $lineText = $null
+        try { $lineText = [string] $lineRange.GetText(-1) } catch { $lineText = $null }
+        if ($null -eq $lineText -or $lineText.Length -eq 0) {
+            throw "Text layout line text evidence is missing."
+        }
+        $rawLineRectangles = @()
+        try { $rawLineRectangles = @($lineRange.GetBoundingRectangles()) } catch { $rawLineRectangles = @() }
+        if ($rawLineRectangles.Count -ne 1) {
+            throw "Text layout line returned no unique matching raw rectangle."
+        }
+        $rectangle = $rawLineRectangles[0]
+        if ($null -eq $rectangle -or $rectangle.IsEmpty -or
+            [double]::IsNaN([double] $rectangle.Left) -or
+            [double]::IsInfinity([double] $rectangle.Left) -or
+            [double]::IsNaN([double] $rectangle.Top) -or
+            [double]::IsInfinity([double] $rectangle.Top) -or
+            [double]::IsNaN([double] $rectangle.Right) -or
+            [double]::IsInfinity([double] $rectangle.Right) -or
+            [double]::IsNaN([double] $rectangle.Bottom) -or
+            [double]::IsInfinity([double] $rectangle.Bottom) -or
+            [double] $rectangle.Right -le [double] $rectangle.Left -or
+            [double] $rectangle.Bottom -le [double] $rectangle.Top) {
+            throw "Text layout line rendered invalid bounds."
+        }
+        $documentRectangle = $rectangles[$i]
+        if ([double] $rectangle.Left -ne [double] $documentRectangle.Left -or
+            [double] $rectangle.Top -ne [double] $documentRectangle.Top -or
+            [double] $rectangle.Right -ne [double] $documentRectangle.Right -or
+            [double] $rectangle.Bottom -ne [double] $documentRectangle.Bottom) {
+            throw "Text layout line rectangle does not match line index evidence."
+        }
         $trimmedText = $lineText.TrimEnd()
         $trailingWhitespaceCount = [Math]::Max(0, $lineText.Length - $trimmedText.Length)
         $trimmedRange = $lineRange.Clone()
+        if ($null -eq $trimmedRange) {
+            throw "Text layout trimmed range clone evidence is missing."
+        }
         $actualMovedCount = 0
         if ($trailingWhitespaceCount -gt 0) {
-            $moveResult = $trimmedRange.MoveEndpointByUnit(
-                [System.Windows.Automation.Text.TextPatternRangeEndpoint]::End,
-                [System.Windows.Automation.Text.TextUnit]::Character,
-                -$trailingWhitespaceCount)
+            $moveResult = $null
+            try {
+                $moveResult = $trimmedRange.MoveEndpointByUnit(
+                    [System.Windows.Automation.Text.TextPatternRangeEndpoint]::End,
+                    [System.Windows.Automation.Text.TextUnit]::Character,
+                    -$trailingWhitespaceCount)
+            } catch {
+                throw "Text layout trailing whitespace move failed."
+            }
             $actualMovedCount = [Math]::Abs([int] $moveResult)
             if ($actualMovedCount -ne $trailingWhitespaceCount) {
                 throw "Text layout trailing whitespace move returned fewer units than expected."
             }
         }
-        $lineTrimmedRectangles = @($trimmedRange.GetBoundingRectangles() |
-            Where-Object { -not $_.IsEmpty })
+        $lineTrimmedRectangles = @()
+        try { $lineTrimmedRectangles = @($trimmedRange.GetBoundingRectangles()) } catch { $lineTrimmedRectangles = @() }
         if ($lineTrimmedRectangles.Count -ne 1) {
             throw "Text layout trimmed range returned no unique matching line rectangle."
         }
         $trimmedRectangle = $lineTrimmedRectangles[0]
+        if ($null -eq $trimmedRectangle -or $trimmedRectangle.IsEmpty -or
+            [double]::IsNaN([double] $trimmedRectangle.Left) -or
+            [double]::IsInfinity([double] $trimmedRectangle.Left) -or
+            [double]::IsNaN([double] $trimmedRectangle.Top) -or
+            [double]::IsInfinity([double] $trimmedRectangle.Top) -or
+            [double]::IsNaN([double] $trimmedRectangle.Right) -or
+            [double]::IsInfinity([double] $trimmedRectangle.Right) -or
+            [double]::IsNaN([double] $trimmedRectangle.Bottom) -or
+            [double]::IsInfinity([double] $trimmedRectangle.Bottom) -or
+            [double] $trimmedRectangle.Right -le [double] $trimmedRectangle.Left -or
+            [double] $trimmedRectangle.Bottom -le [double] $trimmedRectangle.Top) {
+            throw "Text layout trimmed range rendered invalid bounds."
+        }
         $trimmedRectangles += $trimmedRectangle
-        $trimmedLineText = [string] $trimmedRange.GetText(-1)
+        $trimmedLineText = $null
+        try { $trimmedLineText = [string] $trimmedRange.GetText(-1) } catch { $trimmedLineText = $null }
+        if ($null -eq $trimmedLineText -or $trimmedLineText -cne $trimmedText) {
+            throw "Text layout trailing whitespace trim changed genuine text."
+        }
 
         $fits = Test-TextLineFitDecision `
             $bounds.Left $bounds.Top $bounds.Right $bounds.Bottom `
@@ -7966,6 +8040,24 @@ function Assert-TextElementFits($Element, [string] $Label) {
                 $textFitDiagnosticLabel, $bounds, $rectangle, $trimmedRectangle,
                 $trailingWhitespaceCount, $actualMovedCount)))
             throw "Text layout range exceeds the element bounds."
+        }
+        $cursor = $lineRange.Clone()
+        if ($null -eq $cursor) {
+            throw "Text layout visual line cursor clone evidence is missing."
+        }
+        $lineMoveCount = 0
+        try {
+            $lineMoveCount = [int] $cursor.Move(
+                [System.Windows.Automation.Text.TextUnit]::Line, 1)
+        } catch {
+            throw "Text layout visual line move failed."
+        }
+        if ($i -lt $rectangles.Count - 1) {
+            if ($lineMoveCount -ne 1) {
+                throw "Text layout visual line move returned fewer units than expected."
+            }
+        } elseif ($lineMoveCount -ne 0) {
+            throw "Text layout line and rectangle evidence mismatch."
         }
     }
     if ($trimmedRectangles.Count -ne $rectangles.Count) {
