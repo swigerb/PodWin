@@ -171,7 +171,7 @@ public sealed class ConsentDialogInitialFocusPolicyTests
     }
 
     [Fact]
-    public void SettlingWindowBoundaryAllowsInsideAndRejectsOutside()
+    public void SettlingWindowBoundaryAlwaysAllowsTheFirstCorrection()
     {
         var justInside = ConsentDialogInitialFocusPolicy.InitialFocusSettlingWindow -
             TimeSpan.FromTicks(1);
@@ -183,7 +183,7 @@ public sealed class ConsentDialogInitialFocusPolicyTests
 
         var justOutside = ConsentDialogInitialFocusPolicy.InitialFocusSettlingWindow +
             TimeSpan.FromTicks(1);
-        Assert.False(ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
+        Assert.True(ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
             opened: true, closing: false, closed: false, canceled: false,
             userInteracted: false, focusAssertions: 0,
             ConsentDialogFocus.Elsewhere, elapsedSinceOpened: justOutside,

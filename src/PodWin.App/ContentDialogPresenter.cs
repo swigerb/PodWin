@@ -269,7 +269,8 @@ internal static class ContentDialogPresenter
             {
                 if (closing || closed || Volatile.Read(ref canceled) != 0 || userInteracted ||
                     opened && elapsedSinceOpened >
-                        ConsentDialogInitialFocusPolicy.InitialFocusSettlingWindow ||
+                        ConsentDialogInitialFocusPolicy.InitialFocusSettlingWindow &&
+                    (focusAssertions != 0 || closeWasFocusedOnce) ||
                     focusAssertions >= ConsentDialogInitialFocusPolicy.MaximumFocusAssertions)
                     Detach();
                 return;

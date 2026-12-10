@@ -21,7 +21,8 @@ public static class ConsentDialogInitialFocusPolicy
         bool closeWasFocusedOnce) =>
         opened && !closing && !closed && !canceled && !userInteracted &&
         elapsedSinceOpened >= TimeSpan.Zero &&
-        elapsedSinceOpened <= InitialFocusSettlingWindow &&
+        (focusAssertions == 0 && !closeWasFocusedOnce ||
+         elapsedSinceOpened <= InitialFocusSettlingWindow) &&
         focusAssertions < MaximumFocusAssertions &&
         focus != ConsentDialogFocus.Close &&
         (focus != ConsentDialogFocus.Footer || !closeWasFocusedOnce);
