@@ -55,6 +55,7 @@
     <Thickness x:Key="PodWinListItemSpacing">0,0,0,12</Thickness>
     <Thickness x:Key="PodWinVolumeDetailsScrollContentPadding">0,0,0,16</Thickness>
     <x:Double x:Key="PodWinInspectorPaneWidth">320</x:Double>
+    <x:Double x:Key="PodWinContainerRowMinHeight">72</x:Double>
     <Thickness x:Key="PodWinValueWellPadding">8,4</Thickness>
     <GridLength x:Key="PodWinVolumeActionsColumnWidth">Auto</GridLength>
 

@@ -281,8 +281,9 @@ public sealed class UiSourceContractTests
         var itemsPanel = list.Element(presentation + "ListView.ItemsPanel")!
             .Element(presentation + "ItemsPanelTemplate")!.Elements().Single();
         Assert.Equal(presentation + "ItemsStackPanel", itemsPanel.Name);
-        Assert.DoesNotContain(list.Ancestors(), element =>
-            element.Name == presentation + "StackPanel" || element.Name == presentation + "ScrollViewer");
+        Assert.DoesNotContain(list.Ancestors(), element => element.Name == presentation + "StackPanel");
+        Assert.DoesNotContain(list.Ancestors(presentation + "ScrollViewer"), element =>
+            (string?)element.Attribute(xaml + "Name") != "ContainersPageViewport");
 
         Assert.Null(list.Attribute("MinWidth"));
         Assert.Null(list.Element(presentation + "ListView.Header"));
@@ -393,10 +394,16 @@ public sealed class UiSourceContractTests
         var page = LoadSources()["ContainersPage.xaml"];
         var actions = Named(page, "ContainerSelectionActions")!;
         Assert.Equal(presentation + "Grid", actions.Name);
-        var clear = Assert.Single(actions.Descendants(presentation + "Button"),
+        var clearButtons = actions.Descendants(presentation + "Button").Where(
             button => (string?)button.Attribute("AutomationProperties.AutomationId") == "ContainerClearSelection");
-        Assert.Equal("{StaticResource SubtleButtonStyle}", (string?)clear.Attribute("Style"));
-        Assert.Single(clear.Elements(presentation + "FontIcon"));
+        Assert.Equal(2, clearButtons.Count());
+        Assert.All(clearButtons, clear =>
+        {
+            Assert.Equal("{StaticResource SubtleButtonStyle}", (string?)clear.Attribute("Style"));
+            Assert.Single(clear.Elements(presentation + "FontIcon"));
+            Assert.NotNull(clear.Attribute("Visibility") ??
+                clear.Parent?.Attribute("Visibility"));
+        });
 
         var inspector = Named(page, "ContainerInspector")!;
         Assert.Equal("{x:Bind ViewModel.HasSingleSelection, Mode=OneWay}", (string?)inspector.Attribute("Visibility"));
