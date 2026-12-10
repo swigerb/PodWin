@@ -171,6 +171,8 @@ internal static class ContentDialogPresenter
     private sealed class InitialCloseFocus : IDisposable
     {
         private ContentDialog? dialog;
+        private readonly KeyEventHandler previewKeyDownHandler;
+        private readonly PointerEventHandler pointerPressedHandler;
         private CancellationTokenRegistration cancellationRegistration;
         private bool opened;
         private bool closing;
@@ -184,15 +186,17 @@ internal static class ContentDialogPresenter
         private InitialCloseFocus(ContentDialog dialog, CancellationToken cancellationToken)
         {
             this.dialog = dialog;
+            previewKeyDownHandler = Dialog_PreviewKeyDown;
+            pointerPressedHandler = Dialog_PointerPressed;
             dialog.Opened += Dialog_Opened;
             dialog.Closing += Dialog_Closing;
             dialog.Closed += Dialog_Closed;
             dialog.GotFocus += Dialog_GotFocus;
             dialog.LosingFocus += Dialog_LosingFocus;
             dialog.AddHandler(UIElement.PreviewKeyDownEvent,
-                new KeyEventHandler(Dialog_PreviewKeyDown), handledEventsToo: true);
+                previewKeyDownHandler, handledEventsToo: true);
             dialog.AddHandler(UIElement.PointerPressedEvent,
-                new PointerEventHandler(Dialog_PointerPressed), handledEventsToo: true);
+                pointerPressedHandler, handledEventsToo: true);
             cancellationRegistration = cancellationToken.Register(() =>
                 Interlocked.Exchange(ref canceled, 1));
         }
@@ -243,19 +247,35 @@ internal static class ContentDialogPresenter
                 return;
 
             var focus = ClassifyFocus(current);
+            if (!CanReassertFocus(current, focus, focusAssertions))
+                return;
+
             if (!ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
                     opened, closing, closed: false, Volatile.Read(ref canceled) != 0,
                     userInteracted, focusAssertions, focus))
             {
-                if (focus == ConsentDialogFocus.Close || userInteracted ||
+                if (userInteracted ||
                     focusAssertions >= ConsentDialogInitialFocusPolicy.MaximumFocusAssertions)
                     Detach();
                 return;
             }
 
             focusAssertions++;
-            if (FindCloseButton(current)?.Focus(FocusState.Programmatic) == true)
+            FindCloseButton(current)?.Focus(FocusState.Programmatic);
+            if (focusAssertions >= ConsentDialogInitialFocusPolicy.MaximumFocusAssertions)
                 Detach();
+        }
+
+        private static bool CanReassertFocus(
+            ContentDialog dialog, ConsentDialogFocus focus, int focusAssertions)
+        {
+            if (focus == ConsentDialogFocus.None)
+                return focusAssertions == 0;
+            if (focus != ConsentDialogFocus.Elsewhere)
+                return true;
+
+            return FocusManager.GetFocusedElement(dialog.XamlRoot) is UIElement element &&
+                element.FocusState == FocusState.Programmatic;
         }
 
         private void Detach()
@@ -269,9 +289,9 @@ internal static class ContentDialogPresenter
             current.GotFocus -= Dialog_GotFocus;
             current.LosingFocus -= Dialog_LosingFocus;
             current.RemoveHandler(UIElement.PreviewKeyDownEvent,
-                new KeyEventHandler(Dialog_PreviewKeyDown));
+                previewKeyDownHandler);
             current.RemoveHandler(UIElement.PointerPressedEvent,
-                new PointerEventHandler(Dialog_PointerPressed));
+                pointerPressedHandler);
         }
 
         private static ConsentDialogFocus ClassifyFocus(ContentDialog dialog)
