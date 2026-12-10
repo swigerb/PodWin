@@ -4301,17 +4301,40 @@ function Assert-OwnedSessionJourney {
         $terminateTrace = "$rediscoveredTrace,owner:terminate"
     }
     $script:phase = 'owned-session terminate'
+    $terminatePriorAppearance = if ((Test-Path variable:script:dialogAppearance) -and $script:dialogAppearance) {
+        $script:dialogAppearance
+    }
+    else {
+        $status = (Wait-ForUi { By-Id 'PageTitle' } 'terminate consent current appearance').Current.ItemStatus
+        $appearance = [regex]::Match($status, ';Theme=([^;]+);')
+        if (-not $appearance.Success) {
+            throw "Terminate consent current appearance could not be read from PageTitle ItemStatus '$status'."
+        }
+        $appearance.Groups[1].Value
+    }
+    try {
+        Set-DialogAppearance 'Dark'
+        $darkStatus = (Wait-ForUi { By-Id 'PageTitle' } 'terminate consent Dark appearance').Current.ItemStatus
+        if ($darkStatus -notmatch ';Theme=Dark;' -or $script:dialogAppearance -cne 'Dark') {
+            throw "Terminate consent did not apply the Dark appearance; PageTitle ItemStatus='$darkStatus'."
+        }
 
-    Open-SessionFlyout
-    Invoke-Button 'TerminateOwnedSessionButton'
-    $null = Wait-ForUi { Visible-Name 'Terminate PodWin (ID 70)?' } 'terminate consent title'
-    $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Terminate consent (decline)'
-    Assert-ConsentTone 'Terminate consent' -Caution
-    Assert-ConsentLayout 'Terminate consent' 'PodWin'
-    Assert-DialogGeometry 'Terminate consent' 'Dark' -Ids @('ConsentFieldValue0', 'ConsentExplanation') `
-        -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
-    Invoke-Button 'CloseButton'
-    Assert-Calls 0 $networkTrace
+        Open-SessionFlyout
+        Invoke-Button 'TerminateOwnedSessionButton'
+        $null = Wait-ForUi { Visible-Name 'Terminate PodWin (ID 70)?' } 'terminate consent title'
+        $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Terminate consent (decline)'
+        Assert-ConsentTone 'Terminate consent' -Caution
+        Assert-ConsentLayout 'Terminate consent' 'PodWin'
+        Assert-DialogGeometry 'Terminate consent' 'Dark' -Ids @('ConsentFieldValue0', 'ConsentExplanation') `
+            -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
+        Invoke-Button 'CloseButton'
+        Assert-Calls 0 $networkTrace
+    }
+    finally {
+        if ($terminatePriorAppearance -cne 'Dark') {
+            Set-DialogAppearance $terminatePriorAppearance
+        }
+    }
     Open-SessionFlyout
     Invoke-Button 'TerminateOwnedSessionButton'
     $null = Wait-ForUi { Visible-Name 'Terminate PodWin (ID 70)?' } 'terminate consent title (confirm)'
@@ -7698,7 +7721,9 @@ function Assert-NativeSmokeTextLayoutProbe(
     [string] $Status,
     [double] $UiWidthPixels,
     [int] $LineCount,
-    [string] $Label) {
+    [string] $Label,
+    [string] $AutomationId = '',
+    [string] $ElementName = '') {
     if (-not $Status.StartsWith(
         'NativeSmokeTextLayout;', [StringComparison]::Ordinal)) {
         throw "$Label did not publish the NativeSmoke text layout probe."
@@ -7708,10 +7733,10 @@ function Assert-NativeSmokeTextLayoutProbe(
         $pair = $field.Split('=', 2)
         if ($pair.Count -eq 2) { $values[$pair[0]] = $pair[1] }
     }
-    foreach ($name in 'NaturalWidth', 'RenderedWidth', 'IsTextTrimmed',
+    foreach ($fieldName in 'NaturalWidth', 'RenderedWidth', 'IsTextTrimmed',
         'RasterizationScale') {
-        if (-not $values.ContainsKey($name)) {
-            throw "$Label NativeSmoke text layout probe is missing $name."
+        if (-not $values.ContainsKey($fieldName)) {
+            throw "$Label NativeSmoke text layout probe is missing $fieldName."
         }
     }
     $naturalWidth = [double]::Parse(
@@ -7724,7 +7749,16 @@ function Assert-NativeSmokeTextLayoutProbe(
         throw "$Label NativeSmoke text layout probe reported invalid dimensions."
     }
     $uiaWidthDip = $UiWidthPixels / $scale
+    $delta = [Math]::Abs($uiaWidthDip - $renderedWidth)
+    $tolerance = 2.0
     if ([Math]::Abs($uiaWidthDip - $renderedWidth) -gt 2) {
+        [Console]::Error.WriteLine(
+            ("TextLayoutWidthFailed; Label={0}; AutomationId={1}; Name={2}; " +
+             "UIAWidthPixels={3:F3}; UIAScale={4:F3}; UIAWidthDip={5:F3}; " +
+             "NaturalWidthDip={6:F3}; RenderedWidthDip={7:F3}; DeltaDip={8:F3}; " +
+             "ToleranceDip={9:F3}; UIASource=BoundingRectangle.Width; RenderedSource=NativeSmoke.ItemStatus" -f
+             $Label, $AutomationId, $ElementName, $UiWidthPixels, $scale, $uiaWidthDip,
+             $naturalWidth, $renderedWidth, $delta, $tolerance))
         throw "$Label UIA width $uiaWidthDip DIP does not match rendered width $renderedWidth DIP."
     }
     if ($values['IsTextTrimmed'] -ceq 'True') {
@@ -7750,7 +7784,9 @@ function Assert-NativeSmokeTextElementFits($Element, [string] $Label) {
         ([string] $Element.Current.ItemStatus) `
         $Element.Current.BoundingRectangle.Width `
         $lineCount `
-        $Label
+        $Label `
+        ([string] $Element.Current.AutomationId) `
+        ([string] $Element.Current.Name)
 }
 
 function Assert-ContainerOverviewAlignment {
