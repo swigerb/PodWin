@@ -29,10 +29,16 @@ public sealed partial class AboutSection : UserControl
 
     internal Rect? GetExpansionTargetBounds(ScrollViewer scrollViewer)
     {
-        if (WslcSetupLink.ActualWidth <= 0 || WslcSetupLink.ActualHeight <= 0 ||
+        if (AboutPublisherAttribution.ActualWidth <= 0 ||
+            AboutPublisherAttribution.ActualHeight <= 0 ||
+            WslcSetupLink.ActualWidth <= 0 ||
+            WslcSetupLink.ActualHeight <= 0 ||
             scrollViewer.Content is not UIElement content)
             return null;
 
+        var attributionBounds = AboutPublisherAttribution.TransformToVisual(content).TransformBounds(
+            new Rect(0, 0, AboutPublisherAttribution.ActualWidth,
+                AboutPublisherAttribution.ActualHeight));
         var setupBounds = WslcSetupLink.TransformToVisual(content).TransformBounds(
             new Rect(0, 0, WslcSetupLink.ActualWidth, WslcSetupLink.ActualHeight));
         var lowestVisibleLink = setupBounds;
@@ -56,6 +62,7 @@ public sealed partial class AboutSection : UserControl
         }
 
         var selected = AboutExpansionBounds.Resolve(
+            ToExpansionBounds(attributionBounds),
             ToExpansionBounds(setupBounds),
             ToExpansionBounds(lowestVisibleLink),
             visibleStoreLink,

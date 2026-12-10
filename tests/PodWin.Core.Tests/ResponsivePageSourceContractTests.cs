@@ -830,8 +830,11 @@ public sealed class ResponsivePageSourceContractTests
             expansion,
             StringComparison.Ordinal);
         Assert.Contains(
+            "ToExpansionBounds(attributionBounds),ToExpansionBounds(setupBounds)," +
             "ToExpansionBounds(lowestVisibleLink),visibleStoreLink,scrollViewer.ViewportHeight",
             expansion,
+            StringComparison.Ordinal);
+        Assert.Contains("AboutPublisherAttribution.TransformToVisual(content)", code,
             StringComparison.Ordinal);
         Assert.Contains("WslcSetupLink.TransformToVisual(content)", code, StringComparison.Ordinal);
     }
