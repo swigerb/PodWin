@@ -2562,11 +2562,11 @@ public sealed class NativeSmokeRuntimeTests
             ["Test-ContainerRowFitDecision"],
             """
             [pscustomobject]@{
-                RoundingPass = Test-ContainerRowFitDecision 184 183 92 92 92 $false @(183, 183)
-                OnePixelViewportFail = Test-ContainerRowFitDecision 184 182 91.5 91.5 92 $false @(182, 182)
-                ShortViewportFail = Test-ContainerRowFitDecision 184 132 66 66 92 $false @(132, 132)
-                OuterAncestorFail = Test-ContainerRowFitDecision 184 183 92 92 92 $false @(183, 182)
-                InnerScrollableFail = Test-ContainerRowFitDecision 184 183 92 184 92 $true @(183, 183)
+                RoundingPass = Test-ContainerRowFitDecision 184 183 92 92 0 $true $false 92
+                OnePixelViewportFail = Test-ContainerRowFitDecision 184 182 91.5 91.5 0 $true $false 92
+                ShortViewportFail = Test-ContainerRowFitDecision 184 132 66 66 0 $true $false 92
+                OuterAncestorFail = Test-ContainerRowFitDecision 184 182 92 92 0 $true $false 92
+                InnerScrollableFail = Test-ContainerRowFitDecision 184 183 92 184 92 $true $true 92
             } | ConvertTo-Json -Compress
             """);
 
@@ -2577,6 +2577,52 @@ public sealed class NativeSmokeRuntimeTests
         Assert.False(document.RootElement.GetProperty("ShortViewportFail").GetBoolean());
         Assert.False(document.RootElement.GetProperty("OuterAncestorFail").GetBoolean());
         Assert.False(document.RootElement.GetProperty("InnerScrollableFail").GetBoolean());
+    }
+
+    [Fact]
+    public async Task ContainerRowFitCallerUsesUniqueLogicalViewportEvidence()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-ContainerInventoryScrollEvidence", "Test-ContainerRowFitDecision"],
+            """
+            $one = 'NativeSmoke;Scrolls=ContainerInventory/ScrollViewer:Viewport=790x92,Extent=790x92,Offset=0x0,Scrollable=0x0|ContainersPageViewport:Viewport=790x374,Extent=790x374,Offset=0x0,Scrollable=0x0'
+            $duplicate = 'NativeSmoke;Scrolls=ContainerInventory/ScrollViewer:Viewport=790x92,Extent=790x92,Offset=0x0,Scrollable=0x0|ContainerInventory/ScrollViewer:Viewport=790x92,Extent=790x92,Offset=0x0,Scrollable=0x0'
+            $malformed = 'NativeSmoke;Scrolls=ContainerInventory/ScrollViewer:Viewport=790x92,Extent=oops,Offset=0x0,Scrollable=0x0'
+            $nan = 'NativeSmoke;Scrolls=ContainerInventory/ScrollViewer:Viewport=790xNaN,Extent=790x92,Offset=0x0,Scrollable=0x0'
+            $missing = 'NativeSmoke;Scrolls=ContainersPageViewport:Viewport=790x374,Extent=790x374,Offset=0x0,Scrollable=0x0'
+            $e915 = Get-ContainerInventoryScrollEvidence 'NativeSmoke;Scrolls=ContainerInventory/ScrollViewer:Viewport=790x91.5,Extent=790x91.5,Offset=0x0,Scrollable=0x0'
+            $e92 = Get-ContainerInventoryScrollEvidence $one
+            $eExtent = Get-ContainerInventoryScrollEvidence 'NativeSmoke;Scrolls=ContainerInventory/ScrollViewer:Viewport=790x92,Extent=790x93,Offset=0x0,Scrollable=0x0'
+            $eScrollable = Get-ContainerInventoryScrollEvidence 'NativeSmoke;Scrolls=ContainerInventory/ScrollViewer:Viewport=790x92,Extent=790x92,Offset=0x0,Scrollable=0x1'
+            [pscustomobject]@{
+                Logical915Fail = Test-ContainerRowFitDecision 184 183 $e915.ViewportHeight $e915.ExtentHeight $e915.ScrollableHeight $true $false 92
+                Logical92Pass = Test-ContainerRowFitDecision 184 183 $e92.ViewportHeight $e92.ExtentHeight $e92.ScrollableHeight $true $false 92
+                Combined182Fail = Test-ContainerRowFitDecision 184 182 $e92.ViewportHeight $e92.ExtentHeight $e92.ScrollableHeight $true $false 92
+                MissingEntryFail = $null -eq (Get-ContainerInventoryScrollEvidence $missing)
+                DuplicateEntryFail = $null -eq (Get-ContainerInventoryScrollEvidence $duplicate)
+                MalformedEntryFail = $null -eq (Get-ContainerInventoryScrollEvidence $malformed)
+                NaNEntryFail = $null -eq (Get-ContainerInventoryScrollEvidence $nan)
+                MissingScrollEvidenceFail = Test-ContainerRowFitDecision 184 183 $e92.ViewportHeight $e92.ExtentHeight $e92.ScrollableHeight $false $false 92
+                ExtentGreaterThanViewportFail = Test-ContainerRowFitDecision 184 183 $eExtent.ViewportHeight $eExtent.ExtentHeight $eExtent.ScrollableHeight $true $false 92
+                ScrollableGreaterThanZeroFail = Test-ContainerRowFitDecision 184 183 $eScrollable.ViewportHeight $eScrollable.ExtentHeight $eScrollable.ScrollableHeight $true $false 92
+                PassingControl = Test-ContainerRowFitDecision 184 184 $e92.ViewportHeight $e92.ExtentHeight $e92.ScrollableHeight $true $false 92
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Container row caller probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var root = document.RootElement;
+        Assert.False(root.GetProperty("Logical915Fail").GetBoolean());
+        Assert.True(root.GetProperty("Logical92Pass").GetBoolean());
+        Assert.False(root.GetProperty("Combined182Fail").GetBoolean());
+        Assert.True(root.GetProperty("MissingEntryFail").GetBoolean());
+        Assert.True(root.GetProperty("DuplicateEntryFail").GetBoolean());
+        Assert.True(root.GetProperty("MalformedEntryFail").GetBoolean());
+        Assert.True(root.GetProperty("NaNEntryFail").GetBoolean());
+        Assert.False(root.GetProperty("MissingScrollEvidenceFail").GetBoolean());
+        Assert.False(root.GetProperty("ExtentGreaterThanViewportFail").GetBoolean());
+        Assert.False(root.GetProperty("ScrollableGreaterThanZeroFail").GetBoolean());
+        Assert.True(root.GetProperty("PassingControl").GetBoolean());
     }
 
     [Fact]
@@ -9618,22 +9664,25 @@ public sealed class NativeSmokeRuntimeTests
         var body = FunctionBody(source, "function Assert-DialogGeometryJourney {");
 
         Assert.Contains(
-            "$innerViewportHeightDip = [Math]::Ceiling($innerViewportRect.Height / $rowScale.Rasterization)",
+            "Get-ContainerInventoryScrollEvidence $status",
             body, StringComparison.Ordinal);
+        Assert.Contains(
+            "[System.Windows.Rect]::Intersect($rowRect, $chain.Rect)",
+            source, StringComparison.Ordinal);
         Assert.Contains(
             "Test-ContainerRowFitDecision",
             body, StringComparison.Ordinal);
         Assert.Contains(
             "$innerScrollPattern.Current.VerticallyScrollable",
             body, StringComparison.Ordinal);
-        Assert.Contains(
-            "[System.Windows.Rect]::Intersect($rowRect, $ancestorRect)",
-            body, StringComparison.Ordinal);
         Assert.DoesNotContain(
             "$viewportHeightDip -lt $requiredHeight",
             body, StringComparison.Ordinal);
         Assert.DoesNotContain(
             "$requiredHeight = [Math]::Max($headerHeight + $rowHeightDip, 92)",
+            body, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "[Math]::Ceiling($innerViewportRect.Height / $rowScale.Rasterization)",
             body, StringComparison.Ordinal);
         Assert.Contains(
             "$inspectorTopElement = Wait-ForUi { By-Id 'ContainerInspectorId' }",
