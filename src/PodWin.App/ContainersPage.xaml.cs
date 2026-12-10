@@ -43,6 +43,7 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
     private FontIcon? emptyStateIcon;
     private Thickness emptyStatePadding;
     private double emptyStateSpacing;
+    private bool staleRevealPending;
     private readonly ResettableObservableCollection<ContainerSummary> displayedRows = [];
     private readonly ConditionalWeakTable<Border, Microsoft.UI.Xaml.Style> statePillStyles = new();
     private readonly ConditionalWeakTable<Ellipse, Microsoft.UI.Xaml.Style> stateDotStyles = new();
@@ -59,7 +60,7 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         RefreshFocusReturn.Attach(RefreshButton);
         ContainersPageViewport.SizeChanged += (_, _) => UpdatePageLayout();
         ContainersControlsViewport.SizeChanged += (_, _) => UpdatePageLayout();
-        ContainerStatusPanel.SizeChanged += (_, _) => UpdatePageLayout();
+        ContainerStatusPanel.SizeChanged += ContainerStatusPanel_SizeChanged;
         ContainerContentLayout.SizeChanged += (_, _) => UpdatePageLayout();
         ContainerInventoryHeader.SizeChanged += (_, _) => UpdatePageLayout();
         ContainerSelectionActions.SizeChanged += (_, _) =>
@@ -88,6 +89,7 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         ApplyStatePillAppearances();
         UpdateRealizedRowAccessibility();
         ScheduleStaleWarningAnnouncement();
+        ScheduleStaleRowReveal();
         UpdatePageLayout();
         UpdateEmptyStateAnatomy();
     }
@@ -205,6 +207,54 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         UpdateEmptyStateAnatomy();
     }
 
+    private void ContainerStatusPanel_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdatePageLayout();
+        ScheduleStaleRowReveal();
+    }
+
+    private void ScheduleStaleRowReveal()
+    {
+        if (staleRevealPending || ViewModel is null || !ViewModel.IsSnapshotStale)
+            return;
+        staleRevealPending = true;
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            staleRevealPending = false;
+            RevealStaleFirstRow();
+        });
+    }
+
+    private void RevealStaleFirstRow()
+    {
+        if (!IsLoaded || !ViewModel.IsSnapshotStale ||
+            ContainersStaleSnapshotWarning.Visibility != Visibility.Visible ||
+            !ContainersStaleSnapshotWarning.IsOpen)
+            return;
+
+        ContainersPageViewport.UpdateLayout();
+        FrameworkElement? firstRow = null;
+        if (ContainerList.ItemsPanelRoot is { } itemsPanel)
+            firstRow = itemsPanel.Children.OfType<FrameworkElement>()
+                .FirstOrDefault(row => row.ActualHeight > 0);
+        if (firstRow is null || ContainersStaleSnapshotWarning.ActualHeight <= 0)
+            return;
+
+        var warningTop = ContainersStaleSnapshotWarning
+            .TransformToVisual(ContainersPageViewport).TransformPoint(new Point()).Y;
+        var rowTop = firstRow.TransformToVisual(ContainersPageViewport).TransformPoint(new Point()).Y;
+        var target = ContainersStaleRevealPolicy.CalculateTargetOffset(
+            ContainersPageViewport.ActualHeight,
+            ContainersPageViewport.ExtentHeight,
+            ContainersPageViewport.VerticalOffset,
+            warningTop,
+            ContainersStaleSnapshotWarning.ActualHeight,
+            rowTop,
+            firstRow.ActualHeight);
+        if (target is double offset)
+            ContainersPageViewport.ChangeView(null, offset, null, true);
+    }
+
     private void Inventory_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(ViewModel.SearchText) or nameof(ViewModel.OnlyRunning) or
@@ -231,6 +281,8 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             ApplyStatePillAppearances();
             UpdateRealizedRowAccessibility();
         }
+        if (e.PropertyName == nameof(ViewModel.IsSnapshotStale))
+            ScheduleStaleRowReveal();
         if (e.PropertyName is nameof(ViewModel.Items) or nameof(ViewModel.InventoryState))
         {
             SetActionStatus("");
