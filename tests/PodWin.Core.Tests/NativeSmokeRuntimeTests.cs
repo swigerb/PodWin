@@ -2190,6 +2190,30 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task ContainerRowFitDecisionAllowsOnePixelDpiRoundingButRejectsClipping()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-ContainerRowFitDecision"],
+            """
+            [pscustomobject]@{
+                RoundingPass = Test-ContainerRowFitDecision 184 183 92 92 92 $false @(183, 183)
+                OnePixelViewportFail = Test-ContainerRowFitDecision 184 182 91.5 91.5 92 $false @(182, 182)
+                ShortViewportFail = Test-ContainerRowFitDecision 184 132 66 66 92 $false @(132, 132)
+                OuterAncestorFail = Test-ContainerRowFitDecision 184 183 92 92 92 $false @(183, 182)
+                InnerScrollableFail = Test-ContainerRowFitDecision 184 183 92 184 92 $true @(183, 183)
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Container row fit decision failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("RoundingPass").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("OnePixelViewportFail").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("ShortViewportFail").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("OuterAncestorFail").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("InnerScrollableFail").GetBoolean());
+    }
+
+    [Fact]
     public void MinimumDisplayPreflightCoversOnlyTheDocumentedLargeJourneys()
     {
         var source = File.ReadAllText(Path.Combine(
@@ -9228,7 +9252,19 @@ public sealed class NativeSmokeRuntimeTests
         var body = FunctionBody(source, "function Assert-DialogGeometryJourney {");
 
         Assert.Contains(
-            "$requiredHeight = [Math]::Max($rowHeightDip, 92)",
+            "$innerViewportHeightDip = [Math]::Ceiling($innerViewportRect.Height / $rowScale.Rasterization)",
+            body, StringComparison.Ordinal);
+        Assert.Contains(
+            "Test-ContainerRowFitDecision",
+            body, StringComparison.Ordinal);
+        Assert.Contains(
+            "$innerScrollPattern.Current.VerticallyScrollable",
+            body, StringComparison.Ordinal);
+        Assert.Contains(
+            "[System.Windows.Rect]::Intersect($rowRect, $ancestorRect)",
+            body, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "$viewportHeightDip -lt $requiredHeight",
             body, StringComparison.Ordinal);
         Assert.DoesNotContain(
             "$requiredHeight = [Math]::Max($headerHeight + $rowHeightDip, 92)",

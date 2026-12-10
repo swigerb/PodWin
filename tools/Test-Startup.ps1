@@ -2490,6 +2490,37 @@ function Assert-ContainerRowHeight(
     $heightDip
 }
 
+function Test-ContainerRowFitDecision(
+    [double] $RowHeightPx,
+    [double] $InnerViewportHeightPx,
+    [double] $InnerViewportHeightDip,
+    [double] $InnerExtentHeightDip,
+    [double] $RowHeightDip,
+    [bool] $InnerVerticallyScrollable,
+    [double[]] $IntersectionHeightsPx
+) {
+    if ($RowHeightPx -le 0 -or $InnerViewportHeightPx -le 0 -or
+        $InnerViewportHeightDip -le 0 -or $InnerExtentHeightDip -le 0 -or
+        $RowHeightDip -le 0) {
+        return $false
+    }
+    foreach ($intersectionHeightPx in $IntersectionHeightsPx) {
+        if ($intersectionHeightPx -lt $RowHeightPx - 1) {
+            return $false
+        }
+    }
+    if ($IntersectionHeightsPx.Count -eq 0) {
+        return $false
+    }
+    if ($InnerVerticallyScrollable) {
+        return $false
+    }
+    if ($InnerViewportHeightDip -lt [Math]::Max($RowHeightDip, 92)) {
+        return $false
+    }
+    $InnerViewportHeightDip -ge $InnerExtentHeightDip
+}
+
 function Assert-DisabledButton([string] $Id, [string] $FailureMessage) {
     # Refresh is declared on ContainersPage, not hidden when disconnected.
     $button = Wait-ForUi { By-Id $Id } "$Id before checking disabled state"
@@ -14355,14 +14386,71 @@ function Assert-DialogGeometryJourney {
         $null = Assert-ContainerRowHeight $row $rowScale.Rasterization $rowScale.Text $State $Theme
         if (($MinimumSize -or $DialogGeometry) -and $rowScale.Text -ge 2) {
             $rowHeightDip = $rowRect.Height / $rowScale.Rasterization
-            $viewportHeightDip = $viewport.Height / $rowScale.Rasterization
-            $requiredHeight = [Math]::Max($rowHeightDip, 92)
-            if ($viewportHeightDip -lt $requiredHeight) {
-                throw (('The 900x640 Text200 inventory list viewport is {0:F1} DIP; required at least ' +
-                    '{1:F1} DIP (realized row, minimum 92).') -f $viewportHeightDip, $requiredHeight)
+            $innerViewer = $viewers[0]
+            $innerViewportRect = $innerViewer.Current.BoundingRectangle
+            $innerViewportHeightDip = [Math]::Ceiling($innerViewportRect.Height / $rowScale.Rasterization)
+            $innerScrollable = $false
+            $innerVerticalViewSize = 100
+            $innerScrollPattern = $null
+            if ($innerViewer.TryGetCurrentPattern(
+                [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $innerScrollPattern)) {
+                $innerScrollable = $innerScrollPattern.Current.VerticallyScrollable
+                $innerVerticalViewSize = $innerScrollPattern.Current.VerticalViewSize
+            }
+            $innerExtentHeightDip = if (-not $innerScrollable) {
+                $innerViewportHeightDip
+            } elseif ($innerVerticalViewSize -gt 0 -and $innerVerticalViewSize -le 100) {
+                $innerViewportHeightDip * 100 / $innerVerticalViewSize
+            } else {
+                $innerViewportHeightDip
+            }
+            $intersectionHeights = [System.Collections.Generic.List[double]]::new()
+            $ancestorRectsPx = [System.Collections.Generic.List[string]]::new()
+            $scrollPatternValues = [System.Collections.Generic.List[string]]::new()
+            foreach ($ancestorViewer in $viewers) {
+                $ancestorRect = $ancestorViewer.Current.BoundingRectangle
+                $intersection = [System.Windows.Rect]::Intersect($rowRect, $ancestorRect)
+                $intersectionHeightPx = if ($intersection.IsEmpty) { 0 } else { $intersection.Height }
+                $intersectionHeights.Add($intersectionHeightPx)
+                [void] $ancestorRectsPx.Add((('{0};{1};{2};{3};{4};{5}' -f
+                    $ancestorRect.Left, $ancestorRect.Top, $ancestorRect.Width,
+                    $ancestorRect.Height, $ancestorRect.Right, $ancestorRect.Bottom)))
+                $ancestorScrollPattern = $null
+                $ancestorVerticallyScrollable = $false
+                $ancestorVerticalViewSize = 0
+                if ($ancestorViewer.TryGetCurrentPattern(
+                    [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $ancestorScrollPattern)) {
+                    $ancestorVerticallyScrollable = $ancestorScrollPattern.Current.VerticallyScrollable
+                    $ancestorVerticalViewSize = $ancestorScrollPattern.Current.VerticalViewSize
+                }
+                [void] $scrollPatternValues.Add((('{0};{1}' -f
+                    ([Convert]::ToInt32($ancestorVerticallyScrollable)),
+                    $ancestorVerticalViewSize)))
+            }
+            $innerIntersection = [System.Windows.Rect]::Intersect($rowRect, $innerViewportRect)
+            $innerIntersectionHeightPx = if ($innerIntersection.IsEmpty) { 0 } else { $innerIntersection.Height }
+            $fits = Test-ContainerRowFitDecision `
+                $rowRect.Height $innerViewportRect.Height $innerViewportHeightDip `
+                $innerExtentHeightDip $rowHeightDip $innerScrollable $intersectionHeights.ToArray()
+            if (-not $fits) {
+                [Console]::Error.WriteLine((('{0};{1};{2};{3};{4};{5};{6};{7};{8};{9};{10};{11};{12};{13};{14};{15};{16};{17};{18};{19};{20};{21};{22};{23};{24};{25};{26};{27}' -f
+                    $rowScale.Rasterization, $rowScale.Text,
+                    $rowRect.Left, $rowRect.Top, $rowRect.Width, $rowRect.Height, $rowRect.Right, $rowRect.Bottom,
+                    $innerViewportRect.Left, $innerViewportRect.Top, $innerViewportRect.Width, $innerViewportRect.Height,
+                    $innerViewportRect.Right, $innerViewportRect.Bottom,
+                    $innerIntersectionHeightPx,
+                    $rowHeightDip, $innerViewportHeightDip, $innerExtentHeightDip,
+                    ([Convert]::ToInt32($innerScrollable)), $innerVerticalViewSize,
+                    ([Math]::Max($rowHeightDip, 92)),
+                    ($intersectionHeights -join ';'),
+                    ($ancestorRectsPx -join '|'),
+                    ($scrollPatternValues -join '|'),
+                    $innerViewportHeightDip, $innerExtentHeightDip,
+                    $rowRect.Height, $innerViewportRect.Height)))
+                throw "Light container row is not fully visible in the inner container-list viewport ($State, $Theme)."
             }
             Write-Host ('MEASURED: Text200 inventory list viewport={0:F1} DIP row={1:F1} DIP required={2:F1} DIP' -f `
-                $viewportHeightDip, $rowHeightDip, $requiredHeight)
+                ($innerViewportHeightDip - 0), $rowHeightDip, ([Math]::Max($rowHeightDip, 92)))
         }
         Write-Host ('MEASURED: container row fit state={0} theme={1} viewport={2:F1} row={3:F1}' -f
             $State, $Theme, $viewport.Height, $rowRect.Height)
