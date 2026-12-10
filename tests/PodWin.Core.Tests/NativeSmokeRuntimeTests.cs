@@ -9220,6 +9220,30 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void DialogGeometryHarnessMeasuresTheListAndInspectorViewportsPrecisely()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            .ReplaceLineEndings("\n");
+        var body = FunctionBody(source, "function Assert-DialogGeometryJourney {");
+
+        Assert.Contains(
+            "$requiredHeight = [Math]::Max($rowHeightDip, 92)",
+            body, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "$requiredHeight = [Math]::Max($headerHeight + $rowHeightDip, 92)",
+            body, StringComparison.Ordinal);
+        Assert.Contains(
+            "$inspector = Wait-ForUi { By-Id 'ContainerInspector' }",
+            body, StringComparison.Ordinal);
+        Assert.Contains(
+            "$inspectorHeight = [Math]::Max(0, $visibleBottom - $visibleTop)",
+            body, StringComparison.Ordinal);
+        Assert.DoesNotContain("$($viewportHeightDip:F1)", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("$($inspectorHeight:F1)", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ConnectedOwnerJourneysUseHealthyFooterAndStaleStoppedProjection()
     {
         var source = File.ReadAllText(Path.Combine(
@@ -10816,6 +10840,15 @@ public sealed class NativeSmokeRuntimeTests
             @"Assert-ImageRealizedRowMinimum \$imageList \d+ '[^']+'",
             RegexOptions.CultureInvariant));
         Assert.DoesNotContain("LargeInventory Images Text200", source, StringComparison.Ordinal);
+        var largeInventory = FunctionBody(source, "function Assert-LargeInventory {");
+        var imagesStart = largeInventory.IndexOf(
+            "$script:phase = 'images unchanged refresh retention'",
+            StringComparison.Ordinal);
+        Assert.True(imagesStart >= 0, "The Images region of Assert-LargeInventory was not found.");
+        Assert.DoesNotContain(
+            "900x640 Text200",
+            largeInventory[imagesStart..],
+            StringComparison.Ordinal);
     }
 
     [Fact]

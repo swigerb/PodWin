@@ -14318,17 +14318,15 @@ function Assert-DialogGeometryJourney {
         $rowScale = Get-NativeScale
         $null = Assert-ContainerRowHeight $row $rowScale.Rasterization $rowScale.Text $State $Theme
         if (($MinimumSize -or $DialogGeometry) -and $rowScale.Text -ge 2) {
-            $header = By-Id 'ContainerInventoryHeader'
-            if (-not $header) { throw 'ContainerInventoryHeader is required for the 900x640 Text200 inventory measurement.' }
-            $headerHeight = $header.Current.BoundingRectangle.Height / $rowScale.Rasterization
             $rowHeightDip = $rowRect.Height / $rowScale.Rasterization
             $viewportHeightDip = $viewport.Height / $rowScale.Rasterization
-            $requiredHeight = [Math]::Max($headerHeight + $rowHeightDip, 92)
+            $requiredHeight = [Math]::Max($rowHeightDip, 92)
             if ($viewportHeightDip -lt $requiredHeight) {
-                throw "The 900x640 Text200 inventory viewport is $($viewportHeightDip:F1) DIP; required at least $($requiredHeight:F1) DIP (header + row, minimum 92)."
+                throw (('The 900x640 Text200 inventory list viewport is {0:F1} DIP; required at least ' +
+                    '{1:F1} DIP (realized row, minimum 92).') -f $viewportHeightDip, $requiredHeight)
             }
-            Write-Host ('MEASURED: Text200 inventory viewport={0:F1} DIP header={1:F1} DIP row={2:F1} DIP required={3:F1} DIP' -f `
-                $viewportHeightDip, $headerHeight, $rowHeightDip, $requiredHeight)
+            Write-Host ('MEASURED: Text200 inventory list viewport={0:F1} DIP row={1:F1} DIP required={2:F1} DIP' -f `
+                $viewportHeightDip, $rowHeightDip, $requiredHeight)
         }
         Write-Host ('MEASURED: container row fit state={0} theme={1} viewport={2:F1} row={3:F1}' -f
             $State, $Theme, $viewport.Height, $rowRect.Height)
@@ -15013,11 +15011,18 @@ $assertSelectionBesideList = {
         $scale = Get-NativeScale
         if ($scale.Text -ge 2) {
             $inspectorViewport = Wait-ForUi { By-Id 'ContainerSelectionViewport' } 'the Text200 narrow selection viewport'
-            $inspectorHeight = $inspectorViewport.Current.BoundingRectangle.Height / $scale.Rasterization
+            $inspector = Wait-ForUi { By-Id 'ContainerInspector' } 'the Text200 narrow container inspector'
+            $viewportRect = $inspectorViewport.Current.BoundingRectangle
+            $inspectorRect = $inspector.Current.BoundingRectangle
+            $visibleTop = [Math]::Max($viewportRect.Top, $inspectorRect.Top)
+            $visibleBottom = [Math]::Min($viewportRect.Bottom, $inspectorRect.Bottom)
+            $inspectorHeight = [Math]::Max(0, $visibleBottom - $visibleTop) / $scale.Rasterization
             if ($inspectorHeight -lt 96) {
-                throw "The Text200 narrow ContainerSelectionViewport is $($inspectorHeight:F1) DIP; required at least 96 DIP."
+                throw ('The visible Text200 narrow ContainerInspector is {0:F1} DIP; required at least 96 DIP.' -f
+                    $inspectorHeight)
             }
-            Write-Host ('MEASURED: Text200 narrow selection viewport={0:F1} DIP required=96 DIP' -f $inspectorHeight)
+            Write-Host ('MEASURED: Text200 narrow container inspector visible height={0:F1} DIP required=96 DIP' -f
+                $inspectorHeight)
         }
     }
     if ($arrangement -eq 'Wide') {
