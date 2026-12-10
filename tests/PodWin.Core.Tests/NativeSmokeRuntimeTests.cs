@@ -2190,6 +2190,28 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task TextFitDecisionSeparatesGenuineClippingFromTrimmedRangeOverflow()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-TextFitDecision"],
+            """
+            [pscustomobject]@{
+                GenuineOverflow = Test-TextFitDecision 1148 702 1505 1229 1148 1032 1514 1098 1148 1032 1514 1098 0
+                TrimmedRangeHypothesis = Test-TextFitDecision 1148 702 1505 1229 1148 1032 1514 1098 1148 1032 1505 1098 1
+                OnePixelRoundingPass = Test-TextFitDecision 1148 702 1505 1229 1148 1032 1506 1098 1148 1032 1506 1098 0
+                BeyondOnePixelRoundingFail = Test-TextFitDecision 1148 702 1505 1229 1148 1032 1506.1 1098 1148 1032 1506.1 1098 0
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Text fit decision failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.False(document.RootElement.GetProperty("GenuineOverflow").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("TrimmedRangeHypothesis").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("OnePixelRoundingPass").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("BeyondOnePixelRoundingFail").GetBoolean());
+    }
+
+    [Fact]
     public async Task ContainerRowFitDecisionAllowsOnePixelDpiRoundingButRejectsClipping()
     {
         var run = await RunExtractedHarnessFunctionsAsync(

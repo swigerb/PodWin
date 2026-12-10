@@ -7719,11 +7719,51 @@ function Assert-ContainerActions {
     Write-Host "PASS: Stop and Delete dialogs canceled with zero container mutations; $trace"
 }
 
+function Test-TextFitDecision(
+   [double] $ElementLeft,
+   [double] $ElementTop,
+   [double] $ElementRight,
+   [double] $ElementBottom,
+   [double] $RawLeft,
+   [double] $RawTop,
+   [double] $RawRight,
+   [double] $RawBottom,
+   [double] $TrimmedLeft,
+   [double] $TrimmedTop,
+   [double] $TrimmedRight,
+   [double] $TrimmedBottom,
+   [int] $TrailingWhitespaceCount
+) {
+   if ($ElementRight -le $ElementLeft -or $ElementBottom -le $ElementTop -or
+       $RawRight -le $RawLeft -or $RawBottom -le $RawTop -or
+       $TrimmedRight -le $TrimmedLeft -or $TrimmedBottom -le $TrimmedTop) {
+       return $false
+   }
+
+   $roundingTolerancePx = 1
+   $trimmedOverflow = ($TrimmedLeft -lt $ElementLeft - $roundingTolerancePx -or
+       $TrimmedRight -gt $ElementRight + $roundingTolerancePx -or
+       $TrimmedTop -lt $ElementTop - $roundingTolerancePx -or
+       $TrimmedBottom -gt $ElementBottom + $roundingTolerancePx)
+   if ($trimmedOverflow) {
+       return $false
+   }
+   if ($TrailingWhitespaceCount -gt 0) {
+       return $true
+   }
+
+   $rawOverflow = ($RawLeft -lt $ElementLeft - $roundingTolerancePx -or
+       $RawRight -gt $ElementRight + $roundingTolerancePx -or
+       $RawTop -lt $ElementTop - $roundingTolerancePx -or
+       $RawBottom -gt $ElementBottom + $roundingTolerancePx)
+   return -not $rawOverflow
+}
+
 function Assert-TextElementFits($Element, [string] $Label) {
     $pattern = $null
     if (-not $Element.TryGetCurrentPattern(
         [System.Windows.Automation.TextPattern]::Pattern, [ref] $pattern)) {
-        throw "$Label does not expose TextPattern."
+        throw "Text layout element does not expose TextPattern."
     }
     $rectangles = @($pattern.DocumentRange.GetBoundingRectangles() |
         Where-Object { -not $_.IsEmpty })
@@ -7732,20 +7772,49 @@ function Assert-TextElementFits($Element, [string] $Label) {
         $text = Read-ElementText $Element
         if ([string]::IsNullOrWhiteSpace($text) -or $bounds.IsEmpty -or
             $bounds.Width -le 0 -or $bounds.Height -le 0 -or $Element.Current.IsOffscreen) {
-            throw "$Label rendered no visible text lines."
+            throw "Text layout element rendered no visible text lines."
         }
-        Write-Host "MEASURED: $Label complete UIA text='$text' bounds=$bounds; line rectangles unavailable for the wrapped provider."
+        Write-Host ("MEASURED: TextRange; Element={0}; RawRange=<unavailable>; TrimmedRange=<unavailable>; TrailingWhitespaceCount=0" -f $bounds)
         return
     }
-    foreach ($rectangle in $rectangles) {
-        if ($rectangle.IsEmpty -or $rectangle.Width -le 0 -or $rectangle.Height -le 0 -or
-            $rectangle.Left -lt $bounds.Left - 8 -or $rectangle.Right -gt $bounds.Right + 8 -or
-            $rectangle.Top -lt $bounds.Top - 8 -or $rectangle.Bottom -gt $bounds.Bottom + 8) {
-            [Console]::Error.WriteLine("TextFitFailed; Label=$Label; Element=$bounds; Line=$rectangle")
-            throw "$Label text is clipped or overflows its layout bounds."
+
+    $documentText = $pattern.DocumentRange.GetText(-1)
+    $trimmedText = $documentText.TrimEnd()
+    $trailingWhitespaceCount = [Math]::Max(0, $documentText.Length - $trimmedText.Length)
+    $trimmedRange = $pattern.DocumentRange.Clone()
+    if ($trailingWhitespaceCount -gt 0) {
+        $trimmedRange.MoveEndpointByUnit(
+            [System.Windows.Automation.Text.TextPatternRangeEndpoint]::End,
+            [System.Windows.Automation.Text.TextUnit]::Character,
+            -$trailingWhitespaceCount)
+    }
+    $trimmedRectangles = @($trimmedRange.GetBoundingRectangles() |
+        Where-Object { -not $_.IsEmpty })
+
+    for ($i = 0; $i -lt $rectangles.Count; $i++) {
+        $rectangle = $rectangles[$i]
+        $trimmedRectangle = if ($i -lt $trimmedRectangles.Count) {
+            $trimmedRectangles[$i]
+        } else {
+            $rectangle
+        }
+
+        $fits = Test-TextFitDecision `
+            $bounds.Left $bounds.Top $bounds.Right $bounds.Bottom `
+            $rectangle.Left $rectangle.Top $rectangle.Right $rectangle.Bottom `
+            $trimmedRectangle.Left $trimmedRectangle.Top `
+            $trimmedRectangle.Right $trimmedRectangle.Bottom `
+            $trailingWhitespaceCount
+        Write-Host ("MEASURED: TextRange; Element={0}; RawRange={1}; TrimmedRange={2}; TrailingWhitespaceCount={3}" -f
+            $bounds, $rectangle, $trimmedRectangle, $trailingWhitespaceCount)
+        if (-not $fits) {
+            [Console]::Error.WriteLine(("TextFitFailed; Element={0}; RawRange={1}; TrimmedRange={2}; TrailingWhitespaceCount={3}" -f
+                $bounds, $rectangle, $trimmedRectangle, $trailingWhitespaceCount))
+            throw "Text layout range exceeds the element bounds."
         }
     }
-    Write-Host "MEASURED: $Label text lines=$($rectangles.Count) fit=$bounds"
+    Write-Host ("PASS: TextRange; Element={0}; RawRanges={1}; TrimmedRanges={2}; TrailingWhitespaceCount={3}" -f
+        $bounds, $rectangles.Count, $trimmedRectangles.Count, $trailingWhitespaceCount)
 }
 
 function Assert-NativeSmokeTextLayoutProbe(
@@ -7999,7 +8068,7 @@ function Assert-PseudoLocaleContainerDetails {
     }
     catch {
         [Console]::Error.WriteLine(
-            "H2cPseudoLocaleLogsFailed; Error=$($_.Exception.Message)")
+            "H2cPseudoLocaleLogsFailed")
         throw
     }
     Assert-Calls 2 $trace
