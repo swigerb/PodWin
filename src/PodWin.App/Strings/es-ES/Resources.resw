@@ -4928,9 +4928,6 @@ Puertos: {5}</value>
   <data name="OperationFailedIo" xml:space="preserve">
     <value>PodWin no pudo completar la operación de entrada o salida. Elija Detectar y vuelva a conectarse a la sesión exacta antes de volver a intentarlo.</value>
   </data>
-  <data name="OperationFailedQualificationSession" xml:space="preserve">
-    <value>Este candidato de calificación solo acepta nombres de sesión que comiencen por podwin-qual92-. Cree o elija esa sesión desechable exacta y vuelva a conectarse.</value>
-  </data>
   <data name="OperationFailedWindows" xml:space="preserve">
     <value>Windows no pudo completar la operación. Revise la instalación del runtime y elija Detectar antes de volver a intentarlo.</value>
   </data>

@@ -45,9 +45,6 @@ public static class RuntimeCapabilities
     private const int imagePullMaxPatch = 5;
     private const int volumeRemoveMaxPatch = 5;
     private const int sandboxMaxPatch = 5;
-#if PODWIN_QUAL_IMAGE305
-    private const int qualificationImageRemoveMaxPatch = 5;
-#endif
     private static readonly HashSet<int> reviewedWslc305WindowsBuilds =
         new HashSet<int> { 26100, 26200, 26300 };
     private static readonly HashSet<int> wslc305OnlySdkWindowsBuilds =
@@ -134,9 +131,6 @@ public static class RuntimeCapabilities
     }
 
     private static int MaxPatch(RuntimeOperation operation) =>
-#if PODWIN_QUAL_IMAGE305
-        operation == RuntimeOperation.ImageRemove ? qualificationImageRemoveMaxPatch :
-#endif
         operation == RuntimeOperation.VolumeRemove ? volumeRemoveMaxPatch :
         IsCliReadOperation(operation) ? cliReadMaxPatch :
         IsImagePullOperation(operation) ? imagePullMaxPatch :
@@ -195,11 +189,6 @@ public static class RuntimeCapabilities
             reasons.Add(operation == RuntimeOperation.VolumeRemove
                 ? "WSLc 3.0.5 volume removal is unverified on this OS build; only builds 26100, 26200 and 26300 have reviewed evidence."
                 : "WSLc 3.0.5 CLI reads are unverified on this OS build; only builds 26100, 26200 and 26300 have reviewed evidence.");
-#if PODWIN_QUAL_IMAGE305
-        if (operation == RuntimeOperation.ImageRemove && versionReason is null &&
-            IsPatch5(context.ClientVersion) && context.WindowsBuild != 26300)
-            reasons.Add("WSLc 3.0.5 image removal is under owner qualification on OS build 26300 only.");
-#endif
         return new(operation, route, reasons.AsReadOnly());
     }
 

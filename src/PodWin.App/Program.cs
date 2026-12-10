@@ -19,7 +19,7 @@ internal static class Program
     [STAThread]
     private static void Main()
     {
-#if PODWIN_DIRECT && !PODWIN_UI_SMOKE && !PODWIN_QUAL_IMAGE305
+#if PODWIN_DIRECT && !PODWIN_UI_SMOKE
         Velopack.VelopackApp.Build()
             .SetAutoApplyOnStartup(false)
             .OnBeforeUninstallFastCallback(static _ => RemoveOwnedStartupValue())
@@ -28,7 +28,7 @@ internal static class Program
         StartApplication();
     }
 
-#if PODWIN_DIRECT && !PODWIN_UI_SMOKE && !PODWIN_QUAL_IMAGE305
+#if PODWIN_DIRECT && !PODWIN_UI_SMOKE
     // Velopack runs this in a short-lived, windowless uninstall process and exits right after it.
     private static void RemoveOwnedStartupValue() =>
         _ = new DirectStartup.DirectStartupUninstallCleanup(
@@ -74,8 +74,6 @@ internal static class Program
                 Environment.GetCommandLineArgs().Contains(NativeSmokeRuntime.SingleInstanceArgument, StringComparer.Ordinal)
                     ? "PodWin.NativeSmoke.SingleInstance"
                     : $"PodWin.NativeSmoke.{Environment.ProcessId}"
-#elif PODWIN_QUAL_IMAGE305
-                Qualification92SessionAdmission.SingleInstanceKey
 #elif PODWIN_DIRECT
                 "PodWin.Direct"
 #else

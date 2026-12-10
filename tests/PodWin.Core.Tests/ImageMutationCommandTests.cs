@@ -59,11 +59,7 @@ public sealed class ImageMutationCommandTests
     [Theory]
     [InlineData("3.0.3", 26300, RuntimeArchitecture.X64, true)]
     [InlineData("3.0.4", 22621, RuntimeArchitecture.X64, true)]
-#if PODWIN_QUAL_IMAGE305
-    [InlineData("3.0.5", 26300, RuntimeArchitecture.X64, true)]
-#else
     [InlineData("3.0.5", 26300, RuntimeArchitecture.X64, false)]
-#endif
     [InlineData(null, 26300, RuntimeArchitecture.X64, false)]
     [InlineData("3.0.4", 22620, RuntimeArchitecture.X64, false)]
     [InlineData("3.0.4", 26300, RuntimeArchitecture.Arm64, false)]

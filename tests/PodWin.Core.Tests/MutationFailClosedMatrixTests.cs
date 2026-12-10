@@ -185,18 +185,10 @@ public sealed class MutationFailClosedMatrixTests
         Assert.Throws<NotSupportedException>(() =>
             NetworkMutationCommandBuilder.BuildRemove(
                 session, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", context));
-#if PODWIN_QUAL_IMAGE305
-        Assert.Equal(["--session", "owned", "image", "remove",
-                "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "--no-prune"],
-            ImageMutationCommandBuilder.BuildRemove(
-                session, "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                false, context));
-#else
         Assert.Throws<NotSupportedException>(() =>
             ImageMutationCommandBuilder.BuildRemove(
                 session, "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
                 false, context));
-#endif
     }
 
     [Fact]

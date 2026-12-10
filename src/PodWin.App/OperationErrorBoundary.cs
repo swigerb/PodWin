@@ -15,9 +15,6 @@ internal static class OperationErrorBoundary
     {
         var key = failure switch
         {
-#if PODWIN_QUAL_IMAGE305
-            Qualification92SessionAdmissionException => "OperationFailedQualificationSession",
-#endif
             FileNotFoundException or DirectoryNotFoundException or Win32Exception { NativeErrorCode: 2 or 3 } =>
                 "OperationFailedUnavailable",
             UnauthorizedAccessException or Win32Exception { NativeErrorCode: 5 } => "OperationFailedAccessDenied",

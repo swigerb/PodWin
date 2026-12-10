@@ -26,8 +26,4 @@
     <Product>PodWin</Product>
     <Copyright>Copyright (c) 2026 PodWin contributors</Copyright>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)' == 'Qualification'">
-    <DefineConstants>$(DefineConstants);PODWIN_QUAL_IMAGE305</DefineConstants>
-    <Optimize>true</Optimize>
-  </PropertyGroup>
 </Project>

@@ -69,8 +69,6 @@
     <Compile Include="..\..\src\PodWin.App\ContainerRowText.cs" Link="ContainerRowText.cs" />
     <Compile Include="..\..\src\PodWin.App\FocusRestoration.cs" Link="FocusRestoration.cs" />
     <Compile Include="..\..\src\PodWin.App\OperationErrorBoundary.cs" Link="OperationErrorBoundary.cs" />
-    <Compile Include="..\..\src\PodWin.App\ConnectionDialogsHost.cs" Link="ConnectionDialogsHost.cs" />
-    <Compile Include="..\..\src\PodWin.App\Qualification92Isolation.cs" Link="Qualification92Isolation.cs" />
     <None Include="..\..\src\PodWin.App\MainWindow.xaml" Link="ShellSource\MainWindow.xaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\PodWin.App\MainWindow.xaml.cs" Link="ShellSource\MainWindow.xaml.cs" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\PodWin.App\OperationErrorBoundary.cs;..\..\src\PodWin.App\ContentDialogPresenter.cs"

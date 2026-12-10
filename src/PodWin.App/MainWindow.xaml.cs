@@ -159,11 +159,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 #if PODWIN_UI_SMOKE
                 NativeSmokeRuntime.Instance,
 #else
-#if PODWIN_QUAL_IMAGE305
-                new Qualification92UpdateBackend(),
-#else
                 new DirectUpdates.VelopackUpdateBackend(),
-#endif
 #endif
                 this, PrepareUpdateRestartAsync, Close, () => !sessionFlow.IsBusy),
             CreateStartupViewModel = confirmation => new(strings, startupRegistration, startupCommands, confirmation)

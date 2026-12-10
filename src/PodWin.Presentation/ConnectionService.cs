@@ -21,20 +21,7 @@ public sealed class ConnectionService(WslcClient client, IConnectionDialogs dial
     public async Task<Inventory?> ConnectAsync(RuntimeSession session, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        bool accepted;
-#if PODWIN_QUAL_IMAGE305
-        try
-        {
-            accepted = await dialogs.ConfirmConnectionAsync(session, cancellationToken);
-        }
-        catch (Qualification92SessionAdmissionException)
-        {
-            Disconnect();
-            throw;
-        }
-#else
-        accepted = await dialogs.ConfirmConnectionAsync(session, cancellationToken);
-#endif
+        var accepted = await dialogs.ConfirmConnectionAsync(session, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (!accepted)
             return null;
