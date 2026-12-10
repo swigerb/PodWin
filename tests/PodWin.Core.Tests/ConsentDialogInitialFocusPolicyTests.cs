@@ -93,6 +93,103 @@ public sealed class ConsentDialogInitialFocusPolicyTests
             elapsedSinceOpened: TimeSpan.Zero, closeWasFocusedOnce: true));
     }
 
+    [Theory]
+    [InlineData(ConsentDialogFocus.None)]
+    [InlineData(ConsentDialogFocus.Dialog)]
+    [InlineData(ConsentDialogFocus.Content)]
+    [InlineData(ConsentDialogFocus.Elsewhere)]
+    public void WithinSettlingWindowSequentialRestoreMovesToClose(
+        ConsentDialogFocus focus)
+    {
+        var firstMove = ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
+            opened: true, closing: false, closed: false, canceled: false,
+            userInteracted: false, focusAssertions: 0, focus,
+            elapsedSinceOpened: TimeSpan.FromMilliseconds(749),
+            closeWasFocusedOnce: false);
+        Assert.True(firstMove);
+
+        var sequentialRestore = ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
+            opened: true, closing: false, closed: false, canceled: false,
+            userInteracted: false, focusAssertions: 1, focus,
+            elapsedSinceOpened: TimeSpan.FromMilliseconds(749),
+            closeWasFocusedOnce: true);
+        Assert.True(sequentialRestore);
+    }
+
+    [Theory]
+    [InlineData(ConsentDialogFocus.None)]
+    [InlineData(ConsentDialogFocus.Dialog)]
+    [InlineData(ConsentDialogFocus.Content)]
+    [InlineData(ConsentDialogFocus.Close)]
+    [InlineData(ConsentDialogFocus.Footer)]
+    [InlineData(ConsentDialogFocus.Elsewhere)]
+    public void AfterSettlingWindowNoProgrammaticRestoreForAnyFocus(
+        ConsentDialogFocus focus)
+    {
+        Assert.False(ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
+            opened: true, closing: false, closed: false, canceled: false,
+            userInteracted: false, focusAssertions: 0, focus,
+            elapsedSinceOpened: ConsentDialogInitialFocusPolicy.InitialFocusSettlingWindow +
+                TimeSpan.FromTicks(1),
+            closeWasFocusedOnce: true));
+    }
+
+    [Fact]
+    public void IntentionalFooterFocusIsNotPulledBackAfterCloseWasFocused()
+    {
+        Assert.False(ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
+            opened: true, closing: false, closed: false, canceled: false,
+            userInteracted: false, focusAssertions: 3,
+            ConsentDialogFocus.Footer,
+            elapsedSinceOpened: TimeSpan.FromMilliseconds(749),
+            closeWasFocusedOnce: true));
+    }
+
+    [Theory]
+    [InlineData(ConsentDialogFocus.None)]
+    [InlineData(ConsentDialogFocus.Dialog)]
+    [InlineData(ConsentDialogFocus.Content)]
+    public void NonFooterFocusStillCorrectedInsideWindowAfterCloseWasFocused(
+        ConsentDialogFocus focus)
+    {
+        Assert.True(ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
+            opened: true, closing: false, closed: false, canceled: false,
+            userInteracted: false, focusAssertions: 3, focus,
+            elapsedSinceOpened: TimeSpan.FromMilliseconds(749),
+            closeWasFocusedOnce: true));
+    }
+
+    [Fact]
+    public void PositiveControlMovesBeforeSettlingWindow()
+    {
+        Assert.True(ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
+            opened: true, closing: false, closed: false, canceled: false,
+            userInteracted: false, focusAssertions: 0,
+            ConsentDialogFocus.Content,
+            elapsedSinceOpened: TimeSpan.Zero,
+            closeWasFocusedOnce: false));
+    }
+
+    [Fact]
+    public void SettlingWindowBoundaryAllowsInsideAndRejectsOutside()
+    {
+        var justInside = ConsentDialogInitialFocusPolicy.InitialFocusSettlingWindow -
+            TimeSpan.FromTicks(1);
+        Assert.True(ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
+            opened: true, closing: false, closed: false, canceled: false,
+            userInteracted: false, focusAssertions: 0,
+            ConsentDialogFocus.Elsewhere, elapsedSinceOpened: justInside,
+            closeWasFocusedOnce: false));
+
+        var justOutside = ConsentDialogInitialFocusPolicy.InitialFocusSettlingWindow +
+            TimeSpan.FromTicks(1);
+        Assert.False(ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
+            opened: true, closing: false, closed: false, canceled: false,
+            userInteracted: false, focusAssertions: 0,
+            ConsentDialogFocus.Elsewhere, elapsedSinceOpened: justOutside,
+            closeWasFocusedOnce: false));
+    }
+
     [Fact]
     public void FocusAssertionsStopAtTheConfiguredBound()
     {
