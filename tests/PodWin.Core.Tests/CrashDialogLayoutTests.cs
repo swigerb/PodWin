@@ -1,4 +1,5 @@
 using PodWin.Presentation;
+using System.Text.RegularExpressions;
 
 namespace PodWin.Core.Tests;
 
@@ -76,5 +77,22 @@ public sealed class CrashDialogLayoutTests
         Assert.True(layout >= 0, "The dialog must apply its font and layout.");
         Assert.True(show >= 0, "The dialog must show the window.");
         Assert.True(layout < show, "Font and layout must be applied before the window is shown.");
+    }
+
+    [Fact]
+    public void DialogOwnerDrawsBothButtonsWithDefaultAndFocusCues()
+    {
+        var source = SourceTree.Read("src/PodWin.App/DarkCrashDialog.cs").ReplaceLineEndings("\n");
+
+        Assert.Equal(
+            2,
+            Regex.Count(source, @"WS_CHILD \| WS_VISIBLE \| WS_TABSTOP \| BS_OWNERDRAW"));
+        Assert.Matches(
+            new Regex(
+                @"var border = hasFocus \|\| item\.ControlId == closeControlId.*?" +
+                @"if \(hasFocus\).*?InflateRect\(ref inner, -1, -1\).*?" +
+                @"FrameRect\(item\.DeviceContext, ref inner, borderBrush\)",
+                RegexOptions.Singleline),
+            source);
     }
 }

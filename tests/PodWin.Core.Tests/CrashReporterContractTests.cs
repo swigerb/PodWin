@@ -77,7 +77,7 @@ public sealed class CrashReporterContractTests
         Assert.Contains("WS_CAPTION | WS_SYSMENU | DS_MODALFRAME | DS_CENTER", fallback,
             StringComparison.Ordinal);
         Assert.Matches(
-            new Regex("WriteControl\\(\\s+writer,.*?BS_DEFPUSHBUTTON,.*?closeControlId, buttonClass, \"Close\"\\);",
+            new Regex("WriteControl\\(\\s+writer,.*?BS_OWNERDRAW,.*?closeControlId, buttonClass, \"Close\"\\);",
                 RegexOptions.Singleline),
             fallback);
         Assert.DoesNotContain("RegisterHotKey", fallback, StringComparison.Ordinal);
@@ -87,6 +87,13 @@ public sealed class CrashReporterContractTests
         Assert.Contains("if (threadId == 0)", fallback, StringComparison.Ordinal);
         Assert.Contains("SetWindowsHookExW(WH_GETMESSAGE, messageHookProc, 0, threadId)",
             fallback, StringComparison.Ordinal);
+        Assert.Matches(
+            new Regex(
+                "MessageHookProcedure\\(.*?try.*?message\\.Message = WM_NULL;.*?" +
+                "Marshal\\.StructureToPtr\\(message, lParam, fDeleteOld: false\\);" +
+                ".*?catch \\{ \\}.*?CallNextHookEx",
+                RegexOptions.Singleline),
+            fallback);
         Assert.Matches(
             new Regex("finally\\s+\\{.*?if \\(hook != 0\\).*?UnhookWindowsHookEx\\(hook\\)",
                 RegexOptions.Singleline),

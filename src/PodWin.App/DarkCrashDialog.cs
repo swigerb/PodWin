@@ -17,7 +17,6 @@ internal static class DarkCrashDialog
     private const uint WS_POPUP = 0x80000000;
     private const uint WS_TABSTOP = 0x00010000;
     private const uint BS_OWNERDRAW = 0x0000000B;
-    private const uint BS_DEFPUSHBUTTON = 0x00000001;
     private const uint SS_ICON = 0x00000003;
     private const uint SS_NOPREFIX = 0x00000080;
     private const uint WM_INITDIALOG = 0x0110;
@@ -26,6 +25,7 @@ internal static class DarkCrashDialog
     private const uint WM_DESTROY = 0x0002;
     private const uint WM_DRAWITEM = 0x002B;
     private const uint WM_KEYDOWN = 0x0100;
+    private const uint WM_NULL = 0x0000;
     private const uint WM_SETFONT = 0x0030;
     private const uint STM_SETIMAGE = 0x0172;
     private const uint WM_CTLCOLORDLG = 0x0136;
@@ -158,7 +158,7 @@ internal static class DarkCrashDialog
         }
         WriteControl(
             writer,
-            WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
+            WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
             224, 148, 84, 18,
             closeControlId, buttonClass, "Close");
 
@@ -283,33 +283,44 @@ internal static class DarkCrashDialog
 
     private static nint MessageHookProcedure(int code, nint wParam, nint lParam)
     {
-        if (code >= 0 && lParam != 0 && activeDialogWindow != 0)
+        try
         {
-            var message = Marshal.PtrToStructure<NativeMessage>(lParam);
-            if (message.Message == WM_KEYDOWN &&
-                GetAncestor(message.Window, GA_ROOT) == activeDialogWindow)
+            if (code >= 0 && lParam != 0 && activeDialogWindow != 0)
             {
-                if (message.WParam == (nint)VK_RETURN)
+                var message = Marshal.PtrToStructure<NativeMessage>(lParam);
+                if (message.Message == WM_KEYDOWN &&
+                    GetAncestor(message.Window, GA_ROOT) == activeDialogWindow)
                 {
-                    var focused = GetFocus();
-                    if (focused != 0)
+                    var handled = false;
+                    if (message.WParam == (nint)VK_RETURN)
                     {
-                        var id = (int)GetDlgCtrlID(focused);
-                        if (id is closeControlId or CrashGuidance.OpenFolderButtonId)
+                        var focused = GetFocus();
+                        if (focused != 0)
                         {
-                            _ = SendMessageW(focused, BM_CLICK, 0, 0);
-                            return 1;
+                            var id = (int)GetDlgCtrlID(focused);
+                            if (id is closeControlId or CrashGuidance.OpenFolderButtonId)
+                            {
+                                _ = SendMessageW(focused, BM_CLICK, 0, 0);
+                                handled = true;
+                            }
                         }
                     }
-                }
-                if (message.WParam == (nint)VK_C &&
-                    (GetKeyState((int)VK_CONTROL) & 0x8000) != 0)
-                {
-                    CopyToClipboard(activeDialogWindow, activeText);
-                    return 1;
+                    if (message.WParam == (nint)VK_C &&
+                        (GetKeyState((int)VK_CONTROL) & 0x8000) != 0)
+                    {
+                        CopyToClipboard(activeDialogWindow, activeText);
+                        handled = true;
+                    }
+                    if (handled)
+                    {
+                        message.Message = WM_NULL;
+                        Marshal.StructureToPtr(message, lParam, fDeleteOld: false);
+                    }
                 }
             }
         }
+        catch { }
+
         return CallNextHookEx(0, code, wParam, lParam);
     }
 
