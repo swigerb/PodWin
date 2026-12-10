@@ -19,6 +19,7 @@ public sealed class ConsentDialogContractTests
         Assert.Contains("focusAssertions >= ConsentDialogInitialFocusPolicy.MaximumFocusAssertions", source);
         Assert.Contains("userInteracted = true;", source);
         Assert.Contains("Focus(FocusState.Programmatic)", source);
+        Assert.DoesNotContain("?.Focus(FocusState.Programmatic) == true)", source);
     }
 
     [Fact]

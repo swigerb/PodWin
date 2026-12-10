@@ -33,17 +33,25 @@ public sealed class ConsentDialogInitialFocusPolicyTests
     }
 
     [Theory]
-    [InlineData(true, false, false, false)]
-    [InlineData(false, true, false, false)]
-    [InlineData(false, false, true, false)]
-    [InlineData(false, false, false, true)]
-    public void ClosedCancelledOrInactiveDialogsNeverMoveFocus(
-        bool closing, bool closed, bool canceled, bool userInteracted)
+    [InlineData(true, true, false, false, false)]
+    [InlineData(true, false, true, false, false)]
+    [InlineData(true, false, false, true, false)]
+    [InlineData(true, false, false, false, true)]
+    [InlineData(false, false, false, false, false)]
+    public void InactiveOrTerminalDialogsNeverMoveFocus(
+        bool opened, bool closing, bool closed, bool canceled, bool userInteracted)
     {
         Assert.False(ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
-            opened: !closing && !closed && !canceled && !userInteracted,
-            closing, closed, canceled, userInteracted,
+            opened, closing, closed, canceled, userInteracted,
             focusAssertions: 0, ConsentDialogFocus.Content));
+    }
+
+    [Fact]
+    public void MoveQualifyingDialogStillMoves()
+    {
+        Assert.True(ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
+            opened: true, closing: false, closed: false, canceled: false,
+            userInteracted: false, focusAssertions: 0, ConsentDialogFocus.Content));
     }
 
     [Fact]
@@ -52,6 +60,20 @@ public sealed class ConsentDialogInitialFocusPolicyTests
         Assert.False(ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
             opened: true, closing: false, closed: false, canceled: false,
             userInteracted: true, focusAssertions: 0, ConsentDialogFocus.Content));
+    }
+
+    [Fact]
+    public void FocusMovingAwayFromCloseAfterAnEarlierSuccessIsCorrected()
+    {
+        var earlierSuccess = ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
+            opened: true, closing: false, closed: false, canceled: false,
+            userInteracted: false, focusAssertions: 0, ConsentDialogFocus.Content);
+        Assert.True(earlierSuccess);
+
+        var focusMovedAway = ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
+            opened: true, closing: false, closed: false, canceled: false,
+            userInteracted: false, focusAssertions: 1, ConsentDialogFocus.Elsewhere);
+        Assert.True(focusMovedAway);
     }
 
     [Fact]
