@@ -53,6 +53,9 @@
     <Optimize>true</Optimize>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Qualification'">
+    <InformationalVersion>$(Version)-qual92</InformationalVersion>
+  </PropertyGroup>
   <ItemGroup Condition="'$(Configuration)' != 'NativeSmoke'">
     <Compile Remove="NativeSmokeRuntime.cs" />
     <Compile Remove="NativeSmokeSandboxServices.cs" />
@@ -140,6 +143,8 @@
            Text="PodWinUpdatePublicKeys must be a comma-separated list of 1-4 base64 SubjectPublicKeyInfo keys." />
     <Error Condition="'$(Configuration)' == 'NativeSmoke' and '$(PodWinChannel)' != 'Direct'"
            Text="NativeSmoke is test-only and cannot produce Store packages." />
+    <Error Condition="'$(Configuration)' == 'Qualification' and ('$(PodWinChannel)' != 'Direct' or '$(RuntimeIdentifier)' != 'win-x64')"
+           Text="Qualification is an owner-run Direct win-x64 candidate and cannot produce Store or other-architecture builds." />
     <Error Condition="'$(PodWinChannel)' != 'Direct' and '$(PodWinChannel)' != 'Store'"
            Text="PodWinChannel must be Direct (default) or Store." />
     <Error Condition="'$(PodWinChannel)' == 'Store' and '$(AppxPackageSigningEnabled)' != 'false'"
@@ -155,6 +160,11 @@
     <Error Condition="'$(PodWinChannel)' == 'Store' and '$(RuntimeIdentifier)' == 'win-arm64' and
                        '$(Platform)' != 'arm64'"
            Text="Store packaging for win-arm64 must set Platform=arm64 so ProcessorArchitecture is never Neutral." />
+  </Target>
+  <Target Name="RefusePodWinQualificationPackaging"
+          BeforeTargets="PrepareForPublish;_GenerateAppxPackage"
+          Condition="'$(Configuration)' == 'Qualification'">
+    <Error Text="Qualification builds are owner-run candidates and cannot be published or packaged." />
   </Target>
   <Target Name="VerifyPodWinPublishResources" AfterTargets="Publish" Condition="'$(PodWinChannel)' == 'Direct'">
     <Error Condition="!Exists('$(PublishDir)docs\user-guide.rst')"

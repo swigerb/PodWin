@@ -501,8 +501,13 @@ public sealed class RuntimePrerequisiteTests
         var imageWsl = new FakeWsl();
         var image = await new RuntimePrerequisites(() => direct, imageWsl, new FakeSdk())
             .CheckAsync(RuntimeOperation.ImageRemove, default);
+#if PODWIN_QUAL_IMAGE305
+        Assert.True(image.IsReady);
+        Assert.Equal(["--version"], Assert.Single(imageWsl.Calls));
+#else
         Assert.False(image.IsReady);
         Assert.Empty(imageWsl.Calls);
+#endif
     }
 
     [Theory]

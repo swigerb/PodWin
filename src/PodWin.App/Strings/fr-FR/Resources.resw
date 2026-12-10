@@ -4928,6 +4928,9 @@ Ports : {5}</value>
   <data name="OperationFailedIo" xml:space="preserve">
     <value>PodWin n'a pas pu terminer l'opération d'entrée ou de sortie. Choisissez Découvrir et reconnectez-vous à la session exacte avant de réessayer.</value>
   </data>
+  <data name="OperationFailedQualificationSession" xml:space="preserve">
+    <value>Ce candidat à la qualification accepte uniquement les noms de session commençant par podwin-qual92-. Créez ou sélectionnez cette session jetable exacte, puis reconnectez-vous.</value>
+  </data>
   <data name="OperationFailedWindows" xml:space="preserve">
     <value>Windows n'a pas pu terminer l'opération. Vérifiez l'installation du runtime et choisissez Découvrir avant de réessayer.</value>
   </data>

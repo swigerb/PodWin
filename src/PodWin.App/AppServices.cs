@@ -45,7 +45,12 @@ internal static partial class AppServices
             ? Windows.Storage.ApplicationData.Current.LocalFolder.Path
             : null;
         return ChannelStoragePaths.Create(channel, hasPackageIdentity,
+#if PODWIN_QUAL_IMAGE305
+            Qualification92SessionAdmission.StorageRoot(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)),
+#else
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+#endif
             packageLocalFolderPath,
             channel == RuntimeChannel.Store
                 ? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
@@ -141,9 +146,15 @@ internal static partial class AppServices
         services.AddSingleton<DirectStartup.IDirectStartupStore, DirectStartup.NativeSmokeStartup>();
         services.AddSingleton<DirectStartup.IWindowsStartupApprovalReader, DirectStartup.NativeSmokeStartup>();
 #else
+#if PODWIN_QUAL_IMAGE305
+        services.AddSingleton<DirectStartup.IDirectStartupCommandProvider, DirectStartup.DirectStartupCommandLocator>();
+        services.AddSingleton<DirectStartup.IDirectStartupStore, Qualification92DirectStartupStore>();
+        services.AddSingleton<DirectStartup.IWindowsStartupApprovalReader, Qualification92StartupApprovalReader>();
+#else
         services.AddSingleton<DirectStartup.IDirectStartupCommandProvider, DirectStartup.DirectStartupCommandLocator>();
         services.AddSingleton<DirectStartup.IDirectStartupStore, DirectStartup.WindowsDirectStartupStore>();
         services.AddSingleton<DirectStartup.IWindowsStartupApprovalReader, DirectStartup.WindowsStartupApprovalReader>();
+#endif
 #endif
         services.AddSingleton<DirectStartup.DirectStartupRegistration>();
         services.AddSingleton<DirectStartup.DirectStartupRegistrationFacade>();

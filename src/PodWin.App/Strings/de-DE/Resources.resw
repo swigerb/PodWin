@@ -4900,6 +4900,9 @@ Ports: {5}</value>
   <data name="OperationFailedIo" xml:space="preserve">
     <value>PodWin konnte die Eingabe- oder Ausgabeoperation nicht abschließen. Wählen Sie „Ermitteln“ und verbinden Sie sich erneut mit der genauen Sitzung, bevor Sie es erneut versuchen.</value>
   </data>
+  <data name="OperationFailedQualificationSession" xml:space="preserve">
+    <value>Dieser Qualifikationskandidat akzeptiert nur Sitzungsnamen, die mit podwin-qual92- beginnen. Erstellen oder wählen Sie genau diese verwerfbare Sitzung und stellen Sie dann erneut eine Verbindung her.</value>
+  </data>
   <data name="OperationFailedWindows" xml:space="preserve">
     <value>Windows konnte den Vorgang nicht abschließen. Überprüfen Sie die Laufzeitinstallation und wählen Sie „Ermitteln“ aus, bevor Sie es erneut versuchen.</value>
   </data>

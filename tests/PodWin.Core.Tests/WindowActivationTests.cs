@@ -204,10 +204,12 @@ public sealed class WindowActivationTests
         var keyCall = program.IndexOf("FindOrRegisterForKey(", StringComparison.Ordinal);
         Assert.True(keyCall >= 0 && program.IndexOf("FindOrRegisterForKey(", keyCall + 1, StringComparison.Ordinal) < 0);
         var smokeStart = program.IndexOf("#if PODWIN_UI_SMOKE", keyCall, StringComparison.Ordinal);
-        var directStart = program.IndexOf("#elif PODWIN_DIRECT", smokeStart, StringComparison.Ordinal);
+        var qualificationStart = program.IndexOf("#elif PODWIN_QUAL_IMAGE305", smokeStart, StringComparison.Ordinal);
+        var directStart = program.IndexOf("#elif PODWIN_DIRECT", qualificationStart, StringComparison.Ordinal);
         var storeStart = program.IndexOf("#else", directStart, StringComparison.Ordinal);
         var endIf = program.IndexOf("#endif", storeStart, StringComparison.Ordinal);
-        Assert.True(smokeStart > keyCall && directStart > smokeStart && storeStart > directStart && endIf > storeStart);
+        Assert.True(smokeStart > keyCall && qualificationStart > smokeStart &&
+            directStart > qualificationStart && storeStart > directStart && endIf > storeStart);
 
         // The opt-in argument and both smoke keys live only in the bounded smoke segment.
         var smoke = program[smokeStart..directStart];
@@ -219,6 +221,9 @@ public sealed class WindowActivationTests
             < smoke.IndexOf("\"PodWin.NativeSmoke.SingleInstance\"", StringComparison.Ordinal));
         Assert.True(smoke.IndexOf("\"PodWin.NativeSmoke.SingleInstance\"", StringComparison.Ordinal)
             < smoke.IndexOf("$\"PodWin.NativeSmoke.{Environment.ProcessId}\"", StringComparison.Ordinal));
+
+        var qualificationBody = program[(qualificationStart + "#elif PODWIN_QUAL_IMAGE305".Length)..directStart].Trim();
+        Assert.Equal("Qualification92SessionAdmission.SingleInstanceKey", qualificationBody);
 
         // Production branches keep their fixed keys and never reference the smoke argument.
         var directBody = program[(directStart + "#elif PODWIN_DIRECT".Length)..storeStart].Trim();
@@ -249,7 +254,7 @@ public sealed class WindowActivationTests
             .Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0).ToArray();
         var fluentCalls = lines.Length >= 5 ? lines[2..^2] : [];
         var valid = lines.Length >= 5
-            && lines[0] == "#if PODWIN_DIRECT && !PODWIN_UI_SMOKE"
+            && lines[0] == "#if PODWIN_DIRECT && !PODWIN_UI_SMOKE && !PODWIN_QUAL_IMAGE305"
             && lines[1].StartsWith("Velopack.VelopackApp.Build()", StringComparison.Ordinal)
             && fluentCalls.All(line => line.StartsWith('.'))
             && lines[^3] == ".Run();"

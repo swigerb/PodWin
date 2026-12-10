@@ -10,7 +10,12 @@ public sealed class ConnectionDialogsHost : IConnectionDialogs
 
     internal void Attach(IConnectionDialogs dialogs) => target = dialogs;
 
-    public Task<bool> ConfirmConnectionAsync(RuntimeSession session, CancellationToken cancellationToken) =>
-        (target ?? throw new InvalidOperationException("The connection dialogs are not attached."))
+    public Task<bool> ConfirmConnectionAsync(RuntimeSession session, CancellationToken cancellationToken)
+    {
+#if PODWIN_QUAL_IMAGE305
+        Qualification92SessionAdmission.RequireAdmission(session);
+#endif
+        return (target ?? throw new InvalidOperationException("The connection dialogs are not attached."))
             .ConfirmConnectionAsync(session, cancellationToken);
+    }
 }

@@ -4927,6 +4927,9 @@ ID: {1}
   <data name="OperationFailedIo" xml:space="preserve">
     <value>PodWin は入出力操作を完了できませんでした。[検出] を選択して対象のセッションに再接続してから、もう一度お試しください。</value>
   </data>
+  <data name="OperationFailedQualificationSession" xml:space="preserve">
+    <value>この評価候補が受け入れるのは、podwin-qual92- で始まるセッション名だけです。該当する使い捨てセッションを作成または選択してから再接続してください。</value>
+  </data>
   <data name="OperationFailedWindows" xml:space="preserve">
     <value>Windows は操作を完了できませんでした。ランタイムのインストールを確認し、[検出] を選択してから、もう一度お試しください。</value>
   </data>

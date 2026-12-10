@@ -103,7 +103,11 @@ public sealed class RuntimeCapabilitiesTests
     [Theory]
     [InlineData("3.0.3", true)]
     [InlineData("3.0.4", true)]
+#if PODWIN_QUAL_IMAGE305
+    [InlineData("3.0.5", true)]
+#else
     [InlineData("3.0.5", false)]
+#endif
     public void ImageRemovalUsesTheReviewedPatch4CliGate(string version, bool available) =>
         Assert.Equal(available, RuntimeCapabilities.Evaluate(
             Known with { ClientVersion = version }, RuntimeOperation.ImageRemove).IsAvailable);
