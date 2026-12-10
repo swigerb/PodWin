@@ -457,6 +457,21 @@ public sealed class ResponsivePageSourceContractTests
         .Elements().Select(element => (string?)element.Attribute("Width")).ToArray();
 
     [Fact]
+    public void ContainersResponsiveStatesBelongToThePageContent()
+    {
+        var page = Load("Containers");
+        var directContent = Assert.Single(page.Root!.Elements(),
+            element => element.Name != ui + "Page.Resources");
+        var stateGroups = Assert.Single(directContent.Elements(ui + "VisualStateManager.VisualStateGroups"));
+        var stateNames = stateGroups.Descendants(ui + "VisualState")
+            .Select(state => (string?)state.Attribute(xaml + "Name"))
+            .ToArray();
+
+        Assert.Contains("WideContainers", stateNames);
+        Assert.Contains("NarrowContainers", stateNames);
+    }
+
+    [Fact]
     public void ContainersSelectionPaneSitsBesideTheInventory()
     {
         var page = Load("Containers");

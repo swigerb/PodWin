@@ -21,6 +21,31 @@
                   HorizontalContentAlignment="Stretch"
                   HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
                   VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
+      <VisualStateManager.VisualStateGroups>
+          <VisualStateGroup x:Name="ContainerLayoutStates">
+              <VisualState x:Name="NarrowContainers">
+                  <VisualState.Setters>
+                      <Setter Target="ContainerToolbar.RowSpacing" Value="{StaticResource PodWinSpaceSmall}" />
+                      <Setter Target="ContainerFilter.(Grid.ColumnSpan)" Value="3" />
+                      <Setter Target="ContainerOnlyRunning.(Grid.Row)" Value="1" />
+                      <Setter Target="ContainerOnlyRunning.(Grid.Column)" Value="0" />
+                      <Setter Target="ContainerSort.(Grid.Row)" Value="1" />
+                      <Setter Target="ContainerSort.(Grid.Column)" Value="1" />
+                      <Setter Target="ContainerSort.(Grid.ColumnSpan)" Value="3" />
+                      <Setter Target="ContainerSort.HorizontalAlignment" Value="Right" />
+                  </VisualState.Setters>
+              </VisualState>
+              <VisualState x:Name="WideContainers">
+                  <VisualState.Setters>
+                      <Setter Target="ContainerSelectionPane.(Grid.Row)" Value="0" />
+                      <Setter Target="ContainerSelectionPane.(Grid.Column)" Value="1" />
+                      <Setter Target="ContainerSelectionPane.Width" Value="{StaticResource PodWinInspectorPaneWidth}" />
+                      <Setter Target="ContainerContentLayout.RowSpacing" Value="{StaticResource PodWinSpaceMedium}" />
+                      <Setter Target="ContainerSelectionHeading.Visibility" Value="Visible" />
+                  </VisualState.Setters>
+              </VisualState>
+          </VisualStateGroup>
+      </VisualStateManager.VisualStateGroups>
       <Grid x:Name="ContainersLayout" x:Uid="ContainersPageContent"
             Height="0"
             Style="{StaticResource PodWinInventoryLayoutStyle}"
@@ -31,31 +56,6 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <VisualStateManager.VisualStateGroups>
-            <VisualStateGroup x:Name="ContainerLayoutStates">
-                <VisualState x:Name="NarrowContainers">
-                    <VisualState.Setters>
-                        <Setter Target="ContainerToolbar.RowSpacing" Value="{StaticResource PodWinSpaceSmall}" />
-                        <Setter Target="ContainerFilter.(Grid.ColumnSpan)" Value="3" />
-                        <Setter Target="ContainerOnlyRunning.(Grid.Row)" Value="1" />
-                        <Setter Target="ContainerOnlyRunning.(Grid.Column)" Value="0" />
-                        <Setter Target="ContainerSort.(Grid.Row)" Value="1" />
-                        <Setter Target="ContainerSort.(Grid.Column)" Value="1" />
-                        <Setter Target="ContainerSort.(Grid.ColumnSpan)" Value="3" />
-                        <Setter Target="ContainerSort.HorizontalAlignment" Value="Right" />
-                    </VisualState.Setters>
-                </VisualState>
-                <VisualState x:Name="WideContainers">
-                    <VisualState.Setters>
-                        <Setter Target="ContainerSelectionPane.(Grid.Row)" Value="0" />
-                        <Setter Target="ContainerSelectionPane.(Grid.Column)" Value="1" />
-                        <Setter Target="ContainerSelectionPane.Width" Value="{StaticResource PodWinInspectorPaneWidth}" />
-                        <Setter Target="ContainerContentLayout.RowSpacing" Value="{StaticResource PodWinSpaceMedium}" />
-                        <Setter Target="ContainerSelectionHeading.Visibility" Value="Visible" />
-                    </VisualState.Setters>
-                </VisualState>
-            </VisualStateGroup>
-        </VisualStateManager.VisualStateGroups>
         <Border x:Name="ContainersControlsViewport" Grid.Row="0"
                 AutomationProperties.AutomationId="ContainersControlsViewport">
             <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">

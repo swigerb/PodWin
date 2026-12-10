@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
@@ -161,7 +162,11 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             return;
         var textScaleFactor = Math.Max(1, uiSettings.TextScaleFactor);
         var wide = ContainersPageViewport.ActualWidth >= WideContentWidth * textScaleFactor;
-        VisualStateManager.GoToState(this, wide ? "WideContainers" : "NarrowContainers", false);
+        var stateName = wide ? "WideContainers" : "NarrowContainers";
+        var stateChanged = VisualStateManager.GoToState(this, stateName, false);
+        Debug.Assert(stateChanged);
+        if (!stateChanged)
+            return;
         var hasSelection = ViewModel is { HasSelection: true };
         // The pane is bound to HasSelection and collapses entirely without one; the gap beside it goes too,
         // so the list uses the full width.
