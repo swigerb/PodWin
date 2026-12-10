@@ -639,6 +639,30 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Contains("VisualStateManager.GoToState", code, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void VolumesRowActionsCellFillsItsColumnAndKeepsMoreTrailing()
+    {
+        var page = Load("Volumes");
+        var actionCell = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "VolumesRowActionsCell");
+        var rowGrid = Assert.IsType<XElement>(actionCell.Parent);
+        var actionColumn = rowGrid.Element(ui + "Grid.ColumnDefinitions")!.Elements().ElementAt(5);
+        Assert.Equal((string?)actionColumn.Attribute("MinWidth"),
+            (string?)actionCell.Attribute("MinWidth"));
+        Assert.Equal("{StaticResource PodWinVolumeActionsColumnMinWidth}",
+            (string?)actionCell.Attribute("MinWidth"));
+        Assert.Equal("Stretch", (string?)actionCell.Attribute("HorizontalAlignment"));
+
+        var columns = actionCell.Element(ui + "Grid.ColumnDefinitions")!.Elements().ToArray();
+        Assert.Equal(["Auto", "*", "Auto"], columns.Select(column => (string?)column.Attribute("Width")));
+        var details = Assert.Single(actionCell.Elements(ui + "Button"), button =>
+            (string?)button.Attribute(xaml + "Uid") == "VolumesRowDetails");
+        var actions = Assert.Single(actionCell.Elements(ui + "Button"), button =>
+            (string?)button.Attribute(xaml + "Uid") == "VolumesRowActions");
+        Assert.Equal("0", (string?)details.Attribute("Grid.Column") ?? "0");
+        Assert.Equal("2", (string?)actions.Attribute("Grid.Column"));
+    }
+
     [Theory]
     [InlineData("Settings", "SettingsDistributionDetails")]
     [InlineData("Settings", "SettingsSandboxDetails")]
