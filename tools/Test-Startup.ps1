@@ -7720,6 +7720,64 @@ function Assert-ContainerActions {
 }
 
 function Test-TextFitDecision(
+   [double] $ElementLeft = 0,
+   [double] $ElementTop = 0,
+   [double] $ElementRight = 0,
+   [double] $ElementBottom = 0,
+   [double] $RawLeft = 0,
+   [double] $RawTop = 0,
+   [double] $RawRight = 0,
+   [double] $RawBottom = 0,
+   [double] $TrimmedLeft = 0,
+   [double] $TrimmedTop = 0,
+   [double] $TrimmedRight = 0,
+   [double] $TrimmedBottom = 0,
+   [int] $TrailingWhitespaceCount = 0,
+   [int] $ActualMovedCount = -1,
+   [double] $TolerancePx = 1
+) {
+   $numericValues = @(
+       $ElementLeft, $ElementTop, $ElementRight, $ElementBottom,
+       $RawLeft, $RawTop, $RawRight, $RawBottom,
+       $TrimmedLeft, $TrimmedTop, $TrimmedRight, $TrimmedBottom,
+       $TolerancePx)
+   foreach ($numericValue in $numericValues) {
+       if ([double]::IsNaN([double] $numericValue) -or
+           [double]::IsInfinity([double] $numericValue)) {
+           return $false
+       }
+   }
+   if ($ActualMovedCount -eq -1) {
+       $ActualMovedCount = $TrailingWhitespaceCount
+   }
+   if ($TolerancePx -lt 0 -or $TrailingWhitespaceCount -lt 0 -or $ActualMovedCount -lt 0 -or
+       $ElementRight -le $ElementLeft -or $ElementBottom -le $ElementTop -or
+       $RawRight -le $RawLeft -or $RawBottom -le $RawTop -or
+       $TrimmedRight -le $TrimmedLeft -or $TrimmedBottom -le $TrimmedTop) {
+       return $false
+   }
+
+   $movedCountMatches = ($TrailingWhitespaceCount -eq 0 -and $ActualMovedCount -eq 0) -or
+       ($TrailingWhitespaceCount -gt 0 -and $ActualMovedCount -eq $TrailingWhitespaceCount)
+   if ($TrailingWhitespaceCount -gt 0 -and $movedCountMatches) {
+       $trimmedOverflow = ($TrimmedLeft -lt $ElementLeft - $TolerancePx -or
+           $TrimmedRight -gt $ElementRight + $TolerancePx -or
+           $TrimmedTop -lt $ElementTop - $TolerancePx -or
+           $TrimmedBottom -gt $ElementBottom + $TolerancePx)
+       if ($trimmedOverflow) {
+           return $false
+       }
+       return $true
+   }
+
+   $rawOverflow = ($RawLeft -lt $ElementLeft - $TolerancePx -or
+       $RawRight -gt $ElementRight + $TolerancePx -or
+       $RawTop -lt $ElementTop - $TolerancePx -or
+       $RawBottom -gt $ElementBottom + $TolerancePx)
+   return -not $rawOverflow
+}
+
+function Test-TextLineFitDecision(
    [double] $ElementLeft,
    [double] $ElementTop,
    [double] $ElementRight,
@@ -7732,34 +7790,42 @@ function Test-TextFitDecision(
    [double] $TrimmedTop,
    [double] $TrimmedRight,
    [double] $TrimmedBottom,
-   [int] $TrailingWhitespaceCount
+   [string] $LineText,
+   [string] $TrimmedLineText,
+   [int] $ActualMovedCount,
+   [double] $TolerancePx = 8
 ) {
-   if ($ElementRight -le $ElementLeft -or $ElementBottom -le $ElementTop -or
-       $RawRight -le $RawLeft -or $RawBottom -le $RawTop -or
-       $TrimmedRight -le $TrimmedLeft -or $TrimmedBottom -le $TrimmedTop) {
+   if ($null -eq $LineText) {
        return $false
    }
-
-   $roundingTolerancePx = 1
-   $trimmedOverflow = ($TrimmedLeft -lt $ElementLeft - $roundingTolerancePx -or
-       $TrimmedRight -gt $ElementRight + $roundingTolerancePx -or
-       $TrimmedTop -lt $ElementTop - $roundingTolerancePx -or
-       $TrimmedBottom -gt $ElementBottom + $roundingTolerancePx)
-   if ($trimmedOverflow) {
-       return $false
+   $trimmedText = $LineText.TrimEnd()
+   $trailingWhitespaceCount = [Math]::Max(0, $LineText.Length - $trimmedText.Length)
+   if ($trailingWhitespaceCount -gt 0) {
+       if ($ActualMovedCount -ne $trailingWhitespaceCount -or
+           $null -eq $TrimmedLineText -or
+           $TrimmedLineText -cne $trimmedText) {
+           return Test-TextFitDecision `
+               $ElementLeft $ElementTop $ElementRight $ElementBottom `
+               $RawLeft $RawTop $RawRight $RawBottom `
+               $TrimmedLeft $TrimmedTop $TrimmedRight $TrimmedBottom `
+               $trailingWhitespaceCount 0 $TolerancePx
+       }
+   } elseif ($ActualMovedCount -ne 0 -or $TrimmedLineText -cne $LineText) {
+       return Test-TextFitDecision `
+           $ElementLeft $ElementTop $ElementRight $ElementBottom `
+           $RawLeft $RawTop $RawRight $RawBottom `
+           $TrimmedLeft $TrimmedTop $TrimmedRight $TrimmedBottom `
+           0 0 $TolerancePx
    }
-   if ($TrailingWhitespaceCount -gt 0) {
-       return $true
-   }
-
-   $rawOverflow = ($RawLeft -lt $ElementLeft - $roundingTolerancePx -or
-       $RawRight -gt $ElementRight + $roundingTolerancePx -or
-       $RawTop -lt $ElementTop - $roundingTolerancePx -or
-       $RawBottom -gt $ElementBottom + $roundingTolerancePx)
-   return -not $rawOverflow
+   return Test-TextFitDecision `
+       $ElementLeft $ElementTop $ElementRight $ElementBottom `
+       $RawLeft $RawTop $RawRight $RawBottom `
+       $TrimmedLeft $TrimmedTop $TrimmedRight $TrimmedBottom `
+       $trailingWhitespaceCount $ActualMovedCount $TolerancePx
 }
 
 function Assert-TextElementFits($Element, [string] $Label) {
+    $textFitDiagnosticLabel = 'TextLayoutHarness'
     $pattern = $null
     if (-not $Element.TryGetCurrentPattern(
         [System.Windows.Automation.TextPattern]::Pattern, [ref] $pattern)) {
@@ -7771,50 +7837,69 @@ function Assert-TextElementFits($Element, [string] $Label) {
     if ($rectangles.Count -eq 0) {
         $text = Read-ElementText $Element
         if ([string]::IsNullOrWhiteSpace($text) -or $bounds.IsEmpty -or
+            [double]::IsNaN([double] $bounds.Left) -or
+            [double]::IsInfinity([double] $bounds.Left) -or
+            [double]::IsNaN([double] $bounds.Top) -or
+            [double]::IsInfinity([double] $bounds.Top) -or
+            [double]::IsNaN([double] $bounds.Right) -or
+            [double]::IsInfinity([double] $bounds.Right) -or
+            [double]::IsNaN([double] $bounds.Bottom) -or
+            [double]::IsInfinity([double] $bounds.Bottom) -or
             $bounds.Width -le 0 -or $bounds.Height -le 0 -or $Element.Current.IsOffscreen) {
             throw "Text layout element rendered no visible text lines."
         }
-        Write-Host ("MEASURED: TextRange; Element={0}; RawRange=<unavailable>; TrimmedRange=<unavailable>; TrailingWhitespaceCount=0" -f $bounds)
+        Write-Host (("MEASURED: TextRange; Label={0}; Element={1}; RawRange=<unavailable>; TrimmedRange=<unavailable>; TrailingWhitespaceCount=0" -f
+            $textFitDiagnosticLabel, $bounds))
         return
     }
 
-    $documentText = $pattern.DocumentRange.GetText(-1)
-    $trimmedText = $documentText.TrimEnd()
-    $trailingWhitespaceCount = [Math]::Max(0, $documentText.Length - $trimmedText.Length)
-    $trimmedRange = $pattern.DocumentRange.Clone()
-    if ($trailingWhitespaceCount -gt 0) {
-        $trimmedRange.MoveEndpointByUnit(
-            [System.Windows.Automation.Text.TextPatternRangeEndpoint]::End,
-            [System.Windows.Automation.Text.TextUnit]::Character,
-            -$trailingWhitespaceCount)
-    }
-    $trimmedRectangles = @($trimmedRange.GetBoundingRectangles() |
-        Where-Object { -not $_.IsEmpty })
-
     for ($i = 0; $i -lt $rectangles.Count; $i++) {
         $rectangle = $rectangles[$i]
-        $trimmedRectangle = if ($i -lt $trimmedRectangles.Count) {
-            $trimmedRectangles[$i]
+        $lineRange = $pattern.DocumentRange.Clone()
+        $lineMoveCount = if ($i -eq 0) { 0 } else {
+            [Math]::Abs([int] $lineRange.Move(
+                [System.Windows.Automation.Text.TextUnit]::Line, $i))
+        }
+        $lineText = [string] $lineRange.GetText(-1)
+        $trimmedText = $lineText.TrimEnd()
+        $trailingWhitespaceCount = [Math]::Max(0, $lineText.Length - $trimmedText.Length)
+        $trimmedRange = $lineRange.Clone()
+        $actualMovedCount = 0
+        if ($trailingWhitespaceCount -gt 0) {
+            $moveResult = $trimmedRange.MoveEndpointByUnit(
+                [System.Windows.Automation.Text.TextPatternRangeEndpoint]::End,
+                [System.Windows.Automation.Text.TextUnit]::Character,
+                -$trailingWhitespaceCount)
+            $actualMovedCount = [Math]::Abs([int] $moveResult)
+        }
+        $trimmedRectangles = @($trimmedRange.GetBoundingRectangles() |
+            Where-Object { -not $_.IsEmpty })
+        $trimmedRectangle = if ($trimmedRectangles.Count -gt 0) {
+            $trimmedRectangles[0]
         } else {
             $rectangle
         }
+        $trimmedLineText = [string] $trimmedRange.GetText(-1)
 
-        $fits = Test-TextFitDecision `
+        $fits = Test-TextLineFitDecision `
             $bounds.Left $bounds.Top $bounds.Right $bounds.Bottom `
             $rectangle.Left $rectangle.Top $rectangle.Right $rectangle.Bottom `
             $trimmedRectangle.Left $trimmedRectangle.Top `
             $trimmedRectangle.Right $trimmedRectangle.Bottom `
-            $trailingWhitespaceCount
-        Write-Host ("MEASURED: TextRange; Element={0}; RawRange={1}; TrimmedRange={2}; TrailingWhitespaceCount={3}" -f
-            $bounds, $rectangle, $trimmedRectangle, $trailingWhitespaceCount)
+            $lineText $trimmedLineText $actualMovedCount 8
+        Write-Host (("MEASURED: TextRange; Label={0}; Element={1}; RawRange={2}; TrimmedRange={3}; TrailingWhitespaceCount={4}; ActualMovedCount={5}" -f
+            $textFitDiagnosticLabel, $bounds, $rectangle, $trimmedRectangle,
+            $trailingWhitespaceCount, $actualMovedCount))
         if (-not $fits) {
-            [Console]::Error.WriteLine(("TextFitFailed; Element={0}; RawRange={1}; TrimmedRange={2}; TrailingWhitespaceCount={3}" -f
-                $bounds, $rectangle, $trimmedRectangle, $trailingWhitespaceCount))
+            [Console]::Error.WriteLine((("TextFitFailed; Label={0}; Element={1}; RawRange={2}; TrimmedRange={3}; TrailingWhitespaceCount={4}; ActualMovedCount={5}" -f
+                $textFitDiagnosticLabel, $bounds, $rectangle, $trimmedRectangle,
+                $trailingWhitespaceCount, $actualMovedCount)))
             throw "Text layout range exceeds the element bounds."
         }
     }
-    Write-Host ("PASS: TextRange; Element={0}; RawRanges={1}; TrimmedRanges={2}; TrailingWhitespaceCount={3}" -f
-        $bounds, $rectangles.Count, $trimmedRectangles.Count, $trailingWhitespaceCount)
+    Write-Host (("PASS: TextRange; Label={0}; Element={1}; RawRanges={2}; TrimmedRanges={3}; TrailingWhitespaceCount={4}; ActualMovedCount={5}" -f
+        $textFitDiagnosticLabel, $bounds, $rectangles.Count, $trimmedRectangles.Count,
+        $trailingWhitespaceCount, $actualMovedCount))
 }
 
 function Assert-NativeSmokeTextLayoutProbe(

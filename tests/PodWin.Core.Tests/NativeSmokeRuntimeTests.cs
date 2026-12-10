@@ -2190,16 +2190,42 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
-    public async Task TextFitDecisionSeparatesGenuineClippingFromTrimmedRangeOverflow()
+    public async Task TextFitDecisionFailsClosedForInvalidAndOverflowingRanges()
     {
+        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        Assert.Contains("TextFitFailed; Label={0}; Element={1}", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("TextFitFailed; Label=$Label", source, StringComparison.Ordinal);
+        Assert.Contains("MoveEndpointByUnit", source, StringComparison.Ordinal);
+        Assert.Contains("TrimmedLineText", source, StringComparison.Ordinal);
+
         var run = await RunExtractedHarnessFunctionsAsync(
-            ["Test-TextFitDecision"],
+            ["Test-TextFitDecision", "Test-TextLineFitDecision"],
             """
             [pscustomobject]@{
-                GenuineOverflow = Test-TextFitDecision 1148 702 1505 1229 1148 1032 1514 1098 1148 1032 1514 1098 0
-                TrimmedRangeHypothesis = Test-TextFitDecision 1148 702 1505 1229 1148 1032 1514 1098 1148 1032 1505 1098 1
-                OnePixelRoundingPass = Test-TextFitDecision 1148 702 1505 1229 1148 1032 1506 1098 1148 1032 1506 1098 0
-                BeyondOnePixelRoundingFail = Test-TextFitDecision 1148 702 1505 1229 1148 1032 1506.1 1098 1148 1032 1506.1 1098 0
+                GenuineOverflow = Test-TextFitDecision 1148 702 1505 1229 1148 1032 1514 1098 1148 1032 1514 1098 0 0 1
+                TrimmedRangeHypothesis = Test-TextFitDecision 1148 702 1505 1229 1148 1032 1514 1098 1148 1032 1505 1098 1 1 1
+                OnePixelRoundingPass = Test-TextFitDecision 1148 702 1505 1229 1148 1032 1506 1098 1148 1032 1506 1098 0 0 1
+                BeyondOnePixelRoundingFail = Test-TextFitDecision 1148 702 1505 1229 1148 1032 1506.1 1098 1148 1032 1506.1 1098 0 0 1
+                AllZero = Test-TextFitDecision 0 0 0 0 0 0 0 0 0 0 0 0 0
+                MissingRange = Test-TextFitDecision
+                EmptyElement = Test-TextFitDecision 100 100 100 100 101 101 150 130 101 101 150 130 0
+                ZeroWidthRaw = Test-TextFitDecision 100 100 200 200 150 100 150 130 150 100 150 130 0
+                ZeroWidthTrimmed = Test-TextFitDecision 100 100 200 200 101 101 150 130 150 101 150 130 0
+                ElementNaN = Test-TextFitDecision ([double]::NaN) 100 200 200 101 101 150 130 101 101 150 130 0
+                ElementInfinity = Test-TextFitDecision 100 100 ([double]::PositiveInfinity) 200 101 101 150 130 101 101 150 130 0
+                RawNaN = Test-TextFitDecision 100 100 200 200 ([double]::NaN) 101 150 130 101 101 150 130 0
+                RawInfinity = Test-TextFitDecision 100 100 200 200 101 101 ([double]::PositiveInfinity) 130 101 101 150 130 0
+                TrimmedNaN = Test-TextFitDecision 100 100 200 200 101 101 150 130 ([double]::NaN) 101 150 130 0
+                TrimmedInfinity = Test-TextFitDecision 100 100 200 200 101 101 150 130 101 101 ([double]::PositiveInfinity) 130 0
+                ToleranceNaN = Test-TextFitDecision 100 100 200 200 101 101 150 130 101 101 150 130 0 0 ([double]::NaN)
+                ToleranceInfinity = Test-TextFitDecision 100 100 200 200 101 101 150 130 101 101 150 130 0 0 ([double]::PositiveInfinity)
+                TrimmedWhitespaceStillOverflows = Test-TextFitDecision 1148 702 1505 1229 1148 1032 1514 1098 1148 1032 1514 1098 9 9
+                MismatchedMoveUsesRawAndFails = Test-TextFitDecision 1148 702 1505 1229 1148 1032 1514 1098 1148 1032 1505 1098 9 1
+                LineWhitespaceAccepted = Test-TextLineFitDecision 1148 702 1505 1229 1148 1032 1514 1098 1148 1032 1505 1098 'warning  ' 'warning' 2 1
+                LineWhitespaceRawOverflow = Test-TextLineFitDecision 1148 702 1505 1229 1148 1032 1514 1098 1148 1032 1505 1098 'warning  ' 'warning' 1 1
+                LineWhitespaceMismatchRawFits = Test-TextLineFitDecision 1148 702 1505 1229 1148 1032 1504 1098 1148 1032 1505 1098 'warning  ' 'warning' 1 1
+                LineGenuineGlyphRemoved = Test-TextLineFitDecision 1148 702 1505 1229 1148 1032 1514 1098 1148 1032 1505 1098 'warningX' 'warning' 1 1
+                LineNoWhitespaceAccepted = Test-TextLineFitDecision 1148 702 1505 1229 1148 1032 1504 1098 1148 1032 1504 1098 'warning' 'warning' 0 1
             } | ConvertTo-Json -Compress
             """);
 
@@ -2209,6 +2235,26 @@ public sealed class NativeSmokeRuntimeTests
         Assert.True(document.RootElement.GetProperty("TrimmedRangeHypothesis").GetBoolean());
         Assert.True(document.RootElement.GetProperty("OnePixelRoundingPass").GetBoolean());
         Assert.False(document.RootElement.GetProperty("BeyondOnePixelRoundingFail").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("AllZero").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("MissingRange").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("EmptyElement").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("ZeroWidthRaw").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("ZeroWidthTrimmed").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("ElementNaN").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("ElementInfinity").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("RawNaN").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("RawInfinity").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("TrimmedNaN").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("TrimmedInfinity").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("ToleranceNaN").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("ToleranceInfinity").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("TrimmedWhitespaceStillOverflows").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("MismatchedMoveUsesRawAndFails").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("LineWhitespaceAccepted").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("LineWhitespaceRawOverflow").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("LineWhitespaceMismatchRawFits").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("LineGenuineGlyphRemoved").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("LineNoWhitespaceAccepted").GetBoolean());
     }
 
     [Fact]
