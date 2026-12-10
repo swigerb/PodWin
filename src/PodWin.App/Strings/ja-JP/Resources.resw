@@ -5269,6 +5269,9 @@ ID: {1}
   <data name="SessionLaunchReconnectConnectTitle" xml:space="preserve">
     <value>'{0}' を再開して接続しますか？</value>
   </data>
+  <data name="ContainersPageViewport.AutomationProperties.Name" xml:space="preserve">
+    <value>コンテナー インベントリのスクロール領域</value>
+  </data>
   <data name="ContainersPageContent.AutomationProperties.Name" xml:space="preserve">
     <value>コンテナー ページ</value>
   </data>

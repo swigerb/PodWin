@@ -57,7 +57,7 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         InventoryColumnHeaders.Attach(ContainerInventoryHeader, ContainerList);
         RefreshFocusReturn.Attach(RefreshButton);
         ContainersPageViewport.SizeChanged += (_, _) => UpdatePageLayout();
-        ContainerToolbar.SizeChanged += (_, _) => UpdatePageLayout();
+        ContainersControlsViewport.SizeChanged += (_, _) => UpdatePageLayout();
         ContainerStatusPanel.SizeChanged += (_, _) => UpdatePageLayout();
         ContainerContentLayout.SizeChanged += (_, _) => UpdatePageLayout();
         ContainerInventoryHeader.SizeChanged += (_, _) => UpdatePageLayout();
@@ -169,14 +169,14 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         var paneChrome = ContainerSelectionPane.Padding.Top + ContainerSelectionPane.Padding.Bottom +
             ContainerSelectionPane.BorderThickness.Top + ContainerSelectionPane.BorderThickness.Bottom;
         var realizedRowHeight = 0d;
-        for (var index = 0; index < ContainerList.Items.Count; index++)
-            if (ContainerList.ContainerFromIndex(index) is FrameworkElement row &&
-                row.ActualHeight > realizedRowHeight)
-                realizedRowHeight = row.ActualHeight;
+        if (ContainerList.ItemsPanelRoot is { } itemsPanel)
+            foreach (var child in itemsPanel.Children)
+                if (child is FrameworkElement row && row.ActualHeight > realizedRowHeight)
+                    realizedRowHeight = row.ActualHeight;
         UpdateSelectionActionLayout();
         var budget = ContainersHeightBudgetCalculator.Calculate(
             ContainersPageViewport.ActualHeight,
-            ContainerToolbar.ActualHeight,
+            ContainersControlsViewport.ActualHeight,
             ContainerStatusPanel.ActualHeight,
             ContainersLayout.RowSpacing,
             ContainerInventoryHeader.ActualHeight,
@@ -184,7 +184,10 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             ContainerList.MinHeight,
             textScaleFactor,
             ContainerContentLayout.RowSpacing,
+            ContainerContentLayout.ActualHeight,
             ContainerSelectionActions.ActualHeight,
+            ContainerSelectionStack.Spacing,
+            ContainerSelectionHeading.ActualHeight,
             paneChrome,
             ViewModel.IsListVisible,
             hasSelection,

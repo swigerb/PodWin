@@ -8,9 +8,11 @@ public readonly record struct ContainersHeightBudget(
 
 public static class ContainersHeightBudgetCalculator
 {
+    private const double maximumLayoutHeight = 1_000_000;
+
     public static ContainersHeightBudget Calculate(
         double viewportHeight,
-        double toolbarHeight,
+        double controlsHeight,
         double statusHeight,
         double pageRowSpacing,
         double inventoryHeaderHeight,
@@ -18,7 +20,10 @@ public static class ContainersHeightBudgetCalculator
         double rowMinimumHeight,
         double textScaleFactor,
         double contentRowSpacing,
+        double actualContentHeight,
         double selectionBarHeight,
+        double selectionStackSpacing,
+        double selectionHeadingHeight,
         double selectionPaneChrome,
         bool listVisible,
         bool hasSelection,
@@ -26,7 +31,7 @@ public static class ContainersHeightBudgetCalculator
         bool wide)
     {
         var viewport = FiniteNonNegative(viewportHeight);
-        var toolbar = FiniteNonNegative(toolbarHeight);
+        var controls = FiniteNonNegative(controlsHeight);
         var status = FiniteNonNegative(statusHeight);
         var pageSpacing = FiniteNonNegative(pageRowSpacing);
         var scale = Math.Max(1, FiniteNonNegative(textScaleFactor));
@@ -40,29 +45,42 @@ public static class ContainersHeightBudgetCalculator
             : ResponsiveToolbar.MinEmptyStateHeight;
 
         var selectionBar = FiniteNonNegative(selectionBarHeight);
+        var stackSpacing = FiniteNonNegative(selectionStackSpacing);
+        var selectionHeading = FiniteNonNegative(selectionHeadingHeight);
         var chrome = FiniteNonNegative(selectionPaneChrome);
         var inspectorFloor = hasSelection && hasSingleSelection
             ? ContainerInspectorLayout.MinimumNarrowViewportHeight(scale)
             : 0;
-        var selectionViewportFloor = hasSelection ? SafeAdd(selectionBar, inspectorFloor) : 0;
+        var selectionSpacing = hasSelection
+            ? SafeMultiply(wide && hasSingleSelection ? 2 : 1, stackSpacing)
+            : 0;
+        var selectionHeadingFloor = wide && hasSelection && hasSingleSelection
+            ? selectionHeading
+            : 0;
+        var selectionViewportFloor = hasSelection
+            ? SafeAdd(
+                SafeAdd(selectionBar, inspectorFloor),
+                SafeAdd(selectionSpacing, selectionHeadingFloor))
+            : 0;
         var selectionPaneFloor = hasSelection ? SafeAdd(chrome, selectionViewportFloor) : 0;
         var contentSpacing = FiniteNonNegative(contentRowSpacing);
         var contentFloor = wide
             ? Math.Max(listFloor, selectionPaneFloor)
             : SafeAdd(listFloor, hasSelection ? SafeAdd(contentSpacing, selectionPaneFloor) : 0);
         var pageFloor = SafeAdd(
-            SafeAdd(toolbar, SafeMultiply(2, pageSpacing)),
+            SafeAdd(controls, SafeMultiply(2, pageSpacing)),
             SafeAdd(status, contentFloor));
         var contentHeight = Math.Max(viewport, pageFloor);
         var contentHeightAvailable = Math.Max(
             contentFloor,
-            contentHeight - toolbar - (2 * pageSpacing) - status);
+            contentHeight - controls - (2 * pageSpacing) - status);
+        var measuredContentHeight = FiniteNonNegative(actualContentHeight);
 
         var selectionViewportMaxHeight = 0d;
         if (hasSelection)
         {
             var room = wide
-                ? contentHeightAvailable - chrome
+                ? measuredContentHeight - chrome
                 : contentHeightAvailable - listFloor - contentSpacing - chrome;
             var desired = wide
                 ? room
@@ -78,17 +96,17 @@ public static class ContainersHeightBudgetCalculator
     }
 
     private static double FiniteNonNegative(double value) =>
-        double.IsFinite(value) ? Math.Max(0, value) : 0;
+        double.IsFinite(value) ? Math.Clamp(value, 0, maximumLayoutHeight) : 0;
 
     private static double SafeAdd(double left, double right)
     {
         var result = left + right;
-        return double.IsFinite(result) ? result : double.MaxValue;
+        return double.IsFinite(result) ? Math.Min(result, maximumLayoutHeight) : maximumLayoutHeight;
     }
 
     private static double SafeMultiply(double left, double right)
     {
         var result = left * right;
-        return double.IsFinite(result) ? result : double.MaxValue;
+        return double.IsFinite(result) ? Math.Min(result, maximumLayoutHeight) : maximumLayoutHeight;
     }
 }

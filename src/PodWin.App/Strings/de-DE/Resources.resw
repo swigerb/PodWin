@@ -5236,6 +5236,9 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="SessionLaunchReconnectConnectTitle" xml:space="preserve">
     <value>Mit „{0}“ erneut verbinden?</value>
   </data>
+  <data name="ContainersPageViewport.AutomationProperties.Name" xml:space="preserve">
+    <value>Scrollbereich für den Containerbestand</value>
+  </data>
   <data name="ContainersPageContent.AutomationProperties.Name" xml:space="preserve">
     <value>Seite Container</value>
   </data>

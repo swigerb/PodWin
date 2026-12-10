@@ -2048,6 +2048,7 @@ This uses CPU, memory, and disk space on this PC. The VHDX disk and ownership re
 Reopening can start its VM and consume CPU, memory, and disk space on this PC. The default and external sessions are not used. If any step fails, PodWin stops the sequence and reports the failure.</value></data>
   <data name="SessionLaunchReconnectConnectTitle" xml:space="preserve"><value>Reconnect &amp; connect to '{0}'?</value></data>
   <!-- AUD-04 / AUD-21 (Track 4) -->
+  <data name="ContainersPageViewport.AutomationProperties.Name" xml:space="preserve"><value>Container inventory scroll area</value></data>
   <data name="ContainersPageContent.AutomationProperties.Name" xml:space="preserve"><value>Containers page</value></data>
   <data name="ImagesPageContent.AutomationProperties.Name" xml:space="preserve"><value>Images page</value></data>
   <data name="VolumesPageContent.AutomationProperties.Name" xml:space="preserve"><value>Volumes page</value></data>

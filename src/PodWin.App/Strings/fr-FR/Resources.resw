@@ -5270,6 +5270,9 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="SessionLaunchReconnectConnectTitle" xml:space="preserve">
     <value>Reconnecter et connecter « {0} » ?</value>
   </data>
+  <data name="ContainersPageViewport.AutomationProperties.Name" xml:space="preserve">
+    <value>Zone de défilement de l'inventaire des conteneurs</value>
+  </data>
   <data name="ContainersPageContent.AutomationProperties.Name" xml:space="preserve">
     <value>Page Conteneurs</value>
   </data>

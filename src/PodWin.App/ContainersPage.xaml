@@ -16,12 +16,13 @@
         <StaticResource x:Key="ContainerStaleDotStyle"
                         ResourceKey="PodWinStaleContainerStateDotStyle" />
     </Page.Resources>
-    <ScrollViewer x:Name="ContainersPageViewport"
+    <ScrollViewer x:Name="ContainersPageViewport" x:Uid="ContainersPageViewport"
                   AutomationProperties.AutomationId="ContainersPageViewport"
                   HorizontalContentAlignment="Stretch"
                   HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
                   VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
       <Grid x:Name="ContainersLayout" x:Uid="ContainersPageContent"
+            Height="0"
             Style="{StaticResource PodWinInventoryLayoutStyle}"
             AutomationProperties.AutomationId="ContainersPageReady"
             AutomationProperties.AccessibilityView="Content">

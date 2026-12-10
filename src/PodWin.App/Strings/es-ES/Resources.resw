@@ -5270,6 +5270,9 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="SessionLaunchReconnectConnectTitle" xml:space="preserve">
     <value>¿Volver a abrir y conectar con '{0}'?</value>
   </data>
+  <data name="ContainersPageViewport.AutomationProperties.Name" xml:space="preserve">
+    <value>Área de desplazamiento del inventario de contenedores</value>
+  </data>
   <data name="ContainersPageContent.AutomationProperties.Name" xml:space="preserve">
     <value>Página de contenedores</value>
   </data>
