@@ -331,6 +331,9 @@ public sealed class NativeSmokeRuntimeTests
         var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
             .ReplaceLineEndings("\n");
         var journey = FunctionBody(script, "function Assert-EnvironmentActions {");
+        var expectations = FunctionBody(script,
+            "function Get-EnvironmentCapabilityExpectations([int] $HostBuild, [System.Runtime.InteropServices.Architecture] $HostArchitecture) {");
+        var journeyWithExpectations = journey + expectations;
 
         foreach (var id in new[]
                  {
@@ -340,7 +343,7 @@ public sealed class NativeSmokeRuntimeTests
                      "EnvironmentCapability_OrdinaryContainerActions",
                      "EnvironmentCapability_AgentSandboxCreation"
                  })
-            Assert.Contains(id, journey, StringComparison.Ordinal);
+            Assert.Contains(id, journeyWithExpectations, StringComparison.Ordinal);
         Assert.Contains("Invoke-Button 'EnvironmentCopyDiagnosticsButton'", journey,
             StringComparison.Ordinal);
         Assert.Contains("Assert-Calls 0 $startupTrace", journey, StringComparison.Ordinal);
@@ -394,19 +397,24 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal(new HashSet<int> { 26100, 26200 }, harnessBuilds);
 
         var actions = FunctionBody(script, "function Assert-EnvironmentActions {");
+        var expectations = FunctionBody(script,
+            "function Get-EnvironmentCapabilityExpectations([int] $HostBuild, [System.Runtime.InteropServices.Architecture] $HostArchitecture) {");
+        var actionsWithExpectations = actions + expectations;
         Assert.Contains("$hostBuild = [Environment]::OSVersion.Version.Build", actions,
             StringComparison.Ordinal);
-        Assert.Contains("$wslc305OnlySdkHostBuilds -contains $hostBuild", actions,
+        Assert.Contains("$hostArchitecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture", actions,
             StringComparison.Ordinal);
-        Assert.Contains("Owned-session image pull. Not qualified.", actions,
+        Assert.Contains("Get-EnvironmentCapabilityExpectations $hostBuild $hostArchitecture", actions,
             StringComparison.Ordinal);
-        Assert.Contains("Ordinary container actions. Not qualified.", actions,
+        Assert.Contains("Owned-session image pull. Not qualified.", actionsWithExpectations,
             StringComparison.Ordinal);
-        Assert.Contains("Agent sandbox creation. Not qualified.", actions,
+        Assert.Contains("Ordinary container actions. Not qualified.", actionsWithExpectations,
             StringComparison.Ordinal);
-        Assert.Contains("Needs a confirmed running owner.", actions,
+        Assert.Contains("Agent sandbox creation. Not qualified.", actionsWithExpectations,
             StringComparison.Ordinal);
-        Assert.Contains("Supported on this PC.", actions,
+        Assert.Contains("Needs a confirmed running owner.", actionsWithExpectations,
+            StringComparison.Ordinal);
+        Assert.Contains("Supported on this PC.", actionsWithExpectations,
             StringComparison.Ordinal);
 
         var operations = new[]
@@ -606,25 +614,22 @@ public sealed class NativeSmokeRuntimeTests
     {
         var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
             .ReplaceLineEndings("\n");
-        var actions = FunctionBody(script, "function Assert-EnvironmentActions {");
-        var selectionStart = actions.IndexOf("$hostBuild =", StringComparison.Ordinal);
-        var selectionEnd = actions.IndexOf("    Initialize-KeyboardInput", selectionStart,
-            StringComparison.Ordinal);
-        Assert.True(selectionStart >= 0 && selectionEnd > selectionStart);
-        var selection = actions[selectionStart..selectionEnd]
-            .Replace(
-                "$hostBuild = [Environment]::OSVersion.Version.Build",
-                "$hostBuild = $Build",
-                StringComparison.Ordinal);
+        var expectationFunction = FunctionBody(script,
+            "function Get-EnvironmentCapabilityExpectations([int] $HostBuild, [System.Runtime.InteropServices.Architecture] $HostArchitecture) {");
         var run = await RunExtractedHarnessFunctionsAsync(
             ["Test-UiElementUnavailable"],
             $$"""
             $wslc305OnlySdkHostBuilds = @(26100, 26200)
+            {{expectationFunction}}
             $rowsByBuild = [ordered]@{}
             foreach ($Build in @(26100, 26200, 26300)) {
-            {{selection}}
-                $rowsByBuild["$Build"] = @($capabilityExpectations |
-                    ForEach-Object { "$($_[0])=$($_[1])" })
+                foreach ($Architecture in @(
+                    [System.Runtime.InteropServices.Architecture]::X64,
+                    [System.Runtime.InteropServices.Architecture]::Arm64)) {
+                    $capabilityExpectations = Get-EnvironmentCapabilityExpectations $Build $Architecture
+                    $rowsByBuild["$Build/$Architecture"] = @($capabilityExpectations |
+                        ForEach-Object { "$($_[0])=$($_[1])" })
+                }
             }
             $rowsByBuild | ConvertTo-Json -Compress
             """);
@@ -647,9 +652,20 @@ public sealed class NativeSmokeRuntimeTests
             ["EnvironmentCapability_AgentSandboxCreation"] =
                 "Agent sandbox creation. Supported on this PC."
         };
-        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26100"), notQualified);
-        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26200"), notQualified);
-        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26300"), qualified);
+        var arm64NotQualified = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["EnvironmentCapability_DiscoveryInventory"] = "Discovery and inventory. Not qualified.",
+            ["EnvironmentCapability_Logs"] = "Container logs. Not qualified.",
+            ["EnvironmentCapability_OwnedImagePull"] = "Owned-session image pull. Not qualified.",
+            ["EnvironmentCapability_OrdinaryContainerActions"] = "Ordinary container actions. Not qualified.",
+            ["EnvironmentCapability_AgentSandboxCreation"] = "Agent sandbox creation. Not qualified."
+        };
+        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26100/X64"), notQualified);
+        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26200/X64"), notQualified);
+        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26300/X64"), qualified);
+        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26100/Arm64"), arm64NotQualified);
+        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26200/Arm64"), arm64NotQualified);
+        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26300/Arm64"), arm64NotQualified);
     }
 
     private static void AssertExpectedCapabilityRows(

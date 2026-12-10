@@ -511,6 +511,16 @@ public static extern uint GetWindowThreadProcessId(System.IntPtr hWnd, out uint 
 # Mirrors RuntimeCapabilities.wslc305OnlySdkWindowsBuilds.
 $wslc305OnlySdkHostBuilds = @(26100, 26200)
 
+function Get-EnvironmentCapabilityExpectations([int] $HostBuild, [System.Runtime.InteropServices.Architecture] $HostArchitecture) {
+    $sdkOwnerNotQualified = $wslc305OnlySdkHostBuilds -contains $HostBuild
+    $nonX64 = $HostArchitecture -ne [System.Runtime.InteropServices.Architecture]::X64
+    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_DiscoveryInventory', $(if ($nonX64) { 'Discovery and inventory. Not qualified.' } else { 'Discovery and inventory. Supported on this PC.' })))
+    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_Logs', $(if ($nonX64) { 'Container logs. Not qualified.' } else { 'Container logs. Supported on this PC.' })))
+    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_OwnedImagePull', $(if ($nonX64) { 'Owned-session image pull. Not qualified.' } elseif ($sdkOwnerNotQualified) { 'Owned-session image pull. Not qualified.' } else { 'Owned-session image pull. Needs a confirmed running owner.' })))
+    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_OrdinaryContainerActions', $(if ($nonX64 -or $sdkOwnerNotQualified) { 'Ordinary container actions. Not qualified.' } else { 'Ordinary container actions. Supported on this PC.' })))
+    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_AgentSandboxCreation', $(if ($nonX64 -or $sdkOwnerNotQualified) { 'Agent sandbox creation. Not qualified.' } else { 'Agent sandbox creation. Supported on this PC.' })))
+}
+
 function Write-UiOwnershipLookupFailure([string] $Stage, [System.Exception] $Exception) {
     $innermost = $Exception
     while ($innermost.InnerException) { $innermost = $innermost.InnerException }
@@ -2282,13 +2292,8 @@ function Assert-EnvironmentContent {
 
 function Assert-EnvironmentActions {
     $hostBuild = [Environment]::OSVersion.Version.Build
-    $sdkOwnerNotQualified = $wslc305OnlySdkHostBuilds -contains $hostBuild
-    $capabilityExpectations = @(
-        @('EnvironmentCapability_DiscoveryInventory', 'Discovery and inventory. Supported on this PC.'),
-        @('EnvironmentCapability_Logs', 'Container logs. Supported on this PC.'),
-        @('EnvironmentCapability_OwnedImagePull', $(if ($sdkOwnerNotQualified) { 'Owned-session image pull. Not qualified.' } else { 'Owned-session image pull. Needs a confirmed running owner.' })),
-        @('EnvironmentCapability_OrdinaryContainerActions', $(if ($sdkOwnerNotQualified) { 'Ordinary container actions. Not qualified.' } else { 'Ordinary container actions. Supported on this PC.' })),
-        @('EnvironmentCapability_AgentSandboxCreation', $(if ($sdkOwnerNotQualified) { 'Agent sandbox creation. Not qualified.' } else { 'Agent sandbox creation. Supported on this PC.' })))
+    $hostArchitecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture
+    $capabilityExpectations = Get-EnvironmentCapabilityExpectations $hostBuild $hostArchitecture
     Initialize-KeyboardInput
     Assert-ForegroundWindow
     $keyboardAnchor = Wait-InViewport {
