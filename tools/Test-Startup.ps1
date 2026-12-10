@@ -9902,7 +9902,9 @@ function Assert-ContainerToolbarAlignment([string] $Theme) {
     $running = Wait-ForUi { By-Id 'ContainerOnlyRunning' } "$Theme Running only check box"
     $sort = Wait-ForUi { By-Id 'ContainerSort' } "$Theme container sort"
     $refresh = Wait-ForUi { By-Id 'RefreshButton' } "$Theme container refresh"
-    $viewport = Wait-ForUi { By-Id 'ContainersControlsViewport' } "$Theme container toolbar viewport"
+    $viewport = Wait-ForUi { By-Id 'ContainersPageViewport' } "$Theme Containers page viewport"
+    $toolbar = Wait-ForUi { By-Id 'ContainerToolbar' } "$Theme container toolbar"
+    Assert-VisibleBounds $toolbar $viewport.Current.BoundingRectangle "$Theme container toolbar at page scroll offset 0"
     $scale = Get-NativeScale
     $tolerance = $scale.Rasterization
     $filterRect = $filter.Current.BoundingRectangle
@@ -10024,7 +10026,7 @@ function Get-ExpectedUiText([string] $Text) {
 
 function Wait-ContainersToolbarScrollState([bool] $Expected) {
     Wait-ForUi {
-        $candidate = By-Id 'ContainersControlsViewport'
+        $candidate = By-Id 'ContainersPageViewport'
         if (-not $candidate) { return }
         $pattern = $null
         if (-not $candidate.TryGetCurrentPattern(
@@ -14288,6 +14290,10 @@ function Assert-DialogGeometryJourney {
         $list = Wait-ForUi { By-Id 'ContainerInventory' } 'the container inventory'
         $row = @(Get-ListItems $list)[0]
         if (-not $row) { throw "No container row to measure for $State $Theme." }
+        if (($MinimumSize -or $DialogGeometry) -and
+            $row.GetSupportedPatterns() -contains [System.Windows.Automation.ScrollItemPattern]::Pattern) {
+            $row.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+        }
         $textCondition = [System.Windows.Automation.PropertyCondition]::new(
             [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text)
         $texts = @($row.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition))
@@ -14311,6 +14317,19 @@ function Assert-DialogGeometryJourney {
         $rowRect = $row.Current.BoundingRectangle
         $rowScale = Get-NativeScale
         $null = Assert-ContainerRowHeight $row $rowScale.Rasterization $rowScale.Text $State $Theme
+        if (($MinimumSize -or $DialogGeometry) -and $rowScale.Text -ge 2) {
+            $header = By-Id 'ContainerInventoryHeader'
+            if (-not $header) { throw 'ContainerInventoryHeader is required for the 900x640 Text200 inventory measurement.' }
+            $headerHeight = $header.Current.BoundingRectangle.Height / $rowScale.Rasterization
+            $rowHeightDip = $rowRect.Height / $rowScale.Rasterization
+            $viewportHeightDip = $viewport.Height / $rowScale.Rasterization
+            $requiredHeight = [Math]::Max($headerHeight + $rowHeightDip, 92)
+            if ($viewportHeightDip -lt $requiredHeight) {
+                throw "The 900x640 Text200 inventory viewport is $($viewportHeightDip:F1) DIP; required at least $($requiredHeight:F1) DIP (header + row, minimum 92)."
+            }
+            Write-Host ('MEASURED: Text200 inventory viewport={0:F1} DIP header={1:F1} DIP row={2:F1} DIP required={3:F1} DIP' -f `
+                $viewportHeightDip, $headerHeight, $rowHeightDip, $requiredHeight)
+        }
         Write-Host ('MEASURED: container row fit state={0} theme={1} viewport={2:F1} row={3:F1}' -f
             $State, $Theme, $viewport.Height, $rowRect.Height)
         if ($failures.Count -gt 0) {
@@ -14828,12 +14847,24 @@ function Assert-DialogGeometryJourney {
         $rows = @(Get-ListItems $list)
         $rows[0].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         $rows[0].SetFocus()
-        # Capture before the viewport assertions move focus, so the compact pane shows the target beside the count.
-        $null = Wait-ForUi { (By-Id 'ContainerInspectorName') -and
-            (By-Id 'ContainerSelectionTarget') } 'the compact selection inspector'
-        $null = Wait-ForUi { By-Id 'ContainerSelectionTarget' } 'the named container selection target'
-        if (-not (Visible-Name 'Selected: smoke-web')) {
-            throw 'The single-selection target did not retain its selected container name.'
+        # Capture before the viewport assertions move focus, so the compact pane shows the named inspector.
+        $inspectorName = Wait-ForUi { By-Id 'ContainerInspectorName' } 'the container inspector name'
+        if ($inspectorName.Current.Name -ne 'smoke-web') {
+            throw "The ContainerInspectorName did not show smoke-web; found '$($inspectorName.Current.Name)'."
+        }
+        $inspectorPane = By-Id 'ContainerSelectionViewport'
+        if (-not $inspectorPane) { throw 'ContainerSelectionViewport is required for the selected container inspector.' }
+        $paneRect = $inspectorPane.Current.BoundingRectangle
+        foreach ($actionId in 'ContainerInspectorLogs', 'ContainerInspectorInspect', 'ContainerClearSelection') {
+            $action = Wait-ForUi { By-Id $actionId } "the $actionId inspector action"
+            $actionRect = $action.Current.BoundingRectangle
+            $nameRect = $inspectorName.Current.BoundingRectangle
+            $rightOfName = $actionRect.Left -ge $nameRect.Right - 2
+            $wrappedBelowName = $actionRect.Top -ge $nameRect.Bottom - 2
+            if (-not ($rightOfName -and $actionRect.Right -le $paneRect.Right + 2) -and
+                -not ($wrappedBelowName -and $actionRect.Bottom -le $paneRect.Bottom + 2)) {
+                throw "$actionId is outside the selection pane bounds; Name=$($inspectorName.Current.BoundingRectangle); Pane=$paneRect; Action=$actionRect"
+            }
         }
         Start-Sleep -Milliseconds 500
         Save-DetailsScreenshot "containers-selection-$($theme.ToLowerInvariant())"
@@ -14968,13 +14999,26 @@ $assertSelectionBesideList = {
     $ids = @('ContainerClearSelection', 'ContainerInspectorName', 'ContainerInspectorId', 'ContainerInspectorCopyId',
         'ContainerInspectorLogs', 'ContainerInspectorInspect', 'ContainerInspectorLoadHint')
     if ($arrangement -eq 'Wide') { $ids += 'ContainerSelectionHeading' }
-    else { $ids += 'ContainerSelectionTarget' }
+    if (By-Id 'ContainerSelectionTarget') {
+        throw 'ContainerSelectionTarget must stay absent for the inspector snapshot.'
+    }
     foreach ($id in $ids) {
         $null = Wait-InViewport ([scriptblock]::Create("By-Id '$id'")) $id
     }
     foreach ($id in 'ContainerCopyIds', 'ContainerSelectionDetails') {
         $multi = By-Id $id
         if ($multi -and -not $multi.Current.IsOffscreen) { throw "$id is multi-select only and must not show for a single selection." }
+    }
+    if (($MinimumSize -or $DialogGeometry) -and $arrangement -eq 'Narrow') {
+        $scale = Get-NativeScale
+        if ($scale.Text -ge 2) {
+            $inspectorViewport = Wait-ForUi { By-Id 'ContainerSelectionViewport' } 'the Text200 narrow selection viewport'
+            $inspectorHeight = $inspectorViewport.Current.BoundingRectangle.Height / $scale.Rasterization
+            if ($inspectorHeight -lt 96) {
+                throw "The Text200 narrow ContainerSelectionViewport is $($inspectorHeight:F1) DIP; required at least 96 DIP."
+            }
+            Write-Host ('MEASURED: Text200 narrow selection viewport={0:F1} DIP required=96 DIP' -f $inspectorHeight)
+        }
     }
     if ($arrangement -eq 'Wide') {
         # The pane shares the list's star row; details must scroll inside the pane rather than be clipped by the row.

@@ -9213,9 +9213,10 @@ public sealed class NativeSmokeRuntimeTests
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
             .ReplaceLineEndings("\n");
         var body = FunctionBody(source, "function Assert-DialogGeometryJourney {");
-        Assert.Contains(
-            "if (-not (Visible-Name 'Selected: smoke-web')) {",
+        Assert.Contains("$inspectorName.Current.Name -ne 'smoke-web'", body, StringComparison.Ordinal);
+        Assert.Contains("foreach ($actionId in 'ContainerInspectorLogs', 'ContainerInspectorInspect', 'ContainerClearSelection')",
             body, StringComparison.Ordinal);
+        Assert.DoesNotContain("Visible-Name 'Selected: smoke-web'", body, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -10096,7 +10097,9 @@ public sealed class NativeSmokeRuntimeTests
         var source = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
         var alignment = FunctionBody(source, "function Assert-ContainerToolbarAlignment([string] $Theme) {");
-        Assert.Contains("$viewport = Wait-ForUi { By-Id 'ContainersControlsViewport' }",
+        Assert.Contains("$viewport = Wait-ForUi { By-Id 'ContainersPageViewport' }",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains("Assert-VisibleBounds $toolbar $viewport.Current.BoundingRectangle",
             alignment, StringComparison.Ordinal);
         Assert.Contains("Assert-VisibleBounds $control.Element $viewport.Current.BoundingRectangle",
             alignment, StringComparison.Ordinal);
@@ -10813,7 +10816,6 @@ public sealed class NativeSmokeRuntimeTests
             @"Assert-ImageRealizedRowMinimum \$imageList \d+ '[^']+'",
             RegexOptions.CultureInvariant));
         Assert.DoesNotContain("LargeInventory Images Text200", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("900x640 Text200", source, StringComparison.Ordinal);
     }
 
     [Fact]
