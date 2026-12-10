@@ -7191,7 +7191,15 @@ function Assert-AgentOperationDialog(
     [string] $Title, [string] $Id, [string] $ContainerId, [string] $Primary,
     [string] $Command = '') {
     $null = Wait-ForUi { Visible-Name $Title } "$Title consent"
+    $null = Wait-ForUi {
+        $candidate = By-Id 'CloseButton'
+        if ($candidate -and $candidate.Current.HasKeyboardFocus) { $candidate }
+    } "$Title Close button before scrolling consent"
     Scroll-ConsentContentToEnd "$Title consent"
+    $null = Wait-ForUi {
+        $candidate = By-Id 'CloseButton'
+        if ($candidate -and $candidate.Current.HasKeyboardFocus) { $candidate }
+    } "$Title Close button after scrolling consent"
     $resources = (Get-ResourceValue 'AgentSandboxValueResources') -f `
         '2', (Get-ResourceValue 'ConsentFieldCpus'), ((Get-ResourceValue 'ConsentValueMemory') -f '1024')
     $allowedHost = (Get-ResourceValue 'AgentSandboxValueAllowedHost') -f 'api.github.com'

@@ -6,6 +6,22 @@ namespace PodWin.Core.Tests;
 public sealed class ConsentDialogContractTests
 {
     [Fact]
+    public void PresenterReassertsLateInitialFocusWithoutStealingUserInput()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+
+        Assert.Contains("dialog.Opened += Dialog_Opened;", source);
+        Assert.Contains("dialog.GotFocus += Dialog_GotFocus;", source);
+        Assert.Contains("dialog.LosingFocus += Dialog_LosingFocus;", source);
+        Assert.Contains("Dialog_PreviewKeyDown", source);
+        Assert.Contains("Dialog_PointerPressed", source);
+        Assert.Contains("ConsentDialogInitialFocusPolicy.ShouldMoveToClose(", source);
+        Assert.Contains("focusAssertions >= ConsentDialogInitialFocusPolicy.MaximumFocusAssertions", source);
+        Assert.Contains("userInteracted = true;", source);
+        Assert.Contains("Focus(FocusState.Programmatic)", source);
+    }
+
+    [Fact]
     public void ConfirmAsyncAloneInstallsDialogScopedInitialCloseFocus()
     {
         var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
