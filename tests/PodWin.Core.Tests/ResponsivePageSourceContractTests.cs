@@ -576,7 +576,8 @@ public sealed class ResponsivePageSourceContractTests
             code);
         Assert.Matches(
             @"private void MarkRefreshInteraction\(object sender, RoutedEventArgs e\)\s*\{\s*" +
-            @"refreshRestore\?\.MarkUserInteraction\(\);\s*\}",
+            @"refreshRestore\?\.MarkUserInteraction\(\);\s*" +
+            @"staleRevealState\.MarkUserInteraction\(\);\s*\}",
             code);
         Assert.Matches(
             @"void ViewChanged\(object\? sender, ScrollViewerViewChangedEventArgs args\)\s*\{\s*" +
