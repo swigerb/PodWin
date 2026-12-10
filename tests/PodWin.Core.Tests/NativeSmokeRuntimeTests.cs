@@ -9234,6 +9234,9 @@ public sealed class NativeSmokeRuntimeTests
             "$requiredHeight = [Math]::Max($headerHeight + $rowHeightDip, 92)",
             body, StringComparison.Ordinal);
         Assert.Contains(
+            "$inspectorTopElement = Wait-ForUi { By-Id 'ContainerInspectorId' }",
+            body, StringComparison.Ordinal);
+        Assert.DoesNotContain(
             "$inspector = Wait-ForUi { By-Id 'ContainerInspector' }",
             body, StringComparison.Ordinal);
         Assert.Contains(

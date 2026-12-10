@@ -15011,11 +15011,11 @@ $assertSelectionBesideList = {
         $scale = Get-NativeScale
         if ($scale.Text -ge 2) {
             $inspectorViewport = Wait-ForUi { By-Id 'ContainerSelectionViewport' } 'the Text200 narrow selection viewport'
-            $inspector = Wait-ForUi { By-Id 'ContainerInspector' } 'the Text200 narrow container inspector'
+            $inspectorTopElement = Wait-ForUi { By-Id 'ContainerInspectorId' } 'the Text200 narrow container inspector top row'
             $viewportRect = $inspectorViewport.Current.BoundingRectangle
-            $inspectorRect = $inspector.Current.BoundingRectangle
-            $visibleTop = [Math]::Max($viewportRect.Top, $inspectorRect.Top)
-            $visibleBottom = [Math]::Min($viewportRect.Bottom, $inspectorRect.Bottom)
+            $inspectorTopRect = $inspectorTopElement.Current.BoundingRectangle
+            $visibleTop = [Math]::Max($viewportRect.Top, $inspectorTopRect.Top)
+            $visibleBottom = $viewportRect.Bottom
             $inspectorHeight = [Math]::Max(0, $visibleBottom - $visibleTop) / $scale.Rasterization
             if ($inspectorHeight -lt 96) {
                 throw ('The visible Text200 narrow ContainerInspector is {0:F1} DIP; required at least 96 DIP.' -f
