@@ -13,7 +13,8 @@ public sealed class ConsentDialogInitialFocusPolicyTests
     {
         Assert.True(ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
             opened: true, closing: false, closed: false, canceled: false,
-            userInteracted: false, focusAssertions: 1, focus));
+            userInteracted: false, focusAssertions: 1, focus,
+            elapsedSinceOpened: TimeSpan.Zero, closeWasFocusedOnce: false));
     }
 
     [Fact]
@@ -22,13 +23,15 @@ public sealed class ConsentDialogInitialFocusPolicyTests
         var firstAttempt = ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
             opened: true, closing: false, closed: false, canceled: false,
             userInteracted: false, focusAssertions: 0,
-            ConsentDialogFocus.Elsewhere);
+            ConsentDialogFocus.Elsewhere, elapsedSinceOpened: TimeSpan.Zero,
+            closeWasFocusedOnce: false);
         Assert.True(firstAttempt);
 
         var laterFocusEvent = ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
             opened: true, closing: false, closed: false, canceled: false,
             userInteracted: false, focusAssertions: 1,
-            ConsentDialogFocus.Elsewhere);
+            ConsentDialogFocus.Elsewhere, elapsedSinceOpened: TimeSpan.Zero,
+            closeWasFocusedOnce: false);
         Assert.True(laterFocusEvent);
     }
 
@@ -43,7 +46,8 @@ public sealed class ConsentDialogInitialFocusPolicyTests
     {
         Assert.False(ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
             opened, closing, closed, canceled, userInteracted,
-            focusAssertions: 0, ConsentDialogFocus.Content));
+            focusAssertions: 0, ConsentDialogFocus.Content,
+            elapsedSinceOpened: TimeSpan.Zero, closeWasFocusedOnce: false));
     }
 
     [Fact]
@@ -51,7 +55,8 @@ public sealed class ConsentDialogInitialFocusPolicyTests
     {
         Assert.True(ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
             opened: true, closing: false, closed: false, canceled: false,
-            userInteracted: false, focusAssertions: 0, ConsentDialogFocus.Content));
+            userInteracted: false, focusAssertions: 0, ConsentDialogFocus.Content,
+            elapsedSinceOpened: TimeSpan.Zero, closeWasFocusedOnce: false));
     }
 
     [Fact]
@@ -59,7 +64,8 @@ public sealed class ConsentDialogInitialFocusPolicyTests
     {
         Assert.False(ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
             opened: true, closing: false, closed: false, canceled: false,
-            userInteracted: true, focusAssertions: 0, ConsentDialogFocus.Content));
+            userInteracted: true, focusAssertions: 0, ConsentDialogFocus.Content,
+            elapsedSinceOpened: TimeSpan.Zero, closeWasFocusedOnce: false));
     }
 
     [Fact]
@@ -67,12 +73,14 @@ public sealed class ConsentDialogInitialFocusPolicyTests
     {
         var earlierSuccess = ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
             opened: true, closing: false, closed: false, canceled: false,
-            userInteracted: false, focusAssertions: 0, ConsentDialogFocus.Content);
+            userInteracted: false, focusAssertions: 0, ConsentDialogFocus.Content,
+            elapsedSinceOpened: TimeSpan.Zero, closeWasFocusedOnce: false);
         Assert.True(earlierSuccess);
 
         var focusMovedAway = ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
             opened: true, closing: false, closed: false, canceled: false,
-            userInteracted: false, focusAssertions: 1, ConsentDialogFocus.Elsewhere);
+            userInteracted: false, focusAssertions: 1, ConsentDialogFocus.Elsewhere,
+            elapsedSinceOpened: TimeSpan.Zero, closeWasFocusedOnce: true);
         Assert.True(focusMovedAway);
     }
 
@@ -81,7 +89,8 @@ public sealed class ConsentDialogInitialFocusPolicyTests
     {
         Assert.False(ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
             opened: true, closing: false, closed: false, canceled: false,
-            userInteracted: false, focusAssertions: 2, ConsentDialogFocus.Close));
+            userInteracted: false, focusAssertions: 2, ConsentDialogFocus.Close,
+            elapsedSinceOpened: TimeSpan.Zero, closeWasFocusedOnce: true));
     }
 
     [Fact]
@@ -91,6 +100,7 @@ public sealed class ConsentDialogInitialFocusPolicyTests
             opened: true, closing: false, closed: false, canceled: false,
             userInteracted: false,
             focusAssertions: ConsentDialogInitialFocusPolicy.MaximumFocusAssertions,
-            ConsentDialogFocus.Content));
+            ConsentDialogFocus.Content, elapsedSinceOpened: TimeSpan.Zero,
+            closeWasFocusedOnce: false));
     }
 }

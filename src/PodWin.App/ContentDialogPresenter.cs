@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -176,9 +177,12 @@ internal static class ContentDialogPresenter
         private CancellationTokenRegistration cancellationRegistration;
         private bool opened;
         private bool closing;
+        private bool closed;
         private bool userInteracted;
+        private bool closeWasFocusedOnce;
         private int focusAssertions;
         private int canceled;
+        private long openedAtTimestamp;
 
         public static InitialCloseFocus Attach(ContentDialog dialog, CancellationToken cancellationToken) =>
             new(dialog, cancellationToken);
@@ -210,6 +214,7 @@ internal static class ContentDialogPresenter
         private void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
         {
             opened = true;
+            openedAtTimestamp = Stopwatch.GetTimestamp();
             QueueAttempt();
         }
 
@@ -219,7 +224,11 @@ internal static class ContentDialogPresenter
             Detach();
         }
 
-        private void Dialog_Closed(ContentDialog sender, ContentDialogClosedEventArgs args) => Detach();
+        private void Dialog_Closed(ContentDialog sender, ContentDialogClosedEventArgs args)
+        {
+            closed = true;
+            Detach();
+        }
 
         private void Dialog_GotFocus(object sender, RoutedEventArgs args) => QueueAttempt();
 
@@ -247,35 +256,31 @@ internal static class ContentDialogPresenter
                 return;
 
             var focus = ClassifyFocus(current);
-            if (!CanReassertFocus(current, focus, focusAssertions))
-                return;
+            if (focus == ConsentDialogFocus.Close)
+                closeWasFocusedOnce = true;
+            var elapsedSinceOpened = opened
+                ? Stopwatch.GetElapsedTime(openedAtTimestamp)
+                : TimeSpan.Zero;
 
             if (!ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
-                    opened, closing, closed: false, Volatile.Read(ref canceled) != 0,
-                    userInteracted, focusAssertions, focus))
+                    opened, closing, closed, Volatile.Read(ref canceled) != 0,
+                    userInteracted, focusAssertions, focus,
+                    elapsedSinceOpened, closeWasFocusedOnce))
             {
-                if (userInteracted ||
+                if (closing || closed || Volatile.Read(ref canceled) != 0 || userInteracted ||
+                    opened && elapsedSinceOpened >
+                        ConsentDialogInitialFocusPolicy.InitialFocusSettlingWindow ||
                     focusAssertions >= ConsentDialogInitialFocusPolicy.MaximumFocusAssertions)
                     Detach();
                 return;
             }
 
             focusAssertions++;
-            FindCloseButton(current)?.Focus(FocusState.Programmatic);
+            if (FindCloseButton(current) is { } closeButton &&
+                closeButton.Focus(FocusState.Programmatic))
+                closeWasFocusedOnce = true;
             if (focusAssertions >= ConsentDialogInitialFocusPolicy.MaximumFocusAssertions)
                 Detach();
-        }
-
-        private static bool CanReassertFocus(
-            ContentDialog dialog, ConsentDialogFocus focus, int focusAssertions)
-        {
-            if (focus == ConsentDialogFocus.None)
-                return focusAssertions == 0;
-            if (focus != ConsentDialogFocus.Elsewhere)
-                return true;
-
-            return FocusManager.GetFocusedElement(dialog.XamlRoot) is UIElement element &&
-                element.FocusState == FocusState.Programmatic;
         }
 
         private void Detach()
@@ -306,6 +311,9 @@ internal static class ContentDialogPresenter
             if (dialog.Content is DependencyObject content &&
                 IsDescendantOrSelf(focused, content))
                 return ConsentDialogFocus.Content;
+            // A footer button focused after Close is an intentional AT or programmatic move.
+            if (IsDescendantOrSelf(focused, dialog))
+                return ConsentDialogFocus.Footer;
             return ConsentDialogFocus.Elsewhere;
         }
 
