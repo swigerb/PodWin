@@ -4,14 +4,24 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid>
         <Border x:Name="RunningPill" Style="{StaticResource PodWinStateRunningPillStyle}"
-                Visibility="Collapsed" />
+                Visibility="Collapsed">
+            <TextBlock x:Name="RunningStateLabel" Text="{x:Bind State, Mode=OneWay}"
+                       Style="{StaticResource PodWinSemanticPillTextStyle}"
+                       AutomationProperties.Name="{x:Bind State, Mode=OneWay}"
+                       AutomationProperties.LiveSetting="Polite" />
+        </Border>
         <Border x:Name="AttentionPill" Style="{StaticResource PodWinStateAttentionPillStyle}"
-                Visibility="Collapsed" />
-        <Border x:Name="NeutralPill" Style="{StaticResource PodWinStateNeutralPillStyle}" />
-        <TextBlock x:Name="StateLabel" Text="{x:Bind State, Mode=OneWay}"
-                   Style="{StaticResource PodWinSemanticPillTextStyle}"
-                   Margin="{StaticResource PodWinPillContentPadding}"
-                   AutomationProperties.Name="{x:Bind State, Mode=OneWay}"
-                   AutomationProperties.LiveSetting="Polite" />
+                Visibility="Collapsed">
+            <TextBlock x:Name="AttentionStateLabel" Text="{x:Bind State, Mode=OneWay}"
+                       Style="{StaticResource PodWinSemanticPillTextStyle}"
+                       AutomationProperties.Name="{x:Bind State, Mode=OneWay}"
+                       AutomationProperties.LiveSetting="Polite" />
+        </Border>
+        <Border x:Name="NeutralPill" Style="{StaticResource PodWinStateNeutralPillStyle}">
+            <TextBlock x:Name="NeutralStateLabel" Text="{x:Bind State, Mode=OneWay}"
+                       Style="{StaticResource PodWinSemanticPillTextStyle}"
+                       AutomationProperties.Name="{x:Bind State, Mode=OneWay}"
+                       AutomationProperties.LiveSetting="Polite" />
+        </Border>
     </Grid>
 </UserControl>

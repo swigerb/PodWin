@@ -507,6 +507,10 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Equal("Collapsed", (string?)target.Attribute("Visibility"));
         var compactStackChildren = target.Parent!.Elements().ToList();
         Assert.True(compactStackChildren.IndexOf(target) < compactStackChildren.IndexOf(actions));
+        var toolbar = Named(page, "ContainerToolbar");
+        var resourceActions = Named(page, "ContainerResourceUsageActions");
+        Assert.Same(toolbar, resourceActions.Parent);
+        Assert.Equal("4", (string?)resourceActions.Attribute("Grid.Column"));
 
         var narrow = page.Descendants(ui + "VisualState").Single(state =>
             (string?)state.Attribute(xaml + "Name") == "NarrowContainers");
@@ -524,6 +528,10 @@ public sealed class ResponsivePageSourceContractTests
                 ["ContainerSort.(Grid.Column)"] = "1",
                 ["ContainerSort.(Grid.ColumnSpan)"] = "3",
                 ["ContainerSort.HorizontalAlignment"] = "Right",
+                ["ContainerResourceUsageActions.(Grid.Row)"] = "2",
+                ["ContainerResourceUsageActions.(Grid.Column)"] = "0",
+                ["ContainerResourceUsageActions.(Grid.ColumnSpan)"] = "5",
+                ["ContainerResourceUsageActions.HorizontalAlignment"] = "Right",
             },
             narrowSetters);
         Assert.DoesNotContain(wide.Descendants(ui + "Setter"), setter =>
@@ -611,18 +619,19 @@ public sealed class ResponsivePageSourceContractTests
     }
 
     [Fact]
-    public void ContainerToolbarHoldsFourControlsInOneWideRow()
+    public void ContainerToolbarHoldsAllActionsInOneWideRow()
     {
         var page = Load("Containers");
         var toolbar = Named(page, "ContainerToolbar");
-        Assert.Equal(["Auto", "Auto"], RowHeights(toolbar));
-        Assert.Equal(["*", "Auto", "Auto", "Auto"],
+        Assert.Equal(["Auto", "Auto", "Auto"], RowHeights(toolbar));
+        Assert.Equal(["*", "Auto", "Auto", "Auto", "Auto"],
             toolbar.Elements(ui + "Grid.ColumnDefinitions").Elements().Select(column => column.Attribute("Width")?.Value));
         var controls = ContentChildren(toolbar).ToList();
         Assert.Equal(
-            ["ContainerFilter", "ContainerOnlyRunning", "ContainerSort", "RefreshButton"],
+            ["ContainerFilter", "ContainerOnlyRunning", "ContainerSort", "RefreshButton",
+                "ContainerResourceUsageActions"],
             controls.Select(control => (string?)control.Attribute(xaml + "Name")));
-        Assert.Equal(["0", "1", "2", "3"],
+        Assert.Equal(["0", "1", "2", "3", "4"],
             controls.Select(control => (string?)control.Attribute("Grid.Column") ?? "0"));
         Assert.All(controls, control => Assert.Null(control.Attribute("Grid.Row")));
         Assert.Equal("Right", (string?)Named(page, "RefreshButton").Attribute("HorizontalAlignment"));

@@ -33,6 +33,10 @@
                       <Setter Target="ContainerSort.(Grid.Column)" Value="1" />
                       <Setter Target="ContainerSort.(Grid.ColumnSpan)" Value="3" />
                       <Setter Target="ContainerSort.HorizontalAlignment" Value="Right" />
+                      <Setter Target="ContainerResourceUsageActions.(Grid.Row)" Value="2" />
+                      <Setter Target="ContainerResourceUsageActions.(Grid.Column)" Value="0" />
+                      <Setter Target="ContainerResourceUsageActions.(Grid.ColumnSpan)" Value="5" />
+                      <Setter Target="ContainerResourceUsageActions.HorizontalAlignment" Value="Right" />
                   </VisualState.Setters>
               </VisualState>
               <VisualState x:Name="WideContainers">
@@ -64,9 +68,11 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
@@ -96,10 +102,10 @@
                     HorizontalAlignment="Right"
                     IsEnabled="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
                     Click="Refresh_Click" AutomationProperties.AutomationId="RefreshButton" />
-        </Grid>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
-                    Spacing="{StaticResource PodWinSpaceSmall}"
-                    Visibility="{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}">
+            <StackPanel x:Name="ContainerResourceUsageActions" Grid.Column="4"
+                        Orientation="Horizontal" HorizontalAlignment="Right"
+                        Spacing="{StaticResource PodWinSpaceSmall}"
+                        Visibility="{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}">
             <ProgressRing x:Uid="ContainerResourceUsageReading"
                           IsActive="{x:Bind pages.ResourceUsage.IsBusy, Mode=OneWay}"
                           Visibility="{x:Bind local:ContainerResourceUsageDialog.Visible(pages.ResourceUsage.IsBusy), Mode=OneWay}"
@@ -110,7 +116,8 @@
                     AutomationProperties.HelpText="{x:Bind pages.ResourceUsage.UnavailableReason, Mode=OneWay}"
                     ToolTipService.ToolTip="{x:Bind pages.ResourceUsage.UnavailableReason, Mode=OneWay}"
                     AutomationProperties.AutomationId="ContainerReadResourceUsage" />
-        </StackPanel>
+            </StackPanel>
+        </Grid>
             </StackPanel>
         </Border>
         <StackPanel x:Name="ContainerStatusPanel" Grid.Row="1" Spacing="{StaticResource PodWinSpaceSmall}">

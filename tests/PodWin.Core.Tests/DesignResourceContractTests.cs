@@ -121,7 +121,8 @@ public sealed class DesignResourceContractTests
             ("PodWinStateNeutralPillStyle", "SystemFillColorNeutralBackgroundBrush"),
         })
         {
-            Assert.Equal("{StaticResource PodWinPillStyle}", (string?)Style(style).Attribute("BasedOn"));
+            Assert.Equal("{StaticResource PodWinContainerStatePillStyle}",
+                (string?)Style(style).Attribute("BasedOn"));
             Assert.Equal($"{{ThemeResource {background}}}", Setter(style, "Background"));
             Consumes("ContainersPage.xaml", "Border", style);
         }
@@ -409,6 +410,34 @@ public sealed class DesignResourceContractTests
     }
 
     [Fact]
+    public void ContainerStatePillsUseTokenizedHuggingCapsulesAroundTheirLabels()
+    {
+        Assert.Equal("8,2", Style("PodWinStatePillPadding").Value.Trim());
+        Assert.Equal("4", Style("PodWinStatePillCornerRadius").Value.Trim());
+        Assert.Equal("24", Style("PodWinStatePillMinHeight").Value.Trim());
+        Assert.Equal("{StaticResource PodWinPillStyle}",
+            (string?)Style("PodWinContainerStatePillStyle").Attribute("BasedOn"));
+        Assert.Equal("Left", Setter("PodWinContainerStatePillStyle", "HorizontalAlignment"));
+        Assert.Equal("{StaticResource PodWinStatePillPadding}",
+            Setter("PodWinContainerStatePillStyle", "Padding"));
+        Assert.Equal("{StaticResource PodWinStatePillCornerRadius}",
+            Setter("PodWinContainerStatePillStyle", "CornerRadius"));
+        Assert.Equal("{StaticResource PodWinStatePillMinHeight}",
+            Setter("PodWinContainerStatePillStyle", "MinHeight"));
+
+        var control = Read(Path.Combine("Controls", "ContainerStatePill.xaml"));
+        var borders = control.Descendants().Where(element => element.Name.LocalName == "Border").ToArray();
+        Assert.Equal(3, borders.Length);
+        Assert.All(borders, border =>
+        {
+            var label = Assert.Single(border.Elements());
+            Assert.Equal("TextBlock", label.Name.LocalName);
+            Assert.Equal("{x:Bind State, Mode=OneWay}", (string?)label.Attribute("Text"));
+            Assert.Null(label.Attribute("Margin"));
+        });
+    }
+
+    [Fact]
     public void AgentSandboxesUsesTheSharedMonospaceFontForTheEndpoint()
     {
         Assert.Equal("Cascadia Mono, Consolas", Style("PodWinMonospaceFont").Value);
@@ -426,7 +455,8 @@ public sealed class DesignResourceContractTests
         ("PodWinStateAttentionPillStyle", "SystemFillColorCautionBackgroundBrush")
         })
         {
-        Assert.Equal("{StaticResource PodWinPillStyle}", (string?)Style(key).Attribute("BasedOn"));
+        Assert.Equal("{StaticResource PodWinContainerStatePillStyle}",
+            (string?)Style(key).Attribute("BasedOn"));
         Assert.Equal("{ThemeResource " + background + "}", Setter(key, "Background"));
         }
         Assert.Equal("{StaticResource CaptionTextBlockStyle}",
