@@ -49,6 +49,40 @@ public sealed class SessionRediscoveryStatusTests
     }
 
     [Fact]
+    public void DiscoverAsyncAppliesDiscoveredStateBeforeGuardingTheDiscoveryNotice()
+    {
+        var discover = Method(
+            SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs"),
+            "private async Task DiscoverAsync()");
+
+        var applyDiscovery = discover.IndexOf(
+            "viewModel.EnvironmentPage.ApplyDiscovery(environment);",
+            StringComparison.Ordinal);
+        var applySessions = discover.IndexOf(
+            "sessionFlow.ApplyDiscoveredSessions(environment.Sessions);",
+            StringComparison.Ordinal);
+        var reconcile = discover.IndexOf(
+            "if (!ReconcileConnectedSessionAfterDiscovery(environment))",
+            StringComparison.Ordinal);
+
+        Assert.True(applyDiscovery >= 0, "DiscoverAsync does not apply the discovered environment.");
+        Assert.True(applySessions > applyDiscovery,
+            "DiscoverAsync does not apply discovered sessions after the environment.");
+        Assert.True(reconcile > applySessions,
+            "DiscoverAsync does not reconcile the connected session after applying sessions.");
+
+        var reconcileOpen = discover.IndexOf('{', reconcile);
+        Assert.True(reconcileOpen >= reconcile, "Reconcile guard block is missing.");
+        var reconcileClose = MatchingBrace(discover, reconcileOpen);
+        Assert.True(reconcileClose > reconcileOpen, "Reconcile guard block is unterminated.");
+        var reconcileBlock = discover[reconcileOpen..(reconcileClose + 1)];
+
+        Assert.Equal(1, Count(discover, "SetNotice("));
+        Assert.Contains("SetNotice(", reconcileBlock, StringComparison.Ordinal);
+        Assert.Contains("discoveryNotice: true", reconcileBlock, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ConnectEntryPointsRejectStalePickerSelectionAfterFailedDiscovery()
     {
         var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
@@ -80,6 +114,34 @@ public sealed class SessionRediscoveryStatusTests
         }
 
         throw new InvalidOperationException($"Method body is incomplete: {signature}");
+    }
+
+    private static int MatchingBrace(string source, int open)
+    {
+        Assert.True(open >= 0 && open < source.Length && source[open] == '{',
+            "Brace block was not found.");
+        var depth = 0;
+        for (var index = open; index < source.Length; index++)
+        {
+            if (source[index] == '{')
+                depth++;
+            else if (source[index] == '}' && --depth == 0)
+                return index;
+        }
+
+        throw new InvalidOperationException("Brace block is incomplete.");
+    }
+
+    private static int Count(string source, string value)
+    {
+        var count = 0;
+        var searchStart = 0;
+        while ((searchStart = source.IndexOf(value, searchStart, StringComparison.Ordinal)) >= 0)
+        {
+            count++;
+            searchStart += value.Length;
+        }
+        return count;
     }
 
     private static string Property(string source, string signature)
