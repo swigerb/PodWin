@@ -510,6 +510,57 @@ public sealed class ContainerLogsUiContractTests
     }
 
     [Fact]
+    public void ExportGroupReflowsCautionAndActionsAtNarrowTextScaledWidths()
+    {
+        var xaml = XDocument.Load(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml"));
+        XElement contentRoot = Assert.Single(xaml.Root!.Elements(),
+            element => element.Name.LocalName == "Grid");
+        var stateGroups = Assert.Single(contentRoot.Elements(),
+            element => element.Name.LocalName == "VisualStateManager.VisualStateGroups");
+        Assert.DoesNotContain(xaml.Root.Elements(),
+            element => element.Name.LocalName == "VisualStateManager.VisualStateGroups");
+        var exportStates = Assert.Single(stateGroups.Elements(),
+            element => (string?)element.Attribute(xamlNamespace + "Name")
+                == "ContainerLogsExportLayoutStates");
+        var narrow = exportStates.Elements()
+            .Single(element => (string?)element.Attribute(xamlNamespace + "Name") == "NarrowContainerLogsExport");
+        var setters = narrow.Descendants()
+            .Where(element => element.Name.LocalName == "Setter")
+            .ToDictionary(
+                element => (string?)element.Attribute("Target") ?? "",
+                element => (string?)element.Attribute("Value") ?? "");
+
+        Assert.Equal("0", setters["ExportContent.(Grid.Row)"]);
+        Assert.Equal("0", setters["ExportContent.(Grid.Column)"]);
+        Assert.Equal("3", setters["ExportContent.(Grid.ColumnSpan)"]);
+        Assert.Equal("1", setters["CopyLogsButton.(Grid.Row)"]);
+        Assert.Equal("1", setters["SaveLogsButton.(Grid.Row)"]);
+        Assert.Equal("1", setters["CopyLogsButton.(Grid.Column)"]);
+        Assert.Equal("2", setters["SaveLogsButton.(Grid.Column)"]);
+
+        Assert.False(ContainerLogsExportLayout.UseWideActions(1052, 2.0, containerLogsViewExportWidthForTest));
+        Assert.True(ContainerLogsExportLayout.UseWideActions(1052, 1.0, containerLogsViewExportWidthForTest));
+        Assert.False(ContainerLogsExportLayout.UseWideActions(679, 1.0, containerLogsViewExportWidthForTest));
+
+        var code = File.ReadAllText(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml.cs"));
+        Assert.Contains("ContainerLogsExportLayout.UseWideActions", code, StringComparison.Ordinal);
+        Assert.Contains("uiSettings.TextScaleFactor", code, StringComparison.Ordinal);
+        Assert.Contains("VisualStateManager.GoToState(this,", code, StringComparison.Ordinal);
+        Assert.Matches(
+            @"var stateChanged = VisualStateManager\.GoToState\(this,[\s\S]*?" +
+            @"ContainerLogsExportLayout\.WideStateName[\s\S]*?" +
+            @"ContainerLogsExportLayout\.NarrowStateName[\s\S]*?\);\s*Debug\.Assert\(stateChanged\);",
+            code);
+        var stateNames = exportStates.Elements()
+            .Select(element => (string?)element.Attribute(xamlNamespace + "Name"))
+            .OfType<string>();
+        Assert.Contains(ContainerLogsExportLayout.NarrowStateName, stateNames);
+        Assert.Contains(ContainerLogsExportLayout.WideStateName, stateNames);
+    }
+
+    private const double containerLogsViewExportWidthForTest = 680;
+
+    [Fact]
     public void ExportGroupReadsHeadingThenWarningThenAcknowledgmentThenCopyAndSave()
     {
         var xaml = XDocument.Load(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml"));

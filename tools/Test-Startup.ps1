@@ -2490,6 +2490,80 @@ function Assert-ContainerRowHeight(
     $heightDip
 }
 
+function Test-ContainerRowFitDecision(
+    [double] $RowHeightPx,
+    [double] $CombinedIntersectionHeightPx,
+    [double] $InnerViewportHeightDip,
+    [double] $InnerExtentHeightDip,
+    [double] $InnerScrollableHeightDip,
+    [bool] $HasScrollPattern,
+    [bool] $InnerVerticallyScrollable,
+    [double] $RowHeightDip
+) {
+    foreach ($value in @(
+        $RowHeightPx, $CombinedIntersectionHeightPx, $InnerViewportHeightDip,
+        $InnerExtentHeightDip, $InnerScrollableHeightDip, $RowHeightDip)) {
+        if ([double]::IsNaN($value) -or [double]::IsInfinity($value)) { return $false }
+    }
+    if ($RowHeightPx -le 0 -or $CombinedIntersectionHeightPx -le 0 -or
+        $InnerViewportHeightDip -le 0 -or $InnerExtentHeightDip -lt 0 -or
+        $InnerScrollableHeightDip -lt 0 -or $RowHeightDip -le 0 -or
+        -not $HasScrollPattern -or $InnerVerticallyScrollable) {
+        return $false
+    }
+    if ($CombinedIntersectionHeightPx -lt $RowHeightPx - 1) {
+        return $false
+    }
+    if ($InnerViewportHeightDip -lt [Math]::Max($RowHeightDip, 92)) {
+        return $false
+    }
+    if ($InnerExtentHeightDip -gt $InnerViewportHeightDip) { return $false }
+    $InnerScrollableHeightDip -eq 0
+}
+
+function Get-ContainerInventoryScrollEvidence([string] $ItemStatus) {
+    if ([string]::IsNullOrWhiteSpace($ItemStatus)) { return $null }
+    $pattern = '(?:^|[;|])(?:Scrolls=)?ContainerInventory/ScrollViewer:(?<Entry>[^;|]+)'
+    $entryMatches = [regex]::Matches(
+        $ItemStatus,
+        $pattern,
+        [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+    if ($entryMatches.Count -ne 1) { return $null }
+
+    $entryPattern = '^Viewport=(?<ViewportWidth>(?:-?(?:\d+(?:\.\d*)?|\.\d+))(?:[eE][+-]?\d+)?)x(?<ViewportHeight>(?:-?(?:\d+(?:\.\d*)?|\.\d+))(?:[eE][+-]?\d+)?),Extent=(?<ExtentWidth>(?:-?(?:\d+(?:\.\d*)?|\.\d+))(?:[eE][+-]?\d+)?)x(?<ExtentHeight>(?:-?(?:\d+(?:\.\d*)?|\.\d+))(?:[eE][+-]?\d+)?),Offset=(?<OffsetWidth>(?:-?(?:\d+(?:\.\d*)?|\.\d+))(?:[eE][+-]?\d+)?)x(?<OffsetHeight>(?:-?(?:\d+(?:\.\d*)?|\.\d+))(?:[eE][+-]?\d+)?),Scrollable=(?<ScrollableWidth>(?:-?(?:\d+(?:\.\d*)?|\.\d+))(?:[eE][+-]?\d+)?)x(?<ScrollableHeight>(?:-?(?:\d+(?:\.\d*)?|\.\d+))(?:[eE][+-]?\d+)?)$'
+    $entryMatch = [regex]::Match(
+        $entryMatches[0].Groups['Entry'].Value,
+        $entryPattern,
+        [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+    if (-not $entryMatch.Success) { return $null }
+
+    $values = [ordered]@{}
+    foreach ($name in @(
+        'ViewportWidth', 'ViewportHeight', 'ExtentWidth', 'ExtentHeight',
+        'OffsetWidth', 'OffsetHeight', 'ScrollableWidth', 'ScrollableHeight')) {
+        $value = 0.0
+        if (-not [double]::TryParse(
+            $entryMatch.Groups[$name].Value,
+            [Globalization.NumberStyles]::Float,
+            [Globalization.CultureInfo]::InvariantCulture,
+            [ref] $value)) {
+            return $null
+        }
+        if ([double]::IsNaN($value) -or [double]::IsInfinity($value)) { return $null }
+        $values[$name] = $value
+    }
+    [pscustomobject]@{
+        ViewportWidth = $values.ViewportWidth
+        ViewportHeight = $values.ViewportHeight
+        ExtentWidth = $values.ExtentWidth
+        ExtentHeight = $values.ExtentHeight
+        OffsetWidth = $values.OffsetWidth
+        OffsetHeight = $values.OffsetHeight
+        ScrollableWidth = $values.ScrollableWidth
+        ScrollableHeight = $values.ScrollableHeight
+    }
+}
+
 function Assert-DisabledButton([string] $Id, [string] $FailureMessage) {
     # Refresh is declared on ContainersPage, not hidden when disconnected.
     $button = Wait-ForUi { By-Id $Id } "$Id before checking disabled state"
@@ -7688,33 +7762,380 @@ function Assert-ContainerActions {
     Write-Host "PASS: Stop and Delete dialogs canceled with zero container mutations; $trace"
 }
 
+function Test-TextFitDecision(
+   [double] $ElementLeft = 0,
+   [double] $ElementTop = 0,
+   [double] $ElementRight = 0,
+   [double] $ElementBottom = 0,
+   [double] $RawLeft = 0,
+   [double] $RawTop = 0,
+   [double] $RawRight = 0,
+   [double] $RawBottom = 0,
+   [double] $TrimmedLeft = 0,
+   [double] $TrimmedTop = 0,
+   [double] $TrimmedRight = 0,
+   [double] $TrimmedBottom = 0,
+   [int] $TrailingWhitespaceCount = 0,
+   [int] $ActualMovedCount = -1,
+   [double] $TolerancePx = 8
+) {
+   $numericValues = @(
+       $ElementLeft, $ElementTop, $ElementRight, $ElementBottom,
+       $RawLeft, $RawTop, $RawRight, $RawBottom,
+       $TrimmedLeft, $TrimmedTop, $TrimmedRight, $TrimmedBottom,
+       $TolerancePx)
+   foreach ($numericValue in $numericValues) {
+       if ([double]::IsNaN([double] $numericValue) -or
+           [double]::IsInfinity([double] $numericValue)) {
+           return $false
+       }
+   }
+   if ($ActualMovedCount -eq -1) {
+       $ActualMovedCount = $TrailingWhitespaceCount
+   }
+   if ($TolerancePx -le 0 -or $TrailingWhitespaceCount -lt 0 -or $ActualMovedCount -lt 0 -or
+       $ElementRight -le $ElementLeft -or $ElementBottom -le $ElementTop -or
+       $RawRight -le $RawLeft -or $RawBottom -le $RawTop -or
+       $TrimmedRight -le $TrimmedLeft -or $TrimmedBottom -le $TrimmedTop) {
+       return $false
+   }
+
+   $trimmedPairingEpsilonPx = 1
+   $trimmedOutsideOwnLine = ($TrimmedLeft -lt $RawLeft - $trimmedPairingEpsilonPx -or
+       $TrimmedRight -gt $RawRight + $trimmedPairingEpsilonPx -or
+       $TrimmedTop -lt $RawTop - $trimmedPairingEpsilonPx -or
+       $TrimmedBottom -gt $RawBottom + $trimmedPairingEpsilonPx)
+   if ($trimmedOutsideOwnLine) {
+       return $false
+   }
+
+   $movedCountMatches = ($TrailingWhitespaceCount -eq 0 -and $ActualMovedCount -eq 0) -or
+       ($TrailingWhitespaceCount -gt 0 -and $ActualMovedCount -eq $TrailingWhitespaceCount)
+   if ($TrailingWhitespaceCount -gt 0 -and $movedCountMatches) {
+       $trimmedOverflow = ($TrimmedLeft -lt $ElementLeft - $TolerancePx -or
+           $TrimmedRight -gt $ElementRight + $TolerancePx -or
+           $TrimmedTop -lt $ElementTop - $TolerancePx -or
+           $TrimmedBottom -gt $ElementBottom + $TolerancePx)
+       if ($trimmedOverflow) {
+           return $false
+       }
+       return $true
+   }
+
+   $rawOverflow = ($RawLeft -lt $ElementLeft - $TolerancePx -or
+       $RawRight -gt $ElementRight + $TolerancePx -or
+       $RawTop -lt $ElementTop - $TolerancePx -or
+       $RawBottom -gt $ElementBottom + $TolerancePx)
+   return -not $rawOverflow
+}
+
+function Test-TextLineFitDecision(
+   [double] $ElementLeft,
+   [double] $ElementTop,
+   [double] $ElementRight,
+   [double] $ElementBottom,
+   [double] $RawLeft,
+   [double] $RawTop,
+   [double] $RawRight,
+   [double] $RawBottom,
+   [double] $TrimmedLeft,
+   [double] $TrimmedTop,
+   [double] $TrimmedRight,
+   [double] $TrimmedBottom,
+   [string] $LineText,
+   [string] $TrimmedLineText,
+   [int] $ActualMovedCount,
+   [double] $TolerancePx = 8
+) {
+   if ($null -eq $LineText) {
+       return $false
+   }
+   $trimmedText = $LineText.TrimEnd()
+   $trailingWhitespaceCount = [Math]::Max(0, $LineText.Length - $trimmedText.Length)
+   if ($trailingWhitespaceCount -gt 0) {
+       if ($ActualMovedCount -ne $trailingWhitespaceCount -or
+           $null -eq $TrimmedLineText -or
+           $TrimmedLineText -cne $trimmedText) {
+           return $false
+       }
+   } elseif ($ActualMovedCount -ne 0 -or $TrimmedLineText -cne $LineText) {
+       return $false
+   }
+   return Test-TextFitDecision `
+       $ElementLeft $ElementTop $ElementRight $ElementBottom `
+       $RawLeft $RawTop $RawRight $RawBottom `
+       $TrimmedLeft $TrimmedTop $TrimmedRight $TrimmedBottom `
+       $trailingWhitespaceCount $ActualMovedCount $TolerancePx
+}
+
 function Assert-TextElementFits($Element, [string] $Label) {
+    $textFitDiagnosticLabel = 'TextLayoutHarness'
     $pattern = $null
-    if (-not $Element.TryGetCurrentPattern(
-        [System.Windows.Automation.TextPattern]::Pattern, [ref] $pattern)) {
-        throw "$Label does not expose TextPattern."
+    if ($null -eq $Element -or
+        -not $Element.TryGetCurrentPattern(
+            [System.Windows.Automation.TextPattern]::Pattern, [ref] $pattern) -or
+        $null -eq $pattern -or
+        $null -eq $pattern.DocumentRange) {
+        throw "Text layout element does not expose TextPattern."
     }
-    $rectangles = @($pattern.DocumentRange.GetBoundingRectangles() |
-        Where-Object { -not $_.IsEmpty })
-    $bounds = $Element.Current.BoundingRectangle
+    $bounds = $null
+    try { $bounds = $Element.Current.BoundingRectangle } catch { $bounds = $null }
+    if ($null -eq $bounds -or $bounds.IsEmpty -or
+        [double]::IsNaN([double] $bounds.Left) -or
+        [double]::IsInfinity([double] $bounds.Left) -or
+        [double]::IsNaN([double] $bounds.Top) -or
+        [double]::IsInfinity([double] $bounds.Top) -or
+        [double]::IsNaN([double] $bounds.Right) -or
+        [double]::IsInfinity([double] $bounds.Right) -or
+        [double]::IsNaN([double] $bounds.Bottom) -or
+        [double]::IsInfinity([double] $bounds.Bottom) -or
+        [double] $bounds.Right -le [double] $bounds.Left -or
+        [double] $bounds.Bottom -le [double] $bounds.Top -or
+        $Element.Current.IsOffscreen) {
+        throw "Text layout element rendered no finite visible bounds."
+    }
+    $documentRange = $pattern.DocumentRange
+    $documentText = $null
+    try { $documentText = [string] $documentRange.GetText(-1) } catch { $documentText = $null }
+    if ($null -eq $documentText) {
+        throw "Text layout range text evidence is missing."
+    }
+    $rectangles = @()
+    try { $rectangles = @($documentRange.GetBoundingRectangles()) } catch { $rectangles = @() }
+    if ($documentText.Length -gt 0 -and $rectangles.Count -eq 0) {
+        throw "Text layout element rendered no visible text lines."
+    }
     if ($rectangles.Count -eq 0) {
-        $text = Read-ElementText $Element
-        if ([string]::IsNullOrWhiteSpace($text) -or $bounds.IsEmpty -or
-            $bounds.Width -le 0 -or $bounds.Height -le 0 -or $Element.Current.IsOffscreen) {
-            throw "$Label rendered no visible text lines."
-        }
-        Write-Host "MEASURED: $Label complete UIA text='$text' bounds=$bounds; line rectangles unavailable for the wrapped provider."
-        return
+        throw "Text layout line evidence is missing."
     }
+    $invalidRectangleIndex = 0
     foreach ($rectangle in $rectangles) {
-        if ($rectangle.IsEmpty -or $rectangle.Width -le 0 -or $rectangle.Height -le 0 -or
-            $rectangle.Left -lt $bounds.Left - 8 -or $rectangle.Right -gt $bounds.Right + 8 -or
-            $rectangle.Top -lt $bounds.Top - 8 -or $rectangle.Bottom -gt $bounds.Bottom + 8) {
-            [Console]::Error.WriteLine("TextFitFailed; Label=$Label; Element=$bounds; Line=$rectangle")
-            throw "$Label text is clipped or overflows its layout bounds."
+        if ($null -eq $rectangle -or $rectangle.IsEmpty -or
+            [double]::IsNaN([double] $rectangle.Left) -or
+            [double]::IsInfinity([double] $rectangle.Left) -or
+            [double]::IsNaN([double] $rectangle.Top) -or
+            [double]::IsInfinity([double] $rectangle.Top) -or
+            [double]::IsNaN([double] $rectangle.Right) -or
+            [double]::IsInfinity([double] $rectangle.Right) -or
+            [double]::IsNaN([double] $rectangle.Bottom) -or
+            [double]::IsInfinity([double] $rectangle.Bottom) -or
+            [double] $rectangle.Right -le [double] $rectangle.Left -or
+            [double] $rectangle.Bottom -le [double] $rectangle.Top) {
+            try {
+                $formatTextFitDouble = {
+                    param($Value)
+                    if ($null -eq $Value) { return 'null' }
+                    try {
+                        $numeric = [double] $Value
+                        if ([double]::IsNaN($numeric)) { return 'NaN' }
+                        if ([double]::IsPositiveInfinity($numeric)) { return 'Infinity' }
+                        if ([double]::IsNegativeInfinity($numeric)) { return '-Infinity' }
+                        return $numeric.ToString('F3', [Globalization.CultureInfo]::InvariantCulture)
+                    } catch {
+                        return 'NaN'
+                    }
+                }
+                $rectangleParts = @()
+                for ($reportedIndex = 0; $reportedIndex -lt $rectangles.Count; $reportedIndex++) {
+                    $reportedRectangle = $rectangles[$reportedIndex]
+                    if ($null -eq $reportedRectangle) {
+                        $rectangleParts += [string]::Format(
+                            [Globalization.CultureInfo]::InvariantCulture,
+                            '{0}:null',
+                            $reportedIndex)
+                        continue
+                    }
+                    $left = 'NaN'
+                    $top = 'NaN'
+                    $right = 'NaN'
+                    $bottom = 'NaN'
+                    try { $left = & $formatTextFitDouble $reportedRectangle.Left } catch {}
+                    try { $top = & $formatTextFitDouble $reportedRectangle.Top } catch {}
+                    try { $right = & $formatTextFitDouble $reportedRectangle.Right } catch {}
+                    try { $bottom = & $formatTextFitDouble $reportedRectangle.Bottom } catch {}
+                    $rectangleParts += [string]::Format(
+                        [Globalization.CultureInfo]::InvariantCulture,
+                        '{0}:{1},{2},{3},{4}',
+                        $reportedIndex,
+                        $left,
+                        $top,
+                        $right,
+                        $bottom)
+                }
+                [Console]::Error.WriteLine([string]::Format(
+                    [Globalization.CultureInfo]::InvariantCulture,
+                    'TextFitInvalidBounds; Label=<{0}>; ElementL={1}; ElementT={2}; ElementR={3}; ElementB={4}; RectIndex={5}; RectCount={6}; Rects=[{7}]',
+                    $Label,
+                    (& $formatTextFitDouble $bounds.Left),
+                    (& $formatTextFitDouble $bounds.Top),
+                    (& $formatTextFitDouble $bounds.Right),
+                    (& $formatTextFitDouble $bounds.Bottom),
+                    $invalidRectangleIndex,
+                    $rectangles.Count,
+                    ($rectangleParts -join '|')))
+            } catch {}
+            throw "Text layout range rendered invalid bounds."
+        }
+        $invalidRectangleIndex++
+    }
+    $documentClone = $null
+    try { $documentClone = $documentRange.Clone() } catch { $documentClone = $null }
+    if ($null -eq $documentClone) {
+        throw "Text layout range clone evidence is missing."
+    }
+    try {
+        $documentClone.MoveEndpointByRange(
+            [System.Windows.Automation.Text.TextPatternRangeEndpoint]::Start,
+            $documentRange,
+            [System.Windows.Automation.Text.TextPatternRangeEndpoint]::Start)
+        $documentClone.MoveEndpointByRange(
+            [System.Windows.Automation.Text.TextPatternRangeEndpoint]::End,
+            $documentRange,
+            [System.Windows.Automation.Text.TextPatternRangeEndpoint]::Start)
+    } catch {
+        throw "Text layout range could not be normalized to document start."
+    }
+
+    $trimmedRectangles = @()
+    $trailingWhitespaceCount = 0
+    $actualMovedCount = 0
+    $cursor = $documentClone
+    for ($i = 0; $i -lt $rectangles.Count; $i++) {
+        $lineRange = $cursor.Clone()
+        if ($null -eq $lineRange) {
+            throw "Text layout line range clone evidence is missing."
+        }
+        try {
+            $lineRange.ExpandToEnclosingUnit(
+                [System.Windows.Automation.Text.TextUnit]::Line)
+        } catch {
+            throw "Text layout line range could not be expanded."
+        }
+        $lineText = $null
+        try { $lineText = [string] $lineRange.GetText(-1) } catch { $lineText = $null }
+        if ($null -eq $lineText -or $lineText.Length -eq 0) {
+            throw "Text layout line text evidence is missing."
+        }
+        $rawLineRectangles = @()
+        try { $rawLineRectangles = @($lineRange.GetBoundingRectangles()) } catch { $rawLineRectangles = @() }
+        if ($rawLineRectangles.Count -ne 1) {
+            throw "Text layout line returned no unique matching raw rectangle."
+        }
+        $rectangle = $rawLineRectangles[0]
+        if ($null -eq $rectangle -or $rectangle.IsEmpty -or
+            [double]::IsNaN([double] $rectangle.Left) -or
+            [double]::IsInfinity([double] $rectangle.Left) -or
+            [double]::IsNaN([double] $rectangle.Top) -or
+            [double]::IsInfinity([double] $rectangle.Top) -or
+            [double]::IsNaN([double] $rectangle.Right) -or
+            [double]::IsInfinity([double] $rectangle.Right) -or
+            [double]::IsNaN([double] $rectangle.Bottom) -or
+            [double]::IsInfinity([double] $rectangle.Bottom) -or
+            [double] $rectangle.Right -le [double] $rectangle.Left -or
+            [double] $rectangle.Bottom -le [double] $rectangle.Top) {
+            throw "Text layout line rendered invalid bounds."
+        }
+        $documentRectangle = $rectangles[$i]
+        if ([double] $rectangle.Left -ne [double] $documentRectangle.Left -or
+            [double] $rectangle.Top -ne [double] $documentRectangle.Top -or
+            [double] $rectangle.Right -ne [double] $documentRectangle.Right -or
+            [double] $rectangle.Bottom -ne [double] $documentRectangle.Bottom) {
+            throw "Text layout line rectangle does not match line index evidence."
+        }
+        $trimmedText = $lineText.TrimEnd()
+        $trailingWhitespaceCount = [Math]::Max(0, $lineText.Length - $trimmedText.Length)
+        $trimmedRange = $lineRange.Clone()
+        if ($null -eq $trimmedRange) {
+            throw "Text layout trimmed range clone evidence is missing."
+        }
+        $actualMovedCount = 0
+        if ($trailingWhitespaceCount -gt 0) {
+            $moveResult = $null
+            try {
+                $moveResult = $trimmedRange.MoveEndpointByUnit(
+                    [System.Windows.Automation.Text.TextPatternRangeEndpoint]::End,
+                    [System.Windows.Automation.Text.TextUnit]::Character,
+                    -$trailingWhitespaceCount)
+            } catch {
+                throw "Text layout trailing whitespace move failed."
+            }
+            $actualMovedCount = [Math]::Abs([int] $moveResult)
+            if ($actualMovedCount -ne $trailingWhitespaceCount) {
+                throw "Text layout trailing whitespace move returned fewer units than expected."
+            }
+        }
+        $lineTrimmedRectangles = @()
+        try { $lineTrimmedRectangles = @($trimmedRange.GetBoundingRectangles()) } catch { $lineTrimmedRectangles = @() }
+        if ($lineTrimmedRectangles.Count -ne 1) {
+            throw "Text layout trimmed range returned no unique matching line rectangle."
+        }
+        $trimmedRectangle = $lineTrimmedRectangles[0]
+        if ($null -eq $trimmedRectangle -or $trimmedRectangle.IsEmpty -or
+            [double]::IsNaN([double] $trimmedRectangle.Left) -or
+            [double]::IsInfinity([double] $trimmedRectangle.Left) -or
+            [double]::IsNaN([double] $trimmedRectangle.Top) -or
+            [double]::IsInfinity([double] $trimmedRectangle.Top) -or
+            [double]::IsNaN([double] $trimmedRectangle.Right) -or
+            [double]::IsInfinity([double] $trimmedRectangle.Right) -or
+            [double]::IsNaN([double] $trimmedRectangle.Bottom) -or
+            [double]::IsInfinity([double] $trimmedRectangle.Bottom) -or
+            [double] $trimmedRectangle.Right -le [double] $trimmedRectangle.Left -or
+            [double] $trimmedRectangle.Bottom -le [double] $trimmedRectangle.Top) {
+            throw "Text layout trimmed range rendered invalid bounds."
+        }
+        $trimmedRectangles += $trimmedRectangle
+        $trimmedLineText = $null
+        try { $trimmedLineText = [string] $trimmedRange.GetText(-1) } catch { $trimmedLineText = $null }
+        if ($null -eq $trimmedLineText -or $trimmedLineText -cne $trimmedText) {
+            throw "Text layout trailing whitespace trim changed genuine text."
+        }
+
+        $fits = Test-TextLineFitDecision `
+            $bounds.Left $bounds.Top $bounds.Right $bounds.Bottom `
+            $rectangle.Left $rectangle.Top $rectangle.Right $rectangle.Bottom `
+            $trimmedRectangle.Left $trimmedRectangle.Top `
+            $trimmedRectangle.Right $trimmedRectangle.Bottom `
+            $lineText $trimmedLineText $actualMovedCount 8
+        Write-Host (("MEASURED: ElementLeft={0:0.000000};ElementTop={1:0.000000};ElementRight={2:0.000000};ElementBottom={3:0.000000};RawLeft={4:0.000000};RawTop={5:0.000000};RawRight={6:0.000000};RawBottom={7:0.000000};TrimmedLeft={8:0.000000};TrimmedTop={9:0.000000};TrimmedRight={10:0.000000};TrimmedBottom={11:0.000000};TrailingWhitespaceCount={12};ActualMovedCount={13}" -f
+            [double] $bounds.Left, [double] $bounds.Top, [double] $bounds.Right, [double] $bounds.Bottom,
+            [double] $rectangle.Left, [double] $rectangle.Top, [double] $rectangle.Right, [double] $rectangle.Bottom,
+            [double] $trimmedRectangle.Left, [double] $trimmedRectangle.Top,
+            [double] $trimmedRectangle.Right, [double] $trimmedRectangle.Bottom,
+            $trailingWhitespaceCount, $actualMovedCount))
+        if (-not $fits) {
+            [Console]::Error.WriteLine((("TextFitFailed; ElementLeft={0:0.000000};ElementTop={1:0.000000};ElementRight={2:0.000000};ElementBottom={3:0.000000};RawLeft={4:0.000000};RawTop={5:0.000000};RawRight={6:0.000000};RawBottom={7:0.000000};TrimmedLeft={8:0.000000};TrimmedTop={9:0.000000};TrimmedRight={10:0.000000};TrimmedBottom={11:0.000000};TrailingWhitespaceCount={12};ActualMovedCount={13}" -f
+                [double] $bounds.Left, [double] $bounds.Top, [double] $bounds.Right, [double] $bounds.Bottom,
+                [double] $rectangle.Left, [double] $rectangle.Top, [double] $rectangle.Right, [double] $rectangle.Bottom,
+                [double] $trimmedRectangle.Left, [double] $trimmedRectangle.Top,
+                [double] $trimmedRectangle.Right, [double] $trimmedRectangle.Bottom,
+                $trailingWhitespaceCount, $actualMovedCount)))
+            throw "Text layout range exceeds the element bounds."
+        }
+        $cursor = $lineRange.Clone()
+        if ($null -eq $cursor) {
+            throw "Text layout visual line cursor clone evidence is missing."
+        }
+        $lineMoveCount = 0
+        try {
+            $lineMoveCount = [int] $cursor.Move(
+                [System.Windows.Automation.Text.TextUnit]::Line, 1)
+        } catch {
+            throw "Text layout visual line move failed."
+        }
+        if ($i -lt $rectangles.Count - 1) {
+            if ($lineMoveCount -ne 1) {
+                throw "Text layout visual line move returned fewer units than expected."
+            }
+        } elseif ($lineMoveCount -ne 0) {
+            throw "Text layout line and rectangle evidence mismatch."
         }
     }
-    Write-Host "MEASURED: $Label text lines=$($rectangles.Count) fit=$bounds"
+    if ($trimmedRectangles.Count -ne $rectangles.Count) {
+        throw "Text layout trimmed rectangle count does not match raw rectangle count."
+    }
+    Write-Host (("PASS: TextRange; Label={0}; Element={1}; RawRanges={2}; TrimmedRanges={3}; TrailingWhitespaceCount={4}; ActualMovedCount={5}" -f
+        $textFitDiagnosticLabel, $bounds, $rectangles.Count, $trimmedRectangles.Count,
+        $trailingWhitespaceCount, $actualMovedCount))
 }
 
 function Assert-NativeSmokeTextLayoutProbe(
@@ -7968,7 +8389,7 @@ function Assert-PseudoLocaleContainerDetails {
     }
     catch {
         [Console]::Error.WriteLine(
-            "H2cPseudoLocaleLogsFailed; Error=$($_.Exception.Message)")
+            "H2cPseudoLocaleLogsFailed")
         throw
     }
     Assert-Calls 2 $trace
@@ -14334,7 +14755,8 @@ function Assert-DialogGeometryJourney {
             [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text)
         $texts = @($row.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition))
         if ($texts.Count -lt 5) { throw "Expected name, image, state, status, and ports text in the first container row; found $($texts.Count)." }
-        $viewers = (Get-ViewportChain $row).Viewers
+        $chain = Get-ViewportChain $row
+        $viewers = $chain.Viewers
         if ($viewers.Count -eq 0) { throw 'The container row has no ancestor scroll viewport.' }
         $viewport = $viewers[0].Current.BoundingRectangle
         $details = Find-DescendantByIdPrefix $row 'ContainerDetails_'
@@ -14355,14 +14777,70 @@ function Assert-DialogGeometryJourney {
         $null = Assert-ContainerRowHeight $row $rowScale.Rasterization $rowScale.Text $State $Theme
         if (($MinimumSize -or $DialogGeometry) -and $rowScale.Text -ge 2) {
             $rowHeightDip = $rowRect.Height / $rowScale.Rasterization
-            $viewportHeightDip = $viewport.Height / $rowScale.Rasterization
-            $requiredHeight = [Math]::Max($rowHeightDip, 92)
-            if ($viewportHeightDip -lt $requiredHeight) {
-                throw (('The 900x640 Text200 inventory list viewport is {0:F1} DIP; required at least ' +
-                    '{1:F1} DIP (realized row, minimum 92).') -f $viewportHeightDip, $requiredHeight)
+            $innerViewer = $viewers[0]
+            $innerViewportRect = $innerViewer.Current.BoundingRectangle
+            $innerScrollPattern = $null
+            $hasInnerScrollPattern = $innerViewer.TryGetCurrentPattern(
+                [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $innerScrollPattern)
+            if (-not $hasInnerScrollPattern -or $null -eq $innerScrollPattern) {
+                [Console]::Error.WriteLine("ContainerRowScrollEvidenceFailed; State=$State; Theme=$Theme; Reason=missing-scroll-pattern")
+                throw "Container row fit requires ScrollPattern evidence from the inner container-list viewport."
+            }
+            $innerScrollable = $innerScrollPattern.Current.VerticallyScrollable
+            $innerVerticalViewSize = $innerScrollPattern.Current.VerticalViewSize
+            $status = Get-UiDiagnosticItemStatus
+            $logicalEvidence = Get-ContainerInventoryScrollEvidence $status
+            if ($null -eq $logicalEvidence) {
+                [Console]::Error.WriteLine("ContainerRowLogicalEvidenceFailed; State=$State; Theme=$Theme; Reason=missing-duplicate-or-malformed-entry")
+                throw "Container row fit requires exactly one valid ContainerInventory/ScrollViewer diagnostic entry."
+            }
+            $innerViewportHeightDip = $logicalEvidence.ViewportHeight
+            $innerExtentHeightDip = $logicalEvidence.ExtentHeight
+            $innerScrollableHeightDip = $logicalEvidence.ScrollableHeight
+            $ancestorRectsPx = [System.Collections.Generic.List[string]]::new()
+            $scrollPatternValues = [System.Collections.Generic.List[string]]::new()
+            foreach ($ancestorViewer in $viewers) {
+                $ancestorRect = $ancestorViewer.Current.BoundingRectangle
+                [void] $ancestorRectsPx.Add((('{0};{1};{2};{3};{4};{5}' -f
+                    $ancestorRect.Left, $ancestorRect.Top, $ancestorRect.Width,
+                    $ancestorRect.Height, $ancestorRect.Right, $ancestorRect.Bottom)))
+                $ancestorScrollPattern = $null
+                $ancestorVerticallyScrollable = $false
+                $ancestorVerticalViewSize = 0
+                if ($ancestorViewer.TryGetCurrentPattern(
+                    [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $ancestorScrollPattern)) {
+                    $ancestorVerticallyScrollable = $ancestorScrollPattern.Current.VerticallyScrollable
+                    $ancestorVerticalViewSize = $ancestorScrollPattern.Current.VerticalViewSize
+                }
+                [void] $scrollPatternValues.Add((('{0};{1}' -f
+                    ([Convert]::ToInt32($ancestorVerticallyScrollable)),
+                    $ancestorVerticalViewSize)))
+            }
+            $combinedIntersection = [System.Windows.Rect]::Intersect($rowRect, $chain.Rect)
+            $combinedIntersectionHeightPx = if ($combinedIntersection.IsEmpty) {
+                0
+            } else {
+                $combinedIntersection.Height
+            }
+            $fits = Test-ContainerRowFitDecision `
+                $rowRect.Height $combinedIntersectionHeightPx $innerViewportHeightDip `
+                $innerExtentHeightDip $innerScrollableHeightDip $true $innerScrollable $rowHeightDip
+            if (-not $fits) {
+                [Console]::Error.WriteLine((('{0};{1};{2};{3};{4};{5};{6};{7};{8};{9};{10};{11};{12};{13};{14};{15};{16};{17};{18};{19};{20};{21};{22}' -f
+                    $rowScale.Rasterization, $rowScale.Text,
+                    $rowRect.Left, $rowRect.Top, $rowRect.Width, $rowRect.Height, $rowRect.Right, $rowRect.Bottom,
+                    $innerViewportRect.Left, $innerViewportRect.Top, $innerViewportRect.Width, $innerViewportRect.Height,
+                    $innerViewportRect.Right, $innerViewportRect.Bottom,
+                    $combinedIntersectionHeightPx,
+                    $rowHeightDip, $innerViewportHeightDip, $innerExtentHeightDip,
+                    ([Convert]::ToInt32($innerScrollable)), $innerScrollableHeightDip,
+                    ([Math]::Max($rowHeightDip, 92)),
+                    ($ancestorRectsPx -join '|'),
+                    ($scrollPatternValues -join '|'))))
+                throw "Light container row is not fully visible in the inner container-list viewport ($State, $Theme)."
             }
             Write-Host ('MEASURED: Text200 inventory list viewport={0:F1} DIP row={1:F1} DIP required={2:F1} DIP' -f `
-                $viewportHeightDip, $rowHeightDip, $requiredHeight)
+                ($innerViewportHeightDip - 0), $rowHeightDip, ([Math]::Max($rowHeightDip, 92)))
         }
         Write-Host ('MEASURED: container row fit state={0} theme={1} viewport={2:F1} row={3:F1}' -f
             $State, $Theme, $viewport.Height, $rowRect.Height)
