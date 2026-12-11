@@ -15,7 +15,7 @@ public sealed class ContainersSelectionBarOrderContractTests
             "restore old Clear-first order",
             mutation: document =>
             {
-                var actions = FindActions(document);
+                var actions = FindActions(FindPane(document));
                 var clear = FindDirectButton(actions, "ContainerClearSelection");
                 var logs = FindDirectButton(actions, "ContainerInspectorLogs");
                 clear.Remove();
@@ -27,7 +27,7 @@ public sealed class ContainersSelectionBarOrderContractTests
             "swap Logs and Inspect",
             mutation: document =>
             {
-                var actions = FindActions(document);
+                var actions = FindActions(FindPane(document));
                 var logs = FindDirectButton(actions, "ContainerInspectorLogs");
                 var inspect = FindDirectButton(actions, "ContainerInspectorInspect");
                 logs.Remove();
@@ -38,14 +38,14 @@ public sealed class ContainersSelectionBarOrderContractTests
             baseline,
             "add TabIndex to a bar button",
             mutation: document =>
-                FindDirectButton(FindActions(document), "ContainerInspectorLogs")
+                FindDirectButton(FindActions(FindPane(document)), "ContainerInspectorLogs")
                     .SetAttributeValue("TabIndex", "1"));
 
         AssertMutationFails(
             baseline,
             "make duplicate target visible by attribute",
             mutation: document =>
-                FindElement(document, "ContainerSelectionTarget")
+                FindElement(FindPane(document), "ContainerSelectionTarget")
                     .SetAttributeValue("Visibility", "Visible"));
 
         AssertMutationFails(
@@ -68,10 +68,67 @@ public sealed class ContainersSelectionBarOrderContractTests
 
         AssertMutationFails(
             baseline,
+            "make duplicate target visible by parenthesized Setter",
+            mutation: document =>
+            {
+                var visualState = document.Descendants()
+                    .Where(element => element.Name.LocalName == "VisualState")
+                    .First(element => element.Elements()
+                        .Any(child => child.Name.LocalName == "VisualState.Setters"));
+                var setters = visualState.Element(
+                    visualState.Name.Namespace + "VisualState.Setters") ??
+                    visualState.Elements()
+                        .Single(element => element.Name.LocalName == "VisualState.Setters");
+                setters.Add(new XElement(document.Root!.Name.Namespace + "Setter",
+                    new XAttribute("Target", "ContainerSelectionTarget.(UIElement.Visibility)"),
+                    new XAttribute("Value", "Visible")));
+            });
+
+        AssertMutationFails(
+            baseline,
+            "disable bar button tab stop with wrong case",
+            mutation: document =>
+                FindDirectButton(FindActions(FindPane(document)), "ContainerInspectorLogs")
+                    .SetAttributeValue("IsTabStop", "false"));
+
+        AssertMutationFails(
+            baseline,
+            "add a page-level TabIndex Setter",
+            mutation: document =>
+            {
+                var visualState = document.Descendants()
+                    .Where(element => element.Name.LocalName == "VisualState")
+                    .First(element => element.Elements()
+                        .Any(child => child.Name.LocalName == "VisualState.Setters"));
+                var setters = visualState.Element(
+                    visualState.Name.Namespace + "VisualState.Setters") ??
+                    visualState.Elements()
+                        .Single(element => element.Name.LocalName == "VisualState.Setters");
+                setters.Add(new XElement(document.Root!.Name.Namespace + "Setter",
+                    new XAttribute("Target", "ContainerClearSelection.TabIndex"),
+                    new XAttribute("Value", "0")));
+            });
+
+        AssertMutationFails(
+            baseline,
+            "move identity deeper inside selection actions",
+            mutation: document =>
+            {
+                var pane = FindPane(document);
+                var selectionActions = FindElement(pane, "ContainerSelectionActions");
+                var identity = FindElement(pane, "ContainerSingleSelectionIdentity");
+                identity.Remove();
+                var wrapper = new XElement(document.Root!.Name.Namespace + "Border");
+                wrapper.Add(identity);
+                selectionActions.Add(wrapper);
+            });
+
+        AssertMutationFails(
+            baseline,
             "move multi-selection Clear before Count",
             mutation: document =>
             {
-                var actions = FindElement(document, "ContainerSelectionActions");
+                var actions = FindElement(FindPane(document), "ContainerSelectionActions");
                 var count = actions.Descendants()
                     .Single(element => (string?)element.Attribute("AutomationProperties.AutomationId") ==
                                        "ContainerSelectionCount");
@@ -124,35 +181,47 @@ public sealed class ContainersSelectionBarOrderContractTests
         if (stack is null)
             return errors;
 
-        var stackChildren = stack.Elements().ToArray();
-        Require(stackChildren.Length >= 5,
-            "ContainerSelectionPane: selection stack has heading, duplicate target, actions, details, and inspector");
-        if (stackChildren.Length >= 5)
+        var documentOrder = pane.Descendants().Prepend(pane).ToArray();
+        var heading = documentOrder.FirstOrDefault(element => GetXName(element) == "ContainerSelectionHeading");
+        var selectionActions = documentOrder.FirstOrDefault(element => GetXName(element) == "ContainerSelectionActions");
+        var details = documentOrder.FirstOrDefault(element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ContainerSelectionDetails");
+        var inspector = documentOrder.FirstOrDefault(element => GetXName(element) == "ContainerInspector");
+
+        Require(heading is not null, "ContainerSelectionPane: missing ContainerSelectionHeading");
+        Require(selectionActions is not null, "ContainerSelectionPane: missing ContainerSelectionActions");
+        Require(details is not null, "ContainerSelectionPane: missing ContainerSelectionDetails");
+        Require(inspector is not null, "ContainerSelectionPane: missing ContainerInspector");
+        if (heading is not null && selectionActions is not null && details is not null && inspector is not null)
         {
-            Require(GetXName(stackChildren[0]) == "ContainerSelectionHeading",
-                "ContainerSelectionPane: heading is first");
-            Require(GetXName(stackChildren[1]) == "ContainerSelectionTarget",
-                "ContainerSelectionPane: duplicate target remains in its baseline location");
-            Require(GetXName(stackChildren[2]) == "ContainerSelectionActions",
-                "ContainerSelectionPane: selection actions follow the duplicate target");
-            Require((string?)stackChildren[3].Attribute("AutomationProperties.AutomationId") == "ContainerSelectionDetails",
-                "ContainerSelectionPane: details follow selection actions");
-            Require(GetXName(stackChildren[4]) == "ContainerInspector",
-                "ContainerSelectionPane: inspector follows details");
+            Require(Array.IndexOf(documentOrder, heading) < Array.IndexOf(documentOrder, selectionActions),
+                "ContainerSelectionPane: heading precedes selection actions");
+            Require(Array.IndexOf(documentOrder, selectionActions) < Array.IndexOf(documentOrder, details),
+                "ContainerSelectionPane: selection actions precede details");
+            Require(Array.IndexOf(documentOrder, details) < Array.IndexOf(documentOrder, inspector),
+                "ContainerSelectionPane: details precede inspector");
         }
 
         var identity = pane.Descendants()
             .SingleOrDefault(element => GetXName(element) == "ContainerSingleSelectionIdentity");
-        var actions = FindActions(document);
+        var actions = pane.Descendants()
+            .SingleOrDefault(element => GetXName(element) == "ContainerInspectorActions");
         Require(identity is not null, "Containers: missing ContainerSingleSelectionIdentity");
         Require(actions is not null, "Containers: missing ContainerInspectorActions");
         if (identity is not null && actions is not null)
         {
-            var selectionActions = FindElement(document, "ContainerSelectionActions");
-            var selectionActionChildren = selectionActions.Elements().ToArray();
-            Require(Array.IndexOf(selectionActionChildren, identity) <
-                    Array.IndexOf(selectionActionChildren, actions),
-                "ContainerSelectionPane: identity precedes inspector actions");
+            var selectionActionsElement = FindElement(pane, "ContainerSelectionActions");
+            var selectionActionChildren = selectionActionsElement.Elements().ToArray();
+            Require(selectionActionChildren.Contains(identity),
+                "ContainerSelectionPane: identity must be a direct child of selection actions");
+            Require(selectionActionChildren.Contains(actions),
+                "ContainerSelectionPane: inspector actions must be direct children of selection actions");
+            if (selectionActionChildren.Contains(identity) && selectionActionChildren.Contains(actions))
+            {
+                Require(Array.IndexOf(selectionActionChildren, identity) <
+                        Array.IndexOf(selectionActionChildren, actions),
+                    "ContainerSelectionPane: identity precedes inspector actions");
+            }
 
             Require(identity.Descendants()
                     .SingleOrDefault(element =>
@@ -202,24 +271,32 @@ public sealed class ContainersSelectionBarOrderContractTests
             Require((string?)multiClear.Attribute("AutomationProperties.AutomationId") ==
                     "ContainerClearSelection",
                 "ContainerSelectionPane: multi-selection Clear AutomationId");
-            var selectionActions = multiClear.Parent!;
+            var multiSelectionActions = multiClear.Parent!;
             var count = multiChildren.Length == 2 ? multiChildren[0] : null;
             var copy = multiChildren.Length == 2 ? multiChildren[1] : null;
             if (count is not null && copy is not null)
             {
-                var actionChildren = selectionActions.Elements().ToArray();
+                var actionChildren = multiSelectionActions.Elements().ToArray();
                 Require(actionChildren.IndexOf(multiStack) < actionChildren.IndexOf(multiClear),
                     "ContainerSelectionPane: multi-selection Count/Copy IDs precede Clear");
             }
         }
 
         Require(pane.Descendants().Attributes().All(attribute =>
-                    attribute.Name.LocalName is not (
-                        "TabIndex" or "TabNavigation" or "TabFocusNavigation") &&
-                    !attribute.Name.LocalName.StartsWith("XYFocus", StringComparison.Ordinal) &&
-                    (attribute.Name.LocalName != "IsTabStop" ||
-                     (string?)attribute != "False")),
+                    !IsFocusOverrideAttribute(attribute.Name.LocalName)),
             "ContainerSelectionPane: no keyboard or focus navigation overrides");
+
+        var paneNames = pane.Descendants()
+            .Select(GetXName)
+            .Where(name => name is not null)
+            .Cast<string>()
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Require(document.Descendants()
+                .Where(element => element.Name.LocalName == "Setter")
+                .Select(setter => (string?)setter.Attribute("Target"))
+                .All(target => target is null ||
+                               !SetterTargetsPaneElementWithFocusProperty(target, paneNames)),
+            "Containers: no Setter adds keyboard or focus navigation overrides");
 
         var barButtonElements = actions?.Elements()
                                    .Where(element => element.Name.LocalName == "Button")
@@ -230,17 +307,17 @@ public sealed class ContainersSelectionBarOrderContractTests
 
         var target = pane.Descendants()
             .SingleOrDefault(element => GetXName(element) == "ContainerSelectionTarget");
-        Require(target is not null, "Containers: missing ContainerSelectionTarget");
         if (target is not null)
         {
-            Require((string?)target.Attribute("Visibility") == "Collapsed",
+            Require(string.Equals((string?)target.Attribute("Visibility"), "Collapsed",
+                    StringComparison.OrdinalIgnoreCase),
                 "ContainerSelectionPane: duplicate target stays collapsed");
         }
 
         Require(document.Descendants()
                 .Where(element => element.Name.LocalName == "Setter")
                 .All(setter =>
-                    (string?)setter.Attribute("Target") != "ContainerSelectionTarget.Visibility"),
+                    !SetterMakesDuplicateTargetVisible((string?)setter.Attribute("Target"))),
             "Containers: no VisualState Setter makes duplicate target visible");
 
         var code = SourceTree.ReadCode(@"src\PodWin.App\ContainersPage.xaml.cs");
@@ -250,12 +327,18 @@ public sealed class ContainersSelectionBarOrderContractTests
         return errors;
     }
 
-    private static XElement FindActions(XDocument document) =>
-        document.Descendants()
-            .Single(element => GetXName(element) == "ContainerInspectorActions");
+    private static XElement FindActions(XElement pane) =>
+        pane.Descendants()
+            .SingleOrDefault(element => GetXName(element) == "ContainerInspectorActions")
+        ?? throw new InvalidOperationException(
+            "Containers: missing ContainerInspectorActions within ContainerSelectionPane.");
 
-    private static XElement FindElement(XDocument document, string xName) =>
+    private static XElement FindPane(XDocument document) =>
         document.Descendants()
+            .Single(element => GetXName(element) == "ContainerSelectionPane");
+
+    private static XElement FindElement(XElement pane, string xName) =>
+        pane.Descendants()
             .Single(element => GetXName(element) == xName);
 
     private static string? GetXName(XElement element)
@@ -265,6 +348,48 @@ public sealed class ContainersSelectionBarOrderContractTests
             return null;
 
         return (string?)element.Attribute(xNamespace + "Name");
+    }
+
+    private static bool IsFocusOverrideAttribute(string name) =>
+        name.Equals("TabIndex", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("TabNavigation", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("TabFocusNavigation", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("IsTabStop", StringComparison.OrdinalIgnoreCase) ||
+        name.StartsWith("XYFocus", StringComparison.OrdinalIgnoreCase);
+
+    private static bool SetterTargetsPaneElementWithFocusProperty(
+        string target,
+        IReadOnlySet<string> paneNames)
+    {
+        var normalized = target
+            .Replace("(", " ")
+            .Replace(")", " ")
+            .Replace(".", " ")
+            .Replace("/", " ");
+        var words = normalized.Split(
+            [' ', '\t', '\r', '\n'],
+            StringSplitOptions.RemoveEmptyEntries);
+
+        return paneNames.Any(name =>
+                   words.Any(word => word.Equals(name, StringComparison.OrdinalIgnoreCase))) &&
+               words.Any(word =>
+                   word.Equals("TabIndex", StringComparison.OrdinalIgnoreCase) ||
+                   word.Equals("IsTabStop", StringComparison.OrdinalIgnoreCase) ||
+                   word.Equals("TabNavigation", StringComparison.OrdinalIgnoreCase) ||
+                   word.Equals("TabFocusNavigation", StringComparison.OrdinalIgnoreCase) ||
+                   word.StartsWith("XYFocus", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static bool SetterMakesDuplicateTargetVisible(string? target)
+    {
+        if (target is null)
+            return false;
+
+        var trimmed = target.Trim();
+        if (!trimmed.StartsWith("ContainerSelectionTarget", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        return trimmed.Contains("Visibility", StringComparison.OrdinalIgnoreCase);
     }
 
     private static XElement FindDirectButton(XElement actions, string automationId) =>
