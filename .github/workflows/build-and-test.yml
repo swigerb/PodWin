@@ -211,11 +211,12 @@ jobs:
               '-OwnedStartFailure'
               '-ImagePull'
               '-Volumes'
+              '-CloseWithDialog'
               '-Arm64'
             )
             foreach ($scenario in $scenarios) {
               & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
-              $extra = if ($scenario -in @('-RetainedStorage', '-OwnedSession', '-Volumes', '-UpdateRestartFailure')) {
+              $extra = if ($scenario -in @('-RetainedStorage', '-OwnedSession', '-Volumes', '-UpdateRestartFailure', '-CloseWithDialog')) {
                 @('-EvidenceDirectory', 'artifacts\ci\native-smoke-evidence')
               } else { @() }
               $arguments = @(

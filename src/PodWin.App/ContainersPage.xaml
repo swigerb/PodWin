@@ -16,45 +16,48 @@
         <StaticResource x:Key="ContainerStaleDotStyle"
                         ResourceKey="PodWinStaleContainerStateDotStyle" />
     </Page.Resources>
-    <Grid x:Name="ContainersLayout" x:Uid="ContainersPageContent"
-          Style="{StaticResource PodWinInventoryLayoutStyle}"
-          AutomationProperties.AutomationId="ContainersPageReady"
-          AutomationProperties.AccessibilityView="Content">
+    <ScrollViewer x:Name="ContainersPageViewport" x:Uid="ContainersPageViewport"
+                  AutomationProperties.AutomationId="ContainersPageViewport"
+                  HorizontalContentAlignment="Stretch"
+                  HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
+      <VisualStateManager.VisualStateGroups>
+          <VisualStateGroup x:Name="ContainerLayoutStates">
+              <VisualState x:Name="NarrowContainers">
+                  <VisualState.Setters>
+                      <Setter Target="ContainerToolbar.RowSpacing" Value="{StaticResource PodWinSpaceSmall}" />
+                      <Setter Target="ContainerFilter.(Grid.ColumnSpan)" Value="3" />
+                      <Setter Target="ContainerOnlyRunning.(Grid.Row)" Value="1" />
+                      <Setter Target="ContainerOnlyRunning.(Grid.Column)" Value="0" />
+                      <Setter Target="ContainerSort.(Grid.Row)" Value="1" />
+                      <Setter Target="ContainerSort.(Grid.Column)" Value="1" />
+                      <Setter Target="ContainerSort.(Grid.ColumnSpan)" Value="3" />
+                      <Setter Target="ContainerSort.HorizontalAlignment" Value="Right" />
+                  </VisualState.Setters>
+              </VisualState>
+              <VisualState x:Name="WideContainers">
+                  <VisualState.Setters>
+                      <Setter Target="ContainerSelectionPane.(Grid.Row)" Value="0" />
+                      <Setter Target="ContainerSelectionPane.(Grid.Column)" Value="1" />
+                      <Setter Target="ContainerSelectionPane.Width" Value="{StaticResource PodWinInspectorPaneWidth}" />
+                      <Setter Target="ContainerContentLayout.RowSpacing" Value="{StaticResource PodWinSpaceMedium}" />
+                      <Setter Target="ContainerSelectionHeading.Visibility" Value="Visible" />
+                  </VisualState.Setters>
+              </VisualState>
+          </VisualStateGroup>
+      </VisualStateManager.VisualStateGroups>
+      <Grid x:Name="ContainersLayout" x:Uid="ContainersPageContent"
+            Height="0"
+            Style="{StaticResource PodWinInventoryLayoutStyle}"
+            AutomationProperties.AutomationId="ContainersPageReady"
+            AutomationProperties.AccessibilityView="Content">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <VisualStateManager.VisualStateGroups>
-            <VisualStateGroup x:Name="ContainerLayoutStates">
-                <VisualState x:Name="NarrowContainers">
-                    <VisualState.Setters>
-                        <Setter Target="ContainerToolbar.RowSpacing" Value="{StaticResource PodWinSpaceSmall}" />
-                        <Setter Target="ContainerFilter.(Grid.ColumnSpan)" Value="3" />
-                        <Setter Target="ContainerOnlyRunning.(Grid.Row)" Value="1" />
-                        <Setter Target="ContainerOnlyRunning.(Grid.Column)" Value="0" />
-                        <Setter Target="ContainerSort.(Grid.Row)" Value="1" />
-                        <Setter Target="ContainerSort.(Grid.Column)" Value="1" />
-                        <Setter Target="ContainerSort.(Grid.ColumnSpan)" Value="3" />
-                        <Setter Target="ContainerSort.HorizontalAlignment" Value="Right" />
-                    </VisualState.Setters>
-                </VisualState>
-                <VisualState x:Name="WideContainers">
-                    <VisualState.Setters>
-                        <Setter Target="ContainerSelectionPane.(Grid.Row)" Value="0" />
-                        <Setter Target="ContainerSelectionPane.(Grid.Column)" Value="1" />
-                        <Setter Target="ContainerSelectionPane.Width" Value="{StaticResource PodWinInspectorPaneWidth}" />
-                        <Setter Target="ContainerContentLayout.RowSpacing" Value="{StaticResource PodWinSpaceMedium}" />
-                        <Setter Target="ContainerSelectionHeading.Visibility" Value="Visible" />
-                    </VisualState.Setters>
-                </VisualState>
-            </VisualStateGroup>
-        </VisualStateManager.VisualStateGroups>
-        <ScrollViewer x:Name="ContainersControlsViewport" Grid.Row="0"
-                      AutomationProperties.AutomationId="ContainersControlsViewport"
-                      HorizontalContentAlignment="Stretch" HorizontalScrollMode="Disabled"
-                      HorizontalScrollBarVisibility="Disabled"
-                      VerticalScrollMode="Auto" VerticalScrollBarVisibility="Hidden">
+        <Border x:Name="ContainersControlsViewport" Grid.Row="0"
+                AutomationProperties.AutomationId="ContainersControlsViewport">
             <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
         <Grid x:Name="ContainerToolbar" Style="{StaticResource PodWinCommandLayoutStyle}" RowSpacing="0"
               Visibility="{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}">
@@ -109,7 +112,7 @@
                     AutomationProperties.AutomationId="ContainerReadResourceUsage" />
         </StackPanel>
             </StackPanel>
-        </ScrollViewer>
+        </Border>
         <StackPanel x:Name="ContainerStatusPanel" Grid.Row="1" Spacing="{StaticResource PodWinSpaceSmall}">
             <InfoBar x:Name="ContainersStaleSnapshotWarning" Severity="Warning" IsClosable="False"
                      IsOpen="{x:Bind ViewModel.IsSnapshotStale, Mode=OneWay}"
@@ -184,6 +187,7 @@
             <ListView x:Name="ContainerList" Grid.Row="1" x:Uid="ContainerList" SelectionMode="Multiple"
                       SelectionChanged="Containers_SelectionChanged" ContainerContentChanging="Containers_ContainerContentChanging"
                       HorizontalContentAlignment="Stretch"
+                      MinHeight="{StaticResource PodWinContainerRowMinHeight}"
                       Visibility="{x:Bind ViewModel.IsListVisible, Mode=OneWay}"
                       AutomationProperties.AutomationId="ContainerInventory">
                 <ListView.ItemsPanel>
@@ -199,7 +203,7 @@
                 </ListView.ItemContainerStyle>
                 <ListView.ItemTemplate>
                 <DataTemplate x:DataType="core:ContainerSummary">
-                    <Grid MinHeight="72" Padding="{StaticResource PodWinListRowPadding}" ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                    <Grid MinHeight="{StaticResource PodWinContainerRowMinHeight}" Padding="{StaticResource PodWinListRowPadding}" ColumnSpacing="{StaticResource PodWinSpaceMedium}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="{StaticResource PodWinContainerNameColumnWidth}" />
                             <ColumnDefinition Width="{StaticResource PodWinContainerStateColumnWidth}" />
@@ -354,14 +358,20 @@
                                    AutomationProperties.AutomationId="ContainerSelectionTarget"
                                    ToolTipService.ToolTip="{x:Bind ViewModel.SelectionTargetText, Mode=OneWay}"
                                    MaxWidth="{StaticResource PodWinInspectorPaneWidth}" MaxLines="1"
-                                   TextTrimming="CharacterEllipsis" />
-                        <Grid x:Name="ContainerSelectionActions" ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                                   TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
+                        <Grid x:Name="ContainerSelectionActions"
+                              ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                              RowSpacing="{StaticResource PodWinSpaceSmall}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Grid Grid.ColumnSpan="2" ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                            <Grid x:Name="ContainerSingleSelectionIdentity"
+                                  Grid.Column="0" ColumnSpacing="{StaticResource PodWinSpaceSmall}"
                                   Visibility="{x:Bind ViewModel.HasSingleSelection, Mode=OneWay}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -405,7 +415,24 @@
                                     </Border>
                                 </Grid>
                             </Grid>
-                            <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal"
+                            <StackPanel x:Name="ContainerInspectorActions" Grid.Column="1"
+                                        Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}"
+                                        HorizontalAlignment="Right" VerticalAlignment="Center"
+                                        Visibility="{x:Bind ViewModel.HasSingleSelection, Mode=OneWay}">
+                                <Button x:Uid="ContainerInspectorLogs"
+                                        AutomationProperties.AutomationId="ContainerInspectorLogs"
+                                        Click="InspectorLogs_Click" IsEnabled="{x:Bind ViewModel.CanReadLogs, Mode=OneWay}" />
+                                <Button x:Uid="ContainerInspectorInspect"
+                                        AutomationProperties.AutomationId="ContainerInspectorInspect"
+                                        Click="InspectorInspect_Click" IsEnabled="{x:Bind ViewModel.CanReadLogs, Mode=OneWay}" />
+                                <Button x:Name="ContainerClearSelection" x:Uid="ContainerClearSelection"
+                                        AutomationProperties.AutomationId="ContainerClearSelection"
+                                        Style="{StaticResource SubtleButtonStyle}" Click="ClearSelection_Click">
+                                    <FontIcon Glyph="&#xE711;" FontFamily="Segoe Fluent Icons"
+                                              AutomationProperties.AccessibilityView="Raw" />
+                                </Button>
+                            </StackPanel>
+                            <StackPanel Grid.Column="0" Orientation="Horizontal"
                                         Spacing="{StaticResource PodWinSpaceSmall}" VerticalAlignment="Center"
                                         Visibility="{x:Bind ViewModel.IsMultiSelection, Mode=OneWay}">
                                 <TextBlock Text="{x:Bind ViewModel.SelectionCountText, Mode=OneWay}"
@@ -415,24 +442,15 @@
                                 <Button x:Uid="ContainerCopyIds" AutomationProperties.AutomationId="ContainerCopyIds"
                                         Click="CopyIds_Click" IsEnabled="{x:Bind ViewModel.CanCopyIds, Mode=OneWay}" />
                             </StackPanel>
-                            <Button Grid.Column="2" x:Uid="ContainerClearSelection"
+                            <Button x:Name="ContainerClearMultiSelection" Grid.Column="1"
+                                    x:Uid="ContainerClearSelection"
+                                    Visibility="{x:Bind ViewModel.IsMultiSelection, Mode=OneWay}"
                                     AutomationProperties.AutomationId="ContainerClearSelection"
                                     Style="{StaticResource SubtleButtonStyle}" Click="ClearSelection_Click">
                                 <FontIcon Glyph="&#xE711;" FontFamily="Segoe Fluent Icons"
                                           AutomationProperties.AccessibilityView="Raw" />
                             </Button>
                         </Grid>
-                        <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}"
-                                    Visibility="{x:Bind ViewModel.HasSingleSelection, Mode=OneWay}">
-
-                            <StackPanel x:Name="ContainerInspectorActions" Orientation="Horizontal"
-                                        Spacing="{StaticResource PodWinSpaceSmall}">
-                                <Button x:Uid="ContainerInspectorLogs" AutomationProperties.AutomationId="ContainerInspectorLogs"
-                                        Click="InspectorLogs_Click" IsEnabled="{x:Bind ViewModel.CanReadLogs, Mode=OneWay}" />
-                                <Button x:Uid="ContainerInspectorInspect" AutomationProperties.AutomationId="ContainerInspectorInspect"
-                                        Click="InspectorInspect_Click" IsEnabled="{x:Bind ViewModel.CanReadLogs, Mode=OneWay}" />
-                            </StackPanel>
-                        </StackPanel>
                         <TextBlock Text="{x:Bind ViewModel.SelectionPaneText, Mode=OneWay}"
                                    AutomationProperties.AutomationId="ContainerSelectionDetails"
                                    Visibility="{x:Bind ViewModel.IsMultiSelection, Mode=OneWay}"
@@ -526,5 +544,6 @@
                 </ScrollViewer>
             </Border>
         </Grid>
-    </Grid>
+      </Grid>
+    </ScrollViewer>
 </Page>

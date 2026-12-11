@@ -511,6 +511,16 @@ public static extern uint GetWindowThreadProcessId(System.IntPtr hWnd, out uint 
 # Mirrors RuntimeCapabilities.wslc305OnlySdkWindowsBuilds.
 $wslc305OnlySdkHostBuilds = @(26100, 26200)
 
+function Get-EnvironmentCapabilityExpectations([int] $HostBuild, [System.Runtime.InteropServices.Architecture] $HostArchitecture) {
+    $sdkOwnerNotQualified = $wslc305OnlySdkHostBuilds -contains $HostBuild
+    $nonX64 = $HostArchitecture -ne [System.Runtime.InteropServices.Architecture]::X64
+    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_DiscoveryInventory', $(if ($nonX64) { 'Discovery and inventory. Not qualified.' } else { 'Discovery and inventory. Supported on this PC.' })))
+    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_Logs', $(if ($nonX64) { 'Container logs. Not qualified.' } else { 'Container logs. Supported on this PC.' })))
+    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_OwnedImagePull', $(if ($nonX64) { 'Owned-session image pull. Not qualified.' } elseif ($sdkOwnerNotQualified) { 'Owned-session image pull. Not qualified.' } else { 'Owned-session image pull. Needs a confirmed running owner.' })))
+    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_OrdinaryContainerActions', $(if ($nonX64 -or $sdkOwnerNotQualified) { 'Ordinary container actions. Not qualified.' } else { 'Ordinary container actions. Supported on this PC.' })))
+    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_AgentSandboxCreation', $(if ($nonX64 -or $sdkOwnerNotQualified) { 'Agent sandbox creation. Not qualified.' } else { 'Agent sandbox creation. Supported on this PC.' })))
+}
+
 function Write-UiOwnershipLookupFailure([string] $Stage, [System.Exception] $Exception) {
     $innermost = $Exception
     while ($innermost.InnerException) { $innermost = $innermost.InnerException }
@@ -2282,13 +2292,8 @@ function Assert-EnvironmentContent {
 
 function Assert-EnvironmentActions {
     $hostBuild = [Environment]::OSVersion.Version.Build
-    $sdkOwnerNotQualified = $wslc305OnlySdkHostBuilds -contains $hostBuild
-    $capabilityExpectations = @(
-        @('EnvironmentCapability_DiscoveryInventory', 'Discovery and inventory. Supported on this PC.'),
-        @('EnvironmentCapability_Logs', 'Container logs. Supported on this PC.'),
-        @('EnvironmentCapability_OwnedImagePull', $(if ($sdkOwnerNotQualified) { 'Owned-session image pull. Not qualified.' } else { 'Owned-session image pull. Needs a confirmed running owner.' })),
-        @('EnvironmentCapability_OrdinaryContainerActions', $(if ($sdkOwnerNotQualified) { 'Ordinary container actions. Not qualified.' } else { 'Ordinary container actions. Supported on this PC.' })),
-        @('EnvironmentCapability_AgentSandboxCreation', $(if ($sdkOwnerNotQualified) { 'Agent sandbox creation. Not qualified.' } else { 'Agent sandbox creation. Supported on this PC.' })))
+    $hostArchitecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture
+    $capabilityExpectations = Get-EnvironmentCapabilityExpectations $hostBuild $hostArchitecture
     Initialize-KeyboardInput
     Assert-ForegroundWindow
     $keyboardAnchor = Wait-InViewport {
@@ -4296,17 +4301,40 @@ function Assert-OwnedSessionJourney {
         $terminateTrace = "$rediscoveredTrace,owner:terminate"
     }
     $script:phase = 'owned-session terminate'
+    $terminatePriorAppearance = if ((Test-Path variable:script:dialogAppearance) -and $script:dialogAppearance) {
+        $script:dialogAppearance
+    }
+    else {
+        $status = (Wait-ForUi { By-Id 'PageTitle' } 'terminate consent current appearance').Current.ItemStatus
+        $appearance = [regex]::Match($status, ';Theme=([^;]+);')
+        if (-not $appearance.Success) {
+            throw "Terminate consent current appearance could not be read from PageTitle ItemStatus '$status'."
+        }
+        $appearance.Groups[1].Value
+    }
+    try {
+        Set-DialogAppearance 'Dark'
+        $darkStatus = (Wait-ForUi { By-Id 'PageTitle' } 'terminate consent Dark appearance').Current.ItemStatus
+        if ($darkStatus -notmatch ';Theme=Dark;' -or $script:dialogAppearance -cne 'Dark') {
+            throw "Terminate consent did not apply the Dark appearance; PageTitle ItemStatus='$darkStatus'."
+        }
 
-    Open-SessionFlyout
-    Invoke-Button 'TerminateOwnedSessionButton'
-    $null = Wait-ForUi { Visible-Name 'Terminate PodWin (ID 70)?' } 'terminate consent title'
-    $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Terminate consent (decline)'
-    Assert-ConsentTone 'Terminate consent' -Caution
-    Assert-ConsentLayout 'Terminate consent' 'PodWin'
-    Assert-DialogGeometry 'Terminate consent' 'Dark' -Ids @('ConsentFieldValue0', 'ConsentExplanation') `
-        -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
-    Invoke-Button 'CloseButton'
-    Assert-Calls 0 $networkTrace
+        Open-SessionFlyout
+        Invoke-Button 'TerminateOwnedSessionButton'
+        $null = Wait-ForUi { Visible-Name 'Terminate PodWin (ID 70)?' } 'terminate consent title'
+        $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Terminate consent (decline)'
+        Assert-ConsentTone 'Terminate consent' -Caution
+        Assert-ConsentLayout 'Terminate consent' 'PodWin'
+        Assert-DialogGeometry 'Terminate consent' 'Dark' -Ids @('ConsentFieldValue0', 'ConsentExplanation') `
+            -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
+        Invoke-Button 'CloseButton'
+        Assert-Calls 0 $networkTrace
+    }
+    finally {
+        if ($terminatePriorAppearance -cne 'Dark') {
+            Set-DialogAppearance $terminatePriorAppearance
+        }
+    }
     Open-SessionFlyout
     Invoke-Button 'TerminateOwnedSessionButton'
     $null = Wait-ForUi { Visible-Name 'Terminate PodWin (ID 70)?' } 'terminate consent title (confirm)'
@@ -7191,7 +7219,15 @@ function Assert-AgentOperationDialog(
     [string] $Title, [string] $Id, [string] $ContainerId, [string] $Primary,
     [string] $Command = '') {
     $null = Wait-ForUi { Visible-Name $Title } "$Title consent"
+    $null = Wait-ForUi {
+        $candidate = By-Id 'CloseButton'
+        if ($candidate -and $candidate.Current.HasKeyboardFocus) { $candidate }
+    } "$Title Close button before scrolling consent"
     Scroll-ConsentContentToEnd "$Title consent"
+    $null = Wait-ForUi {
+        $candidate = By-Id 'CloseButton'
+        if ($candidate -and $candidate.Current.HasKeyboardFocus) { $candidate }
+    } "$Title Close button after scrolling consent"
     $resources = (Get-ResourceValue 'AgentSandboxValueResources') -f `
         '2', (Get-ResourceValue 'ConsentFieldCpus'), ((Get-ResourceValue 'ConsentValueMemory') -f '1024')
     $allowedHost = (Get-ResourceValue 'AgentSandboxValueAllowedHost') -f 'api.github.com'
@@ -7685,7 +7721,9 @@ function Assert-NativeSmokeTextLayoutProbe(
     [string] $Status,
     [double] $UiWidthPixels,
     [int] $LineCount,
-    [string] $Label) {
+    [string] $Label,
+    [string] $AutomationId = '',
+    [string] $ElementName = '') {
     if (-not $Status.StartsWith(
         'NativeSmokeTextLayout;', [StringComparison]::Ordinal)) {
         throw "$Label did not publish the NativeSmoke text layout probe."
@@ -7695,10 +7733,10 @@ function Assert-NativeSmokeTextLayoutProbe(
         $pair = $field.Split('=', 2)
         if ($pair.Count -eq 2) { $values[$pair[0]] = $pair[1] }
     }
-    foreach ($name in 'NaturalWidth', 'RenderedWidth', 'IsTextTrimmed',
+    foreach ($fieldName in 'NaturalWidth', 'RenderedWidth', 'IsTextTrimmed',
         'RasterizationScale') {
-        if (-not $values.ContainsKey($name)) {
-            throw "$Label NativeSmoke text layout probe is missing $name."
+        if (-not $values.ContainsKey($fieldName)) {
+            throw "$Label NativeSmoke text layout probe is missing $fieldName."
         }
     }
     $naturalWidth = [double]::Parse(
@@ -7711,7 +7749,16 @@ function Assert-NativeSmokeTextLayoutProbe(
         throw "$Label NativeSmoke text layout probe reported invalid dimensions."
     }
     $uiaWidthDip = $UiWidthPixels / $scale
+    $delta = [Math]::Abs($uiaWidthDip - $renderedWidth)
+    $tolerance = 2.0
     if ([Math]::Abs($uiaWidthDip - $renderedWidth) -gt 2) {
+        [Console]::Error.WriteLine(
+            ("TextLayoutWidthFailed; Label={0}; AutomationId={1}; Name={2}; " +
+             "UIAWidthPixels={3:F3}; UIAScale={4:F3}; UIAWidthDip={5:F3}; " +
+             "NaturalWidthDip={6:F3}; RenderedWidthDip={7:F3}; DeltaDip={8:F3}; " +
+             "ToleranceDip={9:F3}; UIASource=BoundingRectangle.Width; RenderedSource=NativeSmoke.ItemStatus" -f
+             $Label, $AutomationId, $ElementName, $UiWidthPixels, $scale, $uiaWidthDip,
+             $naturalWidth, $renderedWidth, $delta, $tolerance))
         throw "$Label UIA width $uiaWidthDip DIP does not match rendered width $renderedWidth DIP."
     }
     if ($values['IsTextTrimmed'] -ceq 'True') {
@@ -7737,7 +7784,9 @@ function Assert-NativeSmokeTextElementFits($Element, [string] $Label) {
         ([string] $Element.Current.ItemStatus) `
         $Element.Current.BoundingRectangle.Width `
         $lineCount `
-        $Label
+        $Label `
+        ([string] $Element.Current.AutomationId) `
+        ([string] $Element.Current.Name)
 }
 
 function Assert-ContainerOverviewAlignment {
@@ -9889,7 +9938,9 @@ function Assert-ContainerToolbarAlignment([string] $Theme) {
     $running = Wait-ForUi { By-Id 'ContainerOnlyRunning' } "$Theme Running only check box"
     $sort = Wait-ForUi { By-Id 'ContainerSort' } "$Theme container sort"
     $refresh = Wait-ForUi { By-Id 'RefreshButton' } "$Theme container refresh"
-    $viewport = Wait-ForUi { By-Id 'ContainersControlsViewport' } "$Theme container toolbar viewport"
+    $viewport = Wait-ForUi { By-Id 'ContainersPageViewport' } "$Theme Containers page viewport"
+    $toolbar = Wait-ForUi { By-Id 'ContainerToolbar' } "$Theme container toolbar"
+    Assert-VisibleBounds $toolbar $viewport.Current.BoundingRectangle "$Theme container toolbar at page scroll offset 0"
     $scale = Get-NativeScale
     $tolerance = $scale.Rasterization
     $filterRect = $filter.Current.BoundingRectangle
@@ -10011,7 +10062,7 @@ function Get-ExpectedUiText([string] $Text) {
 
 function Wait-ContainersToolbarScrollState([bool] $Expected) {
     Wait-ForUi {
-        $candidate = By-Id 'ContainersControlsViewport'
+        $candidate = By-Id 'ContainersPageViewport'
         if (-not $candidate) { return }
         $pattern = $null
         if (-not $candidate.TryGetCurrentPattern(
@@ -14275,6 +14326,10 @@ function Assert-DialogGeometryJourney {
         $list = Wait-ForUi { By-Id 'ContainerInventory' } 'the container inventory'
         $row = @(Get-ListItems $list)[0]
         if (-not $row) { throw "No container row to measure for $State $Theme." }
+        if (($MinimumSize -or $DialogGeometry) -and
+            $row.GetSupportedPatterns() -contains [System.Windows.Automation.ScrollItemPattern]::Pattern) {
+            $row.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+        }
         $textCondition = [System.Windows.Automation.PropertyCondition]::new(
             [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text)
         $texts = @($row.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition))
@@ -14298,6 +14353,17 @@ function Assert-DialogGeometryJourney {
         $rowRect = $row.Current.BoundingRectangle
         $rowScale = Get-NativeScale
         $null = Assert-ContainerRowHeight $row $rowScale.Rasterization $rowScale.Text $State $Theme
+        if (($MinimumSize -or $DialogGeometry) -and $rowScale.Text -ge 2) {
+            $rowHeightDip = $rowRect.Height / $rowScale.Rasterization
+            $viewportHeightDip = $viewport.Height / $rowScale.Rasterization
+            $requiredHeight = [Math]::Max($rowHeightDip, 92)
+            if ($viewportHeightDip -lt $requiredHeight) {
+                throw (('The 900x640 Text200 inventory list viewport is {0:F1} DIP; required at least ' +
+                    '{1:F1} DIP (realized row, minimum 92).') -f $viewportHeightDip, $requiredHeight)
+            }
+            Write-Host ('MEASURED: Text200 inventory list viewport={0:F1} DIP row={1:F1} DIP required={2:F1} DIP' -f `
+                $viewportHeightDip, $rowHeightDip, $requiredHeight)
+        }
         Write-Host ('MEASURED: container row fit state={0} theme={1} viewport={2:F1} row={3:F1}' -f
             $State, $Theme, $viewport.Height, $rowRect.Height)
         if ($failures.Count -gt 0) {
@@ -14815,12 +14881,24 @@ function Assert-DialogGeometryJourney {
         $rows = @(Get-ListItems $list)
         $rows[0].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         $rows[0].SetFocus()
-        # Capture before the viewport assertions move focus, so the compact pane shows the target beside the count.
-        $null = Wait-ForUi { (By-Id 'ContainerInspectorName') -and
-            (By-Id 'ContainerSelectionTarget') } 'the compact selection inspector'
-        $null = Wait-ForUi { By-Id 'ContainerSelectionTarget' } 'the named container selection target'
-        if (-not (Visible-Name 'Selected: smoke-web')) {
-            throw 'The single-selection target did not retain its selected container name.'
+        # Capture before the viewport assertions move focus, so the compact pane shows the named inspector.
+        $inspectorName = Wait-ForUi { By-Id 'ContainerInspectorName' } 'the container inspector name'
+        if ($inspectorName.Current.Name -ne 'smoke-web') {
+            throw "The ContainerInspectorName did not show smoke-web; found '$($inspectorName.Current.Name)'."
+        }
+        $inspectorPane = By-Id 'ContainerSelectionViewport'
+        if (-not $inspectorPane) { throw 'ContainerSelectionViewport is required for the selected container inspector.' }
+        $paneRect = $inspectorPane.Current.BoundingRectangle
+        foreach ($actionId in 'ContainerInspectorLogs', 'ContainerInspectorInspect', 'ContainerClearSelection') {
+            $action = Wait-ForUi { By-Id $actionId } "the $actionId inspector action"
+            $actionRect = $action.Current.BoundingRectangle
+            $nameRect = $inspectorName.Current.BoundingRectangle
+            $rightOfName = $actionRect.Left -ge $nameRect.Right - 2
+            $wrappedBelowName = $actionRect.Top -ge $nameRect.Bottom - 2
+            if (-not ($rightOfName -and $actionRect.Right -le $paneRect.Right + 2) -and
+                -not ($wrappedBelowName -and $actionRect.Bottom -le $paneRect.Bottom + 2)) {
+                throw "$actionId is outside the selection pane bounds; Name=$($inspectorName.Current.BoundingRectangle); Pane=$paneRect; Action=$actionRect"
+            }
         }
         Start-Sleep -Milliseconds 500
         Save-DetailsScreenshot "containers-selection-$($theme.ToLowerInvariant())"
@@ -14955,13 +15033,33 @@ $assertSelectionBesideList = {
     $ids = @('ContainerClearSelection', 'ContainerInspectorName', 'ContainerInspectorId', 'ContainerInspectorCopyId',
         'ContainerInspectorLogs', 'ContainerInspectorInspect', 'ContainerInspectorLoadHint')
     if ($arrangement -eq 'Wide') { $ids += 'ContainerSelectionHeading' }
-    else { $ids += 'ContainerSelectionTarget' }
+    if (By-Id 'ContainerSelectionTarget') {
+        throw 'ContainerSelectionTarget must stay absent for the inspector snapshot.'
+    }
     foreach ($id in $ids) {
         $null = Wait-InViewport ([scriptblock]::Create("By-Id '$id'")) $id
     }
     foreach ($id in 'ContainerCopyIds', 'ContainerSelectionDetails') {
         $multi = By-Id $id
         if ($multi -and -not $multi.Current.IsOffscreen) { throw "$id is multi-select only and must not show for a single selection." }
+    }
+    if (($MinimumSize -or $DialogGeometry) -and $arrangement -eq 'Narrow') {
+        $scale = Get-NativeScale
+        if ($scale.Text -ge 2) {
+            $inspectorViewport = Wait-ForUi { By-Id 'ContainerSelectionViewport' } 'the Text200 narrow selection viewport'
+            $inspectorTopElement = Wait-ForUi { By-Id 'ContainerInspectorId' } 'the Text200 narrow container inspector top row'
+            $viewportRect = $inspectorViewport.Current.BoundingRectangle
+            $inspectorTopRect = $inspectorTopElement.Current.BoundingRectangle
+            $visibleTop = [Math]::Max($viewportRect.Top, $inspectorTopRect.Top)
+            $visibleBottom = $viewportRect.Bottom
+            $inspectorHeight = [Math]::Max(0, $visibleBottom - $visibleTop) / $scale.Rasterization
+            if ($inspectorHeight -lt 96) {
+                throw ('The visible Text200 narrow ContainerInspector is {0:F1} DIP; required at least 96 DIP.' -f
+                    $inspectorHeight)
+            }
+            Write-Host ('MEASURED: Text200 narrow container inspector visible height={0:F1} DIP required=96 DIP' -f
+                $inspectorHeight)
+        }
     }
     if ($arrangement -eq 'Wide') {
         # The pane shares the list's star row; details must scroll inside the pane rather than be clipped by the row.

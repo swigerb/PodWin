@@ -133,7 +133,7 @@ public sealed class VolumeUiContractTests
             (string?)element.Attribute(xaml + "Uid") == "VolumesRowActionsCell");
         var columns = Assert.Single(actionCell.Elements(), element =>
             element.Name.LocalName == "Grid.ColumnDefinitions").Elements().ToArray();
-        Assert.Equal(["Auto", "Auto"], columns.Select(column => (string?)column.Attribute("Width")));
+        Assert.Equal(["Auto", "*", "Auto"], columns.Select(column => (string?)column.Attribute("Width")));
         Assert.All(actionCell.Descendants(presentation + "Button"),
             button => Assert.Null(button.Attribute("Width")));
         var details = Assert.Single(actionCell.Descendants(presentation + "Button"), button =>

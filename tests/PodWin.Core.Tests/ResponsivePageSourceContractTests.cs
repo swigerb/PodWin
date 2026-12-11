@@ -102,22 +102,16 @@ public sealed class ResponsivePageSourceContractTests
         var code = SourceTree.Read($@"src\PodWin.App\{pageName}Page.xaml.cs");
         if (pageName == "Containers")
         {
-            Assert.DoesNotContain($"BoundedViewport.Attach({viewportName}, {layoutName});", code,
-                StringComparison.Ordinal);
-            Assert.DoesNotContain($"BoundedViewport.Cap({layoutName}.ActualHeight);", code,
-                StringComparison.Ordinal);
-            Assert.DoesNotContain("ControlsShareOfHost", code, StringComparison.Ordinal);
-            Assert.DoesNotContain("ContainersControlsViewport.MaxHeight = BoundedViewport.Cap", code,
-                StringComparison.Ordinal);
-            Assert.Contains("ResponsiveToolbar.CalculateMaxHeight(", code, StringComparison.Ordinal);
-            Assert.Contains("ResponsiveToolbar.CalculateMinimumContentHeight(", code,
-                StringComparison.Ordinal);
+            var pageViewport = Named(page, "ContainersPageViewport");
+            Assert.Equal(ui + "ScrollViewer", pageViewport.Name);
+            Assert.Equal(layout, pageViewport.Element(ui + "Grid"));
+            Assert.Equal(ui + "Border", viewport.Name);
+            Assert.Contains("ContainersHeightBudgetCalculator.Calculate(", code, StringComparison.Ordinal);
             Assert.Contains("ContainerStatusPanel.ActualHeight,", code, StringComparison.Ordinal);
             Assert.Contains("ContainersLayout.RowSpacing,", code, StringComparison.Ordinal);
-            Assert.Contains("ViewModel is { IsEmptyStateVisible: true }", code,
-                StringComparison.Ordinal);
-            Assert.Contains("ContainersLayout.SizeChanged += (_, args) => " +
-                "UpdateToolbarLayout(args.NewSize.Height);", code, StringComparison.Ordinal);
+            Assert.Contains("ContainersLayout.Height = budget.ContentHeight", code, StringComparison.Ordinal);
+            Assert.Contains("ContainerSelectionViewport.MaxHeight = budget.SelectionViewportMaxHeight",
+                code, StringComparison.Ordinal);
         }
         else if (pageName == "Images")
             Assert.Contains(
@@ -315,8 +309,9 @@ public sealed class ResponsivePageSourceContractTests
     {
         var page = Load(pageName);
         var root = Assert.Single(ContentChildren(page.Root!));
-        Assert.Equal("Grid", root.Name.LocalName);
-        Assert.Contains(RowHeights(root), height => height is "*" or "3*");
+        var layout = pageName == "Containers" ? Named(page, "ContainersLayout") : root;
+        Assert.Equal(pageName == "Containers" ? "ScrollViewer" : "Grid", root.Name.LocalName);
+        Assert.Contains(RowHeights(layout), height => height is "*" or "3*");
         Assert.DoesNotContain(page.Descendants(), element => (string?)element.Attribute("TextWrapping") == "NoWrap");
     }
 
@@ -400,7 +395,8 @@ public sealed class ResponsivePageSourceContractTests
             Assert.Equal(expected.Header, (string?)header.Attribute("AutomationProperties.AutomationId"));
             Assert.Equal((string?)list.Attribute("Visibility"), (string?)header.Attribute("Visibility"));
             Assert.Null(list.Element(ui + "ListView.Header"));
-            Assert.Empty(list.Ancestors(ui + "ScrollViewer"));
+            Assert.DoesNotContain(list.Ancestors(ui + "ScrollViewer"), ancestor =>
+                (string?)ancestor.Attribute(xaml + "Name") != "ContainersPageViewport");
             Assert.Single(list.Descendants(ui + "ItemsStackPanel"));
             var padding = Assert.Single(list.Descendants(ui + "Setter"), setter =>
                 (string?)setter.Attribute("Property") == "Padding");
@@ -461,6 +457,21 @@ public sealed class ResponsivePageSourceContractTests
         .Elements().Select(element => (string?)element.Attribute("Width")).ToArray();
 
     [Fact]
+    public void ContainersResponsiveStatesBelongToThePageContent()
+    {
+        var page = Load("Containers");
+        var directContent = Assert.Single(page.Root!.Elements(),
+            element => element.Name != ui + "Page.Resources");
+        var stateGroups = Assert.Single(directContent.Elements(ui + "VisualStateManager.VisualStateGroups"));
+        var stateNames = stateGroups.Descendants(ui + "VisualState")
+            .Select(state => (string?)state.Attribute(xaml + "Name"))
+            .ToArray();
+
+        Assert.Contains("WideContainers", stateNames);
+        Assert.Contains("NarrowContainers", stateNames);
+    }
+
+    [Fact]
     public void ContainersSelectionPaneSitsBesideTheInventory()
     {
         var page = Load("Containers");
@@ -493,6 +504,7 @@ public sealed class ResponsivePageSourceContractTests
             (string?)element.Attribute("AutomationProperties.AutomationId") == "ContainerSelectionTarget");
         Assert.Contains(target.Ancestors(), ancestor => ancestor == Named(page, "ContainerSelectionStack"));
         Assert.Equal("{StaticResource PodWinInspectorPaneWidth}", (string?)target.Attribute("MaxWidth"));
+        Assert.Equal("Collapsed", (string?)target.Attribute("Visibility"));
         var compactStackChildren = target.Parent!.Elements().ToList();
         Assert.True(compactStackChildren.IndexOf(target) < compactStackChildren.IndexOf(actions));
 
@@ -522,15 +534,12 @@ public sealed class ResponsivePageSourceContractTests
 
         var code = SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs");
         Assert.Contains("MinListHeight", code, StringComparison.Ordinal);
-        Assert.Contains("ContainerInspectorLayout.NarrowViewportHeight", code, StringComparison.Ordinal);
-        Assert.Contains(
-            "ContainerInspectorLayout",
-            code, StringComparison.Ordinal);
+        Assert.Contains("ContainersHeightBudgetCalculator.Calculate", code, StringComparison.Ordinal);
         Assert.Contains("TextScaleFactor", code, StringComparison.Ordinal);
-        Assert.Contains("ContainerSelectionTarget.Visibility", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("ContainerSelectionTarget.Visibility", code, StringComparison.Ordinal);
 
         Assert.Contains("ContainerSelectionViewport.ChangeView(null, 0, null, true);", code, StringComparison.Ordinal);
-        Assert.Contains("ContainerSelectionTarget.StartBringIntoView", code, StringComparison.Ordinal);
+        Assert.Contains("ContainerSingleSelectionIdentity.StartBringIntoView", code, StringComparison.Ordinal);
         Assert.Matches(
             @"if\s*\(realizeDecision\.BringAnchorIntoView && targetRow is not null\)\s*\{\s*" +
             @"\/\/ Realize only an off-screen anchor\.[^}]+ContainerList\.ScrollIntoView\(targetRow\);",
@@ -567,7 +576,8 @@ public sealed class ResponsivePageSourceContractTests
             code);
         Assert.Matches(
             @"private void MarkRefreshInteraction\(object sender, RoutedEventArgs e\)\s*\{\s*" +
-            @"refreshRestore\?\.MarkUserInteraction\(\);\s*\}",
+            @"refreshRestore\?\.MarkUserInteraction\(\);\s*" +
+            @"staleRevealState\.MarkUserInteraction\(\);\s*\}",
             code);
         Assert.Matches(
             @"void ViewChanged\(object\? sender, ScrollViewerViewChangedEventArgs args\)\s*\{\s*" +
@@ -585,11 +595,9 @@ public sealed class ResponsivePageSourceContractTests
             @"IsLoaded,\s*ViewModel\.HasSingleSelection\)\)\s*return;",
             code);
         Assert.Contains("var paneChrome = ContainerSelectionPane.Padding.Top", code, StringComparison.Ordinal);
-        Assert.Contains(
-            "size.Height - MinListHeight - ContainerInventoryHeader.ActualHeight -",
-            code, StringComparison.Ordinal);
-        Assert.Contains("ContainerContentLayout.RowSpacing - paneChrome", code, StringComparison.Ordinal);
-        Assert.DoesNotContain("DesiredSize", code, StringComparison.Ordinal);
+        Assert.Contains("ContainerInventoryHeader.ActualHeight", code, StringComparison.Ordinal);
+        Assert.Contains("ContainerContentLayout.RowSpacing", code, StringComparison.Ordinal);
+        Assert.Contains("DesiredSize", code, StringComparison.Ordinal);
         Assert.Contains("var viewport = FindDescendant<ScrollViewer>(ContainerList);", code, StringComparison.Ordinal);
         Assert.Contains("var offset = viewport?.VerticalOffset;", code, StringComparison.Ordinal);
         Assert.Contains("ContainerList.SelectedItems.OfType<ContainerSummary>().FirstOrDefault()", code,
@@ -637,6 +645,30 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Contains("WideContentWidth * Math.Max(1, uiSettings.TextScaleFactor)", code,
             StringComparison.Ordinal);
         Assert.Contains("VisualStateManager.GoToState", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void VolumesRowActionsCellFillsItsColumnAndKeepsMoreTrailing()
+    {
+        var page = Load("Volumes");
+        var actionCell = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "VolumesRowActionsCell");
+        var rowGrid = Assert.IsType<XElement>(actionCell.Parent);
+        var actionColumn = rowGrid.Element(ui + "Grid.ColumnDefinitions")!.Elements().ElementAt(5);
+        Assert.Equal((string?)actionColumn.Attribute("MinWidth"),
+            (string?)actionCell.Attribute("MinWidth"));
+        Assert.Equal("{StaticResource PodWinVolumeActionsColumnMinWidth}",
+            (string?)actionCell.Attribute("MinWidth"));
+        Assert.Equal("Stretch", (string?)actionCell.Attribute("HorizontalAlignment"));
+
+        var columns = actionCell.Element(ui + "Grid.ColumnDefinitions")!.Elements().ToArray();
+        Assert.Equal(["Auto", "*", "Auto"], columns.Select(column => (string?)column.Attribute("Width")));
+        var details = Assert.Single(actionCell.Elements(ui + "Button"), button =>
+            (string?)button.Attribute(xaml + "Uid") == "VolumesRowDetails");
+        var actions = Assert.Single(actionCell.Elements(ui + "Button"), button =>
+            (string?)button.Attribute(xaml + "Uid") == "VolumesRowActions");
+        Assert.Equal("0", (string?)details.Attribute("Grid.Column") ?? "0");
+        Assert.Equal("2", (string?)actions.Attribute("Grid.Column"));
     }
 
     [Theory]
@@ -799,8 +831,11 @@ public sealed class ResponsivePageSourceContractTests
             expansion,
             StringComparison.Ordinal);
         Assert.Contains(
+            "ToExpansionBounds(attributionBounds),ToExpansionBounds(setupBounds)," +
             "ToExpansionBounds(lowestVisibleLink),visibleStoreLink,scrollViewer.ViewportHeight",
             expansion,
+            StringComparison.Ordinal);
+        Assert.Contains("AboutPublisherAttribution.TransformToVisual(content)", code,
             StringComparison.Ordinal);
         Assert.Contains("WslcSetupLink.TransformToVisual(content)", code, StringComparison.Ordinal);
     }

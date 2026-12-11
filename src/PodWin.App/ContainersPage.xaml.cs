@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
@@ -34,35 +35,45 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
     internal const double MinViewportHeight = ContainerInspectorLayout.DefaultMinimumViewportHeight;
     private readonly UISettings uiSettings = new();
     private readonly double paneColumnSpacing;
+    private readonly double selectionActionRowSpacing;
     private ShellPages pages = null!;
     private bool synchronizingSelection;
     private InventoryRefreshRestore? refreshRestore;
-    private Size lastLayoutSize;
     private StackPanel? emptyStateRoot;
     private FontIcon? emptyStateIcon;
     private Thickness emptyStatePadding;
     private double emptyStateSpacing;
+    private bool staleRevealScheduled;
+    private readonly ContainersStaleRevealState staleRevealState = new();
     private readonly ResettableObservableCollection<ContainerSummary> displayedRows = [];
     private readonly ConditionalWeakTable<Border, Microsoft.UI.Xaml.Style> statePillStyles = new();
     private readonly ConditionalWeakTable<Ellipse, Microsoft.UI.Xaml.Style> stateDotStyles = new();
+    private readonly ConditionalWeakTable<FrameworkElement, object> observedRowHeights = new();
     public ContainersViewModel ViewModel { get; private set; } = null!;
     public ContainersPage()
     {
         InitializeComponent();
         NavigationCacheMode = NavigationCacheMode.Required;
         paneColumnSpacing = ContainerContentLayout.ColumnSpacing;
+        selectionActionRowSpacing = ContainerSelectionActions.RowSpacing;
         ContainerList.ItemsSource = displayedRows;
         InventoryColumnHeaders.Attach(ContainerInventoryHeader, ContainerList);
         RefreshFocusReturn.Attach(RefreshButton);
-        ContainersLayout.SizeChanged += (_, args) => UpdateToolbarLayout(args.NewSize.Height);
-        ContainerToolbar.SizeChanged += (_, _) => UpdateToolbarLayout(ContainersLayout.ActualHeight);
-        ContainerStatusPanel.SizeChanged += (_, _) => UpdateToolbarLayout(ContainersLayout.ActualHeight);
-        ContainerContentLayout.SizeChanged += (_, args) => UpdateContentLayout(args.NewSize);
-        ContainerInventoryHeader.SizeChanged += (_, _) => UpdateContentLayout(lastLayoutSize);
-        ContainerSelectionActions.SizeChanged += (_, _) => UpdateContentLayout(lastLayoutSize);
-        ContainerSelectionStack.SizeChanged += (_, _) => UpdateContentLayout(lastLayoutSize);
-        ContainerInspectorActions.SizeChanged += (_, _) => UpdateContentLayout(lastLayoutSize);
-        ContainerSelectionHeading.SizeChanged += (_, _) => UpdateContentLayout(lastLayoutSize);
+        ContainersPageViewport.SizeChanged += (_, _) => UpdatePageLayout();
+        ContainersPageViewport.LayoutUpdated += (_, _) => ScheduleStaleRowReveal();
+        ContainersControlsViewport.SizeChanged += (_, _) => UpdatePageLayout();
+        ContainerStatusPanel.SizeChanged += ContainerStatusPanel_SizeChanged;
+        ContainerContentLayout.SizeChanged += (_, _) => UpdatePageLayout();
+        ContainerInventoryHeader.SizeChanged += (_, _) => UpdatePageLayout();
+        ContainerSelectionActions.SizeChanged += (_, _) =>
+        {
+            UpdateSelectionActionLayout();
+            UpdatePageLayout();
+        };
+        ContainerSingleSelectionIdentity.SizeChanged += (_, _) => UpdateSelectionActionLayout();
+        ContainerInspectorActions.SizeChanged += (_, _) => UpdateSelectionActionLayout();
+        ContainerSelectionStack.SizeChanged += (_, _) => UpdatePageLayout();
+        ContainerSelectionHeading.SizeChanged += (_, _) => UpdatePageLayout();
         ContainersEmptyStateView.SizeChanged += (_, _) => UpdateEmptyStateAnatomy();
         AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(MarkRefreshInteraction), true);
         AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(MarkRefreshInteraction), true);
@@ -80,8 +91,9 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         ApplyStatePillAppearances();
         UpdateRealizedRowAccessibility();
         ScheduleStaleWarningAnnouncement();
-        UpdateContentLayout(new Size(ContainerContentLayout.ActualWidth, ContainerContentLayout.ActualHeight));
-        UpdateToolbarLayout(ContainersLayout.ActualHeight);
+        staleRevealState.ObserveNavigation(ViewModel.IsSnapshotStale);
+        ScheduleStaleRowReveal();
+        UpdatePageLayout();
         UpdateEmptyStateAnatomy();
     }
     protected override void OnNavigatedFrom(NavigationEventArgs e)
@@ -94,25 +106,36 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
     private void TextScaleFactor_Changed(UISettings sender, object args) =>
         DispatcherQueue.TryEnqueue(() =>
         {
-            UpdateContentLayout(
-                new Size(ContainerContentLayout.ActualWidth, ContainerContentLayout.ActualHeight));
-            UpdateToolbarLayout(ContainersLayout.ActualHeight);
+            UpdatePageLayout();
         });
 
-    private void UpdateToolbarLayout(double hostHeight)
+    private void UpdateSelectionActionLayout()
     {
-        var naturalHeight = ContainerToolbar.ActualHeight;
-        var minimumContentHeight = ResponsiveToolbar.CalculateMinimumContentHeight(
-            ContainerStatusPanel.ActualHeight,
-            ContainersLayout.RowSpacing,
-            ViewModel is { IsEmptyStateVisible: true });
-        var cap = ResponsiveToolbar.CalculateMaxHeight(
-            hostHeight,
-            naturalHeight,
-            minimumContentHeight);
-        if (ContainersControlsViewport.MaxHeight != cap)
-            ContainersControlsViewport.MaxHeight = cap;
-        UpdateEmptyStateAnatomy();
+        if (ViewModel is not { HasSingleSelection: true })
+        {
+            ContainerSelectionActions.RowSpacing = 0;
+            return;
+        }
+        if (ContainerSelectionActions.ActualWidth <= 0)
+            return;
+        ContainerSingleSelectionIdentity.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        ContainerInspectorActions.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var wrap = ContainerSingleSelectionIdentity.DesiredSize.Width +
+            ContainerInspectorActions.DesiredSize.Width +
+            ContainerSelectionActions.ColumnSpacing >
+            ContainerSelectionActions.ActualWidth;
+        ContainerSelectionActions.RowSpacing = wrap ? selectionActionRowSpacing : 0;
+        var actionRow = wrap ? 1 : 0;
+        var actionColumn = wrap ? 0 : 1;
+        var actionColumnSpan = wrap ? 2 : 1;
+        if (Grid.GetRow(ContainerInspectorActions) != actionRow)
+            Grid.SetRow(ContainerInspectorActions, actionRow);
+        if (Grid.GetColumn(ContainerInspectorActions) != actionColumn)
+            Grid.SetColumn(ContainerInspectorActions, actionColumn);
+        if (Grid.GetColumnSpan(ContainerInspectorActions) != actionColumnSpan)
+            Grid.SetColumnSpan(ContainerInspectorActions, actionColumnSpan);
+        if (Grid.GetColumnSpan(ContainerSingleSelectionIdentity) != (wrap ? 2 : 1))
+            Grid.SetColumnSpan(ContainerSingleSelectionIdentity, wrap ? 2 : 1);
     }
 
     private void UpdateEmptyStateAnatomy()
@@ -137,34 +160,98 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         emptyStateIcon.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private void UpdateContentLayout(Size size)
+    private void UpdatePageLayout()
     {
-        if (ContainerContentLayout.ActualWidth > 0 && ContainerContentLayout.ActualHeight > 0)
-            size = new Size(ContainerContentLayout.ActualWidth, ContainerContentLayout.ActualHeight);
+        if (ViewModel is null || ContainersPageViewport.ActualHeight <= 0 ||
+            ContainersPageViewport.ActualWidth <= 0)
+            return;
         var textScaleFactor = Math.Max(1, uiSettings.TextScaleFactor);
-        var wide = size.Width >= WideContentWidth * textScaleFactor;
-        VisualStateManager.GoToState(this, wide ? "WideContainers" : "NarrowContainers", false);
-        lastLayoutSize = size;
+        var wide = ContainersPageViewport.ActualWidth >= WideContentWidth * textScaleFactor;
+        var stateName = wide ? "WideContainers" : "NarrowContainers";
+        var stateChanged = VisualStateManager.GoToState(this, stateName, false);
+        Debug.Assert(stateChanged);
+        if (!stateChanged)
+            return;
         var hasSelection = ViewModel is { HasSelection: true };
-        ContainerSelectionTarget.Visibility = !wide && ViewModel is { HasSingleSelection: true } ?
-            Visibility.Visible : Visibility.Collapsed;
         // The pane is bound to HasSelection and collapses entirely without one; the gap beside it goes too,
         // so the list uses the full width.
         ContainerContentLayout.ColumnSpacing = wide && hasSelection ? paneColumnSpacing : 0;
         var paneChrome = ContainerSelectionPane.Padding.Top + ContainerSelectionPane.Padding.Bottom +
             ContainerSelectionPane.BorderThickness.Top + ContainerSelectionPane.BorderThickness.Bottom;
-        if (wide)
+        var realizedRowHeight = 0d;
+        if (ContainerList.ItemsPanelRoot is { } itemsPanel)
+            foreach (var child in itemsPanel.Children)
+                if (child is FrameworkElement row && row.ActualHeight > realizedRowHeight)
+                    realizedRowHeight = row.ActualHeight;
+        UpdateSelectionActionLayout();
+        var budget = ContainersHeightBudgetCalculator.Calculate(
+            ContainersPageViewport.ActualHeight,
+            ContainersControlsViewport.ActualHeight,
+            ContainerStatusPanel.ActualHeight,
+            ContainersLayout.RowSpacing,
+            ContainerInventoryHeader.ActualHeight,
+            realizedRowHeight,
+            ContainerList.MinHeight,
+            textScaleFactor,
+            ContainerContentLayout.RowSpacing,
+            ContainerContentLayout.ActualHeight,
+            ContainerSelectionActions.ActualHeight,
+            ContainerSelectionStack.Spacing,
+            ContainerSelectionHeading.ActualHeight,
+            paneChrome,
+            ViewModel.IsListVisible,
+            hasSelection,
+            ViewModel.HasSingleSelection,
+            wide);
+        ContainerInventoryTable.MinHeight = budget.ListFloor;
+        ContainerSelectionViewport.MaxHeight = budget.SelectionViewportMaxHeight;
+        if (!ContainersLayout.Height.Equals(budget.ContentHeight))
+            ContainersLayout.Height = budget.ContentHeight;
+        UpdateEmptyStateAnatomy();
+    }
+
+    private void ContainerStatusPanel_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdatePageLayout();
+        ScheduleStaleRowReveal();
+    }
+
+    private void ScheduleStaleRowReveal()
+    {
+        if (staleRevealScheduled || ViewModel is null || !staleRevealState.IsArmed)
+            return;
+        staleRevealScheduled = true;
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
-            var wideCap = Math.Max(MinViewportHeight, size.Height - paneChrome);
-            ContainerSelectionViewport.MaxHeight = wideCap;
+            staleRevealScheduled = false;
+            RevealStaleFirstRow();
+        });
+    }
+
+    private void RevealStaleFirstRow()
+    {
+        if (!IsLoaded || !ViewModel.IsSnapshotStale || !staleRevealState.IsArmed ||
+            ContainersStaleSnapshotWarning.Visibility != Visibility.Visible ||
+            !ContainersStaleSnapshotWarning.IsOpen)
             return;
+
+        if (ContainerList.ContainerFromIndex(0) is not FrameworkElement firstRow ||
+            ContainersStaleSnapshotWarning.ActualHeight <= 0)
+            return;
+
+        var rowTop = firstRow.TransformToVisual(ContainersPageViewport).TransformPoint(new Point()).Y;
+        var target = ContainersStaleRevealPolicy.CalculateTargetOffset(
+            ContainersPageViewport.ActualHeight,
+            ContainersPageViewport.ExtentHeight,
+            ContainersPageViewport.VerticalOffset,
+            rowTop,
+            firstRow.ActualHeight);
+        staleRevealState.ObservePolicyResult(target);
+        if (target is double offset)
+        {
+            if (ContainersPageViewport.ChangeView(null, offset, null, true))
+                staleRevealState.MarkRevealSucceeded();
         }
-        if (!hasSelection)
-            return;
-        var roomCap = size.Height - MinListHeight - ContainerInventoryHeader.ActualHeight -
-            ContainerContentLayout.RowSpacing - paneChrome;
-        ContainerSelectionViewport.MaxHeight =
-            ContainerInspectorLayout.NarrowViewportHeight(size.Height, roomCap, textScaleFactor);
     }
 
     private void Inventory_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -176,8 +263,7 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             nameof(ViewModel.SelectionPaneText) or nameof(ViewModel.HasSingleSelection) or
             nameof(ViewModel.Items))
         {
-            UpdateContentLayout(lastLayoutSize);
-            UpdateToolbarLayout(ContainersLayout.ActualHeight);
+            UpdatePageLayout();
         }
         if (e.PropertyName == nameof(ViewModel.ItemCountText) &&
             ViewModel.InventoryState == ContainerInventoryState.Ready)
@@ -193,6 +279,11 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         {
             ApplyStatePillAppearances();
             UpdateRealizedRowAccessibility();
+        }
+        if (e.PropertyName == nameof(ViewModel.IsSnapshotStale))
+        {
+            staleRevealState.ObserveSnapshotStale(ViewModel.IsSnapshotStale);
+            ScheduleStaleRowReveal();
         }
         if (e.PropertyName is nameof(ViewModel.Items) or nameof(ViewModel.InventoryState))
         {
@@ -252,6 +343,11 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             !args.InRecycleQueue && args.Item is ContainerSummary row
                 ? ContainerRowText.ItemId(row.Id)
                 : "");
+        if (!args.InRecycleQueue && !observedRowHeights.TryGetValue(args.ItemContainer, out _))
+        {
+            observedRowHeights.Add(args.ItemContainer, new object());
+            args.ItemContainer.SizeChanged += (_, _) => UpdatePageLayout();
+        }
         if (!args.InRecycleQueue)
             ApplyStatePillAppearances(args.ItemContainer.ContentTemplateRoot);
     }
@@ -333,8 +429,8 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             if (!InventoryRefreshRestore.ShouldBringSelectionIntoView(IsLoaded, ViewModel.HasSingleSelection))
                 return;
             ContainerSelectionViewport.ChangeView(null, 0, null, true);
-            ContainerSelectionTarget.UpdateLayout();
-            ContainerSelectionTarget.StartBringIntoView(new BringIntoViewOptions
+            ContainerSingleSelectionIdentity.UpdateLayout();
+            ContainerSingleSelectionIdentity.StartBringIntoView(new BringIntoViewOptions
             {
                 AnimationDesired = false,
                 VerticalAlignmentRatio = 0
@@ -667,6 +763,7 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
     private void MarkRefreshInteraction(object sender, RoutedEventArgs e)
     {
         refreshRestore?.MarkUserInteraction();
+        staleRevealState.MarkUserInteraction();
     }
 
     private void RestoreFocusedRow(ContainerSummary row)

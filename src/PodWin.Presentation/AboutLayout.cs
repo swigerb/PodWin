@@ -23,6 +23,7 @@ public readonly record struct AboutExpansionBounds(
     public double Height => Bottom - Top;
 
     public static AboutExpansionBounds Resolve(
+        AboutExpansionBounds attribution,
         AboutExpansionBounds setup,
         AboutExpansionBounds lowestVisibleLink,
         AboutExpansionBounds? visibleStoreLink,
@@ -32,18 +33,19 @@ public readonly record struct AboutExpansionBounds(
             viewportHeight <= 0)
             return setup;
 
-        var allLinks = Union(setup, lowestVisibleLink);
+        var throughSetup = Union(attribution, setup);
+        var allLinks = Union(throughSetup, lowestVisibleLink);
         if (allLinks.Height <= viewportHeight)
             return allLinks;
 
         if (visibleStoreLink is { } storeLink)
         {
-            var throughStore = Union(setup, storeLink);
+            var throughStore = Union(throughSetup, storeLink);
             if (throughStore.Height <= viewportHeight)
                 return throughStore;
         }
 
-        return setup;
+        return throughSetup.Height <= viewportHeight ? throughSetup : setup;
     }
 
     private static AboutExpansionBounds Union(

@@ -329,7 +329,9 @@
                 </Border>
             </StackPanel>
         </ScrollViewer>
-        <ScrollViewer x:Name="LogsSection" Visibility="Collapsed">
+        <ScrollViewer x:Name="LogsSection" Visibility="Collapsed"
+                      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                      IsVerticalScrollChainingEnabled="True" BringIntoViewOnFocusChange="True">
             <local:ContainerLogsView x:Name="LogsView" />
         </ScrollViewer>
         </Grid>

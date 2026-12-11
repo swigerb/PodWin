@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using Microsoft.Win32;
 using PodWin.Presentation;
 
 namespace PodWin.App;
@@ -15,26 +16,44 @@ internal static class DarkCrashDialog
     private const uint WS_SYSMENU = 0x00080000;
     private const uint WS_POPUP = 0x80000000;
     private const uint WS_TABSTOP = 0x00010000;
-    private const uint BS_DEFPUSHBUTTON = 0x00000001;
+    private const uint BS_OWNERDRAW = 0x0000000B;
+    private const uint SS_ICON = 0x00000003;
     private const uint SS_NOPREFIX = 0x00000080;
     private const uint WM_INITDIALOG = 0x0110;
     private const uint WM_COMMAND = 0x0111;
     private const uint WM_CLOSE = 0x0010;
     private const uint WM_DESTROY = 0x0002;
+    private const uint WM_DRAWITEM = 0x002B;
     private const uint WM_KEYDOWN = 0x0100;
+    private const uint WM_NULL = 0x0000;
     private const uint WM_SETFONT = 0x0030;
-    private const uint WM_APP_LAYOUT = 0x8000;
+    private const uint STM_SETIMAGE = 0x0172;
     private const uint WM_CTLCOLORDLG = 0x0136;
     private const uint WM_CTLCOLORSTATIC = 0x0138;
     private const uint DM_SETDEFID = 0x0401;
+    private const uint BM_CLICK = 0x00F5;
     private const uint VK_C = 0x43;
     private const uint VK_CONTROL = 0x11;
+    private const uint VK_RETURN = 0x0D;
     private const uint DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
     private const uint CF_UNICODETEXT = 13;
     private const uint GMEM_MOVEABLE = 0x0002;
     private const uint SPI_GETNONCLIENTMETRICS = 0x0029;
     private const uint SWP_NOZORDER = 0x0004;
+    private const int SW_SHOWNORMAL = 1;
     private const uint GA_ROOT = 2;
+    private const uint DT_CALCRECT = 0x00000400;
+    private const uint DT_CENTER = 0x00000001;
+    private const uint DT_SINGLELINE = 0x00000020;
+    private const uint DT_VCENTER = 0x00000004;
+    private const uint DT_WORDBREAK = 0x00000010;
+    private const uint ODS_SELECTED = 0x00000001;
+    private const uint ODS_FOCUS = 0x00000010;
+    private const uint ODS_DISABLED = 0x00000004;
+    private const uint TRANSPARENT = 1;
+    private const uint MONITOR_DEFAULTTONEAREST = 2;
+    private const nint IMAGE_ICON = 1;
+    private const nint IDI_ERROR = 32513;
     private const int WH_GETMESSAGE = 3;
     // Win32 has no documented dark system color before the crash dialog can initialize WinUI.
     private const uint darkBackgroundColor = 0x00202020;
@@ -44,11 +63,14 @@ internal static class DarkCrashDialog
     private const ushort buttonClass = 0x0080;
     private const int contentControlId = 1;
     private const int closeControlId = 8;
+    private const int iconControlId = 9;
     private const int messageButtonNotification = 0;
     private static readonly DialogProc dialogProc = DialogProcedure;
     private static readonly HookProc messageHookProc = MessageHookProcedure;
     private static nint darkBackgroundBrush;
+    private static nint messageIcon;
     private static nint messageFont;
+    private static bool ownsMessageIcon;
     private static nint activeDialogWindow;
     private static CrashGuidance? activeGuidance;
     private static string activeText = "";
@@ -105,9 +127,9 @@ internal static class DarkCrashDialog
     {
         using var memory = new MemoryStream();
         using var writer = new BinaryWriter(memory, Encoding.Unicode, leaveOpen: true);
-        writer.Write(WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME | DS_CENTER);
+        writer.Write(WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME | DS_CENTER);
         writer.Write(0u);
-        writer.Write((ushort)(offersFolder ? 3 : 2));
+        writer.Write((ushort)(offersFolder ? 4 : 3));
         writer.Write((short)0);
         writer.Write((short)0);
         writer.Write((short)320);
@@ -118,20 +140,25 @@ internal static class DarkCrashDialog
 
         WriteControl(
             writer,
+            WS_CHILD | WS_VISIBLE | SS_ICON,
+            12, 12, 16, 16,
+            iconControlId, staticClass, "");
+        WriteControl(
+            writer,
             WS_CHILD | WS_VISIBLE | SS_NOPREFIX,
-            12, 12, 296, 128,
+            44, 12, 264, 128,
             contentControlId, staticClass, "");
         if (offersFolder)
         {
             WriteControl(
                 writer,
-                WS_CHILD | WS_VISIBLE | WS_TABSTOP,
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
                 112, 148, 104, 18,
                 CrashGuidance.OpenFolderButtonId, buttonClass, "Open diagnostics folder");
         }
         WriteControl(
             writer,
-            WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
+            WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
             224, 148, 84, 18,
             closeControlId, buttonClass, "Close");
 
@@ -196,15 +223,15 @@ internal static class DarkCrashDialog
                     if (activeGuidance?.OffersFolder == true)
                         SetDialogItemTheme(window, CrashGuidance.OpenFolderButtonId);
                     SetDialogItemTheme(window, closeControlId);
-                    ApplyMessageFontAndLayout(window);
                     SetDlgItemTextW(window, contentControlId, activeText);
+                    ApplyMessageFontAndLayout(window);
+                    SetMessageIcon(window);
                     _ = SendMessageW(window, DM_SETDEFID, closeControlId, 0);
-                    _ = PostMessageW(window, WM_APP_LAYOUT, 0, 0);
+                    _ = ShowWindow(window, SW_SHOWNORMAL);
                     _ = SetFocus(GetDlgItem(window, closeControlId));
                     return 0;
-                case WM_APP_LAYOUT:
-                    ApplyMessageFontAndLayout(window);
-                    return 1;
+                case WM_DRAWITEM:
+                    return DrawButton(lParam) ? 1 : 0;
                 case WM_CTLCOLORDLG:
                 case WM_CTLCOLORSTATIC:
                     _ = SetTextColor(wParam, darkForegroundColor);
@@ -240,6 +267,12 @@ internal static class DarkCrashDialog
                         _ = DeleteObject(darkBackgroundBrush);
                         darkBackgroundBrush = 0;
                     }
+                    if (ownsMessageIcon && messageIcon != 0)
+                    {
+                        _ = DestroyIcon(messageIcon);
+                    }
+                    messageIcon = 0;
+                    ownsMessageIcon = false;
                     break;
             }
         }
@@ -250,17 +283,44 @@ internal static class DarkCrashDialog
 
     private static nint MessageHookProcedure(int code, nint wParam, nint lParam)
     {
-        if (code >= 0 && lParam != 0 && activeDialogWindow != 0)
+        try
         {
-            var message = Marshal.PtrToStructure<NativeMessage>(lParam);
-            if (message.Message == WM_KEYDOWN && message.WParam == (nint)VK_C &&
-                (GetKeyState((int)VK_CONTROL) & 0x8000) != 0 &&
-                GetAncestor(message.Window, GA_ROOT) == activeDialogWindow)
+            if (code >= 0 && lParam != 0 && activeDialogWindow != 0)
             {
-                CopyToClipboard(activeDialogWindow, activeText);
-                return 1;
+                var message = Marshal.PtrToStructure<NativeMessage>(lParam);
+                if (message.Message == WM_KEYDOWN &&
+                    GetAncestor(message.Window, GA_ROOT) == activeDialogWindow)
+                {
+                    var handled = false;
+                    if (message.WParam == (nint)VK_RETURN)
+                    {
+                        var focused = GetFocus();
+                        if (focused != 0)
+                        {
+                            var id = (int)GetDlgCtrlID(focused);
+                            if (id is closeControlId or CrashGuidance.OpenFolderButtonId)
+                            {
+                                _ = SendMessageW(focused, BM_CLICK, 0, 0);
+                                handled = true;
+                            }
+                        }
+                    }
+                    if (message.WParam == (nint)VK_C &&
+                        (GetKeyState((int)VK_CONTROL) & 0x8000) != 0)
+                    {
+                        CopyToClipboard(activeDialogWindow, activeText);
+                        handled = true;
+                    }
+                    if (handled)
+                    {
+                        message.Message = WM_NULL;
+                        Marshal.StructureToPtr(message, lParam, fDeleteOld: false);
+                    }
+                }
             }
         }
+        catch { }
+
         return CallNextHookEx(0, code, wParam, lParam);
     }
 
@@ -280,6 +340,12 @@ internal static class DarkCrashDialog
                 SPI_GETNONCLIENTMETRICS, metrics.Size, ref metrics, 0, dpi))
             return;
 
+        var textScale = ReadTextScale();
+        var originalHeight = metrics.MessageFont.Height;
+        var scaledHeight = (int)Math.Ceiling(Math.Abs(originalHeight) * textScale);
+        metrics.MessageFont.Height = originalHeight < 0 ? -scaledHeight : scaledHeight;
+        if (metrics.MessageFont.Width != 0)
+            metrics.MessageFont.Width = (int)Math.Ceiling(metrics.MessageFont.Width * textScale);
         messageFont = CreateFontIndirectW(ref metrics.MessageFont);
         if (messageFont == 0)
             return;
@@ -288,51 +354,83 @@ internal static class DarkCrashDialog
         if (activeGuidance?.OffersFolder == true)
             _ = SendMessageW(GetDlgItem(dialog, CrashGuidance.OpenFolderButtonId), WM_SETFONT, messageFont, 1);
         _ = SendMessageW(GetDlgItem(dialog, closeControlId), WM_SETFONT, messageFont, 1);
-        SizeButtonsToText(dialog, dpi);
+        SizeDialogToText(dialog, dpi, textScale);
     }
 
-    private static void SizeButtonsToText(nint dialog, uint dpi)
+    private static void SizeDialogToText(nint dialog, uint dpi, double textScale)
     {
         var close = GetDlgItem(dialog, closeControlId);
         var folder = activeGuidance?.OffersFolder == true
             ? GetDlgItem(dialog, CrashGuidance.OpenFolderButtonId)
             : 0;
-        var closeWidth = MeasureButtonWidth(close, "Close", out var closeHeight);
-        var folderWidth = MeasureButtonWidth(folder, "Open diagnostics folder", out var folderHeight);
-        var gap = Math.Max(1, (int)(8 * dpi / 96));
-        var margin = Math.Max(1, (int)(12 * dpi / 96));
-
-        _ = GetClientRect(dialog, out var client);
-        var requiredWidth = margin * 2 + (folder == 0 ? 0 : folderWidth + gap) + closeWidth;
+        var closeWidth = MeasureButtonWidth(close, "Close", dpi, textScale, out var closeHeight);
+        var folderWidth = MeasureButtonWidth(
+            folder, "Open diagnostics folder", dpi, textScale, out var folderHeight);
         var buttonHeight = Math.Max(closeHeight, folderHeight);
-        var haveOriginalButton = GetWindowRect(close, out var originalButton);
-        if (requiredWidth > client.Width || !haveOriginalButton ||
-            buttonHeight > originalButton.Height)
-        {
-            if (GetWindowRect(dialog, out var outer))
-            {
-                var width = Math.Max(outer.Width, outer.Width + requiredWidth - client.Width);
-                var heightDelta = haveOriginalButton
-                    ? Math.Max(0, buttonHeight - originalButton.Height)
-                    : 0;
-                var height = outer.Height + heightDelta;
-                var left = outer.Left - Math.Max(0, width - outer.Width) / 2;
-                _ = SetWindowPos(dialog, 0, left, outer.Top, width, height, SWP_NOZORDER);
-                _ = GetClientRect(dialog, out client);
-            }
-        }
+        var buttonRowWidth = closeWidth +
+            (folder == 0 ? 0 : folderWidth + CrashDialogLayout.Metrics(dpi, textScale).ButtonGap);
+        var metrics = CrashDialogLayout.Metrics(dpi, textScale);
 
-        var y = Math.Max(margin, client.Bottom - margin - buttonHeight);
-        var closeLeft = client.Right - margin - closeWidth;
-        _ = MoveWindow(close, closeLeft, y, closeWidth, buttonHeight, true);
+        if (!GetClientRect(dialog, out var client) ||
+            !GetWindowRect(dialog, out var outer))
+            return;
+
+        var monitorInfo = new MonitorInfo { Size = (uint)Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfoW(MonitorFromWindow(dialog, MONITOR_DEFAULTTONEAREST), ref monitorInfo))
+            return;
+
+        var chromeWidth = outer.Width - client.Width;
+        var chromeHeight = outer.Height - client.Height;
+        var workWidth = monitorInfo.Work.Right - monitorInfo.Work.Left;
+        var workHeight = monitorInfo.Work.Bottom - monitorInfo.Work.Top;
+        var initialArea = CrashDialogLayout.FitClientArea(
+            Math.Max(metrics.PreferredClientWidth, buttonRowWidth + metrics.Margin * 2),
+            client.Height,
+            workWidth,
+            workHeight,
+            chromeWidth,
+            chromeHeight);
+        var contentLeft = metrics.Margin + metrics.IconSize + metrics.IconGap;
+        var contentWidth = Math.Max(1, initialArea.Width - contentLeft - metrics.Margin);
+        var bodyHeight = MeasureBodyHeight(contentWidth);
+        var contentBottom = Math.Max(metrics.IconSize, bodyHeight);
+        var desiredClientHeight =
+            metrics.Margin + contentBottom + metrics.ButtonGap + buttonHeight + metrics.Margin;
+        var area = CrashDialogLayout.FitClientArea(
+            initialArea.Width, desiredClientHeight, workWidth, workHeight, chromeWidth, chromeHeight);
+        var outerWidth = area.Width + chromeWidth;
+        var outerHeight = area.Height + chromeHeight;
+        var left = Math.Max(
+            monitorInfo.Work.Left,
+            monitorInfo.Work.Left + (workWidth - outerWidth) / 2);
+        var top = Math.Max(
+            monitorInfo.Work.Top,
+            monitorInfo.Work.Top + (workHeight - outerHeight) / 2);
+
+        _ = SetWindowPos(dialog, 0, left, top, outerWidth, outerHeight, SWP_NOZORDER);
+        var content = GetDlgItem(dialog, contentControlId);
+        var buttonY = Math.Max(metrics.Margin, area.Height - metrics.Margin - buttonHeight);
+        var textHeight = Math.Max(1, buttonY - metrics.Margin - metrics.ButtonGap);
+        _ = MoveWindow(
+            GetDlgItem(dialog, iconControlId), metrics.Margin, metrics.Margin,
+            metrics.IconSize, metrics.IconSize, true);
+        _ = MoveWindow(
+            content, contentLeft, metrics.Margin, contentWidth, textHeight, true);
+        var closeLeft = Math.Max(metrics.Margin, area.Width - metrics.Margin - closeWidth);
+        _ = MoveWindow(close, closeLeft, buttonY, closeWidth, buttonHeight, true);
         if (folder != 0)
         {
-            var folderLeft = closeLeft - gap - folderWidth;
-            _ = MoveWindow(folder, folderLeft, y, folderWidth, buttonHeight, true);
+            var folderLeft = Math.Max(metrics.Margin, closeLeft - metrics.ButtonGap - folderWidth);
+            _ = MoveWindow(folder, folderLeft, buttonY, folderWidth, buttonHeight, true);
         }
     }
 
-    private static int MeasureButtonWidth(nint button, string text, out int buttonHeight)
+    private static int MeasureButtonWidth(
+        nint button,
+        string text,
+        uint dpi,
+        double textScale,
+        out int buttonHeight)
     {
         if (button == 0 || !GetWindowRect(button, out var bounds))
         {
@@ -351,8 +449,10 @@ internal static class DarkCrashDialog
             {
                 if (GetTextExtentPoint32W(deviceContext, text, text.Length, out var size))
                 {
-                    buttonHeight = Math.Max(bounds.Height, size.Height + 10);
-                    return Math.Max(bounds.Width, size.Width + 24);
+                    buttonHeight = CrashDialogLayout.ButtonHeight(
+                        size.Height, bounds.Height, dpi, textScale);
+                    return CrashDialogLayout.ButtonWidth(
+                        size.Width, bounds.Width, dpi, textScale);
                 }
             }
             finally { _ = SelectObject(deviceContext, previous); }
@@ -361,6 +461,120 @@ internal static class DarkCrashDialog
 
         buttonHeight = bounds.Height;
         return bounds.Width;
+    }
+
+    private static int MeasureBodyHeight(int width)
+    {
+        var content = GetDlgItem(activeDialogWindow, contentControlId);
+        var deviceContext = GetDC(content);
+        if (deviceContext == 0)
+            return 1;
+        try
+        {
+            var previous = SelectObject(deviceContext, messageFont);
+            try
+            {
+                var bounds = new Rect { Right = width };
+                var height = DrawTextW(
+                    deviceContext, activeText, activeText.Length, ref bounds,
+                    DT_CALCRECT | DT_WORDBREAK);
+                return height > 0 ? Math.Max(1, height) : 1;
+            }
+            finally { _ = SelectObject(deviceContext, previous); }
+        }
+        finally { _ = ReleaseDC(content, deviceContext); }
+    }
+
+    private static bool DrawButton(nint pointer)
+    {
+        if (pointer == 0)
+            return false;
+        var item = Marshal.PtrToStructure<DrawItemStruct>(pointer);
+        var background = (item.State & ODS_SELECTED) != 0
+            ? 0x004A4A4Au
+            : 0x00383838u;
+        var hasFocus = (item.State & ODS_FOCUS) != 0;
+        var border = hasFocus || item.ControlId == closeControlId
+            ? darkForegroundColor
+            : 0x00808080u;
+        var foreground = (item.State & ODS_DISABLED) != 0
+            ? 0x00A0A0A0u
+            : darkForegroundColor;
+        var backgroundBrush = CreateSolidBrush(background);
+        var borderBrush = CreateSolidBrush(border);
+        try
+        {
+            _ = FillRect(item.DeviceContext, ref item.Bounds, backgroundBrush);
+            _ = FrameRect(item.DeviceContext, ref item.Bounds, borderBrush);
+            if (hasFocus)
+            {
+                var inner = item.Bounds;
+                _ = InflateRect(ref inner, -1, -1);
+                _ = FrameRect(item.DeviceContext, ref inner, borderBrush);
+            }
+            var textLength = GetWindowTextLengthW(item.Window);
+            var textBuffer = new char[textLength + 1];
+            _ = GetWindowTextW(item.Window, textBuffer, textBuffer.Length);
+            var text = new string(textBuffer).TrimEnd('\0');
+            var previousBackground = SetBkMode(item.DeviceContext, TRANSPARENT);
+            var previousForeground = SetTextColor(item.DeviceContext, foreground);
+            try
+            {
+                var textBounds = item.Bounds;
+                _ = DrawTextW(
+                    item.DeviceContext, text, text.Length, ref textBounds,
+                    DT_CENTER | DT_SINGLELINE | DT_VCENTER);
+            }
+            finally
+            {
+                _ = SetTextColor(item.DeviceContext, previousForeground);
+                _ = SetBkMode(item.DeviceContext, (uint)previousBackground);
+            }
+            return true;
+        }
+        finally
+        {
+            if (borderBrush != 0)
+                _ = DeleteObject(borderBrush);
+            if (backgroundBrush != 0)
+                _ = DeleteObject(backgroundBrush);
+        }
+    }
+
+    private static double ReadTextScale()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(
+                @"Software\Microsoft\Accessibility", writable: false);
+            if (key?.GetValue("TextScaleFactor") is int percent && percent > 0)
+                return Math.Clamp(percent / 100d, 1, 4);
+        }
+        catch { }
+        return 1;
+    }
+
+    private static void SetMessageIcon(nint dialog)
+    {
+        var dpi = Math.Max(96u, GetDpiForWindow(dialog));
+        var size = CrashDialogLayout.Metrics(dpi, ReadTextScale()).IconSize;
+        nint icon = 0;
+        try
+        {
+            var result = LoadIconWithScaleDown(
+                0, IDI_ERROR, size, size, out icon);
+            ownsMessageIcon = result >= 0 && icon != 0;
+        }
+        catch (EntryPointNotFoundException) { }
+        catch (DllNotFoundException) { }
+        if (!ownsMessageIcon && icon != 0)
+        {
+            _ = DestroyIcon(icon);
+            icon = 0;
+        }
+        messageIcon = ownsMessageIcon ? icon : LoadIconW(0, IDI_ERROR);
+        _ = SendMessageW(
+            GetDlgItem(dialog, iconControlId), STM_SETIMAGE, IMAGE_ICON, messageIcon);
     }
 
     private static void SetDialogItemTheme(nint dialog, int itemId)
@@ -452,6 +666,29 @@ internal static class DarkCrashDialog
         public readonly int Height => Bottom - Top;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DrawItemStruct
+    {
+        public uint ControlType;
+        public uint ControlId;
+        public uint ItemId;
+        public uint Action;
+        public uint State;
+        public nint Window;
+        public nint DeviceContext;
+        public Rect Bounds;
+        public nuint ItemData;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo
+    {
+        public uint Size;
+        public Rect Monitor;
+        public Rect Work;
+        public uint Flags;
+    }
+
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct LogFont
     {
@@ -525,14 +762,31 @@ internal static class DarkCrashDialog
     private static extern nint GetDlgItem(nint dialog, int itemId);
 
     [DllImport("user32.dll", ExactSpelling = true)]
-    private static extern nint SetFocus(nint window);
+    private static extern nint LoadIconW(nint instance, nint icon);
 
-    [DllImport("user32.dll", ExactSpelling = true)]
-    private static extern nint SendMessageW(nint window, uint message, nint wParam, nint lParam);
+    [DllImport("comctl32.dll", ExactSpelling = true)]
+    private static extern int LoadIconWithScaleDown(
+        nint instance, nint name, int width, int height, out nint icon);
 
     [DllImport("user32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool PostMessageW(nint window, uint message, nint wParam, nint lParam);
+    private static extern bool DestroyIcon(nint icon);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint SetFocus(nint window);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint GetFocus();
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint GetDlgCtrlID(nint window);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ShowWindow(nint window, int command);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint SendMessageW(nint window, uint message, nint wParam, nint lParam);
 
     [DllImport("user32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -579,6 +833,9 @@ internal static class DarkCrashDialog
     private static extern uint SetBkColor(nint deviceContext, uint color);
 
     [DllImport("gdi32.dll", ExactSpelling = true)]
+    private static extern int SetBkMode(nint deviceContext, uint mode);
+
+    [DllImport("gdi32.dll", ExactSpelling = true)]
     private static extern nint CreateSolidBrush(uint color);
 
     [DllImport("gdi32.dll", ExactSpelling = true)]
@@ -597,6 +854,28 @@ internal static class DarkCrashDialog
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern nint GetDC(nint window);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool FillRect(nint deviceContext, ref Rect rectangle, nint brush);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern int FrameRect(nint deviceContext, ref Rect rectangle, nint brush);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool InflateRect(ref Rect rectangle, int x, int y);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int DrawTextW(
+        nint deviceContext, string text, int length, ref Rect rectangle, uint format);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int GetWindowTextLengthW(nint window);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int GetWindowTextW(
+        nint window, [Out] char[] text, int maximumCount);
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern int ReleaseDC(nint window, nint deviceContext);
@@ -621,6 +900,13 @@ internal static class DarkCrashDialog
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern uint GetDpiForWindow(nint window);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint MonitorFromWindow(nint window, uint flags);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetMonitorInfoW(nint monitor, ref MonitorInfo information);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

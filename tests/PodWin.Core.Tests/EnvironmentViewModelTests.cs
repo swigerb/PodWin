@@ -590,6 +590,24 @@ public sealed class EnvironmentViewModelTests
             Capability(missing, EnvironmentCapabilityAction.DiscoveryInventory).Reason);
     }
 
+    [Theory]
+    [InlineData(26100)]
+    [InlineData(26200)]
+    [InlineData(26300)]
+    public void Arm64ProjectsEveryEnvironmentCapabilityAsHostNotQualified(int build)
+    {
+        var model = ProjectedModel(
+            new("3.0.4", "3.0.4", "3.0.3", build, RuntimeArchitecture.Arm64, RuntimeChannel.Direct));
+
+        Assert.All(model.Capabilities, row =>
+        {
+            Assert.Equal(EnvironmentCapabilityStatus.NotQualified, row.Summary.Status);
+            Assert.Equal(EnvironmentCapabilityReason.HostNotQualified, row.Summary.Reason);
+            Assert.StartsWith($"{row.ActionText}. Not qualified.", row.AutomationName,
+                StringComparison.Ordinal);
+        });
+    }
+
     [Fact]
     public void ExplicitlyUnknownSdkVersionRemainsUnknown()
     {

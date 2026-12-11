@@ -45,7 +45,15 @@ public sealed class Phase3VisibilityContractTests
         var marker = Assert.Single(document.Root!.DescendantsAndSelf(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == automationId);
 
-        Assert.Same(document.Root, marker.Parent);
+        if (page == "ContainersPage.xaml")
+        {
+            var pageViewport = Assert.Single(document.Root!.Elements(),
+                element => element.Name.LocalName == "ScrollViewer");
+            Assert.Equal("ScrollViewer", pageViewport.Name.LocalName);
+            Assert.Same(pageViewport, marker.Parent);
+        }
+        else
+            Assert.Same(document.Root, marker.Parent);
         Assert.Equal("Grid", marker.Name.LocalName);
         Assert.Equal(resourceId,
             (string?)marker.Attribute(XName.Get("Uid", "http://schemas.microsoft.com/winfx/2006/xaml")));

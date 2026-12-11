@@ -31,7 +31,8 @@
                            AutomationProperties.AutomationId="AboutCopyVersionStatus"
                            AutomationProperties.LiveSetting="Polite" />
                 <TextBlock Text="{x:Bind ViewModel.LicenseName}" Style="{StaticResource PodWinCaptionStyle}" />
-                <TextBlock x:Uid="AboutPublisherAttribution"
+                <TextBlock x:Name="AboutPublisherAttribution"
+                           x:Uid="AboutPublisherAttribution"
                            AutomationProperties.AutomationId="AboutPublisherAttribution"
                            Style="{StaticResource PodWinCaptionStyle}"
                            TextWrapping="Wrap" />
