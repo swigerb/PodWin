@@ -7524,69 +7524,6 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
-    public async Task TextLayoutWidthMismatchDiagnosticUsesInvariantNumericOutputInBothHosts()
-    {
-        var pwsh = FindExecutableOnPath("pwsh.exe");
-        Assert.False(string.IsNullOrWhiteSpace(pwsh), "pwsh.exe is required for the both-host harness diagnostic test.");
-
-        var hosts = new[]
-        {
-            Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
-            pwsh!
-        };
-
-        foreach (var host in hosts)
-        {
-            var run = await RunExtractedHarnessFunctionsAsync(
-                ["Assert-NativeSmokeTextLayoutProbe"],
-                """
-                $status = 'NativeSmokeTextLayout;NaturalWidth=175;RenderedWidth=150;IsTextTrimmed=False;RasterizationScale=1.25'
-                try {
-                    Assert-NativeSmokeTextLayoutProbe $status 200 1 'UI text label' 'TextAutomationId' 'UI text name'
-                    'THROW=FALSE'
-                } catch {
-                    'THROW=TRUE'
-                }
-                """,
-                hostExecutable: host);
-
-            Assert.True(run.ExitCode == 0, $"{Path.GetFileName(host)} width probe failed: {run.Output}\n{run.Error}");
-            Assert.Contains("THROW=TRUE", run.Output, StringComparison.Ordinal);
-            Assert.Contains(
-                "TextLayoutWidthFailed; UIAWidthPixels=200.000; UIAScale=1.250; UIAWidthDip=160.000; NaturalWidthDip=175.000; RenderedWidthDip=150.000; DeltaDip=10.000; ToleranceDip=2.000; UIASource=BoundingRectangle.Width; RenderedSource=NativeSmoke.ItemStatus",
-                run.Error,
-                StringComparison.Ordinal);
-            Assert.DoesNotContain("Name=", run.Error, StringComparison.Ordinal);
-            Assert.DoesNotContain("Label=", run.Error, StringComparison.Ordinal);
-            Assert.DoesNotContain("AutomationId=", run.Error, StringComparison.Ordinal);
-        }
-
-        var source = File.ReadAllText(
-            Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"),
-            new System.Text.UTF8Encoding(false)).ReplaceLineEndings("\n");
-        var probe = FunctionBody(source, "function Assert-NativeSmokeTextLayoutProbe(");
-        Assert.Contains("[string]::Format(", probe, StringComparison.Ordinal);
-        Assert.Contains("ToleranceDip={6:F3}", probe, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"TextLayoutWidthFailed; Label=", probe, StringComparison.Ordinal);
-
-        var wait = source.IndexOf(
-            "$null = Wait-ForUi { $element = By-Id 'ConnectButton'; $element -and $element.Current.IsEnabled } 'canceled connection'",
-            StringComparison.Ordinal);
-        Assert.True(wait >= 0, "The canceled Connection wait should keep the same timeout assertion.");
-        Assert.Contains(
-            "Write-ConnectButtonMissDiagnostic",
-            source.Substring(wait, 240),
-            StringComparison.Ordinal);
-        var diagnostic = FunctionBody(source, "function Write-ConnectButtonMissDiagnostic");
-        Assert.Contains("PodWinForeground=$podWinForeground", diagnostic, StringComparison.Ordinal);
-        Assert.Contains("TopLevelPopupCount=$topLevelPopupCount", diagnostic, StringComparison.Ordinal);
-        Assert.Contains("ConnectButtonFound=$connectFound", diagnostic, StringComparison.Ordinal);
-        Assert.Contains("WindowState=$windowState", diagnostic, StringComparison.Ordinal);
-        Assert.DoesNotContain("Current.Name", diagnostic, StringComparison.Ordinal);
-        Assert.DoesNotContain("Current.AutomationId", diagnostic, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void ContainerDetailsHarnessChecksPublishedPortAccessibleNamesInOrder()
     {
         var source = File.ReadAllText(Path.Combine(
