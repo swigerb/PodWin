@@ -30,4 +30,15 @@ public sealed class ImagesPullButtonContractTests
             isEnabled);
         Assert.DoesNotContain("IsOwnerRunning", isEnabled ?? "", StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void PullOpenTooltipMapsDisabledOwnerToUnavailableTooltip()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ImageRowText.cs");
+
+        Assert.Contains(
+            "ownerRunning ? \"ImagesPullOpenAvailableTooltip\" : \"ImagesPullOpenUnavailableTooltip\"",
+            source,
+            StringComparison.Ordinal);
+    }
 }

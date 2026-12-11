@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace PodWin.Core.Tests;
 
 public sealed class VolumesOpenDetailsTests
@@ -22,17 +24,27 @@ public sealed class VolumesOpenDetailsTests
         Assert.True(closeBrace < source.Length, "OpenDetailsAsync body was unterminated.");
         var body = source.Substring(openBrace, closeBrace - openBrace + 1);
 
-        var inspectCount = 0;
-        var searchStart = 0;
-        while ((searchStart = body.IndexOf("InspectVolumeAsync", searchStart, StringComparison.Ordinal)) >= 0)
+        Assert.Single(Regex.Matches(body, @"\bInspectVolumeAsync\b"));
+
+        var pagesMembers = Regex.Matches(body, @"\bpages\.([A-Za-z_][A-Za-z0-9_]*)")
+            .Cast<Match>()
+            .Select(match => match.Groups[1].Value)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        var allowedPagesMembers = new[]
         {
-            inspectCount++;
-            searchStart += "InspectVolumeAsync".Length;
-        }
-        Assert.Equal(1, inspectCount);
-        Assert.DoesNotContain("RefreshVolumesAsync", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("ReadInventory", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("ReadMutationInventoryAsync", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("ListVolumes", body, StringComparison.Ordinal);
+            "Strings",
+            "InspectVolumeAsync",
+            "AppLifetimeToken",
+            "DeleteVolumeAsync"
+        };
+        Assert.All(pagesMembers, member => Assert.Contains(member, allowedPagesMembers));
+
+        var viewModelMembers = Regex.Matches(body, @"\bViewModel\.([A-Za-z_][A-Za-z0-9_]*)")
+            .Cast<Match>()
+            .Select(match => match.Groups[1].Value)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        Assert.All(viewModelMembers, member => Assert.Equal("CanUseIdentity", member));
     }
 }
