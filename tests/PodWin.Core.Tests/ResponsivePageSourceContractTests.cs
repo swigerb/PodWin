@@ -927,14 +927,13 @@ public sealed class ResponsivePageSourceContractTests
             Assert.Contains(bindings, value => value.Contains($"ViewModel.{property}", StringComparison.Ordinal));
         }
 
-        var grid = Assert.Single(page.Descendants(ui + "Grid"), element =>
-            element.Attribute("SizeChanged") is not null);
+        var grid = Named(page, "TileGrid");
         var columns = grid.Elements(ui + "Grid.ColumnDefinitions").Elements().ToArray();
         Assert.Equal(2, columns.Length);
         Assert.All(columns, column => Assert.Equal("*", (string?)column.Attribute("Width")));
         Assert.Equal(3, grid.Elements().Count(element => element.Name == ui + "Border"));
 
-        var handler = (string?)grid.Attribute("SizeChanged");
+        var handler = (string?)page.Root!.Attribute("SizeChanged");
         Assert.False(string.IsNullOrWhiteSpace(handler));
         var code = SourceTree.Read(@"src\PodWin.App\EnvironmentPage.xaml.cs");
         Assert.Contains("EnvironmentMetricValueStyle", code, StringComparison.Ordinal);
@@ -961,17 +960,17 @@ public sealed class ResponsivePageSourceContractTests
         var design = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\Styles\DesignResources.xaml"));
         var token = Assert.Single(design.Descendants(), element =>
             (string?)element.Attribute(xaml + "Key") == "PodWinEnvironmentTwoColumnMinWidth");
-        Assert.Equal("640", token.Value);
+        Assert.Equal("960", token.Value);
 
         var code = SourceTree.ReadCode(@"src\PodWin.App\EnvironmentPage.xaml.cs");
-        Assert.Contains("private void TileGrid_SizeChanged(object sender, SizeChangedEventArgs e)", code, StringComparison.Ordinal);
+        Assert.Contains("private void EnvironmentPage_SizeChanged(object sender, SizeChangedEventArgs e)", code, StringComparison.Ordinal);
         Assert.Contains("private void UpdateTileLayout(double availableWidth)", code, StringComparison.Ordinal);
         Assert.Contains("protected override void OnNavigatedTo(NavigationEventArgs e)", code, StringComparison.Ordinal);
         Assert.Contains("private void TextScaleFactor_Changed(UISettings sender, object args)", code, StringComparison.Ordinal);
         Assert.DoesNotContain(">= 640", code, StringComparison.Ordinal);
 
         var sizeChanged = NormalizeWhitespace(
-            ExtractMethodBody(code, "private void TileGrid_SizeChanged(object sender, SizeChangedEventArgs e)"));
+            ExtractMethodBody(code, "private void EnvironmentPage_SizeChanged(object sender, SizeChangedEventArgs e)"));
         Assert.Equal("UpdateTileLayout(e.NewSize.Width);", sizeChanged, StringComparer.Ordinal);
 
         var updateLayout = NormalizeWhitespace(

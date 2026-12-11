@@ -1,9 +1,11 @@
 <Page x:Class="PodWin.App.EnvironmentPage"
+      x:Name="EnvironmentRoot"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:local="using:PodWin.App"
       xmlns:presentation="using:PodWin.Presentation"
-      Style="{StaticResource PodWinPageStyle}">
+      Style="{StaticResource PodWinPageStyle}"
+      SizeChanged="EnvironmentPage_SizeChanged">
     <Page.Resources>
         <StaticResource x:Key="EnvironmentMetricValueStyle" ResourceKey="PodWinMetricValueStyle" />
         <StaticResource x:Key="EnvironmentUnknownValueStyle" ResourceKey="PodWinUnknownValueStyle" />
@@ -49,7 +51,7 @@
                         </StackPanel>
                     </Button>
                 </Grid>
-                <Grid x:Name="TileGrid" SizeChanged="TileGrid_SizeChanged"
+                <Grid x:Name="TileGrid"
                       Tag="{StaticResource PodWinEnvironmentTwoColumnMinWidth}"
                       ColumnSpacing="{StaticResource PodWinSpaceMedium}"
                       RowSpacing="{StaticResource PodWinSpaceMedium}">
