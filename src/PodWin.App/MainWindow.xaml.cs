@@ -1877,16 +1877,18 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     {
         if (Root.XamlRoot is not { } root)
             return;
-        await ContentDialogPresenter.ShowAsync(new ContentDialog
+        var message = strings.GetString("ShellUpdateRestartFailedMessage");
+        var dialog = new ContentDialog
         {
             XamlRoot = root,
             RequestedTheme = DialogTheme.Of(root),
             Title = strings.GetString("ShellUpdateRestartFailedTitle"),
-            Content = new RestartFailureDialogContent(
-                strings.GetString("ShellUpdateRestartFailedMessage")),
+            Content = new RestartFailureDialogContent(message),
             CloseButtonText = strings.GetString("ShellUpdateRestartFailedClose"),
             DefaultButton = ContentDialogButton.Close
-        }, cancellationToken);
+        };
+        AutomationProperties.SetFullDescription(dialog, message);
+        await ContentDialogPresenter.ShowAsync(dialog, cancellationToken);
     }
 
     private async Task PrepareUpdateRestartAsync(CancellationToken token)

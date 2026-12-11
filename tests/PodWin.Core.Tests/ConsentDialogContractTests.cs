@@ -182,14 +182,37 @@ public sealed class ConsentDialogContractTests
         Assert.Equal("{StaticResource PodWinSpaceSmall}", (string?)grid.Attribute("ColumnSpacing"));
 
         Assert.Contains("MessageText.Text = message;", constructor);
-        Assert.Matches(
-            @"Content\s*= new RestartFailureDialogContent\(\s*" +
-            @"strings\.GetString\(""ShellUpdateRestartFailedMessage""\)\),",
+        Assert.Contains(
+            "var message = strings.GetString(\"ShellUpdateRestartFailedMessage\");",
             report);
+        Assert.Contains("Content = new RestartFailureDialogContent(message),", report);
         Assert.Contains("DefaultButton = ContentDialogButton.Close", report);
         Assert.DoesNotContain("ContentDialogButton.Primary", report);
         Assert.DoesNotContain("PrimaryButtonText", report);
         Assert.DoesNotContain("CloseButtonStyle", report);
+    }
+
+    [Fact]
+    public void RestartFailureDialogExposesItsMessageAsTheAccessibleDescription()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var report = ExtractMethodBody(source,
+            "async Task DirectUpdates.IUpdateConsent.ReportRestartFailedAsync(");
+
+        Assert.Contains(
+            "var message = strings.GetString(\"ShellUpdateRestartFailedMessage\");",
+            report);
+        Assert.Contains("Content = new RestartFailureDialogContent(message)", report);
+        Assert.Contains("AutomationProperties.SetFullDescription(dialog, message);", report);
+        Assert.True(
+            report.IndexOf("AutomationProperties.SetFullDescription(dialog, message);",
+                StringComparison.Ordinal) <
+            report.IndexOf("await ContentDialogPresenter.ShowAsync(dialog, cancellationToken);",
+                StringComparison.Ordinal),
+            "The restart failure description must be set before the dialog is shown.");
+        Assert.Contains("DefaultButton = ContentDialogButton.Close", report);
+        Assert.DoesNotContain("ContentDialogButton.Primary", report);
+        Assert.DoesNotContain("PrimaryButtonText", report);
     }
 
     [Fact]
