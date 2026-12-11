@@ -35,10 +35,17 @@ public sealed class ImagesPullButtonContractTests
     public void PullOpenTooltipMapsDisabledOwnerToUnavailableTooltip()
     {
         var source = SourceTree.Read(@"src\PodWin.App\ImageRowText.cs");
+        var start = source.IndexOf(
+            "public static string PullOpenTooltip(bool ownerRunning) =>",
+            StringComparison.Ordinal);
+        Assert.True(start >= 0, "PullOpenTooltip(bool ownerRunning) was not found.");
+        var end = source.IndexOf(';', start);
+        Assert.True(end >= 0, "PullOpenTooltip(bool ownerRunning) was unterminated.");
+        var method = source.Substring(start, end - start + 1);
 
         Assert.Contains(
             "ownerRunning ? \"ImagesPullOpenAvailableTooltip\" : \"ImagesPullOpenUnavailableTooltip\"",
-            source,
+            method,
             StringComparison.Ordinal);
     }
 }

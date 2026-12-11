@@ -26,7 +26,7 @@ public sealed class VolumesOpenDetailsTests
 
         Assert.Single(Regex.Matches(body, @"\bInspectVolumeAsync\b"));
 
-        var pagesMembers = Regex.Matches(body, @"\bpages\.([A-Za-z_][A-Za-z0-9_]*)")
+        var pagesMembers = Regex.Matches(body, @"\b(?:this\.)?pages\s*[?!]?\.\s*(\w+)")
             .Cast<Match>()
             .Select(match => match.Groups[1].Value)
             .Distinct(StringComparer.Ordinal)
@@ -40,11 +40,20 @@ public sealed class VolumesOpenDetailsTests
         };
         Assert.All(pagesMembers, member => Assert.Contains(member, allowedPagesMembers));
 
-        var viewModelMembers = Regex.Matches(body, @"\bViewModel\.([A-Za-z_][A-Za-z0-9_]*)")
+        var viewModelMembers = Regex.Matches(body, @"\b(?:this\.)?ViewModel\s*[?!]?\.\s*(\w+)")
             .Cast<Match>()
             .Select(match => match.Groups[1].Value)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
         Assert.All(viewModelMembers, member => Assert.Equal("CanUseIdentity", member));
+
+        var freeCalls = Regex.Matches(body, @"(?<![\w.?!])([A-Za-z_]\w*)\s*\(")
+            .Cast<Match>()
+            .Select(match => match.Groups[1].Value)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        var allowedFreeCalls = new[] { "if", "new", "VolumeDetailsDialog" };
+        Assert.All(freeCalls, name => Assert.Contains(name, allowedFreeCalls));
+        Assert.Empty(Regex.Matches(body, @"\bthis\s*\.\s*[A-Za-z_]\w*\s*\("));
     }
 }
