@@ -281,20 +281,20 @@ public sealed class VolumeUiContractTests
         var caption = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute(xaml + "Name") == "VolumesInventoryCaption");
         Assert.Null(caption.Attribute("ColumnSpacing"));
-        var status = Assert.Single(caption.Descendants(), element =>
+        var count = Assert.Single(caption.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "VolumesInventoryCount");
         Assert.Equal("{x:Bind ViewModel.InventoryCaption, Mode=OneWay}",
-            (string?)status.Attribute("Text"));
-        Assert.Null(status.Attribute("AutomationProperties.LiveSetting"));
-        Assert.Equal("1", (string?)status.Attribute("Grid.Column"));
-        Assert.All(caption.Descendants().Attributes("Grid.Column"),
-            attribute => Assert.Equal("1", attribute.Value));
-        var inventoryStatus = Assert.Single(page.Descendants(), element =>
+            (string?)count.Attribute("Text"));
+        Assert.Null(count.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("1", (string?)count.Attribute("Grid.Column"));
+        var inventoryStatus = Assert.Single(caption.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "VolumesInventoryStatus");
         Assert.Equal("Polite",
             (string?)inventoryStatus.Attribute("AutomationProperties.LiveSetting"));
         Assert.Equal("{x:Bind ViewModel.IsInventoryStatusVisible, Mode=OneWay}",
             (string?)inventoryStatus.Attribute("Visibility"));
+        Assert.Same(caption, inventoryStatus.Ancestors().Last(element =>
+            (string?)element.Attribute(xaml + "Name") == "VolumesInventoryCaption"));
 
         var list = Assert.Single(page.Descendants(presentation + "ListView"));
         Assert.Equal("VolumeList_DoubleTapped", (string?)list.Attribute("DoubleTapped"));
