@@ -7800,6 +7800,15 @@ function Test-TextFitDecision(
        return $false
    }
 
+   $trimmedPairingEpsilonPx = 1
+   $trimmedOutsideOwnLine = ($TrimmedLeft -lt $RawLeft - $trimmedPairingEpsilonPx -or
+       $TrimmedRight -gt $RawRight + $trimmedPairingEpsilonPx -or
+       $TrimmedTop -lt $RawTop - $trimmedPairingEpsilonPx -or
+       $TrimmedBottom -gt $RawBottom + $trimmedPairingEpsilonPx)
+   if ($trimmedOutsideOwnLine) {
+       return $false
+   }
+
    $movedCountMatches = ($TrailingWhitespaceCount -eq 0 -and $ActualMovedCount -eq 0) -or
        ($TrailingWhitespaceCount -gt 0 -and $ActualMovedCount -eq $TrailingWhitespaceCount)
    if ($TrailingWhitespaceCount -gt 0 -and $movedCountMatches) {
@@ -8032,12 +8041,18 @@ function Assert-TextElementFits($Element, [string] $Label) {
             $trimmedRectangle.Left $trimmedRectangle.Top `
             $trimmedRectangle.Right $trimmedRectangle.Bottom `
             $lineText $trimmedLineText $actualMovedCount 8
-        Write-Host (("MEASURED: TextRange; Label={0}; Element={1}; RawRange={2}; TrimmedRange={3}; TrailingWhitespaceCount={4}; ActualMovedCount={5}" -f
-            $textFitDiagnosticLabel, $bounds, $rectangle, $trimmedRectangle,
+        Write-Host (("MEASURED: ElementLeft={0:0.000000};ElementTop={1:0.000000};ElementRight={2:0.000000};ElementBottom={3:0.000000};RawLeft={4:0.000000};RawTop={5:0.000000};RawRight={6:0.000000};RawBottom={7:0.000000};TrimmedLeft={8:0.000000};TrimmedTop={9:0.000000};TrimmedRight={10:0.000000};TrimmedBottom={11:0.000000};TrailingWhitespaceCount={12};ActualMovedCount={13}" -f
+            [double] $bounds.Left, [double] $bounds.Top, [double] $bounds.Right, [double] $bounds.Bottom,
+            [double] $rectangle.Left, [double] $rectangle.Top, [double] $rectangle.Right, [double] $rectangle.Bottom,
+            [double] $trimmedRectangle.Left, [double] $trimmedRectangle.Top,
+            [double] $trimmedRectangle.Right, [double] $trimmedRectangle.Bottom,
             $trailingWhitespaceCount, $actualMovedCount))
         if (-not $fits) {
-            [Console]::Error.WriteLine((("TextFitFailed; Label={0}; Element={1}; RawRange={2}; TrimmedRange={3}; TrailingWhitespaceCount={4}; ActualMovedCount={5}" -f
-                $textFitDiagnosticLabel, $bounds, $rectangle, $trimmedRectangle,
+            [Console]::Error.WriteLine((("TextFitFailed; ElementLeft={0:0.000000};ElementTop={1:0.000000};ElementRight={2:0.000000};ElementBottom={3:0.000000};RawLeft={4:0.000000};RawTop={5:0.000000};RawRight={6:0.000000};RawBottom={7:0.000000};TrimmedLeft={8:0.000000};TrimmedTop={9:0.000000};TrimmedRight={10:0.000000};TrimmedBottom={11:0.000000};TrailingWhitespaceCount={12};ActualMovedCount={13}" -f
+                [double] $bounds.Left, [double] $bounds.Top, [double] $bounds.Right, [double] $bounds.Bottom,
+                [double] $rectangle.Left, [double] $rectangle.Top, [double] $rectangle.Right, [double] $rectangle.Bottom,
+                [double] $trimmedRectangle.Left, [double] $trimmedRectangle.Top,
+                [double] $trimmedRectangle.Right, [double] $trimmedRectangle.Bottom,
                 $trailingWhitespaceCount, $actualMovedCount)))
             throw "Text layout range exceeds the element bounds."
         }

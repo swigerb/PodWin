@@ -2193,8 +2193,8 @@ public sealed class NativeSmokeRuntimeTests
     public async Task TextFitDecisionFailsClosedForInvalidAndOverflowingRanges()
     {
         var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
-        Assert.Contains("TextFitFailed; Label={0}; Element={1}", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("TextFitFailed; Label=$Label", source, StringComparison.Ordinal);
+        Assert.Contains("TextFitFailed; ElementLeft={0:0.000000}", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("RawRange={2}", source, StringComparison.Ordinal);
         Assert.Contains("MoveEndpointByUnit", source, StringComparison.Ordinal);
         Assert.Contains("TrimmedLineText", source, StringComparison.Ordinal);
 
@@ -2211,6 +2211,9 @@ public sealed class NativeSmokeRuntimeTests
                 EmptyElement = Test-TextFitDecision 100 100 100 100 101 101 150 130 101 101 150 130 0
                 ZeroWidthRaw = Test-TextFitDecision 100 100 200 200 150 100 150 130 150 100 150 130 0
                 ZeroWidthTrimmed = Test-TextFitDecision 100 100 200 200 101 101 150 130 150 101 150 130 0
+                TrimmedOutsideOwnRawLine = Test-TextFitDecision 0 0 100 30 0 10 200 20 0 0 50 10 0 0 8
+                TrimmedPairedWithinOwnRawLine = Test-TextFitDecision 0 0 100 30 0 10 90 20 0 10 70 20 0 0 8
+                TrimmedOnePixelPairingPass = Test-TextFitDecision 0 0 100 30 0 10 90 20 -1 9 91 21 0 0 8
                 ElementNaN = Test-TextFitDecision ([double]::NaN) 100 200 200 101 101 150 130 101 101 150 130 0
                 ElementInfinity = Test-TextFitDecision 100 100 ([double]::PositiveInfinity) 200 101 101 150 130 101 101 150 130 0
                 RawNaN = Test-TextFitDecision 100 100 200 200 ([double]::NaN) 101 150 130 101 101 150 130 0
@@ -2240,6 +2243,9 @@ public sealed class NativeSmokeRuntimeTests
         Assert.False(document.RootElement.GetProperty("EmptyElement").GetBoolean());
         Assert.False(document.RootElement.GetProperty("ZeroWidthRaw").GetBoolean());
         Assert.False(document.RootElement.GetProperty("ZeroWidthTrimmed").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("TrimmedOutsideOwnRawLine").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("TrimmedPairedWithinOwnRawLine").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("TrimmedOnePixelPairingPass").GetBoolean());
         Assert.False(document.RootElement.GetProperty("ElementNaN").GetBoolean());
         Assert.False(document.RootElement.GetProperty("ElementInfinity").GetBoolean());
         Assert.False(document.RootElement.GetProperty("RawNaN").GetBoolean());
@@ -2334,10 +2340,20 @@ public sealed class NativeSmokeRuntimeTests
                 $element=New-FakeElement $Bounds $range
                 try{Assert-TextElementFits $element 'fixed';$true}catch{$script:lastFitError=$_.Exception.Message;$false}
             }
+            function Invoke-NullElementFit {
+                try{Assert-TextElementFits $null 'fixed';$true}catch{$false}
+            }
+            function Invoke-NullPatternFit([object]$Bounds) {
+                try{Assert-TextElementFits (New-FakeElement $Bounds $null $true) 'fixed';$true}catch{$false}
+            }
             $bounds=New-FakeRect 0 0 100 30
             $rawOverflow=@((New-FakeRect 0 0 80 10),(New-FakeRect 0 10 110 10))
             $trimOverflow=@((New-FakeRect 0 0 80 10),(New-FakeRect 0 10 110 10))
             $softRaw=@((New-FakeRect 0 0 80 10),(New-FakeRect 0 10 90 20))
+            $crossLineRaw=@((New-FakeRect 0 0 80 10),(New-FakeRect 0 10 200 20))
+            $crossLineTrimmed=@((New-FakeRect 0 0 80 10),(New-FakeRect 0 0 50 10))
+            $pairedTrimmed=@((New-FakeRect 0 0 80 10),(New-FakeRect 0 10 70 20))
+            $softWrapRaw=@((New-FakeRect 0 0 80 10),(New-FakeRect 0 10 90 20))
             $left7=New-FakeRect 1094 720 2146 800
             $raw7=@(New-FakeRect 1087 720 1944 799)
             $left9=New-FakeRect 1094 720 2146 800
@@ -2352,13 +2368,20 @@ public sealed class NativeSmokeRuntimeTests
                 SoftWrapError=$softWrapError
                 SevenLeftAccepted=(Invoke-Fit $left7 @('text') $raw7 $raw7 @(0) @(0))
                 NineLeftRejected=(Invoke-Fit $left9 @('text') $raw9 $raw9 @(0) @(0))
+                NegativeFiveLeftAccepted=(Invoke-Fit (New-FakeRect 5 0 105 30) @('text') @(New-FakeRect 0 0 80 10) @(New-FakeRect 0 0 80 10) @(0) @(0))
+                NegativeNineLeftRejected=(Invoke-Fit (New-FakeRect 5 0 105 30) @('text') @(New-FakeRect -4 0 80 10) @(New-FakeRect -4 0 80 10) @(0) @(0))
                 TrailingWhitespaceAccepted=(Invoke-Fit $bounds @('AB  ') @(New-FakeRect 0 0 110 10) @(New-FakeRect 0 0 80 10) @(0) @(2))
+                WhitespaceOnlyOverflowTrimmedAccepted=(Invoke-Fit $bounds @('  ') @(New-FakeRect 0 0 110 10) @(New-FakeRect 0 0 80 10) @(0) @(2))
                 OverTrimRejected=(Invoke-Fit $bounds @('AB  ') @(New-FakeRect 0 0 80 10) @(New-FakeRect 0 0 80 10) @(0) @(1))
                 ElementNaNRejected=(Invoke-Fit ([pscustomobject]@{Left=[double]::NaN;Top=0;Right=100;Bottom=30;Width=100;Height=30;IsEmpty=$false}) @('text') @(New-FakeRect 0 0 80 10) @(New-FakeRect 0 0 80 10) @(0) @(0))
                 ElementInfinityRejected=(Invoke-Fit ([pscustomobject]@{Left=0;Top=0;Right=[double]::PositiveInfinity;Bottom=30;Width=[double]::PositiveInfinity;Height=30;IsEmpty=$false}) @('text') @(New-FakeRect 0 0 80 10) @(New-FakeRect 0 0 80 10) @(0) @(0))
                 ZeroWidthRejected=(Invoke-Fit (New-FakeRect 0 0 0 30) @('text') @(New-FakeRect 0 0 80 10) @(New-FakeRect 0 0 80 10) @(0) @(0))
                 MissingRectsRejected=(Invoke-Fit $bounds @('text') @() @() @(0) @(0))
                 NullRangeRejected=(Invoke-Fit $bounds @('text') $softRaw $softRaw @(1,0) @(0,0) $null $true)
+                NullElementRejected=(Invoke-NullElementFit)
+                NullPatternRejected=(Invoke-NullPatternFit $bounds)
+                CrossLineTrimmedRejected=(Invoke-Fit $bounds @('first','second') $crossLineRaw $crossLineTrimmed @(1,0) @(0,0))
+                PairedTrimmedAccepted=(Invoke-Fit $bounds @('first','second') $softWrapRaw $pairedTrimmed @(1,0) @(0,0))
                 LineRectMismatchRejected=(Invoke-Fit $bounds @('first','second') $rawOverflow $rawOverflow @(1,0) @(0,0) @(New-FakeRect 0 10 110 10))
             }|ConvertTo-Json -Compress
             """);
@@ -2370,13 +2393,20 @@ public sealed class NativeSmokeRuntimeTests
         Assert.True(document.RootElement.GetProperty("SoftWrapAccepted").GetBoolean(), jsonOutput);
         Assert.True(document.RootElement.GetProperty("SevenLeftAccepted").GetBoolean(), jsonOutput);
         Assert.False(document.RootElement.GetProperty("NineLeftRejected").GetBoolean(), jsonOutput);
+        Assert.True(document.RootElement.GetProperty("NegativeFiveLeftAccepted").GetBoolean(), jsonOutput);
+        Assert.False(document.RootElement.GetProperty("NegativeNineLeftRejected").GetBoolean(), jsonOutput);
         Assert.True(document.RootElement.GetProperty("TrailingWhitespaceAccepted").GetBoolean(), jsonOutput);
+        Assert.True(document.RootElement.GetProperty("WhitespaceOnlyOverflowTrimmedAccepted").GetBoolean(), jsonOutput);
         Assert.False(document.RootElement.GetProperty("OverTrimRejected").GetBoolean(), jsonOutput);
         Assert.False(document.RootElement.GetProperty("ElementNaNRejected").GetBoolean());
         Assert.False(document.RootElement.GetProperty("ElementInfinityRejected").GetBoolean());
         Assert.False(document.RootElement.GetProperty("ZeroWidthRejected").GetBoolean());
         Assert.False(document.RootElement.GetProperty("MissingRectsRejected").GetBoolean());
         Assert.False(document.RootElement.GetProperty("NullRangeRejected").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("NullElementRejected").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("NullPatternRejected").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("CrossLineTrimmedRejected").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("PairedTrimmedAccepted").GetBoolean());
         Assert.False(document.RootElement.GetProperty("LineRectMismatchRejected").GetBoolean());
     }
 
