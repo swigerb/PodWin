@@ -92,7 +92,7 @@ public sealed class NativeSmokeLabelFitTests
             "349BA2C6B2C3A08C28AC5298DAD65CB90CF13B915669A7FD36D51C25482BD7B9");
         AssertLf199NormalizedHash(SourceTree.Read(@"tools\Test-Startup.ps1"),
             "function Assert-NativeSmokeTextLayoutProbe(", "function Assert-NativeSmokeTextElementFits(",
-            "F82ECF526FDA4938BEDAA9C81595E83BC03C37EF48187DC5342B6D69EF44ACAC");
+            "39F3A83B89E165F978DB9045536F17CF9E8D73DEFCD6EB38AC7308CB878CA206");
         AssertLf199NormalizedHash(SourceTree.Read(@"tools\Test-Startup.ps1"),
             "function Assert-NativeSmokeTextElementFits(", "function Assert-ContainerOverviewAlignment",
             "F01384B6DA57ED19F4C4B58AABCD0193C1CD64E1D9C7F0EDA462208FC93E3648");

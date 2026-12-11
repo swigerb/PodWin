@@ -449,7 +449,7 @@ function Assert-Running {
     }
 }
 
-function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+function Wait-ForUi([scriptblock] $Condition, [string] $Description, [scriptblock] $TimeoutDiagnostic = $null) {
     $waitDeadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
     while ([DateTime]::UtcNow -lt $waitDeadline) {
         Assert-Running
@@ -457,8 +457,43 @@ function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
         if ($probeResult) { return $probeResult }
         Start-Sleep -Milliseconds 200
     }
+    if ($TimeoutDiagnostic) { & $TimeoutDiagnostic }
     [Console]::Error.WriteLine("Timed out waiting for $Description during $phase.")
     throw 'Native UI assertion timed out.'
+}
+
+function Write-ConnectButtonMissDiagnostic {
+    Initialize-ForegroundDiagnostics
+    $foreground = [PodWinSmoke.ForegroundDiagnostics]::GetForegroundWindow()
+    $podWinForeground = $foreground -eq $process.MainWindowHandle
+    $flyoutOpen = [bool] (Find-VisibleSessionFlyoutElement 'SessionFlyout')
+    $topLevelPopupCount = 0
+    try {
+        $topLevel = @([System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+            [System.Windows.Automation.TreeScope]::Children,
+            [System.Windows.Automation.Condition]::TrueCondition))
+        foreach ($element in $topLevel) {
+            try {
+                if ($element -ne $window -and (Test-PodWinOwnedElement $element)) {
+                    $topLevelPopupCount++
+                }
+            }
+            catch [System.Windows.Automation.ElementNotAvailableException] { }
+        }
+    }
+    catch [System.Windows.Automation.ElementNotAvailableException] { }
+    $connectButton = By-Id 'ConnectButton'
+    $connectFound = [bool] $connectButton
+    $connectOffscreen = if ($connectFound) { [bool] $connectButton.Current.IsOffscreen } else { $true }
+    $connectEnabled = if ($connectFound) { [bool] $connectButton.Current.IsEnabled } else { $false }
+    $windowState = '<unavailable>'
+    try {
+        $windowState = [string] $window.GetCurrentPattern(
+            [System.Windows.Automation.WindowPattern]::Pattern).Current.WindowVisualState
+    }
+    catch [System.Windows.Automation.ElementNotAvailableException] { }
+    [Console]::Error.WriteLine(
+        "ConnectButtonMiss; PodWinForeground=$podWinForeground; FlyoutOpen=$flyoutOpen; TopLevelPopupCount=$topLevelPopupCount; ConnectButtonFound=$connectFound; ConnectButtonOffscreen=$connectOffscreen; ConnectButtonEnabled=$connectEnabled; WindowState=$windowState")
 }
 
 function Get-FilterEdit([string] $HostId, [string] $Name) {
@@ -8119,12 +8154,14 @@ function Assert-NativeSmokeTextLayoutProbe(
     $tolerance = 2.0
     if ([Math]::Abs($uiaWidthDip - $renderedWidth) -gt 2) {
         [Console]::Error.WriteLine(
-            ("TextLayoutWidthFailed; Label={0}; AutomationId={1}; Name={2}; " +
-             "UIAWidthPixels={3:F3}; UIAScale={4:F3}; UIAWidthDip={5:F3}; " +
-             "NaturalWidthDip={6:F3}; RenderedWidthDip={7:F3}; DeltaDip={8:F3}; " +
-             "ToleranceDip={9:F3}; UIASource=BoundingRectangle.Width; RenderedSource=NativeSmoke.ItemStatus" -f
-             $Label, $AutomationId, $ElementName, $UiWidthPixels, $scale, $uiaWidthDip,
-             $naturalWidth, $renderedWidth, $delta, $tolerance))
+                [string]::Format(
+                    [Globalization.CultureInfo]::InvariantCulture,
+                    ("TextLayoutWidthFailed; " +
+                     "UIAWidthPixels={0:F3}; UIAScale={1:F3}; UIAWidthDip={2:F3}; " +
+                     "NaturalWidthDip={3:F3}; RenderedWidthDip={4:F3}; DeltaDip={5:F3}; " +
+                     "ToleranceDip={6:F3}; UIASource=BoundingRectangle.Width; RenderedSource=NativeSmoke.ItemStatus"),
+                    $UiWidthPixels, $scale, $uiaWidthDip, $naturalWidth, $renderedWidth,
+                    $delta, $tolerance))
         throw "$Label UIA width $uiaWidthDip DIP does not match rendered width $renderedWidth DIP."
     }
     if ($values['IsTextTrimmed'] -ceq 'True') {
@@ -16319,7 +16356,9 @@ try {
     Invoke-Button 'CloseButton'
     # Consent hides the flyout; reopen it before reading its controls again.
     Open-SessionFlyout
-    $null = Wait-ForUi { $element = By-Id 'ConnectButton'; $element -and $element.Current.IsEnabled } 'canceled connection'
+    $null = Wait-ForUi { $element = By-Id 'ConnectButton'; $element -and $element.Current.IsEnabled } 'canceled connection' {
+        Write-ConnectButtonMissDiagnostic
+    }
     Assert-Calls 0 $startupTrace
     foreach ($toolbarId in 'ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') {
         $hiddenToolbarControl = Wait-ForUiOptional { By-Id $toolbarId } 1000
