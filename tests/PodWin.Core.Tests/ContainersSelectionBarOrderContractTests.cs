@@ -8,6 +8,19 @@ public sealed class ContainersSelectionBarOrderContractTests
     public void ContainersSelectionBarOrderContractRemainsInBaselineKeyboardAndAutomationOrder()
     {
         var baseline = LoadContainersPage();
+        AssertContractAndMutationSequence(baseline);
+
+        var duplicateDeleted = XDocument.Parse(baseline.ToString(SaveOptions.DisableFormatting));
+        var duplicateDeletedPane = FindPane(duplicateDeleted);
+        var duplicateTarget = FindElementOrDefault(duplicateDeletedPane, "ContainerSelectionTarget");
+        duplicateTarget?.Remove();
+
+        Assert.Empty(CheckContract(duplicateDeleted));
+        AssertContractAndMutationSequence(duplicateDeleted);
+    }
+
+    private static void AssertContractAndMutationSequence(XDocument baseline)
+    {
         Assert.Empty(CheckContract(baseline));
 
         AssertMutationFails(
@@ -45,8 +58,26 @@ public sealed class ContainersSelectionBarOrderContractTests
             baseline,
             "make duplicate target visible by attribute",
             mutation: document =>
-                FindElement(FindPane(document), "ContainerSelectionTarget")
-                    .SetAttributeValue("Visibility", "Visible"));
+            {
+                var pane = FindPane(document);
+                var target = FindElementOrDefault(pane, "ContainerSelectionTarget");
+                if (target is null)
+                {
+                    var xNamespace = document.Root!.GetNamespaceOfPrefix("x");
+                    if (xNamespace is null)
+                        throw new InvalidOperationException("Containers: missing XAML x namespace.");
+                    target = new XElement(document.Root!.Name.Namespace + "TextBlock",
+                        new XAttribute(xNamespace + "Name",
+                            "ContainerSelectionTarget"),
+                        new XAttribute("Visibility", "Visible"));
+                    var heading = FindElement(pane, "ContainerSelectionHeading");
+                    heading.AddAfterSelf(target);
+                }
+                else
+                {
+                    target.SetAttributeValue("Visibility", "Visible");
+                }
+            });
 
         AssertMutationFails(
             baseline,
@@ -128,17 +159,74 @@ public sealed class ContainersSelectionBarOrderContractTests
             "move multi-selection Clear before Count",
             mutation: document =>
             {
-                var actions = FindElement(FindPane(document), "ContainerSelectionActions");
-                var count = actions.Descendants()
+                var pane = FindPane(document);
+                var count = pane.DescendantsAndSelf()
                     .Single(element => (string?)element.Attribute("AutomationProperties.AutomationId") ==
                                        "ContainerSelectionCount");
-                var clear = actions.Elements()
-                    .Single(element => (string?)element.Attribute("AutomationProperties.AutomationId") ==
-                                       "ContainerClearSelection");
-                var multiGroup = count.Ancestors()
-                    .Single(element => element.Parent == actions);
+                var clear = FindElement(pane, "ContainerClearMultiSelection");
                 clear.Remove();
-                multiGroup.AddBeforeSelf(clear);
+                count.AddBeforeSelf(clear);
+            });
+
+        AssertMutationFails(
+            baseline,
+            "wrap Count and Copy IDs and place them after Clear",
+            mutation: document =>
+            {
+                var pane = FindPane(document);
+                var count = pane.DescendantsAndSelf()
+                    .Single(element => (string?)element.Attribute("AutomationProperties.AutomationId") ==
+                                       "ContainerSelectionCount");
+                var copy = pane.DescendantsAndSelf()
+                    .Single(element => (string?)element.Attribute("AutomationProperties.AutomationId") ==
+                                       "ContainerCopyIds");
+                var clear = FindElement(pane, "ContainerClearMultiSelection");
+                count.Remove();
+                copy.Remove();
+                var wrapper = new XElement(document.Root!.Name.Namespace + "Border");
+                wrapper.Add(count);
+                wrapper.Add(copy);
+                clear.AddAfterSelf(wrapper);
+            });
+
+        AssertMutationFails(
+            baseline,
+            "wrap Clear and place it before Count and Copy IDs",
+            mutation: document =>
+            {
+                var pane = FindPane(document);
+                var count = pane.DescendantsAndSelf()
+                    .Single(element => (string?)element.Attribute("AutomationProperties.AutomationId") ==
+                                       "ContainerSelectionCount");
+                var clear = FindElement(pane, "ContainerClearMultiSelection");
+                clear.Remove();
+                var wrapper = new XElement(document.Root!.Name.Namespace + "Border");
+                wrapper.Add(clear);
+                count.AddBeforeSelf(wrapper);
+            });
+
+        AssertMutationFails(
+            baseline,
+            "add TabFocusNavigation to the selection pane",
+            mutation: document =>
+                FindPane(document).SetAttributeValue("TabFocusNavigation", "Once"));
+
+        AssertMutationFails(
+            baseline,
+            "add page-level TabFocusNavigation Setter",
+            mutation: document =>
+            {
+                var visualState = document.Descendants()
+                    .Where(element => element.Name.LocalName == "VisualState")
+                    .First(element => element.Elements()
+                        .Any(child => child.Name.LocalName == "VisualState.Setters"));
+                var setters = visualState.Element(
+                    visualState.Name.Namespace + "VisualState.Setters") ??
+                    visualState.Elements()
+                        .Single(element => element.Name.LocalName == "VisualState.Setters");
+                setters.Add(new XElement(document.Root!.Name.Namespace + "Setter",
+                    new XAttribute("Target", "ContainerSelectionPane.TabFocusNavigation"),
+                    new XAttribute("Value", "Cycle")));
             });
     }
 
@@ -181,7 +269,7 @@ public sealed class ContainersSelectionBarOrderContractTests
         if (stack is null)
             return errors;
 
-        var documentOrder = pane.Descendants().Prepend(pane).ToArray();
+        var documentOrder = pane.DescendantsAndSelf().ToArray();
         var heading = documentOrder.FirstOrDefault(element => GetXName(element) == "ContainerSelectionHeading");
         var selectionActions = documentOrder.FirstOrDefault(element => GetXName(element) == "ContainerSelectionActions");
         var details = documentOrder.FirstOrDefault(element =>
@@ -246,47 +334,49 @@ public sealed class ContainersSelectionBarOrderContractTests
             }
         }
 
-        var multiStack = pane.Descendants()
-            .SingleOrDefault(element => element.Elements()
+        var count = pane.DescendantsAndSelf()
+            .FirstOrDefault(element => (string?)element.Attribute("AutomationProperties.AutomationId") ==
+                                       "ContainerSelectionCount");
+        var copy = pane.DescendantsAndSelf()
+            .FirstOrDefault(element => (string?)element.Attribute("AutomationProperties.AutomationId") ==
+                                       "ContainerCopyIds");
+        var multiClear = pane.DescendantsAndSelf()
+            .FirstOrDefault(element => GetXName(element) == "ContainerClearMultiSelection");
+
+        var multiStack = count?.Parent;
+        if (multiStack is null)
+            multiStack = pane.DescendantsAndSelf()
+                .SingleOrDefault(element => element.Elements()
                 .Any(child => (string?)child.Attribute("AutomationProperties.AutomationId") ==
                               "ContainerSelectionCount"));
         Require(multiStack is not null, "Containers: missing multi-selection group");
         if (multiStack is not null)
         {
-            var multiChildren = multiStack.Elements().ToArray();
-            Require(multiChildren.Length == 2,
-                "ContainerSelectionPane: count and Copy IDs share the left multi-selection group");
-            if (multiChildren.Length == 2)
-            {
-                Require((string?)multiChildren[0].Attribute("AutomationProperties.AutomationId") ==
-                        "ContainerSelectionCount",
-                    "ContainerSelectionPane: Count precedes Copy IDs");
-                Require((string?)multiChildren[1].Attribute("AutomationProperties.AutomationId") ==
-                        "ContainerCopyIds",
-                    "ContainerSelectionPane: Copy IDs follows Count");
-            }
-
-            var multiClear = pane.Descendants()
-                .Single(element => GetXName(element) == "ContainerClearMultiSelection");
+            Require(count is not null,
+                "ContainerSelectionPane: missing ContainerSelectionCount");
+            Require(copy is not null,
+                "ContainerSelectionPane: missing ContainerCopyIds");
+            Require(multiClear is not null,
+                "ContainerSelectionPane: missing ContainerClearMultiSelection");
+        }
+        if (count is not null && copy is not null && multiClear is not null)
+        {
             Require((string?)multiClear.Attribute("AutomationProperties.AutomationId") ==
                     "ContainerClearSelection",
                 "ContainerSelectionPane: multi-selection Clear AutomationId");
-            var multiSelectionActions = multiClear.Parent!;
-            var count = multiChildren.Length == 2 ? multiChildren[0] : null;
-            var copy = multiChildren.Length == 2 ? multiChildren[1] : null;
-            if (count is not null && copy is not null)
-            {
-                var actionChildren = multiSelectionActions.Elements().ToArray();
-                Require(actionChildren.IndexOf(multiStack) < actionChildren.IndexOf(multiClear),
-                    "ContainerSelectionPane: multi-selection Count/Copy IDs precede Clear");
-            }
+
+            var order = pane.DescendantsAndSelf().ToArray();
+            Require(Array.IndexOf(order, count) < Array.IndexOf(order, copy),
+                "ContainerSelectionPane: Count precedes Copy IDs");
+            Require(Array.IndexOf(order, copy) < Array.IndexOf(order, multiClear),
+                "ContainerSelectionPane: Copy IDs precede Clear");
         }
 
-        Require(pane.Descendants().Attributes().All(attribute =>
+        Require(pane.DescendantsAndSelf().Attributes().All(attribute =>
                     !IsFocusOverrideAttribute(attribute.Name.LocalName)),
             "ContainerSelectionPane: no keyboard or focus navigation overrides");
 
-        var paneNames = pane.Descendants()
+        var paneNames = pane.DescendantsAndSelf()
             .Select(GetXName)
             .Where(name => name is not null)
             .Cast<string>()
@@ -338,8 +428,12 @@ public sealed class ContainersSelectionBarOrderContractTests
             .Single(element => GetXName(element) == "ContainerSelectionPane");
 
     private static XElement FindElement(XElement pane, string xName) =>
-        pane.Descendants()
+        pane.DescendantsAndSelf()
             .Single(element => GetXName(element) == xName);
+
+    private static XElement? FindElementOrDefault(XElement pane, string xName) =>
+        pane.DescendantsAndSelf()
+            .FirstOrDefault(element => GetXName(element) == xName);
 
     private static string? GetXName(XElement element)
     {
