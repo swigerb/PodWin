@@ -48,11 +48,9 @@ public sealed class SessionPickerRediscoveryTests
     [Fact]
     public void MainWindowRediscoveryDoesNotClearConnectionOrInventory()
     {
-        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs")
-            .ReplaceLineEndings("\n");
-        var start = source.IndexOf("private async Task DiscoverAsync()", StringComparison.Ordinal);
-        var end = source.IndexOf("// Disconnect only clears", start, StringComparison.Ordinal);
-        var method = source[start..end];
+        var method = Method(
+            SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs"),
+            "private async Task DiscoverAsync()");
 
         Assert.DoesNotContain("ClearConnection();", method, StringComparison.Ordinal);
         Assert.DoesNotContain("connection.Disconnect();", method, StringComparison.Ordinal);
@@ -73,6 +71,25 @@ public sealed class SessionPickerRediscoveryTests
         Assert.DoesNotContain(first, viewModel.ExternalSessions);
         Assert.Equal(SessionDiscoveryState.Succeeded, viewModel.SessionDiscoveryState);
         Assert.True(viewModel.SessionPickerIsEnabled);
+    }
+
+    private static string Method(string source, string signature)
+    {
+        source = source.ReplaceLineEndings("\n");
+        var start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"Method not found: {signature}");
+        var open = source.IndexOf('{', start);
+        Assert.True(open >= 0, $"Method body not found: {signature}");
+        var depth = 0;
+        for (var index = open; index < source.Length; index++)
+        {
+            if (source[index] == '{')
+                depth++;
+            else if (source[index] == '}' && --depth == 0)
+                return source[start..(index + 1)];
+        }
+
+        throw new InvalidOperationException($"Method body is incomplete: {signature}");
     }
 
     private static SessionLaunchFlowViewModel CreateViewModel() =>
