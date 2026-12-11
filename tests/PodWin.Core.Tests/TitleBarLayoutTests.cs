@@ -207,24 +207,24 @@ public sealed class TitleBarLayoutTests
     [Theory]
     [InlineData(0.8, 220)]
     [InlineData(1.0, 220)]
-    [InlineData(1.25, 245)]
-    [InlineData(1.5, 270)]
-    [InlineData(2.0, 320)]
-    [InlineData(3.0, 320)]
+    [InlineData(1.25, 265)]
+    [InlineData(1.5, 310)]
+    [InlineData(2.0, 400)]
+    [InlineData(3.0, 400)]
     public void NavigationPaneWidthPreservesBaseWidthAndGrowsForTextScale(
         double textScaleFactor,
         double expected) =>
-        Assert.Equal(expected, NavigationPaneLayout.OpenPaneWidth(textScaleFactor, 220, 320), 6);
+        Assert.Equal(expected, NavigationPaneLayout.OpenPaneWidth(textScaleFactor, 220, 400), 6);
 
     [Fact]
     public void NavigationPaneWidthRejectsInvalidBoundsAndScale()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            NavigationPaneLayout.OpenPaneWidth(1, 0, 320));
+            NavigationPaneLayout.OpenPaneWidth(1, 0, 400));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            NavigationPaneLayout.OpenPaneWidth(1, 320, 220));
+            NavigationPaneLayout.OpenPaneWidth(1, 400, 220));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            NavigationPaneLayout.OpenPaneWidth(double.NaN, 220, 320));
+            NavigationPaneLayout.OpenPaneWidth(double.NaN, 220, 400));
     }
 
     [Fact]
