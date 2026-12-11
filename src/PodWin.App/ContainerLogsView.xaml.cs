@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
@@ -106,9 +107,10 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
             availableWidth,
             uiSettings.TextScaleFactor,
             WideExportWidth);
-        VisualStateManager.GoToState(this, wide
+        var stateChanged = VisualStateManager.GoToState(this, wide
             ? ContainerLogsExportLayout.WideStateName
             : ContainerLogsExportLayout.NarrowStateName, false);
+        Debug.Assert(stateChanged);
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs args)

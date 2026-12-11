@@ -513,8 +513,16 @@ public sealed class ContainerLogsUiContractTests
     public void ExportGroupReflowsCautionAndActionsAtNarrowTextScaledWidths()
     {
         var xaml = XDocument.Load(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml"));
-        var exportGroup = FindNamed(xaml, "ExportGroup");
-        var narrow = xaml.Descendants()
+        XElement contentRoot = Assert.Single(xaml.Root!.Elements(),
+            element => element.Name.LocalName == "Grid");
+        var stateGroups = Assert.Single(contentRoot.Elements(),
+            element => element.Name.LocalName == "VisualStateManager.VisualStateGroups");
+        Assert.DoesNotContain(xaml.Root.Elements(),
+            element => element.Name.LocalName == "VisualStateManager.VisualStateGroups");
+        var exportStates = Assert.Single(stateGroups.Elements(),
+            element => (string?)element.Attribute(xamlNamespace + "Name")
+                == "ContainerLogsExportLayoutStates");
+        var narrow = exportStates.Elements()
             .Single(element => (string?)element.Attribute(xamlNamespace + "Name") == "NarrowContainerLogsExport");
         var setters = narrow.Descendants()
             .Where(element => element.Name.LocalName == "Setter")
@@ -538,6 +546,16 @@ public sealed class ContainerLogsUiContractTests
         Assert.Contains("ContainerLogsExportLayout.UseWideActions", code, StringComparison.Ordinal);
         Assert.Contains("uiSettings.TextScaleFactor", code, StringComparison.Ordinal);
         Assert.Contains("VisualStateManager.GoToState(this,", code, StringComparison.Ordinal);
+        Assert.Matches(
+            @"var stateChanged = VisualStateManager\.GoToState\(this,[\s\S]*?" +
+            @"ContainerLogsExportLayout\.WideStateName[\s\S]*?" +
+            @"ContainerLogsExportLayout\.NarrowStateName[\s\S]*?\);\s*Debug\.Assert\(stateChanged\);",
+            code);
+        var stateNames = exportStates.Elements()
+            .Select(element => (string?)element.Attribute(xamlNamespace + "Name"))
+            .OfType<string>();
+        Assert.Contains(ContainerLogsExportLayout.NarrowStateName, stateNames);
+        Assert.Contains(ContainerLogsExportLayout.WideStateName, stateNames);
     }
 
     private const double containerLogsViewExportWidthForTest = 680;
