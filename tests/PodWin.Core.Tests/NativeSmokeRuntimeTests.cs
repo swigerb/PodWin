@@ -2411,6 +2411,80 @@ public sealed class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task TextElementInvalidBoundsDiagnosticsUseInvariantNumbersAndExcludeDocumentText()
+    {
+        var pwsh = FindExecutableOnPath("pwsh.exe");
+        var hosts = new List<string>
+        {
+            Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe")
+        };
+        if (pwsh is not null)
+        {
+            hosts.Add(pwsh);
+        }
+
+        foreach (var host in hosts)
+        {
+            var run = await RunExtractedHarnessFunctionsAsync(
+                ["Assert-TextElementFits"],
+                """
+                [System.Threading.Thread]::CurrentThread.CurrentCulture =
+                    [System.Globalization.CultureInfo]::GetCultureInfo('de-DE')
+                [System.Threading.Thread]::CurrentThread.CurrentUICulture =
+                    [System.Globalization.CultureInfo]::GetCultureInfo('de-DE')
+
+                function New-FakeRect([double]$L,[double]$T,[double]$R,[double]$B) {
+                    [pscustomobject]@{Left=$L;Top=$T;Right=$R;Bottom=$B;Width=$R-$L;Height=$B-$T;IsEmpty=$false}
+                }
+
+                $valid = New-FakeRect 10 20 90 30
+                $degenerate = New-FakeRect 10 20 10 30
+                $nan = New-FakeRect 10 20 ([double]::NaN) 30
+                $range = [pscustomobject]@{
+                    Text='DISTINCT_DOCUMENT_TEXT_SENTINEL_162'
+                    Rects=@($valid,$degenerate,$nan)
+                }
+                $range | Add-Member ScriptMethod GetText { param([int]$MaxLength) $this.Text }
+                $range | Add-Member ScriptMethod GetBoundingRectangles {
+                    @($this.Rects)
+                }
+                $pattern = [pscustomobject]@{DocumentRange=$range}
+                $element = [pscustomobject]@{
+                    Current=[pscustomobject]@{
+                        BoundingRectangle=(New-FakeRect 10 20 110 50)
+                        IsOffscreen=$false
+                    }
+                    Pattern=$pattern
+                }
+                $element | Add-Member ScriptMethod TryGetCurrentPattern {
+                    param($AutomationPattern,[ref]$Value)
+                    $Value.Value=$this.Pattern
+                    return $true
+                }
+                $threw = $false
+                try {
+                    Assert-TextElementFits $element 'ContainerLogsSecretsWarning.Text'
+                } catch {
+                    $threw = ($_.Exception.Message -eq 'Text layout range rendered invalid bounds.')
+                }
+                [pscustomobject]@{Threw=$threw} | ConvertTo-Json -Compress
+                """,
+                hostExecutable: host);
+
+            Assert.True(run.ExitCode == 0, $"Invalid-bounds diagnostic probe failed on {host}: {run.Output}\n{run.Error}");
+            Assert.Contains("\"Threw\":true", run.Output, StringComparison.Ordinal);
+            Assert.Contains(
+                "TextFitInvalidBounds; Label=<ContainerLogsSecretsWarning.Text>; " +
+                "ElementL=10.000; ElementT=20.000; ElementR=110.000; ElementB=50.000; " +
+                "RectIndex=1; RectCount=3; " +
+                "Rects=[0:10.000,20.000,90.000,30.000|1:10.000,20.000,10.000,30.000|2:10.000,20.000,NaN,30.000]",
+                run.Error,
+                StringComparison.Ordinal);
+            Assert.DoesNotContain("DISTINCT_DOCUMENT_TEXT_SENTINEL_162", run.Error, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void TextPatternRangeFakeMethodSetMatchesRealApiShape()
     {
         var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");

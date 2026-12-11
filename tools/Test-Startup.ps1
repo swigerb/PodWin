@@ -7943,6 +7943,7 @@ function Assert-TextElementFits($Element, [string] $Label) {
     if ($rectangles.Count -eq 0) {
         throw "Text layout line evidence is missing."
     }
+    $invalidRectangleIndex = 0
     foreach ($rectangle in $rectangles) {
         if ($null -eq $rectangle -or $rectangle.IsEmpty -or
             [double]::IsNaN([double] $rectangle.Left) -or
@@ -7955,8 +7956,62 @@ function Assert-TextElementFits($Element, [string] $Label) {
             [double]::IsInfinity([double] $rectangle.Bottom) -or
             [double] $rectangle.Right -le [double] $rectangle.Left -or
             [double] $rectangle.Bottom -le [double] $rectangle.Top) {
+            try {
+                $formatTextFitDouble = {
+                    param($Value)
+                    if ($null -eq $Value) { return 'null' }
+                    try {
+                        $numeric = [double] $Value
+                        if ([double]::IsNaN($numeric)) { return 'NaN' }
+                        if ([double]::IsPositiveInfinity($numeric)) { return 'Infinity' }
+                        if ([double]::IsNegativeInfinity($numeric)) { return '-Infinity' }
+                        return $numeric.ToString('F3', [Globalization.CultureInfo]::InvariantCulture)
+                    } catch {
+                        return 'NaN'
+                    }
+                }
+                $rectangleParts = @()
+                for ($reportedIndex = 0; $reportedIndex -lt $rectangles.Count; $reportedIndex++) {
+                    $reportedRectangle = $rectangles[$reportedIndex]
+                    if ($null -eq $reportedRectangle) {
+                        $rectangleParts += [string]::Format(
+                            [Globalization.CultureInfo]::InvariantCulture,
+                            '{0}:null',
+                            $reportedIndex)
+                        continue
+                    }
+                    $left = 'NaN'
+                    $top = 'NaN'
+                    $right = 'NaN'
+                    $bottom = 'NaN'
+                    try { $left = & $formatTextFitDouble $reportedRectangle.Left } catch {}
+                    try { $top = & $formatTextFitDouble $reportedRectangle.Top } catch {}
+                    try { $right = & $formatTextFitDouble $reportedRectangle.Right } catch {}
+                    try { $bottom = & $formatTextFitDouble $reportedRectangle.Bottom } catch {}
+                    $rectangleParts += [string]::Format(
+                        [Globalization.CultureInfo]::InvariantCulture,
+                        '{0}:{1},{2},{3},{4}',
+                        $reportedIndex,
+                        $left,
+                        $top,
+                        $right,
+                        $bottom)
+                }
+                [Console]::Error.WriteLine([string]::Format(
+                    [Globalization.CultureInfo]::InvariantCulture,
+                    'TextFitInvalidBounds; Label=<{0}>; ElementL={1}; ElementT={2}; ElementR={3}; ElementB={4}; RectIndex={5}; RectCount={6}; Rects=[{7}]',
+                    $Label,
+                    (& $formatTextFitDouble $bounds.Left),
+                    (& $formatTextFitDouble $bounds.Top),
+                    (& $formatTextFitDouble $bounds.Right),
+                    (& $formatTextFitDouble $bounds.Bottom),
+                    $invalidRectangleIndex,
+                    $rectangles.Count,
+                    ($rectangleParts -join '|')))
+            } catch {}
             throw "Text layout range rendered invalid bounds."
         }
+        $invalidRectangleIndex++
     }
     $documentClone = $null
     try { $documentClone = $documentRange.Clone() } catch { $documentClone = $null }
