@@ -197,9 +197,6 @@
                       MinHeight="{StaticResource PodWinContainerRowMinHeight}"
                       Visibility="{x:Bind ViewModel.IsListVisible, Mode=OneWay}"
                       AutomationProperties.AutomationId="ContainerInventory">
-                <ListView.Resources>
-                    <x:Boolean x:Key="ListViewItemSelectionCheckMarkVisualEnabled">False</x:Boolean>
-                </ListView.Resources>
                 <ListView.ItemsPanel>
                     <ItemsPanelTemplate>
                         <ItemsStackPanel />
