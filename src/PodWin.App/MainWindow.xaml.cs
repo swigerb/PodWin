@@ -735,7 +735,6 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     {
         await RunOperationAsync(async token =>
         {
-            ClearConnection();
             viewModel.Environment = null;
             viewModel.EnvironmentPage.ApplyDiscovery(null);
             sessionFlow.BeginDiscovery();
