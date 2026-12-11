@@ -192,6 +192,7 @@
                            TextWrapping="Wrap" />
             </Grid>
             <ListView x:Name="ContainerList" Grid.Row="1" x:Uid="ContainerList" SelectionMode="Multiple"
+                      IsMultiSelectCheckBoxEnabled="False"
                       SelectionChanged="Containers_SelectionChanged" ContainerContentChanging="Containers_ContainerContentChanging"
                       HorizontalContentAlignment="Stretch"
                       MinHeight="{StaticResource PodWinContainerRowMinHeight}"
