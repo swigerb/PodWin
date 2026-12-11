@@ -83,6 +83,11 @@
                            Style="{StaticResource PodWinDescriptionStyle}"
                            AutomationProperties.AutomationId="VolumesDeleteStatus"
                            AutomationProperties.LiveSetting="Polite" />
+                <TextBlock Text="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"
+                           TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
+                           AutomationProperties.AutomationId="VolumesInventoryStatus"
+                           AutomationProperties.LiveSetting="Polite"
+                           Visibility="{x:Bind ViewModel.IsInventoryStatusVisible, Mode=OneWay}" />
                 <Grid x:Name="VolumesInventoryCaption"
                       Visibility="{x:Bind ViewModel.IsStatusVisible, Mode=OneWay}">
                     <Grid.ColumnDefinitions>
@@ -92,21 +97,10 @@
                     <FontIcon Glyph="&#xE7BA;" Style="{StaticResource PodWinCautionStatusGlyphStyle}"
                               Visibility="{x:Bind ViewModel.IsStale, Mode=OneWay}"
                               AutomationProperties.AccessibilityView="Raw" />
-                    <Grid Grid.Column="1" ColumnSpacing="{StaticResource PodWinSpaceSmall}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"
-                                   TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
-                                   AutomationProperties.AutomationId="VolumesInventoryStatus"
-                                   AutomationProperties.LiveSetting="Polite"
-                                   Visibility="{x:Bind ViewModel.IsInventoryStatusVisible, Mode=OneWay}" />
-                        <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.InventoryCaption, Mode=OneWay}"
-                                   TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
-                                   AutomationProperties.AutomationId="VolumesInventoryCount"
-                                   Visibility="{x:Bind ViewModel.IsCountVisible, Mode=OneWay}" />
-                    </Grid>
+                    <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.InventoryCaption, Mode=OneWay}"
+                               TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
+                               AutomationProperties.AutomationId="VolumesInventoryCount"
+                               Visibility="{x:Bind ViewModel.IsCountVisible, Mode=OneWay}" />
                 </Grid>
             </StackPanel>
         </ScrollViewer>

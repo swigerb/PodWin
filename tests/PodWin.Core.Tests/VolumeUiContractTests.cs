@@ -287,14 +287,23 @@ public sealed class VolumeUiContractTests
             (string?)count.Attribute("Text"));
         Assert.Null(count.Attribute("AutomationProperties.LiveSetting"));
         Assert.Equal("1", (string?)count.Attribute("Grid.Column"));
-        var inventoryStatus = Assert.Single(caption.Descendants(), element =>
+        Assert.DoesNotContain(caption.Descendants(presentation + "Grid"), grid =>
+            grid.Attribute("ColumnSpacing") is not null ||
+            grid.Descendants(presentation + "ColumnDefinition")
+                .Any(column => (string?)column.Attribute("Width") == "Auto"));
+        Assert.Equal("Wrap", (string?)count.Attribute("TextWrapping"));
+        var inventoryStatus = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "VolumesInventoryStatus");
         Assert.Equal("Polite",
             (string?)inventoryStatus.Attribute("AutomationProperties.LiveSetting"));
         Assert.Equal("{x:Bind ViewModel.IsInventoryStatusVisible, Mode=OneWay}",
             (string?)inventoryStatus.Attribute("Visibility"));
-        Assert.Same(caption, inventoryStatus.Ancestors().Last(element =>
-            (string?)element.Attribute(xaml + "Name") == "VolumesInventoryCaption"));
+        Assert.Equal("Wrap", (string?)inventoryStatus.Attribute("TextWrapping"));
+        Assert.Same(caption.Parent, inventoryStatus.Parent);
+        Assert.Null(inventoryStatus.Ancestors().FirstOrDefault(element =>
+            element.Attribute("Grid.Column") is not null)?.Attribute("Grid.Column"));
+        Assert.Equal("*", caption.Elements(presentation + "Grid.ColumnDefinitions")
+            .Single().Elements().Skip(1).Single().Attribute("Width")?.Value);
 
         var list = Assert.Single(page.Descendants(presentation + "ListView"));
         Assert.Equal("VolumeList_DoubleTapped", (string?)list.Attribute("DoubleTapped"));
