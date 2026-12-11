@@ -377,7 +377,7 @@
                                                 <ProgressRing IsActive="{x:Bind IsWorking, Mode=OneWay}"
                                                               AutomationProperties.Name="{x:Bind PhaseText, Mode=OneWay}" />
                                                 <Button x:Uid="RetainedSandboxRemove" Command="{x:Bind RemoveCommand}"
-                                                        Loading="RetainedRemoveButton_Loading"
+                                                        Style="{StaticResource PodWinCriticalButtonStyle}"
                                                         AutomationProperties.Name="{x:Bind RemoveName}"
                                                         AutomationProperties.AutomationId="{x:Bind presentation:RetainedSandboxStorageItemViewModel.RemoveAutomationId(Id)}"
                                                         Visibility="{x:Bind CanRemove, Mode=OneWay}">

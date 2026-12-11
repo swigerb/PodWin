@@ -413,7 +413,8 @@ public sealed class VolumeUiContractTests
         {
             var document = XDocument.Load(file);
             discovered.AddRange(document.Descendants(presentation + "Button")
-                .Where(MergesCriticalButtonResourcesInXaml)
+                .Where(button => MergesCriticalButtonResourcesInXaml(button) ||
+                    (string?)button.Attribute("Style") == "{StaticResource PodWinCriticalButtonStyle}")
                 .Select(element => CreateCriticalButton(file, element)));
         }
 

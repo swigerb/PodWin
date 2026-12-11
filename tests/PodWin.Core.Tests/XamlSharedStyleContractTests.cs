@@ -526,6 +526,43 @@ public sealed class XamlSharedStyleContractTests
             element => (string?)element.Attribute(xamlNs + "Key") == "ButtonForegroundDisabled");
     }
 
+    [Fact]
+    public void CriticalButtonStyleScopesThemeForegroundOverridesToDefaultButtonChrome()
+    {
+        var design = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "Styles", "DesignResources.xaml"));
+        var style = design.Descendants().Single(element =>
+            element.Name.LocalName == "Style" &&
+            (string?)element.Attribute(xamlNs + "Key") == "PodWinCriticalButtonStyle");
+        Assert.Equal("{StaticResource DefaultButtonStyle}", (string?)style.Attribute("BasedOn"));
+        Assert.Contains(style.Descendants(), element =>
+            element.Name.LocalName == "VisualState" &&
+            (string?)element.Attribute(xamlNs + "Name") == "Disabled" &&
+            element.Descendants().Any(frame =>
+                (string?)frame.Attribute("Value") == "{ThemeResource ButtonForegroundDisabled}"));
+        foreach (var theme in new[] { "Default", "Light" })
+        {
+            var dictionary = design.Root!.Descendants().Single(element =>
+                element.Name.LocalName == "ResourceDictionary" &&
+                (string?)element.Attribute(xamlNs + "Key") == theme);
+            var overrides = dictionary.Elements().Where(element =>
+                ((string?)element.Attribute(xamlNs + "Key"))?.StartsWith(
+                    "PodWinCriticalButtonForeground", StringComparison.Ordinal) == true).ToArray();
+            Assert.Equal(3, overrides.Length);
+            Assert.All(overrides, element =>
+                Assert.Equal("SystemFillColorCriticalBrush", (string?)element.Attribute("ResourceKey")));
+        }
+        var highContrast = design.Root!.Descendants().Single(element =>
+            element.Name.LocalName == "ResourceDictionary" &&
+            (string?)element.Attribute(xamlNs + "Key") == "HighContrast");
+        var highContrastOverrides = highContrast.Elements().Where(element =>
+            ((string?)element.Attribute(xamlNs + "Key"))?.StartsWith(
+                "PodWinCriticalButtonForeground", StringComparison.Ordinal) == true).ToArray();
+        Assert.Equal(3, highContrastOverrides.Length);
+        Assert.All(highContrastOverrides, element =>
+            Assert.NotEqual("SystemFillColorCriticalBrush", (string?)element.Attribute("ResourceKey")));
+    }
+
     private static IEnumerable<(string File, XDocument Document)> AppXaml()
     {
         var root = Path.Combine(SourceTree.Root(), "src", "PodWin.App");
