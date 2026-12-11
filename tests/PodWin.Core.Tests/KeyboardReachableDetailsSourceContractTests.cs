@@ -155,14 +155,18 @@ public sealed class KeyboardReachableDetailsSourceContractTests
         Assert.Equal("14", (string?)icon.Attribute("FontSize"));
         Assert.Equal("Raw", (string?)icon.Attribute("AutomationProperties.AccessibilityView"));
 
-        var ttl = template.Descendants(ui + "TextBlock").Single(element =>
-            (string?)element.Attribute("Text") == "{x:Bind TtlText, Mode=OneWay}");
-        Assert.Null(ttl.Attribute("ToolTipService.ToolTip"));
-        Assert.Null(ttl.Attribute("AutomationProperties.FullDescription"));
-        Assert.DoesNotContain(ttl.Ancestors().TakeWhile(element => element != template)
-            .DescendantsAndSelf().Attributes(), attribute =>
-            attribute.Name.LocalName is "ToolTipService.ToolTip" or "AutomationProperties.FullDescription" &&
-            attribute.Value.Contains("Deadline", StringComparison.Ordinal));
+        var ttlLabels = template.Descendants(ui + "TextBlock").Where(element =>
+            (string?)element.Attribute("Text") == "{x:Bind TtlText, Mode=OneWay}").ToArray();
+        Assert.Equal(2, ttlLabels.Length);
+        Assert.All(ttlLabels, ttl =>
+        {
+            Assert.Null(ttl.Attribute("ToolTipService.ToolTip"));
+            Assert.Null(ttl.Attribute("AutomationProperties.FullDescription"));
+            Assert.DoesNotContain(ttl.Ancestors().TakeWhile(element => element != template)
+                .DescendantsAndSelf().Attributes(), attribute =>
+                attribute.Name.LocalName is "ToolTipService.ToolTip" or "AutomationProperties.FullDescription" &&
+                attribute.Value.Contains("Deadline", StringComparison.Ordinal));
+        });
     }
 
     private static XDocument Load(string relativePath) =>

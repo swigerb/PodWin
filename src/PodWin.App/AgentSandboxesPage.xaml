@@ -271,13 +271,16 @@
                                             <Grid>
                                                 <Border Style="{StaticResource PodWinStateAttentionPillStyle}"
                                                         Visibility="{x:Bind IsTtlUrgent, Mode=OneWay}"
-                                                        VerticalAlignment="Stretch" />
+                                                        VerticalAlignment="Stretch">
+                                                    <TextBlock Text="{x:Bind TtlText, Mode=OneWay}"
+                                                               Style="{StaticResource PodWinSemanticPillTextStyle}" />
+                                                </Border>
                                                 <Border Style="{StaticResource PodWinPillStyle}"
                                                         Visibility="{x:Bind IsTtlNeutral, Mode=OneWay}"
-                                                        VerticalAlignment="Stretch" />
-                                                <TextBlock Margin="{StaticResource PodWinPillContentPadding}"
-                                                           Text="{x:Bind TtlText, Mode=OneWay}"
-                                                           Style="{StaticResource PodWinSemanticPillTextStyle}" />
+                                                        VerticalAlignment="Stretch">
+                                                    <TextBlock Text="{x:Bind TtlText, Mode=OneWay}"
+                                                               Style="{StaticResource PodWinSemanticPillTextStyle}" />
+                                                </Border>
                                             </Grid>
                                             <Button x:Uid="AgentSandboxKill" Command="{x:Bind KillCommand}"
                                                     Style="{StaticResource PodWinStopOnlyButtonStyle}"

@@ -438,6 +438,51 @@ public sealed class DesignResourceContractTests
     }
 
     [Fact]
+    public void ContentHuggingPillBordersAlwaysOwnTheirContent()
+    {
+        var styleParents = Resources.Elements()
+            .Where(element => element.Name.LocalName == "Style")
+            .Select(element => new
+            {
+                Key = (string?)element.Attribute(xaml + "Key"),
+                Parent = StaticResourceKey((string?)element.Attribute("BasedOn"))
+            })
+            .Where(style => style.Key is not null)
+            .ToDictionary(style => style.Key!, style => style.Parent);
+        var violations = Directory.EnumerateFiles(source, "*.xaml", SearchOption.AllDirectories)
+            .SelectMany(file => XElement.Load(file).DescendantsAndSelf()
+                .Where(element => element.Name.LocalName == "Border" &&
+                    !element.Elements().Any() &&
+                    HugsContainerState(StaticResourceKey((string?)element.Attribute("Style")), styleParents))
+                .Select(element =>
+                    $"{Path.GetRelativePath(source, file)}:{(string?)element.Attribute("Style")}"));
+
+        Assert.Empty(violations);
+    }
+
+    private static string? StaticResourceKey(string? value)
+    {
+        const string prefix = "{StaticResource ";
+        return value is not null &&
+               value.StartsWith(prefix, StringComparison.Ordinal) &&
+               value.EndsWith('}')
+            ? value[prefix.Length..^1]
+            : null;
+    }
+
+    private static bool HugsContainerState(string? style, Dictionary<string, string?> styleParents)
+    {
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        while (style is not null && visited.Add(style))
+        {
+            if (style == "PodWinContainerStatePillStyle")
+                return true;
+            styleParents.TryGetValue(style, out style);
+        }
+        return false;
+    }
+
+    [Fact]
     public void AgentSandboxesUsesTheSharedMonospaceFontForTheEndpoint()
     {
         Assert.Equal("Cascadia Mono, Consolas", Style("PodWinMonospaceFont").Value);
