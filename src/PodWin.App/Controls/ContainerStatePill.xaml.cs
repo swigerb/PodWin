@@ -65,6 +65,10 @@ public sealed partial class ContainerStatePill : UserControl
             : Visibility.Collapsed;
     }
 
-    private void UpdateAutomationId() =>
-        AutomationProperties.SetAutomationId(StateLabel, AutomationId);
+    private void UpdateAutomationId()
+    {
+        AutomationProperties.SetAutomationId(RunningStateLabel, AutomationId);
+        AutomationProperties.SetAutomationId(AttentionStateLabel, AutomationId);
+        AutomationProperties.SetAutomationId(NeutralStateLabel, AutomationId);
+    }
 }

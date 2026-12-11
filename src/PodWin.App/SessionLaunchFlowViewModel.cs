@@ -227,7 +227,6 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     public void BeginDiscovery()
     {
         sessionDiscoveryState = SessionDiscoveryState.Discovering;
-        discoveredSessions = [];
         RefreshExternalSessions();
         NotifySessionPickerState();
     }
@@ -244,7 +243,6 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     public void FailDiscovery()
     {
         sessionDiscoveryState = SessionDiscoveryState.Failed;
-        discoveredSessions = [];
         RefreshExternalSessions();
         NotifySessionPickerState();
     }
@@ -266,7 +264,9 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
 
     public SessionPickerConnectionTarget ResolveConnectionTarget(RuntimeSession requested)
     {
-        if (IsBusy)
+        if (IsBusy ||
+            !CanUseRuntime ||
+            sessionDiscoveryState != SessionDiscoveryState.Succeeded)
             return SessionPickerConnectionTarget.Invalid;
         if (Target == requested && State == SessionState.Running && !IsBusy)
             return SessionPickerConnectionTarget.Owned;

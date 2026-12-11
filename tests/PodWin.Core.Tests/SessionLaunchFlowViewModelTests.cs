@@ -925,7 +925,7 @@ public sealed class SessionLaunchFlowViewModelTests
     }
 
     [Fact]
-    public void FailedDiscoveryClearsSuccessfulPickerProjection()
+    public void FailedDiscoveryRetainsLastKnownPickerProjectionButRejectsStaleConnection()
     {
         var viewModel = CreateViewModel(new FakeActions());
         var external = new RuntimeSession(41, "external");
@@ -936,29 +936,39 @@ public sealed class SessionLaunchFlowViewModelTests
         viewModel.FailDiscovery();
 
         Assert.Equal(SessionDiscoveryState.Failed, viewModel.SessionDiscoveryState);
-        Assert.Empty(viewModel.ExternalSessions);
-        Assert.False(viewModel.HasExternalSessions);
+        Assert.Equal([external], viewModel.ExternalSessions);
+        Assert.True(viewModel.HasExternalSessions);
         Assert.False(viewModel.SessionPickerIsEnabled);
         Assert.True(viewModel.SessionPickerShowsEmptyState);
         Assert.Equal("Couldn't discover sessions", viewModel.SessionPickerName);
         Assert.Equal("Couldn't discover sessions", viewModel.SessionPickerHelpText);
         Assert.Equal("Couldn't discover sessions", viewModel.SessionPickerPlaceholderText);
+        Assert.False(viewModel.IsAwaitingConsent);
+        Assert.Equal(SessionPickerConnectionTarget.Invalid,
+            viewModel.ResolveConnectionTarget(external));
     }
 
     [Fact]
-    public void BeginDiscoveryClearsSuccessfulPickerProjection()
+    public void BeginDiscoveryRetainsLastKnownPickerProjectionButRejectsStaleConnection()
     {
         var viewModel = CreateViewModel(new FakeActions());
-        viewModel.ApplyDiscoveredSessions([new RuntimeSession(41, "external")]);
+        var external = new RuntimeSession(41, "external");
+        viewModel.ApplyDiscoveredSessions([external]);
         Assert.True(viewModel.SessionPickerIsEnabled);
 
         viewModel.BeginDiscovery();
 
         Assert.Equal(SessionDiscoveryState.Discovering, viewModel.SessionDiscoveryState);
-        Assert.Empty(viewModel.ExternalSessions);
-        Assert.False(viewModel.HasExternalSessions);
+        Assert.Equal([external], viewModel.ExternalSessions);
+        Assert.True(viewModel.HasExternalSessions);
         Assert.False(viewModel.SessionPickerIsEnabled);
+        Assert.True(viewModel.SessionPickerShowsEmptyState);
+        Assert.Equal("Discovering sessions…", viewModel.SessionPickerName);
+        Assert.Equal("Discovering sessions…", viewModel.SessionPickerHelpText);
         Assert.Equal("Discovering sessions…", viewModel.SessionPickerPlaceholderText);
+        Assert.False(viewModel.IsAwaitingConsent);
+        Assert.Equal(SessionPickerConnectionTarget.Invalid,
+            viewModel.ResolveConnectionTarget(external));
     }
 
     [Fact]

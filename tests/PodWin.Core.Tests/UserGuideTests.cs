@@ -352,6 +352,8 @@ public sealed class UserGuideTests
             (string?)e.Attribute(xaml + "Key") == "PodWinUserGuideLineHeight"));
         Assert.Equal("680", (string?)Assert.Single(design.Descendants(), e =>
             (string?)e.Attribute(xaml + "Key") == "PodWinUserGuideCompactBelowWidth"));
+        Assert.Equal("320", (string?)Assert.Single(design.Descendants(), e =>
+            (string?)e.Attribute(xaml + "Key") == "PodWinUserGuideCompactTopicMaxWidth"));
     }
 
     [Fact]
@@ -391,6 +393,7 @@ public sealed class UserGuideTests
             ["SectionList.(Grid.ColumnSpan)"] = "2",
             ["SectionList.ItemsPanel"] = "{StaticResource PodWinUserGuideCompactItemsPanel}",
             ["SectionList.ItemTemplate"] = "{StaticResource PodWinUserGuideCompactItemTemplate}",
+            ["SectionList.ItemContainerStyle"] = "{StaticResource PodWinUserGuideCompactItemContainerStyle}",
             ["SectionList.(ScrollViewer.HorizontalScrollMode)"] = "Enabled",
             ["SectionList.(ScrollViewer.HorizontalScrollBarVisibility)"] = "Auto",
             ["SectionList.(ScrollViewer.VerticalScrollMode)"] = "Disabled",
@@ -412,7 +415,7 @@ public sealed class UserGuideTests
         Assert.Equal("Horizontal", (string?)panel.Elements().Single().Attribute("Orientation"));
         var template = Assert.Single(dialog.Descendants(), e =>
             (string?)e.Attribute(xaml + "Key") == "PodWinUserGuideCompactItemTemplate");
-        Assert.Equal("NoWrap", (string?)template.Descendants().Single().Attribute("TextWrapping"));
+        Assert.Equal("Wrap", (string?)template.Descendants().Single().Attribute("TextWrapping"));
 
         var xamlSource = Read("AppSource", "UserGuideDialog.xaml");
         Assert.DoesNotContain("680", xamlSource, StringComparison.Ordinal);
@@ -426,6 +429,54 @@ public sealed class UserGuideTests
         Assert.Contains("var stateChanged = VisualStateManager.GoToState(\r\n            GuideHost,",
             update, StringComparison.Ordinal);
         Assert.Matches(@"if \(!stateChanged\)\s*return;\s*isCompactLayout = compact;", update);
+    }
+
+    [Fact]
+    public void UserGuideCompactTopicTitlesWrapFullyWithinTheResponsiveStrip()
+    {
+        var dialog = XDocument.Parse(Read("AppSource", "UserGuideDialog.xaml"));
+        var template = Assert.Single(dialog.Descendants(), e =>
+            (string?)e.Attribute(xaml + "Key") == "PodWinUserGuideCompactItemTemplate");
+        var title = Assert.Single(template.Descendants());
+
+        Assert.Equal("Wrap", (string?)title.Attribute("TextWrapping"));
+        Assert.Null(title.Attribute("MaxLines"));
+        Assert.Equal("{StaticResource PodWinUserGuideCompactTopicMaxWidth}",
+            (string?)title.Attribute("MaxWidth"));
+        Assert.Null(title.Attribute("TextTrimming"));
+        Assert.DoesNotContain("ElementName=FilterBox",
+            (string?)title.Attribute("MaxWidth"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void UserGuideCompactFilterAndItemsUseTheAvailableWidth()
+    {
+        var dialog = XDocument.Parse(Read("AppSource", "UserGuideDialog.xaml"));
+        var filter = Assert.Single(dialog.Descendants(), e =>
+            (string?)e.Attribute("AutomationProperties.AutomationId") == "UserGuideFilter");
+        Assert.Equal("Stretch", (string?)filter.Attribute("HorizontalAlignment"));
+
+        var compact = Assert.Single(dialog.Descendants(), e =>
+            (string?)e.Attribute(xaml + "Name") == "CompactUserGuide");
+        var itemStyle = Assert.Single(compact.Descendants(), e =>
+            (string?)e.Attribute("Target") == "SectionList.ItemContainerStyle");
+        Assert.Equal("{StaticResource PodWinUserGuideCompactItemContainerStyle}",
+            (string?)itemStyle.Attribute("Value"));
+
+        var style = Assert.Single(dialog.Descendants(), e =>
+            (string?)e.Attribute(xaml + "Key") == "PodWinUserGuideCompactItemContainerStyle");
+        Assert.Equal("ListViewItem", (string?)style.Attribute("TargetType"));
+        Assert.Equal("{StaticResource DefaultListViewItemStyle}",
+            (string?)style.Attribute("BasedOn"));
+        Assert.Contains(style.Descendants(), e =>
+            (string?)e.Attribute("Property") == "Padding" &&
+            (string?)e.Attribute("Value") == "{StaticResource PodWinListRowPadding}");
+        Assert.Contains(style.Descendants(), e =>
+            (string?)e.Attribute("Property") == "HorizontalContentAlignment" &&
+            (string?)e.Attribute("Value") == "Stretch");
+        Assert.Contains(style.Descendants(), e =>
+            (string?)e.Attribute("Property") == "MaxWidth" &&
+            (string?)e.Attribute("Value") == "{StaticResource PodWinUserGuideCompactTopicMaxWidth}");
     }
 
     [Fact]

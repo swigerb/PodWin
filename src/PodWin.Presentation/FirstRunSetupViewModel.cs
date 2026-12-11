@@ -60,7 +60,7 @@ public sealed record FirstRunSetupInput(
 
 public static class FirstRunCardLayout
 {
-    public const double ReservedFrameHeight = 160;
+    public const double ReservedFrameHeight = 48;
 
     public static double MaxCardHeight(double availableHeight)
     {

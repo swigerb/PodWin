@@ -57,16 +57,16 @@ public sealed partial class EnvironmentPage : Page
         FormattableString.Invariant($"EnvironmentSessionDisconnect_{id}");
     private bool? twoColumns;
 
-    private void TileGrid_SizeChanged(object sender, SizeChangedEventArgs e) =>
+    private void EnvironmentPage_SizeChanged(object sender, SizeChangedEventArgs e) =>
         UpdateTileLayout(e.NewSize.Width);
 
     private void UpdateTileLayoutForCurrentWidth()
     {
-        if (TileGrid.ActualWidth > 0)
-            UpdateTileLayout(TileGrid.ActualWidth);
+        if (EnvironmentRoot.ActualWidth > 0)
+            UpdateTileLayout(EnvironmentRoot.ActualWidth);
     }
 
-    // Two tile columns once each column can hold a card at normal text size; one column otherwise so text never clips.
+    // Use the available page width after navigation chrome, not the reading column's internal cap.
     private void UpdateTileLayout(double availableWidth)
     {
         var wide = EnvironmentTileLayout.UseTwoColumns(

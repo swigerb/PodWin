@@ -5,8 +5,9 @@ namespace PodWin.Core.Tests;
 public sealed class EnvironmentTileLayoutTests
 {
     [Theory]
-    [InlineData(640, 1.0, true)]
-    [InlineData(639.9, 1.0, false)]
+    [InlineData(960, 1.0, true)]
+    [InlineData(959.9, 1.0, false)]
+    [InlineData(900, 1.0, false)]
     [InlineData(1200, 1.0, true)]
     [InlineData(1200, 1.49, true)]
     [InlineData(1200, 1.5, false)]
@@ -18,6 +19,6 @@ public sealed class EnvironmentTileLayoutTests
     [InlineData(-1, 1.0, false)]
     public void UseTwoColumnsFollowsWidthAndTextScale(double width, double scale, bool expected)
     {
-        Assert.Equal(expected, EnvironmentTileLayout.UseTwoColumns(width, scale, 640));
+        Assert.Equal(expected, EnvironmentTileLayout.UseTwoColumns(width, scale, 960));
     }
 }

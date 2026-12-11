@@ -73,7 +73,8 @@ public sealed class UiSourceContractTests
         var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
 
         Assert.Equal("2", (string?)host.Attribute("Grid.Row"));
-        Assert.Equal("Auto", (string?)scroll.Attribute("VerticalScrollBarVisibility"));
+        Assert.Equal("FirstRunSetupScrollViewer", (string?)scroll.Attribute(xaml + "Name"));
+        Assert.Equal("Visible", (string?)scroll.Attribute("VerticalScrollBarVisibility"));
         Assert.Equal("Disabled", (string?)scroll.Attribute("HorizontalScrollBarVisibility"));
         Assert.Equal("True", (string?)scroll.Attribute("BringIntoViewOnFocusChange"));
         Assert.NotEqual("2", (string?)card.Attribute("Grid.Row"));

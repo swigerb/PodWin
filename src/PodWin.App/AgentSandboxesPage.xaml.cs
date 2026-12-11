@@ -131,9 +131,6 @@ public sealed partial class AgentSandboxesPage : Page
     private void KillButton_Loading(FrameworkElement sender, object args) =>
         AddCriticalButtonResources(sender);
 
-    private void RetainedRemoveButton_Loading(FrameworkElement sender, object args) =>
-        AddCriticalButtonResources(sender);
-
     private void AddCriticalButtonResources(FrameworkElement sender)
     {
         if (sender is not Button button ||

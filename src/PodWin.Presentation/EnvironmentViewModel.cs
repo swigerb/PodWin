@@ -224,7 +224,9 @@ public sealed partial class EnvironmentViewModel : ObservableObject
             ContainerInventoryState.Stale => "EnvironmentInventoryStale",
             _ => null,
         };
-        if (inventoryProblemKey is not null)
+        if (discoveryFailed)
+            StatusMessage = strings.GetString("EnvironmentDiscoveryFailed");
+        else if (inventoryProblemKey is not null)
             StatusMessage = strings.GetString(inventoryProblemKey);
         else if (state == ContainerInventoryState.Loading)
             StatusMessage = strings.GetString("EnvironmentInventoryReading");

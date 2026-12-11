@@ -735,7 +735,6 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     {
         await RunOperationAsync(async token =>
         {
-            ClearConnection();
             viewModel.Environment = null;
             viewModel.EnvironmentPage.ApplyDiscovery(null);
             sessionFlow.BeginDiscovery();
@@ -757,9 +756,23 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             viewModel.EnvironmentPage.ApplyDiscovery(environment);
             sessionFlow.ApplyDiscoveredSessions(environment.Sessions);
             SetRuntimeVersion(environment.ClientVersion);
-            SetNotice(environment.MeetsBaseline ? InfoBarSeverity.Informational : InfoBarSeverity.Warning,
-                viewModel.Discovery.Title, viewModel.Discovery.Message, discoveryNotice: true);
+            if (!ReconcileConnectedSessionAfterDiscovery(environment))
+            {
+                SetNotice(environment.MeetsBaseline ? InfoBarSeverity.Informational : InfoBarSeverity.Warning,
+                    viewModel.Discovery.Title, viewModel.Discovery.Message, discoveryNotice: true);
+            }
         }, discovery: true);
+    }
+
+    private bool ReconcileConnectedSessionAfterDiscovery(PodWin.Core.RuntimeEnvironment environment)
+    {
+        if (connectedSession is not { } connected || environment.Sessions.Contains(connected))
+            return false;
+        ClearConnection();
+        viewModel.Networks.UpdateAvailability();
+        SetNotice(InfoBarSeverity.Warning, strings.GetString("OwnedSessionUnavailable"),
+            strings.GetString("ShellDisconnectedMessage"), discoveryNotice: true);
+        return true;
     }
 
     // Disconnect only clears PodWin's own connection state: no runtime call, no termination, no consent dialog, because
@@ -779,6 +792,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private async Task ConnectSessionAsync()
     {
         sessionFlyout.Dismiss();
+        if (!HasConnectTarget)
+        {
+            ShowOperationFailureNotice(new InvalidOperationException());
+            return;
+        }
         // An explicit picker selection always wins, so an external target is never swapped for the owner.
         if (client is not null && SessionPicker.SelectedItem is null && RunningOwnerTarget() is { } owner)
         {
@@ -843,7 +861,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             : null;
 
     private bool HasConnectTarget =>
-        SessionPicker.SelectedItem is RuntimeSession || (SessionPicker.SelectedItem is null && RunningOwnerTarget() is not null);
+        sessionFlow.SessionDiscoveryState == SessionDiscoveryState.Succeeded &&
+        (SessionPicker.SelectedItem is RuntimeSession || (SessionPicker.SelectedItem is null && RunningOwnerTarget() is not null));
 
     private bool HasPendingSessionSwitch =>
         connectedSession is not null &&
@@ -1877,16 +1896,18 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     {
         if (Root.XamlRoot is not { } root)
             return;
-        await ContentDialogPresenter.ShowAsync(new ContentDialog
+        var message = strings.GetString("ShellUpdateRestartFailedMessage");
+        var dialog = new ContentDialog
         {
             XamlRoot = root,
             RequestedTheme = DialogTheme.Of(root),
             Title = strings.GetString("ShellUpdateRestartFailedTitle"),
-            Content = new RestartFailureDialogContent(
-                strings.GetString("ShellUpdateRestartFailedMessage")),
+            Content = new RestartFailureDialogContent(message),
             CloseButtonText = strings.GetString("ShellUpdateRestartFailedClose"),
             DefaultButton = ContentDialogButton.Close
-        }, cancellationToken);
+        };
+        AutomationProperties.SetFullDescription(dialog, message);
+        await ContentDialogPresenter.ShowAsync(dialog, cancellationToken);
     }
 
     private async Task PrepareUpdateRestartAsync(CancellationToken token)

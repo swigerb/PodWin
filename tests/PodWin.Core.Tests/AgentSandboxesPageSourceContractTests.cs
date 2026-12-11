@@ -306,8 +306,8 @@ public sealed class AgentSandboxesPageSourceContractTests
         Assert.Equal("{x:Bind RemoveName}", (string?)remove.Attribute("AutomationProperties.Name"));
         Assert.Equal("{x:Bind presentation:RetainedSandboxStorageItemViewModel.RemoveAutomationId(Id)}",
             (string?)remove.Attribute("AutomationProperties.AutomationId"));
-        Assert.Null(remove.Attribute("Style"));
-        Assert.Equal("RetainedRemoveButton_Loading", (string?)remove.Attribute("Loading"));
+        Assert.Equal("{StaticResource PodWinCriticalButtonStyle}", (string?)remove.Attribute("Style"));
+        Assert.Null(remove.Attribute("Loading"));
         var cancel = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute("Command") == "{x:Bind CancelCommand}");
         Assert.Equal("{x:Bind IsCancelable, Mode=OneWay}", (string?)cancel.Attribute("Visibility"));

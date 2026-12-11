@@ -5,12 +5,23 @@
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Default">
             <x:Double x:Key="PodWinStalePillOpacity">0.7</x:Double>
+            <StaticResource x:Key="PodWinCriticalButtonForeground" ResourceKey="SystemFillColorCriticalBrush" />
+            <StaticResource x:Key="PodWinCriticalButtonForegroundPointerOver" ResourceKey="SystemFillColorCriticalBrush" />
+            <StaticResource x:Key="PodWinCriticalButtonForegroundPressed" ResourceKey="SystemFillColorCriticalBrush" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <x:Double x:Key="PodWinStalePillOpacity">0.7</x:Double>
+            <StaticResource x:Key="PodWinCriticalButtonForeground" ResourceKey="SystemFillColorCriticalBrush" />
+            <StaticResource x:Key="PodWinCriticalButtonForegroundPointerOver" ResourceKey="SystemFillColorCriticalBrush" />
+            <StaticResource x:Key="PodWinCriticalButtonForegroundPressed" ResourceKey="SystemFillColorCriticalBrush" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <x:Double x:Key="PodWinStalePillOpacity">1.0</x:Double>
+            <StaticResource x:Key="PodWinCriticalButtonForeground" ResourceKey="SystemColorButtonTextColorBrush" />
+            <StaticResource x:Key="PodWinCriticalButtonForegroundPointerOver"
+                            ResourceKey="SystemControlHighlightBaseHighBrush" />
+            <StaticResource x:Key="PodWinCriticalButtonForegroundPressed"
+                            ResourceKey="SystemControlHighlightBaseHighBrush" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
     <FontFamily x:Key="PodWinMonospaceFont">Cascadia Mono, Consolas</FontFamily>
@@ -43,6 +54,9 @@
     <Thickness x:Key="PodWinCardPadding">16</Thickness>
     <Thickness x:Key="PodWinCardPaddingCompact">16,8</Thickness>
     <Thickness x:Key="PodWinPillContentPadding">10,2</Thickness>
+    <Thickness x:Key="PodWinStatePillPadding">8,2</Thickness>
+    <CornerRadius x:Key="PodWinStatePillCornerRadius">4</CornerRadius>
+    <x:Double x:Key="PodWinStatePillMinHeight">24</x:Double>
     <Thickness x:Key="PodWinListRowPadding">4,10</Thickness>
     <x:Double x:Key="PodWinCommandPaletteResultsMaxHeight">444</x:Double>
     <x:Double x:Key="PodWinCommandPaletteHeaderMinHeight">24</x:Double>
@@ -175,13 +189,22 @@
         <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
         <Setter Property="BorderThickness" Value="1" />
     </Style>
-    <Style x:Key="PodWinStateRunningPillStyle" TargetType="Border" BasedOn="{StaticResource PodWinPillStyle}">
+    <Style x:Key="PodWinContainerStatePillStyle" TargetType="Border" BasedOn="{StaticResource PodWinPillStyle}">
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Padding" Value="{StaticResource PodWinStatePillPadding}" />
+        <Setter Property="CornerRadius" Value="{StaticResource PodWinStatePillCornerRadius}" />
+        <Setter Property="MinHeight" Value="{StaticResource PodWinStatePillMinHeight}" />
+    </Style>
+    <Style x:Key="PodWinStateRunningPillStyle" TargetType="Border"
+           BasedOn="{StaticResource PodWinContainerStatePillStyle}">
         <Setter Property="Background" Value="{ThemeResource SystemFillColorSuccessBackgroundBrush}" />
     </Style>
-    <Style x:Key="PodWinStateAttentionPillStyle" TargetType="Border" BasedOn="{StaticResource PodWinPillStyle}">
+    <Style x:Key="PodWinStateAttentionPillStyle" TargetType="Border"
+           BasedOn="{StaticResource PodWinContainerStatePillStyle}">
         <Setter Property="Background" Value="{ThemeResource SystemFillColorCautionBackgroundBrush}" />
     </Style>
-    <Style x:Key="PodWinStateNeutralPillStyle" TargetType="Border" BasedOn="{StaticResource PodWinPillStyle}">
+    <Style x:Key="PodWinStateNeutralPillStyle" TargetType="Border"
+           BasedOn="{StaticResource PodWinContainerStatePillStyle}">
         <Setter Property="Background" Value="{ThemeResource SystemFillColorNeutralBackgroundBrush}" />
     </Style>
     <Style x:Key="PodWinSemanticPillTextStyle" TargetType="TextBlock"
@@ -191,6 +214,91 @@
     </Style>
     <Style x:Key="PodWinStopOnlyButtonStyle" TargetType="Button"
            BasedOn="{StaticResource DefaultButtonStyle}" />
+    <Style x:Key="PodWinCriticalButtonStyle" TargetType="Button"
+           BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="Foreground" Value="{ThemeResource PodWinCriticalButtonForeground}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <ContentPresenter x:Name="ContentPresenter"
+                                      Background="{ThemeResource ButtonBackground}"
+                                      BorderBrush="{ThemeResource ButtonBorderBrush}"
+                                      BorderThickness="{TemplateBinding BorderThickness}"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      ContentTransitions="{TemplateBinding ContentTransitions}"
+                                      CornerRadius="{TemplateBinding CornerRadius}"
+                                      Padding="{TemplateBinding Padding}"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                      AutomationProperties.AccessibilityView="Raw">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <Storyboard>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
+                                                                       Storyboard.TargetProperty="Background">
+                                            <DiscreteObjectKeyFrame KeyTime="0"
+                                                                    Value="{ThemeResource ButtonBackgroundPointerOver}" />
+                                        </ObjectAnimationUsingKeyFrames>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
+                                                                       Storyboard.TargetProperty="BorderBrush">
+                                            <DiscreteObjectKeyFrame KeyTime="0"
+                                                                    Value="{ThemeResource ButtonBorderBrushPointerOver}" />
+                                        </ObjectAnimationUsingKeyFrames>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
+                                                                       Storyboard.TargetProperty="Foreground">
+                                            <DiscreteObjectKeyFrame KeyTime="0"
+                                                                    Value="{ThemeResource PodWinCriticalButtonForegroundPointerOver}" />
+                                        </ObjectAnimationUsingKeyFrames>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <Storyboard>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
+                                                                       Storyboard.TargetProperty="Background">
+                                            <DiscreteObjectKeyFrame KeyTime="0"
+                                                                    Value="{ThemeResource ButtonBackgroundPressed}" />
+                                        </ObjectAnimationUsingKeyFrames>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
+                                                                       Storyboard.TargetProperty="BorderBrush">
+                                            <DiscreteObjectKeyFrame KeyTime="0"
+                                                                    Value="{ThemeResource ButtonBorderBrushPressed}" />
+                                        </ObjectAnimationUsingKeyFrames>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
+                                                                       Storyboard.TargetProperty="Foreground">
+                                            <DiscreteObjectKeyFrame KeyTime="0"
+                                                                    Value="{ThemeResource PodWinCriticalButtonForegroundPressed}" />
+                                        </ObjectAnimationUsingKeyFrames>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <Storyboard>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
+                                                                       Storyboard.TargetProperty="Background">
+                                            <DiscreteObjectKeyFrame KeyTime="0"
+                                                                    Value="{ThemeResource ButtonBackgroundDisabled}" />
+                                        </ObjectAnimationUsingKeyFrames>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
+                                                                       Storyboard.TargetProperty="BorderBrush">
+                                            <DiscreteObjectKeyFrame KeyTime="0"
+                                                                    Value="{ThemeResource ButtonBorderBrushDisabled}" />
+                                        </ObjectAnimationUsingKeyFrames>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
+                                                                       Storyboard.TargetProperty="Foreground">
+                                            <DiscreteObjectKeyFrame KeyTime="0"
+                                                                    Value="{ThemeResource ButtonForegroundDisabled}" />
+                                        </ObjectAnimationUsingKeyFrames>
+                                    </Storyboard>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </ContentPresenter>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style x:Key="PodWinStatusGlyphStyle" TargetType="FontIcon">
         <Setter Property="FontFamily" Value="Segoe Fluent Icons" />
         <Setter Property="FontSize" Value="24" />
@@ -220,7 +328,7 @@
 
     <!-- AUD-02 -->
     <x:Double x:Key="PodWinNavigationOpenPaneBaseWidth">220</x:Double>
-    <x:Double x:Key="PodWinNavigationOpenPaneMaximumWidth">320</x:Double>
+    <x:Double x:Key="PodWinNavigationOpenPaneMaximumWidth">400</x:Double>
     <Style x:Key="PodWinTitleBarPillTextStyle" TargetType="TextBlock"
            BasedOn="{StaticResource PodWinCaptionStyle}">
         <Setter Property="TextWrapping" Value="NoWrap" />
@@ -232,7 +340,7 @@
     <x:Double x:Key="PodWinEnvironmentMetricMinHeight">32</x:Double>
     <!-- AUD-05 -->
     <Style x:Key="PodWinStaleContainerStatePillStyle" TargetType="Border"
-           BasedOn="{StaticResource PodWinPillStyle}">
+           BasedOn="{StaticResource PodWinContainerStatePillStyle}">
         <Setter Property="Background" Value="{ThemeResource ControlFillColorSecondaryBrush}" />
         <Setter Property="Opacity" Value="{ThemeResource PodWinStalePillOpacity}" />
     </Style>
@@ -241,7 +349,8 @@
     <x:Double x:Key="PodWinUserGuideLineHeight">22</x:Double>
     <x:Double x:Key="PodWinUserGuideMaxHeight">480</x:Double>
     <x:Double x:Key="PodWinUserGuideCompactBelowWidth">680</x:Double>
+    <x:Double x:Key="PodWinUserGuideCompactTopicMaxWidth">320</x:Double>
     <GridLength x:Key="PodWinUserGuideSectionPaneWidth">200</GridLength>
     <Thickness x:Key="PodWinUserGuideStatusPadding">8</Thickness>
-    <x:Double x:Key="PodWinEnvironmentTwoColumnMinWidth">640</x:Double>
+    <x:Double x:Key="PodWinEnvironmentTwoColumnMinWidth">960</x:Double>
 </ResourceDictionary>

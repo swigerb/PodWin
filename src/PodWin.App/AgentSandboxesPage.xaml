@@ -271,13 +271,16 @@
                                             <Grid>
                                                 <Border Style="{StaticResource PodWinStateAttentionPillStyle}"
                                                         Visibility="{x:Bind IsTtlUrgent, Mode=OneWay}"
-                                                        VerticalAlignment="Stretch" />
+                                                        VerticalAlignment="Stretch">
+                                                    <TextBlock Text="{x:Bind TtlText, Mode=OneWay}"
+                                                               Style="{StaticResource PodWinSemanticPillTextStyle}" />
+                                                </Border>
                                                 <Border Style="{StaticResource PodWinPillStyle}"
                                                         Visibility="{x:Bind IsTtlNeutral, Mode=OneWay}"
-                                                        VerticalAlignment="Stretch" />
-                                                <TextBlock Margin="{StaticResource PodWinPillContentPadding}"
-                                                           Text="{x:Bind TtlText, Mode=OneWay}"
-                                                           Style="{StaticResource PodWinSemanticPillTextStyle}" />
+                                                        VerticalAlignment="Stretch">
+                                                    <TextBlock Text="{x:Bind TtlText, Mode=OneWay}"
+                                                               Style="{StaticResource PodWinSemanticPillTextStyle}" />
+                                                </Border>
                                             </Grid>
                                             <Button x:Uid="AgentSandboxKill" Command="{x:Bind KillCommand}"
                                                     Style="{StaticResource PodWinStopOnlyButtonStyle}"
@@ -377,7 +380,7 @@
                                                 <ProgressRing IsActive="{x:Bind IsWorking, Mode=OneWay}"
                                                               AutomationProperties.Name="{x:Bind PhaseText, Mode=OneWay}" />
                                                 <Button x:Uid="RetainedSandboxRemove" Command="{x:Bind RemoveCommand}"
-                                                        Loading="RetainedRemoveButton_Loading"
+                                                        Style="{StaticResource PodWinCriticalButtonStyle}"
                                                         AutomationProperties.Name="{x:Bind RemoveName}"
                                                         AutomationProperties.AutomationId="{x:Bind presentation:RetainedSandboxStorageItemViewModel.RemoveAutomationId(Id)}"
                                                         Visibility="{x:Bind CanRemove, Mode=OneWay}">

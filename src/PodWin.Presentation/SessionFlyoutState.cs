@@ -30,7 +30,7 @@ public sealed record SessionFlyoutActions(
             if (input.HasOwnedTarget)
                 primary.Add(SessionFlyoutAction.CheckState);
             primary.Add(SessionFlyoutAction.Disconnect);
-            // Discover would silently drop the connection, so it returns only to recover from a failed check.
+            // Rediscovery retains the connection, so retry discovery remains available to recover from a failed check.
             if (input.DiscoveryFailed)
                 primary.Add(SessionFlyoutAction.Discover);
         }

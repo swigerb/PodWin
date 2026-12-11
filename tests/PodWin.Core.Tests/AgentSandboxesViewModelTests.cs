@@ -567,7 +567,7 @@ public sealed class AgentSandboxesViewModelTests
         Assert.Equal(
             "{x:Bind presentation:RetainedSandboxStorageItemViewModel.RemoveAutomationId(Id)}",
             (string?)remove.Attribute("AutomationProperties.AutomationId"));
-        Assert.Null(remove.Attribute("Style"));
+        Assert.Equal("{StaticResource PodWinCriticalButtonStyle}", (string?)remove.Attribute("Style"));
         Assert.DoesNotContain(page.Descendants().Attributes(), a => a.Name.LocalName is "Foreground" or "Background" &&
             !a.Value.StartsWith("{ThemeResource", StringComparison.Ordinal));
         var resources = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Localization", "Resources.resw"))
