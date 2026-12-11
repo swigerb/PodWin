@@ -498,8 +498,9 @@
                         Style="{StaticResource PodWinCardStyle}"
                         AutomationProperties.AutomationId="FirstRunSetupCard"
                         AutomationProperties.AccessibilityView="Content">
-                  <ScrollViewer BringIntoViewOnFocusChange="True"
-                                VerticalScrollBarVisibility="Auto"
+                  <ScrollViewer x:Name="FirstRunSetupScrollViewer"
+                                BringIntoViewOnFocusChange="True"
+                                VerticalScrollBarVisibility="Visible"
                                 HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
                         <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">

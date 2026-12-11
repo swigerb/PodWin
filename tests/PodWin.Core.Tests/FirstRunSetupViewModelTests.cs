@@ -97,10 +97,10 @@ public sealed class FirstRunSetupViewModelTests
     [InlineData(-1, 0)]
     [InlineData(double.NaN, 0)]
     [InlineData(double.PositiveInfinity, 0)]
-    [InlineData(200, 100)]
-    [InlineData(320, 160)]
-    [InlineData(400, 240)]
-    [InlineData(600, 440)]
+    [InlineData(200, 152)]
+    [InlineData(320, 272)]
+    [InlineData(400, 352)]
+    [InlineData(600, 552)]
     public void FirstRunCardHeightReservesMeaningfulFrameSpace(
         double availableHeight, double expected)
     {
