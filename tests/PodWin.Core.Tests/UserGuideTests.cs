@@ -432,7 +432,7 @@ public sealed class UserGuideTests
     }
 
     [Fact]
-    public void UserGuideCompactTopicTitlesWrapToTwoLinesWithinTheResponsiveStrip()
+    public void UserGuideCompactTopicTitlesWrapFullyWithinTheResponsiveStrip()
     {
         var dialog = XDocument.Parse(Read("AppSource", "UserGuideDialog.xaml"));
         var template = Assert.Single(dialog.Descendants(), e =>
@@ -440,7 +440,7 @@ public sealed class UserGuideTests
         var title = Assert.Single(template.Descendants());
 
         Assert.Equal("Wrap", (string?)title.Attribute("TextWrapping"));
-        Assert.Equal("2", (string?)title.Attribute("MaxLines"));
+        Assert.Null(title.Attribute("MaxLines"));
         Assert.Equal("{StaticResource PodWinUserGuideCompactTopicMaxWidth}",
             (string?)title.Attribute("MaxWidth"));
         Assert.Null(title.Attribute("TextTrimming"));
@@ -466,9 +466,11 @@ public sealed class UserGuideTests
         var style = Assert.Single(dialog.Descendants(), e =>
             (string?)e.Attribute(xaml + "Key") == "PodWinUserGuideCompactItemContainerStyle");
         Assert.Equal("ListViewItem", (string?)style.Attribute("TargetType"));
+        Assert.Equal("{StaticResource DefaultListViewItemStyle}",
+            (string?)style.Attribute("BasedOn"));
         Assert.Contains(style.Descendants(), e =>
             (string?)e.Attribute("Property") == "Padding" &&
-            (string?)e.Attribute("Value") == "{StaticResource PodWinNoPadding}");
+            (string?)e.Attribute("Value") == "{StaticResource PodWinListRowPadding}");
         Assert.Contains(style.Descendants(), e =>
             (string?)e.Attribute("Property") == "HorizontalContentAlignment" &&
             (string?)e.Attribute("Value") == "Stretch");
