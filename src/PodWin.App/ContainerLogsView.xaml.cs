@@ -9,12 +9,15 @@ using Microsoft.UI.Xaml.Documents;
 using Microsoft.Windows.Storage.Pickers;
 using PodWin.Core;
 using PodWin.Presentation;
+using Windows.UI.ViewManagement;
 
 namespace PodWin.App;
 
 public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, INotifyPropertyChanged
 {
+    internal const double WideExportWidth = 680;
     private IUiStrings? strings;
+    private readonly UISettings uiSettings = new();
     private readonly DispatcherTimer refreshTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private CancellationTokenSource? lifetime;
     private IReadOnlyList<PresentedLogLine> renderedLines = [];
@@ -36,6 +39,7 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
         ViewModel = new ContainerLogsViewModel((options, cancellationToken) =>
             (sourceFactory ?? throw new InvalidOperationException("The logs view has not been initialized."))(options, cancellationToken));
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+        ExportGroup.SizeChanged += (_, args) => UpdateExportLayout(args.NewSize.Width);
 #if PODWIN_UI_SMOKE
         refreshTimer.Tick += NativeSmokeRefreshTimer_Tick;
         PublishNativeSmokeTimerStatus();
@@ -83,12 +87,28 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
         strings = uiStrings;
         ownerWindowId = windowId;
         lifetime = CancellationTokenSource.CreateLinkedTokenSource(appLifetime);
+        uiSettings.TextScaleFactorChanged += TextScaleFactorChanged;
         Bindings.Update();
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(MatchCountText));
         OnPropertyChanged(nameof(MatchCountVisibility));
         OnPropertyChanged(nameof(BufferText));
         UpdateExportTooltips();
+        UpdateExportLayout(ExportGroup.ActualWidth);
+    }
+
+    private void TextScaleFactorChanged(UISettings sender, object args) =>
+        DispatcherQueue.TryEnqueue(() => UpdateExportLayout(ExportGroup.ActualWidth));
+
+    private void UpdateExportLayout(double availableWidth)
+    {
+        var wide = ContainerLogsExportLayout.UseWideActions(
+            availableWidth,
+            uiSettings.TextScaleFactor,
+            WideExportWidth);
+        VisualStateManager.GoToState(this, wide
+            ? ContainerLogsExportLayout.WideStateName
+            : ContainerLogsExportLayout.NarrowStateName, false);
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs args)
@@ -392,6 +412,7 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
     public async ValueTask DisposeAsync()
     {
         refreshTimer.Stop();
+        uiSettings.TextScaleFactorChanged -= TextScaleFactorChanged;
         if (lifetime is not null)
             await lifetime.CancelAsync();
         await ViewModel.DisposeAsync();
