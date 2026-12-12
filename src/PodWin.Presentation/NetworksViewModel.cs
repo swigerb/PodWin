@@ -99,6 +99,7 @@ public sealed partial class NetworksViewModel(
     [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
     [NotifyPropertyChangedFor(nameof(EmptyStateTitle))]
     [NotifyPropertyChangedFor(nameof(EmptyStateSubtitle))]
+    [NotifyPropertyChangedFor(nameof(IsEmptyStateVisible))]
     public partial IReadOnlyList<NetworkListItem> Items { get; private set; } = [];
 
     // Copy feedback describes the rows that were on screen, so any new or cleared list resets it.
