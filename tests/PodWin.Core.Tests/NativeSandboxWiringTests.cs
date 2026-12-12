@@ -98,7 +98,7 @@ public class NativeSandboxWiringTests
             "JsonSettingsStore", "VelopackUpdateBackend", "VerifiedUpdateSource",
             "VerifiedUpdateManager", "VelopackApp", "SdkPrerequisiteProbe",
             "RuntimePrerequisites", "WslcService", "AgentMcpHost",
-            "AgentMcpController", "SdkSandboxOwnerFactory", "SdkRelayProcess",
+            "AgentMcpController", "WslcSandboxManager", "SdkSandboxOwnerFactory", "SdkRelayProcess",
             "SystemEgressResolver", "SocketEgressConnector", "SystemLocalAddressSource",
             "NetworkPolicyEnforcer", "VhdxReclaimer", "RetainedSandboxStore"
         };

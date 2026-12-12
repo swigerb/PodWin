@@ -47,12 +47,14 @@ try {
     $requiredAdapters = 'CommandRunner', 'SdkSessionOwnerFactory', 'PrivateSessionStorage', 'JsonSettingsStore', 'VelopackUpdateBackend', 'VerifiedUpdateSource', 'VerifiedUpdateManager', 'VelopackApp',
         'SdkPrerequisiteProbe', 'RuntimePrerequisites', 'WslcService',
         'AgentMcpHost', 'AgentMcpController',
-        'SdkSandboxOwnerFactory', 'SdkRelayProcess', 'SystemEgressResolver', 'SocketEgressConnector',
+        'WslcSandboxManager', 'SdkSandboxOwnerFactory', 'SdkRelayProcess',
+        'SystemEgressResolver', 'SocketEgressConnector',
         'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore'
     $independentRequiredAdapters = 'CommandRunner', 'SdkSessionOwnerFactory', 'PrivateSessionStorage', 'JsonSettingsStore', 'VelopackUpdateBackend', 'VerifiedUpdateSource', 'VerifiedUpdateManager', 'VelopackApp',
         'SdkPrerequisiteProbe', 'RuntimePrerequisites', 'WslcService',
         'AgentMcpHost', 'AgentMcpController',
-        'SdkSandboxOwnerFactory', 'SdkRelayProcess', 'SystemEgressResolver', 'SocketEgressConnector',
+        'WslcSandboxManager', 'SdkSandboxOwnerFactory', 'SdkRelayProcess',
+        'SystemEgressResolver', 'SocketEgressConnector',
         'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore'
     $adapters = $requiredAdapters
     # WinUiSandboxConsent and WinUiSandboxDispatcher are intentionally compiled into NativeSmoke
@@ -82,6 +84,49 @@ try {
     foreach ($type in $adapters) {
         $cases += @{ Source = $SmokeAssembly; Mode = 'NativeSmoke'; Old = 'DispatcherQueueSynchronizationContext'; New = $type; Expected = "Production adapter found in native smoke: $type" }
     }
+    $appServicesPath = Join-Path $repo 'src\PodWin.App\AppServices.cs'
+    $sourceBytes = [IO.File]::ReadAllBytes($appServicesPath)
+    $mutationOutput = Join-Path $scratchRoot 'real-dispatch-mutant'
+    try {
+        $sourceText = [Text.Encoding]::UTF8.GetString($sourceBytes)
+        $marker = 'services.AddSingleton<AgentSandboxesViewModel>();'
+        $markerOffset = $sourceText.IndexOf($marker, [StringComparison]::Ordinal)
+        if ($markerOffset -lt 0) { throw 'Missing real-dispatch mutation anchor.' }
+        $insertionOffset = $sourceText.IndexOf('#endif', $markerOffset, [StringComparison]::Ordinal)
+        if ($insertionOffset -lt 0) { throw 'Missing real-dispatch mutation boundary.' }
+        $insertionOffset += '#endif'.Length
+        $lineEnding = if ($sourceText.Contains("`r`n")) { "`r`n" } else { "`n" }
+        $registration = @(
+            '#if PODWIN_UI_SMOKE',
+            '        services.AddSingleton<Core.Contracts.ISandboxManager>(p => ActivatorUtilities.CreateInstance<PodWin.Core.WslcSandboxManager>(p));',
+            '#endif'
+        ) -join $lineEnding
+        $mutatedText = $sourceText.Insert($insertionOffset, "$lineEnding$registration")
+        [IO.File]::WriteAllText($appServicesPath, $mutatedText, [Text.UTF8Encoding]::new($false))
+
+        $rid = switch ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()) {
+            'X64' { 'win-x64' }
+            'Arm64' { 'win-arm64' }
+            default { throw "Unsupported native-smoke architecture: $_" }
+        }
+        & dotnet publish 'src\PodWin.App\PodWin.App.csproj' -c NativeSmoke -r $rid `
+            --no-restore -warnaserror -o $mutationOutput
+        if ($LASTEXITCODE -ne 0) { throw "Real-dispatch mutation did not compile: $LASTEXITCODE" }
+        $expected = 'Production adapter found in native smoke: WslcSandboxManager'
+        $failure = $null
+        try {
+            & $gate -Assembly (Join-Path $mutationOutput 'PodWin.dll') -Mode NativeSmoke
+        }
+        catch { $failure = $_.Exception.Message }
+        if (-not $failure -or -not $failure.Contains($expected)) {
+            throw "Smoke boundary missed compiling real-dispatch regression: $expected"
+        }
+        Write-Output "DETECTED (killed): $expected"
+    }
+    finally {
+        [IO.File]::WriteAllBytes($appServicesPath, $sourceBytes)
+        Remove-Item -LiteralPath $mutationOutput -Recurse -Force -ErrorAction SilentlyContinue
+    }
     foreach ($case in $cases) {
         $bytes = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $case.Source).Path)
         if ($case.Old) { Replace-TypeName $bytes $case.Old $case.New }
@@ -94,4 +139,4 @@ try {
         Write-Output "DETECTED (killed): $($case.Expected)"
     }
 }
-finally { Remove-Item -LiteralPath $scratch -Force }
+finally { Remove-Item -LiteralPath $scratch -Force -ErrorAction SilentlyContinue }
