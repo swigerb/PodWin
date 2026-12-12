@@ -1,0 +1,1528 @@
+using System.Collections.Immutable;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using Microsoft.Extensions.Logging.Abstractions;
+using PodWin.App;
+using PodWin.App.DirectStartup;
+using PodWin.Core;
+using PodWin.Core.Contracts;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+public sealed partial class NativeSmokeRuntimeTests
+{
+
+    [Fact]
+    public async Task CloseDialogChecksFocusUnlessOpenerIsDefinitelyMissingOrDisabled()
+    {
+        var script = """
+            $ErrorActionPreference = 'Stop'
+            Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+            $TimeoutSeconds = 1
+            $script:phase = "closing`nunsafe;phase"
+            $script:mode = 'enabled'
+            $script:focusChecks = 0
+            $script:openerReads = 0
+            function Assert-Running { }
+
+            function By-Id {
+                param($Id)
+                if ($Id -eq 'ContentScrollViewer') { return $null }
+                throw "Unexpected lookup: $Id"
+            }
+            function Send-Chord { }
+            function Wait-ForUi {
+                param([scriptblock] $Condition, [string] $Description)
+                $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+                $latest = $null
+                while ([DateTime]::UtcNow -lt $deadline) {
+                    $latest = & $Condition
+                    if ($latest) { return $latest }
+                    Start-Sleep -Milliseconds 20
+                }
+                throw "timeout: $Description"
+            }
+            function By-IdPrefix {
+                param($Id)
+                $script:openerReads++
+                if ($script:mode -eq 'missing') { return $null }
+                if ($script:mode -eq 'unreadable') {
+                    throw [System.Windows.Automation.ElementNotAvailableException]::new()
+                }
+                if ($script:mode -eq 'transient' -and $script:openerReads -eq 1) {
+                    throw [System.Windows.Automation.ElementNotAvailableException]::new()
+                }
+                $enabled = $script:mode -ne 'disabled'
+                [pscustomobject]@{ Current = [pscustomobject]@{ IsEnabled = $enabled } }
+            }
+            function Assert-FocusedId {
+                param($Id, $Description, [switch] $Prefix)
+                $script:focusChecks++
+                [pscustomobject]@{ Id = $Id; Prefix = [bool]$Prefix; Description = $Description }
+            }
+
+            $enabledResult = Close-Dialog 'Enabled dialog' 'EnabledOpener_' -Escape -OpenerPrefix
+            $enabledReads = $script:openerReads
+            $enabledChecks = $script:focusChecks
+
+            $script:mode = 'transient'
+            $script:openerReads = 0
+            $script:focusChecks = 0
+            $transientResult = Close-Dialog 'Transient dialog' 'TransientOpener_' -Escape -OpenerPrefix
+            $transientReads = $script:openerReads
+            $transientChecks = $script:focusChecks
+
+            $script:mode = 'disabled'
+            $script:openerReads = 0
+            $script:focusChecks = 0
+            $disabledResultCount = @(Close-Dialog 'Disabled dialog' 'DisabledOpener_' -Escape -OpenerPrefix).Count
+            $disabledChecks = $script:focusChecks
+
+            $script:mode = 'missing'
+            $script:openerReads = 0
+            $script:focusChecks = 0
+            $missingResultCount = @(Close-Dialog 'Missing dialog' 'MissingOpener_' -Escape -OpenerPrefix).Count
+            $missingChecks = $script:focusChecks
+
+            $script:mode = 'unreadable'
+            $script:openerReads = 0
+            $script:focusChecks = 0
+            $unreadableFailed = $false
+            try { Close-Dialog 'Unreadable dialog' 'UnreadableOpener_' -Escape -OpenerPrefix }
+            catch { $unreadableFailed = $true }
+
+            [pscustomobject]@{
+                EnabledResult = $enabledResult; EnabledReads = $enabledReads; EnabledChecks = $enabledChecks
+                TransientResult = $transientResult; TransientReads = $transientReads
+                TransientChecks = $transientChecks
+                DisabledResultCount = $disabledResultCount; DisabledChecks = $disabledChecks
+                MissingResultCount = $missingResultCount; MissingChecks = $missingChecks
+                UnreadableFailed = $unreadableFailed
+                UnreadableChecks = $script:focusChecks
+            } | ConvertTo-Json -Compress
+            """;
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-UiElementUnavailable", "Wait-DialogOpenerState", "Close-Dialog"], script);
+
+        Assert.True(run.ExitCode == 0, $"Close-Dialog behavior failed: {run.Output}\n{run.Error}");
+        var outputLines = run.Output.ReplaceLineEndings("\n").Split(
+            '\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        Assert.Contains(outputLines, line => line.StartsWith(
+            "NOTE: DialogOpenerDisabled; Label=Disabled dialog; Id=DisabledOpener_; Phase=",
+            StringComparison.Ordinal));
+        Assert.Contains(outputLines, line => line.StartsWith(
+            "NOTE: DialogOpenerMissing; Label=Missing dialog; Id=MissingOpener_; Phase=",
+            StringComparison.Ordinal));
+        using var document = JsonDocument.Parse(outputLines[^1]);
+        Assert.Equal(1, document.RootElement.GetProperty("EnabledReads").GetInt32());
+        Assert.Equal(1, document.RootElement.GetProperty("EnabledChecks").GetInt32());
+        Assert.Equal("EnabledOpener_", document.RootElement.GetProperty("EnabledResult")
+            .GetProperty("Id").GetString());
+        Assert.True(document.RootElement.GetProperty("EnabledResult").GetProperty("Prefix").GetBoolean());
+        Assert.Equal(2, document.RootElement.GetProperty("TransientReads").GetInt32());
+        Assert.Equal(1, document.RootElement.GetProperty("TransientChecks").GetInt32());
+        Assert.Equal("TransientOpener_", document.RootElement.GetProperty("TransientResult")
+            .GetProperty("Id").GetString());
+        Assert.Equal(0, document.RootElement.GetProperty("DisabledChecks").GetInt32());
+        Assert.Equal(0, document.RootElement.GetProperty("DisabledResultCount").GetInt32());
+        Assert.Equal(0, document.RootElement.GetProperty("MissingChecks").GetInt32());
+        Assert.Equal(0, document.RootElement.GetProperty("MissingResultCount").GetInt32());
+        Assert.True(document.RootElement.GetProperty("UnreadableFailed").GetBoolean());
+        Assert.Equal(0, document.RootElement.GetProperty("UnreadableChecks").GetInt32());
+
+        var source = File.ReadAllText(Path.Combine(
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
+        var close = FunctionBody(source, "function Close-Dialog(");
+        var wait = close.IndexOf(
+            "$openerState = Wait-DialogOpenerState", StringComparison.Ordinal);
+        var found = close.IndexOf("if (-not $openerState.Found)", wait, StringComparison.Ordinal);
+        var disabled = close.IndexOf("if (-not $openerState.Enabled)", found, StringComparison.Ordinal);
+        var focus = close.IndexOf("Assert-FocusedId $OpenerId", disabled, StringComparison.Ordinal);
+        Assert.True(wait >= 0 && found > wait && disabled > found && focus > disabled,
+            "Close-Dialog must distinguish missing and disabled openers before checking focus");
+        Assert.DoesNotContain("Get-UiDiagnosticValue", close, StringComparison.Ordinal);
+        Assert.Contains("DialogOpenerMissing;", close, StringComparison.Ordinal);
+        Assert.Contains("DialogOpenerDisabled;", close, StringComparison.Ordinal);
+        var openerWait = FunctionBody(source, "function Wait-DialogOpenerState(");
+        Assert.Contains("DialogOpenerStateFailed;", openerWait, StringComparison.Ordinal);
+        Assert.Contains("$deadline = [DateTime]::UtcNow.AddSeconds", openerWait, StringComparison.Ordinal);
+        Assert.Contains("if ($opener)", openerWait, StringComparison.Ordinal);
+        Assert.Contains("$lastReadSucceeded", openerWait, StringComparison.Ordinal);
+        Assert.Contains("throw 'The dialog opener remained unreadable after the dialog closed.'",
+            openerWait, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task DiagnosticReadsNeverFailPassingScenariosOnTransientUiLoss()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-UiDiagnosticItemStatus", "Get-UiDiagnosticValue"],
+            """
+            function By-Id {
+                param($Id)
+                if ($script:mode -eq 'missing') { return $null }
+                if ($script:mode -eq 'failed') { throw 'UI tree unavailable' }
+                [pscustomobject]@{ Current = [pscustomobject]@{ ItemStatus = 'NativeSmoke;Trace=steady' } }
+            }
+            $script:mode = 'missing'
+            $missing = Get-UiDiagnosticItemStatus
+            $script:mode = 'failed'
+            $failed = Get-UiDiagnosticItemStatus
+            $script:mode = 'present'
+            $present = Get-UiDiagnosticItemStatus
+            $genericMissing = Get-UiDiagnosticValue { throw 'unavailable detail' }
+            $genericPresent = Get-UiDiagnosticValue { 'safe detail' }
+            $tokens = $null
+            $errors = $null
+            $harnessAst = [System.Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref]$tokens, [ref]$errors)
+            if ($errors.Count -ne 0) { throw 'Harness parse failed.' }
+            $unsafeDiagnosticWrites = @(
+                $harnessAst.FindAll({
+                    param($node)
+                    if ($node -is [System.Management.Automation.Language.CommandAst]) {
+                        $name = $node.GetCommandName()
+                        if ($name -notin @('Write-Host', 'Write-Output')) { return $false }
+                    }
+                    elseif ($node -is [System.Management.Automation.Language.InvokeMemberExpressionAst]) {
+                        if ($node.Member.Value -notin @('Write', 'WriteLine')) { return $false }
+                    }
+                    else { return $false }
+                    $node.Extent.Text -match '\b(?:PASS|NOTE|MEASURED):' -and
+                        $node.Extent.Text -match '\.Current\b'
+                }, $true) | ForEach-Object { $_.Extent.Text } | Sort-Object -Unique
+            )
+            [pscustomobject]@{
+                Missing = $missing; Failed = $failed; Present = $present
+                GenericMissing = $genericMissing; GenericPresent = $genericPresent
+                UnsafeDiagnosticWrites = $unsafeDiagnosticWrites
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Diagnostic UI read failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal("<unavailable>", document.RootElement.GetProperty("Missing").GetString());
+        Assert.Equal("<unavailable>", document.RootElement.GetProperty("Failed").GetString());
+        Assert.Equal("NativeSmoke;Trace=steady", document.RootElement.GetProperty("Present").GetString());
+        Assert.Equal("<unavailable>", document.RootElement.GetProperty("GenericMissing").GetString());
+        Assert.Equal("safe detail", document.RootElement.GetProperty("GenericPresent").GetString());
+        Assert.Empty(document.RootElement.GetProperty("UnsafeDiagnosticWrites").EnumerateArray());
+
+        var source = File.ReadAllText(Path.Combine(
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
+        Assert.DoesNotMatch(@"\(By-Id\s+[^)\r\n]+\)\.(?:Current|GetCurrentPattern)", source);
+        Assert.DoesNotMatch(
+            @"(?m)^.*Write-Host.*(?:PASS|MEASURED):.*\bBy-Id\b.*$", source);
+        var unsafeDiagnosticWrites = source.Split('\n')
+            .Where(line => line.Contains("Write-Host", StringComparison.Ordinal) &&
+                (line.Contains("PASS:", StringComparison.Ordinal) ||
+                    line.Contains("NOTE:", StringComparison.Ordinal) ||
+                    line.Contains("MEASURED:", StringComparison.Ordinal)) &&
+                Regex.IsMatch(line, @"\.Current\b"))
+            .ToArray();
+        Assert.Empty(unsafeDiagnosticWrites);
+
+        var diagnostic = FunctionBody(source, "function Get-UiDiagnosticItemStatus(");
+        Assert.Contains("catch { }", diagnostic, StringComparison.Ordinal);
+        Assert.Contains("'<unavailable>'", diagnostic, StringComparison.Ordinal);
+        var tolerant = FunctionBody(source, "function Get-UiDiagnosticValue(");
+        Assert.Contains("[\\x00-\\x1F\\x7F;]", tolerant, StringComparison.Ordinal);
+        Assert.Contains("$Placeholder", tolerant, StringComparison.Ordinal);
+        Assert.Contains("Get-UiDiagnosticItemStatus",
+            FunctionBody(source, "function Assert-ContainerDetails {"), StringComparison.Ordinal);
+        Assert.Contains("Get-UiDiagnosticItemStatus",
+            FunctionBody(source, "function Assert-DialogGeometryJourney {"), StringComparison.Ordinal);
+
+        var pseudo = FunctionBody(source, "function Assert-PseudoLocaleJourney(");
+        Assert.Contains(
+            "$snapshot = Wait-ForUi { By-Id 'SnapshotText' } \"$destination status row after pseudo navigation\"",
+            pseudo, StringComparison.Ordinal);
+        Assert.Contains(
+            "$ready = Wait-VisiblePageContent $destination $readyId `\n" +
+            "            \"$destination readiness marker after pseudo navigation\"",
+            pseudo, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"Assert-VisibleBounds\s+\(By-Id\s", pseudo);
+
+        var geometry = FunctionBody(source, "function Assert-DialogGeometryJourney {");
+        Assert.Contains("$guideBody = By-Id 'UserGuideText'", geometry, StringComparison.Ordinal);
+        Assert.Contains("$text = if ($guideBody) { (Read-ElementText $guideBody) -join '' } else { '' }",
+            geometry, StringComparison.Ordinal);
+        Assert.Contains(
+            "$text.StartsWith('• Platform: Direct installs require Windows 11 22H2'",
+            geometry, StringComparison.Ordinal);
+        Assert.Contains("[StringComparison]::Ordinal)", geometry, StringComparison.Ordinal);
+        Assert.Contains(
+            "$guideSecondText = Wait-ForUi {",
+            geometry, StringComparison.Ordinal);
+        Assert.Contains(
+            "$text = Read-ElementText $guideBody", geometry, StringComparison.Ordinal);
+        Assert.Contains(
+            "\"$theme Getting started user guide text\"",
+            geometry, StringComparison.Ordinal);
+        Assert.Contains(
+            "Send-Text 'palette'",
+            geometry, StringComparison.Ordinal);
+        Assert.Contains(
+            "$paletteItem = $items | Where-Object { $_.Current.Name -eq 'Command palette' } |",
+            geometry, StringComparison.Ordinal);
+        Assert.Contains(
+            "$text.StartsWith('Press Ctrl+K to open the command palette.', [StringComparison]::Ordinal)",
+            geometry, StringComparison.Ordinal);
+        Assert.DoesNotContain("Read-ElementText (By-Id 'UserGuideText')", geometry,
+            StringComparison.Ordinal);
+
+        var calls = FunctionBody(source, "function Assert-Calls(");
+        Assert.Equal(2, Regex.Count(calls, @"Wait-ForUi\s*\{", RegexOptions.CultureInvariant));
+        Assert.Contains(
+            "\"exactly $Count fake inventory calls to remain settled after trace $Trace\"",
+            calls, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task UiElementEnumerationsSkipVanishedElementsAndRethrowOtherFailures()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            [
+                "Test-UiElementUnavailable",
+                "Test-PodWinOwnedElement",
+                "Find-DescendantByIdPrefix",
+                "Find-SessionFlyoutCondition",
+                "Find-PodWinPickerItem",
+                "Get-PodWinToolTipText",
+                "Find-PodWinToolTip",
+                "Invoke-Button"
+            ],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $process = [pscustomobject]@{ Id = 42 }
+            $SessionFlyoutControlIds = @()
+            $unavailable = [System.Windows.Automation.ElementNotAvailableException]::new()
+            $other = [InvalidOperationException]::new('not a UIA failure')
+
+            function New-FakeElement([object] $Current, [System.Exception] $Failure = $null) {
+                [pscustomobject]@{ Current = $Current; TestFailure = $Failure }
+            }
+
+            function New-FakeRoot(
+                [object[]] $Items = @(), [object] $Current = $null, [object] $First = $null,
+                [System.Exception] $FindFailure = $null) {
+                $root = New-FakeElement -Current $Current
+                $root | Add-Member NoteProperty TestItems $Items
+                $root | Add-Member NoteProperty TestFirst $First
+                $root | Add-Member NoteProperty TestFindFailure $FindFailure
+                $root | Add-Member ScriptMethod FindAll {
+                    param($Scope, $Condition)
+                    if ($this.TestFindFailure) { throw $this.TestFindFailure }
+                    @($this.TestItems)
+                }
+                $root | Add-Member ScriptMethod FindFirst {
+                    param($Scope, $Condition)
+                    if ($this.TestFindFailure) { throw $this.TestFindFailure }
+                    $this.TestFirst
+                }
+                $root
+            }
+
+            function New-FailingText([System.Exception] $Failure) {
+                $text = [pscustomobject]@{ TestFailure = $Failure }
+                $text | Add-Member ScriptMethod StartsWith {
+                    param($Value, $Comparison)
+                    throw $this.TestFailure
+                }
+                $text
+            }
+
+            function Test-OtherFailure([scriptblock] $Action) {
+                try {
+                    & $Action
+                    $false
+                }
+                catch {
+                    -not (Test-UiElementUnavailable $_.Exception) -and
+                        $_.Exception.ToString().Contains('not a UIA failure')
+                }
+            }
+
+            $vanishedDescendant = New-FakeElement -Current ([pscustomobject]@{
+                AutomationId = (New-FailingText $unavailable); IsOffscreen = $false
+            })
+            $descendantMatch = New-FakeElement -Current ([pscustomobject]@{
+                AutomationId = 'ContainerDetails_match'; IsOffscreen = $false
+            })
+            $window = New-FakeRoot -Items @($vanishedDescendant, $descendantMatch)
+            $descendantFound = [object]::ReferenceEquals(
+                $descendantMatch, (Find-DescendantByIdPrefix $window 'ContainerDetails_'))
+            $descendantOther = Test-OtherFailure {
+                $invalid = New-FakeElement -Current ([pscustomobject]@{
+                    AutomationId = (New-FailingText $other); IsOffscreen = $false
+                })
+                Find-DescendantByIdPrefix (New-FakeRoot -Items @($invalid)) 'ContainerDetails_'
+            }
+
+            $condition = [System.Windows.Automation.Condition]::TrueCondition
+            $window = New-FakeRoot -Items @()
+            $flyoutMatch = [pscustomobject]@{ Name = 'flyout match' }
+            $flyoutPopup = New-FakeRoot -Items @() `
+                -Current ([pscustomobject]@{ ProcessId = 42; NativeWindowHandle = 0 }) -First $flyoutMatch
+            $flyoutFound = [object]::ReferenceEquals(
+                $flyoutMatch,
+                (Find-SessionFlyoutCondition $condition @(
+                    (New-FakeRoot -Current ([pscustomobject]@{ ProcessId = 42; NativeWindowHandle = 0 }) `
+                        -FindFailure $unavailable), $flyoutPopup)))
+            $flyoutOther = Test-OtherFailure {
+                $invalid = New-FakeRoot -Current ([pscustomobject]@{ ProcessId = 42; NativeWindowHandle = 0 }) `
+                    -FindFailure $other
+                Find-SessionFlyoutCondition $condition @($invalid)
+            }
+
+            $vanishedPickerItem = New-FakeElement -Current ([pscustomobject]@{
+                Name = (New-FailingText $unavailable)
+            })
+            $pickerMatch = New-FakeElement -Current ([pscustomobject]@{ Name = 'PodWin session' })
+            $window = New-FakeRoot -Items @($vanishedPickerItem, $pickerMatch)
+            $pickerItemFound = [object]::ReferenceEquals(
+                $pickerMatch, (Find-PodWinPickerItem @()))
+            $pickerOther = Test-OtherFailure {
+                $window = New-FakeRoot -Items @((New-FakeElement -Current ([pscustomobject]@{
+                    Name = (New-FailingText $other)
+                })))
+                Find-PodWinPickerItem @()
+            }
+            $window = New-FakeRoot -Items @()
+            $pickerPopup = New-FakeRoot -Items @($pickerMatch) `
+                -Current ([pscustomobject]@{ ProcessId = 42; NativeWindowHandle = 0 })
+            $pickerPopupFound = [object]::ReferenceEquals(
+                $pickerMatch,
+                (Find-PodWinPickerItem @(
+                    (New-FakeRoot -Current ([pscustomobject]@{ ProcessId = 42; NativeWindowHandle = 0 }) `
+                        -FindFailure $unavailable), $pickerPopup)))
+
+            $tooltipText = 'Actions for image smoke:latest'
+            function Get-PodWinToolTipText($ToolTip) {
+                if ($ToolTip.TestFailure) { throw $ToolTip.TestFailure }
+                $ToolTip.Current.Name
+            }
+            $tooltipMatch = New-FakeElement -Current ([pscustomobject]@{
+                Name = $tooltipText; ProcessId = 42; NativeWindowHandle = 0
+            })
+            $window = New-FakeRoot -Items @()
+            $tooltipFound = [object]::ReferenceEquals(
+                $tooltipMatch,
+                (Find-PodWinToolTip $tooltipText @(
+                    (New-FakeElement -Current $null -Failure $unavailable), $tooltipMatch)))
+            $tooltipOther = Test-OtherFailure {
+                $window = New-FakeRoot -Items @()
+                Find-PodWinToolTip $tooltipText @(
+                    (New-FakeElement -Current ([pscustomobject]@{
+                        Name = $tooltipText; ProcessId = 42; NativeWindowHandle = 0
+                    }) -Failure $other))
+            }
+
+            function By-Id([string] $Id) {
+                if ($Id -eq 'ContainerDetailsTabs') { $script:tabs }
+            }
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) { & $Condition }
+            function Test-VisibleBounds($Element, $Bounds) {
+                if ($Element.TestFailure) { throw $Element.TestFailure }
+                $true
+            }
+            function Assert-VisibleBounds { }
+            function Show-Element { }
+
+            $script:invokeCount = 0
+            $script:tabs = New-FakeElement -Current ([pscustomobject]@{
+                BoundingRectangle = [System.Windows.Rect]::new(0, 0, 100, 10)
+            })
+            $pattern = [pscustomobject]@{}
+            $pattern | Add-Member ScriptMethod Invoke { $script:invokeCount++ }
+            $buttonMatch = New-FakeElement -Current ([pscustomobject]@{
+                ControlType = [System.Windows.Automation.ControlType]::Button
+                IsEnabled = $true
+                BoundingRectangle = [System.Windows.Rect]::new(10, 20, 20, 20)
+            })
+            $buttonMatch | Add-Member NoteProperty TestPattern $pattern
+            $buttonMatch | Add-Member ScriptMethod GetCurrentPattern {
+                param($PatternType)
+                $this.TestPattern
+            }
+            $window = New-FakeRoot `
+                -Items @((New-FakeElement -Current $buttonMatch.Current -Failure $unavailable), $buttonMatch) `
+                -Current ([pscustomobject]@{
+                BoundingRectangle = [System.Windows.Rect]::new(0, 0, 100, 100)
+            })
+            Invoke-Button 'CloseButton' -DialogFooter
+            $buttonInvokeCount = $script:invokeCount
+            $buttonOther = Test-OtherFailure {
+                $window = New-FakeRoot `
+                    -Items @((New-FakeElement -Current $buttonMatch.Current -Failure $other), $buttonMatch) `
+                    -Current ([pscustomobject]@{
+                    BoundingRectangle = [System.Windows.Rect]::new(0, 0, 100, 100)
+                })
+                Invoke-Button 'CloseButton' -DialogFooter
+            }
+
+            [pscustomobject]@{
+                DescendantFound = $descendantFound
+                DescendantOther = $descendantOther
+                FlyoutFound = $flyoutFound
+                FlyoutOther = $flyoutOther
+                PickerItemFound = $pickerItemFound
+                PickerPopupFound = $pickerPopupFound
+                PickerOther = $pickerOther
+                TooltipFound = $tooltipFound
+                TooltipOther = $tooltipOther
+                ButtonInvokes = $buttonInvokeCount
+                ButtonOther = $buttonOther
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"UIA enumeration contract failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        foreach (var name in new[]
+                 {
+                     "DescendantFound", "DescendantOther", "FlyoutFound", "FlyoutOther",
+                     "PickerItemFound", "PickerPopupFound", "PickerOther", "TooltipFound",
+                     "TooltipOther", "ButtonOther"
+                 })
+        {
+            Assert.True(document.RootElement.GetProperty(name).GetBoolean(), name);
+        }
+        Assert.Equal(1, document.RootElement.GetProperty("ButtonInvokes").GetInt32());
+
+        var source = File.ReadAllText(Path.Combine(
+            HarnessSource.ExpandedOutputPath()));
+        foreach (var function in new[]
+                 {
+                     "Find-DescendantByIdPrefix(", "Find-SessionFlyoutCondition(",
+                     "Find-PodWinPickerItem(", "Find-PodWinToolTip(", "Invoke-Button("
+                 })
+        {
+            Assert.Contains("Test-UiElementUnavailable $_.Exception",
+                FunctionBody(source, $"function {function}"), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task WaitInViewportRejectsBoundsOutsideTheViewportChain()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-InViewport", "Test-RectInside"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $TimeoutSeconds = 0.7
+            function Assert-Running { }
+            $viewport = [System.Windows.Rect]::new(100, 100, 400, 300)
+            $bounds = [System.Windows.Rect]::new(500, 100, 100, 50)
+            $current = [pscustomobject]@{
+                IsOffscreen = $false
+                IsKeyboardFocusable = $false
+                BoundingRectangle = $bounds
+            }
+            $element = [pscustomobject]@{ Current = $current }
+            $element | Add-Member -MemberType ScriptMethod -Name GetSupportedPatterns -Value { @() }
+            $element | Add-Member -MemberType ScriptMethod -Name SetFocus -Value { }
+            function Get-ViewportChain($Element, [scriptblock] $Reacquire, [string] $Description) {
+                [pscustomobject]@{ Element = $Element; Rect = $viewport; Viewers = @() }
+            }
+            try {
+                Wait-InViewport { $element } 'outside test' -PreserveFocus
+            }
+            catch {
+                Write-Output "Caught=$($_.Exception.Message)"
+            }
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Wait-InViewport outside-bound test failed: {run.Output}\n{run.Error}");
+        Assert.Contains("Caught=outside test must settle with positive, on-screen bounds wholly inside its viewport.",
+            run.Output, StringComparison.Ordinal);
+        Assert.Contains("ViewportWaitFailed", run.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WaitInViewportAcceptsFullyContainedBounds()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-InViewport", "Test-RectInside"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $TimeoutSeconds = 2
+            function Assert-Running { }
+            $viewport = [System.Windows.Rect]::new(100, 100, 400, 300)
+            $bounds = [System.Windows.Rect]::new(150, 150, 100, 50)
+            $current = [pscustomobject]@{
+                IsOffscreen = $false
+                IsKeyboardFocusable = $false
+                BoundingRectangle = $bounds
+            }
+            $element = [pscustomobject]@{ Current = $current }
+            $element | Add-Member -MemberType ScriptMethod -Name GetSupportedPatterns -Value { @() }
+            $element | Add-Member -MemberType ScriptMethod -Name SetFocus -Value { }
+            function Get-ViewportChain($Element, [scriptblock] $Reacquire, [string] $Description) {
+                [pscustomobject]@{ Element = $Element; Rect = $viewport; Viewers = @() }
+            }
+            try {
+                Wait-InViewport { $element } 'contained test' -PreserveFocus | Out-Null
+            }
+            catch {
+                throw "Contained bounds unexpectedly failed: $($_.Exception.Message)"
+            }
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Wait-InViewport contained-bound test failed: {run.Output}\n{run.Error}");
+    }
+
+    [Fact]
+    public async Task ViewportWalkRetriesUiElementLossOnceAndReportsExhaustion()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-UiElementUnavailable"],
+            """
+            Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+            $direct = [System.Windows.Automation.ElementNotAvailableException]::new()
+            $wrapped = [System.Management.Automation.MethodInvocationException]::new('wrapped UIA call', $direct)
+            [pscustomobject]@{
+                Direct = Test-UiElementUnavailable $direct
+                Wrapped = Test-UiElementUnavailable $wrapped
+                Other = Test-UiElementUnavailable ([InvalidOperationException]::new('other'))
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"UI-change classifier failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("Direct").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("Wrapped").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("Other").GetBoolean());
+
+        var source = File.ReadAllText(Path.Combine(
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
+        var classifier = FunctionBody(source, "function Test-UiElementUnavailable(");
+        Assert.Contains("[System.Windows.Automation.ElementNotAvailableException]", classifier,
+            StringComparison.Ordinal);
+        Assert.Contains("$current = $current.InnerException", classifier, StringComparison.Ordinal);
+
+        var listItems = FunctionBody(source, "function Get-ListItems(");
+        Assert.Contains("catch {", listItems, StringComparison.Ordinal);
+        Assert.Contains("Test-UiElementUnavailable $_.Exception", listItems,
+            StringComparison.Ordinal);
+        Assert.Contains("if ([DateTime]::UtcNow -ge $deadline) { throw }", listItems,
+            StringComparison.Ordinal);
+
+        var chain = FunctionBody(source, "function Get-ViewportChain(");
+        var loop = chain.IndexOf("for ($attempt = 1; $attempt -le 2; $attempt++)",
+            StringComparison.Ordinal);
+        Assert.True(loop >= 0, "the viewport walk must allow one retry after the first UI tree walk");
+        var walk = chain.IndexOf("$parent = $walker.GetParent($parent)", loop, StringComparison.Ordinal);
+        var unavailable = chain.IndexOf(
+            "if (-not (Test-UiElementUnavailable $_.Exception)) { throw }", walk,
+            StringComparison.Ordinal);
+        var exhausted = chain.IndexOf("if ($attempt -eq 2)", unavailable, StringComparison.Ordinal);
+        var diagnostic = chain.IndexOf(
+            "ViewportWalkFailed; Label=$diagnosticLabel; Phase=$diagnosticPhase", exhausted,
+            StringComparison.Ordinal);
+        var retryNote = chain.IndexOf(
+            "NOTE: ViewportWalkRetry; Label=$retryLabel; Phase=$retryPhase", unavailable,
+            StringComparison.Ordinal);
+        var retry = chain.IndexOf("if ($Reacquire)", diagnostic, StringComparison.Ordinal);
+        Assert.True(walk > loop && unavailable > walk && exhausted > unavailable &&
+            retryNote > exhausted && diagnostic > exhausted && retry > diagnostic,
+            "the viewport walk must log its retry, retry the complete chain once, then sanitize and report exhaustion");
+        Assert.Contains("$retryLabel = ([string] $Label) -replace '[\\r\\n;]', ' '",
+            chain, StringComparison.Ordinal);
+        Assert.Contains("$retryPhase = ([string] $script:phase) -replace '[\\r\\n;]', ' '",
+            chain, StringComparison.Ordinal);
+        Assert.Contains("$replacement = & $Reacquire", chain, StringComparison.Ordinal);
+        Assert.Contains("$diagnosticLabel = ([string] $Label) -replace '[\\r\\n;]', ' '",
+            chain, StringComparison.Ordinal);
+        Assert.Contains("$diagnosticPhase = ([string] $script:phase) -replace '[\\r\\n;]', ' '",
+            chain, StringComparison.Ordinal);
+        var wait = FunctionBody(source, "function Wait-InViewport(");
+        Assert.Contains("Get-ViewportChain $element { & $Find } $Description",
+            wait, StringComparison.Ordinal);
+        Assert.Contains("$element = $chain.Element", wait, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RefreshRetentionWaitsForTheInventoryListBeforeReadingItsPattern()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
+        var body = FunctionBody(source, "function Assert-RefreshRetention(");
+        var wait = body.IndexOf(
+            "$list = Wait-ForUi { By-Id $ListId } \"$ListId inventory list before refresh retention\"",
+            StringComparison.Ordinal);
+        var pattern = body.IndexOf(
+            "$scroll = $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)",
+            StringComparison.Ordinal);
+        var refreshFinished = body.IndexOf(
+            "$null = Wait-ForUi { $element = & $FindRefresh; $element -and $element.Current.IsEnabled }",
+            StringComparison.Ordinal);
+        var stableAfterRefresh = body.IndexOf(
+            "$actual = Wait-ForStableOffset $ListId", refreshFinished, StringComparison.Ordinal);
+        var retainedRow = body.IndexOf(
+            "$retainedState = Wait-ForUi {", stableAfterRefresh, StringComparison.Ordinal);
+        var realize = body.IndexOf(
+            "if (-not $retainedRow) { return }", retainedRow, StringComparison.Ordinal);
+        var compare = body.IndexOf(
+            "$sameOffset = $null -ne $offsetDelta -and $offsetDelta -le 1.0", realize,
+            StringComparison.Ordinal);
+        Assert.True(wait >= 0 && pattern > wait,
+            "refresh retention must reacquire the inventory list before reading its ScrollPattern");
+        Assert.True(refreshFinished > pattern && stableAfterRefresh > refreshFinished &&
+            retainedRow > stableAfterRefresh && realize > retainedRow && compare > realize,
+            "refresh retention must finish, settle the actual offset, realize the retained row, then compare");
+        Assert.DoesNotContain("$list = By-Id $ListId", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("$offset = Get-InventoryOffset $title.Current.ItemStatus $ListId",
+            body, StringComparison.Ordinal);
+        Assert.Contains("RefreshRetentionSettleFailed; Label=$diagnosticLabel; Phase=$diagnosticPhase",
+            body, StringComparison.Ordinal);
+        Assert.Contains("$diagnosticLabel = ([string] $Label) -replace '[\\r\\n;]', ' '",
+            body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task StableScrollOffsetAcceptsZeroWithoutWaitingForTheExpectedOffset()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-ForUi", "Wait-ForStableOffset"],
+            """
+            $TimeoutSeconds = 1
+            function Assert-Running { }
+            function By-Id([string] $Id) {
+                [pscustomobject]@{ Current = [pscustomobject]@{ ItemStatus = 'NativeSmoke' } }
+            }
+            function Get-InventoryOffset([string] $Status, [string] $ListId) { 0 }
+
+            $offset = Wait-ForStableOffset 'ContainerInventory'
+            [pscustomobject]@{ Offset = $offset } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Stable zero offset failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal(0, document.RootElement.GetProperty("Offset").GetInt32());
+
+        var source = File.ReadAllText(Path.Combine(
+            HarnessSource.ExpandedOutputPath()));
+        var stable = FunctionBody(source, "function Wait-ForStableOffset(");
+        Assert.Contains(
+            "if ($stable) { [pscustomobject]@{ Offset = $offset } }", stable,
+            StringComparison.Ordinal);
+        Assert.Contains("$stableState.Offset", stable, StringComparison.Ordinal);
+        Assert.DoesNotContain("$expected", stable, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task FocusFailureDiagnosticsOnlyExposePodWinProcessDetails()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-UiElementUnavailable", "Test-PodWinOwnedElement", "Format-FocusedElementFailureDetails"],
+            """
+            Add-Type -AssemblyName UIAutomationClient
+            $process = [pscustomobject]@{ Id = 42 }
+            function Test-PodWinOwnedElement($Element) {
+                $Element.Current.ProcessId -eq $process.Id
+            }
+            function Get-Process {
+                [CmdletBinding()]
+                param([int] $Id)
+                if ($Id -eq 7) {
+                    [pscustomobject]@{
+                        ProcessName = 'HostedShell'
+                        MainWindowTitle = 'Hosted window'
+                    }
+                }
+                elseif ($Id -eq 9) {
+                    throw [System.UnauthorizedAccessException]::new('Denied')
+                }
+            }
+            $owned = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    ProcessId = 42; AutomationId = 'OwnedId'; ClassName = 'Button'; Name = 'PodWin control'
+                    ControlType = [pscustomobject]@{ ProgrammaticName = 'ControlType.Button' }
+                }
+            }
+            $other = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    ProcessId = 7; AutomationId = 'SecretId'; ClassName = 'SecretClass'; Name = 'Private document'
+                    ControlType = [pscustomobject]@{ ProgrammaticName = 'ControlType.Secret' }
+                }
+            }
+            $otherExited = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    ProcessId = 8; AutomationId = 'ExitedSecret'; ClassName = 'SecretClass'; Name = 'Exited document'
+                    ControlType = [pscustomobject]@{ ProgrammaticName = 'ControlType.Secret' }
+                }
+            }
+            $otherDenied = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    ProcessId = 9; AutomationId = 'DeniedSecret'; ClassName = 'SecretClass'; Name = 'Denied document'
+                    ControlType = [pscustomobject]@{ ProgrammaticName = 'ControlType.Secret' }
+                }
+            }
+            [pscustomobject]@{
+                Owned = Format-FocusedElementFailureDetails $owned
+                OwnedWithControlType = Format-FocusedElementFailureDetails $owned -IncludeControlType
+                Other = Format-FocusedElementFailureDetails $other
+                OtherWithControlType = Format-FocusedElementFailureDetails $other -IncludeControlType
+                OtherExited = Format-FocusedElementFailureDetails $otherExited
+                OtherDenied = Format-FocusedElementFailureDetails $otherDenied
+                Missing = Format-FocusedElementFailureDetails $null
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Focused-element diagnostics failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal("Id=OwnedId; Class=Button; Name=PodWin control",
+            document.RootElement.GetProperty("Owned").GetString());
+        Assert.Equal("Id=OwnedId; Class=Button; ControlType=ControlType.Button; Name=PodWin control",
+            document.RootElement.GetProperty("OwnedWithControlType").GetString());
+        Assert.Equal("Process=other; OtherProcess=HostedShell; OtherPid=7; OtherTitle=Hosted window",
+            document.RootElement.GetProperty("Other").GetString());
+        Assert.Equal("Process=other; OtherProcess=HostedShell; OtherPid=7; OtherTitle=Hosted window",
+            document.RootElement.GetProperty("OtherWithControlType").GetString());
+        Assert.Equal("Process=other; OtherProcess=unknown; OtherPid=8; OtherTitle=none",
+            document.RootElement.GetProperty("OtherExited").GetString());
+        Assert.Equal("Process=other; OtherProcess=unknown; OtherPid=9; OtherTitle=none",
+            document.RootElement.GetProperty("OtherDenied").GetString());
+        Assert.Equal("Process=missing", document.RootElement.GetProperty("Missing").GetString());
+        Assert.DoesNotContain("SecretId", run.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("SecretClass", run.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("ControlType.Secret", run.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Private document", run.Output, StringComparison.Ordinal);
+
+        var source = File.ReadAllText(Path.Combine(
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
+        Assert.Contains("Format-FocusedElementFailureDetails $actual",
+            FunctionBody(source, "function Assert-FocusedId("), StringComparison.Ordinal);
+        Assert.Contains("Format-FocusedElementFailureDetails $focused",
+            FunctionBody(source, "function Assert-InfoFlyoutKeyboard("), StringComparison.Ordinal);
+        Assert.Contains("Format-FocusedElementFailureDetails $settled",
+            FunctionBody(source, "function Assert-DialogGeometryJourney {"), StringComparison.Ordinal);
+        Assert.Contains("Format-FocusedElementFailureDetails $focused -IncludeControlType",
+            FunctionBody(source, "function Assert-RefreshRetention("), StringComparison.Ordinal);
+        Assert.Contains("Format-FocusedElementFailureDetails $focused",
+            FunctionBody(source, "function Assert-ConsentFocusRestored("), StringComparison.Ordinal);
+        Assert.Equal(2, Regex.Count(
+            FunctionBody(source, "function Assert-ConsentBoundsSettled("),
+            @"Format-FocusedElementFailureDetails \$\w+", RegexOptions.CultureInvariant));
+    }
+
+    [Fact]
+    public async Task FocusedElementDetailsPrintedByHarnessDoNotLeakForeignElements()
+    {
+        var run = await RunFocusedElementDiagnosticAuditAsync();
+
+        Assert.True(run.ExitCode == 0, $"Focused-element audit failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var findings = document.RootElement.EnumerateArray()
+            .Select(element => element.GetString())
+            .ToArray();
+        Assert.Empty(findings);
+    }
+
+    [Theory]
+    [InlineData(1.0, 900, 640, 1920, 1080, 1280, 1000, true)]
+    [InlineData(1.5, 1350, 960, 3840, 2160, 1920, 1500, true)]
+    [InlineData(1.75, 1575, 1120, 3840, 2160, 2240, 1750, true)]
+    [InlineData(2.0, 1800, 1280, 3840, 2160, 2560, 2000, true)]
+    [InlineData(1.0, 900, 640, 1000, 700, 1000, 700, true)]
+    public async Task DialogGeometryResizeTargetUsesEffectivePixelsAndClampsToTheWorkArea(
+        double scale, int windowWidth, int windowHeight, int workWidth, int workHeight,
+        int expectedWidth, int expectedHeight, bool expectedCanExpand)
+    {
+        var scaleText = scale.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var body = $$"""
+            $window = [pscustomobject]@{
+                Left = 40; Top = 60; Width = {{windowWidth}}; Height = {{windowHeight}}
+                Right = 40 + {{windowWidth}}; Bottom = 60 + {{windowHeight}}
+            }
+            $monitor = [pscustomobject]@{
+                Left = -1920; Top = 24
+                Right = -1920 + {{workWidth}}; Bottom = 24 + {{workHeight}}
+            }
+            Get-DialogGeometryResizeTarget $window $monitor {{scaleText}} | ConvertTo-Json -Compress
+            """;
+        var run = await RunExtractedHarnessFunctionsAsync(["Get-DialogGeometryResizeTarget"], body);
+
+        Assert.True(run.ExitCode == 0, $"Dialog resize target failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal(expectedWidth, document.RootElement.GetProperty("Width").GetInt32());
+        Assert.Equal(expectedHeight, document.RootElement.GetProperty("Height").GetInt32());
+        Assert.Equal(expectedCanExpand, document.RootElement.GetProperty("CanExpand").GetBoolean());
+        Assert.Equal(-1920, document.RootElement.GetProperty("Left").GetInt32());
+        Assert.Equal(24, document.RootElement.GetProperty("Top").GetInt32());
+    }
+
+    [Fact]
+    public async Task DialogGeometryResizeTargetRequiresBothDimensionsToGrow()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-DialogGeometryResizeTarget"],
+            """
+            $window = [pscustomobject]@{
+                Left = 0; Top = 0; Width = 1575; Height = 1120; Right = 1575; Bottom = 1120
+            }
+            $monitor = [pscustomobject]@{ Left = 0; Top = 0; Right = 1700; Bottom = 1120 }
+            Get-DialogGeometryResizeTarget $window $monitor 1.75 | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Dialog resize target failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal(1700, document.RootElement.GetProperty("Width").GetInt32());
+        Assert.Equal(1120, document.RootElement.GetProperty("Height").GetInt32());
+        Assert.False(document.RootElement.GetProperty("CanExpand").GetBoolean());
+    }
+
+    [Fact]
+    public void SessionFlyoutCapabilityIsRepeatedAndCapturedInLightForBothSessionOwners()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
+        var light = FunctionBody(source, "function Assert-SessionFlyoutCapabilityInLight(");
+        Assert.Contains("Set-DialogAppearance 'Light'", light, StringComparison.Ordinal);
+        Assert.Contains("Assert-SessionFlyoutCapability $Badge $Capability $Guidance", light,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Save-HoverTooltipScreenshot $ScreenshotName ($flyout.Current.BoundingRectangle)",
+            light, StringComparison.Ordinal);
+        Assert.Contains("Test-Path -LiteralPath $screenshot -PathType Leaf", light, StringComparison.Ordinal);
+        Assert.DoesNotContain("Save-DetailsScreenshot $ScreenshotName", light, StringComparison.Ordinal);
+        Assert.Contains("finally", light, StringComparison.Ordinal);
+        Assert.Contains("Set-DialogAppearance $priorAppearance", light, StringComparison.Ordinal);
+        Assert.Contains("screen capture was not requested", light, StringComparison.Ordinal);
+        Assert.Contains("open flyout screen capture was saved", light, StringComparison.Ordinal);
+
+        var owned = FunctionBody(source, "function Assert-OwnedSessionJourney {");
+        Assert.Contains("Assert-SessionFlyoutCapabilityInLight", owned, StringComparison.Ordinal);
+        Assert.Contains("session-flyout-capability-owned-light", owned, StringComparison.Ordinal);
+        Assert.Equal(2, Regex.Count(source, @"Assert-SessionFlyoutCapabilityInLight `"));
+        Assert.Contains("session-flyout-capability-light", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DialogGeometryHarnessAssertsContainmentAndThemeForFakeOnlyDialogs()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
+        Assert.Contains("if ($DialogGeometry -and $Maximize) { throw", source,
+            StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"if \(\$DialogGeometry\) \{ \$startInfo\.Arguments", source);
+        Assert.Contains(
+            "if ($MinimumSize -or $DialogGeometry -or $PseudoLocale -or $LongSessionName -or $Arm64) { Set-MinimumWindow }",
+            source, StringComparison.Ordinal);
+        Assert.Contains("if ($DialogGeometry) {\n        $phase = 'dialog geometry and theme'\n" +
+            "        Assert-DialogGeometryJourney\n        return\n    }", source, StringComparison.Ordinal);
+
+        var geometry = FunctionBody(source, "function Assert-DialogGeometry(");
+        Assert.Contains("Assert-DialogCentered $Label $Theme 'Open' $parts", geometry,
+            StringComparison.Ordinal);
+        Assert.Contains("dialog root inside the window", geometry, StringComparison.Ordinal);
+        Assert.Contains("measured elements outside scrolling body", geometry, StringComparison.Ordinal);
+        Assert.DoesNotContain("measured dialog content", geometry, StringComparison.Ordinal);
+        Assert.Contains("is wider than the dialog content span", geometry, StringComparison.Ordinal);
+        Assert.Contains("$Buttons", geometry, StringComparison.Ordinal);
+        Assert.Contains("Assert-ControlReachability $Label \"$Theme dialog\" $parts.Root", geometry,
+            StringComparison.Ordinal);
+        Assert.Contains("Get-DialogViewportActualHeight $hostStatus", geometry,
+            StringComparison.Ordinal);
+        Assert.Contains("elseif (-not $measuredDetail)", geometry, StringComparison.Ordinal);
+        Assert.Contains("$measuredDetail = $Label -match", geometry, StringComparison.Ordinal);
+        Assert.Contains("Pinned=(True|False).*HostActual=", geometry, StringComparison.Ordinal);
+        Assert.Contains("$actualHeight -gt $client.Height + $dialogTolerance", geometry,
+            StringComparison.Ordinal);
+        Assert.Contains("$element = Wait-ForUi { By-Id $id }", geometry,
+            StringComparison.Ordinal);
+        Assert.Contains("content scroll viewport is wider than the dialog layer", geometry,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("$surface = $hostRect", geometry, StringComparison.Ordinal);
+        Assert.DoesNotContain("$parts.Host.Current.BoundingRectangle.Height -gt", geometry,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("if (Test-RectInside $b $client)", geometry,
+            StringComparison.Ordinal);
+        Assert.Contains("$outsideScrollingLeaves.Union($b)", geometry, StringComparison.Ordinal);
+        Assert.Contains("Get-DialogBodyViewport $element $parts", geometry,
+            StringComparison.Ordinal);
+        Assert.Contains("if ($viewportInfo.IsScrollingBody)", geometry,
+            StringComparison.Ordinal);
+        Assert.Contains("Wait-InViewport { By-Id $id }", geometry,
+            StringComparison.Ordinal);
+        Assert.Contains("-PreserveFocus", geometry, StringComparison.Ordinal);
+        Assert.Contains("Assert-DialogElementInside", geometry, StringComparison.Ordinal);
+        Assert.DoesNotContain("$leaves.Union($b)", geometry, StringComparison.Ordinal);
+        var bodyViewport = FunctionBody(source, "function Get-DialogBodyViewport(");
+        Assert.Contains(
+            "$isScrolling = $scroll.Current.HorizontallyScrollable -or $scroll.Current.VerticallyScrollable",
+            bodyViewport,
+            StringComparison.Ordinal);
+        var individual = FunctionBody(source, "function Assert-DialogElementInside(");
+        Assert.Contains("DialogElementContainmentFailed;", individual,
+            StringComparison.Ordinal);
+        Assert.Contains("$safeId = ([string] $Id) -replace '[\\r\\n;]', ' '", individual,
+            StringComparison.Ordinal);
+
+        var center = FunctionBody(source, "function Assert-DialogCentered(");
+        Assert.Contains("Get-DialogCardRect $Parts", center, StringComparison.Ordinal);
+        Assert.Contains("$clientRect = $Parts.Root.Current.BoundingRectangle", center,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("$window.Current.BoundingRectangle", center,
+            StringComparison.Ordinal);
+        Assert.Contains("$horizontalDelta", center, StringComparison.Ordinal);
+        Assert.Contains("$verticalDelta", center, StringComparison.Ordinal);
+        Assert.Contains("[Math]::Ceiling(2.0 * $card.Scale)", center, StringComparison.Ordinal);
+        Assert.Contains("dialog card center versus client", center, StringComparison.Ordinal);
+        Assert.Contains("DialogCenterFailed;", center, StringComparison.Ordinal);
+        var parts = FunctionBody(source, "function Get-DialogParts {");
+        Assert.Contains("AutomationIdProperty, 'CloseButton'", parts, StringComparison.Ordinal);
+        Assert.Contains("Close = $closeElement", parts, StringComparison.Ordinal);
+        Assert.Contains("-IncludeOffscreen", source, StringComparison.Ordinal);
+
+        var theme = FunctionBody(source, "function Measure-DialogBackground(");
+        Assert.Contains("$scale = (Get-NativeScale).Rasterization", theme,
+            StringComparison.Ordinal);
+        Assert.Contains("PrintWindow", source, StringComparison.Ordinal);
+        Assert.Contains("-not ($mean -ge 0.80)", theme, StringComparison.Ordinal);
+        Assert.Contains("-not ($mean -le 0.30)", theme, StringComparison.Ordinal);
+
+        var close = FunctionBody(source, "function Close-Dialog(");
+        Assert.Contains("Assert-FocusedId $OpenerId", close, StringComparison.Ordinal);
+
+        var invoke = FunctionBody(source, "function Invoke-Button(");
+        Assert.Contains("$button = Wait-InViewport {", invoke, StringComparison.Ordinal);
+        Assert.Contains("HyperlinkButton", invoke, StringComparison.Ordinal);
+        Assert.Contains(
+            "$button.Current.ControlType -eq [System.Windows.Automation.ControlType]::Hyperlink",
+            invoke, StringComparison.Ordinal);
+
+        var journey = FunctionBody(source, "function Assert-DialogGeometryJourney {");
+        journey = journey[..journey.IndexOf("\ntry {", StringComparison.Ordinal)];
+        foreach (var dialog in new[] { "Command palette", "User guide", "Connection consent", "Container details", "View logs" })
+        {
+            Assert.Contains($"'{dialog}'", journey, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("foreach ($theme in @('Light', 'Dark'))", journey, StringComparison.Ordinal);
+        Assert.Contains("Assert-Calls", journey, StringComparison.Ordinal);
+        Assert.Contains("'Image details'", journey, StringComparison.Ordinal);
+        Assert.Contains("'ImageDetailsTabs'", journey, StringComparison.Ordinal);
+        Assert.Contains("Assert-DialogGeometry \"Image details/Overview\" $theme", journey, StringComparison.Ordinal);
+        Assert.Contains("By-Id 'ImageDetailsConfigurationValue_Command'", journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "$value.Current.Name -ceq 'PATH=<redacted>'",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("By-Id 'ImageDetailsEnvironmentValue'", journey, StringComparison.Ordinal);
+        Assert.Contains("Invoke-Button 'ImageDetailsReveal'", journey, StringComparison.Ordinal);
+        Assert.Contains("Environment values revealed for this image", journey, StringComparison.Ordinal);
+        Assert.Contains("the visible image values-revealed label and state", journey, StringComparison.Ordinal);
+        Assert.Contains("By-Name 'Values revealed'", journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/podwin/tools:/home/smoke/.local/bin",
+            journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-VisibleBounds $masked $list.Current.BoundingRectangle",
+            journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "$list = Wait-ForUi {\n                $element = By-Id $listId",
+            journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-VisibleBounds $revealed $list.Current.BoundingRectangle",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("$revealedHeight -le $maskedHeight", journey, StringComparison.Ordinal);
+        Assert.Contains("Image details environment values fit ImageDetailsEnvironmentList at window",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("$imageWindow.Width, $imageWindow.Height", journey, StringComparison.Ordinal);
+        Assert.Contains("By-Id 'ImageDetailsLayerCopy_1'", journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "} 'the accessible inline image layer Copy button'",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("Copy layer 1 digest", journey, StringComparison.Ordinal);
+        var maximizedImage = FunctionBody(
+            source, "function Assert-MaximizedImageDetailsEnvironmentAndLayers {");
+        Assert.Contains("By-Id 'ImageDetailsEnvironmentList'", maximizedImage,
+            StringComparison.Ordinal);
+        Assert.Contains("By-Id 'ImageDetailsEnvironmentValue'", maximizedImage,
+            StringComparison.Ordinal);
+        Assert.Contains("Invoke-Button 'ImageDetailsReveal'", maximizedImage,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-VisibleBounds $masked $list.Current.BoundingRectangle",
+            maximizedImage, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-VisibleBounds $revealed $list.Current.BoundingRectangle",
+            maximizedImage, StringComparison.Ordinal);
+        Assert.Contains("$revealedHeight -le $maskedHeight", maximizedImage,
+            StringComparison.Ordinal);
+        Assert.Contains("Image details environment values fit ImageDetailsEnvironmentList",
+            maximizedImage, StringComparison.Ordinal);
+        Assert.Contains("By-Id 'ImageDetailsLayerCopy_1'", maximizedImage,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "the maximized accessible inline image layer Copy button",
+            maximizedImage, StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($Maximize) { Assert-MaximizedImageDetailsEnvironmentAndLayers }",
+            source, StringComparison.Ordinal);
+        Assert.Contains("UserGuideInitialFocusFailed;", journey, StringComparison.Ordinal);
+        Assert.Equal(2, journey.Split("Write-UserGuideInitialFocusFailure", StringSplitOptions.None).Length - 1);
+        Assert.Contains("$focused.Current.ClassName -eq 'ListViewItem'", journey, StringComparison.Ordinal);
+        Assert.DoesNotContain("$focused.Current.ClassName -eq 'ListView'", journey, StringComparison.Ordinal);
+        Assert.DoesNotContain("Id=$($focusAtLoad.Current.AutomationId)", journey, StringComparison.Ordinal);
+        Assert.Contains("$stableState = try", journey, StringComparison.Ordinal);
+        Assert.Contains("Focused = $currentItem.Current.HasKeyboardFocus", journey, StringComparison.Ordinal);
+        Assert.Contains("Selected = $selection.Current.IsSelected", journey, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "[System.Windows.Automation.Automation]::Compare($firstItem, $settled)",
+            journey, StringComparison.Ordinal);
+
+        var focusDetails = FunctionBody(source, "function Format-FocusedElementFailureDetails(");
+        Assert.Contains("if (Test-PodWinOwnedElement $Focused)", focusDetails, StringComparison.Ordinal);
+        Assert.Contains("Id=$focusedId; Class=$focusedClass; Name=$focusedName", focusDetails,
+            StringComparison.Ordinal);
+        Assert.Contains("Process=other", focusDetails, StringComparison.Ordinal);
+        Assert.Contains("Process=missing", focusDetails, StringComparison.Ordinal);
+        Assert.Contains("catch [System.Windows.Automation.ElementNotAvailableException]", focusDetails,
+            StringComparison.Ordinal);
+        var guideFocusFailure = FunctionBody(source, "function Write-UserGuideInitialFocusFailure(");
+        Assert.Contains("Format-FocusedElementFailureDetails $Focused", guideFocusFailure,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NativeSmokeGeometryAssertionsUseTheMirroredLeadingEdgeInRightToLeft()
+    {
+        var source = HarnessSource.ReadSource()
+            .ReplaceLineEndings("\n");
+
+        var consent = FunctionBody(source, "function Assert-ConsentLayout(");
+        Assert.Contains("if ($RightToLeft)", consent, StringComparison.Ordinal);
+        Assert.Contains("$labelRect.Left -lt $valueRect.Right - $dialogTolerance", consent,
+            StringComparison.Ordinal);
+        Assert.Contains("$labelRect.Left - $valueRect.Right", consent, StringComparison.Ordinal);
+        Assert.Contains("$labelRect.Right -gt $valueRect.Left + $dialogTolerance", consent,
+            StringComparison.Ordinal);
+        Assert.Contains("$valueRect.Left - $labelRect.Right", consent, StringComparison.Ordinal);
+
+        var inventory = FunctionBody(source, "function Get-InventoryHeaderEdgeDeltas(");
+        Assert.Contains("$leadingDelta = if ($RightToLeft)", inventory, StringComparison.Ordinal);
+        Assert.Contains("$HeaderBounds.Right - $CellBounds.Right", inventory,
+            StringComparison.Ordinal);
+        Assert.Contains("$HeaderBounds.Left - $CellBounds.Left", inventory,
+            StringComparison.Ordinal);
+        Assert.Contains("$trailingDelta = if ($RightToLeft)", inventory,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($leadingDelta -gt 2 -or $trailingDelta -gt 2)",
+            FunctionBody(source, "function Assert-InventoryHeaderColumnsAligned("),
+            StringComparison.Ordinal);
+
+        var networks = FunctionBody(source, "function Assert-NetworkColumnAlignment(");
+        Assert.Contains("$delta = if ($RightToLeft)", networks, StringComparison.Ordinal);
+        Assert.Contains(
+            "$header.Current.BoundingRectangle.Right - $cell.Current.BoundingRectangle.Right",
+            networks, StringComparison.Ordinal);
+        Assert.Contains(
+            "$header.Current.BoundingRectangle.Left - $cell.Current.BoundingRectangle.Left",
+            networks, StringComparison.Ordinal);
+
+        var sandboxes = FunctionBody(source, "function Assert-AgentSandboxesJourney {");
+        Assert.Contains("$buttonGap = if ($RightToLeft)", sandboxes, StringComparison.Ordinal);
+        Assert.Contains("$idBounds.Left - $buttonBounds.Right", sandboxes,
+            StringComparison.Ordinal);
+        Assert.Contains("$buttonBounds.Left - $idBounds.Right", sandboxes,
+            StringComparison.Ordinal);
+
+        var card = FunctionBody(source, "function Get-DialogCardRect(");
+        Assert.Contains("$client.Left + $left * $scale", card, StringComparison.Ordinal);
+        Assert.DoesNotContain("$client.Right - $left * $scale", card,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task InventoryHeaderEdgeDeltasDetectEachPhysicalEdgeInBothDirections()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-InventoryHeaderEdgeDeltas"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $header = [System.Windows.Rect]::new(100, 100, 400, 50)
+            $leftOnly = [System.Windows.Rect]::new(104, 100, 396, 50)
+            $rightOnly = [System.Windows.Rect]::new(100, 100, 404, 50)
+            $RightToLeft = $false
+            $ltrLeft = Get-InventoryHeaderEdgeDeltas $header $leftOnly
+            $ltrRight = Get-InventoryHeaderEdgeDeltas $header $rightOnly
+            $RightToLeft = $true
+            $rtlLeft = Get-InventoryHeaderEdgeDeltas $header $leftOnly
+            $rtlRight = Get-InventoryHeaderEdgeDeltas $header $rightOnly
+            @(
+                [pscustomobject]@{ Name = 'ltr-left'; Leading = $ltrLeft.Leading; Trailing = $ltrLeft.Trailing }
+                [pscustomobject]@{ Name = 'ltr-right'; Leading = $ltrRight.Leading; Trailing = $ltrRight.Trailing }
+                [pscustomobject]@{ Name = 'rtl-left'; Leading = $rtlLeft.Leading; Trailing = $rtlLeft.Trailing }
+                [pscustomobject]@{ Name = 'rtl-right'; Leading = $rtlRight.Leading; Trailing = $rtlRight.Trailing }
+            ) | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Inventory edge probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(
+            run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Last());
+        var cases = document.RootElement.EnumerateArray()
+            .ToDictionary(element => element.GetProperty("Name").GetString()!,
+                element => (
+                    element.GetProperty("Leading").GetDouble(),
+                    element.GetProperty("Trailing").GetDouble()));
+        Assert.Equal((4.0, 0.0), cases["ltr-left"]);
+        Assert.Equal((0.0, 4.0), cases["ltr-right"]);
+        Assert.Equal((0.0, 4.0), cases["rtl-left"]);
+        Assert.Equal((4.0, 0.0), cases["rtl-right"]);
+    }
+
+    [Fact]
+    public async Task DialogGeometryCenterAssertionRejectsVerticalShift()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-DialogCardRect", "Assert-DialogCentered"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $RightToLeft = $false
+            $centered = [pscustomobject]@{
+                Root = [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        BoundingRectangle = [System.Windows.Rect]::new(100, 100, 900, 640)
+                    }
+                }
+                Close = [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        ItemStatus = 'DialogCardLeft=100;DialogCardTop=40;DialogCardWidth=700;DialogCardHeight=560;RasterizationScale=1'
+                    }
+                }
+            }
+            Assert-DialogCentered 'Container details' 'Light' 'Minimum' $centered
+            $mirrored = [pscustomobject]@{
+                Root = [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        BoundingRectangle = [System.Windows.Rect]::new(100, 100, 900, 640)
+                    }
+                }
+                Close = [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        ItemStatus = 'DialogCardLeft=125;DialogCardTop=40;DialogCardWidth=650;DialogCardHeight=560;RasterizationScale=1'
+                    }
+                }
+            }
+            $RightToLeft = $true
+            Assert-DialogCentered 'Container details' 'Light' 'Minimum (RTL)' $mirrored
+            $RightToLeft = $false
+            $shifted = [pscustomobject]@{
+                Root = [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        BoundingRectangle = [System.Windows.Rect]::new(100, 100, 900, 640)
+                    }
+                }
+                Close = [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        ItemStatus = 'DialogCardLeft=100;DialogCardTop=24;DialogCardWidth=700;DialogCardHeight=560;RasterizationScale=1'
+                    }
+                }
+            }
+            $rejected = $false
+            try { Assert-DialogCentered 'Container details' 'Light' 'Expanded' $shifted }
+            catch { $rejected = $true }
+            [pscustomobject]@{ Rejected = $rejected } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Dialog center probe failed: {run.Output}\n{run.Error}");
+        string json = run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Last();
+        using var document = JsonDocument.Parse(json);
+        Assert.True(document.RootElement.GetProperty("Rejected").GetBoolean());
+    }
+
+    [Fact]
+    public async Task DialogGeometryIndividualContainmentRejectsAClippedBodyElement()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-RectMargins", "Test-RectInsideTolerance", "Assert-DialogElementInside"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $client = [System.Windows.Rect]::new(0, 0, 900, 640)
+            $body = [System.Windows.Rect]::new(100, 100, 500, 300)
+            $viewport = [pscustomobject]@{
+                IsBody = $true
+                BodyViewer = [pscustomobject]@{
+                    Current = [pscustomobject]@{ BoundingRectangle = $body }
+                }
+                Chain = [pscustomobject]@{ Rect = $body }
+            }
+            $visible = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    BoundingRectangle = [System.Windows.Rect]::new(150, 150, 120, 60)
+                }
+            }
+            Assert-DialogElementInside `
+                'Container details' 'Light' 'ContainerDetailsControl' $visible `
+                $client $viewport 4.0 | Out-Null
+            $clipped = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    BoundingRectangle = [System.Windows.Rect]::new(150, 360, 120, 60)
+                }
+            }
+            $rejected = $false
+            try {
+                Assert-DialogElementInside `
+                    'Container details' 'Light' 'PublishedPortSchemePicker' $clipped `
+                    $client $viewport 4.0 | Out-Null
+            }
+            catch { $rejected = $true }
+            [pscustomobject]@{ Rejected = $rejected } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Dialog element probe failed: {run.Output}\n{run.Error}");
+        string json = run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Last();
+        using var document = JsonDocument.Parse(json);
+        Assert.True(document.RootElement.GetProperty("Rejected").GetBoolean());
+        Assert.Contains(
+            "DialogElementContainmentFailed; Label=Container details; Theme=Light; Id=PublishedPortSchemePicker;",
+            run.Error,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task DialogViewportActualHeightUsesNativeLayoutInsteadOfStaleUiaBounds()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-DialogViewportActualHeight"],
+            """
+            $height = Get-DialogViewportActualHeight `
+                'Pinned=True; Header=40.0; Tabs=62.0; HostActual=423; BodyActual=423'
+            $failed = $false
+            try {
+                Get-DialogViewportActualHeight 'Pinned=True; HostUia=810'
+            }
+            catch {
+                $failed = $true
+            }
+            [pscustomobject]@{ Height = $height; RejectedMissingActual = $failed } |
+                ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Dialog viewport probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal(423, document.RootElement.GetProperty("Height").GetDouble());
+        Assert.True(document.RootElement.GetProperty("RejectedMissingActual").GetBoolean());
+        Assert.Equal("", run.Error);
+    }
+
+    [Fact]
+    public void DialogGeometryHarnessPinsDetailHeadersAcrossAClampedResizeCycle()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
+        var target = FunctionBody(source, "function Get-DialogGeometryResizeTarget(");
+        Assert.Contains("1280 * $RasterizationScale", target, StringComparison.Ordinal);
+        Assert.Contains("1000 * $RasterizationScale", target, StringComparison.Ordinal);
+        Assert.Contains("[Math]::Min", target, StringComparison.Ordinal);
+        Assert.Contains("$width -gt $WindowRectangle.Width -and $height -gt $WindowRectangle.Height",
+            target, StringComparison.Ordinal);
+
+        var resize = FunctionBody(source, "function Resize-DialogGeometryWindow(");
+        Assert.Contains("$transform.Move($ResizeTarget.Left, $ResizeTarget.Top)", resize, StringComparison.Ordinal);
+        Assert.Contains("$transform.Resize($ResizeTarget.Width, $ResizeTarget.Height)", resize,
+            StringComparison.Ordinal);
+        Assert.Contains("$transform.Resize($Original.Width, $Original.Height)", resize, StringComparison.Ordinal);
+        Assert.Contains("$transform.Move($Original.Left, $Original.Top)", resize, StringComparison.Ordinal);
+        Assert.Contains("[Math]::Abs($now.Left - $Original.Left) -le 1", resize, StringComparison.Ordinal);
+        Assert.Contains("[Math]::Abs($now.Top - $Original.Top) -le 1", resize, StringComparison.Ordinal);
+        Assert.Contains("DialogResizeCanResizeFailed;", resize, StringComparison.Ordinal);
+        Assert.Contains("DialogResizeCanMoveFailed;", resize, StringComparison.Ordinal);
+        Assert.Contains("DialogResizeFailed;", resize, StringComparison.Ordinal);
+
+        var pinned = FunctionBody(source, "function Assert-PinnedDetailHeader(");
+        Assert.Contains("$parts = Wait-ForUiOptional { Get-DialogParts } 5000", pinned,
+            StringComparison.Ordinal);
+        Assert.Contains("$scrollHost = if ($parts) { $parts.Host } else { $null }", pinned,
+            StringComparison.Ordinal);
+        Assert.Contains("(Test-ElementWithin $header $scrollHost)", pinned, StringComparison.Ordinal);
+        Assert.Contains("(Test-ElementWithin $tabs $scrollHost)", pinned, StringComparison.Ordinal);
+        Assert.Contains("$hasScroll = $scrollHost.TryGetCurrentPattern(", pinned, StringComparison.Ordinal);
+        Assert.Contains("$verticallyScrollable = $hasScroll -and $scroll.Current.VerticallyScrollable", pinned,
+            StringComparison.Ordinal);
+        Assert.Contains("[System.Windows.Automation.ScrollPattern]::NoScroll, 100", pinned, StringComparison.Ordinal);
+        Assert.Contains("$pinned = $Matches[1] -eq 'True'", pinned, StringComparison.Ordinal);
+        Assert.Contains("$viewportStatus = Wait-ForUiOptional {", pinned,
+            StringComparison.Ordinal);
+        Assert.Contains("$status = Get-DialogViewportStatus $parts", pinned,
+            StringComparison.Ordinal);
+        Assert.Contains("Assert-DialogCentered $Label $Theme $State $parts", pinned,
+            StringComparison.Ordinal);
+        Assert.Contains("if (-not $pinned)", pinned, StringComparison.Ordinal);
+        Assert.Contains("DetailDialogUnpinnedFailed;", pinned, StringComparison.Ordinal);
+        Assert.Contains(
+            "$unchangedChrome = $headerDelta -le 1 -and $tabsDelta -le 1",
+            pinned, StringComparison.Ordinal);
+        Assert.DoesNotContain("whole-body scrolling", pinned, StringComparison.Ordinal);
+
+        var cycle = FunctionBody(source, "function Assert-DetailDialogPinnedResizeCycle(");
+        var minimum = cycle.IndexOf("Assert-PinnedDetailHeader $Label $Theme 'Minimum'", StringComparison.Ordinal);
+        var original = cycle.IndexOf("$original = $window.Current.BoundingRectangle", minimum,
+            StringComparison.Ordinal);
+        var targetCall = cycle.IndexOf(
+            "$target = Get-DialogGeometryResizeTarget $original $work (Get-NativeScale).Rasterization",
+            original, StringComparison.Ordinal);
+        var skipped = cycle.IndexOf("DialogResizeSkipped; Reason=NoLargerTarget", targetCall,
+            StringComparison.Ordinal);
+        var expandedResize = cycle.IndexOf("Resize-DialogGeometryWindow 'Expanded'", minimum, StringComparison.Ordinal);
+        var expanded = cycle.IndexOf("Assert-PinnedDetailHeader $Label $Theme 'Expanded'", expandedResize,
+            StringComparison.Ordinal);
+        var minimumResize = cycle.IndexOf("Resize-DialogGeometryWindow 'Minimum'", expanded, StringComparison.Ordinal);
+        var restored = cycle.IndexOf("Assert-PinnedDetailHeader $Label $Theme 'Minimum-restored'", minimumResize,
+            StringComparison.Ordinal);
+        Assert.True(minimum >= 0 && original > minimum && targetCall > original && skipped > targetCall
+            && expandedResize > skipped && expanded > expandedResize
+            && minimumResize > expanded && restored > minimumResize,
+            "each detail dialog must record its minimum bounds, skip an impossible expansion, or check expanded and restored bounds");
+        Assert.Contains("DialogResizeMonitorFailed;", FunctionBody(
+            source, "function Get-WindowMonitorWorkRectangle("), StringComparison.Ordinal);
+
+        var journey = FunctionBody(source, "function Assert-DialogGeometryJourney {");
+        Assert.Contains("Assert-DetailDialogPinnedResizeCycle 'Container details' $theme",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("Assert-DetailDialogPinnedResizeCycle 'Image details' $theme",
+            journey, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DialogGeometryHarnessPinsGuideFocusAndCancelsTheUnavailablePullWarning()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
+        var journey = FunctionBody(source, "function Assert-DialogGeometryJourney {");
+        Assert.Contains("for ($guideAttempt = 1; $guideAttempt -le 3; $guideAttempt++)", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("Assert-FocusedId 'UserGuideExternalLink' \"$theme user guide hyperlink reached with Tab\"",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("$stillPresent.Current.Name -cne 'official WSLc setup guide, opens in your browser'",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("Assert-UserGuideHighContrastForeground $externalLink 'hyperlink text' 0 0.82 'HotTrack'",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("Assert-UserGuideHighContrastForeground $externalLink 'external-link glyph' 0.82 1 'HotTrack'",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("PASS: $theme user guide hyperlink reached with Tab and retained focus",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("without launching (open $guideAttempt).", journey, StringComparison.Ordinal);
+        var highContrast = FunctionBody(source,
+            "function Assert-UserGuideHighContrastForeground(");
+        Assert.Contains("if (-not $ExpectHighContrast) { return }", highContrast,
+            StringComparison.Ordinal);
+        Assert.Contains("[System.Drawing.SystemColors]::HotTrack", highContrast,
+            StringComparison.Ordinal);
+        Assert.Contains("[System.Drawing.SystemColors]::WindowText", highContrast,
+            StringComparison.Ordinal);
+        Assert.Contains("[PodWinSmoke.Capture]::ClosestColor", highContrast,
+            StringComparison.Ordinal);
+        Assert.Contains("MEASURED: user guide $Label high-contrast $ExpectedSystemColor",
+            highContrast, StringComparison.Ordinal);
+        Assert.Contains("observed RGB=", highContrast,
+            StringComparison.Ordinal);
+        Assert.Contains("expected RGB=", highContrast,
+            StringComparison.Ordinal);
+        Assert.Contains("$focusAtLoad.Current.AutomationId -eq 'UserGuideSections'", journey, StringComparison.Ordinal);
+        Assert.Contains("Start-Sleep -Milliseconds 500", journey, StringComparison.Ordinal);
+        Assert.Contains("$stableState = try", journey, StringComparison.Ordinal);
+        Assert.Contains("Focused = $currentItem.Current.HasKeyboardFocus", journey, StringComparison.Ordinal);
+        Assert.Contains("Selected = $selection.Current.IsSelected", journey, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "[System.Windows.Automation.Automation]::Compare($firstItem, $settled)",
+            journey, StringComparison.Ordinal);
+        var tab = journey.IndexOf("Assert-FocusedId 'UserGuideText'", StringComparison.Ordinal);
+        var shiftTab = journey.IndexOf("Send-Chord @([uint16] 0x10) ([uint16] 0x09)", tab, StringComparison.Ordinal);
+        var right = journey.IndexOf("Send-Chord ([uint16[]] @()) ([uint16] 0x27)", shiftTab, StringComparison.Ordinal);
+        Assert.True(tab >= 0 && shiftTab > tab && right > shiftTab,
+            "user guide keyboard assertions must run Tab, Shift+Tab, then Right");
+        Assert.Contains("ImageDetailsOverviewValue_Id", journey, StringComparison.Ordinal);
+        Assert.Contains("1 MB (1,048,576 bytes)", journey, StringComparison.Ordinal);
+        var viewContainer = journey.IndexOf("By-IdPrefix 'ImageUsedByView_'", StringComparison.Ordinal);
+        var containerPage = journey.IndexOf("Containers after View in Containers", viewContainer,
+            StringComparison.Ordinal);
+        var selectedFilter = journey.IndexOf("View in Containers did not select the container", containerPage,
+            StringComparison.Ordinal);
+        Assert.True(viewContainer >= 0 && containerPage > viewContainer && selectedFilter > containerPage,
+            "View in Containers must close Image details, navigate, and select the current container without a read");
+
+        var unavailable = FunctionBody(source, "function Assert-ImagePullUnavailable(");
+        Assert.Contains("Get-ResourceValue 'ImagePullDialogUnavailable.Title'", unavailable, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'ImagePullDialogUnavailable.Message'", unavailable, StringComparison.Ordinal);
+        Assert.Contains("-not $title -or -not (Test-VisibleBounds $title $windowRect)", unavailable,
+            StringComparison.Ordinal);
+        Assert.Contains("-not $message -or -not (Test-VisibleBounds $message $windowRect)", unavailable,
+            StringComparison.Ordinal);
+        Assert.Contains("($start -and -not $start.Current.IsOffscreen)", unavailable,
+            StringComparison.Ordinal);
+        Assert.Contains("($reference -and -not $reference.Current.IsOffscreen)", unavailable,
+            StringComparison.Ordinal);
+        var cancel = unavailable.IndexOf("Close-Dialog 'Pull unavailable' 'ImagesPullOpenButton'",
+            StringComparison.Ordinal);
+        var trace = unavailable.IndexOf("Assert-Calls $Calls $Trace", cancel, StringComparison.Ordinal);
+        Assert.True(cancel >= 0 && trace > cancel,
+            "Cancel must restore the opener before the no-new-dispatch assertion");
+        var openAction = unavailable.IndexOf("ImagePullOpenSessionControls", trace, StringComparison.Ordinal);
+        var openFlyout = unavailable.IndexOf("Find-VisibleSessionFlyoutElement 'SessionFlyout'", openAction,
+            StringComparison.Ordinal);
+        var noConsent = unavailable.IndexOf("if (Visible-Name 'Pull this image?')", openFlyout,
+            StringComparison.Ordinal);
+        var noDispatch = unavailable.IndexOf("Assert-Calls $Calls $Trace", noConsent, StringComparison.Ordinal);
+        Assert.True(openAction > trace && openFlyout > openAction && noConsent > openFlyout && noDispatch > noConsent,
+            "Open session controls must dismiss the warning and open the flyout without consent or dispatch");
+        var pullCall = journey.IndexOf("Assert-ImagePullUnavailable $theme 2 $trace", StringComparison.Ordinal);
+        Assert.True(pullCall >= 0 && journey.IndexOf(
+            "Select-Navigation 'NavigateContainers'", pullCall, StringComparison.Ordinal) > pullCall,
+            "the unavailable pull warning must run on Images in each theme");
+    }
+
+    [Fact]
+    public void SessionCapabilityPillIsReassertedAfterLightSwitch()
+    {
+        var source = HarnessSource.ReadSource()
+            .ReplaceLineEndings("\n");
+        var external = source.IndexOf(
+            "Save-ShellStatusScreenshots 'shell-status-connected' 'Connected · UI smoke'",
+            StringComparison.Ordinal);
+        var nextPhase = source.IndexOf(
+            "$script:phase = 'external network session action'", external,
+            StringComparison.Ordinal);
+        Assert.True(external >= 0 && nextPhase > external,
+            "the external-connected capability block must exist");
+
+        var block = source[external..nextPhase];
+        var systemAssertion = block.IndexOf(
+            "Assert-SessionFlyoutCapability `", StringComparison.Ordinal);
+        var light = block.IndexOf("Assert-SessionFlyoutCapabilityInLight `", systemAssertion,
+            StringComparison.Ordinal);
+        var screenshot = block.IndexOf(
+            "'session-flyout-capability-light'", light,
+            StringComparison.Ordinal);
+        var lightProof = FunctionBody(
+            source, "function Assert-SessionFlyoutCapabilityInLight(");
+        var lightSwitch = lightProof.IndexOf(
+            "Set-DialogAppearance 'Light'", StringComparison.Ordinal);
+        var lightAssertion = lightProof.IndexOf(
+            "Assert-SessionFlyoutCapability $Badge $Capability $Guidance", lightSwitch,
+            StringComparison.Ordinal);
+        var settled = lightProof.IndexOf(
+            "Wait-ForSessionFlyoutToSettle", lightAssertion, StringComparison.Ordinal);
+        var capture = lightProof.IndexOf(
+            "Save-HoverTooltipScreenshot $ScreenshotName", settled, StringComparison.Ordinal);
+        var restore = lightProof.IndexOf(
+            "Set-DialogAppearance $priorAppearance", capture, StringComparison.Ordinal);
+        Assert.True(
+            systemAssertion >= 0 &&
+            light > systemAssertion &&
+            screenshot > light &&
+            lightSwitch >= 0 &&
+            lightAssertion > lightSwitch &&
+            settled > lightAssertion &&
+            capture > settled &&
+            restore > capture,
+            "the external-connected block must assert in the system theme, switch to Light, " +
+            "reassert, wait for settled bounds, capture the open flyout, and restore the prior theme");
+    }
+}
