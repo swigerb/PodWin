@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using PodWin.McpServer;
@@ -83,7 +83,7 @@ public sealed class DocsContractTests
     public void KillSwitchDocsDescribeCancelAndConfirmActionsNotAConsentDialog()
     {
         var development = Flat(Read("docs", "development.rst"));
-        var harness = Read("tools", "Test-Startup.ps1");
+        var harness = HarnessSource.ReadSource();
 
         Assert.Contains("leaves the focused Kill Switch action uninvoked or cancels it", development);
         Assert.Contains("confirms exactly that row by keyboard", development);

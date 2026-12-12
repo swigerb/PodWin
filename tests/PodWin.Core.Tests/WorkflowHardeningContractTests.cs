@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Text.RegularExpressions;
 
 namespace PodWin.Core.Tests;
@@ -146,7 +146,7 @@ public sealed class WorkflowHardeningContractTests
     [Fact]
     public void FocusOwnerDetailsIncludeProcessNamePidAndTitle()
     {
-        var script = SourceTree.Read(@"tools\Test-Startup.ps1")
+        var script = HarnessSource.ReadSource()
             .ReplaceLineEndings("\n");
         Assert.Contains(
             "Get-Process -Id $otherPid -ErrorAction SilentlyContinue",
@@ -163,7 +163,7 @@ public sealed class WorkflowHardeningContractTests
     [Fact]
     public void FocusOwnerDetailsRejectMutantThatDropsNameAndPid()
     {
-        var script = SourceTree.Read(@"tools\Test-Startup.ps1")
+        var script = HarnessSource.ReadSource()
             .ReplaceLineEndings("\n");
         var mutated = script.Replace(
             "return \"Process=other; OtherProcess=$otherProcessName; OtherPid=$otherPid; OtherTitle=$otherTitle\"",

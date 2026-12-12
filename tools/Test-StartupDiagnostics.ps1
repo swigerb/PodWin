@@ -112,7 +112,29 @@ try {
     function Invoke-FakeStart { $script:calls++; $info }
     Assert ([object]::ReferenceEquals((Invoke-StartupProcess $info), $info)) 'Success returns unchanged without diagnostics'
 
-    $smoke = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Test-Startup.ps1'))
+    $smokeRoot = Join-Path $PSScriptRoot 'Test-Startup.ps1'
+    $smokeRootText = [IO.File]::ReadAllText($smokeRoot)
+    $includePattern = '(?m)^\. \(Join-Path \$PSScriptRoot ''(?<part>Test-Startup\.[A-Za-z0-9]+\.ps1)''\)\r?\n'
+    $smokeParts = @()
+    $smokeBuilder = [Text.StringBuilder]::new($smokeRootText.Length)
+    $smokePosition = 0
+    foreach ($includeMatch in [regex]::Matches($smokeRootText, $includePattern)) {
+        [void]$smokeBuilder.Append($smokeRootText, $smokePosition, $includeMatch.Index - $smokePosition)
+        $partName = $includeMatch.Groups['part'].Value
+        $partPath = Join-Path $PSScriptRoot $partName
+        if (-not (Test-Path -LiteralPath $partPath -PathType Leaf)) {
+            throw "Harness include part is missing: $partName"
+        }
+        $partText = [IO.File]::ReadAllText($partPath)
+        if (-not $partText.EndsWith("`n")) {
+            throw "Harness include part lacks a final newline: $partName"
+        }
+        [void]$smokeBuilder.Append($partText)
+        $smokePosition = $includeMatch.Index + $includeMatch.Length
+        $smokeParts += $partPath
+    }
+    [void]$smokeBuilder.Append($smokeRootText, $smokePosition, $smokeRootText.Length - $smokePosition)
+    $smoke = $smokeBuilder.ToString()
     Assert ($smoke.Contains('$process = Invoke-StartupProcess $startInfo')) 'Smoke uses diagnostic launch wrapper'
     Assert ($smoke.Contains('exit 1')) 'Smoke preserves failure exit'
     Assert ($smoke.Contains("Environment = 'EnvironmentPageReady'")) 'Environment destination waits for its readiness AutomationId'
@@ -123,8 +145,8 @@ try {
         'Environment navigation invokes its content oracle'
 
     Add-Type -AssemblyName WindowsBase
-    $smokeAst = [Management.Automation.Language.Parser]::ParseFile(
-        (Join-Path $PSScriptRoot 'Test-Startup.ps1'), [ref]$tokens, [ref]$errors)
+    $smokeAst = [Management.Automation.Language.Parser]::ParseInput(
+        $smoke, [ref]$tokens, [ref]$errors)
     Assert ($errors.Count -eq 0) 'Native oracle script parses'
     # Execute only the real finalizer with fake process/UIA boundaries; never launch the app.
     $finalizer = @($smokeAst.EndBlock.Statements | Where-Object {
@@ -828,9 +850,12 @@ function Invoke-StartupProcess([System.Diagnostics.ProcessStartInfo] $StartInfo)
 $process = Invoke-StartupProcess $startInfo
 '@
     Assert ([regex]::Matches($smoke, [regex]::Escape($launchCall)).Count -eq 1) 'Smoke has one launch call to replace for the fake'
-    [IO.File]::WriteAllText($smokePath, $smoke.Replace($launchCall, $fakeLaunch))
+    [IO.File]::WriteAllText($smokePath, $smokeRootText.Replace($launchCall, $fakeLaunch))
     Copy-Item -LiteralPath $helper -Destination (Join-Path $scratch 'StartupDiagnostics.ps1')
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Test-UiSmokePayload.ps1') -Destination $scratch
+    foreach ($smokePart in $smokeParts) {
+        Copy-Item -LiteralPath $smokePart -Destination $scratch
+    }
     Add-Type -TypeDefinition 'internal class NativeSmokeRuntime {}' -OutputAssembly (Join-Path $scratch 'PodWin.dll')
 
     $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'

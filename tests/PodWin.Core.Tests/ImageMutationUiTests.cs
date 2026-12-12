@@ -586,7 +586,7 @@ public sealed class ImageMutationUiTests
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
-        start.Environment["PODWIN_HARNESS"] = Path.Combine(SourceTree.Root(), @"tools\Test-Startup.ps1");
+        start.Environment["PODWIN_HARNESS"] = HarnessSource.ExpandedSourcePath();
         foreach (var argument in new[]
         {
             "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script

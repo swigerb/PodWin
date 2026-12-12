@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -87,13 +87,13 @@ public sealed class NativeSmokeLabelFitTests
 
         AssertLf199NormalizedHash(probeSource, "public static void Attach",
             "    public static void AttachAll", "CFF80EE258580B6CBEB4D0A391F330F5D4EA7FB7BE5C059BA8B282863AA1163F");
-        AssertLf199NormalizedHash(SourceTree.Read(@"tools\Test-Startup.ps1"),
+        AssertLf199NormalizedHash(HarnessSource.ReadSource(),
             "function Find-DescendantByIdPrefix", "function By-IdPrefix",
             "349BA2C6B2C3A08C28AC5298DAD65CB90CF13B915669A7FD36D51C25482BD7B9");
-        AssertLf199NormalizedHash(SourceTree.Read(@"tools\Test-Startup.ps1"),
+        AssertLf199NormalizedHash(HarnessSource.ReadSource(),
             "function Assert-NativeSmokeTextLayoutProbe(", "function Assert-NativeSmokeTextElementFits(",
             "F82ECF526FDA4938BEDAA9C81595E83BC03C37EF48187DC5342B6D69EF44ACAC");
-        AssertLf199NormalizedHash(SourceTree.Read(@"tools\Test-Startup.ps1"),
+        AssertLf199NormalizedHash(HarnessSource.ReadSource(),
             "function Assert-NativeSmokeTextElementFits(", "function Assert-ContainerOverviewAlignment",
             "F01384B6DA57ED19F4C4B58AABCD0193C1CD64E1D9C7F0EDA462208FC93E3648");
         AssertLf199NormalizedHash(probeSource, "public static void AttachAll",
@@ -286,7 +286,7 @@ public sealed class NativeSmokeLabelFitTests
 
     private static async Task<HarnessAnalysis> ReadHarnessAnalysisAsync()
     {
-        var scriptPath = Path.Combine(SourceTree.Root(), "tools", "Test-Startup.ps1");
+        var scriptPath = HarnessSource.ExpandedSourcePath();
         var script = $$"""
             $tokens = $null
             $errors = $null

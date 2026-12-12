@@ -25,7 +25,7 @@
     <None Update="Fixtures\*.yaml" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Fixtures\*.hex" CopyToOutputDirectory="PreserveNewest" />
     <None Update="NativeSmoke\FocusedElementAudit.ps1" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\tools\StartupDiagnostics.ps1;..\..\tools\Test-StartupDiagnostics.ps1;..\..\tools\Test-Startup.ps1;..\..\tools\Test-UiSmokePayload.ps1;..\..\tools\New-PseudoLocale.ps1"
+    <None Include="..\..\tools\StartupDiagnostics.ps1;..\..\tools\Test-StartupDiagnostics.ps1;..\..\tools\Test-Startup.ps1;..\..\tools\Test-Startup.*.ps1;..\..\tools\Test-UiSmokePayload.ps1;..\..\tools\New-PseudoLocale.ps1"
           Link="StartupDiagnostics\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\PodWin.App\Strings\en-US\Resources.resw" Link="Localization\Resources.resw" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\PodWin.App\ComposePage.xaml" Link="Localization\ComposePage.xaml" CopyToOutputDirectory="PreserveNewest" />

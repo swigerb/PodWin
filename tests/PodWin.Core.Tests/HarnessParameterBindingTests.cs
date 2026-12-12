@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Text.Json;
 
 namespace PodWin.Core.Tests;
@@ -268,8 +268,7 @@ public sealed class HarnessParameterBindingTests
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
-        start.Environment["PODWIN_HARNESS"] = Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+        start.Environment["PODWIN_HARNESS"] = HarnessSource.ExpandedOutputPath();
         start.Environment["PODWIN_BINDING_CASES"] = JsonSerializer.Serialize(cases);
         foreach (var argument in new[]
         {
@@ -364,8 +363,7 @@ public sealed class HarnessParameterBindingTests
                 RedirectStandardOutput = true,
                 RedirectStandardError = true
             };
-            start.Environment["PODWIN_HARNESS"] = Path.Combine(
-                AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+            start.Environment["PODWIN_HARNESS"] = HarnessSource.ExpandedOutputPath();
             start.Environment["PODWIN_BINDING_MATRIX"] = JsonSerializer.Serialize(cases);
             foreach (var argument in new[]
             {
@@ -441,7 +439,7 @@ public sealed class HarnessParameterBindingTests
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
-        start.Environment["PODWIN_HARNESS"] = FindSourceFile("tools", "Test-Startup.ps1");
+        start.Environment["PODWIN_HARNESS"] = HarnessSource.ExpandedSourcePath();
         foreach (var argument in new[]
         {
             "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script

@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -18,7 +18,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void AssertFocusedIdRetriesTornDownElementsAndPreservesTimeoutFailure()
     {
-        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var source = HarnessSource.ReadSource().ReplaceLineEndings("\n");
         var function = FunctionBody(source, "function Assert-FocusedId(");
         var normalizedFunction = NormalizeWhitespace(function);
         Assert.True(
@@ -68,7 +68,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void NativeSmokeDialogOpenersExistInXamlOrCodeBehindAllowlist()
     {
-        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var source = HarnessSource.ReadSource().ReplaceLineEndings("\n");
         var xamlIds = Directory.EnumerateFiles(RepoFile("src", "PodWin.App"), "*.xaml",
                 SearchOption.AllDirectories)
             .SelectMany(path => Regex.Matches(
@@ -96,8 +96,7 @@ public sealed class NativeSmokeRuntimeTests
         {
             ImageRowKeys.ActionsPrefix
         };
-        var testSource = File.ReadAllText(RepoFile(
-            "tests", "PodWin.Core.Tests", "NativeSmokeRuntimeTests.cs")).ReplaceLineEndings("\n");
+        var testSource = HarnessSource.ReadNativeSmokeRuntimeTestsSource().ReplaceLineEndings("\n");
         var allowlistStart = testSource.IndexOf(
             "var codeBehindAllowlist = new HashSet<string>", StringComparison.Ordinal);
         var allowlistEnd = testSource.IndexOf("var openerPattern =", allowlistStart,
@@ -125,7 +124,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public async Task ContainerCreatedUsesRawHelpTextAndIso8601Assertion()
     {
-        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var source = HarnessSource.ReadSource().ReplaceLineEndings("\n");
         var created = source.IndexOf(
             "$rawCreated = $created.Current.HelpText", StringComparison.Ordinal);
         var assertion = source.IndexOf(
@@ -185,7 +184,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public async Task ContainerOverviewScrollRevealExposesRuntimeNameOnlyAfterScroll()
     {
-        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var source = HarnessSource.ReadSource().ReplaceLineEndings("\n");
         Assert.Contains(
             "Resolve-OverviewElement { By-Id $rows[$row][0] } $card",
             source,
@@ -215,7 +214,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void ContainerOverviewScrollRevealStepsVirtualizedRowsAndRequeriesEachPosition()
     {
-        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var source = HarnessSource.ReadSource().ReplaceLineEndings("\n");
         var resolver = FunctionBody(source, "function Resolve-OverviewElement(");
 
         Assert.Contains(
@@ -260,7 +259,7 @@ public sealed class NativeSmokeRuntimeTests
             Assert.Empty(runtimeEvent.Actor.Attributes);
         });
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+            HarnessSource.ExpandedOutputPath()));
         Assert.Contains("--native-smoke-events", source, StringComparison.Ordinal);
         var journey = FunctionBody(source, "function Assert-EventsJourney {");
         Assert.Contains("Assert-FocusedId 'SessionEventsList'", journey, StringComparison.Ordinal);
@@ -328,7 +327,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void EnvironmentNativeJourneyPinsCapabilityRowsAndZeroCallCopy()
     {
-        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+        var script = HarnessSource.ReadSource()
             .ReplaceLineEndings("\n");
         var journey = FunctionBody(script, "function Assert-EnvironmentActions {");
         var expectations = FunctionBody(script,
@@ -353,7 +352,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void NativeSmokeHarnessPinsOwnedElementFallbackAndCapabilityBuildList()
     {
-        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+        var script = HarnessSource.ReadSource()
             .ReplaceLineEndings("\n");
         var helper = FunctionBody(script, "function Test-PodWinOwnedElement(");
         var helperTail = helper.IndexOf("\n}\n", helper.IndexOf("return $false", StringComparison.Ordinal),
@@ -540,7 +539,7 @@ public sealed class NativeSmokeRuntimeTests
     public async Task NativeSmokeOwnedElementHelperPropagatesPipelineStoppedAndReportsFailures()
     {
         var helper = FunctionBody(
-            File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n"),
+            HarnessSource.ReadSource().ReplaceLineEndings("\n"),
             "function Test-PodWinOwnedElement(");
         Assert.Equal(2, Regex.Count(
             helper,
@@ -612,7 +611,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public async Task NativeSmokeCapabilityRowsExecuteQualifiedSelectionByHostBuild()
     {
-        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+        var script = HarnessSource.ReadSource()
             .ReplaceLineEndings("\n");
         var expectationFunction = FunctionBody(script,
             "function Get-EnvironmentCapabilityExpectations([int] $HostBuild, [System.Runtime.InteropServices.Architecture] $HostArchitecture) {");
@@ -682,7 +681,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void NativeSmokeFailureDiagnosticPinsInnermostExceptionTypeWithoutMessage()
     {
-        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+        var script = HarnessSource.ReadSource()
             .ReplaceLineEndings("\n");
         var innermostStart = script.IndexOf("$innermostException = $failure.Exception",
             StringComparison.Ordinal);
@@ -731,7 +730,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void NativeSmokeImageTagJourneyIsPinned()
     {
-        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+        var script = HarnessSource.ReadSource()
             .ReplaceLineEndings("\n");
 
         Assert.Contains("[switch] $ImageTag", script, StringComparison.Ordinal);
@@ -778,7 +777,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void ContainerActionNativeJourneyCancelsStopAndDeleteWithDefaultOffOptions()
     {
-        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+        var script = HarnessSource.ReadSource()
             .ReplaceLineEndings("\n");
 
         Assert.Contains("[switch] $ContainerActions", script, StringComparison.Ordinal);
@@ -836,7 +835,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void ContainerStartNativeJourneyIsPinnedToRowAndDetailsStart()
     {
-        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+        var script = HarnessSource.ReadSource()
             .ReplaceLineEndings("\n");
 
         Assert.Contains("[switch] $ContainerStart", script, StringComparison.Ordinal);
@@ -866,7 +865,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void ResourceUsageNativeJourneyPinsOpenCancelReadAndRefreshDispatches()
     {
-        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+        var script = HarnessSource.ReadSource()
             .ReplaceLineEndings("\n");
         var journey = FunctionBody(script, "function Assert-OwnedSessionJourney {");
 
@@ -884,7 +883,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void MinimumSizeFirstRunCardPinsPostResizeAndKeyboardReachabilityEvidence()
     {
-        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+        var script = HarnessSource.ReadSource()
             .ReplaceLineEndings("\n");
         var lines = script.Split('\n');
         var screenshot = Array.FindIndex(lines,
@@ -1032,7 +1031,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void MinimumSizeAgentSandboxesPinsStrictEmptyStateFoldCheck()
     {
-        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+        var script = HarnessSource.ReadSource()
             .ReplaceLineEndings("\n");
         var screenshot = script.IndexOf(
             "Save-DetailsScreenshot \"agentsandboxes-mcp-unavailable-$mcpTheme\"",
@@ -1069,7 +1068,7 @@ public sealed class NativeSmokeRuntimeTests
     public void NativeSmokeExercisesClearFiltersAndRestoresFilterFocus(
         string actionId, string filterId, string query)
     {
-        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+        var script = HarnessSource.ReadSource()
             .ReplaceLineEndings("\n");
 
         Assert.Contains($"Invoke-Button '{actionId}'", script, StringComparison.Ordinal);
@@ -1092,7 +1091,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void NativeSmokeFilterLookupsResolveLocalizedAccessibleNames()
     {
-        var script = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+        var script = HarnessSource.ReadSource()
             .ReplaceLineEndings("\n");
         var hardCodedNames = Regex.Matches(
                 script,
@@ -1247,7 +1246,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal("Operation failed", notice.Value.Title);
         Assert.Equal("WSLc reported a failure. Its outcome is unknown. Refresh the exact session before deciding whether to retry.",
             notice.Value.Message);
-        var harness = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+        var harness = HarnessSource.ReadOutput();
         Assert.Contains("Wait-ForUi { Visible-Name 'Operation failed' } 'visible failure notice'", harness);
         Assert.Contains("Assert-VisibleBounds (By-Name 'Operation failed')", harness);
     }
@@ -1330,7 +1329,7 @@ public sealed class NativeSmokeRuntimeTests
     public void VolumeHarnessPinsClearAndReconnectStateBeforeAnotherRefresh()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+            HarnessSource.ExpandedOutputPath()));
         source = source.ReplaceLineEndings("\n");
         var journey = FunctionBody(source, "function Assert-VolumesJourney {");
         var reveal = journey.IndexOf("Invoke-Button 'VolumeDetailsReveal'", StringComparison.Ordinal);
@@ -1449,7 +1448,7 @@ public sealed class NativeSmokeRuntimeTests
     public void HarnessH2cPinsDarkAlignmentAndPseudoLocaleLogsEvidence()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
         var volumes = FunctionBody(source, "function Assert-VolumesJourney {");
         Assert.Contains("H2cVolumesDarkLayoutFailed", volumes, StringComparison.Ordinal);
@@ -1672,7 +1671,7 @@ public sealed class NativeSmokeRuntimeTests
     public void ScaleAwarePageAndDialogScrollContractsUseViewportWaits()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
 
         var waitVisible = FunctionBody(source, "function Wait-VisiblePageContent(");
         Assert.Contains("Scroll-ElementIntoView", waitVisible, StringComparison.Ordinal);
@@ -1876,7 +1875,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public async Task FocusBorderSyntheticPixelsAreScaleAwareAndMutationSensitive()
     {
-        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var source = HarnessSource.ReadSource().ReplaceLineEndings("\n");
         Assert.Contains(
             "int ring = (int)System.Math.Ceiling((2.0 + 2.0) * rasterizationScale) + 1;",
             source,
@@ -2011,7 +2010,7 @@ public sealed class NativeSmokeRuntimeTests
     public void EnvironmentHarnessCoversDiscoverAndPerSessionConsentCancellation()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var actions = FunctionBody(source, "function Assert-EnvironmentActions {");
 
         Assert.Contains("EnvironmentCapability_DiscoveryInventory", actions);
@@ -2036,7 +2035,7 @@ public sealed class NativeSmokeRuntimeTests
     public void OwnedSessionHarnessPinsConnectedEnvironmentDiscoveryState()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var owned = FunctionBody(source, "function Assert-OwnedSessionJourney {");
 
         Assert.Contains("$connectedDiscover.Current.Name -cne 'Retry discovery'", owned);
@@ -2052,7 +2051,7 @@ public sealed class NativeSmokeRuntimeTests
     public void ContainerCountWaitsOutsideTheBoundedControlsViewport()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+            HarnessSource.ExpandedOutputPath()));
         Assert.Contains(
             "Wait-ContainerCaption '1 of 1 container' 'successful one-container count'",
             source,
@@ -2117,7 +2116,7 @@ public sealed class NativeSmokeRuntimeTests
     public void DefaultToolbarKeepsTheSingleRowGateAt100PercentOnly()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
         Assert.Contains("$toolbarScale.Text -le 1 -and $toolbarSpread -gt 4", source,
             StringComparison.Ordinal);
@@ -2134,7 +2133,7 @@ public sealed class NativeSmokeRuntimeTests
     public void ContainerSelectionSmokeUsesInspectorMarkersInsteadOfSingleSelectionCount()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
 
         Assert.DoesNotContain("'1 selected'", source, StringComparison.Ordinal);
@@ -2192,7 +2191,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public async Task TextFitDecisionFailsClosedForInvalidAndOverflowingRanges()
     {
-        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var source = HarnessSource.ReadSource().ReplaceLineEndings("\n");
         Assert.Contains("TextFitFailed; ElementLeft={0:0.000000}", source, StringComparison.Ordinal);
         Assert.DoesNotContain("RawRange={2}", source, StringComparison.Ordinal);
         Assert.Contains("MoveEndpointByUnit", source, StringComparison.Ordinal);
@@ -2266,7 +2265,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public async Task TextElementCallerReproducesShortMoveCounterexampleAndFailsClosed()
     {
-        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var source = HarnessSource.ReadSource().ReplaceLineEndings("\n");
         Assert.Contains("ExpandToEnclosingUnit", source, StringComparison.Ordinal);
         Assert.Contains("MoveEndpointByUnit", source, StringComparison.Ordinal);
         Assert.Contains("[System.Windows.Automation.Text.TextUnit]::Line", source, StringComparison.Ordinal);
@@ -2487,14 +2486,14 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void TextPatternRangeFakeMethodSetMatchesRealApiShape()
     {
-        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var source = HarnessSource.ReadSource().ReplaceLineEndings("\n");
         Assert.DoesNotContain("$lineRange.Collapse(", source, StringComparison.Ordinal);
         Assert.Contains("ExpandToEnclosingUnit", source, StringComparison.Ordinal);
         Assert.Contains("MoveEndpointByUnit", source, StringComparison.Ordinal);
         Assert.Contains("MoveEndpointByRange", source, StringComparison.Ordinal);
         Assert.Contains("GetBoundingRectangles", source, StringComparison.Ordinal);
 
-        var testSource = File.ReadAllText(RepoFile("tests", "PodWin.Core.Tests", "NativeSmokeRuntimeTests.cs")).ReplaceLineEndings("\n");
+        var testSource = HarnessSource.ReadNativeSmokeRuntimeTestsSource().ReplaceLineEndings("\n");
         Assert.Contains("Add-Member ScriptMethod Clone", testSource, StringComparison.Ordinal);
         Assert.Contains("Add-Member ScriptMethod ExpandToEnclosingUnit", testSource, StringComparison.Ordinal);
         Assert.Contains("Add-Member ScriptMethod Move", testSource, StringComparison.Ordinal);
@@ -2578,7 +2577,7 @@ public sealed class NativeSmokeRuntimeTests
     public void MinimumDisplayPreflightCoversOnlyTheDocumentedLargeJourneys()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var preflight = FunctionBody(source, "function Assert-MinimumDisplay(");
         Assert.Contains("$monitor = Get-WindowMonitorRectangle $WindowHandle", preflight,
             StringComparison.Ordinal);
@@ -2627,7 +2626,7 @@ public sealed class NativeSmokeRuntimeTests
     public void LargeInventoryUsesStrictChecksOnlyForFullyVisibleRealizedRows()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+            HarnessSource.ExpandedOutputPath()));
         var journey = FunctionBody(source, "function Assert-LargeInventory {");
 
         Assert.Contains("$realizedRows = Wait-ForUi {", journey, StringComparison.Ordinal);
@@ -2682,7 +2681,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void FooterSnapshotHarnessPinsNativeSmokeCountsSeparatorsAndSanitizedFailure()
     {
-        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var source = HarnessSource.ReadSource().ReplaceLineEndings("\n");
         var assertion = FunctionBody(source, "function Assert-FooterSnapshotText(");
 
         Assert.Contains("By-Id 'SnapshotText'", assertion, StringComparison.Ordinal);
@@ -2875,7 +2874,7 @@ public sealed class NativeSmokeRuntimeTests
     public void HoverTooltipUsesOneBoundedRetryAndSanitizedFailureDiagnostic()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var start = source.IndexOf(
             "Set-PointerPosition $centerX $centerY", StringComparison.Ordinal);
         var end = source.IndexOf(
@@ -2950,7 +2949,7 @@ public sealed class NativeSmokeRuntimeTests
     public void HoverTooltipResetUsesThePointerResetPointHelper()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var reset = source.IndexOf("# Move away from the button, then wait for the tooltip to close before the next step.",
             StringComparison.Ordinal);
         var end = source.IndexOf(
@@ -2983,7 +2982,7 @@ public sealed class NativeSmokeRuntimeTests
     public void InvokeButtonPopupWaitPinsVisibilityAndOwnedSessionDeleteCallSite()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var invokeButton = FunctionBody(source, "function Invoke-Button(");
         var popup = invokeButton.IndexOf("if ($isPopup) {", StringComparison.Ordinal);
         var popupWait = invokeButton.IndexOf("$button = Wait-ForUi {", popup, StringComparison.Ordinal);
@@ -3031,7 +3030,7 @@ public sealed class NativeSmokeRuntimeTests
     public void NavigationSelectionsWaitAfterThemeSwitchAndDialogReRealization()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var selectNavigation = FunctionBody(source, "function Select-Navigation(");
         var wait = selectNavigation.IndexOf("$null = Wait-ForUi {", StringComparison.Ordinal);
         var confirmed = selectNavigation.IndexOf(
@@ -3173,7 +3172,7 @@ public sealed class NativeSmokeRuntimeTests
     public async Task SettingsAppearanceWaitsForLateLayoutResetBeforeContinuing()
     {
         var harnessPath = Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+            HarnessSource.ExpandedOutputPath());
         var source = File.ReadAllText(harnessPath);
         var setAppearance = FunctionBody(source, "function Set-DialogAppearance([string] $Theme) {");
         Assert.Contains("Wait-ForSettingsLayoutToSettle", setAppearance, StringComparison.Ordinal);
@@ -3340,7 +3339,7 @@ public sealed class NativeSmokeRuntimeTests
             start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
             start.Environment["GIT_CONFIG_GLOBAL"] = "NUL";
             start.Environment["PODWIN_HARNESS"] = Path.Combine(
-                AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+                HarnessSource.ExpandedOutputPath());
             start.Environment["PODWIN_EXPECT_HEAD_FAILURE"] =
                 expectExplicitFailure ? "true" : "false";
             start.Environment["PODWIN_PREFER_GIT"] = preferGit ? "true" : "false";
@@ -3448,7 +3447,7 @@ public sealed class NativeSmokeRuntimeTests
     public void MinimumSettingsAboutGateRequiresExpansionToRevealSetupLinkWithoutScrolling()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var visible = FunctionBody(source,
             "function Assert-AboutSetupVisibleWithoutScroll(");
         Assert.Contains("Wait-ForAboutRevealElement 'AboutWslcSetupLink'", visible,
@@ -3563,7 +3562,7 @@ public sealed class NativeSmokeRuntimeTests
     public async Task SettingsLayoutSettleScalesTimeoutAndResetsForScrollChangesBeyondTolerance()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+            HarnessSource.ExpandedOutputPath()));
         var settle = FunctionBody(source, "function Wait-ForSettingsLayoutToSettle(");
         Assert.Contains("$MaximumMilliseconds * $textScale", settle, StringComparison.Ordinal);
 
@@ -3886,7 +3885,7 @@ public sealed class NativeSmokeRuntimeTests
             document.RootElement.GetProperty("Failure").GetString());
 
         var source = await File.ReadAllTextAsync(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+            HarnessSource.ExpandedOutputPath()));
         Assert.Contains(
             "[System.Windows.Automation.AutomationElement] $Element",
             FunctionBody(source, "function Test-VisibleBounds("),
@@ -4016,7 +4015,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal(0, document.RootElement.GetProperty("UnreadableChecks").GetInt32());
 
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var close = FunctionBody(source, "function Close-Dialog(");
         var wait = close.IndexOf(
             "$openerState = Wait-DialogOpenerState", StringComparison.Ordinal);
@@ -4094,7 +4093,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Empty(document.RootElement.GetProperty("UnsafeDiagnosticWrites").EnumerateArray());
 
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         Assert.DoesNotMatch(@"\(By-Id\s+[^)\r\n]+\)\.(?:Current|GetCurrentPattern)", source);
         Assert.DoesNotMatch(
             @"(?m)^.*Write-Host.*(?:PASS|MEASURED):.*\bBy-Id\b.*$", source);
@@ -4375,7 +4374,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal(1, document.RootElement.GetProperty("ButtonInvokes").GetInt32());
 
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+            HarnessSource.ExpandedOutputPath()));
         foreach (var function in new[]
                  {
                      "Find-DescendantByIdPrefix(", "Find-SessionFlyoutCondition(",
@@ -4479,7 +4478,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.False(document.RootElement.GetProperty("Other").GetBoolean());
 
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var classifier = FunctionBody(source, "function Test-UiElementUnavailable(");
         Assert.Contains("[System.Windows.Automation.ElementNotAvailableException]", classifier,
             StringComparison.Ordinal);
@@ -4530,7 +4529,7 @@ public sealed class NativeSmokeRuntimeTests
     public void RefreshRetentionWaitsForTheInventoryListBeforeReadingItsPattern()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var body = FunctionBody(source, "function Assert-RefreshRetention(");
         var wait = body.IndexOf(
             "$list = Wait-ForUi { By-Id $ListId } \"$ListId inventory list before refresh retention\"",
@@ -4586,7 +4585,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal(0, document.RootElement.GetProperty("Offset").GetInt32());
 
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+            HarnessSource.ExpandedOutputPath()));
         var stable = FunctionBody(source, "function Wait-ForStableOffset(");
         Assert.Contains(
             "if ($stable) { [pscustomobject]@{ Offset = $offset } }", stable,
@@ -4675,7 +4674,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.DoesNotContain("Private document", run.Output, StringComparison.Ordinal);
 
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         Assert.Contains("Format-FocusedElementFailureDetails $actual",
             FunctionBody(source, "function Assert-FocusedId("), StringComparison.Ordinal);
         Assert.Contains("Format-FocusedElementFailureDetails $focused",
@@ -5555,7 +5554,7 @@ public sealed class NativeSmokeRuntimeTests
     public void RetainedReusableHarnessRequiresExitWithinTenSecondsAndNeverConfirms()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         Assert.Contains(".PARAMETER RetainedReusableCancelRaceClose", source,
             StringComparison.Ordinal);
         Assert.Contains("The close must be remembered, resume after the", source,
@@ -5624,7 +5623,7 @@ public sealed class NativeSmokeRuntimeTests
     public void ImageMutationHarnessScenariosUseResolverAndRunAlone()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
 
         Assert.Contains("\n    [switch] $ImageRemove,", source, StringComparison.Ordinal);
@@ -5649,7 +5648,7 @@ public sealed class NativeSmokeRuntimeTests
     public void AltF4CloseHarnessPinsForegroundKeyboardConsentAndCleanExits()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         Assert.Contains(".PARAMETER AltF4Close", source, StringComparison.Ordinal);
         Assert.Contains("if ($AltF4Close -and $Maximize)", source, StringComparison.Ordinal);
         Assert.DoesNotMatch(@"if \(\$AltF4Close\) \{ \$startInfo\.Arguments", source);
@@ -6059,7 +6058,7 @@ public sealed class NativeSmokeRuntimeTests
     public void KeyboardInfoFlyoutsKeepFocusReachabilityAndDispatchContractsInTheHarness()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var helper = FunctionBody(source, "function Assert-InfoFlyoutKeyboard(");
         Assert.Contains("Current.IsKeyboardFocusable", helper, StringComparison.Ordinal);
         Assert.Contains("Send-Chord ([uint16[]] @()) ([uint16] 0x0D)", helper, StringComparison.Ordinal);
@@ -6254,7 +6253,7 @@ public sealed class NativeSmokeRuntimeTests
     public void AgentSandboxesHarnessCoversKeyboardFocusAndTheLogsShortcut()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.AgentSandboxesPopulatedArgument}'";
         var preflight = source.IndexOf("'Test-UiSmokePayload.ps1')", StringComparison.Ordinal);
         var selection = source.IndexOf(argument, StringComparison.Ordinal);
@@ -6339,7 +6338,7 @@ public sealed class NativeSmokeRuntimeTests
     public void DefaultAgentSandboxesJourneyOpensTheBoundedMcpSetupGuideWithoutDispatch()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var journey = FunctionBody(source, "function Assert-AgentSandboxesSetupGuideJourney {");
 
         Assert.Contains("By-Id 'AgentSandboxesMcpSetupGuideLink'", journey, StringComparison.Ordinal);
@@ -6359,7 +6358,7 @@ public sealed class NativeSmokeRuntimeTests
     public void AccessKeyTipHarnessChecksWin32PopupBoundsAndRightToLeft()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
 
         Assert.Contains("EnumWindowsProc", source, StringComparison.Ordinal);
         Assert.Contains("VisibleTopLevelWindows", source, StringComparison.Ordinal);
@@ -6387,7 +6386,7 @@ public sealed class NativeSmokeRuntimeTests
     public void AccessKeyTipHarnessMatchesShellAndSettingsAccessKeys()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var shell = XDocument.Load(RepoFile("src", "PodWin.App", "MainWindow.xaml"));
         var expected = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -6428,7 +6427,7 @@ public sealed class NativeSmokeRuntimeTests
     public void AgentSandboxKillHarnessPinsItsArgumentCancelAndExactStopOnlyTrace()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
         var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.AgentSandboxesKillArgument}'";
         Assert.Contains("if ($AgentSandboxKill -and $Maximize)", source, StringComparison.Ordinal);
@@ -6495,7 +6494,7 @@ public sealed class NativeSmokeRuntimeTests
     public void AgentSandboxMcpEnableHarnessPinsConsentPerLaunchAndExactTrace()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
         var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.AgentSandboxesMcpEnableArgument}'";
         Assert.Contains("if ($AgentSandboxMcpEnable -and $Maximize)", source,
@@ -6644,7 +6643,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("runtime.RecordRetainedSandboxMutation(\"acquire\"", fixture, StringComparison.Ordinal);
         Assert.Contains("runtime.RecordRetainedSandboxMutation(\"delete\"", fixture, StringComparison.Ordinal);
 
-        var source = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+        var source = HarnessSource.ReadOutput()
             .ReplaceLineEndings("\n");
         Assert.Contains("if ($RetainedStorage -and $Maximize)", source, StringComparison.Ordinal);
         var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.RetainedSandboxStorageArgument}'";
@@ -6728,7 +6727,7 @@ public sealed class NativeSmokeRuntimeTests
     public async Task TypedParameterCaseShadowContractRejectsTheSentinelRegression()
     {
         var sourcePath = Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+            HarnessSource.ExpandedOutputPath());
         var source = await File.ReadAllTextAsync(sourcePath);
         const string fixedTarget =
             "$sentinelElement = Wait-VisiblePageContent $Destination $Sentinel";
@@ -6927,7 +6926,7 @@ public sealed class NativeSmokeRuntimeTests
     public async Task JourneyPhaseContractRejectsFunctionLocalPhaseMutation()
     {
         var sourcePath = Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+            HarnessSource.ExpandedOutputPath());
         var source = await File.ReadAllTextAsync(sourcePath);
         const string fixedTarget =
             "$script:phase = 'large inventory filter timing'";
@@ -7186,7 +7185,7 @@ public sealed class NativeSmokeRuntimeTests
     public void ContainerDetailsHarnessExercisesTheIdlePromptAndSyntheticStreams()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var details = FunctionBody(source, "function Assert-ContainerDetails {");
         var geometry = FunctionBody(source, "function Assert-DialogGeometryJourney {");
 
@@ -7231,7 +7230,7 @@ public sealed class NativeSmokeRuntimeTests
     public void ContainerDetailsHarnessPinsNaturalStreamEndCompletionAndFocus()
     {
         string harness = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
         string details = FunctionBody(harness, "function Assert-ContainerDetails {");
         string runtime = SourceTree.Read(@"src\PodWin.App\NativeSmokeRuntime.cs")
@@ -7265,7 +7264,7 @@ public sealed class NativeSmokeRuntimeTests
     public void ContainerDetailsHarnessPinsTheSmokeOnlyLogTimerProof()
     {
         string harness = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
         string details = FunctionBody(harness, "function Assert-ContainerDetails {");
         string timerStatus = FunctionBody(harness, "function Get-ContainerLogTimerStatus(");
@@ -7405,7 +7404,7 @@ public sealed class NativeSmokeRuntimeTests
     public void ContainerDetailsHarnessPinsCriticalInspectAssertions()
     {
         var harness = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var details = FunctionBody(harness, "function Assert-ContainerDetails {");
         var dialog = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory, "ShellSource", "ContainerDetailsDialog.xaml.cs"))
@@ -7461,7 +7460,7 @@ public sealed class NativeSmokeRuntimeTests
     public async Task NativeSmokeRevealLabelProbeRejectsSingleLineClipping()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var run = await RunExtractedHarnessFunctionsAsync(
             ["Assert-NativeSmokeTextLayoutProbe"],
             """
@@ -7527,7 +7526,7 @@ public sealed class NativeSmokeRuntimeTests
     public void ContainerDetailsHarnessChecksPublishedPortAccessibleNamesInOrder()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var details = FunctionBody(source, "function Assert-ContainerDetails {");
         var overview = details.IndexOf("'synthetic structured overview'", StringComparison.Ordinal);
         var assertion = details.IndexOf("$unboundExplanation = 'This container port has no reported host binding.'",
@@ -7602,7 +7601,7 @@ public sealed class NativeSmokeRuntimeTests
     public void ContainerDetailsHarnessRequiresTheExactShippedTabSetInBothJourneys()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var details = FunctionBody(source, "function Assert-ContainerDetails {");
         var geometry = FunctionBody(source, "function Assert-DialogGeometryJourney {");
         const string expectedCall =
@@ -7885,7 +7884,7 @@ public sealed class NativeSmokeRuntimeTests
     public void Arm64HarnessUsesAnIsolatedNativeSmokeArgumentAndChecksEveryPage()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+            HarnessSource.ExpandedOutputPath()));
         var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.Arm64Argument}'";
         Assert.Contains(argument, source, StringComparison.Ordinal);
         Assert.Contains("Assert-Arm64Journey", source, StringComparison.Ordinal);
@@ -7915,7 +7914,7 @@ public sealed class NativeSmokeRuntimeTests
     public void PrerequisiteRetryHarnessUsesTheFixtureArgumentOnlyAfterCompiledPreflight()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+            HarnessSource.ExpandedOutputPath()));
         source = source.ReplaceLineEndings("\n");
         var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.PrerequisiteRetryArgument}'";
         Assert.Contains("if ($PrerequisiteRetry) { " + argument + " }", source, StringComparison.Ordinal);
@@ -7952,7 +7951,7 @@ public sealed class NativeSmokeRuntimeTests
     public void ContainersHarnessAcceptsOnlyVisiblePageOrSingleShellCta()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
         var helper = FunctionBody(source, "function Wait-VisiblePageContent(");
         Assert.Contains("Scroll-ElementIntoView $pageReady", helper,
@@ -7988,7 +7987,7 @@ public sealed class NativeSmokeRuntimeTests
     public async Task MaximizedPaneGapUsesTheTextScaledOpenPaneWidth()
     {
         var script = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
 
         Assert.Contains(
@@ -8054,7 +8053,7 @@ public sealed class NativeSmokeRuntimeTests
     public async Task RowDoubleClickPinsAimAtTheFlowAwareRowBody()
     {
         var script = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
 
         Assert.Equal(0, Regex.Count(script, @"Invoke-PointerDoubleClick \(\[int\]\(\$\w+\.Left \+ 12\)\)"));
@@ -8448,7 +8447,7 @@ public sealed class NativeSmokeRuntimeTests
             RedirectStandardError = true
         };
         start.Environment["PODWIN_HARNESS"] = Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+            HarnessSource.ExpandedOutputPath());
         foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", contract })
         {
             start.ArgumentList.Add(argument);
@@ -8467,8 +8466,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void AddedNativeHarnessPinsArePreserved()
     {
-        var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory,
-            "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var script = HarnessSource.ReadOutput().ReplaceLineEndings("\n");
         var containerDetails = FunctionBody(script, "function Assert-ContainerDetails {");
 
         Assert.Contains("Wait-ConsentPrimaryWithoutSessionFlyout 'Check state consent'",
@@ -8646,7 +8644,7 @@ public sealed class NativeSmokeRuntimeTests
     public void StartupHarnessPreservesLanguageForEveryMode()
     {
         var script = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
         var language = script.IndexOf(
             "\" --native-smoke-language=$Language\"", StringComparison.Ordinal);
@@ -8685,7 +8683,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal("qps-ploc", NativeSmokeRuntime.PseudoLocaleTag);
 
         var script = File.ReadAllText(Path.Combine(
-            SourceTree.Root(), "tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedSourcePath())).ReplaceLineEndings("\n");
         var argument =
             $"$startInfo.Arguments = ($startInfo.Arguments + ' {NativeSmokeRuntime.PseudoLocaleArgument}').Trim()";
         var preflight = script.IndexOf("'Test-UiSmokePayload.ps1')", StringComparison.Ordinal);
@@ -8864,7 +8862,7 @@ public sealed class NativeSmokeRuntimeTests
     public void Arm64JourneySkipsHiddenComposeDestination()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var journey = FunctionBody(source, "function Assert-Arm64Journey {");
 
         Assert.DoesNotContain("'NavigateCompose'", journey, StringComparison.Ordinal);
@@ -8960,7 +8958,7 @@ public sealed class NativeSmokeRuntimeTests
     public void SecondInstanceHarnessUsesTheFixedKeyOnlyAfterCompiledPreflight()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.SingleInstanceArgument}'";
         Assert.Contains("if ($SecondInstance) { " + argument + " }", source, StringComparison.Ordinal);
         Assert.Equal(1, source.Split(argument).Length - 1);
@@ -9073,7 +9071,7 @@ public sealed class NativeSmokeRuntimeTests
     public void OwnedSessionHarnessUsesTheFixtureArgumentOnlyAfterCompiledPreflight(string switchName)
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+            HarnessSource.ExpandedOutputPath()));
         var constant = switchName switch
         {
             "OwnedSession" => NativeSmokeRuntime.OwnedSessionArgument,
@@ -9101,7 +9099,7 @@ public sealed class NativeSmokeRuntimeTests
     public void LateTerminationHarnessRequiresTheClosedWarningAndStoppedProjection()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var body = FunctionBody(source, "function Assert-LateTermination {");
         const string noticeClosed = "$noticeClosed -and";
         const string unknownWarningClosed =
@@ -9164,7 +9162,7 @@ public sealed class NativeSmokeRuntimeTests
     public void DefaultHarnessPinsTheOnPageRefreshFailureInfoBarName()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var failedRefresh = source.IndexOf(
             "$phase = 'failed refresh retains stale inventory'", StringComparison.Ordinal);
         var retainedRows = source.IndexOf(
@@ -9224,7 +9222,7 @@ public sealed class NativeSmokeRuntimeTests
     public void LargeInventoryHarnessPinsReachableMultiSelection()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
         var body = FunctionBody(source, "function Assert-LargeInventory {");
         Assert.Contains(".AddToSelection()", body, StringComparison.Ordinal);
@@ -9238,7 +9236,7 @@ public sealed class NativeSmokeRuntimeTests
     public void ImagesHarnessPinsPseudoLocaleMenuFocusAndSingleLineHeaders()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
         var pseudo = FunctionBody(source, "function Assert-PseudoLocaleImageEnvironmentFit {");
         Assert.Contains("$smokeRow = Get-SelectionItemFromAncestor", pseudo, StringComparison.Ordinal);
@@ -9278,7 +9276,7 @@ public sealed class NativeSmokeRuntimeTests
     public void ImagePullHarnessPinsSignpostBoundsAndCapture()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
         var body = FunctionBody(source, "function Assert-ImagePullJourney {");
         Assert.Contains("Wait-ForUi { By-Id 'ImagePullSignpost' }", body, StringComparison.Ordinal);
@@ -9570,7 +9568,7 @@ public sealed class NativeSmokeRuntimeTests
     public void ImagePullHarnessPinsTruthfulContainersStaleWarning()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
         var body = FunctionBody(source, "function Assert-ImagePullJourney {");
         Assert.Contains(
@@ -9595,7 +9593,7 @@ public sealed class NativeSmokeRuntimeTests
     public void DialogGeometryHarnessPinsTheSelectedContainerName()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
         var body = FunctionBody(source, "function Assert-DialogGeometryJourney {");
         Assert.Contains("$inspectorName.Current.Name -ne 'smoke-web'", body, StringComparison.Ordinal);
@@ -9608,7 +9606,7 @@ public sealed class NativeSmokeRuntimeTests
     public void DialogGeometryHarnessMeasuresTheListAndInspectorViewportsPrecisely()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
         var body = FunctionBody(source, "function Assert-DialogGeometryJourney {");
 
@@ -9650,7 +9648,7 @@ public sealed class NativeSmokeRuntimeTests
     public void ConnectedOwnerJourneysUseHealthyFooterAndStaleStoppedProjection()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var owned = FunctionBody(source, "function Assert-OwnedSessionJourney {");
         var altF4 = FunctionBody(source, "function Assert-AltF4CloseJourney {");
 
@@ -9679,7 +9677,7 @@ public sealed class NativeSmokeRuntimeTests
     public void ImagePullJourneyDisconnectsBeforeDiscoveringTheExternalSession()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var journey = FunctionBody(source, "function Assert-ImagePullJourney {");
 
         var disconnect = journey.IndexOf(
@@ -9696,7 +9694,7 @@ public sealed class NativeSmokeRuntimeTests
     public void DefaultJourneyOpensTheExternalNetworksSessionFlyoutFromTheEmptyState()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var phase = source.IndexOf("$script:phase = 'external network session action'", StringComparison.Ordinal);
         var navigation = source.IndexOf("Select-Navigation 'NavigateNetworks'", phase, StringComparison.Ordinal);
         var action = source.IndexOf("Wait-ForUi { By-Id 'NetworksOpenSessionControls' }", navigation, StringComparison.Ordinal);
@@ -9715,7 +9713,7 @@ public sealed class NativeSmokeRuntimeTests
     public void OwnedSessionJourneyDeclinesThenConfirmsTheNetworkReadBeforeTerminate()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         Assert.Contains("$startupTrace = if ($Arm64)", source, StringComparison.Ordinal);
         Assert.Contains("'gate:Discover,info'", source, StringComparison.Ordinal);
         Assert.Contains("'gate:Discover,prerequisite:UnsupportedArchitecture'", source,
@@ -9790,7 +9788,7 @@ public sealed class NativeSmokeRuntimeTests
     public void StoppedSessionJourneysUseBadgesGuidanceAndStateSpecificCloseCopy()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         foreach (var function in new[] {
                  "function Assert-AltF4CloseJourney {",
                  "function Assert-OwnedSessionJourney {",
@@ -9822,7 +9820,7 @@ public sealed class NativeSmokeRuntimeTests
     public async Task CloseWithConsentDialogPinsVisibleNonPrimaryOwnerTraceContract()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
 
         var journey = FunctionBody(source, "function Assert-CloseWithDialogJourney {");
@@ -9979,7 +9977,7 @@ public sealed class NativeSmokeRuntimeTests
         start.ArgumentList.Add("-EncodedCommand");
         start.ArgumentList.Add(Convert.ToBase64String(
             System.Text.Encoding.Unicode.GetBytes($"& {{ {astCheck} }} '{Path.Combine(
-                AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1").Replace("'", "''")}'")));
+                HarnessSource.ExpandedOutputPath()).Replace("'", "''")}'")));
         using var astProcess = System.Diagnostics.Process.Start(start)!;
         var astOutput = astProcess.StandardOutput.ReadToEndAsync();
         var astError = astProcess.StandardError.ReadToEndAsync();
@@ -10009,7 +10007,7 @@ public sealed class NativeSmokeRuntimeTests
     public async Task CloseWithDialogWatchdogBehaviorIsSafeOnPowerShellHosts()
     {
         var harnessPath = Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+            HarnessSource.ExpandedOutputPath());
         var workerPath = Path.Combine(
             AppContext.BaseDirectory, $"close-watchdog-worker-{Guid.NewGuid():N}.ps1");
         var worker = """
@@ -10298,7 +10296,7 @@ public sealed class NativeSmokeRuntimeTests
     public void CloseWithDialogHarnessPinsAllDialogsPathsAndRepeatCount()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
 
         Assert.Contains(
@@ -10361,7 +10359,7 @@ public sealed class NativeSmokeRuntimeTests
     public void OwnedSessionJourneyChecksTheNetworkReadConsentDialogInLightAndDarkBeforeEachDecision()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var journey = FunctionBody(source, "function Assert-OwnedSessionJourney {");
 
         const string lightCheck = "Assert-DialogGeometry 'Network read consent' 'Light' -Ids @('ConsentFieldValue0', 'ConsentExplanation')";
@@ -10395,7 +10393,7 @@ public sealed class NativeSmokeRuntimeTests
         var bytes = File.ReadAllBytes(scriptPath);
         Assert.True(bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF,
             "Test-Startup.ps1 must retain its UTF-8 BOM.");
-        var source = File.ReadAllText(scriptPath).ReplaceLineEndings("\n");
+        var source = HarnessSource.ReadSource().ReplaceLineEndings("\n");
         var owned = FunctionBody(source, "function Assert-OwnedSessionJourney {");
         var preview = FunctionBody(source, "function Assert-ConsentPreviewJourney {");
         var pull = FunctionBody(source, "function Assert-ImagePullJourney {");
@@ -10425,7 +10423,7 @@ public sealed class NativeSmokeRuntimeTests
     public void OwnedSessionJourneyNetworkResultsAreBoundedToTheResultsListBeforeShown()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var journey = FunctionBody(source, "function Assert-OwnedSessionJourney {");
         Assert.DoesNotContain("Wait-ForUi { By-Name 'podwin-smoke' }", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("Wait-ForUi { By-Name 'bridge / local' }", journey, StringComparison.Ordinal);
@@ -10467,7 +10465,7 @@ public sealed class NativeSmokeRuntimeTests
     public void LargeInventoryHarnessSelectsTheFixtureOnlyAfterCompiledPreflightAndChecksRefreshRetention()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.LargeInventoryArgument}'";
         Assert.Contains("if ($LargeInventory) { " + argument + " }", source, StringComparison.Ordinal);
         Assert.Equal(1, source.Split(argument).Length - 1);
@@ -10522,7 +10520,7 @@ public sealed class NativeSmokeRuntimeTests
     public void MinimumSizeHarnessProvesEveryConnectedToolbarControlFitsItsViewport()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var alignment = FunctionBody(source, "function Assert-ContainerToolbarAlignment([string] $Theme) {");
         Assert.Contains("$viewport = Wait-ForUi { By-Id 'ContainersPageViewport' }",
             alignment, StringComparison.Ordinal);
@@ -10541,7 +10539,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void PrerequisiteRetryRevealsChecklistAndCheckAgainBeforeItsVisibilityCheck()
     {
-        var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+        var script = HarnessSource.ReadOutput();
         var body = script[script.IndexOf("function Assert-PrerequisiteRetry {", StringComparison.Ordinal)..];
         body = body[..body.IndexOf("\n}", StringComparison.Ordinal)];
         Assert.DoesNotContain("(By-Name 'Choose an existing session')", body, StringComparison.Ordinal);
@@ -10667,7 +10665,7 @@ public sealed class NativeSmokeRuntimeTests
     public void ConsentPreviewHarnessConfirmsOnlyTheDownload()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+            HarnessSource.ExpandedOutputPath()));
         var body = FunctionBody(source, "function Assert-ConsentPreviewJourney {");
         Assert.Equal(1, body.Split("Invoke-Button 'PrimaryButton'").Length - 1);
         var confirm = body.IndexOf("Invoke-Button 'PrimaryButton'", StringComparison.Ordinal);
@@ -10682,7 +10680,7 @@ public sealed class NativeSmokeRuntimeTests
     public void UpdateRestartHarnessConfirmsRestartAndProvesTheCleanFakeApplyExit()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         Assert.Contains("if ($UpdateRestart -and $Maximize)", source, StringComparison.Ordinal);
         Assert.Contains(
             "$startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-update-restart').Trim()",
@@ -10720,7 +10718,7 @@ public sealed class NativeSmokeRuntimeTests
     public void UpdateRestartFailureHarnessProvesDarkDialogAndRefusedApplyExit()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         Assert.Contains("if ($UpdateRestartFailure -and $Maximize)", source, StringComparison.Ordinal);
         Assert.Contains(
             "$startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-update-restart-failure').Trim()",
@@ -10745,7 +10743,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void SmokeScriptVisitsEveryNavigationDestination()
     {
-        var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"));
+        var script = HarnessSource.ReadOutput();
         var block = script[script.IndexOf("$destinations = [ordered]@{", StringComparison.Ordinal)..];
         block = block[..block.IndexOf("\n    }", StringComparison.Ordinal)];
         var visited = Regex.Matches(block, @"^\s+(\w+) = '", RegexOptions.Multiline)
@@ -10775,7 +10773,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void SessionFlyoutFitPinsRightToLeftPlacementAndSessionAnchor()
     {
-        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var source = HarnessSource.ReadSource().ReplaceLineEndings("\n");
         var fitBody = FunctionBody(source, "function Assert-SessionFlyoutFit(");
 
         Assert.Contains("$captionPlacementInvalid = if ($RightToLeft) {", fitBody, StringComparison.Ordinal);
@@ -10852,7 +10850,7 @@ public sealed class NativeSmokeRuntimeTests
     public void MinimumSizeSessionFlyoutWaitsForAnActionBeforeMeasuring()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var fitBody = FunctionBody(source, "function Assert-SessionFlyoutFit(");
 
         Assert.Matches(
@@ -10891,7 +10889,7 @@ public sealed class NativeSmokeRuntimeTests
     public void MinimumSizeSessionFlyoutReopensOnceAfterForegroundLoss()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var fitBody = FunctionBody(source, "function Assert-SessionFlyoutFit(");
 
         Assert.Contains("$flyoutReopened = $false", fitBody, StringComparison.Ordinal);
@@ -10928,7 +10926,7 @@ public sealed class NativeSmokeRuntimeTests
     public void MinimumSizeSessionFlyoutIsMeasuredInsideTheWindowAndItsScrollViewport()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         Assert.DoesNotContain("connectMustBeVisible", source, StringComparison.Ordinal);
 
         var measure = FunctionBody(source, "function Measure-PageLayout(");
@@ -11051,7 +11049,7 @@ public sealed class NativeSmokeRuntimeTests
     public void MinimumSizeHarnessRunsTheDefaultFixtureAloneAndRejectsMaximize()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         const string rejection = "if ($MinimumSize -and $Maximize) { throw 'MinimumSize cannot be combined with Maximize.' }";
         Assert.Equal(1, source.Split(rejection).Length - 1);
         var preflight = source.IndexOf("'Test-UiSmokePayload.ps1')", StringComparison.Ordinal);
@@ -11079,7 +11077,7 @@ public sealed class NativeSmokeRuntimeTests
     public void MinimumSizeMeasurementKeepsTheFlyoutClosedPageHeightAndAspectGate()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
 
         var measure = FunctionBody(source, "function Measure-PageLayout(");
         var height = measure.IndexOf("$pageHeight = Wait-ForStableHeight $frame \"$Destination page height with the session flyout closed\"",
@@ -11108,7 +11106,7 @@ public sealed class NativeSmokeRuntimeTests
     public void MinimumSizeChecksTheNarrowContainerToolbarEdgesInLightAndDark()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var alignment = FunctionBody(source, "function Assert-ContainerToolbarAlignment(");
 
         Assert.Contains("$rightDeltaDip -gt 1", alignment, StringComparison.Ordinal);
@@ -11128,7 +11126,7 @@ public sealed class NativeSmokeRuntimeTests
     public void InventoryHeaderAlignmentMeasuresTheWholeVolumeActionsCellAndMirroredOrder()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var alignment = FunctionBody(source, "function Assert-InventoryHeaderColumnsAligned(");
         var edgeDeltas = FunctionBody(source, "function Get-InventoryHeaderEdgeDeltas(");
 
@@ -11176,7 +11174,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void InventoryHeaderAlignmentUsesStableRowCellAutomationIds()
     {
-        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var source = HarnessSource.ReadSource().ReplaceLineEndings("\n");
         var alignment = FunctionBody(source, "function Assert-InventoryHeaderColumnsAligned(");
 
         Assert.DoesNotContain("$texts[", alignment, StringComparison.Ordinal);
@@ -11218,7 +11216,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void ImagesVisibleRowMinimumUsesViewportAndOnscreenActionProof()
     {
-        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+        var source = HarnessSource.ReadSource()
             .ReplaceLineEndings("\n");
         var assertion = FunctionBody(source, "function Assert-ImageRealizedRowMinimum(");
 
@@ -11257,7 +11255,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void ImageInventoryRowLookupsResolveTheListItemInsteadOfACell()
     {
-        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+        var source = HarnessSource.ReadSource()
             .ReplaceLineEndings("\n");
 
         Assert.DoesNotContain("By-Name 'smoke'", source, StringComparison.Ordinal);
@@ -11280,7 +11278,7 @@ public sealed class NativeSmokeRuntimeTests
     public void StartupHarnessUsesDisconnectedPageStateForHiddenToolbars()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var cancelStart = source.IndexOf("$phase = 'connection consent cancel'", StringComparison.Ordinal);
         var cancelEnd = source.IndexOf("$phase = 'confirmed fake inventory'", cancelStart, StringComparison.Ordinal);
         Assert.True(cancelStart >= 0 && cancelEnd > cancelStart);
@@ -11314,7 +11312,7 @@ public sealed class NativeSmokeRuntimeTests
     public void MinimumSizeControlReachabilityCoversEveryInteractiveControlInBothSessionStates()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
 
         var measure = FunctionBody(source, "function Measure-PageLayout(");
         var closedCheck = measure.IndexOf("Assert-ControlReachability $Destination 'flyout-closed'", StringComparison.Ordinal);
@@ -11450,7 +11448,7 @@ public sealed class NativeSmokeRuntimeTests
     public void PageDescriptionMatchesItsResourceTextAndIsContainedInTheWindowViewport()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var measure = FunctionBody(source, "function Measure-PageLayout(");
         Assert.Contains("Assert-PageDescriptionFit $Destination -Pseudo:$Pseudo", measure, StringComparison.Ordinal);
 
@@ -11849,7 +11847,7 @@ public sealed class NativeSmokeRuntimeTests
     public void CommandPaletteHarnessExpectsRefreshInventoryOnlyOnConnectedFirstOpen()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var connectedFit = FunctionBody(source, "function Assert-CommandPaletteConnectedFirstOpenFit(");
         Assert.Contains(
             "Assert-CommandPaletteDefaultResultsFit \"$Theme connected 1200 x 800 first open\" -Connected",
@@ -11861,7 +11859,7 @@ public sealed class NativeSmokeRuntimeTests
     public void CommandPaletteHarnessRunsTheDefaultFixtureByKeyboardWithZeroDispatch()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         Assert.DoesNotMatch(@"if \(\$CommandPalette\) \{ \$startInfo\.Arguments", source);
         Assert.Contains("if ($CommandPalette) {\n        $phase = 'command palette keyboard journey'\n" +
             "        if ($PseudoLocale) {\n            Assert-CommandPalettePseudoLocale\n" +
@@ -12076,7 +12074,7 @@ public sealed class NativeSmokeRuntimeTests
     public void SessionFlyoutCapabilityIsRepeatedAndCapturedInLightForBothSessionOwners()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var light = FunctionBody(source, "function Assert-SessionFlyoutCapabilityInLight(");
         Assert.Contains("Set-DialogAppearance 'Light'", light, StringComparison.Ordinal);
         Assert.Contains("Assert-SessionFlyoutCapability $Badge $Capability $Guidance", light,
@@ -12102,7 +12100,7 @@ public sealed class NativeSmokeRuntimeTests
     public void DialogGeometryHarnessAssertsContainmentAndThemeForFakeOnlyDialogs()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         Assert.Contains("if ($DialogGeometry -and $Maximize) { throw", source,
             StringComparison.Ordinal);
         Assert.DoesNotMatch(@"if \(\$DialogGeometry\) \{ \$startInfo\.Arguments", source);
@@ -12288,7 +12286,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void NativeSmokeGeometryAssertionsUseTheMirroredLeadingEdgeInRightToLeft()
     {
-        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+        var source = HarnessSource.ReadSource()
             .ReplaceLineEndings("\n");
 
         var consent = FunctionBody(source, "function Assert-ConsentLayout(");
@@ -12512,7 +12510,7 @@ public sealed class NativeSmokeRuntimeTests
     public void DialogGeometryHarnessPinsDetailHeadersAcrossAClampedResizeCycle()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var target = FunctionBody(source, "function Get-DialogGeometryResizeTarget(");
         Assert.Contains("1280 * $RasterizationScale", target, StringComparison.Ordinal);
         Assert.Contains("1000 * $RasterizationScale", target, StringComparison.Ordinal);
@@ -12590,7 +12588,7 @@ public sealed class NativeSmokeRuntimeTests
     public void DialogGeometryHarnessPinsGuideFocusAndCancelsTheUnavailablePullWarning()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var journey = FunctionBody(source, "function Assert-DialogGeometryJourney {");
         Assert.Contains("for ($guideAttempt = 1; $guideAttempt -le 3; $guideAttempt++)", journey,
             StringComparison.Ordinal);
@@ -12678,7 +12676,7 @@ public sealed class NativeSmokeRuntimeTests
     public void TitleBarJourneyProvesInactiveDimmingAndRightToLeftMirroring()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         Assert.Contains(".PARAMETER TitleBar", source, StringComparison.Ordinal);
         Assert.Contains("if ($TitleBar) {\n        $phase = 'title bar dimming and right-to-left'\n" +
             "        Assert-TitleBarJourney\n        return", source, StringComparison.Ordinal);
@@ -12756,7 +12754,7 @@ public sealed class NativeSmokeRuntimeTests
     public void TitleBarCompactHarnessAllowsOnlyTheExpectedCollapsedTitle()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
         var parts = FunctionBody(source, "function Get-TitleBarParts([switch] $AllowHiddenBack) {");
         Assert.Contains(
@@ -12875,7 +12873,7 @@ public sealed class NativeSmokeRuntimeTests
             window, StringComparison.Ordinal);
 
         var harness = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
         Assert.Contains(
             "PassthroughRegions=(?<Passthrough>[^;]+);CaptionRegions=(?<Caption>[^;]+)",
@@ -12887,7 +12885,7 @@ public sealed class NativeSmokeRuntimeTests
     public void NativeSmokeAssertsCompactTitleBarSearchMinimumTargetInBothNarrowScenarios()
     {
         var harness = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+            HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
         var alignment = FunctionBody(harness, "function Assert-TitleBarCaptionAlignment(");
 
@@ -12932,7 +12930,7 @@ public sealed class NativeSmokeRuntimeTests
     public void OwnedImagePullJourneyDisconnectsBeforeConnectingTheOwnedSession()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var journey = FunctionBody(source, "function Assert-ImagePullJourney {");
         var externalConnect = journey.IndexOf("Assert-Calls 2 $externalConnectTrace", StringComparison.Ordinal);
         var disconnect = journey.IndexOf("Invoke-Button 'DisconnectButton'", externalConnect, StringComparison.Ordinal);
@@ -12960,7 +12958,7 @@ public sealed class NativeSmokeRuntimeTests
     public void OwnedImagePullJourneyDeclinesThenConfirmsAndListsOnlyTheFixtureThroughTheFake()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var journey = FunctionBody(source, "function Assert-ImagePullJourney {");
         Assert.Contains("$reference = 'example.invalid/podwin/pulled:fixture'", journey, StringComparison.Ordinal);
         Assert.Contains("$pullTrace = \"$connectTrace,owned:image-pull\"", journey, StringComparison.Ordinal);
@@ -13038,7 +13036,7 @@ public sealed class NativeSmokeRuntimeTests
     public void OwnedImagePullFailureAndCancelContractIsPinnedThroughTheHarnessAndFake()
     {
         var source = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var journey = FunctionBody(source, "function Assert-ImagePullJourney {");
         Assert.Contains("$failTrace = \"$refreshTrace,owned:image-pull-fail\"", journey, StringComparison.Ordinal);
         Assert.Contains("$cancelTrace = \"$failTrace,owned:image-pull-cancel\"", journey, StringComparison.Ordinal);
@@ -13229,7 +13227,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Contains("NativeSmokeAgentOperationConsentScenario", runtime, StringComparison.Ordinal);
 
         var harness = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var journey = FunctionBody(harness, "function Assert-AgentOperationConsentJourney {");
         Assert.Contains("Assert-AgentOperationDialog", journey, StringComparison.Ordinal);
         Assert.Contains("HasKeyboardFocus", FunctionBody(harness, "function Assert-AgentOperationDialog("),
@@ -13263,8 +13261,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void EmptyPickerHarnessAssertsDiscoveryThenVisibleAccessiblePlaceholder()
     {
-        var harness = File.ReadAllText(
-            Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+        var harness = HarnessSource.ReadOutput()
             .ReplaceLineEndings("\n");
         var assertion = FunctionBody(harness, "function Assert-EmptySessionPicker(");
 
@@ -13385,8 +13382,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void PrerequisiteRetryHarnessPinsTheFailedSessionPickerState()
     {
-        var harness = File.ReadAllText(
-            Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+        var harness = HarnessSource.ReadOutput()
             .ReplaceLineEndings("\n");
         var journey = FunctionBody(harness, "function Assert-PrerequisiteRetry {");
 
@@ -13410,8 +13406,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void SessionPickerHarnessNeverDiscoversWhileOpeningTheFlyout()
     {
-        var harness = File.ReadAllText(
-            Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+        var harness = HarnessSource.ReadOutput()
             .ReplaceLineEndings("\n");
         var openReady = FunctionBody(harness, "function Open-SessionPickerReady {");
 
@@ -13423,8 +13418,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void ImagePullHarnessSwitchesExternalToOwnedThroughDisconnectThenConnect()
     {
-        var harness = File.ReadAllText(
-            Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+        var harness = HarnessSource.ReadOutput()
             .ReplaceLineEndings("\n");
         var journey = FunctionBody(harness, "function Assert-ImagePullJourney {");
         var disconnect = journey.IndexOf("Invoke-Button 'DisconnectButton'", StringComparison.Ordinal);
@@ -13440,8 +13434,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void ConsentAndUpdateHarnessWaitsForViewportAndStableDialogState()
     {
-        var harness = File.ReadAllText(
-            Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1"))
+        var harness = HarnessSource.ReadOutput()
             .ReplaceLineEndings("\n");
         var updateStatus = FunctionBody(harness, "function Wait-UpdateStatus(");
         var appearance = FunctionBody(harness, "function Set-DialogAppearance(");
@@ -13597,7 +13590,7 @@ public sealed class NativeSmokeRuntimeTests
         };
         start.Environment["PSModulePath"] = Path.Combine(Path.GetDirectoryName(start.FileName)!, "Modules");
         start.Environment["PODWIN_HARNESS"] = Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+            HarnessSource.ExpandedOutputPath());
         var startedPath = Path.Combine(
             AppContext.BaseDirectory, $"PodWin-extracted-harness-{Guid.NewGuid():N}.started");
         start.Environment["PODWIN_EXTRACTED_HARNESS_STARTED"] = startedPath;
@@ -13625,7 +13618,7 @@ public sealed class NativeSmokeRuntimeTests
         };
         start.Environment["PSModulePath"] = Path.Combine(Path.GetDirectoryName(start.FileName)!, "Modules");
         start.Environment["PODWIN_HARNESS"] = harnessPath ?? Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+            HarnessSource.ExpandedOutputPath());
         var startedPath = Path.Combine(
             AppContext.BaseDirectory, $"PodWin-focused-audit-{Guid.NewGuid():N}.started");
         start.Environment["PODWIN_FOCUSED_AUDIT_STARTED"] = startedPath;
@@ -13744,7 +13737,7 @@ public sealed class NativeSmokeRuntimeTests
         };
         start.Environment["PSModulePath"] = Path.Combine(Path.GetDirectoryName(start.FileName)!, "Modules");
         start.Environment["PODWIN_AUTOVARIABLE_HARNESS"] = Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+            HarnessSource.ExpandedOutputPath());
         var startedPath = Path.Combine(
             AppContext.BaseDirectory, $"PodWin-autovariable-{Guid.NewGuid():N}.started");
         start.Environment["PODWIN_AUTOVARIABLE_STARTED"] = startedPath;
@@ -14032,7 +14025,7 @@ public sealed class NativeSmokeRuntimeTests
         };
         start.Environment["PSModulePath"] = Path.Combine(Path.GetDirectoryName(start.FileName)!, "Modules");
         start.Environment["PODWIN_TYPED_PARAMETER_HARNESS"] = harnessPath ?? Path.Combine(
-            AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+            HarnessSource.ExpandedOutputPath());
         var startedPath = Path.Combine(
             AppContext.BaseDirectory, $"PodWin-typed-parameter-{Guid.NewGuid():N}.started");
         start.Environment["PODWIN_TYPED_PARAMETER_STARTED"] = startedPath;
@@ -14372,7 +14365,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void SessionCapabilityPillIsReassertedAfterLightSwitch()
     {
-        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+        var source = HarnessSource.ReadSource()
             .ReplaceLineEndings("\n");
         var external = source.IndexOf(
             "Save-ShellStatusScreenshots 'shell-status-connected' 'Connected · UI smoke'",
@@ -14420,7 +14413,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void OwnedCheckStateConsentWaitsWithoutTheSessionFlyout()
     {
-        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+        var source = HarnessSource.ReadSource()
             .ReplaceLineEndings("\n");
         Assert.Equal(2, source.Split(
             "Wait-ConsentPrimaryWithoutSessionFlyout 'Check state consent'",
@@ -14432,7 +14425,7 @@ public sealed class NativeSmokeRuntimeTests
     [Fact]
     public void MaximizedVerticalPageTitleToDescriptionGapUsesTheEightDipSmallSpacingToken()
     {
-        var source = File.ReadAllText(RepoFile("tools", "Test-Startup.ps1"))
+        var source = HarnessSource.ReadSource()
             .ReplaceLineEndings("\n");
         Assert.Contains("$expectedSmallSpacingDip = 8.0", source, StringComparison.Ordinal);
         Assert.Contains("$gapToleranceDip = 2.0", source, StringComparison.Ordinal);

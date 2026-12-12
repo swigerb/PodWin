@@ -230,8 +230,7 @@ public sealed class TitleBarLayoutTests
     [Fact]
     public void HighContrastTitleContractKeepsSystemForegroundInsteadOfRequiringDimming()
     {
-        var harness = File.ReadAllText(Path.Combine(
-            SourceTree.Root(), "tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var harness = HarnessSource.ReadSource().ReplaceLineEndings("\n");
 
         Assert.Contains(
             "if ($script:highContrast) {",
@@ -250,8 +249,7 @@ public sealed class TitleBarLayoutTests
     [Fact]
     public void HarnessWithholdsFailureExceptionMessages()
     {
-        var harness = File.ReadAllText(Path.Combine(
-            SourceTree.Root(), "tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var harness = HarnessSource.ReadSource().ReplaceLineEndings("\n");
 
         Assert.DoesNotContain("Exception=$($failure.Exception.Message)", harness, StringComparison.Ordinal);
         Assert.DoesNotContain(
@@ -265,8 +263,7 @@ public sealed class TitleBarLayoutTests
     [Fact]
     public void ReachabilityChecksUseTheEnumeratedElementIdentity()
     {
-        var harness = File.ReadAllText(Path.Combine(
-            SourceTree.Root(), "tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var harness = HarnessSource.ReadSource().ReplaceLineEndings("\n");
         var start = harness.IndexOf(
             "function Measure-Reachability(", StringComparison.Ordinal);
         var end = harness.IndexOf(
@@ -295,8 +292,7 @@ public sealed class TitleBarLayoutTests
     [Fact]
     public void NativeTitleBarGateUsesTwoSidedPhysicalPixelTolerance()
     {
-        var harness = File.ReadAllText(Path.Combine(
-            SourceTree.Root(), "tools", "Test-Startup.ps1")).ReplaceLineEndings("\n");
+        var harness = HarnessSource.ReadSource().ReplaceLineEndings("\n");
 
         Assert.Contains(
             "$nativeRegionTolerancePixels = 4",

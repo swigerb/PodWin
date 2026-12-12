@@ -1,4 +1,4 @@
-using PodWin.App;
+﻿using PodWin.App;
 using PodWin.App.AgentSandboxes;
 using PodWin.Core;
 using PodWin.Core.Contracts;
@@ -72,7 +72,7 @@ public sealed class StoreReadinessTests
 
         var shell = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml");
         var window = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
-        var startup = SourceTree.Read(@"tools\Test-Startup.ps1");
+        var startup = HarnessSource.ReadSource();
         var capture = SourceTree.Read(@"tools\Capture-SyntheticScreenshots.ps1");
         Assert.Contains("x:Name=\"ComposeNavigationItem\"", shell, StringComparison.Ordinal);
         Assert.Contains(
