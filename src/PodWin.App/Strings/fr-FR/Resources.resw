@@ -5715,4 +5715,39 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="SandboxDestinationAddWildcardPrimary" xml:space="preserve">
     <value>Allow wildcard</value>
   </data>
+  <data name="HumanSandboxTrialReady" xml:space="preserve"><value>Ready to run the bounded sandbox trial.</value></data>
+  <data name="HumanSandboxTrialUnavailable" xml:space="preserve"><value>The human sandbox trial is unavailable because this channel or the explicit human admission route is unavailable.</value></data>
+  <data name="HumanSandboxTrialMissingReference" xml:space="preserve"><value>Select a pullable image repository tag or repository digest. A local image ID is not a pull reference.</value></data>
+  <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>The sandbox trial was canceled. Nothing was created or run.</value></data>
+  <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>Another sandbox operation or retained cleanup is still using the single sandbox slot. Try again later.</value></data>
+  <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>The sandbox trial is unavailable because the required runtime or network-enforcement capability is not qualified.</value></data>
+  <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>The sandbox lifetime expired.</value></data>
+  <data name="HumanSandboxTrialTimedOut" xml:space="preserve"><value>The sandbox command timed out after dispatch.</value></data>
+  <data name="HumanSandboxTrialStopUnconfirmed" xml:space="preserve"><value>The sandbox command stop could not be confirmed.</value></data>
+  <data name="HumanSandboxTrialConsentTitle" xml:space="preserve"><value>Run this bounded sandbox trial?</value></data>
+  <data name="HumanSandboxTrialFieldReference" xml:space="preserve"><value>Image pull reference</value></data>
+  <data name="HumanSandboxTrialFieldSession" xml:space="preserve"><value>Separate session</value></data>
+  <data name="HumanSandboxTrialValueSession" xml:space="preserve"><value>Network pull into a new sandbox session; the Images cache is not reused for this trial.</value></data>
+  <data name="HumanSandboxTrialFieldCommand" xml:space="preserve"><value>Fixed command</value></data>
+  <data name="HumanSandboxTrialFieldNetwork" xml:space="preserve"><value>Workload network</value></data>
+  <data name="HumanSandboxTrialValueDenyAll" xml:space="preserve"><value>Deny all</value></data>
+  <data name="HumanSandboxTrialFieldTtl" xml:space="preserve"><value>Sandbox lifetime</value></data>
+  <data name="HumanSandboxTrialFieldTimeout" xml:space="preserve"><value>Command timeout</value></data>
+  <data name="HumanSandboxTrialFieldOutput" xml:space="preserve"><value>Command output limit</value></data>
+  <data name="HumanSandboxTrialFieldCumulative" xml:space="preserve"><value>Cumulative output limit</value></data>
+  <data name="HumanSandboxTrialValueSeconds" xml:space="preserve"><value>{0} seconds</value><comment>{0} is the exact configured whole-second limit.</comment></data>
+  <data name="HumanSandboxTrialValueBytes" xml:space="preserve"><value>{0:N0} UTF-8 bytes</value><comment>{0} is the exact configured byte limit.</comment></data>
+  <data name="HumanSandboxTrialConsentExplanation" xml:space="preserve"><value>PodWin will pull the exact image reference over the network into a separate sandbox session. The trial runs only cat /etc/os-release, gives the workload no network access, and stores output in memory only. Stopping or expiration does not delete retained sandbox storage; cleanup remains a separate, consented action.</value></data>
+  <data name="HumanSandboxTrialConsentPrimary" xml:space="preserve"><value>Run trial</value></data>
+  <data name="HumanSandboxTrialSucceeded" xml:space="preserve"><value>The command completed with exit code 0.</value></data>
+  <data name="HumanSandboxTrialNonzero" xml:space="preserve"><value>The command completed with observed exit code {0}.</value><comment>{0} is the exact nonzero command exit code.</comment></data>
+  <data name="HumanSandboxTrialOutputTruncated" xml:space="preserve"><value>The returned output was bounded and truncated.</value></data>
+  <data name="HumanSandboxTrialCanceledAfterExecute" xml:space="preserve"><value>The command was canceled after dispatch; it may have run.</value></data>
+  <data name="HumanSandboxTrialCanceledDuringCreate" xml:space="preserve"><value>Sandbox creation was canceled. Creation did not report success, and PodWin cannot prove that no partial storage remains.</value></data>
+  <data name="HumanSandboxTrialCanceledBeforeCreate" xml:space="preserve"><value>The trial was canceled before creation. Nothing was created or run.</value></data>
+  <data name="HumanSandboxTrialStorageRetained" xml:space="preserve"><value>Stopping or cancellation does not delete retained sandbox storage; separate cleanup consent is required.</value></data>
+  <data name="HumanSandboxTrialStopRequested" xml:space="preserve"><value>Sandbox stop was requested, but stopping has not been confirmed.</value></data>
+  <data name="HumanSandboxTrialStopped" xml:space="preserve"><value>The sandbox stop was confirmed.</value></data>
+  <data name="HumanSandboxTrialStopCanceled" xml:space="preserve"><value>The stop operation was canceled before its outcome could be confirmed.</value></data>
+  <data name="HumanSandboxTrialUnexpected" xml:space="preserve"><value>The sandbox trial encountered an unexpected visible failure (0x{0:X8}). No fallback operation was attempted.</value><comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment></data>  <data name="HumanSandboxTrialCanceledBeforeExecute" xml:space="preserve"><value>The sandbox was created, but cancellation occurred before the command was dispatched.</value></data>
 </root>
