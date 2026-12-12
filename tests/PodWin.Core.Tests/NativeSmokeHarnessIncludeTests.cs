@@ -236,10 +236,8 @@ public sealed class NativeSmokeHarnessIncludeTests
                 ("NativeSmokeHarnessIncludeTests.cs", "ExpansionPreservesOrderStripsBomAndRejectsDuplicates"),
                 ("NativeSmokeHarnessIncludeTests.cs", "FreshReadsAndMaterializationDetectChangesCorruptionAndRaces"),
                 ("NativeSmokeHarnessIncludeTests.cs", "AllPublicSourceReaderShapesReadFreshText"),
-                ("NativeSmokeHarnessIncludeTests.cs", "WindowsPowerShellCanParseAndDotSourceEveryRealHarnessPart"),
                 ("NativeSmokeHarnessIncludeTests.cs", "ContainsRawHarnessPathLiteral"),
-                ("NativeSmokeHarnessIncludeTests.cs", "RawHarnessLiteralGuardAndAllowlistRemainExact"),
-                ("NativeSmokeHarnessIncludeTests.cs", "RunWindowsPowerShell")
+                ("NativeSmokeHarnessIncludeTests.cs", "RawHarnessLiteralGuardAndAllowlistRemainExact")
             }.Select(item => (item.Item1, item.Item2)));
 
         foreach (var file in Directory.EnumerateFiles(testRoot, "*.cs", SearchOption.AllDirectories))
@@ -268,7 +266,7 @@ public sealed class NativeSmokeHarnessIncludeTests
         Assert.Contains("CrashPreviewHarnessUsesTaskDialogNamesAndSafeDismissal", nsrt, StringComparison.Ordinal);
         Assert.Contains("ConsentUxHarnessPinsSafeDefaultsTonesAndNeutralButtonPixels", nsrt, StringComparison.Ordinal);
         Assert.Contains("InvalidResolverPairStopsBeforeHarnessLaunch", hpbt, StringComparison.Ordinal);
-        Assert.Equal(13, allowed.Count);
+        Assert.Equal(11, allowed.Count);
     }
 
     [Fact]
@@ -286,19 +284,9 @@ public sealed class NativeSmokeHarnessIncludeTests
                 $root.EndBlock.Statements[-1] -isnot [Management.Automation.Language.TryStatementAst]) {
                 throw 'The harness root last top-level statement is not the main try.'
             }
-
             $parts = @(Get-ChildItem -LiteralPath '{{Path.GetDirectoryName(realEntry)!.Replace("'", "''")}}' -Filter 'Test-Startup.*.ps1' |
                 Where-Object Name -NotIn @('Test-Startup.ps1', 'Test-StartupDiagnostics.ps1') |
                 Sort-Object Name)
-            $forbidden = @(
-                '(?im)^\\s*Set-StrictMode\\b',
-                '\\$ErrorActionPreference\\s*=',
-                '(?im)^\\s*exit\\b',
-                '\\$PSCommandPath\\b',
-                '\\$MyInvocation\\b',
-                '(?im)^\\s*(?:using|#requires)\\b',
-                '\\$process\\s*=\\s*Invoke-StartupProcess'
-            )
             foreach ($part in $parts) {
                 $partTokens = $null
                 $partErrors = $null
@@ -306,12 +294,70 @@ public sealed class NativeSmokeHarnessIncludeTests
                     $part.FullName, [ref] $partTokens, [ref] $partErrors)
                 if ($partErrors.Count) { throw "$($part.Name): $($partErrors | Out-String)" }
                 if ($null -ne $ast.ParamBlock) { throw "$($part.Name): param block moved into a part." }
+                if ($ast.UsingStatements.Count -ne 0) { throw "$($part.Name): using statement moved into a part." }
+                if ($null -ne $ast.ScriptRequirements) { throw "$($part.Name): #requires moved into a part." }
+                if ($null -ne $ast.BeginBlock) { throw "$($part.Name): begin block moved into a part." }
+                if ($null -ne $ast.ProcessBlock) { throw "$($part.Name): process block moved into a part." }
+                if ($null -ne $ast.DynamicParamBlock) { throw "$($part.Name): dynamicparam block moved into a part." }
+                if ($null -ne $ast.EndBlock -and -not $ast.EndBlock.Unnamed) {
+                    throw "$($part.Name): named end block moved into a part."
+                }
+                $strictModeCommands = @($ast.FindAll({
+                    param($node)
+                    if ($node -isnot [Management.Automation.Language.CommandAst]) { return }
+                    if ($node.CommandElements.Count -eq 0) { return }
+                    $name = $node.CommandElements[0]
+                    if ($name -is [Management.Automation.Language.StringConstantExpressionAst] -and
+                        $name.Value -ieq 'Set-StrictMode') { $node }
+                }, $true))
+                if ($strictModeCommands.Count -ne 0) { throw "$($part.Name): Set-StrictMode moved into a part." }
                 if (@($ast.EndBlock.Statements | Where-Object {
                     $_ -isnot [Management.Automation.Language.FunctionDefinitionAst]
                 }).Count) { throw "$($part.Name): non-function top-level statement." }
-                $text = [IO.File]::ReadAllText($part.FullName)
-                foreach ($pattern in $forbidden) {
-                    if ($text -match $pattern) { throw "$($part.Name): forbidden construct $pattern." }
+                $errorActionAssignments = @($ast.FindAll({
+                    param($node)
+                    if ($node -isnot [Management.Automation.Language.AssignmentStatementAst]) { return }
+                    if ($node.Left -is [Management.Automation.Language.VariableExpressionAst] -and
+                        $node.Left.VariablePath.UserPath -ieq 'ErrorActionPreference') { $node }
+                }, $true))
+                if ($errorActionAssignments.Count -ne 0) { throw "$($part.Name): ErrorActionPreference assignment moved into a part." }
+                $exitStatements = @($ast.FindAll({
+                    param($node)
+                    $node -is [Management.Automation.Language.ExitStatementAst]
+                }, $true))
+                if ($exitStatements.Count -ne 0) { throw "$($part.Name): exit statement moved into a part." }
+                $specialVariables = @($ast.FindAll({
+                    param($node)
+                    if ($node -isnot [Management.Automation.Language.VariableExpressionAst]) { return }
+                    if ($node.VariablePath.UserPath -iin @('PSCommandPath', 'MyInvocation')) { $node }
+                }, $true))
+                if ($specialVariables.Count -ne 0) {
+                    $names = @($specialVariables | ForEach-Object {
+                        $_.VariablePath.UserPath
+                    } | Select-Object -Unique)
+                    throw "$($part.Name): forbidden variable use $($names -join ', ')."
+                }
+                $rootLaunches = @($ast.FindAll({
+                    param($node)
+                    if ($node -isnot [Management.Automation.Language.AssignmentStatementAst]) { return }
+                    if ($node.Left -isnot [Management.Automation.Language.VariableExpressionAst] -or
+                        $node.Left.VariablePath.UserPath -ne 'process') { return }
+                    $commands = @($node.Right.FindAll({
+                        param($rightNode)
+                        $rightNode -is [Management.Automation.Language.CommandAst]
+                    }, $true))
+                    if ($commands.Count -ne 1) { return }
+                    $command = $commands[0]
+                    if ($command.CommandElements.Count -ne 2) { return }
+                    $name = $command.CommandElements[0]
+                    $argument = $command.CommandElements[1]
+                    if ($name -is [Management.Automation.Language.StringConstantExpressionAst] -and
+                        $name.Value -ieq 'Invoke-StartupProcess' -and
+                        $argument -is [Management.Automation.Language.VariableExpressionAst] -and
+                        $argument.VariablePath.UserPath -ieq 'startInfo') { $node }
+                }, $true))
+                if ($rootLaunches.Count -ne 0) {
+                    throw "$($part.Name): root launch line moved into a part."
                 }
                 $expected = @($ast.EndBlock.Statements |
                     ForEach-Object Name | Sort-Object -Unique)
