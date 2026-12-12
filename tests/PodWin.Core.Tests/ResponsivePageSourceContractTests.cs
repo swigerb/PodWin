@@ -777,12 +777,42 @@ public sealed class ResponsivePageSourceContractTests
     {
         var code = SourceTree.ReadCode(@"src\PodWin.App\SettingsPage.xaml.cs");
         var tickHandler = ExtractMethodBody(code, "private void AboutRevealTimer_Tick");
-        var normalized = NormalizeWhitespace(tickHandler);
 
-        Assert.True(normalized.Contains(
-                "RevealAboutExpansionTarget(countStableCheck:true);",
-                StringComparison.Ordinal),
-            "AboutRevealTimer_Tick must count stable checks with named argument countStableCheck: true; positional arguments are not accepted.");
+        Assert.Contains(
+            "RevealAboutExpansionTarget(countStableCheck: true);",
+            tickHandler.ReplaceLineEndings("\n"),
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "RevealAboutExpansionTarget(true);",
+            tickHandler,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SettingsAboutRevealDefaultsToNotCountingStableChecks()
+    {
+        var code = SourceTree.ReadCode(@"src\PodWin.App\SettingsPage.xaml.cs");
+
+        Assert.Contains(
+            "private void RevealAboutExpansionTarget(bool countStableCheck = false)",
+            code,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "private void RevealAboutExpansionTarget(bool countStableCheck = true)",
+            code,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SettingsAboutRevealSubscribesToTheTimerTick()
+    {
+        var code = SourceTree.ReadCode(@"src\PodWin.App\SettingsPage.xaml.cs");
+        var startMethod = ExtractMethodBody(code, "private void StartAboutExpansionReveal");
+
+        Assert.Contains(
+            "aboutRevealTimer.Tick += AboutRevealTimer_Tick;",
+            startMethod.ReplaceLineEndings("\n"),
+            StringComparison.Ordinal);
     }
 
     [Fact]
