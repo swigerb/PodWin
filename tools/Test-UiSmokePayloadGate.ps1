@@ -33,6 +33,8 @@ function Replace-TypeName([byte[]] $Bytes, [string] $OldName, [string] $NewName)
     }
     finally { $pe.Dispose(); $stream.Dispose() }
 }
+$outerPrimaryFailure = $null
+$outerCleanupFailure = $null
 try {
     $cases = @(
         @{ Source = $ProductionAssembly; Mode = 'NativeSmoke'; Old = ''; New = ''; Expected = 'test-only runtime is absent' }
@@ -87,6 +89,8 @@ try {
     $appServicesPath = Join-Path $repo 'src\PodWin.App\AppServices.cs'
     $sourceBytes = [IO.File]::ReadAllBytes($appServicesPath)
     $mutationOutput = Join-Path $scratchRoot 'real-dispatch-mutant'
+    $mutationPrimaryFailure = $null
+    $mutationCleanupFailures = @()
     try {
         $sourceText = [Text.Encoding]::UTF8.GetString($sourceBytes)
         $marker = 'services.AddSingleton<AgentSandboxesViewModel>();'
@@ -123,9 +127,38 @@ try {
         }
         Write-Output "DETECTED (killed): $expected"
     }
+    catch {
+        $mutationPrimaryFailure = $_
+    }
     finally {
-        [IO.File]::WriteAllBytes($appServicesPath, $sourceBytes)
-        Remove-Item -LiteralPath $mutationOutput -Recurse -Force -ErrorAction SilentlyContinue
+        try {
+            [IO.File]::WriteAllBytes($appServicesPath, $sourceBytes)
+        }
+        catch {
+            $mutationCleanupFailures += $_
+        }
+        try {
+            if (Test-Path -LiteralPath $mutationOutput) {
+                Remove-Item -LiteralPath $mutationOutput -Recurse -Force -ErrorAction Stop
+                if (Test-Path -LiteralPath $mutationOutput) {
+                    throw "Cleanup failed; path still exists: $mutationOutput"
+                }
+            }
+        }
+        catch {
+            $mutationCleanupFailures += $_
+        }
+    }
+    if ($mutationPrimaryFailure) {
+        if ($mutationCleanupFailures.Count -gt 0) {
+            $cleanupMessages = ($mutationCleanupFailures | ForEach-Object { $_.Exception.Message }) -join "`n"
+            throw "$($mutationPrimaryFailure.Exception.Message)`nCleanup also failed:`n$cleanupMessages"
+        }
+        throw $mutationPrimaryFailure
+    }
+    if ($mutationCleanupFailures.Count -gt 0) {
+        $cleanupMessages = ($mutationCleanupFailures | ForEach-Object { $_.Exception.Message }) -join "`n"
+        throw "Cleanup failed:`n$cleanupMessages"
     }
     foreach ($case in $cases) {
         $bytes = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $case.Source).Path)
@@ -139,4 +172,28 @@ try {
         Write-Output "DETECTED (killed): $($case.Expected)"
     }
 }
-finally { Remove-Item -LiteralPath $scratch -Force -ErrorAction SilentlyContinue }
+catch {
+    $outerPrimaryFailure = $_
+}
+finally {
+    try {
+        if (Test-Path -LiteralPath $scratch) {
+            Remove-Item -LiteralPath $scratch -Force -ErrorAction Stop
+            if (Test-Path -LiteralPath $scratch) {
+                throw "Cleanup failed; path still exists: $scratch"
+            }
+        }
+    }
+    catch {
+        $outerCleanupFailure = $_
+    }
+}
+if ($outerPrimaryFailure) {
+    if ($outerCleanupFailure) {
+        throw "$($outerPrimaryFailure.Exception.Message)`nCleanup also failed: $($outerCleanupFailure.Exception.Message)"
+    }
+    throw $outerPrimaryFailure
+}
+if ($outerCleanupFailure) {
+    throw "Cleanup failed: $($outerCleanupFailure.Exception.Message)"
+}
