@@ -262,7 +262,7 @@ public sealed class NativeSmokeHarnessIncludeTests
             }
         }
 
-        var nsrt = File.ReadAllText(Path.Combine(testRoot, "NativeSmokeRuntimeTests.cs"));
+        var nsrt = HarnessSource.ReadNativeSmokeRuntimeTestsSource();
         var hpbt = File.ReadAllText(Path.Combine(testRoot, "HarnessParameterBindingTests.cs"));
         Assert.Contains("MissingEvidenceDirectoryFailsBeforeLaunchingPodWin", nsrt, StringComparison.Ordinal);
         Assert.Contains("CrashPreviewHarnessUsesTaskDialogNamesAndSafeDismissal", nsrt, StringComparison.Ordinal);
