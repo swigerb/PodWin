@@ -777,42 +777,64 @@ public sealed class ResponsivePageSourceContractTests
     {
         var code = SourceTree.ReadCode(@"src\PodWin.App\SettingsPage.xaml.cs");
         var tickHandler = ExtractMethodBody(code, "private void AboutRevealTimer_Tick");
+        var normalized = NormalizeWhitespace(tickHandler);
 
-        Assert.Contains(
-            "RevealAboutExpansionTarget(countStableCheck: true);",
-            tickHandler.ReplaceLineEndings("\n"),
-            StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "RevealAboutExpansionTarget(true);",
-            tickHandler,
-            StringComparison.Ordinal);
+        Assert.True(normalized.Contains(
+                "RevealAboutExpansionTarget(countStableCheck:true);",
+                StringComparison.Ordinal),
+            "AboutRevealTimer_Tick must count stable checks with named argument countStableCheck: true; positional arguments are not accepted.");
+    }
+
+    [Fact]
+    public void SettingsAboutRevealForwardsStableCheckDecision()
+    {
+        var code = SourceTree.ReadCode(@"src\PodWin.App\SettingsPage.xaml.cs");
+        var revealMethod = NormalizeWhitespace(
+            ExtractMethodBody(code, "private void RevealAboutExpansionTarget"));
+
+        Assert.True(
+            revealMethod.Contains(
+                "if(!ObserveSettledAboutLayout(bounds,countStableCheck))return;",
+                StringComparison.Ordinal),
+            "RevealAboutExpansionTarget must forward its countStableCheck parameter to ObserveSettledAboutLayout.");
     }
 
     [Fact]
     public void SettingsAboutRevealDefaultsToNotCountingStableChecks()
     {
         var code = SourceTree.ReadCode(@"src\PodWin.App\SettingsPage.xaml.cs");
+        const string methodPrefix = "private void RevealAboutExpansionTarget";
+        var signatureStart = code.IndexOf(methodPrefix, StringComparison.Ordinal);
+        Assert.True(signatureStart >= 0,
+            "Settings About reveal must contain the RevealAboutExpansionTarget method.");
+        var signatureEnd = code.IndexOf('{', signatureStart);
+        Assert.True(signatureEnd >= 0,
+            "RevealAboutExpansionTarget must declare a block body.");
+        var signature = NormalizeWhitespace(code[signatureStart..signatureEnd]);
 
-        Assert.Contains(
-            "private void RevealAboutExpansionTarget(bool countStableCheck = false)",
-            code,
-            StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "private void RevealAboutExpansionTarget(bool countStableCheck = true)",
-            code,
-            StringComparison.Ordinal);
+        Assert.Equal(
+            "privatevoidRevealAboutExpansionTarget(boolcountStableCheck=false)",
+            signature,
+            StringComparer.Ordinal);
     }
 
     [Fact]
-    public void SettingsAboutRevealSubscribesToTheTimerTick()
+    public void SettingsAboutRevealSubscribesToTheTimerTickBeforeStarting()
     {
         var code = SourceTree.ReadCode(@"src\PodWin.App\SettingsPage.xaml.cs");
-        var startMethod = ExtractMethodBody(code, "private void StartAboutExpansionReveal");
+        var startMethod = NormalizeWhitespace(
+            ExtractMethodBody(code, "private void StartAboutExpansionReveal"));
+        const string subscription = "aboutRevealTimer.Tick+=AboutRevealTimer_Tick;";
+        const string start = "aboutRevealTimer.Start();";
+        var subscriptionIndex = startMethod.IndexOf(subscription, StringComparison.Ordinal);
+        var startIndex = startMethod.IndexOf(start, StringComparison.Ordinal);
 
-        Assert.Contains(
-            "aboutRevealTimer.Tick += AboutRevealTimer_Tick;",
-            startMethod.ReplaceLineEndings("\n"),
-            StringComparison.Ordinal);
+        Assert.True(subscriptionIndex >= 0,
+            "StartAboutExpansionReveal must subscribe aboutRevealTimer to AboutRevealTimer_Tick.");
+        Assert.True(startIndex >= 0,
+            "StartAboutExpansionReveal must start aboutRevealTimer.");
+        Assert.True(subscriptionIndex < startIndex,
+            "StartAboutExpansionReveal must subscribe AboutRevealTimer_Tick before starting aboutRevealTimer.");
     }
 
     [Fact]
