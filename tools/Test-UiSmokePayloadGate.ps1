@@ -44,11 +44,17 @@ try {
         @{ Source = $ProductionAssembly; Mode = 'Production'; Old = 'PrivateSessionStorage'; New = 'NativeSmokeStartup'; Expected = 'Test-only smoke type found in production payload: NativeSmokeStartup' }
         @{ Source = $ProductionAssembly; Mode = 'Production'; Old = 'DirectStartupRegistrationFacade'; New = 'NativeSmokeCrashPreview'; Expected = 'Test-only smoke type found in production payload: NativeSmokeCrashPreview' }
     )
-    $adapters = 'CommandRunner', 'SdkSessionOwnerFactory', 'PrivateSessionStorage', 'JsonSettingsStore', 'VelopackUpdateBackend', 'VerifiedUpdateSource', 'VerifiedUpdateManager', 'VelopackApp',
+    $requiredAdapters = 'CommandRunner', 'SdkSessionOwnerFactory', 'PrivateSessionStorage', 'JsonSettingsStore', 'VelopackUpdateBackend', 'VerifiedUpdateSource', 'VerifiedUpdateManager', 'VelopackApp',
         'SdkPrerequisiteProbe', 'RuntimePrerequisites', 'WslcService',
         'AgentMcpHost', 'AgentMcpController',
         'SdkSandboxOwnerFactory', 'SdkRelayProcess', 'SystemEgressResolver', 'SocketEgressConnector',
         'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore'
+    $independentRequiredAdapters = 'CommandRunner', 'SdkSessionOwnerFactory', 'PrivateSessionStorage', 'JsonSettingsStore', 'VelopackUpdateBackend', 'VerifiedUpdateSource', 'VerifiedUpdateManager', 'VelopackApp',
+        'SdkPrerequisiteProbe', 'RuntimePrerequisites', 'WslcService',
+        'AgentMcpHost', 'AgentMcpController',
+        'SdkSandboxOwnerFactory', 'SdkRelayProcess', 'SystemEgressResolver', 'SocketEgressConnector',
+        'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore'
+    $adapters = $requiredAdapters
     # WinUiSandboxConsent and WinUiSandboxDispatcher are intentionally compiled into NativeSmoke
     # since aa41975; NativeSmoke wires the real presentation consent dialog.
     # Every denied name must be a real Direct production type, so a misspelled entry cannot pass silently.
@@ -64,6 +70,14 @@ try {
     finally { $pe.Dispose(); $stream.Dispose() }
     foreach ($type in $adapters) {
         if (-not ($production -ccontains $type)) { throw "Denied adapter is absent from production: $type" }
+    }
+    foreach ($type in $independentRequiredAdapters) {
+        if (-not ($requiredAdapters -ccontains $type)) {
+            throw "Forbidden-adapter inventory is incomplete: required minimum missing $type"
+        }
+        if (-not ($adapters -ccontains $type)) {
+            throw "Mutation denylist is incomplete: required minimum missing $type"
+        }
     }
     foreach ($type in $adapters) {
         $cases += @{ Source = $SmokeAssembly; Mode = 'NativeSmoke'; Old = 'DispatcherQueueSynchronizationContext'; New = $type; Expected = "Production adapter found in native smoke: $type" }

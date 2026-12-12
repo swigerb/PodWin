@@ -35,6 +35,35 @@ if ($Mode -eq 'Production') {
 }
 else {
     if (-not $fake) { throw 'Refusing native launch: test-only runtime is absent.' }
+    $repo = Split-Path -Parent $PSScriptRoot
+    $appServices = Join-Path $repo 'src\PodWin.App\AppServices.cs'
+    if (Test-Path -LiteralPath $appServices -PathType Leaf) {
+        $appServicesText = [IO.File]::ReadAllText($appServices)
+        $smokeBlock = [regex]::Match(
+            $appServicesText,
+            '(?s)#if\s+!PODWIN_UI_SMOKE.*?#else(?<block>.*?)#endif')
+        if (-not $smokeBlock.Success) {
+            throw 'NativeSmoke registration block is missing from src\PodWin.App\AppServices.cs.'
+        }
+        $block = $smokeBlock.Groups['block'].Value
+        foreach ($realType in 'WslcSandboxManager', 'WslcClient', 'SdkSandboxOwnerFactory',
+            'SdkNativeSandbox') {
+            if ($block -cmatch [regex]::Escape($realType)) {
+                throw "NativeSmoke sandbox dispatch mutation: real or presentation dispatch adapter is wired in the NativeSmoke registration block: $realType. Restore the NativeSmokeSandboxServices registrations; do not wire WSLc/runtime or presentation dispatch into NativeSmoke."
+            }
+        }
+        $requiredRegistrations = @(
+            'services.AddSingleton<Core.Contracts.ISandboxManager>(p => p.GetRequiredService<NativeSmokeSandboxServices>());',
+            'services.AddSingleton<IAgentMcpController>(p => p.GetRequiredService<NativeSmokeSandboxServices>());',
+            'services.AddSingleton<IAgentSandboxDispatcher>(p => p.GetRequiredService<NativeSmokeSandboxServices>());',
+            'services.AddSingleton<IRetainedSandboxStore>(p => p.GetRequiredService<NativeSmokeSandboxServices>());'
+        )
+        foreach ($registration in $requiredRegistrations) {
+            if (-not $block.Contains($registration, [StringComparison]::Ordinal)) {
+                throw "NativeSmoke sandbox dispatch mutation: required fake registration is missing: $registration"
+            }
+        }
+    }
     foreach ($type in 'CommandRunner', 'SdkSessionOwnerFactory', 'PrivateSessionStorage', 'JsonSettingsStore', 'VelopackUpdateBackend', 'VerifiedUpdateSource', 'VerifiedUpdateManager', 'VelopackApp',
         'SdkPrerequisiteProbe', 'RuntimePrerequisites', 'WslcService',
         'AgentMcpHost', 'AgentMcpController',
