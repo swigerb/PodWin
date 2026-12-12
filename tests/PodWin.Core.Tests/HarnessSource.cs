@@ -9,21 +9,30 @@ internal static class HarnessSource
     private static readonly Regex include = new(
         @"(?m)^\. \(Join-Path \$PSScriptRoot '(?<part>Test-Startup\.[A-Za-z0-9]+\.ps1)'\)\r?\n",
         RegexOptions.CultureInvariant);
-
     internal static string SourceEntry => Path.Combine(SourceTree.Root(), "tools", entry);
 
     internal static string OutputEntry => Path.Combine(
         AppContext.BaseDirectory, "StartupDiagnostics", entry);
 
-    internal static string ReadSource() => Expand(SourceEntry);
+    internal static string ReadSource() => ReadSource(SourceEntry);
 
-    internal static string ReadOutput() => Expand(OutputEntry);
+    internal static string ReadSource(string entryPath) => Expand(entryPath);
+
+    internal static string ReadOutput() => ReadOutput(OutputEntry);
+
+    internal static string ReadOutput(string entryPath) => Expand(entryPath);
 
     internal static string ExpandedSourcePath() =>
-        Materialize(ReadSource(), Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "expanded"));
+        ExpandedSourcePath(SourceEntry, Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "expanded"));
+
+    internal static string ExpandedSourcePath(string entryPath, string expandedRoot) =>
+        Materialize(ReadSource(entryPath), expandedRoot);
 
     internal static string ExpandedOutputPath() =>
-        Materialize(ReadOutput(), Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "expanded"));
+        ExpandedOutputPath(OutputEntry, Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "expanded"));
+
+    internal static string ExpandedOutputPath(string entryPath, string expandedRoot) =>
+        Materialize(ReadOutput(entryPath), expandedRoot);
 
     internal static IReadOnlyList<string> IncludedParts(string entryPath)
     {
@@ -153,9 +162,11 @@ internal static class HarnessSource
         return null;
     }
 
-    internal static string ReadNativeSmokeRuntimeTestsSource()
+    internal static string ReadNativeSmokeRuntimeTestsSource() =>
+        ReadNativeSmokeRuntimeTestsSource(Path.Combine(SourceTree.Root(), "tests", "PodWin.Core.Tests"));
+
+    internal static string ReadNativeSmokeRuntimeTestsSource(string directory)
     {
-        var directory = Path.Combine(SourceTree.Root(), "tests", "PodWin.Core.Tests");
         var result = new System.Text.StringBuilder();
         result.Append(File.ReadAllText(Path.Combine(directory, "NativeSmokeRuntimeTests.cs")));
 

@@ -1,4 +1,4 @@
-﻿using System.Xml.Linq;
+using System.Xml.Linq;
 using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;

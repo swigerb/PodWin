@@ -146,6 +146,55 @@ public sealed class NativeSmokeHarnessIncludeTests
     }
 
     [Fact]
+    public void AllPublicSourceReaderShapesReadFreshText()
+    {
+        var root = CreateSyntheticRoot();
+        try
+        {
+            var entry = Path.Combine(root, "Test-Startup.ps1");
+            var expandedRoot = Path.Combine(root, "expanded");
+            var testDirectory = Path.Combine(root, "tests");
+            Directory.CreateDirectory(testDirectory);
+
+            File.WriteAllText(entry, "one\r\n");
+            Assert.Equal("one\r\n", HarnessSource.ReadSource(entry));
+            Assert.Equal("one\r\n", HarnessSource.ReadOutput(entry));
+
+            File.WriteAllText(entry, "two\r\n");
+            Assert.Equal("two\r\n", HarnessSource.ReadSource(entry));
+            Assert.Equal("two\r\n", HarnessSource.ReadOutput(entry));
+            Assert.Equal("two\r\n", File.ReadAllText(
+                HarnessSource.ExpandedSourcePath(entry, expandedRoot)));
+            Assert.Equal("two\r\n", File.ReadAllText(
+                HarnessSource.ExpandedOutputPath(entry, expandedRoot)));
+
+            var nativeSmoke = Path.Combine(testDirectory, "NativeSmokeRuntimeTests.cs");
+            File.WriteAllText(nativeSmoke, "one");
+            Assert.Equal("one", HarnessSource.ReadNativeSmokeRuntimeTestsSource(testDirectory));
+            File.WriteAllText(nativeSmoke, "two");
+            Assert.Equal("two", HarnessSource.ReadNativeSmokeRuntimeTestsSource(testDirectory));
+
+            var staticFields = typeof(HarnessSource).GetFields(
+                System.Reflection.BindingFlags.Static |
+                System.Reflection.BindingFlags.Public |
+                System.Reflection.BindingFlags.NonPublic);
+            Assert.All(staticFields, field =>
+            {
+                Assert.True(
+                    field.Name is "entry" or "include",
+                    $"Unexpected HarnessSource static field: {field.Name}");
+                Assert.False(field.FieldType.IsGenericType &&
+                    field.FieldType.GetGenericTypeDefinition().FullName == "System.Lazy`1",
+                    $"Lazy source cache forbidden: {field.Name}");
+            });
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
     public void RawHarnessLiteralGuardAndAllowlistRemainExact()
     {
         var testRoot = Path.Combine(SourceTree.Root(), "tests", "PodWin.Core.Tests");
@@ -160,6 +209,8 @@ public sealed class NativeSmokeHarnessIncludeTests
                 ("NativeSmokeHarnessIncludeTests.cs", "ExpansionCoversMissingDuplicateNestedUnknownAndFinalNewlineContracts"),
                 ("NativeSmokeHarnessIncludeTests.cs", "ExpansionPreservesOrderStripsBomAndRejectsDuplicates"),
                 ("NativeSmokeHarnessIncludeTests.cs", "FreshReadsAndMaterializationDetectChangesCorruptionAndRaces"),
+                ("NativeSmokeHarnessIncludeTests.cs", "AllPublicSourceReaderShapesReadFreshText"),
+                ("NativeSmokeHarnessIncludeTests.cs", "ContainsRawHarnessPathLiteral"),
                 ("NativeSmokeHarnessIncludeTests.cs", "RawHarnessLiteralGuardAndAllowlistRemainExact")
             }.Select(item => (item.Item1, item.Item2)));
 
@@ -172,12 +223,7 @@ public sealed class NativeSmokeHarnessIncludeTests
 
             foreach (var member in FindMembers(source))
             {
-                var rawReference =
-                    member.Body.Contains("RepoFile(\"tools\", \"Test-Startup.ps1\")", StringComparison.Ordinal) ||
-                    member.Body.Contains("FindSourceFile(\"tools\", \"Test-Startup.ps1\")", StringComparison.Ordinal) ||
-                    member.Body.Contains("Path.Combine(", StringComparison.Ordinal) &&
-                    member.Body.Contains("Test-Startup.ps1", StringComparison.Ordinal) ||
-                    member.Body.Contains("\"Test-Startup.ps1\"", StringComparison.Ordinal);
+                var rawReference = ContainsRawHarnessPathLiteral(member.Body);
                 if (rawReference)
                 {
                     var fileName = Path.GetFileName(file);
@@ -194,7 +240,7 @@ public sealed class NativeSmokeHarnessIncludeTests
         Assert.Contains("CrashPreviewHarnessUsesTaskDialogNamesAndSafeDismissal", nsrt, StringComparison.Ordinal);
         Assert.Contains("ConsentUxHarnessPinsSafeDefaultsTonesAndNeutralButtonPixels", nsrt, StringComparison.Ordinal);
         Assert.Contains("InvalidResolverPairStopsBeforeHarnessLaunch", hpbt, StringComparison.Ordinal);
-        Assert.Equal(9, allowed.Count);
+        Assert.Equal(11, allowed.Count);
     }
 
     [Fact]
@@ -227,6 +273,25 @@ public sealed class NativeSmokeHarnessIncludeTests
         Assert.Equal(0, process.ExitCode);
         Assert.True(string.IsNullOrWhiteSpace(error), error);
         Assert.True(string.IsNullOrWhiteSpace(output), output);
+    }
+
+    private static bool ContainsRawHarnessPathLiteral(string body)
+    {
+        var stringLiteral = new Regex(
+            @"(?:\$@|@\$|\$|@)?""(?<value>(?:[^""\r\n]|"""")*)""",
+            RegexOptions.CultureInvariant);
+        foreach (Match match in stringLiteral.Matches(body))
+        {
+            var value = match.Groups["value"].Value.Replace("\"\"", "\"", StringComparison.Ordinal);
+            if (value.EndsWith("Test-Startup.ps1", StringComparison.Ordinal) ||
+                Regex.IsMatch(
+                    value,
+                    @"(?:^|[\\/])Test-Startup\.[A-Za-z0-9_-]+\.ps1$",
+                    RegexOptions.CultureInvariant))
+                return true;
+        }
+
+        return false;
     }
 
     private static string CreateSyntheticRoot()
