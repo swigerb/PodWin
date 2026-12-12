@@ -1,0 +1,588 @@
+﻿function Assert-H2cVolumeDetailsLayout([string] $Theme) {
+    try {
+        $null = Wait-ForUi {
+            $title = By-Id 'PageTitle'
+            if ($title -and $title.Current.ItemStatus.Contains(";Theme=$Theme;")) { $title }
+        } "$Theme theme for Volume details"
+        $ids = @(
+            'VolumeDetailsHeaderName',
+            'VolumeDetailsHeaderBadge',
+            'VolumeDetailsOptions',
+            'VolumeDetailsOptionsValue_0',
+            'VolumeDetailsLabels',
+            'VolumeDetailsLabelsValue_0',
+            'VolumeDetailsInspectStatus',
+            'VolumeDetailsInspectStatusValue_0'
+        )
+        foreach ($id in $ids) {
+            $element = Wait-InViewport { By-Id $id } "$Theme Volume details $id"
+            Assert-VisibleBounds $element $window.Current.BoundingRectangle "$Theme Volume details $id"
+        }
+        Save-DetailsScreenshot "volume-details-$($Theme.ToLowerInvariant())"
+    }
+    catch {
+        [Console]::Error.WriteLine(
+            "H2cVolumeDetails$($Theme)LayoutFailed; Theme=$Theme; Error=$($_.Exception.Message)")
+        throw
+    }
+    Write-Host "PASS: $Theme Volume details header and all structured/redacted cards fit the dialog."
+}
+
+function Assert-VolumesJourney {
+    Initialize-KeyboardInput
+    Initialize-PointerInput
+    (Wait-ForUi { By-Id 'NavigateContainers' } 'Containers navigation for volume setup').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $volumeAppearance = Get-Variable dialogAppearance -Scope Script -ErrorAction SilentlyContinue
+    $volumeOriginalAppearance = if ($volumeAppearance -and $volumeAppearance.Value) {
+        $volumeAppearance.Value
+    } else {
+        'Light'
+    }
+    Open-SessionFlyout
+    (Wait-ForUi { $picker = By-Id 'SessionPicker'; if ($picker -and $picker.Current.IsEnabled) { $picker } } 'volume session picker').
+        GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-ForUi { By-Name 'UI smoke' } 'volume fake session').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Invoke-Button 'ConnectButton'
+    $volumeConnectTitle = (Get-ExpectedUiText (Get-ResourceValue 'ShellConnectTitle')) -f 'UI smoke'
+    $null = Wait-ForUi { Visible-Name $volumeConnectTitle } 'volume connection consent'
+    Invoke-Button 'PrimaryButton'
+    Assert-Calls 2 $connectedTrace
+
+    (Wait-ForUi { By-Id 'NavigateVolumes' } 'Volumes navigation').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $null = Wait-ForUi {
+        $title = By-Id 'PageTitle'
+        $refresh = By-Id 'VolumesRefreshButton'
+        $title -and $title.Current.Name -eq (
+            Get-ExpectedUiText (Get-ResourceValue 'ShellNavVolumes.Content')) -and $refresh -and
+            $refresh.Current.IsEnabled -and -not $refresh.Current.IsOffscreen
+    } 'connected Volumes page with explicit Refresh enabled'
+    if (By-Id 'VolumeInventory') { throw 'Navigating to Volumes dispatched an inventory read.' }
+    $volumeNotRead = Get-ExpectedUiText (Get-ResourceValue 'VolumesEmptyTitleNotRead')
+    $null = Wait-ForUi { By-Name $volumeNotRead } 'honest not-read volume state'
+    $readAction = Wait-ForUi { By-Id 'VolumesReadInventory' } 'explicit volume inventory read action'
+    $readActionName = Get-ExpectedUiText (Get-ResourceValue 'VolumesReadInventoryAction')
+    if ($readAction.Current.Name -cne $readActionName) {
+        throw "The volume empty-state action was '$($readAction.Current.Name)'."
+    }
+    foreach ($filterId in @('VolumesSearch', 'VolumesSort')) {
+        $filter = Wait-ForUi { By-Id $filterId } "disabled pre-read $filterId"
+        if ($filter.Current.IsEnabled) { throw "$filterId was enabled before the first volume read." }
+    }
+    Assert-Calls 2 $connectedTrace
+
+    $script:phase = 'volume inventory refresh'
+    Invoke-Button 'VolumesReadInventory'
+    $volumeTrace = "$connectedTrace,gate:Inspect,info,volumes,containers,inspect"
+    $inventory = Wait-ForUi {
+        try {
+            $currentList = By-Id 'VolumeInventory'
+            if (-not $currentList) { return }
+            $currentRows = @(Get-ListItems $currentList)
+            if ($currentRows.Count -ge 2) {
+                [pscustomobject]@{ List = $currentList; Rows = $currentRows }
+            }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception) -and
+                $_.Exception -isnot [System.Management.Automation.RuntimeException]) { throw }
+        }
+    } 'fake volume inventory with realized rows'
+    $list = $inventory.List
+    $rows = @($inventory.Rows)
+    $rowIds = @($rows | ForEach-Object { $_.Current.AutomationId })
+    $null = Wait-ForUi {
+        try {
+            $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+            if ($focused -and (Test-PodWinOwnedElement $focused)) {
+                $focusedId = $focused.Current.AutomationId
+                if ($focusedId -eq 'VolumeInventory' -or $focusedId -like 'VolumesRow_*' -or
+                    $rowIds -contains $focusedId) { return $focused }
+            }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception) -and
+                $_.Exception -isnot [System.Management.Automation.RuntimeException]) { throw }
+        }
+    } 'volume inventory or one of its rows to retain focus after the explicit read'
+    $volumeFilterName = Get-ExpectedUiText (
+        Get-ResourceValue 'VolumesSearch.AutomationProperties.Name')
+    $volumeFilter = Wait-ForUi { Get-FilterEdit 'VolumesSearch' $volumeFilterName } `
+        'the Volumes filter edit for Clear filters'
+    if ($PseudoLocale) {
+        $volumeFilterHost = By-Id 'VolumesSearch'
+        $volumePlaceholder = Get-ExpectedUiText (
+            Get-ResourceValue 'VolumesSearch.PlaceholderText')
+        $placeholder = Wait-ForUi {
+            Find-DescendantByExactName $volumeFilterHost $volumePlaceholder
+        } 'the localized pseudo-locale Volumes filter placeholder'
+        if (-not $placeholder -or $placeholder.Current.Name -cne $volumePlaceholder) {
+            throw "The pseudo-locale Volume filter placeholder was '$($placeholder.Current.Name)', expected '$volumePlaceholder'."
+        }
+        Assert-VisibleBounds $placeholder $window.Current.BoundingRectangle `
+            'pseudo-locale Filter volumes placeholder'
+        Save-DetailsScreenshot 'volumes-pseudo-locale-filter'
+        Write-Host 'PASS: pseudo-locale Volumes Filter placeholder is localized and visible.'
+    }
+    $volumeFilter.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue(
+        'no-volume-matches-this')
+    $null = Wait-ForUi { By-Id 'VolumesClearFilters' } 'the Volumes Clear filters action'
+    Invoke-Button 'VolumesClearFilters'
+    $list = Wait-ForUi {
+        try {
+            $currentList = By-Id 'VolumeInventory'
+            if ($currentList -and @(Get-ListItems $currentList).Count -ge 2) { $currentList }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception) -and
+                $_.Exception -isnot [System.Management.Automation.RuntimeException]) { throw }
+        }
+    } 'volume rows after Clear filters'
+    Assert-FocusWithin 'VolumesSearch' 'focus returned to the Volumes filter after Clear filters'
+    Assert-Calls 3 $volumeTrace
+    $expectedRowName = (Get-ExpectedUiText (Get-ResourceValue 'VolumesRowAccessibleName')) -f `
+        'smoke-volume', 'local', 'local', '/synthetic/volumes/smoke-volume', '8 GB'
+    $smokeVolume = Find-RowByText $list 'smoke-volume'
+    if (-not $smokeVolume -or $smokeVolume.Current.Name -ne $expectedRowName) {
+        throw "The volume row accessible name was '$($smokeVolume.Current.Name)', expected '$expectedRowName'."
+    }
+    $script:phase = 'pointer double-click volume row'
+    $volumeInspectBefore = Get-VolumeInspectCount
+    try {
+        $smokeVolume.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+        $smokeVolume = Wait-ForUi { Find-RowByText (By-Id 'VolumeInventory') 'smoke-volume' } 'the smoke volume row scrolled into view'
+    } catch {}
+    $smokeVolumeBounds = $smokeVolume.Current.BoundingRectangle
+    $volumeRowPoint = Get-RowBodyPointerPoint $smokeVolumeBounds
+    Invoke-PointerDoubleClick $volumeRowPoint.X $volumeRowPoint.Y
+    $null = Wait-ForUi { By-Id 'VolumeDetailsStatus' } 'volume details opened by pointer double-click'
+    if ((Get-VolumeInspectCount) -ne $volumeInspectBefore + 1) {
+        throw 'Pointer double-clicking a volume row did not add exactly one volume-inspect trace.'
+    }
+    Save-DetailsScreenshot 'volume-row-double-click'
+    $close = Wait-ForUi { By-Id 'CloseButton' } 'volume details Close button'
+    $close.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $null = Wait-ForUi { -not (By-Id 'VolumeDetailsStatus') } 'volume details closed after row double-click'
+    $smokeVolume = Wait-ForUi { Find-RowByText (By-Id 'VolumeInventory') 'smoke-volume' } 'the smoke volume row after closing details'
+    Assert-FocusedId $smokeVolume.Current.AutomationId 'keyboard focus returned to the double-clicked volume row'
+    Write-Host 'PASS: double-clicking a volume row added exactly one volume-inspect and closing details returned focus to the row.'
+    $doubleClickTrace = "$volumeTrace,gate:Inspect,info,volume-inspect,volume-details:closed"
+    Assert-Calls 3 $doubleClickTrace
+    $captionCount = Wait-ForUi { By-Id 'VolumesInventoryCount' } 'merged volume snapshot count'
+    $captionText = Read-ElementText $captionCount
+    $volumeCountText = (Get-ExpectedUiText (Get-ResourceValue 'VolumesCount')) -f 40, 40
+    $volumeCaption = (Get-ExpectedUiText (Get-ResourceValue 'VolumesSnapshotCaption')) -f `
+        $volumeCountText
+    $timedCaption = Get-ExpectedUiText (Get-ResourceValue 'VolumesSnapshotCaptionTimed')
+    $captionPrefix = $timedCaption.Substring(0, $timedCaption.IndexOf('{1}')) -f $volumeCaption
+    if (-not $captionText.StartsWith($captionPrefix, [StringComparison]::Ordinal)) {
+        throw 'The volume snapshot caption did not merge state and count.'
+    }
+    $captionSearch = Wait-ForUi { By-Id 'VolumesSearch' } 'Volumes content alignment anchor'
+    if ($captionCount.Current.IsOffscreen -or $captionCount.Current.BoundingRectangle.IsEmpty) {
+        throw 'The volume snapshot caption was not visible in Ready.'
+    }
+    $captionStatus = By-Id 'VolumesInventoryStatus'
+    if ($captionStatus -and -not $captionStatus.Current.IsOffscreen) {
+        throw 'Volumes Ready exposed both the snapshot caption and inventory status.'
+    }
+    $captionScale = Get-NativeScale
+    $captionHeightDip = $captionCount.Current.BoundingRectangle.Height / $captionScale.Rasterization
+    $singleLineMaxDip = 24 * $captionScale.Text
+    if ($captionHeightDip -gt $singleLineMaxDip) {
+        throw "The volume snapshot caption wrapped across multiple lines; height=$captionHeightDip DIP, limit=$singleLineMaxDip DIP."
+    }
+    $alignmentTolerance = 2 * $captionScale.Rasterization
+    $captionEdgeDelta = if ($RightToLeft) {
+        [Math]::Abs(
+            $captionCount.Current.BoundingRectangle.Right -
+            $captionSearch.Current.BoundingRectangle.Right)
+    } else {
+        [Math]::Abs(
+            $captionCount.Current.BoundingRectangle.Left -
+            $captionSearch.Current.BoundingRectangle.Left)
+    }
+    if ($captionEdgeDelta -gt $alignmentTolerance) {
+        $captionEdgeDeltaDip = $captionEdgeDelta / $captionScale.Rasterization
+        throw "The volume snapshot caption leading edge is misaligned by $captionEdgeDeltaDip DIP."
+    }
+    $captionWindow = $window.Current.BoundingRectangle
+    Write-Host ('MEASURED: volume caption window={0:F0}x{1:F0}; edgeDelta={2:F1}px; height={3:F1}DIP; single-line max={4:F1}DIP.' -f
+        $captionWindow.Width, $captionWindow.Height, $captionEdgeDelta, $captionHeightDip, $singleLineMaxDip)
+    $sort = Wait-ForUi { By-Id 'VolumesSort' } 'enabled volume size sorting'
+    $sort.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    $sizeSortLargest = Get-ExpectedUiText (Get-ResourceValue 'VolumesSortSizeLargest.Content')
+    $sizeSortSmallest = Get-ExpectedUiText (Get-ResourceValue 'VolumesSortSizeSmallest.Content')
+    foreach ($sizeSortName in @($sizeSortLargest, $sizeSortSmallest)) {
+        $null = Wait-ForUi { By-Name $sizeSortName } "the $sizeSortName sort option"
+    }
+    (Wait-ForUi { By-Name $sizeSortLargest } 'largest-volume sort option').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $null = Wait-ForUi {
+        $sort = By-Id 'VolumesSort'
+        if ($sort) {
+            $selection = $sort.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern)
+            $selected = @($selection.Current.GetSelection())
+            if ($selected.Count -eq 1 -and $selected[0].Current.Name -ceq $sizeSortLargest) { $sort }
+        }
+    } 'largest-volume sort selected'
+    $largestFirst = Wait-ForUi {
+        try {
+            $currentList = By-Id 'VolumeInventory'
+            $orderedRows = if ($currentList) { @(Get-ListItems $currentList) } else { @() }
+            $expected = if ($currentList) { Find-RowByText $currentList 'smoke-volume' }
+            if ($expected -and $orderedRows.Count -gt 0 -and
+                $orderedRows[0].Current.AutomationId -eq $expected.Current.AutomationId) {
+                return $orderedRows[0]
+            }
+        }
+        catch {
+        }
+        $null
+    } 'largest volume first'
+    if (-not $largestFirst) { throw 'The largest-size sort did not put smoke-volume first.' }
+    $unknownLargest = try {
+        Find-RowByText (By-Id 'VolumeInventory') 'smoke-volume-002'
+    }
+    catch {
+    }
+    if ($unknownLargest -and $unknownLargest.Current.AutomationId -eq
+        $largestFirst.Current.AutomationId) {
+        throw 'The largest-size sort put the unknown-size volume first.'
+    }
+    $sort.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-ForUi { By-Name $sizeSortSmallest } 'smallest-volume sort option').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $null = Wait-ForUi {
+        $sort = By-Id 'VolumesSort'
+        if ($sort) {
+            $selection = $sort.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern)
+            $selected = @($selection.Current.GetSelection())
+            if ($selected.Count -eq 1 -and $selected[0].Current.Name -ceq $sizeSortSmallest) { $sort }
+        }
+    } 'smallest-volume sort selected'
+    $smallestFirst = Wait-ForUi {
+        try {
+            $currentList = By-Id 'VolumeInventory'
+            $orderedRows = if ($currentList) { @(Get-ListItems $currentList) } else { @() }
+            $expected = if ($currentList) { Find-RowByText $currentList 'smoke-volume-001' }
+            if ($expected -and $orderedRows.Count -gt 0 -and
+                $orderedRows[0].Current.AutomationId -eq $expected.Current.AutomationId) {
+                return $orderedRows[0]
+            }
+        }
+        catch {
+        }
+        $null
+    } 'smallest volume first'
+    if (-not $smallestFirst) { throw 'The smallest-size sort did not put smoke-volume-001 first.' }
+    $unknownSmallest = try {
+        Find-RowByText (By-Id 'VolumeInventory') 'smoke-volume-002'
+    }
+    catch {
+    }
+    if ($unknownSmallest -and $unknownSmallest.Current.AutomationId -eq
+        $smallestFirst.Current.AutomationId) {
+        throw 'The smallest-size sort put the unknown-size volume first.'
+    }
+    if ($unknownSmallest -and -not $unknownSmallest.Current.IsOffscreen) {
+        $unknownId = $unknownSmallest.Current.AutomationId
+        $null = Wait-ForUi {
+            try {
+                $currentList = By-Id 'VolumeInventory'
+                $orderedRows = if ($currentList) { @(Get-ListItems $currentList) } else { @() }
+                if ($orderedRows.Count -gt 0 -and
+                    $orderedRows[-1].Current.AutomationId -eq $unknownId) { $true }
+            }
+            catch {
+                if (-not (Test-UiElementUnavailable $_.Exception) -and
+                    $_.Exception -isnot [System.Management.Automation.RuntimeException]) { throw }
+            }
+        } 'the visible unknown-size volume to stay last in smallest-size order'
+    }
+    Assert-Calls 3 $doubleClickTrace
+    $sort.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    $nameSort = Get-ExpectedUiText (Get-ResourceValue 'VolumesSortNameAscending.Content')
+    (Wait-ForUi { By-Name $nameSort } 'name sort option after volume size checks').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $null = Wait-ForUi {
+        $sort = By-Id 'VolumesSort'
+        if ($sort) {
+            $selection = $sort.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern)
+            $selected = @($selection.Current.GetSelection())
+            if ($selected.Count -eq 1 -and $selected[0].Current.Name -ceq $nameSort) { $sort }
+        }
+    } 'name sort restored after volume size checks'
+    $smokeVolume = Wait-ForUi {
+        Find-RowByText (By-Id 'VolumeInventory') 'smoke-volume'
+    } 'the smoke volume row after restoring name sort'
+    $smokeVolume.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $smokeDetails = Wait-ForUi {
+        $details = Find-DescendantByIdPrefix $smokeVolume 'VolumesRowDetails_'
+        if ($details -and $details.Current.IsEnabled) { $details }
+    } 'enabled volume row details'
+    Assert-PinnedInventory 'Volumes' 'VolumeInventoryHeader' 'VolumeInventory'
+    if (By-Name 'synthetic-list-secret') { throw 'Volume list labels leaked through the inventory UI.' }
+    Assert-Calls 3 $doubleClickTrace
+    Save-DetailsScreenshot 'volumes-inventory'
+
+    try {
+        Set-DialogAppearance 'Dark'
+        (Wait-ForUi { By-Id 'NavigateVolumes' } 'Dark Volumes navigation').`
+            GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $darkList = Wait-ForUi { By-Id 'VolumeInventory' } 'Dark Volumes inventory list'
+        $darkScroll = $darkList.GetCurrentPattern(
+            [System.Windows.Automation.ScrollPattern]::Pattern)
+        $darkScroll.SetScrollPercent(
+            [System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+        $darkRow = Wait-ForUi {
+            Find-RowByText $darkList 'smoke-volume'
+        } 'Dark Volumes smoke-volume row'
+        $darkRow.GetCurrentPattern(
+            [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        Assert-VisibleBounds $darkList $window.Current.BoundingRectangle 'Dark Volumes inventory'
+        Assert-VisibleBounds $darkRow $darkList.Current.BoundingRectangle 'Dark Volumes selected row'
+        Assert-PinnedInventory 'Volumes Dark' 'VolumeInventoryHeader' 'VolumeInventory'
+        Assert-RowAccessibleName $darkList 'smoke-volume' $expectedRowName 'VolumeListItem' `
+            'Dark Volumes row'
+        Save-DetailsScreenshot 'volumes-inventory-dark'
+    }
+    catch {
+        [Console]::Error.WriteLine(
+            "H2cVolumesDarkLayoutFailed; Theme=Dark; Error=$($_.Exception.Message)")
+        throw
+    }
+    Set-DialogAppearance $volumeOriginalAppearance
+    (Wait-ForUi { By-Id 'NavigateVolumes' } 'Volumes navigation after restoring appearance').`
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+
+    Assert-Calls 3 $doubleClickTrace
+    $volumeList = Wait-ForUi { By-Id 'VolumeInventory' } 'volume list before scroll reset'
+    $volumeScroll = $volumeList.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+    $volumeScroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+    $null = Wait-ForUi {
+        Find-RowByText (By-Id 'VolumeInventory') 'smoke-volume-001'
+    } 'the in-use volume row before the deletion guard'
+
+    $script:phase = 'in-use volume deletion guard'
+    $usedVolume = Wait-ForUi {
+        Find-RowByText (By-Id 'VolumeInventory') 'smoke-volume-001'
+    } 'in-use volume row in view'
+    $usedActions = Find-DescendantByIdPrefix $usedVolume 'VolumesRowActions_'
+    $usedActions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $usedDeleteId = $usedActions.Current.AutomationId.Replace(
+        'VolumesRowActions_', 'VolumesRowDelete_')
+    $usedDelete = Wait-ForUi { By-Id $usedDeleteId } 'disabled in-use volume Delete action'
+    $usedReason = Wait-ForUi { By-Id "$usedDeleteId`_Reason" } 'visible in-use volume Delete reason'
+    if ($usedDelete.Current.IsEnabled) { throw 'Delete was enabled for a volume used by a container.' }
+    $usedReasonText = (Get-ExpectedUiText (
+        Get-ResourceValue 'VolumesDeleteUnavailableInUse')) -f 1
+    if ($usedReason.Current.Name -cne $usedReasonText) {
+        throw "The in-use Delete reason was '$($usedReason.Current.Name)'."
+    }
+    Assert-Calls 3 $doubleClickTrace
+
+    $script:phase = 'dark volume delete confirmation'
+    Set-DialogAppearance 'Dark'
+    (Wait-ForUi { By-Id 'NavigateVolumes' } 'Volumes navigation for Delete confirmation').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $list = Wait-ForUi { By-Id 'VolumeInventory' } 'volume inventory before Delete confirmation'
+    $smokeVolume = Find-RowByText $list 'smoke-volume'
+    $smokeVolume.GetCurrentPattern(
+        [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Invoke-Button 'VolumesRowDetails_' -Prefix
+    $null = Wait-ForUi { By-Id 'VolumeDetailsDelete' } 'unused volume details Delete action'
+    Invoke-Button 'VolumeDetailsDelete'
+    $deleteTitle = (Get-ExpectedUiText (Get-ResourceValue 'VolumesDeleteTitle')) -f 'smoke-volume'
+    $null = Wait-ForUi { Visible-Name $deleteTitle } 'specific volume Delete confirmation'
+    Assert-FocusedId 'CloseButton' 'Cancel is the default volume Delete action'
+    if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne 'smoke-volume' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue1')) -cne 'local' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'UI smoke' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue3')) -cne '0') {
+        throw 'The volume Delete confirmation did not name the exact target and its usage.'
+    }
+    Save-DetailsScreenshot 'volume-delete-confirm-dark'
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (Visible-Name $deleteTitle) } `
+        'volume Delete confirmation to close after Cancel'
+    $deleteTrace = "$doubleClickTrace,gate:Inspect,info,volume-inspect,volume-details:closed"
+    Assert-Calls 3 $deleteTrace
+
+    $script:phase = 'volume details and default redaction'
+    $readVolumeValueById = {
+        param([string] $AutomationId)
+        $deadline = [DateTime]::UtcNow.AddSeconds(2)
+        while ([DateTime]::UtcNow -lt $deadline) {
+            try {
+                $candidate = By-Id $AutomationId
+                if ($candidate) { return Read-ElementText $candidate }
+            }
+            catch {
+                if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+            }
+            Start-Sleep -Milliseconds 50
+        }
+        throw "Could not read volume details value '$AutomationId' before its retry deadline."
+    }
+    Invoke-Button 'VolumesRowDetails_' -Prefix
+    $inspectTrace = "$deleteTrace,gate:Inspect,info,volume-inspect"
+    $detailHeader = Wait-ForUi { By-Id 'VolumeDetailsHeaderName' } 'volume details dialog'
+    $badge = Wait-ForUi { By-Id 'VolumeDetailsHeaderBadge' } 'labeled volume driver and scope badge'
+    $expectedBadge = (Get-ResourceValue 'VolumeDetailsHeaderBadge') -f 'local', 'local'
+    if (-not $PseudoLocale -and (Read-ElementText $badge) -cne $expectedBadge) {
+        throw "The volume badge was '$((Read-ElementText $badge))'."
+    }
+    if ($PseudoLocale) {
+        $pseudoBadge = (Get-PseudoText (Get-ResourceValue 'VolumeDetailsHeaderBadge')) -f `
+            'local', 'local'
+        $observedBadge = (Read-ElementText $badge) -replace '\s+', ' '
+        $expectedBadgeText = $pseudoBadge -replace '\s+', ' '
+        if ($observedBadge -cne $expectedBadgeText) {
+            [Console]::Error.WriteLine(
+                "PseudoVolumeBadgeFailed; Expected=$expectedBadgeText; Observed=$observedBadge")
+            throw "The pseudo-locale volume badge was '$observedBadge'; expected '$expectedBadgeText'."
+        }
+        Assert-VisibleBounds $detailHeader $window.Current.BoundingRectangle 'pseudo-locale volume details header'
+        Assert-VisibleBounds $badge $window.Current.BoundingRectangle 'pseudo-locale volume details badge'
+        $close = Wait-ForUi { By-Id 'CloseButton' } 'pseudo-locale volume details Close button'
+        Assert-VisibleBounds $close $window.Current.BoundingRectangle 'pseudo-locale volume details Close button'
+        Save-DetailsScreenshot 'volumes-pseudo-locale-details'
+        Write-Host 'PASS: pseudo-locale Volume details header/badge fit and Close is visible.'
+    }
+    $null = Wait-InViewport { By-Id 'VolumeDetailsOptions' } 'volume options card'
+    $optionsId = 'VolumeDetailsOptionsValue_0'
+    $null = Wait-InViewport { By-Id $optionsId } 'redacted volume options'
+    $null = Wait-InViewport { By-Id 'VolumeDetailsLabels' } 'volume labels card' -PreserveFocus
+    $labelsId = 'VolumeDetailsLabelsValue_0'
+    $null = Wait-InViewport { By-Id $labelsId } 'redacted volume labels' -PreserveFocus
+    $null = Wait-InViewport {
+        By-Id 'VolumeDetailsInspectStatus'
+    } 'volume status card' -PreserveFocus
+    $statusId = 'VolumeDetailsInspectStatusValue_0'
+    $null = Wait-InViewport { By-Id $statusId } 'redacted volume status data' -PreserveFocus
+    $redactedValue = Get-ExpectedUiText (Get-ResourceValue 'SensitiveValueRedacted')
+    foreach ($elementId in @($optionsId, $labelsId, $statusId)) {
+        $null = Wait-InViewport { By-Id $elementId } "redacted volume $elementId" -PreserveFocus
+        $text = & $readVolumeValueById $elementId
+        if (-not $text.Contains($redactedValue)) { throw "Volume details did not redact '$elementId'." }
+        if ($text.Contains('synthetic-volume-')) { throw "Volume details leaked '$elementId'." }
+    }
+    $mountpoint = Wait-ForUi { By-Id 'VolumeDetailsOverviewValue_Mountpoint' } 'structured volume mountpoint'
+    if ((& $readVolumeValueById 'VolumeDetailsOverviewValue_Mountpoint') -cne
+        '/synthetic/volumes/smoke-volume') {
+        throw 'Volume details did not expose the structured mountpoint value.'
+    }
+    Invoke-Button 'VolumeDetailsOverviewCopy_Mountpoint'
+    $inspectTrace += ',copy:volume-mountpoint'
+    if (By-Name 'synthetic-list-secret') { throw 'The volume list label secret leaked in the details dialog.' }
+    Assert-Calls 3 $inspectTrace
+    Assert-H2cVolumeDetailsLayout 'Dark'
+    Save-DetailsScreenshot 'volume-details-redacted'
+
+    Invoke-Button 'VolumeDetailsReveal'
+    $null = Wait-ForUi {
+        (& $readVolumeValueById 'VolumeDetailsOptionsValue_0').
+            Contains('synthetic-volume-option-secret') -and
+        (& $readVolumeValueById 'VolumeDetailsLabelsValue_0').
+            Contains('synthetic-volume-label-secret') -and
+        (& $readVolumeValueById 'VolumeDetailsInspectStatusValue_0').
+            Contains('synthetic-volume-status-secret')
+    } 'explicitly revealed volume values'
+    $null = Wait-ForUi {
+        $button = By-Id 'VolumeDetailsReveal'
+        if ($button -and -not $button.Current.IsEnabled -and
+            $button.Current.Name -ceq (Get-ExpectedUiText (
+                Get-ResourceValue 'VolumeDetailsValuesRevealedAccessibleName'))) { $button }
+    } 'disabled values-revealed action'
+    if (By-Id 'VolumeDetailsSensitiveNotice') { throw 'Volume details kept the hidden-values notice after Reveal.' }
+    $revealedStatus = Wait-ForUi { By-Id 'VolumeDetailsStatus' } 'revealed volume status'
+    if ((& $readVolumeValueById 'VolumeDetailsStatus') -cne (
+        Get-ExpectedUiText (Get-ResourceValue 'VolumeDetailsRevealed'))) {
+        throw 'Volume details status did not reflect the revealed state.'
+    }
+    Assert-FocusedId 'VolumeDetailsOptions' 'volume details options after Reveal'
+    Assert-Calls 3 $inspectTrace
+    Save-DetailsScreenshot 'volume-details-revealed'
+    Close-Dialog 'Volume details' 'VolumesRowDetails_' -OpenerPrefix -GoneId 'VolumeDetailsStatus'
+    $inspectTrace += ',volume-details:closed'
+    Assert-Calls 3 $inspectTrace
+    Set-DialogAppearance $volumeOriginalAppearance
+    (Wait-ForUi { By-Id 'NavigateVolumes' } 'Volumes navigation after restoring detail appearance').`
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+
+    $script:phase = 'reopened volume details remain redacted'
+    Invoke-Button 'VolumesRowDetails_' -Prefix
+    $reopenedInspectTrace = "$inspectTrace,gate:Inspect,info,volume-inspect"
+    $null = Wait-ForUi { By-Id 'VolumeDetailsHeaderName' } 'reopened volume details'
+    foreach ($elementId in @(
+        'VolumeDetailsOptionsValue_0',
+        'VolumeDetailsLabelsValue_0',
+        'VolumeDetailsInspectStatusValue_0')) {
+        $text = Read-ElementText (Wait-ForUi { By-Id $elementId } "redacted reopened volume $elementId")
+        if (-not $text.Contains($redactedValue)) { throw "Reopened volume details did not redact '$elementId'." }
+        if ($text.Contains('synthetic-volume-')) { throw "Reopened volume details leaked '$elementId'." }
+    }
+    $null = Wait-ForUi {
+        $button = By-Id 'VolumeDetailsReveal'
+        if ($button -and $button.Current.IsEnabled -and
+            $button.Current.Name -ceq (Get-ExpectedUiText (
+                Get-ResourceValue 'VolumeDetailsRevealAccessibleName'))) { $button }
+    } 'reopened volume reveal action'
+    if (-not (By-Id 'VolumeDetailsSensitiveNotice')) {
+        throw 'Reopened volume details did not restore the hidden-values notice.'
+    }
+    Assert-Calls 3 $reopenedInspectTrace
+    Assert-H2cVolumeDetailsLayout $volumeOriginalAppearance
+    Close-Dialog 'Volume details' 'VolumesRowDetails_' -OpenerPrefix -GoneId 'VolumeDetailsStatus'
+    $reopenedInspectTrace += ',volume-details:closed'
+    Assert-Calls 3 $reopenedInspectTrace
+
+    $script:phase = 'row volume details'
+    $list = Wait-ForUi { By-Id 'VolumeInventory' } 'volume list after reopening details'
+    $volumeScroll = $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+    $volumeScroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+    $null = Wait-ForUi { Find-RowByText $list 'smoke-volume' } 'smoke volume row at the top'
+    Invoke-Button 'VolumesRowDetails_' -Prefix
+    $rowInspectTrace = "$reopenedInspectTrace,gate:Inspect,info,volume-inspect"
+    $null = Wait-ForUi { By-Id 'VolumeDetailsHeaderName' } 'row-opened volume details'
+    Assert-Calls 3 $rowInspectTrace
+    Close-Dialog 'Volume details' 'VolumesRowDetails_' -OpenerPrefix -GoneId 'VolumeDetailsStatus'
+    $rowInspectTrace += ',volume-details:closed'
+    Assert-Calls 3 $rowInspectTrace
+
+    $script:phase = 'disconnect clears the volume inventory'
+    Open-SessionFlyout
+    Invoke-Button 'DisconnectButton'
+    $null = Wait-ForUi {
+        $empty = By-Name (Get-ExpectedUiText (
+            Get-ResourceValue 'VolumesEmptyTitleNotConnected'))
+        $connect = By-Id 'VolumesConnectSession'
+        if ($empty -and $connect -and
+            -not (By-Id 'VolumesSearch') -and -not (By-Id 'VolumesSort') -and
+            -not (By-Id 'VolumesRefreshButton') -and
+            -not (By-Id 'VolumeInventory')) { $true }
+    } 'disconnected Volumes page with no rows or enabled details'
+    Assert-Calls 3 $rowInspectTrace
+
+    $script:phase = 'reconnect requires a new volume inventory read'
+    Open-SessionFlyout
+    Invoke-Button 'ConnectButton'
+    $null = Wait-ForUi { Visible-Name $volumeConnectTitle } 'volume reconnection consent'
+    Invoke-Button 'PrimaryButton'
+    $reconnectedTrace = "$rowInspectTrace,gate:Inventory,info,containers,images"
+    $null = Wait-ForUi {
+        $notRead = By-Name $volumeNotRead
+        $read = By-Id 'VolumesReadInventory'
+        if ($notRead -and $read -and -not (By-Id 'VolumesDetails') -and
+            -not (By-Id 'VolumeInventory')) { $true }
+    } 'reconnected Volumes page with no stale rows or enabled details'
+    foreach ($filterId in @('VolumesSearch', 'VolumesSort')) {
+        $filter = Wait-ForUi { By-Id $filterId } "disabled reconnected $filterId"
+        if ($filter.Current.IsEnabled) { throw "$filterId was enabled again before the new volume read." }
+    }
+    Assert-Calls 5 $reconnectedTrace
+    Write-Host "PASS: Volumes stayed dispatch-free on navigation, reopened details redacted, disconnected and cleared, and reconnected not-read without stale rows; $reconnectedTrace"
+}

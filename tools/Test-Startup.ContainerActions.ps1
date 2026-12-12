@@ -1,0 +1,116 @@
+﻿function Get-ContainerLogTimerStatus([string] $Id) {
+    try {
+        $element = By-Id $Id
+        if (-not $element) { return $null }
+        $status = [string] $element.Current.ItemStatus
+    }
+    catch { return $null }
+    $match = [regex]::Match(
+        $status,
+        '^LogTimerTicks=(?<Ticks>[0-9]+);LogTimerRunning=(?<Running>True|False)$',
+        [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+    if (-not $match.Success) { return $null }
+    $ticks = 0L
+    if (-not [long]::TryParse(
+            $match.Groups['Ticks'].Value,
+            [Globalization.NumberStyles]::None,
+            [Globalization.CultureInfo]::InvariantCulture,
+            [ref] $ticks)) { return $null }
+    [pscustomobject]@{
+        Ticks = $ticks
+        Running = [string]::Equals($match.Groups['Running'].Value, 'True', [StringComparison]::Ordinal)
+    }
+}
+
+function Throw-LogTimerFailure(
+    [string] $Step,
+    [string] $Reason,
+    [long] $ExpectedTicks = -1,
+    [long] $ActualTicks = -1,
+    [string] $ExpectedRunning = 'Unavailable',
+    [string] $ActualRunning = 'Unavailable'
+) {
+    [Console]::Error.WriteLine(
+        "LogTimerFailed; Step=$Step; Reason=$Reason; ExpectedTicks=$ExpectedTicks; " +
+        "ActualTicks=$ActualTicks; ExpectedRunning=$ExpectedRunning; ActualRunning=$ActualRunning")
+    throw "Container log timer assertion failed at $Step."
+}
+
+function Wait-ContainerLogTimerStatus([string] $Id, [string] $Step) {
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    do {
+        $status = Get-ContainerLogTimerStatus $Id
+        if ($status) { return $status }
+        Start-Sleep -Milliseconds 200
+    } while ([DateTime]::UtcNow -lt $deadline)
+    Throw-LogTimerFailure $Step 'MissingOrMalformedStatus'
+}
+
+function Wait-ContainerLogStoppedStatus([string] $Step) {
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    do {
+        try {
+            $status = By-Name 'Log stream status'
+            if ($status -and -not $status.Current.IsOffscreen -and
+                (Read-ElementText $status).Trim() -ceq 'Log following stopped') { return $status }
+        }
+        catch { }
+        Start-Sleep -Milliseconds 200
+    } while ([DateTime]::UtcNow -lt $deadline)
+    Throw-LogTimerFailure $Step 'StoppedStateMissing'
+}
+
+function Assert-ContainerActions {
+    Set-DialogAppearance 'Dark'
+    (Wait-ForUi { By-Id 'NavigateContainers' } 'the Containers navigation item').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    (Open-SessionPickerReady).GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-ForUi { By-Name 'UI smoke' } 'fake container-actions session').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Invoke-Button 'ConnectButton'
+    Invoke-Button 'PrimaryButton'
+    $trace = $connectedTrace
+    Assert-Calls 2 $trace
+    Assert-SessionStatusName 'Connected · UI smoke'
+    $null = Wait-ForUi { -not (By-Id 'PrimaryButton') } `
+        'connection confirmation to finish closing'
+    Start-Sleep -Milliseconds 250
+
+    foreach ($action in 'Stop', 'Delete') {
+        Invoke-Button 'ContainerActions_' -Prefix
+        $actionId = "Container${action}Action_"
+        $actionButton = Wait-ForUi { By-IdPrefix $actionId } "enabled container $action action"
+        if (-not $actionButton.Current.IsEnabled) {
+            throw "Container $action action was disabled: $($actionButton.Current.HelpText)"
+        }
+        Invoke-Button $actionId -Prefix
+        $confirmationField = Wait-ForUi { By-Id 'ConsentFieldValue0' } `
+            "specific synthetic container $action confirmation"
+        Start-Sleep -Milliseconds 250
+        Assert-FocusedId 'CloseButton' "Cancel is the default container $action action"
+        if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne 'smoke-web' -or
+            (Read-ElementText (By-Id 'ConsentFieldValue1')) -cne 'aaaaaaaaaaaa' -or
+            (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'UI smoke') {
+            throw "The container $action confirmation did not name the exact target and session."
+        }
+        if ($action -eq 'Delete') {
+            if ((Read-ElementText (By-Id 'ConsentFieldValue3')) -cne 'Yes') {
+                throw 'The container Delete confirmation did not report the running state.'
+            }
+            foreach ($optionId in 'ContainerDeleteForce', 'ContainerDeleteVolumes') {
+                $option = Wait-ForUi { By-Id $optionId } "$optionId option"
+                if ($option.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).
+                        Current.ToggleState -ne [System.Windows.Automation.ToggleState]::Off) {
+                    throw "$optionId was not off by default."
+                }
+            }
+            Save-HoverTooltipScreenshot 'container-delete-confirm-dark' `
+                $confirmationField.Current.BoundingRectangle
+        }
+        Invoke-Button 'CloseButton'
+        $null = Wait-ForUi { -not (By-Id 'ConsentFieldValue0') } `
+            "container $action confirmation to close after Cancel"
+        Assert-Calls 2 $trace
+    }
+    Write-Host "PASS: Stop and Delete dialogs canceled with zero container mutations; $trace"
+}
