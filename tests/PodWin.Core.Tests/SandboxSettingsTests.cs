@@ -34,6 +34,39 @@ public sealed class SandboxSettingsTests : IDisposable
     }
 
     [Fact]
+    public async Task SchemaTwoRoundTripsWildcardEntries()
+    {
+        var settings = new AppSettings(Appearance.Dark, null,
+            new AgentSandboxSettings(true,
+                new NetworkPolicy(["*.githubusercontent.com", "pypi.org"]),
+                new SandboxLimits(), 2, 2048));
+
+        await Store.SaveAsync(settings, CancellationToken.None);
+        var loaded = await Store.LoadAsync(CancellationToken.None);
+        await Store.SaveAsync(loaded.Settings, CancellationToken.None);
+        var reloaded = await Store.LoadAsync(CancellationToken.None);
+
+        Assert.Equal(SettingsLoadNotice.None, reloaded.Notice);
+        Assert.Equal(["*.githubusercontent.com", "pypi.org"],
+            reloaded.Settings.AgentSandboxes!.NetworkPolicy.AllowedHosts.ToArray());
+        using var json = JsonDocument.Parse(await File.ReadAllTextAsync(SettingsPath));
+        Assert.Equal(2, json.RootElement.GetProperty("SchemaVersion").GetInt32());
+    }
+
+    [Fact]
+    public async Task InvalidWildcardFallsBackToIgnoredNotice()
+    {
+        const string invalid = """{"SchemaVersion":2,"Appearance":"Dark","AgentSandboxes":{"Enabled":true,"NetworkPolicy":{"AllowedHosts":["*.com"]},"Limits":{},"CpuCount":2,"MemorySizeInMB":2048}}""";
+        await WriteAsync(invalid);
+
+        var loaded = await Store.LoadAsync(CancellationToken.None);
+
+        Assert.Equal(SettingsLoadNotice.AgentSandboxesIgnored, loaded.Notice);
+        Assert.Null(loaded.Settings.AgentSandboxes);
+        Assert.Equal(invalid, await File.ReadAllTextAsync(SettingsPath));
+    }
+
+    [Fact]
     public async Task VersionOneFileWithoutSandboxBlockLoadsNullSandboxes()
     {
         const string v1 = """{"SchemaVersion":1,"Appearance":"Light"}""";

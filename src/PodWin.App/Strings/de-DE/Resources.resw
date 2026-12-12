@@ -5578,4 +5578,109 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="SessionPickerDiscoveryFailed" xml:space="preserve"><value>Sitzungen konnten nicht gefunden werden</value></data>
   <data name="ShellUpdateDownloadSourceEffect" xml:space="preserve"><value>GitHub Releases</value></data>
   <data name="ShellUpdateRestartSourceEffect" xml:space="preserve"><value>Startet PodWin neu</value></data>
+
+  <data name="SandboxDestinationCount" xml:space="preserve">
+    <value>{0} of {1} destinations</value>
+    <comment>{0} = count; {1} = maximum (64).</comment>
+  </data>
+  <data name="SandboxDestinationName" xml:space="preserve">
+    <value>Allowed destination {0}</value>
+    <comment>{0} = destination entry.</comment>
+  </data>
+  <data name="SandboxDestinationRemoveName" xml:space="preserve">
+    <value>Remove destination {0}</value>
+    <comment>{0} = destination entry.</comment>
+  </data>
+  <data name="SandboxDestinationErrorEmpty" xml:space="preserve">
+    <value>Enter a host name, such as pypi.org.</value>
+  </data>
+  <data name="SandboxDestinationErrorUrl" xml:space="preserve">
+    <value>Enter only a host name, without https:// or a path.</value>
+  </data>
+  <data name="SandboxDestinationErrorIpAddress" xml:space="preserve">
+    <value>Enter a host name, not an IP address. PodWin doesn&#x27;t allow IP addresses.</value>
+  </data>
+  <data name="SandboxDestinationErrorPort" xml:space="preserve">
+    <value>Don&#x27;t include a port. PodWin allows only port 443.</value>
+  </data>
+  <data name="SandboxDestinationErrorNonAscii" xml:space="preserve">
+    <value>Enter international host names in their xn-- form.</value>
+  </data>
+  <data name="SandboxDestinationErrorWildcard" xml:space="preserve">
+    <value>A wildcard must be *. followed by a domain with at least two labels, such as *.example.com.</value>
+  </data>
+  <data name="SandboxDestinationErrorInvalid" xml:space="preserve">
+    <value>That isn&#x27;t a valid host name. Use letters, digits, hyphens, and dots, such as pypi.org.</value>
+  </data>
+  <data name="SandboxDestinationErrorDuplicate" xml:space="preserve">
+    <value>{0} is already allowed.</value>
+    <comment>{0} = destination entry.</comment>
+  </data>
+  <data name="SandboxDestinationErrorFull" xml:space="preserve">
+    <value>You can allow up to {0} destinations. Remove one first.</value>
+    <comment>{0} = maximum (64).</comment>
+  </data>
+  <data name="SandboxDestinationErrorBusy" xml:space="preserve">
+    <value>Settings are loading or saving. Try again in a moment.</value>
+  </data>
+  <data name="SandboxDestinationAdded" xml:space="preserve">
+    <value>{0} is allowed for new agent sandboxes.</value>
+    <comment>{0} = destination entry.</comment>
+  </data>
+  <data name="SandboxDestinationAddCanceled" xml:space="preserve">
+    <value>Nothing was added.</value>
+  </data>
+  <data name="SandboxDestinationRemoved" xml:space="preserve">
+    <value>{0} was removed. Running sandboxes keep their destinations until they stop.</value>
+    <comment>{0} = destination entry.</comment>
+  </data>
+  <data name="SandboxDestinationNotSaved" xml:space="preserve">
+    <value>PodWin couldn&#x27;t save the destination list. Nothing was changed.</value>
+  </data>
+  <data name="SandboxDestinationAddTitle" xml:space="preserve">
+    <value>Allow agent sandboxes to reach {0}?</value>
+    <comment>{0} = destination entry.</comment>
+  </data>
+  <data name="SandboxDestinationAddWildcardTitle" xml:space="preserve">
+    <value>Allow agent sandboxes to reach every subdomain of {0}?</value>
+    <comment>{0} = wildcard domain.</comment>
+  </data>
+  <data name="SandboxDestinationFieldDestination" xml:space="preserve">
+    <value>Destination</value>
+  </data>
+  <data name="SandboxDestinationFieldMatches" xml:space="preserve">
+    <value>Matches</value>
+  </data>
+  <data name="SandboxDestinationValueExact" xml:space="preserve">
+    <value>Only this exact host name</value>
+  </data>
+  <data name="SandboxDestinationValueWildcard" xml:space="preserve">
+    <value>Any host name that ends in .{0}, at any depth, but not {0} itself</value>
+    <comment>{0} = wildcard domain.</comment>
+  </data>
+  <data name="SandboxDestinationFieldProtocol" xml:space="preserve">
+    <value>Protocol and port</value>
+  </data>
+  <data name="SandboxDestinationValueProtocol" xml:space="preserve">
+    <value>HTTPS (TLS) on port 443 only</value>
+  </data>
+  <data name="SandboxDestinationFieldAppliesTo" xml:space="preserve">
+    <value>Applies to</value>
+  </data>
+  <data name="SandboxDestinationValueNewSandboxes" xml:space="preserve">
+    <value>Agent sandboxes created after you allow it</value>
+  </data>
+  <data name="SandboxDestinationAddExplanation" xml:space="preserve">
+    <value>Programs in those sandboxes will be able to exchange data with this destination through PodWin. PodWin checks the host name and the TLS server name, looks the name up on this PC, and refuses private, loopback, and other non-public addresses. Anything a sandbox can read could be sent there. Agents can&#x27;t add destinations; only you can.</value>
+  </data>
+  <data name="SandboxDestinationWildcardWarning" xml:space="preserve">
+    <value>A wildcard also allows host names you haven&#x27;t seen, including names created later by whoever controls {0}. PodWin doesn&#x27;t check whether {0} is a shared suffix such as co.uk. Allow it only if you trust everyone who can publish under that domain.</value>
+    <comment>{0} = wildcard domain.</comment>
+  </data>
+  <data name="SandboxDestinationAddPrimary" xml:space="preserve">
+    <value>Allow destination</value>
+  </data>
+  <data name="SandboxDestinationAddWildcardPrimary" xml:space="preserve">
+    <value>Allow wildcard</value>
+  </data>
 </root>
