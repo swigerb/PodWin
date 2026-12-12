@@ -227,9 +227,9 @@ public sealed class NativeSmokeHarnessIncludeTests
         var allowed = new HashSet<(string File, string Member)>(
             new[]
             {
-                ("NativeSmokeRuntimeTests.cs", "MissingEvidenceDirectoryFailsBeforeLaunchingPodWin"),
-                ("NativeSmokeRuntimeTests.cs", "CrashPreviewHarnessUsesTaskDialogNamesAndSafeDismissal"),
-                ("NativeSmokeRuntimeTests.cs", "ConsentUxHarnessPinsSafeDefaultsTonesAndNeutralButtonPixels"),
+                ("NativeSmokeRuntimeTests.CrashPreview.cs", "MissingEvidenceDirectoryFailsBeforeLaunchingPodWin"),
+                ("NativeSmokeRuntimeTests.CrashPreview.cs", "CrashPreviewHarnessUsesTaskDialogNamesAndSafeDismissal"),
+                ("NativeSmokeRuntimeTests.CloseWithDialog.cs", "ConsentUxHarnessPinsSafeDefaultsTonesAndNeutralButtonPixels"),
                 ("HarnessParameterBindingTests.cs", "InvalidResolverPairStopsBeforeHarnessLaunch"),
                 ("NativeSmokeHarnessIncludeTests.cs", "RealHarnessIncludesEveryPartExactlyOnceInTextualOrder"),
                 ("NativeSmokeHarnessIncludeTests.cs", "ExpansionCoversMissingDuplicateNestedUnknownAndFinalNewlineContracts"),
