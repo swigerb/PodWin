@@ -80,6 +80,95 @@ public sealed partial class WslcSandboxManagerTests
     }
 
     [Fact]
+    public async Task HumanExecuteRejectsDistinctValueEqualConfigBeforeDispatch()
+    {
+        var h = Harness();
+        var liveConfig = Config();
+        var user = (ISandboxUserOperations)h.Manager;
+        var created = await user.CreateAsync(SandboxUserApproval.ForCreate(liveConfig), CancellationToken.None);
+        var mismatched = SandboxUserApproval.ForExecute(
+            Config(), created.Id, ["echo", "human"]);
+
+        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() =>
+            user.ExecuteAsync(mismatched, CancellationToken.None));
+
+        Assert.False(mismatched.IsConsumed);
+        Assert.Empty(h.Scopes.Scopes[0].Owner.ExecuteCalls);
+        Assert.Single(h.Scopes.Scopes);
+        Assert.False(h.Scopes.Scopes[0].Owner.Disposed);
+        Assert.False(h.Scopes.Scopes[0].Storage.Disposed);
+        Assert.Single(await h.Manager.ListAsync(CancellationToken.None));
+
+        await user.ExecuteAsync(
+            SandboxUserApproval.ForExecute(liveConfig, created.Id, ["echo", "human"]),
+            CancellationToken.None);
+        Assert.Single(h.Scopes.Scopes[0].Owner.ExecuteCalls);
+    }
+
+    [Fact]
+    public async Task HumanDestroyRejectsDistinctValueEqualConfigWithoutSideEffects()
+    {
+        var h = Harness();
+        var liveConfig = Config();
+        var user = (ISandboxUserOperations)h.Manager;
+        var created = await user.CreateAsync(SandboxUserApproval.ForCreate(liveConfig), CancellationToken.None);
+        var mismatched = SandboxUserApproval.ForDestroy(Config(), created.Id);
+
+        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() =>
+            user.DestroyAsync(mismatched, CancellationToken.None));
+
+        Assert.False(mismatched.IsConsumed);
+        Assert.Empty(h.Scopes.Scopes[0].Owner.DestroyCalls);
+        Assert.Single(h.Scopes.Scopes);
+        Assert.False(h.Scopes.Scopes[0].Owner.Disposed);
+        Assert.False(h.Scopes.Scopes[0].Storage.Disposed);
+        Assert.Single(await h.Manager.ListAsync(CancellationToken.None));
+
+        await user.DestroyAsync(
+            SandboxUserApproval.ForDestroy(liveConfig, created.Id), CancellationToken.None);
+        Assert.Single(h.Scopes.Scopes[0].Owner.DestroyCalls);
+        Assert.Empty(await h.Manager.ListAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public void DirectCreateConsumeWithPreCanceledTokenDoesNotConsumeOrBindId()
+    {
+        var approval = SandboxUserApproval.ForCreate(Config());
+        var id = Guid.NewGuid();
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() =>
+            approval.Consume(SandboxOperation.Create, approval.Config, id, [], canceled.Token));
+
+        Assert.False(approval.IsConsumed);
+        Assert.Null(approval.Id);
+
+        approval.Consume(SandboxOperation.Create, approval.Config, id, [], CancellationToken.None);
+        Assert.True(approval.IsConsumed);
+        Assert.Equal(id, approval.Id);
+    }
+
+    [Fact]
+    public void DirectExecuteConsumeWithPreCanceledTokenDoesNotConsume()
+    {
+        var config = Config();
+        var id = Guid.NewGuid();
+        var argv = ImmutableArray.Create("echo", "human");
+        var approval = SandboxUserApproval.ForExecute(config, id, argv);
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() =>
+            approval.Consume(SandboxOperation.Execute, config, id, argv, canceled.Token));
+
+        Assert.False(approval.IsConsumed);
+        approval.Consume(SandboxOperation.Execute, config, id, argv, CancellationToken.None);
+        Assert.True(approval.IsConsumed);
+        Assert.Equal(id, approval.Id);
+    }
+
+    [Fact]
     public async Task DestroyApprovalBindingMismatchAndReplayDispatchNothing()
     {
         var h = Harness();
