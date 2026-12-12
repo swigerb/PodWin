@@ -84,10 +84,13 @@ public sealed partial class WslcSandboxManagerTests
     {
         var h = Harness();
         var liveConfig = Config();
+        var substitute = liveConfig with { };
+        Assert.Equal(liveConfig, substitute);
+        Assert.NotSame(liveConfig, substitute);
         var user = (ISandboxUserOperations)h.Manager;
         var created = await user.CreateAsync(SandboxUserApproval.ForCreate(liveConfig), CancellationToken.None);
         var mismatched = SandboxUserApproval.ForExecute(
-            Config(), created.Id, ["echo", "human"]);
+            substitute, created.Id, ["echo", "human"]);
 
         await Assert.ThrowsAsync<SandboxConsentRequiredException>(() =>
             user.ExecuteAsync(mismatched, CancellationToken.None));
@@ -110,9 +113,12 @@ public sealed partial class WslcSandboxManagerTests
     {
         var h = Harness();
         var liveConfig = Config();
+        var substitute = liveConfig with { };
+        Assert.Equal(liveConfig, substitute);
+        Assert.NotSame(liveConfig, substitute);
         var user = (ISandboxUserOperations)h.Manager;
         var created = await user.CreateAsync(SandboxUserApproval.ForCreate(liveConfig), CancellationToken.None);
-        var mismatched = SandboxUserApproval.ForDestroy(Config(), created.Id);
+        var mismatched = SandboxUserApproval.ForDestroy(substitute, created.Id);
 
         await Assert.ThrowsAsync<SandboxConsentRequiredException>(() =>
             user.DestroyAsync(mismatched, CancellationToken.None));
