@@ -1180,7 +1180,7 @@ public sealed class NativeSmokeRuntimeTests
         Assert.Equal(0xBB, bytes[1]);
         Assert.Equal(0xBF, bytes[2]);
 
-        var body = FunctionBody(File.ReadAllText(path).ReplaceLineEndings("\n"),
+        var body = FunctionBody(HarnessSource.ReadOutput().ReplaceLineEndings("\n"),
             "function Assert-CrashPreview {");
         Assert.Contains("[System.Windows.Automation.AutomationElement]::NameProperty",
             body, StringComparison.Ordinal);

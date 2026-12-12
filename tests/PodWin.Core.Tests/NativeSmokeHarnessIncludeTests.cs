@@ -9,26 +9,52 @@ public sealed class NativeSmokeHarnessIncludeTests
         ["Test-Startup.One.ps1", "Test-Startup.Two.ps1"];
 
     [Fact]
-    public void RealHarnessHasNoIncludesAndNoStrayPartFiles()
+    public void RealHarnessIncludesEveryPartExactlyOnceInTextualOrder()
     {
-        var source = HarnessSource.ReadSource();
         var entry = HarnessSource.SourceEntry;
+        var root = File.ReadAllText(entry);
         var expanded = HarnessSource.Expand(entry);
+        var include = new Regex(
+            @"(?m)^\. \(Join-Path \$PSScriptRoot '(?<part>Test-Startup\.[A-Za-z0-9]+\.ps1)'\)\r?\n",
+            RegexOptions.CultureInvariant);
+        var matches = include.Matches(root).Cast<Match>().ToArray();
+        var included = matches.Select(match => match.Groups["part"].Value).ToArray();
+        var toolDirectory = Path.GetDirectoryName(entry)!;
+        var parts = Directory.EnumerateFiles(
+                toolDirectory, "Test-Startup.*.ps1", SearchOption.TopDirectoryOnly)
+            .Select(Path.GetFileName)
+            .Where(file => file is not ("Test-Startup.ps1" or "Test-StartupDiagnostics.ps1"))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        var mainTryLine = root.Split('\n').Select((line, index) => (line, index))
+            .Where(item => Regex.IsMatch(item.line, @"^try\s*\{\s*$", RegexOptions.CultureInvariant))
+            .Select(item => item.index + 1)
+            .Single();
 
-        Assert.Equal(source, expanded);
-        Assert.Empty(HarnessSource.IncludedParts(entry));
+        Assert.Equal(parts, included.Order(StringComparer.Ordinal));
+        Assert.Equal(included.Length, included.Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(parts.Length, matches.Length);
+        Assert.All(matches, match =>
+        {
+            var line = root[..match.Index].Count(character => character == '\n') + 1;
+            Assert.True(line > 432, $"Harness include starts too early: line {line}.");
+            Assert.True(line < mainTryLine, $"Harness include starts inside the main try: line {line}.");
+        });
         Assert.DoesNotContain("\n. (Join-Path $PSScriptRoot 'Test-Startup.", expanded,
             StringComparison.Ordinal);
+        Assert.DoesNotContain('\uFEFF', expanded);
 
-        foreach (var file in Directory.EnumerateFiles(
-                     Path.GetDirectoryName(entry)!, "Test-Startup.*.ps1", SearchOption.TopDirectoryOnly))
-            Assert.Equal("Test-Startup.ps1", Path.GetFileName(file));
-
-        foreach (var part in HarnessSource.IncludedParts(entry))
+        foreach (var part in parts)
         {
             var outputPart = Path.Combine(
-                AppContext.BaseDirectory, "StartupDiagnostics", part);
+                AppContext.BaseDirectory, "StartupDiagnostics", part!);
             Assert.True(File.Exists(outputPart), $"Uncopied harness part: {part}");
+            var bytes = File.ReadAllBytes(outputPart);
+            Assert.True(
+                bytes.Length >= 4 &&
+                bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF,
+                $"Harness part lacks a UTF-8 BOM: {part}");
+            Assert.Equal((byte)'\n', bytes[^1]);
         }
     }
 
@@ -205,13 +231,15 @@ public sealed class NativeSmokeHarnessIncludeTests
                 ("NativeSmokeRuntimeTests.cs", "CrashPreviewHarnessUsesTaskDialogNamesAndSafeDismissal"),
                 ("NativeSmokeRuntimeTests.cs", "ConsentUxHarnessPinsSafeDefaultsTonesAndNeutralButtonPixels"),
                 ("HarnessParameterBindingTests.cs", "InvalidResolverPairStopsBeforeHarnessLaunch"),
-                ("NativeSmokeHarnessIncludeTests.cs", "RealHarnessHasNoIncludesAndNoStrayPartFiles"),
+                ("NativeSmokeHarnessIncludeTests.cs", "RealHarnessIncludesEveryPartExactlyOnceInTextualOrder"),
                 ("NativeSmokeHarnessIncludeTests.cs", "ExpansionCoversMissingDuplicateNestedUnknownAndFinalNewlineContracts"),
                 ("NativeSmokeHarnessIncludeTests.cs", "ExpansionPreservesOrderStripsBomAndRejectsDuplicates"),
                 ("NativeSmokeHarnessIncludeTests.cs", "FreshReadsAndMaterializationDetectChangesCorruptionAndRaces"),
                 ("NativeSmokeHarnessIncludeTests.cs", "AllPublicSourceReaderShapesReadFreshText"),
+                ("NativeSmokeHarnessIncludeTests.cs", "WindowsPowerShellCanParseAndDotSourceEveryRealHarnessPart"),
                 ("NativeSmokeHarnessIncludeTests.cs", "ContainsRawHarnessPathLiteral"),
-                ("NativeSmokeHarnessIncludeTests.cs", "RawHarnessLiteralGuardAndAllowlistRemainExact")
+                ("NativeSmokeHarnessIncludeTests.cs", "RawHarnessLiteralGuardAndAllowlistRemainExact"),
+                ("NativeSmokeHarnessIncludeTests.cs", "RunWindowsPowerShell")
             }.Select(item => (item.Item1, item.Item2)));
 
         foreach (var file in Directory.EnumerateFiles(testRoot, "*.cs", SearchOption.AllDirectories))
@@ -240,21 +268,89 @@ public sealed class NativeSmokeHarnessIncludeTests
         Assert.Contains("CrashPreviewHarnessUsesTaskDialogNamesAndSafeDismissal", nsrt, StringComparison.Ordinal);
         Assert.Contains("ConsentUxHarnessPinsSafeDefaultsTonesAndNeutralButtonPixels", nsrt, StringComparison.Ordinal);
         Assert.Contains("InvalidResolverPairStopsBeforeHarnessLaunch", hpbt, StringComparison.Ordinal);
-        Assert.Equal(11, allowed.Count);
+        Assert.Equal(13, allowed.Count);
     }
 
     [Fact]
-    public void WindowsPowerShellCanParseAndDotSourceTheRealZeroPartHarness()
+    public void WindowsPowerShellCanParseAndDotSourceEveryRealHarnessPart()
     {
         var realEntry = HarnessSource.SourceEntry;
+        var escapedEntry = realEntry.Replace("'", "''");
         var script = $$"""
             $ErrorActionPreference = 'Stop'
             $tokens = $null
             $errors = $null
-            $ast = [Management.Automation.Language.Parser]::ParseFile('{{realEntry.Replace("'", "''")}}', [ref] $tokens, [ref] $errors)
+            $root = [Management.Automation.Language.Parser]::ParseFile('{{escapedEntry}}', [ref] $tokens, [ref] $errors)
             if ($errors.Count) { throw ($errors | Out-String) }
+            if ($root.EndBlock.Statements.Count -eq 0 -or
+                $root.EndBlock.Statements[-1] -isnot [Management.Automation.Language.TryStatementAst]) {
+                throw 'The harness root last top-level statement is not the main try.'
+            }
+
+            $parts = @(Get-ChildItem -LiteralPath '{{Path.GetDirectoryName(realEntry)!.Replace("'", "''")}}' -Filter 'Test-Startup.*.ps1' |
+                Where-Object Name -NotIn @('Test-Startup.ps1', 'Test-StartupDiagnostics.ps1') |
+                Sort-Object Name)
+            $forbidden = @(
+                '(?im)^\\s*Set-StrictMode\\b',
+                '\\$ErrorActionPreference\\s*=',
+                '(?im)^\\s*exit\\b',
+                '\\$PSCommandPath\\b',
+                '\\$MyInvocation\\b',
+                '(?im)^\\s*(?:using|#requires)\\b',
+                '\\$process\\s*=\\s*Invoke-StartupProcess'
+            )
+            foreach ($part in $parts) {
+                $partTokens = $null
+                $partErrors = $null
+                $ast = [Management.Automation.Language.Parser]::ParseFile(
+                    $part.FullName, [ref] $partTokens, [ref] $partErrors)
+                if ($partErrors.Count) { throw "$($part.Name): $($partErrors | Out-String)" }
+                if ($null -ne $ast.ParamBlock) { throw "$($part.Name): param block moved into a part." }
+                if (@($ast.EndBlock.Statements | Where-Object {
+                    $_ -isnot [Management.Automation.Language.FunctionDefinitionAst]
+                }).Count) { throw "$($part.Name): non-function top-level statement." }
+                $text = [IO.File]::ReadAllText($part.FullName)
+                foreach ($pattern in $forbidden) {
+                    if ($text -match $pattern) { throw "$($part.Name): forbidden construct $pattern." }
+                }
+                $expected = @($ast.EndBlock.Statements |
+                    ForEach-Object Name | Sort-Object -Unique)
+                $runspace = [runspacefactory]::CreateRunspace()
+                try {
+                    $runspace.Open()
+                    $loader = [powershell]::Create()
+                    try {
+                        $loader.Runspace = $runspace
+                        [void]$loader.AddScript('Set-StrictMode -Version Latest').Invoke()
+                        $loader.Commands.Clear()
+                        $baseline = @($loader.AddScript(
+                            'Get-ChildItem Function: | ForEach-Object Name').Invoke())
+                        $loader.Commands.Clear()
+                        [void]$loader.AddScript(". '$($part.FullName)'").Invoke()
+                        if ($loader.HadErrors) { throw "$($part.Name): $($loader.Streams.Error | Out-String)" }
+                        $loader.Commands.Clear()
+                        $actual = @($loader.AddScript(
+                            'Get-ChildItem Function: | ForEach-Object Name').Invoke() |
+                                Where-Object { $_ -notin $baseline } | Sort-Object -Unique)
+                        if (@(Compare-Object $expected $actual).Count -ne 0) {
+                            throw "$($part.Name): function definitions differ after dot-source."
+                        }
+                    }
+                    finally {
+                        $loader.Dispose()
+                    }
+                }
+                finally {
+                    $runspace.Dispose()
+                }
+            }
             """;
 
+        RunWindowsPowerShell(script);
+    }
+
+    private static void RunWindowsPowerShell(string script)
+    {
         var start = new System.Diagnostics.ProcessStartInfo(
             Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
         {
@@ -270,7 +366,7 @@ public sealed class NativeSmokeHarnessIncludeTests
         Assert.True(process.WaitForExit(120000), "Windows PowerShell include-contract child timed out.");
         var output = process.StandardOutput.ReadToEnd();
         var error = process.StandardError.ReadToEnd();
-        Assert.Equal(0, process.ExitCode);
+        Assert.True(process.ExitCode == 0, error);
         Assert.True(string.IsNullOrWhiteSpace(error), error);
         Assert.True(string.IsNullOrWhiteSpace(output), output);
     }
