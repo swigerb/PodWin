@@ -154,12 +154,14 @@ public sealed partial class SettingsViewModel(ISettingsStore store, IUiStrings s
             return false;
 
         var current = CurrentAgentSandboxes;
+        var beforeSave = loadedSettings;
         await SetAgentSandboxSettingsAsync(
             new AgentSandboxSettings(current.Enabled, policy, current.Limits,
                 current.CpuCount, current.MemorySizeInMB),
             cancellationToken);
-        return CurrentAgentSandboxes.NetworkPolicy.AllowedHosts.SequenceEqual(
-            policy.AllowedHosts, StringComparer.Ordinal);
+        return !ReferenceEquals(beforeSave, loadedSettings) &&
+            CurrentAgentSandboxes.NetworkPolicy.AllowedHosts.SequenceEqual(
+                policy.AllowedHosts, StringComparer.Ordinal);
     }
 
     public async Task<bool> SetOwnedSessionAsync(

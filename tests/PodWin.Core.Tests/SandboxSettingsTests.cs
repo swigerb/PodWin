@@ -265,6 +265,24 @@ public sealed class SandboxSettingsTests : IDisposable
     }
 
     [Fact]
+    public async Task FailedUnchangedNetworkPolicySaveReturnsFalse()
+    {
+        var settings = new AppSettings(Appearance.Light, null,
+            new AgentSandboxSettings(true, new NetworkPolicy(["example.com"]), new SandboxLimits(), 2, 2048));
+        await Store.SaveAsync(settings, CancellationToken.None);
+        using var locked = new FileStream(SettingsPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var model = new SettingsViewModel(Store, LocalizationTests.English);
+        await model.LoadAsync(CancellationToken.None);
+
+        var committed = await model.SetAgentSandboxNetworkPolicyAsync(
+            new NetworkPolicy(["example.com"]), CancellationToken.None);
+
+        Assert.False(committed);
+        Assert.Equal(["example.com"],
+            model.CurrentAgentSandboxes.NetworkPolicy.AllowedHosts.ToArray());
+    }
+
+    [Fact]
     public async Task CanceledSandboxSavePreservesCommittedSettings()
     {
         await Store.SaveAsync(new(Appearance.Light, null,

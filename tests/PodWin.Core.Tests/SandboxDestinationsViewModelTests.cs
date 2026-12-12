@@ -45,10 +45,22 @@ public sealed class SandboxDestinationsViewModelTests
             input == "covered.example.com" ? ["*.example.com"] :
             input == "pypi.org" ? ["pypi.org"] :
             input == "full.example" ? Enumerable.Range(0, 64).Select(i => $"h{i}.example.com").ToArray() : []);
+        Task? blockedSave = null;
+        TaskCompletionSource? gate = null;
+        if (input == "busy.example")
+        {
+            gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            h.Store.SaveGate = gate;
+            blockedSave = h.Settings.SetAppearanceAsync(Appearance.Dark, CancellationToken.None);
+            while (!h.Settings.IsSaving) await Task.Yield();
+        }
         h.Confirmation.Result = true;
         h.Vm.AttachConfirmation(h.Confirmation);
         h.Vm.Input = input;
         await h.Vm.AddAsync(CancellationToken.None);
+        gate?.SetResult();
+        if (blockedSave is not null) await blockedSave;
+        if (input == "busy.example") h.Store.Saves.Clear();
         var expectedText = expected switch
         {
             "SandboxDestinationErrorDuplicate" => string.Format(CultureInfo.CurrentCulture,
@@ -66,15 +78,21 @@ public sealed class SandboxDestinationsViewModelTests
     {
         { " ", "SandboxDestinationErrorEmpty" },
         { "https://example.com/path", "SandboxDestinationErrorUrl" },
+        { "example.com?x=1", "SandboxDestinationErrorUrl" },
+        { "example.com#fragment", "SandboxDestinationErrorUrl" },
+        { "user@example.com", "SandboxDestinationErrorUrl" },
         { "127.0.0.1", "SandboxDestinationErrorIpAddress" },
+        { "[::1]", "SandboxDestinationErrorIpAddress" },
         { "example.com:443", "SandboxDestinationErrorPort" },
         { "münich.example", "SandboxDestinationErrorNonAscii" },
+        { "*.com", "SandboxDestinationErrorWildcard" },
         { "foo.*.example.com", "SandboxDestinationErrorWildcard" },
         { "*.*.example.com", "SandboxDestinationErrorWildcard" },
         { "localhost", "SandboxDestinationErrorInvalid" },
         { "pypi.org", "SandboxDestinationErrorDuplicate" },
         { "covered.example.com", "SandboxDestinationErrorDuplicate" },
         { "full.example", "SandboxDestinationErrorFull" },
+        { "busy.example", "SandboxDestinationErrorBusy" },
     };
 
     [Theory]
@@ -159,7 +177,8 @@ public sealed class SandboxDestinationsViewModelTests
         await h.Vm.AddAsync(CancellationToken.None);
 
         Assert.Single(h.Store.Saves);
-        Assert.Equal("example.com is already allowed.", h.Vm.InputError);
+        Assert.Equal("example.com is already allowed.", h.Vm.Status);
+        Assert.Empty(h.Vm.InputError);
         Assert.Equal(["example.com"], h.Settings.CurrentAgentSandboxes.NetworkPolicy.AllowedHosts.ToArray());
     }
 
@@ -200,6 +219,9 @@ public sealed class SandboxDestinationsViewModelTests
         Assert.Equal(3072u, saved.AgentSandboxes.MemorySizeInMB);
         Assert.Equal(0, h.Vm.Input.Length);
         Assert.Equal("second.example is allowed for new agent sandboxes.", h.Vm.Status);
+        Assert.Equal(["first.example", "second.example"],
+            h.Vm.Items.Select(item => item.Entry).ToArray());
+        Assert.Equal("2 of 64 destinations", h.Vm.CountText);
     }
 
     [Fact]
@@ -220,6 +242,12 @@ public sealed class SandboxDestinationsViewModelTests
     public async Task SuggestionsOnlyFill()
     {
         var h = await Harness.Create(hosts: ["api.nuget.org"]);
+        h.Vm.UpdateSuggestions();
+        Assert.Equal(
+        [
+            "registry.npmjs.org", "pypi.org", "files.pythonhosted.org", "crates.io",
+            "index.crates.io", "static.crates.io", "proxy.golang.org", "sum.golang.org",
+        ], h.Vm.Suggestions);
         h.Vm.Input = "crate";
         h.Vm.UpdateSuggestions();
         Assert.Equal(["crates.io", "index.crates.io", "static.crates.io"], h.Vm.Suggestions);
@@ -234,16 +262,108 @@ public sealed class SandboxDestinationsViewModelTests
     {
         var h = await Harness.Create(hosts: ["old.example"]);
         h.Vm.Refresh();
+        var addNotifications = 0;
+        var removeNotifications = 0;
+        h.Vm.AddCommand.CanExecuteChanged += (_, _) => addNotifications++;
+        h.Vm.Items[0].RemoveCommand.CanExecuteChanged += (_, _) => removeNotifications++;
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         h.Confirmation.OnConfirmAsync = async () => { await gate.Task; return true; };
         h.Vm.AttachConfirmation(h.Confirmation);
         h.Vm.Input = "new.example";
         var add = h.Vm.AddAsync(CancellationToken.None);
         while (!h.Vm.IsBusy) await Task.Yield();
+        Assert.True(addNotifications > 0);
+        Assert.True(removeNotifications > 0);
         Assert.False(h.Vm.AddCommand.CanExecute(null));
         Assert.False(h.Vm.Items[0].RemoveCommand.CanExecute(null));
         gate.SetResult();
         await add;
+
+        addNotifications = 0;
+        h.Vm.AddCommand.CanExecuteChanged += (_, _) => addNotifications++;
+        h.Store.SaveGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var remove = h.Vm.RemoveAsync("old.example", CancellationToken.None);
+        while (!h.Vm.IsBusy) await Task.Yield();
+        Assert.True(addNotifications > 0);
+        Assert.False(h.Vm.AddCommand.CanExecute(null));
+        Assert.True(h.Vm.Items.All(item => !item.RemoveCommand.CanExecute(null)));
+        h.Store.SaveGate.SetResult();
+        await remove;
+    }
+
+    [Fact]
+    public async Task ConcurrentAddSeesFullListWithoutThrowing()
+    {
+        var h = await Harness.Create(hosts:
+            Enumerable.Range(0, 63).Select(i => $"h{i}.example.com").ToArray());
+        h.Vm.Input = "new.example";
+        h.Confirmation.OnConfirm = async () =>
+        {
+            var hosts = h.Settings.CurrentAgentSandboxes.NetworkPolicy.AllowedHosts;
+            Assert.True(await h.Settings.SetAgentSandboxNetworkPolicyAsync(
+                new NetworkPolicy([.. hosts, "other.example"]), CancellationToken.None));
+        };
+        h.Vm.AttachConfirmation(h.Confirmation);
+
+        var exception = await Record.ExceptionAsync(() => h.Vm.AddAsync(CancellationToken.None));
+
+        Assert.Null(exception);
+        Assert.Equal("You can allow up to 64 destinations. Remove one first.", h.Vm.Status);
+        Assert.Empty(h.Vm.InputError);
+        Assert.Single(h.Store.Saves);
+    }
+
+    [Fact]
+    public async Task FailedStaleRemoveDoesNotReportRemoval()
+    {
+        var h = await Harness.Create(hosts: ["stale.example", "current.example"]);
+        h.Vm.Refresh();
+        h.Store.SaveError = new IOException("no");
+
+        await h.Vm.RemoveAsync("missing.example", CancellationToken.None);
+
+        Assert.Equal(h.Settings.Notice, h.Vm.Status);
+        Assert.NotEqual("missing.example was removed. Running sandboxes keep their destinations until they stop.", h.Vm.Status);
+    }
+
+    [Fact]
+    public async Task AddClearsEarlierStatusBeforeValidation()
+    {
+        var h = await Harness.Create();
+        h.Vm.AttachConfirmation(h.Confirmation);
+        h.Vm.Input = "first.example";
+        await h.Vm.AddAsync(CancellationToken.None);
+        Assert.NotEmpty(h.Vm.Status);
+
+        h.Vm.Input = " ";
+        await h.Vm.AddAsync(CancellationToken.None);
+
+        Assert.Empty(h.Vm.Status);
+        Assert.NotEmpty(h.Vm.InputError);
+    }
+
+    [Theory]
+    [InlineData("example.com", "example_com")]
+    [InlineData("api.example.com", "api_example_com")]
+    [InlineData("*.example.com", "wildcard_example_com")]
+    public void AutomationIdsMapEntriesExactlyAndInjectively(string entry, string key)
+    {
+        var ids = new[]
+        {
+            SandboxDestinationItemViewModel.EntryAutomationId(entry),
+            SandboxDestinationItemViewModel.WildcardAutomationId(entry),
+            SandboxDestinationItemViewModel.RemoveAutomationId(entry),
+        };
+        Assert.Equal(
+        [
+            "SettingsSandboxDestination_" + key,
+            "SettingsSandboxDestinationWildcard_" + key,
+            "SettingsSandboxDestinationRemove_" + key,
+        ], ids);
+        Assert.Equal(ids.Length, ids.Distinct(StringComparer.Ordinal).Count());
+        string[] entries = ["example.com", "*.example.com", "example-com.example"];
+        var entryIds = entries.Select(SandboxDestinationItemViewModel.EntryAutomationId);
+        Assert.Equal(entries.Length, entryIds.Distinct(StringComparer.Ordinal).Count());
     }
 
     [Fact]

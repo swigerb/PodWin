@@ -29,6 +29,11 @@ public sealed partial class SandboxDestinationsViewModel(
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanEdit))]
     public partial bool IsBusy { get; private set; }
+    partial void OnIsBusyChanged(bool value)
+    {
+        AddCommand.NotifyCanExecuteChanged();
+        foreach (var item in Items) item.NotifyCanExecute();
+    }
     public bool CanEdit => !IsBusy;
     public bool HasInputError => InputError.Length > 0;
     public bool HasStatus => Status.Length > 0;
@@ -60,7 +65,9 @@ public sealed partial class SandboxDestinationsViewModel(
     [RelayCommand(CanExecute = nameof(CanEdit))]
     public async Task AddAsync(CancellationToken token)
     {
+        Status = "";
         InputError = Classify(Input.Trim());
+        OnPropertyChanged(nameof(HasStatus));
         OnPropertyChanged(nameof(HasInputError));
         if (InputError.Length > 0) return;
         NetworkPolicy.TryNormalizeEntry(Input.Trim(), out var entry);
@@ -81,8 +88,7 @@ public sealed partial class SandboxDestinationsViewModel(
         }
         finally
         {
-            IsBusy = false; AddCommand.NotifyCanExecuteChanged();
-            foreach (var item in Items) item.NotifyCanExecute();
+            IsBusy = false;
             OnPropertyChanged(nameof(HasStatus));
         }
     }
@@ -95,9 +101,15 @@ public sealed partial class SandboxDestinationsViewModel(
         var current = settings.CurrentAgentSandboxes.NetworkPolicy;
         if (current.Covers(proposal.Entry))
         {
-            InputError = SandboxDestinationText.Format(strings, "SandboxDestinationErrorDuplicate",
+            Status = SandboxDestinationText.Format(strings, "SandboxDestinationErrorDuplicate",
                 proposal.Entry);
-            OnPropertyChanged(nameof(HasInputError)); return;
+            return;
+        }
+        if (current.AllowedHosts.Length >= NetworkPolicy.MaxAllowedHosts)
+        {
+            Status = SandboxDestinationText.Format(strings, "SandboxDestinationErrorFull",
+                NetworkPolicy.MaxAllowedHosts);
+            return;
         }
         var committed = await settings.SetAgentSandboxNetworkPolicyAsync(
             new NetworkPolicy([.. current.AllowedHosts, proposal.Entry]), token);
@@ -129,8 +141,7 @@ public sealed partial class SandboxDestinationsViewModel(
         }
         finally
         {
-            IsBusy = false; AddCommand.NotifyCanExecuteChanged();
-            foreach (var item in Items) item.NotifyCanExecute();
+            IsBusy = false;
             OnPropertyChanged(nameof(HasStatus));
         }
     }
