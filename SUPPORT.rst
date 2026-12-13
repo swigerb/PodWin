@@ -16,11 +16,11 @@ form. Search existing issues first and keep each report focused on one problem.
 Discussions are not enabled. Support response times are not guaranteed.
 
 Suspected vulnerabilities follow the `Security policy <SECURITY.md>`_, not
-ordinary issues. No confidential reporting route is set up yet, so do not post
-vulnerability details, exploit steps, credentials or other sensitive data in
-issues or pull requests. Private issues are not a durable confidential channel:
-other collaborators can read them and they may become public after a visibility
-change.
+ordinary issues. Submit them privately through the
+`GitHub advisory route <https://github.com/swigerb/PodWin/security/advisories/new>`_,
+not in issues or pull requests. Private issues are not a durable confidential
+channel: other collaborators can read them and they may become public after a
+visibility change.
 
 What to include safely
 ----------------------

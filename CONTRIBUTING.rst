@@ -12,9 +12,9 @@ Before starting
 Search existing issues and use the bug, feature, or support form for non-sensitive
 reports. Discuss substantial changes in an issue before implementing them.
 See `Support <SUPPORT.rst>`_ for report boundaries and `Security policy
-<SECURITY.md>`_ for suspected vulnerabilities. No confidential reporting route is
-set up yet, so never post vulnerability details, exploit steps, credentials or
-other sensitive data in an ordinary issue or PR.
+<SECURITY.md>`_ for suspected vulnerabilities. Report suspected vulnerabilities
+through the GitHub private advisory route in the security policy, never in an
+ordinary issue or PR.
 
 Build and validate
 ------------------

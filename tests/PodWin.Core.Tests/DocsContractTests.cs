@@ -1987,13 +1987,25 @@ public sealed class DocsContractTests
     }
 
     [Fact]
-    public void SecurityPolicyCoversSandboxMcpAndKeepsRouteUnverified()
+    public void SecurityPolicyCoversSandboxMcpAndPrivateAdvisoryRoute()
     {
         var security = Read("SECURITY.md");
+        var flatSecurity = Flat(security);
         Assert.Contains("## Security-relevant scope", security);
         Assert.Contains("MCP request handling", security);
-        Assert.Contains("No confidential reporting route is set up yet", security);
+        Assert.Contains("https://github.com/swigerb/PodWin/security/advisories/new", security);
+        Assert.DoesNotContain("PLACEHOLDER", security, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("No confidential reporting route is set up yet", security,
+            StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("We aim to acknowledge reports within 5 business days.", flatSecurity);
+        Assert.Contains("We target coordinated disclosure within 90 days.", flatSecurity);
+        Assert.Contains("These are goals, not guaranteed response or remediation deadlines.", flatSecurity);
         Assert.DoesNotMatch(@"[\w.+-]+@[\w-]+\.[\w.]+", security);
+        Assert.DoesNotContain("security@", security, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Never upload credentials", security);
+        Assert.Contains("environment files or values", security);
+        Assert.Contains("inspect payloads", security);
+        Assert.Contains("application/container logs", security);
         Assert.Contains("whether MCP was enabled for that launch", Flat(Read("SUPPORT.rst")));
         Assert.Contains("whether MCP was enabled for that launch", Read(".github", "ISSUE_TEMPLATE", "bug_report.yml"));
         Assert.Contains("whether MCP was enabled for that launch", Read(".github", "ISSUE_TEMPLATE", "support_question.yml"));

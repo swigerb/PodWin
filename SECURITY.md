@@ -6,9 +6,9 @@ This security policy is not a production-readiness claim. It does not promise
 supported release lines, security-update lifetimes, or response and remediation
 deadlines. See the [overview](README.rst) for the current 1.0 scope.
 
-**No confidential vulnerability-reporting route is set up yet.** This policy
-names no verified reporting destination. Do not assume GitHub private
-vulnerability reporting is enabled.
+Suspected vulnerabilities can be reported through GitHub private vulnerability
+reporting at
+[https://github.com/swigerb/PodWin/security/advisories/new](https://github.com/swigerb/PodWin/security/advisories/new).
 
 ## Reporting a suspected vulnerability
 
@@ -17,11 +17,9 @@ or other shared reports. Private repository issues are visible to other people
 with access and can become public if repository visibility changes; they are
 **not a durable confidential disclosure channel**.
 
-If you already have a trusted direct contact with the repository owner, ask for
-a verified confidential route without sending vulnerability details. Otherwise,
-retain the details privately until the owner publishes a verified route here.
+Submit suspected vulnerabilities through the GitHub private advisory route above.
 Do not send reports to guessed email addresses or unverified reporting links.
-This interim guidance does not establish a new support or disclosure channel.
+Do not create a public issue for a vulnerability.
 
 Once a route is verified, start with the affected version/commit, a concise
 impact description and a minimal synthetic reproduction, without real secrets
@@ -45,7 +43,10 @@ Desktop.
 
 ## Private reporting route
 
-No confidential reporting route is set up yet, so this policy names no email
-address or link. Until one is published here, do not post vulnerability details,
-exploit steps, credentials or other sensitive data in public issues, discussions
-or pull requests.
+Report suspected vulnerabilities privately through:
+
+<https://github.com/swigerb/PodWin/security/advisories/new>
+
+We aim to acknowledge reports within 5 business days. We target coordinated
+disclosure within 90 days. These are goals, not guaranteed response or
+remediation deadlines.
