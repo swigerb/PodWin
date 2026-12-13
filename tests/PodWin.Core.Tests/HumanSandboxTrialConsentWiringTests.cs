@@ -14,7 +14,7 @@ public sealed class HumanSandboxTrialConsentWiringTests
             .ReplaceLineEndings("\n");
 
         Assert.Contains("IHumanSandboxTrialConfirmation", consent, StringComparison.Ordinal);
-        Assert.Contains("ContentDialogPresenter.ConfirmAsync(\n                xamlRoot, proposal.Confirmation",
+        Assert.Contains("ContentDialogPresenter.ConfirmAsync(\n            xamlRoot, proposal.Confirmation",
             consent, StringComparison.Ordinal);
         Assert.Contains("HumanSandboxTrialConfirmationDecision.Select(\n            proposal, xamlRoot is not null, accepted,\n            xamlRoot is not null && ReferenceEquals(root?.Invoke(), xamlRoot));",
             consent, StringComparison.Ordinal);
@@ -33,6 +33,10 @@ public sealed class HumanSandboxTrialConsentWiringTests
         Assert.Equal(1, Count(confirmMethod, "Select("));
         Assert.DoesNotContain("if (xamlRoot is null)", confirmMethod, StringComparison.Ordinal);
         Assert.Contains("return HumanSandboxTrialConfirmationDecision.Select(\n            proposal, xamlRoot is not null, accepted,\n            xamlRoot is not null && ReferenceEquals(root?.Invoke(), xamlRoot));",
+            confirmMethod, StringComparison.Ordinal);
+        Assert.Equal(2, Count(confirmMethod, "accepted ="));
+        Assert.Equal(1, Count(confirmMethod, "xamlRoot ="));
+        Assert.Contains("throw new SandboxCapabilityUnavailableException(",
             confirmMethod, StringComparison.Ordinal);
     }
 

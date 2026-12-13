@@ -28,17 +28,18 @@ public sealed class WinUiSandboxConsent(
     {
         ArgumentNullException.ThrowIfNull(proposal);
         token.ThrowIfCancellationRequested();
-        var xamlRoot = root?.Invoke();
+        var xamlRoot = root?.Invoke() ??
+            throw new SandboxCapabilityUnavailableException(
+                nameof(WinUiSandboxConsent));
         var accepted = false;
-        if (xamlRoot is not null)
-            accepted = await ContentDialogPresenter.ConfirmAsync(
-                xamlRoot, proposal.Confirmation, token,
-                dialog =>
-                {
-                    dialog.DefaultButton = Microsoft.UI.Xaml.Controls.ContentDialogButton.Close;
-                    AutomationProperties.SetAutomationId(
-                        dialog, nameof(IHumanSandboxTrialConfirmation));
-                });
+        accepted = await ContentDialogPresenter.ConfirmAsync(
+            xamlRoot, proposal.Confirmation, token,
+            dialog =>
+            {
+                dialog.DefaultButton = Microsoft.UI.Xaml.Controls.ContentDialogButton.Close;
+                AutomationProperties.SetAutomationId(
+                    dialog, nameof(IHumanSandboxTrialConfirmation));
+            });
         token.ThrowIfCancellationRequested();
         return HumanSandboxTrialConfirmationDecision.Select(
             proposal, xamlRoot is not null, accepted,

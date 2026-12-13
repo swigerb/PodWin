@@ -82,6 +82,9 @@ public sealed partial class HumanSandboxTrialViewModel(
     public void AttachConfirmation(IHumanSandboxTrialConfirmation? value)
     {
         confirmation = value;
+        if (!IsBusy && Sandbox is null && Result is null)
+            Status = HumanSandboxTrialText.Initial(strings, channel.SupportsAgentSandboxes,
+                human is not null, confirmation is not null);
         OnPropertyChanged(nameof(IsAvailable));
         OnPropertyChanged(nameof(CanRun));
         RunCommand.NotifyCanExecuteChanged();
@@ -158,8 +161,10 @@ public sealed partial class HumanSandboxTrialViewModel(
         catch (SandboxTokenBudgetException) {
             SetDispatchedError("HumanSandboxTrialTokenBudgetExhausted"); }
         catch (SandboxNotFoundException) {
+            Sandbox = null;
             SetDispatchedError("HumanSandboxTrialNotFound"); }
         catch (SandboxTtlExpiredException) {
+            Sandbox = null;
             SetError(HumanSandboxTrialText.WithRetainedStorage(strings, "HumanSandboxTrialTtlExpired")); }
         catch (TimeoutException) {
             SetError(HumanSandboxTrialText.WithRetainedStorage(strings, "HumanSandboxTrialTimedOut")); }
@@ -242,6 +247,7 @@ public sealed partial class HumanSandboxTrialViewModel(
             SetError(HumanSandboxTrialText.WithRetainedStorage(
                 strings, "HumanSandboxTrialTokenBudgetExhausted")); }
         catch (SandboxNotFoundException) {
+            Sandbox = null;
             SetError(HumanSandboxTrialText.WithRetainedStorage(
                 strings, "HumanSandboxTrialNotFound")); }
         catch (Exception ex)
@@ -255,8 +261,7 @@ public sealed partial class HumanSandboxTrialViewModel(
     private void Reset()
     {
         Result = null;
-        Sandbox = Sandbox is { State: SandboxState.Stopped or SandboxState.Destroyed }
-            ? null : Sandbox;
+        Sandbox = null;
         HasError = false;
         createDispatched = createCommitted = executeDispatched = false;
     }
