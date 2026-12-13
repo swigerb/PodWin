@@ -268,13 +268,17 @@ public sealed class HumanSandboxTrialViewModelTests
         var manager = new FakeManager();
         var vm = new HumanSandboxTrialViewModel(manager, StopConsent(manager),
             LocalizationTests.English, PodWinChannelCapabilities.Direct);
+        vm.SelectedImage = Image();
 
         Assert.Contains("specific human trial confirmation is unavailable",
             vm.Status, StringComparison.Ordinal);
+        await vm.RunAsync(CancellationToken.None);
+        Assert.True(vm.HasError);
 
         vm.AttachConfirmation(new Confirmation());
 
         Assert.Equal("Ready to run the bounded sandbox trial.", vm.Status);
+        Assert.False(vm.HasError);
         Assert.True(vm.IsAvailable);
     }
 
@@ -291,9 +295,72 @@ public sealed class HumanSandboxTrialViewModelTests
         Assert.Equal(0, h.Manager.ListCalls);
         Assert.Equal(0, h.Manager.CreateCalls);
         Assert.True(h.Vm.HasError);
-        Assert.Contains("required runtime or network-enforcement capability is not qualified", h.Vm.Status,
+        Assert.Contains("specific human trial confirmation is unavailable", h.Vm.Status,
             StringComparison.Ordinal);
         Assert.DoesNotContain("trial was canceled", h.Vm.Status, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RuntimeCapabilityUnavailableRemainsARuntimeFailure(bool duringCreate)
+    {
+        var h = Harness.Create();
+        var error = new SandboxCapabilityUnavailableException("Synthetic runtime capability");
+        if (duringCreate)
+            h.Manager.CreateError = error;
+        else
+            h.Manager.ExecuteError = error;
+        h.Vm.SelectedImage = Image();
+
+        await h.Vm.RunAsync(CancellationToken.None);
+
+        Assert.True(h.Vm.HasError);
+        Assert.Contains("required runtime or network-enforcement capability is not qualified",
+            h.Vm.Status, StringComparison.Ordinal);
+        Assert.DoesNotContain("specific human trial confirmation is unavailable",
+            h.Vm.Status, StringComparison.Ordinal);
+        Assert.Equal(duringCreate ? 0 : 1, h.Manager.ExecuteCalls);
+    }
+
+    [Fact]
+    public async Task AttachAfterSuccessfulResultKeepsResultStatus()
+    {
+        var h = Harness.Create();
+        h.Vm.SelectedImage = Image();
+        await h.Vm.RunAsync(CancellationToken.None);
+        var status = h.Vm.Status;
+
+        h.Vm.AttachConfirmation(new Confirmation());
+
+        Assert.Equal(status, h.Vm.Status);
+        Assert.NotNull(h.Vm.Result);
+        Assert.False(h.Vm.HasError);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AttachAfterDispatchedErrorKeepsStatusAndError(bool ttl)
+    {
+        var h = Harness.Create();
+        h.Vm.SelectedImage = Image();
+        if (ttl)
+        {
+            h.Manager.OnExecute = () => h.Manager.Snapshot.Clear();
+            h.Manager.ExecuteError = new SandboxTtlExpiredException("Synthetic expired handle");
+        }
+        else
+        {
+            h.Manager.ExecuteError = new SandboxNotFoundException(returnedSandboxId);
+        }
+        await h.Vm.RunAsync(CancellationToken.None);
+        var status = h.Vm.Status;
+
+        h.Vm.AttachConfirmation(new Confirmation());
+
+        Assert.Equal(status, h.Vm.Status);
+        Assert.True(h.Vm.HasError);
     }
 
     [Fact]
@@ -647,6 +714,24 @@ public sealed class HumanSandboxTrialViewModelTests
         h.Manager.KillError = null;
         await h.Vm.RunAsync(CancellationToken.None);
         Assert.Equal(2, h.Manager.CreateCalls);
+    }
+
+    [Fact]
+    public async Task RunNotFoundReconcilesStaleHandleAndAllowsAnotherRun()
+    {
+        var h = Harness.Create();
+        h.Vm.SelectedImage = Image();
+        h.Manager.ExecuteError = new SandboxNotFoundException(returnedSandboxId);
+
+        await h.Vm.RunAsync(CancellationToken.None);
+
+        Assert.Null(h.Vm.Sandbox);
+        Assert.False(h.Vm.CanStop);
+        Assert.True(h.Vm.CanRun);
+        Assert.True(h.Vm.HasError);
+        Assert.Contains("no longer found", h.Vm.Status, StringComparison.Ordinal);
+        Assert.Contains("does not delete retained sandbox storage", h.Vm.Status,
+            StringComparison.Ordinal);
     }
 
     [Fact]

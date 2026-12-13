@@ -82,9 +82,12 @@ public sealed partial class HumanSandboxTrialViewModel(
     public void AttachConfirmation(IHumanSandboxTrialConfirmation? value)
     {
         confirmation = value;
-        if (!IsBusy && Sandbox is null && Result is null)
+        if (!IsBusy && Sandbox is null && Result is null && !createDispatched)
+        {
             Status = HumanSandboxTrialText.Initial(strings, channel.SupportsAgentSandboxes,
                 human is not null, confirmation is not null);
+            HasError = false;
+        }
         OnPropertyChanged(nameof(IsAvailable));
         OnPropertyChanged(nameof(CanRun));
         RunCommand.NotifyCanExecuteChanged();
@@ -136,7 +139,16 @@ public sealed partial class HumanSandboxTrialViewModel(
         IsBusy = true;
         try
         {
-            var confirmed = await confirmation.ConfirmAsync(proposal, token);
+            HumanSandboxTrialProposal? confirmed;
+            try
+            {
+                confirmed = await confirmation.ConfirmAsync(proposal, token);
+            }
+            catch (SandboxCapabilityUnavailableException)
+            {
+                SetError(strings.GetString("HumanSandboxTrialConfirmationUnavailable"));
+                return;
+            }
             token.ThrowIfCancellationRequested();
             if (confirmed is null)
             {
