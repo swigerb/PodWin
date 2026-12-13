@@ -137,6 +137,10 @@ public sealed class OwnedSessionService(
             if (lease is not null || owner is not null)
                 throw new InvalidOperationException("This owner cannot be recreated or retried.");
             var before = await discovery.DiscoverAsync(cancellationToken).ConfigureAwait(false);
+            // Strictly before storage.CreateNew. Only the sandbox scope (reviewed client required) maps an
+            // unreviewed client to a qualification refusal; a name collision is not one and stays unchanged.
+            if (requireReviewedClient && !MeetsClientBaseline(before))
+                throw new SandboxCapabilityUnavailableException("The installed runtime client is not reviewed for sandboxes.");
             if (!MeetsClientBaseline(before) || before.Sessions.Any(s =>
                 string.Equals(s.Name, request.Name, StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException("Unsupported runtime or session name collision.");

@@ -3172,7 +3172,7 @@ public sealed class OwnedSessionTests
             Assert.Equal(1, storage.Calls);
             return;
         }
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        await Assert.ThrowsAsync<SandboxCapabilityUnavailableException>(() =>
             service.CreateAsync(Request, Request, CancellationToken.None));
         Assert.Equal(0, storage.Calls);
         Assert.Null(factory.Settings);

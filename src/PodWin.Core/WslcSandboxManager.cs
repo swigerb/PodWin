@@ -119,7 +119,14 @@ public sealed class WslcSandboxManager(
                     lock (registryLock)
                     {
                         ValidateCreate(expiresAt, cancellation.Token);
-                        scope = resources.Scope = scopeFactory.CreateScope(id);
+                        // CreateScope runs before any session storage exists, so a refusal here is a
+                        // pre-storage qualification refusal. Later failures are never mapped this way.
+                        try { scope = resources.Scope = scopeFactory.CreateScope(id); }
+                        catch (Exception ex) when (ex is not (OperationCanceledException or SandboxCapabilityUnavailableException))
+                        {
+                            throw new SandboxCapabilityUnavailableException(
+                                "The sandbox runtime prerequisites are not available.");
+                        }
                     }
                     var request = new SessionCreationRequest(id.ToString("N"), config.CpuCount, config.MemorySizeInMB);
                     ValidateCreate(expiresAt, cancellation.Token);
