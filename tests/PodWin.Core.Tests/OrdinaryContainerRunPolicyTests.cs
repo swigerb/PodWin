@@ -254,6 +254,57 @@ public sealed class OrdinaryContainerRunPolicyTests
         }
     }
 
+    [Fact]
+    public void PreviewMatchesBuilderPreviewOfCallerConfigurationForEveryProperty()
+    {
+        var properties = typeof(ContainerRunConfiguration)
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance);
+
+        foreach (var property in properties)
+        {
+            if (allowedPropertyNames.Contains(property.Name))
+                continue;
+
+            var configuration = new ContainerRunConfiguration
+            {
+                Image = "synthetic/run:latest",
+                Name = "probe"
+            };
+            var value = property.Name == nameof(ContainerRunConfiguration.HealthCheck)
+                ? new ContainerHealthCheck { Disable = true }
+                : NonDefaultValue(property.Name);
+            property.SetValue(configuration, value);
+
+            var defaultPreview = ContainerRunCommandBuilder.BuildPreview(
+                new ContainerRunConfiguration
+                {
+                    Image = "synthetic/run:latest",
+                    Name = "probe"
+                },
+                Target,
+                Known,
+                ContainerCreationMode.Create);
+            var expectedPreview = ContainerRunCommandBuilder.BuildPreview(
+                configuration,
+                Target,
+                Known,
+                ContainerCreationMode.Create);
+
+            Assert.True(
+                !defaultPreview.Errors.SequenceEqual(expectedPreview.Errors) ||
+                !CliArgumentsEqual(defaultPreview.CliArguments, expectedPreview.CliArguments),
+                $"Property '{property.Name}' used a preview-neutral value.");
+
+            var preview = Validate(configuration).Preview;
+            Assert.True(
+                preview.Errors.SequenceEqual(expectedPreview.Errors),
+                $"Property '{property.Name}' did not preserve BuildPreview errors.");
+            Assert.True(
+                CliArgumentsEqual(preview.CliArguments, expectedPreview.CliArguments),
+                $"Property '{property.Name}' did not preserve BuildPreview CLI arguments.");
+        }
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -364,6 +415,11 @@ public sealed class OrdinaryContainerRunPolicyTests
         Assert.Null(validation.Plan);
         Assert.Contains(validation.Errors, error => error.Field == field);
     }
+
+    private static bool CliArgumentsEqual(IReadOnlyList<string>? first, IReadOnlyList<string>? second) =>
+        first is null
+            ? second is null
+            : second is not null && first.SequenceEqual(second, StringComparer.Ordinal);
 
     private static object NonDefaultValue(string property) => property switch
     {
