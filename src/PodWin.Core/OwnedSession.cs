@@ -140,7 +140,14 @@ public sealed class OwnedSessionService(
             // Strictly before storage.CreateNew. Only the sandbox scope (reviewed client required) maps an
             // unreviewed client to a qualification refusal; a name collision is not one and stays unchanged.
             if (requireReviewedClient && !MeetsClientBaseline(before))
-                throw new SandboxCapabilityUnavailableException("The installed runtime client is not reviewed for sandboxes.");
+            {
+                const string reason = "The installed runtime client is not reviewed for sandboxes.";
+                throw new SandboxCapabilityUnavailableException(reason)
+                {
+                    IsPreStorageRefusal = true,
+                    UnavailableReasons = [reason]
+                };
+            }
             if (!MeetsClientBaseline(before) || before.Sessions.Any(s =>
                 string.Equals(s.Name, request.Name, StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException("Unsupported runtime or session name collision.");

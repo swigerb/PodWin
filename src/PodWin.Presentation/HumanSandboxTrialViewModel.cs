@@ -171,8 +171,10 @@ public sealed partial class HumanSandboxTrialViewModel(
             throw;
         }
         catch (SandboxBusyException) { SetError(strings.GetString("HumanSandboxTrialBusy")); }
-        catch (SandboxCapabilityUnavailableException) {
+        catch (SandboxCapabilityUnavailableException ex) when (ex.IsPreStorageRefusal) {
             SetError(strings.GetString("HumanSandboxTrialCapabilityUnavailable")); }
+        catch (SandboxCapabilityUnavailableException) {
+            SetDispatchedError("HumanSandboxTrialCapabilityUnavailable"); }
         catch (SandboxConsentRequiredException) {
             SetDispatchedError("HumanSandboxTrialConsentRequired"); }
         catch (SandboxOutputBudgetExhaustedException) {

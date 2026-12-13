@@ -210,9 +210,15 @@ public class NativeSandboxWiringTests
             Assert.True(index >= 0, $"Missing {operation}.");
             Assert.True(index < sessionIndex, $"{operation} must be checked before Session allocation.");
         }
-        var gateIndex = text.IndexOf("Preflight();", StringComparison.Ordinal);
+        var gateIndex = text.IndexOf("PreflightAfterStorage();", StringComparison.Ordinal);
         Assert.True(gateIndex >= 0 && gateIndex < sessionIndex,
             "Capability and channel preflight must precede Session allocation.");
+        Assert.Contains("public void Preflight() => PreflightCore(preStorage: true);", text);
+        Assert.Contains("private void PreflightAfterStorage() => PreflightCore(preStorage: false);", text);
+        Assert.Contains(
+            "IsPreStorageRefusal = true",
+            text);
+        Assert.Contains("UnavailableReasons = unavailableReasons", text);
         Assert.DoesNotContain("class SdkSandboxOwner ", text);
     }
 
