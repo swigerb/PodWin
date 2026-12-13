@@ -9,6 +9,8 @@ namespace PodWin.Core.Tests;
 public sealed class HumanSandboxTrialViewModelTests
 {
     private static readonly Guid sandboxId = Guid.Parse("12345678-1234-1234-1234-1234567890ab");
+    private static readonly Guid returnedSandboxId =
+        Guid.Parse("abcdefab-cdef-cdef-cdef-abcdefabcdef");
     private static readonly string localId = "sha256:" + new string('a', 64);
     private static readonly string digest =
         "registry.example/pod@sha256:" + new string('b', 64);
@@ -18,6 +20,9 @@ public sealed class HumanSandboxTrialViewModelTests
     {
         var h = Harness.Create();
         h.Vm.SelectedImage = Image(digest: digest);
+        var stopCanExecuteChanges = new List<bool>();
+        h.Vm.StopCommand.CanExecuteChanged += (_, _) =>
+            stopCanExecuteChanges.Add(h.Vm.IsBusy);
 
         await h.Vm.RunAsync(CancellationToken.None);
 
@@ -31,11 +36,15 @@ public sealed class HumanSandboxTrialViewModelTests
         Assert.Equal(16384, proposal.Config.Limits.CumulativeOutputBudgetBytes);
         Assert.Equal(["cat", "/etc/os-release"], proposal.Argv.ToArray());
         Assert.Same(proposal.Config, h.Manager.ExecuteApproval!.Config);
-        Assert.Equal(sandboxId, h.Manager.ExecuteApproval.Id);
+        Assert.NotEqual(h.Manager.CreateApproval.Id, returnedSandboxId);
+        Assert.Equal(returnedSandboxId, h.Manager.ExecuteApproval.Id);
         Assert.Equal(proposal.Argv, h.Manager.ExecuteApproval.Argv);
         Assert.Equal(1, h.Manager.CreateCalls);
         Assert.Equal(1, h.Manager.ExecuteCalls);
         Assert.Equal(0, h.Manager.OrdinaryCreateCalls);
+        Assert.False(h.Vm.HasError);
+        Assert.True(h.Vm.StopCommand.CanExecute(null));
+        Assert.Contains(false, stopCanExecuteChanges);
     }
 
     [Fact]
@@ -87,15 +96,21 @@ public sealed class HumanSandboxTrialViewModelTests
     {
         var digestInspect = Inspect(localId, [digest]);
         var mismatchedInspect = Inspect("sha256:" + new string('c', 64), [digest]);
+        var bareDigestInspect = Inspect(localId,
+            ["sha256:" + new string('d', 64)]);
         var preferred = HumanSandboxTrialImage.From(
             new ImageSummary(localId, "registry.example/pod", "latest", "1 B"), digestInspect);
         var ignored = HumanSandboxTrialImage.From(
             new ImageSummary(localId, "registry.example/pod", "latest", "1 B"), mismatchedInspect);
+        var bareDigest = HumanSandboxTrialImage.From(
+            new ImageSummary(localId, "registry.example/pod", "latest", "1 B"), bareDigestInspect);
 
         Assert.True(preferred.TrySelectReference(out var preferredReference));
         Assert.Equal(digest, preferredReference);
         Assert.True(ignored.TrySelectReference(out var ignoredReference));
         Assert.Equal("registry.example/pod:latest", ignoredReference);
+        Assert.True(bareDigest.TrySelectReference(out var bareDigestReference));
+        Assert.Equal("registry.example/pod:latest", bareDigestReference);
     }
 
     [Fact]
@@ -123,6 +138,24 @@ public sealed class HumanSandboxTrialViewModelTests
         Assert.Equal(0, canceled.Manager.ListCalls);
         Assert.Equal(0, canceled.Manager.CreateCalls);
         Assert.Contains("before creation", canceled.Vm.Status, StringComparison.Ordinal);
+
+        declined.Manager.ExecutionResult = new(127, "", "cat: not found", true);
+        declined.Confirmation.Result = true;
+        await declined.Vm.RunAsync(CancellationToken.None);
+        Assert.True(declined.Vm.HasError);
+        declined.Confirmation.Result = false;
+        await declined.Vm.RunAsync(CancellationToken.None);
+        Assert.False(declined.Vm.HasError);
+
+        canceled.Manager.ExecutionResult = new(127, "", "cat: not found", true);
+        canceled.Confirmation.OnConfirm = null;
+        await canceled.Vm.RunAsync(CancellationToken.None);
+        Assert.True(canceled.Vm.HasError);
+        using var postErrorCancellation = new CancellationTokenSource();
+        canceled.Confirmation.OnConfirm = () => postErrorCancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => canceled.Vm.RunAsync(postErrorCancellation.Token));
+        Assert.False(canceled.Vm.HasError);
     }
 
     [Fact]
@@ -251,6 +284,7 @@ public sealed class HumanSandboxTrialViewModelTests
 
         Assert.True(cancellation.IsCancellationRequested);
         Assert.Same(h.Manager.ExecutionResult, h.Vm.Result);
+        Assert.False(h.Vm.HasError);
         Assert.Equal("The command completed with exit code 0.", h.Vm.Status);
     }
 
@@ -283,6 +317,7 @@ public sealed class HumanSandboxTrialViewModelTests
 
         Assert.Same(h.Manager.ExecutionResult, h.Vm.Result);
         Assert.Equal(127, h.Vm.Result!.ExitCode);
+        Assert.True(h.Vm.HasError);
         Assert.True(h.Vm.Result.OutputTruncated);
         Assert.Equal(1, h.Manager.ExecuteCalls);
         Assert.Equal(["cat", "/etc/os-release"],
@@ -319,10 +354,15 @@ public sealed class HumanSandboxTrialViewModelTests
         var h = Harness.Create();
         h.Vm.SelectedImage = Image();
         await h.Vm.RunAsync(CancellationToken.None);
+        var stopBusyChanges = new List<bool>();
+        h.Vm.StopCommand.CanExecuteChanged += (_, _) =>
+            stopBusyChanges.Add(h.Vm.IsBusy);
         h.Manager.KillState = SandboxState.Stopping;
 
         await h.Vm.StopAsync(CancellationToken.None);
 
+        Assert.Contains(true, stopBusyChanges);
+        Assert.Contains(false, stopBusyChanges);
         Assert.Equal(1, h.Manager.KillCalls);
         Assert.Contains("not been confirmed", h.Vm.Status, StringComparison.Ordinal);
         Assert.DoesNotContain("stop was confirmed", h.Vm.Status, StringComparison.Ordinal);
@@ -390,10 +430,13 @@ public sealed class HumanSandboxTrialViewModelTests
                 HumanSandboxTrialViewModel.Command));
     }
 
-    private static SandboxInstance Instance(SandboxState state) =>
-        new(sandboxId, "container-" + sandboxId.ToString("N"), state,
+    private static SandboxInstance Instance(SandboxState state, Guid? id = null)
+    {
+        var instanceId = id ?? sandboxId;
+        return new(instanceId, "container-" + instanceId.ToString("N"), state,
             DateTimeOffset.Parse("2026-01-01T00:00:00Z", CultureInfo.InvariantCulture),
             DateTimeOffset.Parse("2026-01-01T00:10:00Z", CultureInfo.InvariantCulture), null);
+    }
 
     private static ImageInspect Inspect(string id, string[]? digests) => new()
     {
@@ -485,7 +528,7 @@ public sealed class HumanSandboxTrialViewModelTests
                 SandboxOperation.Create, approval.Config, sandboxId, [], token);
             AfterCreate?.Invoke();
             if (CreateError is not null) throw CreateError;
-            var instance = Instance(SandboxState.Running);
+            var instance = Instance(SandboxState.Running, returnedSandboxId);
             Snapshot.Clear();
             Snapshot.Add(instance);
             return instance;
@@ -499,7 +542,8 @@ public sealed class HumanSandboxTrialViewModelTests
             ExecuteCalls++;
             ExecuteApproval = approval;
             await using var lease = approval.Consume(
-                SandboxOperation.Execute, approval.Config, sandboxId, approval.Argv, token);
+                SandboxOperation.Execute, approval.Config, approval.Id!.Value,
+                approval.Argv, token);
             OnExecute?.Invoke();
             if (ExecuteError is not null) throw ExecuteError;
             return ExecutionResult;
@@ -515,7 +559,7 @@ public sealed class HumanSandboxTrialViewModelTests
             token.ThrowIfCancellationRequested();
             KillCalls++;
             Snapshot.RemoveAll(item => item.Id == id);
-            Snapshot.Add(Instance(KillState));
+            Snapshot.Add(Instance(KillState, id));
             Changed?.Invoke(this, EventArgs.Empty);
             return Task.CompletedTask;
         }
