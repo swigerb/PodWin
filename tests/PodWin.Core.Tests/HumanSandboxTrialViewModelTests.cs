@@ -248,7 +248,8 @@ public sealed class HumanSandboxTrialViewModelTests
     {
         var manager = new FakeManager();
         var vm = new HumanSandboxTrialViewModel(manager, StopConsent(manager),
-            LocalizationTests.English, PodWinChannelCapabilities.Direct);
+            LocalizationTests.English, PodWinChannelCapabilities.Direct,
+            availability: FakeQualifiedHumanSandboxTrialAvailability.Instance);
         var changed = new List<string>();
         vm.PropertyChanged += (_, args) => changed.Add(args.PropertyName!);
 
@@ -267,7 +268,8 @@ public sealed class HumanSandboxTrialViewModelTests
     {
         var manager = new FakeManager();
         var vm = new HumanSandboxTrialViewModel(manager, StopConsent(manager),
-            LocalizationTests.English, PodWinChannelCapabilities.Direct);
+            LocalizationTests.English, PodWinChannelCapabilities.Direct,
+            availability: FakeQualifiedHumanSandboxTrialAvailability.Instance);
         vm.SelectedImage = Image();
 
         Assert.Contains("specific human trial confirmation is unavailable",
@@ -947,7 +949,8 @@ public sealed class HumanSandboxTrialViewModelTests
             manager.Authorizer = consent;
             var confirmation = new Confirmation();
             var vm = new HumanSandboxTrialViewModel(
-                manager, consent, LocalizationTests.English, PodWinChannelCapabilities.Direct);
+                manager, consent, LocalizationTests.English, PodWinChannelCapabilities.Direct,
+                availability: FakeQualifiedHumanSandboxTrialAvailability.Instance);
             vm.AttachConfirmation(confirmation);
             return new() { Manager = manager, Session = session, Confirmation = confirmation, Vm = vm };
         }

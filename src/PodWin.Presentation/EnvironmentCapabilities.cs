@@ -81,6 +81,13 @@ internal static class EnvironmentCapabilities
         return Array.AsReadOnly(summaries.Select(summary => Display(strings, summary)).ToArray());
     }
 
+    internal static EnvironmentCapabilitySummary EvaluateAgentSandbox(
+        RuntimeCapabilityContext context, bool channelSupported) =>
+        Evaluate(
+            context, EnvironmentCapabilityAction.AgentSandboxCreation,
+            RuntimeOperation.CreateStartEnvironment, sandboxRoute: true, channelSupported,
+            requireRunningOwner: false, hasConfirmedRunningOwner: false);
+
     private static EnvironmentCapabilitySummary Evaluate(
         RuntimeCapabilityContext context,
         EnvironmentCapabilityAction action,

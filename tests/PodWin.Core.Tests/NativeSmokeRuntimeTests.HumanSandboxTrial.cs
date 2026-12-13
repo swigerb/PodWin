@@ -195,7 +195,8 @@ public sealed partial class NativeSmokeRuntimeTests
         var viewModel = new HumanSandboxTrialViewModel(
             services, consent, LocalizationTests.English, channel,
             new HumanTrialConfirmation(
-                runtime.HumanSandboxTrialScenario != NativeSmokeHumanSandboxTrialScenario.Decline));
+                runtime.HumanSandboxTrialScenario != NativeSmokeHumanSandboxTrialScenario.Decline),
+            NativeSmokeHumanSandboxTrialAvailability.FakeQualified);
         viewModel.SelectedImage = new(
             "sha256:" + new string('a', 64), "registry.example/trial", "latest", []);
         return new(runtime, session, services, channel, viewModel);

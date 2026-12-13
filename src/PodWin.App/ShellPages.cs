@@ -26,6 +26,7 @@ internal sealed record ShellPages(MainViewModel Main, SettingsViewModel Settings
     internal Func<ImageSummary, CancellationToken, Task<ImageInspect>> InspectImageAsync { get; init; } = null!;
     internal Func<ImageListItem, ImageTagViewModel> CreateImageTagViewModel { get; init; } = null!;
     internal Func<HumanSandboxTrialViewModel> CreateHumanSandboxTrial { get; init; } = null!;
+    internal IHumanSandboxTrialAvailability? HumanSandboxTrialAvailability { get; init; }
     internal Func<ImageTagViewModel, ImageMutationPlan, XamlRoot?, Task<ImageMutationExecutionResult>>
         TagImageAsync { get; init; } = null!;
     internal Func<ImageListItem?, XamlRoot?, Task> MutateImagesAsync { get; init; } = null!;

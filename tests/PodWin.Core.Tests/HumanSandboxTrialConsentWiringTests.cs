@@ -110,7 +110,8 @@ public sealed class HumanSandboxTrialConsentWiringTests
         new(manager,
             new AgentSandboxConsent(new AgentSandboxSession(), new RefusingDialogs(),
                 new InlineDispatcher()),
-            LocalizationTests.English, PodWinChannelCapabilities.Direct, confirmation);
+            LocalizationTests.English, PodWinChannelCapabilities.Direct, confirmation,
+            FakeQualifiedHumanSandboxTrialAvailability.Instance);
 
     private static HumanSandboxTrialImage Image() => new(
         "sha256:" + new string('a', 64), "registry.example/pod", "latest", []);

@@ -1,3 +1,5 @@
+using PodWin.Core;
+
 namespace PodWin.Presentation;
 
 internal enum HumanSandboxTrialLaunchOutcome
@@ -57,6 +59,21 @@ internal sealed class HumanSandboxTrialResultState
 
 public static class HumanSandboxTrialLaunchFlow
 {
+    // Refuses before any image inspection when the trial is not qualified.
+    internal static async Task<(string? UnavailableText, HumanSandboxTrialImage? Image)> InspectIfQualifiedAsync(
+        IUiStrings strings,
+        IHumanSandboxTrialAvailability? availability,
+        ImageSummary summary,
+        Action onQualified,
+        Func<CancellationToken, Task<ImageInspect>> inspect,
+        CancellationToken cancellationToken)
+    {
+        if (HumanSandboxTrialQualification.UnavailableText(strings, availability) is { } unavailable)
+            return (unavailable, null);
+        onQualified();
+        return (null, HumanSandboxTrialImage.From(summary, await inspect(cancellationToken)));
+    }
+
     internal static bool TrySelectReference(HumanSandboxTrialImage image, out string? reference) =>
         image.TrySelectReference(out reference);
 

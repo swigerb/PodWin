@@ -261,6 +261,8 @@ public sealed class HumanSandboxTrialEntryPointTests
         services.AddSingleton<IUiStrings>(LocalizationTests.English);
         services.AddSingleton(PodWinChannelCapabilities.Direct);
         services.AddSingleton<IHumanSandboxTrialConfirmation>(confirmation);
+        services.AddSingleton<IHumanSandboxTrialAvailability>(
+            FakeQualifiedHumanSandboxTrialAvailability.Instance);
         services.AddTransient<HumanSandboxTrialViewModel>();
         services.AddHumanSandboxTrialFactory();
         await using var provider = services.BuildServiceProvider(
@@ -336,7 +338,8 @@ public sealed class HumanSandboxTrialEntryPointTests
                 new AgentSandboxSession(), new Dialogs(), new InlineDispatcher());
             var confirmation = new TrialConfirmation();
             var viewModel = new HumanSandboxTrialViewModel(
-                manager, consent, LocalizationTests.English, PodWinChannelCapabilities.Direct);
+                manager, consent, LocalizationTests.English, PodWinChannelCapabilities.Direct,
+                availability: FakeQualifiedHumanSandboxTrialAvailability.Instance);
             viewModel.AttachConfirmation(confirmation);
             viewModel.SelectedImage = new(
                 "sha256:" + new string('a', 64), "registry.example/pod", "latest", []);

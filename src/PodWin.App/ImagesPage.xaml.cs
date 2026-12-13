@@ -209,8 +209,15 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
                 var id when id == row.UsedByAutomationId => row.ContainerCount > 0,
                 var id when id == row.AddTagAutomationId => ShowsImageTag(row),
                 var id when id == row.RemoveAutomationId => ViewModel.CanRemove(row),
+                var id when id == row.TryInSandboxAutomationId => TrialUnavailableReason() is null,
                 _ => true
             };
+            if (AutomationProperties.GetAutomationId(item) == row.TryInSandboxAutomationId)
+            {
+                var reason = TrialUnavailableReason();
+                AutomationProperties.SetHelpText(item, reason ?? "");
+                ToolTipService.SetToolTip(item, reason);
+            }
             if (AutomationProperties.GetAutomationId(item) == row.RemoveAutomationId && !item.IsEnabled)
             {
                 var reason = ViewModel.RemoveUnavailableReason(row);
@@ -303,16 +310,25 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         }
     }
 
+    private string? TrialUnavailableReason() =>
+        HumanSandboxTrialQualification.UnavailableText(pages.Strings, pages.HumanSandboxTrialAvailability);
+
     private async Task TryInSandboxAsync(ImageListItem row)
     {
         HumanSandboxTrialViewModel? trial = null;
         string? reference = null;
         var lifetime = pages.AppLifetimeToken;
-        ImagesActionStatus.Text = pages.Strings.GetString("ImagesTrialResolvingReference");
         try
         {
-            var inspect = await pages.InspectImageAsync(row.Image, lifetime);
-            var image = HumanSandboxTrialImage.From(row.Image, inspect);
+            var (unavailable, resolved) = await HumanSandboxTrialLaunchFlow.InspectIfQualifiedAsync(
+                pages.Strings, pages.HumanSandboxTrialAvailability, row.Image,
+                () => ImagesActionStatus.Text = pages.Strings.GetString("ImagesTrialResolvingReference"),
+                _ => pages.InspectImageAsync(row.Image, lifetime), lifetime);
+            if (unavailable is not null || resolved is not { } image)
+            {
+                ImagesActionStatus.Text = unavailable;
+                return;
+            }
             trial = pages.CreateHumanSandboxTrial();
             trial.SelectedImage = image;
             HumanSandboxTrialLaunchFlow.TrySelectReference(image, out reference);

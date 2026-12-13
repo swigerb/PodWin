@@ -274,3 +274,19 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
         public void Dispose() { }
     }
 }
+
+// Explicit fake used only by the PODWIN_UI_SMOKE composition. It proves UI wiring, never host
+// qualification, and must never be derived from the host, the discovery result or a runtime read.
+public sealed class NativeSmokeHumanSandboxTrialAvailability(EnvironmentCapabilitySummary summary)
+    : IHumanSandboxTrialAvailability
+{
+    public static NativeSmokeHumanSandboxTrialAvailability FakeQualified { get; } = new(new(
+        EnvironmentCapabilityAction.AgentSandboxCreation, EnvironmentCapabilityStatus.Supported,
+        EnvironmentCapabilityReason.Reviewed));
+
+    public static NativeSmokeHumanSandboxTrialAvailability FakeUnqualified { get; } = new(new(
+        EnvironmentCapabilityAction.AgentSandboxCreation, EnvironmentCapabilityStatus.NotChecked,
+        EnvironmentCapabilityReason.RuntimeNotObserved));
+
+    public EnvironmentCapabilitySummary? Evaluate() => summary;
+}

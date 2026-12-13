@@ -54,7 +54,8 @@ public interface IHumanSandboxTrialConfirmation
 }
 public sealed partial class HumanSandboxTrialViewModel(
     ISandboxManager manager, AgentSandboxConsent stopConsent, IUiStrings strings,
-    PodWinChannelCapabilities channel, IHumanSandboxTrialConfirmation? confirmation = null) : ObservableObject
+    PodWinChannelCapabilities channel, IHumanSandboxTrialConfirmation? confirmation = null,
+    IHumanSandboxTrialAvailability? availability = null) : ObservableObject
 {
     public static readonly ImmutableArray<string> Command = ["cat", "/etc/os-release"];
     private readonly ISandboxUserOperations? human = manager as ISandboxUserOperations;
@@ -66,12 +67,13 @@ public sealed partial class HumanSandboxTrialViewModel(
     [ObservableProperty] public partial bool IsBusy { get; private set; }
     [ObservableProperty] public partial string Status { get; private set; } =
         HumanSandboxTrialText.Initial(strings, channel.SupportsAgentSandboxes,
-            manager is ISandboxUserOperations, confirmation is not null);
+            manager is ISandboxUserOperations, confirmation is not null, availability);
     [ObservableProperty] public partial bool HasError { get; private set; }
     [ObservableProperty] public partial ExecResult? Result { get; private set; }
     [ObservableProperty] public partial SandboxInstance? Sandbox { get; private set; }
     public bool IsAvailable => channel.SupportsAgentSandboxes &&
-        human is not null && confirmation is not null;
+        human is not null && confirmation is not null &&
+        HumanSandboxTrialQualification.IsQualified(availability);
     public bool CanRun => IsAvailable && !IsBusy && !HasLiveSandbox;
     public bool CanStop => !IsBusy && Sandbox is not null &&
         Sandbox.State is not (SandboxState.Stopped or SandboxState.Destroyed);
@@ -85,7 +87,7 @@ public sealed partial class HumanSandboxTrialViewModel(
         if (!IsBusy && Sandbox is null && Result is null && !createDispatched)
         {
             Status = HumanSandboxTrialText.Initial(strings, channel.SupportsAgentSandboxes,
-                human is not null, confirmation is not null);
+                human is not null, confirmation is not null, availability);
             HasError = false;
         }
         OnPropertyChanged(nameof(IsAvailable));
@@ -124,6 +126,11 @@ public sealed partial class HumanSandboxTrialViewModel(
         if (confirmation is null)
         {
             SetError(strings.GetString("HumanSandboxTrialConfirmationUnavailable"));
+            return;
+        }
+        if (HumanSandboxTrialQualification.UnavailableText(strings, availability) is { } unqualified)
+        {
+            SetError(unqualified);
             return;
         }
         if (SelectedImage is null || !SelectedImage.TrySelectReference(out var reference))
