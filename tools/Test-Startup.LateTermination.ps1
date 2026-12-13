@@ -12,7 +12,9 @@
     $terminateConfirm = Get-ResourceValue 'SessionLaunchTerminateConfirm'
     $unknownText = Get-ResourceValue 'SessionLaunchOutcomeUnknown'
     $recoveryText = Get-ResourceValue 'SessionLaunchOutcomeUnknownRecovery'
+    $runningText = Get-ResourceValue 'OwnedSessionStateRunning'
     $stoppedText = Get-ResourceValue 'OwnedSessionStateStopped'
+    $observedLateTerminationText = $stoppedText
     $stoppedGuidance = Get-ResourceValue 'OwnedSessionStoppedGuidance'
     $unknownStatus = (Get-ResourceValue 'SessionStatusConnectedUnknown') -f 'PodWin session'
     $stoppedStatus = Get-ResourceValue 'SessionStatusStoppedStale'
@@ -183,12 +185,11 @@
     $null = Wait-ForUi {
         $notice = By-Id 'Notice'
         $noticeOpen = [bool]($notice -and -not $notice.Current.IsOffscreen)
-        $noticeClosed = -not $noticeOpen
-        $noticeClosed -and
+        $noticeOpen -and
+            (Test-ShellNotice $noticeTitle $observedLateTerminationText) -and
             -not (Test-ShellNotice $noticeTitle $unknownText) -and
-            -not (Test-ShellNotice $noticeTitle $stoppedText) -and
             -not (Find-VisibleSessionFlyoutElement 'OwnedSessionRecoveryText')
-    } 'late-termination closed warning and cleared hint after Check state'
+    } 'late-termination open result notice and cleared hint after Check state'
     try {
         Assert-Calls 0 $terminateTrace
     }

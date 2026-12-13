@@ -510,15 +510,40 @@ public sealed partial class NativeSmokeRuntimeTests
         var source = File.ReadAllText(Path.Combine(
             HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var body = FunctionBody(source, "function Assert-LateTermination {");
-        const string noticeClosed = "$noticeClosed -and";
-        const string unknownWarningClosed =
-            "-not (Test-ShellNotice $noticeTitle $unknownText)";
-        const string stoppedNoticeClosed =
-            "-not (Test-ShellNotice $noticeTitle $stoppedText)";
+        var backgroundStart = body.IndexOf("$lateStopped = Wait-ForUi {", StringComparison.Ordinal);
+        var explicitStart = body.IndexOf(
+            "Open-SessionFlyout\n    Invoke-Button 'ObserveOwnedSessionButton'",
+            StringComparison.Ordinal);
+        Assert.True(backgroundStart >= 0 && explicitStart > backgroundStart);
+        var backgroundPhase = body[backgroundStart..explicitStart];
+        var explicitPhase = body[explicitStart..];
 
-        Assert.Equal(2, body.Split(noticeClosed).Length - 1);
-        Assert.Equal(2, body.Split(unknownWarningClosed).Length - 1);
-        Assert.Equal(2, body.Split(stoppedNoticeClosed).Length - 1);
+        Assert.Contains("$noticeClosed -and", backgroundPhase, StringComparison.Ordinal);
+        Assert.Contains("-not (Test-ShellNotice $noticeTitle $unknownText)", backgroundPhase,
+            StringComparison.Ordinal);
+        Assert.Contains("-not (Test-ShellNotice $noticeTitle $stoppedText)", backgroundPhase,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("$observedLateTerminationText", backgroundPhase,
+            StringComparison.Ordinal);
+
+        Assert.Contains("$runningText = Get-ResourceValue 'OwnedSessionStateRunning'",
+            body, StringComparison.Ordinal);
+        Assert.Contains("$stoppedText = Get-ResourceValue 'OwnedSessionStateStopped'",
+            body, StringComparison.Ordinal);
+        Assert.Contains("$observedLateTerminationText = $stoppedText",
+            body, StringComparison.Ordinal);
+        Assert.Contains("$noticeOpen -and", explicitPhase, StringComparison.Ordinal);
+        Assert.Contains(
+            "(Test-ShellNotice $noticeTitle $observedLateTerminationText)",
+            explicitPhase, StringComparison.Ordinal);
+        Assert.DoesNotContain("$noticeClosed -and", explicitPhase, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "-not (Test-ShellNotice $noticeTitle $stoppedText)",
+            explicitPhase, StringComparison.Ordinal);
+        Assert.DoesNotContain("'Running'", explicitPhase, StringComparison.Ordinal);
+        Assert.DoesNotContain("'Stopped'", explicitPhase, StringComparison.Ordinal);
+        Assert.Contains("Assert-Calls 0 $terminateTrace", explicitPhase,
+            StringComparison.Ordinal);
         Assert.Contains(
             "$unknownPhaseDeadline = [DateTime]::UtcNow.AddSeconds(20)",
             body, StringComparison.Ordinal);
