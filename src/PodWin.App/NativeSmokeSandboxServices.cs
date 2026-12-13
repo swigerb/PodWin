@@ -113,13 +113,16 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
         token.ThrowIfCancellationRequested();
         if (humanSandbox?.Id == id)
         {
+            var target = humanSandbox;
             var config = humanSandboxConfig ??
                 throw new InvalidOperationException("A created human sandbox requires a configuration.");
             var authorization = await authorizer().AuthorizeAsync(
                 SandboxOperation.Kill, config, id, [], token) ??
                 throw new SandboxConsentRequiredException("Consent was not granted.");
             await using var lease = authorization;
-            humanSandbox = humanSandbox with { State = SandboxState.Stopped };
+            if (!ReferenceEquals(humanSandbox, target))
+                throw new SandboxNotFoundException(id);
+            humanSandbox = target with { State = SandboxState.Stopped };
             return;
         }
         await runtime.StopAgentSandboxAsync(id, token);

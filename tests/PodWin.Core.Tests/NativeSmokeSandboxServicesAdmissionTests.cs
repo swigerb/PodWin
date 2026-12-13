@@ -224,6 +224,69 @@ public sealed class NativeSmokeSandboxServicesAdmissionTests
     }
 
     [Fact]
+    public async Task KillDoesNotStopAReplacementHumanSandbox()
+    {
+        var services = Services(operationConsent: true, out _, out var authorizer);
+        var human = (ISandboxUserOperations)services;
+        var original = await human.CreateAsync(CreateApproval(), CancellationToken.None);
+        SandboxInstance? replacement = null;
+        authorizer.OnAuthorizeAsync = async () =>
+        {
+            await human.DestroyAsync(
+                SandboxUserApproval.ForDestroy(TrialConfig(), original.Id), CancellationToken.None);
+            replacement = await human.CreateAsync(CreateApproval(), CancellationToken.None);
+        };
+
+        await Assert.ThrowsAsync<SandboxNotFoundException>(() =>
+            services.KillAsync(original.Id, CancellationToken.None));
+
+        Assert.NotNull(replacement);
+        Assert.Equal(SandboxState.Running,
+            (await services.ListAsync(CancellationToken.None)).Single(item => item.Id == replacement.Id).State);
+        await human.ExecuteAsync(SandboxUserApproval.ForExecute(
+            TrialConfig(), replacement.Id, NativeSmokeRuntime.AgentOperationArgv), CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task KillAfterDestroyDuringAuthorizationIsNotANullReference()
+    {
+        var services = Services(operationConsent: true, out _, out var authorizer);
+        var human = (ISandboxUserOperations)services;
+        var created = await human.CreateAsync(CreateApproval(), CancellationToken.None);
+        authorizer.OnAuthorizeAsync = () => human.DestroyAsync(
+            SandboxUserApproval.ForDestroy(TrialConfig(), created.Id), CancellationToken.None);
+
+        var exception = await Assert.ThrowsAsync<SandboxNotFoundException>(() =>
+            services.KillAsync(created.Id, CancellationToken.None));
+
+        Assert.Contains(created.Id.ToString(), exception.Message);
+        Assert.DoesNotContain(await services.ListAsync(CancellationToken.None),
+            item => item.Id == created.Id);
+    }
+
+    [Fact]
+    public async Task AgentKillLeavesHumanSandboxRunningAndExecutable()
+    {
+        var runtime = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.AgentSandboxesKillArgument]);
+        var authorizer = new RecordingAuthorizer { Granted = true };
+        var services = new NativeSmokeSandboxServices(
+            new AgentSandboxSession(), () => authorizer, runtime);
+        var human = (ISandboxUserOperations)services;
+        var created = await human.CreateAsync(CreateApproval(), CancellationToken.None);
+
+        await services.KillAsync(
+            NativeSmokeRuntime.AgentSandboxKillSuccessId, CancellationToken.None);
+
+        Assert.Contains($"agent:sandbox:stop:{NativeSmokeRuntime.AgentSandboxKillSuccessId:D}", runtime.Trace);
+        Assert.Equal(0, authorizer.Calls);
+        Assert.Equal(SandboxState.Running,
+            (await services.ListAsync(CancellationToken.None)).Single(item => item.Id == created.Id).State);
+        await human.ExecuteAsync(SandboxUserApproval.ForExecute(
+            TrialConfig(), created.Id, NativeSmokeRuntime.AgentOperationArgv), CancellationToken.None);
+        Assert.Equal(1, services.HumanExecuteDispatches);
+    }
+
+    [Fact]
     public async Task HumanKillIsObservableUntilDestroy()
     {
         var services = Services(operationConsent: true, out _, out _);
