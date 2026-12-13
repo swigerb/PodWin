@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.RegularExpressions;
 using PodWin.App;
 using PodWin.Core;
 using PodWin.Core.Contracts;
@@ -138,9 +139,72 @@ public sealed class NativeSmokeSandboxServicesAdmissionTests
             human.ExecuteAsync(mismatched, CancellationToken.None));
 
         Assert.False(mismatched.IsConsumed);
-        Assert.Equal(0, authorizer.Calls);
+        Assert.Equal(0, services.HumanExecuteDispatches);
         await human.ExecuteAsync(SandboxUserApproval.ForExecute(
             TrialConfig(), created.Id, NativeSmokeRuntime.AgentOperationArgv), CancellationToken.None);
+        Assert.Equal(1, services.HumanExecuteDispatches);
+    }
+
+    [Fact]
+    public async Task HumanKillKeepsSlotAndApprovalLifetimeUntilMatchingDestroy()
+    {
+        var services = Services(operationConsent: true, out _, out _);
+        var human = (ISandboxUserOperations)services;
+        var created = await human.CreateAsync(CreateApproval(), CancellationToken.None);
+        var destroy = SandboxUserApproval.ForDestroy(TrialConfig(), created.Id);
+
+        await services.KillAsync(created.Id, CancellationToken.None);
+
+        await Assert.ThrowsAsync<SandboxBusyException>(() =>
+            services.CreateAsync(NativeSmokeRuntime.AgentOperationConfig, CancellationToken.None));
+        var execute = SandboxUserApproval.ForExecute(
+            TrialConfig(), created.Id, NativeSmokeRuntime.AgentOperationArgv);
+        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() =>
+            human.ExecuteAsync(execute, CancellationToken.None));
+        Assert.False(execute.IsConsumed);
+        Assert.Equal(0, services.HumanExecuteDispatches);
+
+        await human.DestroyAsync(destroy, CancellationToken.None);
+        Assert.True(destroy.IsConsumed);
+        var agent = await services.CreateAsync(
+            NativeSmokeRuntime.AgentOperationConfig, CancellationToken.None);
+        Assert.Equal(NativeSmokeRuntime.AgentOperationCreateId, agent.Id);
+    }
+
+    [Fact]
+    public async Task HumanAndAgentRoutesShareSlotButKeepSeparateAuthorization()
+    {
+        var services = Services(operationConsent: true, out var session, out var authorizer);
+        var human = (ISandboxUserOperations)services;
+        var humanCreate = CreateApproval();
+
+        var created = await human.CreateAsync(humanCreate, CancellationToken.None);
+
+        Assert.True(humanCreate.IsConsumed);
+        Assert.Equal(0, authorizer.Calls);
+        Assert.False(session.IsEnabled);
+        await Assert.ThrowsAsync<SandboxBusyException>(() =>
+            services.CreateAsync(NativeSmokeRuntime.AgentOperationConfig, CancellationToken.None));
+        Assert.Equal(1, authorizer.Calls);
+
+        await human.DestroyAsync(
+            SandboxUserApproval.ForDestroy(TrialConfig(), created.Id), CancellationToken.None);
+        await services.CreateAsync(NativeSmokeRuntime.AgentOperationConfig, CancellationToken.None);
+        Assert.Equal(2, authorizer.Calls);
+    }
+
+    [Fact]
+    public async Task DisposalIsIdempotentAndDoesNotRegisterANewServiceLifetime()
+    {
+        var services = Services(operationConsent: false, out var session, out _);
+
+        await services.DisposeAsync();
+        await services.DisposeAsync();
+
+        Assert.False(session.IsEnabled);
+        var nativeSmokeServices = SourceTree.Read(@"src\PodWin.App\AppServices.cs");
+        Assert.Equal(1, Regex.Count(nativeSmokeServices,
+            @"AddSingleton<NativeSmokeSandboxServices>\s*\(", RegexOptions.CultureInvariant));
     }
 
     [Fact]
