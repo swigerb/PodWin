@@ -1,0 +1,381 @@
+using System.Collections;
+using System.Collections.Immutable;
+using System.Reflection;
+using PodWin.Core;
+
+namespace PodWin.Core.Tests;
+
+public sealed class OrdinaryContainerRunPolicyTests
+{
+    private const string imageId = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    private static readonly string[] allowedPropertyNames =
+        [nameof(ContainerRunConfiguration.Image), nameof(ContainerRunConfiguration.Name),
+            nameof(ContainerRunConfiguration.Command), nameof(ContainerRunConfiguration.Ports)];
+    private static readonly string[] rejectedPropertyNames =
+    [
+        nameof(ContainerRunConfiguration.AutoRemove), nameof(ContainerRunConfiguration.Detach),
+        nameof(ContainerRunConfiguration.Environment), nameof(ContainerRunConfiguration.EnvironmentFiles),
+        nameof(ContainerRunConfiguration.Mounts), nameof(ContainerRunConfiguration.Networks),
+        nameof(ContainerRunConfiguration.Entrypoint), nameof(ContainerRunConfiguration.WorkingDirectory),
+        nameof(ContainerRunConfiguration.User), nameof(ContainerRunConfiguration.Labels),
+        nameof(ContainerRunConfiguration.Cpus), nameof(ContainerRunConfiguration.MemoryBytes),
+        nameof(ContainerRunConfiguration.Gpus), nameof(ContainerRunConfiguration.HealthCheck),
+        nameof(ContainerRunConfiguration.Hostname), nameof(ContainerRunConfiguration.Domainname),
+        nameof(ContainerRunConfiguration.DnsServers), nameof(ContainerRunConfiguration.DnsSearchDomains),
+        nameof(ContainerRunConfiguration.DnsOptions), nameof(ContainerRunConfiguration.PrimaryIpAddress),
+        nameof(ContainerRunConfiguration.NetworkContainerId), nameof(ContainerRunConfiguration.Interactive),
+        nameof(ContainerRunConfiguration.Tty), nameof(ContainerRunConfiguration.PublishAll),
+        nameof(ContainerRunConfiguration.PullPolicy), nameof(ContainerRunConfiguration.ContainerIdFile),
+        nameof(ContainerRunConfiguration.SharedMemoryBytes), nameof(ContainerRunConfiguration.StopSignal),
+        nameof(ContainerRunConfiguration.StopTimeoutSeconds), nameof(ContainerRunConfiguration.Ulimits),
+        nameof(ContainerRunConfiguration.RestartPolicy), nameof(ContainerRunConfiguration.Privileged),
+        nameof(ContainerRunConfiguration.CapabilitiesToAdd), nameof(ContainerRunConfiguration.CapabilitiesToDrop)
+    ];
+    private static RuntimeCapabilityContext Known => new(
+        "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+    private static ImageSummary Image => new(imageId, "synthetic/run", "latest", "1");
+    private static RuntimeSession Target => new(7, "owned");
+
+    [Fact]
+    public void EveryUnsupportedPropertyFailsClosedWhenStructurallyNonDefault()
+    {
+        var properties = typeof(ContainerRunConfiguration)
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .OrderBy(property => property.Name, StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(
+            allowedPropertyNames.Concat(rejectedPropertyNames).Order(StringComparer.Ordinal),
+            properties.Select(property => property.Name));
+
+        var defaults = new ContainerRunConfiguration();
+        foreach (var property in properties.Where(property => !allowedPropertyNames.Contains(property.Name)))
+        {
+            var configuration = ValidConfiguration();
+            property.SetValue(configuration, NonDefaultValue(property.Name));
+            Assert.True(ValuesDiffer(
+                property.GetValue(configuration),
+                property.GetValue(defaults),
+                property.PropertyType));
+
+            var validation = Validate(configuration);
+            Assert.Null(validation.Plan);
+            Assert.Contains(validation.Errors, error =>
+                error.Field == property.Name &&
+                error.Message == "Field is not supported in this version");
+        }
+    }
+
+    [Fact]
+    public void DistinctEmptyCollectionsStillMatchInitializerDefaults()
+    {
+        var configuration = ValidConfiguration();
+        var defaults = new ContainerRunConfiguration();
+        foreach (var property in typeof(ContainerRunConfiguration)
+                     .GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        {
+            if (allowedPropertyNames.Contains(property.Name) ||
+                property.GetValue(defaults) is not IEnumerable defaultCollection ||
+                defaultCollection is string)
+                continue;
+
+            var elementType = property.PropertyType.GetGenericArguments().Single();
+            var value = Array.CreateInstance(elementType, 0);
+            property.SetValue(configuration, value);
+            Assert.NotSame(property.GetValue(defaults), value);
+            Assert.False(ValuesDiffer(value, defaultCollection, property.PropertyType));
+        }
+
+        var validation = Validate(configuration);
+        Assert.Empty(validation.Errors);
+        Assert.NotNull(validation.Plan);
+    }
+
+    public static IEnumerable<object[]> InvalidPorts()
+    {
+        foreach (var address in new[] { "0.0.0.0", "", "::", "::1", "localhost", "192.168.1.5" })
+            yield return [Port(address: address), "Ports[0].HostAddress"];
+        yield return [Port(protocol: ContainerPortProtocol.Udp), "Ports[0].Protocol"];
+        yield return [Port(hostEnd: 8081), "Ports[0].HostPortEnd"];
+        yield return [Port(containerEnd: 81), "Ports[0].ContainerPortEnd"];
+        yield return [Port(hostPort: null), "Ports[0].HostPort"];
+        yield return [Port(hostPort: 0), "Ports[0].HostPort"];
+        yield return [Port(hostPort: 65536), "Ports[0].HostPort"];
+        yield return [Port(containerPort: 0), "Ports[0].ContainerPort"];
+        yield return [Port(containerPort: 65536), "Ports[0].ContainerPort"];
+        yield return [new[] { Port(), Port() }, "Ports"];
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidPorts))]
+    public void PortNarrowingRejectsUnsupportedMappings(object mapping, string field)
+    {
+        var ports = mapping is ContainerPortMapping port ? new[] { port } : (ContainerPortMapping[])mapping;
+        AssertInvalid(Validate(ValidConfiguration(ports: ports)), field);
+    }
+
+    [Fact]
+    public void LoopbackTcpMappingIsCopiedIntoPlan()
+    {
+        var ports = new[] { Port() };
+        var plan = AssertPlan(ValidConfiguration(ports: ports));
+        Assert.Equal(new OrdinaryRunPort("127.0.0.1", 8080, 80), plan.Port);
+        ports[0] = Port(hostPort: 9090, containerPort: 90);
+        Assert.Equal(new OrdinaryRunPort("127.0.0.1", 8080, 80), plan.Port);
+    }
+
+    [Fact]
+    public void LiteralCommandRoundTripsAndCallerMutationDoesNotChangePlan()
+    {
+        var command = new List<string> { "sh", "-c", "echo $HOME; rm -rf /" };
+        var plan = AssertPlan(ValidConfiguration(command: command));
+        Assert.Equal(command, plan.Command.ToArray());
+        command[0] = "changed";
+        command.Add("later");
+        Assert.Equal(["sh", "-c", "echo $HOME; rm -rf /"], plan.Command.ToArray());
+    }
+
+    [Fact]
+    public void EmptyCommandElementsIncludingInteriorElementsFail()
+    {
+        var cases = new[] { (Command: new[] { "" }, Index: 0), (Command: new[] { "sh", "", "-c" }, Index: 1) };
+        foreach (var (command, index) in cases)
+        {
+            var validation = Validate(ValidConfiguration(command: command));
+            Assert.Null(validation.Plan);
+            Assert.Contains(validation.Errors, error => error.Field == $"Command[{index}]");
+        }
+    }
+
+    [Fact]
+    public void WhitespaceInsideCommandElementsRemainsLiteral()
+    {
+        var plan = AssertPlan(ValidConfiguration(command: ["printf", "  two words  "]));
+        Assert.Equal(["printf", "  two words  "], plan.Command.ToArray());
+    }
+
+    [Fact]
+    public void ExactImageBindingRejectsDanglingShortAndMismatchedRows()
+    {
+        var cases = new[]
+        {
+            (Image: new ImageSummary(imageId, "<none>", "<none>", "1"),
+                Message: "Use a non-dangling image row."),
+            (Image: new ImageSummary("sha256:abc", "synthetic/run", "latest", "1"),
+                Message: "Use an image row with a full digest."),
+            (Image: Image with { Repository = "other/run" },
+                Message: "Use the exact image row reference.")
+        };
+        foreach (var (image, message) in cases)
+        {
+            var validation = Validate(ValidConfiguration(), image: image);
+            Assert.Null(validation.Plan);
+            Assert.Contains(validation.Errors, error =>
+                error.Field == nameof(ContainerRunConfiguration.Image) && error.Message == message);
+        }
+
+        var caseMismatch = Validate(new ContainerRunConfiguration
+        {
+            Image = "synthetic/run:LATEST",
+            Name = "run-261"
+        });
+        AssertInvalid(caseMismatch, nameof(ContainerRunConfiguration.Image));
+    }
+
+    [Fact]
+    public void BuildPreviewErrorsAreAllPreserved()
+    {
+        var cases = new[]
+        {
+            (ValidConfiguration(command: ["sh", "bad\0argument"]), Known),
+            (ValidConfiguration(name: "-invalid"), Known),
+            (ValidConfiguration(), Known with { SdkPackageVersion = "3.0.4" }),
+            (new ContainerRunConfiguration { Image = "synthetic/run:latest", Name = "run-261", Detach = true }, Known)
+        };
+        foreach (var (configuration, capabilities) in cases)
+        {
+            var preview = ContainerRunCommandBuilder.BuildPreview(
+                configuration, Target, capabilities, ContainerCreationMode.Create);
+            var validation = Validate(configuration, capabilities: capabilities);
+            Assert.NotEmpty(preview.Errors);
+            Assert.All(preview.Errors, expected => Assert.Contains(validation.Errors, actual => actual == expected));
+            Assert.Null(validation.Plan);
+        }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void NameIsRequired(string? name) =>
+        AssertInvalid(Validate(ValidConfiguration(name: name)), nameof(ContainerRunConfiguration.Name));
+
+    [Fact]
+    public void ExactNonemptyTargetIsRequired() =>
+        AssertInvalid(Validate(ValidConfiguration(), target: new(7, "")), "Target");
+
+    [Fact]
+    public void PlansUseOrdinalMemberAndCommandSequenceEquality()
+    {
+        var firstCommand = ImmutableArray.Create("sh", "-c", "literal");
+        var secondCommand = ImmutableArray.CreateRange<string>(["sh", "-c", "literal"]);
+        Assert.NotEqual(firstCommand, secondCommand);
+
+        var first = Plan(firstCommand);
+        var second = Plan(secondCommand);
+        var differentCommand = Plan(["sh", "-c", "different"]);
+        var differentCase = new OrdinaryContainerRunPlan(
+            Target, "synthetic/run:latest", imageId, "RUN-261", secondCommand, null);
+
+        Assert.Equal(first, second);
+        Assert.NotEqual(first, differentCommand);
+        Assert.NotEqual(first, differentCase);
+        Assert.Equal(first.GetHashCode(), second.GetHashCode());
+        Assert.True(first == second);
+        Assert.True(first != differentCommand);
+    }
+
+    [Fact]
+    public void CliReviewWindowRemainsPartOfAdmission()
+    {
+        var unreviewed = Validate(ValidConfiguration(), capabilities: Known with { ClientVersion = "3.0.5" });
+        AssertInvalid(unreviewed, "ClientVersion");
+
+        var validation = Validate(ValidConfiguration());
+        Assert.Empty(validation.Errors);
+        Assert.NotNull(validation.Preview.CliArguments);
+        Assert.NotNull(validation.Plan);
+    }
+
+    [Fact]
+    public void DiagnosticsDoNotEchoAdmissionValues()
+    {
+        const string sensitive = "synthetic-private-value";
+        var validation = Validate(new ContainerRunConfiguration
+        {
+            Image = sensitive,
+            Name = sensitive + "!",
+            Ports = [Port(address: sensitive + ".invalid")]
+        });
+        Assert.Null(validation.Plan);
+        Assert.DoesNotContain(sensitive, string.Join(" ", validation.Errors), StringComparison.Ordinal);
+    }
+
+    private static OrdinaryContainerRunPlan AssertPlan(ContainerRunConfiguration configuration)
+    {
+        var validation = Validate(configuration);
+        Assert.Empty(validation.Errors);
+        return Assert.IsType<OrdinaryContainerRunPlan>(validation.Plan);
+    }
+
+    private static OrdinaryContainerRunPlan Plan(ImmutableArray<string> command) =>
+        new(Target, "synthetic/run:latest", imageId, "run-261", command, null);
+
+    private static ContainerRunConfiguration ValidConfiguration(
+        string? name = "run-261",
+        IReadOnlyList<string>? command = null,
+        IReadOnlyList<ContainerPortMapping>? ports = null) =>
+        new()
+        {
+            Image = "synthetic/run:latest",
+            Name = name,
+            Command = command ?? [],
+            Ports = ports ?? []
+        };
+
+    private static ContainerPortMapping Port(
+        string address = "127.0.0.1",
+        int? hostPort = 8080,
+        int? hostEnd = null,
+        int containerPort = 80,
+        int? containerEnd = null,
+        ContainerPortProtocol protocol = ContainerPortProtocol.Tcp) =>
+        new()
+        {
+            HostAddress = address,
+            HostPort = hostPort,
+            HostPortEnd = hostEnd,
+            ContainerPort = containerPort,
+            ContainerPortEnd = containerEnd,
+            Protocol = protocol
+        };
+
+    private static OrdinaryContainerRunValidation Validate(
+        ContainerRunConfiguration configuration,
+        ImageSummary? image = null,
+        RuntimeSession? target = null,
+        RuntimeCapabilityContext? capabilities = null) =>
+        OrdinaryContainerRunPolicy.Validate(configuration, image ?? Image, target ?? Target, capabilities ?? Known);
+
+    private static void AssertInvalid(OrdinaryContainerRunValidation validation, string field)
+    {
+        Assert.Null(validation.Plan);
+        Assert.Contains(validation.Errors, error => error.Field == field);
+    }
+
+    private static object NonDefaultValue(string property) => property switch
+    {
+        nameof(ContainerRunConfiguration.AutoRemove) => true,
+        nameof(ContainerRunConfiguration.Detach) => true,
+        nameof(ContainerRunConfiguration.Environment) =>
+            new[] { new ContainerEnvironmentVariable { Name = "VALUE", Value = "literal" } },
+        nameof(ContainerRunConfiguration.EnvironmentFiles) => new[] { @"C:\synthetic.env" },
+        nameof(ContainerRunConfiguration.Mounts) =>
+            new[] { new ContainerMount { Kind = ContainerMountKind.NamedVolume, Source = "data", Target = "/data" } },
+        nameof(ContainerRunConfiguration.Networks) => new[] { new ContainerNetworkAttachment { Name = "front" } },
+        nameof(ContainerRunConfiguration.Entrypoint) => new[] { "/bin/true" },
+        nameof(ContainerRunConfiguration.WorkingDirectory) => "/work",
+        nameof(ContainerRunConfiguration.User) => "1000",
+        nameof(ContainerRunConfiguration.Labels) => new[] { new ContainerLabel { Key = "key", Value = "value" } },
+        nameof(ContainerRunConfiguration.Cpus) => 0.5m,
+        nameof(ContainerRunConfiguration.MemoryBytes) => 1L,
+        nameof(ContainerRunConfiguration.Gpus) => "all",
+        nameof(ContainerRunConfiguration.HealthCheck) => new ContainerHealthCheck(),
+        nameof(ContainerRunConfiguration.Hostname) => "host",
+        nameof(ContainerRunConfiguration.Domainname) => "example.test",
+        nameof(ContainerRunConfiguration.DnsServers) => new[] { "127.0.0.1" },
+        nameof(ContainerRunConfiguration.DnsSearchDomains) => new[] { "example.test" },
+        nameof(ContainerRunConfiguration.DnsOptions) => new[] { "debug" },
+        nameof(ContainerRunConfiguration.PrimaryIpAddress) => "192.168.1.2",
+        nameof(ContainerRunConfiguration.NetworkContainerId) => "container",
+        nameof(ContainerRunConfiguration.Interactive) => true,
+        nameof(ContainerRunConfiguration.Tty) => true,
+        nameof(ContainerRunConfiguration.PublishAll) => true,
+        nameof(ContainerRunConfiguration.PullPolicy) => ContainerPullPolicy.Never,
+        nameof(ContainerRunConfiguration.ContainerIdFile) => @"C:\synthetic.cid",
+        nameof(ContainerRunConfiguration.SharedMemoryBytes) => 1L,
+        nameof(ContainerRunConfiguration.StopSignal) => 1,
+        nameof(ContainerRunConfiguration.StopTimeoutSeconds) => 0,
+        nameof(ContainerRunConfiguration.Ulimits) => new[] { new ContainerUlimit { Name = "nofile", Soft = 1 } },
+        nameof(ContainerRunConfiguration.RestartPolicy) => "never",
+        nameof(ContainerRunConfiguration.Privileged) => false,
+        nameof(ContainerRunConfiguration.CapabilitiesToAdd) => new[] { "NET_ADMIN" },
+        nameof(ContainerRunConfiguration.CapabilitiesToDrop) => new[] { "CHOWN" },
+        _ => throw new InvalidOperationException($"No non-default value is defined for {property}.")
+    };
+
+    private static bool ValuesDiffer(object? value, object? defaultValue, Type type)
+    {
+        if (type == typeof(string))
+            return !string.Equals((string?)value, (string?)defaultValue, StringComparison.Ordinal);
+        var values = value as IEnumerable;
+        var defaults = defaultValue as IEnumerable;
+        if (values is not null || defaults is not null)
+        {
+            if (values is null || defaults is null)
+                return true;
+            var valueEnumerator = values.GetEnumerator();
+            var defaultEnumerator = defaults.GetEnumerator();
+            while (true)
+            {
+                var hasValue = valueEnumerator.MoveNext();
+                var hasDefault = defaultEnumerator.MoveNext();
+                if (hasValue != hasDefault)
+                    return true;
+                if (!hasValue)
+                    return false;
+                if (!Equals(valueEnumerator.Current, defaultEnumerator.Current))
+                    return true;
+            }
+        }
+        return !Equals(value, defaultValue);
+    }
+}
