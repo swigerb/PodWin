@@ -429,7 +429,8 @@ public sealed class SandboxCommandRunnerTests
         };
 
         int exit = await SandboxCommandRunner.StopPidInContainerAsync(
-            container, 4242, CancellationToken.None);
+            container, 4242, CancellationToken.None)
+            .WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.Equal(0, exit);
         Assert.Equal(1, container.RecordExecCalls);
@@ -451,8 +452,11 @@ public sealed class SandboxCommandRunnerTests
     [InlineData("kill")]
     public async Task HungControlStepIsUnconfirmedAndDisposedQuickly(string step)
     {
-        var process = new FakeProcess();
-        var container = new FakeContainer(process)
+        var cleanupProcess = new FakeProcess
+        {
+            OnStart = p => p.RaiseExit(0)
+        };
+        var container = new FakeContainer(cleanupProcess)
         {
             HungControlStep = step
         };
@@ -482,6 +486,50 @@ public sealed class SandboxCommandRunnerTests
         Assert.True(
             hung.Disposed,
             $"Hung {step} process handle was not disposed.");
+    }
+
+    [Fact]
+    public async Task HungCleanupIsBoundedAndKeepsTheKillResult()
+    {
+        var cleanupProcess = new FakeProcess();
+        var container = new FakeContainer(cleanupProcess)
+        {
+            KillExitCode = 37
+        };
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+
+        int exit = -1;
+        try
+        {
+            exit = await SandboxCommandRunner
+                .StopPidInContainerAsync(
+                    container,
+                    4242,
+                    CancellationToken.None)
+                .WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch (TimeoutException)
+        {
+            Assert.Fail(
+                "Hung cleanup was not bounded by the production cleanup timeout.");
+        }
+        stopwatch.Stop();
+
+        Assert.Equal(37, exit);
+        Assert.True(
+            stopwatch.Elapsed < TimeSpan.FromSeconds(3),
+            $"Hung cleanup took {stopwatch.Elapsed.TotalMilliseconds} ms.");
+        Assert.Single(
+            container.ArgvCalls,
+            argv => argv.Length > 2 &&
+                string.Equals(
+                    argv[2],
+                    SandboxCommandPlan.CleanupScript,
+                    StringComparison.Ordinal));
+        Assert.Equal(1, cleanupProcess.StartCalls);
+        Assert.True(
+            cleanupProcess.Disposed,
+            "Hung cleanup process handle was not disposed.");
     }
 
     [Fact]
