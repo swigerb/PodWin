@@ -9,6 +9,66 @@ public sealed class MaintenanceWorkflowContractTests
     public void CoreEvidenceUploadsOnceAfterStrictNativeValidation()
         => AssertCoreEvidenceContract(ReadBuildWorkflow());
 
+    [Fact]
+    public void OrdinaryBuildRunsUiSmokePayloadGateAfterIsolatedPublishes()
+        => AssertUiSmokePayloadGateContract(ReadBuildWorkflow());
+
+    [Theory]
+    [InlineData("missing", "Expected exactly one compiled UI-smoke payload gate step in the build job; found 0.")]
+    [InlineData("architecture-condition", "The build-job UI-smoke payload gate must be unconditional.")]
+    [InlineData("dispatch-condition", "The build-job UI-smoke payload gate must be unconditional.")]
+    [InlineData("continue-on-error", "The build-job UI-smoke payload gate must not continue on error.")]
+    [InlineData("bin-output", "The build-job UI-smoke payload gate must use the isolated NativeSmoke publish.")]
+    [InlineData("early", "The build-job UI-smoke payload gate must run after the isolated NativeSmoke publish.")]
+    [InlineData("native-missing", "NativeSmoke must run the UI-smoke payload gate before Set-HostedDisplay.")]
+    public void UiSmokePayloadGateContractRejectsWorkflowRegressions(string mutation, string expectedMessage)
+    {
+        var workflow = ReadBuildWorkflow();
+        var buildSteps = ExtractBuildSteps(workflow);
+        var buildGate = Assert.Single(
+            buildSteps,
+            step => step.Contains(@"tools\Test-UiSmokePayloadGate.ps1", StringComparison.Ordinal));
+        var nativeSmoke = Regex.Match(workflow, @"(?m)^  native-smoke:\n[\s\S]*?(?=^  store:)").Value;
+        var nativeGate = Regex.Match(
+            nativeSmoke,
+            @"(?m)^      - name: Prove compiled smoke boundary rejects regressions\n[\s\S]*?(?=^      - |\z)").Value;
+        Assert.NotEmpty(nativeGate);
+        var mutated = mutation switch
+        {
+            "missing" => workflow.Replace(buildGate, string.Empty, StringComparison.Ordinal),
+            "architecture-condition" => workflow.Replace(
+                "      - name: Prove compiled smoke boundary rejects regressions\n        run:",
+                "      - name: Prove compiled smoke boundary rejects regressions\n        if: matrix.architecture == 'x64'\n        run:",
+                StringComparison.Ordinal),
+            "dispatch-condition" => workflow.Replace(
+                "      - name: Prove compiled smoke boundary rejects regressions\n        run:",
+                "      - name: Prove compiled smoke boundary rejects regressions\n        if: github.event_name == 'workflow_dispatch'\n        run:",
+                StringComparison.Ordinal),
+            "continue-on-error" => workflow.Replace(
+                "      - name: Prove compiled smoke boundary rejects regressions\n        run:",
+                "      - name: Prove compiled smoke boundary rejects regressions\n        continue-on-error: true\n        run:",
+                StringComparison.Ordinal),
+            "bin-output" => workflow.Replace(
+                buildGate,
+                buildGate.Replace(
+                    @"-SmokeAssembly artifacts\ci\${{ matrix.architecture }}-native-smoke\PodWin.dll",
+                    @"-SmokeAssembly artifacts\ci\bin\NativeSmoke\PodWin.dll",
+                    StringComparison.Ordinal),
+                StringComparison.Ordinal),
+            "early" => workflow.Replace(buildGate, string.Empty, StringComparison.Ordinal)
+                .Replace(
+                    "      - name: Build native app with warnings as errors\n",
+                    buildGate + "      - name: Build native app with warnings as errors\n",
+                    StringComparison.Ordinal),
+            "native-missing" => workflow.Replace(nativeGate, string.Empty, StringComparison.Ordinal),
+            _ => throw new ArgumentOutOfRangeException(nameof(mutation))
+        };
+
+        var failure = Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertUiSmokePayloadGateContract(mutated));
+        Assert.Contains(expectedMessage, failure.Message, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("-Maximize")]
     [InlineData("-AltF4Close")]
@@ -322,7 +382,8 @@ public sealed class MaintenanceWorkflowContractTests
             """.Replace("\r\n", "\n").TrimEnd(), upload.TrimEnd());
         var strictNames = new[]
         {
-            "Build native app with warnings as errors", "Publish native app", "Verify published WinUI resources",
+            "Build native app with warnings as errors", "Publish isolated NativeSmoke app", "Publish native app",
+            "Prove compiled smoke boundary rejects regressions", "Verify published WinUI resources",
             "Headless startup and prerequisite smoke"
         };
         var lastIndex = -1;
@@ -382,6 +443,80 @@ public sealed class MaintenanceWorkflowContractTests
         var core = Assert.Single(steps, step => step.StartsWith("      - name: Core and presentation contracts and bounded process behavior\n", StringComparison.Ordinal));
         Assert.Contains("if ($LASTEXITCODE -ne 0) { throw \"Core tests failed with exit code $LASTEXITCODE.\" }", core);
         Assert.Contains(@".\tools\Test-CoreTestResults.ps1 -Path $report", core);
+    }
+
+    private static void AssertUiSmokePayloadGateContract(string workflow)
+    {
+        var steps = ExtractBuildSteps(workflow);
+        var gates = steps.Where(
+            step => step.Contains(@"tools\Test-UiSmokePayloadGate.ps1", StringComparison.Ordinal)).ToArray();
+        Assert.True(
+            gates.Length == 1,
+            $"Expected exactly one compiled UI-smoke payload gate step in the build job; found {gates.Length}.");
+        var gate = gates[0];
+        Assert.True(
+            !Regex.IsMatch(gate, @"(?m)^        if:", RegexOptions.CultureInvariant),
+            "The build-job UI-smoke payload gate must be unconditional.");
+        Assert.True(
+            !gate.Contains("continue-on-error:", StringComparison.Ordinal),
+            "The build-job UI-smoke payload gate must not continue on error.");
+
+        const string isolatedSmokeAssembly =
+            @"-SmokeAssembly artifacts\ci\${{ matrix.architecture }}-native-smoke\PodWin.dll";
+        Assert.True(
+            gate.Contains(isolatedSmokeAssembly, StringComparison.Ordinal)
+            && !gate.Contains(@"\bin\NativeSmoke\", StringComparison.Ordinal),
+            "The build-job UI-smoke payload gate must use the isolated NativeSmoke publish.");
+        Assert.Contains(
+            @"-ProductionAssembly artifacts\ci\${{ matrix.architecture }}\PodWin.dll",
+            gate,
+            StringComparison.Ordinal);
+
+        var build = Assert.Single(
+            steps,
+            step => step.StartsWith(
+                "      - name: Build native app with warnings as errors\n",
+                StringComparison.Ordinal));
+        var isolatedPublish = Assert.Single(
+            steps,
+            step => step.StartsWith("      - name: Publish isolated NativeSmoke app\n", StringComparison.Ordinal));
+        var productionPublish = Assert.Single(
+            steps,
+            step => step.StartsWith("      - name: Publish native app\n", StringComparison.Ordinal));
+        var upload = Assert.Single(
+            steps,
+            step => step.StartsWith("      - name: Upload Core test results\n", StringComparison.Ordinal));
+        var buildIndex = Array.IndexOf(steps, build);
+        var isolatedPublishIndex = Array.IndexOf(steps, isolatedPublish);
+        var productionPublishIndex = Array.IndexOf(steps, productionPublish);
+        var gateIndex = Array.IndexOf(steps, gate);
+        var uploadIndex = Array.IndexOf(steps, upload);
+        Assert.True(
+            buildIndex < isolatedPublishIndex,
+            "The isolated NativeSmoke publish must run after the NativeSmoke build.");
+        Assert.True(
+            gateIndex > isolatedPublishIndex,
+            "The build-job UI-smoke payload gate must run after the isolated NativeSmoke publish.");
+        Assert.True(
+            gateIndex > productionPublishIndex,
+            "The build-job UI-smoke payload gate must run after the Release publish.");
+        Assert.True(
+            gateIndex < uploadIndex,
+            "The build-job UI-smoke payload gate must run before Upload.");
+
+        var buildJob = Regex.Match(workflow, @"(?m)^  build:\n[\s\S]*?(?=^  native-smoke:)").Value;
+        Assert.Contains("architecture: x64", buildJob, StringComparison.Ordinal);
+        Assert.Contains("architecture: arm64", buildJob, StringComparison.Ordinal);
+        var nativeSmoke = Regex.Match(workflow, @"(?m)^  native-smoke:\n[\s\S]*?(?=^  store:)").Value;
+        var nativeGateIndex = nativeSmoke.IndexOf(
+            @"tools\Test-UiSmokePayloadGate.ps1",
+            StringComparison.Ordinal);
+        var displayIndex = nativeSmoke.IndexOf(
+            @"tools\Set-HostedDisplay.ps1",
+            StringComparison.Ordinal);
+        Assert.True(
+            nativeGateIndex >= 0 && displayIndex > nativeGateIndex,
+            "NativeSmoke must run the UI-smoke payload gate before Set-HostedDisplay.");
     }
 
     [Fact]

@@ -93,8 +93,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Release native build failed with exit code $LASTEXITCODE." }
           dotnet build src\PodWin.App\PodWin.App.csproj -c NativeSmoke -r win-${{ matrix.architecture }} -warnaserror --no-restore -nodeReuse:false -p:UseSharedCompilation=false
           if ($LASTEXITCODE -ne 0) { throw "NativeSmoke native build failed with exit code $LASTEXITCODE." }
+      - name: Publish isolated NativeSmoke app
+        run: dotnet publish src\PodWin.App\PodWin.App.csproj -c NativeSmoke -r win-${{ matrix.architecture }} --no-build --no-restore -o artifacts\ci\${{ matrix.architecture }}-native-smoke
       - name: Publish native app
         run: dotnet publish src\PodWin.App\PodWin.App.csproj -c Release -r win-${{ matrix.architecture }} --no-build --no-restore -o artifacts\ci\${{ matrix.architecture }}
+      - name: Prove compiled smoke boundary rejects regressions
+        run: |
+          .\tools\Test-UiSmokePayloadGate.ps1 -SmokeAssembly artifacts\ci\${{ matrix.architecture }}-native-smoke\PodWin.dll `
+            -ProductionAssembly artifacts\ci\${{ matrix.architecture }}\PodWin.dll
       - name: Verify published WinUI resources
         run: |
           $architecture = '${{ matrix.architecture }}'
