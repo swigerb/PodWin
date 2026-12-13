@@ -263,6 +263,52 @@ public sealed class HumanSandboxTrialViewModelTests
     }
 
     [Fact]
+    public async Task BusyHandlerRaisesCanStopNotification()
+    {
+        var h = Harness.Create();
+        h.Vm.SelectedImage = Image();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        h.Confirmation.OnConfirmAsync = async token =>
+        {
+            entered.TrySetResult();
+            await release.Task.WaitAsync(token);
+        };
+        var notifications = new List<string>();
+        h.Vm.PropertyChanged += (_, args) => notifications.Add(args.PropertyName!);
+
+        var run = h.Vm.RunAsync(CancellationToken.None);
+        await entered.Task;
+        Assert.Contains(nameof(h.Vm.CanStop), notifications);
+        release.TrySetResult();
+        await run;
+    }
+
+    [Fact]
+    public void SandboxHandlerRaisesCanRunNotification()
+    {
+        var h = Harness.Create();
+        var notifications = new List<string>();
+        h.Vm.PropertyChanged += (_, args) => notifications.Add(args.PropertyName!);
+
+        SetSandboxForHandlerTest(h.Vm, Instance(SandboxState.Running));
+
+        Assert.Contains(nameof(h.Vm.CanRun), notifications);
+    }
+
+    [Fact]
+    public void SandboxHandlerNotifiesRunCommand()
+    {
+        var h = Harness.Create();
+        var changed = 0;
+        h.Vm.RunCommand.CanExecuteChanged += (_, _) => changed++;
+
+        SetSandboxForHandlerTest(h.Vm, Instance(SandboxState.Running));
+
+        Assert.Equal(1, changed);
+    }
+
+    [Fact]
     public async Task CachedFreeSlotDoesNotHideAuthoritativeBusyFailure()
     {
         var h = Harness.Create();
@@ -478,6 +524,62 @@ public sealed class HumanSandboxTrialViewModelTests
     }
 
     [Theory]
+    [InlineData(typeof(SandboxNotFoundException), "owned sandbox target was no longer found")]
+    [InlineData(typeof(SandboxConsentRequiredException),
+        "required sandbox consent was not granted for this exact operation")]
+    public async Task StopCoreRefusalUsesItsSpecificStatus(
+        Type errorType, string expected)
+    {
+        var h = Harness.Create();
+        h.Vm.SelectedImage = Image();
+        await h.Vm.RunAsync(CancellationToken.None);
+        h.Manager.KillError = errorType == typeof(SandboxNotFoundException)
+            ? new SandboxNotFoundException(returnedSandboxId)
+            : new SandboxConsentRequiredException("Sensitive stop consent detail");
+
+        await h.Vm.StopAsync(CancellationToken.None);
+
+        Assert.Contains(expected, h.Vm.Status, StringComparison.Ordinal);
+        Assert.Contains("does not delete retained sandbox storage", h.Vm.Status,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("unexpected visible failure", h.Vm.Status, StringComparison.Ordinal);
+        Assert.DoesNotContain("Sensitive", h.Vm.Status, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task StopCancellationIsNeverReportedAsStopRequested()
+    {
+        var h = Harness.Create();
+        h.Vm.SelectedImage = Image();
+        await h.Vm.RunAsync(CancellationToken.None);
+        h.Manager.OnKill = () => throw new OperationCanceledException();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => h.Vm.StopAsync(CancellationToken.None));
+
+        Assert.Contains("canceled before its outcome could be confirmed",
+            h.Vm.Status, StringComparison.Ordinal);
+        Assert.DoesNotContain("stop was requested, but stopping has not been confirmed",
+            h.Vm.Status, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task StopUnexpectedFailureDoesNotExposeExceptionPayload()
+    {
+        var h = Harness.Create();
+        h.Vm.SelectedImage = Image();
+        await h.Vm.RunAsync(CancellationToken.None);
+        h.Manager.KillError = new IOException("Sensitive stop payload");
+
+        await h.Vm.StopAsync(CancellationToken.None);
+
+        Assert.Contains("unexpected visible failure", h.Vm.Status, StringComparison.Ordinal);
+        Assert.DoesNotContain("Sensitive stop payload", h.Vm.Status, StringComparison.Ordinal);
+        Assert.Contains("does not delete retained sandbox storage", h.Vm.Status,
+            StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData(typeof(SandboxConsentRequiredException))]
     [InlineData(typeof(SandboxOutputBudgetExhaustedException))]
     [InlineData(typeof(SandboxTokenBudgetException))]
@@ -562,6 +664,11 @@ public sealed class HumanSandboxTrialViewModelTests
             DateTimeOffset.Parse("2026-01-01T00:10:00Z", CultureInfo.InvariantCulture), null);
     }
 
+    private static void SetSandboxForHandlerTest(
+        HumanSandboxTrialViewModel viewModel, SandboxInstance sandbox) =>
+        typeof(HumanSandboxTrialViewModel).GetProperty(nameof(viewModel.Sandbox))!
+            .SetValue(viewModel, sandbox);
+
     private static ImageInspect Inspect(string id, string[]? digests) => new()
     {
         Id = id, RepoTags = ["registry.example/pod:latest"], RepoDigests = digests,
@@ -636,6 +743,7 @@ public sealed class HumanSandboxTrialViewModelTests
         public Action? AfterCreate { get; set; }
         public Action? OnExecute { get; set; }
         public Action? OnKill { get; set; }
+        public Exception? KillError { get; set; }
         public ExecResult ExecutionResult { get; set; } = new(0, "NAME=PodWin", "", false);
         public SandboxState KillState { get; set; } = SandboxState.Stopped;
 
@@ -684,6 +792,7 @@ public sealed class HumanSandboxTrialViewModelTests
             token.ThrowIfCancellationRequested();
             KillCalls++;
             OnKill?.Invoke();
+            if (KillError is not null) throw KillError;
             Snapshot.RemoveAll(item => item.Id == id);
             Snapshot.Add(Instance(KillState, id));
             Changed?.Invoke(this, EventArgs.Empty);

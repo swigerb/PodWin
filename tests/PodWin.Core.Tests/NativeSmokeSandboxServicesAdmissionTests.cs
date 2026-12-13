@@ -1,0 +1,135 @@
+using System.Collections.Immutable;
+using PodWin.App;
+using PodWin.Core;
+using PodWin.Core.Contracts;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+public sealed class NativeSmokeSandboxServicesAdmissionTests
+{
+    [Fact]
+    public async Task HumanCreatePreventsAgentCreateAndExecute()
+    {
+        var services = Services(operationConsent: true, out _, out var authorizer);
+        var human = (ISandboxUserOperations)services;
+        var created = await human.CreateAsync(CreateApproval(), CancellationToken.None);
+
+        await Assert.ThrowsAsync<SandboxBusyException>(() =>
+            services.CreateAsync(NativeSmokeRuntime.AgentOperationConfig, CancellationToken.None));
+        await Assert.ThrowsAsync<SandboxBusyException>(() =>
+            services.ExecuteAsync(
+                NativeSmokeRuntime.AgentOperationExistingId,
+                NativeSmokeRuntime.AgentOperationArgv, CancellationToken.None));
+
+        Assert.Equal(1, authorizer.Calls);
+        Assert.NotEqual(Guid.Empty, created.Id);
+    }
+
+    [Fact]
+    public async Task AgentCreatePreventsHumanCreate()
+    {
+        var services = Services(operationConsent: true, out _, out _);
+
+        await services.CreateAsync(NativeSmokeRuntime.AgentOperationConfig, CancellationToken.None);
+
+        await Assert.ThrowsAsync<SandboxBusyException>(() =>
+            ((ISandboxUserOperations)services).CreateAsync(
+                CreateApproval(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task AgentAuthorizerRunsBeforeAnySlotClaim()
+    {
+        var services = Services(operationConsent: true, out _, out var authorizer);
+        authorizer.Granted = false;
+
+        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() =>
+            services.CreateAsync(NativeSmokeRuntime.AgentOperationConfig, CancellationToken.None));
+        Assert.Equal(1, authorizer.Calls);
+
+        var created = await ((ISandboxUserOperations)services).CreateAsync(
+            CreateApproval(), CancellationToken.None);
+        Assert.NotEqual(Guid.Empty, created.Id);
+    }
+
+    [Fact]
+    public async Task HumanExecuteRequiresOwnershipOfLiveHandle()
+    {
+        var services = Services(operationConsent: true, out _, out _);
+        var config = TrialConfig();
+        await services.CreateAsync(NativeSmokeRuntime.AgentOperationConfig, CancellationToken.None);
+
+        var approval = SandboxUserApproval.ForExecute(config,
+            NativeSmokeRuntime.AgentOperationExistingId, NativeSmokeRuntime.AgentOperationArgv);
+
+        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() =>
+            ((ISandboxUserOperations)services).ExecuteAsync(approval, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task FailedHumanCreateReleasesSlotForAgentAdmission()
+    {
+        var services = Services(operationConsent: true, out _, out var authorizer);
+        var mismatched = SandboxUserApproval.ForExecute(
+            TrialConfig(), Guid.NewGuid(), NativeSmokeRuntime.AgentOperationArgv);
+
+        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() =>
+            ((ISandboxUserOperations)services).CreateAsync(mismatched, CancellationToken.None));
+
+        await services.CreateAsync(NativeSmokeRuntime.AgentOperationConfig, CancellationToken.None);
+        Assert.Equal(1, authorizer.Calls);
+    }
+
+    [Fact]
+    public async Task HumanPathNeverEnablesOrConsultsAgentListenerAuthorization()
+    {
+        var services = Services(operationConsent: false, out var session, out var authorizer);
+        var human = (ISandboxUserOperations)services;
+
+        var created = await human.CreateAsync(CreateApproval(), CancellationToken.None);
+        await human.ExecuteAsync(SandboxUserApproval.ForExecute(
+            TrialConfig(), created.Id, NativeSmokeRuntime.AgentOperationArgv), CancellationToken.None);
+
+        Assert.False(session.IsEnabled);
+        Assert.False(services.IsEnabled);
+        Assert.Equal(0, authorizer.Calls);
+    }
+
+    private static NativeSmokeSandboxServices Services(
+        bool operationConsent, out AgentSandboxSession session, out RecordingAuthorizer authorizer)
+    {
+        var runtime = operationConsent
+            ? NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.AgentOperationConsentArgument])
+            : new NativeSmokeRuntime();
+        authorizer = new RecordingAuthorizer { Granted = true };
+        session = new AgentSandboxSession();
+        var boundAuthorizer = authorizer;
+        return new NativeSmokeSandboxServices(session, () => boundAuthorizer, runtime);
+    }
+
+    private static SandboxUserApproval CreateApproval() =>
+        SandboxUserApproval.ForCreate(TrialConfig());
+
+    private static SandboxConfig TrialConfig() =>
+        new("registry.example/trial:latest", new NetworkPolicy([]), new SandboxLimits());
+
+    private sealed class RecordingAuthorizer : ISandboxAuthorizer
+    {
+        public bool Granted { get; set; }
+        public int Calls { get; private set; }
+        public Task<ISandboxAuthorizationLease?> AuthorizeAsync(
+            SandboxOperation operation, SandboxConfig config, Guid id,
+            ImmutableArray<string> argv, CancellationToken token)
+        {
+            Calls++;
+            return Task.FromResult<ISandboxAuthorizationLease?>(
+                Granted ? new Lease() : null);
+        }
+        private sealed class Lease : ISandboxAuthorizationLease
+        {
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+    }
+}
+

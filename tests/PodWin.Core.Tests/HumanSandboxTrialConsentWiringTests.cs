@@ -14,13 +14,35 @@ public sealed class HumanSandboxTrialConsentWiringTests
             .ReplaceLineEndings("\n");
 
         Assert.Contains("IHumanSandboxTrialConfirmation", consent, StringComparison.Ordinal);
-        Assert.Contains("ContentDialogPresenter.ConfirmAsync(\n            xamlRoot, proposal.Confirmation",
+        Assert.Contains("ContentDialogPresenter.ConfirmAsync(\n                xamlRoot, proposal.Confirmation",
             consent, StringComparison.Ordinal);
-        Assert.Contains("accepted && ReferenceEquals(root?.Invoke(), xamlRoot) ? proposal : null",
+        Assert.Contains("HumanSandboxTrialConfirmationDecision.Select(\n            proposal, xamlRoot is not null, accepted",
             consent, StringComparison.Ordinal);
         Assert.Contains("nameof(IHumanSandboxTrialConfirmation)", consent, StringComparison.Ordinal);
+        Assert.Contains("dialog.DefaultButton = Microsoft.UI.Xaml.Controls.ContentDialogButton.Close",
+            consent, StringComparison.Ordinal);
+        Assert.DoesNotContain("dialog.DefaultButton = Microsoft.UI.Xaml.Controls.ContentDialogButton.Primary",
+            consent, StringComparison.Ordinal);
         Assert.Contains("DefaultButton = ContentDialogButton.Close",
             SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MissingRootAndNonAcceptingDialogNeverReturnApproval()
+    {
+        var proposal = new HumanSandboxTrialProposal(
+            new SandboxConfig("registry.example/trial:latest", new NetworkPolicy([]), new SandboxLimits()),
+            ["cat", "/etc/os-release"],
+            AgentMcpText.Enable(LocalizationTests.English));
+
+        Assert.Null(HumanSandboxTrialConfirmationDecision.Select(
+            proposal, hadRoot: false, accepted: true, rootUnchanged: true));
+        Assert.Null(HumanSandboxTrialConfirmationDecision.Select(
+            proposal, hadRoot: true, accepted: false, rootUnchanged: true));
+        Assert.Null(HumanSandboxTrialConfirmationDecision.Select(
+            proposal, hadRoot: true, accepted: true, rootUnchanged: false));
+        Assert.Same(proposal, HumanSandboxTrialConfirmationDecision.Select(
+            proposal, hadRoot: true, accepted: true, rootUnchanged: true));
     }
 
     [Fact]

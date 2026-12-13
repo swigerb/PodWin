@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using PodWin.App;
 using PodWin.Core;
@@ -9,6 +10,21 @@ namespace PodWin.Core.Tests;
 
 public sealed class SandboxServiceForwardingTests
 {
+    [Fact]
+    public void ProductionCompositionForwardsHumanRoutesToOneManagerLifetime()
+    {
+        var production = SourceTree.Read(@"src\PodWin.App\AppServices.Sandboxes.cs")
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains("services.ForwardSandboxUserOperations();", production, StringComparison.Ordinal);
+        Assert.Contains("services.ForwardHumanSandboxTrialConfirmation<WinUiSandboxConsent>();",
+            production, StringComparison.Ordinal);
+        Assert.Equal(1, Regex.Count(production,
+            @"(?m)services\.AddSingleton<ISandboxManager>\s*\(", RegexOptions.CultureInvariant));
+        Assert.Equal(1, Regex.Count(production,
+            @"new WslcSandboxManager\(", RegexOptions.CultureInvariant));
+    }
+
     [Fact]
     public async Task ManagerAndHumanOperationsResolveAsTheSameProductionSingleton()
     {
