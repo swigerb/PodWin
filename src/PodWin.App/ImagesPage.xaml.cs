@@ -317,7 +317,8 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
             trial.SelectedImage = image;
             HumanSandboxTrialLaunchFlow.TrySelectReference(image, out reference);
 
-            HumanSandboxTrialProgressHost.Content = new HumanSandboxTrialProgressView(trial);
+            HumanSandboxTrialProgressContent.Content = new HumanSandboxTrialProgressView(trial);
+            HumanSandboxTrialResultButton.Visibility = Visibility.Collapsed;
             HumanSandboxTrialProgressHost.Visibility = Visibility.Visible;
             var outcome = await HumanSandboxTrialLaunchFlow.RunAndShowResultAsync(
                 trial,
@@ -343,8 +344,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         }
         finally
         {
-            HumanSandboxTrialProgressHost.Visibility = Visibility.Collapsed;
-            HumanSandboxTrialProgressHost.Content = null;
+            HumanSandboxTrialProgressContent.Content = null;
             UpdateTrialResultAffordance();
         }
         RestoreImageDetailsFocus(row);
@@ -356,7 +356,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         try
         {
             HumanSandboxTrialViewModel? shownTrial = null;
-            var shown = await trialResult.ShowAsync(async (trial, reference) =>
+            var shown = await trialResult.OpenAsync(async (trial, reference) =>
             {
                 shownTrial = trial;
                 return await ShowTrialResultAsync(trial, reference);
@@ -390,9 +390,14 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         return HumanSandboxTrialLaunchFlow.WasPresented(accepted, opened);
     }
 
-    private void UpdateTrialResultAffordance() =>
+    private void UpdateTrialResultAffordance()
+    {
+        var visible = trialResult.HasTrial;
         HumanSandboxTrialResultButton.Visibility =
-            trialResult.HasTrial ? Visibility.Visible : Visibility.Collapsed;
+            visible ? Visibility.Visible : Visibility.Collapsed;
+        HumanSandboxTrialProgressHost.Visibility =
+            visible ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     private async void Remove_Click(object sender, RoutedEventArgs e)
     {

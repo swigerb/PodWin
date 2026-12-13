@@ -72,24 +72,23 @@
                         <TextBlock Text="{x:Bind ViewModel.Pull.OpenButtonText, Mode=OneWay}" />
                     </Button>
                 </Grid>
-                <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="ImagesActionStatus"
-                               AutomationProperties.AutomationId="ImagesActionStatus"
-                               AutomationProperties.LiveSetting="Polite"
-                               Style="{StaticResource PodWinCaptionStyle}"
-                               TextWrapping="Wrap" VerticalAlignment="Center" />
-                    <Button Grid.Column="1" x:Name="HumanSandboxTrialResultButton"
-                            x:Uid="ImagesTrialResultOpen"
-                            AutomationProperties.AutomationId="HumanSandboxTrialResultButton"
-                            Click="HumanSandboxTrialResult_Click" Visibility="Collapsed" />
-                </Grid>
+                <TextBlock x:Name="ImagesActionStatus"
+                           AutomationProperties.AutomationId="ImagesActionStatus"
+                           AutomationProperties.LiveSetting="Polite"
+                           Style="{StaticResource PodWinCaptionStyle}"
+                           TextWrapping="Wrap" />
                 <ContentControl x:Name="HumanSandboxTrialProgressHost" x:Uid="ImagesTrialProgressHost"
                                 AutomationProperties.AutomationId="HumanSandboxTrialProgressHost"
-                                HorizontalContentAlignment="Stretch" Visibility="Collapsed" />
+                                HorizontalContentAlignment="Stretch" Visibility="Collapsed">
+                    <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                        <ContentControl x:Name="HumanSandboxTrialProgressContent"
+                                        HorizontalContentAlignment="Stretch" />
+                        <Button x:Name="HumanSandboxTrialResultButton" x:Uid="ImagesTrialResultOpen"
+                                HorizontalAlignment="Right"
+                                AutomationProperties.AutomationId="HumanSandboxTrialResultButton"
+                                Click="HumanSandboxTrialResult_Click" Visibility="Collapsed" />
+                    </Grid>
+                </ContentControl>
                 <Border x:Name="ImagesPullPanel" x:Uid="ImagesPullSection"
                         Style="{StaticResource PodWinCardStyle}"
                         AutomationProperties.AutomationId="ImagesPullSection"

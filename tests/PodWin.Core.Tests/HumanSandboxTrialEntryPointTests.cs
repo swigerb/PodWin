@@ -14,40 +14,53 @@ public sealed class HumanSandboxTrialEntryPointTests
     public async Task ConsentIsClosedBeforeTheResultDialogCanOpen()
     {
         var dialogOpen = false;
-        var events = new List<string>();
+        var harness = TrialHarness.Create();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        harness.Confirmation.BeforeAccept = async token =>
+        {
+            dialogOpen = true;
+            entered.TrySetResult();
+            await release.Task.WaitAsync(token);
+            dialogOpen = false;
+        };
 
-        var shown = await HumanSandboxTrialLaunchFlow.RunAndShowResultAsync(
-            async () =>
+        var launch = HumanSandboxTrialLaunchFlow.RunAndShowResultAsync(
+            harness.ViewModel, harness.Reference, new(),
+            () => dialogOpen,
+            (_, _) =>
             {
                 Assert.False(dialogOpen);
-                events.Add("run-start");
-                dialogOpen = true;
-                await Task.Yield();
-                dialogOpen = false;
-                events.Add("run-complete");
+                Assert.NotNull(harness.ViewModel.Result);
+                Assert.Equal(1, harness.Manager.ExecuteCalls);
+                return Task.FromResult(true);
             },
-            () => dialogOpen,
-            () => { Assert.False(dialogOpen); events.Add("result"); return Task.CompletedTask; },
             CancellationToken.None);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(dialogOpen);
+        release.TrySetResult();
 
-        Assert.True(shown);
-        Assert.Equal(["run-start", "run-complete", "result"], events);
+        Assert.Equal(HumanSandboxTrialLaunchOutcome.Presented, await launch);
+        Assert.Equal(1, harness.Confirmation.Calls);
+        Assert.Equal(1, harness.Manager.CreateCalls);
+        Assert.Equal(1, harness.Manager.ExecuteCalls);
     }
 
     [Fact]
     public async Task ADialogAlreadyOpenBlocksTheRun()
     {
-        var ran = false;
+        var harness = TrialHarness.Create();
         var showed = false;
 
-        var shown = await HumanSandboxTrialLaunchFlow.RunAndShowResultAsync(
-            () => { ran = true; return Task.CompletedTask; },
+        var outcome = await HumanSandboxTrialLaunchFlow.RunAndShowResultAsync(
+            harness.ViewModel, harness.Reference, new(),
             () => true,
-            () => { showed = true; return Task.CompletedTask; },
+            (_, _) => { showed = true; return Task.FromResult(true); },
             CancellationToken.None);
 
-        Assert.False(shown);
-        Assert.False(ran);
+        Assert.Equal(HumanSandboxTrialLaunchOutcome.BlockedByDialog, outcome);
+        Assert.Equal(0, harness.Confirmation.Calls);
+        Assert.Equal(0, harness.Manager.CreateCalls);
         Assert.False(showed);
     }
 
@@ -91,31 +104,138 @@ public sealed class HumanSandboxTrialEntryPointTests
         Assert.Contains("HumanSandboxTrialLaunchFlow.TrySelectReference(image, out reference)", code);
         Assert.Contains("trialEntryPoint.TryRunAsync", code);
         Assert.Contains("RunAndShowResultAsync(", code);
-        Assert.Contains("ContentDialogPresenter.IsShowing(root)", code);
+        var click = MethodBody(code, "private async void TryInSandbox_Click", "private async Task TryInSandboxAsync");
+        var run = MethodBody(code, "private async Task TryInSandboxAsync", "private async void HumanSandboxTrialResult_Click");
+        Assert.Contains("trialEntryPoint.TryRunAsync", click);
+        Assert.Contains("trialResult.CanStop", click);
+        Assert.Contains("ContentDialogPresenter.IsShowing(root)", run);
         Assert.Contains("new HumanSandboxTrialDialog(", code);
         Assert.Contains("HumanSandboxTrialLaunchFlow.InlineStatusKey(outcome)", code);
-        Assert.Contains("RestoreImageDetailsFocus(row)", code);
+        Assert.Contains("RestoreImageDetailsFocus(row)", run);
+        Assert.Contains("UpdateTrialResultAffordance();", run);
         Assert.DoesNotContain("RunCommand.Cancel", code);
+        Assert.Contains("dialog.Opened += (_, _) => opened = true", code);
+        Assert.Contains("HumanSandboxTrialLaunchFlow.WasPresented(accepted, opened)", code);
+        var recovery = MethodBody(
+            code, "private async void HumanSandboxTrialResult_Click", "private async Task<bool> ShowTrialResultAsync");
+        Assert.DoesNotContain("CreateHumanSandboxTrial", recovery);
+        Assert.DoesNotContain("RunCommand", recovery);
+        Assert.DoesNotContain("RunAsync", recovery);
+        Assert.Contains("trialResult.OpenAsync", recovery);
+        var inventory = MethodBody(
+            code, "private void Images_PropertyChanged", "private void Pull_PropertyChanged");
+        Assert.DoesNotContain("HumanSandboxTrialResultButton", inventory);
+        var affordance = MethodBody(
+            code, "private void UpdateTrialResultAffordance", "private async void Remove_Click");
+        Assert.Contains("var visible = trialResult.HasTrial;", affordance);
+        Assert.Contains("visible ? Visibility.Visible : Visibility.Collapsed", affordance);
         Assert.Contains("CreateHumanSandboxTrial", shell);
         Assert.Contains("CreateHumanSandboxTrial = createHumanSandboxTrial", main);
+        var flow = SourceTree.Read(@"src\PodWin.Presentation\HumanSandboxTrialLaunchFlow.cs");
+        Assert.Equal(1, flow.Split(
+            "trial.RunCommand.ExecuteAsync(null)", StringSplitOptions.None).Length - 1);
+        Assert.DoesNotContain(".Cancel(", flow);
+        Assert.False(HumanSandboxTrialLaunchFlow.WasPresented(true, false));
+        var ready = LocalizationTests.English.GetString("HumanSandboxTrialReady");
+        Assert.NotEqual(ready, LocalizationTests.English.GetString(
+            HumanSandboxTrialLaunchFlow.InlineStatusKey(
+                HumanSandboxTrialLaunchOutcome.NotPresented)));
+        Assert.NotEqual(ready, LocalizationTests.English.GetString(
+            HumanSandboxTrialLaunchFlow.InlineStatusKey(
+                HumanSandboxTrialLaunchOutcome.BlockedByDialog)));
+    }
+
+    [Theory]
+    [InlineData("null root")]
+    [InlineData("dialog gate refusal")]
+    public async Task UnshownResultStaysReachableForEveryPresenterRefusal(string cause)
+    {
+        var harness = TrialHarness.Create();
+        var result = new HumanSandboxTrialResultState();
+        var outcome = await HumanSandboxTrialLaunchFlow.RunAndShowResultAsync(
+            harness.ViewModel, harness.Reference, result, () => false,
+            (_, _) => Task.FromResult(false), CancellationToken.None);
+        Assert.Equal(HumanSandboxTrialLaunchOutcome.NotPresented, outcome);
+        Assert.True(result.HasTrial);
+        Assert.True(result.CanStop);
+
+        Assert.False(await result.OpenAsync((_, _) => Task.FromResult(false)));
+        var recovered = await result.OpenAsync((trial, reference) =>
+        {
+            Assert.Same(harness.ViewModel, trial);
+            Assert.Equal(harness.Reference, reference);
+            Assert.True(trial.CanStop, cause);
+            Assert.True(trial.StopCommand.CanExecute(null), cause);
+            return Task.FromResult(true);
+        });
+        Assert.True(recovered);
+        Assert.Equal(1, harness.Confirmation.Calls);
+        Assert.Equal(1, harness.Manager.CreateCalls);
+        Assert.Equal(1, harness.Manager.ExecuteCalls);
     }
 
     [Fact]
-    public async Task UnavailableReasonsStillReachTheResultSurface()
+    public async Task SystemHideAndAbortedCloseRecoverTheSameTrialAndStop()
     {
-        foreach (var reason in new[] { "missing pullable reference", "slot busy",
-                     "runtime not qualified", "confirmation unavailable", "channel unavailable" })
-        {
-            string? observed = null;
-            var shown = await HumanSandboxTrialLaunchFlow.RunAndShowResultAsync(
-                () => Task.CompletedTask,
-                () => false,
-                () => { observed = reason; return Task.CompletedTask; },
-                CancellationToken.None);
+        var harness = TrialHarness.Create();
+        var result = new HumanSandboxTrialResultState();
+        var outcome = await HumanSandboxTrialLaunchFlow.RunAndShowResultAsync(
+            harness.ViewModel, harness.Reference, result, () => false,
+            (_, _) => Task.FromResult(true), CancellationToken.None);
 
-            Assert.True(shown);
-            Assert.Equal(reason, observed);
-        }
+        Assert.Equal(HumanSandboxTrialLaunchOutcome.Presented, outcome);
+        Assert.True(await result.OpenAsync((trial, reference) =>
+        {
+            Assert.Same(harness.ViewModel, trial);
+            Assert.Equal(harness.Reference, reference);
+            Assert.True(trial.CanStop);
+            Assert.True(trial.StopCommand.CanExecute(null));
+            return Task.FromResult(true);
+        }));
+        Assert.Equal(1, harness.Confirmation.Calls);
+        Assert.Equal(1, harness.Manager.CreateCalls);
+        Assert.Equal(1, harness.Manager.ExecuteCalls);
+    }
+
+    [Fact]
+    public async Task ReentryGuardBlocksAnotherRunAndReleasesAfterCompletion()
+    {
+        var entryPoint = new HumanSandboxTrialEntryPoint();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        var first = entryPoint.TryRunAsync(async () =>
+        {
+            calls++;
+            entered.TrySetResult();
+            await release.Task;
+        });
+        await entered.Task;
+
+        Assert.False(await entryPoint.TryRunAsync(() => { calls++; return Task.CompletedTask; }));
+        release.TrySetResult();
+        Assert.True(await first);
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public async Task AppLifetimeCancellationAfterRunSkipsPresentation()
+    {
+        using var lifetime = new CancellationTokenSource();
+        var harness = TrialHarness.Create();
+        harness.Manager.OnExecute = lifetime.Cancel;
+        var result = new HumanSandboxTrialResultState();
+        var showed = false;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            HumanSandboxTrialLaunchFlow.RunAndShowResultAsync(
+                harness.ViewModel, harness.Reference, result, () => false,
+                (_, _) => { showed = true; return Task.FromResult(true); },
+                lifetime.Token));
+
+        Assert.False(showed);
+        Assert.False(result.HasTrial);
+        Assert.NotNull(harness.ViewModel.Result);
     }
 
     [Fact]
@@ -178,6 +298,9 @@ public sealed class HumanSandboxTrialEntryPointTests
             foreach (var key in new[] { "ImageTryInSandboxAction.Text",
                          "ImageTryInSandboxAction.AutomationProperties.Name", "ImagesTrialResolvingReference",
                          "ImagesTrialRunInProgress", "ImagesTrialReferenceUnavailable",
+                         "ImagesTrialDialogOpen", "ImagesTrialResultNotPresented",
+                         "ImagesTrialResultStillLive", "ImagesTrialResultOpen.Content",
+                         "ImagesTrialResultOpen.AutomationProperties.Name", "ImagesTrialResultOpen.AccessKey",
                          "ImagesTrialProgressHost.AutomationProperties.Name", "HumanSandboxTrialProgress.AutomationProperties.Name",
                          "HumanSandboxTrialRunProgress.AutomationProperties.Name" })
                 Assert.True(resources.Root!.Elements("data").Any(element =>
@@ -189,6 +312,54 @@ public sealed class HumanSandboxTrialEntryPointTests
     private static ImageInspect Inspect(string id, string digest) => new()
     { Id = id, RepoDigests = [digest], Parent = "", Comment = "", Created = "", Author = "", Architecture = "", Os = "", Size = 0 };
 
+    private static string MethodBody(string source, string start, string end)
+    {
+        var first = source.IndexOf(start, StringComparison.Ordinal);
+        Assert.True(first >= 0);
+        var last = source.IndexOf(end, first + start.Length, StringComparison.Ordinal);
+        Assert.True(last >= 0);
+        return source[first..last];
+    }
+
+    private sealed class TrialHarness(
+        CompositionManager manager, TrialConfirmation confirmation, HumanSandboxTrialViewModel viewModel)
+    {
+        public string Reference { get; } = "registry.example/pod:latest";
+        public CompositionManager Manager { get; } = manager;
+        public TrialConfirmation Confirmation { get; } = confirmation;
+        public HumanSandboxTrialViewModel ViewModel { get; } = viewModel;
+
+        public static TrialHarness Create()
+        {
+            var manager = new CompositionManager();
+            var consent = new AgentSandboxConsent(
+                new AgentSandboxSession(), new Dialogs(), new InlineDispatcher());
+            var confirmation = new TrialConfirmation();
+            var viewModel = new HumanSandboxTrialViewModel(
+                manager, consent, LocalizationTests.English, PodWinChannelCapabilities.Direct);
+            viewModel.AttachConfirmation(confirmation);
+            viewModel.SelectedImage = new(
+                "sha256:" + new string('a', 64), "registry.example/pod", "latest", []);
+            return new(manager, confirmation, viewModel);
+        }
+    }
+
+    private sealed class TrialConfirmation : IHumanSandboxTrialConfirmation
+    {
+        public int Calls { get; private set; }
+        public Func<CancellationToken, Task>? BeforeAccept { get; set; }
+
+        public async Task<HumanSandboxTrialProposal?> ConfirmAsync(
+            HumanSandboxTrialProposal proposal, CancellationToken token)
+        {
+            Calls++;
+            if (BeforeAccept is not null)
+                await BeforeAccept(token);
+            token.ThrowIfCancellationRequested();
+            return proposal;
+        }
+    }
+
     private sealed class Confirmation : IHumanSandboxTrialConfirmation
     {
         public Task<HumanSandboxTrialProposal?> ConfirmAsync(
@@ -198,16 +369,44 @@ public sealed class HumanSandboxTrialEntryPointTests
 
     private sealed class CompositionManager : ISandboxManager, ISandboxUserOperations
     {
+        private static readonly Guid returnedId =
+            Guid.Parse("abcdefab-cdef-cdef-cdef-abcdefabcdef");
+        private SandboxInstance? snapshot;
         public event EventHandler? Changed { add { } remove { } }
+        public int CreateCalls { get; private set; }
+        public int ExecuteCalls { get; private set; }
+        public Action? OnExecute { get; set; }
         public Task<SandboxInstance> CreateAsync(SandboxConfig config, CancellationToken token) => throw new NotSupportedException();
         public Task<ExecResult> ExecuteAsync(Guid id, ImmutableArray<string> command, CancellationToken token) => throw new NotSupportedException();
-        public Task<ImmutableArray<SandboxInstance>> ListAsync(CancellationToken token) => Task.FromResult(ImmutableArray<SandboxInstance>.Empty);
+        public Task<ImmutableArray<SandboxInstance>> ListAsync(CancellationToken token) =>
+            Task.FromResult(snapshot is null ? [] : ImmutableArray.Create(snapshot));
         public Task KillAsync(Guid id, CancellationToken token) => Task.CompletedTask;
         public Task DestroyAsync(Guid id, CancellationToken token) => Task.CompletedTask;
-        public Task<SandboxInstance> CreateAsync(SandboxUserApproval approval, CancellationToken token) => throw new NotSupportedException();
-        public Task<ExecResult> ExecuteAsync(SandboxUserApproval approval, CancellationToken token) => throw new NotSupportedException();
+        public async Task<SandboxInstance> CreateAsync(
+            SandboxUserApproval approval, CancellationToken token)
+        {
+            CreateCalls++;
+            await using var lease = approval.Consume(
+                SandboxOperation.Create, approval.Config, Guid.NewGuid(), [], token);
+            snapshot = Instance(SandboxState.Running);
+            return snapshot;
+        }
+        public async Task<ExecResult> ExecuteAsync(
+            SandboxUserApproval approval, CancellationToken token)
+        {
+            ExecuteCalls++;
+            await using var lease = approval.Consume(
+                SandboxOperation.Execute, approval.Config, approval.Id!.Value,
+                approval.Argv, token);
+            OnExecute?.Invoke();
+            return new(0, "NAME=PodWin", "", false);
+        }
         public Task DestroyAsync(SandboxUserApproval approval, CancellationToken token) => Task.CompletedTask;
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+        private static SandboxInstance Instance(SandboxState state) => new(
+            returnedId, "container", state, DateTimeOffset.UnixEpoch,
+            DateTimeOffset.UnixEpoch, null);
     }
 
     private sealed class Dialogs : IAgentSandboxDialogs

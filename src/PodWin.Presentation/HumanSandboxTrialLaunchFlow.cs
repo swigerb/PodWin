@@ -44,7 +44,7 @@ internal sealed class HumanSandboxTrialResultState
     internal bool Contains(HumanSandboxTrialViewModel trial) =>
         ReferenceEquals(viewModel, trial);
 
-    internal Task<bool> ShowAsync(
+    internal Task<bool> OpenAsync(
         Func<HumanSandboxTrialViewModel, string, Task<bool>> show)
     {
         var current = viewModel;
@@ -59,23 +59,6 @@ public static class HumanSandboxTrialLaunchFlow
 {
     internal static bool TrySelectReference(HumanSandboxTrialImage image, out string? reference) =>
         image.TrySelectReference(out reference);
-
-    internal static async Task<bool> RunAndShowResultAsync(
-        Func<Task> run,
-        Func<bool> isDialogOpen,
-        Func<Task> showResult,
-        CancellationToken lifetimeToken)
-    {
-        lifetimeToken.ThrowIfCancellationRequested();
-        if (isDialogOpen())
-            return false;
-
-        await run();
-        lifetimeToken.ThrowIfCancellationRequested();
-
-        await showResult();
-        return true;
-    }
 
     internal static bool WasPresented(bool presenterAccepted, bool dialogOpened) =>
         presenterAccepted && dialogOpened;
