@@ -165,7 +165,7 @@ public sealed class HumanSandboxTrialStageRefusalTests
             ContainerError = new SandboxCapabilityUnavailableException("container capability")
         };
 
-        var trial = await RunAsync(scopes);
+        var (trial, manager) = await RunAsyncWithManager(scopes);
 
         Assert.True(trial.HasError);
         Assert.Contains(CapabilityText, trial.Status, StringComparison.Ordinal);
@@ -173,6 +173,8 @@ public sealed class HumanSandboxTrialStageRefusalTests
         Assert.Equal(1, scopes.StorageCalls);
         Assert.Equal(1, scopes.StartCalls);
         Assert.Null(trial.Sandbox);
+        Assert.Empty(await manager.ListAsync(CancellationToken.None));
+        await manager.DisposeAsync();
     }
 
     [Fact]
@@ -183,7 +185,7 @@ public sealed class HumanSandboxTrialStageRefusalTests
             ExecuteError = new SandboxCapabilityUnavailableException("execution capability")
         };
 
-        var trial = await RunAsync(scopes);
+        var (trial, manager) = await RunAsyncWithManager(scopes);
 
         Assert.True(trial.HasError);
         Assert.Contains(CapabilityText, trial.Status, StringComparison.Ordinal);
@@ -192,6 +194,8 @@ public sealed class HumanSandboxTrialStageRefusalTests
         Assert.Equal(1, scopes.ExecuteCalls);
         Assert.NotNull(trial.Sandbox);
         Assert.True(trial.CanStop);
+        Assert.Single(await manager.ListAsync(CancellationToken.None));
+        await manager.DisposeAsync();
     }
 
     [Theory]
@@ -233,6 +237,15 @@ public sealed class HumanSandboxTrialStageRefusalTests
         await trial.RunAsync(CancellationToken.None);
         await manager.DisposeAsync();
         return trial;
+    }
+
+    private static async Task<(HumanSandboxTrialViewModel Trial, WslcSandboxManager Manager)> RunAsyncWithManager(
+        Scopes scopes)
+    {
+        var manager = Manager(scopes);
+        var trial = Trial(manager);
+        await trial.RunAsync(CancellationToken.None);
+        return (trial, manager);
     }
 
     private static HumanSandboxTrialViewModel Trial(WslcSandboxManager manager)
