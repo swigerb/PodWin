@@ -7,6 +7,8 @@ namespace PodWin.Core.Tests;
 public sealed class NativeRuntimeObservationTests
 {
     private static readonly TimeSpan timeout = TimeSpan.FromSeconds(15);
+    // Real-time bound, well under the observer's real 15 s timeout, so a real-clock timeout or a second hung read cannot pass.
+    private static readonly TimeSpan bound = TimeSpan.FromSeconds(5);
     private static readonly RuntimeEnvironment env = new("3.0.3", "3.0.3", []);
     private static readonly NativeRuntimeHostFacts qualified = new(26300, RuntimeArchitecture.X64, "3.0.3");
 
@@ -69,6 +71,7 @@ public sealed class NativeRuntimeObservationTests
     public async Task CancellationPropagatesAndTheAbandonedReadStaysSingle()
     {
         var pending = new TaskCompletionSource<SdkPrerequisiteSnapshot>();
+        using var release = new Releaser(pending);
         var probe = new FakeProbe(() => pending.Task);
         var observer = Observer(probe, new());
         using var cts = new CancellationTokenSource();
@@ -76,7 +79,7 @@ public sealed class NativeRuntimeObservationTests
         cts.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
-        Assert.Equal(NativeRuntimeObservationStatus.ReadInProgress, (await observer.ObserveAsync(env, 2, default)).Status);
+        Assert.Equal(NativeRuntimeObservationStatus.ReadInProgress, (await observer.ObserveAsync(env, 2, default).WaitAsync(bound)).Status);
         Assert.Equal(1, probe.Calls);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => observer.ObserveAsync(env, 3, new(true)));
         Assert.Equal(1, probe.Calls);
@@ -87,6 +90,7 @@ public sealed class NativeRuntimeObservationTests
     {
         var time = new ManualTime();
         var pending = new TaskCompletionSource<SdkPrerequisiteSnapshot>();
+        using var release = new Releaser(pending);
         var probe = new FakeProbe(() => pending.Task);
         var observer = Observer(probe, time);
         var running = observer.ObserveAsync(env, 1, default);
@@ -94,10 +98,10 @@ public sealed class NativeRuntimeObservationTests
         time.Advance(timeout - TimeSpan.FromMilliseconds(1));
         Assert.False(running.IsCompleted);
         time.Advance(TimeSpan.FromMilliseconds(1));
-        Assert.Equal(NativeRuntimeObservationStatus.TimedOut, (await running).Status);
+        Assert.Equal(NativeRuntimeObservationStatus.TimedOut,         (await running.WaitAsync(bound)).Status);
 
         for (var attempt = 0; attempt < 3; attempt++)
-            Assert.Equal(NativeRuntimeObservationStatus.ReadInProgress, (await observer.ObserveAsync(env, 2, default)).Status);
+                    Assert.Equal(NativeRuntimeObservationStatus.ReadInProgress, (await observer.ObserveAsync(env, 2, default).WaitAsync(bound)).Status);
         Assert.Equal(1, probe.Calls);
 
         pending.SetResult(new("3.0.3", []));
@@ -162,6 +166,11 @@ public sealed class NativeRuntimeObservationTests
         Assert.Equal(NativeRuntimeObservationStatus.Failed, outcome.Status);
         Assert.Equal(1, probe.Calls);
         Assert.Same(env, model.Environment);
+    }
+
+    private sealed class Releaser(TaskCompletionSource<SdkPrerequisiteSnapshot> pending) : IDisposable
+    {
+        public void Dispose() => pending.TrySetCanceled();
     }
 
     private sealed class ThrowingRunner : ICommandRunner
