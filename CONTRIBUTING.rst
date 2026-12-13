@@ -104,6 +104,19 @@ that limitation.
 The `.github/copilot-instructions.md <.github/copilot-instructions.md>`_ file
 is the canonical source for branch and merge rules.
 
+Commit identity and public contact
+----------------------------------
+
+The commit author and committer must use the project's approved GitHub noreply
+identity. Verify the effective identity with ``git var GIT_AUTHOR_IDENT`` and
+``git var GIT_COMMITTER_IDENT`` using repository- or command-scoped configuration
+before committing. Personal and work email addresses must never enter the
+repository.
+
+Public first-party contact information uses the official ``podwin.app`` website
+and existing verified project addresses. Security reports use the GitHub private
+advisory route in `Security policy <SECURITY.md>`_.
+
 Pull requests and licensing
 ---------------------------
 
