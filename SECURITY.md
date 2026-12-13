@@ -21,10 +21,10 @@ Submit suspected vulnerabilities through the GitHub private advisory route above
 Do not send reports to guessed email addresses or unverified reporting links.
 Do not create a public issue for a vulnerability.
 
-Once a route is verified, start with the affected version/commit, a concise
-impact description and a minimal synthetic reproduction, without real secrets
-or personal data. Coordinate disclosure with the owner rather than posting
-exploit details while a report is being assessed.
+In the advisory, include the affected version/commit, a concise impact
+description and a minimal synthetic reproduction, without real secrets or
+personal data. Coordinate disclosure with the owner rather than posting exploit
+details while a report is being assessed.
 
 Never upload credentials, tokens, environment files or values, raw runtime
 output, inspect payloads, application/container logs, or personal data in
