@@ -27,6 +27,7 @@ public sealed class OrdinaryContainerRunExecutorTests
 
     [Theory]
     [InlineData("missing", OrdinaryContainerRunFailure.ImageMissing)]
+    [InlineData("mixed-case", OrdinaryContainerRunFailure.ImageMissing)]
     [InlineData("digest", OrdinaryContainerRunFailure.ImageChanged)]
     [InlineData("duplicate", OrdinaryContainerRunFailure.ImageChanged)]
     public async Task ImageMustMatchExactlyWithoutMutationOrFallback(
@@ -35,6 +36,7 @@ public sealed class OrdinaryContainerRunExecutorTests
         var native = new FakeSession(scenario switch
         {
             "missing" => [new("other/run:latest", digest)],
+            "mixed-case" => [new("Synthetic/Run:Latest", digest)],
             "digest" => [new(imageReference, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")],
             _ => [new(imageReference, digest), new(imageReference, digest)]
         });
@@ -160,6 +162,26 @@ public sealed class OrdinaryContainerRunExecutorTests
         Assert.Null(result.ContainerId);
         Assert.DoesNotContain("private native message", result.ToString(), StringComparison.Ordinal);
         Assert.Equal(["capability", "list", "create"], native.Calls);
+        Assert.Equal(1, native.CreateCalls);
+    }
+
+    [Fact]
+    public async Task SessionLostDuringCreateIsUnknownAndNeverRetried()
+    {
+        var native = new FakeSession([new(imageReference, digest)])
+        {
+            CreateError = new OrdinaryRunNativeException(
+                OrdinaryContainerRunFailure.SessionLost, unchecked((int)0x800706BA))
+        };
+
+        var result = await RunAsync(native);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Unknown, result.Outcome);
+        Assert.Equal(OrdinaryContainerRunFailure.SessionLost, result.Failure);
+        Assert.Equal(unchecked((int)0x800706BA), result.NativeHResult);
+        Assert.Null(result.ContainerId);
+        Assert.Equal(["capability", "list", "create"], native.Calls);
+        Assert.Equal(1, native.CreateCalls);
     }
 
     [Fact]
@@ -197,16 +219,17 @@ public sealed class OrdinaryContainerRunExecutorTests
         Assert.Equal(OrdinaryContainerRunOutcome.CreateFailed, result.Outcome);
         Assert.Equal(OrdinaryContainerRunFailure.NameConflict, result.Failure);
         Assert.Equal(unchecked((int)0x800700B7), result.NativeHResult);
-        Assert.DoesNotContain("native", native.CreateError.Message, StringComparison.Ordinal);
+        Assert.Equal(["capability", "list", "create"], native.Calls);
+        Assert.Equal(1, native.CreateCalls);
     }
 
     [Theory]
-    [InlineData(OrdinaryNativeState.Running, OrdinaryContainerRunOutcome.Running, 1)]
-    [InlineData(OrdinaryNativeState.Created, OrdinaryContainerRunOutcome.Unknown, 1)]
-    [InlineData(OrdinaryNativeState.Deleted, OrdinaryContainerRunOutcome.Unknown, 1)]
-    [InlineData(OrdinaryNativeState.Unknown, OrdinaryContainerRunOutcome.Unknown, 1)]
+    [InlineData(OrdinaryNativeState.Running, OrdinaryContainerRunOutcome.Running)]
+    [InlineData(OrdinaryNativeState.Created, OrdinaryContainerRunOutcome.Unknown)]
+    [InlineData(OrdinaryNativeState.Deleted, OrdinaryContainerRunOutcome.Unknown)]
+    [InlineData(OrdinaryNativeState.Unknown, OrdinaryContainerRunOutcome.Unknown)]
     public async Task ObservationAtBoundedDeadlineReportsFinalState(
-        OrdinaryNativeState state, OrdinaryContainerRunOutcome outcome, int expectedCreates)
+        OrdinaryNativeState state, OrdinaryContainerRunOutcome outcome)
     {
         var container = new FakeContainer(new AdvancingTimeProvider())
         {
@@ -217,13 +240,44 @@ public sealed class OrdinaryContainerRunExecutorTests
         var result = await RunAsync(native);
 
         Assert.Equal(outcome, result.Outcome);
+        Assert.Equal(
+            new OrdinaryNativeCreateSpec(
+                plan.ImageReference, plan.Name, plan.Command, plan.Port),
+            native.CreatedSpec);
         Assert.Equal(container.Id, result.ContainerId);
         Assert.Equal(TimeSpan.FromSeconds(2), native.Clock.Elapsed);
         Assert.Equal(8, container.ObserveCalls);
-        Assert.Equal(expectedCreates, native.CreateCalls);
+        Assert.Equal(1, native.CreateCalls);
         Assert.Equal(1, container.StartCalls);
         Assert.Equal(1, container.DisposeCalls);
     }
+
+    [Theory]
+    [MemberData(nameof(DeadlineJumps))]
+    public async Task ObservationClockJumpPastDeadlineCompletesWithCreatedId(TimeSpan jump)
+    {
+        var container = new FakeContainer(new AdvancingTimeProvider());
+        var native = new FakeSession([new(imageReference, digest)], container);
+        container.OnObserve = elapsed =>
+        {
+            if (elapsed >= TimeSpan.FromMilliseconds(1750))
+                native.Clock.JumpOnFollowingRead(jump);
+            return new(OrdinaryNativeState.Running, null);
+        };
+
+        var result = await RunAsync(native).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Running, result.Outcome);
+        Assert.Equal(container.Id, result.ContainerId);
+        Assert.Equal(8, container.ObserveCalls);
+    }
+
+    public static TheoryData<TimeSpan> DeadlineJumps => new(
+    [
+        TimeSpan.FromMilliseconds(260),
+        TimeSpan.FromTicks(2_515_000),
+        TimeSpan.FromSeconds(5)
+    ]);
 
     [Fact]
     public async Task ExitAtOneSecondReturnsExitCode()
@@ -283,6 +337,7 @@ public sealed class OrdinaryContainerRunExecutorTests
         public FakeContainer Container { get; } = container ?? new(new AdvancingTimeProvider());
         public bool Capability { get; set; } = true;
         public int CreateCalls { get; private set; }
+        public OrdinaryNativeCreateSpec? CreatedSpec { get; private set; }
         public Exception? CreateError { get; set; }
         public Action? OnList { get; set; }
         public Action? OnCreate { get; set; }
@@ -305,10 +360,7 @@ public sealed class OrdinaryContainerRunExecutorTests
         {
             Calls.Add("create");
             CreateCalls++;
-            Assert.Equal(plan.ImageReference, spec.ImageName);
-            Assert.Equal(plan.Name, spec.Name);
-            Assert.Equal(plan.Command, spec.Command);
-            Assert.Equal(plan.Port, spec.Port);
+            CreatedSpec = spec;
             OnCreate?.Invoke();
             if (CreateError is not null)
                 throw CreateError;
@@ -359,11 +411,29 @@ public sealed class OrdinaryContainerRunExecutorTests
     private sealed class AdvancingTimeProvider : TimeProvider
     {
         private long timestamp;
+        private TimeSpan? pendingJump;
+        private int readsBeforeJump;
         public override long TimestampFrequency => TimeSpan.TicksPerSecond;
-        public override long GetTimestamp() => Volatile.Read(ref timestamp);
+        public override long GetTimestamp()
+        {
+            var current = Volatile.Read(ref timestamp);
+            var jump = pendingJump;
+            if (jump is not null && readsBeforeJump-- == 0)
+            {
+                Interlocked.Add(ref timestamp, jump.Value.Ticks);
+                pendingJump = null;
+                current += jump.Value.Ticks;
+            }
+            return current;
+        }
         public override DateTimeOffset GetUtcNow() =>
             DateTimeOffset.UnixEpoch + TimeSpan.FromTicks(GetTimestamp());
         public TimeSpan Elapsed => TimeSpan.FromTicks(GetTimestamp());
+        public void JumpOnFollowingRead(TimeSpan duration)
+        {
+            pendingJump = duration;
+            readsBeforeJump = 1;
+        }
 
         public override ITimer CreateTimer(
             TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)

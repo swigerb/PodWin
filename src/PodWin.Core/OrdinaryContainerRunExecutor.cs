@@ -221,7 +221,11 @@ public static class OrdinaryContainerRunExecutor
             {
                 var remaining = ObservationWindow - timeProvider.GetElapsedTime(started);
                 await Task.Delay(
-                        remaining < ObservationInterval ? remaining : ObservationInterval,
+                        remaining <= TimeSpan.Zero
+                            ? TimeSpan.Zero
+                            : remaining < ObservationInterval
+                                ? remaining
+                                : ObservationInterval,
                         timeProvider,
                         CancellationToken.None)
                     .ConfigureAwait(false);
